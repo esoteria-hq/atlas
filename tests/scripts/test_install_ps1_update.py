@@ -211,3 +211,99 @@ def test_update_rolls_back_to_prev_head_and_restarts_engine_on_phase2_failure(
     assert (pc.install_dir / "code" / "VERSION").read_text(encoding="utf-8") == "first\n"
     assert pc.task_state("engine") == "running"
     assert pc.task_state("chrome") == "running"
+
+
+def test_contended_lock_exits_5_without_touching_prewarm(pc: Computer) -> None:
+    import os
+
+    lock = pc.install_dir / ".lock"
+    lock.mkdir(parents=True)
+    (lock / "pid").write_text(str(os.getpid()), encoding="utf-8")
+
+    sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        prewarm_lock = pc.install_dir / ".prewarm.lock"
+        prewarm_lock.mkdir(parents=True)
+        (prewarm_lock / "pid").write_text(str(sleeper.pid), encoding="utf-8")
+        scratch = pc.install_dir / ".prewarm" / str(sleeper.pid)
+        scratch.mkdir(parents=True)
+        (scratch / "marker").write_text("keep", encoding="utf-8")
+
+        refused = pc.install("-From", str(pc.source), "-Machine")
+
+        assert refused.returncode == 5, refused.stdout + refused.stderr
+        assert sleeper.poll() is None
+        assert prewarm_lock.exists()
+        assert (scratch / "marker").read_text(encoding="utf-8") == "keep"
+    finally:
+        sleeper.kill()
+        sleeper.wait(timeout=HANG_GUARD)
+
+
+def test_prewarm_exits_1_on_fetch_or_uv_failure_and_warms_cloud_computer_lock(
+    pc: Computer,
+) -> None:
+    sha1 = _init_git_source(pc)
+    _commit_change(pc.source, "cloud_computer/uv.lock", "version = 1\n", "cc-lock-1")
+    sha1 = _git(pc.source, "rev-parse", "HEAD")
+    assert pc.install("-From", str(pc.source), "-Ref", sha1).returncode == 0
+    pc.place(pc.install_dir / "code" / "cloud_computer" / ".venv" / "Scripts" / "pythonw.exe")
+
+    missing_res = pc.install("-Prewarm", "-Ref", "f" * 40)
+    assert missing_res.returncode == 1, missing_res.stdout + missing_res.stderr
+    assert not (pc.install_dir / ".prewarmed").exists()
+
+    sha2 = _commit_change(pc.source, "cloud_computer/uv.lock", "version = 2\n", "cc-lock-2")
+    uv_fail = pc.install("-Prewarm", "-Ref", sha2, FAIL_UV="1")
+    assert uv_fail.returncode == 1, uv_fail.stdout + uv_fail.stderr
+    assert not (pc.install_dir / ".prewarmed").exists()
+
+    log_before = len(pc.log())
+    warmed = pc.install("-Prewarm", "-Ref", sha2)
+    assert warmed.returncode == 0, warmed.stdout + warmed.stderr
+    assert any(
+        "--no-install-project" in line and "in cloud_computer" in line
+        for line in pc.log()[log_before:]
+    )
+
+
+def test_legacy_zip_tree_without_git_migrates_via_robocopy_and_seeds_git_head(
+    pc: Computer,
+) -> None:
+    sha1 = _init_git_source(pc)
+    assert pc.install("-From", str(pc.source), "-Ref", sha1).returncode == 0
+    code = pc.install_dir / "code"
+    if (code / ".git").exists():
+        shutil.rmtree(code / ".git")
+    orphan = code / "legacy-orphan.txt"
+    orphan.write_text("stale\n", encoding="utf-8")
+
+    sha2 = _commit_change(pc.source, "VERSION", "migrated\n", "v2")
+    prewarm_skip = pc.install("-Prewarm", "-Ref", sha2)
+    assert prewarm_skip.returncode == 0, prewarm_skip.stdout + prewarm_skip.stderr
+    assert not (code / ".git").exists()
+
+    migrated = pc.install("-Update", "-Ref", sha2, "-Machine", "-NoApp")
+    assert migrated.returncode == 0, migrated.stdout + migrated.stderr
+    assert not orphan.exists()
+    assert (code / "VERSION").read_text(encoding="utf-8") == "migrated\n"
+    assert _git(code, "rev-parse", "--verify", "HEAD") == sha2
+
+
+def test_update_restarts_chrome_when_chrome_ps1_changes_or_config_missing(
+    pc: Computer,
+) -> None:
+    _init_git_source(pc)
+    sha1 = _commit_change(
+        pc.source, "scripts/install-windows/chrome.ps1", '$ChromeVersion = "158"\n', "chrome-1"
+    )
+    assert pc.install("-From", str(pc.source), "-Ref", sha1).returncode == 0
+    pc.place(pc.install_dir / "code" / "cloud_computer" / ".venv" / "Scripts" / "pythonw.exe")
+
+    sha2 = _commit_change(
+        pc.source, "scripts/install-windows/chrome.ps1", '$ChromeVersion = "159"\n', "chrome-2"
+    )
+    log_before = len(pc.log())
+    updated = pc.install("-Update", "-Ref", sha2, "-Machine", "-NoApp")
+    assert updated.returncode == 0, updated.stdout + updated.stderr
+    assert any(f"schtasks /End /TN {pc.task('chrome')}" in line for line in pc.log()[log_before:])

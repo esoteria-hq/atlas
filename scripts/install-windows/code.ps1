@@ -51,7 +51,8 @@ function Get-BundledGit {
 }
 
 function Invoke-BundledGit([string]$Git, [string[]]$Arguments, [switch]$Secret) {
-  return Invoke-Program $Git $Arguments -Secret:$Secret -Environment @{ GIT_TERMINAL_PROMPT = "0" }
+  $gitArgs = @("-c", "core.hooksPath=/dev/null", "-c", "advice.detachedHead=false") + $Arguments
+  return Invoke-Program $Git $gitArgs -Secret:$Secret -Environment @{ GIT_TERMINAL_PROMPT = "0" }
 }
 
 function Test-GitSource([string]$Source) {
@@ -89,14 +90,37 @@ function Fetch-CodeCommit([string]$Git, [string]$Code, [string]$Ref) {
   return ""
 }
 
+function Initialize-CodeGitHead([string]$Code, [string]$Source, [string]$Ref) {
+  $git = Get-BundledGit
+  if (-not $git -or -not (Test-GitSource $Source)) { return }
+  if ((Test-Path -LiteralPath "$Code\.git") -and
+      (Invoke-BundledGit $git @("-C", $Code, "rev-parse", "--verify", "HEAD")).Code -eq 0) {
+    return
+  }
+  Remove-Folder "$Code\.git"
+  if (-not (Initialize-CodeGit $git $Code $Source)) {
+    Remove-Folder "$Code\.git"
+    return
+  }
+  $fetched = Fetch-CodeCommit $git $Code $Ref
+  if (-not $fetched -or (Invoke-BundledGit $git @("-C", $Code, "reset", "--mixed", "-q", $fetched)).Code -ne 0) {
+    Remove-Folder "$Code\.git"
+  }
+}
+
 function Update-CodeWithGit([string]$Code, [string]$Source, [string]$Ref) {
   $git = Get-BundledGit
   if (-not $git -or -not (Test-Path -LiteralPath "$Code\pyproject.toml") -or -not (Test-GitSource $Source)) {
     return $false
   }
-  if (-not (Initialize-CodeGit $git $Code $Source)) { return $false }
+  if (-not (Test-Path -LiteralPath "$Code\.git")) { return $false }
   $head = Invoke-BundledGit $git @("-C", $Code, "rev-parse", "--verify", "HEAD")
-  $script:PrevHead = if ($head.Code -eq 0) { $head.Out.Trim() } else { "" }
+  if ($head.Code -ne 0) { return $false }
+  $script:PrevHead = $head.Out.Trim()
+  if (-not (Initialize-CodeGit $git $Code $Source)) {
+    $script:PrevHead = ""
+    return $false
+  }
   $targetCommit = Fetch-CodeCommit $git $Code $Ref
   if (-not $targetCommit) {
     $script:PrevHead = ""
@@ -196,6 +220,8 @@ function Get-Code {
   if (-not (Copy-Tree $fetched $code)) { Fail 6 "couldn't put the fetched code in $code." }
   Remove-Folder $next
   if ($commit) { Say-Note "Atlas $($commit.Substring(0, 7))" }
+  $script:SeedRef = if ($commit) { $commit } else { $ref }
+  Initialize-CodeGitHead $code $source $script:SeedRef
 }
 
 # GitHub writes the commit a zip holds as the zip's comment, its last 40 bytes.
@@ -222,6 +248,7 @@ function Get-Packages {
   if (-not (Test-Path $script:Atlas)) { Fail 7 "the packages installed, but $($script:Atlas) isn't there." }
   Add-VcRuntime
   Get-Git
+  Initialize-CodeGitHead $script:Code $script:Source $script:SeedRef
 }
 
 # The runtime files put from Microsoft's download into each Python home where either is missing,

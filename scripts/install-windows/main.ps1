@@ -129,6 +129,27 @@ function Show-ConnectCode {
   Say-Next "Windows Firewall keeps other computers out until an administrator lets them in: press Allow where Windows asks about Python, or run this in PowerShell as administrator: $(Get-FirewallCommand)"
 }
 
+function Invoke-PrewarmProject([string]$Git, [string]$Code, [string]$Ref, [string]$Scratch, [string]$Subdir, [string[]]$SyncArgs) {
+  $prefix = if ($Subdir) { "$Subdir/" } else { "" }
+  $files = @("pyproject.toml", "uv.lock", ".python-version")
+  $diffPaths = @($files | ForEach-Object { "$prefix$_" })
+  $diffArgs = @("-C", $Code, "diff", "--quiet", "HEAD", $Ref, "--") + $diffPaths
+  if ((Invoke-BundledGit $Git $diffArgs).Code -eq 0) { return $true }
+  $hasPyproj = (Invoke-BundledGit $Git @("-C", $Code, "cat-file", "-e", "$($Ref):$($prefix)pyproject.toml")).Code -eq 0
+  $hasLock = (Invoke-BundledGit $Git @("-C", $Code, "cat-file", "-e", "$($Ref):$($prefix)uv.lock")).Code -eq 0
+  if (-not $hasPyproj -and -not $hasLock) { return $true }
+  $warmDir = if ($Subdir) { Join-Path $Scratch $Subdir } else { Join-Path $Scratch "engine" }
+  New-Folder $warmDir
+  foreach ($wf in $files) {
+    if ((Invoke-BundledGit $Git @("-C", $Code, "cat-file", "-e", "$($Ref):$($prefix)$wf")).Code -eq 0) {
+      $shown = Invoke-BundledGit $Git @("-C", $Code, "show", "$($Ref):$($prefix)$wf") -Secret
+      if ($shown.Code -ne 0) { return $false }
+      Write-Text (Join-Path $warmDir $wf) $shown.Out
+    }
+  }
+  return (Invoke-Uv $warmDir ($SyncArgs + @("--no-install-project")) "$warmDir\.venv").Code -eq 0
+}
+
 function Invoke-Prewarm {
   $dir = $script:InstallDir
   $code = "$dir\code"
@@ -151,42 +172,40 @@ function Invoke-Prewarm {
     if (-not $source) { $source = $DefaultSource }
   }
   $ref = $script:RefFlag
-  if (-not (Test-GitSource $source)) { Stop-Install 0 }
+  $browser = if ($script:BrowserFlag) { $script:BrowserFlag } elseif ($script:SavedBrowser) { $script:SavedBrowser } else { "yes" }
+  if (-not (Test-Path -LiteralPath "$code\.git") -or
+      (Invoke-BundledGit $git @("-C", $code, "rev-parse", "--verify", "HEAD")).Code -ne 0) {
+    Stop-Install 0
+  }
   $prewarmedFile = "$dir\.prewarmed"
   if (Test-Path -PathType Leaf -LiteralPath $prewarmedFile) {
     $cached = Get-Content -Raw -LiteralPath $prewarmedFile -ErrorAction SilentlyContinue
-    if ($cached -and $cached.Trim() -ceq $ref -and (Test-Path -LiteralPath "$code\.git") -and
+    if ($cached -and $cached.Trim() -ceq $ref -and
         (Invoke-BundledGit $git @("-C", $code, "cat-file", "-e", "$ref^{commit}")).Code -eq 0) {
       Stop-Install 0
     }
   }
-  if (-not (Initialize-CodeGit $git $code $source)) { Stop-Install 0 }
+  if (-not (Test-GitSource $source)) { Stop-Install 1 }
+  if (-not (Initialize-CodeGit $git $code $source)) { Stop-Install 1 }
   $fetched = Fetch-CodeCommit $git $code $ref
-  if (-not $fetched) { Stop-Install 0 }
-  $hasHead = (Invoke-BundledGit $git @("-C", $code, "rev-parse", "--verify", "HEAD")).Code -eq 0
-  $depsChanged = $true
-  if ($hasHead -and (Invoke-BundledGit $git @("-C", $code, "diff", "--quiet", "HEAD", $ref, "--", "pyproject.toml", "uv.lock")).Code -eq 0) {
-    $depsChanged = $false
-  }
+  if (-not $fetched) { Stop-Install 1 }
   $uv = if ($env:ATLAS_INSTALL_UV) { $env:ATLAS_INSTALL_UV } else { "$dir\uv\$UvVersion\uv.exe" }
   $script:Uv = $uv
-  if ($depsChanged -and (Test-Path -PathType Leaf -LiteralPath $uv)) {
+  if (Test-Path -PathType Leaf -LiteralPath $uv) {
     $scratch = "$dir\.prewarm\$PID"
     Remove-Folder $scratch
     New-Folder $scratch
     $warmed = $false
     try {
-      $pyproj = Invoke-BundledGit $git @("-C", $code, "show", "$($ref):pyproject.toml") -Secret
-      $lock = Invoke-BundledGit $git @("-C", $code, "show", "$($ref):uv.lock") -Secret
-      if ($pyproj.Code -eq 0 -and $lock.Code -eq 0) {
-        Write-Text "$scratch\pyproject.toml" $pyproj.Out
-        Write-Text "$scratch\uv.lock" $lock.Out
-        $warmed = (Invoke-Uv $scratch @("sync", "--locked", "--no-dev", "--extra", "claude", "--no-binary-package", "claude-agent-sdk", "--no-install-project") "$scratch\.venv").Code -eq 0
+      $warmed = Invoke-PrewarmProject $git $code $ref $scratch "" `
+        @("sync", "--locked", "--no-dev", "--extra", "claude", "--no-binary-package", "claude-agent-sdk")
+      if ($warmed -and $browser -eq "yes") {
+        $warmed = Invoke-PrewarmProject $git $code $ref $scratch "cloud_computer" @("sync", "--locked", "--no-dev")
       }
     } finally {
       Remove-Folder $scratch
     }
-    if (-not $warmed) { Stop-Install 0 }
+    if (-not $warmed) { Stop-Install 1 }
   }
   Write-Text $prewarmedFile "$ref`n"
   Stop-Install 0
@@ -198,6 +217,7 @@ function Restore-PreviousVersion {
   $code = $script:Code
   try {
     Add-Log "`n== Rolling back to $($script:PrevHead)`n"
+    Stop-EngineTask
     if ($git -and $code -and (Test-Path -LiteralPath "$code\.git")) {
       Invoke-BundledGit $git @("-C", $code, "checkout", "-q", "--force", "--detach", $script:PrevHead) | Out-Null
     }
@@ -412,6 +432,7 @@ function Invoke-Main([object[]]$Arguments, [string]$Pasted = "") {
   $script:PrewarmLockDir = $null
   $script:Stopped = @()
   $script:PrevHead = ""
+  $script:SeedRef = ""
   $script:InPhase2 = $false
   $script:SkipChrome = $false
   $script:Utf8 = New-Object Text.UTF8Encoding $false

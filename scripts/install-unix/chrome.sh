@@ -375,7 +375,7 @@ chrome_unchanged() {
   [ "$browser" = yes ] || return 1
   [ -n "${prev_head:-}" ] || return 1
   [ -n "${chrome_port:-}" ] && [ "$chrome_port" != "$port" ] || return 1
-  in_code diff --quiet "$prev_head" "$target_commit" -- cloud_computer/ 2>/dev/null || return 1
+  in_code diff --quiet "$prev_head" "$target_commit" -- cloud_computer/ scripts/install-unix/chrome.sh 2>/dev/null || return 1
   chrome_service_exists || return 1
   serving=$(service_chrome)
   [ -n "$serving" ] && [ -x "$serving" ] || return 1

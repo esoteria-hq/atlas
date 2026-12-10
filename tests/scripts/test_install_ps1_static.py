@@ -154,14 +154,22 @@ def test_windows_installer_prewarm_lock_is_separate_and_preempted_by_take_lock()
 
     assert "function Take-PrewarmLock" in system
     assert "function Release-PrewarmLock" in system
+    assert "function Stop-Prewarm" in system
+    assert "function Get-LockPid" in system
+    assert "Start-Sleep -Milliseconds 100" in system
     assert ".prewarm.lock" in system
     assert ".prewarm" in system
-    assert "Stop-Process" in system
+    assert 'Invoke-Program "taskkill.exe" @("/T", "/F", "/PID"' in system
+    assert r"code\.git\index.lock" in system
     take_lock_start = system.index("function Take-Lock")
     take_lock_end = system.index("function Release-Lock")
     take_lock_body = system[take_lock_start:take_lock_end]
-    assert take_lock_body.index(".prewarm.lock") < take_lock_body.index("\\.lock")
-    assert "Stop-Process" in take_lock_body
+    assert take_lock_body.index("\\.lock") < take_lock_body.index("Stop-Prewarm")
+    prewarm_lock_start = system.index("function Take-PrewarmLock")
+    prewarm_lock_end = system.index("function Release-PrewarmLock")
+    prewarm_lock_body = system[prewarm_lock_start:prewarm_lock_end]
+    assert prewarm_lock_body.count("Test-InstallLockActive") == 2
+    assert "Release-PrewarmLock" in prewarm_lock_body
     assert "Release-PrewarmLock" in main
 
 
@@ -179,6 +187,18 @@ def test_windows_installer_decouples_chrome_task_deterministic_xml_and_fast_poll
     assert "function Stop-EngineTask" in tasks
     assert "function Get-EngineProcesses" in tasks
     assert r'"$($script:Code)\.venv\"' in tasks
+    engine_procs = tasks[
+        tasks.index("function Get-EngineProcesses") : tasks.index("function Stop-EngineTask")
+    ]
+    assert "Get-CimInstance Win32_Process" in engine_procs
+    assert "$_.ProcessId -eq $PID" in engine_procs
+    assert '"cloud_computer"' in engine_procs
+    assert '"atlas-chrome"' in engine_procs
+    wait_engine = tasks[
+        tasks.index("function Wait-EngineStopped") : tasks.index("function Stop-Tasks")
+    ]
+    assert "$process.ProcessId" in wait_engine
+    assert "$process.ExecutablePath" in wait_engine
     assert "Start-Sleep -Milliseconds 150" in tasks
     assert "Start-Sleep -Milliseconds 150" in chrome
     assert "Start-Sleep 1" not in tasks
@@ -191,6 +211,9 @@ def test_windows_installer_uses_bundled_mingit_for_incremental_updates_and_prewa
 
     assert "function Get-BundledGit" in code
     assert r"git\$GitVersion\cmd\git.exe" in code
+    assert '"-c", "core.hooksPath=/dev/null"' in code
+    assert "function Initialize-CodeGitHead" in code
+    assert '"reset", "--mixed", "-q"' in code
     assert '"init", "-q"' in code
     assert '"cat-file", "-e"' in code
     assert "^{commit}" in code
@@ -198,6 +221,12 @@ def test_windows_installer_uses_bundled_mingit_for_incremental_updates_and_prewa
     assert '"checkout", "-q", "--force", "--detach"' in code
     assert '"--offline"' in code
     assert "function Invoke-Prewarm" in main
+    assert "function Invoke-PrewarmProject" in main
+    prewarm_body = main[
+        main.index("function Invoke-Prewarm {") : main.index("function Restore-PreviousVersion")
+    ]
+    assert "Stop-Install 1" in prewarm_body
+    assert '"cloud_computer"' in prewarm_body
     assert ".atlas-install" in main
     assert ".prewarmed" in main
     assert r".prewarm\$PID" in main
@@ -214,6 +243,9 @@ def test_windows_installer_smart_skips_and_phase2_rollback() -> None:
     assert "function Test-CanSkipChrome" in chrome
     assert '"diff", "--quiet"' in chrome
     assert '"cloud_computer"' in chrome
+    assert '"scripts/install-windows/chrome.ps1"' in chrome
+    assert "config.yaml" in chrome
+    assert "atlas_chrome:" in chrome
     assert "Test-TaskXmlUnchanged" in chrome
     update_fn = code[code.index("function Update-CodeWithGit") :]
     assert update_fn.index("Test-CanSkipChrome") < update_fn.index("Stop-EngineTask")
@@ -223,6 +255,7 @@ def test_windows_installer_smart_skips_and_phase2_rollback() -> None:
     ]
     assert "Get-ChromeAt" in get_chrome
     assert '"ours"' in get_chrome
+    assert "Test-SamePath" in get_chrome
     set_up = profile[
         profile.index("function Set-UpProfile") : profile.index("function New-VaultKey")
     ]
@@ -233,7 +266,9 @@ def test_windows_installer_smart_skips_and_phase2_rollback() -> None:
     rollback = main[
         main.index("function Restore-PreviousVersion") : main.index("function Install-Atlas")
     ]
-    assert '"checkout", "-q", "--force", "--detach", $script:PrevHead' in rollback
+    assert rollback.index("Stop-EngineTask") < rollback.index(
+        '"checkout", "-q", "--force", "--detach", $script:PrevHead'
+    )
     assert '"--offline"' in rollback
     assert "Start-Engine" in rollback
     assert "$script:EndCode = $savedCode" in rollback

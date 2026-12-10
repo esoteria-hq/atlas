@@ -144,12 +144,30 @@ function Get-InstallProcesses {
 }
 
 function Get-EngineProcesses {
-  $prefix = "$($script:Code)\.venv\"
-  return @(Get-Process | Where-Object { ([string]$_.Path).StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
+  $venvPrefix = "$($script:Code)\.venv\"
+  $installPrefix = $script:InstallDir.TrimEnd("\") + "\"
+  $chromePrefix = $installPrefix + "chrome\"
+  $codePrefix = $script:Code.TrimEnd("\")
+  return @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    if ($_.ProcessId -eq $PID) { return $false }
+    $exe = [string]$_.ExecutablePath
+    if (-not $exe) { return $false }
+    if ($exe.StartsWith($venvPrefix, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    if (-not $exe.StartsWith($installPrefix, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    if ($exe.StartsWith($chromePrefix, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    $cmd = [string]$_.CommandLine
+    if (-not $cmd) { return $false }
+    if ($cmd.IndexOf("cloud_computer", [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+        $cmd.IndexOf("atlas-chrome", [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+      return $false
+    }
+    return ($cmd.IndexOf($codePrefix, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or
+      ($cmd.IndexOf("atlas", [StringComparison]::OrdinalIgnoreCase) -ge 0)
+  })
 }
 
-# Disables and ends only the engine task, waiting only for processes under $code\.venv\ so Atlas's
-# Chrome stays running during engine-only updates.
+# Disables and ends only the engine task, waiting for both $code\.venv\ shims and the real
+# $InstallDir\python engine interpreter so Atlas's Chrome stays running during engine-only updates.
 function Stop-EngineTask {
   if (Test-Task "engine") {
     $name = Get-TaskName "engine"
@@ -163,8 +181,8 @@ function Stop-EngineTask {
 function Wait-EngineStopped {
   for ($try = 0; $try -lt 200 -and (Get-EngineProcesses).Count -gt 0; $try++) { Start-Sleep -Milliseconds 150 }
   foreach ($process in Get-EngineProcesses) {
-    Add-Log "stopping $($process.Path) ($($process.Id)), still running`n"
-    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+    Add-Log "stopping $($process.ExecutablePath) ($($process.ProcessId)), still running`n"
+    Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue
   }
   for ($try = 0; $try -lt 67 -and (Get-EngineProcesses).Count -gt 0; $try++) { Start-Sleep -Milliseconds 150 }
 }

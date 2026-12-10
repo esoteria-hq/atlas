@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.scripts.install_harness import a_program, commit, computer, git
-from tests.waits import HANG_GUARD
+from tests.scripts.install_harness import a_program, alive, commit, computer, git
+from tests.waits import HANG_GUARD, until
 
 
 def _commit_files(repo: Path, files: dict[str, str], message: str) -> str:
@@ -514,3 +514,225 @@ def test_update_rolls_back_and_restarts_mac_engine_on_phase_2_failure(tmp_path: 
     assert failed.stdout.splitlines()[-1] == "failed\t7\tcouldn't install Atlas's packages."
     assert git(mac.install_dir / "code", "rev-parse", "HEAD") == v1
     assert mac.mac_engine() == "running"
+
+
+def test_real_install_terminates_live_prewarm_process_group_and_child_cleanly(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    _commit_files(
+        linux.source,
+        {"pyproject.toml": '[project]\nname = "atlas"\n', "uv.lock": "v = 1\n"},
+        "v1",
+    )
+    assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+    v2 = _commit_files(
+        linux.source,
+        {"pyproject.toml": '[project]\nname = "atlas"\n', "uv.lock": "v = 2\n"},
+        "v2-slow-uv",
+    )
+
+    child_pid_file = tmp_path / "uv-child.pid"
+    fakes = Path(linux.env["FAKES"])
+    uv_body = (fakes / "uv").read_text().removeprefix("#!/bin/bash\n")
+    a_program(
+        linux,
+        "uv",
+        f'if [ "${{HOLD_PREWARM_UV:-}}" = 1 ]; then\n'
+        f"  sleep 60 &\n"
+        f'  echo $! > "{child_pid_file}"\n'
+        f"  wait $!\n"
+        f"  exit 0\n"
+        f"fi\n" + uv_body,
+    )
+
+    prewarm_env = {
+        **linux.env,
+        "ATLAS_INSTALL_PARTS": str(linux.parts),
+        "HOLD_PREWARM_UV": "1",
+    }
+    prewarm_proc = subprocess.Popen(
+        [
+            "bash",
+            str(Path(__file__).resolve().parents[2] / "scripts" / "install.sh"),
+            "--prewarm",
+            "--from",
+            str(linux.source),
+            "--ref",
+            v2,
+        ],
+        env=prewarm_env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=linux.home,
+        start_new_session=True,
+    )
+    try:
+
+        def prewarm_child_pid() -> int | None:
+            assert prewarm_proc.poll() is None, "prewarm exited before reaching uv"
+            if not child_pid_file.exists():
+                return None
+            raw = child_pid_file.read_text().strip()
+            return int(raw) if raw else None
+
+        child_pid = until(prewarm_child_pid)
+
+        installed = linux.install("--no-app")
+
+        assert installed.returncode == 0, installed.stdout + installed.stderr
+        prewarm_proc.wait(timeout=HANG_GUARD)
+        assert prewarm_proc.returncode != 0
+        assert not (linux.install_dir / ".prewarm.lock").exists()
+        assert not (linux.install_dir / ".prewarm").exists()
+        until(lambda: not alive(child_pid))
+    finally:
+        if prewarm_proc.poll() is None:
+            os.killpg(os.getpgid(prewarm_proc.pid), 9)
+            prewarm_proc.wait(timeout=5)
+
+
+def test_contended_install_fails_5_without_touching_prewarm_lock_or_scratch(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+
+    lock = linux.install_dir / ".lock"
+    lock.mkdir()
+    (lock / "pid").write_text(f"{os.getpid()}\n")
+
+    sleeper = subprocess.Popen(["sleep", "60"], start_new_session=True)
+    try:
+        pw_lock = linux.install_dir / ".prewarm.lock"
+        pw_lock.mkdir()
+        (pw_lock / "pid").write_text(f"{sleeper.pid}\n")
+        pw_scratch = linux.install_dir / ".prewarm" / str(sleeper.pid)
+        pw_scratch.mkdir(parents=True)
+        (pw_scratch / "marker").write_text("keep")
+
+        refused = linux.install("--no-app", "--machine")
+
+        assert refused.returncode == 5, refused.stdout + refused.stderr
+        assert sleeper.poll() is None, "contended install killed prewarm before holding .lock"
+        assert pw_lock.exists()
+        assert (pw_scratch / "marker").read_text() == "keep"
+    finally:
+        sleeper.kill()
+        sleeper.wait(timeout=5)
+
+
+def test_lock_waits_for_delayed_pid_and_prewarm_bails_on_empty_install_lock(
+    tmp_path: Path,
+) -> None:
+    import threading
+
+    linux = computer(tmp_path)
+    assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+    v2 = commit(linux.source, "v2")
+
+    lock = linux.install_dir / ".lock"
+    lock.mkdir()
+
+    prewarm_res = linux.install("--prewarm", "--from", str(linux.source), "--ref", v2)
+    assert prewarm_res.returncode == 0, prewarm_res.stdout + prewarm_res.stderr
+    assert not (linux.install_dir / ".prewarm.lock").exists()
+    assert not (linux.install_dir / ".prewarmed").exists()
+
+    def write_pid_shortly() -> None:
+        time.sleep(0.03)
+        (lock / "pid").write_text(f"{os.getpid()}\n")
+
+    writer = threading.Thread(target=write_pid_shortly)
+    writer.start()
+    try:
+        refused = linux.install("--no-app", "--machine")
+    finally:
+        writer.join(timeout=5)
+
+    assert refused.returncode == 5, refused.stdout + refused.stderr
+    assert (lock / "pid").read_text().strip() == str(os.getpid())
+
+
+def test_prewarm_exits_nonzero_on_fetch_or_uv_failure_without_writing_marker(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    _commit_files(
+        linux.source,
+        {"pyproject.toml": '[project]\nname = "atlas"\n', "uv.lock": "v = 1\n"},
+        "v1",
+    )
+    assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+
+    missing_sha = "f" * 40
+    fetch_failed = linux.install("--prewarm", "--from", str(linux.source), "--ref", missing_sha)
+    assert fetch_failed.returncode != 0, fetch_failed.stdout + fetch_failed.stderr
+    assert not (linux.install_dir / ".prewarmed").exists()
+
+    v2 = _commit_files(
+        linux.source,
+        {"pyproject.toml": '[project]\nname = "atlas"\n', "uv.lock": "v = 2\n"},
+        "v2-uv-fail",
+    )
+    linux.env["FAIL_UV"] = "1"
+    uv_failed = linux.install("--prewarm", "--from", str(linux.source), "--ref", v2)
+    assert uv_failed.returncode != 0, uv_failed.stdout + uv_failed.stderr
+    assert not (linux.install_dir / ".prewarmed").exists()
+    assert not (linux.install_dir / ".prewarm.lock").exists()
+
+
+def test_update_restarts_chrome_when_chrome_sh_changes(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    _commit_files(
+        linux.source,
+        {"scripts/install-unix/chrome.sh": "CHROME_VERSION=158.0.0.0\n"},
+        "v1",
+    )
+    assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+    v2 = _commit_files(
+        linux.source,
+        {"scripts/install-unix/chrome.sh": "CHROME_VERSION=159.0.0.0\n"},
+        "bump-chrome-version",
+    )
+    Path(linux.env["LOG"]).write_text("")
+
+    updated = linux.install("--update", "--from", str(linux.source), "--ref", v2, "--no-app")
+
+    assert updated.returncode == 0, updated.stdout + updated.stderr
+    assert "systemctl --user restart atlas-chrome.service" in linux.log()
+
+
+def test_update_runs_docker_cloud_computer_after_checkout_and_package_sync(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+    v2 = commit(linux.source, "v2-docker")
+    Path(linux.env["LOG"]).write_text("")
+    a_program(
+        linux,
+        "git",
+        'echo "git $*" >> "$LOG"\nexec "$(dirname "$FAKES")/host-tools/git" "$@"\n',
+    )
+
+    updated = linux.install(
+        "--update",
+        "--from",
+        str(linux.source),
+        "--ref",
+        v2,
+        "--cloud-computer",
+        "docker",
+        "--no-app",
+    )
+
+    assert updated.returncode == 0, updated.stdout + updated.stderr
+    log = linux.log()
+    checkout_idx = next(i for i, line in enumerate(log) if " checkout " in f" {line} ")
+    sync_idx = next(i for i, line in enumerate(log) if "uv sync --offline " in line)
+    docker_idx = next(
+        i for i, line in enumerate(log) if line.startswith("atlas cloud-computer docker ")
+    )
+    assert checkout_idx < sync_idx < docker_idx, log

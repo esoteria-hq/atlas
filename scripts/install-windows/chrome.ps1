@@ -58,29 +58,41 @@ function Get-GoogleChrome {
   return @($places | Where-Object { Test-Path -PathType Leaf $_ })
 }
 
+function Test-SamePath([string]$Left, [string]$Right) {
+  if (-not $Left -or -not $Right) { return $false }
+  try {
+    return [IO.Path]::GetFullPath($Left).TrimEnd("\") -ieq [IO.Path]::GetFullPath($Right).TrimEnd("\")
+  } catch {
+    return $Left.TrimEnd("\") -ieq $Right.TrimEnd("\")
+  }
+}
+
 # Sets Chrome to the Chrome the service runs: an installed Google Chrome that starts, else Chrome
 # for Testing, fetched once, that starts. When that one can't start either and no Google Chrome
 # is installed, ChromeBlocked says to install it (the PC's security settings may let a program
 # installed for everyone start where one in the user's own folders can't).
 function Get-Chrome {
   $script:Chrome = ""
+  $runningChrome = ""
   $chromeOurs = $script:ChromePort -and ((Get-ChromeAt ([int]$script:ChromePort)) -eq "ours")
   if ($chromeOurs) {
     $serving = Get-ServiceChrome
     if ($serving -and (Test-Path -PathType Leaf -LiteralPath $serving)) {
-      $script:Chrome = $serving
-      return $true
+      $runningChrome = $serving
     }
   }
   $installed = Get-GoogleChrome
   foreach ($place in $installed) {
-    if ($chromeOurs -or (Test-ChromeStarts $place)) { $script:Chrome = $place; return $true }
+    if (($chromeOurs -and (Test-SamePath $place $runningChrome)) -or (Test-ChromeStarts $place)) {
+      $script:Chrome = $place
+      return $true
+    }
   }
   $script:ChromeSaid = ""
   $folder = "$($script:InstallDir)\chrome\$ChromeVersion"
   $script:Chrome = "$folder\chrome-win64\chrome.exe"
   if (-not (Test-Path $script:Chrome) -and -not (Get-ChromeForTesting $folder)) { return $false }
-  if ($chromeOurs -or (Test-ChromeStarts $script:Chrome)) { return $true }
+  if (($chromeOurs -and (Test-SamePath $script:Chrome $runningChrome)) -or (Test-ChromeStarts $script:Chrome)) { return $true }
   if ($installed.Count -eq 0) { $script:ChromeBlocked = $true }
   return $false
 }
@@ -176,10 +188,14 @@ function Test-CanSkipChrome([string]$Git, [string]$Code, [string]$PrevHead, [str
   if (-not $PrevHead -or -not $TargetCommit) { return $false }
   if (-not (Test-Path -PathType Leaf -LiteralPath "$Code\cloud_computer\.venv\Scripts\cloud-computer.exe")) { return $false }
   if (-not (Test-Path -PathType Leaf -LiteralPath "$Code\cloud_computer\.venv\Scripts\pythonw.exe")) { return $false }
-  if ((Invoke-BundledGit $Git @("-C", $Code, "diff", "--quiet", $PrevHead, $TargetCommit, "--", "cloud_computer")).Code -ne 0) { return $false }
+  if ((Invoke-BundledGit $Git @("-C", $Code, "diff", "--quiet", $PrevHead, $TargetCommit, "--", "cloud_computer", "scripts/install-windows/chrome.ps1")).Code -ne 0) { return $false }
   $port = if ($script:SavedChromePort) { [int]$script:SavedChromePort } else { $DefaultChromePort }
   if ($port -eq [int]$script:Port) { return $false }
   if ((Get-ChromeAt $port) -ne "ours") { return $false }
+  $configPath = "$($script:AtlasHome)\config.yaml"
+  if (-not (Test-Path -PathType Leaf -LiteralPath $configPath)) { return $false }
+  $configText = Get-Content -Raw -LiteralPath $configPath -ErrorAction SilentlyContinue
+  if (-not $configText -or $configText -notmatch "(?m)^atlas_chrome:\s*['`"]?http://127\.0\.0\.1:$port['`"]?\s*$") { return $false }
   $serving = Get-ServiceChrome
   if (-not $serving -or -not (Test-Path -PathType Leaf -LiteralPath $serving)) { return $false }
   $prevChrome = $script:Chrome

@@ -42,26 +42,58 @@ function Test-System {
   }
 }
 
-function Take-Lock {
+function Get-LockPid([string]$LockDir) {
+  $pidFile = "$LockDir\pid"
+  $value = Get-Content -LiteralPath $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $value) {
+    Start-Sleep -Milliseconds 100
+    $value = Get-Content -LiteralPath $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1
+  }
+  if ($value) {
+    $trimmed = $value.Trim()
+    if ($trimmed -match '^\d+$') { return [int]$trimmed }
+  }
+  return $null
+}
+
+function Write-LockPid([string]$LockDir) {
+  $tmp = "$LockDir\pid.$PID"
+  Write-Text $tmp "$PID"
+  Move-Item -Force -LiteralPath $tmp -Destination "$LockDir\pid"
+}
+
+function Test-InstallLockActive {
+  $installLock = "$($script:InstallDir)\.lock"
+  if (-not (Test-Path -LiteralPath $installLock)) { return $false }
+  $installer = Get-LockPid $installLock
+  if ($null -eq $installer) { return $true }
+  return $null -ne (Get-Process -Id $installer -ErrorAction SilentlyContinue)
+}
+
+function Stop-Prewarm {
   $prewarmLock = "$($script:InstallDir)\.prewarm.lock"
   if (Test-Path -LiteralPath $prewarmLock) {
-    $prewarmPid = Get-Content "$prewarmLock\pid" -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($prewarmPid -and (Get-Process -Id $prewarmPid -ErrorAction SilentlyContinue)) {
-      Stop-Process -Id $prewarmPid -Force -ErrorAction SilentlyContinue
+    $prewarmPid = Get-LockPid $prewarmLock
+    if ($null -ne $prewarmPid -and $prewarmPid -ne $PID -and (Get-Process -Id $prewarmPid -ErrorAction SilentlyContinue)) {
+      Invoke-Program "taskkill.exe" @("/T", "/F", "/PID", [string]$prewarmPid) | Out-Null
       for ($try = 0; $try -lt 20 -and (Get-Process -Id $prewarmPid -ErrorAction SilentlyContinue); $try++) {
         Start-Sleep -Milliseconds 100
       }
-      Remove-Item -Path "$($script:InstallDir)\code\.git\*.lock" -Force -ErrorAction SilentlyContinue
     }
+    Remove-Item -Path "$($script:InstallDir)\code\.git\index.lock" -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path "$($script:InstallDir)\code\.git\*.lock" -Force -ErrorAction SilentlyContinue
     try { Remove-Folder $prewarmLock } catch { Add-Log "couldn't remove $($prewarmLock): $($_.Exception.Message)`n" }
-    try { Remove-Folder "$($script:InstallDir)\.prewarm" } catch { Add-Log "couldn't remove .prewarm: $($_.Exception.Message)`n" }
   }
+  try { Remove-Folder "$($script:InstallDir)\.prewarm" } catch { Add-Log "couldn't remove .prewarm: $($_.Exception.Message)`n" }
+}
+
+function Take-Lock {
   $lock = "$($script:InstallDir)\.lock"
   try {
     New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null
   } catch {
-    $other = Get-Content "$lock\pid" -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($other -and (Get-Process -Id $other -ErrorAction SilentlyContinue)) {
+    $other = Get-LockPid $lock
+    if ($null -ne $other -and (Get-Process -Id $other -ErrorAction SilentlyContinue)) {
       Fail 5 "another Atlas install is running (process $other); try again when it ends."
     }
     Remove-Folder $lock
@@ -69,7 +101,8 @@ function Take-Lock {
     catch { Fail 1 "couldn't lock $($script:InstallDir)." }
   }
   $script:LockDir = $lock
-  Write-Text "$lock\pid" "$PID"
+  Write-LockPid $lock
+  Stop-Prewarm
 }
 
 function Release-Lock {
@@ -80,23 +113,23 @@ function Release-Lock {
 }
 
 function Take-PrewarmLock {
-  $installLock = "$($script:InstallDir)\.lock"
-  if (Test-Path -LiteralPath $installLock) {
-    $installer = Get-Content "$installLock\pid" -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($installer -and (Get-Process -Id $installer -ErrorAction SilentlyContinue)) { return $false }
-  }
+  if (Test-InstallLockActive) { return $false }
   $lock = "$($script:InstallDir)\.prewarm.lock"
   try {
     New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null
   } catch {
-    $other = Get-Content "$lock\pid" -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($other -and (Get-Process -Id $other -ErrorAction SilentlyContinue)) { return $false }
+    $other = Get-LockPid $lock
+    if ($null -ne $other -and (Get-Process -Id $other -ErrorAction SilentlyContinue)) { return $false }
     try { Remove-Folder $lock } catch { return $false }
     try { New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null }
     catch { return $false }
   }
   $script:PrewarmLockDir = $lock
-  Write-Text "$lock\pid" "$PID"
+  Write-LockPid $lock
+  if (Test-InstallLockActive) {
+    Release-PrewarmLock
+    return $false
+  }
   return $true
 }
 

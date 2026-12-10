@@ -264,7 +264,6 @@ update_install() {
   keep_esoteria_apps
   link_command
   write_settings
-  [ "$cloud_computer" = docker ] && run_cloud_computer
   [ "$supervisor" = systemd ] && leave_processes
   [ "$supervisor" = processes ] && leave_systemd_units
 
@@ -272,6 +271,7 @@ update_install() {
   update_rollback_armed=yes
   checkout_code
   sync_packages_update
+  [ "$cloud_computer" = docker ] && run_cloud_computer
   [ "$canvas_changed" = yes ] && get_canvas_compiler
   [ "$playwright_changed" = yes ] && get_browser_script_runtime
   if [ "$browser" = yes ]; then
@@ -294,6 +294,12 @@ rollback_update() {
   restart_engine_best_effort || true
 }
 
+cleanup_prewarm() {
+  rm -rf "${prewarm_scratch:-}"
+  rmdir "$install_dir/.prewarm" 2>/dev/null || true
+  release_prewarm_lock
+}
+
 prewarm() {
   code="$install_dir/code"
   if [ ! -f "$install_dir/.atlas-install" ] || [ ! -d "$code/.git" ]; then
@@ -313,17 +319,10 @@ prewarm() {
     in_code cat-file -e "$ref^{commit}" 2>/dev/null; then
     exit 0
   fi
-  install_pid=$(cat "$install_dir/.lock/pid" 2>/dev/null || true)
-  if [ -n "$install_pid" ] && pid_alive "$install_pid"; then
-    exit 0
-  fi
   take_prewarm_lock || exit 0
   prewarm_scratch=""
-  trap 'rm -rf "${prewarm_scratch:-}"; rmdir "$install_dir/.prewarm" 2>/dev/null || true; release_prewarm_lock' EXIT INT TERM
-  install_pid=$(cat "$install_dir/.lock/pid" 2>/dev/null || true)
-  if [ -n "$install_pid" ] && pid_alive "$install_pid"; then
-    exit 0
-  fi
+  trap 'cleanup_prewarm' EXIT
+  trap 'cleanup_prewarm; exit 143' INT TERM
   if [ -f "$install_dir/.prewarmed" ] && [ "$(cat "$install_dir/.prewarmed" 2>/dev/null)" = "$ref" ] &&
     in_code cat-file -e "$ref^{commit}" 2>/dev/null; then
     exit 0
@@ -332,18 +331,18 @@ prewarm() {
   : >"$log"
   get_uv
   if in_code remote get-url origin >/dev/null 2>&1; then
-    quietly in_code remote set-url origin "$source"
+    quietly in_code remote set-url origin "$source" || exit 1
   else
-    quietly in_code remote add origin "$source"
+    quietly in_code remote add origin "$source" || exit 1
   fi
   if ! in_code cat-file -e "$ref^{commit}" 2>/dev/null; then
-    quietly in_code fetch --depth 1 origin "$ref" ||
-      fail 6 "couldn't fetch Atlas's code from $source at $ref."
+    quietly in_code fetch --depth 1 origin "$ref" || exit 1
   fi
   current_head=$(in_code rev-parse --verify HEAD 2>/dev/null || true)
-  if warm_uv_cache "$current_head" "$ref"; then
-    printf '%s\n' "$ref" >"$install_dir/.prewarmed"
+  if ! warm_uv_cache "$current_head" "$ref"; then
+    exit 1
   fi
+  printf '%s\n' "$ref" >"$install_dir/.prewarmed"
   release_prewarm_lock
   exit 0
 }
