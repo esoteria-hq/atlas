@@ -288,7 +288,7 @@ function SpendCapBox({
           disabled={disabled}
           placeholder="No limit"
           onChange={(event) => onChange(event.target.value)}
-          className="w-24 rounded-paper border border-hair bg-paper-2 px-2.5 py-1.5 text-meta font-medium text-ink tabular-nums outline-none placeholder:text-ink-4 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60"
+          className="w-24 rounded-paper border border-hair bg-paper-2 px-2.5 py-1.5 text-meta font-medium text-ink tabular-nums outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60"
         />
       </label>
     </div>
