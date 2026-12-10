@@ -101,7 +101,7 @@ export function TrailPage() {
   const regionLabel = `Activity: ${TRAIL_TABS.find((t) => t.key === tab)?.label ?? "All"}`;
 
   return (
-    <Page title="Activity" measure="read" className="@container">
+    <Page title="Activity" measure="wide" className="@container">
       <div className="-mt-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 max-[760px]:-mt-4">
         {!(trail.isError && !trail.data) && (
           <p className="m-0 max-w-[540px] text-lead text-ink-3">{said.line}</p>

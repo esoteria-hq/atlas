@@ -71,7 +71,7 @@ export function Page({
   line?: ReactNode | undefined;
   /** The page ends in a foot box pinned to the bottom of the window. */
   docked?: boolean | undefined;
-  /** `read`: one centred 760 px column. `wide`: the grid pages' frame. */
+  /** `read`: one centred 760 px reading column. `wide`: the 1024 px workspace frame. */
   measure?: "read" | "wide" | undefined;
   className?: string | undefined;
   children?: ReactNode | undefined;
@@ -90,7 +90,7 @@ export function Page({
         ? null
         : (head ?? (
             <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
-              <div className="flex min-w-0 flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1 self-start">
                 <h1
                   tabIndex={-1}
                   className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
