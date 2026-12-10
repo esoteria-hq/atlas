@@ -1,6 +1,6 @@
 # atlas-helper contract
 
-One small native binary per OS — `mac/` (Swift) and `windows/` (C#) — implementing the
+One small native binary per OS — `mac/` (Swift), `windows/` (C#) and `linux/` (C++17) — implementing the
 same commands. The Electron main process (`src/main/helper/`) spawns it and talks
 line-delimited JSON over stdin/stdout, in UTF-8 both ways: one request object per line in, one reply object
 per line out, in order. Closing stdin ends the helper.
@@ -15,7 +15,7 @@ inside one.
 
 | `cmd`           | Mac      | Windows  | Request                                                                                                                                                     | Reply (`ok: true`)                                                                                                                 | Errors                                                                                                                                      |
 | --------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ping`          | **done** | **done** | —                                                                                                                                                           | `platform`: `"macos"` \| `"windows"`                                                                                               | —                                                                                                                                           |
+| `ping`          | **done** | **done** | —                                                                                                                                                           | `platform`: `"macos"` \| `"windows"` \| `"linux"`                                                                                  | —                                                                                                                                           |
 | `audio-inputs`  | **done** | **done** | —                                                                                                                                                           | `devices`: input id, name, isDefault                                                                                               | `audio_devices_unavailable`                                                                                                                 |
 | `keys-suspend`  | **done** | **done** | `on`: boolean                                                                                                                                               | —                                                                                                                                  | `bad_request`                                                                                                                               |
 | `keys`          | **done** | **done** | `compose`?: the Compose chord; `dictate`?: the Dictate key (below)                                                                                          | — (then key events stream)                                                                                                         | `bad_request`, `accessibility_denied`, `input_monitoring_denied`, `tap_refused`                                                             |
@@ -201,6 +201,38 @@ There `insert-text` and `paste` also refuse with
 `elevated_window` when the front window runs as administrator, which drops whatever Atlas sends
 (old Atlas ADR-1419): the text then stays on the clipboard. Windows reports `click` points and
 `capture`'s `bounds` in physical pixels; main turns them into Electron's points.
+
+On Linux (how it does each: "How Linux does it", below):
+
+- Implements `ping` (`platform: "linux"`), `permissions`, `frontmost`, `clock`, and all `app-*`
+  commands (`app-list`, `app-resolve`, `app-state`, `app-screenshot`, `app-click`, `app-drag`,
+  `app-move`, `app-scroll`, `app-key`, `app-type`, `app-set-value`, `app-action`, `app-wait`).
+  Voice/capture/focus commands (`keys`, `insert-text`, `paste`, `capture`, `window-text`,
+  `watch-focus`, `audio-inputs`, `secure-input`, `announce`, `activate`, `contacts-*`) answer
+  `unknown_command`.
+- Points, frames and `window`'s `x`, `y`, `width`, `height` are X11 screen pixels (top-left
+  origin); `scale` is canvas pixels per X11 pixel. A window `id` is its X11 Window XID.
+- `bundle_id` is the app's FreeDesktop `.desktop` entry ID (without `.desktop`) when matched via
+  `StartupWMClass`, `WM_CLASS`, or executable basename, else its `WM_CLASS` class/instance name or
+  executable basename. App objects set `checks_bundle_id: true`; any PID command carrying
+  `expected_bundle_id` verifies the running app's identity and answers `app_changed` on mismatch.
+- `app-state` walks the app's AT-SPI2 accessibility tree over D-Bus (bounded at 400 elements, 3,000
+  visited, depth 40, 2 s walk cap, 200-character values, layout groups omitted, password fields
+  with role `password text` / `subrole: "password"` never read and refused with `secure_field`).
+  When the AT-SPI2 bus is reachable and a specific X11 app exposes no AT-SPI2 tree, `app-state`
+  falls back gracefully to a single root `Window` element and pointer/key/screenshot commands use
+  X11 directly.
+- Linux refusal codes:
+  - `display_unavailable`: `DISPLAY` is absent (with no `WAYLAND_DISPLAY`) or `XOpenDisplay` fails.
+    `ping` still answers `ok: true` and `permissions` reports all booleans `false`.
+  - `wayland_unsupported`: `WAYLAND_DISPLAY` is set while `DISPLAY` is absent (pure Wayland session
+    without X11/XWayland).
+  - `atspi_unavailable`: X11 is reachable, so `permissions` reports `accessibility: false` and
+    `screen_recording: true`, and AT-SPI2-dependent commands (`app-state`, `app-type`,
+    `app-set-value`, `app-action`) return `atspi_unavailable` until the AT-SPI2 bus is enabled.
+- Every PID command runs on a per-`(pid, start_time)` worker thread with a 3 s internal budget and
+  0.25 s grace before answering `automation_failed`, refusing follow-up requests to the same stuck
+  process immediately with `app_not_responding` while other processes continue answering.
 
 ### `keys`: the Compose chord
 
@@ -638,6 +670,33 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   its app announced once the frame holds it), and `EVENT_OBJECT_NAMECHANGE` on the foreground window itself for
   `focus.title`, hooked only in the process that owns that window and moved with it.
 
+## How Linux does it
+
+- Built as a self-contained C++17 binary (`desktop/native/linux/`) that links only against glibc /
+  libstdc++ and resolves `libX11.so.6`, `libXcomposite.so.1`, `libXtst.so.6`, and `libdbus-1.so.3`
+  via `dlopen()` at runtime, using an embedded baseline JPEG encoder so it compiles and runs across
+  Linux x64 and arm64 distributions with no `-dev` headers or GTK ABI coupling.
+- Window discovery (`app-list`, `app-resolve`, `frontmost`): queries EWMH root properties
+  (`_NET_CLIENT_LIST`, `_NET_ACTIVE_WINDOW`, `_NET_WM_PID`, `_NET_WM_NAME`, `WM_CLASS`,
+  `_NET_WM_STATE`, `_NET_WM_WINDOW_TYPE`, `_NET_WM_DESKTOP`), with `XQueryTree` / `XGetInputFocus`
+  fallback when no EWMH window manager runs (such as bare Xvfb). `app-resolve` with `launch: true`
+  resolves `.desktop` entries under `$HOME/.local/share/applications` and
+  `$XDG_DATA_DIRS/applications`, launches detached, and waits up to 10 s for the app's window.
+- Accessibility (`app-state`, `app-click`, `app-type`, `app-set-value`, `app-action`,
+  `app-scroll`): discovers the AT-SPI2 bus via `AT_SPI_BUS_ADDRESS`, X11 root `AT_SPI_BUS`, or
+  `org.a11y.Bus.GetAddress` on the session bus; opens a private D-Bus connection per worker so a
+  hung app never blocks another PID; maps AT-SPI2 apps by `GetConnectionUnixProcessID`; uses
+  `Action.DoAction`, `EditableText.InsertText` / `SetTextContents` (with readback confirmation),
+  and `Value.CurrentValue` without activating the target window.
+- Off-screen window capture (`app-screenshot`): redirects the window with
+  `XCompositeRedirectWindow` + `XCompositeNameWindowPixmap` + `XGetImage` (falling back to
+  `XGetImage` on the window), scales onto a 1280×800 RGB canvas at top-left with black letterbox
+  padding, and encodes baseline JFIF JPEG.
+- Background input synthesis (`app-key`, `app-move`, `app-drag`, fallback `app-click` /
+  `app-scroll`): posts `XSendEvent` (`KeyPress`/`KeyRelease`, `ButtonPress`/`ButtonRelease`,
+  `MotionNotify`) directly to the target window (or deepest child at the point), keeping focus on
+  the foreground app.
+
 ## Error codes (all commands)
 
 | Code              | Meaning                                                                            |
@@ -647,9 +706,13 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
 
 ## Conformance
 
-`conformance/run.py <path-to-binary>` runs the same checks against either binary, picking the
-cases for the platform `ping` names. CI runs it on a macOS runner and a Windows runner
-(`.github/workflows/helpers.yml`). A command is **done** only when it is in the conformance
+`conformance/run.py <path-to-binary>` runs the same checks against each binary, picking the
+cases for the platform `ping` names. CI runs it on macOS, Windows, and Linux (`linux-x64`,
+`linux-arm64`) runners (`.github/workflows/helpers.yml`). On Linux, `conformance/linux_app_driving.py`
+compiles `conformance/linux-app-fixture.cpp` (a self-contained X11 + AT-SPI2 fixture with a
+foreground anchor window and a stallable secondary window) and checks `display_unavailable`,
+`wayland_unsupported`, `atspi_unavailable`, all `app-*` commands, password refusal, background
+focus preservation, X11-only fallback, `.desktop` launch, and the 3 s stuck-app timeout lifecycle. A command is **done** only when it is in the conformance
 suite. `insert-text` with real text and `paste` run only in CI, because both type into whatever
 is in front: on Windows `insert-text` types a long line of mixed scripts into a Notepad and a
 fixture's slow rich edit and numbers-only box that it brings to the front, and reads each back,
