@@ -18,7 +18,7 @@ from tests.api.message_uploads import upload
 from tests.api.rpc import Rpc
 from tests.api.test_ws_message_files import first_user_content, send
 from tests.fakes.fake_openai import FakeOpenAI, Hold, Reasoning, ToolCall, Usage, prompt_sent
-from tests.fakes.side_calls import is_title_call
+from tests.fakes.side_calls import is_status_line_call, is_title_call, status_line_reply
 from tests.test_pictures import saved
 
 ASKED = (
@@ -302,6 +302,7 @@ def test_each_calls_usage_is_recorded_on_the_traced_call_that_made_it(
 ) -> None:
     remember = {"action": "write", "section": "Notes", "fact": "Covers the Nordics."}
     fake_openai.reply('{"title": "Nordics"}', when=is_title_call)
+    fake_openai.reply(status_line_reply("is saving your Nordics note"), when=is_status_line_call)
     fake_openai.reply(ToolCall("UpdateMemory", remember, call_id="call-1"))
     fake_openai.reply("Saved.", usage=Usage(input_tokens=2_000, output_tokens=10))
     session_id = rpc.call("session.create")["session_id"]
@@ -315,7 +316,7 @@ def test_each_calls_usage_is_recorded_on_the_traced_call_that_made_it(
             "SELECT call_id, task, message_id, cost_usd FROM usage WHERE session_id = ?",
             (session_id,),
         ).fetchall()
-    assert sorted(task for _, task, _, _ in recorded) == ["run", "run", "title"]
+    assert sorted(task for _, task, _, _ in recorded) == ["run", "run", "status_line", "title"]
     for call_id, task, message_id, cost in recorded:
         call = calls[call_id]
         assert (call.kind, call.message_id, call.status) == (task, message_id, "answered")
@@ -326,6 +327,7 @@ def test_each_calls_usage_is_recorded_on_the_traced_call_that_made_it(
 def test_every_call_a_chat_makes_carries_its_run(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
     remember = {"action": "write", "section": "Notes", "fact": "Covers the Nordics."}
     fake_openai.reply('{"title": "Nordics"}', when=is_title_call)
+    fake_openai.reply(status_line_reply("is saving your Nordics note"), when=is_status_line_call)
     fake_openai.reply(ToolCall("UpdateMemory", remember, call_id="call-1"))
     fake_openai.reply("Saved.")
     session_id = rpc.call("session.create")["session_id"]
@@ -340,4 +342,4 @@ def test_every_call_a_chat_makes_carries_its_run(fake_openai: FakeOpenAI, rpc: R
         tools = traces.tool_calls(database, run.id)
         calls = traces.calls(database, run.id)
     assert loose == (0,)
-    assert len(calls) == 3 and [tool.call_id for tool in tools] == ["call-1"]
+    assert len(calls) == 4 and [tool.call_id for tool in tools] == ["call-1"]

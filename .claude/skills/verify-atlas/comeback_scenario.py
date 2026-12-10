@@ -42,7 +42,12 @@ from atlas.store.sessions import REPS_CHAT
 from tests.api.open_item_writes import file_call
 from tests.api.tool_runs import in_computer_use
 from tests.fakes.fake_openai import FakeOpenAI, Hold, Part, ToolCall, conversation
-from tests.fakes.side_calls import is_side_call, is_status_line_call, status_line_reply, is_title_call
+from tests.fakes.side_calls import (
+    is_side_call,
+    is_status_line_call,
+    is_title_call,
+    status_line_reply,
+)
 
 type Json = dict[str, Any]
 type Clock = Callable[[], datetime]

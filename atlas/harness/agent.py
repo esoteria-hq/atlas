@@ -473,9 +473,11 @@ class Agent:
         )
         offered = capability_names(tools, catalog)
         speaks = SEND_TO_USER in offered
+        quiet = speaks or trigger == "compose"
+        track = quiet or task.parent_id is not None
         visible = self._task_events(
             task,
-            reviewed,
+            self.status_lines.observe_stream(task, reviewed) if track else reviewed,
             control,
             model,
             names_files=self._tool_answers is None
@@ -484,9 +486,8 @@ class Agent:
             and "PublishFile" in offered,
         )
         browsing = tasks.browser_owner(self._connection, task).session_id
-        quiet = speaks or trigger == "compose"
-        tracked = self.status_lines.track(task, visible)
-        return Run(message_id, self._then_after_run(task, browsing, tracked), control, quiet)
+        stream = self.status_lines.settle_stream(task, visible) if track else visible
+        return Run(message_id, self._then_after_run(task, browsing, stream), control, quiet)
 
     def _turns(
         self,

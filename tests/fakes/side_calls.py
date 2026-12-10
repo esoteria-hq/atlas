@@ -227,9 +227,9 @@ def is_auto_review_call(body: dict[str, Any]) -> bool:
 
 
 def matches_ambient_decision(when: Callable[[dict[str, Any]], bool], body: dict[str, Any]) -> bool:
-    """Whether `when` explicitly targets an ambient-decision side call rather than blindly matching
-    the embedded event text in `input`."""
-    if not is_ambient_decision_call(body):
+    """Whether `when` explicitly targets an ambient-decision or status-line side call rather than
+    blindly matching the embedded prompt or event text in `input`."""
+    if not (is_ambient_decision_call(body) or is_status_line_call(body)):
         return True
     try:
         return not when({**body, "instructions": ""})

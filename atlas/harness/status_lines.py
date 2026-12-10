@@ -51,9 +51,10 @@ from atlas.harness.status_line_text import (
 from atlas.harness.status_line_text import (
     synthesize_children_fallback as synthesize_children_fallback,
 )
+from atlas.model_providers import provider
 from atlas.model_settings import Effort
 from atlas.one_off_tasks import OneOffTasks
-from atlas.store import tasks, waits
+from atlas.store import model_keys, tasks, waits
 from atlas.store.lifecycles import TASKS
 from atlas.store.tasks import Task
 from atlas.store.usage import record_usage
@@ -210,9 +211,22 @@ class StatusLineDirector:
     def _now(self) -> float:
         return self._clock().timestamp()
 
-    async def track(self, task: Task, events: AsyncIterator[RunEvent]) -> AsyncIterator[RunEvent]:
-        """Observe one task's event stream from start through MessageComplete or abort."""
+    async def observe_stream(
+        self, task: Task, events: AsyncIterator[RunEvent]
+    ) -> AsyncIterator[RunEvent]:
+        """Run inside `_task_events` so `runs.current` and `execution_allowance` bind to side
+        calls; starts the session state and observes each non-terminal event after yielding it."""
         self.start(task)
+        async for event in events:
+            yield event
+            if not isinstance(event, MessageComplete):
+                self.observe(task, event)
+
+    async def settle_stream(
+        self, task: Task, events: AsyncIterator[RunEvent]
+    ) -> AsyncIterator[RunEvent]:
+        """Run outside `_task_events` so `task_endings.finished` has updated SQLite before
+        `finish()` inspects `waiting/children`, clearing strictly before `MessageComplete`."""
         finished = False
         try:
             async for event in events:
@@ -222,12 +236,14 @@ class StatusLineDirector:
                         self.abort(task)
                     else:
                         self.finish(task, yielded=(event.status == "yielded"))
-                else:
-                    self.observe(task, event)
                 yield event
         finally:
             if not finished:
                 self.abort(task)
+
+    def track(self, task: Task, events: AsyncIterator[RunEvent]) -> AsyncIterator[RunEvent]:
+        """Observe one task's event stream from start through MessageComplete or abort."""
+        return self.settle_stream(task, self.observe_stream(task, events))
 
     def start(self, task: Task) -> None:
         """Called by `track` when a run begins."""
@@ -395,7 +411,7 @@ class StatusLineDirector:
             )
 
     def _on_parent_tool_start(self, state: _SessionState, kind: StatusKind) -> None:
-        if pace_of(kind) == "immediate":
+        if state.mode == "compose" or pace_of(kind) == "immediate":
             if state.published_origin != "authored":
                 self._cancel_quiet_timer(state)
                 if kind != state.fallback_kind or state.published.text is None:
@@ -629,7 +645,11 @@ class StatusLineDirector:
             state.quiet_timer = self._schedule(remaining, _fire)
 
     def _request_side_call(self, state: _SessionState, *, urgent: bool = False) -> None:
-        if state.mode != "chat" or state.side_calls_this_turn >= MAX_SIDE_CALLS_PER_TURN:
+        if (
+            state.mode != "chat"
+            or state.side_calls_this_turn >= MAX_SIDE_CALLS_PER_TURN
+            or _skips_side_calls(self._connection, self._transport)
+        ):
             return
         if state.inflight_call is not None and not state.inflight_call.done():
             state.dirty = True
@@ -725,6 +745,17 @@ class StatusLineDirector:
     def _cancel_timers_and_call(self, state: _SessionState) -> None:
         self._cancel_quiet_timer(state)
         self._cancel_throttle_and_call(state)
+
+
+def _skips_side_calls(database: sqlite3.Connection, transport: _ReplyTransport) -> bool:
+    """Skip status-line side calls on a user's own key whose provider enforces tight busy/daily
+    request limits (such as Google's free Gemini tier)."""
+    atlas_key = getattr(transport, "atlas_key", True)
+    own, plan = model_keys.saved(database), model_keys.plan(database)
+    if model_keys.use(plan, own, atlas_key=atlas_key) != "own-key" or own is None:
+        return False
+    chosen = provider(own.provider)
+    return chosen is not None and chosen.busy_tries is not None
 
 
 def _cloud_kind() -> StatusKind:
