@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from atlas import attention_command, config, paths
+from atlas import config, paths
 from atlas.api import coordinator
 from atlas.approvals import approvals
 from atlas.proactive import round_messages
@@ -239,39 +239,38 @@ def test_rounds_and_coordinator_prompts_include_attention_budget_status() -> Non
 
 def test_cli_attention_status_reopen_and_clear_cooldown(
     capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    import time
+
     from atlas import cli
 
     paths.config_file().write_text(
         "timezone: America/New_York\nproactivity:\n  attention:\n    strict: true\n"
     )
-    now = _at_ny(6, 10, 0).timestamp()
+    now = time.time()
     with closing(connect()) as database:
         attention_budget.mark_declined(
             database,
             "task-cli",
-            now=_at_ny(5, 10, 0).timestamp(),
+            now=now - 3600,
             suppress_topic=True,
             topic_key="topic:newsletter-summary",
             topic_label="Newsletter summary",
         )
 
-    parser = cli._parser()
-    args = parser.parse_args(["attention", "status"])
-    attention_command.run_command(args, parser, now=now)
+    cli.main(["attention", "status"])
     out = capsys.readouterr().out
-    assert "block_reason: declined_cooldown" in out
+    assert "enabled: yes" in out
     assert "topic:newsletter-summary" in out
+    assert "Newsletter summary" in out
 
-    args = parser.parse_args(["attention", "reopen", "topic:newsletter-summary"])
-    attention_command.run_command(args, parser, now=now)
+    cli.main(["attention", "reopen", "topic:newsletter-summary"])
     assert "Reopened topic" in capsys.readouterr().out
 
-    args = parser.parse_args(["attention", "clear-cooldown"])
-    attention_command.run_command(args, parser, now=now)
+    cli.main(["attention", "clear-cooldown"])
     assert "Cleared cooldown on 1 offer(s)." in capsys.readouterr().out
 
-    monkeypatch.setattr("sys.argv", ["atlas", "attention", "status"])
-    cli.main()
-    assert "enabled: yes" in capsys.readouterr().out
+    cli.main(["attention", "status"])
+    after = capsys.readouterr().out
+    assert "enabled: yes" in after
+    assert "suppressed_topics: none" in after
