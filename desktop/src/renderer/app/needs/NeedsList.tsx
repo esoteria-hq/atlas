@@ -504,6 +504,8 @@ const PINNED_HEAD = "sticky top-0 z-[2] -my-2 bg-paper-2 py-2";
 
 function GroupHead({ when, count: all, taste }: { when: NeedWhen; count: number; taste: Variant }) {
   const words = WHEN_WORDS[when];
+  if (when === "now" && all === 0)
+    return <SectionLabel className={PINNED_HEAD}>{words.label}</SectionLabel>;
   const count = all || undefined;
   if (taste === "c")
     return (

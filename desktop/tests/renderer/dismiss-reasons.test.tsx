@@ -177,6 +177,30 @@ it("while a draft's reasons show on Needs you, its group heading neither counts 
   expect(headingCounts(screen.getByRole("region", { name: "Today" }))).toEqual([]);
 });
 
+it("keeps optional feedback without a stopped heading after the last blocker is discarded", async () => {
+  const engine = new FakeEngine();
+  const draft = { ...PRICING_DRAFT, execution_id: "pricing", own_work: true };
+  engine.waiting(draft);
+  atlasWork(
+    engine,
+    "pricing",
+    { title: "Pricing follow-up", reviews: [draft], own_work: true },
+    { status: "waiting", wait_reason: "approval" },
+  );
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+  const now = within(screen.getByRole("region", { name: "Now" }));
+  expect(now.getByRole("heading", { level: 2 })).toHaveAccessibleName(
+    /^Now\s*Atlas is stopped\s*1$/,
+  );
+  const card = within(await openCard(user, draft.summary));
+
+  await user.click(card.getByRole("button", { name: "Discard" }));
+
+  expect(await now.findByRole("group", { name: /^Why did you dismiss/ })).toBeVisible();
+  expect(now.getByRole("heading", { level: 2 })).toHaveAccessibleName("Now");
+});
+
 function ownDrafts(engine: FakeEngine, work: string, cards: ApprovalCard[]): ApprovalCard[] {
   const own = cards.map((card) => ({
     ...structuredClone(card),
