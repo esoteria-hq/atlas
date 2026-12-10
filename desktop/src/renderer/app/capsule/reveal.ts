@@ -7,9 +7,11 @@ import { every } from "../../lib/timers";
 const IS_WORD = /[\p{L}\p{N}]/u;
 
 export function revealedAt(text: string, elapsedMs: number): string {
+  const totalMs = revealMs(text);
+  if (elapsedMs >= totalMs) return text;
   const tokens = text.trim().match(/\S+\s*/g) ?? [];
   const total = answerWords(text);
-  const perWordMs = total > 0 ? Math.min(ANSWER_WORD_MS, revealMs(text) / total) : ANSWER_WORD_MS;
+  const perWordMs = total > 0 ? Math.min(ANSWER_WORD_MS, totalMs / total) : ANSWER_WORD_MS;
   let words = Math.floor(Math.max(0, elapsedMs) / perWordMs) + 1;
   let end = tokens.length;
   for (let i = 0; i < tokens.length; i++) {
@@ -29,7 +31,7 @@ export function useReveal(text: string): string {
   const whole = useReducedMotion();
   const total = revealMs(text);
   useEffect(() => {
-    if (whole) return;
+    if (whole || total <= 0) return;
     const start = Date.now();
     const stop = every(ANSWER_WORD_MS, () => {
       const now = Date.now() - start;
@@ -38,5 +40,5 @@ export function useReveal(text: string): string {
     });
     return stop;
   }, [whole, total]);
-  return whole ? text : revealedAt(text, elapsed);
+  return whole || elapsed >= total ? text : revealedAt(text, elapsed);
 }

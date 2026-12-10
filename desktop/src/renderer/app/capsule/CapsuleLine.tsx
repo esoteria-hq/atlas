@@ -6,8 +6,6 @@ import { useMeasuredWidth } from "./sheet-width";
 export const LINE_WIDEST_PX = 288;
 export const ESC_CAP_MS = 2_000;
 
-const fitLine = (natural: number): number => Math.min(LINE_WIDEST_PX, Math.ceil(natural) + 1);
-
 /** One row of words in the bar, its width measured so a new line eases in. Key it by `going`. */
 export function CapsuleLine({
   words,
@@ -19,7 +17,7 @@ export function CapsuleLine({
   escNow?: boolean;
 }) {
   const shown = words.replace(/…$/, "");
-  const { box, mirror } = useMeasuredWidth<HTMLSpanElement>(shown, fitLine);
+  const { box, mirror } = useMeasuredWidth<HTMLSpanElement>(shown, 0, LINE_WIDEST_PX, 1);
   const cap = useEscCap(going) || escNow;
   return (
     <>

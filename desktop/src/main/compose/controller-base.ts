@@ -153,7 +153,12 @@ export abstract class ComposeBase {
   }
 
   protected endWith(view: CapsuleView): void {
-    if (this.phase.kind === "working") clearTimeout(this.phase.timers.still);
+    if (this.phase.kind === "working") {
+      clearTimeout(this.phase.timers.still);
+      clearTimeout(this.phase.timers.heard);
+      this.phase.held.stop();
+      this.phase.stopHearing();
+    }
     this.leaveShown();
     this.reading = false;
     this.phase = { kind: "idle" };
@@ -222,13 +227,10 @@ export abstract class ComposeBase {
     if (this.phase.kind !== "answer") return;
     const phase = this.phase;
     void this.ports.clipboard.writeText(selected || plainText(phase.text)).catch(() => {
-      if (this.phase === phase)
-        this.ports.capsule.show({
-          kind: "answer",
-          text: phase.text,
-          insertable: phase.insertable,
-          line: "Couldn't copy. Your words are kept here.",
-        });
+      if (this.phase === phase) {
+        phase.line = "Couldn't copy. Your words are kept here.";
+        this.showAnswer();
+      }
     });
   }
 

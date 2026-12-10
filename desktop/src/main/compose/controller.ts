@@ -188,8 +188,9 @@ export class ComposeController extends ComposeBase {
   answered(answers: string[]): void {
     if (this.phase.kind !== "questions") return;
     const { app, context } = this.phase;
+    this.leave(this.phase);
     this.releasedAt = Date.now();
-    this.close();
+    this.ports.capsule.pressOpen?.();
     void this.run({ text: answers.join("\n"), app, context });
   }
 
@@ -322,7 +323,7 @@ export class ComposeController extends ComposeBase {
         working.line = line === null ? null : shownLine(line);
         const wait = working.heard.until - Date.now();
         clearTimeout(working.timers.heard);
-        if (working.line !== null && wait > 0)
+        if (working.line !== null && working.heard.text && wait > 0)
           working.timers.heard = setTimeout(() => {
             if (this.phase === working) this.showWorking(working);
           }, wait);
@@ -362,6 +363,7 @@ export class ComposeController extends ComposeBase {
     context?: Promise<Capture>;
     follow?: boolean;
   }): Promise<PressOutcome> {
+    this.reading = false;
     if (!inAtlas && asksWhatNeedsMe(text)) return this.whatNeedsMe(app);
     const working = this.working({ app, context, heard: text });
     working.follow = follow;
@@ -542,6 +544,8 @@ export class ComposeController extends ComposeBase {
   }
 
   private finish(working: Working, done: MessageCompletePayload): void {
+    clearTimeout(working.timers.still);
+    clearTimeout(working.timers.heard);
     this.ports.beat(
       "compose.answered",
       working.sessionId,
@@ -692,7 +696,12 @@ export class ComposeController extends ComposeBase {
   private lost(working: Working): void {
     if (this.phase !== working) return;
     if (working.sessionId !== null) {
-      this.ports.capsule.show({ kind: "working", going: working.going, line: RECONNECTING });
+      working.held.stop();
+      clearTimeout(working.timers.heard);
+      clearTimeout(working.timers.still);
+      delete working.timers.still;
+      working.line = RECONNECTING;
+      this.showWorking(working);
       return;
     }
     working.stopHearing();
@@ -701,12 +710,12 @@ export class ComposeController extends ComposeBase {
 
   private stop(working: Working): void {
     if (working.dropWords) working.dropWords();
-    else if (working.sessionId === null) {
+    else {
       working.stopRequested = true;
-      working.stopHearing();
+      if (working.sessionId !== null) this.ports.engine.interrupt(working.sessionId);
       this.ports.capsule.cue("cancel");
       this.close();
-    } else this.ports.engine.interrupt(working.sessionId);
+    }
   }
 
   /** Clicked Insert on an insertable answer: same delivery as Tab. */

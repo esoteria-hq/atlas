@@ -41,7 +41,7 @@ export function Sheet({ view }: { view: Shown }) {
     case "meeting-offer":
       return <MeetingOffer view={view} />;
     case "answer":
-      return <AnswerView key={view.text} {...view} />;
+      return <AnswerView key={`${view.text}\0${view.card?.id ?? ""}`} {...view} />;
     case "questions":
       return <QuestionsView key={JSON.stringify(view.questions)} {...view} />;
     case "listening":
@@ -55,25 +55,40 @@ export function Sheet({ view }: { view: Shown }) {
 }
 
 function useReading() {
-  const pointerIn = useRef(false);
-  const held = useRef(false);
-  const tell = (now: boolean) => {
-    if (held.current === now) return;
-    held.current = now;
-    window.atlas.capsule.act({ kind: "reading", held: now });
-  };
-  const selected = () => Boolean(window.getSelection()?.toString().trim());
-  return {
-    onPointerEnter: () => {
-      pointerIn.current = true;
-      tell(true);
+  const [handlers] = useState(() => {
+    let pointerIn = false;
+    let held = false;
+    const tell = (now: boolean) => {
+      if (held === now) return;
+      held = now;
+      window.atlas.capsule.act({ kind: "reading", held: now });
+    };
+    const selected = () => Boolean(window.getSelection()?.toString().trim());
+    return {
+      onPointerEnter: () => {
+        pointerIn = true;
+        tell(true);
+      },
+      onPointerLeave: () => {
+        pointerIn = false;
+        tell(selected());
+      },
+      onMouseUp: () => tell(pointerIn || selected()),
+      reset: () => {
+        pointerIn = false;
+        tell(false);
+      },
+    };
+  });
+  const [bind] = useState(() => () => handlers.reset);
+  return [
+    bind,
+    {
+      onPointerEnter: handlers.onPointerEnter,
+      onPointerLeave: handlers.onPointerLeave,
+      onMouseUp: handlers.onMouseUp,
     },
-    onPointerLeave: () => {
-      pointerIn.current = false;
-      tell(selected());
-    },
-    onMouseUp: () => tell(pointerIn.current || selected()),
-  };
+  ] as const;
 }
 
 function SheetFrame({
@@ -99,9 +114,9 @@ function SheetFrame({
   mirror?: RefObject<HTMLSpanElement | null> | undefined;
   writing?: boolean | undefined;
 }) {
-  const reading = useReading();
+  const [bindReading, readingHandlers] = useReading();
   return (
-    <div className="sheet-wrap" data-lit={lit}>
+    <div className="sheet-wrap" data-lit={lit} ref={bindReading}>
       <div
         className="sheet"
         data-kind={kind}
@@ -113,7 +128,7 @@ function SheetFrame({
           ...(widest && { maxWidth: `${widest}px` }),
           ...(tallest && { maxHeight: `${tallest}px` }),
         }}
-        {...reading}
+        {...readingHandlers}
       >
         {mirror && (
           <span className="sheet-mirror" data-line={measured} ref={mirror} aria-hidden="true" />

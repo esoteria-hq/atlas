@@ -24,7 +24,6 @@ const BAR_INDICES: readonly number[] = Array.from({ length: BAR_COUNT }, (_, i) 
 
 /** `#root`'s padding in capsule.css: room for the light over the stack and the shadow under it. */
 export const ROOM_PX = 40 + 38;
-const FOOT_ROOM_PX = 38;
 
 export function orbStateFor(view: Shown): CapsuleOrbState {
   switch (view.kind) {
@@ -293,7 +292,7 @@ function useReportedHeight(stage: Stage): RefObject<HTMLDivElement | null> {
         if (Number.isFinite(cap)) yet += Math.max(0, cap - sheet.offsetHeight);
       }
       const height = tall + yet + ROOM_PX;
-      const held = tall + FOOT_ROOM_PX <= window.innerHeight;
+      const held = tall + ROOM_PX <= window.innerHeight;
       for (const sheet of element.querySelectorAll<HTMLElement>(".sheet")) {
         if (drawn.has(sheet)) continue;
         if (held) drawn.add(sheet);
