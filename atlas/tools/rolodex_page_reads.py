@@ -13,6 +13,7 @@ from atlas.store.rolodex_people import in_touch
 from atlas.store.rolodex_top_block import Kind, is_handle, is_page_path
 from atlas.tools import step_words
 from atlas.tools.arguments import count, text
+from atlas.tools.hybrid_search import hybrid_search_rolodex
 from atlas.tools.registry import JsonObject, Step, ToolContext, register, tool_error
 from atlas.tools.rolodex_deletes import page_path
 from atlas.tools.rolodex_routes import MOST_ROUTES, MOST_STEPS, as_steps, routes
@@ -53,11 +54,11 @@ def read_index(args: JsonObject, context: ToolContext) -> str:
     return answer(text=shown.text, version=page.version, **shown.saved, message=message)
 
 
-def search(args: JsonObject, context: ToolContext) -> str:
+async def search(args: JsonObject, context: ToolContext) -> str:
     words = text(args, "words")
     if words is None:
         return tool_error("words is required: a name, an email address, a company or words.")
-    found = _found(words, count(args, "max_results", 20, at_most=_MOST_FOUND))
+    found = await _found(context, words, count(args, "max_results", 20, at_most=_MOST_FOUND))
     if found.hits and found.every_word:
         message = f"Found {counted(len(found.hits), 'page')} for {words!r}."
     elif found.hits:
@@ -158,14 +159,13 @@ def list_history(args: JsonObject, context: ToolContext) -> str:
     return answer(changes=changes, message=f"{counted(len(changes), 'change')}, newest first.")
 
 
-def _found(words: str, limit: int) -> Found:
+async def _found(context: ToolContext, words: str, limit: int) -> Found:
     if "@" in words or is_handle(words):
         holder = pages.page_for_handle(words) or next(iter(worth.people_reached([words])), None)
         if holder is not None:
             page = pages.indexed(holder)
             return Found([Hit(page, "")] if page else [], every_word=True)
-    found = pages.search(words, limit)
-    return Found([], every_word=True) if is_handle(words) and not found.every_word else found
+    return await hybrid_search_rolodex(context.database, words, limit=limit)
 
 
 def _entry(hit: Hit) -> JsonObject:
