@@ -40,7 +40,7 @@ def _session_with_unvalidated_targets() -> ReadySession:
     )
     session.agent_focus_target_id = "main-page-target"
     session.session_manager = cast(Any, _NeverValidatingSessionManager())
-    session._cdp_client_root = cast(Any, _FakeRootClient())  # pyright: ignore[reportPrivateUsage]
+    session._cdp_client_root = cast(Any, _FakeRootClient())  # pyright: ignore[reportPrivateUsage] - test injects a stand-in CDP client without starting Chrome
     return session
 
 
@@ -90,14 +90,14 @@ def test_refuse_filled_credentials_bounds_check_to_outer_deadline() -> None:
 
     async def exercise_direct_deadline() -> float:
         loop = asyncio.get_running_loop()
-        token = credentials._DEADLINE.set(loop.time() + 0.2)  # pyright: ignore[reportPrivateUsage]
+        token = credentials._DEADLINE.set(loop.time() + 0.2)  # pyright: ignore[reportPrivateUsage] - test sets the action deadline ContextVar directly
         started = time.monotonic()
         try:
             async with asyncio.timeout(1.0):
                 with pytest.raises(RepTookOver, match="did not finish in time"):
                     await credentials.refuse_filled_credentials(page, give_up_after=25.0)
         finally:
-            credentials._DEADLINE.reset(token)  # pyright: ignore[reportPrivateUsage]
+            credentials._DEADLINE.reset(token)  # pyright: ignore[reportPrivateUsage] - test resets the action deadline ContextVar it set
         return time.monotonic() - started
 
     elapsed = asyncio.run(exercise_direct_deadline())
