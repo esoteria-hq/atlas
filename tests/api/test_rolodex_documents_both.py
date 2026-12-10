@@ -271,19 +271,23 @@ def test_beside_a_mac_a_document_changed_on_the_computer_not_used_last_is_read_a
             client, "mac_files", device_id=ENGINE_DEVICE_ID, name="framework", platform="linux"
         ) as engine,
         mac_on_the_line(client, "mac_files") as mac,
-        engine.serving(on_this_computer),
-        mac.serving(on_the_mac),
     ):
+        mac.active()
+        clock.now = datetime(2026, 10, 9, 4, 0, tzinfo=UTC)
         connect_crm("dana@example.com")
         wait_until(lambda: ended("first_fill") == ["completed"])
-        clock.now = datetime(2026, 10, 9, 4, 0, tzinfo=UTC)
-        quiet()
+        for device, folders in ((mac, on_the_mac), (engine, on_this_computer)):
+            ask = device.next_ask()
+            assert ask["method"] == "files.changed"
+            result = folders.answer(ask)["result"]
+            assert result["files"] == []
+            device.answer(ask, result)
 
+        fake_openai.reply("Read the edited call notes.")
         edited = datetime(2026, 10, 9, 4, 20, tzinfo=UTC).timestamp()
         on_this_computer.change("~/Documents/Call notes.txt", b"$92,000", changed=edited)
-        mac.active()
-        fake_openai.reply("Read the edited call notes.")
-        clock.now = datetime(2026, 10, 9, 5, 0, tzinfo=UTC)
-        wait_until(lambda: ended("documents") == ["completed"])
+        with engine.serving(on_this_computer), mac.serving(on_the_mac):
+            clock.now = datetime(2026, 10, 9, 5, 0, tzinfo=UTC)
+            wait_until(lambda: ended("documents") == ["completed"])
 
     assert "a document on one of the user's computers changed" in readings(fake_openai)[-1]
