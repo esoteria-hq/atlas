@@ -9,9 +9,8 @@ from typing import TYPE_CHECKING
 
 from atlas import work_area_pins
 from atlas.api.contracts.can import CanListParams, CanListResult, CanPinParams, CanStart
-from atlas.api.contracts.registry_can import CAN_LIST, CAN_PIN, CAN_UNPIN
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.store import chat_areas
 from atlas.work_areas import STARTERS, Starter, WorkArea
@@ -72,7 +71,23 @@ def _starts(connection: RpcConnection, area: WorkArea) -> CanListResult:
 
 
 CAN_ANSWERS = (
-    answered_by(CAN_LIST, listing),
-    answered_by(CAN_PIN, pin),
-    answered_by(CAN_UNPIN, unpin),
+    rpc(
+        "can.list",
+        listing,
+        (
+            "The area's starts, each with when it came to Atlas, when a chat was last started"
+            " with it and whether the user pinned it; the pinned first, in the order pinned,"
+            " then the table's order."
+        ),
+    ),
+    rpc(
+        "can.pin",
+        pin,
+        (
+            "Pin a start on its area's page; one already pinned stays where it is. A fifth pin"
+            " on an area, or a start the area doesn't offer, is refused (invalid params) and"
+            " nothing changes."
+        ),
+    ),
+    rpc("can.unpin", unpin, "Unpin a start from its area's page; one not pinned changes nothing."),
 )

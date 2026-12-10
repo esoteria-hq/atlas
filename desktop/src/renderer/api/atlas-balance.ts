@@ -3,16 +3,17 @@
 // every entry, newest first. Null where this Atlas keeps no balance.
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { AtlasBalance } from "../../contract/generated";
+import { useAccountApi } from "./engine-account";
 import { kept } from "./page-copy";
-import { type AtlasSources, useSources } from "./sources";
+import type { AccountApi } from "./settings";
 
 export type { AtlasBalance };
 
 export const ATLAS_BALANCE_KEY = ["atlas-balance"] as const;
 
 export function useAtlasBalance() {
-  return useQuery(atlasBalanceQuery(useSources()));
+  return useQuery(atlasBalanceQuery(useAccountApi()));
 }
 
-export const atlasBalanceQuery = (sources: Pick<AtlasSources, "atlasBalance">) =>
+export const atlasBalanceQuery = (sources: Pick<AccountApi, "atlasBalance">) =>
   queryOptions({ queryKey: ATLAS_BALANCE_KEY, queryFn: () => sources.atlasBalance(), ...kept });

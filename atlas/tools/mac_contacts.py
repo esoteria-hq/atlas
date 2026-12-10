@@ -4,11 +4,20 @@ asks (`contacts.find` over the device line)."""
 import json
 from typing import Any
 
+from pydantic import BaseModel, Field
+
 from atlas import phone_numbers
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.tools.arguments import count, text
 from atlas.tools.on_the_mac import ask_mac
-from atlas.tools.registry import JsonObject, OnTheMac, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    OnTheMac,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _WITHIN_S = 20
 
@@ -32,7 +41,7 @@ async def mac_contacts_find(args: JsonObject, context: ToolContext) -> str:
 async def mac_people(context: ToolContext, query: str, limit: int) -> tuple[list[JsonObject], str]:
     """The people in Contacts on the Mac that has it switched on, for `contacts_find`, and why
     there are none when it couldn't say (empty when no Mac has Contacts on)."""
-    devices = context.devices
+    devices = context.services.devices
     if devices is None or not devices.switched_on("mac_contacts"):
         return [], ""
     try:
@@ -41,7 +50,7 @@ async def mac_people(context: ToolContext, query: str, limit: int) -> tuple[list
             "contacts.find",
             {"query": query, "limit": limit},
             within_s=_WITHIN_S,
-            stopped=context.stopped,
+            stopped=context.run_state.stopped,
             changes=False,
         )
     except Refused as refused:
@@ -68,23 +77,19 @@ def listed(contact: JsonObject) -> JsonObject:
     }
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Find people in the Contacts app on the user's Mac by name, phone number or email:"
-        " their numbers (in international form where it could be made, ready for"
-        " SendIMessage), emails and company. Returns matching Mac contacts. Use FindContacts "
-        "instead to search the user's"
-        " connected accounts."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "query": {"type": "string", "description": "A name, number or email."},
-            "max_results": {"type": "integer", "description": "Default 10, at most 50."},
-        },
-        "required": ["query"],
-    },
-}
+class FindMacContactsParams(BaseModel):
+    query: str = Field(description="A name, number or email.")
+    max_results: int | None = Field(default=None, description="Default 10, at most 50.")
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Find people in the Contacts app on the user's Mac by name, phone number or email:"
+    " their numbers (in international form where it could be made, ready for"
+    " SendIMessage), emails and company. Returns matching Mac contacts. Use FindContacts "
+    "instead to search the user's"
+    " connected accounts.",
+    FindMacContactsParams,
+)
 
 register(
     "FindMacContacts",

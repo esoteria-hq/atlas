@@ -1,12 +1,15 @@
 // The user's account as the engine serves it: name, devices, balance, sign-out, export and forget.
-import { answerOf, reason } from "../../shared/engine-client";
+import { answerOf, type EngineClient, reason } from "../../shared/engine-client";
 import type { AccountView, DevicePlatform, RepDevice } from "../../contract/generated";
-import type { EngineClient } from "../../shared/engine-client";
 import { attempt } from "../lib/attempt";
 import { $notForgotten, $signingOut, forgetOnSignOut } from "../store/sign-out";
+import { defineEngineApi, useEngineApi } from "./engine-api";
 import { emptyPageCopy } from "./page-copy";
-import { type Device, ForgetNotAsked } from "./settings";
-import type { Reads } from "./source-map";
+import type { AccountApi, Device } from "./settings";
+
+/** Forget everything failed before Atlas was asked (this computer couldn't hold its Glances), so
+ * nothing was deleted. */
+export class ForgetNotAsked extends Error {}
 
 const COMPUTER_NAMES: Readonly<Record<DevicePlatform, string>> = {
   macos: "Mac",
@@ -18,7 +21,7 @@ const COMPUTER_NAMES: Readonly<Record<DevicePlatform, string>> = {
  * The user's name as the engine knows it, and renaming them: Home's greeting reads it in every
  * build.
  */
-export function engineRep(engine: EngineClient): Reads<"rep"> {
+export function engineRep(engine: EngineClient): Pick<AccountApi, "rep" | "renameRep"> {
   return {
     rep: async () => {
       const { name, addresses } = await engine.request("rep.get", {});
@@ -31,17 +34,30 @@ export function engineRep(engine: EngineClient): Reads<"rep"> {
 }
 
 /** The account group as the engine serves it; the user's name is read separately. */
-export function accountSources(engine: EngineClient): Reads<"account"> {
+export type AccountSources = Pick<
+  AccountApi,
+  | "devices"
+  | "timeZone"
+  | "atlasBalance"
+  | "atlasMailboxes"
+  | "signOut"
+  | "signOutDevice"
+  | "settings"
+  | "setMorningBrief"
+  | "setMorningTime"
+  | "configureBriefs"
+  | "exportData"
+  | "forgetEverything"
+  | "clearGlances"
+>;
+
+export function accountSources(engine: EngineClient): AccountSources {
   const read = () => engine.request("rep.get", {});
   const forget = (id: string) =>
     engine.once("rep.forget_device", { device_id: id }).then(
       () => undefined,
       () => undefined,
     );
-  const mailAccount = async () => {
-    const { mailbox } = await read();
-    return mailbox ? { provider: mailbox.provider, account: mailbox.address } : null;
-  };
   return {
     devices: async () => {
       const [{ devices }, here, account] = await Promise.all([
@@ -67,7 +83,6 @@ export function accountSources(engine: EngineClient): Reads<"account"> {
     },
     atlasBalance: () => engine.request("balance.read", {}),
     atlasMailboxes: async () => (await engine.request("atlas_mailbox.list", {})).mailboxes,
-    mailAccount,
     signOut: async () => {
       engine.endHold();
       $signingOut.set(true);
@@ -154,6 +169,15 @@ export function accountSources(engine: EngineClient): Reads<"account"> {
       }
     },
   };
+}
+
+export const accountApi = defineEngineApi<AccountApi>("account", (engine) => ({
+  ...engineRep(engine),
+  ...accountSources(engine),
+}));
+
+export function useAccountApi(): AccountApi {
+  return useEngineApi(accountApi);
 }
 
 function listed(computers: RepDevice[], here: string, account: AccountView | null): Device[] {

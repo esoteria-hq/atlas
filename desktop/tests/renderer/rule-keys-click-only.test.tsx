@@ -14,7 +14,7 @@ const COMMAND: ApprovalCard = {
   id: "card-command",
   kind: "tool.action",
   summary: "Run a command on your computer",
-  email: null,
+  body: { kind: "tool.action", tool_action: { app: "Atlas", lines: [] } },
   yes_word: "Allow once",
   no_word: "Deny",
   always_allow: true,
@@ -35,8 +35,7 @@ const REVIEWED: ApprovalCard = {
   id: "card-reviewed",
   kind: "auto_review.action",
   summary: "Change Acme pilot in HubSpot: stage to Contract sent",
-  email: null,
-  auto_review: BLOCK,
+  body: { kind: "auto_review.action", auto_review: BLOCK },
   yes_word: "Allow once",
 };
 

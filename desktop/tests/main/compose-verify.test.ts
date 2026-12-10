@@ -8,7 +8,11 @@ afterEach(() => vi.useRealTimers());
 it("captures the named front app and submits its context even when Atlas's page takes words", async () => {
   const compose = composeHarness();
   compose.atlasWindow.takes = true;
-  compose.helper.capture.bounds = { x: 10, y: 20, width: 600, height: 400 };
+  compose.helper.capture.picture = {
+    kind: "image",
+    image: { media_type: "image/jpeg", data: "/9j/picture" },
+    bounds: { x: 10, y: 20, width: 600, height: 400 },
+  };
   const outcome = await compose.controller.said("What is on this window?", "Google Chrome");
 
   expect(outcome.went).toBe("press");

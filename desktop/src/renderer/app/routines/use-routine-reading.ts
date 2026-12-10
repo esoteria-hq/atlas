@@ -1,7 +1,7 @@
 // Read each routine sentence and template against current Profile sources; late replies stay tied to their words.
 import { useEffect, useState } from "react";
+import { useRoutinesApi } from "../../api/engine-routines";
 import type { RoutineReading } from "../../api/routines";
-import { useSources } from "../../api/sources";
 import { useOutOfReach } from "../../store/reach";
 import { after } from "../../lib/timers";
 
@@ -17,7 +17,7 @@ export function useRoutineReading(
   routineId?: string,
   known?: { sentence: string; reading: RoutineReading } | null,
 ) {
-  const { readRoutine } = useSources();
+  const { readRoutine } = useRoutinesApi();
   const out = useOutOfReach();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{

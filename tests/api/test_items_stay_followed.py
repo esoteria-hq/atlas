@@ -23,7 +23,8 @@ from tests.waits import HANG_GUARD
 
 
 def tracking(rpc: Rpc, card: str) -> str | None:
-    return rpc.call("execution.get", {"task_id": card})["card"]["tracking"]
+    open_item = rpc.call("execution.get", {"task_id": card})["card"]["open_item"]
+    return open_item["tracking"] if open_item else None
 
 
 def held(rpc: Rpc, card: str, state: str) -> None:

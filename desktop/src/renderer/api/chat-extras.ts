@@ -2,8 +2,8 @@
 // it.
 import { useQuery } from "@tanstack/react-query";
 import { useOutOfDate } from "../components/out-of-date";
+import { useChatApi } from "./chat-engine";
 import { kept } from "./page-copy";
-import { useSources } from "./sources";
 
 export type ChatExtra = "messageFiles" | "marks";
 
@@ -16,33 +16,33 @@ export const NO_EXTRAS: ChatExtras = {
 };
 
 /** A session Atlas is working in, or one that waits on the user. */
-export type SessionMark = "working" | "needsYou";
+export type ChatSessionMark = "working" | "needsYou";
 
 export const EXTRAS_KEY = ["chat-extras"] as const;
 export const MARKS_KEY = ["chat-extras", "marks"] as const;
 export const MARKS_EVERY_MS = 3_000;
 
 export function useChatExtras(): ChatExtras {
-  const sources = useSources();
-  return useQuery({ queryKey: EXTRAS_KEY, queryFn: () => sources.chatExtras() }).data ?? NO_EXTRAS;
+  const api = useChatApi();
+  return useQuery({ queryKey: EXTRAS_KEY, queryFn: () => api.chatExtras() }).data ?? NO_EXTRAS;
 }
 
 /** Read again every few seconds while shown: a session's marks change on their own, as the
  * meeting page's state does. Kept in the page copy, so a new window's rail says a chat waits on
  * the user before Atlas answers. */
 export function useSessionMarks(): {
-  marks: Record<string, SessionMark> | null;
+  marks: Record<string, ChatSessionMark> | null;
   /** True until chatExtras has answered whether the engine serves session.marks. */
   pending: boolean;
   /** The marks' reads have kept failing, so they may be out of date. */
   outOfDate: boolean;
 } {
-  const sources = useSources();
-  const extras = useQuery({ queryKey: EXTRAS_KEY, queryFn: () => sources.chatExtras() });
+  const api = useChatApi();
+  const extras = useQuery({ queryKey: EXTRAS_KEY, queryFn: () => api.chatExtras() });
   const on = (extras.data ?? NO_EXTRAS).marks;
   const read = useQuery({
     queryKey: MARKS_KEY,
-    queryFn: () => sources.sessionMarks(),
+    queryFn: () => api.sessionMarks(),
     enabled: on,
     ...kept,
     refetchInterval: on ? MARKS_EVERY_MS : false,

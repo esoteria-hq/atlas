@@ -12,6 +12,7 @@ from atlas.store import run_kind, sessions, tasks
 from atlas.store.db import connect
 from atlas.store.sessions import Source
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 
 NOW = 1791532800.0
 
@@ -80,10 +81,16 @@ def test_a_context_given_another_task_reads_that_tasks_run() -> None:
     with closing(connect()) as database:
         asked = _task(database, trigger="compose", source="compose")
         woken = _task(database, trigger="event", source="event")
-        context = ToolContext(asked.session_id, MemoryStore(), database, task=asked)
+        context = ToolContext(
+            asked.session_id, MemoryStore(), database, run_state=RunContext(task=asked)
+        )
         assert context.run.in_compose
 
-        moved = replace(context, task=woken, reviewed_card_id="card")
+        moved = replace(
+            context,
+            run_state=replace(context.run_state, task=woken),
+            action=replace(context.action, reviewed_card_id="card"),
+        )
 
         assert moved.run.trigger == "event" and not moved.run.in_compose
         assert moved.run.decided_card and not context.run.decided_card

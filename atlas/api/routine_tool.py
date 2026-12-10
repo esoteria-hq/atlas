@@ -260,7 +260,7 @@ def _timing(written: JsonObject, previous: routines.Routine | None) -> routines.
 
 
 def _refused(action: RoutineAction, args: JsonObject, context: ToolContext) -> str | None:
-    task = context.task
+    task = context.run_state.task
     assert task is not None
     users_own = the_users_own(context)
     if action is RoutineAction.RUN and not users_own:
@@ -292,8 +292,8 @@ def _refused(action: RoutineAction, args: JsonObject, context: ToolContext) -> s
 
 
 def _another_routine(args: JsonObject, context: ToolContext) -> bool:
-    assert context.task is not None
-    root = tasks.root(context.database, context.task)
+    assert context.run_state.task is not None
+    root = tasks.root(context.database, context.run_state.task)
     if root.subagent_type != "routineRun":
         return False
     own = routines.of_task(context.database, root.id)
@@ -307,9 +307,9 @@ def _another_routine(args: JsonObject, context: ToolContext) -> bool:
 
 
 def _woken_by_someone_else(context: ToolContext) -> bool:
-    task = context.task
+    task = context.run_state.task
     assert task is not None
-    return context.reviewed_card_id is None and observations.woken_by_an_outside_message(
+    return context.action.reviewed_card_id is None and observations.woken_by_an_outside_message(
         context.database, tasks.root(context.database, task).id
     )
 
@@ -581,16 +581,16 @@ def the_users_own(context: ToolContext) -> bool:
     """A conversation of the user's: their chat, a Compose ask, or their discussion of a card
     (`execution.ask`), where they may ask to run its routine again or change it; never a
     Subagent's work."""
-    task = context.task
+    task = context.run_state.task
     assert task is not None
     return task.parent_id is None and (
-        context.trigger in {"chat", "compose"}
+        context.run_state.trigger in {"chat", "compose"}
         or execution_cards.rep_discussion(context.database, task.id, context.session_id)
     )
 
 
 def _this_run(context: ToolContext) -> frozenset[str]:
-    task = context.task
+    task = context.run_state.task
     assert task is not None
     root = tasks.root(context.database, task)
     return frozenset(each.id for each in tasks.with_subagents(context.database, root.id))

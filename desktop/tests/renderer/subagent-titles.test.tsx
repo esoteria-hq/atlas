@@ -50,6 +50,7 @@ it("names each Subagent of a task by its title", async () => {
     followups: [],
     discussion: [],
     category: "answer",
+    disposition: { kind: "active" },
   });
   const { user } = await openMainWindow({ engine, bridge: { developer: true } });
   const card = within(await shownCard("Pipeline review"));

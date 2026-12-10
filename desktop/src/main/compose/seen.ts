@@ -41,8 +41,10 @@ const reasonOf = (said: string | undefined): Unseen =>
  * "what needs me?"). */
 export function seenOf(capture: Capture | null): Seen | null {
   if (!capture) return null;
-  if (capture.host) return { state: "unseen", name: cut(capture.host), why: "blocked_app" };
-  if (capture.noImage === "unchecked_browser")
+  const noImage = capture.picture?.kind === "none" ? capture.picture.reason : undefined;
+  if (capture.page?.host)
+    return { state: "unseen", name: cut(capture.page.host), why: "blocked_app" };
+  if (noImage === "unchecked_browser")
     return { state: "unseen", name: cut(capture.app ?? null), why: "unchecked_browser" };
   const never = neverLookMatch(capture);
   if (never)
@@ -51,11 +53,11 @@ export function seenOf(capture: Capture | null): Seen | null {
       name: cut(never.by === "host" ? never.host : (capture.app ?? null)),
       why: never.why,
     };
-  if (capture.noImage === "blocked_app") return { state: "unseen", name: null, why: "blocked_app" };
-  const name = cut(hostOf(capture.url) ?? capture.app ?? null);
-  if (capture.image)
+  if (noImage === "blocked_app") return { state: "unseen", name: null, why: "blocked_app" };
+  const name = cut(hostOf(capture.page?.url) ?? capture.app ?? null);
+  if (capture.picture?.kind === "image")
     return name ? { state: "seen", name } : { state: "unseen", name, why: "capture_failed" };
-  const why = reasonOf(capture.noImage);
+  const why = reasonOf(noImage);
   return { state: "unseen", name, why };
 }
 

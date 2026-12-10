@@ -12,11 +12,11 @@ from atlas import integrations
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.kind_views import yes_key, yes_word
 from atlas.integrations import finance_catalogue
-from tests.api.test_plain_headings import PARTS
+from tests.api.test_plain_headings import body_for
 
 
 def card(kind: str, **fields: Any) -> ApprovalCard:
-    return cast(ApprovalCard, SimpleNamespace(kind=kind, **{k: None for k in PARTS} | fields))
+    return cast(ApprovalCard, SimpleNamespace(kind=kind, body=body_for(kind, fields)))
 
 
 def ns(**fields: Any) -> SimpleNamespace:

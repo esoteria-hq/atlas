@@ -4,10 +4,12 @@
 // (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import {
+  type AddableFile,
   type ArchivedLine as WireArchivedLine,
   type DroppedWhy,
   type HeardFile,
   type HeardIn,
+  type MemoryFile,
   type MemoryPointGroup,
   type MemoryPointKind,
   type MemorySource,
@@ -15,8 +17,8 @@ import {
   type VoiceRefreshStatus,
 } from "../../contract/generated";
 import { EngineError } from "../../shared/engine-client";
+import { useMemoryApi } from "./engine-memory";
 import { kept } from "./page-copy";
-import { type AtlasSources, useSources } from "./sources";
 
 /** Where a line came from: a chat or Compose run that wrote it (by the chat's title, when it has
  * one), or the user's own words. */
@@ -28,7 +30,7 @@ export type LineSource = MemorySource;
 export type PointKind = MemoryPointKind;
 
 /** One memory in the overview; one the user keeps in two places is one memory, changed in both. */
-export interface MemoryPoint {
+export interface MemoryPointItem {
   id: string;
   /** Its words as stored. */
   text: string;
@@ -46,7 +48,7 @@ export interface MemoryPoint {
 }
 
 export interface MemoryOverview {
-  points: MemoryPoint[];
+  points: MemoryPointItem[];
   /** The parts Atlas couldn't read just now, by name ("Writing style"). */
   unavailable: string[];
 }
@@ -59,13 +61,13 @@ export interface ShownLine {
 }
 
 /** One line of a memory file. */
-export interface MemoryLine extends ShownLine {
+export interface MemoryLineItem extends ShownLine {
   source?: LineSource | null;
   at?: string | null;
 }
 
 /** A line that left Facts, and why. */
-export interface DroppedLine {
+export interface DroppedLineItem {
   text: string;
   shown: string;
   why: DroppedWhy;
@@ -80,7 +82,7 @@ export interface DroppedLine {
 
 /** Heard, not yet kept: what Atlas heard about the user in someone else's message, waiting for
  * their Keep or Dismiss. */
-export interface HeardLine {
+export interface HeardLineItem {
   key: string;
   /** The line Keep writes. */
   text: string;
@@ -98,7 +100,7 @@ export interface HeardLine {
 }
 
 /** Something Atlas learned, with what it read and when. */
-export interface LearnedLine {
+export interface LearnedLineItem {
   key: string;
   text: string;
   shown: string;
@@ -114,24 +116,24 @@ export interface LearnedLine {
 
 /** Every memory file, each null when Atlas couldn't read it. */
 export interface MemoryFiles {
-  archived: ArchivedLine[] | null;
+  archived: ArchivedLineItem[] | null;
   /** Facts (MEMORY.md's; `business` on the wire): lines Atlas can show where it read, when the
    * hourly memory upkeep last looked (ISO), when it looks again, and what left it. */
   business: {
-    lines: MemoryLine[];
+    lines: MemoryLineItem[];
     rewrittenAt: string | null;
     nextAt: string | null;
-    dropped: DroppedLine[];
+    dropped: DroppedLineItem[];
   } | null;
   /** How you sell, field by field (`what_we_sell`, `who_buys`, …), each value as stored and as
    * shown; empty when not said. */
   selling: { key: string; value: string; shown: string }[] | null;
   /** About you (Name, What to call them, Timezone, Notes), and how full USER.md is (characters). */
-  about: { lines: MemoryLine[]; used: number; cap: number } | null;
+  about: { lines: MemoryLineItem[]; used: number; cap: number } | null;
   /** Context: what the user cares about, is working on, and avoids. */
-  context: MemoryLine[] | null;
+  context: MemoryLineItem[] | null;
   /** Preferences: every rule for how the user likes Atlas to work. */
-  preferences: MemoryLine[] | null;
+  preferences: MemoryLineItem[] | null;
   /** How the user writes: lines read from their sent mail, ones learned from their edits, and ones
    * they said themselves. */
   voice: {
@@ -144,22 +146,16 @@ export interface MemoryFiles {
     /** When it was learned (ISO): its lines are new this week from then. */
     learnedAt: string | null;
   } | null;
-  learned: { lines: LearnedLine[]; heard: HeardLine[] } | null;
+  learned: { lines: LearnedLineItem[]; heard: HeardLineItem[] } | null;
 }
 
 /** An archived fact with display dates; section and restore token come from the wire contract. */
-export type ArchivedLine = Omit<WireArchivedLine, "at" | "moved_at"> & {
+export type ArchivedLineItem = Omit<WireArchivedLine, "at" | "moved_at"> & {
   at: string | null;
   movedAt: string;
 };
 
-/** A memory file a line lives in. */
-export type MemoryFile = "about" | "context" | "preferences" | "business" | "voice";
-
-/** A file a line can be added to. */
-export type AddableFile = "about" | "context" | "preferences" | "business" | "voice";
-
-export type { VoiceRefreshStatus };
+export type { AddableFile, MemoryFile, VoiceRefreshStatus };
 
 const REFUSALS = [
   "changed",
@@ -197,14 +193,51 @@ export function refusedInWords(error: unknown): string | null {
     : null;
 }
 
+export interface MemoryApi {
+  /** What Atlas keeps in mind: About you, and what it remembers. */
+  memoryOverview(): Promise<MemoryOverview>;
+  /** Changes a memory wherever Atlas keeps it; a refusal rejects with a `MemoryRefusal`. */
+  editMemory(id: string, text: string): Promise<void>;
+  /** Removes a memory wherever Atlas keeps it; resolves with what puts it back. */
+  removeMemory(id: string): Promise<string>;
+  restoreMemory(undo: string): Promise<void>;
+  /** Every memory file, line by line. */
+  memoryFiles(): Promise<MemoryFiles>;
+  /** Adds a line; "already" when the file has it. A refusal rejects with a `MemoryRefusal`. */
+  addLine(file: AddableFile, text: string): Promise<"added" | "already">;
+  /** Corrects a line in its file; resolves with what puts the old line back, where it can be (Your
+   * voice). A refusal rejects with a `MemoryRefusal`. */
+  fixLine(file: MemoryFile, from: string, to: string): Promise<string | null>;
+  /** Removes a line from its file (Your voice's "Not me"); resolves with what puts it back, or
+   * null when the line was already gone. */
+  removeLine(file: MemoryFile, text: string): Promise<string | null>;
+  /** Forgets a line's words everywhere Atlas keeps them, keeping a "don't relearn" marker; no
+   * Undo. */
+  forgetEverywhere(text: string): Promise<Forgot>;
+  /** The "don't relearn" markers Forget kept. */
+  memoryMarkers(): Promise<MemoryMarkerItem[]>;
+  /** Removes a marker: Atlas may learn that topic again. */
+  removeMarker(id: number): Promise<void>;
+  restoreLine(file: MemoryFile, undo: string): Promise<void>;
+  /** One of How you sell's answers; empty clears it. */
+  saveSelling(key: string, value: string): Promise<void>;
+  /** Keeps a line Atlas heard from someone else (by its key): it enters its file, still theirs.
+   * A refusal rejects with a `MemoryRefusal`. */
+  keepHeard(key: string): Promise<void>;
+  /** Takes a line Atlas heard off Heard, not yet kept. */
+  dismissHeard(key: string): Promise<void>;
+  /** Refreshes Your voice on demand from sent mail and draft edits. */
+  refreshVoice(): Promise<VoiceRefreshStatus>;
+}
+
 /** The Memory reads, for what changes them to read again. */
 export const MEMORY_KEY = ["memory"] as const;
 
 export function useMemoryOverview() {
-  return useQuery(memoryOverviewQuery(useSources()));
+  return useQuery(memoryOverviewQuery(useMemoryApi()));
 }
 
-export const memoryOverviewQuery = (sources: Pick<AtlasSources, "memoryOverview">) =>
+export const memoryOverviewQuery = (sources: Pick<MemoryApi, "memoryOverview">) =>
   queryOptions({
     queryKey: [...MEMORY_KEY, "overview"],
     queryFn: () => sources.memoryOverview(),
@@ -212,10 +245,10 @@ export const memoryOverviewQuery = (sources: Pick<AtlasSources, "memoryOverview"
   });
 
 export function useMemoryFiles() {
-  return useQuery(memoryFilesQuery(useSources()));
+  return useQuery(memoryFilesQuery(useMemoryApi()));
 }
 
-export const memoryFilesQuery = (sources: Pick<AtlasSources, "memoryFiles">) =>
+export const memoryFilesQuery = (sources: Pick<MemoryApi, "memoryFiles">) =>
   queryOptions({
     queryKey: [...MEMORY_KEY, "files"],
     queryFn: () => sources.memoryFiles(),
@@ -224,7 +257,7 @@ export const memoryFilesQuery = (sources: Pick<AtlasSources, "memoryFiles">) =>
 
 /** A "don't relearn" marker one Forget kept: what Atlas won't learn again until the user removes
  * it, the topic of every wording the forgotten line had, each in a few of its words. */
-export interface MemoryMarker {
+export interface MemoryMarkerItem {
   id: number;
   /** Every topic, as the user reads them ("Lives Mumbai, Lives Pune"). */
   topic: string;
@@ -235,15 +268,15 @@ export interface MemoryMarker {
 /** What Forget did: the marker it kept, and the stores Atlas found still holding the words when
  * it checked after; none means forgotten everywhere. */
 export interface Forgot {
-  marker: MemoryMarker;
+  marker: MemoryMarkerItem;
   stillIn: string[];
 }
 
 export function useMemoryMarkers() {
-  return useQuery(memoryMarkersQuery(useSources()));
+  return useQuery(memoryMarkersQuery(useMemoryApi()));
 }
 
-export const memoryMarkersQuery = (sources: Pick<AtlasSources, "memoryMarkers">) =>
+export const memoryMarkersQuery = (sources: Pick<MemoryApi, "memoryMarkers">) =>
   queryOptions({
     queryKey: [...MEMORY_KEY, "markers"],
     queryFn: () => sources.memoryMarkers(),

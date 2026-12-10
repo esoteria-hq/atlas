@@ -4,7 +4,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Capsule } from "../src/renderer/app/capsule/Capsule";
-import { sourcesFor } from "../src/renderer/api/source-map";
 import { MainWindow } from "../src/renderer/app/MainWindow";
 import { sleep } from "../src/renderer/lib/timers";
 import { FakeCompose } from "../tests/renderer/fake-bridge";
@@ -13,7 +12,7 @@ import { previewBridge } from "./bridge";
 import { capsuleBridge, meetingBridge, workingBridge } from "./capsule";
 import { actLikeTheEngine } from "./engine-acts";
 import { computerIn, sceneOf, worldIn } from "./scenes";
-import { previewSources } from "./sources";
+import { firstRunSources, previewSources } from "./sources";
 import { seedWorld } from "./world";
 import { openSites } from "./world-sites";
 
@@ -49,15 +48,9 @@ createRoot(root).render(
       <Capsule />
     ) : (
       <MainWindow
-        sources={(client) =>
+        configure={(client) =>
           // First run has nothing yet: no sample meeting, routine or document either.
-          scene === "first-run"
-            ? sourcesFor({
-                engine: client,
-                build: "dev",
-                served: { meetings: "empty", routines: "empty", documents: "empty" },
-              })
-            : previewSources(client, engine)
+          scene === "first-run" ? firstRunSources(client) : previewSources(client, engine)
         }
       />
     )}

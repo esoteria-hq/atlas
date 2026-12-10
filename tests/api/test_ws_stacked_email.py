@@ -74,7 +74,7 @@ def test_requested_connected_sales_email_waits_for_send_and_checks_exclusions(
         assert card["id"] == result["approval_id"]
         assert card["kind"] == "email.send"
         assert card["status"] == "pending"
-        assert card["email"]["body"] == "Hi Priya"
+        assert card["body"]["email"]["body"] == "Hi Priya"
         decide(rpc, card, "approve", {"body": "The reviewed outreach"})
         assert updates_until_settled(rpc)[-1]["status"] == "sent"
         [sent] = fake_google.sent(account)

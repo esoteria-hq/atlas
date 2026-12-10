@@ -42,7 +42,7 @@ async function inviteOf(invite: InviteView | null, platform?: string) {
         },
       },
     },
-    platform,
+    ...(platform !== undefined ? { platform } : {}),
   });
   const section = await settingsTo(opened.user, "Invite");
   return { ...opened, section, copied, account };

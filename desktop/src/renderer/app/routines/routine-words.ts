@@ -48,18 +48,20 @@ const SKIP_WHY: Partial<Record<SkipReason, string>> = {
   readingMail: "still reading your mail",
 };
 
-const counts = (run: Run) => !(run.status === "skipped" && run.skipped === "off");
+const counts = (run: Run) => !(run.status === "skipped" && run.skip.reason === "off");
 
 const runsOf = (r: Routine) => (r.hasRuns ? r.runs.filter(counts) : []);
 
 export function waitsOn(r: Routine): string | null {
   const last = runsOf(r)[0];
-  return last?.status === "skipped" && last.skipped === "waitsOnTool" ? (last.tool ?? null) : null;
+  return last?.status === "skipped" && last.skip.reason === "waitsOnTool"
+    ? (last.skip.tool ?? null)
+    : null;
 }
 
 export function waitsOnShelf(r: Routine): string | null {
   const last = runsOf(r)[0];
-  return waitsOn(r) ? (last?.shelf ?? null) : null;
+  return waitsOn(r) && last?.status === "skipped" ? (last.skip.shelf ?? null) : null;
 }
 
 const inRow = (text: string) => text.replace(/[.\s]+$/, "");
@@ -100,33 +102,35 @@ export function runOutcome(run: Run): string {
     case "running":
       return "Running now";
     case "waiting":
-      return run.said?.trim() || "Waiting";
+      return run.output?.said?.trim() || "Waiting";
     case "stopped":
       return "Stopped";
     case "failed":
       return "Didn't finish";
     case "skipped":
-      return run.skipped === "waitsOnTool" && run.tool ? `Waited on ${run.tool}` : "Skipped";
+      return run.skip.reason === "waitsOnTool" && run.skip.tool
+        ? `Waited on ${run.skip.tool}`
+        : "Skipped";
     case "ran":
-      if (run.quiet) return "Nothing new";
-      if (run.heading?.trim()) return run.heading.trim();
-      if (run.said?.trim()) return "";
-      return run.made ? `Made ${run.made}` : "Nothing new to report";
+      if (run.output?.quiet) return "Nothing new";
+      if (run.output?.heading?.trim()) return run.output.heading.trim();
+      if (run.output?.said?.trim()) return "";
+      return run.output?.made ? `Made ${run.output.made}` : "Nothing new to report";
   }
 }
 
 const runsOwnOutcome = (run: Run) =>
-  (run.status === "ran" && !run.quiet && !!run.heading?.trim()) ||
-  (run.status === "waiting" && !!run.said?.trim());
+  (run.status === "ran" && !run.output?.quiet && !!run.output?.heading?.trim()) ||
+  (run.status === "waiting" && !!run.output?.said?.trim());
 
 function runText(run: Run): string {
   if (run.status === "failed") return "It tries again on its next run.";
   if (run.status === "waiting") return "";
   if (run.status === "skipped") {
-    if (run.skipped === "waitsOnTool") return "";
-    return run.said || SKIP_WHY[run.skipped ?? "other"] || "";
+    if (run.skip.reason === "waitsOnTool") return "";
+    return run.said || SKIP_WHY[run.skip.reason ?? "other"] || "";
   }
-  return run.said?.trim() ?? "";
+  return run.output?.said?.trim() ?? "";
 }
 
 /** A card's last-run line; null when it hasn't run, or while it is stuck. */
@@ -161,17 +165,20 @@ export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
   for (const run of runsOf(r)) {
     const key = `${runOutcome(run)}\n${runText(run)}`;
     const group = groups.at(-1);
-    if (group && group.key === key && !run.taskId && !group.first.taskId) {
+    if (group && group.key === key && !run.refs?.taskId && !group.first.refs?.taskId) {
       group.last = run;
       group.n++;
     } else groups.push({ key, first: run, last: run, n: 1 });
   }
   const rows: RunRow[] = groups.slice(0, RUN_ROWS).map(({ first, last, n }) => {
     const [from, to] = [runWhen(last.at, now, zone), runWhen(first.at, now, zone)];
-    const cut = first.status === "failed" ? undefined : first.cut;
+    const cut =
+      first.status === "failed" || first.status === "skipped" ? undefined : first.output?.cut;
+    const taskId = first.refs?.taskId;
+    const documentId = first.refs?.documentId;
     return {
-      ...(first.taskId !== undefined ? { taskId: first.taskId } : {}),
-      ...(first.documentId !== undefined ? { documentId: first.documentId } : {}),
+      ...(taskId !== undefined ? { taskId } : {}),
+      ...(documentId !== undefined ? { documentId } : {}),
       at:
         n === 1
           ? runAt(first.at, now, zone)
@@ -181,7 +188,10 @@ export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
       outcome: runOutcome(first),
       text: runText(first),
       ...(cut !== undefined ? { cut } : {}),
-      found: first.status === "ran" && !first.quiet && !!(first.heading || first.said),
+      found:
+        first.status === "ran" &&
+        !first.output?.quiet &&
+        !!(first.output?.heading || first.output?.said),
       ...(first.status === "skipped" ? { skipped: true } : {}),
     };
   });
@@ -199,8 +209,8 @@ export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
   return rows;
 }
 
-export function howOften(r: Pick<Routine, "trigger" | "cadence">): string {
-  const trigger = r.trigger;
+export function howOften(r: Pick<Routine, "schedule" | "cadence">): string {
+  const trigger = r.schedule?.trigger;
   if (trigger?.kind === "schedule") {
     const watching = watchingSaid(trigger);
     return `${scheduleSaid(trigger.cron)}${trigger.timezone ? ` (${trigger.timezone})` : ""}${watching ? `, ${watching}` : ""}`;
@@ -274,29 +284,30 @@ export const allOf = (n: number) => `All ${n}`;
 
 /** A suggestion as the sentence the composer opens with when the user changes it first: when it
  * runs, then the instruction its Add saves, on one line. */
-export const suggestionSentence = (s: Pick<RoutineSuggestion, "cadence" | "instruction">) =>
-  `${cap(s.cadence)}, ${lower((s.instruction ?? "").split(/\s+/).join(" ").trim())}`;
+export const suggestionSentence = (s: Pick<RoutineSuggestion, "cadence" | "draft">) =>
+  `${cap(s.cadence)}, ${lower((s.draft?.instruction ?? "").split(/\s+/).join(" ").trim())}`;
 
 /** A suggestion as Atlas already reads it, so New routine opened on its words needs no reading
  * until they change; null for one with no words of its own. */
 export function suggestionReading(s: RoutineSuggestion): RoutineReading | null {
-  if (!s.instruction || !s.schedule) return null;
+  if (!s.draft?.instruction || !s.draft.schedule) return null;
   return {
     name: s.name,
     description: `${cap(s.what)}.`,
-    trigger: { kind: "schedule", cron: s.schedule },
+    trigger: { kind: "schedule", cron: s.draft.schedule },
     scheduleSaid: cap(s.cadence),
-    task: s.instruction,
+    task: s.draft.instruction,
   };
 }
 
 /** When a suggestion would run, before it is added, and when first: "Would run every Sunday at 6
  * pm · first tomorrow 6:00 pm", on the clock of `zone`, the user's time zone. */
 export const wouldRun = (
-  s: Pick<RoutineSuggestion, "cadence" | "next">,
+  s: Pick<RoutineSuggestion, "cadence" | "draft">,
   now: Date,
   zone: string | null | undefined,
-) => `Would run ${lower(s.cadence)}${s.next ? ` · first ${nextWhen(s.next, now, zone)}` : ""}`;
+) =>
+  `Would run ${lower(s.cadence)}${s.draft?.next ? ` · first ${nextWhen(s.draft.next, now, zone)}` : ""}`;
 
 const COUNTS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 /** A small count in words, a larger one in figures. */

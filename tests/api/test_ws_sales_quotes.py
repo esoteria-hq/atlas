@@ -90,7 +90,7 @@ def test_a_quote_is_a_click_only_card_the_engine_prices_from_the_price_list(
 
     assert (card["kind"], card["status"], card["click_only"]) == ("sales.quote", "pending", True)
     assert card["summary"] == "Find work emails, up to 25"
-    assert card["quote"] == {
+    assert card["body"]["quote"] == {
         "who": "The 25 people you listed",
         "lines": [
             {
@@ -214,7 +214,7 @@ def test_when_the_task_ends_the_quote_settles_and_the_card_shows_the_receipt(
     settled = receipt_update(rpc, card["id"])
 
     assert settled["status"] == "sent"
-    assert settled["quote"]["receipt"] == {
+    assert settled["body"]["quote"]["receipt"] == {
         "lines": [
             {
                 "step": "work_emails",
@@ -262,8 +262,8 @@ def test_pay_is_held_back_with_its_reason_when_the_most_it_can_cost_is_past_the_
         decide(rpc, card, "approve")
 
     held_back = "That's more than your Atlas balance of $1,000.00: ask Atlas for fewer."
-    assert card["quote"]["maximum_micro_usd"] == 1_200_000_000
-    assert card["quote"]["held_back"] == held_back
+    assert card["body"]["quote"]["maximum_micro_usd"] == 1_200_000_000
+    assert card["body"]["quote"]["held_back"] == held_back
     assert refused.value.message == held_back
     assert rpc.call("balance.read")["held_micro_usd"] == 0
     assert fake_blitz.requests == []
@@ -294,7 +294,7 @@ def test_a_quote_the_balance_no_longer_covers_cant_be_paid(
         " $600.00 it sets aside: ask Atlas for fewer."
     )
     assert refused.value.message == held_back
-    assert listed[second["id"]]["quote"]["held_back"] == held_back
+    assert listed[second["id"]]["body"]["quote"]["held_back"] == held_back
     assert listed[second["id"]]["status"] == "pending"
 
 

@@ -10,11 +10,6 @@ import json
 import sqlite3
 from typing import TYPE_CHECKING
 
-from atlas.api.contracts.registry_chat import (
-    SAVED_LOGIN_ALLOW,
-    SAVED_LOGIN_DECLINE,
-    SAVED_LOGIN_LIST,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.saved_logins import (
     SavedLoginListParams,
@@ -24,7 +19,7 @@ from atlas.api.contracts.saved_logins import (
     SavedLoginRow,
     SavedLoginRowPayload,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.sign_in_answers import carry_on, waiting_on
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError
@@ -217,7 +212,31 @@ def _result(connection: RpcConnection, row_id: str) -> SavedLoginResult:
 
 
 SAVED_LOGIN_ANSWERS = (
-    answered_by(SAVED_LOGIN_LIST, list_rows),
-    answered_by(SAVED_LOGIN_ALLOW, allow),
-    answered_by(SAVED_LOGIN_DECLINE, decline),
+    rpc(
+        "saved_login.list",
+        list_rows,
+        (
+            "The chat's saved-login rows, oldest first, each under the reply whose browser_fill"
+            " or password_manager step made it: asking, filling, filled, failed, declined or"
+            " ended. The username is the user's to see; never a password."
+        ),
+    ),
+    rpc(
+        "saved_login.allow",
+        allow,
+        (
+            "The user's Allow, by click only, on a Vault login's ask before filling a website"
+            " it isn't saved for: the website is added to the login, the page in front is"
+            " filled if still on it, and the chat carries on with the outcome. Refused (invalid"
+            " params) for a row no longer asking."
+        ),
+    ),
+    rpc(
+        "saved_login.decline",
+        decline,
+        (
+            "The user's Don't allow on a Vault login's ask: nothing is filled or saved, and the"
+            " chat carries on told so. Refused (invalid params) for a row no longer asking."
+        ),
+    ),
 )

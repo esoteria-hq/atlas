@@ -115,7 +115,7 @@ def test_atlas_turns_a_subagents_draft_into_its_own_card(
     events = rpc.submit(session, "Show me that email to send")
 
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-    assert card["email"]["body"] == TO_PRIYA["body"]
+    assert card["body"]["email"]["body"] == TO_PRIYA["body"]
     assert card["session_id"] == session
 
 

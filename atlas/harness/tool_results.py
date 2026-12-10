@@ -32,7 +32,8 @@ def save_result(
     """Save a call's result for the model, with a loop guardrail's `note` (never in the step's
     recorded outcome), and trace it as sent, run from `started_at` (wall clock) until now; a call
     that never ran starts and ends now."""
-    if run.tool_context.task and not tasks.same_execution(run.connection, run.tool_context.task):
+    task = run.tool_context.run_state.task
+    if task and not tasks.same_execution(run.connection, task):
         return
     name, arguments = concrete_call(call.name, call.arguments)
     with capture_sources(initial=outcome.source_refs):
@@ -77,7 +78,7 @@ def save_result(
 def _bounded_result(
     run: "RunContext", call: ToolCall, outcome: ToolOutcome, name: str
 ) -> str | None:
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     if task:
         label = "tool result " + call.call_id
         sent = (
@@ -102,19 +103,18 @@ def _bounded_result(
 def _record_result(
     run: "RunContext", call: ToolCall, outcome: ToolOutcome, result: Message
 ) -> None:
+    task = run.tool_context.run_state.task
     with transaction(run.connection):
-        if run.tool_context.task and not tasks.same_execution(
-            run.connection, run.tool_context.task
-        ):
+        if task and not tasks.same_execution(run.connection, task):
             return
         add_message(
             run.connection,
             run.session_id,
             result,
             now=run.now(),
-            task_id=run.tool_context.task.id if run.tool_context.task else None,
+            task_id=task.id if task else None,
         )
-        if run.tool_context.task:
+        if task:
             payload = parse_arguments(outcome.output)
             if payload and payload.get("uncertain") is True:
                 run.connection.execute(
@@ -122,10 +122,8 @@ def _record_result(
                         "UPDATE task_steps SET status='uncertain',output=? WHERE task_id=?"
                         " AND call_id=?"
                     ),
-                    (outcome.output, run.tool_context.task.id, call.call_id),
+                    (outcome.output, task.id, call.call_id),
                 )
-                tasks.pause(run.connection, run.tool_context.task, "reconciliation")
+                tasks.pause(run.connection, task, "reconciliation")
             else:
-                tasks.complete_step(
-                    run.connection, run.tool_context.task, call.call_id, outcome.output
-                )
+                tasks.complete_step(run.connection, task, call.call_id, outcome.output)

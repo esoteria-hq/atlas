@@ -200,9 +200,9 @@ export function FoldedChats({
             <span className="relative inline-flex" data-unread={unread > 0 ? "" : undefined}>
               <RailIcon
                 name="chat"
-                className={
-                  unread > 0 ? "text-ink [stroke-width:2.25] [&_*]:[stroke-width:2.25]" : undefined
-                }
+                {...(unread > 0
+                  ? { className: "text-ink [stroke-width:2.25] [&_*]:[stroke-width:2.25]" }
+                  : {})}
               />
             </span>
           </button>

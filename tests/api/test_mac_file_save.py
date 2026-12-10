@@ -105,7 +105,7 @@ def test_replacing_says_what_went_to_the_trash(
         done = updates_until_settled(rpc)[-1]
 
     assert asks[0]["params"]["replace"] is True
-    assert "went to the Trash" in json.loads(done["action_result"])["message"]
+    assert "went to the Trash" in json.loads(done["body"]["action_result"])["message"]
 
 
 def test_copying_needs_the_file_on_the_cloud_computer(

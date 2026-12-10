@@ -3,6 +3,8 @@ on it (`store.reactions`)."""
 
 import json
 
+from pydantic import BaseModel, Field
+
 from atlas.store import reactions
 from atlas.tools.registry import (
     REACT_TO_MESSAGE,
@@ -11,53 +13,47 @@ from atlas.tools.registry import (
     JsonObject,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
 )
 
 _MOST_EMOJI_CHARS = 16
 
-SCHEMA: JsonObject = {
-    "description": (
-        "React to one of the user's messages with a single emoji tapback, shown as a small pill "
-        "on their message. Reactions are an everyday part of your voice: expect to react in most "
-        "conversations, wherever a person in a chat would tap one instead of typing, though not "
-        "on every message. Use 👍 or ❤️ for thanks or agreement, 🎉 for good news, 😂 for "
-        "something funny, and ✅ when a small request is done and the result is already visible. "
-        "Don't follow a reaction with a message saying the same thing. A reaction never replaces "
-        "a reply the user needs: an answer, a result, a link, or the opening acknowledgement "
-        "before longer work. At most one per message, and hold back when the conversation is "
-        "formal or tense or the user is frustrated. Reacting with the same emoji again removes it. "
-        "Returns the emoji now on the message, or that the reaction was taken off."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "message_address": {
-                "type": "string",
-                "minLength": 1,
-                "description": (
-                    "The [t3u]-style address of the user's message; never one of your own sends."
-                ),
-            },
-            "emoji": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": _MOST_EMOJI_CHARS,
-                "description": "One common emoji.",
-            },
-            "end_turn": {
-                "type": "boolean",
-                "description": (
-                    "Set true when this reaction is your whole reply; a reaction added then ends "
-                    "the turn, and one taken off never does. Omit it if you still need to "
-                    "SendToUser or keep working, and don't make this call in parallel with other "
-                    "work."
-                ),
-            },
-        },
-        "required": ["message_address", "emoji"],
-    },
-}
+
+class ReactToMessageParams(BaseModel):
+    message_address: str = Field(
+        min_length=1,
+        description="The [t3u]-style address of the user's message; never one of your own sends.",
+    )
+    emoji: str = Field(
+        min_length=1,
+        max_length=_MOST_EMOJI_CHARS,
+        description="One common emoji.",
+    )
+    end_turn: bool | None = Field(
+        default=None,
+        description=(
+            "Set true when this reaction is your whole reply; a reaction added then ends "
+            "the turn, and one taken off never does. Omit it if you still need to "
+            "SendToUser or keep working, and don't make this call in parallel with other "
+            "work."
+        ),
+    )
+
+
+SCHEMA: JsonObject = schema_from_model(
+    "React to one of the user's messages with a single emoji tapback, shown as a small pill "
+    "on their message. Reactions are an everyday part of your voice: expect to react in most "
+    "conversations, wherever a person in a chat would tap one instead of typing, though not "
+    "on every message. Use 👍 or ❤️ for thanks or agreement, 🎉 for good news, 😂 for "
+    "something funny, and ✅ when a small request is done and the result is already visible. "
+    "Don't follow a reaction with a message saying the same thing. A reaction never replaces "
+    "a reply the user needs: an answer, a result, a link, or the opening acknowledgement "
+    "before longer work. At most one per message, and hold back when the conversation is "
+    "formal or tense or the user is frustrated. Reacting with the same emoji again removes it. "
+    "Returns the emoji now on the message, or that the reaction was taken off.",
+    ReactToMessageParams,
+)
 
 
 def react_to_message(args: JsonObject, context: ToolContext) -> str:

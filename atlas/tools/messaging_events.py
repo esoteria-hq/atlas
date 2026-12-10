@@ -1,12 +1,56 @@
 """Read durable messaging evidence only from a connection permitted in this run."""
 
 import json
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.source_refs import record_source
 from atlas.store import messaging_events as evidence
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.tools.connected import reachable_from
-from atlas.tools.registry import Account, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
+
+
+class ListMessagingEventsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["twilio", "whatsapp_business"] = Field(
+        description="Required: twilio for SMS, whatsapp_business for WhatsApp."
+    )
+    connection: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+        description="The connected account's id; needed when several are connected.",
+    )
+    message_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=512,
+        description="Only this message's events, with its delivery status.",
+    )
+    direction: Literal["inbound", "outbound", "status"] | None = Field(
+        default=None,
+        description="Only messages received, messages sent, or delivery receipts.",
+    )
+    since: float | None = Field(
+        default=None,
+        ge=0,
+        description="Only events received after this time, in Unix seconds.",
+    )
+    limit: int = Field(
+        default=25,
+        ge=1,
+        le=50,
+        description="How many events to return: 25 if not given, at most 50.",
+    )
 
 
 def messaging_events(args: JsonObject, context: ToolContext) -> str:
@@ -63,55 +107,15 @@ def messaging_events(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ListMessagingEvents",
-    {
-        "description": "Read verified incoming SMS/WhatsApp messages and saved delivery evidence. "
+    schema_from_model(
+        "Read verified incoming SMS/WhatsApp messages and saved delivery evidence. "
         "Choose a connected account; filter by message ID, direction or reception time. "
         "Delivery/read evidence does not mean the user replied. This is local callback history, "
         "not a complete provider inbox; no messages are sent or fetched. Returns the events "
         "and what they cover, with a message_id's delivery status. Not for sending a message: "
         "find that action with SearchAppActions.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "provider": {
-                    "type": "string",
-                    "enum": ["twilio", "whatsapp_business"],
-                    "description": "Required: twilio for SMS, whatsapp_business for WhatsApp.",
-                },
-                "connection": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200,
-                    "description": "The connected account's id; needed when several are connected.",
-                },
-                "message_id": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 512,
-                    "description": "Only this message's events, with its delivery status.",
-                },
-                "direction": {
-                    "type": "string",
-                    "enum": ["inbound", "outbound", "status"],
-                    "description": "Only messages received, messages sent, or delivery receipts.",
-                },
-                "since": {
-                    "type": "number",
-                    "minimum": 0,
-                    "description": "Only events received after this time, in Unix seconds.",
-                },
-                "limit": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 50,
-                    "default": 25,
-                    "description": "How many events to return: 25 if not given, at most 50.",
-                },
-            },
-            "required": ["provider"],
-            "additionalProperties": False,
-        },
-    },
+        ListMessagingEventsParams,
+    ),
     messaging_events,
     needs=Account("messaging"),
     namespace="apps",

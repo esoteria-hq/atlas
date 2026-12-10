@@ -82,7 +82,7 @@ export function AtlasOwn({
                 {...(morning ? { "data-ui-anchor": "morning-brief" } : {})}
               >
                 <span className="grid size-[30px] flex-none place-items-center rounded-[10px] bg-paper-3 text-ink-2">
-                  <Icon name={r.icon ?? MARKS[r.id] ?? "repeat"} size="s" />
+                  <Icon name={r.display?.icon ?? MARKS[r.id] ?? "repeat"} size="s" />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                   <span className={cn("text-body font-medium", !r.on && "text-ink-3")}>

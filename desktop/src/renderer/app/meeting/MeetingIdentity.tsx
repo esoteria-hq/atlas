@@ -2,7 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MeetingRecord } from "../../api/meeting";
-import { useSources } from "../../api/sources";
+import { useMeetingsApi } from "../../api/live-meetings";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
@@ -21,7 +21,7 @@ export function MeetingIdentity({
   scheduled: { start: number; end: number } | null;
   onChanged: () => void;
 }) {
-  const sources = useSources();
+  const meetingsApi = useMeetingsApi();
   const queries = useQueryClient();
   const navigator = useNavigator();
   const [naming, setNaming] = useState<string | null>(null);
@@ -32,7 +32,7 @@ export function MeetingIdentity({
     if (busy || !name) return;
     setBusy(true);
     setError(null);
-    const renamed = await attempt(sources.renameMeeting(record.id, name));
+    const renamed = await attempt(meetingsApi.renameMeeting(record.id, name));
     if (renamed.ok) {
       void queries.invalidateQueries({ queryKey: ["meetings"] });
       setNaming(null);
@@ -56,12 +56,12 @@ export function MeetingIdentity({
       {naming !== null && (
         <RenameForm naming={naming} busy={busy} onNaming={setNaming} onSave={() => void rename()} />
       )}
-      {record.alsoOf && (
+      {record.calendar?.alsoOf && (
         <p className="m-0 text-ink-3">
-          Another recording of {record.alsoOf}; the calendar shows the longer one.
+          Another recording of {record.calendar.alsoOf}; the calendar shows the longer one.
         </p>
       )}
-      {record.calendarGone && (
+      {record.calendar?.gone && (
         <p className="m-0 text-ink-3">This recording’s calendar event is no longer available.</p>
       )}
       <p className="m-0 text-ink-3">

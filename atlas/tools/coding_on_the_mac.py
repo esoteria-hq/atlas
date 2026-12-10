@@ -211,14 +211,14 @@ async def _ask_review(
     computer: Device,
     context: ToolContext,
 ) -> str | None:
-    if context.reviewed_card_id is not None or _mode(computer, context) != "ask":
+    if context.action.reviewed_card_id is not None or _mode(computer, context) != "ask":
         return None
-    if context.prepare_review is None:
+    if context.decision.prepare_review is None:
         return tool_error(ASKED_IN_A_CHAT.format(mac=computer.name) + _offer())
     named = {**args, "where": "mac", "device_id": computer.device_id}
     if isinstance(place, InAFolder):
         named = {**{k: v for k, v in named.items() if k != "repo"}, "folder": place.path}
-    return await context.prepare_review(CODING_AGENT, named, context)
+    return await context.decision.prepare_review(CODING_AGENT, named, context)
 
 
 async def launch(
@@ -231,7 +231,7 @@ async def launch(
 ) -> str:
     """Start the job on the user's Mac once its Execution setting lets it: the card first under Ask
     every time, nothing under Never allow."""
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return tool_error("A coding job needs a task to belong to.")
     computer = _computer(args, context)
@@ -252,7 +252,8 @@ async def launch(
     if isinstance(resolved, str):
         return resolved
     wire, harness_payload, model = resolved
-    job_id = "job-" + hashlib.sha256(f"{task.id}\0{context.tool_call_id}".encode()).hexdigest()[:24]
+    call_id = context.run_state.tool_call_id
+    job_id = "job-" + hashlib.sha256(f"{task.id}\0{call_id}".encode()).hexdigest()[:24]
     branch = f"atlas/{job_id}"
     now = context.clock().timestamp()
     relay = await _relay(agent, job_id, task.id, context, now)
@@ -294,7 +295,7 @@ async def launch(
         branch,
         now,
         None,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         device_id=computer.device_id,
         model=model,
         secret_names=tuple(secrets or {}),
@@ -430,7 +431,7 @@ def _not_started(answered: str, job: Job, context: ToolContext) -> str:
     refused = json.loads(answered)
     if refused.get("uncertain"):
         follow(job, context)
-        if context.stopped is not None and context.stopped.is_set():
+        if context.run_state.stopped is not None and context.run_state.stopped.is_set():
             coding_jobs.stopped(context.database, job.job_id, now=now)
     else:
         coding_job_tokens.revoke(context.database, job_id=job.job_id, now=now)
@@ -479,7 +480,7 @@ async def get(job: Job, context: ToolContext) -> str:
 async def reply(job: Job, args: JsonObject, context: ToolContext) -> str:
     """Send the job more work on its Mac; a job whose turn ended starts again and is the replying
     task's from then on, so that run is woken when it ends."""
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return tool_error("A follow-up needs a task to belong to.")
     computer = _computer({"device_id": job.device_id}, context)
@@ -606,10 +607,10 @@ def the_mac(args: JsonObject, context: ToolContext, *, not_a_mac: str) -> Device
     decided for or the call names, else the one the user used last of those that take a coding
     job (`computer_commands.chosen_computer`); else why there is none, in plain words, and
     `not_a_mac` (naming the {computer}) for a computer that takes none."""
-    devices = context.devices
+    devices = context.services.devices
     if devices is None:
         return "This Atlas can't reach the user's computers."
-    named = context.reviewed_device_id or text(args, "device_id")
+    named = context.action.reviewed_device_id or text(args, "device_id")
     picked = chosen_computer(args, context, preferring=TAKES_CODING_JOBS)
     chosen = next((d for d in devices.switched_on(COMMANDS) if d.device_id == picked), None)
     if chosen is None:
@@ -658,6 +659,10 @@ async def _relay(
         return None
     address = await model_relay_address() or model_relay_route.path(config.profile_name())
     token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task_id, now=now)
-    wire = context.coding_wire(True) if context.coding_wire is not None else "responses"
+    wire = (
+        context.services.coding_wire(True)
+        if context.services.coding_wire is not None
+        else "responses"
+    )
     sent: ModelWire = "responses" if isinstance(wire, NoModel) else wire
     return {"base_url": address, "token": token, "wire": sent}

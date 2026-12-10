@@ -79,7 +79,7 @@ def test_a_spoken_follow_up_cannot_become_an_unconfirmed_typed_send(
 
     assert fake_google.sent(ACCOUNT) == []
     assert _card(rpc)["status"] == "pending"
-    assert _card(rpc)["decided_by"] is None
+    assert _card(rpc)["lifecycle"].get("decided_by") is None
 
 
 def test_latest_spoken_correction_does_not_borrow_the_original_typed_direction(
@@ -96,7 +96,7 @@ def test_latest_spoken_correction_does_not_borrow_the_original_typed_direction(
     correct_while_held(rpc, session, "send it", hold, handed, on_screen={"page": "Chats"})
     rpc.events_until_complete(session_id=session)
     assert fake_google.sent(ACCOUNT) == []
-    assert _card(rpc)["decided_by"] is None
+    assert _card(rpc)["lifecycle"].get("decided_by") is None
 
 
 @pytest.mark.parametrize("entry", ["page", "meeting"])
@@ -116,7 +116,7 @@ def test_page_spoken_follow_up_keeps_the_draft_waiting(
     assert second["session_id"] == first["session_id"]
     rpc.events_until_complete(session_id=first["session_id"])
     assert fake_google.sent(ACCOUNT) == []
-    assert _card(rpc)["decided_by"] is None
+    assert _card(rpc)["lifecycle"].get("decided_by") is None
 
 
 @pytest.mark.parametrize("by", ["pressed", "spoken"])
@@ -142,7 +142,7 @@ def test_question_answer_preserves_whether_the_direction_was_spoken(
     )["accepted"]
     rpc.events_until_complete(session_id=session)
     assert len(fake_google.sent(ACCOUNT)) == (1 if by == "pressed" else 0)
-    assert _card(rpc)["decided_by"] == ("typed" if by == "pressed" else None)
+    assert _card(rpc)["lifecycle"].get("decided_by") == ("typed" if by == "pressed" else None)
 
 
 @pytest.mark.parametrize("policy", ["drafts_off", "always_allow", "allow_rule", "no_peer"])
@@ -181,7 +181,12 @@ def test_spoken_provenance_retains_the_users_normal_send_allowances(
     if policy != "no_peer":
         cards = rpc.call("approval.list", {"include_recent": True})["cards"]
         assert before is not None
-        assert next(card for card in cards if card["id"] == before["id"])["decided_by"] is None
+        assert (
+            next(card for card in cards if card["id"] == before["id"])["lifecycle"].get(
+                "decided_by"
+            )
+            is None
+        )
 
 
 @pytest.mark.parametrize("kind", ["legacy", "typed", "spoken"])
@@ -212,7 +217,7 @@ def test_restored_snapshot_directions_only_mint_a_typed_yes_with_explicit_typed_
         hold.release()
     rpc.events_until_complete(session_id=session)
     assert len(fake_google.sent(ACCOUNT)) == (1 if kind == "typed" else 0)
-    assert _card(rpc)["decided_by"] == ("typed" if kind == "typed" else None)
+    assert _card(rpc)["lifecycle"].get("decided_by") == ("typed" if kind == "typed" else None)
 
 
 def test_a_typed_answer_to_a_compose_question_keeps_its_own_input_kind(
@@ -253,6 +258,6 @@ def test_a_typed_answer_to_a_compose_question_keeps_its_own_input_kind(
     )["accepted"]
     rpc.events_until_complete(session_id=session)
     assert len(fake_google.sent(ACCOUNT)) == 1
-    assert _card(rpc)["decided_by"] == "typed"
+    assert _card(rpc)["lifecycle"]["decided_by"] == "typed"
     with closing(connect()) as database:
         assert spoken_approvals.counts(database).get("email.send", 0) == 0

@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, useState } from "react";
 import type { BrowserAlertsBridge } from "../../../preload/bridge";
+import { useAccountApi } from "../../api/engine-account";
 import { useMailAccount } from "../../api/mail";
 import { useAccountView, usePlan } from "../../api/plan";
 import { REP_KEY, useRep } from "../../api/rep";
@@ -14,7 +15,6 @@ import {
   useSignsInHere,
 } from "../../api/self-hosted";
 import { DEVICES_KEY, type Device, useDevices, useSettings } from "../../api/settings";
-import { useSources } from "../../api/sources";
 import { Icon, type IconName } from "../../components/icon";
 import { GetTheMacApp, MAC_APP_GIVES, macAppToOffer } from "../../components/needs-the-app";
 import { Skeleton } from "../../components/page";
@@ -112,7 +112,7 @@ function ProfileHeader({
   email: string | null;
   fixed: boolean;
 }) {
-  const sources = useSources();
+  const account = useAccountApi();
   const queries = useQueryClient();
   const offline = useOffline();
   const [value, setValue] = useState(name);
@@ -125,7 +125,7 @@ function ProfileHeader({
       return;
     }
     try {
-      await sources.renameRep(next);
+      await account.renameRep(next);
       await queries.invalidateQueries({ queryKey: REP_KEY });
       toast(`Saved. You're ${next} across Atlas.`);
     } catch (error) {
@@ -296,7 +296,7 @@ function Devices() {
 }
 
 function SignOutDevice({ device }: { device: Device }) {
-  const sources = useSources();
+  const account = useAccountApi();
   const queries = useQueryClient();
   const offline = useOffline();
   const [asking, setAsking] = useState(false);
@@ -304,7 +304,7 @@ function SignOutDevice({ device }: { device: Device }) {
   const signOut = async () => {
     setLeaving(true);
     const done = await attempt(
-      sources.signOutDevice(device).then(async () => {
+      account.signOutDevice(device).then(async () => {
         setAsking(false);
         toast(`${device.name} is signed out.`);
         await queries.invalidateQueries({ queryKey: DEVICES_KEY });
@@ -373,7 +373,7 @@ function selfHostedSignOutWords({
 }
 
 function SignOut() {
-  const sources = useSources();
+  const accountApi = useAccountApi();
   const navigator = useNavigator();
   const offline = useOffline();
   const account = useAccountView();
@@ -389,7 +389,7 @@ function SignOut() {
   const signOut = async () => {
     setLeaving(true);
     try {
-      await sources.signOut();
+      await accountApi.signOut();
       navigator.go("signedOut");
     } catch {
       toast("Atlas could not sign you out. Nothing changed.");

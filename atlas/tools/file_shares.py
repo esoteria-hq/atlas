@@ -3,11 +3,36 @@
 import json
 from typing import cast
 
+from pydantic import BaseModel, Field
+
 from atlas import config
 from atlas.store import file_shares, published_files
 from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.arguments import text
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
+
+
+class ShareFileParams(BaseModel):
+    file_id: str = Field(description="Required. The file's id, as the tool that made it gave it.")
+    file_name: str = Field(description="The file's name, as it is.")
+    people: list[str] | None = Field(
+        default=None,
+        description="The emails of the people to share it with; leave out for a link.",
+    )
+    expires_in_days: int | None = Field(
+        default=None,
+        ge=1,
+        le=file_shares.MOST_DAYS,
+        description="For a link: the days until it ends, 1 to 90.",
+    )
+
 
 NO_LINKS = (
     "Links aren't available on this Atlas: it isn't reachable from the internet, so a shared file"
@@ -74,41 +99,16 @@ def _listed(value: object) -> str | None:
 
 register(
     "ShareFile",
-    {
-        "description": (
-            "Share a file Atlas made with named people (their emails; they sign in at Atlas's "
-            "website with them to open it) or as a link anyone holding it opens, which must end "
-            "(expires_in_days). Only when the user asked to share it: calling this prepares a "
-            "card the user decides, and the share is made on their yes; report it as waiting. "
-            "A Canvas's file shares the Canvas, which opens at its newest version. Not for "
-            "sending the file itself: attach it to a DraftExternalMessage instead. Returns the "
-            "card it waits on; on the user's yes the share is made, with its id, people and end."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "file_id": {
-                    "type": "string",
-                    "description": ("Required. The file's id, as the tool that made it gave it."),
-                },
-                "file_name": {"type": "string", "description": "The file's name, as it is."},
-                "people": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": (
-                        "The emails of the people to share it with; leave out for a link."
-                    ),
-                },
-                "expires_in_days": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": file_shares.MOST_DAYS,
-                    "description": "For a link: the days until it ends, 1 to 90.",
-                },
-            },
-            "required": ["file_id", "file_name"],
-        },
-    },
+    schema_from_model(
+        "Share a file Atlas made with named people (their emails; they sign in at Atlas's "
+        "website with them to open it) or as a link anyone holding it opens, which must end "
+        "(expires_in_days). Only when the user asked to share it: calling this prepares a "
+        "card the user decides, and the share is made on their yes; report it as waiting. "
+        "A Canvas's file shares the Canvas, which opens at its newest version. Not for "
+        "sending the file itself: attach it to a DraftExternalMessage instead. Returns the "
+        "card it waits on; on the user's yes the share is made, with its id, people and end.",
+        ShareFileParams,
+    ),
     file_share,
     card=ActionCard(
         "Atlas",

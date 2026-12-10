@@ -429,6 +429,240 @@ export interface AppItem {
   ref?: string | null;
 }
 
+// atlas.api.contracts.approval_bodies: Discriminated union of per-kind approval card bodies
+// (`ApprovalCard.body`).
+
+/** A kept Auto Review rule as it stands, before an update changes it. */
+export interface RuleBefore {
+  text: string;
+  kind: AutoReviewRuleKind;
+}
+
+export type RuleChangeAction = "add" | "update" | "remove";
+
+/**
+ * One Auto Review rule the user said in chat, exactly as its yes saves it: added, updated
+ * (from `before`) or removed, with its sentence and its list.
+ */
+export interface RuleChange {
+  action: RuleChangeAction;
+  /** The sentence as it is saved; a remove's, the kept rule's. */
+  text: string;
+  kind: AutoReviewRuleKind;
+  /** The kept rule as it stood, on an update; null otherwise. */
+  before: RuleBefore | null;
+}
+
+/**
+ * An action Auto Review blocked (or couldn't review) and Atlas asked the user to approve:
+ * the reviewer's reason, and the action exactly as Allow once carries it out.
+ */
+export interface AutoReviewBlock {
+  reason: string;
+  /**
+   * The sentence Always allow adds to Allow automatically; null when there is none (the user's own
+   * Ask first rule blocked it, or the review failed), and the card has no Always allow.
+   */
+  rule: string | null;
+  /**
+   * The reviewer gave no verdict (its model failed or took too long, its answer wasn't a verdict,
+   * or the run had no reviewer): the user reviews it themselves.
+   */
+  review_failed: boolean;
+  /**
+   * Why the reviewer gave no verdict, in the user's words (“Its model was busy.”); null when it
+   * gave one, when the run had no reviewer, or for a card kept before Atlas recorded why.
+   */
+  why_failed: string | null;
+  /**
+   * Where the action acts, as the card's kind line names it: HubSpot, Linear, the cloud computer;
+   * the engine always names it.
+   */
+  app: string;
+  /** Each argument of the call, labelled in words. */
+  lines: ActionLine[];
+}
+
+/**
+ * An app on the user's Mac Atlas asks to use, on a mac_app.use card ("Let Atlas use Numbers
+ * on your Mac?"): Allow lets this request use it, Always allow every request until the user
+ * removes it in Settings.
+ */
+export interface MacAppUse {
+  /** The app's name, as the Mac named it. */
+  app: string;
+}
+
+/** The email draft on an email.send card, with the unedited draft when the user edited it. */
+export interface EmailCardBody {
+  kind: "email.send";
+  email: EmailDraft;
+  /**
+   * An email card the user edited before it went: the email as Atlas wrote it, to see what changed.
+   */
+  email_before?: EmailDraft | null;
+}
+
+/** The calendar change on a calendar.change card. */
+export interface CalendarCardBody {
+  kind: "calendar.change";
+  calendar: CalendarChange;
+}
+
+export type RequestCardKind = "google.request" | "microsoft.request";
+
+/** The exact request on a google.request or microsoft.request card. */
+export interface RequestCardBody {
+  kind: RequestCardKind;
+  request: ApiRequest;
+}
+
+/** The message on a slack.send card. */
+export interface SlackCardBody {
+  kind: "slack.send";
+  slack: SlackMessage;
+}
+
+/** The CRM change on a crm.change card. */
+export interface CrmCardBody {
+  kind: "crm.change";
+  crm: CrmChange;
+}
+
+/** The note addition on a notes.append card. */
+export interface NoteCardBody {
+  kind: "notes.append";
+  note: NoteAddition;
+}
+
+/** The text message on an imessage.send card. */
+export interface TextCardBody {
+  kind: "imessage.send";
+  text_message: TextDraft;
+}
+
+/** The credit spend on a credits.spend card for a prospect list. */
+export interface CreditSpendCardBody {
+  kind: "credits.spend";
+  spend: CreditSpend;
+}
+
+/** The app action on a credits.spend card that runs one. */
+export interface AppActionCardBody {
+  kind: "credits.app_action";
+  app_action: AppActionSpend;
+}
+
+/** The campaign send on an instantly.send card. */
+export interface CampaignCardBody {
+  kind: "instantly.send";
+  campaign: CampaignSend;
+}
+
+/** The app launch on an app.launch card. */
+export interface AppLaunchCardBody {
+  kind: "app.launch";
+  app_launch: AppLaunch;
+}
+
+/** The page and its words on a browser.send card. */
+export interface BrowserCardBody {
+  kind: "browser.send";
+  browser: BrowserSend;
+}
+
+/** The change on a finance.write card. */
+export interface FinanceCardBody {
+  kind: "finance.write";
+  finance: FinanceChange;
+}
+
+/** The purchase on a finance.buy card. */
+export interface PurchaseCardBody {
+  kind: "finance.buy";
+  purchase: FinancePurchase;
+}
+
+/** The Sales quote on a sales.quote card; null when viewed without live billing context. */
+export interface QuoteCardBody {
+  kind: "sales.quote";
+  quote?: SalesQuote | null;
+}
+
+/** The rule change on a rule.change card. */
+export interface RuleCardBody {
+  kind: "rule.change";
+  rule: RuleChange;
+}
+
+/** The skill suggestion on a skill.save card. */
+export interface SkillCardBody {
+  kind: "skill.save";
+  skill: SkillSuggestion;
+}
+
+/** The Lessons offer on a lessons.offer card. */
+export interface OfferCardBody {
+  kind: "lessons.offer";
+  offer: LessonsOffer;
+}
+
+/** The blocked action and reason on an auto_review.action card. */
+export interface AutoReviewCardBody {
+  kind: "auto_review.action";
+  auto_review: AutoReviewBlock;
+}
+
+/** The Mac app Atlas asks to use on a mac_app.use card. */
+export interface MacAppCardBody {
+  kind: "mac_app.use";
+  mac_app: MacAppUse;
+}
+
+/** The write and recorded outcome on a tool.action card. */
+export interface ToolActionCardBody {
+  kind: "tool.action";
+  tool_action: ToolAction;
+  /** The recorded result of an immutable tool-action card; never another instruction. */
+  action_result?: string | null;
+  /** What that write said it did, in the user's words, as the card shows it. */
+  action_said?: string | null;
+}
+
+/** The raw Google or Microsoft request and recorded outcome on a tool.action card. */
+export interface ToolRequestCardBody {
+  kind: "tool.request";
+  request: ApiRequest;
+  /** The recorded result of an immutable tool-action card; never another instruction. */
+  action_result?: string | null;
+  /** What that write said it did, in the user's words, as the card shows it. */
+  action_said?: string | null;
+}
+
+export type CardBody =
+  | EmailCardBody
+  | CalendarCardBody
+  | RequestCardBody
+  | SlackCardBody
+  | CrmCardBody
+  | NoteCardBody
+  | TextCardBody
+  | CreditSpendCardBody
+  | AppActionCardBody
+  | CampaignCardBody
+  | AppLaunchCardBody
+  | BrowserCardBody
+  | FinanceCardBody
+  | PurchaseCardBody
+  | QuoteCardBody
+  | RuleCardBody
+  | SkillCardBody
+  | OfferCardBody
+  | AutoReviewCardBody
+  | MacAppCardBody
+  | ToolActionCardBody
+  | ToolRequestCardBody;
+
 // atlas.api.contracts.approval_editing: A waiting card open in the user's editor, on the wire:
 // `approval.editing` holds it as theirs while the editor is open, so a newer reply Atlas drafts
 // never replaces what they are typing.
@@ -720,6 +954,141 @@ export interface CardFileReadResult {
   size: number;
   media_type: string;
 }
+
+// atlas.api.contracts.approval_lifecycle: Discriminated union of per-status approval card lifecycle
+// states (`ApprovalCard.lifecycle`).
+
+export type CardDecidedBy = "pressed" | "spoken" | "typed";
+
+export type AllowNextTimeState = "offered" | "saved";
+
+/**
+ * A send the provider is rate limiting: who ("Gmail", "Slack") and when Atlas tries again, in
+ * Unix seconds ("{connector} is rate limiting, retrying in {n} s").
+ */
+export interface CardRateLimited {
+  provider: string;
+  retry_at: number;
+}
+
+/**
+ * When (Unix seconds) and through which connection a returned card was turned back.
+ *
+ * The connection needed reconnecting; the card's old yes is spent, so it
+ * goes only on a new one.
+ */
+export interface FailedBefore {
+  at: number;
+  connection_id: string;
+}
+
+/** A card waiting for the user's decision, optionally set aside or previously turned back. */
+export interface PendingLifecycle {
+  status: "pending";
+  /**
+   * Set aside by the user's Not now until this moment, when it is back on Approvals and Home and
+   * told again; null while it isn't. It still waits for the user's yes.
+   */
+  set_aside_until?: number | null;
+  /** Set on a waiting card whose send its connection turned back; null otherwise. */
+  failed_before?: FailedBefore | null;
+  /**
+   * Set when a non-sending action (such as Save to Drafts) failed and left the card waiting for the
+   * user; null otherwise.
+   */
+  problem?: string | null;
+}
+
+/** A card approved by the user and currently being carried out. */
+export interface SendingLifecycle {
+  status: "sending";
+  decided_at?: number | null;
+  decided_by?: CardDecidedBy | null;
+  /** Atlas is checking whether the last try went through before trying again. */
+  checking?: boolean;
+  /** Its send is waiting out the provider's rate limit before Atlas tries again; null otherwise. */
+  rate_limited?: CardRateLimited | null;
+  problem?: string | null;
+  always_allowed?: boolean;
+}
+
+/** A card that went through, with its provider link and receipt identifiers. */
+export interface SentLifecycle {
+  status: "sent";
+  decided_at?: number | null;
+  decided_by?: CardDecidedBy | null;
+  /**
+   * Where the user sees what it did in its own app once it went, wherever the provider gives a way
+   * there; null when the provider gives none.
+   */
+  link?: string | null;
+  /**
+   * The app `link` opens in, for its "Open in …" key: Gmail, Outlook, Google Calendar, Slack,
+   * HubSpot, Linear; null with no link.
+   */
+  link_app?: string | null;
+  result_id?: string | null;
+  /** This provider accepted a messaging request; delivery has not been verified. */
+  provider_accepted?: string | null;
+  /**
+   * Set when the primary action went through but a follow-up step (such as adding a CRM note)
+   * failed; null otherwise.
+   */
+  problem?: string | null;
+  /**
+   * A held action the user decided with Always allow (its card reads "Always allowed"), not once.
+   */
+  always_allowed?: boolean;
+}
+
+/** A card whose approved send failed, optionally stuck for Try again. */
+export interface FailedLifecycle {
+  status: "failed";
+  decided_at?: number | null;
+  decided_by?: CardDecidedBy | null;
+  problem?: string | null;
+  stopped_on?: string | null;
+  /**
+   * Its yes failed with nothing gone and the user hasn't dismissed it: it stays in front of them as
+   * a stuck card, with Try again and Dismiss.
+   */
+  stuck?: boolean;
+  /** Set when a stuck failed card was set aside with Not now; null otherwise. */
+  set_aside_until?: number | null;
+}
+
+/** A card whose send outcome Atlas could not confirm. */
+export interface UnknownLifecycle {
+  status: "unknown";
+  decided_at?: number | null;
+  decided_by?: CardDecidedBy | null;
+  /** Atlas is checking whether it went, in Sent or on the calendar, by its card stamp. */
+  checking?: boolean;
+  problem?: string | null;
+}
+
+/** A card dismissed by the user, saved to Drafts, expired, or withdrawn by Atlas. */
+export interface DismissedLifecycle {
+  status: "dismissed";
+  decided_at?: number | null;
+  /** Null means Atlas withdrew it; otherwise the user clicked, spoke or typed the decision. */
+  decided_by?: CardDecidedBy | null;
+  problem?: string | null;
+  /**
+   * On a chat's Auto Review card that expired with a rule to save: "offered" while its Always allow
+   * next time can save that rule (`always_allow_next_time`), "saved" once the rule is in Allow
+   * automatically. Null on every other card.
+   */
+  allow_next_time?: AllowNextTimeState | null;
+}
+
+export type CardLifecycle =
+  | PendingLifecycle
+  | SendingLifecycle
+  | SentLifecycle
+  | FailedLifecycle
+  | UnknownLifecycle
+  | DismissedLifecycle;
 
 // atlas.api.contracts.approval_money: Approval cards that spend the user's money or credits or
 // start sending: credits spent on a prospect list, an app's paid action or launch, a campaign's
@@ -1313,95 +1682,12 @@ export type DecisionBy = "pressed" | "spoken";
 
 export type LitBy = "arrival" | "opened" | "drafted";
 
-export type CardDecidedBy = "pressed" | "spoken" | "typed";
-
 /** The card's about line: where it came from, outside a chat. */
 export interface CardAbout {
   /** The user's routine the work ran for, by its name: "From your Weekly prospects routine". */
   routine?: string | null;
   /** The app item the work came from; null for work no app item started. */
   item?: AppItem | null;
-}
-
-/** A kept Auto Review rule as it stands, before an update changes it. */
-export interface RuleBefore {
-  text: string;
-  kind: AutoReviewRuleKind;
-}
-
-export type RuleChangeAction = "add" | "update" | "remove";
-
-/**
- * One Auto Review rule the user said in chat, exactly as its yes saves it: added, updated
- * (from `before`) or removed, with its sentence and its list.
- */
-export interface RuleChange {
-  action: RuleChangeAction;
-  /** The sentence as it is saved; a remove's, the kept rule's. */
-  text: string;
-  kind: AutoReviewRuleKind;
-  /** The kept rule as it stood, on an update; null otherwise. */
-  before: RuleBefore | null;
-}
-
-/**
- * An action Auto Review blocked (or couldn't review) and Atlas asked the user to approve:
- * the reviewer's reason, and the action exactly as Allow once carries it out.
- */
-export interface AutoReviewBlock {
-  reason: string;
-  /**
-   * The sentence Always allow adds to Allow automatically; null when there is none (the user's own
-   * Ask first rule blocked it, or the review failed), and the card has no Always allow.
-   */
-  rule: string | null;
-  /**
-   * The reviewer gave no verdict (its model failed or took too long, its answer wasn't a verdict,
-   * or the run had no reviewer): the user reviews it themselves.
-   */
-  review_failed: boolean;
-  /**
-   * Why the reviewer gave no verdict, in the user's words (“Its model was busy.”); null when it
-   * gave one, when the run had no reviewer, or for a card kept before Atlas recorded why.
-   */
-  why_failed: string | null;
-  /**
-   * Where the action acts, as the card's kind line names it: HubSpot, Linear, the cloud computer;
-   * the engine always names it.
-   */
-  app: string;
-  /** Each argument of the call, labelled in words. */
-  lines: ActionLine[];
-}
-
-/**
- * An app on the user's Mac Atlas asks to use, on a mac_app.use card ("Let Atlas use Numbers
- * on your Mac?"): Allow lets this request use it, Always allow every request until the user
- * removes it in Settings.
- */
-export interface MacAppUse {
-  /** The app's name, as the Mac named it. */
-  app: string;
-}
-
-/**
- * A send the provider is rate limiting: who ("Gmail", "Slack") and when Atlas tries again, in
- * Unix seconds ("{connector} is rate limiting, retrying in {n} s").
- */
-export interface CardRateLimited {
-  provider: string;
-  retry_at: number;
-}
-
-/**
- * When (Unix seconds) and through which connection a returned card was turned back.
- *
- * The connection needed reconnecting; the card's old yes is spent, so it
- * goes only on a new one.
- */
-export interface FailedBefore {
-  at: number;
-  connection_id: string;
 }
 
 /** The question the engine asks before an early spoken approval of this action kind. */
@@ -1430,8 +1716,6 @@ export type DraftMode = "draft" | "send";
 export type DraftRuleOutcome = "on_send" | "added" | "not_sent" | "not_saved";
 
 export type AllowedRecipientOutcome = "on_send" | "added" | "not_sent";
-
-export type AllowNextTimeState = "offered" | "saved";
 
 /** Something Atlas wants to do that waits for the user's yes, or what became of it. */
 export interface ApprovalCard {
@@ -1478,9 +1762,6 @@ export interface ApprovalCard {
   heading?: string;
   row_title?: string;
   row_detail?: string | null;
-  stopped_on?: string | null;
-  /** Set on a waiting card whose send its connection turned back; null otherwise. */
-  failed_before?: FailedBefore | null;
   /**
    * The account it acts in, named only when it isn't the obvious one: the user has more than one
    * account it could act in. Null otherwise, and on a card whose body names it (a send on a
@@ -1488,65 +1769,12 @@ export interface ApprovalCard {
    */
   acts_from?: string | null;
   status: ApprovalStatus;
+  /** Status-specific lifecycle state for this card, discriminated by `status`. */
+  lifecycle: CardLifecycle;
   /** The user changed it before approving; never a Quote card, which takes no edits. */
   edited: boolean;
-  /** Why it failed, or why Atlas can't tell whether it went; null otherwise. */
-  problem: string | null;
-  /**
-   * Where the user sees what it did in its own app once it went, wherever the provider gives a way
-   * there: the sent email in its thread, the calendar event, the Slack message, the CRM record, the
-   * item a tool's write made (a Linear issue, a Notion page, a GitHub pull request); null before it
-   * goes and when the provider gives none.
-   */
-  link: string | null;
-  /**
-   * The app `link` opens in, for its "Open in …" key: Gmail, Outlook, Google Calendar, Slack,
-   * HubSpot, Linear; null with no link.
-   */
-  link_app?: string | null;
-  /** The email, on an email.send card. */
-  email: EmailDraft | null;
-  /** The change, on a calendar.change card. */
-  calendar: CalendarChange | null;
-  /**
-   * The exact request, on a google.request or microsoft.request card, or a tool.action card running
-   * a raw Google or Microsoft request.
-   */
-  request: ApiRequest | null;
-  /** The message, on a slack.send card. */
-  slack: SlackMessage | null;
-  /** The change, on a crm.change card. */
-  crm: CrmChange | null;
-  /** The words added, on a notes.append card. */
-  note: NoteAddition | null;
-  /** The text, on an imessage.send card. */
-  text_message: TextDraft | null;
-  /** The spend, on a credits.spend card that spends on a prospect list. */
-  spend: CreditSpend | null;
-  /** The app action, on a credits.spend card that runs one. */
-  app_action: AppActionSpend | null;
-  /** The campaign, on an instantly.send card. */
-  campaign: CampaignSend | null;
-  /** The launch, on an app.launch card. */
-  app_launch: AppLaunch | null;
-  /** The page and its words, on a browser.send card. */
-  browser: BrowserSend | null;
-  /** The change, on a finance.write card. */
-  finance: FinanceChange | null;
-  /** The purchase, on a finance.buy card. */
-  purchase: FinancePurchase | null;
-  /** The Sales quote, on a sales.quote card (a Quote card). */
-  quote?: SalesQuote | null;
-  /** The rule change, on a rule.change card (an "Add rule?" card). */
-  rule?: RuleChange | null;
-  /** The skill a "Save as a skill?" card offers (a skill.save card). */
-  skill?: SkillSuggestion | null;
-  /** The change a Lessons offer puts to the user (a lessons.offer card). */
-  offer?: LessonsOffer | null;
-  /** The blocked action and why, on an auto_review.action card (an Auto Review card). */
-  auto_review?: AutoReviewBlock | null;
-  /** The app Atlas asks to use, on a mac_app.use card (an app permission card). */
-  mac_app?: MacAppUse | null;
+  /** The per-kind body of this card, discriminated by `kind`. */
+  body: CardBody;
   /**
    * Why Auto Review didn't let it go at once, on a card reaching people that a block brought the
    * user instead (an email or Slack message Atlas meant to send now, an invitation, a comment, a
@@ -1606,36 +1834,11 @@ export interface ApprovalCard {
   /** When Atlas proposed it, in seconds since the epoch. */
   proposed_at: number;
   /**
-   * When it was decided, in seconds since the epoch: for a send, when the user's yes sent it on its
-   * way. This is approval time, never provider-confirmation time. Null while it waits.
-   */
-  decided_at?: number | null;
-  /** Null means Atlas withdrew it; otherwise the user clicked, spoke or typed the decision. */
-  decided_by?: CardDecidedBy | null;
-  /**
-   * Set aside by the user's Not now until this moment, when it is back on Approvals and Home and
-   * told again; null while it isn't. It still waits for the user's yes.
-   */
-  set_aside_until?: number | null;
-  /**
-   * Its yes failed with nothing gone and the user hasn't dismissed it: it stays in front of them as
-   * a stuck card, with Try again and Dismiss.
-   */
-  stuck?: boolean;
-  /**
-   * Atlas is checking whether it went, in Sent or on the calendar, by its card stamp: one whose
-   * outcome is unknown (its `problem` is null meanwhile), or one tried again (`sending`) that waits
-   * until its last try could no longer land. Nobody is asked about it while this holds.
-   */
-  checking?: boolean;
-  /**
    * The fields this version changed from the one before it, its "Changed in this revision": after a
    * change in words, or Atlas's newer draft in place of one still waiting. Its kind's field names
    * ("subject", "body", "start"); empty for a first version.
    */
   changed_in_revision?: string[];
-  /** Its send is waiting out the provider's rate limit before Atlas tries again; null otherwise. */
-  rate_limited?: CardRateLimited | null;
   /**
    * Only a click approves it, never a spoken word: it spends money or credits (a Sales quote's Pay
    * and start among them), changes a money app, buys, or changes an Auto Review rule. The engine
@@ -1677,35 +1880,12 @@ export interface ApprovalCard {
    */
   never_allow?: boolean;
   /**
-   * A held action the user decided with Always allow (its card reads "Always allowed"), not once.
-   */
-  always_allowed?: boolean;
-  /**
-   * On a chat's Auto Review card that expired with a rule to save: "offered" while its Always allow
-   * next time can save that rule (`always_allow_next_time`), "saved" once the rule is in Allow
-   * automatically. Null on every other card.
-   */
-  allow_next_time?: AllowNextTimeState | null;
-  /**
    * What to know before allowing a held action (its risk line, the caption under the card), by what
    * keeps it on the floor: "This can't be undone." for a delete, "This changes who can see your
    * files" for an access change; null when nothing stands out.
    */
   risk?: string | null;
   no_word?: string;
-  /** The recorded result of an immutable tool-action card; never another instruction. */
-  action_result?: string | null;
-  /** What that write said it did, in the user's words, as the card shows it. */
-  action_said?: string | null;
-  /** The write, on a tool.action card (a raw Google or Microsoft request's shows `request`). */
-  tool_action?: ToolAction | null;
-  result_id?: string | null;
-  /** This provider accepted a messaging request; delivery has not been verified. */
-  provider_accepted?: string | null;
-  /**
-   * An email card the user edited before it went: the email as Atlas wrote it, to see what changed.
-   */
-  email_before?: EmailDraft | null;
   /**
    * What became of it, decided by the engine: its state, its pill's and settled line's words and
    * the reason behind them. On every card this engine sends; null from an older engine.
@@ -5918,6 +6098,71 @@ export type StuckFix = "connect" | "take_over" | "try_again";
 
 export type OpenItemTracking = "active" | "paused" | "stopped";
 
+/** A stuck card whose fix opens a connector on Connectors. */
+export interface StuckConnect {
+  fix: "connect";
+  reason: string;
+  /** The connector Connect opens (a provider id, such as hubspot). */
+  connector?: string | null;
+  /** One plain sentence of what Atlas needs from the user and why. */
+  need?: string | null;
+  /** Atlas wrote the stuck card; false when the engine raised it. */
+  by_atlas?: boolean;
+}
+
+/** A stuck card whose fix hands the cloud computer to the user. */
+export interface StuckTakeOver {
+  fix: "take_over";
+  reason: string;
+  need?: string | null;
+  by_atlas?: boolean;
+}
+
+/** A stuck card whose fix runs the work again via task.continue. */
+export interface StuckTryAgain {
+  fix: "try_again";
+  reason: string;
+  need?: string | null;
+  by_atlas?: boolean;
+}
+
+export type ExecutionStuck = StuckConnect | StuckTakeOver | StuckTryAgain;
+
+/** The Open item an execution card follows and how Atlas tracks it while open. */
+export interface ExecutionOpenItem {
+  /** The Open item the card follows, by id. */
+  id: string;
+  /**
+   * How Atlas follows that item while it is open: active (Pause and Stop), paused or stopped
+   * (Resume); null when the item closed.
+   */
+  tracking?: OpenItemTracking | null;
+}
+
+/** An execution card that is neither set aside nor dismissed. */
+export interface ActiveExecution {
+  kind: "active";
+}
+
+/** An execution card set aside by the user's Not now until `until` (Unix seconds). */
+export interface SetAsideExecution {
+  kind: "set_aside";
+  /**
+   * Set aside until this moment (the next 8am in the user's time zone), when it comes back as it
+   * was.
+   */
+  until: number;
+}
+
+/** An execution card dismissed by the user or withdrawn by Atlas. */
+export interface DismissedExecution {
+  kind: "dismissed";
+  /** Why Atlas withdrew the card itself, in Atlas's words; null when the user dismissed it. */
+  withdrawn_reason?: string | null;
+}
+
+export type ExecutionDisposition = ActiveExecution | SetAsideExecution | DismissedExecution;
+
 /**
  * The work behind Atlas cards: its result card's heading (`title`)
  * and message (`communication`), its stuck reason and fix, and the approval cards and questions
@@ -5938,15 +6183,8 @@ export interface ExecutionCard {
    * own moment or its Open item's deadline, `CardEnd`); null when it needs nothing.
    */
   ends?: CardEnd | null;
-  /**
-   * The Open item the card follows, by id; null for a card no item owns (Pause and Stop act on it).
-   */
-  open_item_id?: string | null;
-  /**
-   * How Atlas follows that item while it is open: active (Pause and Stop), paused or stopped
-   * (Resume); null for a card no open item owns, or whose item closed: nothing to follow.
-   */
-  tracking?: OpenItemTracking | null;
+  /** The Open item the card follows and its tracking state; null when none owns it. */
+  open_item?: ExecutionOpenItem | null;
   /**
    * Work Atlas started itself, nobody asking: Dismiss asks the user why for a few seconds
    * (trail.dismiss_reason), and Stop bringing these is offered. False for a chat's work, a routine
@@ -5954,24 +6192,10 @@ export interface ExecutionCard {
    */
   own_work?: boolean;
   /**
-   * Why the work can't go on, in Atlas's words, while it is stuck (it then needs the user), and the
-   * one fix the engine can carry out, which every stuck card has; both null while it isn't.
+   * Why the work can't go on and the fix the engine can carry out, discriminated by `fix`; null
+   * while it isn't stuck.
    */
-  stuck_reason?: string | null;
-  stuck_fix?: StuckFix | null;
-  /** The connector Connect opens (a provider id, such as hubspot); null for any other fix. */
-  stuck_connector?: string | null;
-  /**
-   * The card's first line while it is stuck: one plain sentence of what Atlas needs from the user
-   * and why, which its main key does (`store.stuck_needs.need`), with `stuck_reason` and
-   * `communication` folded under Details; null while it isn't stuck.
-   */
-  stuck_need?: string | null;
-  /**
-   * Atlas wrote the stuck card, so `communication` is what happened before it got stuck; false when
-   * the engine raised it, whose `communication` may be an earlier result.
-   */
-  stuck_by_atlas?: boolean;
+  stuck?: ExecutionStuck | null;
   about?: CardAbout;
   /**
    * The open deal the work reaches, worked out by the engine from the Rolodex: an approval card it
@@ -6017,21 +6241,8 @@ export interface ExecutionCard {
    * dismissed or done on the screen here, and the work that asked carries on.
    */
   secure_forms?: SecureForm[];
-  /**
-   * Set aside by the user's Not now until this moment (the next 8am in their time zone), when it
-   * comes back as it was (sooner, and told, when its work needs them afresh); null while it isn't.
-   */
-  set_aside_until?: number | null;
-  /**
-   * Removed for good by the user's Dismiss, or withdrawn by Atlas; What Atlas did can bring it back
-   * (trail.bring_back).
-   */
-  dismissed?: boolean;
-  /**
-   * Why Atlas withdrew the card itself, in Atlas's words (its ask was already done or no longer
-   * applied); null when the user dismissed it or it isn't dismissed.
-   */
-  withdrawn_reason?: string | null;
+  /** Whether this card is active, set aside until a time, or dismissed/withdrawn. */
+  disposition: ExecutionDisposition;
   /** The card's heading: Atlas's for its result, else its question's, else the routine's name. */
   title: string;
   scheduled_at: number;
@@ -14391,13 +14602,11 @@ export interface RpcMethods {
    */
   "embeddings.get": { params: EmbeddingsGetParams; result: EmbeddingsView };
   /**
-   * Remove the provider's key from the key file. If Atlas used that cloud model, falls back to an
-   * installed local model or the built-in static skill list.
+   * Remove the provider's saved key. If Atlas used that cloud model, falls back to an installed
+   * local model or the built-in static skill list.
    */
   "embeddings.remove_key": { params: EmbeddingProviderParams; result: EmbeddingsView };
-  /**
-   * Try the pasted key with a short embedding call and save it to the key file only if it works.
-   */
+  /** Try the pasted key with a short embedding call and save it only if it works. */
   "embeddings.save_key": { params: EmbeddingSaveKeyParams; result: EmbeddingKeyResult };
   /** Try the provider's saved key on a short embedding call and report plainly whether it works. */
   "embeddings.test_key": { params: EmbeddingProviderParams; result: EmbeddingKeyResult };
@@ -14638,7 +14847,7 @@ export interface RpcMethods {
   "model_key.remove": { params: ModelKeyRemoveParams; result: ModelKeyView };
   /** Forget the dedicated background model so background runs use the primary model again. */
   "model_key.remove_background": { params: ModelKeyRemoveParams; result: ModelKeyView };
-  /** Forget the dedicated subagent model so subagents use the primary model again. */
+  /** Forget the dedicated subagent model so interactive subagents use the primary model again. */
   "model_key.remove_subagent": { params: ModelKeyRemoveParams; result: ModelKeyView };
   /**
    * Check the user's key with its provider in one free read and try the model with one small call
@@ -14655,8 +14864,9 @@ export interface RpcMethods {
    */
   "model_key.save_background": { params: ModelKeySaveParams; result: ModelKeyView };
   /**
-   * Check and save a dedicated model for interactive subagents, either a faster model on the active
-   * Claude or ChatGPT subscription or any API provider or local model server.
+   * Check and save a dedicated model and effort for interactive subagents: either a model on the
+   * active Claude or ChatGPT subscription or any API provider or local model server, without
+   * changing the primary chat model or active subscription.
    */
   "model_key.save_subagent": { params: ModelKeySaveSubagentParams; result: ModelKeyView };
   /**

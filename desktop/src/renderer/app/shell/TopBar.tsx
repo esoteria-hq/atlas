@@ -125,9 +125,9 @@ export function BarLine() {
         text={`${alert.text}.`}
         detail={alert.detail}
         act={
-          alert.startsPlan
+          alert.action === "start_plan"
             ? { label: "Start a plan", run: () => void window.atlas.account.startPlan() }
-            : alert.opensModel
+            : alert.action === "open_model"
               ? {
                   label:
                     alert.modelKind === "plan_limit" ? "Switch model" : "Open Settings › Models",
@@ -183,7 +183,7 @@ export function BarLine() {
         connector
           ? {
               label: "Reconnect",
-              noun: alert.app ?? undefined,
+              ...(alert.app ? { noun: alert.app } : {}),
               run: () => navigator.go("connectors", { id: connector }),
             }
           : undefined
@@ -209,7 +209,7 @@ export function TopBarLine({
   name?: string;
   text: string;
   detail?: string;
-  act?: { label: string; noun?: string; run: () => void };
+  act?: { label: string; noun?: string; run: () => void } | undefined;
   onClose?: () => void;
   yields?: boolean;
 }) {

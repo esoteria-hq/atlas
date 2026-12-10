@@ -190,7 +190,10 @@ def test_a_cards_times_name_the_users_zone_and_the_one_the_time_was_stated_in(
     assert (
         card["summary"] == "Invite priya@acme.com: Welcome, Mon Nov 2, 12:15 PM EST (9:15 AM PST)"
     )
-    assert (card["calendar"]["zone"], card["calendar"]["other_zone"]) == ("America/New_York", LA)
+    assert (card["body"]["calendar"]["zone"], card["body"]["calendar"]["other_zone"]) == (
+        "America/New_York",
+        LA,
+    )
 
 
 def test_moving_an_event_set_in_another_zone_names_both_zones(
@@ -227,7 +230,10 @@ def test_a_card_in_the_users_own_zone_names_it_alone(fake_openai: FakeOpenAI, rp
     card = card_of(events)
     assert card is not None
     assert card["summary"] == "Invite priya@acme.com: Acme pricing, Tue Oct 13, 3:00 PM EDT"
-    assert (card["calendar"]["zone"], card["calendar"]["other_zone"]) == ("America/New_York", None)
+    assert (card["body"]["calendar"]["zone"], card["body"]["calendar"]["other_zone"]) == (
+        "America/New_York",
+        None,
+    )
 
 
 def test_a_new_events_card_names_the_calendars_zone_when_it_keeps_another_clock(

@@ -53,7 +53,7 @@ describe("Tab only where there is somewhere to type", () => {
     expect(withoutTarget.tab.armed).toBe(false);
 
     const withTarget = composeHarness({ platform: "win32" });
-    withTarget.helper.capture = { app: "Outlook", target: "win-target" };
+    withTarget.helper.capture = { app: "Outlook", targets: { insert: "win-target" } };
     await press(withTarget, "reply saying Thursday works");
     withTarget.engine.answer("Thursday works for me.");
     expect(answer(withTarget)?.insertable).toBe(true);

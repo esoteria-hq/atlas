@@ -60,7 +60,7 @@ def test_withdrawing_a_card_stops_its_waiting_work_and_its_pending_review(
     assert until(lambda: rpc.call("approval.list")["cards"] == [])
     withdrawn = rpc.call("execution.get", {"task_id": card["id"]})["card"]
     assert withdrawn["task"]["status"] == "stopped"
-    assert withdrawn["withdrawn_reason"] == WHY
+    assert withdrawn["disposition"] == {"kind": "dismissed", "withdrawn_reason": WHY}
     [review] = withdrawn["reviews"]
     assert review["id"] == draft["id"] and review["status"] == "dismissed"
     engine_acted(fake_openai)
@@ -88,11 +88,13 @@ def test_a_card_is_withdrawn_by_the_id_open_items_md_shows_for_it(
 
     withdrawn = until(
         lambda: (
-            (got := rpc.call("execution.get", {"task_id": card["id"]})["card"])["withdrawn_reason"]
+            (got := rpc.call("execution.get", {"task_id": card["id"]})["card"])["disposition"].get(
+                "withdrawn_reason"
+            )
             and got
         )
     )
-    assert withdrawn["withdrawn_reason"] == WHY
+    assert withdrawn["disposition"] == {"kind": "dismissed", "withdrawn_reason": WHY}
 
 
 def test_only_a_live_card_of_the_named_item_can_be_withdrawn(
@@ -144,7 +146,10 @@ def test_a_stuck_card_whose_work_already_ended_is_withdrawn_its_stuck_state_clea
 
     assert refusals(fake_openai) == []
     withdrawn = rpc.call("execution.get", {"task_id": stuck})["card"]
-    assert withdrawn["withdrawn_reason"] == WHY and withdrawn["needs_you"] is False
+    assert (
+        withdrawn["disposition"] == {"kind": "dismissed", "withdrawn_reason": WHY}
+        and withdrawn["needs_you"] is False
+    )
     assert stuck not in {shown["id"] for shown in rpc.call("execution.list")["cards"]}
     with closing(connect()) as database:
         assert stuck_cards.find(database, stuck) is None
@@ -167,7 +172,7 @@ def test_a_withdrawn_cards_draft_ends_at_once_though_its_work_was_stopped_before
 
     assert refusals(fake_openai) == []
     withdrawn = rpc.call("execution.get", {"task_id": card})["card"]
-    assert withdrawn["withdrawn_reason"] == WHY
+    assert withdrawn["disposition"] == {"kind": "dismissed", "withdrawn_reason": WHY}
     [ended] = withdrawn["reviews"]
     assert (ended["id"], ended["status"]) == (draft, "dismissed")
     assert rpc.call("approval.list")["cards"] == []

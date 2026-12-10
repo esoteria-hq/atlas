@@ -1,8 +1,8 @@
 // A file the user sent with a message, opened in the side pane like a file Atlas made (id `sent:`).
 import type { EngineClient } from "../../shared/engine-client";
 import { type EngineRoutes, withEngineFiles } from "./engine-reads";
+import type { FilesApi } from "./files";
 import { readMessageFile } from "./message-file-bytes";
-import type { AtlasSources } from "./sources";
 
 const PREFIX = "sent:";
 
@@ -29,7 +29,7 @@ export function sentFileOf(id: string): SentFile | null {
 export function withSentFiles<S extends EngineRoutes>(
   engine: EngineClient,
   sources: S,
-): S & Pick<AtlasSources, "filePicture"> {
+): S & Pick<FilesApi, "filePicture"> {
   const named = (sent: SentFile) => ({ session_id: sent.sessionId, file_id: sent.fileId });
   return withEngineFiles(
     {

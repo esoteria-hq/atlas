@@ -2,9 +2,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { clockWords } from "../../../shared/clock-words";
+import { useAccountApi } from "../../api/engine-account";
 import { ROUTINES_KEY } from "../../api/routines";
 import { type SettingsRead, SETTINGS_KEY, useSettings } from "../../api/settings";
-import { useSources } from "../../api/sources";
 import { ReadFailed, Section } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -93,13 +93,13 @@ export function MorningBriefGroup() {
 }
 
 function useMorningBrief() {
-  const sources = useSources();
+  const account = useAccountApi();
   const queries = useQueryClient();
   const [flip, setFlip] = useState<boolean | null>(null);
   const set = async (on: boolean) => {
     setFlip(on);
     const saved = await attempt(
-      sources.setMorningBrief(on).then(() => {
+      account.setMorningBrief(on).then(() => {
         queries.setQueryData<SettingsRead | null>(SETTINGS_KEY, (was) =>
           was ? { ...was, morningBrief: on } : was,
         );
@@ -127,7 +127,7 @@ const timeSaid = (time: string) => {
 };
 
 function MorningTime({ settings, time }: { settings: SettingsRead; time: string }) {
-  const { setMorningTime } = useSources();
+  const { setMorningTime } = useAccountApi();
   const queries = useQueryClient();
   const offline = useOffline();
   const [draft, setDraft] = useState<string | null>(null);

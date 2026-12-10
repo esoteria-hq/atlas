@@ -10,6 +10,8 @@ import re
 import shlex
 import time
 
+from pydantic import BaseModel, Field
+
 from atlas import files_computer
 from atlas.config import cloud_capabilities
 from atlas.integrations.cloud_computer import (
@@ -44,6 +46,7 @@ from atlas.tools.registry import (
     ToolContext,
     Words,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.saved import kept, saved_whole
@@ -87,11 +90,13 @@ async def shell(args: JsonObject, context: ToolContext) -> str:
 async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolContext) -> str:
     block_ms = _block_ms(args, MOST_BLOCK_MS)
     ceiling = cloud_capabilities().command_seconds
-    if context.task is None:
+    if context.run_state.task is None:
         if block_ms == 0:
             return tool_error("A background command needs a task to belong to.")
         return await _foreground(command, min(math.ceil(block_ms / 1000), ceiling), context)
-    identity = hashlib.sha256(f"{context.task.id}\0{context.tool_call_id}".encode()).hexdigest()
+    identity = hashlib.sha256(
+        f"{context.run_state.task.id}\0{context.run_state.tool_call_id}".encode()
+    ).hexdigest()
     watch = text(args, "watch")
     if block_ms == 0:
         return await _start_background(command, ceiling, identity, watch, context)
@@ -175,12 +180,12 @@ async def _stopped(context: ToolContext) -> str:
 def _follow(
     command: str, time_limit: int, identity: str, watch: str | None, context: ToolContext
 ) -> None:
-    if context.task:
+    if context.run_state.task:
         now = context.clock().timestamp()
         background_commands.started(
             context.database,
             identity,
-            context.task.id,
+            context.run_state.task.id,
             command,
             watch,
             give_up_at=now + time_limit + _READ_ALLOWANCE,
@@ -365,11 +370,6 @@ def _command_result(
     return result
 
 
-_MACHINE_ID: JsonObject = {
-    "type": "string",
-    "description": "Registered machine identifier, from ListMachines. Omit for the cloud computer.",
-}
-
 _RUNS = (
     "Executes a given command in a shell session with optional foreground timeout.\n\n"
     "Use it for commands, scripts, installs, and creating or converting files. Read files"
@@ -413,129 +413,125 @@ _ON_THE_CLOUD_COMPUTER = (
     " output, or the shell_id of a command that went to the background."
 )
 
-_SHELL: JsonObject = {
-    "description": f"{_RUNS}{_ON_A_MACHINE}{_ON_THE_CLOUD_COMPUTER}\n\n{ON_THE_MAC}",
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "command": {"type": "string", "description": "The command to execute. Required."},
-            "working_directory": {
-                "type": "string",
-                "description": "The absolute path to the working directory to execute the command"
-                " in (defaults to current directory)",
-            },
-            "block_until_ms": {
-                "type": "number",
-                "maximum": MOST_BLOCK_MS,
-                "description": "How long to block and wait for the command to complete before"
-                " moving it to background (in milliseconds). Defaults to 30000ms (30 seconds)."
-                " Set to 0 to immediately run the command in the background. The timer includes"
-                " the shell startup time. Must not exceed 780000ms (13 minutes), the per-call"
-                " limit.",
-            },
-            "description": {
-                "type": "string",
-                "description": "Very short phrase naming what this command does; shown to the"
-                ' user after the word "Ran". Avoid leading with verbs or using trailing periods',
-            },
-            "watch": {
-                "type": "string",
-                "description": "On the cloud computer, for a command that may go to the"
-                " background: plain text to look for in an output line, any case, with | between"
-                " alternatives, such as 'Listening on|ERROR' (not a regular expression); you are"
-                " told the first line holding it, once.",
-            },
-            "machineId": _MACHINE_ID,
-        },
-        "required": ["command"],
-    },
-}
-_SHELL_ON_THE_CLOUD_COMPUTER: JsonObject = {
-    "description": f"{_RUNS}{_ON_THE_CLOUD_COMPUTER}",
-    "parameters": {
-        **_SHELL["parameters"],
-        "properties": {
-            name: field
-            for name, field in _SHELL["parameters"]["properties"].items()
-            if name != "machineId"
-        },
-    },
-}
 
-_AWAIT_SHELL: JsonObject = {
-    "description": (
-        "Check or poll a backgrounded shell job. For work that does not have a shell id, you can"
-        " omit the shell_id arg to sleep for the full `block_until_ms` duration (prefer this over"
-        " sleeping in the shell, because it renders nicely to the user). At the end of your"
-        " turn, you will be notified about any unawaited jobs that completed. If you think a job"
-        " completed (e.g. because you killed it), observe it with AwaitShell to skip the"
-        " notification, because stale notifications can confuse the user.\n\n"
-        "Prefer NOT to poll reflexively with AwaitShell. Multitask on independent work while"
-        " backgrounded jobs run, or finish your turn and rely on the end-of-turn completion"
-        " notification. Poll with AwaitShell only when one of the following is true:\n"
-        "- Your very next step is blocked on this specific job's result and you have no other"
-        " productive work to do, OR\n"
-        "- The task requires close monitoring (see shell guidance below).\n"
-        "- NEVER USE THIS TO POLL OR WAIT VACUOUSLY FOR A SUBAGENT LAUNCHED WITH THE Task TOOL"
-        " — rely on the end-of-turn completion notification instead (it is delivered as soon as"
-        " the subagent finishes; guessing a wait time is inefficient).\n"
-        "- Shell: only poll with AwaitShell when the command requires close monitoring. Close"
-        " monitoring means a long-running job that can silently hang, degrade, or need a course"
-        " correction before it completes — e.g. training runs, eval runs, deployments, long"
-        " builds, datagen pipelines, DB migrations, large data transfers. For fire-and-forget"
-        " commands (tests, installs, dev servers/watchers, short scripts, etc.) the completion"
-        " notification is enough — start them, keep working, and only poll with AwaitShell"
-        " later if you end up blocked on the result.\n"
-        "- Shell close-monitoring guidance (only applies in the close-monitoring case above):\n"
-        "  - HARD STOPPING CONSTRAINT: once you've decided to actively poll, don't stop until"
-        " (a) the job terminates, (b) the command reaches a healthy steady state (only for"
-        " non-terminating commands, e.g. dev server/watcher), or (c) the command is hung —"
-        " follow the hang guidance below.\n"
-        "  - Waiting until a regex matches the output can be useful for e.g. known"
-        " startup/status/error logs.\n"
-        "  - Size `block_until_ms` to the command's expected runtime. When waiting further,"
-        " avoid round 5-minute waits: prefer slices of 60–270s (keeps prompt cache warm) or"
-        " 1200s+ (one cache miss buys a long wait).\n"
-        "  - If the command is taking longer than expected and appears hung (use judgment based"
-        " on command type), stop it with stop. If possible, fix the hang and proceed.\n\n"
-        "Commands on the user's computers never go to the background, so they never need this."
-        " Returns the command's status, whether it finished, its exit code and the end of its"
-        " output."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "block_until_ms": {
-                "type": "number",
-                "maximum": MOST_AWAIT_MS,
-                "description": "Max sleep time to block before returning (in milliseconds)."
-                " Defaults to 30000ms. Set to 0 only together with shell_id, for a non-blocking"
-                " status check of that shell. Must not exceed 7140000 (119 minutes).",
-            },
-            "machineId": {
-                "type": "string",
-                "description": "Registered machine identifier. Commands on the user's computers"
-                " never go to the background, so leave it out.",
-            },
-            "pattern": {
-                "type": "string",
-                "description": "Block until the regex matches stdout/stderr stream (or task"
-                " completes). Matches anywhere in the shell output, not just new output."
-                " Accepts Python regex patterns (compiled with the multiline flag).",
-            },
-            "shell_id": {
-                "type": "string",
-                "description": "Optional shell id to poll. If omitted, this tool sleeps for the"
-                " full block_until_ms duration and then returns. Required when block_until_ms is"
-                " 0.",
-            },
-            "stop": {
-                "type": "boolean",
-                "description": "With shell_id: stop the command first, then answer how it ended.",
-            },
-        },
-    },
-}
+class CloudShellParams(BaseModel):
+    command: str = Field(description="The command to execute. Required.")
+    working_directory: str | None = Field(
+        default=None,
+        description="The absolute path to the working directory to execute the command"
+        " in (defaults to current directory)",
+    )
+    block_until_ms: float | None = Field(
+        default=None,
+        le=MOST_BLOCK_MS,
+        description="How long to block and wait for the command to complete before"
+        " moving it to background (in milliseconds). Defaults to 30000ms (30 seconds)."
+        " Set to 0 to immediately run the command in the background. The timer includes"
+        " the shell startup time. Must not exceed 780000ms (13 minutes), the per-call"
+        " limit.",
+    )
+    description: str | None = Field(
+        default=None,
+        description="Very short phrase naming what this command does; shown to the"
+        ' user after the word "Ran". Avoid leading with verbs or using trailing periods',
+    )
+    watch: str | None = Field(
+        default=None,
+        description="On the cloud computer, for a command that may go to the"
+        " background: plain text to look for in an output line, any case, with | between"
+        " alternatives, such as 'Listening on|ERROR' (not a regular expression); you are"
+        " told the first line holding it, once.",
+    )
+
+
+class ShellParams(CloudShellParams):
+    machineId: str | None = Field(
+        default=None,
+        description="Registered machine identifier, from ListMachines. Omit for the cloud"
+        " computer.",
+    )
+
+
+class AwaitShellParams(BaseModel):
+    block_until_ms: float | None = Field(
+        default=None,
+        le=MOST_AWAIT_MS,
+        description="Max sleep time to block before returning (in milliseconds)."
+        " Defaults to 30000ms. Set to 0 only together with shell_id, for a non-blocking"
+        " status check of that shell. Must not exceed 7140000 (119 minutes).",
+    )
+    machineId: str | None = Field(
+        default=None,
+        description="Registered machine identifier. Commands on the user's computers"
+        " never go to the background, so leave it out.",
+    )
+    pattern: str | None = Field(
+        default=None,
+        description="Block until the regex matches stdout/stderr stream (or task"
+        " completes). Matches anywhere in the shell output, not just new output."
+        " Accepts Python regex patterns (compiled with the multiline flag).",
+    )
+    shell_id: str | None = Field(
+        default=None,
+        description="Optional shell id to poll. If omitted, this tool sleeps for the"
+        " full block_until_ms duration and then returns. Required when block_until_ms is"
+        " 0.",
+    )
+    stop: bool | None = Field(
+        default=None,
+        description="With shell_id: stop the command first, then answer how it ended.",
+    )
+
+
+_SHELL: JsonObject = schema_from_model(
+    f"{_RUNS}{_ON_A_MACHINE}{_ON_THE_CLOUD_COMPUTER}\n\n{ON_THE_MAC}",
+    ShellParams,
+)
+_SHELL_ON_THE_CLOUD_COMPUTER: JsonObject = schema_from_model(
+    f"{_RUNS}{_ON_THE_CLOUD_COMPUTER}",
+    CloudShellParams,
+)
+
+_AWAIT_SHELL: JsonObject = schema_from_model(
+    "Check or poll a backgrounded shell job. For work that does not have a shell id, you can"
+    " omit the shell_id arg to sleep for the full `block_until_ms` duration (prefer this over"
+    " sleeping in the shell, because it renders nicely to the user). At the end of your"
+    " turn, you will be notified about any unawaited jobs that completed. If you think a job"
+    " completed (e.g. because you killed it), observe it with AwaitShell to skip the"
+    " notification, because stale notifications can confuse the user.\n\n"
+    "Prefer NOT to poll reflexively with AwaitShell. Multitask on independent work while"
+    " backgrounded jobs run, or finish your turn and rely on the end-of-turn completion"
+    " notification. Poll with AwaitShell only when one of the following is true:\n"
+    "- Your very next step is blocked on this specific job's result and you have no other"
+    " productive work to do, OR\n"
+    "- The task requires close monitoring (see shell guidance below).\n"
+    "- NEVER USE THIS TO POLL OR WAIT VACUOUSLY FOR A SUBAGENT LAUNCHED WITH THE Task TOOL"
+    " — rely on the end-of-turn completion notification instead (it is delivered as soon as"
+    " the subagent finishes; guessing a wait time is inefficient).\n"
+    "- Shell: only poll with AwaitShell when the command requires close monitoring. Close"
+    " monitoring means a long-running job that can silently hang, degrade, or need a course"
+    " correction before it completes — e.g. training runs, eval runs, deployments, long"
+    " builds, datagen pipelines, DB migrations, large data transfers. For fire-and-forget"
+    " commands (tests, installs, dev servers/watchers, short scripts, etc.) the completion"
+    " notification is enough — start them, keep working, and only poll with AwaitShell"
+    " later if you end up blocked on the result.\n"
+    "- Shell close-monitoring guidance (only applies in the close-monitoring case above):\n"
+    "  - HARD STOPPING CONSTRAINT: once you've decided to actively poll, don't stop until"
+    " (a) the job terminates, (b) the command reaches a healthy steady state (only for"
+    " non-terminating commands, e.g. dev server/watcher), or (c) the command is hung —"
+    " follow the hang guidance below.\n"
+    "  - Waiting until a regex matches the output can be useful for e.g. known"
+    " startup/status/error logs.\n"
+    "  - Size `block_until_ms` to the command's expected runtime. When waiting further,"
+    " avoid round 5-minute waits: prefer slices of 60–270s (keeps prompt cache warm) or"
+    " 1200s+ (one cache miss buys a long wait).\n"
+    "  - If the command is taking longer than expected and appears hung (use judgment based"
+    " on command type), stop it with stop. If possible, fix the hang and proceed.\n\n"
+    "Commands on the user's computers never go to the background, so they never need this."
+    " Returns the command's status, whether it finished, its exit code and the end of its"
+    " output.",
+    AwaitShellParams,
+)
 
 
 def _on_the_users_computer(arguments: JsonObject) -> bool:

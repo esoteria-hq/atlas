@@ -7,43 +7,25 @@ import type {
   MemoryMarker as WireMarker,
 } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
-import type { MemoryFiles, MemoryLine, MemoryMarker } from "./memory";
+import { defineEngineApi, useEngineApi } from "./engine-api";
+import type { MemoryApi, MemoryFiles, MemoryLineItem, MemoryMarkerItem } from "./memory";
 import { emptyPageCopy } from "./page-copy";
-import type { AtlasSources } from "./sources";
-
-export type MemoryFromEngine =
-  | "memoryOverview"
-  | "memoryFiles"
-  | "editMemory"
-  | "removeMemory"
-  | "restoreMemory"
-  | "addLine"
-  | "fixLine"
-  | "removeLine"
-  | "forgetEverywhere"
-  | "memoryMarkers"
-  | "removeMarker"
-  | "restoreLine"
-  | "saveSelling"
-  | "keepHeard"
-  | "dismissHeard"
-  | "refreshVoice";
 
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 const isoOrNull = (seconds: number | null) => (seconds === null ? null : iso(seconds));
-const markerOf = (marker: WireMarker): MemoryMarker => ({
+const markerOf = (marker: WireMarker): MemoryMarkerItem => ({
   id: marker.id,
   topic: marker.topics.join(", "),
   at: iso(marker.at),
 });
-const lineOf = (line: WireLine): MemoryLine => ({
+const lineOf = (line: WireLine): MemoryLineItem => ({
   text: line.text,
   shown: line.shown,
   source: line.source,
   at: isoOrNull(line.at),
 });
 
-export function memorySources(engine: EngineClient): Pick<AtlasSources, MemoryFromEngine> {
+export function memorySources(engine: EngineClient): MemoryApi {
   return {
     memoryOverview: async () => {
       const { points, unavailable } = await engine.request("memory.overview", {});
@@ -102,6 +84,12 @@ export function memorySources(engine: EngineClient): Pick<AtlasSources, MemoryFr
   };
 }
 
+export const memoryApi = defineEngineApi<MemoryApi>("memory", memorySources);
+
+export function useMemoryApi(): MemoryApi {
+  return useEngineApi(memoryApi);
+}
+
 function filesOf(files: MemoryFilesResult): MemoryFiles {
   const { business, about, voice, learned } = files;
   return {
@@ -125,7 +113,7 @@ function filesOf(files: MemoryFilesResult): MemoryFiles {
         why: d.why,
         at: iso(d.at),
         toShown: d.to_shown,
-        undo: d.undo,
+        ...(d.undo !== undefined ? { undo: d.undo } : {}),
       })),
     },
     selling: files.selling,

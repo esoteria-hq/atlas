@@ -2,8 +2,7 @@
 
 import pytest
 
-from atlas.api.contracts.registry import METHODS
-from atlas.api.ws import HANDLERS
+from atlas.api.ws import HANDLERS, METHODS
 from tests.api.rpc import Rpc, RpcError
 
 METHOD_NOT_FOUND = -32601

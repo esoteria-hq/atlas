@@ -7,8 +7,9 @@ import type { ReactNode } from "react";
 import type { CodingJobCard, CodingJobWorkResult } from "../../src/contract/generated";
 import { readCodingJobsAcrossChatsWith } from "../../src/renderer/api/coding-jobs";
 import { EngineContext } from "../../src/renderer/api/engine-context";
-import { type AtlasSources, SourcesContext } from "../../src/renderer/api/sources";
 import { createNavigator, type Navigator, NavigatorContext } from "../../src/renderer/store/nav";
+import type { EngineClient } from "../../src/shared/engine-client";
+import { applyTestSources, installNullSources, type TestSourcePatch } from "./test-sources";
 
 const LISTS = join(__dirname, "../../../tests/outside_words.json");
 const LISTED = existsSync(LISTS)
@@ -66,19 +67,13 @@ export function fakeJobEngine(summaries: Record<string, string> = {}, work: JobW
 /** `fileBytes` gives four bytes, or refuses with `bytes` false; reads counted. */
 export function pictureSources(bytes = true) {
   const asked: string[] = [];
-  const sources = new Proxy(
-    {},
-    {
-      get: (_, name: string) => async (id: string) => {
-        asked.push(`${name}:${id}`);
-        if (name === "fileBytes") {
-          if (!bytes) throw new Error("no bytes");
-          return new Uint8Array([137, 80, 78, 71]);
-        }
-        return null;
-      },
+  const sources: TestSourcePatch = {
+    fileBytes: async (id) => {
+      asked.push(`fileBytes:${id}`);
+      if (!bytes) throw new Error("no bytes");
+      return new Uint8Array([137, 80, 78, 71]);
     },
-  ) as AtlasSources;
+  };
   return { sources, asked };
 }
 
@@ -103,19 +98,19 @@ export function drawSites(
     work = {},
   }: {
     summaries?: Record<string, string>;
-    sources?: AtlasSources;
+    sources?: TestSourcePatch;
     navigator?: Navigator;
     work?: JobWork;
   } = {},
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { engine, reads } = fakeJobEngine(summaries, work);
+  installNullSources(engine as unknown as EngineClient);
+  applyTestSources(engine as unknown as EngineClient, sources);
   const drawn = render(
     <QueryClientProvider client={client}>
       <EngineContext value={engine as never}>
-        <SourcesContext value={sources}>
-          <NavigatorContext value={navigator}>{node}</NavigatorContext>
-        </SourcesContext>
+        <NavigatorContext value={navigator}>{node}</NavigatorContext>
       </EngineContext>
     </QueryClientProvider>,
   );

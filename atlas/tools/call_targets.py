@@ -88,12 +88,12 @@ class Target[T]:
         """For the handler: what the gate found for this call, its `Reach` made from `context`;
         for a call the gate bound to no account (a read, a card's run), the search run now,
         raising as it does."""
-        kept = context.target
+        kept = context.action.target
         if (
             kept is not None
             and kept.target is self
             and kept.arguments == args
-            and kept.connection_id == context.action_connection_id
+            and kept.connection_id == context.action.action_connection_id
             and (reach := reach_bound(using(context), kept.connection_id)) is not None
         ):
             return Found([reach], cast(T, kept.found))

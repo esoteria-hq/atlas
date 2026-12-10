@@ -59,22 +59,22 @@ export function Page({
   className,
   children,
 }: {
-  title?: ReactNode;
+  title?: ReactNode | undefined;
   /** A page that is one person draws its own head in place of the title. */
-  head?: ReactNode;
+  head?: ReactNode | undefined;
   /** The page draws its title itself, so the frame draws no head. */
-  ownTitle?: boolean;
-  stats?: readonly Stat[];
+  ownTitle?: boolean | undefined;
+  stats?: readonly Stat[] | undefined;
   /** The page's own keys at the head's right end (the Calendar's month arrows). */
-  right?: ReactNode;
+  right?: ReactNode | undefined;
   /** The Atlas line, or the page's ask box standing in its place. */
-  line?: ReactNode;
+  line?: ReactNode | undefined;
   /** The page ends in a foot box pinned to the bottom of the window. */
-  docked?: boolean;
+  docked?: boolean | undefined;
   /** `read`: one centred 760 px column. `wide`: the grid pages' frame. */
-  measure?: "read" | "wide";
-  className?: string;
-  children?: ReactNode;
+  measure?: "read" | "wide" | undefined;
+  className?: string | undefined;
+  children?: ReactNode | undefined;
 }) {
   return (
     <div
@@ -163,11 +163,11 @@ export function AtlasLine({
   example,
 }: {
   text: ReactNode;
-  acts?: readonly LineAct[];
-  ask?: LineKey;
+  acts?: readonly LineAct[] | undefined;
+  ask?: LineKey | undefined;
   /** The key itself, for focus to come back to. */
-  askKey?: Ref<HTMLButtonElement>;
-  example?: LineExample;
+  askKey?: Ref<HTMLButtonElement> | undefined;
+  example?: LineExample | undefined;
 }) {
   useSaid(
     example
@@ -175,7 +175,7 @@ export function AtlasLine({
           {
             words: example.words,
             run: example.run,
-            spoken: example.spoken,
+            ...(example.spoken ? { spoken: example.spoken } : {}),
             effect: "goes",
             doing: "Asking Atlas",
           },
@@ -260,7 +260,13 @@ function LineExampleCue({ example }: { example: LineExample }) {
 /**
  * The Atlas line's moves, two at most; a said change waits out its Undo here, in the moves' place.
  */
-export function LineActs({ acts, className }: { acts: readonly LineAct[]; className?: string }) {
+export function LineActs({
+  acts,
+  className,
+}: {
+  acts: readonly LineAct[];
+  className?: string | undefined;
+}) {
   const shown = acts.slice(0, 2);
   const waiting = useSaid(
     shown.flatMap(({ label, ...act }) =>
@@ -306,14 +312,14 @@ export function SectionLabel({
   children,
 }: {
   /** Words read after the label and never drawn. */
-  said?: string;
-  id?: string;
-  as?: "h2" | "h3" | "div";
-  count?: number;
-  after?: ReactNode;
+  said?: string | undefined;
+  id?: string | undefined;
+  as?: "h2" | "h3" | "div" | undefined;
+  count?: number | undefined;
+  after?: ReactNode | undefined;
   /** "stopped": the `after` words, or with none the label's own, say Atlas is stopped. */
-  tone?: "stopped";
-  className?: string;
+  tone?: "stopped" | undefined;
+  className?: string | undefined;
   children: ReactNode;
 }) {
   return (
@@ -348,11 +354,11 @@ export function Section({
   children,
 }: {
   label: ReactNode;
-  right?: ReactNode;
+  right?: ReactNode | undefined;
   /** Its row in the app map (`atlas/ui_map.json`), which a link in Atlas's answer opens at. */
-  anchor?: string;
-  className?: string;
-  children?: ReactNode;
+  anchor?: string | undefined;
+  className?: string | undefined;
+  children?: ReactNode | undefined;
 }) {
   const id = useId();
   return (
@@ -415,14 +421,14 @@ export function Tabs<K extends string>({
   onPick: (key: K) => void;
   label: string;
   /** The menu key's accessible name, when the tabs run past four. */
-  moreLabel?: string;
+  moreLabel?: string | undefined;
   /** Past four tabs, fold the rest into one menu key; false draws every tab. */
-  fold?: boolean;
+  fold?: boolean | undefined;
   /** Segments on one grey track, or keys apart with the picked one in ink. */
-  look?: "segments" | "keys";
+  look?: "segments" | "keys" | undefined;
   /** Segments 8 px each side of their word with no gap between them, so more fit one line (an
    * area's kinds in its 300 px right column). */
-  snug?: boolean;
+  snug?: boolean | undefined;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const keys = look === "keys";
@@ -598,9 +604,9 @@ export function ReadFailed({
   /** What Atlas couldn't read: "its cards", "your people". */
   what: string;
   onRetry: () => void;
-  busy?: boolean;
+  busy?: boolean | undefined;
   /** An earlier read still shows: Atlas couldn't refresh it. */
-  refresh?: boolean;
+  refresh?: boolean | undefined;
 }) {
   useSaid([{ words: "Try again", run: onRetry, effect: "goes", doing: "Trying again" }]);
   const unreachable = useKeysWait();

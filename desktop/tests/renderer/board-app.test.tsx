@@ -14,14 +14,16 @@ import { createNavigator } from "../../src/renderer/store/nav";
 import { doc, draw, emptyReads, NOW } from "./board-fixtures";
 import { connector } from "./work-fixtures";
 
-const STRIPE = {
+const STRIPE: Connector = {
   ...connector("stripe", "Stripe", "finance"),
-  found: "38 subscriptions",
-  readAt: new Date(NOW - 20 * 60_000).toISOString(),
+  access: {
+    found: "38 subscriptions",
+    readAt: new Date(NOW - 20 * 60_000).toISOString(),
+  },
 };
-const QUICKBOOKS = {
+const QUICKBOOKS: Connector = {
   ...connector("quickbooks", "QuickBooks", "finance", "need"),
-  note: "stopped accepting Atlas's sign-in",
+  issue: { note: "stopped accepting Atlas's sign-in" },
 };
 
 const side = (apps: readonly Connector[]) => (
@@ -83,9 +85,13 @@ describe("an area's apps", () => {
 
   it("leads with a money app the engine says why to connect, saying it in place of its line", () => {
     const why = "You had Mercury open on 6 days in the past month.";
-    const off = [
+    const off: Connector[] = [
       { ...connector("ramp", "Ramp", "finance", "off"), what: "Card spend" },
-      { ...connector("mercury", "Mercury", "finance", "off"), what: "Bank accounts", why },
+      {
+        ...connector("mercury", "Mercury", "finance", "off"),
+        what: "Bank accounts",
+        copy: { why },
+      },
     ];
     const reads = emptyReads("finance", { notConnected: off });
     const shelves = boardShelves(reads);
@@ -108,11 +114,14 @@ describe("an area's apps", () => {
 
 describe("an app's own mark (the end review)", () => {
   it("wears the app's logo, else its monogram, and never the plug", () => {
-    const apps = [
+    const apps: Connector[] = [
       connector("instantly", "Instantly", "outreach", "off"),
       connector("agentmail", "AgentMail", "outreach", "off"),
       { ...connector("stripe", "Stripe", "finance"), monogram: "St" },
-      { ...connector("apple_mail", "Mail", "mail_and_calendar", "off"), glyph: "mail" as const },
+      {
+        ...connector("apple_mail", "Mail", "mail_and_calendar", "off"),
+        copy: { glyph: "mail" },
+      },
     ];
     const { container } = draw(side(apps));
     expect(container.querySelector('[data-icon="plug"]')).toBeNull();

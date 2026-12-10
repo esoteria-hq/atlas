@@ -26,17 +26,18 @@ def commit(
 
 
 def result(card: dict[str, Any]) -> dict[str, Any]:
-    if card.get("action_result"):
-        return json.loads(card["action_result"])
+    if card["body"].get("action_result"):
+        return json.loads(card["body"]["action_result"])
+    lifecycle: dict[str, Any] = card["lifecycle"]
     if card["status"] != "sent":
         return {
-            "error": card["problem"],
+            "error": lifecycle.get("problem"),
             **({"uncertain": True} if card["status"] == "unknown" else {}),
         }
     return {
         "message": "Done: " + card["summary"],
-        "result_id": card["result_id"],
-        "link": card["link"],
+        "result_id": lifecycle["result_id"],
+        "link": lifecycle["link"],
     }
 
 

@@ -11,18 +11,18 @@ async def within_scope(name: str, args: JsonObject, context: ToolContext) -> Too
     """For a call of `name` with `args` under a task: `context` with a guard that stops each request
     once the task no longer owns its run or the user's directions changed, when the gate lets it go
     ahead; else why not, for the model."""
-    task = context.task
+    task = context.run_state.task
     if task is None or context.run.decided_card:
         return context
-    if context.authorize is None:
+    if context.decision.authorize is None:
         return "Requested scope cannot be checked outside the executor."
-    refused = await context.authorize(name, args, context)
+    refused = await context.decision.authorize(name, args, context)
     if isinstance(refused, str):
         return refused
     root = allowances.root_task(context.database, task.id)
     granted = task_directions.rep_instructions(context.database, root)
 
-    prior_guard = context.authority_guard
+    prior_guard = context.decision.authority_guard
 
     def guard() -> None:
         if prior_guard:
@@ -32,4 +32,4 @@ async def within_scope(name: str, args: JsonObject, context: ToolContext) -> Too
         ) or granted != task_directions.rep_instructions(context.database, root):
             raise AuthorityChanged("The requested scope changed or stopped before dispatch.")
 
-    return replace(context, authority_guard=guard)
+    return replace(context, decision=replace(context.decision, authority_guard=guard))

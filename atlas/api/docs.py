@@ -13,8 +13,7 @@ from atlas.api.contracts.docs import (
     DocSaveResult,
     DocView,
 )
-from atlas.api.contracts.registry_files import DOC_GET, DOC_SAVE
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.store import docs
 
 
@@ -75,6 +74,10 @@ async def save(connection: Connection, params: DocSaveParams) -> DocSaveResult:
 
 
 DOC_ANSWERS = (
-    answered_by(DOC_GET, get),
-    answered_by(DOC_SAVE, save),
+    rpc("doc.get", get, "The Doc a file card names, at its newest version."),
+    rpc(
+        "doc.save",
+        save,
+        ("Save the user's edit as the Doc's next version; refused if it changed since."),
+    ),
 )

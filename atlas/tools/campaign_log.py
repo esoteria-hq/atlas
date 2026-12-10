@@ -3,19 +3,33 @@
 import json
 from datetime import UTC, datetime
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from atlas.connections import crm_changes
 from atlas.store import campaign_crm, campaign_crm_people, campaign_operations, campaigns
 from atlas.store.rolodex_people import page_for_address
 from atlas.text_security import redact
 from atlas.tools.campaign_execution import displayed, run
 from atlas.tools.connected import reachable_from
-from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 async def log(args: JsonObject, context: ToolContext) -> str:
     try:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
-        if campaign is None or context.task is None or "EditCrmRecord" not in context.offered:
+        if (
+            campaign is None
+            or context.run_state.task is None
+            or "EditCrmRecord" not in context.catalog.offered
+        ):
             raise ValueError(
                 "Choose a campaign with permitted CRM record-keeping; local "
                 "outcomes remain retained."
@@ -91,6 +105,7 @@ async def log(args: JsonObject, context: ToolContext) -> str:
         )
         if legacy:
             return json.dumps(displayed(legacy, context))
+        account_key = campaign_crm.account_key(context.database, reach.connection.id)
         arguments = {"record": page.path, "crm": reach.connection.id, "note": redact(note)}
         result = await run(
             campaign,
@@ -99,11 +114,7 @@ async def log(args: JsonObject, context: ToolContext) -> str:
             ("crm",),
             reach.connection.id,
             context,
-            identity="crm-log:"
-            + event_id
-            + ":"
-            + campaign_crm.account_key(context.database, reach.connection.id)
-            + suffix,
+            identity=f"crm-log:{event_id}:{account_key}{suffix}",
             historical=True,
         )
         return json.dumps(result)
@@ -111,10 +122,29 @@ async def log(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error))
 
 
+class CreateCampaignCrmNoteParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    campaign_id: str = Field(description="Required. The campaign's id.")
+    event_id: str = Field(
+        description=(
+            "Required. The retained campaign event to log, as ReadCampaign or "
+            "CheckCampaignMailbox gave it."
+        ),
+    )
+    connection_id: str | None = Field(
+        default=None,
+        description="The CRM account to log it in, when the user connected several.",
+    )
+    person_email: str | None = Field(
+        default=None,
+        description="The event participant's email, when the event has several.",
+    )
+
+
 register(
     "CreateCampaignCrmNote",
-    {
-        "description": "Log one actual retained campaign event as a note against "
+    schema_from_model(
+        "Log one actual retained campaign event as a note against "
         "an actual event participant’s existing CRM-linked "
         "person. Uses the requested selected native HubSpot/Salesforce/Pipedrive "
         "account and existing "
@@ -127,33 +157,8 @@ register(
         "use their discovered supported operations; do not invent record identities or endpoints. "
         "Not for a note that failed before (RetryCampaignCrmNote). Returns the note's operation "
         "id, its status and the CRM's result.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "campaign_id": {
-                    "type": "string",
-                    "description": "Required. The campaign's id.",
-                },
-                "event_id": {
-                    "type": "string",
-                    "description": (
-                        "Required. The retained campaign event to log, as ReadCampaign or "
-                        "CheckCampaignMailbox gave it."
-                    ),
-                },
-                "connection_id": {
-                    "type": "string",
-                    "description": "The CRM account to log it in, when the user connected several.",
-                },
-                "person_email": {
-                    "type": "string",
-                    "description": "The event participant's email, when the event has several.",
-                },
-            },
-            "required": ["campaign_id", "event_id"],
-            "additionalProperties": False,
-        },
-    },
+        CreateCampaignCrmNoteParams,
+    ),
     log,
     needs=Account("crm"),
     namespace="atlas",

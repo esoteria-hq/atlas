@@ -103,7 +103,7 @@ def test_a_due_next_check_starts_one_wake_up_whose_card_goes_straight_to_the_use
     )
 
     [shown] = [c for c in rpc.call("execution.list")["cards"] if c["title"] == card["title"]]
-    assert shown["open_item_id"] == item
+    assert shown["open_item"] is not None and shown["open_item"]["id"] == item
     [check] = check_cards(item)
     assert check.routine_id is None
     with closing(connect()) as database:
@@ -211,8 +211,8 @@ def test_a_check_that_keeps_failing_tells_the_user_once(
     assert _shown_on(rpc, item) == []
     fails(at(9, 21), 2)
     [stuck] = _shown_on(rpc, item)
-    assert stuck["stuck_fix"] == "try_again"
-    assert stuck["stuck_need"] == (
+    assert stuck["stuck"]["fix"] == "try_again"
+    assert stuck["stuck"]["need"] == (
         "Atlas couldn't check on “Pricing sent to acme; their PO is owed” twice in a row: "
         "Atlas's model couldn't take this request."
     )
@@ -258,7 +258,11 @@ def test_a_check_whose_run_lost_its_lease_runs_again_and_ends_once(
 
 
 def _shown_on(rpc: Rpc, item: str) -> list[dict[str, Any]]:
-    return [c for c in rpc.call("execution.list")["cards"] if c["open_item_id"] == item]
+    return [
+        c
+        for c in rpc.call("execution.list")["cards"]
+        if c["open_item"] and c["open_item"]["id"] == item
+    ]
 
 
 def test_a_due_check_waits_while_proactivity_is_off_and_starts_once_it_is_on(

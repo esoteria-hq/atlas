@@ -12,6 +12,7 @@ from atlas.authority import AuthorityChanged
 from atlas.memory.store import MemoryStore
 from atlas.store import sessions, task_directions, tasks
 from atlas.tools.registry import JsonObject, ToolContext, registered_names, within_scope
+from atlas.tools.tool_context import DecisionContext, RunContext
 
 NOW = 1791532800.0
 
@@ -45,11 +46,9 @@ def _context(database: sqlite3.Connection, answer: str | bool | None) -> ToolCon
         session_id=session,
         memory=MemoryStore(),
         database=database,
-        trigger="chat",
         clock=lambda: datetime.fromtimestamp(NOW, UTC),
-        tool_call_id="call-1",
-        task=task,
-        authorize=authorize,
+        run_state=RunContext(trigger="chat", tool_call_id="call-1", task=task),
+        decision=DecisionContext(authorize=authorize),
     )
 
 
@@ -62,13 +61,15 @@ def test_a_call_in_scope_goes_with_a_guard_and_never_waits_on_a_card_for_it(
     checked = asyncio.run(within_scope("UpdateCrmRecord", {"name": "Acme"}, context))
 
     assert isinstance(checked, ToolContext)
-    assert checked.review_required is False
-    assert checked.authority_guard is not None
-    checked.authority_guard()
-    assert context.task is not None
-    task_directions.add_authority(database, context.task.id, "Only Acme's record", now=NOW)
+    assert checked.action.review_required is False
+    assert checked.decision.authority_guard is not None
+    checked.decision.authority_guard()
+    assert context.run_state.task is not None
+    task_directions.add_authority(
+        database, context.run_state.task.id, "Only Acme's record", now=NOW
+    )
     with pytest.raises(AuthorityChanged):
-        checked.authority_guard()
+        checked.decision.authority_guard()
 
 
 def test_the_gates_refusal_is_the_calls(database: sqlite3.Connection) -> None:
@@ -82,7 +83,8 @@ def test_the_gates_refusal_is_the_calls(database: sqlite3.Connection) -> None:
 def test_with_no_gate_the_call_cant_be_checked(database: sqlite3.Connection) -> None:
     from dataclasses import replace
 
-    context = replace(_context(database, None), authorize=None)
+    base = _context(database, None)
+    context = replace(base, decision=replace(base.decision, authorize=None))
 
     checked = asyncio.run(within_scope("UpdateCrmRecord", {"name": "Acme"}, context))
 

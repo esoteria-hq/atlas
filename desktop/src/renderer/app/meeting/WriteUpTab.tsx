@@ -1,7 +1,8 @@
 // A meeting's Write-up tab: the summary, what was decided, and the next steps.
 import { type FormEvent, useState } from "react";
 import type { Commitment, MeetingRecord } from "../../api/meeting";
-import { type AtlasSources, useSources } from "../../api/sources";
+import { useMeetingsApi } from "../../api/live-meetings";
+import type { MeetingsApi } from "../../api/meetings";
 import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { toast } from "../../components/toast";
@@ -47,7 +48,7 @@ export function WriteUpTab({
       <p className="m-0 text-ink-3">
         Recorded from {timeOfDay(record.startedAt)} to {timeOfDay(record.endedAt)}.
       </p>
-      {record.rewritten && <PutBack recordId={record.id} onChanged={onChanged} />}
+      {record.review?.rewritten && <PutBack recordId={record.id} onChanged={onChanged} />}
       <h2 className={LABEL}>Summary</h2>
       <Markdown text={record.summary} />
       {record.decisions.length > 0 && (
@@ -104,7 +105,7 @@ export function WriteUpTab({
           </details>
         </>
       )}
-      <Verdict key={record.verdict ?? "none"} record={record} onVerdict={onVerdict} />
+      <Verdict key={record.review?.verdict ?? "none"} record={record} onVerdict={onVerdict} />
     </>
   );
 }
@@ -126,7 +127,7 @@ function Commitments({
   meeting: string;
   onChanged: () => void;
 }) {
-  const sources = useSources();
+  const meetingsApi = useMeetingsApi();
   const background = useBackground();
   const [filed, setFiled] = useState<ReadonlySet<number>>(() => new Set());
   const [busy, setBusy] = useState<number | null>(null);
@@ -138,7 +139,7 @@ function Commitments({
   };
   const file = async (c: Commitment, answer: string) => {
     if (busy !== null) return;
-    if (!sources.tellAtlas) {
+    if (!meetingsApi.tellAtlas) {
       if (
         askInBackground(
           background,
@@ -152,7 +153,7 @@ function Commitments({
       return;
     }
     setBusy(c.index);
-    const told = await attempt(sources.tellAtlas(record.id, c.index, answer));
+    const told = await attempt(meetingsApi.tellAtlas(record.id, c.index, answer));
     if (!told.ok) toast("Atlas couldn't file it just now. Try again.");
     else if (told.value === "busy")
       toast("Atlas's task queue is full right now. Try again in a while.");
@@ -317,12 +318,12 @@ function TellAtlas({
 }
 
 export const putBackWriteUp = (
-  sources: AtlasSources,
+  meetingsApi: Pick<MeetingsApi, "undoRewrite">,
   recordId: string,
   onChanged: () => void,
   failed: string,
 ) =>
-  sources.undoRewrite(recordId).then(
+  meetingsApi.undoRewrite(recordId).then(
     () => {
       toast("The earlier write-up is back.");
       onChanged();
@@ -331,12 +332,12 @@ export const putBackWriteUp = (
   );
 
 function PutBack({ recordId, onChanged }: { recordId: string; onChanged: () => void }) {
-  const sources = useSources();
+  const meetingsApi = useMeetingsApi();
   const [busy, setBusy] = useState(false);
   const putBack = () => {
     setBusy(true);
     void putBackWriteUp(
-      sources,
+      meetingsApi,
       recordId,
       onChanged,
       "Atlas couldn't put it back just now. Try again.",
@@ -364,14 +365,14 @@ function Verdict({
   record: MeetingRecord;
   onVerdict: (v: "up" | "down" | null) => void;
 }) {
-  const sources = useSources();
-  const [shown, setShown] = useState(record.verdict ?? null);
+  const meetingsApi = useMeetingsApi();
+  const [shown, setShown] = useState(record.review?.verdict ?? null);
   const rate = (verdict: "up" | "down") => {
     const was = shown;
     const next = was === verdict ? null : verdict;
     setShown(next);
     onVerdict(next);
-    sources.rateWriteUp(record.id, next).catch(() => {
+    meetingsApi.rateWriteUp(record.id, next).catch(() => {
       setShown(was);
       toast("Atlas couldn't keep that just now. Try again.");
     });

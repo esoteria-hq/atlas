@@ -15,6 +15,7 @@ from atlas.integrations.providers import Provider, Providers
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, assemble_tools, capability_names, dispatch
+from atlas.tools.tool_context import ActionContext, CatalogContext, RunContext, ServiceContext
 from tests.api.apollo_chat import run_tool
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
@@ -421,7 +422,7 @@ def test_mail_send_waits_for_exact_card_and_uses_protected_retry_identity(
     card = card_of(rpc.submit(session, "Send this exact email to Priya"))
     assert not any(r.method == "POST" for r in vendor.requests)
     assert card["kind"] == "tool.action"
-    lines = {line["label"]: line["value"] for line in card["tool_action"]["lines"]}
+    lines = {line["label"]: line["value"] for line in card["body"]["tool_action"]["lines"]}
     assert lines["To"] == "priya@acme.com" and lines["Text"] == "Hello Priya"
     if action == "send_message":
         assert lines["Subject"] == "Renewal"
@@ -472,11 +473,10 @@ def test_mail_and_knowledge_guides_and_reads_respect_shared_surface_account_limi
             "mail-knowledge-surfaces",
             MemoryStore(),
             database,
-            providers=mail_knowledge_providers(vendor),
-            offered=offered,
-            tool_catalog=catalog,
-            provider_connection_ids=frozenset({accounts[provider]["id"]}),
-            trigger="compose" if toolset == "compose" else "chat",
+            services=ServiceContext(providers=mail_knowledge_providers(vendor)),
+            run_state=RunContext(trigger="compose" if toolset == "compose" else "chat"),
+            catalog=CatalogContext(offered=offered, tool_catalog=catalog),
+            action=ActionContext(provider_connection_ids=frozenset({accounts[provider]["id"]})),
         )
         found = asyncio.run(
             dispatch(
@@ -521,7 +521,10 @@ def test_loading_mail_guide_cannot_enable_disabled_api_execution() -> None:
     offered = capability_names(tools, catalog)
     with closing(connect()) as database:
         context = ToolContext(
-            "narrow-mail", MemoryStore(), database, offered=offered, tool_catalog=catalog
+            "narrow-mail",
+            MemoryStore(),
+            database,
+            catalog=CatalogContext(offered=offered, tool_catalog=catalog),
         )
         loaded = asyncio.run(
             dispatch("Skill", '{"name":"using-agentmail"}', context, offered=offered)

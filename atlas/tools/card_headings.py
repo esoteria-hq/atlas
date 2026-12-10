@@ -14,7 +14,9 @@ def give_heading(context: "ToolContext", heading: object) -> None:
 
     if heading is None:
         return
-    made = approvals.cards_of_call(context.database, context.session_id, context.tool_call_id)
+    made = approvals.cards_of_call(
+        context.database, context.session_id, context.run_state.tool_call_id
+    )
     if not made:
         return
     chat = "\n".join(
@@ -32,9 +34,11 @@ def give_heading(context: "ToolContext", heading: object) -> None:
 def _title_owning_card(context: "ToolContext", heading: str) -> None:
     from atlas.store import execution_cards
 
-    if context.task is None:
+    if context.run_state.task is None:
         return
-    owner = execution_cards.owning_card(context.database, context.task.id, discussions=False)
+    owner = execution_cards.owning_card(
+        context.database, context.run_state.task.id, discussions=False
+    )
     card = execution_cards.find(context.database, owner) if owner else None
     if card is not None and card.origin_kind != "routine":
         execution_cards.retitle(context.database, card.task_id, heading)

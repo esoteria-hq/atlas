@@ -73,8 +73,8 @@ def test_a_delayed_receipt_cannot_take_the_next_prospect_chats_reply(
 
         session_id, events = propose(fake_openai, rpc, {"list": LIST})
 
-        assert card_of(events)["spend"]["count"] == 13
-        assert card_of(events)["spend"]["most"] == 13
+        assert card_of(events)["body"]["spend"]["count"] == 13
+        assert card_of(events)["body"]["spend"]["most"] == 13
         assert card_of(events)["session_id"] == session_id
         assert sum(len(batch["details"]) for batch in fake_apollo.bulk_matches) == 12
     finally:

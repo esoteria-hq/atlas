@@ -53,20 +53,19 @@ describe("D1: secure_input and Windows private-window capture privacy", () => {
   it("treats secure_input as a never-look capture and strips title, url, selection, and image", () => {
     const capture = {
       app: "Google Chrome",
-      title: "Bank Login - Secret",
-      url: "https://example.com/login",
-      selection: "my-password-hint",
-      target: "win-target",
-      selectionTarget: "win-sel",
-      image: { media_type: "image/jpeg" as const, data: "/9j/SECRET" },
-      bounds: { x: 1, y: 2, width: 100, height: 100 },
-      noImage: "secure_input",
+      page: {
+        title: "Bank Login - Secret",
+        url: "https://example.com/login",
+        selection: "my-password-hint",
+      },
+      targets: { insert: "win-target", selection: "win-sel" },
+      picture: { kind: "none" as const, reason: "secure_input" },
     };
 
     expect(isNeverLookCapture(capture)).toBe(true);
     expect(onlyTheName(capture)).toEqual({
       app: "Google Chrome",
-      noImage: "secure_input",
+      picture: { kind: "none", reason: "secure_input" },
     });
   });
 
@@ -113,7 +112,7 @@ describe("D3: Compose Tab insertion target on Windows and Linux", () => {
 
   it("on Windows with a captured target, Tab inserts directly instead of copying", async () => {
     const compose = composeHarness({ platform: "win32" });
-    compose.helper.capture = { app: "Notepad", target: "win-target-1" };
+    compose.helper.capture = { app: "Notepad", targets: { insert: "win-target-1" } };
     compose.helper.apps = ["Notepad"];
     compose.voice.final = async () => "write a quick reply";
     compose.controller.handle({ kind: "prepare" });
@@ -165,11 +164,13 @@ describe("D5: Compose double-press while transcribing preserves Press 1 context"
       });
     compose.helper.capture = {
       app: "Google Chrome",
-      title: "Original Pricing Doc",
-      url: "https://docs.example.com/pricing",
-      selection: "Q4 pricing tier",
-      target: "target-1",
-      image: { media_type: "image/jpeg", data: "/9j/ORIGINAL" },
+      page: {
+        title: "Original Pricing Doc",
+        url: "https://docs.example.com/pricing",
+        selection: "Q4 pricing tier",
+      },
+      targets: { insert: "target-1" },
+      picture: { kind: "image", image: { media_type: "image/jpeg", data: "/9j/ORIGINAL" } },
     };
 
     compose.controller.handle({ kind: "prepare" });
@@ -182,8 +183,8 @@ describe("D5: Compose double-press while transcribing preserves Press 1 context"
     // User switches app / double-taps Compose while Press 1 is still transcribing.
     compose.helper.capture = {
       app: "Finder",
-      title: "Desktop",
-      target: "target-2",
+      page: { title: "Desktop" },
+      targets: { insert: "target-2" },
     };
     compose.controller.handle({ kind: "prepare" });
     await settle();

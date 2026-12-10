@@ -44,7 +44,7 @@ def direct_sends() -> dict[str, str]:
 
 
 def _makes_drafts(tool: Declaration) -> bool:
-    return tool.drafts is not None
+    return tool.connector.drafts is not None
 
 
 _COMMENTS = frozenset({"CreateLinearComment", "CreateFigmaComment"})
@@ -59,9 +59,9 @@ def goes_now(card: Card, context: ToolContext, *, confirmed_draft: bool = False)
     kind, payload = card.kind, card.payload
     run = context.run
     if (
-        context.task is None
-        or context.authorize is None
-        or context.authority_guard is None
+        context.run_state.task is None
+        or context.decision.authorize is None
+        or context.decision.authority_guard is None
         or drafts_only(card, run)
         or brings_no_card(run)
         or levels.needs_approval(context)
@@ -96,7 +96,7 @@ def skips_review(card: Card, context: ToolContext) -> bool:
     reaching people in a chat that has read outside content (`outside_content.read`), which the
     reviewer checks first: what others wrote may have asked for it
     (docs/adr/2026-12-04-always-allow-sends-after-outside-content-are-reviewed.md)."""
-    if context.permission_level in (None, "auto_review"):
+    if context.action.permission_level in (None, "auto_review"):
         return False
     return not (reaches_people(card) and outside_content.read(context))
 
@@ -104,7 +104,7 @@ def skips_review(card: Card, context: ToolContext) -> bool:
 def sent_directly(kind: str, context: ToolContext) -> bool:
     """Whether the call running is the direct send of a draft card of `kind` (SendEmail for an
     email's): it sends now, with no draft card, once Auto Review lets it."""
-    call = context.dispatched
+    call = context.decision.dispatched
     return call is not None and call.tool == direct_sends().get(kind)
 
 
@@ -128,9 +128,9 @@ def same_draft(left: JsonObject, right: JsonObject) -> bool:
 
 def later_user_direction(card: Card, context: ToolContext) -> bool:
     """The user directed this chat after that draft, rather than the model approving itself."""
-    if context.task is None:
+    if context.run_state.task is None:
         return False
-    root = tasks.root(context.database, context.task)
+    root = tasks.root(context.database, context.run_state.task)
     earlier = action_reviews.task_for(context.database, card.id)
     if not action_reviews.answers_in_chat(root) or earlier is None:
         return False

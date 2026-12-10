@@ -42,7 +42,7 @@ describe("a native refusal wins over context in the same reply", () => {
       image: { media_type: "image/jpeg", data: "/9j/V12_SECRET_IMAGE" },
     });
     const capture = await pending;
-    expect(capture).toEqual({ app: "Safari", noImage: reason });
+    expect(capture).toEqual({ app: "Safari", picture: { kind: "none", reason } });
     expect(screenOf(capture)).toEqual({
       app: "Safari",
       title: null,

@@ -16,6 +16,7 @@ from atlas.tools.action_decision.carry_out import carry_out
 from atlas.tools.action_decision.decision import CardDecision, Repeats, WaitsOnCard, Withdraws
 from atlas.tools.action_decision.when_a_card_is_made import decide_card
 from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.tool_context import RunContext
 
 NOW = 1794111780.0
 HOUR = 3600.0
@@ -128,10 +129,8 @@ def _context(
         session_id=session,
         memory=MemoryStore(),
         database=database,
-        trigger=trigger,
         clock=lambda: datetime.fromtimestamp(at, UTC),
-        tool_call_id="call-1",
-        task=task,
+        run_state=RunContext(trigger=trigger, tool_call_id="call-1", task=task),
     )
 
 
@@ -141,7 +140,7 @@ def _proposed(
     return create_card(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         connection_id=f"{kind}-{account}",
         account="maya@northwind.io",
         kind=kind,  # pyright: ignore[reportArgumentType] - the tests pass the Literal's values as plain strings
@@ -163,8 +162,8 @@ def _sent(
 ) -> Card:
     context = _context(database, "job" if routine else "event", at=at, routine=routine)
     card = _proposed(context, kind, payload)
-    assert context.task is not None
-    action_reviews.bind(database, card.id, context.task)
+    assert context.run_state.task is not None
+    action_reviews.bind(database, card.id, context.run_state.task)
     approvals.start_sending(database, card.id, edited or payload, now=at)
     if status != "sending":
         approvals.finish(database, card.id, status)  # pyright: ignore[reportArgumentType] - the tests pass the Literal's values as plain strings

@@ -60,7 +60,10 @@ def test_an_item_closed_as_done_keeps_the_card_that_reports_it_until_its_day_end
     until(lambda: closed(item))
     assert not withdrawn(card)
     assert [each["id"] for each in rpc.call("execution.list")["cards"]] == [card]
-    assert rpc.call("execution.get", {"task_id": card})["card"]["withdrawn_reason"] is None
+    assert (
+        rpc.call("execution.get", {"task_id": card})["card"]["disposition"].get("withdrawn_reason")
+        is None
+    )
 
 
 def test_an_item_closed_as_done_takes_a_card_still_waiting_on_the_user_which_can_come_back(
@@ -81,7 +84,7 @@ def test_an_item_closed_as_done_takes_a_card_still_waiting_on_the_user_which_can
     until(lambda: withdrawn(card))
     assert rpc.call("execution.list")["cards"] == []
     shown = rpc.call("execution.get", {"task_id": card})["card"]
-    assert shown["withdrawn_reason"] == "Its Open item closed: done."
+    assert shown["disposition"]["withdrawn_reason"] == "Its Open item closed: done."
     assert rpc.call("trail.bring_back", {"card": "atlas", "id": card}) == {
         "accepted": True,
         "brought": "card",
@@ -108,7 +111,10 @@ def test_the_work_closing_its_item_keeps_its_own_draft_for_the_user(
         )
 
     assert closed(item)
-    assert rpc.call("execution.get", {"task_id": card})["card"]["withdrawn_reason"] is None
+    assert (
+        rpc.call("execution.get", {"task_id": card})["card"]["disposition"].get("withdrawn_reason")
+        is None
+    )
     assert draft in [each["id"] for each in rpc.call("approval.list")["cards"]]
 
 
@@ -125,7 +131,7 @@ def test_a_round_closing_an_item_withdraws_its_card(
 
     until(lambda: withdrawn(card))
     shown = rpc.call("execution.get", {"task_id": card})["card"]
-    assert shown["withdrawn_reason"] == "Its Open item closed: dropped."
+    assert shown["disposition"]["withdrawn_reason"] == "Its Open item closed: dropped."
     assert rpc.call("execution.list")["cards"] == []
 
 
@@ -161,7 +167,7 @@ def test_a_chat_closing_an_item_withdraws_its_card_and_leaves_documents_alone(
     assert closed["item"]["status"] == "not_applicable"
     assert [each["id"] for each in rpc.call("execution.list")["cards"]] == [report]
     shown = rpc.call("execution.get", {"task_id": card})["card"]
-    assert shown["withdrawn_reason"] == "Its Open item closed: not needed."
+    assert shown["disposition"]["withdrawn_reason"] == "Its Open item closed: not needed."
 
 
 def test_the_users_discussion_of_a_card_closing_its_item_is_not_stopped_by_it(
@@ -180,4 +186,7 @@ def test_the_users_discussion_of_a_card_closing_its_item_is_not_stopped_by_it(
         return work["status"] if work["status"] in {"completed", "stopped", "failed"} else None
 
     assert until(finished) == "completed"
-    assert rpc.call("execution.get", {"task_id": card})["card"]["withdrawn_reason"] is None
+    assert (
+        rpc.call("execution.get", {"task_id": card})["card"]["disposition"].get("withdrawn_reason")
+        is None
+    )

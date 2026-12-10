@@ -69,7 +69,7 @@ def test_an_edit_keeping_one_of_two_files_sends_only_that_one(
     done = commit(fake_openai, rpc, events, edits={"files": [1]})
 
     assert (done["status"], done["edited"]) == ("sent", True)
-    assert [file["name"] for file in done["email"]["attached"]] == ["Contract.pdf"]
+    assert [file["name"] for file in done["body"]["email"]["attached"]] == ["Contract.pdf"]
     assert attached_to(fake_google) == {"Contract.pdf": (PDF, CONTRACT)}
     told = woken_told(fake_openai.requests)
     assert "Send on your email draft card after editing it" in told
@@ -97,7 +97,7 @@ def test_an_email_with_every_file_taken_off_goes_as_its_words(
 
     done = commit(fake_openai, rpc, events, edits={"files": [], "subject": "Prices"})
 
-    assert (done["status"], done["email"]["attached"]) == ("sent", [])
+    assert (done["status"], done["body"]["email"]["attached"]) == ("sent", [])
     [sent] = fake_google.sent(ACCOUNT)
     assert sent.message["Subject"] == "Prices"
     assert list(sent.message.iter_attachments()) == []
@@ -147,7 +147,7 @@ def test_a_slack_message_with_every_file_taken_off_posts_as_text(
 
     done = commit(fake_openai, rpc, events, edits={"files": []})
 
-    assert (done["status"], done["slack"]["attached"]) == ("sent", [])
+    assert (done["status"], done["body"]["slack"]["attached"]) == ("sent", [])
     [posted] = fake_slack.calls("chat.postMessage")
     assert (posted.form["channel"], posted.form["text"]) == ("C0DEALS", "The numbers.")
     assert fake_slack.calls("files.getUploadURLExternal") == []
@@ -162,7 +162,7 @@ def test_a_slack_edit_keeping_one_file_shares_it_with_the_reps_words(
     done = commit(fake_openai, rpc, events, edits=edits)
 
     assert done["status"] == "sent"
-    assert [file["name"] for file in done["slack"]["attached"]] == ["Contract.pdf"]
+    assert [file["name"] for file in done["body"]["slack"]["attached"]] == ["Contract.pdf"]
     assert fake_slack.uploads.received == {"F0UP1": CONTRACT}
     assert fake_slack.uploads.completed == [
         Completion("C0DEALS", None, "Just the contract.", [("F0UP1", "Contract.pdf")])
@@ -187,7 +187,7 @@ def test_a_slack_cards_files_show_and_open_from_the_card(
 ) -> None:
     card = card_of(slack_card(fake_openai, rpc, browser, fake_slack))
 
-    assert card["slack"]["attached"] == [
+    assert card["body"]["slack"]["attached"] == [
         {"name": "prices.csv", "size": len(PRICES), "source": "message_file"},
         {"name": "Contract.pdf", "size": len(CONTRACT), "source": "file"},
     ]

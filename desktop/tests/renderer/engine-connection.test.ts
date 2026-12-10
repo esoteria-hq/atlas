@@ -2,7 +2,11 @@
 // catching up.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcRequest, RpcSuccess, SessionEvent } from "../../src/contract/generated";
-import { type ConnectionState, EngineClient, NotSentError } from "../../src/shared/engine-client";
+import {
+  type SocketConnectionState,
+  EngineClient,
+  NotSentError,
+} from "../../src/shared/engine-client";
 import { FakeSocket, type SocketPeer } from "./fake-socket";
 
 const SESSION = "acme";
@@ -87,7 +91,7 @@ class Peer implements SocketPeer {
 
 let peer: Peer;
 let client: EngineClient;
-let states: ConnectionState[];
+let states: SocketConnectionState[];
 
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 

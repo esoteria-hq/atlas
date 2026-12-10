@@ -26,7 +26,7 @@ type Json = dict[str, Any]
 def stuck_card(rpc: Rpc) -> Json:
     deadline = time.monotonic() + HANG_GUARD
     while True:
-        cards = [card for card in rpc.call("execution.list")["cards"] if card["stuck_reason"]]
+        cards = [card for card in rpc.call("execution.list")["cards"] if card["stuck"]]
         if cards:
             [card] = cards
             return card
@@ -49,13 +49,13 @@ def test_event_work_that_fails_is_a_stuck_card_and_try_again_takes_it_off(
     card = stuck_card(rpc)
     assert card["task"]["status"] == "failed"
     assert card["needs_you"] is True
-    assert card["stuck_fix"] == "try_again"
-    assert card["stuck_reason"].startswith("Atlas couldn't finish this")
+    assert card["stuck"]["fix"] == "try_again"
+    assert card["stuck"]["reason"].startswith("Atlas couldn't finish this")
     assert one_notice(rpc, card)["heading"] == card["title"]
     fake_openai.reply("Checked again; nothing to tell.")
     assert rpc.call("task.continue", {"task_id": card["id"]})["accepted"]
     again = rpc.call("execution.get", {"task_id": card["id"]})["card"]
-    assert (again["stuck_reason"], again["needs_you"]) == (None, False)
+    assert (again["stuck"], again["needs_you"]) == (None, False)
 
 
 def test_a_blocker_never_ends_completed_and_its_words_are_the_stuck_reason(
@@ -86,7 +86,7 @@ def test_a_blocker_never_ends_completed_and_its_words_are_the_stuck_reason(
         assert time.monotonic() < deadline
         time.sleep(0.02)
     assert (task["status"], task["wait_reason"]) == ("waiting", "blocked")
-    assert (card["stuck_reason"], card["stuck_fix"], card["needs_you"]) == (
+    assert (card["stuck"]["reason"], card["stuck"]["fix"], card["needs_you"]) == (
         words,
         "try_again",
         True,
@@ -118,7 +118,7 @@ def test_work_left_with_a_blocked_checklist_item_is_stuck_naming_it(
     fake_openai.reply("Stopping here.")
     assert post(browser, body()).status_code == 200
     card = stuck_card(rpc)
-    assert card["stuck_reason"] == (
+    assert card["stuck"]["reason"] == (
         "Atlas is blocked on: Send the pilot handoff (no signed order form)."
     )
     one_notice(rpc, card)
@@ -154,7 +154,7 @@ def test_a_card_in_front_of_the_rep_that_is_fenced_is_stuck_saying_why(
     )["accepted"]
     card = stuck_card(rpc)
     assert card["task"]["status"] == "stopped"
-    assert card["stuck_reason"].startswith("Atlas stopped this part way")
+    assert card["stuck"]["reason"].startswith("Atlas stopped this part way")
     one_notice(rpc, card)
     assert len(fake_openai.requests) == 1
 

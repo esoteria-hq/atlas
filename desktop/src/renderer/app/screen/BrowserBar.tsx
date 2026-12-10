@@ -119,7 +119,7 @@ export function BrowserBar({
   onZoom?: (level: number) => void;
   media?: ShownMedia | null;
   onMediaAction?: (action: MediaOp) => void;
-  onOpenWindow?: () => void;
+  onOpenWindow?: (() => void) | undefined;
 }) {
   const noteId = useId();
   const justFocused = useRef(false);

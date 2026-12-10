@@ -55,7 +55,11 @@ def test_a_post_slack_refuses_fails_with_the_reason_in_plain_words(
 
     updates = [action_outcome(_events)]
 
-    assert (updates[-1]["status"], updates[-1]["problem"], updates[-1]["link"]) == (
+    assert (
+        updates[-1]["status"],
+        updates[-1]["lifecycle"]["problem"],
+        updates[-1]["lifecycle"].get("link"),
+    ) == (
         "failed",
         shown_summary(problem),
         None,
@@ -110,7 +114,7 @@ def test_a_new_dm_slack_wont_open_after_approve_fails_and_posts_nothing(
 
     updates = [action_outcome(_events)]
 
-    assert (updates[-1]["status"], updates[-1]["problem"]) == ("failed", problem)
+    assert (updates[-1]["status"], updates[-1]["lifecycle"]["problem"]) == ("failed", problem)
 
     assert fake_slack.calls("chat.postMessage") == []
 
@@ -124,7 +128,7 @@ def test_a_post_whose_link_slack_wont_give_is_sent_with_the_link_made_as_slack_m
 
     updates = [action_outcome(_events)]
 
-    assert (updates[-1]["status"], updates[-1]["link"]) == (
+    assert (updates[-1]["status"], updates[-1]["lifecycle"]["link"]) == (
         "sent",
         "https://esoteria.slack.com/archives/C0DEALS/p1791558000000001",
     )

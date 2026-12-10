@@ -100,7 +100,7 @@ describe("Connectors → signing in", () => {
     expect(tilesIn(connected())).toEqual(["Google, priya@acme.com", "Google, priya@example.com"]);
   });
 
-  it("while the rep signs in, the drawer says what Google may warn about", async () => {
+  it("while the user signs in, the drawer explains Google's page without telling them to bypass an unsafe warning", async () => {
     const engine = new FakeEngine();
     const { user } = await openConnectors(engine);
 
@@ -108,9 +108,11 @@ describe("Connectors → signing in", () => {
     const drawer = screen.getByRole("dialog", { name: "Connect Google" });
     await agreeToGoogle(user, drawer);
 
-    expect(await within(drawer).findByText(/Finish signing in in your browser/)).toHaveTextContent(
-      "Google may warn that it hasn't verified Atlas yet: choose Advanced, then Go to Atlas (unsafe).",
+    const status = await within(drawer).findByText(/Finish signing in in your browser/);
+    expect(status).toHaveTextContent(
+      "Pick your Google account, choose what Atlas may access, then press Continue.",
     );
+    expect(status.textContent).not.toMatch(/unsafe/i);
   });
 
   it.each([

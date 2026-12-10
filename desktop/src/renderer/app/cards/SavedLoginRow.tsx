@@ -55,10 +55,7 @@ function FillRow({ row, state }: { row: Row; state: FillState }) {
   const pill = PILL[state];
   return (
     <section aria-label={`Saved login · ${host}`} className={ROW}>
-      <ConnectorMark
-        c={{ id: name, connector: name, monogram: name.slice(0, 1).toUpperCase() }}
-        small
-      />
+      <ConnectorMark c={{ id: name, monogram: name.slice(0, 1).toUpperCase() }} small />
       <div className="flex min-w-[12rem] flex-1 flex-col">
         <span className="text-body font-medium text-ink">{host}</span>
         <span className="text-meta text-ink-3 [overflow-wrap:anywhere]">{loginWords(row)}</span>

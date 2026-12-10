@@ -5,7 +5,6 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { Routine } from "../../src/renderer/api/routines";
-import type { AtlasSources } from "../../src/renderer/api/sources";
 import { boardShelves, BoardView, RoutinesSide } from "../../src/renderer/app/work/board";
 import type { AddedHere } from "../../src/renderer/app/work/added-here";
 import { routinesOf } from "../../src/renderer/app/work/board/board-data";
@@ -60,12 +59,12 @@ describe("Routines", () => {
 
   it("places routines the engine files in this area, without duplicates against added-here", () => {
     const engineSales = routine("r-engine-sales", "Weekly sales check", {
-      area: "sales",
+      display: { area: "sales" },
     });
     const engineMarketing = routine("r-engine-mkt", "Competitor brief", {
-      area: "marketing",
+      display: { area: "marketing" },
     });
-    const both = routine("r-both", "Deals gone cold", { area: "sales" });
+    const both = routine("r-both", "Deals gone cold", { display: { area: "sales" } });
     const reads = emptyReads("sales", {
       routines: [engineSales, engineMarketing, both],
       added: [added("Deals gone cold")],
@@ -105,10 +104,7 @@ describe("Routines", () => {
     // 3 pm UTC on this computer's clock is 4 am the next day in Auckland; the run, 7 pm UTC, is
     // today 7:00 pm here and today 8:00 am there.
     const timeZone = { name: "Pacific/Auckland", from: null };
-    const sources = new Proxy(fakeSources().sources, {
-      get: (target, name) =>
-        name === "timeZone" ? async () => timeZone : Reflect.get(target, name),
-    }) as AtlasSources;
+    const sources = { ...fakeSources().sources, timeZone: async () => timeZone };
     const next = new Date(NOW + 4 * 3_600_000).toISOString();
     draw(<RoutinesSide routines={[routine("r-cold", "Deals gone cold", { next })]} now={NOW} />, {
       sources,
@@ -120,7 +116,7 @@ describe("Routines", () => {
   it("leads with the next run, then the Routines page's short schedule, so a cut drops the schedule", () => {
     const cold = routine("r-cold", "Deals gone cold", {
       cadence: "Every Monday at 9 am (your time zone, wherever you are)",
-      trigger: { kind: "schedule", cron: "0 9 * * 1", timezone: null },
+      schedule: { trigger: { kind: "schedule", cron: "0 9 * * 1", timezone: null } },
     });
     draw(<RoutinesSide routines={[cold]} now={NOW} />);
     const row = screen.getByRole("button", { name: "Deals gone cold" });

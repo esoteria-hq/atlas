@@ -27,7 +27,7 @@ describe("A routine's Ends line", () => {
       id: "own-reminder",
       name: "Call Dana back",
       cadence: "once",
-      trigger: once,
+      schedule: { trigger: once },
       next: at(10, 16),
       hasRuns: false,
     });

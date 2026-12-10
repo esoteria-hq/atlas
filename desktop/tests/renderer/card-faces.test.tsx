@@ -14,23 +14,9 @@ const BASE: ApprovalCard = {
   account: "rowan@example.com",
   summary: "The card",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  crm: null,
-  note: null,
-  text_message: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
+  body: { kind: "tool.action", tool_action: { app: "Atlas", lines: [] } },
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Update",
@@ -66,15 +52,18 @@ describe("a calendar card", () => {
       {
         ...BASE,
         summary: "Move Pilot review",
-        calendar: {
-          ...MEETING,
-          title: "Pilot review, final",
-          removed: ["raj@acme.com"],
-          before: {
-            title: "Pilot review",
-            start: "2026-10-15T21:00:00Z",
-            end: "2026-10-15T21:30:00Z",
-            location: "Room 4",
+        body: {
+          kind: "calendar.change",
+          calendar: {
+            ...MEETING,
+            title: "Pilot review, final",
+            removed: ["raj@acme.com"],
+            before: {
+              title: "Pilot review",
+              start: "2026-10-15T21:00:00Z",
+              end: "2026-10-15T21:30:00Z",
+              location: "Room 4",
+            },
           },
         },
       },
@@ -95,27 +84,30 @@ describe("a calendar card", () => {
         ...BASE,
         summary: "Book Acme pricing",
         yes_word: "Book",
-        calendar: {
-          ...MEETING,
-          action: "create",
-          title: "Acme pricing",
-          start: "2026-10-13T15:00:00-04:00",
-          end: "2026-10-13T15:30:00-04:00",
-          zone: "America/New_York",
-          day: [
-            {
-              title: "Pipeline review",
-              start: "2026-10-13T10:00:00-04:00",
-              end: "2026-10-13T10:30:00-04:00",
-              all_day: false,
-            },
-            {
-              title: "Northwind demo",
-              start: "2026-10-13T16:00:00-04:00",
-              end: "2026-10-13T17:00:00-04:00",
-              all_day: false,
-            },
-          ],
+        body: {
+          kind: "calendar.change",
+          calendar: {
+            ...MEETING,
+            action: "create",
+            title: "Acme pricing",
+            start: "2026-10-13T15:00:00-04:00",
+            end: "2026-10-13T15:30:00-04:00",
+            zone: "America/New_York",
+            day: [
+              {
+                title: "Pipeline review",
+                start: "2026-10-13T10:00:00-04:00",
+                end: "2026-10-13T10:30:00-04:00",
+                all_day: false,
+              },
+              {
+                title: "Northwind demo",
+                start: "2026-10-13T16:00:00-04:00",
+                end: "2026-10-13T17:00:00-04:00",
+                all_day: false,
+              },
+            ],
+          },
         },
       },
     ]);
@@ -140,13 +132,16 @@ describe("a calendar card", () => {
       {
         ...BASE,
         summary: "Cancel Offsite",
-        calendar: {
-          ...MEETING,
-          action: "cancel",
-          title: "Offsite",
-          start: "2026-10-15T00:00:00Z",
-          end: "2026-10-17T00:00:00Z",
-          all_day: true,
+        body: {
+          kind: "calendar.change",
+          calendar: {
+            ...MEETING,
+            action: "cancel",
+            title: "Offsite",
+            start: "2026-10-15T00:00:00Z",
+            end: "2026-10-17T00:00:00Z",
+            all_day: true,
+          },
         },
       },
     ]);
@@ -160,18 +155,21 @@ describe("a calendar card", () => {
       {
         ...BASE,
         summary: "Move Welcome",
-        calendar: {
-          ...MEETING,
-          title: "Welcome",
-          start: "2026-11-02T14:15:00Z",
-          end: "2026-11-02T14:45:00Z",
-          zone: "America/New_York",
-          other_zone: "America/Los_Angeles",
-          before: {
+        body: {
+          kind: "calendar.change",
+          calendar: {
+            ...MEETING,
             title: "Welcome",
-            start: "2026-11-02T17:15:00Z",
-            end: "2026-11-02T17:45:00Z",
-            location: "",
+            start: "2026-11-02T14:15:00Z",
+            end: "2026-11-02T14:45:00Z",
+            zone: "America/New_York",
+            other_zone: "America/Los_Angeles",
+            before: {
+              title: "Welcome",
+              start: "2026-11-02T17:15:00Z",
+              end: "2026-11-02T17:45:00Z",
+              location: "",
+            },
           },
         },
       },
@@ -179,13 +177,16 @@ describe("a calendar card", () => {
         ...BASE,
         id: "card-2",
         summary: "Add Focus",
-        calendar: {
-          ...MEETING,
-          action: "create",
-          title: "Focus",
-          start: "2026-10-16T13:00:00Z",
-          end: "2026-10-16T14:00:00Z",
-          zone: "America/New_York",
+        body: {
+          kind: "calendar.change",
+          calendar: {
+            ...MEETING,
+            action: "create",
+            title: "Focus",
+            start: "2026-10-16T13:00:00Z",
+            end: "2026-10-16T14:00:00Z",
+            zone: "America/New_York",
+          },
         },
       },
     ]);
@@ -204,7 +205,10 @@ describe("a calendar card", () => {
       {
         ...BASE,
         summary: "Decline Vendor sync",
-        calendar: { ...MEETING, action: "cancel", title: "Vendor sync", declines: true },
+        body: {
+          kind: "calendar.change",
+          calendar: { ...MEETING, action: "cancel", title: "Vendor sync", declines: true },
+        },
       },
     ]);
     const decline = cardNamed("Decline Vendor sync");
@@ -223,13 +227,16 @@ describe("a redrafted card", () => {
       {
         ...PRICING_DRAFT,
         summary: "Email to priya@acme.com: Pricing, shorter",
-        email: {
-          to: ["priya@acme.com"],
-          cc: [],
-          bcc: [],
-          subject: "Pricing, shorter",
-          body: "Hi Priya, pricing.",
-          thread_id: null,
+        body: {
+          kind: "email.send",
+          email: {
+            to: ["priya@acme.com"],
+            cc: [],
+            bcc: [],
+            subject: "Pricing, shorter",
+            body: "Hi Priya, pricing.",
+            thread_id: null,
+          },
         },
         changed_in_revision: ["subject", "body"],
       },
@@ -276,13 +283,16 @@ describe("a money card", () => {
         heading: "Set the memo on NOBU MALIBU",
         click_only: true,
         yes_word: "Save memo",
-        finance: {
-          app: "Brex",
-          action: "memo_set",
-          lines: [{ label: "Memo now", value: "" }],
-          money: { amount_minor: 18450, currency: "USD", display: "$184.50" },
-          warnings: [],
-          outcome: null,
+        body: {
+          kind: "finance.write",
+          finance: {
+            app: "Brex",
+            action: "memo_set",
+            lines: [{ label: "Memo now", value: "" }],
+            money: { amount_minor: 18450, currency: "USD", display: "$184.50" },
+            warnings: [],
+            outcome: null,
+          },
         },
       },
     ]);
@@ -302,19 +312,22 @@ describe("a money card", () => {
         summary: "Get emails for 200 people",
         click_only: true,
         yes_word: "Spend credits",
-        spend: {
-          app: "Apollo",
-          action: "Get work emails",
-          prospect_list: "Q4",
-          count: 200,
-          most: 200,
-          unit: "people",
-          credits_each: 1,
-          estimated_credits: 200,
-          balance: 50,
-          left_out: 0,
-          warnings: [],
-          outcome: null,
+        body: {
+          kind: "credits.spend",
+          spend: {
+            app: "Apollo",
+            action: "Get work emails",
+            prospect_list: "Q4",
+            count: 200,
+            most: 200,
+            unit: "people",
+            credits_each: 1,
+            estimated_credits: 200,
+            balance: 50,
+            left_out: 0,
+            warnings: [],
+            outcome: null,
+          },
         },
       },
     ]);
@@ -331,20 +344,23 @@ describe("a money card", () => {
         kind: "finance.buy",
         summary: "Buy a SaaStr pass",
         click_only: true,
-        purchase: {
-          provider: "link",
-          app: "Link",
-          item: "SaaStr pass",
-          merchant: "SaaStr",
-          site: "saastr.com",
-          amount: { amount_minor: 129900, currency: "USD", display: "$1,299.00" },
-          lines: [],
-          card: "Visa 4242",
-          pay_with: [],
-          status: "Waiting for you in Link",
-          test: false,
-          outcome: null,
-          confirmation: null,
+        body: {
+          kind: "finance.buy",
+          purchase: {
+            provider: "link",
+            app: "Link",
+            item: "SaaStr pass",
+            merchant: "SaaStr",
+            site: "saastr.com",
+            amount: { amount_minor: 129900, currency: "USD", display: "$1,299.00" },
+            lines: [],
+            card: "Visa 4242",
+            pay_with: [],
+            status: "Waiting for you in Link",
+            test: false,
+            outcome: null,
+            confirmation: null,
+          },
         },
       },
     ]);
@@ -365,15 +381,18 @@ describe("a website card", () => {
         ...BASE,
         kind: "browser.send",
         summary: "InMail to Rosa",
-        browser: {
-          url: "https://www.linkedin.com/messaging",
-          site: "LinkedIn",
-          title: "Message Rosa",
-          button: "Send",
-          fields: [
-            { label: "Subject", value: "Q4", one_line: true },
-            { label: "Message", value: "Hi Rosa", one_line: false },
-          ],
+        body: {
+          kind: "browser.send",
+          browser: {
+            url: "https://www.linkedin.com/messaging",
+            site: "LinkedIn",
+            title: "Message Rosa",
+            button: "Send",
+            fields: [
+              { label: "Subject", value: "Q4", one_line: true },
+              { label: "Message", value: "Hi Rosa", one_line: false },
+            ],
+          },
         },
       },
     ]);
@@ -393,7 +412,7 @@ describe("a card's yes", () => {
         ...BASE,
         summary: "Book Pilot review",
         yes_word: "Book",
-        calendar: { ...MEETING, action: "create" },
+        body: { kind: "calendar.change", calendar: { ...MEETING, action: "create" } },
       },
     ]);
     const meeting = cardNamed("Book Pilot review");
@@ -426,12 +445,15 @@ describe("a tool's write", () => {
         summary: "Comment on a Linear issue",
         heading: "Comment on ENG-412",
         yes_word: "Comment",
-        tool_action: {
-          app: "Linear",
-          lines: [
-            { label: "Issue", value: "ENG-412" },
-            { label: "Comment", value: "Customer wants Friday" },
-          ],
+        body: {
+          kind: "tool.action",
+          tool_action: {
+            app: "Linear",
+            lines: [
+              { label: "Issue", value: "ENG-412" },
+              { label: "Comment", value: "Customer wants Friday" },
+            ],
+          },
         },
       }),
     ]);
@@ -453,7 +475,13 @@ describe("a tool's write", () => {
         heading: "Delete the routine Kofi reply watch",
         yes_word: "Allow once",
         no_word: "Deny",
-        tool_action: { app: "Routines", lines: [{ label: "Routine", value: "Kofi reply watch" }] },
+        body: {
+          kind: "tool.action",
+          tool_action: {
+            app: "Routines",
+            lines: [{ label: "Routine", value: "Kofi reply watch" }],
+          },
+        },
       }),
     ]);
     const change = cardNamed("Change a routine");
@@ -468,12 +496,15 @@ describe("a tool's write", () => {
       write({
         summary: "Edit a Notion page",
         yes_word: "Update page",
-        tool_action: {
-          app: "Notion",
-          lines: [
-            { label: "Page", value: "Pilot plan" },
-            { label: "Text", value: "Pilot starts in June", before: "Pilot starts in May" },
-          ],
+        body: {
+          kind: "tool.action",
+          tool_action: {
+            app: "Notion",
+            lines: [
+              { label: "Page", value: "Pilot plan" },
+              { label: "Text", value: "Pilot starts in June", before: "Pilot starts in May" },
+            ],
+          },
         },
       }),
     ]);
@@ -488,12 +519,15 @@ describe("a tool's write", () => {
       write({
         summary: "Update record in Attio",
         yes_word: "Update record",
-        tool_action: {
-          app: "Attio",
-          lines: [
-            { label: "Record id", value: "rec_81" },
-            { label: "Job title", value: "VP Sales" },
-          ],
+        body: {
+          kind: "tool.action",
+          tool_action: {
+            app: "Attio",
+            lines: [
+              { label: "Record id", value: "rec_81" },
+              { label: "Job title", value: "VP Sales" },
+            ],
+          },
         },
       }),
     ]);

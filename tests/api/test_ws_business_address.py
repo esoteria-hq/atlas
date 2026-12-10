@@ -81,12 +81,12 @@ def test_atlas_asks_for_the_business_address_once_and_keeps_the_reps_answer(
     answered = rpc.submit(session_id, "Acme Inc, 1 Main St, Springfield, IL 62701")
 
     assert FOOTER.splitlines()[0] in output_of(fake_openai, "save")["message"]
-    assert card_of(answered)["quote"]["footer"] == FOOTER
+    assert card_of(answered)["body"]["quote"]["footer"] == FOOTER
     assert rpc.call("rep.business_address") == {
         "business_address": {"company": "Acme Inc", "address": "1 Main St, Springfield, IL 62701"}
     }
 
     _, again = propose(fake_openai, rpc, QUOTE, "Now email 3 more heads of sales")
 
-    assert again["quote"]["footer"] == FOOTER
+    assert again["body"]["quote"]["footer"] == FOOTER
     assert "needs_business_address" not in output_of(fake_openai, "call-quote")

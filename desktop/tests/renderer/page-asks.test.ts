@@ -157,7 +157,7 @@ describe("a meeting's ask", () => {
     theirs: [],
     unbacked: [],
     turns: [],
-    read,
+    review: { read },
   });
   const ask = (over: boolean, read: boolean) =>
     meetingAsk({

@@ -31,8 +31,10 @@ def called(
             "observed_at": context.clock().isoformat(),
         },
     }
-    if context.task and len(json.dumps(answer, ensure_ascii=False)) > ANSWER_CHARS:
-        prospect_imports.retain(context.database, context.task.id, context.tool_call_id, answer)
+    if context.run_state.task and len(json.dumps(answer, ensure_ascii=False)) > ANSWER_CHARS:
+        prospect_imports.retain(
+            context.database, context.run_state.task.id, context.run_state.tool_call_id, answer
+        )
     result |= answered(context, f"{app.name} {action_id}", answer, ANSWER_CHARS)
     if "response_cut" in result:
         result["message"] = (

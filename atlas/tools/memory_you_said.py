@@ -7,6 +7,7 @@ from email.utils import getaddresses, parseaddr, parsedate_to_datetime
 from typing import Literal
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas.config import rep_timezone
 from atlas.connections import mail
@@ -23,7 +24,14 @@ from atlas.store import glances, rolodex_forgotten, vault
 from atlas.store import rolodex_pages as pages
 from atlas.tools.arguments import text
 from atlas.tools.connected import reach_from
-from atlas.tools.registry import Account, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.slack_read_by_the_run import SlackRead, read_by_the_run
 
 type Kind = Literal["about_user", "fact", "preference"]
@@ -161,56 +169,49 @@ def _forgotten(context: ToolContext, words: str) -> bool:
     return bool(rolodex_forgotten.named_in(context.database, words, kept))
 
 
+class SubmitUserFactParams(BaseModel):
+    account: str | None = Field(
+        default=None,
+        description="An email's account, as ReadEmailThread names it.",
+    )
+    thread_id: str | None = Field(default=None, description="The email's thread id.")
+    message_id: str | None = Field(
+        default=None,
+        description="The id of the email the user sent, from ReadEmailThread.",
+    )
+    link: str | None = Field(
+        default=None,
+        description=(
+            "A Slack message's link, as ReadSlackConversation or SearchSlack gave it in"
+            " this reading."
+        ),
+    )
+    kind: Literal["about_user", "fact", "preference"] = Field(
+        description=(
+            "Required. about_user (who they are), fact (about "
+            "their business) or preference (how they work)."
+        ),
+    )
+    learning: str = Field(description="The fact, in one line.")
+    words: str = Field(
+        description="The user's exact words it rests on, copied from that message.",
+    )
+
+
 register(
     "SubmitUserFact",
-    {
-        "description": (
-            "Hand a lasting fact to the user's memory: one the user wrote themselves in an email"
-            " they sent or in a Slack message, about themselves or their business, true from now"
-            " on (their role, their pricing, what they sell, how they work), never about one deal"
-            " or the task at hand. Name the message: an email by account, thread_id and"
-            " message_id; a Slack message (one marked by_the_user) by its link. Quote the user's"
-            " exact words; only what they wrote counts, never what the message quotes, forwards"
-            " or shares. The memory upkeep keeps it at its next pass. One fact per call. Not for"
-            " a fact the user tells you in the chat (UpdateMemory). Returns that it was handed to"
-            " memory, or already had been."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "account": {
-                    "type": "string",
-                    "description": "An email's account, as ReadEmailThread names it.",
-                },
-                "thread_id": {"type": "string", "description": "The email's thread id."},
-                "message_id": {
-                    "type": "string",
-                    "description": "The id of the email the user sent, from ReadEmailThread.",
-                },
-                "link": {
-                    "type": "string",
-                    "description": (
-                        "A Slack message's link, as ReadSlackConversation or SearchSlack gave it in"
-                        " this reading."
-                    ),
-                },
-                "kind": {
-                    "type": "string",
-                    "enum": list(_SECTIONS),
-                    "description": (
-                        "Required. about_user (who they are), fact (about "
-                        "their business) or preference (how they work)."
-                    ),
-                },
-                "learning": {"type": "string", "description": "The fact, in one line."},
-                "words": {
-                    "type": "string",
-                    "description": "The user's exact words it rests on, copied from that message.",
-                },
-            },
-            "required": ["kind", "learning", "words"],
-        },
-    },
+    schema_from_model(
+        "Hand a lasting fact to the user's memory: one the user wrote themselves in an email"
+        " they sent or in a Slack message, about themselves or their business, true from now"
+        " on (their role, their pricing, what they sell, how they work), never about one deal"
+        " or the task at hand. Name the message: an email by account, thread_id and"
+        " message_id; a Slack message (one marked by_the_user) by its link. Quote the user's"
+        " exact words; only what they wrote counts, never what the message quotes, forwards"
+        " or shares. The memory upkeep keeps it at its next pass. One fact per call. Not for"
+        " a fact the user tells you in the chat (UpdateMemory). Returns that it was handed to"
+        " memory, or already had been.",
+        SubmitUserFactParams,
+    ),
     memory_you_said,
     needs=Account(None),
     namespace="atlas",

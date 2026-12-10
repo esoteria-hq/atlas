@@ -1,7 +1,7 @@
 // A fake of the user's people behind the sources, and the reminders the user sets on someone.
 import type { Person } from "../../src/renderer/api/people";
-import type { PersonReminder } from "../../src/renderer/api/person";
-import type { AtlasSources } from "../../src/renderer/api/sources";
+import type { PersonReminder, RemindersApi } from "../../src/renderer/api/person";
+import type { RolodexApi } from "../../src/renderer/api/rolodex-pages";
 
 export class FakePeople {
   /** Every call that changed something, in order. */
@@ -10,7 +10,7 @@ export class FakePeople {
 
   constructor(public people: Person[]) {}
 
-  get sources(): Partial<AtlasSources> {
+  get sources(): Partial<RolodexApi & RemindersApi> {
     return {
       people: async () => ({ people: [...this.people], reading: null }),
       ...this.reminderSources,
@@ -18,7 +18,7 @@ export class FakePeople {
   }
 
   /** The reminders the user sets on someone, by their address. */
-  get reminderSources(): Partial<AtlasSources> {
+  get reminderSources(): Partial<RemindersApi> {
     return {
       reminders: async (email) => this.reminders.filter((r) => r.email === email),
       setReminder: async (ask) => {

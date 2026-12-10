@@ -1,12 +1,12 @@
 // Which files open in the picture viewer rather than the side pane, and how the viewer reads one.
 import { shownOf } from "../../api/engine-reads";
-import type { AtlasSources } from "../../api/sources";
+import type { FilesApi } from "../../api/files";
 import type { ViewedPicture } from "./PictureViewer";
 
 export const isPictureNamed = (name: string): boolean => shownOf(name)?.kind === "image";
 
 export function viewedPicture(
-  sources: Pick<AtlasSources, "fileBytes" | "filePicture">,
+  sources: Pick<FilesApi, "fileBytes" | "filePicture">,
   file: { id: string; name: string; mediaType?: string },
 ): ViewedPicture {
   const shown = shownOf(file.name);

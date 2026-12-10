@@ -251,7 +251,10 @@ def test_a_slack_message_waits_in_the_workspace_whose_level_holds_it_found_once(
     )
 
     [card] = _cards(events)
-    assert (card["status"], card["slack"]["workspace_address"]) == ("pending", "second.slack.com")
+    assert (card["status"], card["body"]["slack"]["workspace_address"]) == (
+        "pending",
+        "second.slack.com",
+    )
     looked = [r.team_id for r in fake_slack.requests if r.url.path == "/api/conversations.list"]
     assert sorted(looked) == sorted([ESOTERIA.team_id, SECOND.team_id])
     assert not any(r.url.path == "/api/chat.postMessage" for r in fake_slack.requests)

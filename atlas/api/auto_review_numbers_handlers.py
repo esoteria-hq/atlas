@@ -7,8 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.auto_review_numbers import AutoReviewNumbersParams, AutoReviewNumbersView
-from atlas.api.contracts.registry_auto_review_numbers import AUTO_REVIEW_NUMBERS
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.store import auto_review_numbers
 
 if TYPE_CHECKING:
@@ -32,4 +31,14 @@ async def numbers(connection: RpcConnection, _: AutoReviewNumbersParams) -> Auto
     )
 
 
-AUTO_REVIEW_NUMBERS_ANSWERS = (answered_by(AUTO_REVIEW_NUMBERS, numbers),)
+AUTO_REVIEW_NUMBERS_ANSWERS = (
+    rpc(
+        "auto_review.numbers",
+        numbers,
+        (
+            "Auto Review's last 30 days: the actions it checked, let go and stopped, and of"
+            " those stopped how many the user then allowed, turned down or still has waiting on"
+            " a card."
+        ),
+    ),
+)

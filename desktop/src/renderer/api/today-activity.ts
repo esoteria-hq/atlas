@@ -9,7 +9,7 @@ export function useTodayActivity() {
   const now = useMinute();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const last = pages.at(-1);
-  const oldest = last?.records.filter((record) => !record.live && record.at).at(-1)?.at;
+  const oldest = last?.records.filter((record) => !record.display?.live && record.at).at(-1)?.at;
   const more =
     trail.hasNextPage &&
     !trail.isFetching &&
@@ -22,14 +22,16 @@ export function useTodayActivity() {
   }, [more, cursor, fetchNextPage]);
   const records = pages
     .flatMap((page) => page.records)
-    .filter((record) => !record.live && record.at && Date.parse(record.at) >= start);
+    .filter((record) => !record.display?.live && record.at && Date.parse(record.at) >= start);
   return {
     acted: records.filter(
       (record) =>
         record.kind === "did" &&
-        (record.out || record.wentWithoutCard || (record.worth && record.worth !== "answer")),
+        (record.flags?.out ||
+          record.flags?.wentWithoutCard ||
+          (record.value?.worth && record.value.worth !== "answer")),
     ),
-    quiet: records.filter((record) => isQuiet(record) && !record.wentWithoutCard),
-    answered: records.filter((record) => record.worth === "answer").length,
+    quiet: records.filter((record) => isQuiet(record) && !record.flags?.wentWithoutCard),
+    answered: records.filter((record) => record.value?.worth === "answer").length,
   };
 }

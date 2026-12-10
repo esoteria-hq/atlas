@@ -1,7 +1,7 @@
 // Run it now that needs a connector first: a Connect card, with Not now putting it away until asked
 // again.
 import { useState } from "react";
-import { useConnectors } from "../../api/connectors";
+import { connectorId, useConnectors } from "../../api/connectors";
 import {
   CARD_KIND,
   CardFoot,
@@ -24,7 +24,7 @@ export function ConnectToRun({ connect }: { connect: ConnectFirst }) {
   const nav = useNavigator();
   const [away, setAway] = useState(false);
   const named = useConnectors().data?.connectors.find(
-    (each) => (each.connector ?? each.id) === connect.connector,
+    (each) => connectorId(each) === connect.connector,
   )?.name;
   const name = named ?? connect.connector.charAt(0).toUpperCase() + connect.connector.slice(1);
   if (away) return null;

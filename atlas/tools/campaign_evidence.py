@@ -3,9 +3,26 @@
 import json
 from dataclasses import asdict
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from atlas.store import campaign_events, campaigns
 from atlas.store.connections import PROVIDER_NAMES
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import JsonObject, ToolContext, register, schema_from_model, tool_error
+
+
+class SearchCampaignOutcomesParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: str | None = Field(
+        default=None,
+        max_length=300,
+        description="Words about the campaign, its audience or a recipient.",
+    )
+    limit: int | None = Field(
+        default=None,
+        ge=1,
+        le=20,
+        description="How many matches, up to 20.",
+    )
 
 
 def evidence(args: JsonObject, context: ToolContext) -> str:
@@ -73,8 +90,8 @@ def evidence(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "SearchCampaignOutcomes",
-    {
-        "description": "Read up to 20 relevant retained campaign plans/outcomes "
+    schema_from_model(
+        "Read up to 20 relevant retained campaign plans/outcomes "
         "by campaign, audience or "
         "recipient words. Human names/dates/sources and distinct "
         "acceptance/sent/delivery/reply counts; "
@@ -84,24 +101,8 @@ register(
         "suggested next action. Not for one current campaign's people (ReadCampaign). Returns "
         "each matching campaign with its people's events and how far the retained evidence "
         "covers them.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "maxLength": 300,
-                    "description": "Words about the campaign, its audience or a recipient.",
-                },
-                "limit": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 20,
-                    "description": "How many matches, up to 20.",
-                },
-            },
-            "additionalProperties": False,
-        },
-    },
+        SearchCampaignOutcomesParams,
+    ),
     evidence,
     namespace="atlas",
     step=("read", "retained sales updates"),

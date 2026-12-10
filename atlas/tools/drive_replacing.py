@@ -43,7 +43,7 @@ async def current_version(
     """The OneDrive Word or PowerPoint Drive file `placed` as a follow-up starts from it, once
     `before_edit` found it still in the drive, or why Atlas won't replace it: the user didn't ask
     for this work, or someone else sees the file, or the drive couldn't be read."""
-    task, reach = context.task, drive_reach(using(context), placed)
+    task, reach = context.run_state.task, drive_reach(using(context), placed)
     named = f"the {placed.app} file in {placed.account}'s OneDrive"
     if reach is None:
         return f"{placed.account} isn't connected for files, so {named} wasn't changed."

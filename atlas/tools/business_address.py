@@ -4,9 +4,23 @@ address the user gave when Atlas asked for them, on the first quote for a campai
 
 import json
 
+from pydantic import BaseModel, Field
+
 from atlas.business_address import footer, save_business_address
 from atlas.integrations.blitz import lookups_configured
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
+
+
+class SaveBusinessAddressParams(BaseModel):
+    company: str = Field(description="The company's name, as the user said.")
+    address: str = Field(description="Its postal address, as the user said.")
 
 
 def business_address_save(args: JsonObject, _context: ToolContext) -> str:
@@ -29,23 +43,14 @@ def business_address_save(args: JsonObject, _context: ToolContext) -> str:
     )
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Save the user's company name and business postal address, as they gave them when you"
-        " asked for them for a campaign quote, or when they give new ones to change them. Every"
-        " email of a campaign Atlas runs ends with them; then propose any waiting quote again."
-        " Not for the user's home or shipping address (the Vault's SaveVaultEntry). Returns the"
-        " saved company and address and the footer every campaign email now ends with."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "company": {"type": "string", "description": "The company's name, as the user said."},
-            "address": {"type": "string", "description": "Its postal address, as the user said."},
-        },
-        "required": ["company", "address"],
-    },
-}
+_SCHEMA: JsonObject = schema_from_model(
+    "Save the user's company name and business postal address, as they gave them when you"
+    " asked for them for a campaign quote, or when they give new ones to change them. Every"
+    " email of a campaign Atlas runs ends with them; then propose any waiting quote again."
+    " Not for the user's home or shipping address (the Vault's SaveVaultEntry). Returns the"
+    " saved company and address and the footer every campaign email now ends with.",
+    SaveBusinessAddressParams,
+)
 
 register(
     "SaveBusinessAddress",

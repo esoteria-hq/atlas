@@ -95,8 +95,10 @@ def test_a_card_waiting_on_the_user_leaves_at_the_end_of_their_day_with_proactiv
     gone(rpc, card)
 
     after = rpc.call("execution.get", {"task_id": card})["card"]
-    assert after["dismissed"] is True
-    assert after["withdrawn_reason"].startswith(f"This {KINDS[waits_on]} went unanswered")
+    assert after["disposition"]["kind"] == "dismissed"
+    assert after["disposition"]["withdrawn_reason"].startswith(
+        f"This {KINDS[waits_on]} went unanswered"
+    )
     assert after["task"]["status"] == "stopped"
     with closing(connect()) as database:
         found = open_items.get(database, item)
@@ -156,7 +158,7 @@ def test_a_stuck_card_leaves_at_the_end_of_the_day_and_its_block_raises_a_fresh_
         )
     assert again != stuck
     assert listed(rpc) == [again]
-    assert rpc.call("execution.get", {"task_id": again})["card"]["stuck_reason"]
+    assert rpc.call("execution.get", {"task_id": again})["card"]["stuck"] is not None
 
 
 def test_a_result_fades_at_the_end_of_the_day_and_stays_in_what_atlas_did(
@@ -169,7 +171,9 @@ def test_a_result_fades_at_the_end_of_the_day_and_stays_in_what_atlas_did(
     assert listed(rpc) == []
     records = rpc.call("trail.list")["records"]
     assert "result:" + card in {record["id"] for record in records}
-    assert rpc.call("execution.get", {"task_id": card})["card"]["dismissed"] is False
+    assert (
+        rpc.call("execution.get", {"task_id": card})["card"]["disposition"]["kind"] != "dismissed"
+    )
     with closing(connect()) as database:
         found = open_items.get(database, item)
     assert found is not None and found.status == "open"

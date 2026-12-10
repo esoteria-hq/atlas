@@ -3,7 +3,7 @@
 The prospect lists Atlas fills, as Sales' list view reads them: `prospect_list.list` and
 `prospect_list.rows`. Both read only; nothing here writes, sends or spends.
 
-- `prospect_list.list {}` (`prospect_lists.py`, `registry_prospect_lists.py`) answers every
+- `prospect_list.list {}` (`prospect_lists.py`) answers every
   list, newest first: `ProspectListView {id, name, created_at, rows, columns, waiting_card_ids}`.
   `rows` counts the kept rows (a dropped row is no longer the user's list). Each
   `ProspectColumnView {id, kind, filled, total, filling}` is one sheet column: `name`, `title`,

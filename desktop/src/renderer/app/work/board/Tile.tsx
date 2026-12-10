@@ -26,7 +26,7 @@ export function BoardTile({
   tile: string;
   id: string;
   label: string;
-  description?: string;
+  description?: string | undefined;
   caption?: ReactNode;
   onOpen?: () => void;
   face?: boolean;

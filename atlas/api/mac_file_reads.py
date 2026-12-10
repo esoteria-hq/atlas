@@ -10,9 +10,8 @@ from typing import TYPE_CHECKING
 
 from atlas.api import mac_coding_jobs
 from atlas.api.contracts.mac_file_reads import MacFileReadParams, MacFileReadResult
-from atlas.api.contracts.registry_mac_file_reads import MAC_FILE_READ
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.coding_agent_kinds import MAC
 from atlas.devices.devices import NotAnswered, Refused
@@ -80,4 +79,15 @@ async def read(connection: RpcConnection, params: MacFileReadParams) -> MacFileR
     )
 
 
-MAC_FILE_READ_ANSWERS = (answered_by(MAC_FILE_READ, read),)
+MAC_FILE_READ_ANSWERS = (
+    rpc(
+        "mac_file.read",
+        read,
+        (
+            "Up to 1 MiB of a file on the user's Mac from an offset, base64, asked of the Mac"
+            " that has it over its device line (`files.read`): for the website, whose window"
+            " has no Mac to read from. Refused with the Mac's own words, or when no Mac with"
+            " Files on is awake."
+        ),
+    ),
+)

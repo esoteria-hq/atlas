@@ -4,9 +4,8 @@ import type {
   ArtifactTextResult,
   FilePictureResult,
 } from "../../contract/generated";
-import type { DrawnPicture, OpenFile } from "./files";
+import type { DrawnPicture, FilesApi, OpenFile } from "./files";
 import { previewOf } from "./mac-file-sources";
-import type { AtlasSources } from "./sources";
 
 type Shown = { kind: OpenFile["kind"]; mediaType: string; preparedPicture?: boolean };
 
@@ -84,7 +83,7 @@ export interface EngineFiles<F extends { name: string }> {
 
 /** The file reads an engine file's id routes. */
 export type EngineRoutes = Pick<
-  AtlasSources,
+  FilesApi,
   "file" | "fileBytes" | "fileDownload" | "filePicture" | "filePdf" | "fileText" | "fileSheets"
 >;
 
@@ -92,7 +91,7 @@ export type EngineRoutes = Pick<
 export function withEngineFiles<F extends { name: string }, S extends EngineRoutes>(
   files: EngineFiles<F>,
   sources: S,
-): S & Pick<AtlasSources, "filePicture"> {
+): S & Pick<FilesApi, "filePicture"> {
   const bytes = async (id: string): Promise<Uint8Array | null> => {
     const file = files.of(id);
     return file ? files.bytes(file) : null;
@@ -108,11 +107,15 @@ export function withEngineFiles<F extends { name: string }, S extends EngineRout
         id,
         name: file.name,
         kind: shown.kind,
-        mediaType: shown.mediaType,
-        ...(files.size ? { bytes: files.size(file) } : {}),
-        noPdfCopy: true,
-        preparedPicture: shown.preparedPicture,
         at: new Date().toISOString(),
+        meta: {
+          mediaType: shown.mediaType,
+          ...(files.size ? { bytes: files.size(file) } : {}),
+          preview: {
+            noPdfCopy: true,
+            ...(shown.preparedPicture ? { preparedPicture: true } : {}),
+          },
+        },
       };
       return opened;
     },

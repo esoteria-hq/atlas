@@ -194,8 +194,8 @@ const SILENT_SHARE = 0.9;
 /** PCM16 mono at 16 kHz. */
 const PCM16_BYTES_PER_MS = 32;
 
-function silentTake(press: { micLive: boolean; chunks: number; silentChunks: number }): boolean {
-  return press.micLive && press.chunks > 0 && press.silentChunks >= press.chunks * SILENT_SHARE;
+function silentTake(mic: { live: boolean; chunks: number; silentChunks: number }): boolean {
+  return mic.live && mic.chunks > 0 && mic.silentChunks >= mic.chunks * SILENT_SHARE;
 }
 
 /** The loudness of one PCM16 chunk, 0 to 1. */
@@ -231,6 +231,30 @@ const LONGEST_PRESS_MS = 10 * 60_000;
 /** How long a released press waits for the renderer to flush the mic's last samples. */
 const MIC_CLOSE_MS = 500;
 
+interface PressMic {
+  audio: TakeAudio | null;
+  audioClosed: boolean;
+  live: boolean;
+  echoCancelling: boolean;
+  failed: boolean;
+  chunks: number;
+  sinceTone: { loudness: number; ms: number }[];
+  silentChunks: number;
+  audioMs: number;
+  toneAtMs: number;
+  toneEcho: ArrayBuffer[] | null;
+  closing?: Promise<boolean>;
+  closed?: (drained: boolean) => void;
+}
+
+interface PressTimers {
+  noSpeech?: ReturnType<typeof setTimeout>;
+  noSpeechCap?: ReturnType<typeof setTimeout>;
+  noSpeechAgain?: ReturnType<typeof setTimeout>;
+  stillHearing?: ReturnType<typeof setTimeout>;
+  cap?: ReturnType<typeof setTimeout>;
+}
+
 interface Press<Voice> {
   id: string;
   app: string | null;
@@ -239,42 +263,16 @@ interface Press<Voice> {
   ready: boolean;
   queued: GestureAction[];
   phase: "listening" | "transcribing" | "recovering";
-  audio?: TakeAudio | undefined;
-  audioClosed: boolean;
-  micLive: boolean;
-  /** Whether the browser turned echo cancelling on for the mic; unknown counts as off. */
-  echoCancelling?: boolean | undefined;
-  chunks: number;
-  /** Each chunk since the tone while the press waits for its words: its loudness and length. */
-  sinceTone: { loudness: number; ms: number }[];
-  silentChunks: number;
-  /** How much audio the mic gave, and how much of it came before the tone. */
-  audioMs: number;
-  toneAtMs: number;
-  /** How far the engine has heard with no words, when it says. */
+  mic: PressMic;
   engineHeardMs?: number;
-  /** The engine's voice detector says when a voice is left to make out: no loudness rule here
-   * holds the press. */
-  voiceChecked?: boolean;
-  /** A tapped press waiting for its words. */
+  voiceChecked: boolean;
   awaitingSpeech: boolean;
-  /** A word heard. */
   spoke: boolean;
-  /** The mic's audio since the tone, held until `TONE_ECHO_MS` of it can go out without the tone
-   * heard back. */
-  toneEcho?: ArrayBuffer[] | undefined;
   started: boolean;
   latched: boolean;
-  teach?: boolean;
+  teach: boolean;
   voice?: Voice;
-  closing?: Promise<boolean>;
-  micClosed?: ((drained: boolean) => void) | undefined;
-  micFailed?: boolean;
-  noSpeechTimer?: ReturnType<typeof setTimeout>;
-  noSpeechCapTimer?: ReturnType<typeof setTimeout>;
-  noSpeechAgainTimer?: ReturnType<typeof setTimeout>;
-  stillHearingTimer?: ReturnType<typeof setTimeout>;
-  capTimer?: ReturnType<typeof setTimeout>;
+  timers: PressTimers;
 }
 
 /**
@@ -335,26 +333,26 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     const press = this.press;
     if (!press || event.takeId !== press.id) return;
     if (event.kind === "live") {
-      press.micLive = true;
-      press.echoCancelling = event.echoCancelling;
+      press.mic.live = true;
+      press.mic.echoCancelling = event.echoCancelling === true;
       this.soundStart(press);
     } else if (event.kind === "audio") {
-      if (press.audioClosed) return;
-      press.chunks += 1;
-      press.audioMs += event.pcm.byteLength / PCM16_BYTES_PER_MS;
+      if (press.mic.audioClosed) return;
+      press.mic.chunks += 1;
+      press.mic.audioMs += event.pcm.byteLength / PCM16_BYTES_PER_MS;
       const loudness = chunkLoudness(event.pcm);
-      if (loudness < SILENT_RMS) press.silentChunks += 1;
+      if (loudness < SILENT_RMS) press.mic.silentChunks += 1;
       if (press.awaitingSpeech)
-        press.sinceTone.push({ loudness, ms: event.pcm.byteLength / PCM16_BYTES_PER_MS });
-      if (!press.toneEcho) this.pass(press, event.pcm);
+        press.mic.sinceTone.push({ loudness, ms: event.pcm.byteLength / PCM16_BYTES_PER_MS });
+      if (!press.mic.toneEcho) this.pass(press, event.pcm);
       else {
-        press.toneEcho.push(event.pcm);
-        if (press.audioMs - press.toneAtMs >= TONE_ECHO_MS) this.passToneEcho(press, false);
+        press.mic.toneEcho.push(event.pcm);
+        if (press.mic.audioMs - press.mic.toneAtMs >= TONE_ECHO_MS) this.passToneEcho(press, false);
       }
     } else if (event.kind === "closed") {
-      press.micClosed?.(event.drained);
+      press.mic.closed?.(event.drained);
     } else {
-      press.micFailed = true;
+      press.mic.failed = true;
       this.fail(
         ["no_audio", "audio_stalled", "track_ended", "no_microphone"].includes(event.reason)
           ? NOTICES.micLost
@@ -365,7 +363,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
 
   /** The mic's audio on to the take, and kept for a retry. */
   private pass(press: Press<Voice>, pcm: ArrayBuffer): void {
-    press.audio?.append(pcm);
+    press.mic.audio?.append(pcm);
     if (press.phase === "recovering") return;
     if (press.voice) press.voice.sendAudio(pcm);
     else press.buffered.push(pcm);
@@ -373,8 +371,8 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
 
   /** The audio held since the tone, on without the tone heard back. */
   private passToneEcho(press: Press<Voice>, endsTake = true): void {
-    const held = press.toneEcho;
-    press.toneEcho = undefined;
+    const held = press.mic.toneEcho;
+    press.mic.toneEcho = null;
     if (!held?.length) return;
     const heard = new Int16Array(held.reduce((bytes, pcm) => bytes + pcm.byteLength, 0) / 2);
     let at = 0;
@@ -382,7 +380,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       heard.set(new Int16Array(pcm), at);
       at += pcm.byteLength / 2;
     }
-    const echoCancelling = press.echoCancelling === true;
+    const echoCancelling = press.mic.echoCancelling;
     const cleaned = withoutToneEcho(heard, {
       echoCancelling,
       endsTake,
@@ -412,18 +410,26 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       ready: false,
       queued: [],
       phase: "listening",
-      audio: this.ports.interrupted ? new TakeAudio() : undefined,
-      audioClosed: false,
-      micLive: false,
-      chunks: 0,
-      sinceTone: [],
-      silentChunks: 0,
-      audioMs: 0,
-      toneAtMs: 0,
+      mic: {
+        audio: this.ports.interrupted ? new TakeAudio() : null,
+        audioClosed: false,
+        live: false,
+        echoCancelling: false,
+        failed: false,
+        chunks: 0,
+        sinceTone: [],
+        silentChunks: 0,
+        audioMs: 0,
+        toneAtMs: 0,
+        toneEcho: null,
+      },
+      voiceChecked: false,
       awaitingSpeech: false,
       spoke: false,
       started: false,
       latched: false,
+      teach: false,
+      timers: {},
     };
     this.press = press;
     this.ports.capsule.pressOpen?.();
@@ -476,7 +482,8 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
         onHeard: (ms, voiceChecked) => {
           press.engineHeardMs = ms;
           if (voiceChecked) press.voiceChecked = true;
-          if (press.awaitingSpeech && ms - press.toneAtMs >= NO_SPEECH_MS) this.noSpeechYet(press);
+          if (press.awaitingSpeech && ms - press.mic.toneAtMs >= NO_SPEECH_MS)
+            this.noSpeechYet(press);
         },
         onFailure: (code) => {
           const engineSaid = FAILURE_NOTICES[code];
@@ -489,7 +496,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       },
     );
     press.latched = latched;
-    press.capTimer = setTimeout(() => void this.finish(), LONGEST_PRESS_MS);
+    press.timers.cap = setTimeout(() => void this.finish(), LONGEST_PRESS_MS);
     for (const pcm of press.buffered) press.voice.sendAudio(pcm);
     press.buffered = [];
     this.ports.escape.arm(() => this.cancel());
@@ -497,16 +504,16 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   }
 
   private soundStart(press: Press<Voice>): void {
-    if (press.started || !press.micLive || !press.voice) return;
+    if (press.started || !press.mic.live || !press.voice) return;
     press.started = true;
-    press.toneAtMs = press.audioMs;
-    press.toneEcho = [];
+    press.mic.toneAtMs = press.mic.audioMs;
+    press.mic.toneEcho = [];
     if (press.latched) {
       press.awaitingSpeech = true;
-      press.noSpeechTimer = setTimeout(() => {
+      press.timers.noSpeech = setTimeout(() => {
         if (press.awaitingSpeech && press.engineHeardMs === undefined) this.noSpeechYet(press);
       }, NO_SPEECH_MS);
-      press.noSpeechCapTimer = setTimeout(() => this.heardNoSpeech(), NO_SPEECH_CAP_MS);
+      press.timers.noSpeechCap = setTimeout(() => this.heardNoSpeech(), NO_SPEECH_CAP_MS);
       this.maybeSpoke(press);
     }
     this.ports.capsule.cue("start");
@@ -519,13 +526,13 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
    * otherwise the mic's loudness does, and the press looks again shortly, until the words come,
    * the voice is over, or the 12 s cap. */
   private noSpeechYet(press: Press<Voice>): void {
-    clearTimeout(press.noSpeechAgainTimer);
+    clearTimeout(press.timers.noSpeechAgain);
     if (this.press !== press || !press.awaitingSpeech) return;
     if (press.voiceChecked) return this.heardNoSpeech();
-    const voice = voiceLately(press.sinceTone, heardSinceTone(press));
+    const voice = voiceLately(press.mic.sinceTone, heardSinceTone(press));
     if (voice !== "none" || voiceNotOver(press)) {
       const again = voice === "begun" ? VOICE_MS : LATELY_MS;
-      press.noSpeechAgainTimer = setTimeout(() => this.noSpeechYet(press), again);
+      press.timers.noSpeechAgain = setTimeout(() => this.noSpeechYet(press), again);
       return;
     }
     this.heardNoSpeech();
@@ -536,9 +543,9 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   private maybeSpoke(press: Press<Voice>): void {
     if (!press.awaitingSpeech || !press.spoke) return;
     press.awaitingSpeech = false;
-    clearTimeout(press.noSpeechTimer);
-    clearTimeout(press.noSpeechCapTimer);
-    clearTimeout(press.noSpeechAgainTimer);
+    clearTimeout(press.timers.noSpeech);
+    clearTimeout(press.timers.noSpeechCap);
+    clearTimeout(press.timers.noSpeechAgain);
   }
 
   private async finish(): Promise<void> {
@@ -549,7 +556,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     this.stopTimers(press);
     this.ports.released(press.heard);
     this.ports.escape.arm(() => this.cancel());
-    press.stillHearingTimer = setTimeout(() => this.ports.stillHearing?.(), STILL_HEARING_MS);
+    press.timers.stillHearing = setTimeout(() => this.ports.stillHearing?.(), STILL_HEARING_MS);
     await this.closeMic(press);
     if (this.press !== press || press.phase !== "transcribing") return;
     this.passToneEcho(press);
@@ -568,7 +575,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (!spoken(text)) {
       this.ports.heardNothing?.(voice);
       this.ports.capsule.cue("cancel");
-      const silent = silentTake(press);
+      const silent = silentTake(press.mic);
       this.settle(noticeOf(silent ? NOTICES.silentMic : NOTICES.empty), { nothingSaid: !silent });
       return;
     }
@@ -581,15 +588,15 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   }
 
   private closeMic(press: Press<Voice>): Promise<boolean> {
-    return (press.closing ??= new Promise<boolean>((resolve) => {
+    return (press.mic.closing ??= new Promise<boolean>((resolve) => {
       const closed = (drained: boolean) => {
-        press.audioClosed = true;
-        press.micClosed = undefined;
+        press.mic.audioClosed = true;
+        delete press.mic.closed;
         clearTimeout(timer);
         resolve(drained);
       };
       const timer = setTimeout(() => closed(false), MIC_CLOSE_MS);
-      press.micClosed = closed;
+      press.mic.closed = closed;
       this.ports.capsule.closeMic(press.id);
     }));
   }
@@ -597,7 +604,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   private fail(notice: string): void {
     const press = this.press;
     if (press?.phase === "recovering") {
-      press.micClosed?.(false);
+      press.mic.closed?.(false);
       return;
     }
     if (press?.voice && this.ports.interrupted) {
@@ -614,7 +621,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     const drained = await this.closeMic(press);
     if (this.press !== press) return;
     this.passToneEcho(press);
-    const audio = drained && !press.micFailed ? press.audio?.release() : undefined;
+    const audio = drained && !press.mic.failed ? press.mic.audio?.release() : undefined;
     this.ports.capsule.cue("error");
     this.settle(noticeOf(notice));
     if (!this.press)
@@ -629,7 +636,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   private drop(view: CapsuleView, cue?: "cancel"): void {
     const press = this.press;
     if (!press) return;
-    press.micClosed?.(false);
+    press.mic.closed?.(false);
     this.ports.capsule.dropMic(press.id);
     if (cue) this.ports.capsule.cue(cue);
     else if (view.kind === "notice") this.ports.capsule.cue("error");
@@ -654,11 +661,11 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   private stopTimers(press: Press<Voice>): void {
     this.ports.escape.disarm();
     press.awaitingSpeech = false;
-    clearTimeout(press.noSpeechTimer);
-    clearTimeout(press.noSpeechCapTimer);
-    clearTimeout(press.noSpeechAgainTimer);
-    clearTimeout(press.stillHearingTimer);
-    clearTimeout(press.capTimer);
+    clearTimeout(press.timers.noSpeech);
+    clearTimeout(press.timers.noSpeechCap);
+    clearTimeout(press.timers.noSpeechAgain);
+    clearTimeout(press.timers.stillHearing);
+    clearTimeout(press.timers.cap);
   }
 
   private end(end: PressEnd): void {
@@ -682,20 +689,25 @@ function spoken(text: string): boolean {
  * A sentence begun about 4 s after the tone with a pause in its first second lost its words when
  * the press ended at that pause, a quarter second before the engine's look that heard them. */
 function voiceNotOver(press: {
-  sinceTone: readonly { loudness: number; ms: number }[];
-  toneAtMs: number;
+  mic: {
+    sinceTone: readonly { loudness: number; ms: number }[];
+    toneAtMs: number;
+    audioMs: number;
+  };
   engineHeardMs?: number;
-  audioMs: number;
 }): boolean {
-  const voiceTo = lastVoice(press.sinceTone, heardSinceTone(press));
+  const voiceTo = lastVoice(press.mic.sinceTone, heardSinceTone(press));
   if (voiceTo === undefined) return false;
-  if (press.engineHeardMs !== undefined) return press.engineHeardMs < press.toneAtMs + voiceTo;
-  return press.audioMs - press.toneAtMs - voiceTo < QUIET_AFTER_VOICE_MS;
+  if (press.engineHeardMs !== undefined) return press.engineHeardMs < press.mic.toneAtMs + voiceTo;
+  return press.mic.audioMs - press.mic.toneAtMs - voiceTo < QUIET_AFTER_VOICE_MS;
 }
 
 /** How far past the tone an engine on this computer has heard, when it says. */
-function heardSinceTone(press: { engineHeardMs?: number; toneAtMs: number }): number | undefined {
-  return press.engineHeardMs === undefined ? undefined : press.engineHeardMs - press.toneAtMs;
+function heardSinceTone(press: {
+  engineHeardMs?: number;
+  mic: { toneAtMs: number };
+}): number | undefined {
+  return press.engineHeardMs === undefined ? undefined : press.engineHeardMs - press.mic.toneAtMs;
 }
 
 /** Whether the loud stretch around chunk `at` is the room, not a voice: loud for over

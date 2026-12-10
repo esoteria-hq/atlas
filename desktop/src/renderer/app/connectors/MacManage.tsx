@@ -56,7 +56,7 @@ export function MacManage({
   const gated = onMac();
   const words = rowWords(state, {
     working: statusOf(c, offline, new Date(clock)),
-    refused: cap(c.note ?? MAC_APP_WORDS[app.connector].refused),
+    refused: cap(c.issue?.note ?? MAC_APP_WORDS[app.connector].refused),
   });
   const change = (
     asking: () => Promise<MacConnectorState[]>,
@@ -94,7 +94,7 @@ export function MacManage({
       title={c.name}
       mark={<ConnectorMark c={c} large />}
       status={macStatus(app)}
-      purpose={c.purpose || c.what}
+      purpose={c.copy?.purpose || c.what}
       onClose={onClose}
       foot={
         state === "off" ? (

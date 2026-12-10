@@ -8,6 +8,7 @@ from email.utils import getaddresses
 from typing import Any
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas import mail_evidence, mail_times
 from atlas.config import rep_timezone
@@ -23,7 +24,15 @@ from atlas.text_security import redact
 from atlas.tools import step_words
 from atlas.tools.arguments import count, text
 from atlas.tools.connected import reach_from, reachable_from
-from atlas.tools.registry import Account, JsonObject, Step, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    JsonObject,
+    Step,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.saved import saved_whole
 
 _MESSAGE_CHARS = 8_000
@@ -96,9 +105,9 @@ async def email_read_thread(args: JsonObject, context: ToolContext) -> str:
         account=reach.account,
         resource=thread.thread_id,
     )
-    if context.task is not None and context.task.toolset == "rolodex_reading":
+    if context.run_state.task is not None and context.run_state.task.toolset == "rolodex_reading":
         to_read.thread_read(
-            context.database, context.task.id, reach.connection.id, thread.thread_id
+            context.database, context.run_state.task.id, reach.connection.id, thread.thread_id
         )
     latest = args.get("latest")
     messages = (
@@ -225,67 +234,55 @@ def _day(args: JsonObject, name: str) -> date | None:
     return date.fromisoformat(value) if value else None
 
 
-_SEARCH_SCHEMA: JsonObject = {
-    "description": (
-        "Search the user's email in every connected mailbox. Returns matching threads, newest"
-        " first, each labelled with the account it is in, its sender, date and opening words."
-        " The fields combine: every one given must match. Not for reading a whole thread: call"
-        " ReadEmailThread with its account and thread_id."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "from": {"type": "string", "description": "Sender's address or name."},
-            "to": {"type": "string", "description": "Recipient's address or name."},
-            "subject": {"type": "string", "description": "Words in the subject."},
-            "words": {"type": "string", "description": "Words anywhere in the email."},
-            "after": {
-                "type": "string",
-                "description": "Only email on or after this day (YYYY-MM-DD).",
-            },
-            "before": {"type": "string", "description": "Only email before this day (YYYY-MM-DD)."},
-            "unread": {"type": "boolean", "description": "Only unread email."},
-            "has_attachment": {"type": "boolean", "description": "Only email with attachments."},
-            "query": {
-                "type": "string",
-                "description": "More search words in the mailbox's own syntax, such as Gmail's"
-                " label:clients or in:sent.",
-            },
-            "max_results": {
-                "type": "integer",
-                "description": f"How many threads at most (1-{_MAX_RESULTS}, default"
-                f" {_DEFAULT_RESULTS}).",
-            },
-        },
-    },
-}
+class SearchEmailThreadsParams(BaseModel):
+    sender: str | None = Field(default=None, alias="from", description="Sender's address or name.")
+    to: str | None = Field(default=None, description="Recipient's address or name.")
+    subject: str | None = Field(default=None, description="Words in the subject.")
+    words: str | None = Field(default=None, description="Words anywhere in the email.")
+    after: str | None = Field(
+        default=None, description="Only email on or after this day (YYYY-MM-DD)."
+    )
+    before: str | None = Field(default=None, description="Only email before this day (YYYY-MM-DD).")
+    unread: bool | None = Field(default=None, description="Only unread email.")
+    has_attachment: bool | None = Field(default=None, description="Only email with attachments.")
+    query: str | None = Field(
+        default=None,
+        description="More search words in the mailbox's own syntax, such as Gmail's"
+        " label:clients or in:sent.",
+    )
+    max_results: int | None = Field(
+        default=None,
+        description=f"How many threads at most (1-{_MAX_RESULTS}, default {_DEFAULT_RESULTS}).",
+    )
 
-_READ_SCHEMA: JsonObject = {
-    "description": (
-        "Read one email thread. Returns its subject and every message, oldest first, as plain"
-        " text with its sender, its sender_check (whether the receiving mail server confirmed"
-        " who sent it), recipients, date and attachments; a draft the user saved and"
-        " never sent says so; and any cards or Open items already waiting about the thread or its"
-        " people. Long threads are cut to fit; read fewer with latest. Not for an attachment's"
-        " words: read one with ReadConnectedFile, by message_id and attachment_id."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "account": {
-                "type": "string",
-                "description": "The account the thread is in, as SearchEmailThreads labels it."
-                " Needed when more than one is connected.",
-            },
-            "thread_id": {
-                "type": "string",
-                "description": "The thread's id from SearchEmailThreads.",
-            },
-            "latest": {"type": "integer", "description": "Read only the newest N messages."},
-        },
-        "required": ["thread_id"],
-    },
-}
+
+class ReadEmailThreadParams(BaseModel):
+    account: str | None = Field(
+        default=None,
+        description="The account the thread is in, as SearchEmailThreads labels it."
+        " Needed when more than one is connected.",
+    )
+    thread_id: str = Field(description="The thread's id from SearchEmailThreads.")
+    latest: int | None = Field(default=None, description="Read only the newest N messages.")
+
+
+_SEARCH_SCHEMA: JsonObject = schema_from_model(
+    "Search the user's email in every connected mailbox. Returns matching threads, newest"
+    " first, each labelled with the account it is in, its sender, date and opening words."
+    " The fields combine: every one given must match. Not for reading a whole thread: call"
+    " ReadEmailThread with its account and thread_id.",
+    SearchEmailThreadsParams,
+)
+
+_READ_SCHEMA: JsonObject = schema_from_model(
+    "Read one email thread. Returns its subject and every message, oldest first, as plain"
+    " text with its sender, its sender_check (whether the receiving mail server confirmed"
+    " who sent it), recipients, date and attachments; a draft the user saved and"
+    " never sent says so; and any cards or Open items already waiting about the thread or its"
+    " people. Long threads are cut to fit; read fewer with latest. Not for an attachment's"
+    " words: read one with ReadConnectedFile, by message_id and attachment_id.",
+    ReadEmailThreadParams,
+)
 
 register(
     "SearchEmailThreads",

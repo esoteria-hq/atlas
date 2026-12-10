@@ -4,7 +4,7 @@ import { useStore } from "@nanostores/react";
 import { useEffect, useState } from "react";
 import type { DrivePlace, DriveRefusal, OpenFile } from "../../api/files";
 import { sessionFilesKey } from "../../api/session-files";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -40,9 +40,9 @@ export function FileKeys({
   file: OpenFile;
   removable?: boolean;
   chatLink?: boolean;
-  chat?: string;
+  chat?: string | undefined;
 }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const queries = useQueryClient();
   const navigator = useNavigator();
   const offline = useStore(useReach().$reach) === "offline";
@@ -51,7 +51,7 @@ export function FileKeys({
   const showingShares = useStore($sharingNext) === file.id;
   const [placing, setPlacing] = useState(false);
   const [drive, setDrive] = useState<DrivePlace>();
-  const driveFile = file.driveFile;
+  const driveFile = file.drive?.file ?? null;
   const made = file.madeBy;
   const askSession = chat ?? (made && "askSession" in made ? made.askSession : undefined);
   const canvas = isCanvas(file);
@@ -65,13 +65,13 @@ export function FileKeys({
 
   const download = async () => {
     setSaving(true);
-    const done = await downloadFile(sources, file);
+    const done = await downloadFile(filesApi, file);
     setSaving(false);
     if (done) setSaved(true);
   };
   const place = async () => {
     setPlacing(true);
-    const placed = await attempt(sources.saveFileToDrive(file.id));
+    const placed = await attempt(filesApi.saveFileToDrive(file.id));
     if (placed.ok) {
       const where = placed.value;
       setDrive(where);
@@ -99,7 +99,7 @@ export function FileKeys({
           </Button>
         )}
         {driveFile ? (
-          <DriveFileKey driveFile={driveFile} removed={file.driveRemoved} />
+          <DriveFileKey driveFile={driveFile} removed={file.drive?.removed} />
         ) : drive ? (
           <>
             <Button variant="ghost" size="sm" onClick={() => window.atlas.links.open(drive.url)}>
@@ -123,7 +123,7 @@ export function FileKeys({
             {placing ? "Saving to Drive…" : "Save to Drive"}
           </Button>
         )}
-        {file.retained && (
+        {file.meta.retained && (
           <Button
             variant="ghost"
             size="sm"
@@ -135,13 +135,13 @@ export function FileKeys({
             Share
           </Button>
         )}
-        {removable && file.retained && sources.deleteFile && (
+        {removable && file.meta.retained && filesApi.deleteFile && (
           <Button
             variant="ghost"
             size="sm"
             disabled={offline}
             onClick={() =>
-              void sources
+              void filesApi
                 .deleteFile?.(file.id)
                 .then(() => {
                   void queries.invalidateQueries({ queryKey: ["trail"] });
@@ -166,7 +166,7 @@ export function FileKeys({
           </Button>
         )}
       </div>
-      {showingShares && file.retained && <SharePanel file={file} />}
+      {showingShares && file.meta.retained && <SharePanel file={file} />}
       {offline && !drive && !driveFile && (
         <p className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
           <Icon name="globe" size="xs" />

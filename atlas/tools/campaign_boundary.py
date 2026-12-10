@@ -19,7 +19,7 @@ _EFFECTS = {
 
 
 def refusal(name: str, arguments: JsonObject, context: ToolContext) -> str | None:
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return None
     effect = name in _EFFECTS
@@ -42,7 +42,7 @@ def refusal(name: str, arguments: JsonObject, context: ToolContext) -> str | Non
     started = context.database.execute(
         "SELECT tool, arguments_json FROM campaign_operations WHERE task_id=? AND call_id=? "
         "AND status='started'",
-        (task.id, context.tool_call_id),
+        (task.id, context.run_state.tool_call_id),
     ).fetchall()
     if any(current_tool_call(tool, json.loads(given))[0] == name for tool, given in started):
         return None

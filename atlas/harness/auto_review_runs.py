@@ -96,7 +96,7 @@ def _excerpt(database: sqlite3.Connection, call: ReviewedCall, context: ToolCont
     if context.session_id != chat:
         messages = active_messages(database, context.session_id)
     return replace(
-        excerpt, computer_steps=computer_steps(messages, leaving_out=context.tool_call_id)
+        excerpt, computer_steps=computer_steps(messages, leaving_out=context.run_state.tool_call_id)
     )
 
 
@@ -104,7 +104,7 @@ def _write_provenance(call: ReviewedCall, context: ToolContext) -> WriteProvenan
     saves = (call.tool == "UpdateRoutine" and call.arguments.get("action") in _ROUTINE_WRITES) or (
         call.tool == "UpdateStandingChecks" and call.arguments.get("action") == "add"
     )
-    if not saves or context.task is None:
+    if not saves or context.run_state.task is None:
         return None
     return "user" if context.run.users_words else "untrusted"
 
@@ -153,7 +153,7 @@ def _saved_routine(
 def _as_its_root_reads(
     database: sqlite3.Connection, chat: str, context: ToolContext
 ) -> list[Message]:
-    root = tasks.root(database, context.task) if context.task else None
+    root = tasks.root(database, context.run_state.task) if context.run_state.task else None
     token = model_task_context.set(root.id if root else None)
     try:
         return active_messages(database, chat)
@@ -166,14 +166,14 @@ def _started_by_atlas(context: ToolContext) -> bool:
     (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
     if context.run.atlas_own:
         return True
-    root = tasks.root(context.database, context.task) if context.task else None
+    root = tasks.root(context.database, context.run_state.task) if context.run_state.task else None
     return root is not None and comebacks.item_of(context.database, root.id) is not None
 
 
 def _chat_of(context: ToolContext) -> str:
-    if context.task is None:
+    if context.run_state.task is None:
         return context.session_id
-    return tasks.root(context.database, context.task).session_id
+    return tasks.root(context.database, context.run_state.task).session_id
 
 
 def _rules(database: sqlite3.Connection) -> RuleSentences:
@@ -185,9 +185,9 @@ def _rules(database: sqlite3.Connection) -> RuleSentences:
 
 
 def _firing_routine(context: ToolContext) -> FiringRoutine | None:
-    if context.task is None:
+    if context.run_state.task is None:
         return None
-    authority = task_authority.of(context.database, context.task)
+    authority = task_authority.of(context.database, context.run_state.task)
     mandate = authority.routine_mandate
     if authority.origin != "routine" or not mandate:
         return None

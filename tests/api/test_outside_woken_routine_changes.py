@@ -32,7 +32,7 @@ def held_change(rpc: Rpc) -> Json:
         cards = [
             card
             for card in rpc.call("approval.list")["cards"]
-            if card.get("tool_action") and card["tool_action"]["app"] == "Routines"
+            if card["body"].get("tool_action") and card["body"]["tool_action"]["app"] == "Routines"
         ]
         if cards:
             return cards[0]
@@ -87,7 +87,7 @@ def test_someone_elses_slack_message_puts_a_runs_delete_on_a_card_and_allow_once
     (held,) = results(fake_openai, "UpdateRoutine")
     assert "approval_id" in held and "Allow once" in held["message"]
     assert (card["yes_word"], card["no_word"], card["click_only"]) == ("Allow", "Deny", False)
-    assert card["auto_review"] is None
+    assert "auto_review" not in card["body"]
     with pytest.raises(RpcError, match="no Always allow"):
         rpc.call("approval.decide", {"approval_id": card["id"], "decision": "always_allow"})
     assert rpc.call("auto_review.read")["allow_automatically"] == []
@@ -139,7 +139,7 @@ def test_the_users_own_slack_message_lets_its_run_change_the_routine_at_once(
     while (found := listed(rpc, routine["id"])) is not None and found["enabled"]:
         assert time.monotonic() < deadline
         time.sleep(0.05)
-    assert [c for c in rpc.call("approval.list")["cards"] if c.get("tool_action")] == []
+    assert [c for c in rpc.call("approval.list")["cards"] if c["body"].get("tool_action")] == []
 
 
 def test_an_email_woken_runs_update_waits_on_its_card(

@@ -11,7 +11,7 @@ import {
   type ShownLine,
   vaultSaid,
 } from "../../api/memory";
-import { useSources } from "../../api/sources";
+import { useMemoryApi } from "../../api/engine-memory";
 import { toast, toastWithUndo, usePassingStatus } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 import { cap } from "../../lib/words";
@@ -141,7 +141,7 @@ function useChange() {
 }
 
 function useUndoable({ change, setSaid, reread }: ReturnType<typeof useChange>) {
-  const sources = useSources();
+  const memoryApi = useMemoryApi();
   const withUndo = (
     file: "business" | "voice",
     undo: string | null,
@@ -152,7 +152,7 @@ function useUndoable({ change, setSaid, reread }: ReturnType<typeof useChange>) 
     toastWithUndo(done, {
       label,
       run: () =>
-        void (undo === null ? Promise.resolve() : sources.restoreLine(file, undo))
+        void (undo === null ? Promise.resolve() : memoryApi.restoreLine(file, undo))
           .then(reread)
           .catch((failure: unknown) => {
             const refusal = refusalOf(failure);
@@ -164,7 +164,7 @@ function useUndoable({ change, setSaid, reread }: ReturnType<typeof useChange>) 
       change(
         busyKey.off(file, text),
         async () => {
-          withUndo(file, await sources.removeLine(file, text), done, what, "Remove line");
+          withUndo(file, await memoryApi.removeLine(file, text), done, what, "Remove line");
           setSaid(`Removed: ${lineSaid(shown)}`);
         },
         lockRefused(what),
@@ -173,7 +173,7 @@ function useUndoable({ change, setSaid, reread }: ReturnType<typeof useChange>) 
       change(
         busyKey.off("voice", line),
         async () => {
-          const undo = await sources.fixLine("voice", line, cap(to.trim()));
+          const undo = await memoryApi.fixLine("voice", line, cap(to.trim()));
           withUndo(
             "voice",
             undo,
@@ -189,7 +189,7 @@ function useUndoable({ change, setSaid, reread }: ReturnType<typeof useChange>) 
 }
 
 export function useFileChanges() {
-  const sources = useSources();
+  const memoryApi = useMemoryApi();
   const base = useChange();
   const { change, setSaid } = base;
   const [gone, setGone] = useState<readonly Gone[]>([]);
@@ -201,7 +201,7 @@ export function useFileChanges() {
       change(
         busyKey.archive(undo),
         async () => {
-          await sources.restoreMemory(undo);
+          await memoryApi.restoreMemory(undo);
           toast("Restored. Atlas reads it at the start of every session.");
           setSaid(`Restored: ${lineSaid(shown)}`);
         },
@@ -217,7 +217,7 @@ export function useFileChanges() {
       change(
         busyKey.remove(file, text),
         async () => {
-          const undo = await sources.removeLine(file, text);
+          const undo = await memoryApi.removeLine(file, text);
           if (undo === null) {
             toast("Atlas had already let that line go.");
             return;
@@ -236,7 +236,7 @@ export function useFileChanges() {
       change(
         busyKey.undo(g.file, g.text),
         async () => {
-          await sources.restoreLine(g.file, g.undo);
+          await memoryApi.restoreLine(g.file, g.undo);
           setGone((all) => all.filter((other) => other !== g));
           setSaid(`Undone: ${lineSaid(g.shown)} Back in ${where}.`);
         },
@@ -246,7 +246,7 @@ export function useFileChanges() {
       change(
         busyKey.add(file),
         async () => {
-          const answer = await sources.addLine(file, cap(text.trim()));
+          const answer = await memoryApi.addLine(file, cap(text.trim()));
           toast(answer === "already" ? "Atlas already has that line." : done);
         },
         file === "business" ? lockRefused("your facts") : addRefused(file),
@@ -256,7 +256,7 @@ export function useFileChanges() {
       change(
         busyKey.fix("business", from),
         async () => {
-          await sources.fixLine("business", from, cap(to.trim()));
+          await memoryApi.fixLine("business", from, cap(to.trim()));
           toast(
             "Corrected. Atlas keeps your version through every rewrite; the old line is under Dropped.",
           );
@@ -266,12 +266,12 @@ export function useFileChanges() {
         `${OFF} What you typed stays here.`,
       ),
     saveSelling: (key: string, value: string) =>
-      change(busyKey.sell(key), () => sources.saveSelling(key, value.trim()), sellRefused),
+      change(busyKey.sell(key), () => memoryApi.saveSelling(key, value.trim()), sellRefused),
     keepHeard: (key: string, shown: string) =>
       change(
         busyKey.heard(key),
         async () => {
-          await sources.keepHeard(key);
+          await memoryApi.keepHeard(key);
           toast("Kept. Atlas reads it at the start of every session.");
           setSaid(`Kept: ${lineSaid(shown)}`);
         },
@@ -281,7 +281,7 @@ export function useFileChanges() {
       change(
         busyKey.heard(key),
         async () => {
-          await sources.dismissHeard(key);
+          await memoryApi.dismissHeard(key);
           setSaid(`Dismissed: ${lineSaid(shown)} Atlas won't keep it.`);
         },
         heardRefused,
@@ -290,7 +290,7 @@ export function useFileChanges() {
       change(
         busyKey.refreshVoice(),
         async () => {
-          const status = await sources.refreshVoice();
+          const status = await memoryApi.refreshVoice();
           const note =
             status === "started"
               ? "Refreshing your voice from sent mail and edits."

@@ -24,7 +24,7 @@ from atlas.tools.registry import (
     register,
     unregister,
 )
-from atlas.tools.tool_context import CardDesk
+from atlas.tools.tool_context import CardDesk, DecisionContext, RunContext
 from tests.fakes.recording_desk import SENDING, RecordingDesk
 
 pytestmark = pytest.mark.anyio
@@ -68,7 +68,7 @@ def _draft(args: JsonObject, context: ToolContext) -> str:
     if (waiting := args.get("waiting")) is not None:
         said = json.dumps({"approval_id": waiting, "message": "Sending the draft."})
         return said if args.get("words_only") else proposes(TypedYes(str(waiting)), said)
-    card = _card(context, context.tool_call_id)
+    card = _card(context, context.run_state.tool_call_id)
     return proposes(ProposedCard(card.id), _proposed(card))
 
 
@@ -122,13 +122,13 @@ def _context(
         session_id=task.session_id,
         memory=MemoryStore(),
         database=database,
-        trigger="chat",
         clock=lambda: datetime.fromtimestamp(NOW, UTC),
-        tool_call_id="call-1",
-        task=task if in_a_task else None,
-        authority_guard=lambda: None,
-        card_desk=desk,
-        prepare_review=prepare,
+        run_state=RunContext(
+            trigger="chat", tool_call_id="call-1", task=task if in_a_task else None
+        ),
+        decision=DecisionContext(
+            authority_guard=lambda: None, card_desk=desk, prepare_review=prepare
+        ),
     )
 
 

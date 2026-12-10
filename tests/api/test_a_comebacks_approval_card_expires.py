@@ -63,4 +63,6 @@ def test_a_comebacks_unanswered_approval_card_expires_after_30_minutes(
     clock.now = at(9, 36)
 
     wait_until(lambda: _card(rpc, card["id"])["status"] == "dismissed")
-    assert "expired before anyone answered it" in (_card(rpc, card["id"])["problem"] or "")
+    assert "expired before anyone answered it" in (
+        _card(rpc, card["id"])["lifecycle"]["problem"] or ""
+    )

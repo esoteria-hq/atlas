@@ -4,6 +4,8 @@ user's own computer, a Mac or a Windows PC, run as the user over `mac_commands` 
 
 import json
 
+from pydantic import BaseModel, Field
+
 from atlas import files_computer
 from atlas.connector_tiles import mac_app_tile
 from atlas.store import mac_execution, mac_shell_jobs
@@ -19,6 +21,7 @@ from atlas.tools.registry import (
     OnTheMac,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.saved import kept
@@ -55,10 +58,10 @@ async def run_computer_command(args: JsonObject, context: ToolContext) -> str:
         mode = mac_execution.mode(context.database, device)
         if mode == "never":
             return tool_error(NEVER_ALLOWED.format(mac=_name(context, device)))
-        if mode == "ask" and context.reviewed_card_id is None:
-            if context.prepare_review is None:
+        if mode == "ask" and context.action.reviewed_card_id is None:
+            if context.decision.prepare_review is None:
                 return tool_error(ASKED_IN_A_CHAT.format(mac=_name(context, device)))
-            return await context.prepare_review(RUN_COMPUTER_COMMAND, args, context)
+            return await context.decision.prepare_review(RUN_COMPUTER_COMMAND, args, context)
     background = args.get("background") is True
     seconds = count(
         args, "timeout", BACKGROUND_SECONDS if background else DEFAULT_SECONDS, at_most=MOST_SECONDS
@@ -83,11 +86,11 @@ async def run_computer_command(args: JsonObject, context: ToolContext) -> str:
     result = _shown(context, f"command {command}", ran)
     named = command if len(command) <= 80 else command[:79] + "…"
     if ran["running"]:
-        if isinstance(ran.get("job_id"), str) and context.task is not None:
+        if isinstance(ran.get("job_id"), str) and context.run_state.task is not None:
             mac_shell_jobs.started(
                 context.database,
                 ran["job_id"],
-                context.task.id,
+                context.run_state.task.id,
                 context.session_id,
                 answered.device_id,
                 now=context.clock().timestamp(),
@@ -212,61 +215,72 @@ def _card(call: Call) -> ActionCard:
 
 
 def _name(context: ToolContext, device: str) -> str:
-    devices = context.devices
+    devices = context.services.devices
     on = devices.switched_on(_CONNECTOR) if devices is not None else ()
     return next((each.name for each in on if each.device_id == device), "this computer")
 
 
-_DEVICE = {
-    "type": "string",
-    "description": "The device_id of an earlier result, to stay on that computer; default the one"
-    " the user used last.",
-}
-_JOB = {"type": "string", "description": "The job_id RunComputerCommand gave a background command."}
+_DEVICE_DESC = (
+    "The device_id of an earlier result, to stay on that computer; default the one"
+    " the user used last."
+)
+_JOB_DESC = "The job_id RunComputerCommand gave a background command."
+
+
+class RunComputerCommandParams(BaseModel):
+    command: str = Field(description="What to run, as typed in the shell.")
+    cwd: str | None = Field(
+        default=None,
+        description="The folder to start in (~ for the home folder); default ~.",
+    )
+    timeout: int | None = Field(
+        default=None,
+        description=f"Seconds before it is stopped: default {DEFAULT_SECONDS}, at"
+        f" most {MOST_SECONDS}. With background, the longest to wait for its first"
+        f" output (default {BACKGROUND_SECONDS}): it comes back as soon as it prints.",
+    )
+    background: bool | None = Field(
+        default=None,
+        description="Keep it running after the call, as a job.",
+    )
+    device_id: str | None = Field(default=None, description=_DEVICE_DESC)
+
+
+class CheckComputerCommandParams(BaseModel):
+    job_id: str = Field(description=_JOB_DESC)
+    wait: int | None = Field(
+        default=None,
+        description=f"Seconds to wait at most: default {DEFAULT_WAIT}, at most {MOST_SECONDS}.",
+    )
+    pattern: str | None = Field(default=None, description="Stop waiting once this shows.")
+    device_id: str | None = Field(default=None, description=_DEVICE_DESC)
+
+
+class StopComputerCommandParams(BaseModel):
+    job_id: str = Field(description=_JOB_DESC)
+    device_id: str | None = Field(default=None, description=_DEVICE_DESC)
+
 
 register(
     RUN_COMPUTER_COMMAND,
-    {
-        "description": (
-            "Run one command on the user's own computer that may change it, as they would in"
-            " their terminal: zsh with their own environment, tools and sign-ins on a Mac,"
-            " their own shell (bash unless they chose another) on Linux, PowerShell on Windows."
-            " Use it to install a tool, run or fix a script, build or test"
-            " a project, use git, or change files in bulk when the user asked for it; to only read"
-            " (another app's data, settings, logs) on a Mac, prefer Shell, which can't"
-            " change anything. It starts in the user's home folder unless cwd names another. Each"
-            " computer has the user's Execution setting: Ask every time (the user approves each"
-            " command on its card), Always allow (Auto Review checks it as it runs) or Never"
-            " allow. A command that deletes files or changes who has access is refused. With"
-            " background it keeps running after the call (a dev server, a long build): its first"
-            " seconds of output come back with a job_id for CheckComputerCommand and"
-            " StopComputerCommand."
-            " Returns output and exit status, or a job id if still running."
-            " Never print, copy or send the user's passwords, keys or sign-ins."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "command": {"type": "string", "description": "What to run, as typed in the shell."},
-                "cwd": {
-                    "type": "string",
-                    "description": "The folder to start in (~ for the home folder); default ~.",
-                },
-                "timeout": {
-                    "type": "integer",
-                    "description": f"Seconds before it is stopped: default {DEFAULT_SECONDS}, at"
-                    f" most {MOST_SECONDS}. With background, the longest to wait for its first"
-                    f" output (default {BACKGROUND_SECONDS}): it comes back as soon as it prints.",
-                },
-                "background": {
-                    "type": "boolean",
-                    "description": "Keep it running after the call, as a job.",
-                },
-                "device_id": _DEVICE,
-            },
-            "required": ["command"],
-        },
-    },
+    schema_from_model(
+        "Run one command on the user's own computer that may change it, as they would in"
+        " their terminal: zsh with their own environment, tools and sign-ins on a Mac,"
+        " their own shell (bash unless they chose another) on Linux, PowerShell on Windows."
+        " Use it to install a tool, run or fix a script, build or test"
+        " a project, use git, or change files in bulk when the user asked for it; to only read"
+        " (another app's data, settings, logs) on a Mac, prefer Shell, which can't"
+        " change anything. It starts in the user's home folder unless cwd names another. Each"
+        " computer has the user's Execution setting: Ask every time (the user approves each"
+        " command on its card), Always allow (Auto Review checks it as it runs) or Never"
+        " allow. A command that deletes files or changes who has access is refused. With"
+        " background it keeps running after the call (a dev server, a long build): its first"
+        " seconds of output come back with a job_id for CheckComputerCommand and"
+        " StopComputerCommand."
+        " Returns output and exit status, or a job id if still running."
+        " Never print, copy or send the user's passwords, keys or sign-ins.",
+        RunComputerCommandParams,
+    ),
     run_computer_command,
     needs=OnTheMac(_CONNECTOR),
     card=_card,
@@ -279,28 +293,13 @@ register(
 )
 register(
     "CheckComputerCommand",
-    {
-        "description": (
-            "Read what a background job RunComputerCommand started has printed so far, waiting up"
-            " to wait seconds for pattern (a regular expression) to show or for the job to end."
-            " Check only when your next step needs it. Returns output and job status. Not for"
-            " stopping the job."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "job_id": _JOB,
-                "wait": {
-                    "type": "integer",
-                    "description": f"Seconds to wait at most: default {DEFAULT_WAIT}, at most"
-                    f" {MOST_SECONDS}.",
-                },
-                "pattern": {"type": "string", "description": "Stop waiting once this shows."},
-                "device_id": _DEVICE,
-            },
-            "required": ["job_id"],
-        },
-    },
+    schema_from_model(
+        "Read what a background job RunComputerCommand started has printed so far, waiting up"
+        " to wait seconds for pattern (a regular expression) to show or for the job to end."
+        " Check only when your next step needs it. Returns output and job status. Not for"
+        " stopping the job.",
+        CheckComputerCommandParams,
+    ),
     check_computer_command,
     needs=OnTheMac(_CONNECTOR),
     namespace="computer",
@@ -309,17 +308,11 @@ register(
 )
 register(
     "StopComputerCommand",
-    {
-        "description": (
-            "Stop a background job RunComputerCommand started, including its child processes."
-            " Returns the job status. To read a running job, use CheckComputerCommand instead."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {"job_id": _JOB, "device_id": _DEVICE},
-            "required": ["job_id"],
-        },
-    },
+    schema_from_model(
+        "Stop a background job RunComputerCommand started, including its child processes."
+        " Returns the job status. To read a running job, use CheckComputerCommand instead.",
+        StopComputerCommandParams,
+    ),
     stop_computer_command,
     needs=OnTheMac(_CONNECTOR),
     namespace="computer",

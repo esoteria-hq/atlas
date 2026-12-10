@@ -2,7 +2,7 @@
 
 The memory page's reads and changes: `memory.overview`, `memory.files`, Recently learned, Heard, Archived memory, edits, Forget and its markers. Moved from `atlas/api/AGENTS.md`.
 
-- What Atlas knows reads through `memory_handlers.py` (`registry_memory.py`): `memory.overview`
+- What Atlas knows reads through `memory_handlers.py`: `memory.overview`
   (About you, Context, Preferences and Your voice as the user's points; Facts, `business` on the
   wire, and How you sell as what Atlas remembers; Your briefs, `memory_briefs.py`: each Brief note as
   `UpdateBriefNotes:<id>` and each meetings switch that is on as `brief_meetings:<pre|post>`, which

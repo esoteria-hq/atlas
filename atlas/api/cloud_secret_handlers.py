@@ -14,9 +14,8 @@ from atlas.api.contracts.cloud_secrets import (
     SecretListResult,
     SecretSaveParams,
 )
-from atlas.api.contracts.registry_cloud_secrets import SECRET_DELETE, SECRET_LIST, SECRET_SAVE
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.store import cloud_secrets
 from atlas.store.cloud_secrets import SecretRefused
@@ -58,7 +57,15 @@ def _view(saved: cloud_secrets.SavedSecret) -> SavedSecret:
 
 
 CLOUD_SECRET_ANSWERS = (
-    answered_by(SECRET_LIST, listing),
-    answered_by(SECRET_SAVE, save),
-    answered_by(SECRET_DELETE, delete),
+    rpc(
+        "secret.list",
+        listing,
+        ("The names of the user's secrets for the cloud computer's commands, never their values."),
+    ),
+    rpc(
+        "secret.save",
+        save,
+        ("Save a secret the user typed for the cloud computer's commands, replacing its namesake."),
+    ),
+    rpc("secret.delete", delete, "Delete a secret: no later command gets it."),
 )

@@ -109,7 +109,9 @@ def proposed(rpc: Rpc) -> Json:
 
 def renewals(rpc: Rpc) -> list[Json]:
     waiting = rpc.call("approval.list")["cards"]
-    return [card for card in waiting if card["quote"] and card["quote"]["renewing"]]
+    return [
+        card for card in waiting if card["body"].get("quote") and card["body"]["quote"]["renewing"]
+    ]
 
 
 def notices(rpc: Rpc) -> list[Json]:
@@ -138,7 +140,7 @@ def test_a_week_before_they_end_atlas_posts_one_renewal_quote_in_the_chat_that_b
         "sales.quote",
         True,
     )
-    quote = renewal["quote"]
+    quote = renewal["body"]["quote"]
     assert quote["lines"] == [
         {
             "step": "mailboxes",
@@ -167,7 +169,7 @@ def test_a_week_before_they_end_atlas_posts_one_renewal_quote_in_the_chat_that_b
 def costs(card: Json) -> list[tuple[str, int, int]]:
     return [
         (line["step"], line["most"], line["most_cost_micro_usd"] // DOLLAR)
-        for line in card["quote"]["lines"]
+        for line in card["body"]["quote"]["lines"]
     ]
 
 
@@ -205,14 +207,14 @@ def test_the_renewal_is_priced_from_the_price_list_and_its_months_reach_a_new_do
 
     assert costs(renewal) == [("mailboxes", 6, 66)]
     assert costs(year) == [("mailboxes", 6, 792), ("domains", 3, 45)]
-    assert year["quote"]["renewing"]["until"] == 1_825_772_400.0
-    assert year["quote"]["maximum_micro_usd"] == 837 * DOLLAR
+    assert year["body"]["quote"]["renewing"]["until"] == 1_825_772_400.0
+    assert year["body"]["quote"]["maximum_micro_usd"] == 837 * DOLLAR
     assert costs(three) == [("mailboxes", 6, 198)]
-    assert three["quote"]["renewing"]["until"] == 1_802_185_200.0
-    assert three["quote"]["mailboxes"] == {"count": 6, "months": 3}
+    assert three["body"]["quote"]["renewing"]["until"] == 1_802_185_200.0
+    assert three["body"]["quote"]["mailboxes"] == {"count": 6, "months": 3}
     assert costs(six) == [("mailboxes", 6, 396)]
-    assert six["quote"]["renewing"] == {"ends_at": A_MONTH_ON, "until": 1_809_874_800.0}
-    assert (six["status"], six["quote"]["held_back"]) == ("pending", None)
+    assert six["body"]["quote"]["renewing"] == {"ends_at": A_MONTH_ON, "until": 1_809_874_800.0}
+    assert (six["status"], six["body"]["quote"]["held_back"]) == ("pending", None)
     asked = {(r.method, r.path) for r in fake_instantly.requests}
     assert asked <= {("GET", "/api/v2/accounts")}
 
@@ -225,7 +227,7 @@ def test_paying_the_renewal_charges_the_months_and_moves_the_end_date_on(
     renewal = proposed(rpc)
 
     paid = decide(rpc, renewal, "approve")
-    receipt = receipt_update(rpc, renewal["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, renewal["id"])["body"]["quote"]["receipt"]
     listed = rpc.call("atlas_mailbox.list")["mailboxes"]
     moved_to(clock, A_MONTH_ON + 3600, due=False)
     kept = {m["state"] for m in rpc.call("atlas_mailbox.list")["mailboxes"]}
@@ -242,7 +244,7 @@ def test_paying_the_renewal_charges_the_months_and_moves_the_end_date_on(
     assert {(m["months"], m["ends_at"]) for m in listed} == {(2, TWO_MONTHS_ON)}
     assert sorted(m["address"] for m in listed) == sorted(BOUGHT)
     assert kept <= {"ordered", "ready"}
-    assert again["quote"]["renewing"]["ends_at"] == TWO_MONTHS_ON
+    assert again["body"]["quote"]["renewing"]["ends_at"] == TWO_MONTHS_ON
     assert [r for r in fake_instantly.requests if r.path == CANCEL] == []
 
 
@@ -349,20 +351,20 @@ def test_a_later_quote_sends_from_the_atlas_mailboxes_the_rep_has_buying_none(
     campaign(fake_openai)
     fake_openai.reply("Launched.", when=after("launch"))
     decide(rpc, card, "approve")
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
 
-    assert card["quote"]["sending"] == {
+    assert card["body"]["quote"]["sending"] == {
         "mailbox": None,
         "atlas_mailboxes": 6,
         "owned": True,
         "emails": 2,
         "over_days": 4,
     }
-    assert [line["step"] for line in card["quote"]["lines"]] == [
+    assert [line["step"] for line in card["body"]["quote"]["lines"]] == [
         "work_emails",
         "research_and_writing",
     ]
-    assert card["quote"]["mailboxes"] is None
+    assert card["body"]["quote"]["mailboxes"] is None
     assert "from the user's 6 Atlas mailboxes" in said
     assert len(fake_instantly.orders.placed) == 1
     made = [
@@ -461,7 +463,7 @@ def test_the_step_above_an_asked_for_renewal_leaves_its_months_and_figures_to_th
     )
     assert "3 months" not in step["summary"] and "$" not in step["summary"]
     assert asked["output"]["quoted"] == "Renewing them for 3 months, up to $180.00."
-    assert longer["card"]["quote"]["mailboxes"] == {"count": 6, "months": 150}
+    assert longer["card"]["body"]["quote"]["mailboxes"] == {"count": 6, "months": 150}
 
 
 def test_a_dismissed_renewal_is_quoted_again_when_the_rep_asks_and_renews_them(
@@ -474,15 +476,15 @@ def test_a_dismissed_renewal_is_quoted_again_when_the_rep_asks_and_renews_them(
     asked = asked_to_renew(fake_openai, rpc, session_id, {"months": 3})
     again = card_of(asked["events"])
     decide(rpc, again, "approve")
-    receipt = receipt_update(rpc, again["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, again["id"])["body"]["quote"]["receipt"]
 
     assert (again["session_id"], again["status"], again["click_only"]) == (
         session_id,
         "pending",
         True,
     )
-    assert again["quote"]["renewing"]["ends_at"] == A_MONTH_ON
-    assert again["quote"]["mailboxes"] == {"count": 6, "months": 3}
+    assert again["body"]["quote"]["renewing"]["ends_at"] == A_MONTH_ON
+    assert again["body"]["quote"]["mailboxes"] == {"count": 6, "months": 3}
     assert costs(again) == [("mailboxes", 6, 180)]
     assert "Pay and renew" in asked["output"]["message"]
     assert receipt["mailboxes_end_at"] == 1_802_185_200.0

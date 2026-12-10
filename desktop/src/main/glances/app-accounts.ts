@@ -7,7 +7,7 @@ import {
   type ConnectionListResult,
   type ConnectionView,
 } from "../../contract/generated";
-import type { ConnectionState } from "../../shared/engine-client";
+import type { SocketConnectionState } from "../../shared/engine-client";
 import { hostOf } from "./never-read";
 
 type App = keyof typeof APP_SITES;
@@ -23,8 +23,8 @@ export type ConnectedAccounts = ReadonlyMap<App, ReadonlySet<string>>;
 export const UNREAD: ConnectedAccounts = new Map();
 
 export interface AccountsLine {
-  readonly state: ConnectionState;
-  onState(listener: (state: ConnectionState) => void): () => void;
+  readonly state: SocketConnectionState;
+  onState(listener: (state: SocketConnectionState) => void): () => void;
   onProfileEvent(type: "connections.changed", listener: () => void): () => void;
   request(method: "connection.list", params: ConnectionListParams): Promise<ConnectionListResult>;
 }

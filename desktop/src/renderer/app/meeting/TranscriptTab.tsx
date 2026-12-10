@@ -1,7 +1,7 @@
 // A meeting's Transcript tab: the holes in the recording, then each turn with its time and speaker.
 import { type FormEvent, useState } from "react";
 import type { MeetingRecord } from "../../api/meeting";
-import { useSources } from "../../api/sources";
+import { useMeetingsApi, useRecordingActionsApi } from "../../api/live-meetings";
 import { Icon } from "../../components/icon";
 import { toast, toastWithUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -15,7 +15,8 @@ export function TranscriptTab({
   record: MeetingRecord;
   onChanged: () => void;
 }) {
-  const sources = useSources();
+  const meetingsApi = useMeetingsApi();
+  const recordingActions = useRecordingActionsApi();
   const [edit, setEdit] = useState<{ from: string; to: string } | null>(null);
   const [renamed, setRenamed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -29,7 +30,7 @@ export function TranscriptTab({
       return;
     }
     setBusy(true);
-    sources
+    meetingsApi
       .renameSpeaker(record.id, edit.from, to)
       .then(
         () => {
@@ -45,12 +46,12 @@ export function TranscriptTab({
 
   return (
     <>
-      {sources.downloadTranscript && (
+      {recordingActions.downloadTranscript && (
         <div className="flex">
           <Button
             size="sm"
             onClick={() => {
-              void sources.downloadTranscript?.(record.id).then(
+              void recordingActions.downloadTranscript?.(record.id).then(
                 () => toast("Transcript saved to Downloads."),
                 (error: unknown) =>
                   toast(
@@ -65,7 +66,7 @@ export function TranscriptTab({
           </Button>
         </div>
       )}
-      {record.transcriptOnly && record.turns.length === 0 && (
+      {record.transcript?.only && record.turns.length === 0 && (
         <p>No speech was found in this recording.</p>
       )}
       {captureCaveats(record, false).map((caveat) => (
@@ -90,7 +91,7 @@ export function TranscriptTab({
               {turn.speaker && (
                 <button
                   type="button"
-                  disabled={record.transcriptOnly && turn.speaker === "You"}
+                  disabled={record.transcript?.only && turn.speaker === "You"}
                   title={`Not ${turn.speaker}? Say who`}
                   onClick={() => setEdit({ from: turn.speaker ?? "", to: "" })}
                   className="text-left underline decoration-ink-4 decoration-dotted underline-offset-[3px] [@media(hover:hover)]:hover:decoration-ink"
@@ -158,11 +159,11 @@ function Rewrite({
   onDone: () => void;
   onChanged: () => void;
 }) {
-  const sources = useSources();
+  const meetingsApi = useMeetingsApi();
   const [busy, setBusy] = useState(false);
   const rewrite = () => {
     setBusy(true);
-    sources
+    meetingsApi
       .rewriteWriteUp(recordId)
       .then(
         () => {
@@ -174,7 +175,7 @@ function Rewrite({
               label: "Rewrite write-up",
               run: () =>
                 void putBackWriteUp(
-                  sources,
+                  meetingsApi,
                   recordId,
                   onChanged,
                   "Atlas couldn't put the earlier write-up back just now. Try it from the write-up.",

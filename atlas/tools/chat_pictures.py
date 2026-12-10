@@ -36,8 +36,8 @@ def reached(file_id: str, context: ToolContext) -> Reached | None:
     """The file `file_id` names: one the user sent in this chat, or with the card this task works
     on, else one Atlas made; None for any other id, another chat's file among them."""
     sent = message_files.in_session(context.database, context.session_id, file_id)
-    if sent is None and context.task is not None:
-        sent = task_inputs.readable_for_task(context.database, context.task, file_id)
+    if sent is None and context.run_state.task is not None:
+        sent = task_inputs.readable_for_task(context.database, context.run_state.task, file_id)
     if sent is not None:
         return Reached(sent.name, sent.media_type, sent.size, partial(message_files.content, sent))
     made = published_files.find(context.database, file_id)
@@ -85,7 +85,7 @@ def kept_with(
     elsewhere, or after the chat is gone, was refused it. A picture that can't be kept (the store
     full) stays named by its id, which still reaches it where it was sent."""
     slides = [dict(each) for each in cast(list[dict[str, Any]], kept.get("slides") or [])]
-    task = context.task
+    task = context.run_state.task
     assert task is not None
     for place, content in pictures.items():
         extension = next(e for start, e in _EXTENSIONS.items() if content.startswith(start))

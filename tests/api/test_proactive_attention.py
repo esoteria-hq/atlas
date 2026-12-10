@@ -183,7 +183,10 @@ def test_a_dismissed_optional_opportunity_stays_quiet_until_its_evidence_changes
         assert time.monotonic() < deadline
         time.sleep(0.02)
     assert rpc.call("execution.list")["cards"] == []
-    assert rpc.call("execution.get", {"task_id": identifier})["card"]["dismissed"] is True
+    assert (
+        rpc.call("execution.get", {"task_id": identifier})["card"]["disposition"]["kind"]
+        == "dismissed"
+    )
     result["evidence"] = ["Customer confirmed a paid pilot budget and requested a proposal."]
     result["text"] = (
         "The customer confirmed a pilot budget; a proposal can advance this opportunity."

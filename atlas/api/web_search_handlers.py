@@ -8,13 +8,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlas import provider_keys, web_providers
-from atlas.api.contracts.registry_web_search import (
-    WEB_SEARCH_CHOOSE,
-    WEB_SEARCH_GET,
-    WEB_SEARCH_REMOVE_KEY,
-    WEB_SEARCH_SAVE_KEY,
-    WEB_SEARCH_TEST_KEY,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.web_search import (
     WebKeyCheckView,
@@ -26,7 +19,7 @@ from atlas.api.contracts.web_search import (
     WebSearchTestKeyParams,
     WebSearchView,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.browsing_place import where_atlas_browses
 from atlas.config_profile import self_hosted
@@ -135,9 +128,48 @@ def _keyed(provider_id: str) -> WebProvider:
 
 
 WEB_SEARCH_ANSWERS = (
-    answered_by(WEB_SEARCH_GET, get),
-    answered_by(WEB_SEARCH_CHOOSE, choose),
-    answered_by(WEB_SEARCH_SAVE_KEY, save_key),
-    answered_by(WEB_SEARCH_TEST_KEY, test_key),
-    answered_by(WEB_SEARCH_REMOVE_KEY, remove_key),
+    rpc(
+        "web_search.get",
+        get,
+        (
+            "Every web search provider, what each does, where its key is read from, the user's"
+            " pick and the one searches go to now. Never a key."
+        ),
+    ),
+    rpc(
+        "web_search.choose",
+        choose,
+        (
+            "Search with the provider named from the next search on. Refused (invalid params)"
+            " for a cloud provider with no key."
+        ),
+    ),
+    rpc(
+        "web_search.save_key",
+        save_key,
+        (
+            "Test the user's key with its provider in one cheap request, then keep it in the"
+            " key file and pick that provider."  # allow-word: internals
+            " A key the provider refuses is said in its words"
+            " and nothing is kept. Refused (invalid params) when what was pasted can't be a"
+            " key, or for the free search."
+        ),
+    ),
+    rpc(
+        "web_search.test_key",
+        test_key,
+        (
+            "Test the provider's saved key again, in one cheap request, timed. Refused (invalid"
+            " params) when it has none."
+        ),
+    ),
+    rpc(
+        "web_search.remove_key",
+        remove_key,
+        (
+            "Forget the provider's key from the key file; searches it was"  # allow-word: internals
+            " picked for go the"
+            " free way. A key the engine's environment holds stays."
+        ),
+    ),
 )

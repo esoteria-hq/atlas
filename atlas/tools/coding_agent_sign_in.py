@@ -51,12 +51,12 @@ async def sign_in(args: JsonObject, context: ToolContext) -> str:
         return tool_error("Give agent: codex, the coding agent the user signs in to.")
     if (off := switched_off(agent)) is not None:
         return tool_error(off)
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return tool_error("A sign-in needs a task to belong to.")
     if computer_client(context) is None or not cloud_computer_configured():
         return tool_error(NO_CLOUD_COMPUTER)
-    digest = hashlib.sha256(f"{task.id}\0{context.tool_call_id}".encode()).hexdigest()
+    digest = hashlib.sha256(f"{task.id}\0{context.run_state.tool_call_id}".encode()).hexdigest()
     identity = f"codex-sign-in-{digest[:24]}"
     now = context.clock().timestamp()
     try:
@@ -86,11 +86,11 @@ async def sign_in(args: JsonObject, context: ToolContext) -> str:
 
 
 def _followed(identity: str, context: ToolContext, now: float) -> None:
-    assert context.task is not None
+    assert context.run_state.task is not None
     background_commands.started(
         context.database,
         identity,
-        context.task.id,
+        context.run_state.task.id,
         COMMAND,
         None,
         give_up_at=now + _DEVICE_CODE_WAIT_SECONDS + _READ_ALLOWANCE,

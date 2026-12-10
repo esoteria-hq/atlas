@@ -4,8 +4,8 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PageRef } from "../../src/renderer/api/page-ask";
+import type { EngineClient } from "../../src/shared/engine-client";
 import { atlasSuggests } from "./atlas-suggests";
-import { fakeSources } from "./board-fixtures";
 
 const PAGE: PageRef = { kind: "brief", title: "Your Friday brief", lines: ["Call Acme."] };
 
@@ -21,16 +21,15 @@ afterEach(() => {
 
 async function visit() {
   const { useSuggestedAsks } = await import("../../src/renderer/app/page-ask/use-suggested-asks");
-  const { SourcesContext } = await import("../../src/renderer/api/sources");
+  const { EngineContext } = await import("../../src/renderer/api/engine-context");
+  const { chatApi } = await import("../../src/renderer/api/chat-engine");
   const { asked, suggestAsks } = atlasSuggests({});
-  const sources = new Proxy(fakeSources().sources, {
-    get: (target, name, receiver): unknown =>
-      name === "suggestAsks" ? suggestAsks : Reflect.get(target, name, receiver),
-  });
+  const engine = {} as EngineClient;
+  chatApi.override(engine, { suggestAsks });
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <SourcesContext value={sources}>{children}</SourcesContext>
+      <EngineContext value={engine}>{children}</EngineContext>
     </QueryClientProvider>
   );
   return { asked, ...renderHook(() => useSuggestedAsks(PAGE), { wrapper }) };

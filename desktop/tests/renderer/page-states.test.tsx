@@ -104,6 +104,9 @@ describe("the model off", () => {
           detail: "Its key was refused. Atlas holds its work meanwhile.",
           others: 0,
           kind: "model",
+          action: null,
+          modelKind: null,
+          resetsAt: null,
         }),
       },
     });

@@ -2,13 +2,13 @@
 // none are kept.
 import { useQuery } from "@tanstack/react-query";
 import type { AtlasMailbox } from "../../contract/generated";
-import { useSources } from "./sources";
+import { useAccountApi } from "./engine-account";
 
 export type { AtlasMailbox };
 
 export const ATLAS_MAILBOXES_KEY = ["atlas-mailboxes"] as const;
 
 export function useAtlasMailboxes() {
-  const sources = useSources();
-  return useQuery({ queryKey: ATLAS_MAILBOXES_KEY, queryFn: () => sources.atlasMailboxes() });
+  const account = useAccountApi();
+  return useQuery({ queryKey: ATLAS_MAILBOXES_KEY, queryFn: () => account.atlasMailboxes() });
 }

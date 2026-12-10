@@ -13,6 +13,7 @@ from atlas.store.rolodex_pages import Change, write
 from atlas.store.sessions import Message
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.rolodex_forgets import takes
+from atlas.tools.tool_context import RunContext
 from atlas.tools.tool_effects import held_for_review
 
 NOW = 1_800_000_000.0
@@ -50,7 +51,9 @@ def _context(database: sqlite3.Connection, trigger: str) -> ToolContext:
         owner="test",
         now=NOW,
     )
-    return ToolContext("chat", MemoryStore(), database, trigger=trigger, task=task)
+    return ToolContext(
+        "chat", MemoryStore(), database, run_state=RunContext(trigger=trigger, task=task)
+    )
 
 
 def test_a_forget_of_lines_the_user_asked_for_goes_at_once(database: sqlite3.Connection) -> None:

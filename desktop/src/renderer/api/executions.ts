@@ -111,7 +111,7 @@ export function waitsOnRep(task: TaskView, work?: ExecutionCard): boolean {
     meaning !== "working" &&
     meaning !== "held" &&
     meaning !== "approval" &&
-    !(work?.stuck_reason && meaning === "stuck" && wait !== "sign-in")
+    !(work?.stuck && meaning === "stuck" && wait !== "sign-in")
   );
 }
 
@@ -123,7 +123,7 @@ export type NeedingCard = "question" | "stuck";
  * helper's) waits on. */
 export function needingCardsOf(work: ExecutionCard): NeedingCard[] {
   const cards: NeedingCard[] = [];
-  if (work.stuck_reason) cards.push("stuck");
+  if (work.stuck) cards.push("stuck");
   const waits = liveTasks(work)
     .filter((task) => waitsOnRep(task, work))
     .map((task) => task.wait_reason ?? "");
@@ -167,8 +167,7 @@ export function isUrgentAlert(work: ExecutionCard): boolean {
   return (
     work.urgency === "now" &&
     !work.status_card &&
-    !work.dismissed &&
-    !work.set_aside_until &&
+    work.disposition.kind === "active" &&
     resultWords(work) !== null &&
     !actedOn(work)
   );

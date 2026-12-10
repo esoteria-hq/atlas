@@ -13,7 +13,7 @@ import type { RepMessage } from "../../store/chat";
 import type { MessageFile } from "../../store/chat-files";
 import type { PaneFile } from "../../store/side-pane";
 import { cn } from "../../lib/utils";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { PictureViewer, type ViewedPicture, usePicture } from "../files/PictureViewer";
 import { isPictureNamed, viewedPicture } from "../files/viewed-pictures";
 import { SentCard } from "./AttachedCardView";
@@ -165,7 +165,7 @@ const isSentPicture = (file: MessageFile): file is MessageFile & { id: string } 
 
 function useSentPictures(files: MessageFile[]): { file: MessageFile; picture: ViewedPicture }[] {
   const engine = useEngine();
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const sessionId = useSessionId();
   if (sessionId === null) return [];
   return files.flatMap((file) => {
@@ -182,7 +182,7 @@ function useSentPictures(files: MessageFile[]): { file: MessageFile; picture: Vi
     }
     if (!isPictureNamed(file.name)) return [];
     const id = sentFileId({ sessionId, fileId: file.id, size: file.size, name: file.name });
-    return [{ file, picture: viewedPicture(sources, { id, name: file.name }) }];
+    return [{ file, picture: viewedPicture(filesApi, { id, name: file.name }) }];
   });
 }
 

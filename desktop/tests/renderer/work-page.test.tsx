@@ -72,9 +72,11 @@ function stuck(engine: FakeEngine, ids: readonly string[]) {
       {
         title: `HubSpot stopped ${id}`,
         needs_you: true,
-        stuck_reason: "HubSpot no longer accepts Atlas's sign-in.",
-        stuck_fix: "connect",
-        stuck_connector: "hubspot",
+        stuck: {
+          fix: "connect",
+          reason: "HubSpot no longer accepts Atlas's sign-in.",
+          connector: "hubspot",
+        },
         // Stopped on HubSpot, which the engine places in Sales.
         area: "sales",
       },

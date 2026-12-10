@@ -94,7 +94,7 @@ def test_change_in_words_revises_the_quote_priced_afresh_by_the_engine(
     assert asked["draft"] == PLAN
     assert (revised["status"], revised["edited"], revised["click_only"]) == ("pending", False, True)
     assert revised["summary"] == "Find work emails, up to 200"
-    assert revised["quote"] == {
+    assert revised["body"]["quote"] == {
         "who": "200 heads of sales",
         "lines": [
             {
@@ -136,7 +136,7 @@ def test_a_quote_a_day_old_has_gone_stale_and_cant_be_paid(
     clock.now += timedelta(hours=24)
 
     [listed] = rpc.call("approval.list")["cards"]
-    assert (listed["status"], listed["quote"]["held_back"]) == ("pending", A_DAY_OLD)
+    assert (listed["status"], listed["body"]["quote"]["held_back"]) == ("pending", A_DAY_OLD)
     assert pay_refused(rpc, card) == A_DAY_OLD
 
 
@@ -148,7 +148,7 @@ def test_a_quote_priced_before_the_price_list_changed_has_gone_stale(
     prices_change("0.002")
 
     [listed] = rpc.call("approval.list")["cards"]
-    assert listed["quote"]["held_back"] == PRICES_CHANGED
+    assert listed["body"]["quote"]["held_back"] == PRICES_CHANGED
     assert pay_refused(rpc, card) == PRICES_CHANGED
 
 
@@ -160,7 +160,7 @@ def test_a_newer_price_not_yet_in_effect_leaves_the_quote_payable(
     prices_change("0.002", dated="2026-10-20")
 
     [listed] = rpc.call("approval.list")["cards"]
-    assert listed["quote"]["held_back"] is None
+    assert listed["body"]["quote"]["held_back"] is None
     fake_openai.reply("Looking them up.")
     assert decide(rpc, card, "approve")["status"] == "sending"
     rpc.events_until_complete(session_id=session_id)
@@ -175,7 +175,7 @@ def next_update_of(rpc: Rpc, card_id: str) -> Json:
 
 
 def next_held_back_of(rpc: Rpc, card_id: str, other_than: str | None) -> str | None:
-    while (held := next_update_of(rpc, card_id)["quote"]["held_back"]) == other_than:
+    while (held := next_update_of(rpc, card_id)["body"]["quote"]["held_back"]) == other_than:
         pass
     return held
 
@@ -186,12 +186,12 @@ def test_a_waiting_quote_says_it_has_gone_stale_as_it_happens(
     _, card = propose(fake_openai, rpc, QUOTE, ASK)
     clock.now += timedelta(hours=24)
 
-    assert next_update_of(rpc, card["id"])["quote"]["held_back"] == A_DAY_OLD
+    assert next_update_of(rpc, card["id"])["body"]["quote"]["held_back"] == A_DAY_OLD
 
     revised_plan = {**PLAN, "work_emails": 30}
     fake_openai.reply(revised_draft(revised_plan), when=_routed)
-    assert revise(rpc, card, "make it 30")["quote"]["held_back"] is None
-    assert next_update_of(rpc, card["id"])["quote"]["held_back"] is None
+    assert revise(rpc, card, "make it 30")["body"]["quote"]["held_back"] is None
+    assert next_update_of(rpc, card["id"])["body"]["quote"]["held_back"] is None
     prices_change("0.002")
     assert next_held_back_of(rpc, card["id"], other_than=None) == PRICES_CHANGED
 
@@ -218,8 +218,11 @@ def test_change_in_words_renews_a_stale_quote_at_todays_prices(
 
     renewed = revise(rpc, card, "a fresh quote, please")
 
-    assert renewed["quote"]["lines"][0]["price_each_micro_usd"] == 2_000
-    assert (renewed["quote"]["maximum_micro_usd"], renewed["quote"]["held_back"]) == (50_000, None)
+    assert renewed["body"]["quote"]["lines"][0]["price_each_micro_usd"] == 2_000
+    assert (
+        renewed["body"]["quote"]["maximum_micro_usd"],
+        renewed["body"]["quote"]["held_back"],
+    ) == (50_000, None)
     working = Hold()
     fake_openai.reply("Looking them up.", working)
     try:
@@ -270,7 +273,7 @@ def test_a_plan_atlas_cant_quote_leaves_the_quote_as_it_was(
 
     assert refused.value.message == why
     [listed] = rpc.call("approval.list")["cards"]
-    assert (listed["edited"], listed["quote"]) == (False, card["quote"])
+    assert (listed["edited"], listed["body"]["quote"]) == (False, card["body"]["quote"])
 
 
 def test_undo_puts_back_the_quote_before_and_a_revision_is_still_paid_only_by_a_click(
@@ -296,10 +299,10 @@ def test_undo_puts_back_the_quote_before_and_a_revision_is_still_paid_only_by_a_
     )["card"]
 
     assert spoken.value.message == "This one needs a click."
-    assert (undone["edited"], undone["summary"], undone["quote"]) == (
+    assert (undone["edited"], undone["summary"], undone["body"]["quote"]) == (
         False,
         "Find work emails, up to 25",
-        card["quote"],
+        card["body"]["quote"],
     )
     assert rpc.call("balance.read")["held_micro_usd"] == 0
 
@@ -316,4 +319,4 @@ def test_changing_only_the_supplier_cost_invalidates_an_existing_quote(
     [waiting] = rpc.call("approval.list")["cards"]
 
     assert waiting["id"] == card["id"]
-    assert waiting["quote"]["held_back"] == PRICES_CHANGED
+    assert waiting["body"]["quote"]["held_back"] == PRICES_CHANGED

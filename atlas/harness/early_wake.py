@@ -124,8 +124,8 @@ def reason(database: sqlite3.Connection, task: tasks.Task, offered: frozenset[st
 def begin(database: sqlite3.Connection, context: ToolContext, offered: frozenset[str]) -> None:
     """Start the cloud computer's wake in the background when the run's work likely needs it;
     returns at once and never raises for the guess (`CloudComputerAccess.wake_soon`)."""
-    computer = context.cloud_computer
-    task = context.task
+    computer = context.services.cloud_computer
+    task = context.run_state.task
     if task is None or computer is None:
         return
     if _taking_in_words(database, task.session_id) and (why := reason(database, task, offered)):

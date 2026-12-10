@@ -30,11 +30,11 @@ def installed() -> LevelGate | None:
 def needs_approval(context: ToolContext) -> bool:
     """Whether the user set the call's action to Needs approval: its card waits for them, and
     nothing goes now."""
-    return context.permission_level == "needs_approval"
+    return context.action.permission_level == "needs_approval"
 
 
 def waits_on_its_card(context: ToolContext) -> bool:
     """Whether this call's card must wait for the user: its action is on Needs approval, or the
     scope check holds it (a website input pressing a send, `action_context`). A tool asks this
     before it runs a change directly instead of proposing its card."""
-    return context.review_required
+    return context.action.review_required

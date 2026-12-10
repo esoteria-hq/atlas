@@ -12,13 +12,13 @@ export const KIND: Record<DocKind, { name: string; type: string; word: string; i
   post: { name: "After the meeting", type: "Meeting write-up", word: "write-up", icon: "cal" },
 };
 
-export const kindName = (doc: Pick<DocSummary, "kind" | "notAMeeting">): string =>
-  doc.kind === "pre" && doc.notAMeeting ? "Document" : KIND[doc.kind].name;
+export const kindName = (doc: Pick<DocSummary, "kind" | "meeting">): string =>
+  doc.kind === "pre" && doc.meeting?.notAMeeting ? "Document" : KIND[doc.kind].name;
 
-export const topLine = (doc: Pick<DocSummary, "kind" | "notAMeeting" | "from">): string =>
-  [kindName(doc), doc.from].filter(Boolean).join(" · ");
+export const topLine = (doc: Pick<DocSummary, "kind" | "meeting" | "origin">): string =>
+  [kindName(doc), doc.origin?.from].filter(Boolean).join(" · ");
 
-export function headingOf(doc: Pick<DocSummary, "kind" | "notAMeeting" | "title" | "forDate">) {
+export function headingOf(doc: Pick<DocSummary, "kind" | "meeting" | "title" | "forDate">) {
   if (doc.title !== KIND[doc.kind].name && doc.title !== kindName(doc)) return doc.title;
   return new Date(`${doc.forDate}T12:00:00`).toLocaleDateString("en-US", {
     weekday: "long",
@@ -27,8 +27,10 @@ export function headingOf(doc: Pick<DocSummary, "kind" | "notAMeeting" | "title"
   });
 }
 
-export const docIcon = (doc: Pick<DocSummary, "kind" | "notAMeeting" | "page">): IconName =>
-  doc.page ? "dashboard" : KIND[doc.kind === "pre" && doc.notAMeeting ? "document" : doc.kind].icon;
+export const docIcon = (doc: Pick<DocSummary, "kind" | "meeting" | "attachment">): IconName =>
+  doc.attachment?.page
+    ? "dashboard"
+    : KIND[doc.kind === "pre" && doc.meeting?.notAMeeting ? "document" : doc.kind].icon;
 
 export type DocTab = "all" | "morning" | "meeting" | "routine" | "document" | "atlas";
 type KindTab = Exclude<DocTab, "all">;
@@ -45,8 +47,8 @@ export const DOC_TABS: readonly { key: DocTab; label: string }[] = [
 export const isDocTab = (key: string | undefined): key is DocTab =>
   DOC_TABS.some((tab) => tab.key === key);
 
-export function tabOf(doc: Pick<DocSummary, "kind" | "notAMeeting">): KindTab | null {
-  if (doc.kind === "pre" && doc.notAMeeting) return null;
+export function tabOf(doc: Pick<DocSummary, "kind" | "meeting">): KindTab | null {
+  if (doc.kind === "pre" && doc.meeting?.notAMeeting) return null;
   return doc.kind === "pre" || doc.kind === "post" ? "meeting" : doc.kind;
 }
 
@@ -62,7 +64,7 @@ export const KEEPS: Record<DocTab, string> = {
     "Each meeting stays until the day after it. Its brief and write-up stay on your Calendar.",
 };
 
-export const shownAt = (doc: DocSummary): string => doc.startsAt ?? doc.at;
+export const shownAt = (doc: DocSummary): string => doc.meeting?.startsAt ?? doc.at;
 
 export function groupOf(docs: readonly DocSummary[], tab: KindTab) {
   const label = DOC_TABS.find((t) => t.key === tab)?.label ?? tab;
@@ -97,7 +99,7 @@ export function todayLine({ today, unread }: { today: number; unread: number }):
 }
 
 export function arrivalWords(
-  arrived: readonly Pick<DocSummary, "kind" | "notAMeeting" | "title" | "forDate">[],
+  arrived: readonly Pick<DocSummary, "kind" | "meeting" | "title" | "forDate">[],
 ): string {
   if (arrived.length === 0) return "";
   const [only] = arrived;

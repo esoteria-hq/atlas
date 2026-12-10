@@ -155,7 +155,9 @@ class RunContext:
     to_type: bool | None = None
 
     def __post_init__(self) -> None:
-        self.guard = LoopGuard(self.connection, self.tool_context.task, execution_policy())
+        self.guard = LoopGuard(
+            self.connection, self.tool_context.run_state.task, execution_policy()
+        )
 
     def now(self) -> float:
         return self.clock().timestamp()
@@ -163,7 +165,7 @@ class RunContext:
 
 async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
     """Run one quantum, ending with an answer, blocker, Stop or private checkpoint yield."""
-    offered = capability_names(run.tools, run.tool_context.tool_catalog)
+    offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
     run.speaks = SEND_TO_USER in offered
     if run.speaks and (stored := active_history(run.connection, run.session_id)):
         run.began_after = stored[-1].id
@@ -182,7 +184,7 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
             lambda sent: closing_words.keep(run, sent),
             run.now,
             run.tool_context.session_id,
-            run.tool_context.task,
+            run.tool_context.run_state.task,
         )
     try:
         async with aclosing(turns) as events:
@@ -211,7 +213,7 @@ async def wrap_up(run: RunContext, total: Usage) -> AsyncGenerator[RunEvent]:
     """The quantum's closing call once its steps are spent, as the loop makes it: a private
     checkpoint the task carries on from, a Check-in with the user, or a Subagent's report at its
     limit (`closing_kind`)."""
-    run.closing = closing_kind(run.connection, run.tool_context.task)
+    run.closing = closing_kind(run.connection, run.tool_context.run_state.task)
     reply = None
     async for event in _reply_events(run, True, total):
         if isinstance(event, ModelReply):
@@ -241,7 +243,7 @@ async def compress_due(
 
 
 async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[RunEvent]:
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     budget = Budget(
         max_iterations=execution_policy().iterations, spent=task.iterations if task else 0
     )
@@ -423,7 +425,7 @@ def _reply_error_events(
     call: SoFar,
     said: str,
 ) -> list[RunEvent]:
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     if isinstance(error, OutputLimitReached) and not grace and not run.output_limited:
         run.output_limited = True
         return [MessageRetract(said)] if said else []
@@ -541,8 +543,8 @@ def _checkpoint_events(run: RunContext, reply: ModelReply, total: Usage) -> list
     if run.control.has_corrections:
         return []
     if not valid or (answers and not _closing_answer(run, reply)):
-        if run.tool_context.task:
-            tasks.pause(run.connection, run.tool_context.task, "checkpoint")
+        if run.tool_context.run_state.task:
+            tasks.pause(run.connection, run.tool_context.run_state.task, "checkpoint")
         return [
             MessageComplete("error", "", "Atlas could not save a valid checkpoint.", usage=total)
         ]
@@ -573,7 +575,7 @@ def _record_closing(run: RunContext, reply: ModelReply) -> None:
 
 
 def _closing_answer(run: RunContext, reply: ModelReply) -> bool:
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     with transaction(run.connection):
         if run.closing == "check-in" and not (
             task
@@ -640,9 +642,12 @@ async def _relevant_skills(run: RunContext, *, grace: bool) -> str:
         or (run.noted and run.note_on == newest.id)
     ):
         return ""
-    offered = capability_names(run.tools, run.tool_context.tool_catalog)
+    offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
     return await relevant_skills_note(
-        replace(run.tool_context, offered=offered),
+        replace(
+            run.tool_context,
+            catalog=replace(run.tool_context.catalog, offered=offered),
+        ),
         newest.message.content,
         tool_names=offered,
     )
@@ -655,7 +660,10 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
         else await skill_context_prompt(
             replace(
                 run.tool_context,
-                offered=capability_names(run.tools, run.tool_context.tool_catalog),
+                catalog=replace(
+                    run.tool_context.catalog,
+                    offered=capability_names(run.tools, run.tool_context.catalog.tool_catalog),
+                ),
             )
         )
     )
@@ -663,13 +671,15 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
     for taken in await take_corrections(run, cut=None):
         yield taken
     conversation_notes.write(run, grace)
-    if grace and run.tool_context.task:
-        run.checkpoint_revision = checkpoints.revision(run.connection, run.tool_context.task)
+    task = run.tool_context.run_state.task
+    if grace and task:
+        run.checkpoint_revision = checkpoints.revision(run.connection, task)
     run.tool_context = replace(
         run.tool_context,
-        instruction_revision=checkpoints.revision(run.connection, run.tool_context.task)
-        if run.tool_context.task
-        else None,
+        run_state=replace(
+            run.tool_context.run_state,
+            instruction_revision=checkpoints.revision(run.connection, task) if task else None,
+        ),
     )
     request = _request(run, grace)
     run.turn_chars = 0
@@ -706,10 +716,9 @@ def _request(run: RunContext, grace: bool) -> ModelRequest:
 
 def _save_reply(run: RunContext, reply: ModelReply) -> None:
     now = run.now()
+    task = run.tool_context.run_state.task
     with transaction(run.connection):
-        if run.tool_context.task and not tasks.same_execution(
-            run.connection, run.tool_context.task
-        ):
+        if task and not tasks.same_execution(run.connection, task):
             return
         estimate = input_tokens(_request(run, False))
         message_id = add_message(
@@ -717,7 +726,7 @@ def _save_reply(run: RunContext, reply: ModelReply) -> None:
             run.session_id,
             stopped_calls.kept(run, reply.message()),
             now=now,
-            task_id=run.tool_context.task.id if run.tool_context.task else None,
+            task_id=task.id if task else None,
         )
         run.last_reply_id = message_id
         run.connection.execute(

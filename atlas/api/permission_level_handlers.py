@@ -20,15 +20,8 @@ from atlas.api.contracts.permission_levels import (
     PermissionLevelsReadParams,
     PermissionLevelsView,
 )
-from atlas.api.contracts.registry_permission_levels import (
-    APPROVAL_DRAFTS_OFF,
-    APPROVAL_SAVE_SEND_RULE,
-    APPROVAL_SEND_RULE,
-    PERMISSION_LEVELS_READ,
-    PERMISSION_LEVELS_SET,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import after_the_answer, answered_by
+from atlas.api.method_answers import after_the_answer, rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals import approvals
 from atlas.connections.reach import Using
@@ -171,9 +164,52 @@ def _revision(connection: RpcConnection, connection_id: str) -> int | None:
 
 
 PERMISSION_LEVEL_ANSWERS = (
-    answered_by(PERMISSION_LEVELS_READ, read),
-    answered_by(PERMISSION_LEVELS_SET, set_level),
-    answered_by(APPROVAL_DRAFTS_OFF, drafts_off),
-    answered_by(APPROVAL_SAVE_SEND_RULE, save_send_rule),
-    answered_by(APPROVAL_SEND_RULE, send_rule),
+    rpc(
+        "permission_levels.read",
+        read,
+        (
+            "The account's actions, each with its toggle (on at first), its level (Auto-review"
+            " at first) and, on one that makes drafts, Drafts off (off at first)."
+        ),
+    ),
+    rpc(
+        "permission_levels.set",
+        set_level,
+        (
+            "Change one action's toggle, level or Drafts off; what is left out stays. An action"
+            " the account doesn't have, a level on one that only reads, or Drafts off on one"
+            " that makes no drafts, is refused (invalid params)."
+        ),
+    ),
+    rpc(
+        "approval.drafts_off",
+        drafts_off,
+        (
+            "Send without a draft from now on, on an email or Slack draft card: turns Drafts"
+            " off for that account's sends, so the next one goes with no draft card after Auto"
+            " Review. The card itself still waits for the user's Send. Any other card, or one"
+            " with no account, is refused (invalid params)."
+        ),
+    ),
+    rpc(
+        "approval.save_send_rule",
+        save_send_rule,
+        (
+            "The rule on an email or Slack draft card's menu (its `draft_rule`): saved to Allow"
+            " automatically as from a draft card, so later sends to exactly those recipients"
+            " may go with no draft card after Auto Review, the floor still holding. The card"
+            " itself still waits for the user's Send; the same rule already saved adds nothing."
+            " A card that offers no rule is refused (invalid params)."
+        ),
+    ),
+    rpc(
+        "approval.send_rule",
+        send_rule,
+        (
+            "Reads the sentence Allow these recipients on an email or Slack draft card would"
+            " save if the card went with `edits` (the recipients typed on it), worded exactly"
+            " as a Send carrying it saves it; null when it would save none. Changes nothing. An"
+            " unknown card, or edits it can't take, is refused (invalid params)."
+        ),
+    ),
 )

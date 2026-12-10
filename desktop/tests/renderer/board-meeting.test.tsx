@@ -4,7 +4,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import type { Meeting } from "../../src/renderer/api/meetings";
+import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import { boardShelves, TodaySide } from "../../src/renderer/app/work/board";
 import { joinsNow, meetingsToday } from "../../src/renderer/app/work/board/meetings";
 import { clockOf } from "../../src/renderer/lib/time";
@@ -19,7 +19,7 @@ describe("Operations' Today", () => {
     const late = meeting("late", 17);
     const soon = meeting("soon", new Date(NOW).getHours() + 1);
     const over = meeting("over", new Date(NOW).getHours() - 2);
-    const declined = meeting("declined", 16, { declined: true });
+    const declined = meeting("declined", 16, { flags: { declined: true } });
     expect(meetingsToday([late, tomorrow, declined, over, soon], NOW).map((m) => m.id)).toEqual([
       "soon",
       "late",
@@ -32,7 +32,7 @@ describe("Operations' Today", () => {
 });
 
 describe("a meeting in the area's day", () => {
-  const today = (meetings: Meeting[]) => <TodaySide meetings={meetings} now={NOW} />;
+  const today = (meetings: CalendarMeeting[]) => <TodaySide meetings={meetings} now={NOW} />;
 
   it("says Brief ready and opens the brief once it is a document", async () => {
     const user = userEvent.setup();

@@ -9,7 +9,7 @@ import {
   useHomeProjects,
   useSessionFiles,
 } from "../../api/session-files";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -100,17 +100,17 @@ function ShownFile({ file }: { file: SessionFile }) {
 
 function Picture({ file }: { file: SessionFile }) {
   const { attach } = useLocalSource(file.id, file.mediaType);
-  const sources = useSources();
+  const files = useFilesApi();
   const sessionFiles = useSessionFiles(useSessionId()).data ?? [];
   const [viewing, setViewing] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const shown = sessionFiles.some((each) => each.id === file.id) ? sessionFiles : [file];
   const chatPictures = shown.filter((each) => each.kind === "image");
-  const pictures: ViewedPicture[] = chatPictures.map((each) => viewedPicture(sources, each));
+  const pictures: ViewedPicture[] = chatPictures.map((each) => viewedPicture(files, each));
   const downloading = downloadWords(file);
   const download = async () => {
     setSaving(true);
-    await downloadFile(sources, file);
+    await downloadFile(files, file);
     setSaving(false);
   };
   const open = () =>
@@ -225,12 +225,12 @@ function FileLine({
   toggle: () => void;
   opens?: string;
 }) {
-  const sources = useSources();
+  const files = useFilesApi();
   const [saving, setSaving] = useState(false);
   const downloading = downloadWords(file);
   const download = async () => {
     setSaving(true);
-    await downloadFile(sources, file);
+    await downloadFile(files, file);
     setSaving(false);
   };
   return (

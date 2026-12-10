@@ -144,7 +144,7 @@ async def page_tool(
     result["message"] = f"{done} {page_label(page)}." + _in_the_way(
         page.challenge,
         fell_back=computer.updates.mac_away(),
-        hands_over=BROWSER_ASK_USER in context.offered,
+        hands_over=BROWSER_ASK_USER in context.catalog.offered,
     )
     return json.dumps(result, ensure_ascii=False)
 
