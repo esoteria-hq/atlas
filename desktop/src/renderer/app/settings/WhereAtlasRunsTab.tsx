@@ -2,16 +2,29 @@
 // (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useBringing, useBringingChange } from "../../api/bringing";
 import { atlasPlaceQuery } from "../../api/self-hosted";
 import { selfHosting } from "../../api/self-hosting";
+import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { computerWord } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
 import type { AtlasPlace, SavedComputer } from "../../../shared/where-atlas-runs";
 import { ConnectByCode } from "../where-atlas-runs";
+import { WebhooksGroup } from "./BringingRouting";
 import { SettingsFrame } from "./SettingsFrame";
-import { CARD, Group, NOTE, NotReady, Row, ROWS, VALUE } from "./settings-parts";
+import {
+  CARD,
+  Group,
+  NOTE,
+  NotReady,
+  notSaved,
+  Row,
+  ROWS,
+  useOneChange,
+  VALUE,
+} from "./settings-parts";
 
 /** The computer Atlas runs on, as its row names it. */
 function runsOn(place: Exclude<AtlasPlace, { on: "nowhere" }>): string {
@@ -69,6 +82,7 @@ export function WhereAtlasRunsTab() {
           {place.on === "another-computer" && (
             <UseThisComputer computer={computer} setUpHere={place.thisComputerToo} />
           )}
+          {place.on !== "esoteria" && <SelfHostedWebhooks />}
         </>
       )}
     </SettingsFrame>
@@ -130,6 +144,21 @@ function UseThisComputer({ computer, setUpHere }: { computer: string; setUpHere:
       )}
     </Group>
   );
+}
+
+function SelfHostedWebhooks() {
+  const page = useBringing().data;
+  const change = useBringingChange();
+  const { one, locked } = useOneChange();
+  if (!page || page.webhooks.hosted) return null;
+  const run: ReturnType<typeof useBringingChange> = async (method, params) => {
+    const done = await one(change(method, params));
+    if (!done.ok) {
+      toast(notSaved(done.error, { refusals: true }));
+      throw done.error;
+    }
+  };
+  return <WebhooksGroup webhooks={page.webhooks} locked={locked} run={run} />;
 }
 
 const SAVED_COMPUTERS_KEY = ["saved-computers"] as const;

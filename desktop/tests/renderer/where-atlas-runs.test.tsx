@@ -1,6 +1,6 @@
 // Settings › Where Atlas runs
 // (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md).
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
 import type { AtlasPlace, Connected } from "../../src/shared/where-atlas-runs";
@@ -243,5 +243,50 @@ describe("Settings › Where Atlas runs saved computers", () => {
     await page.user.click(within(group).getByRole("button", { name: "Switch" }));
     expect(switchTo).toHaveBeenCalledWith("http://100.64.0.22:8700");
     await eventually(() => expect(reopen).toHaveBeenCalledTimes(1));
+  });
+
+  it("saves and clears self-hosted real-time webhooks on Where Atlas runs, and hides them on Esoteria's server", async () => {
+    const { user, engine } = await openWhere({
+      on: "this-computer",
+      address: "http://127.0.0.1:8700",
+    });
+
+    const webhooks = await screen.findByRole("region", { name: "Real-time webhooks" });
+    await user.selectOptions(within(webhooks).getByLabelText("Webhook delivery mode"), "relay");
+    await user.type(
+      within(webhooks).getByLabelText("Relay address"),
+      "wss://relay.example.com/ws/relay",
+    );
+    await user.type(within(webhooks).getByLabelText("Relay token"), "tok-secret-1");
+    await user.click(within(webhooks).getByRole("button", { name: "Save webhooks" }));
+
+    await waitFor(() =>
+      expect(within(webhooks).getByRole("button", { name: "Clear token" })).toBeVisible(),
+    );
+    expect(engine.bringing.changes).toEqual([
+      {
+        method: "bringing.set_webhooks",
+        params: {
+          mode: "relay",
+          public_url: null,
+          relay_url: "wss://relay.example.com/ws/relay",
+          relay_token: "tok-secret-1",
+          clear_relay_token: false,
+        },
+      },
+    ]);
+    expect(
+      within(webhooks).getByText("Restart Atlas for webhook routing changes to take effect."),
+    ).toBeVisible();
+
+    await user.click(within(webhooks).getByRole("button", { name: "Clear token" }));
+    await waitFor(() =>
+      expect(within(webhooks).queryByRole("button", { name: "Clear token" })).toBeNull(),
+    );
+  });
+
+  it("hides real-time webhooks on Esoteria's server", async () => {
+    await openWhere({ on: "esoteria", address: "https://atlas.esoteria.ai" });
+    expect(screen.queryByRole("region", { name: "Real-time webhooks" })).toBeNull();
   });
 });

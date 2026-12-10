@@ -48,17 +48,15 @@ const keysOf = (engine: FakeEngine, method: string) =>
   engine.requestKeys.sent.filter((each) => each.method === method).map((each) => each.key);
 
 describe("Settings › What Atlas brings", () => {
-  it("shows its compact groups and hides advanced routing in a disclosure", async () => {
+  it("shows its compact groups without self-hosted webhook settings", async () => {
     const { section } = await openBringing(seeded());
 
     expect(
       within(section)
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual(["Watching (1)", "Learned", "Event filter", "Real-time webhooks"]);
-    const details = section.querySelector("details");
-    expect(details).not.toBeNull();
-    expect(details).not.toHaveAttribute("open");
+    ).toEqual(["Watching (1)", "Learned", "Event filter"]);
+    expect(within(section).queryByRole("region", { name: "Real-time webhooks" })).toBeNull();
   });
 
   it("toggling Dollar estimates sends bringing.set_card_valuation under a request key", async () => {
@@ -291,64 +289,14 @@ describe("Settings › What Atlas brings", () => {
     expect(await screen.findByRole("heading", { name: "What Atlas knows" })).toBeVisible();
   });
 
-  it("links the ambient event filter under Advanced to Settings › Models › Decision", async () => {
+  it("links the ambient event filter directly to Settings › Models › Decision", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
 
-    await user.click(within(section).getByText("Advanced (event filter & webhooks)"));
     const filter = part(section, "Event filter");
     await user.click(within(filter).getByRole("button", { name: "Change in Models" }));
 
     const modelsSection = await screen.findByRole("region", { name: "Models" });
     expect(within(modelsSection).getByText("Active decision model")).toBeVisible();
-  });
-
-  it("saves and clears self-hosted relay webhooks under Advanced, and hides when hosted", async () => {
-    const engine = seeded();
-    const { user, section } = await openBringing(engine);
-
-    await user.click(within(section).getByText("Advanced (event filter & webhooks)"));
-    const webhooks = part(section, "Real-time webhooks");
-    await user.selectOptions(within(webhooks).getByLabelText("Webhook delivery mode"), "relay");
-    await user.type(
-      within(webhooks).getByLabelText("Relay address"),
-      "wss://relay.example.com/ws/relay",
-    );
-    await user.type(within(webhooks).getByLabelText("Relay token"), "tok-secret-1");
-    await user.click(within(webhooks).getByRole("button", { name: "Save webhooks" }));
-
-    await waitFor(() =>
-      expect(within(webhooks).getByRole("button", { name: "Clear token" })).toBeVisible(),
-    );
-    expect(engine.bringing.changes).toEqual([
-      {
-        method: "bringing.set_webhooks",
-        params: {
-          mode: "relay",
-          public_url: null,
-          relay_url: "wss://relay.example.com/ws/relay",
-          relay_token: "tok-secret-1",
-          clear_relay_token: false,
-        },
-      },
-    ]);
-    expect(
-      within(webhooks).getByText("Restart Atlas for webhook routing changes to take effect."),
-    ).toBeVisible();
-
-    await user.click(within(webhooks).getByRole("button", { name: "Clear token" }));
-    await waitFor(() =>
-      expect(within(webhooks).queryByRole("button", { name: "Clear token" })).toBeNull(),
-    );
-  });
-
-  it("hides self-hosted real-time webhooks on hosted Atlas", async () => {
-    const engine = seeded();
-    engine.bringing.page.webhooks.hosted = true;
-    engine.bringing.page.webhooks.effective = "hosted";
-    const { user, section } = await openBringing(engine);
-
-    await user.click(within(section).getByText("Advanced (event filter & webhooks)"));
-    expect(within(section).queryByRole("region", { name: "Real-time webhooks" })).toBeNull();
   });
 });

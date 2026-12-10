@@ -13,7 +13,6 @@ import {
   useBringingChange,
   type WritingHours,
 } from "../../api/bringing";
-import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
@@ -23,7 +22,7 @@ import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import { areaLabel } from "../work";
-import { EventFilterGroup, WebhooksGroup } from "./BringingRouting";
+import { EventFilterGroup } from "./BringingRouting";
 import { SettingsFrame } from "./SettingsFrame";
 import {
   CARD,
@@ -164,16 +163,7 @@ function BringingGroups({ page }: { page: BringingPage }) {
         />
       </Group>
 
-      <details className={`${CARD} overflow-hidden`}>
-        <summary className="flex cursor-pointer list-none items-center justify-between bg-paper px-4 py-3 text-meta font-medium text-ink-2">
-          <span>Advanced (event filter &amp; webhooks)</span>
-          <Icon name="chev" size="xs" className="text-ink-4" />
-        </summary>
-        <div className="flex flex-col gap-5 border-t border-hair-2 p-4">
-          <EventFilterGroup decision={page.decision} />
-          <WebhooksGroup webhooks={page.webhooks} locked={locked} run={run} />
-        </div>
-      </details>
+      <EventFilterGroup decision={page.decision} />
     </>
   );
 }
