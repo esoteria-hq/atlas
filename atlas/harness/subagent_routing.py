@@ -67,6 +67,8 @@ class TurnRouter:
         )
 
     def effort_for(self, task: tasks.Task, *, model: str) -> Effort:
+        if task.trigger == "compose":
+            return self._language_model.effort.compose
         is_background = task.trigger not in {"chat", "compose"}
         started_by_user = run_kind.started_by_the_user(self._database, task)
         active_sub = _active_subagent_model(
@@ -101,14 +103,7 @@ class TurnRouter:
             default_model=self._language_model.model,
             started_by_user=started_by_user,
         )
-        if task.trigger == "compose":
-            effort: Effort = self._language_model.effort.compose
-        elif not is_background:
-            effort = model_keys.effort(self._database) or self._language_model.effort.run
-        else:
-            effort = (
-                active_sub.effort if active_sub is not None else None
-            ) or self._language_model.effort.background_run
+        effort = self.effort_for(task, model=model)
         uses_bg = is_background and not started_by_user
         if uses_bg and model == self._language_model.model:
             transport = self._bg_transport

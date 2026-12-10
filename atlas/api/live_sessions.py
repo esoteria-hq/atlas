@@ -475,42 +475,34 @@ class LiveSession:
         )
 
     def _publish_connect(self, complete: ToolComplete) -> None:
-        card = self._connect_asked(self.id, complete.call_id) if complete.ok else None
-        if card is not None:
+        if not complete.ok:
+            return
+        if (card := self._connect_asked(self.id, complete.call_id)) is not None:
             self.publish(ConnectCardPayload(card=card))
-        form = self._form_asked(self.id, complete.call_id) if complete.ok else None
-        if form is not None:
+        if (form := self._form_asked(self.id, complete.call_id)) is not None:
             self.publish(SecureFormPayload(form=form))
-        app = self._app_shown(self.id, complete.call_id) if complete.ok else None
-        if app is not None:
+        if (app := self._app_shown(self.id, complete.call_id)) is not None:
             self.publish(app)
-        secret = self._secret_asked(self.id, complete.call_id) if complete.ok else None
-        if secret is not None:
+        if (secret := self._secret_asked(self.id, complete.call_id)) is not None:
             self.publish(SecretRequestPayload(request=secret))
 
     def _shown(self, event: RunEvent) -> bool:
-        """Whether clients are sent `event`
-        (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
+        """Whether clients receive `event` (ADR 2026-11-02)."""
         if not self._quiet:
             return True
         match event:
-            case ToolStart() | ToolComplete() | Thinking():
-                return False
             case MessageDelta() | MessageRetract():
                 return self._streams_reply
-            case ToolWaiting():
-                return self._shown_wait(event)
+            case ToolWaiting(call_id=call_id, wait=wait) if wait is not None and wait.permission:
+                self._permission_waits.add(call_id)
+                return True
+            case ToolWaiting(call_id=call_id, wait=None) if call_id in self._permission_waits:
+                self._permission_waits.discard(call_id)
+                return True
+            case ToolStart() | ToolComplete() | Thinking() | ToolWaiting():
+                return False
             case _:
                 return True
-
-    def _shown_wait(self, event: ToolWaiting) -> bool:
-        if event.wait is not None and event.wait.permission:
-            self._permission_waits.add(event.call_id)
-            return True
-        if event.wait is None and event.call_id in self._permission_waits:
-            self._permission_waits.discard(event.call_id)
-            return True
-        return False
 
     def _publish_quiet_card(self, start: ToolStart, complete: ToolComplete) -> None:
         if start.name == BROWSER_ASK_USER:

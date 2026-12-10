@@ -453,28 +453,40 @@ class Agent:
             answer_filter,
             model,
         )
-        reviewed = (
-            events
-            if run_kind.kind_of(toolset).sealed
-            else self._follow_run(session_id, events, trigger, resume_task is None)
+        if not run_kind.kind_of(toolset).sealed:
+            events = self._follow_run(session_id, events, trigger, resume_task is None)
+        return self._finish_run(
+            task,
+            control,
+            events,
+            capability_names(tools, catalog),
+            (message_id, model, trigger == "compose" and answer_filter is None),
         )
-        offered = capability_names(tools, catalog)
+
+    def _finish_run(
+        self,
+        task: tasks.Task,
+        control: RunControl,
+        events: AsyncIterator[RunEvent],
+        offered: frozenset[str],
+        meta: tuple[int, str, bool],
+    ) -> Run:
+        message_id, model, streams = meta
         speaks = SEND_TO_USER in offered
-        quiet = speaks or trigger == "compose"
+        quiet = speaks or task.trigger == "compose"
         track = quiet or task.parent_id is not None
         visible = self._task_events(
             task,
-            self.status_lines.observe_stream(task, reviewed) if track else reviewed,
+            self.status_lines.observe_stream(task, events) if track else events,
             control,
             model,
             names_files=self._tool_answers is None
-            and trigger == "chat"
+            and task.trigger == "chat"
             and not speaks
             and "PublishFile" in offered,
         )
         browsing = tasks.browser_owner(self._connection, task).session_id
         stream = self.status_lines.settle_stream(task, visible) if track else visible
-        streams = trigger == "compose" and answer_filter is None
         return Run(
             message_id, self._then_after_run(task, browsing, stream), control, quiet, streams
         )
