@@ -461,7 +461,6 @@ function Invoke-Main([object[]]$Arguments, [string]$Pasted = "") {
       $script:EndCode = 1
     }
   } finally {
-    # A failed update restores the previous commit or restarts what it stopped, while holding .lock.
     if ($null -ne $script:EndCode -and $script:EndCode -notin @(0, 9, 10)) {
       if ($script:Update -and $script:InPhase2 -and $script:PrevHead) {
         Restore-PreviousVersion

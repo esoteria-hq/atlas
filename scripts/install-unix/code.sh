@@ -42,9 +42,6 @@ in_code() { git -C "$code" -c core.hooksPath=/dev/null -c advice.detachedHead=fa
 same_repository() { [ "$(repository_of "$1")" = "$(repository_of "$2")" ]; }
 repository_of() { set -- "${1%/}"; printf '%s' "${1%.git}"; }
 
-# Fetches `source`'s `ref` (its own default when none) into $code/.git without touching the
-# working tree, setting target_commit. Skips git fetch when `code_ref` is a 40-char commit SHA
-# already present in $code/.git (such as after --prewarm).
 fetch_code() {
   code_ref=$ref
   [ -z "$code_ref" ] && same_repository "$source" "$DEFAULT_SOURCE" && code_ref=${pasted_commit:-}
@@ -71,10 +68,6 @@ checkout_code() {
   say_note "Atlas $(in_code rev-parse --short HEAD)"
 }
 
-# The code at `source`'s `ref` (its own default when none), fetched into the same folder each time.
-# Piped with no ref, Atlas's own repository is fetched at the commit its installer was
-# (pasted_commit), so the code and the installer are one version; the settings keep no ref, so the
-# next piped install takes main's newest.
 get_code() {
   if [ -d "$code/.git" ]; then say_step code "Updating Atlas's code from $source"; else say_step code "Getting Atlas's code from $source"; fi
   fetch_code
@@ -89,9 +82,6 @@ uv_env() {
     "$uv" "$@"
 }
 
-# Populates UV_CACHE_DIR and UV_PYTHON_INSTALL_DIR for project $3 ("" for engine, "cloud_computer"
-# for Chrome's service) when its lockfiles changed between $1 and $2, without touching $code or its
-# live .venv.
 warm_uv_project() {
   warm_from=$1
   warm_to=$2

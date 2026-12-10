@@ -188,7 +188,6 @@ function Get-Code {
   if (Test-Path "$code\pyproject.toml") { $doing = "Updating" } else { $doing = "Getting" }
   Say-Step code "$doing Atlas's code from $source"
   $ref = $script:Ref
-  # Atlas's own repository by any address GitHub takes for it (.git, a trailing /) is pinned too.
   if (-not $ref -and (Get-ArchiveUrl $source) -eq (Get-ArchiveUrl $DefaultSource)) { $ref = $script:Pasted }
   if ($script:Update -and (Update-CodeWithGit $code $source $ref)) { return }
   $next = "$($script:InstallDir)\code-next"

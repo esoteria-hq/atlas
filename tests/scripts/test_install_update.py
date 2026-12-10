@@ -109,7 +109,6 @@ def test_prewarm_fetches_without_mutating_working_tree_warms_changed_locks_and_i
         for line in log
     ), log
 
-    # Second prewarm for the same commit exits 0 immediately without running uv or git fetch.
     Path(linux.env["LOG"]).write_text("")
     a_program(
         linux,
@@ -180,7 +179,6 @@ def test_prewarm_uses_separate_lock_and_does_not_block_or_clobber_active_install
     assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
     second_sha = commit(linux.source, "second")
 
-    # Simulate an active real install holding .lock.
     lock = linux.install_dir / ".lock"
     lock.mkdir()
     (lock / "pid").write_text(f"{os.getpid()}\n")
@@ -347,7 +345,6 @@ def test_update_skips_npm_checks_when_lockfiles_unchanged_and_runs_when_changed(
     linux = computer(tmp_path)
     pin_canvas(linux, tmp_path / "npm-canvas", {})
     pin_playwright(linux, tmp_path / "npm-pw")
-    # Put all tarballs in one registry folder so both canvas and playwright download on install.
     registry = tmp_path / "npm-all"
     registry.mkdir()
     for folder in (tmp_path / "npm-canvas", tmp_path / "npm-pw"):
@@ -362,8 +359,6 @@ def test_update_skips_npm_checks_when_lockfiles_unchanged_and_runs_when_changed(
     assert updated.returncode == 0, updated.stdout + updated.stderr
     assert not any("registry.npmjs.org" in line for line in linux.log())
 
-    # Remove typescript package.json to confirm missing node_modules triggers re-install even when
-    # bun.lock did not change.
     ts_pkg = linux.install_dir / "code/desktop/node_modules/typescript/package.json"
     ts_pkg.unlink()
     v3 = commit(linux.source, "v3-still-no-lock-change")

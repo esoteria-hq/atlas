@@ -73,8 +73,6 @@ signal_prewarm_tree() {
   fi
 }
 
-# Ends any background --prewarm after a real install or update holds .lock, so prewarm never
-# blocks or races with one.
 stop_prewarm() {
   pw_lock="$install_dir/.prewarm.lock"
   if [ -d "$pw_lock" ]; then

@@ -229,9 +229,6 @@ install() {
   exit 0
 }
 
-# Two-phase update: Phase 1 fetches code, warms caches, checks diffs and updates profile/settings
-# while the old engine stays up; Phase 2 stops only the engine, checks out and syncs offline-first,
-# updates only changed optional components, and restarts the engine.
 update_install() {
   atlas="$code/.venv/bin/atlas"
   python="$code/.venv/bin/python"

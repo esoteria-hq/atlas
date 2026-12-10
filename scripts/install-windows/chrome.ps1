@@ -180,9 +180,6 @@ function Get-ServiceChrome {
   return ""
 }
 
-# Under -Update, Chrome can stay alive untouched when browser is enabled, cloud_computer/ has no
-# changes between PrevHead and TargetCommit, our Chrome already answers on its port, and its
-# Scheduled Task XML already matches the decoupled cloud_computer\.venv pythonw command.
 function Test-CanSkipChrome([string]$Git, [string]$Code, [string]$PrevHead, [string]$TargetCommit) {
   if ($script:Browser -ne "yes") { return $false }
   if (-not $PrevHead -or -not $TargetCommit) { return $false }

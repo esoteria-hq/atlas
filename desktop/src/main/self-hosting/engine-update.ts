@@ -13,13 +13,10 @@ import type { Installer } from "./installer";
 
 /** The installer's own port when its settings name none (scripts/install.sh, DEFAULT_PORT). */
 const INSTALLER_PORT = "8700";
-/** Default wait between engine health checks at login (1 s up to 2 min). */
 const SILENT_PAUSE_MS = 1_000;
 /** How many pauses an engine not answering yet is waited for: at login the app often starts
  * first. */
 const MOST_SILENT_PAUSES = 120;
-/** Default wait between busy checks while waiting for local work to finish (500 ms up to
- * 10 min). */
 const BUSY_PAUSE_MS = 500;
 /** How many pauses work on this computer is waited for before the update is left to the next
  * launch, so it never holds the window long after the user started working. */
@@ -43,7 +40,6 @@ export interface EngineUpdatePorts {
   pause?(): Promise<void>;
   /** Waits before polling an engine that hasn't answered yet. */
   silentPause?(): Promise<void>;
-  /** Waits before checking `busy` again. */
   busyPause?(): Promise<void>;
   /** Resolves once a run has gone on too long (a stalled download), and it is stopped. */
   overdue(): Promise<void>;

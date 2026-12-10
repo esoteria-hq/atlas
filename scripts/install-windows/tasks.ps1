@@ -12,11 +12,6 @@ function Test-Task([string]$Service) {
 
 function Get-TaskFile([string]$Service) { return "$($script:InstallDir)\tasks\$Service.xml" }
 
-# A task of the user's own that runs $Command through scripts/windows_service.py at their
-# sign-in, with no window and at their own rights, and is fired every minute, which starts it
-# again if its service runner was stopped and does nothing while it runs. Its file is kept, so a
-# later run can read what it runs. Chrome runs from cloud_computer\.venv so engine-only updates
-# never hold open handles on $code\.venv.
 function Get-TaskXml([string]$Service, [string]$Words, [string]$Directory, [string[]]$Runner) {
   $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
   $runnerArguments = Join-Arguments (@("$($script:Code)\scripts\windows_service.py") + $Runner)
@@ -166,8 +161,6 @@ function Get-EngineProcesses {
   })
 }
 
-# Disables and ends only the engine task, waiting for both $code\.venv\ shims and the real
-# $InstallDir\python engine interpreter so Atlas's Chrome stays running during engine-only updates.
 function Stop-EngineTask {
   if (Test-Task "engine") {
     $name = Get-TaskName "engine"

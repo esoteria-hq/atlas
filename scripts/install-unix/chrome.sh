@@ -369,8 +369,6 @@ chrome_service_exists() {
   fi
 }
 
-# Returns 0 when Atlas's Chrome can stay running untouched across an --update, 1 when it must be
-# set up and restarted.
 chrome_unchanged() {
   [ "$browser" = yes ] || return 1
   [ -n "${prev_head:-}" ] || return 1

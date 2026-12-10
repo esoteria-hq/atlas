@@ -25,7 +25,6 @@ const CHROME_DIDNT_START = 10;
 /** The installer's exit code for a computer Atlas can't run on; a PC's `failed` line says why. */
 const CANT_RUN_HERE = 4;
 const NO_BROWSER_WORDS = "Atlas's Chrome didn't start, so Atlas can't browse the web yet.";
-/** How long a stopped prewarm gets to exit on SIGTERM before SIGKILL ends its process group. */
 const PREWARM_SIGKILL_MS = 2_000;
 
 /** Where the installer gets Atlas's code: a developer's source, or the commit a packaged app was
@@ -171,8 +170,6 @@ export function installer(ports: InstallerPorts): Installer {
     prewarmKillTimer = null;
   };
 
-  // ATLAS_INSTALL_PARTS would have the installer run steps from elsewhere than the ones the app
-  // carries beside it (install-unix/, install-windows/); Windows reads a name in any case.
   const withoutInstallParts = (raw: Environment): Environment =>
     Object.fromEntries(
       Object.entries(raw).filter(([name]) => name.toUpperCase() !== "ATLAS_INSTALL_PARTS"),

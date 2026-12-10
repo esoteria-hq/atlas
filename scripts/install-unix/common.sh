@@ -51,8 +51,6 @@ sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
-# Replaces $2 with $1 only when $2 is missing or differs, removing $1 either way, and sets
-# file_changed to yes or no.
 commit_if_changed() {
   cic_tmp=$1
   cic_dst=$2
@@ -65,7 +63,6 @@ commit_if_changed() {
   file_changed=yes
 }
 
-# Writes stdin to $1 only when $1 is missing or differs, setting file_changed to yes or no.
 write_if_changed() {
   wic_dst=$1
   wic_tmp="${wic_dst}.tmp.$$"

@@ -305,7 +305,6 @@ def test_windows_installer_files_avoid_ps7_only_syntax_and_bad_interpolation() -
             if stripped.startswith("#"):
                 continue
 
-            # Strip single- and double-quoted literals for structural checks.
             code_only = re.sub(r"'([^']|'')*'", "''", line)
             code_only = re.sub(r'"([^"`]|`.)*"', '""', code_only)
             code_only = code_only.split("#", 1)[0]

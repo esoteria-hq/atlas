@@ -9,8 +9,6 @@ export type ShellOf = (command: string) => { program: string; args: string[] };
 
 /** What the login shell prints before its environment, past anything its startup files print. */
 const ENVIRONMENT_FOLLOWS = "atlas-environment-follows";
-/** How long to wait for a login shell before falling back to the app's own environment, so a slow
- * or stalled shell startup file never hangs startup or engine updates. */
 const LOGIN_TIMEOUT_MS = 5_000;
 
 /** The user's environment as their login shell (`shell`) sets it up; the app's own (`fallback`)

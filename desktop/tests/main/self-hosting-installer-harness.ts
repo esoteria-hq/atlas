@@ -11,8 +11,6 @@ import {
 
 export const ON_A_PC = process.platform === "win32";
 
-/** What the app gives the installer: on a PC its own whole environment, which Windows PowerShell
- * needs to start; on a Mac or Linux the login shell's, with a full PATH. */
 export const GIVEN: Record<string, string | undefined> = ON_A_PC
   ? { ...process.env, ATLAS_HOME: "C:\\Users\\ada\\.atlas" }
   : { PATH: "/home/ada/.local/bin:/usr/bin:/bin", HOME: tmpdir(), ATLAS_HOME: "/home/ada/.atlas" };
@@ -21,7 +19,6 @@ export const PATH_GIVEN = Object.entries(GIVEN).find(
   ([name]) => name.toUpperCase() === "PATH",
 )?.[1];
 
-/** The app's flags in this computer's installer's spelling (`installerCommand`). */
 export const FLAGS = ON_A_PC ? "-NoApp -Machine" : "--no-app --machine";
 export const UPDATE = ON_A_PC ? "-Update" : "--update";
 export const PREWARM_FLAGS = ON_A_PC ? "-Prewarm -Machine" : "--prewarm --machine";
@@ -122,9 +119,6 @@ export function createInstallerHarness() {
     return folder;
   };
 
-  /** A stand-in for this computer's installer (install.sh, or install.ps1 on a PC): it notes its
-   * arguments and environment, prints `lines` (each after a beat, as the real one's steps take
-   * time), waits `hold` seconds, then exits with `code`. */
   const standIn = ({ lines, code, hold = 0 }: { lines: string[]; code: number; hold?: number }) => {
     const folder = tempFolder("atlas-installer-");
     const pidFile = join(folder, "installer.pid");

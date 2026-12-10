@@ -48,7 +48,6 @@ def _git(repo: Path, *args: str) -> str:
 
 
 def _init_git_source(pc: Computer) -> str:
-    """Turns pc.source into a local git repository and wires real git.exe as bundled MinGit."""
     real_git = shutil.which("git")
     assert real_git is not None, "git must be installed on the Windows test runner"
     shutil.copy(real_git, pc.git / "git.exe")
@@ -145,7 +144,6 @@ def test_prewarm_and_fast_update_skip_chrome_when_cloud_computer_unchanged(
 ) -> None:
     sha1 = _init_git_source(pc)
     assert pc.install("-From", str(pc.source), "-Ref", sha1).returncode == 0
-    # Real uv creates pythonw.exe in cloud_computer\.venv\Scripts; the fake uv does not.
     pc.place(pc.install_dir / "code" / "cloud_computer" / ".venv" / "Scripts" / "pythonw.exe")
     first_update = pc.install("-Update", "-Ref", sha1, "-Machine", "-NoApp")
     assert first_update.returncode == 0, first_update.stdout + first_update.stderr

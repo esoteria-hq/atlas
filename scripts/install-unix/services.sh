@@ -208,8 +208,6 @@ stop_mac_service() {
   done
 }
 
-# Stops only the engine service (leaving Atlas's Chrome running) so --update can mutate $code
-# without mutating files beneath a live engine process.
 stop_engine_service() {
   if [ "$os" = macos ]; then
     stop_mac_service ||
