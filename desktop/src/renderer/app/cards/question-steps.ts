@@ -123,7 +123,13 @@ export function useSteps({
     setDraft: (words: string) => {
       const hadDraft = (drafts[step] ?? "").trim() !== "";
       setDrafts((current) => Object.assign([...current], { [step]: words }));
-      if (hadDraft && !words.trim() && (picks[step] ?? []).length === 0) clearIfUnanswered(step);
+      const keptOption =
+        question !== undefined &&
+        !question.multi_select &&
+        answers[step] !== undefined &&
+        question.options.includes(answers[step]);
+      if (hadDraft && !words.trim() && (picks[step] ?? []).length === 0 && !keptOption)
+        clearIfUnanswered(step);
     },
     write: () => setOpened(Object.assign([...opened], { [step]: true })),
     writing: !!question && writesOwn(question, !!opened[step]),

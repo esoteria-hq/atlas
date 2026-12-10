@@ -126,10 +126,14 @@ def _publish_answer(
     return SecretRequestResult(request=result)
 
 
-def end_waiting(connection: TaskConnection, session_id: str) -> None:
+def end_waiting(
+    connection: TaskConnection, session_id: str, *, task_ids: set[str] | None = None
+) -> None:
     """The chat moved on or stopped: each Secret request still waiting there ends, published."""
     now = connection.accounts.clock().timestamp()
     for request in secret_requests.of_session(connection.database, session_id):
+        if task_ids is not None and request.task_id not in task_ids:
+            continue
         if request.state == "waiting" and secret_requests.settle(
             connection.database, request.id, "ended", now
         ):

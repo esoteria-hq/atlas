@@ -35,7 +35,12 @@ def waiting_on(
             return None
     latest = database.execute(
         f"SELECT call_id FROM task_steps WHERE task_id=? AND status='completed' "
-        f"AND {connect_search.ASKS_A_CARD} ORDER BY rowid DESC LIMIT 1",
+        f"AND {connect_search.ASKS_A_CARD} "
+        "AND NOT EXISTS ("
+        "SELECT 1 FROM messages WHERE task_id=task_steps.task_id AND role='tool' "
+        "AND tool_call_id=task_steps.call_id AND json_valid(display_metadata) "
+        "AND json_extract(display_metadata, '$.ok') = 0"
+        ") ORDER BY rowid DESC LIMIT 1",
         (task.id,),
     ).fetchone()
     return task if latest and latest[0] == tool_call_id else None

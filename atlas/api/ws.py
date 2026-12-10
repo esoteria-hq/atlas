@@ -317,15 +317,19 @@ async def _session_interrupt(
     stopping = task is not None and task.status in TASKS.group("unfinished")
     if task and stopping:
         action_reviews.keep_own_cards(connection.database, task.id)
-        connection.accounts.desk.withdraw_task(task.id, keeping=True)
-        tasks.stop(
-            connection.database,
-            task.id,
-            now=connection.accounts.clock().timestamp(),
-            keeping_hand_overs=True,
+        stopped = set(
+            tasks.stop(
+                connection.database,
+                task.id,
+                now=connection.accounts.clock().timestamp(),
+                keeping_hand_overs=True,
+            )
         )
-        secret_requests.end_waiting(connection, params.session_id)
-        saved_logins.end_waiting(connection, params.session_id)
+        if task.id in stopped:
+            connection.accounts.desk.withdraw_task(task.id, keeping=True)
+        if stopped:
+            secret_requests.end_waiting(connection, params.session_id, task_ids=stopped)
+            saved_logins.end_waiting(connection, params.session_id, task_ids=stopped)
         connection.agent.stop_descendants(task.id)
         if computer := connection.accounts.cloud_computer:
             for descendant in tasks.with_subagents(connection.database, task.id):
