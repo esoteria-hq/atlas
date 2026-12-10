@@ -1,5 +1,7 @@
 <p align="center">
-  <img src="desktop/build/icon.png" alt="Atlas" width="112">
+  <a href="https://esoteria.ai">
+    <img src="desktop/build/icon.png" alt="Atlas" width="104">
+  </a>
 </p>
 
 <h1 align="center">Atlas</h1>
@@ -10,24 +12,29 @@
 
 <p align="center">
   Atlas reads your mail, calendar and apps, notices what needs doing, does the work, and brings
-  you only what needs your yes. Free, open source, and running on your own computer.
+  you only what needs your yes. Free, open source, and running on your own computer — no Esoteria
+  account required.
 </p>
 
 <p align="center">
+  <a href="https://esoteria.ai/install"><strong>Download</strong></a> ·
   <a href="https://esoteria.ai">Website</a> ·
-  <a href="https://downloads.esoteria.ai/atlas/stable/darwin/universal/Atlas-latest.dmg">Download for Mac</a> ·
-  <a href="https://github.com/esoteria-hq/atlas/releases">Releases</a> ·
-  <a href="#get-atlas">Install</a> ·
+  <a href="#install">Install</a> ·
   <a href="#what-atlas-does">Features</a> ·
+  <a href="#documentation">Docs</a> ·
+  <a href="https://github.com/esoteria-hq/atlas/releases">Releases</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 <p align="center">
-  <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue">
-  <img alt="Runs on macOS, Linux, Windows and Docker" src="https://img.shields.io/badge/runs%20on-macOS%20%7C%20Linux%20%7C%20Windows%20%7C%20Docker-lightgrey">
-  <img alt="69 connections" src="https://img.shields.io/badge/connections-69-brightgreen">
-  <img alt="740 skills" src="https://img.shields.io/badge/skills-740-orange">
+  <a href="https://github.com/esoteria-hq/atlas"><img alt="GitHub stars" src="https://img.shields.io/github/stars/esoteria-hq/atlas?style=flat&label=stars"></a>
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
+  <a href="#install"><img alt="Runs on macOS, Windows, Linux and Docker" src="https://img.shields.io/badge/runs%20on-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Docker-lightgrey"></a>
+  <a href="#works-with-your-tools"><img alt="69 connections" src="https://img.shields.io/badge/connections-69-brightgreen"></a>
+  <a href="#skills"><img alt="740+ skills" src="https://img.shields.io/badge/skills-740%2B-orange"></a>
 </p>
+
+<!-- Hero screenshot / demo media goes here -->
 
 ---
 
@@ -48,45 +55,54 @@ card you can approve, edit or dismiss.
 
 It runs on your own computer, on the AI you choose, and keeps your data in a folder you own.
 
-## Get Atlas
+## Install
 
-### Mac
+Download from [esoteria.ai/install](https://esoteria.ai/install) or pick your platform below:
+
+| Platform | Install |
+| --- | --- |
+| **macOS** (Apple Silicon & Intel) | [Download Atlas-latest.dmg](https://downloads.esoteria.ai/atlas/stable/darwin/universal/Atlas-latest.dmg) or `curl -fsSL https://esoteria.ai/install.sh \| bash` |
+| **Windows** (10/11 x64 & ARM64) | `irm https://esoteria.ai/install.ps1 \| iex` (PowerShell) |
+| **Linux** (x64 & ARM64) | `curl -fsSL https://esoteria.ai/install.sh \| bash` |
+| **Docker / Remote** | `ghcr.io/esoteria-hq/atlas` · see [Docker](#docker) or [Atlas on another computer](#atlas-on-another-computer) |
+
+### macOS
 
 **[Download Atlas for Mac](https://downloads.esoteria.ai/atlas/stable/darwin/universal/Atlas-latest.dmg)**
 (Apple chip and Intel). Drag it to Applications and open it. Atlas sets itself up on your Mac,
-connects Google, Microsoft and Slack in one click, and the app keeps itself up to date.
+connects Google, Microsoft and Slack in one click, and keeps itself up to date.
 
 Prefer the terminal? This installs the same Atlas:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash
+curl -fsSL https://esoteria.ai/install.sh | bash
 ```
+
+### Windows
+
+On Windows 10 or 11 on an Intel or AMD PC, or Windows 11 on an ARM PC, paste this in PowerShell
+(not run as administrator). It installs Atlas's engine, its own Chrome, and the Atlas desktop app
+for you alone, with no administrator rights, and starts the engine when you sign in:
+
+```powershell
+irm https://esoteria.ai/install.ps1 | iex
+```
+
+You can also grab desktop installers from
+[GitHub Releases](https://github.com/esoteria-hq/atlas/releases) (or run from a clone with
+`bun run --cwd desktop dev`, see [CONTRIBUTING.md](CONTRIBUTING.md)). Pass `-NoApp` to install the
+engine alone, or run the command again to update.
 
 ### Linux
 
-On x64 or arm64, the same command installs Atlas's engine as a service and the app as
+On x64 or ARM64, this installs Atlas's engine as a service and the app as
 `~/Applications/Atlas.AppImage`, with an entry in your apps menu:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash
+curl -fsSL https://esoteria.ai/install.sh | bash
 ```
 
 Run it again to update; add `--uninstall` to remove Atlas.
-
-### Atlas on another computer
-
-Run Atlas on a Mac mini, a Linux box or a server you own and use it from your laptop. On that
-computer, install with `--listen` and its address on your network or Tailscale:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash -s -- --listen 192.168.1.20 --no-app
-```
-
-On a Windows PC, pass `-Listen 192.168.1.20` to its installer ([self-hosting](docs/self-hosting.md)).
-
-It prints a connect code. In the Atlas app on your laptop, paste it in **Settings → Where Atlas
-runs**, or on Welcome under "Atlas already runs on another computer?". The code is the key to your
-Atlas: keep it to yourself.
 
 ### Docker
 
@@ -101,84 +117,64 @@ docker exec atlas atlas connect
 Or with Docker Compose from a clone: `docker compose up -d && docker compose exec atlas atlas connect`.
 Paste the code it prints in the app's **Settings → Where Atlas runs**.
 
-### Windows
+### Atlas on another computer
 
-On Windows 10 or 11 on an Intel or AMD PC, or Windows 11 on an ARM PC, paste this in PowerShell
-(not run as administrator). It installs Atlas's engine, its own Chrome, and the Atlas desktop app
-for you alone, with no administrator rights, and starts the engine when you sign in:
+Run Atlas on a Mac mini, a Linux box or a server you own and use it from your laptop. On that
+computer, install with `--listen` and its address on your network or Tailscale:
 
-```powershell
-irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1 | iex
+```sh
+curl -fsSL https://esoteria.ai/install.sh | bash -s -- --listen 192.168.1.20 --no-app
 ```
 
-You can also download the Windows installer directly from
-[GitHub Releases](https://github.com/esoteria-hq/atlas/releases) (or run from a clone with
-`bun run --cwd desktop dev`, [CONTRIBUTING.md](CONTRIBUTING.md)). Pass `-NoApp` to install the
-engine alone, or run the command again to update.
+On a Windows PC, pass `-Listen 192.168.1.20` to its installer ([Running Atlas yourself](docs/self-hosting.md)).
 
-Installer flags, Atlas on another computer, Docker, updates and backups:
-[Running Atlas yourself](docs/self-hosting.md).
+It prints a connect code. In the Atlas app on your laptop, paste it in **Settings → Where Atlas
+runs**, or on Welcome under "Atlas already runs on another computer?". The code is the key to your
+Atlas: keep it to yourself.
 
-### Choose your AI
+Installer flags, updates and backups: [Running Atlas yourself](docs/self-hosting.md).
 
-Open **Settings → Language** and pick one:
+### First run: choose your AI
+
+Open **Settings → Language** and pick how Atlas runs:
 
 - **Your Claude or ChatGPT plan.** Atlas runs on the subscription you already pay for.
 - **An API key** from OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini. On Gemini's free
   tier, Atlas costs nothing to run.
-- **Your own model server**: Ollama, LM Studio, llama.cpp or vLLM, on your computer or your
+- **Your own model server:** Ollama, LM Studio, llama.cpp or vLLM, on your computer or your
   network.
+
+Then open **Connectors** to connect your mail, calendar, Slack or other tools.
 
 ## What Atlas does
 
-**Needs you.** One list of everything waiting on you: drafts to send, actions to approve,
-questions only you can answer, work that got stuck. Each is a card. Approve it and Atlas carries
-it out.
-
-**Proactive work.** Atlas watches the apps you connect. When something changes, it checks
-whether it matters, does the preparation, and brings you the result instead of a notification.
-
-**Chat.** Ask from Home or any chat. Atlas plans, uses its tools, and comes back to a chat by
-itself when something it left unfinished comes due.
-
-**Meetings.** A brief before each meeting. Atlas records the meeting, transcribes it on your
-computer, and writes it up with the decisions made and who promised what.
-
-**Calendar.** Your day at a glance. Atlas finds a time that works and sends the invites.
-
-**Rolodex.** A page for every person and company you deal with, written from your mail, meetings
-and files, kept up to date as things happen, with quick add, merge and search.
-
-**Routines.** Describe work in plain words and Atlas does it on a schedule, at a set time, or
-whenever an app tells it something happened.
-
-**Make.** Decks, documents, spreadsheets, pictures and small tools, made on request. **Documents**
-keeps everything Atlas has written for you.
-
-**Its own browser.** Atlas browses in a Chrome profile of its own and can sign in, fill forms and
-book things. **Take over** opens its window; **Hand back** returns control.
-
-**Coding jobs.** Point Atlas at a repository. It works on its own copy and opens a pull request
-when the job is done.
-
-**Purchases.** Atlas can buy what you approve, and nothing moves without your Approve and your
-passkey.
-
-**Compose and Dictate** (Mac). Two keys that work in every app: one asks Atlas, one types what you
-say.
-
-**What Atlas knows.** Everything Atlas remembers about you, in one place to search, add to, edit or
-forget.
-
-**Light and Dark mode.** Switch between System, Light and Dark appearance in **Settings →
-Appearance**.
+- **Needs you.** One list of everything waiting on you: drafts to send, actions to approve,
+  questions only you can answer, work that got stuck. Approve, edit or dismiss each card.
+- **Proactive work & Routines.** Watches your connected apps and checks hourly, preparing results
+  instead of sending noisy alerts. Describe recurring or event-driven work in plain words with
+  **Routines**.
+- **Chat & Make.** Ask from Home or any chat. Atlas plans, uses tools, comes back automatically
+  when unfinished work comes due, and creates decks, documents, spreadsheets, pictures and small
+  tools saved in **Documents**.
+- **Meetings, Calendar & Rolodex.** Prepares a brief before each meeting, records and transcribes
+  on your computer, writes up decisions and action items, schedules invites, and maintains a living
+  **Rolodex** of every person and company you deal with.
+- **Its own browser.** Browses in a dedicated Chrome profile to sign in, fill forms and book
+  things. **Take over** opens its window; **Hand back** returns control.
+- **Coding jobs.** Point Atlas at a repository. It works on its own copy and opens a pull request
+  when the job is done.
+- **Purchases.** Can buy what you approve, and nothing moves without your explicit Approve and your
+  passkey.
+- **Memory, shortcuts & appearance.** Search, edit or forget **What Atlas knows** about you; use
+  system-wide **Compose and Dictate** shortcuts on Mac; switch System, Light or Dark mode in
+  **Settings → Appearance**.
 
 ## Works with your tools
 
 **69 connections**, plus any remote HTTP or local command (`stdio`) MCP server you add yourself.
 
-| | |
-|---|---|
+| Category | Connections |
+| --- | --- |
 | **Mail and calendar** | Google, Microsoft 365, Calendly |
 | **Chat** | Slack |
 | **CRM** | HubSpot, Salesforce, Pipedrive, Attio, Close, folk, Streak, Copper, Nutshell, Microsoft Dataverse, Zoho CRM |
@@ -191,22 +187,22 @@ Appearance**.
 | **Research** | Reddit, X, YouTube, Firecrawl, Exa, Apify, Bright Data, Clay, Coresignal, TheirStack, Store Leads, ScrapeCreators, Xquik |
 | **Automation** | n8n |
 
-You decide what Atlas may do with each action in each app: Always allow, Auto-review, Needs
-approval, or Off.
+You decide what Atlas may do with each action in each app: **Always allow**, **Auto-review**,
+**Needs approval**, or **Off**.
 
-## 740 skills
+## Skills
 
-A skill is a written playbook Atlas follows for one kind of work. Atlas ships with 740 of them and
-picks the right one for the job:
+A skill is a written playbook Atlas follows for one kind of work. Atlas ships with **740+ skills**
+and picks the right one for the job:
 
-- **Sales**: qualify a lead, build a competitor battlecard, score a sales call, update the CRM,
+- **Sales:** qualify a lead, build a competitor battlecard, score a sales call, update the CRM,
   write cold outreach.
-- **Marketing**: plan a launch, review ads, build campaign shells, watch a competitor's site.
-- **Finance**: forecast cash, answer a spend question, review a contract.
-- **Hiring**: prepare an interviewer's packet, draft candidate messages, track the pipeline.
-- **Design and engineering**: turn a Figma design into code, babysit a pull request, fix CI.
-- **Everyday life**: book a flight, order groceries, search for a home, track your fitness.
-- **Your apps**: how to get the most out of HubSpot, Figma, Canva, Atlassian, Glean, Airtable and
+- **Marketing:** plan a launch, review ads, build campaign shells, watch a competitor's site.
+- **Finance:** forecast cash, answer a spend question, review a contract.
+- **Hiring:** prepare an interviewer's packet, draft candidate messages, track the pipeline.
+- **Design and engineering:** turn a Figma design into code, babysit a pull request, fix CI.
+- **Everyday life:** book a flight, order groceries, search for a home, track your fitness.
+- **Your apps:** how to get the most out of HubSpot, Figma, Canva, Atlassian, Glean, Airtable and
   more.
 
 Browse, enable, disable or add your own skills in **Settings → Skills**, or ask Atlas in chat to
@@ -214,8 +210,9 @@ turn a workflow into a reusable skill.
 
 ## Private and safe by design
 
-- **Runs on your computer.** Your chats, Rolodex and settings live in `~/.atlas`. Your AI
-  provider sees what it answers; each app sees what Atlas does in it.
+- **Runs on your computer.** Your chats, Rolodex and settings live in `~/.atlas`. No Esoteria
+  account, server or subscription is required; your AI provider sees what it answers, and each app
+  sees what Atlas does in it.
 - **No telemetry.** Atlas sends nothing about you or your usage to Esoteria.
 - **A Vault for secrets.** Passwords and keys are sealed with a key only you hold.
 - **Limits no setting can lift.** Payments need your Approve and your passkey. Deletes, access
@@ -224,6 +221,8 @@ turn a workflow into a reusable skill.
   every tool Atlas used.
 - **Yours to delete.** Disconnect an app and delete what Atlas read from it, forget everything,
   or remove Atlas with all its data: [Delete your data](docs/delete-your-data.md).
+- **Security disclosures.** Found a vulnerability? Report it privately via
+  [SECURITY.md](SECURITY.md).
 
 ## How it's built
 
@@ -234,6 +233,15 @@ keeps sits in a local SQLite profile.
 The parts where a mistake would cost the most are proven with formal models in TLA+ and Lean
 ([`formal/`](formal)): a card can't send twice or go out after you said no, a purchase can't be
 paid twice, and a paused routine can't run.
+
+## Documentation
+
+- [What Atlas is](docs/what-atlas-is.md) — deeper overview of how Atlas works
+- [Running Atlas yourself](docs/self-hosting.md) — installer flags, remote servers, Docker, updates and backups
+- [Delete your data](docs/delete-your-data.md) — disconnecting apps, wiping data, and uninstalling
+- [Contributing](CONTRIBUTING.md) — building from source, running checks, and opening pull requests
+- [Security policy](SECURITY.md) — private vulnerability reporting
+- [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## Feedback and contributing
 
