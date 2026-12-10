@@ -8,7 +8,7 @@ from collections.abc import AsyncGenerator, AsyncIterator, Callable, Mapping, Se
 from contextlib import aclosing
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from atlas import config
@@ -34,7 +34,7 @@ from atlas.harness.budget import SUBAGENT_LIMIT_NOTE, Budget, Closing
 from atlas.harness.call_so_far import SoFar
 from atlas.harness.checkpoint_call import closing_kind
 from atlas.harness.checkpoint_call import stream as checkpoint_stream
-from atlas.harness.compose_instructions import declared_kind
+from atlas.harness.compose_instructions import ComposeStreamBuffer, declared_kind
 from atlas.harness.compression import CompressionPlan, Compressor
 from atlas.harness.control import (
     CallCancelled,
@@ -92,6 +92,7 @@ from atlas.store.usage import Usage, record_usage
 from atlas.tools.registry import (
     RETRIEVED_PER_TURN,
     SEND_TO_USER,
+    SkillSnapshot,
     ToolContext,
     ToolOutcome,
     capability_names,
@@ -466,21 +467,32 @@ async def _reply_events(
     said = ""
     send_streams: dict[str, SendStreamParser] = {}
     shown = not grace or run.closing in {"check-in", "searched"}
-    held_back = run.answer_filter is not None or run.tool_context.run.in_compose
+    in_compose = run.tool_context.run.in_compose
+    held_back = run.answer_filter is not None
+    compose_buffer = ComposeStreamBuffer() if in_compose and not held_back and shown else None
+    saw_tool_call = False
     try:
         async for part in _model_call(run, grace=grace):
             call.add(part)
             match part:
                 case TextDelta(text=text) if shown:
-                    if not held_back:
+                    if compose_buffer is not None:
+                        if not saw_tool_call and (chunk := compose_buffer.feed(text)):
+                            said += chunk
+                            yield MessageDelta(chunk)
+                    elif not held_back:
                         said += text
                         yield MessageDelta(text)
                     else:
                         deltas.append(text)
-                case ToolCallStart(call_id=call_id, name=name) if (
-                    run.speaks and shown and not held_back and name == SEND_TO_USER
-                ):
-                    send_streams[call_id] = SendStreamParser()
+                case ToolCallStart(call_id=call_id, name=name):
+                    if compose_buffer is not None:
+                        saw_tool_call = True
+                        if said:
+                            yield MessageRetract(said)
+                            said = ""
+                    elif run.speaks and shown and not held_back and name == SEND_TO_USER:
+                        send_streams[call_id] = SendStreamParser()
                 case ToolCallArgsDelta(call_id=call_id, delta=delta) if call_id in send_streams:
                     for event in _send_stream_events(send_streams, call_id, delta):
                         yield event
@@ -514,13 +526,23 @@ async def _reply_events(
             return
     reply = call.reply
     assert reply is not None, "the transport ends every stream with its reply"
-    if held_back and shown:
+    if compose_buffer is not None:
+        if reply.tool_calls:
+            if said:
+                yield MessageRetract(said)
+                said = ""
+        elif tail := compose_buffer.flush():
+            said += tail
+            yield MessageDelta(tail)
+        delivered, _ = deliver_reply(run, reply.text)
+        reply = replace(reply, text=delivered)
+    elif held_back and shown:
         delivered, _ = deliver_reply(run, reply.text)
         for text in deltas if delivered == reply.text else [delivered]:
             if text:
                 yield MessageDelta(text)
         reply = replace(reply, text=delivered)
-    elif run.tool_context.run.in_compose:
+    elif in_compose:
         to_type, words = declared_kind(reply.text)
         if words.strip():
             run.to_type = to_type
@@ -636,7 +658,13 @@ async def _compress(
         yield Compacted(compaction.compacted_through)
 
 
-async def _relevant_skills(run: RunContext, *, grace: bool) -> str:
+async def _relevant_skills(
+    run: RunContext,
+    *,
+    grace: bool,
+    offered: frozenset[str] | None = None,
+    skills: list[dict[str, Any]] | None = None,
+) -> str:
     if grace or RETRIEVED_PER_TURN not in run.instructions:
         return ""
     stored = active_history(run.connection, run.session_id)
@@ -652,35 +680,45 @@ async def _relevant_skills(run: RunContext, *, grace: bool) -> str:
         or (run.noted and run.note_on == newest.id)
     ):
         return ""
-    offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
+    names = (
+        offered
+        if offered is not None
+        else capability_names(run.tools, run.tool_context.catalog.tool_catalog)
+    )
     return await relevant_skills_note(
         replace(
             run.tool_context,
-            catalog=replace(run.tool_context.catalog, offered=offered),
+            catalog=replace(run.tool_context.catalog, offered=names),
         ),
         newest.message.content,
-        tool_names=offered,
+        tool_names=names,
+        skills=skills,
     )
 
 
 async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | CorrectionTaken]:
     for taken in await take_corrections(run, cut=None):
         yield taken
+    offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
+    snapshot: SkillSnapshot | None = None
     if not run.noted:
-        run.skill_note = (
-            ""
-            if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim"
-            else await skill_context_prompt(
+        if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim":
+            run.skill_note = ""
+        else:
+            snapshot = SkillSnapshot()
+            run.skill_note = await skill_context_prompt(
                 replace(
                     run.tool_context,
-                    catalog=replace(
-                        run.tool_context.catalog,
-                        offered=capability_names(run.tools, run.tool_context.catalog.tool_catalog),
-                    ),
-                )
+                    catalog=replace(run.tool_context.catalog, offered=offered),
+                ),
+                snapshot=snapshot,
             )
-        )
-    run.relevant_skills = await _relevant_skills(run, grace=grace)
+    run.relevant_skills = await _relevant_skills(
+        run,
+        grace=grace,
+        offered=offered,
+        skills=snapshot.skills if snapshot is not None else None,
+    )
     conversation_notes.write(run, grace)
     task = run.tool_context.run_state.task
     if grace and task:

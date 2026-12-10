@@ -40,6 +40,8 @@ class InflightReply:
     # Its clients never see its steps (`Run.quiet`): its messages are its parts, its steps only
     # their ids.
     quiet: bool = False
+    # A quiet Compose run still streams its reply text when no draft filter holds it back.
+    streams_reply: bool = False
     text: str = ""
     # The reply so far as its words, tool steps and the user's corrections, in order
     # (session.history's shape).
@@ -54,7 +56,7 @@ class InflightReply:
 
     def add(self, event: RunEvent) -> None:
         match event:
-            case MessageDelta() | MessageRetract() if self.quiet:
+            case MessageDelta() | MessageRetract() if self.quiet and not self.streams_reply:
                 pass
             case MessageDelta(text=text):
                 self.text += text

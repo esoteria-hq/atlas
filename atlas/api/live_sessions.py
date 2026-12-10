@@ -190,6 +190,7 @@ class LiveSession:
         self.arrival_order = asyncio.Lock()
         self._inflight: InflightReply | None = None
         self._quiet = False
+        self._streams_reply = False
         self._permission_waits: set[str] = set()
         self._stop_asked = False
         self._ended = False
@@ -249,9 +250,10 @@ class LiveSession:
     def start_run(self, prompt: str, run: Run) -> None:
         """Forward the run the user's `prompt` started to the attached clients. One at a time."""
         assert self._run is None, "a session runs one run at a time"
-        self._inflight = InflightReply(prompt, run.quiet)
+        self._inflight = InflightReply(prompt, run.quiet, streams_reply=run.streams_reply)
         self._control = run.control
         self._quiet = run.quiet
+        self._streams_reply = run.streams_reply
         self._stop_asked = self._ended = False
         self._run = asyncio.create_task(self._forward(run.events))
         self.tell_turn()
@@ -472,18 +474,23 @@ class LiveSession:
         if not self._quiet:
             return True
         match event:
-            case ToolStart() | ToolComplete() | Thinking() | MessageDelta() | MessageRetract():
+            case ToolStart() | ToolComplete() | Thinking():
                 return False
-            case ToolWaiting(call_id=call_id, wait=wait):
-                if wait is not None and wait.permission:
-                    self._permission_waits.add(call_id)
-                    return True
-                if wait is None and call_id in self._permission_waits:
-                    self._permission_waits.discard(call_id)
-                    return True
-                return False
+            case MessageDelta() | MessageRetract():
+                return self._streams_reply
+            case ToolWaiting():
+                return self._shown_wait(event)
             case _:
                 return True
+
+    def _shown_wait(self, event: ToolWaiting) -> bool:
+        if event.wait is not None and event.wait.permission:
+            self._permission_waits.add(event.call_id)
+            return True
+        if event.wait is None and event.call_id in self._permission_waits:
+            self._permission_waits.discard(event.call_id)
+            return True
+        return False
 
     def _publish_quiet_card(self, start: ToolStart, complete: ToolComplete) -> None:
         if start.name == BROWSER_ASK_USER:
@@ -563,6 +570,7 @@ class LiveSession:
             self._control = None
             self._inflight = None
             self._quiet = False
+            self._streams_reply = False
             self._permission_waits.clear()
             self._stop_asked = self._ended = False
             self.tell_turn()

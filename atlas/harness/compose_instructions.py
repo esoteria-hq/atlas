@@ -32,6 +32,7 @@ TO_READ = "[to read]"
 _KIND_LINE = re.compile(
     r"\A\s*(\[to type\]|\[to read\])[ \t]*(?:\r?\n(?:[ \t]*\r?\n)*)?", re.IGNORECASE
 )
+_PENDING_AFTER_KIND = re.compile(r"\A(?:[\x20\t]*\r?\n)*[\x20\t]*\r?\Z")
 
 
 def declared_kind(reply: str) -> tuple[bool | None, str]:
@@ -41,6 +42,48 @@ def declared_kind(reply: str) -> tuple[bool | None, str]:
     if found is None:
         return None, reply
     return found.group(1).lower() == TO_TYPE, reply[found.end() :]
+
+
+class ComposeStreamBuffer:
+    """Strips Compose's leading `[to type]` / `[to read]` line from streaming text deltas without
+    buffering past the moment the opening prefix is decided."""
+
+    def __init__(self) -> None:
+        self._buffer = ""
+        self._passthrough = False
+
+    def feed(self, delta: str) -> str:
+        """Accept the next text delta and return any body text ready to stream now."""
+        if self._passthrough or not delta:
+            return delta
+        self._buffer += delta
+        if self._could_still_be_kind_line(self._buffer):
+            return ""
+        return self._emit()
+
+    def flush(self) -> str:
+        """Emit any buffered body text once the stream ends."""
+        if self._passthrough or not self._buffer:
+            return ""
+        return self._emit()
+
+    def _emit(self) -> str:
+        _, body = declared_kind(self._buffer)
+        self._buffer = ""
+        self._passthrough = True
+        return body
+
+    @staticmethod
+    def _could_still_be_kind_line(text: str) -> bool:
+        rest = text.lstrip()
+        if not rest:
+            return True
+        lower = rest.lower()
+        if TO_TYPE.startswith(lower) or TO_READ.startswith(lower):
+            return True
+        if lower.startswith((TO_TYPE, TO_READ)):
+            return _PENDING_AFTER_KIND.match(rest[len(TO_TYPE) :]) is not None
+        return False
 
 
 COMPOSE = (

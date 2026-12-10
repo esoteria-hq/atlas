@@ -4,7 +4,8 @@ capability line, and the skills a run may load."""
 
 import json
 from collections.abc import Awaitable, Callable, Collection
-from typing import TYPE_CHECKING, Any, NamedTuple
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
 from atlas.tools.description_cut import cut, is_cut_of
 
@@ -448,25 +449,47 @@ def skill_list_changes(
     return added, [name for name in frozen if name not in names]
 
 
-_skill_context: "Callable[[ToolContext], Awaitable[str]] | None" = None
-_relevant_skills: "Callable[[ToolContext, str, Collection[str] | None], Awaitable[str]] | None" = (
-    None
-)
+@dataclass
+class SkillSnapshot:
+    """One step's resolved skills, filled by `skill_context_prompt` and reused by retrieval."""
+
+    skills: list[dict[str, Any]] | None = None
 
 
-def register_skill_context(handler: "Callable[[ToolContext], Awaitable[str]]") -> None:
+class SkillContextHandler(Protocol):
+    def __call__(
+        self, context: "ToolContext", *, snapshot: SkillSnapshot | None = None
+    ) -> Awaitable[str]: ...
+
+
+class RelevantSkillsHandler(Protocol):
+    def __call__(
+        self,
+        context: "ToolContext",
+        query: str,
+        tool_names: Collection[str] | None = None,
+        *,
+        skills: list[dict[str, Any]] | None = None,
+    ) -> Awaitable[str]: ...
+
+
+_skill_context: SkillContextHandler | None = None
+_relevant_skills: RelevantSkillsHandler | None = None
+
+
+def register_skill_context(handler: SkillContextHandler) -> None:
     """The tool package supplies authorized discovery; the harness sees only this facade."""
     global _skill_context
     _skill_context = handler
 
 
-async def skill_context_prompt(context: "ToolContext") -> str:
-    return await _skill_context(context) if _skill_context else ""
+async def skill_context_prompt(
+    context: "ToolContext", *, snapshot: SkillSnapshot | None = None
+) -> str:
+    return await _skill_context(context, snapshot=snapshot) if _skill_context else ""
 
 
-def register_relevant_skills_retriever(
-    handler: "Callable[[ToolContext, str, Collection[str] | None], Awaitable[str]]",
-) -> None:
+def register_relevant_skills_retriever(handler: RelevantSkillsHandler) -> None:
     """The tool package supplies per-turn skill retrieval; the harness sees only this facade."""
     global _relevant_skills
     _relevant_skills = handler
@@ -477,5 +500,10 @@ async def relevant_skills_note(
     query: str,
     *,
     tool_names: Collection[str] | None = None,
+    skills: list[dict[str, Any]] | None = None,
 ) -> str:
-    return await _relevant_skills(context, query, tool_names) if _relevant_skills else ""
+    return (
+        await _relevant_skills(context, query, tool_names, skills=skills)
+        if _relevant_skills
+        else ""
+    )

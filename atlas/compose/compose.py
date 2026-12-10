@@ -4,6 +4,7 @@ import re
 import sqlite3
 from dataclasses import dataclass, replace
 from datetime import timedelta
+from functools import partial
 
 from atlas import pictures
 from atlas.app_sites import app_of, as_browsed
@@ -14,6 +15,7 @@ from atlas.harness.agent import Agent, Clock, Run
 from atlas.pictures import Picture
 from atlas.store import tasks, waits
 from atlas.store.connections import PROVIDER_NAMES, list_connections
+from atlas.store.left_out import left_out_pages
 from atlas.store.sessions import latest_session
 
 # A press continues the user's Compose session until it has been quiet this long.
@@ -83,6 +85,16 @@ class Composer:
             now = self._clock().timestamp()
             tasks.continue_task(self._connection, previous.id, now=now)
             answer_task = tasks.claim(self._connection, previous.id, self._agent.owner, now=now)
+        answer_filter = (
+            partial(
+                filter_draft,
+                self._connection,
+                session_id,
+                press_id=answer_task.message_id if answer_task else None,
+            )
+            if left_out_pages()
+            else None
+        )
         return self._agent.run(
             session_id,
             instruction,
@@ -95,12 +107,7 @@ class Composer:
                 connected=connected_app(self._connection, screen),
             ),
             pictures=[picture] if picture else [],
-            answer_filter=lambda text: filter_draft(
-                self._connection,
-                session_id,
-                text,
-                press_id=answer_task.message_id if answer_task else None,
-            ),
+            answer_filter=answer_filter,
             resume_task=answer_task,
             answer_text=instruction if answer_task else None,
             input_kind="spoken",

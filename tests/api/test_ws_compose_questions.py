@@ -44,13 +44,16 @@ def test_a_run_that_asks_sends_the_questions_and_makes_no_further_model_call(
     events = _press(rpc, "reply to Priya")
 
     assert [event["type"] for event in events] == [
+        "message.delta",
+        "message.retract",
         "status_line.set",
         "questions.asked",
         "status_line.cleared",
         "message.complete",
     ]
     [asked] = WHICH_PRIYA["questions"]
-    assert events[1]["payload"] == {
+    [questions_event] = [event for event in events if event["type"] == "questions.asked"]
+    assert questions_event["payload"] == {
         "tool_call_id": "ask-1",
         "questions": [
             {

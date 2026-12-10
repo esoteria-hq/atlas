@@ -84,6 +84,7 @@ from atlas.tools.declarations import unregister as unregister
 from atlas.tools.declarations import waits_on as waits_on
 from atlas.tools.instruction_parts import RETRIEVED_PER_TURN as RETRIEVED_PER_TURN
 from atlas.tools.instruction_parts import SKILL_AUTHORING_FIRST as SKILL_AUTHORING_FIRST
+from atlas.tools.instruction_parts import SkillSnapshot as SkillSnapshot
 from atlas.tools.instruction_parts import agent_skills_block as agent_skills_block
 from atlas.tools.instruction_parts import capability_line as capability_line
 from atlas.tools.instruction_parts import chat_load_first as chat_load_first

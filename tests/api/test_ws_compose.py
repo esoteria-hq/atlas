@@ -67,6 +67,8 @@ def test_a_press_shows_atlas_answer_alone_without_titling_the_session(
         "latest_seq": 0,
     }
     assert [(event["type"], event["session_id"]) for event in events] == [
+        ("message.delta", session_id),
+        ("message.delta", session_id),
         ("message.complete", session_id),
     ]
     assert events[-1]["payload"]["text"] == "Thursday works for me."

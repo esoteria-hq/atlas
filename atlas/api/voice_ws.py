@@ -3,10 +3,11 @@ socket."""
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 from fastapi import FastAPI, WebSocket
 from pydantic import TypeAdapter, ValidationError
@@ -128,8 +129,11 @@ async def _heard(
             await socket.send_text(partial.model_dump_json(exclude_none=True))
 
     try:
-        stream = await speech_to_text.open(
-            relay_partial, on_checked=relay_checked, kind=kind, take_id=start.take_id
+        stream, pending = await _open_unless_cancelled(
+            socket,
+            speech_to_text.open(
+                relay_partial, on_checked=relay_checked, kind=kind, take_id=start.take_id
+            ),
         )
     except SpeechKeyRefused:
         await _fail(socket, "stt_key_refused")
@@ -150,7 +154,12 @@ async def _heard(
         await _fail(socket, "stt_unavailable")
         return None
     try:
-        audio_bytes = await _stream_until_stop(socket, stream)
+        audio_bytes = 0
+        for chunk in pending.chunks:
+            audio_bytes += len(chunk)
+            await stream.send(chunk)
+        if not pending.stopped:
+            audio_bytes += await _stream_until_stop(socket, stream)
     except BaseException:
         await stream.close()
         raise
@@ -187,11 +196,67 @@ async def _stream_until_stop(socket: WebSocket, stream: SpeechStream) -> int:
         raise _BadFrame
 
 
+@dataclass
+class _PendingAudio:
+    chunks: list[bytes] = field(default_factory=list[bytes])
+    stopped: bool = False
+
+
+async def _race[T](
+    work: Coroutine[Any, Any, T], watching: Coroutine[Any, Any, None]
+) -> tuple[asyncio.Task[T], asyncio.Task[None]]:
+    primary = asyncio.ensure_future(work)
+    secondary = asyncio.ensure_future(watching)
+    await asyncio.wait([primary, secondary], return_when=asyncio.FIRST_COMPLETED)
+    return primary, secondary
+
+
+async def _buffer_until_cancelled(socket: WebSocket, pending: _PendingAudio) -> None:
+    """Buffer incoming audio while `open()` runs; raise on cancel, disconnect, or bad frame."""
+    while True:
+        message = await socket.receive()
+        if message["type"] == "websocket.disconnect":
+            raise _Gone
+        if pending.stopped:
+            with suppress(_BadFrame):
+                if isinstance(_parse(message.get("text")), DictateCancel):
+                    raise _Gone
+            continue
+        if message.get("bytes") is not None:
+            pending.chunks.append(message["bytes"])
+            continue
+        frame = _parse(message.get("text"))
+        if isinstance(frame, DictateStop):
+            pending.stopped = True
+            continue
+        if isinstance(frame, DictateCancel):
+            raise _Gone
+        raise _BadFrame
+
+
+async def _open_unless_cancelled(
+    socket: WebSocket, opening_coro: Coroutine[Any, Any, SpeechStream]
+) -> tuple[SpeechStream, _PendingAudio]:
+    """Open the speech stream while buffering audio and cancelling immediately on Esc/disconnect."""
+    pending = _PendingAudio()
+    opening, watching = await _race(opening_coro, _buffer_until_cancelled(socket, pending))
+    if watching.done():
+        opening.cancel()
+        await asyncio.wait([opening])
+        if not opening.cancelled() and opening.exception() is None:
+            await opening.result().close()
+        watching.result()
+        raise _Gone
+    watching.cancel()
+    await asyncio.wait([watching])
+    if not watching.cancelled():
+        watching.exception()
+    return opening.result(), pending
+
+
 async def _finished_unless_cancelled(socket: WebSocket, stream: SpeechStream) -> str:
     """The take's text; a `cancel` (Esc) or the desktop leaving while it is heard drops it."""
-    finishing = asyncio.ensure_future(stream.finish())
-    leaving = asyncio.ensure_future(_until_cancelled(socket))
-    await asyncio.wait([finishing, leaving], return_when=asyncio.FIRST_COMPLETED)
+    finishing, leaving = await _race(stream.finish(), _until_cancelled(socket))
     if leaving.done():
         finishing.cancel()
         await asyncio.wait([finishing])
