@@ -17,6 +17,7 @@ import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
+import { AudioUnderstandingSection } from "./ModelsAudioUnderstandingSection";
 import { BOX, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
 
 function formatBytes(bytes: number): string {
@@ -113,6 +114,8 @@ export function SpeechPane() {
           ))}
         </div>
       </Group>
+
+      <AudioUnderstandingSection />
     </>
   );
 }

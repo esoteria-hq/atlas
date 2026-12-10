@@ -1,17 +1,19 @@
-// Settings › Models: unified Language, Speech, and Image model & provider configuration.
+// Settings › Models: unified Language, Audio, Image, and Video model & provider configuration.
 import { useState } from "react";
 import { ImagePane } from "./ModelsImagePane";
 import { LanguagePane } from "./ModelsLanguagePane";
 import { SpeechPane } from "./ModelsSpeechPane";
+import { VideoPane } from "./ModelsVideoPane";
 import { SettingsFrame } from "./SettingsFrame";
 import { Segmented } from "./settings-parts";
 
-export type ModelSubTab = "language" | "speech" | "image";
+export type ModelSubTab = "language" | "audio" | "image" | "video";
 
 const SUB_TABS: readonly { value: ModelSubTab; label: string }[] = [
   { value: "language", label: "Language" },
-  { value: "speech", label: "Speech" },
+  { value: "audio", label: "Audio" },
   { value: "image", label: "Image" },
+  { value: "video", label: "Video" },
 ];
 
 export function ModelsTab({ initialSub = "language" }: { initialSub?: ModelSubTab }) {
@@ -30,8 +32,9 @@ export function ModelsTab({ initialSub = "language" }: { initialSub?: ModelSubTa
       }
     >
       {sub === "language" && <LanguagePane />}
-      {sub === "speech" && <SpeechPane />}
+      {sub === "audio" && <SpeechPane />}
       {sub === "image" && <ImagePane />}
+      {sub === "video" && <VideoPane />}
     </SettingsFrame>
   );
 }

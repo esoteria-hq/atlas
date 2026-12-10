@@ -36,7 +36,9 @@ import { FakeAutoReview } from "./fake-auto-review";
 import { FakeCodingHarnesses } from "./fake-coding-harnesses";
 import { FakeAutoReviewNumbers } from "./fake-auto-review-numbers";
 import { FakePermissionLevels } from "./fake-permission-levels";
+import { FakeAudio } from "./fake-audio";
 import { FakeImage } from "./fake-image";
+import { FakeVideo } from "./fake-video";
 import { marksOf } from "./fake-task-reads";
 import { FakeLinkedIn } from "./fake-linkedin";
 import { FakeCardValues } from "./fake-card-value";
@@ -205,6 +207,10 @@ export class FakeEngine extends FakeWorkEngine {
   readonly permissionLevels = new FakePermissionLevels();
   /** Settings › Image's providers, their keys and the one making pictures. */
   readonly image = new FakeImage();
+  /** Settings › Models › Video providers and local vision model server. */
+  readonly video = new FakeVideo();
+  /** Settings › Models › Audio understanding providers and local audio model server. */
+  readonly audio = new FakeAudio();
   /** Set to refuse every rating of a reply with this reason. */
   ratingRefusal: string | null = null;
   /** The tickets `screen.open` gave out, in order. */
@@ -474,6 +480,8 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.passkeys.handlers,
     ...this.permissionLevels.handlers,
     ...this.image.handlers,
+    ...this.video.handlers,
+    ...this.audio.handlers,
     ...this.calendar.handlers,
     ...this.pageAsks.handlers,
     ...this.revisions.handlers,
