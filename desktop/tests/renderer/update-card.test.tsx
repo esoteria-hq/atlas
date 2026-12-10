@@ -5,6 +5,7 @@ import type { ServerConnection, UpdateState } from "../../src/preload/bridge";
 import type { ReleaseNotes } from "../../src/shared/release-notes";
 import { updateFoot } from "../../src/renderer/app/shell/update-foot";
 import { SHOW_ENGINE_UPDATING_AFTER_MS } from "../../src/renderer/app/shell/use-update";
+import { readUpdateCard } from "../../src/renderer/store/update-card";
 import { FakeSelfHosting } from "./fake-self-hosting";
 import { FakeSettings, FakeUpdates, NO_UPDATER } from "./fake-settings";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -355,6 +356,27 @@ describe("updateFoot with a self-hosted engine update", () => {
     ).toEqual({ card: { kind: "getting", version: "0.5.0", progress: 30 }, waiting: false });
   });
 
+  it("suppresses arrived while checking and keeps an active desktop update above checking", () => {
+    expect(
+      updateFoot({
+        state: ARRIVED,
+        told: TOLD,
+        today: "2026-11-25",
+        folded: false,
+        engine: { phase: "checking" },
+      }),
+    ).toEqual({ card: null, waiting: false });
+    expect(
+      updateFoot({
+        state: { ...READY, phase: "downloading", progress: 30 },
+        told: TOLD,
+        today: "2026-11-25",
+        folded: false,
+        engine: { phase: "checking" },
+      }),
+    ).toEqual({ card: { kind: "getting", version: "0.5.0", progress: 30 }, waiting: false });
+  });
+
   it("shows engine-waiting and holds back arrived while waiting", () => {
     expect(
       updateFoot({
@@ -442,6 +464,26 @@ describe("engine update cards in the rail", () => {
     justUpdated: true,
     currentNotes: NOTES,
   };
+
+  it("checking suppresses arrived without writing localStorage until checking settles to none", async () => {
+    const fake = new FakeSelfHosting();
+    fake.updates({ phase: "checking" });
+    await openMainWindow({
+      server: SELF_HOSTED,
+      bridge: { ...new FakeUpdates(ARRIVED).bridge, selfHosting: fake.bridge },
+    });
+    await within(rail()).findByRole("button", { name: /account and settings/ });
+
+    noCard();
+    expect(readUpdateCard().arrived).toBeNull();
+
+    await act(async () => {
+      fake.updates({ phase: "none" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(await card("You're on Atlas 0.4.2")).toBeInTheDocument();
+    expect(readUpdateCard().arrived).toBe("0.4.2");
+  });
 
   it("fast (<2s) running -> updated shows no card flash and transitions straight to arrived", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

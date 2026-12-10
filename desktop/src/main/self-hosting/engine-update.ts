@@ -18,7 +18,8 @@ const SILENT_PAUSE_MS = 1_000;
 /** How many pauses an engine not answering yet is waited for: at login the app often starts
  * first. */
 const MOST_SILENT_PAUSES = 120;
-/** Default wait between busy checks while waiting for local work to finish (500 ms up to 10 min). */
+/** Default wait between busy checks while waiting for local work to finish (500 ms up to
+ * 10 min). */
 const BUSY_PAUSE_MS = 500;
 /** How many pauses work on this computer is waited for before the update is left to the next
  * launch, so it never holds the window long after the user started working. */
@@ -154,10 +155,14 @@ export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
     },
     start: async () => {
       if (!(await ports.installedHere())) return state;
-      const engine = await engineVersion();
-      if (engine === null || !isDesktopVersion(engine) || !versionLess(engine, to)) return state;
       if (ports.updatedFor.read() === to) {
-        ports.log(`[self-hosting] Atlas on this computer is ${engine}, already updated for ${to}`);
+        ports.log(`[self-hosting] Atlas on this computer was already updated for ${to}`);
+        return state;
+      }
+      move({ phase: "checking" });
+      const engine = await engineVersion();
+      if (engine === null || !isDesktopVersion(engine) || !versionLess(engine, to)) {
+        move({ phase: "none" });
         return state;
       }
       ports.log(`[self-hosting] Atlas on this computer is ${engine}; updating it for ${to}`);

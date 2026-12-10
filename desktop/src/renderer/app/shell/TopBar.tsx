@@ -121,7 +121,7 @@ export function BarLine() {
   const words = alert ? `${alert.text}. ${alert.detail}` : null;
   const { dismissed, dismiss } = useHealthLineDismissed(health.isSuccess && words === null);
   if (out) {
-    if (engineUpdate.phase === "running") {
+    if (engineUpdate.phase === "running" || engineUpdate.phase === "updated") {
       return <TopBarLine name="Updating Atlas" text={`Updating Atlas on this ${computer}…`} />;
     }
     return <TopBarLine name={out.name} text={out.words} />;

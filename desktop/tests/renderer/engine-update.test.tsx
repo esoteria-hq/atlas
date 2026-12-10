@@ -18,6 +18,7 @@ import { PICTURE_KEY } from "../../src/renderer/api/finance-picture";
 import { forgetAbsent, readServed } from "../../src/renderer/app/make/served";
 import { useEngineUpgradeSync } from "../../src/renderer/app/shell/engine-refresh";
 import { SHOW_ENGINE_UPDATING_AFTER_MS } from "../../src/renderer/app/shell/use-update";
+import { readUpdateCard } from "../../src/renderer/store/update-card";
 import { eventually } from "./eventually";
 import { FakeEngine } from "./fake-engine";
 import { FakeSelfHosting } from "./fake-self-hosting";
@@ -189,6 +190,58 @@ describe("updating Atlas on this Mac after the app updated", () => {
     signIn.verdict = "signed-in";
     engine.refusing = false;
     await tell(fake, { phase: "updated", to: "0.1.10" });
+    await advance(3_000);
+
+    expect(screen.queryByRole("status", { name: "Updating Atlas" })).toBeNull();
+    expect(screen.queryByText("Atlas is back.")).toBeNull();
+  });
+
+  it("checking holds back arrived without burning localStorage, then shows arrived after none or updated", async () => {
+    const fake = new FakeSelfHosting();
+    fake.updates({ phase: "checking" });
+    const updates = new FakeUpdates(ARRIVED);
+    await openOnThisMac({ fake, updates });
+
+    noRailCard();
+    expect(readUpdateCard().arrived).toBeNull();
+
+    await tell(fake, { phase: "running", to: "0.1.10", step: "service" });
+    noRailCard();
+    expect(readUpdateCard().arrived).toBeNull();
+
+    await tell(fake, { phase: "updated", to: "0.1.10" });
+    expect(await railCard("You're on Atlas 0.1.10")).toBeInTheDocument();
+    expect(readUpdateCard().arrived).toBe("0.1.10");
+  });
+
+  it("updated while still offline keeps calm TopBar line and suppresses CantStartLine and Atlas is back toast on reconnect", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const engine = new FakeEngine();
+    const { fake } = await openOnThisMac({ engine });
+    await settle();
+
+    await tell(fake, { phase: "running", to: "0.1.10", step: "service" });
+    signIn.verdict = "unreachable";
+    engine.refusing = true;
+    engineStart.cantStart = { said: "Vault key missing", at: Date.now() + 1_000 };
+    await act(async () => engine.drop());
+
+    await advance(SAY_OUT_OF_REACH_MS + 50);
+    expect(screen.getByRole("status", { name: "Updating Atlas" })).toHaveTextContent(
+      "Updating Atlas on this Mac…",
+    );
+
+    await tell(fake, { phase: "updated", to: "0.1.10" });
+    await advance(OFFLINE_AFTER_MS + 2_000);
+    expect(screen.getByRole("status", { name: "Updating Atlas" })).toHaveTextContent(
+      "Updating Atlas on this Mac…",
+    );
+    expect(screen.queryByRole("status", { name: "Offline" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "Reconnecting" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "Atlas didn't start" })).toBeNull();
+
+    signIn.verdict = "signed-in";
+    engine.refusing = false;
     await advance(3_000);
 
     expect(screen.queryByRole("status", { name: "Updating Atlas" })).toBeNull();

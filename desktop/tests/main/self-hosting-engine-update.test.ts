@@ -154,20 +154,56 @@ describe("updating a Self-hosted Atlas after the app updated", () => {
     expect(kept.updatedFor).toBe("0.1.10");
   });
 
-  it("up to date, or newer than the app: nothing runs", async () => {
+  it("up to date, or newer than the app: checks then returns to none without running", async () => {
     for (const engine of ["0.1.10", "0.1.11", "0.2.0"]) {
       const { update, installer, seen } = world({ engine });
       expect(await update.start()).toEqual({ phase: "none" });
       expect(installer.runs).toBe(0);
-      expect(seen).toEqual([]);
+      expect(seen).toEqual([{ phase: "checking" }, { phase: "none" }]);
     }
+  });
+
+  it("emits checking while probing engineVersion(), then moves directly to running or none", async () => {
+    let resolveVersion!: (version: string | null) => void;
+    const installer = new FakeInstaller();
+    const update = engineUpdater({
+      appVersion: "0.1.10",
+      installedHere: async () => true,
+      engineVersion: () =>
+        new Promise<string | null>((resolve) => {
+          resolveVersion = resolve;
+        }),
+      updatedFor: { read: () => null, write: () => undefined },
+      busy: () => false,
+      pause: async () => undefined,
+      overdue: () => new Promise<void>(() => undefined),
+      installer: installer.port,
+      log: () => undefined,
+    });
+    const seen: EngineUpdate[] = [];
+    update.onChange((state) => seen.push(state));
+
+    const ended = update.start();
+    await settle();
+    expect(update.state()).toEqual({ phase: "checking" });
+    expect(seen).toEqual([{ phase: "checking" }]);
+
+    resolveVersion("0.1.9");
+    await settle();
+    expect(seen.slice(0, 2)).toEqual([
+      { phase: "checking" },
+      { phase: "running", to: "0.1.10", step: null },
+    ]);
+    expect(seen.some((s) => s.phase === "none")).toBe(false);
+    installer.ends({ phase: "done" });
+    expect(await ended).toEqual({ phase: "updated", to: "0.1.10" });
   });
 
   it("busy: waits until nothing on this computer is working, then runs", async () => {
     const { update, installer, kept, seen } = world({ busyFor: 2 });
     const ended = update.start();
     await settle();
-    expect(seen[0]).toEqual({ phase: "waiting", to: "0.1.10" });
+    expect(seen.slice(0, 2)).toEqual([{ phase: "checking" }, { phase: "waiting", to: "0.1.10" }]);
     expect(kept.pauses).toBe(2);
     expect(installer.runs).toBe(1);
     installer.ends({ phase: "done" });
@@ -273,9 +309,11 @@ describe("updating a Self-hosted Atlas after the app updated", () => {
   });
 
   it("updated once for this app's version and still behind (its source hasn't the new code yet): not again", async () => {
-    const { update, installer } = world({ updatedFor: "0.1.10" });
+    const { update, installer, kept, seen } = world({ updatedFor: "0.1.10" });
     expect(await update.start()).toEqual({ phase: "none" });
     expect(installer.runs).toBe(0);
+    expect(kept.engineReads).toBe(0);
+    expect(seen).toEqual([]);
   });
 
   it("updated for an older app before: this app's version updates again", async () => {
@@ -323,13 +361,14 @@ describe("updating a Self-hosted Atlas after the app updated", () => {
     await settle();
     expect(busyChecks).toBe(0);
     expect(installer.runs).toBe(0);
-    expect(seen).toEqual([]);
+    expect(seen).toEqual([{ phase: "checking" }]);
 
     resolveReady();
     await settle();
     expect(busyChecks).toBe(1);
     expect(pauses).toBe(0);
     expect(seen.some((s) => s.phase === "waiting")).toBe(false);
+    expect(seen.some((s) => s.phase === "none")).toBe(false);
     expect(update.state()).toEqual({ phase: "running", to: "0.1.10", step: null });
     installer.ends({ phase: "done" });
     expect(await ended).toEqual({ phase: "updated", to: "0.1.10" });

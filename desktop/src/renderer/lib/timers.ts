@@ -107,7 +107,8 @@ export function useShownAfter(ms: number): boolean {
   return shown;
 }
 
-/** False while `active` is false or for the first `ms` after it turns true, then true until it turns false. */
+/** False while `active` is false or for the first `ms` after it turns true, then true until it
+ * turns false. */
 export function useDelayedTrue(active: boolean, ms: number): boolean {
   const [wasActive, setWasActive] = useState(active);
   const [runId, setRunId] = useState(active ? 1 : 0);

@@ -10,6 +10,7 @@ const SET_UP = ["self-hosting", "set-up"] as const;
 const NOT_STARTED: SetUp = { phase: "idle" };
 export const ENGINE_UPDATE_KEY = ["self-hosting", "engine-update"] as const;
 const NOTHING_TO_UPDATE: EngineUpdate = { phase: "none" };
+const CHECKING_ENGINE_UPDATE: EngineUpdate = { phase: "checking" };
 
 export function useSetUp(): SetUp {
   const queries = useQueryClient();
@@ -39,13 +40,13 @@ export function useEngineUpdate(): EngineUpdate {
       }),
     [bridge, queries],
   );
-  return (
-    useQuery({
-      queryKey: ENGINE_UPDATE_KEY,
-      queryFn: () => selfHosting().engineUpdateNow(),
-      enabled: !!bridge,
-    }).data ?? NOTHING_TO_UPDATE
-  );
+  const query = useQuery({
+    queryKey: ENGINE_UPDATE_KEY,
+    queryFn: () => selfHosting().engineUpdateNow(),
+    enabled: !!bridge,
+  });
+  if (!bridge) return NOTHING_TO_UPDATE;
+  return query.data ?? (query.isPending ? CHECKING_ENGINE_UPDATE : NOTHING_TO_UPDATE);
 }
 
 function invalidateAfterUpgrade(queries: QueryClient): void {

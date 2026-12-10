@@ -73,7 +73,7 @@ export function offerEsoteriaAppsOver(engine: EngineClient): void {
   });
 }
 
-export interface UpdateEngineOptions {
+interface UpdateEngineOptions {
   ready?: () => Promise<void>;
   onUpdated?: () => void;
 }
@@ -237,7 +237,7 @@ export function answerSelfHosting(): SelfHosting {
       if (!isCommitSha(commit)) return;
       if (!runsHere(process.platform)) return;
       if (!app.isPackaged && !process.env["ATLAS_INSTALL_FROM"]) return;
-      const epoch = prewarmEpoch;
+      const epoch = ++prewarmEpoch;
       void checkInstalledHere().then((here) => {
         if (!here || epoch !== prewarmEpoch) return;
         void setUp.prewarm(commit);

@@ -25,6 +25,8 @@ const CHROME_DIDNT_START = 10;
 /** The installer's exit code for a computer Atlas can't run on; a PC's `failed` line says why. */
 const CANT_RUN_HERE = 4;
 const NO_BROWSER_WORDS = "Atlas's Chrome didn't start, so Atlas can't browse the web yet.";
+/** How long a stopped prewarm gets to exit on SIGTERM before SIGKILL ends its process group. */
+const PREWARM_SIGKILL_MS = 2_000;
 
 /** Where the installer gets Atlas's code: a developer's source, or the commit a packaged app was
  * built from. */
@@ -99,6 +101,8 @@ export interface InstallerPorts {
   /** This computer, which picks the installer's program and how a run is stopped; the one the
    * app runs on when not given. */
   readonly platform?: NodeJS.Platform;
+  /** How long a stopped prewarm gets after SIGTERM before SIGKILL on Unix. */
+  readonly prewarmKillAfterMs?: number;
 }
 
 export interface InstallerRunOptions {
@@ -122,13 +126,16 @@ export interface Installer {
 
 export function installer(ports: InstallerPorts): Installer {
   const platform = ports.platform ?? process.platform;
+  const prewarmKillAfterMs = ports.prewarmKillAfterMs ?? PREWARM_SIGKILL_MS;
   let state: SetUp = { phase: "idle" };
   let going: Promise<SetUp> | null = null;
   let child: ChildProcess | null = null;
+  let runGen = 0;
   let prewarmGoing: Promise<void> | null = null;
   let prewarmChild: ChildProcess | null = null;
   let prewarmCommit: string | null = null;
   let prewarmGen = 0;
+  let prewarmKillTimer: { proc: ChildProcess; timer: ReturnType<typeof setTimeout> } | null = null;
   const prewarmedCommits = new Set<string>();
   /** The run Atlas stopped, whose failure has no code of its own: on Windows `taskkill` leaves it
    * exit code 1, which would read as the installer's. */
@@ -139,7 +146,7 @@ export function installer(ports: InstallerPorts): Installer {
     for (const listener of [...listeners]) listener(next);
   };
 
-  const killProcess = (proc: ChildProcess | null) => {
+  const killProcess = (proc: ChildProcess | null, signal: "SIGTERM" | "SIGKILL" = "SIGTERM") => {
     const pid = proc?.pid;
     if (pid === undefined) return;
     if (platform === "win32") {
@@ -147,10 +154,21 @@ export function installer(ports: InstallerPorts): Installer {
       return;
     }
     try {
-      process.kill(-pid, "SIGTERM");
+      process.kill(-pid, signal);
     } catch {
-      // Gone already.
+      try {
+        process.kill(pid, signal);
+      } catch {
+        // Gone already.
+      }
     }
+  };
+
+  const clearPrewarmKillTimer = (proc?: ChildProcess) => {
+    if (!prewarmKillTimer) return;
+    if (proc && prewarmKillTimer.proc !== proc) return;
+    clearTimeout(prewarmKillTimer.timer);
+    prewarmKillTimer = null;
   };
 
   // ATLAS_INSTALL_PARTS would have the installer run steps from elsewhere than the ones the app
@@ -164,11 +182,21 @@ export function installer(ports: InstallerPorts): Installer {
     prewarmGen += 1;
     prewarmCommit = null;
     const proc = prewarmChild;
-    prewarmChild = null;
+    if (!proc) return;
     killProcess(proc);
+    if (platform !== "win32" && prewarmKillTimer?.proc !== proc) {
+      clearPrewarmKillTimer();
+      const timer = setTimeout(() => {
+        if (prewarmKillTimer?.proc === proc) prewarmKillTimer = null;
+        if (prewarmChild === proc) killProcess(proc, "SIGKILL");
+      }, prewarmKillAfterMs);
+      timer.unref();
+      prewarmKillTimer = { proc, timer };
+    }
   };
 
   const start = async (options?: InstallerRunOptions): Promise<SetUp> => {
+    const myRunGen = ++runGen;
     if (ports.releaseCommit === null) {
       ports.log(
         "[self-hosting] this app doesn't say which commit it was built from (no build stamp for its version), so the installer didn't run",
@@ -189,13 +217,22 @@ export function installer(ports: InstallerPorts): Installer {
     if (activePrewarm) {
       stopPrewarm();
       await activePrewarm;
+      if (myRunGen !== runGen) {
+        move({ phase: "failed", code: null });
+        return state;
+      }
     }
     const { program, args } = installerCommand(platform, script, {
       ...(options?.update && { update: true }),
       ...(ports.from !== undefined && { from: ports.from }),
       ...(ports.releaseCommit != null && { ref: ports.releaseCommit }),
     });
-    const env = withoutInstallParts({ ...(await ports.environment()), ...ports.apps });
+    const rawEnv = await ports.environment();
+    if (myRunGen !== runGen) {
+      move({ phase: "failed", code: null });
+      return state;
+    }
+    const env = withoutInstallParts({ ...rawEnv, ...ports.apps });
     return new Promise<SetUp>((resolve) => {
       const running = spawn(program, args, {
         env,
@@ -282,6 +319,7 @@ export function installer(ports: InstallerPorts): Installer {
         prewarmChild = running;
         let settled = false;
         const finish = () => {
+          clearPrewarmKillTimer(running);
           if (prewarmChild === running) prewarmChild = null;
           if (settled) return;
           settled = true;
@@ -295,16 +333,19 @@ export function installer(ports: InstallerPorts): Installer {
         running.stderr.on("data", (chunk: Buffer) =>
           ports.log(`[self-hosting] prewarm: ${chunk.toString().trimEnd()}`),
         );
+        running.on("exit", () => clearPrewarmKillTimer(running));
         running.on("error", (error) => {
           ports.log(`[self-hosting] prewarm didn't start: ${error.message}`);
           finish();
         });
-        running.on("close", (code) => {
-          if (code === 0) {
+        running.on("close", (code, signal) => {
+          if (code === 0 && signal === null && myGen === prewarmGen) {
             prewarmedCommits.add(commit);
             ports.log(`[self-hosting] prewarmed engine for ${commit.slice(0, 8)}`);
           } else if (myGen === prewarmGen) {
-            ports.log(`[self-hosting] prewarm for ${commit.slice(0, 8)} exited ${String(code)}`);
+            ports.log(
+              `[self-hosting] prewarm for ${commit.slice(0, 8)} exited ${String(code ?? signal)}`,
+            );
           }
           finish();
         });
@@ -333,6 +374,7 @@ export function installer(ports: InstallerPorts): Installer {
     stopPrewarm,
     busy: () => going !== null,
     stopAll: () => {
+      runGen += 1;
       stopPrewarm();
       if (child?.pid === undefined) return;
       stopped = child;

@@ -81,7 +81,8 @@ function CantStartLine() {
   const reach = useStore(useReach().$reach);
   const lastReached = useOutOfReachSince();
   const out = useOutOfReach();
-  const updating = useEngineUpdate().phase === "running";
+  const enginePhase = useEngineUpdate().phase;
+  const updating = enginePhase === "running" || enginePhase === "updated";
   const note = useQuery({
     queryKey: ["engine-cant-start", reach],
     queryFn: () => window.atlas.reach.cantStart().catch(() => null),
@@ -219,7 +220,8 @@ export function useReachChanges() {
     } else if (isPlanVerdict(reach)) {
       navigator.go("plan");
     } else if (reach === "offline") {
-      if (queries.getQueryData<EngineUpdate>(ENGINE_UPDATE_KEY)?.phase !== "running") {
+      const enginePhase = queries.getQueryData<EngineUpdate>(ENGINE_UPDATE_KEY)?.phase;
+      if (enginePhase !== "checking" && enginePhase !== "running" && enginePhase !== "updated") {
         wasOut.current = true;
       }
     } else if (reach === "open") {

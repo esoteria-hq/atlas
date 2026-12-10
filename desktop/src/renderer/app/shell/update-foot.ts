@@ -48,6 +48,8 @@ export function updateFoot({
     return { card: folded ? null : desktopCard, waiting: false };
   }
   switch (engine.phase) {
+    case "checking":
+      return NOTHING;
     case "waiting":
       return {
         card: folded ? null : { kind: "engine-waiting", version: engine.to },

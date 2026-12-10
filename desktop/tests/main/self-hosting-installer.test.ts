@@ -2,141 +2,28 @@
 // --machine` (install.ps1 with `-NoApp -Machine` on Windows), follows its step lines, and ends
 // done or failed with its exit code (main/self-hosting/installer.ts). A stand-in installer prints
 // the real one's lines: a shell script on a Mac or Linux, a PowerShell script on a PC.
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import type { SetUp } from "../../src/shared/self-hosting";
+import { installerCommand, installerPath } from "../../src/main/self-hosting/installer";
 import {
-  installer as createInstaller,
-  type Installer,
-  installerCommand,
-  installerPath,
-  type InstallerPorts,
-} from "../../src/main/self-hosting/installer";
+  createInstallerHarness,
+  environment,
+  FLAGS,
+  FROM,
+  GIVEN,
+  isAlive,
+  ON_A_PC,
+  PATH_GIVEN,
+  REF,
+  removeFolder,
+  UPDATE,
+  waitForPid,
+} from "./self-hosting-installer-harness";
 
-const ON_A_PC = process.platform === "win32";
-const folders: string[] = [];
-const activeInstallers: Installer[] = [];
-const activeRuns: Promise<unknown>[] = [];
-
-async function removeFolder(folder: string): Promise<void> {
-  await vi.waitFor(() => rmSync(folder, { recursive: true, force: true }), {
-    timeout: 5_000,
-    interval: 100,
-  });
-}
-
-async function removeFolders(paths: string[]): Promise<void> {
-  let firstError: unknown;
-  for (const folder of paths) {
-    try {
-      await removeFolder(folder);
-    } catch (error) {
-      firstError ??= error;
-    }
-  }
-  if (firstError !== undefined) throw firstError;
-}
-
-async function settleRuns(runs: Promise<unknown>[], timeoutMs: number): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    Promise.allSettled(runs),
-    new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, timeoutMs);
-    }),
-  ]);
-  clearTimeout(timer);
-}
-
-afterEach(async () => {
-  const installers = activeInstallers.splice(0);
-  const runs = activeRuns.splice(0);
-  if (runs.length > 0) {
-    for (const each of installers) each.stopAll();
-    await new Promise((resolve) => setImmediate(resolve));
-    for (const each of installers) each.stopAll();
-    await settleRuns(runs, ON_A_PC ? 5_000 : 2_000);
-  } else {
-    for (const each of installers) each.stopAll();
-  }
-  await removeFolders(folders.splice(0));
-});
-
-function installer(ports: InstallerPorts): Installer {
-  const created = createInstaller(ports);
-  const tracked: Installer = {
-    ...created,
-    run: (options) => {
-      const running = created.run(options);
-      activeRuns.push(running);
-      return running;
-    },
-    prewarm: (commit) => {
-      const running = created.prewarm(commit);
-      activeRuns.push(running);
-      return running;
-    },
-  };
-  activeInstallers.push(tracked);
-  return tracked;
-}
-
-function tempFolder(prefix: string): string {
-  const folder = mkdtempSync(join(tmpdir(), prefix));
-  folders.push(folder);
-  return folder;
-}
-
-/** A stand-in for this computer's installer (install.sh, or install.ps1 on a PC): it notes its
- * arguments and environment, prints `lines` (each after a beat, as the real one's steps take time),
- * waits `hold` seconds, then exits with `code`. */
-function standIn({ lines, code, hold = 0 }: { lines: string[]; code: number; hold?: number }) {
-  const folder = tempFolder("atlas-installer-");
-  const pidFile = join(folder, "installer.pid");
-  const said = join(folder, "said");
-  const printed = join(folder, "lines");
-  writeFileSync(printed, lines.map((line) => `${line}\n`).join(""));
-  const script = join(folder, ON_A_PC ? "install.ps1" : "install.sh");
-  writeFileSync(
-    script,
-    (ON_A_PC
-      ? [
-          `[IO.File]::WriteAllText('${pidFile}', "$PID\`n")`,
-          `[IO.File]::WriteAllText('${said}', (@("$args", "PATH=$env:PATH", "ATLAS_HOME=$env:ATLAS_HOME", "ATLAS_INSTALL_PARTS=$(if (Test-Path env:ATLAS_INSTALL_PARTS) { $env:ATLAS_INSTALL_PARTS } else { 'unset' })") -join "\`n") + "\`n")`,
-          `foreach ($line in [IO.File]::ReadAllLines('${printed}')) { [Console]::Out.WriteLine($line); Start-Sleep -Milliseconds 20 }`,
-          `Start-Sleep -Milliseconds ${hold * 1000}`,
-          `exit ${code}`,
-        ]
-      : [
-          `printf '%s\\n' "$$" > '${pidFile}'`,
-          `printf '%s\\n' "$*" > '${said}'`,
-          `printf 'PATH=%s\\nATLAS_HOME=%s\\n' "$PATH" "$ATLAS_HOME" >> '${said}'`,
-          `printf 'ATLAS_INSTALL_PARTS=%s\\n' "\${ATLAS_INSTALL_PARTS-unset}" >> '${said}'`,
-          `while IFS= read -r line; do printf '%s\\n' "$line"; sleep 0.02; done < '${printed}'`,
-          `sleep ${hold}`,
-          `exit ${code}`,
-        ]
-    ).join("\n"),
-  );
-  return { folder, pidFile, script, said: () => readFileSync(said, "utf8").split("\n") };
-}
-
-/** What the app gives the installer: on a PC its own whole environment, which Windows PowerShell
- * needs to start; on a Mac or Linux the login shell's, with a full PATH. */
-const GIVEN: Record<string, string | undefined> = ON_A_PC
-  ? { ...process.env, ATLAS_HOME: "C:\\Users\\ada\\.atlas" }
-  : { PATH: "/home/ada/.local/bin:/usr/bin:/bin", HOME: tmpdir(), ATLAS_HOME: "/home/ada/.atlas" };
-const environment = async () => GIVEN;
-const PATH_GIVEN = Object.entries(GIVEN).find(([name]) => name.toUpperCase() === "PATH")?.[1];
-
-/** The app's flags in this computer's installer's spelling (`installerCommand`). */
-const FLAGS = ON_A_PC ? "-NoApp -Machine" : "--no-app --machine";
-const UPDATE = ON_A_PC ? "-Update" : "--update";
-const PREWARM_FLAGS = ON_A_PC ? "-Prewarm -Machine" : "--prewarm --machine";
-const FROM = ON_A_PC ? "-From" : "--from";
-const REF = ON_A_PC ? "-Ref" : "--ref";
+const { installer, tempFolder, standIn, cleanup } = createInstallerHarness();
+afterEach(cleanup);
 
 const MACHINE_LINES = [
   "step\tuv\tGetting uv 0.11.2",
@@ -447,191 +334,54 @@ describe("setting Atlas up on this computer", () => {
     expect(logged.join("\n")).toContain("EACCES: permission denied");
     expect(setUp.busy()).toBe(false);
   });
-});
 
-describe("prewarming an upcoming engine update in the background", () => {
-  const COMMIT_A = "0123456789abcdef0123456789abcdef01234567";
-  const COMMIT_B = "fedcba9876543210fedcba9876543210fedcba98";
-
-  async function waitForPid(pidFile: string): Promise<number> {
-    return vi.waitFor(
-      () => {
-        const line = /^(\d+)\n$/.exec(readFileSync(pidFile, "utf8"));
-        if (!line) throw new Error("Installer stand-in has not written its PID yet");
-        return Number(line[1]);
-      },
-      { timeout: ON_A_PC ? 15_000 : 5_000 },
-    );
-  }
-
-  it("runs --prewarm --machine --ref <commit> without setting busy or emitting SetUp changes", async () => {
-    const fake = standIn({ lines: ["step\tcode\tFetching", "done\tprewarm"], code: 0, hold: 0.2 });
-    const seen: SetUp[] = [];
-    const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
-    setUp.onChange((state) => seen.push(state));
-
-    const running = setUp.prewarm(COMMIT_A);
-    expect(setUp.busy()).toBe(false);
-    expect(setUp.state()).toEqual({ phase: "idle" });
-    await waitForPid(fake.pidFile);
-    expect(setUp.busy()).toBe(false);
-    await running;
-
-    expect(setUp.busy()).toBe(false);
-    expect(setUp.state()).toEqual({ phase: "idle" });
-    expect(seen).toEqual([]);
-    expect(fake.said()[0]).toBe(`${PREWARM_FLAGS} ${REF} ${COMMIT_A}`);
-  });
-
-  it("ignores invalid commit SHAs without running the installer", async () => {
-    const script = vi.fn(() => {
-      throw new Error("should not be called");
-    });
-    const setUp = installer({ script, environment, log: () => undefined });
-
-    await setUp.prewarm("");
-    await setUp.prewarm("main");
-    await setUp.prewarm("0123456789ABCDEF0123456789ABCDEF01234567");
-    await setUp.prewarm("0123456789abcdef");
-
-    expect(script).not.toHaveBeenCalled();
-  });
-
-  it("deduplicates while prewarming and after a commit has succeeded", async () => {
-    const fake = standIn({ lines: [], code: 0, hold: 0.2 });
-    let scriptCalls = 0;
+  it("stopAll during async environment() ends failed without spawning the installer", async () => {
+    const fake = standIn({ lines: ["done\thttp://127.0.0.1:8700"], code: 0 });
+    let resolveEnv!: (env: Record<string, string | undefined>) => void;
     const setUp = installer({
-      script: () => {
-        scriptCalls += 1;
-        return fake.script;
-      },
-      environment,
+      script: () => fake.script,
+      environment: () =>
+        new Promise((resolve) => {
+          resolveEnv = resolve;
+        }),
       log: () => undefined,
     });
 
-    const first = setUp.prewarm(COMMIT_A);
-    const second = setUp.prewarm(COMMIT_A);
-    expect(second).toBe(first);
-    await first;
-    await setUp.prewarm(COMMIT_A);
+    const running = setUp.run();
+    setUp.stopAll();
+    resolveEnv(GIVEN);
 
-    expect(scriptCalls).toBe(1);
+    expect(await running).toEqual({ phase: "failed", code: null });
+    expect(setUp.busy()).toBe(false);
+    expect(() => fake.said()).toThrow();
   });
 
-  it("aborts an older commit's prewarm before starting a newer commit", async () => {
-    const firstFake = standIn({ lines: [], code: 0, hold: 30 });
-    const secondFake = standIn({ lines: [], code: 0 });
-    let current = firstFake.script;
-    const setUp = installer({ script: () => current, environment, log: () => undefined });
-
-    const first = setUp.prewarm(COMMIT_A);
-    const firstPid = await waitForPid(firstFake.pidFile);
-    expect(isAlive(firstPid)).toBe(true);
-
-    current = secondFake.script;
-    await setUp.prewarm(COMMIT_B);
-    await first;
-
-    expect(isAlive(firstPid)).toBe(false);
-    expect(secondFake.said()[0]).toBe(`${PREWARM_FLAGS} ${REF} ${COMMIT_B}`);
-  });
-
-  it("is a no-op while a foreground run is active", async () => {
-    const fgFake = standIn({ lines: [], code: 0, hold: 0.3 });
-    let scriptCalls = 0;
-    const setUp = installer({
-      script: () => {
-        scriptCalls += 1;
-        return fgFake.script;
-      },
-      environment,
-      log: () => undefined,
-    });
-
-    const fg = setUp.run();
-    await setUp.prewarm(COMMIT_A);
-    await fg;
-
-    expect(scriptCalls).toBe(1);
-  });
-
-  it("is preempted cleanly by a foreground run before the foreground installer starts", async () => {
+  it("stopAll while waiting for an active prewarm to exit never spawns the foreground run", async () => {
     const prewarmFake = standIn({ lines: [], code: 0, hold: 30 });
     const fgFake = standIn({ lines: ["done\thttp://127.0.0.1:8700"], code: 0 });
     let current = prewarmFake.script;
-    const order: string[] = [];
+    let fgEnvCalls = 0;
     const setUp = installer({
       script: () => current,
       environment: async () => {
-        if (current === fgFake.script) order.push("fg-env");
+        if (current === fgFake.script) fgEnvCalls += 1;
         return environment();
       },
       log: () => undefined,
     });
 
-    const prewarmed = setUp.prewarm(COMMIT_A).then(() => {
-      order.push("prewarm-exited");
-    });
+    const prewarmed = setUp.prewarm("0123456789abcdef0123456789abcdef01234567");
     const prewarmPid = await waitForPid(prewarmFake.pidFile);
-    expect(isAlive(prewarmPid)).toBe(true);
 
     current = fgFake.script;
-    const ended = await setUp.run({ update: true });
-    await prewarmed;
-
-    expect(ended).toEqual({ phase: "done" });
-    expect(isAlive(prewarmPid)).toBe(false);
-    expect(order.indexOf("prewarm-exited")).toBeLessThan(order.indexOf("fg-env"));
-  });
-
-  it("stopPrewarm and stopAll stop an active prewarm without changing SetUp state", async () => {
-    const fakeA = standIn({ lines: [], code: 0, hold: 30 });
-    const fakeB = standIn({ lines: [], code: 0, hold: 30 });
-    let current = fakeA.script;
-    const seen: SetUp[] = [];
-    const setUp = installer({ script: () => current, environment, log: () => undefined });
-    setUp.onChange((state) => seen.push(state));
-
-    const runA = setUp.prewarm(COMMIT_A);
-    const pidA = await waitForPid(fakeA.pidFile);
-    setUp.stopPrewarm();
-    await runA;
-    expect(isAlive(pidA)).toBe(false);
-
-    current = fakeB.script;
-    const runB = setUp.prewarm(COMMIT_B);
-    const pidB = await waitForPid(fakeB.pidFile);
+    const running = setUp.run({ update: true });
     setUp.stopAll();
-    await runB;
-    expect(isAlive(pidB)).toBe(false);
 
-    expect(setUp.state()).toEqual({ phase: "idle" });
-    expect(setUp.busy()).toBe(false);
-    expect(seen).toEqual([]);
-  });
-
-  it("logs a failing prewarm silently without changing SetUp state or blocking future retries", async () => {
-    const failing = standIn({ lines: ["failed\t6\tcouldn't fetch"], code: 6 });
-    const succeeding = standIn({ lines: [], code: 0 });
-    let current = failing.script;
-    const logged: string[] = [];
-    const seen: SetUp[] = [];
-    const setUp = installer({
-      script: () => current,
-      environment,
-      log: (line) => logged.push(line),
-    });
-    setUp.onChange((state) => seen.push(state));
-
-    await setUp.prewarm(COMMIT_A);
-    expect(setUp.state()).toEqual({ phase: "idle" });
-    expect(setUp.busy()).toBe(false);
-    expect(seen).toEqual([]);
-    expect(logged.join("\n")).toContain("exited 6");
-
-    current = succeeding.script;
-    await setUp.prewarm(COMMIT_A);
-    expect(succeeding.said()[0]).toBe(`${PREWARM_FLAGS} ${REF} ${COMMIT_A}`);
+    expect(await running).toEqual({ phase: "failed", code: null });
+    await prewarmed;
+    expect(isAlive(prewarmPid)).toBe(false);
+    expect(fgEnvCalls).toBe(0);
+    expect(() => fgFake.said()).toThrow();
   });
 });
 
@@ -803,15 +553,6 @@ describe.skipIf(ON_A_PC)("the real install.sh in a packaged Mac or Linux app's r
   });
 });
 
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 describe("cleaning up after each test", () => {
   let left: { folder: string; pid: number } | null = null;
 
@@ -820,14 +561,7 @@ describe("cleaning up after each test", () => {
     const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
     void setUp.run();
 
-    const pid = await vi.waitFor(
-      () => {
-        const line = /^(\d+)\n$/.exec(readFileSync(fake.pidFile, "utf8"));
-        if (!line) throw new Error("Installer stand-in has not written its PID yet");
-        return Number(line[1]);
-      },
-      { timeout: ON_A_PC ? 15_000 : 5_000 },
-    );
+    const pid = await waitForPid(fake.pidFile);
     left = { folder: fake.folder, pid };
     expect(isAlive(pid)).toBe(true);
   });
