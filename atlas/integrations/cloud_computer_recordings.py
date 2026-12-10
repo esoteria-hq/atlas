@@ -117,3 +117,22 @@ class Recordings:
         return self.holder_answered(
             session_id, task_id, answered(response, response_object(response))
         )
+
+    async def audio_retained(
+        self, task_id: str, epoch: int, recording_id: str, *, session_id: str, stop: bool = False
+    ) -> dict[str, Any]:
+        """Status or clean SIGINT stop for a bounded `/computer/audio` capture."""
+        response = await self._http.post(
+            "/computer/audio/stop" if stop else "/computer/audio/status",
+            json={
+                "session_id": session_id,
+                "trigger": "chat",
+                "task_id": task_id,
+                "epoch": epoch,
+                "recording_id": recording_id,
+            },
+            timeout=15,
+        )
+        return self.holder_answered(
+            session_id, task_id, answered(response, response_object(response))
+        )

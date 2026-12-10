@@ -56,11 +56,13 @@ LABEL org.opencontainers.image.title="Atlas" \
       org.opencontainers.image.licenses="Apache-2.0"
 # Chromium is Atlas's Chrome on both chips (Chrome for Testing has no ARM64 Linux build); git keeps
 # the Rolodex; nodejs compiles Canvases (typescript, @types/react, csstype pinned from bun.lock);
-# tini is the first process, which reaps what Chrome leaves and passes on docker stop.
+# pulseaudio and pulseaudio-utils provide a virtual audio sink for headless Chrome; yt-dlp fetches
+# web media alongside ffmpeg; tini is the first process, which reaps what Chrome leaves and passes
+# on docker stop.
 # No program keeps a setuid bit, so the capability Chrome's sandbox needs (--cap-add=SYS_ADMIN,
 # which Docker gives only to root) stays out of reach of Atlas's user.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates chromium curl fonts-liberation git nodejs tini \
+    && apt-get install -y --no-install-recommends ca-certificates chromium curl ffmpeg fonts-liberation git nodejs pulseaudio pulseaudio-utils tini yt-dlp \
     && rm -rf /var/lib/apt/lists/* \
     && find / -xdev -perm /6000 -type f -exec chmod a-s {} + \
     && useradd --uid 1000 --home-dir /data --no-create-home --shell /bin/bash atlas \

@@ -30,6 +30,103 @@
       "minLength": 1,
       "type": "string"
     },
+    "AudioCaptureRequest": {
+      "additionalProperties": false,
+      "description": "A bounded virtual-sink audio capture saved to the task's downloads folder.",
+      "properties": {
+        "epoch": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Epoch"
+        },
+        "folder": {
+          "$ref": "#/$defs/TaskFolder",
+          "default": null
+        },
+        "format": {
+          "$ref": "#/$defs/AudioFormat",
+          "default": "mp3"
+        },
+        "max_bytes": {
+          "default": 25000000,
+          "maximum": 50000000,
+          "minimum": 10000,
+          "title": "Max Bytes",
+          "type": "integer"
+        },
+        "recording_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Recording Id",
+          "type": "string"
+        },
+        "seconds": {
+          "default": 30,
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Seconds",
+          "type": "integer"
+        },
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "silence_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 60,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Silence Seconds"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "trigger": {
+          "$ref": "#/$defs/Trigger"
+        }
+      },
+      "required": [
+        "session_id",
+        "trigger",
+        "recording_id"
+      ],
+      "title": "AudioCaptureRequest",
+      "type": "object"
+    },
+    "AudioFormat": {
+      "enum": [
+        "mp3",
+        "opus"
+      ],
+      "type": "string"
+    },
     "BillingAddress": {
       "additionalProperties": false,
       "properties": {
@@ -3055,9 +3152,59 @@
       ],
       "type": "object"
     },
+    "FeedEnclosure": {
+      "additionalProperties": false,
+      "description": "A media enclosure linked from an RSS `<enclosure>` or Atom `<link rel=\"enclosure\">`.",
+      "properties": {
+        "length": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Length"
+        },
+        "media_type": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Media Type"
+        },
+        "url": {
+          "maxLength": 2048,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "FeedEnclosure",
+      "type": "object"
+    },
     "FeedEntry": {
       "additionalProperties": false,
       "properties": {
+        "enclosures": {
+          "items": {
+            "$ref": "#/$defs/FeedEnclosure"
+          },
+          "maxItems": 20,
+          "title": "Enclosures",
+          "type": "array"
+        },
         "id": {
           "maxLength": 2048,
           "title": "Id",
@@ -10528,6 +10675,78 @@
         "writes_files": false
       },
       "request": "#/$defs/ComputerActionRequest"
+    },
+    "/computer/audio": {
+      "answers": [
+        "#/$defs/CaptureResult"
+      ],
+      "method": "POST",
+      "properties": {
+        "acts_on_page": false,
+        "asleep": "refused",
+        "checked_first": false,
+        "control": "none",
+        "lands": "page",
+        "lease": "task",
+        "linkedin": "none",
+        "may_have_acted": false,
+        "passive": "never",
+        "restores_browser": false,
+        "saves_sign_ins": false,
+        "screen_on_refusal": false,
+        "surface": "none",
+        "takes_turn": false,
+        "writes_files": false
+      },
+      "request": "#/$defs/AudioCaptureRequest"
+    },
+    "/computer/audio/status": {
+      "answers": [
+        "#/$defs/CaptureResult"
+      ],
+      "method": "POST",
+      "properties": {
+        "acts_on_page": false,
+        "asleep": "refused",
+        "checked_first": false,
+        "control": "none",
+        "lands": "page",
+        "lease": "retained",
+        "linkedin": "none",
+        "may_have_acted": false,
+        "passive": "never",
+        "restores_browser": false,
+        "saves_sign_ins": false,
+        "screen_on_refusal": false,
+        "surface": "none",
+        "takes_turn": false,
+        "writes_files": false
+      },
+      "request": "#/$defs/RecordingStatusRequest"
+    },
+    "/computer/audio/stop": {
+      "answers": [
+        "#/$defs/CaptureResult"
+      ],
+      "method": "POST",
+      "properties": {
+        "acts_on_page": false,
+        "asleep": "refused",
+        "checked_first": false,
+        "control": "none",
+        "lands": "page",
+        "lease": "retained",
+        "linkedin": "none",
+        "may_have_acted": false,
+        "passive": "never",
+        "restores_browser": false,
+        "saves_sign_ins": false,
+        "screen_on_refusal": false,
+        "surface": "none",
+        "takes_turn": false,
+        "writes_files": false
+      },
+      "request": "#/$defs/RecordingStatusRequest"
     },
     "/computer/observe": {
       "answers": [

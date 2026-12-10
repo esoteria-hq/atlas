@@ -16,6 +16,7 @@ from atlas.harness.rep_time import CURRENT_TIME, conversation_started
 _OWN_PROMPTS = {
     "watchVideo": types.WATCH_VIDEO,
     "videoReview": types.VIDEO_REVIEW,
+    "listenAudio": types.LISTEN_AUDIO,
 }
 _COORDINATOR_TYPES = frozenset({"coordinator", "coordinatorRound"})
 
