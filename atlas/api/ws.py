@@ -330,6 +330,7 @@ async def _session_interrupt(
         if stopped:
             secret_requests.end_waiting(connection, params.session_id, task_ids=stopped)
             saved_logins.end_waiting(connection, params.session_id, task_ids=stopped)
+            secure_forms.end_waiting(connection, params.session_id, task_ids=stopped)
         connection.agent.stop_descendants(task.id)
         if computer := connection.accounts.cloud_computer:
             for descendant in tasks.with_subagents(connection.database, task.id):

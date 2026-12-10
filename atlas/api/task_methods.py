@@ -13,6 +13,7 @@ from atlas.api import (
     question_notes,
     saved_logins,
     secret_requests,
+    secure_forms,
     stuck_connections,
 )
 from atlas.api.approval_cards import ApprovalDesk
@@ -311,6 +312,7 @@ async def stop(
     for session_id in stopped_sessions:
         secret_requests.end_waiting(connection, session_id, task_ids=stopped_ids)
         saved_logins.end_waiting(connection, session_id, task_ids=stopped_ids)
+        secure_forms.end_waiting(connection, session_id, task_ids=stopped_ids)
     await coding_job_stops.send(connection.database, connection.accounts.cloud_computer, None, now)
     await mac_shell_stops.send(connection.database, connection.devices)
     for campaign_id in campaign_ids:
