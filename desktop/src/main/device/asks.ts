@@ -69,6 +69,7 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "files.open": "mac_files",
   "files.change": "mac_files",
   "files.write": "mac_files",
+  "files.patch": "mac_files",
   // Read after its card
   // (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
   "coding_tools.read": "mac_files",

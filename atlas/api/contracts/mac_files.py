@@ -197,3 +197,29 @@ class FilesWriteResult(BaseModel):
     trashed: list[str] = Field(
         description="What a replaced file went to the Trash as, as the user saw it."
     )
+
+
+class FilesPatchParams(BaseModel):
+    """Replace `old_string` with `new_string` in a plain-text file at `path` on the user's
+    computer (`replace_all` replaces every match; otherwise `old_string` must match once). A
+    copy of the previous file goes to the Trash first before the updated file takes its place.
+    Refused as `changed` when `fingerprint` does not match, `off_limits` where passwords and
+    sign-ins are kept, and `bad_request` inside a connected Obsidian vault or when `old_string`
+    is not found (or matches more than once without `replace_all`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str
+    old_string: str
+    new_string: str
+    replace_all: bool
+    fingerprint: str | None = None
+
+
+class FilesPatchResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(description="Where the file really is, as the user sees it.")
+    replaced: Annotated[int, Field(ge=1, description="How many places were replaced.")]
+    diff: str = Field(description="Unified diff of the change.")
+    trashed: list[str] = Field(description="Backup copy placed in the Trash, as the user saw it.")

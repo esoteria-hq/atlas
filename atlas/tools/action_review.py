@@ -220,7 +220,7 @@ async def prepare(name: str, args: JsonObject, context: ToolContext) -> str:
             return prepared
         args = prepared
         account = str(args["account"])
-    if name in {"EditMacFiles", "CopyFromCloudComputer"}:
+    if name in {"EditMacFiles", "CopyFromCloudComputer", "WriteFile", "EditFile"}:
         return await _prepare_mac_file(name, args, context)
     if name in ("RunComputerCommand", "CodingAgent"):
         return _prepare_command(name, args, context)
@@ -344,7 +344,7 @@ async def _prepare_mac_file(name: str, args: JsonObject, context: ToolContext) -
     if name == "EditMacFiles":
         if reason := validate_change(args):
             return reason
-    else:
+    elif name == "CopyFromCloudComputer":
         prepared = await prepare_save(args, context)
         if isinstance(prepared, str):
             return prepared

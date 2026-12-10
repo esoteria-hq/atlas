@@ -93,6 +93,8 @@ from atlas.api.contracts.mac_files import (
     FilesListResult,
     FilesOpenParams,
     FilesOpenResult,
+    FilesPatchParams,
+    FilesPatchResult,
     FilesReadParams,
     FilesReadResult,
     FilesSearchParams,
@@ -508,6 +510,7 @@ type DeviceMethod = Literal[
     "files.open",
     "files.change",
     "files.write",
+    "files.patch",
     "coding_tools.read",
     "commands.run",
     "commands.shell",
@@ -571,6 +574,7 @@ type DeviceParams = (
     | FilesOpenParams
     | FilesChangeParams
     | FilesWriteParams
+    | FilesPatchParams
     | CodingToolsReadParams
     | CommandsRunParams
     | CommandsShellParams
@@ -633,6 +637,7 @@ type DeviceResult = (
     | FilesOpenResult
     | FilesChangeResult
     | FilesWriteResult
+    | FilesPatchResult
     | CodingToolsReadResult
     | CommandsRunResult
     | CommandsShellResult

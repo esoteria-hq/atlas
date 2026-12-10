@@ -144,6 +144,8 @@ from atlas.api.contracts.mac_files import (
     FilesListResult,
     FilesOpenParams,
     FilesOpenResult,
+    FilesPatchParams,
+    FilesPatchResult,
     FilesReadParams,
     FilesReadResult,
     FilesSearchParams,
@@ -524,6 +526,13 @@ DEVICE_METHODS = by_name(
         FilesWriteResult,
         "Save a new file on the Mac a chunk at a time, in place once whole; a name taken gets a"
         " number unless replacing, and then what was there goes to the Trash first.",
+    ),
+    MethodContract(
+        "files.patch",
+        FilesPatchParams,
+        FilesPatchResult,
+        "Replace exact text in a plain-text file on the user's computer, putting a backup copy in"
+        " the Trash before committing the updated file.",
     ),
     MethodContract(
         "coding_tools.read",

@@ -5210,6 +5210,7 @@ export type DeviceMethod =
   | "files.open"
   | "files.change"
   | "files.write"
+  | "files.patch"
   | "coding_tools.read"
   | "commands.run"
   | "commands.shell"
@@ -5273,6 +5274,7 @@ export type DeviceParams =
   | FilesOpenParams
   | FilesChangeParams
   | FilesWriteParams
+  | FilesPatchParams
   | CodingToolsReadParams
   | CommandsRunParams
   | CommandsShellParams
@@ -5335,6 +5337,7 @@ export type DeviceResult =
   | FilesOpenResult
   | FilesChangeResult
   | FilesWriteResult
+  | FilesPatchResult
   | CodingToolsReadResult
   | CommandsRunResult
   | CommandsShellResult
@@ -7858,6 +7861,33 @@ export interface FilesWriteResult {
   /** Where the file is (or, before its last chunk, will be asked to go), as the user sees it. */
   path: string;
   /** What a replaced file went to the Trash as, as the user saw it. */
+  trashed: string[];
+}
+
+/**
+ * Replace `old_string` with `new_string` in a plain-text file at `path` on the user's
+ * computer (`replace_all` replaces every match; otherwise `old_string` must match once). A
+ * copy of the previous file goes to the Trash first before the updated file takes its place.
+ * Refused as `changed` when `fingerprint` does not match, `off_limits` where passwords and
+ * sign-ins are kept, and `bad_request` inside a connected Obsidian vault or when `old_string`
+ * is not found (or matches more than once without `replace_all`).
+ */
+export interface FilesPatchParams {
+  path: string;
+  old_string: string;
+  new_string: string;
+  replace_all: boolean;
+  fingerprint?: string | null;
+}
+
+export interface FilesPatchResult {
+  /** Where the file really is, as the user sees it. */
+  path: string;
+  /** How many places were replaced. */
+  replaced: number;
+  /** Unified diff of the change. */
+  diff: string;
+  /** Backup copy placed in the Trash, as the user saw it. */
   trashed: string[];
 }
 
@@ -15440,6 +15470,11 @@ export interface DeviceMethods {
   "files.list": { params: FilesListParams; result: FilesListResult };
   /** Open a file or folder on the user's screen, in its own app or shown in Finder. */
   "files.open": { params: FilesOpenParams; result: FilesOpenResult };
+  /**
+   * Replace exact text in a plain-text file on the user's computer, putting a backup copy in the
+   * Trash before committing the updated file.
+   */
+  "files.patch": { params: FilesPatchParams; result: FilesPatchResult };
   /**
    * Say whether each listed file is still at its path, moved (found again by size and fingerprint)
    * or gone.

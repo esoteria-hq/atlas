@@ -33,6 +33,7 @@ from atlas.store.notepad import path as page_path
 from atlas.store.published_files import normal_path
 from atlas.store.saved_results import SAVED, BadPattern, Hit, NotSaved, saved_name, saved_path
 from atlas.tools import folders, notepad_files, step_words
+from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.arguments import count, exact_text, flag, text, whole_number
 from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_whole_cloud_computer
 from atlas.tools.file_words import MOST_SCANNED, PAGES, is_picture, picture_words
@@ -44,6 +45,7 @@ from atlas.tools.line_pages import (
     numbered,
     offset_of,
 )
+from atlas.tools.mac_file_changes import patch_on_mac, write_on_mac
 from atlas.tools.mac_files import ON_THE_MAC, read_on_mac, worded
 from atlas.tools.registry import (
     AsItRuns,
@@ -218,6 +220,8 @@ async def search_files(args: JsonObject, context: ToolContext) -> str:
 
 
 async def write_file(args: JsonObject, context: ToolContext) -> str:
+    if text(args, "machineId"):
+        return await write_on_mac(args, context)
     where = _writable(text(args, "path"), context.task)
     if isinstance(where, str):
         return tool_error(where)
@@ -239,6 +243,8 @@ async def write_file(args: JsonObject, context: ToolContext) -> str:
 
 
 async def patch(args: JsonObject, context: ToolContext) -> str:
+    if text(args, "machineId"):
+        return await patch_on_mac(args, context)
     where = _writable(text(args, "path"), context.task)
     if isinstance(where, str):
         return tool_error(where)
@@ -651,6 +657,14 @@ _WRITE_SCHEMA: JsonObject = {
                 "description": "notepad/…, ~/… or a path in this task's folder",
             },
             "content": {"type": "string", "description": "The whole file."},
+            "machineId": {
+                "type": "string",
+                "description": "machineId from ListMachines to write on the user's computer.",
+            },
+            "replace": {
+                "type": "boolean",
+                "description": "With machineId, move an existing file to Trash before writing.",
+            },
         },
         "required": ["path", "content"],
     },
@@ -692,6 +706,14 @@ _PATCH_SCHEMA: JsonObject = {
             "old_string": {"type": "string", "description": "The text to replace."},
             "new_string": {"type": "string", "description": "What replaces it."},
             "replace_all": {"type": "boolean", "description": "Replace every place it is."},
+            "machineId": {
+                "type": "string",
+                "description": "machineId from ListMachines to edit on the user's computer.",
+            },
+            "fingerprint": {
+                "type": "string",
+                "description": "Optional SHA-256 from an earlier read to guard concurrent edits.",
+            },
         },
         "required": ["path", "old_string", "new_string"],
     },
@@ -730,24 +752,32 @@ register(
     "WriteFile",
     _WRITE_SCHEMA,
     write_file,
-    namespace="atlas",
-    step=Step(
-        ("write", "a file on the cloud computer"),
-        about=step_words.on_the_notepad("note", "what it found"),
+    card=ActionCard(
+        "Files",
+        "Write {path|a file} on your computer",
+        "Write",
+        (Line("File", "path"), Line("Replaces one there", "replace")),
+        ("machineId", "content"),
     ),
-    effects=Effects(acts=_outside_the_notepad),
+    namespace="atlas",
+    step=Step(("write", "a file on the cloud computer"), about=step_words.write_file),
+    effects=Effects(acts=_outside_the_notepad, may_run_on_users_computer=True),
     in_a_run=InARun(progress=True),
 )
 register(
     "EditFile",
     _PATCH_SCHEMA,
     patch,
-    namespace="atlas",
-    step=Step(
-        ("edit", "a file on the cloud computer"),
-        about=step_words.on_the_notepad("note", "what it found"),
+    card=ActionCard(
+        "Files",
+        "Edit {path|a file} on your computer",
+        "Edit",
+        (Line("File", "path"),),
+        ("machineId", "old_string", "new_string", "replace_all", "fingerprint"),
     ),
-    effects=Effects(acts=_outside_the_notepad),
+    namespace="atlas",
+    step=Step(("edit", "a file on the cloud computer"), about=step_words.edit_file),
+    effects=Effects(acts=_outside_the_notepad, may_run_on_users_computer=True),
     in_a_run=InARun(progress=True),
     from_others=True,
 )
