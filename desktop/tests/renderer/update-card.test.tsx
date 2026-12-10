@@ -81,6 +81,26 @@ describe("the update card", () => {
     expect(checks).toBe(1);
   });
 
+  it("a ready update drops the previous check error without reopening the window", async () => {
+    const updates = new FakeUpdates(READY);
+    const error = "Atlas couldn't check for an update. It tries again on its own.";
+    await openMainWindow({ bridge: updates.bridge });
+
+    expect(within(await card("Atlas 0.5.0 is ready")).queryByText(error)).toBeNull();
+
+    act(() => updates.push({ ...READY, phase: "failed", error }));
+    const failed = await card("The update didn't finish");
+    expect(within(failed).getByText(error)).toBeVisible();
+    expect(within(failed).getByRole("button", { name: "Retry" })).toBeEnabled();
+
+    act(() => updates.push(READY));
+    const ready = within(await card("Atlas 0.5.0 is ready"));
+    expect(ready.queryByText(error)).toBeNull();
+    expect(ready.getByRole("button", { name: "Restart to update" })).toBeEnabled();
+    expect(ready.getByRole("button", { name: "Later" })).toBeEnabled();
+    expect(ready.getByRole("button", { name: "See what's new" })).toBeEnabled();
+  });
+
   it("ready, it says the version and its first New line, and restarts into it", async () => {
     const updates = new FakeUpdates(READY);
     const { user } = await openMainWindow({ bridge: updates.bridge });
