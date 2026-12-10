@@ -459,6 +459,11 @@ export class CapsuleWindow implements ComposeCapsule {
     return this.solid.some((box) => inside({ ...box, x: left + box.x, y: top + box.y }));
   }
 
+  /** Whether the user's Sounds switch is on: when off, no start tone plays to echo back. */
+  get soundsOn(): boolean {
+    return this.sounds;
+  }
+
   /** The user's Sounds switch: the capsule plays its tones only while it is on. */
   setSounds(on: boolean): void {
     this.sounds = on;

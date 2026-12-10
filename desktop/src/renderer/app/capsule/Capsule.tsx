@@ -139,6 +139,7 @@ export function Capsule() {
 
   useEffect(() => {
     document.documentElement.classList.add("capsule-shell");
+    microphone.warm();
     const offView = window.atlas.capsule.onView((next) => {
       hear(next);
       if (next.kind === "hidden" && next.closing) wave.freeze();

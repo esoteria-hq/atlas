@@ -27,6 +27,21 @@ export const deliveryNotices = (paste: PasteKey) => ({
 /** The target app reads the clipboard some time after ⌘V lands, so the restore waits. */
 const PASTE_SETTLE_MS = 300;
 
+interface PendingRestore {
+  timer: ReturnType<typeof setTimeout>;
+  saved: unknown;
+  text: string;
+}
+
+const pendingRestores = new WeakMap<ClipboardPort, PendingRestore>();
+
+function cancelPendingRestore(clipboard: ClipboardPort): void {
+  const pending = pendingRestores.get(clipboard);
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pendingRestores.delete(clipboard);
+}
+
 /**
  * Types through Accessibility, else pastes and gives the user their clipboard back; leaves the
  * text on the clipboard when the front app changed since `appAtStart` or Atlas may not type. A null
@@ -54,6 +69,7 @@ export async function deliver({
   const leaveOnClipboard = async (notice: string): Promise<Delivery | null> => {
     if (!active()) return null;
     try {
+      cancelPendingRestore(clipboard);
       await clipboard.writeText(text);
       return { outcome: "left_on_clipboard", notice };
     } catch {
@@ -75,7 +91,24 @@ export async function deliver({
     // Accessibility sees no focused field in many Electron apps that do have one: paste anyway,
     // and keep the text on the clipboard in case there really was none.
     const keep = inserted === "no_focused_field";
-    const saved = keep ? undefined : await clipboard.snapshot();
+    let saved: unknown;
+    if (keep) {
+      cancelPendingRestore(clipboard);
+    } else {
+      const pending = pendingRestores.get(clipboard);
+      const reused =
+        pending !== undefined &&
+        (await clipboard.readText().catch(() => undefined)) === pending.text &&
+        pendingRestores.get(clipboard) === pending;
+      if (!active()) return null;
+      if (reused) {
+        clearTimeout(pending.timer);
+        pendingRestores.delete(clipboard);
+        saved = pending.saved;
+      } else {
+        saved = await clipboard.snapshot();
+      }
+    }
     if (!active()) return null;
     await clipboard.writeText(text);
     if (!active()) return null;
@@ -85,13 +118,19 @@ export async function deliver({
     if (pasted === "elevated_window") return leaveOnClipboard(NOTICES.elevated);
     if (pasted !== "pasted") return leaveOnClipboard(NOTICES.copied);
     if (keep) return { outcome: "pasted" };
-    setTimeout(() => {
-      // The user may have copied something new meanwhile; only undo our own write.
-      void clipboard
-        .readText()
-        .then((now) => (now === text ? clipboard.restore(saved) : undefined))
-        .catch(() => undefined);
-    }, PASTE_SETTLE_MS);
+    const entry: PendingRestore = {
+      saved,
+      text,
+      timer: setTimeout(() => {
+        if (pendingRestores.get(clipboard) === entry) pendingRestores.delete(clipboard);
+        // The user may have copied something new meanwhile; only undo our own write.
+        void clipboard
+          .readText()
+          .then((now) => (now === text ? clipboard.restore(saved) : undefined))
+          .catch(() => undefined);
+      }, PASTE_SETTLE_MS),
+    };
+    pendingRestores.set(clipboard, entry);
     return { outcome: "pasted" };
   } catch {
     return leaveOnClipboard(NOTICES.copied);

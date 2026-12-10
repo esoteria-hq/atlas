@@ -29,6 +29,8 @@ export interface CapsulePort {
   /** The window the user works in, once the helper says: the capsule this press opened goes to
    * its display. */
   frontWindow?(window: Area): void;
+  /** False when Sounds are off so no start tone can echo into the mic. */
+  readonly soundsOn?: boolean | undefined;
   cue(kind: CueKind): void;
   /** Words a screen reader says while focus stays in the user's app, as the capsule never takes
    * it (`CapsuleWindow.announce`). */
@@ -507,7 +509,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (press.started || !press.mic.live || !press.voice) return;
     press.started = true;
     press.mic.toneAtMs = press.mic.audioMs;
-    press.mic.toneEcho = [];
+    if (this.ports.capsule.soundsOn !== false) press.mic.toneEcho = [];
     if (press.latched) {
       press.awaitingSpeech = true;
       press.timers.noSpeech = setTimeout(() => {

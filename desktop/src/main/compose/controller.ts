@@ -61,6 +61,7 @@ export class ComposeController extends ComposeBase {
   private toldCantSee = false;
   private releasedAt: number | undefined;
   private readonly pressTime = new PressTime();
+  private readonly selectionStarted = new WeakSet<Promise<Capture>>();
 
   constructor(ports: ComposePorts) {
     super(ports);
@@ -71,6 +72,9 @@ export class ComposeController extends ComposeBase {
         pressed: (at) => ports.capsule.pressed?.(at),
         pressOpen: () => ports.capsule.pressOpen?.(),
         frontWindow: (window) => ports.capsule.frontWindow?.(window),
+        get soundsOn() {
+          return ports.capsule.soundsOn;
+        },
         cue: (kind) => ports.capsule.cue(kind),
         announce: (words) => ports.capsule.announce?.(words),
         openMic: (takeId) => ports.capsule.openMic(takeId),
@@ -115,6 +119,7 @@ export class ComposeController extends ComposeBase {
       released: (heard) => {
         this.releasedAt = Date.now();
         this.letGo();
+        this.captureSelectionAtRelease();
         this.ports.capsule.show(thinking(heard));
       },
       prepared: (app) => this.captureAtPress(app),
@@ -282,6 +287,28 @@ export class ComposeController extends ComposeBase {
       );
   }
 
+  /** Overlaps browser/app selection capture with STT finalization once the key is released. */
+  private captureSelectionAtRelease(): void {
+    const phase = this.phase;
+    if (phase.kind !== "listening" || phase.inAtlas || phase.over || !phase.context) return;
+    const base = phase.context;
+    const nextContext = base.then(async (raw) => {
+      const capture = onlyTheName({ ...raw, ...(raw.page && { page: { ...raw.page } }) });
+      const current = this.phase;
+      if (current !== phase && !(current.kind === "working" && current.context === nextContext))
+        return capture;
+      const selectionTarget = capture.targets?.selection ?? capture.targets?.insert;
+      if (!selectionTarget || capture.page?.selection) return capture;
+      const selection = await this.ports.helper
+        .captureSelection(selectionTarget)
+        .catch(() => undefined);
+      if (selection !== undefined) capture.page = { ...capture.page, selection };
+      return capture;
+    });
+    this.selectionStarted.add(nextContext);
+    phase.context = nextContext;
+  }
+
   private working({
     app,
     context,
@@ -350,8 +377,9 @@ export class ComposeController extends ComposeBase {
     const capture = onlyTheName({ ...raw, ...(raw.page && { page: { ...raw.page } }) });
     if (this.phase !== working) return STOPPED;
     working.app = capture.app ?? app;
+    const selectionAlreadyStarted = !inAtlas && this.selectionStarted.has(context);
     const selectionTarget = capture.targets?.selection ?? capture.targets?.insert;
-    if (selectionTarget && !capture.page?.selection) {
+    if (!selectionAlreadyStarted && selectionTarget && !capture.page?.selection) {
       const selection = await this.ports.helper
         .captureSelection(selectionTarget)
         .catch(() => undefined);
