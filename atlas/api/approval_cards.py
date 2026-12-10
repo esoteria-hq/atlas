@@ -493,7 +493,10 @@ class ApprovalDesk:
             action_reviews.drop_kept(self._using.database, [task_id])
         self._screen_leases.task_withdrawn(task_id)
         clause = " AND a.id NOT IN (SELECT card_id FROM kept_on_stop_cards)" if keeping else ""
-        sql = f"SELECT a.id FROM approvals a JOIN action_reviews r ON r.card_id=a.id WHERE r.task_id=? AND a.status='pending'{clause}"
+        sql = (
+            "SELECT a.id FROM approvals a JOIN action_reviews r ON r.card_id=a.id"
+            f" WHERE r.task_id=? AND a.status='pending'{clause}"
+        )
         for (card_id,) in self._using.database.execute(sql, (task_id,)).fetchall():
             if (card := find_card(self._using.database, card_id)) and card.status == "pending":
                 self.dismiss(card_id, by=None)
