@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from atlas import config
 from atlas.harness import control, delegation
 from atlas.store import tasks
 from atlas.store.db import connect
@@ -469,3 +470,36 @@ def test_stopping_a_subagent_does_not_revive_its_parent_for_it(
     assert stopped["status"] == "stopped"
     assert (parent["status"], parent["wait_reason"]) == ("completed", None)
     assert len([body for body in fake_openai.requests if _parent(body)]) == 3
+
+
+def test_four_parallel_subagents_run_concurrently_by_default(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    assert config.execution_policy().active_children == 4
+    jobs = ("One", "Two", "Three", "Four")
+    holds = {name: Hold() for name in jobs}
+    fake_openai.reply(
+        *(_start(f"Research {name}.", name.lower()) for name in jobs),
+        when=_parent,
+    )
+    fake_openai.fallback_reply("All four running.", when=_parent)
+    for name in jobs:
+        fake_openai.reply(
+            holds[name],
+            f"{name} done.",
+            when=lambda body, label=name: (
+                _child(body) and f"Research {label}." in prompt_sent(body)
+            ),
+        )
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Research all four in parallel")
+
+    try:
+        until(lambda: all(hold.reached for hold in holds.values()))
+        children = [t for t in rpc.call("task.list")["tasks"] if t["parent_id"]]
+        assert len(children) == 4
+        assert all(t["status"] == "running" for t in children)
+    finally:
+        for hold in holds.values():
+            hold.release()
+    _settled(rpc)
