@@ -160,7 +160,7 @@ async def test_deepgram_empty_interim_clears_previous_partial() -> None:
         changed.clear()
 
         await fake.connections[0].send(results_frame("", is_final=False))
-        await asyncio.wait_for(changed.wait(), 1.0)
+        await asyncio.wait_for(changed.wait(), HANG_GUARD)
         await stream.finish()
 
     assert partials == ["hello", ""]
@@ -245,7 +245,7 @@ def test_local_stt_warms_before_speaker_labels_and_rewarms_when_vad_arrives(
     ) -> None:
         if model.id == SPEAKER_LABELS.id:
             speaker_entered.set()
-            await asyncio.to_thread(release_speaker.wait, 5.0)
+            await asyncio.to_thread(release_speaker.wait, HANG_GUARD)
 
     async def fake_warm_up(model: LocalModel) -> None:
         warmed.append((model.id, vad_ready))

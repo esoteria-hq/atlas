@@ -701,7 +701,7 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
         yield taken
     offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
     snapshot: SkillSnapshot | None = None
-    if not run.noted:
+    if conversation_notes.will_write_note(run, grace=grace):
         if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim":
             run.skill_note = ""
         else:

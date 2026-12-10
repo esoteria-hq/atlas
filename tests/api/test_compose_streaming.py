@@ -24,6 +24,7 @@ from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, task_note
 from tests.fakes.fake_stt import ScriptedStream
 from tests.left_out_pages import left_out, person
+from tests.waits import HANG_GUARD
 
 GMAIL = {
     "app": "Google Chrome",
@@ -170,10 +171,9 @@ def test_compose_streams_without_left_out_and_holds_back_when_left_out_exists(
 
 
 class _SlowOpenSpeechToText:
-    def __init__(self, *, release_after_s: float = 0.5) -> None:
+    def __init__(self) -> None:
         self.started = threading.Event()
         self.cancelled = threading.Event()
-        self.release_after_s = release_after_s
         self.streams: list[ScriptedStream] = []
 
     async def open(
@@ -186,11 +186,7 @@ class _SlowOpenSpeechToText:
     ) -> ScriptedStream:
         self.started.set()
         try:
-            await asyncio.wait_for(asyncio.Event().wait(), timeout=self.release_after_s)
-        except TimeoutError:
-            stream = ScriptedStream("late", [], on_partial)
-            self.streams.append(stream)
-            return stream
+            await asyncio.Event().wait()
         except asyncio.CancelledError:
             self.cancelled.set()
             raise
@@ -227,31 +223,31 @@ class _GatedOpenSpeechToText:
 
 
 def test_dictate_cancel_and_disconnect_cancel_in_flight_speech_to_text_open() -> None:
-    slow = _SlowOpenSpeechToText(release_after_s=0.5)
+    slow = _SlowOpenSpeechToText()
     client = rep_client(create_app(speech_to_text=slow))
 
     with client.websocket_connect("/voice/compose") as socket:
         socket.send_json({"type": "start", "take_id": "press-cancel"})
-        assert slow.started.wait(timeout=2.0)
+        assert slow.started.wait(timeout=HANG_GUARD)
         socket.send_bytes(b"\x01\x00")
         socket.send_json({"type": "cancel"})
         reply = socket.receive()
 
     assert reply["type"] == "websocket.close"
-    assert slow.cancelled.wait(timeout=1.0)
+    assert slow.cancelled.wait(timeout=HANG_GUARD)
     assert slow.streams == []
 
-    slow_disconnect = _SlowOpenSpeechToText(release_after_s=0.5)
+    slow_disconnect = _SlowOpenSpeechToText()
     disconnect_client = rep_client(create_app(speech_to_text=slow_disconnect))
 
     with disconnect_client.websocket_connect("/voice/dictate") as socket:
         socket.send_json({"type": "start", "take_id": "take-disconnect"})
-        assert slow_disconnect.started.wait(timeout=2.0)
+        assert slow_disconnect.started.wait(timeout=HANG_GUARD)
         socket.send_bytes(b"\x01\x00")
         socket.close()
 
     disconnect_client.close()
-    assert slow_disconnect.cancelled.wait(timeout=1.0)
+    assert slow_disconnect.cancelled.wait(timeout=HANG_GUARD)
     assert slow_disconnect.streams == []
 
     gated = _GatedOpenSpeechToText("hello world")
@@ -259,7 +255,7 @@ def test_dictate_cancel_and_disconnect_cancel_in_flight_speech_to_text_open() ->
 
     with gated_client.websocket_connect("/voice/compose") as socket:
         socket.send_json({"type": "start", "take_id": "press-buffered"})
-        assert gated.started.wait(timeout=2.0)
+        assert gated.started.wait(timeout=HANG_GUARD)
         socket.send_bytes(b"\x01\x00")
         socket.send_bytes(b"\x02\x00")
         socket.send_json({"type": "stop"})

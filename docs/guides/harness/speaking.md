@@ -119,8 +119,9 @@ still on the main instructions too, followed there by how they write (`prompt.wh
   chat has no filter and streams as before. See
   `docs/adr/2026-10-11-compose-checks-drafts-before-delivering-text.md`.
 - **A press's answer says what kind it is.** Its opening line is `[to type]` or `[to read]`
-  (`compose_instructions.TO_TYPE`, `TO_READ`). The loop holds a press's words back like a
-  filter's, takes that line off every call's words before the filter (`loop._delivered`, Stop
-  and failure included), and the run's ending carries the latest worded call's kind as
-  `MessageComplete.to_type`, None when it said neither. What is shown and kept never holds the
-  line.
+  (`compose_instructions.TO_TYPE`, `TO_READ`). When no Left-out filter applies, the loop streams
+  words through `compose_instructions.ComposeStreamBuffer` to strip that opening line on the fly
+  and retracts preamble before a tool call; when a filter is set, it holds words back. Every call's
+  final words pass through `loop.deliver_reply` (Stop and failure included), and the
+  run's ending carries the latest worded call's kind as `MessageComplete.to_type`, None when it
+  said neither. What is shown and kept never holds the line.

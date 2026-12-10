@@ -3,7 +3,7 @@ socket."""
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, MutableMapping
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -129,7 +129,7 @@ async def _heard(
             await socket.send_text(partial.model_dump_json(exclude_none=True))
 
     try:
-        stream, pending = await _open_unless_cancelled(
+        stream, pending, in_flight_recv = await _open_unless_cancelled(
             socket,
             speech_to_text.open(
                 relay_partial, on_checked=relay_checked, kind=kind, take_id=start.take_id
@@ -159,13 +159,17 @@ async def _heard(
             audio_bytes += len(chunk)
             await stream.send(chunk)
         if not pending.stopped:
-            audio_bytes += await _stream_until_stop(socket, stream)
+            audio_bytes += await _stream_until_stop(socket, stream, first_receive=in_flight_recv)
+            in_flight_recv = None
     except BaseException:
+        await _cancel_task(in_flight_recv)
         await stream.close()
         raise
     stopped = time.monotonic()  # real clock: measures how long the finish took
     try:
-        text = dictate.text_to_type(await _finished_unless_cancelled(socket, stream))
+        text = dictate.text_to_type(
+            await _finished_unless_cancelled(socket, stream, first_receive=in_flight_recv)
+        )
     except SpeechKeyRefused:
         await _fail(socket, "stt_key_refused")
         return None
@@ -178,22 +182,45 @@ async def _heard(
     return _Heard(start, started_at, text, audio_bytes, finish_ms)
 
 
-async def _stream_until_stop(socket: WebSocket, stream: SpeechStream) -> int:
+async def _cancel_task(task: asyncio.Task[Any] | None) -> None:
+    if task is None:
+        return
+    if not task.done():
+        task.cancel()
+        await asyncio.wait([task])
+    if not task.cancelled():
+        task.exception()
+
+
+async def _stream_until_stop(
+    socket: WebSocket,
+    stream: SpeechStream,
+    *,
+    first_receive: asyncio.Task[MutableMapping[str, Any]] | None = None,
+) -> int:
     audio_bytes = 0
-    while True:
-        message = await socket.receive()
-        if message["type"] == "websocket.disconnect":
-            raise _Gone
-        if message.get("bytes") is not None:
-            audio_bytes += len(message["bytes"])
-            await stream.send(message["bytes"])
-            continue
-        frame = _parse(message.get("text"))
-        if isinstance(frame, DictateStop):
-            return audio_bytes
-        if isinstance(frame, DictateCancel):
-            raise _Gone
-        raise _BadFrame
+    pending_recv = first_receive
+    try:
+        while True:
+            if pending_recv is not None:
+                message = await pending_recv
+                pending_recv = None
+            else:
+                message = await socket.receive()
+            if message["type"] == "websocket.disconnect":
+                raise _Gone
+            if message.get("bytes") is not None:
+                audio_bytes += len(message["bytes"])
+                await stream.send(message["bytes"])
+                continue
+            frame = _parse(message.get("text"))
+            if isinstance(frame, DictateStop):
+                return audio_bytes
+            if isinstance(frame, DictateCancel):
+                raise _Gone
+            raise _BadFrame
+    finally:
+        await _cancel_task(pending_recv)
 
 
 @dataclass
@@ -202,61 +229,77 @@ class _PendingAudio:
     stopped: bool = False
 
 
-async def _race[T](
-    work: Coroutine[Any, Any, T], watching: Coroutine[Any, Any, None]
-) -> tuple[asyncio.Task[T], asyncio.Task[None]]:
+async def _race[T, U](
+    work: Coroutine[Any, Any, T] | asyncio.Task[T],
+    watching: Coroutine[Any, Any, U] | asyncio.Task[U],
+) -> tuple[asyncio.Task[T], asyncio.Task[U]]:
     primary = asyncio.ensure_future(work)
     secondary = asyncio.ensure_future(watching)
     await asyncio.wait([primary, secondary], return_when=asyncio.FIRST_COMPLETED)
     return primary, secondary
 
 
-async def _buffer_until_cancelled(socket: WebSocket, pending: _PendingAudio) -> None:
-    """Buffer incoming audio while `open()` runs; raise on cancel, disconnect, or bad frame."""
-    while True:
-        message = await socket.receive()
-        if message["type"] == "websocket.disconnect":
-            raise _Gone
-        if pending.stopped:
-            with suppress(_BadFrame):
-                if isinstance(_parse(message.get("text")), DictateCancel):
-                    raise _Gone
-            continue
-        if message.get("bytes") is not None:
-            pending.chunks.append(message["bytes"])
-            continue
-        frame = _parse(message.get("text"))
-        if isinstance(frame, DictateStop):
-            pending.stopped = True
-            continue
-        if isinstance(frame, DictateCancel):
-            raise _Gone
-        raise _BadFrame
+def _consume_pending(message: MutableMapping[str, Any], pending: _PendingAudio) -> None:
+    if message["type"] == "websocket.disconnect":
+        raise _Gone
+    if pending.stopped:
+        with suppress(_BadFrame):
+            if isinstance(_parse(message.get("text")), DictateCancel):
+                raise _Gone
+        return
+    if message.get("bytes") is not None:
+        pending.chunks.append(message["bytes"])
+        return
+    frame = _parse(message.get("text"))
+    if isinstance(frame, DictateStop):
+        pending.stopped = True
+        return
+    if isinstance(frame, DictateCancel):
+        raise _Gone
+    raise _BadFrame
 
 
 async def _open_unless_cancelled(
     socket: WebSocket, opening_coro: Coroutine[Any, Any, SpeechStream]
-) -> tuple[SpeechStream, _PendingAudio]:
+) -> tuple[SpeechStream, _PendingAudio, asyncio.Task[MutableMapping[str, Any]] | None]:
     """Open the speech stream while buffering audio and cancelling immediately on Esc/disconnect."""
     pending = _PendingAudio()
-    opening, watching = await _race(opening_coro, _buffer_until_cancelled(socket, pending))
-    if watching.done():
-        opening.cancel()
-        await asyncio.wait([opening])
-        if not opening.cancelled() and opening.exception() is None:
-            await opening.result().close()
-        watching.result()
-        raise _Gone
-    watching.cancel()
-    await asyncio.wait([watching])
-    if not watching.cancelled():
-        watching.exception()
-    return opening.result(), pending
+    opening: Coroutine[Any, Any, SpeechStream] | asyncio.Task[SpeechStream] = opening_coro
+    receiving: (
+        Coroutine[Any, Any, MutableMapping[str, Any]] | asyncio.Task[MutableMapping[str, Any]]
+    ) = socket.receive()
+    while True:
+        opening_task, recv_task = await _race(opening, receiving)
+        opening = opening_task
+        if recv_task.done():
+            try:
+                _consume_pending(recv_task.result(), pending)
+            except BaseException:
+                opening_task.cancel()
+                await asyncio.wait([opening_task])
+                if not opening_task.cancelled() and opening_task.exception() is None:
+                    await opening_task.result().close()
+                raise
+            if opening_task.done():
+                return opening_task.result(), pending, None
+            receiving = socket.receive()
+            continue
+        try:
+            stream = opening_task.result()
+        except BaseException:
+            await _cancel_task(recv_task)
+            raise
+        return stream, pending, recv_task
 
 
-async def _finished_unless_cancelled(socket: WebSocket, stream: SpeechStream) -> str:
+async def _finished_unless_cancelled(
+    socket: WebSocket,
+    stream: SpeechStream,
+    *,
+    first_receive: asyncio.Task[MutableMapping[str, Any]] | None = None,
+) -> str:
     """The take's text; a `cancel` (Esc) or the desktop leaving while it is heard drops it."""
-    finishing, leaving = await _race(stream.finish(), _until_cancelled(socket))
+    finishing, leaving = await _race(stream.finish(), _until_cancelled(socket, first_receive))
     if leaving.done():
         finishing.cancel()
         await asyncio.wait([finishing])
@@ -268,14 +311,24 @@ async def _finished_unless_cancelled(socket: WebSocket, stream: SpeechStream) ->
     return finishing.result()
 
 
-async def _until_cancelled(socket: WebSocket) -> None:
-    while True:
-        message = await socket.receive()
-        if message["type"] == "websocket.disconnect":
-            return
-        with suppress(_BadFrame):
-            if isinstance(_parse(message.get("text")), DictateCancel):
+async def _until_cancelled(
+    socket: WebSocket, first_receive: asyncio.Task[MutableMapping[str, Any]] | None = None
+) -> None:
+    pending_recv = first_receive
+    try:
+        while True:
+            if pending_recv is not None:
+                message = await pending_recv
+                pending_recv = None
+            else:
+                message = await socket.receive()
+            if message["type"] == "websocket.disconnect":
                 return
+            with suppress(_BadFrame):
+                if isinstance(_parse(message.get("text")), DictateCancel):
+                    return
+    finally:
+        await _cancel_task(pending_recv)
 
 
 async def _receive_frame(socket: WebSocket) -> DictateFrame:
