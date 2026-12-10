@@ -12,6 +12,7 @@ import { createInterface } from "node:readline";
 import {
   type CantRunHere,
   cantRunHere,
+  isCommitSha,
   type NoBrowser,
   type SetUp,
 } from "../../shared/self-hosting";
@@ -30,6 +31,8 @@ const NO_BROWSER_WORDS = "Atlas's Chrome didn't start, so Atlas can't browse the
 export interface InstallerFlags {
   readonly from?: string;
   readonly ref?: string;
+  readonly update?: boolean;
+  readonly prewarm?: boolean;
 }
 
 /** How this computer runs its installer, with the app's flags in that installer's spelling: bash
@@ -38,16 +41,22 @@ export interface InstallerFlags {
 export function installerCommand(
   platform: NodeJS.Platform,
   script: string,
-  { from, ref }: InstallerFlags,
+  { from, ref, update, prewarm }: InstallerFlags,
 ): { program: string; args: string[] } {
   if (platform === "win32") {
     const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
-    args.push("-NoApp", "-Machine");
+    if (prewarm) {
+      args.push("-Prewarm", "-Machine");
+    } else {
+      args.push("-NoApp", "-Machine");
+      if (update) args.push("-Update");
+    }
     if (from) args.push("-From", from);
     if (ref) args.push("-Ref", ref);
     return { program: "powershell.exe", args };
   }
-  const args = [script, "--no-app", "--machine"];
+  const args = [script, ...(prewarm ? ["--prewarm", "--machine"] : ["--no-app", "--machine"])];
+  if (!prewarm && update) args.push("--update");
   if (from) args.push("--from", from);
   if (ref) args.push("--ref", ref);
   return { program: "/bin/bash", args };
@@ -92,13 +101,22 @@ export interface InstallerPorts {
   readonly platform?: NodeJS.Platform;
 }
 
+export interface InstallerRunOptions {
+  readonly update?: boolean;
+}
+
 export interface Installer {
   state(): SetUp;
   onChange(listener: (state: SetUp) => void): () => void;
   /** Starts the installer, or joins the run going; resolves with how it ended. */
-  run(): Promise<SetUp>;
+  run(options?: InstallerRunOptions): Promise<SetUp>;
+  /** Pre-fetches code and packages for `commit` in the background, without changing `state()` or
+   * marking the installer busy. */
+  prewarm(commit: string): Promise<void>;
+  /** Stops any background prewarm without touching a foreground run. */
+  stopPrewarm(): void;
   busy(): boolean;
-  /** Stops a run before returning: Atlas quitting. */
+  /** Stops a run and any background prewarm before returning: Atlas quitting. */
   stopAll(): void;
 }
 
@@ -107,6 +125,11 @@ export function installer(ports: InstallerPorts): Installer {
   let state: SetUp = { phase: "idle" };
   let going: Promise<SetUp> | null = null;
   let child: ChildProcess | null = null;
+  let prewarmGoing: Promise<void> | null = null;
+  let prewarmChild: ChildProcess | null = null;
+  let prewarmCommit: string | null = null;
+  let prewarmGen = 0;
+  const prewarmedCommits = new Set<string>();
   /** The run Atlas stopped, whose failure has no code of its own: on Windows `taskkill` leaves it
    * exit code 1, which would read as the installer's. */
   let stopped: ChildProcess | null = null;
@@ -116,7 +139,36 @@ export function installer(ports: InstallerPorts): Installer {
     for (const listener of [...listeners]) listener(next);
   };
 
-  const start = async (): Promise<SetUp> => {
+  const killProcess = (proc: ChildProcess | null) => {
+    const pid = proc?.pid;
+    if (pid === undefined) return;
+    if (platform === "win32") {
+      killTreeNow(platform)(pid);
+      return;
+    }
+    try {
+      process.kill(-pid, "SIGTERM");
+    } catch {
+      // Gone already.
+    }
+  };
+
+  // ATLAS_INSTALL_PARTS would have the installer run steps from elsewhere than the ones the app
+  // carries beside it (install-unix/, install-windows/); Windows reads a name in any case.
+  const withoutInstallParts = (raw: Environment): Environment =>
+    Object.fromEntries(
+      Object.entries(raw).filter(([name]) => name.toUpperCase() !== "ATLAS_INSTALL_PARTS"),
+    );
+
+  const stopPrewarm = () => {
+    prewarmGen += 1;
+    prewarmCommit = null;
+    const proc = prewarmChild;
+    prewarmChild = null;
+    killProcess(proc);
+  };
+
+  const start = async (options?: InstallerRunOptions): Promise<SetUp> => {
     if (ports.releaseCommit === null) {
       ports.log(
         "[self-hosting] this app doesn't say which commit it was built from (no build stamp for its version), so the installer didn't run",
@@ -133,17 +185,17 @@ export function installer(ports: InstallerPorts): Installer {
       move({ phase: "failed", code: null });
       return state;
     }
+    const activePrewarm = prewarmGoing;
+    if (activePrewarm) {
+      stopPrewarm();
+      await activePrewarm;
+    }
     const { program, args } = installerCommand(platform, script, {
+      ...(options?.update && { update: true }),
       ...(ports.from !== undefined && { from: ports.from }),
       ...(ports.releaseCommit != null && { ref: ports.releaseCommit }),
     });
-    // ATLAS_INSTALL_PARTS would have the installer run steps from elsewhere than the ones the app
-    // carries beside it (install-unix/, install-windows/); Windows reads a name in any case.
-    const env: Environment = Object.fromEntries(
-      Object.entries({ ...(await ports.environment()), ...ports.apps }).filter(
-        ([name]) => name.toUpperCase() !== "ATLAS_INSTALL_PARTS",
-      ),
-    );
+    const env = withoutInstallParts({ ...(await ports.environment()), ...ports.apps });
     return new Promise<SetUp>((resolve) => {
       const running = spawn(program, args, {
         env,
@@ -193,32 +245,98 @@ export function installer(ports: InstallerPorts): Installer {
     });
   };
 
+  const prewarm = (commit: string): Promise<void> => {
+    if (!isCommitSha(commit) || going !== null || prewarmedCommits.has(commit))
+      return Promise.resolve();
+    if (prewarmCommit === commit && prewarmGoing) return prewarmGoing;
+    const previous = prewarmGoing;
+    if (previous || prewarmChild) stopPrewarm();
+    const myGen = ++prewarmGen;
+    prewarmCommit = commit;
+    const mine = (async () => {
+      if (previous) await previous;
+      if (myGen !== prewarmGen || going !== null) return;
+      let script: string;
+      let env: Environment;
+      try {
+        script = ports.script();
+        env = withoutInstallParts(await ports.environment());
+      } catch (error) {
+        ports.log(`[self-hosting] prewarm couldn't start: ${String(error)}`);
+        return;
+      }
+      if (myGen !== prewarmGen || going !== null) return;
+      const { program, args } = installerCommand(platform, script, {
+        prewarm: true,
+        ...(ports.from !== undefined && { from: ports.from }),
+        ref: commit,
+      });
+      await new Promise<void>((resolve) => {
+        const running = spawn(program, args, {
+          env,
+          cwd: env["HOME"] ?? env["USERPROFILE"],
+          detached: platform !== "win32",
+          windowsHide: true,
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        prewarmChild = running;
+        let settled = false;
+        const finish = () => {
+          if (prewarmChild === running) prewarmChild = null;
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        const lines = createInterface({ input: running.stdout });
+        lines.on("line", (line) => {
+          const [kind] = line.split("\t");
+          if (kind !== "progress") ports.log(`[self-hosting] prewarm: ${line}`);
+        });
+        running.stderr.on("data", (chunk: Buffer) =>
+          ports.log(`[self-hosting] prewarm: ${chunk.toString().trimEnd()}`),
+        );
+        running.on("error", (error) => {
+          ports.log(`[self-hosting] prewarm didn't start: ${error.message}`);
+          finish();
+        });
+        running.on("close", (code) => {
+          if (code === 0) {
+            prewarmedCommits.add(commit);
+            ports.log(`[self-hosting] prewarmed engine for ${commit.slice(0, 8)}`);
+          } else if (myGen === prewarmGen) {
+            ports.log(`[self-hosting] prewarm for ${commit.slice(0, 8)} exited ${String(code)}`);
+          }
+          finish();
+        });
+      });
+    })().finally(() => {
+      if (prewarmGoing === mine) prewarmGoing = null;
+      if (prewarmCommit === commit && prewarmGen === myGen) prewarmCommit = null;
+    });
+    prewarmGoing = mine;
+    return mine;
+  };
+
   return {
     state: () => state,
     onChange: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    run: () => {
-      going ??= start().finally(() => {
+    run: (options) => {
+      going ??= start(options).finally(() => {
         going = null;
       });
       return going;
     },
+    prewarm,
+    stopPrewarm,
     busy: () => going !== null,
     stopAll: () => {
-      const pid = child?.pid;
-      if (pid === undefined) return;
+      stopPrewarm();
+      if (child?.pid === undefined) return;
       stopped = child;
-      if (platform === "win32") {
-        killTreeNow(platform)(pid);
-        return;
-      }
-      try {
-        process.kill(-pid, "SIGTERM");
-      } catch {
-        // Gone already.
-      }
+      killProcess(child);
     },
   };
 }

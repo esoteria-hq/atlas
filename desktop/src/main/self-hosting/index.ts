@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, shell } from "electron";
 import type { EngineClient } from "../../shared/engine-client";
-import { type PlanName, runsHere } from "../../shared/self-hosting";
+import { isCommitSha, type PlanName, runsHere } from "../../shared/self-hosting";
 import { selfHostingEdge } from "../../preload/edges/self-hosting";
 import { answer } from "../answer";
 import { atlasHome } from "../atlas-home";
@@ -17,7 +17,13 @@ import { type Environment, loginEnvironment, withFullPath } from "../login-envir
 import { shellOf } from "../mac-commands/shell";
 import { installedStamp, readCompatibility } from "../update-runtime";
 import { sendToMainWindow } from "../windows";
-import { engineUpdater, installDirOf, installedHere, updatedForFile } from "./engine-update";
+import {
+  engineUpdater,
+  installDirOf,
+  installedHere,
+  resolveInstalledHere,
+  updatedForFile,
+} from "./engine-update";
 import { offerEsoteriaApps, readEsoteriaApps } from "./esoteria-apps";
 import { installer, installerPath } from "./installer";
 import { download, installPlanProgram } from "./plan-installs";
@@ -35,7 +41,6 @@ function planNamed(value: unknown): PlanName {
 
 const log = (line: string) => console.info(line);
 
-const PAUSE_MS = 5_000;
 /** How long an update may run before it is stopped as stalled: a first install, with Python and
  * every package to download, takes a few minutes. */
 const MOST_UPDATE_MS = 15 * 60_000;
@@ -68,6 +73,11 @@ export function offerEsoteriaAppsOver(engine: EngineClient): void {
   });
 }
 
+export interface UpdateEngineOptions {
+  ready?: () => Promise<void>;
+  onUpdated?: () => void;
+}
+
 export interface SelfHosting {
   /** Whether the installer or a plan's program is working, so an app update never installs over
    * it. */
@@ -75,7 +85,11 @@ export interface SelfHosting {
   stopAll(): void;
   /** Brings Atlas on this computer up to the app's version when it is older, once `busy` (the
    * app's other work) says nothing is working. */
-  updateEngine(busy: () => boolean): void;
+  updateEngine(busy: () => boolean, options?: UpdateEngineOptions): void;
+  /** Pre-fetches the next build's engine code and packages in the background before restart. */
+  prewarmEngine(commit: string): void;
+  /** Stops any background prewarm without touching a foreground install or update. */
+  stopPrewarm(): void;
 }
 
 export function answerSelfHosting(): SelfHosting {
@@ -125,25 +139,33 @@ export function answerSelfHosting(): SelfHosting {
     open: (url) => shell.openExternal(url),
     log,
   });
+  const checkInstalledHere = (): Promise<boolean> =>
+    runsHere(process.platform)
+      ? resolveInstalledHere({
+          clientFile: CLIENT_FILE,
+          env: process.env,
+          home,
+          platform: process.platform,
+          loginEnv: environment,
+        })
+      : Promise.resolve(false);
   let othersBusy: () => boolean = () => true;
+  let updateReady: (() => Promise<void>) | undefined;
+  let updateDone: (() => void) | undefined;
+  let prewarmEpoch = 0;
   const engine = engineUpdater({
     appVersion: app.getVersion(),
-    installedHere: async () =>
-      runsHere(process.platform) &&
-      readConnection()?.selfHosted === true &&
-      installedHere({
-        clientFile: CLIENT_FILE,
-        installDir: installDirOf(await environment(), home, process.platform),
-      }),
+    installedHere: checkInstalledHere,
     engineVersion: async () => (await readCompatibility(readConnection()))?.version ?? null,
     updatedFor: updatedForFile(atlasHome()),
+    ready: () => updateReady?.() ?? Promise.resolve(),
     busy: () => othersBusy() || plans.busy(),
-    pause: () => new Promise((resolve) => setTimeout(resolve, PAUSE_MS)),
     overdue: () =>
       new Promise((resolve) => {
         setTimeout(resolve, MOST_UPDATE_MS).unref();
       }),
     installer: setUp,
+    onUpdated: () => updateDone?.(),
     log,
   });
   engine.onChange((state) => sendToMainWindow(selfHostingEdge.part.onEngineUpdate, state));
@@ -201,12 +223,29 @@ export function answerSelfHosting(): SelfHosting {
   return {
     busy: () => setUp.busy() || plans.busy(),
     stopAll: () => {
+      prewarmEpoch += 1;
       setUp.stopAll();
       plans.stopAll();
     },
-    updateEngine: (busy) => {
+    updateEngine: (busy, options) => {
       othersBusy = busy;
+      updateReady = options?.ready;
+      updateDone = options?.onUpdated;
       void engine.start();
+    },
+    prewarmEngine: (commit) => {
+      if (!isCommitSha(commit)) return;
+      if (!runsHere(process.platform)) return;
+      if (!app.isPackaged && !process.env["ATLAS_INSTALL_FROM"]) return;
+      const epoch = prewarmEpoch;
+      void checkInstalledHere().then((here) => {
+        if (!here || epoch !== prewarmEpoch) return;
+        void setUp.prewarm(commit);
+      });
+    },
+    stopPrewarm: () => {
+      prewarmEpoch += 1;
+      setUp.stopPrewarm();
     },
   };
 }
