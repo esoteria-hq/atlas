@@ -28,6 +28,7 @@ from atlas.api.live_sessions import CorrectionRefused, LiveSessions
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.harness.agent import Agent
+from atlas.integrations.providers import Providers
 from atlas.store import connect_cards, tasks
 from atlas.store.db import transaction
 
@@ -35,7 +36,11 @@ if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 
-def view(database: sqlite3.Connection, card: connect_cards.ConnectCard) -> ConnectCard:
+def view(
+    database: sqlite3.Connection,
+    card: connect_cards.ConnectCard,
+    providers: Providers | None = None,
+) -> ConnectCard:
     account, workspace = connect_cards.connected_as(database, card)
     missed_account, missed_workspace = connect_cards.missed_as(database, card)
     return ConnectCard(
@@ -55,33 +60,46 @@ def view(database: sqlite3.Connection, card: connect_cards.ConnectCard) -> Conne
         target_workspace=card.target_workspace,
         missed_account=missed_account,
         missed_workspace=missed_workspace,
-        key_help=key_help(card.connector),
+        key_help=key_help(card.connector, providers),
         server_url=card.server_url,
         connection_id=card.connection_id,
     )
 
 
-def key_help(connector: str) -> KeyHelp | None:
+def key_help(
+    connector: str,
+    providers: Providers | None = None,
+    *,
+    for_save: bool = False,
+) -> KeyHelp | None:
     """Where to find the key of an app the card can connect with only its key: one that connects
-    by a key and asks nothing beside it that has no default (no private field, no question with
-    no answer to take). Null for any other, whose card opens the Connectors page."""
+    by a key (or by sign-in or key when no sign-in client is set up, or when saving a fallback key)
+    and asks nothing beside it that has no default. Null for any other."""
     found = find_connector(connector)
-    if found is None or found.connects_by != "key" or found.key_help is None:
+    if found is None or found.key_help is None:
         return None
     if any(
         setting.secret or (setting.asked == "with_key" and setting.default is None)
         for setting in found.settings
     ):
         return None
-    return found.key_help
+    if found.connects_by == "key":
+        return found.key_help
+    if found.connects_by == "sign_in_or_key" and (
+        for_save or (providers is not None and not providers.signs_in(connector))
+    ):
+        return found.key_help
+    return None
 
 
-def asked_by(database: sqlite3.Connection) -> Callable[[str, str], ConnectCard | None]:
+def asked_by(
+    database: sqlite3.Connection, providers: Providers | None = None
+) -> Callable[[str, str], ConnectCard | None]:
     """The Connect card a tool call asked for, by session and call id, as live runs publish it."""
 
     def asked(session_id: str, call_id: str) -> ConnectCard | None:
         card = connect_cards.of_call(database, session_id, call_id)
-        return view(database, card) if card else None
+        return view(database, card, providers) if card else None
 
     return asked
 
@@ -89,9 +107,10 @@ def asked_by(database: sqlite3.Connection) -> Callable[[str, str], ConnectCard |
 async def list_cards(
     connection: RpcConnection, params: ConnectCardListParams
 ) -> ConnectCardListResult:
+    providers = connection.accounts.providers
     return ConnectCardListResult(
         cards=[
-            view(connection.database, card)
+            view(connection.database, card, providers)
             for card in connect_cards.of_session(connection.database, params.session_id)
         ]
     )
@@ -100,14 +119,15 @@ async def list_cards(
 async def not_now(
     connection: RpcConnection, params: ConnectCardNotNowParams
 ) -> ConnectCardNotNowResult:
-    database, now = connection.database, connection.accounts.clock().timestamp()
+    database, providers = connection.database, connection.accounts.providers
+    now = connection.accounts.clock().timestamp()
     card = connect_cards.find(database, params.card_id)
     if card is None or not connect_cards.settle(database, card.id, "not_now", now):
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "This Connect card no longer waits.")
     settled = connect_cards.find(database, card.id)
     assert settled is not None
     reply(connection.agent, connection.sessions, database, settled, now=now)
-    return ConnectCardNotNowResult(card=view(database, settled))
+    return ConnectCardNotNowResult(card=view(database, settled, providers))
 
 
 async def save_key(
@@ -121,7 +141,7 @@ async def save_key(
     card = connect_cards.find(database, params.card_id)
     if card is None or card.state != "waiting":
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "This Connect card no longer waits.")
-    if key_help(card.connector) is None:
+    if key_help(card.connector, accounts.providers, for_save=True) is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, f"{card.name} connects on the Connectors page.")
     now = accounts.clock().timestamp()
     added = await add_key(
@@ -136,7 +156,9 @@ async def save_key(
         carry_on_connected(connection.agent, connection.sessions, database, now)
     saved = connect_cards.find(database, card.id)
     assert saved is not None
-    return ConnectCardSaveKeyResult(card=view(database, saved), refused=added.refused)
+    return ConnectCardSaveKeyResult(
+        card=view(database, saved, accounts.providers), refused=added.refused
+    )
 
 
 def carry_on_connected(
@@ -150,7 +172,8 @@ def carry_on_connected(
         connect_cards.note_missed(database, card.id, connection.id)
         noted = connect_cards.find(database, card.id)
         assert noted is not None
-        sessions.open(card.session_id).publish(ConnectCardPayload(card=view(database, noted)))
+        shown = sessions.connect_card(noted.session_id, noted.tool_call_id) or view(database, noted)
+        sessions.open(card.session_id).publish(ConnectCardPayload(card=shown))
     for card in connect_cards.answered(database):
         if connect_cards.settle(database, card.id, "connected", now):
             settled = connect_cards.find(database, card.id)
@@ -176,7 +199,8 @@ def reply(
         else f"Not now: do what you can without {card.name}."
     )
     session = sessions.open(card.session_id)
-    session.publish(ConnectCardPayload(card=view(database, card)))
+    shown = sessions.connect_card(card.session_id, card.tool_call_id) or view(database, card)
+    session.publish(ConnectCardPayload(card=shown))
     if connect_cards.current_request(database, card) is None:
         return
     if session.running:

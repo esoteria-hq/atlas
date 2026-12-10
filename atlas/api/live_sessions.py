@@ -648,6 +648,10 @@ class LiveSessions:
         else:
             self.open(card.session_id).show_card_raw(card)
 
+    def connect_card(self, session_id: str, call_id: str) -> ConnectCard | None:
+        """The Connect card `call_id` put up in `session_id`, viewed with the engine's providers."""
+        return self._connect_asked(session_id, call_id)
+
     def publish_waiting_connect(self, session_id: str, call_id: str) -> None:
         """The Connect card the call `call_id` put up, while it waits, to its chat: a returned
         card's update brings the one asked for its lost app (`returned_cards`)."""
