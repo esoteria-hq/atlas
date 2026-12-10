@@ -13,7 +13,6 @@ from typing import Protocol, cast
 
 from atlas import config, files_computer
 from atlas.browsing_place import has_browser
-from atlas.config import watches_videos
 from atlas.connector_tiles import mac_app_tile
 from atlas.harness import assignment, deck_stops
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver
@@ -50,6 +49,7 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.registry import subagent_tools as kind_subagent_tools
+from atlas.video_models import watches_videos
 
 logger = logging.getLogger(__name__)
 

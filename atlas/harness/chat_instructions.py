@@ -9,7 +9,7 @@ from datetime import UTC, datetime, tzinfo
 from zoneinfo import ZoneInfo
 
 from atlas import files_computer
-from atlas.config import rep_name, self_hosted, token_trials, watches_videos
+from atlas.config import rep_name, self_hosted, token_trials
 from atlas.config_coding_agents import configured_acp_harnesses, users_coding_agents_on
 from atlas.harness import chat_sections as text
 from atlas.harness import nobody_asked_sections as nobody_asked
@@ -60,6 +60,7 @@ from atlas.tools.registry import (
     registered_names,
     tools_connected,
 )
+from atlas.video_models import watches_videos
 
 _CONNECTOR_CALL = "RunAppAction"
 

@@ -6,20 +6,26 @@ import base64
 import contextlib
 import mimetypes
 import shutil
+import sqlite3
 import subprocess
 import tempfile
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from atlas import paths
+from atlas import paths, provider_keys, video_models
+from atlas.harness import own_model
+from atlas.harness.gemini_transport import GeminiTransport
 from atlas.harness.model_call_limits import Heard
 from atlas.harness.model_errors import ModelError
 from atlas.harness.openai_transport import REASONING_HEADROOM_TOKENS, ModelRequest, StreamPart
 from atlas.harness.request_size import IMAGE_TOKENS, input_tokens
+from atlas.model_providers import ServerModel
 from atlas.pictures import YOUTUBE_LINK, Picture
 from atlas.store.sessions import Message
+from atlas.tools.registry import VIDEO_TYPES
 
 DEFAULT_MAX_FRAMES = 12
 DEFAULT_MAX_WIDTH = 1024
@@ -224,3 +230,50 @@ class CompositeVideoTransport:
         adapted = replace(request, history=tuple(rewritten))
         async for part in self._inner.stream(adapted, heard=heard):
             yield part
+
+
+def video_model_for(subagent_type: str | None) -> str | None:
+    """The configured video model id when `subagent_type` is a video subagent, else None."""
+    if subagent_type in VIDEO_TYPES and (chosen := video_models.in_use()) is not None:
+        return chosen.model
+    return None
+
+
+def video_transport_for(
+    subagent_type: str | None,
+    *,
+    profile: str,
+    database: sqlite3.Connection,
+    clock: Callable[[], datetime],
+) -> Any | None:
+    """Return the active video transport for a video subagent, or None to use the default route."""
+    if subagent_type not in VIDEO_TYPES:
+        return None
+    chosen = video_models.in_use()
+    if chosen is None:
+        return None
+    if chosen.provider.id == "gemini":
+        key = provider_keys.value("GEMINI_API_KEY")
+        return GeminiTransport(
+            key, model=chosen.model, profile=profile, database=database, clock=clock
+        )
+    if chosen.provider.id == "model-server":
+        local = video_models.server()
+        if local is None:
+            return None
+        key = provider_keys.value(video_models.SERVER_KEY_NAME) or ""
+        inner = own_model.transport_for(
+            "model-server",
+            chosen.model,
+            key,
+            profile=profile,
+            database=database,
+            clock=clock,
+            server=ServerModel(address=local.address, window=None, acts=False, sees=True),
+        )
+        return CompositeVideoTransport(inner)
+    key = (provider_keys.value(chosen.key) if chosen.key else None) or ""
+    inner = own_model.transport_for(
+        chosen.provider.id, chosen.model, key, profile=profile, database=database, clock=clock
+    )
+    return CompositeVideoTransport(inner)

@@ -4,11 +4,11 @@ answer goes into the app in front within one Press."""
 
 from collections.abc import Collection
 
-from atlas.config import watches_videos
 from atlas.harness.prompt_sentences import (
     NO_VIDEOS,
 )
 from atlas.tools.registry import BROWSER_ASK_USER, RunKind
+from atlas.video_models import watches_videos
 
 HEADING = "# Delegating and multitasking"
 CHAT_OPENING = (

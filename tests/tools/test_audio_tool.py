@@ -3,7 +3,7 @@ ReadConnectedFile audio transcription."""
 
 import json
 import sqlite3
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterable
 from contextlib import closing
 from datetime import UTC, datetime
 
@@ -32,35 +32,25 @@ class _FakeTranscriber:
         )
 
     async def transcribe(
-        self, chunks: AsyncIterator[bytes], media_type: str, *, about: str = ""
+        self, audio: AsyncIterable[bytes], media_type: str, *, about: str | None = None
     ) -> Transcript:
         data = bytearray()
-        async for chunk in chunks:
+        async for chunk in audio:
             data += chunk
         self.calls.append((bytes(data), media_type))
         return Transcript(turns=self._turns, seconds=12.0)
-
-
-class _FakeCloudComputer:
-    def __init__(self, stored: dict[str, bytes]) -> None:
-        self._stored = stored
-
-    async def read_file(self, path: str) -> bytes:
-        return self._stored[path]
 
 
 def _context(
     db: sqlite3.Connection,
     *,
     transcriber: _FakeTranscriber | None = None,
-    cloud: _FakeCloudComputer | None = None,
 ) -> ToolContext:
     return ToolContext(
         database=db,
         memory=MemoryStore(),
         session_id="sess_audio_test",
         transcriber=transcriber,
-        cloud_computer=cloud,  # type: ignore[arg-type]
         clock=lambda: datetime(2026, 12, 9, 12, 0, tzinfo=UTC),
     )
 
@@ -167,7 +157,8 @@ async def test_listen_mode_without_configured_audio_model_returns_clear_error(
 async def test_connected_file_read_transcribes_audio_attachments() -> None:
     transcriber = _FakeTranscriber()
     with closing(connect()) as db:
-        words = await files_tool._words(
+        read_words = files_tool._words  # pyright: ignore[reportPrivateUsage] - tests audio path
+        words = await read_words(
             "standup.mp3",
             "audio/mpeg",
             b"ID3meeting-audio",

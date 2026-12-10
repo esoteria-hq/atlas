@@ -7,7 +7,7 @@ from typing import Literal
 
 from atlas.browser_state import on_the_screen
 from atlas.browsing_place import has_browser
-from atlas.config import has_cloud_computer, watches_videos
+from atlas.config import has_cloud_computer
 from atlas.store.run_kind import kind_of
 from atlas.tools.toolsets import (
     ASK_USER_QUESTION,
@@ -22,6 +22,7 @@ from atlas.tools.toolsets import (
     USERS_SIGN_INS,
     tools_in,
 )
+from atlas.video_models import watches_videos
 
 type SubagentType = Literal[
     "executor", "knowledgeWork", "computerUse", "userComputerUse", "watchVideo", "videoReview"

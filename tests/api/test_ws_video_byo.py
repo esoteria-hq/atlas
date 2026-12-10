@@ -5,7 +5,6 @@ import json
 import shutil
 import subprocess
 import tempfile
-import time
 from pathlib import Path
 
 import pytest
@@ -19,7 +18,7 @@ from tests.api.test_ws_message_files import send
 from tests.fakes.fake_model_server import FakeModelServer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.side_calls import is_side_call
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 
 def _sample_mp4() -> bytes:
@@ -92,17 +91,13 @@ def test_watchvideo_runs_on_local_model_server_without_gemini_key(
         fake_openai.fallback_reply("It is a red screen.", when=lambda b: not is_side_call(b))
 
         send(rpc, session, "What is in this video?", [file_id])
-        deadline = time.monotonic() + HANG_GUARD
-        while True:
+
+        def _settled() -> list[dict[str, object]]:
             listed = rpc.call("task.list")["tasks"]
-            if listed and all(
-                t["status"] in {"completed", "failed", "error", "stopped", "stuck"} for t in listed
-            ):
-                break
-            assert time.monotonic() < deadline, [
-                (t["id"], t["status"], t.get("error"), t.get("result")) for t in listed
-            ]
-            time.sleep(0.05)
+            done = {"completed", "failed", "error", "stopped", "stuck"}
+            return listed if listed and all(t["status"] in done for t in listed) else []
+
+        listed = until(_settled)
         assert all(t["status"] == "completed" for t in listed), [
             (t["id"], t["status"], t.get("error"), t.get("result")) for t in listed
         ]

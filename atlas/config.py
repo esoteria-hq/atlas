@@ -718,12 +718,8 @@ def speech_voice() -> str:
 
 
 def watches_videos() -> bool:
-    """Whether Atlas has a ready video model: the user's configured Video model (cloud or local),
-    else each video Subagent type's default model in models.yaml when its key is present."""
-    from atlas import video_models
-
-    if video_models.chosen() is not None:
-        return video_models.in_use() is not None
+    """Whether the key file holds the key of each video Subagent type's model: without it, the
+    types aren't offered and the main agent is told Atlas can't watch videos yet."""
     models = subagent_models()
     return all(
         kind in models and secret(API_KEYS.get(model_api(models[kind]), ""))
@@ -746,12 +742,6 @@ def model_input_budget(model: str) -> int:
     defaults = {"gpt-6-luna": 512_000, "gpt-5.6-luna": 512_000}
     routes = _section(_section(_load(paths.models_file()), "llm"), "request_budgets")
     if model not in defaults and model not in routes:
-        from atlas import video_models
-        from atlas.model_providers import PROVIDERS
-
-        active_video = video_models.in_use()
-        if active_video is not None and active_video.model == model:
-            return PROVIDERS[active_video.provider.id].request_budget
         raise ValueError(f"No request budget configured for model {model!r}.")
     value = routes.get(model, defaults.get(model))
     if isinstance(value, bool) or not isinstance(value, int) or value <= 32_000:

@@ -3,7 +3,7 @@ custom model IDs, and local vision model server setup."""
 
 import pytest
 
-from atlas import config, provider_keys
+from atlas import provider_keys, video_models
 from atlas.integrations import video_providers
 from atlas.integrations.video_providers import KeyCheck
 from atlas.video_models import VideoProvider
@@ -75,7 +75,7 @@ def test_video_save_key_rejects_bad_key_and_saves_custom_model(
     assert saved["video"]["chosen"] == "anthropic:claude-opus-5-5"
     assert _provider(saved["video"], "anthropic")["key_from"] == "key_file"
     assert GOOD_KEY not in str(saved)
-    assert config.watches_videos() is True
+    assert video_models.watches_videos() is True
 
 
 def test_video_choose_requires_key_and_switches_active_provider(
@@ -107,9 +107,9 @@ def test_video_save_and_remove_local_server(rpc: Rpc, video_fakes: list[str]) ->
     assert ok["video"]["chosen"] == "model-server:qwen2.5vl:7b"
     assert ok["video"]["server"]["address"] == "http://localhost:11434/v1"
     assert ok["video"]["server"]["model"] == "qwen2.5vl:7b"
-    assert config.watches_videos() is True
+    assert video_models.watches_videos() is True
 
     removed = rpc.call("video.remove_server", {})
     assert removed["chosen"] is None
     assert removed["server"]["address"] is None
-    assert config.watches_videos() is False
+    assert video_models.watches_videos() is False

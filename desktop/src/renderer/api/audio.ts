@@ -1,4 +1,4 @@
-// Settings › Models › Audio (Audio understanding) read: cloud and local native audio models (`audio.get`).
+// Settings › Models › Audio understanding read: cloud and local native audio models (`audio.get`).
 import { queryOptions } from "@tanstack/react-query";
 import type { EngineClient } from "../../shared/engine-client";
 

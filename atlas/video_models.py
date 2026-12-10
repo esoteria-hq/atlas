@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Literal, cast
 
 from atlas import config, provider_keys
+from atlas.model_providers import PROVIDERS
 
 logger = logging.getLogger(__name__)
 
@@ -305,3 +306,19 @@ def in_use() -> VideoModel | None:
     if selected is not None:
         return selected if is_ready(selected) else None
     return UNCHOSEN if is_ready(UNCHOSEN) else None
+
+
+def watches_videos() -> bool:
+    """Whether Atlas has a ready video model: the user's configured Video model (cloud or local),
+    else each video Subagent type's default model in models.yaml when its key is present."""
+    if chosen() is not None:
+        return in_use() is not None
+    return config.watches_videos()
+
+
+def input_budget(model: str) -> int | None:
+    """Configured context budget for the active video model, or None when `model` isn't it."""
+    active = in_use()
+    if active is not None and active.model == model:
+        return PROVIDERS[active.provider.id].request_budget
+    return None
