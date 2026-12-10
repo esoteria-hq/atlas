@@ -486,6 +486,7 @@ class Agent:
                 profile=self._profile,
                 database=self._connection,
                 clock=self._clock,
+                transcriber=self._transcriber,
             )
             or audio_transport_for(
                 task.subagent_type,
