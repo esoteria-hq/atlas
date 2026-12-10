@@ -64,8 +64,8 @@ def test_babysitting_a_pull_request_watches_it_and_ends_once_it_is_merged_or_clo
     quiet(rpc, routine)
     assert [r["id"] for r in listed(rpc)] == [routine["id"]]
     fake_openai.reply("The login fix landed; nothing more to watch.")
-    deliver(browser, route, "pull_request", closed, delivery="c-1")
     clock.now += timedelta(minutes=6)
+    deliver(browser, route, "pull_request", closed, delivery="c-1")
 
     assert "error" not in answered, answered
     assert answered["routine"]["trigger"]["repository_id"] == 1
