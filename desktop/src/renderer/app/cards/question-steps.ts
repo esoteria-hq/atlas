@@ -67,29 +67,52 @@ export function useSteps({
     else setStep(lastOne ? index : index + 1);
   };
   const settle = (choice: Omit<Settling, "index">) => settleAt({ index: step, ...choice });
+  const clearIfUnanswered = (index: number) => {
+    setAnswers((current) =>
+      current[index] !== undefined && current[index] !== SKIPPED
+        ? Object.assign([...current], { [index]: undefined })
+        : current,
+    );
+  };
   const pickAt = ({ index, option, by = "pressed" }: QuestionPick) => {
     if (disabled) return;
     if (questions[index]?.multi_select) {
+      const nextPicks = toggled(picks[index] ?? [], option);
       setPicks((current) =>
         Object.assign([...current], { [index]: toggled(current[index] ?? [], option) }),
       );
+      if (nextPicks.length === 0 && !(drafts[index] ?? "").trim()) clearIfUnanswered(index);
       return;
     }
     setDrafts((current) => Object.assign([...current], { [index]: "" }));
     settleAt({ index, said: option, by });
   };
   const pick = (option: string) => pickAt({ index: step, option });
+  const clearedCurrent = () => {
+    const q = questions[step];
+    const shouldClear =
+      answers[step] !== undefined &&
+      answers[step] !== SKIPPED &&
+      (!!q?.multi_select || q?.options.length === 0);
+    if (!shouldClear) return answers;
+    const settled = Object.assign([...answers], { [step]: undefined });
+    setAnswers(settled);
+    return settled;
+  };
   const next = () => {
     if (disabled || last) return;
     const said = pendingAt(step);
     if (said) settle({ said });
-    else setStep(step + 1);
+    else {
+      clearedCurrent();
+      setStep(step + 1);
+    }
   };
   const done = (by: DecisionBy = "pressed") => {
     if (disabled) return;
     const said = pendingAt(step);
     if (said) settle({ said, advanceOnLast: true, by });
-    else if (several) send({ settled: answers, by });
+    else if (several) send({ settled: clearedCurrent(), by });
   };
   return {
     step,
@@ -97,7 +120,17 @@ export function useSteps({
     answers,
     picks,
     drafts,
-    setDraft: (words: string) => setDrafts(Object.assign([...drafts], { [step]: words })),
+    setDraft: (words: string) => {
+      const hadDraft = (drafts[step] ?? "").trim() !== "";
+      setDrafts((current) => Object.assign([...current], { [step]: words }));
+      const keptOption =
+        question !== undefined &&
+        !question.multi_select &&
+        answers[step] !== undefined &&
+        question.options.includes(answers[step]);
+      if (hadDraft && !words.trim() && (picks[step] ?? []).length === 0 && !keptOption)
+        clearIfUnanswered(step);
+    },
     write: () => setOpened(Object.assign([...opened], { [step]: true })),
     writing: !!question && writesOwn(question, !!opened[step]),
     several,
@@ -110,7 +143,8 @@ export function useSteps({
     next,
     done,
     skip: () => {
-      setDrafts(Object.assign([...drafts], { [step]: "" }));
+      setPicks((current) => Object.assign([...current], { [step]: [] }));
+      setDrafts((current) => Object.assign([...current], { [step]: "" }));
       settle({ said: SKIPPED, advanceOnLast: true });
     },
     pending: !disabled && pendingAt(step) !== "",
@@ -135,6 +169,7 @@ function sendSettled({
 }): number | null {
   const [only] = questions;
   if (questions.length <= 1) {
+    if (settled[0] === undefined) return 0;
     answer({
       text: settled[0] === SKIPPED && only ? `${only.question}: ${SKIPPED}` : String(settled[0]),
       answers: [String(settled[0])],
@@ -142,9 +177,9 @@ function sendSettled({
     });
     return null;
   }
-  const open = settled.findIndex((said) => said === undefined);
+  const open = questions.findIndex((_, index) => settled[index] === undefined);
   if (open >= 0) return open;
-  const each = settled.map(String);
+  const each = questions.map((_, index) => String(settled[index]));
   answer({
     text: questions.map((q, index) => `${q.question}: ${each[index]}`).join("\n"),
     answers: each,

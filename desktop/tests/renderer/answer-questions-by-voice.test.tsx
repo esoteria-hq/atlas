@@ -374,3 +374,90 @@ it("on Approvals, a routine's question said waits out one Undo, then answers its
   );
   expect(await screen.findByText("You said “Stop this execution”, 2:05 pm")).toBeInTheDocument();
 });
+
+it("sending a chat message cancels a held spoken answer to a subagent question", async () => {
+  const engine = new FakeEngine();
+  waiting(engine, "parent", "acme", null, "children");
+  waiting(engine, "child", "child-session", "parent");
+  engine.handlers["task.questions"] = ({ task_id }, { answer }) =>
+    answer({
+      question_id: `${task_id}:v1`,
+      questions: [
+        {
+          question: "Which contract version?",
+          options: ["Current", "Previous"],
+          answer_kind: "choice" as const,
+          presentation: "question",
+        },
+      ],
+    });
+  const replies: unknown[] = [];
+  engine.handlers["task.answer"] = (params, { answer }) => {
+    replies.push(params);
+    answer({ accepted: true });
+  };
+  engine.seed("acme", [["rep", "Draft the renewal"]], "Acme");
+  const { say } = await openMainWindow({ engine });
+  await openFromRail("Acme");
+  const asks = await screen.findByRole("region", { name: "Which contract version?" });
+  await within(asks).findByText("Which contract version?");
+
+  await say("previous");
+  expect(await say("change direction to Globex")).toEqual({ kind: "sent", to: "chat" });
+  await undoRunsOut();
+
+  expect(replies).toEqual([]);
+  expect(submitted(engine).map((sent) => sent.text)).toEqual(["change direction to Globex"]);
+});
+
+it("stopping the turn cancels a held spoken answer to an optional question", async () => {
+  const engine = new FakeEngine();
+  engine.tasks.set("t1", {
+    steps: [],
+    id: "t1",
+    session_id: "acme",
+    instruction: "Research accounts",
+    parent_id: null,
+    status: "running",
+    wait_reason: null,
+    optional_question_id: "market",
+    result: "",
+    stop_requested: false,
+    iterations: 1,
+    spent_usd: 0,
+    reserved_usd: 0,
+    created_at: 1,
+    updated_at: 2,
+  });
+  engine.handlers["task.questions"] = (_params, { answer }) =>
+    answer({
+      question_id: "market",
+      blocking: false,
+      questions: [
+        {
+          question: "Which market?",
+          options: ["US", "UK"],
+          answer_kind: "choice",
+          presentation: "question",
+        },
+      ],
+    });
+  const replies: unknown[] = [];
+  engine.handlers["task.answer"] = (params, { answer }) => {
+    replies.push(params);
+    answer({ accepted: true });
+  };
+  engine.seed("acme", [["rep", "Research accounts"]], "Acme");
+  const { user, say } = await openMainWindow({ engine });
+  await openFromRail("Acme");
+  const asks = await screen.findByRole("region", { name: "Which market?" });
+  await within(asks).findByText("Which market?");
+
+  await say("uk");
+  expect(statuses()).toContain("Telling Atlas “UK” in 5 sUndo");
+  await user.click(screen.getByRole("button", { name: "Stop" }));
+  await undoRunsOut();
+
+  expect(replies).toEqual([]);
+  expect(engine.calls).toContain("session.interrupt");
+});

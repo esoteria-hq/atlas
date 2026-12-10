@@ -157,6 +157,30 @@ describe("Connect your mail and calendar", () => {
     expect(computer.onboarded).toBe(true);
     await eventually(() => expect(statuses()).toContain("Welcome in. Ask Atlas anything here."));
   });
+
+  it("Reopen restarts Google's sign-in without reopening the notice, and a refusal shows an alert", async () => {
+    const { user, engine, openSignIn } = await onboarding();
+    await heading("Connect your mail and calendar");
+
+    await user.click(within(rowOf("Google")).getByRole("button", { name: "Connect Google" }));
+    await agreeToGoogle(user, screen.getByRole("dialog", { name: "Connect Google" }));
+    await eventually(() => expect(openSignIn).toHaveBeenCalledTimes(1));
+
+    await user.click(within(rowOf("Google")).getByRole("button", { name: "Reopen" }));
+    await eventually(() => expect(openSignIn).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    engine.signInProblem = {
+      provider: "google",
+      text: "Not connected: you said no on Google's page. You can connect from Atlas any time.",
+      admin_link: null,
+    };
+    await comeBack();
+
+    expect(await within(rowOf("Google")).findByRole("alert")).toHaveTextContent(
+      "Not connected: you said no on Google's page.",
+    );
+  });
 });
 
 describe("no Connect your mail and calendar", () => {

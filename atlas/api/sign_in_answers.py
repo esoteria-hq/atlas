@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from atlas.api.task_admission import resume_answer
-from atlas.store import execution_cards, task_directions, tasks
+from atlas.store import connect_search, execution_cards, task_directions, tasks
 from atlas.store.db import transaction
 from atlas.store.sessions import Message, add_message
 
@@ -19,7 +19,7 @@ def waiting_on(
     database: sqlite3.Connection, task_id: str | None, tool_call_id: str
 ) -> tasks.Task | None:
     """The task waiting on the card the step `tool_call_id` raised: still waiting on the answer,
-    and its latest step that one."""
+    current in its chat, and its latest card-asking step that one."""
     task = tasks.find(database, task_id) if task_id else None
     if (
         task is None
@@ -29,9 +29,18 @@ def waiting_on(
         or task.superseded
     ):
         return None
+    if task.parent_id is None and task.trigger == "chat":
+        current = tasks.current(database, task.session_id)
+        if current is None or current.id != task.id:
+            return None
     latest = database.execute(
-        "SELECT call_id FROM task_steps WHERE task_id=? AND status='completed' "
-        "ORDER BY rowid DESC LIMIT 1",
+        f"SELECT call_id FROM task_steps WHERE task_id=? AND status='completed' "
+        f"AND {connect_search.ASKS_A_CARD} "
+        "AND NOT EXISTS ("
+        "SELECT 1 FROM messages WHERE task_id=task_steps.task_id AND role='tool' "
+        "AND tool_call_id=task_steps.call_id AND json_valid(display_metadata) "
+        "AND json_extract(display_metadata, '$.ok') = 0"
+        ") ORDER BY rowid DESC LIMIT 1",
         (task.id,),
     ).fetchone()
     return task if latest and latest[0] == tool_call_id else None
