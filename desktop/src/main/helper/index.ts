@@ -32,7 +32,10 @@ export function runningHelperPath(): string {
 }
 
 export function startHelper(
-  ports: Pick<HelperClientOptions, "onKeyEvent" | "onFocusEvent" | "onInterrupted">,
+  ports: Pick<
+    HelperClientOptions,
+    "onKeyEvent" | "onFocusEvent" | "onScreenInputEvent" | "onInterrupted"
+  >,
 ): HelperClient {
   const client = new HelperClient({
     // Linux ships no native atlas-helper; skip spawning unless a verify stand-in is configured.

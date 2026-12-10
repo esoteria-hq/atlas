@@ -49,6 +49,7 @@ export function Sheet({ view }: { view: Shown }) {
     case "working":
     case "done":
     case "meeting-check-in":
+    case "screen-control":
     case "notice":
       return null;
   }

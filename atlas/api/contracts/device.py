@@ -111,6 +111,15 @@ from atlas.api.contracts.obsidian import (
     ObsidianWriteResult,
 )
 from atlas.api.contracts.project_folders import CodingProjectsParams, CodingProjectsResult
+from atlas.api.contracts.screen_control import (
+    DeviceScreenAborted,
+    ScreenLeaseEndedResult,
+    ScreenLeaseEndParams,
+    ScreenLeaseResumeParams,
+    ScreenLeaseStartParams,
+    ScreenLeaseStateResult,
+    ScreenLeaseSuspendParams,
+)
 
 # A connector Atlas reaches only on the user's computer, once the user switches it on there.
 # mac_files is the user's files: anywhere on the Mac for chat, the Wiki folders for the LLM wiki;
@@ -124,6 +133,7 @@ type DeviceConnector = Literal[
     "mac_files",
     "mac_commands",
     "mac_apps",
+    "mac_screen_control",
     "mac_contacts",
     "apple_mail",
     "obsidian",
@@ -543,6 +553,10 @@ type DeviceMethod = Literal[
     "apps.set_value",
     "apps.action",
     "apps.wait",
+    "screen.lease_start",
+    "screen.lease_suspend",
+    "screen.lease_resume",
+    "screen.lease_end",
 ]
 type DeviceParams = (
     ObsidianSearchParams
@@ -606,6 +620,10 @@ type DeviceParams = (
     | AppsSetValueParams
     | AppsActionParams
     | AppsWaitParams
+    | ScreenLeaseStartParams
+    | ScreenLeaseSuspendParams
+    | ScreenLeaseResumeParams
+    | ScreenLeaseEndParams
 )
 type DeviceResult = (
     ObsidianSearchResult
@@ -658,6 +676,8 @@ type DeviceResult = (
     | AppsScreenshotResult
     | AppActed
     | AppsWaitResult
+    | ScreenLeaseStateResult
+    | ScreenLeaseEndedResult
 )
 
 
@@ -692,6 +712,8 @@ type DeviceRefusalCode = Literal[
     "failed",
     "accessibility_denied",
     "screen_recording_denied",
+    "lease_expired",
+    "user_aborted",
 ]
 
 
@@ -713,6 +735,7 @@ type DeviceFrame = Annotated[
     | DeviceMacRoute
     | DeviceActive
     | DeviceCodingJobEnded
+    | DeviceScreenAborted
     | DeviceAnswer
     | DeviceRefusal,
     Field(discriminator="type"),

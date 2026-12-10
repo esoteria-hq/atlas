@@ -13,7 +13,7 @@ from atlas.store import action_permissions, auto_review_blocks, mac_execution, p
 from atlas.store.approvals import Card, JsonObject
 from atlas.store.lifecycles import APPROVALS
 from atlas.tool_names import current_name
-from atlas.tools import mac_app_permission
+from atlas.tools import mac_app_permission, screen_lease
 from atlas.tools.action_decision.floor import KeptEffect, clear_of_floor, kept_effect
 from atlas.tools.registry import effects
 
@@ -217,6 +217,14 @@ MAC_APP = KindPolicy(
     offers_always=lambda _card: True,
     always_allow=lambda database, card, now: mac_app_cards.always_allow(database, card, now=now),
     always_allowed=lambda _database, card: mac_app_cards.always_allowed(card),
+)
+# Foreground full-screen control is granted per task in chat only: never Always allow across
+# sessions.
+SCREEN_CONTROL = KindPolicy(
+    title=lambda _card, _view, _does: screen_lease.title(),
+    yes=YesWords(beside_always=ALLOW, alone=ALLOW),
+    no=DONT_ALLOW,
+    offers_always=lambda _card: False,
 )
 LAUNCH = replace(HELD, risk=_starts_at_once)
 REQUEST = replace(HELD, risk=_runs_as_written)

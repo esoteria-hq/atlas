@@ -30,6 +30,8 @@ export function orbStateFor(view: Shown): CapsuleOrbState {
       return "idle";
     case "meeting-check-in":
       return "listening";
+    case "screen-control":
+      return view.suspended ? "idle" : "working";
     case "listening":
       return "listening";
     case "working":
@@ -100,6 +102,10 @@ export function spokenFor(view: Shown): string {
       return `${view.title}. Record audio?`;
     case "meeting-check-in":
       return "Still in the meeting?";
+    case "screen-control":
+      return view.suspended
+        ? "Screen control paused for approval."
+        : `Atlas is controlling your screen. Press ${view.shortcut} or Stop to abort.`;
   }
 }
 
@@ -204,6 +210,20 @@ export function Capsule() {
         </span>
         {view.kind === "meeting-check-in" ? (
           <MeetingCheckIn view={view} />
+        ) : view.kind === "screen-control" ? (
+          <>
+            <span className="capsule-notice">
+              {view.suspended ? "Screen control paused" : "Controlling screen"} · {view.shortcut}
+            </span>
+            <button
+              type="button"
+              className="capsule-key"
+              aria-label="Stop screen control"
+              onClick={() => window.atlas.capsule.act({ kind: "screen-control-stop" })}
+            >
+              Stop
+            </button>
+          </>
         ) : view.kind === "notice" ? (
           <>
             <span className="capsule-notice">

@@ -354,6 +354,7 @@ def _words(kind: CardKind, payload: JsonObject) -> _Words:
             | "rule.change"
             | "auto_review.action"
             | "mac_app.use"
+            | "screen_control.lease"
             | "skill.save"
             | "lessons.offer"
         ):

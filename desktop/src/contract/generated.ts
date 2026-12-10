@@ -1290,6 +1290,7 @@ export type ApprovalKind =
   | "rule.change"
   | "auto_review.action"
   | "mac_app.use"
+  | "screen_control.lease"
   | "skill.save"
   | "lessons.offer";
 
@@ -1547,6 +1548,7 @@ export interface ApprovalCard {
   auto_review?: AutoReviewBlock | null;
   /** The app Atlas asks to use, on a mac_app.use card (an app permission card). */
   mac_app?: MacAppUse | null;
+  screen_control?: ScreenControlLease | null;
   /**
    * Why Auto Review didn't let it go at once, on a card reaching people that a block brought the
    * user instead (an email or Slack message Atlas meant to send now, an invitation, a comment, a
@@ -4904,6 +4906,7 @@ export type DeviceConnector =
   | "mac_files"
   | "mac_commands"
   | "mac_apps"
+  | "mac_screen_control"
   | "mac_contacts"
   | "apple_mail"
   | "obsidian"
@@ -5242,7 +5245,11 @@ export type DeviceMethod =
   | "apps.type"
   | "apps.set_value"
   | "apps.action"
-  | "apps.wait";
+  | "apps.wait"
+  | "screen.lease_start"
+  | "screen.lease_suspend"
+  | "screen.lease_resume"
+  | "screen.lease_end";
 
 export type DeviceParams =
   | ObsidianSearchParams
@@ -5305,7 +5312,11 @@ export type DeviceParams =
   | AppsTypeParams
   | AppsSetValueParams
   | AppsActionParams
-  | AppsWaitParams;
+  | AppsWaitParams
+  | ScreenLeaseStartParams
+  | ScreenLeaseSuspendParams
+  | ScreenLeaseResumeParams
+  | ScreenLeaseEndParams;
 
 export type DeviceResult =
   | ObsidianSearchResult
@@ -5357,7 +5368,9 @@ export type DeviceResult =
   | AppsStateResult
   | AppsScreenshotResult
   | AppActed
-  | AppsWaitResult;
+  | AppsWaitResult
+  | ScreenLeaseStateResult
+  | ScreenLeaseEndedResult;
 
 /**
  * What the Device found or did for the ask with this id; the engine checks `result` against
@@ -5381,7 +5394,9 @@ export type DeviceRefusalCode =
   | "exists"
   | "failed"
   | "accessibility_denied"
-  | "screen_recording_denied";
+  | "screen_recording_denied"
+  | "lease_expired"
+  | "user_aborted";
 
 /** The Device didn't do the ask with this id; `message` says why in the user's words. */
 export interface DeviceRefusal {
@@ -5398,6 +5413,7 @@ export type DeviceFrame =
   | DeviceMacRoute
   | DeviceActive
   | DeviceCodingJobEnded
+  | DeviceScreenAborted
   | DeviceAnswer
   | DeviceRefusal;
 
@@ -11384,6 +11400,74 @@ export interface SavedLoginResult {
   row: SavedLoginRow;
 }
 
+// atlas.api.contracts.screen_control: Foreground full-desktop control over the device line (WS
+// /device): session leases, suspension while approval cards wait, and instant physical abort.
+
+/** The default and longest duration of one foreground screen-control lease, in seconds. */
+export const DEFAULT_SCREEN_LEASE_TTL_S = 600;
+
+export const MAX_SCREEN_LEASE_TTL_S = 3600;
+
+export type ScreenAbortReason =
+  "hotkey" | "physical_input" | "stop_button" | "expired" | "disconnect" | "switched_off";
+
+/** Start a time-bounded foreground screen-control lease on this computer for one chat task. */
+export interface ScreenLeaseStartParams {
+  lease_id: string;
+  task_id: string;
+  ttl_seconds?: number;
+  summary?: string | null;
+}
+
+/** How the foreground screen-control lease stands on this computer. */
+export interface ScreenLeaseStateResult {
+  lease_id: string;
+  active: boolean;
+  suspended?: boolean;
+  /** When the lease expires automatically, Unix seconds. */
+  expires_at?: number | null;
+}
+
+/** Pause the active foreground screen-control lease while an approval card waits on the user. */
+export interface ScreenLeaseSuspendParams {
+  lease_id: string;
+  reason?: string | null;
+}
+
+/** Resume a paused foreground screen-control lease once its approval card settles. */
+export interface ScreenLeaseResumeParams {
+  lease_id: string;
+}
+
+/** End the foreground screen-control lease cleanly once its task finishes or stops. */
+export interface ScreenLeaseEndParams {
+  lease_id: string;
+  reason?: string | null;
+}
+
+export interface ScreenLeaseEndedResult {
+  lease_id: string;
+  ended: boolean;
+}
+
+/**
+ * A foreground screen-control session grant card (`screen_control.lease`): "Let Atlas
+ * control your screen for this task?".
+ */
+export interface ScreenControlLease {
+  /** The global shortcut that aborts foreground screen control immediately. */
+  shortcut: string;
+  /** The computer whose screen Atlas asks to control. */
+  device_name: string;
+}
+
+/** The user or computer ended the active foreground screen-control lease immediately. */
+export interface DeviceScreenAborted {
+  type: "screen.aborted";
+  lease_id: string;
+  reason: ScreenAbortReason;
+}
+
 // atlas.api.contracts.secure_forms: The Secure Form on the wire: a run asks the user to type
 // private values that go straight into fields on its cloud computer's page. The card shows each
 // field (password inputs for secrets), Submit, Dismiss and Do it on the screen. Values travel only
@@ -15561,6 +15645,14 @@ export interface DeviceMethods {
   "obsidian.search": { params: ObsidianSearchParams; result: ObsidianSearchResult };
   /** Create, append or edit in the same vault; edits require the read fingerprint. */
   "obsidian.write": { params: ObsidianWriteParams; result: ObsidianWriteResult };
+  /** End the foreground screen-control lease cleanly once its task finishes or stops. */
+  "screen.lease_end": { params: ScreenLeaseEndParams; result: ScreenLeaseEndedResult };
+  /** Resume a paused foreground screen-control lease once its approval card settles. */
+  "screen.lease_resume": { params: ScreenLeaseResumeParams; result: ScreenLeaseStateResult };
+  /** Start an approved foreground screen-control lease on this computer. */
+  "screen.lease_start": { params: ScreenLeaseStartParams; result: ScreenLeaseStateResult };
+  /** Pause the active foreground screen-control lease while an approval card waits. */
+  "screen.lease_suspend": { params: ScreenLeaseSuspendParams; result: ScreenLeaseStateResult };
 }
 
 /** Read or do something on the Device; answered by an answer or a refusal with the same id. */
@@ -15775,6 +15867,7 @@ export const HELD_ACTIONS: readonly ApprovalKind[] = [
   "mac_app.use",
   "microsoft.request",
   "notes.append",
+  "screen_control.lease",
   "tool.action",
 ];
 
@@ -15938,6 +16031,14 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     accountProviders: [],
   },
   "mac_app.use": {
+    family: "held_action",
+    messagesSomeone: false,
+    staysWithTheUser: false,
+    launchesCampaign: false,
+    publishes: false,
+    accountProviders: [],
+  },
+  "screen_control.lease": {
     family: "held_action",
     messagesSomeone: false,
     staysWithTheUser: false,

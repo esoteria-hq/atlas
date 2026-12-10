@@ -33,6 +33,7 @@ export const CONNECTOR_NAMES: Record<DeviceConnector, string> = {
   mac_files: "Files",
   mac_commands: "Commands",
   mac_apps: "Apps",
+  mac_screen_control: "Full-screen control",
   mac_contacts: "Contacts",
   apple_mail: "Mail",
   obsidian: "Obsidian",
@@ -108,9 +109,18 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "apps.set_value": "mac_apps",
   "apps.action": "mac_apps",
   "apps.wait": "mac_apps",
+  "screen.lease_start": "mac_screen_control",
+  "screen.lease_suspend": "mac_screen_control",
+  "screen.lease_resume": "mac_screen_control",
+  "screen.lease_end": "mac_screen_control",
 };
 
-const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>(["coding.stop", "commands.stop"]);
+const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>([
+  "coding.stop",
+  "commands.stop",
+  "screen.lease_suspend",
+  "screen.lease_end",
+]);
 
 /** Answers asks with `handlers`, refusing any for an app not in `switchedOn()` at that moment
  * (`ALLOWED_WHEN_SWITCHED_OFF` aside). */

@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { atlasHome } from "./atlas-home";
 import { answerClipboard } from "./clipboard-text";
 import { clearLogFile, logWindow, startLogFile } from "./log-file";
-import { keepMainAlive } from "./main-faults";
+import { described, keepMainAlive } from "./main-faults";
 import { reloadOnNetworkRestart } from "./network-restart";
 import { announcer, spokenNotification } from "./announcer";
 import { CapsuleWindow } from "./capsule";
@@ -69,11 +69,13 @@ import { forgetMeetings, sendMeetingsBeforeSignOut, startMeetings } from "./meet
 import { answerFiles } from "./downloads";
 import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
+import { ABORT_CHORD, type ScreenControlController, startScreenControl } from "./screen-control";
 import { alsoOnKey, runningProcesses } from "./key-neighbours";
 import { Helper, helperPath, startHelper, windowsPoints } from "./helper";
 import { helperUnpacksTo, unpackHelperAt } from "./helper/unpacking";
 import { answerPasskey, passkeyPlace } from "./passkey";
-import type { KeyEvent } from "./helper/protocol";
+import type { KeyEvent, ScreenInputEvent } from "./helper/protocol";
+import type { ScreenAbortReason } from "../contract/generated";
 import { startAudioSettings } from "./audio-settings";
 import { answerKeyWatch, KeyWatch, routeKeyEvent } from "./keys";
 import { answerLinks } from "./links";
@@ -219,7 +221,8 @@ function startAtlas(): void {
     const mainWindow = createMainWindow({ shown: !login.openedAtLogin() });
     startup.watch(mainWindow);
     answerClipboard(mainWindow, clipboard);
-    const started: { helper?: Helper; glances?: Glances } = {};
+    const started: { helper?: Helper; glances?: Glances; screenControl?: ScreenControlController } =
+      {};
     const deviceLine = startDeviceLine({
       helper: {
         request: (request) =>
@@ -228,6 +231,7 @@ function startAtlas(): void {
             : Promise.resolve({ ok: false, error: "helper_missing" }),
       },
       glancesSwitched: (on) => started.glances?.switched(on),
+      screenControl: () => started.screenControl,
     }).catch((error: unknown) => {
       console.error(`[device] the device line didn't start: ${String(error)}`);
       return NO_DEVICE_LINE;
@@ -248,8 +252,11 @@ function startAtlas(): void {
       openedAtLogin: login.openedAtLogin(),
       onUse: () => void deviceLine.then((line) => line.active()),
       moved: (event) => started.glances?.moved(event),
+      onScreenAborted: (leaseId, reason) =>
+        void deviceLine.then((line) => line.screenAborted(leaseId, reason)),
     });
     started.helper = keys.helper;
+    started.screenControl = keys.screenControl;
     started.glances = startGlances({
       helper: keys.helper,
       line: keys.engine,
@@ -393,22 +400,17 @@ function keepCrashDumps(): void {
 }
 
 function whenAProcessDies(listener: () => void): () => void {
-  const child = (_event: unknown, { reason }: Electron.Details) => {
+  const on = (reason: string) => {
     if (reason !== "clean-exit") listener();
   };
-  const page = (_event: unknown, _page: unknown, { reason }: Electron.RenderProcessGoneDetails) => {
-    if (reason !== "clean-exit") listener();
-  };
+  const child = (_e: unknown, d: Electron.Details) => on(d.reason);
+  const page = (_e: unknown, _p: unknown, d: Electron.RenderProcessGoneDetails) => on(d.reason);
   app.on("child-process-gone", child);
   app.on("render-process-gone", page);
   return () => {
     app.off("child-process-gone", child);
     app.off("render-process-gone", page);
   };
-}
-
-function described(error: unknown): string {
-  return error instanceof Error ? (error.stack ?? error.message) : String(error);
 }
 
 interface VoiceRuntime {
@@ -423,6 +425,7 @@ interface VoiceRuntime {
   notice(text: string): void;
   openCapsule(): void;
   helper: Helper;
+  screenControl: ScreenControlController;
   front: CapsuleFront | null;
   engine: GlanceLine & AccountsLine;
 }
@@ -432,17 +435,21 @@ function startKeys({
   openedAtLogin,
   onUse,
   moved,
+  onScreenAborted,
 }: {
   signIn: SignInState;
   openedAtLogin: boolean;
   onUse: () => void;
   moved: (event: MoveEvent) => void;
+  onScreenAborted: (leaseId: string, reason: ScreenAbortReason) => void;
 }): VoiceRuntime {
   let onKey: (event: KeyEvent) => void = () => undefined;
+  let onScreenInput: (event: ScreenInputEvent) => void = () => undefined;
   let interruptKeys = () => {};
   const client = startHelper({
     onKeyEvent: (event) => onKey(event),
     onFocusEvent: moved,
+    onScreenInputEvent: (event) => onScreenInput(event),
     onInterrupted: () => interruptKeys(),
   });
   const helper = new Helper(client, windowsPoints());
@@ -463,7 +470,16 @@ function startKeys({
   const escape = new GlobalKey("Escape", globalShortcut);
   const tab = new GlobalKey("Tab", globalShortcut);
   const door = new GlobalKey("CommandOrControl+J", globalShortcut);
-  borrowKeys(escape, tab, door);
+  const screenAbortKey = new GlobalKey(ABORT_CHORD, globalShortcut);
+  borrowKeys(escape, tab, door, screenAbortKey);
+  const screenControl = startScreenControl({
+    platform: process.platform,
+    capsule,
+    chord: screenAbortKey.port(),
+    setPhysicalWatch: (on) => void client.request({ cmd: "watch-screen-input", on }),
+    sendAborted: onScreenAborted,
+  });
+  onScreenInput = (event) => screenControl.handlePhysicalInput(event);
   const meetings = startMeetings(capsule, escape.port());
   const pasteKey = pasteKeyFor(process.platform);
   const presses = pressesTaught();
@@ -537,7 +553,9 @@ function startKeys({
           atlasFocused: () => BrowserWindow.getFocusedWindow() !== null,
         })
       : null;
-  bindCapsule(capsule, dictate, compose, meetings, front, helper);
+  bindCapsule(capsule, dictate, compose, meetings, front, helper, () =>
+    screenControl.abort("stop_button"),
+  );
   pauseOnSleep(dictate, compose, capsule);
   tellOnWake([compose.engine]);
   offerEsoteriaAppsOver(compose.engine);
@@ -559,6 +577,7 @@ function startKeys({
   return {
     meetings,
     helper,
+    screenControl,
     front,
     engine: compose.engine,
     state: () => ({
@@ -598,6 +617,7 @@ function startKeys({
       ["starting", "recording", "saving"].includes(meetings.state.state),
     pressing: () => dictate.controller.busy || controller.active,
     stop: () => {
+      screenControl.abort("disconnect");
       compose.stop();
       client.stop();
     },
@@ -681,7 +701,6 @@ function pauseOnSleep(dictate: Dictate, compose: Compose, capsule: CapsuleWindow
   capsule.onRendererGone = pause;
 }
 
-/** A key as this computer names it: the rep's chord on a Mac, Windows' own keys there. */
 function keyName(choices: KeyChoices, which: KeyName): string {
   return keyNameFor({ key: keyOf(choices, which), platform: process.platform });
 }

@@ -29,6 +29,7 @@ from atlas.api.contracts.device import (
     DeviceMacRoute,
     DeviceReady,
     DeviceRefusal,
+    DeviceScreenAborted,
     DeviceTimezone,
 )
 from atlas.api.contracts.mac_coding_jobs import CodingJobOnTheMac
@@ -65,6 +66,8 @@ class _Answer:
 type Heard = Callable[[OnTheLine, LineSaid, frozenset[str]], None]
 # Told each coding job's end a Device says, as it says it.
 type CodingEnded = Callable[[OnTheLine, CodingJobOnTheMac], None]
+# Told each foreground screen-control abort a Device reports, as it arrives.
+type ScreenAborted = Callable[[OnTheLine, DeviceScreenAborted], None]
 
 
 def add_device_routes(
@@ -72,9 +75,11 @@ def add_device_routes(
     devices: Devices,
     heard: Heard | None = None,
     coding_ended: CodingEnded | None = None,
+    screen_aborted: ScreenAborted | None = None,
 ) -> None:
     """WS /device. `heard` is told each hello, switch and `active` once it is answered, and each
-    line closing; `coding_ended`, each coding job's end a Device tells."""
+    line closing; `coding_ended`, each coding job's end a Device tells; `screen_aborted`, each
+    foreground screen-control abort frame."""
 
     @app.websocket("/device")
     async def device_line(socket: WebSocket) -> None:
@@ -86,6 +91,7 @@ def add_device_routes(
                 devices,
                 heard or _nobody,
                 coding_ended or _no_coding,
+                screen_aborted or _no_screen_abort,
                 named_device(socket.headers, "desktop"),
             )
         except _Gone:
@@ -101,6 +107,7 @@ async def _serve(
     devices: Devices,
     heard: Heard,
     coding_ended: CodingEnded,
+    screen_aborted: ScreenAborted,
     signed_in_as: str | None,
 ) -> None:
     hello = await line.receive()
@@ -137,6 +144,8 @@ async def _serve(
             elif isinstance(frame, DeviceCodingJobEnded):
                 coding_ended(device, frame.job)
                 await line.send(DeviceCodingJobHeard(job_id=frame.job.job_id))
+            elif isinstance(frame, DeviceScreenAborted):
+                screen_aborted(device, frame)
     except _Gone as gone:
         if gone.code == _SIGNED_OUT:
             devices.signed_out(device)
@@ -153,6 +162,10 @@ def _no_coding(device: OnTheLine, said: CodingJobOnTheMac) -> None:
     pass
 
 
+def _no_screen_abort(device: OnTheLine, said: DeviceScreenAborted) -> None:
+    pass
+
+
 def _take(
     frame: "DeviceFrame | _Answer", line: "_SocketLine", devices: Devices, device: OnTheLine
 ) -> None:
@@ -166,6 +179,8 @@ def _take(
         devices.active(device)
     elif isinstance(frame, DeviceCodingJobEnded):
         pass
+    elif isinstance(frame, DeviceScreenAborted):
+        devices.screen_leases.mark_aborted(device.device_id, frame.lease_id, frame.reason)
     elif isinstance(frame, _Answer | DeviceRefusal):
         line.settle(frame)
     else:

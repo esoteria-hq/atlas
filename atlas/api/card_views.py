@@ -141,6 +141,7 @@ def _parts(card: Card, context: CardContext, action: ActionView | None) -> Appro
         offer=parts.get("offer"),
         auto_review=parts.get("auto_review"),
         mac_app=parts.get("mac_app"),
+        screen_control=parts.get("screen_control"),
         value=None if context.value is None else WireWorth(**asdict(context.value)),
         proposed_at=card.created_at,
         decided_at=card.decided_at,
