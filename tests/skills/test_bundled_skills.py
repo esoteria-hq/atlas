@@ -107,8 +107,9 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # docs/adr/2026-12-08-connect-google-asks-for-gmail-calendar-and-drive-alone.md).
 # using-monid guides Monid's first-class REST API connector and supersedes hosted MCP reference;
 # Stackless retired the four atlas-own-service using-* guides; using-blitz guides Blitz's user
-# API-key connector).
-GUIDE_VERSIONS = "987faa54c13119731db11c24170a41b44294c408c4456f5e30eeda33876efee1"
+# API-key connector; using-treg guides Treg's first-class Research MCP connector and supersedes
+# hosted MCP reference).
+GUIDE_VERSIONS = "e8539ab4780673b1567babf633a9570752803eb7134440c057a49c28aff47280"
 
 
 def test_no_connector_guide_package_changed() -> None:

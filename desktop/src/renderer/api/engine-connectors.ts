@@ -151,6 +151,10 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
     hint: "Sign in to Monid if it asks, pick your workspace, then allow Atlas.",
     ticks: false,
   },
+  treg: {
+    hint: "Sign in to Treg if it asks, pick which team pays, then allow Atlas.",
+    ticks: false,
+  },
   activecampaign: {
     hint: "Log in to your ActiveCampaign account if it asks, then allow Atlas.",
     ticks: false,

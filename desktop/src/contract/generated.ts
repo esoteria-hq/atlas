@@ -4021,6 +4021,7 @@ export type Provider =
   | "storeleads"
   | "explorium"
   | "monid"
+  | "treg"
   | "n8n"
   | "calendly"
   | "fireflies"

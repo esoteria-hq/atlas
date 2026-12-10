@@ -48,6 +48,7 @@ type Provider = Literal[
     "storeleads",
     "explorium",
     "monid",
+    "treg",
     "n8n",
     "calendly",
     "fireflies",
