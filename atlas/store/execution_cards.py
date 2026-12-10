@@ -60,7 +60,7 @@ def earlier(database: sqlite3.Connection, card: Card, *, most: int = 3) -> list[
             "LEFT JOIN coordinator_reports r ON r.task_id=c.task_id "
             f"WHERE {same} AND c.task_id!=? AND c.scheduled_at<=? "
             "AND (c.shown_at IS NOT NULL OR r.decision IS NOT NULL) "
-            "ORDER BY c.scheduled_at DESC, c.task_id DESC LIMIT ?",
+            "ORDER BY c.scheduled_at DESC, c.rowid DESC LIMIT ?",
             (value, card.task_id, card.scheduled_at, most),
         )
     ]
@@ -75,7 +75,7 @@ def list_cards(database: sqlite3.Connection) -> list[Card]:
             "SELECT c.* FROM execution_cards c "
             f"JOIN tasks t ON t.id=c.task_id {card_liveness.JOIN} "
             f"WHERE {card_liveness.where('shown')} "
-            "ORDER BY c.scheduled_at DESC,c.task_id DESC"
+            "ORDER BY c.scheduled_at DESC,c.rowid DESC"
         )
     ]
 
@@ -87,7 +87,7 @@ def set_aside_cards(database: sqlite3.Connection) -> list[Card]:
         for row in database.execute(
             f"SELECT c.* FROM execution_cards c {card_liveness.JOIN} "
             f"WHERE {card_liveness.STANDING}='set_aside' "
-            "ORDER BY c.scheduled_at DESC,c.task_id DESC"
+            "ORDER BY c.scheduled_at DESC,c.rowid DESC"
         )
     ]
 
@@ -104,7 +104,7 @@ def item_card(
         f"SELECT c.*,t.status,{card_liveness.STANDING} FROM execution_cards c "
         f"JOIN tasks t ON t.id=c.task_id {card_liveness.JOIN} "
         f"WHERE c.open_item_id=? AND c.task_id!=? AND {card_liveness.where('kept')} "
-        "ORDER BY c.scheduled_at DESC",
+        "ORDER BY c.scheduled_at DESC,c.rowid DESC",
         (item_id, besides),
     ).fetchall()
     day = working_day.current()
@@ -164,7 +164,7 @@ def _shown(database: sqlite3.Connection, item_id: str) -> list[tuple[Card, str]]
         f"SELECT c.*,t.status FROM execution_cards c {card_liveness.JOIN} "
         "LEFT JOIN tasks t ON t.id=c.task_id "
         f"WHERE c.open_item_id=? AND {card_liveness.where('shown')} "
-        "ORDER BY c.scheduled_at DESC,c.task_id DESC",
+        "ORDER BY c.scheduled_at DESC,c.rowid DESC",
         (item_id,),
     ).fetchall()
     return [(Card(*fields), status or "") for *fields, status in rows]

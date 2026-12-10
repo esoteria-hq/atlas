@@ -45,6 +45,7 @@ from atlas.harness.own_model import TransportContext
 from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
+from atlas.harness.side_workers import SideCallPool
 from atlas.harness.status_lines import (
     StatusLineDirector,
     StatusLineRuntime,
@@ -175,9 +176,13 @@ class Agent:
         self._openai, self._profile = openai, profile
         self._first_pictures: dict[str, tuple[int, Sequence[Picture]]] = {}
         self._transports = {language_model.model: self._transport}
+        self._side_pool = SideCallPool(one_offs=self.one_offs, clock=clock)
+        side = self._side_pool.transport(
+            openai, model=language_model.model, profile=profile, database=connection
+        )
         self._titler = Titler(
             connection,
-            self._transport,
+            side,
             effort=language_model.effort.title,
             clock=clock,
             on_title=on_title,
@@ -186,7 +191,7 @@ class Agent:
         status_runtime = StatusLineRuntime(
             language_model.effort.status_line, clock, self.one_offs, on_status
         )
-        self.status_lines = StatusLineDirector(connection, self._transport, status_runtime)
+        self.status_lines = StatusLineDirector(connection, side, status_runtime)
         self._looker = Looker(
             connection, self._transport, effort=language_model.effort.vision, clock=clock
         )
@@ -311,10 +316,15 @@ class Agent:
         (`Titler.name_waiting`). Call it on the event loop as the engine starts."""
         self._titler.name_waiting()
 
+    def warm_side_calls(self) -> None:
+        """Pre-warm the active subscription's lightweight side-call worker on engine start."""
+        self._side_pool.warm_for(self._connection)
+
     async def aclose(self) -> None:
         """Stop the title and status-line calls left going, when its one-off tasks are its own;
         the engine's close before it (`api.own_work`)."""
         self.status_lines.close()
+        await self._side_pool.aclose()
         if self._own_one_offs:
             await self.one_offs.aclose()
 

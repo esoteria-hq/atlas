@@ -74,7 +74,7 @@ async def refuse_filled_credentials(
     own_seen = False
     shown = False
     try:
-        async with asyncio.timeout(give_up_after):
+        async with asyncio.timeout(_check_budget(give_up_after)):
             stop = _retrying_stops_at(give_up_after)
             own = held.owned(target_id) if held and admit_own_fills else frozenset[int]()
             own_seen = await _check_frames(page, strict_shadow=strict_shadow, stop=stop, own=own)
@@ -126,6 +126,16 @@ async def refuse_filled_credentials(
             "another field), so no picture or other capture is made of it. Read it with "
             "ReadPageElements, where it reads hidden, or open another page."
         )
+
+
+def _check_budget(give_up_after: float) -> float:
+    if (deadline := _DEADLINE.get()) is None:
+        return give_up_after
+    remaining = max(deadline - asyncio.get_running_loop().time(), 0.0)
+    # Yield just before `within()`'s outer timeout so a stalled privacy check turns into
+    # `RepTookOver` instead of an HTTP 504.
+    headroom = min(0.05, remaining * 0.1)
+    return min(give_up_after, remaining - headroom)
 
 
 def _retrying_stops_at(give_up_after: float) -> float:

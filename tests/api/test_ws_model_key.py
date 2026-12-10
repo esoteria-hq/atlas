@@ -575,7 +575,7 @@ def test_every_call_on_the_users_key_is_counted_under_their_model(
             lambda: database.execute("SELECT model FROM usage WHERE task = 'title'").fetchone()
         )
         models = {row[0] for row in database.execute("SELECT model FROM usage")}
-    assert title == ("claude-sonnet-5-5",) and models == {"claude-sonnet-5-5"}
+    assert title == ("claude-haiku-5-5",) and models == {"claude-sonnet-5-5", "claude-haiku-5-5"}
 
 
 def test_on_the_own_key_plan_the_gateway_names_atlas_waits_for_the_users_key(

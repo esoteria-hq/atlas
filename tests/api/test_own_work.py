@@ -112,6 +112,7 @@ EVERYTHING = [
     "routine_rewrites",
     "routine_descriptions",
     "waiting_chats",
+    "warm_side_calls",
     *EVERY_PASS[: EVERY_PASS.index("command_wakes")],
     "page_changes",
     "rolodex_overviews",

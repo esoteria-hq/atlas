@@ -372,14 +372,18 @@ UserWrites ==
     /\ UNCHANGED <<inChat, asks, kindOf, claimed, answering, pausedAt, held, runDrops, typed,
                    holding, userStopped, stray, remapAfterStop, restarts>>
 
-\* Stop (tasks.stop): the work and its run stop.
+\* Stop (tasks.stop): the work and its run stop, and each waiting form not being answered ends
+\* (secure_forms.end_waiting).
 Stop ==
     /\ task \in {"running", "waiting", "ready"}
     /\ task' = "stopped"
     /\ why' = "none"
     /\ userStopped' = TRUE
+    /\ card' = [k \in Asks |-> IF kindOf[k] = "form" /\ card[k] = "waiting"
+                                  /\ answering[k] = "idle"
+                               THEN "ended" ELSE card[k]]
     /\ IF task = "running" THEN RunEndsDrops ELSE UNCHANGED <<held, runDrops>>
-    /\ UNCHANGED <<inChat, asks, kindOf, card, claimed, answering, pausedAt, typed, holding,
+    /\ UNCHANGED <<inChat, asks, kindOf, claimed, answering, pausedAt, typed, holding,
                    epoch, stray, remapAfterStop, restarts>>
 
 \* The engine restarts. `_ANSWERING` and `_HELD` live in its memory, so an answer under way is

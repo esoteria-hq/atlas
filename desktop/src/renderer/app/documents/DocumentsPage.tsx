@@ -56,7 +56,7 @@ function AllDocuments() {
   })();
 
   return (
-    <Page title="Documents" measure="read" docked={canAsk} stats={stats} line={line}>
+    <Page title="Documents" measure="wide" docked={canAsk} stats={stats} line={line}>
       {failedRead ? (
         <ReadFailed what="your documents" busy={documents.isFetching} onRetry={retry} />
       ) : empty ? (

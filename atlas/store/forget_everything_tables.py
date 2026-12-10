@@ -138,6 +138,7 @@ TABLES: dict[str, Fate] = {
         "saved_login_rows",
         "screen_endings",
         "screen_hand_overs",
+        "secret_requests",
         "secure_forms",
         "sends_not_made_again",
         "sent_messages",
@@ -240,9 +241,6 @@ TABLES: dict[str, Fate] = {
     ),
     "suggestion_events": Forgotten("suggestions shown and picked"),
     "takes": Forgotten("Dictate takes"),
-    "secret_requests": Thinned(
-        "secret requests", keeps="a kept session's: the value never reaches this table"
-    ),
     "demonstrations": Scrubbed(
         "demonstrations",
         keeps="a kept session's whole; a gone one's id, state and task, so its recording on the "
