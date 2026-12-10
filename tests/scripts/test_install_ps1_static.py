@@ -324,3 +324,22 @@ def test_windows_installer_files_avoid_ps7_only_syntax_and_bad_interpolation() -
                     )
         assert not in_here_dq and not in_here_sq, f"{path.name} has unclosed here-string"
         assert brace_depth == 0, f"{path.name} has unclosed braces ({brace_depth})"
+
+
+def test_initialize_code_git_head_refreshes_existing_git_after_mirror() -> None:
+    import re
+
+    src = (PARTS_DIR / "code.ps1").read_text(encoding="utf-8")
+    match = re.search(
+        r"function Initialize-CodeGitHead\b.*?\n\}",
+        src,
+        re.DOTALL,
+    )
+    assert match is not None
+    body = match.group(0)
+    assert "rev-parse" not in body, (
+        "Initialize-CodeGitHead must not skip refreshing an existing .git"
+    )
+    assert "Fetch-CodeCommit" in body
+    assert '"reset", "--mixed"' in body
+    assert 'Remove-Folder "$Code\\.git"' in body

@@ -8,9 +8,38 @@ import type { EngineUpdate, SetUp } from "../../shared/self-hosting";
 
 const SET_UP = ["self-hosting", "set-up"] as const;
 const NOT_STARTED: SetUp = { phase: "idle" };
-export const ENGINE_UPDATE_KEY = ["self-hosting", "engine-update"] as const;
+const ENGINE_UPDATE_KEY = ["self-hosting", "engine-update"] as const;
+const ENGINE_UPDATE_SETTLED_KEY = ["self-hosting", "engine-update-settled"] as const;
 const NOTHING_TO_UPDATE: EngineUpdate = { phase: "none" };
 const CHECKING_ENGINE_UPDATE: EngineUpdate = { phase: "checking" };
+
+const engineUpdateListeners = new WeakMap<QueryClient, { count: number; stop: () => void }>();
+
+function subscribeEngineUpdate(
+  queries: QueryClient,
+  bridge: NonNullable<typeof window.atlas.selfHosting>,
+): () => void {
+  const existing = engineUpdateListeners.get(queries);
+  if (existing) {
+    existing.count += 1;
+  } else {
+    const stop = bridge.onEngineUpdate((state) => {
+      if (state.phase === "running") queries.setQueryData(ENGINE_UPDATE_SETTLED_KEY, null);
+      void queries.cancelQueries({ queryKey: ENGINE_UPDATE_KEY });
+      queries.setQueryData(ENGINE_UPDATE_KEY, state);
+    });
+    engineUpdateListeners.set(queries, { count: 1, stop });
+  }
+  return () => {
+    const entry = engineUpdateListeners.get(queries);
+    if (!entry) return;
+    entry.count -= 1;
+    if (entry.count <= 0) {
+      entry.stop();
+      engineUpdateListeners.delete(queries);
+    }
+  };
+}
 
 export function useSetUp(): SetUp {
   const queries = useQueryClient();
@@ -32,14 +61,7 @@ export function useSetUp(): SetUp {
 export function useEngineUpdate(): EngineUpdate {
   const queries = useQueryClient();
   const bridge = window.atlas.selfHosting;
-  useEffect(
-    () =>
-      bridge?.onEngineUpdate((state) => {
-        void queries.cancelQueries({ queryKey: ENGINE_UPDATE_KEY });
-        queries.setQueryData(ENGINE_UPDATE_KEY, state);
-      }),
-    [bridge, queries],
-  );
+  useEffect(() => (bridge ? subscribeEngineUpdate(queries, bridge) : undefined), [bridge, queries]);
   const query = useQuery({
     queryKey: ENGINE_UPDATE_KEY,
     queryFn: () => selfHosting().engineUpdateNow(),
@@ -47,6 +69,30 @@ export function useEngineUpdate(): EngineUpdate {
   });
   if (!bridge) return NOTHING_TO_UPDATE;
   return query.data ?? (query.isPending ? CHECKING_ENGINE_UPDATE : NOTHING_TO_UPDATE);
+}
+
+/** True while an engine update is running or waiting for the first reconnect after `"updated"`. */
+export function useEngineUpdateTransitioning(): boolean {
+  const engineUpdate = useEngineUpdate();
+  const settledTo = useQuery<string | null>({
+    queryKey: ENGINE_UPDATE_SETTLED_KEY,
+    queryFn: () => null,
+    enabled: false,
+    initialData: null,
+  }).data;
+  if (engineUpdate.phase === "running") return true;
+  return engineUpdate.phase === "updated" && settledTo !== engineUpdate.to;
+}
+
+/** True when a transient offline drop belongs to an in-flight engine check or update transition. */
+export function isEngineUpdateTransitioning(queries: QueryClient): boolean {
+  if (!window.atlas.selfHosting) return false;
+  const update = queries.getQueryData<EngineUpdate>(ENGINE_UPDATE_KEY);
+  if (!update) return true;
+  if (update.phase === "checking" || update.phase === "running") return true;
+  if (update.phase !== "updated") return false;
+  const settledTo = queries.getQueryData<string | null>(ENGINE_UPDATE_SETTLED_KEY);
+  return settledTo !== update.to;
 }
 
 function invalidateAfterUpgrade(queries: QueryClient): void {
@@ -65,15 +111,17 @@ export function useEngineUpgradeRefresh(
 ): void {
   const engineUpdate = useEngineUpdate();
   const lastUpdatedTo = useRef<string | null>(null);
-  const pendingInvalidate = useRef(false);
+  const pendingVersion = useRef<string | null>(null);
 
   useEffect(() => {
     let everOpen = engine.state === "open";
     let wasOpen = everOpen;
     return engine.onState((state) => {
       if (state === "open") {
-        if (pendingInvalidate.current) {
-          pendingInvalidate.current = false;
+        if (pendingVersion.current !== null) {
+          const settled = pendingVersion.current;
+          pendingVersion.current = null;
+          queries.setQueryData(ENGINE_UPDATE_SETTLED_KEY, settled);
           onForgetAbsent();
           invalidateAfterUpgrade(queries);
         } else if (everOpen && !wasOpen) {
@@ -95,10 +143,11 @@ export function useEngineUpgradeRefresh(
     onForgetAbsent();
     engine.reachable();
     if (engine.state === "open") {
-      pendingInvalidate.current = false;
+      pendingVersion.current = null;
+      queries.setQueryData(ENGINE_UPDATE_SETTLED_KEY, engineUpdate.to);
       invalidateAfterUpgrade(queries);
     } else {
-      pendingInvalidate.current = true;
+      pendingVersion.current = engineUpdate.to;
     }
   }, [engineUpdate, engine, queries, onForgetAbsent]);
 }

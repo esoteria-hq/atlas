@@ -246,6 +246,23 @@ describe("updating Atlas on this Mac after the app updated", () => {
 
     expect(screen.queryByRole("status", { name: "Updating Atlas" })).toBeNull();
     expect(screen.queryByText("Atlas is back.")).toBeNull();
+
+    signIn.verdict = "unreachable";
+    engine.refusing = true;
+    engineStart.cantStart = { said: "Vault key missing", at: Date.now() + 1_000 };
+    await act(async () => engine.drop());
+    await advance(OFFLINE_AFTER_MS + 2_000);
+
+    expect(screen.queryByRole("status", { name: "Updating Atlas" })).toBeNull();
+    expect(screen.getByRole("status", { name: "Offline" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Atlas didn't start" })).toHaveTextContent(
+      "Vault key missing",
+    );
+
+    signIn.verdict = "signed-in";
+    engine.refusing = false;
+    await advance(3_000);
+    expect(screen.getByText("Atlas is back.")).toBeInTheDocument();
   });
 
   it("a failure shows a non-blocking alert banner with Try again and keeps navigation usable even when the rail is folded", async () => {

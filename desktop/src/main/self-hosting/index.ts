@@ -153,6 +153,7 @@ export function answerSelfHosting(): SelfHosting {
   let updateReady: (() => Promise<void>) | undefined;
   let updateDone: (() => void) | undefined;
   let prewarmEpoch = 0;
+  let lastPrewarmCommit: string | null = null;
   const engine = engineUpdater({
     appVersion: app.getVersion(),
     installedHere: checkInstalledHere,
@@ -224,6 +225,7 @@ export function answerSelfHosting(): SelfHosting {
     busy: () => setUp.busy() || plans.busy(),
     stopAll: () => {
       prewarmEpoch += 1;
+      lastPrewarmCommit = null;
       setUp.stopAll();
       plans.stopAll();
     },
@@ -237,6 +239,8 @@ export function answerSelfHosting(): SelfHosting {
       if (!isCommitSha(commit)) return;
       if (!runsHere(process.platform)) return;
       if (!app.isPackaged && !process.env["ATLAS_INSTALL_FROM"]) return;
+      if (lastPrewarmCommit === commit) return;
+      lastPrewarmCommit = commit;
       const epoch = ++prewarmEpoch;
       void checkInstalledHere().then((here) => {
         if (!here || epoch !== prewarmEpoch) return;
@@ -245,6 +249,7 @@ export function answerSelfHosting(): SelfHosting {
     },
     stopPrewarm: () => {
       prewarmEpoch += 1;
+      lastPrewarmCommit = null;
       setUp.stopPrewarm();
     },
   };

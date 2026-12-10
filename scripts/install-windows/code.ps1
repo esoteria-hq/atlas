@@ -92,12 +92,10 @@ function Fetch-CodeCommit([string]$Git, [string]$Code, [string]$Ref) {
 
 function Initialize-CodeGitHead([string]$Code, [string]$Source, [string]$Ref) {
   $git = Get-BundledGit
-  if (-not $git -or -not (Test-GitSource $Source)) { return }
-  if ((Test-Path -LiteralPath "$Code\.git") -and
-      (Invoke-BundledGit $git @("-C", $Code, "rev-parse", "--verify", "HEAD")).Code -eq 0) {
+  if (-not $git -or -not (Test-GitSource $Source)) {
+    Remove-Folder "$Code\.git"
     return
   }
-  Remove-Folder "$Code\.git"
   if (-not (Initialize-CodeGit $git $Code $Source)) {
     Remove-Folder "$Code\.git"
     return

@@ -15,12 +15,15 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { useOutOfReach, useOutOfReachSince, useReach } from "../../store/reach";
-import { ENGINE_UPDATE_KEY, useEngineUpdate } from "../../store/self-hosting";
+import {
+  isEngineUpdateTransitioning,
+  useEngineUpdate,
+  useEngineUpdateTransitioning,
+} from "../../store/self-hosting";
 import { forgetTyped } from "../../store/sign-out";
 import { useMacAppLineDismissed } from "../../store/dismissed-lines";
 import { updateFailureOf } from "../first-launch";
 import { landingPlace } from "../onboarding/landing";
-import type { EngineUpdate } from "../../../shared/self-hosting";
 import { isPlanVerdict } from "../../../shared/sign-in-verdict";
 
 export function Banners() {
@@ -81,8 +84,7 @@ function CantStartLine() {
   const reach = useStore(useReach().$reach);
   const lastReached = useOutOfReachSince();
   const out = useOutOfReach();
-  const enginePhase = useEngineUpdate().phase;
-  const updating = enginePhase === "running" || enginePhase === "updated";
+  const updating = useEngineUpdateTransitioning();
   const note = useQuery({
     queryKey: ["engine-cant-start", reach],
     queryFn: () => window.atlas.reach.cantStart().catch(() => null),
@@ -220,8 +222,7 @@ export function useReachChanges() {
     } else if (isPlanVerdict(reach)) {
       navigator.go("plan");
     } else if (reach === "offline") {
-      const enginePhase = queries.getQueryData<EngineUpdate>(ENGINE_UPDATE_KEY)?.phase;
-      if (enginePhase !== "checking" && enginePhase !== "running" && enginePhase !== "updated") {
+      if (!isEngineUpdateTransitioning(queries)) {
         wasOut.current = true;
       }
     } else if (reach === "open") {

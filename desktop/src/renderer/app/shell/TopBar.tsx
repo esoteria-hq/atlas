@@ -16,7 +16,7 @@ import { useHealth } from "../../api/health";
 import { blockedConnections, useNeeds } from "../../api/needs";
 import { useHealthLineDismissed } from "../../store/dismissed-lines";
 import { useShownReach } from "../../store/reach";
-import { useEngineUpdate } from "../../store/self-hosting";
+import { useEngineUpdateTransitioning } from "../../store/self-hosting";
 import { REACH_WORDS } from "../../../shared/reach";
 import { type KeyNotice, dictateKeyWord, keyNotices } from "../../../shared/key-health";
 import { useKeysHealth } from "../../lib/use-keys-health";
@@ -115,13 +115,13 @@ export function BarLine() {
   const section = useStore(navigator.$nav).section;
   const { items } = useNeeds();
   const keys = useKeyTrouble();
-  const engineUpdate = useEngineUpdate();
+  const engineUpdating = useEngineUpdateTransitioning();
   const computer = computerWord();
   const out = REACH_WORDS[useShownReach()].banner;
   const words = alert ? `${alert.text}. ${alert.detail}` : null;
   const { dismissed, dismiss } = useHealthLineDismissed(health.isSuccess && words === null);
   if (out) {
-    if (engineUpdate.phase === "running" || engineUpdate.phase === "updated") {
+    if (engineUpdating) {
       return <TopBarLine name="Updating Atlas" text={`Updating Atlas on this ${computer}…`} />;
     }
     return <TopBarLine name={out.name} text={out.words} />;
