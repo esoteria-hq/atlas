@@ -593,7 +593,7 @@ def test_an_update_card_made_before_saves_nothing_over_a_skill_changed_since(
 
     settled = updates_until_settled(rpc)[-1]
     assert settled["status"] == "failed"
-    assert "changed since" in settled["problem"]
+    assert "changed since" in settled["lifecycle"]["problem"]
     assert folder(isolated_home, PIPELINE) == {"SKILL.md": mine}
 
 

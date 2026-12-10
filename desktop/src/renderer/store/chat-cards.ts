@@ -93,7 +93,7 @@ export const cardDecisions =
         return null;
       }
       forgetDecision({ cardId: id, decision, revision: expectedRevision });
-      if (card.status !== "pending") clearSubmittedDraft({ id, draft });
+      if (card.status !== "pending") clearSubmittedDraft(draft ? { id, draft } : { id });
       transcript.updateCard(id, { card, deciding: false, problem: null });
       return card;
     } catch (error) {
@@ -115,7 +115,7 @@ export const cardDecisions =
       });
       if (recovered) {
         forgetDecision({ cardId: id, decision, revision: expectedRevision });
-        if (recovered.status !== "pending") clearSubmittedDraft({ id, draft });
+        if (recovered.status !== "pending") clearSubmittedDraft(draft ? { id, draft } : { id });
         return recovered;
       }
       unconfirmedDecision({
@@ -125,7 +125,7 @@ export const cardDecisions =
         decisionId: identity,
         recovered: (card) => {
           forgetDecision({ cardId: id, decision, revision: expectedRevision });
-          if (card.status !== "pending") clearSubmittedDraft({ id, draft });
+          if (card.status !== "pending") clearSubmittedDraft(draft ? { id, draft } : { id });
         },
       });
       return null;
@@ -183,12 +183,7 @@ export async function spokenDecide(
     if (error.code === NEEDS_A_CONFIRM) {
       const asked = confirmAskedOf(error.data);
       if (asked && spoken.confirming && !spoken.confirmId) {
-        try {
-          return await send({ ...fields, confirm_id: asked.confirmId });
-        } catch (again) {
-          if (again instanceof EngineError && again.code === NEEDS_A_CONFIRM) needsClick(cardId);
-          throw again;
-        }
+        return await retryConfirmedDecide(send, fields, asked.confirmId, cardId);
       }
       if (asked && asked.question.trim() && !spoken.confirming) {
         const left = asked.expiresAt === null ? CONFIRM_MS : asked.expiresAt - Date.now();
@@ -206,5 +201,19 @@ export async function spokenDecide(
     }
     if (error.code === NEEDS_A_CLICK_CODE) needsClick(cardId);
     throw error;
+  }
+}
+
+async function retryConfirmedDecide(
+  send: (extra: Record<string, string>) => Promise<ApprovalCard | null>,
+  fields: Record<string, string>,
+  confirmId: string,
+  cardId: string,
+): Promise<ApprovalCard | null> {
+  try {
+    return await send({ ...fields, confirm_id: confirmId });
+  } catch (again) {
+    if (again instanceof EngineError && again.code === NEEDS_A_CONFIRM) needsClick(cardId);
+    throw again;
   }
 }

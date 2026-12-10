@@ -185,6 +185,79 @@ class Targeted:
 
 
 @dataclass(frozen=True)
+class ServiceContext:
+    """External service ports a tool call may reach (providers, cloud computer, web, devices)."""
+
+    providers: ProviderAccess | None = None
+    cloud_computer: CloudComputerAccess | None = None
+    web: WebSearch | None = None
+    transcriber: Transcriber | None = None
+    blitz: Lookups | None = None
+    devices: DeviceLine | None = None
+    look_at: Look | None = None
+    # The API a new coding job's calls go through the model relay on; None where nothing asks before
+    # a launch.
+    coding_wire: Callable[[bool], ModelWire | NoModel] | None = None
+
+
+@dataclass(frozen=True)
+class RunContext:
+    """Enclosing run, task, cancellation, step-waiting, and evidence provenance metadata."""
+
+    trigger: str = ""
+    tool_call_id: str = ""
+    task: Task | None = None
+    instruction_revision: str | None = None
+    stopped: asyncio.Event | None = None
+    waiting: StepWaiting | None = None
+    evidence_sources: tuple[SourceRef, ...] = ()
+
+
+@dataclass(frozen=True)
+class CatalogContext:
+    """Offered tools, skill roots, and pinned tool catalog for the current run."""
+
+    offered: frozenset[str] = frozenset()
+    skill_roots: list[tuple[str, Path]] = field(default_factory=list[tuple[str, Path]])
+    skill_refresh: dict[str, object] = field(default_factory=dict[str, object])
+    tool_catalog: list[JsonObject] = field(default_factory=list[JsonObject])
+    # Pinned definitions left out because no Mac on the line served them; a call runs once one does.
+    left_out: tuple[JsonObject, ...] = ()
+
+
+@dataclass(frozen=True)
+class DecisionContext:
+    """Shared action-decision, authorization, review, delegation, and dispatch callbacks."""
+
+    delegate: Delegator | None = None
+    routine_control: Delegator | None = None
+    # None outside the API.
+    card_desk: CardDesk | None = None
+    dispatched: DispatchedCall | None = None
+    authorize: Authorizer | None = None
+    prepare_review: ActionReviewer | None = None
+    inspect_action: ActionInspector | None = None
+    auto_review: AutoReviewer | None = None
+    authority_guard: Callable[[], None] | None = None
+
+
+@dataclass(frozen=True)
+class ActionContext:
+    """Per-call bound connection, target, permission level, and review/evidence state."""
+
+    provider_connection_ids: frozenset[str] | None = None
+    permission_level: PermissionLevel | None = None
+    action_connection_id: str | None = None
+    review_required: bool = False
+    target: Targeted | None = None
+    reviewed_card_id: str | None = None
+    reviewed_device_id: str | None = None
+    action_evidence: JsonObject | None = None
+    expected_evidence: str | None = None
+    campaign_leads: dict[str, JsonObject] | None = None
+
+
+@dataclass(frozen=True)
 class ToolContext:
     """What a tool call may use of the run it belongs to."""
 
@@ -194,50 +267,12 @@ class ToolContext:
     # Saves from work the user's words didn't start are heard, not kept
     # (docs/adr/2026-10-30-who-may-change-memory.md).
     memory_writes: MemoryWrites = "full"
-    providers: ProviderAccess | None = None
-    cloud_computer: CloudComputerAccess | None = None
-    web: WebSearch | None = None
-    transcriber: Transcriber | None = None
-    blitz: Lookups | None = None
-    trigger: str = ""
-    look_at: Look | None = None
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
-    tool_call_id: str = ""
-    offered: frozenset[str] = frozenset()
-    stopped: asyncio.Event | None = None
-    waiting: StepWaiting | None = None
-    devices: DeviceLine | None = None
-    # The API a new coding job's calls go through the model relay on; None where nothing asks before
-    # a launch.
-    coding_wire: Callable[[bool], ModelWire | NoModel] | None = None
-    task: Task | None = None
-    instruction_revision: str | None = None
-    delegate: Delegator | None = None
-    authorize: Authorizer | None = None
-    # None outside the API.
-    card_desk: CardDesk | None = None
-    prepare_review: ActionReviewer | None = None
-    authority_guard: Callable[[], None] | None = None
-    provider_connection_ids: frozenset[str] | None = None
-    campaign_leads: dict[str, JsonObject] | None = None
-    routine_control: Delegator | None = None
-    inspect_action: ActionInspector | None = None
-    action_evidence: JsonObject | None = None
-    expected_evidence: str | None = None
-    review_required: bool = False
-    permission_level: PermissionLevel | None = None
-    action_connection_id: str | None = None
-    target: Targeted | None = None
-    reviewed_card_id: str | None = None
-    reviewed_device_id: str | None = None
-    skill_roots: list[tuple[str, Path]] = field(default_factory=list[tuple[str, Path]])
-    skill_refresh: dict[str, object] = field(default_factory=dict[str, object])
-    tool_catalog: list[JsonObject] = field(default_factory=list[JsonObject])
-    # Pinned definitions left out because no Mac on the line served them; a call runs once one does.
-    left_out: tuple[JsonObject, ...] = ()
-    evidence_sources: tuple[SourceRef, ...] = ()
-    auto_review: AutoReviewer | None = None
-    dispatched: DispatchedCall | None = None
+    services: ServiceContext = field(default_factory=ServiceContext)
+    run_state: RunContext = field(default_factory=RunContext)
+    catalog: CatalogContext = field(default_factory=CatalogContext)
+    decision: DecisionContext = field(default_factory=DecisionContext)
+    action: ActionContext = field(default_factory=ActionContext)
 
     @cached_property
     def run(self) -> Run:
@@ -245,16 +280,21 @@ class ToolContext:
         from the context's own task and decided card the first time it is read, so a context made
         or `replace`d with another task (a card carried out, a Subagent's) never reads a stale
         one."""
-        return run_kind.of(self.database, self.task, decided_card=self.reviewed_card_id is not None)
+        return run_kind.of(
+            self.database,
+            self.run_state.task,
+            decided_card=self.action.reviewed_card_id is not None,
+        )
 
     @cached_property
     def asked_by_the_user(self) -> bool:
         """Whether the run is work the user asked for: their chat or Compose request or follow-up, a
         run of a routine they saved, or Atlas finishing either."""
-        if self.task is None:
-            return self.trigger in {"chat", "compose"}
+        task = self.run_state.task
+        if task is None:
+            return self.run_state.trigger in {"chat", "compose"}
         database = self.database
-        started = execution_cards.origin(database, tasks.root(database, self.task).id)
+        started = execution_cards.origin(database, tasks.root(database, task).id)
         if started.origin == "task_continuation" and started.continues_task_id:
             original = tasks.find(database, started.continues_task_id)
             if original is not None:

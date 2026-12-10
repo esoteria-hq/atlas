@@ -6,7 +6,9 @@ import hashlib
 import json
 import uuid
 from pathlib import PurePosixPath
-from typing import Any, cast
+from typing import Any, Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas import files_computer
 from atlas.connections import file_sources
@@ -25,7 +27,15 @@ from atlas.tools.cloud_computer_copies import (
 from atlas.tools.file_shape import file_bytes, named, said
 from atlas.tools.mac_file_bytes import mac_file_bytes
 from atlas.tools.on_the_mac import ask_mac, on_mac, used_last
-from atlas.tools.registry import Effects, JsonObject, OnTheMac, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    OnTheMac,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _CONNECTOR = "mac_files"
 _WITHIN_S = 30
@@ -116,8 +126,8 @@ async def mac_file_change(args: JsonObject, context: ToolContext) -> str:
                 "files." + action,
                 None,
                 None,
-                context.tool_call_id,
-                context.task.id if context.task else None,
+                context.run_state.tool_call_id,
+                context.run_state.task.id if context.run_state.task else None,
                 context.clock().timestamp(),
             )
         done.append(answered.result)
@@ -231,7 +241,7 @@ async def copy_from_cloud_computer(args: JsonObject, context: ToolContext) -> st
         if isinstance(got, str):
             return got
         name, content = got
-        if context.reviewed_card_id and hashlib.sha256(content).hexdigest() != args.get(
+        if context.action.reviewed_card_id and hashlib.sha256(content).hexdigest() != args.get(
             "source_digest"
         ):
             return tool_error("The source changed after review. Prepare a fresh save card.")
@@ -277,8 +287,8 @@ async def copy_from_cloud_computer(args: JsonObject, context: ToolContext) -> st
         "files.write",
         hashlib.sha256(content).hexdigest(),
         None,
-        context.tool_call_id,
-        context.task.id if context.task else None,
+        context.run_state.tool_call_id,
+        context.run_state.task.id if context.run_state.task else None,
         context.clock().timestamp(),
     )
     message = f"Saved {saved['path']} on {answered.device_name}."
@@ -353,177 +363,192 @@ async def _content_of(given: JsonObject, context: ToolContext) -> tuple[str, byt
     return found.name, found.content
 
 
-_MACHINE: JsonObject = {
-    "type": "string",
-    "description": "The Mac's machineId, from ListMachines or the result that found the file, to"
-    " act on that Mac; default the one the user used last.",
-}
-_MACHINE_ID: JsonObject = {
-    "type": "string",
-    "description": "Registered machine identifier, from ListMachines. Required.",
-}
+_MACHINE_DESCRIPTION = (
+    "The Mac's machineId, from ListMachines or the result that found the file, to"
+    " act on that Mac; default the one the user used last."
+)
+_MACHINE_ID_DESCRIPTION = "Registered machine identifier, from ListMachines. Required."
 
-_OPEN: JsonObject = {
-    "description": (
-        "Open a file or folder on the user's Mac, on their screen, when they ask: in its own app"
-        " (a deck in Keynote or PowerPoint, a folder in Finder), or with in=finder shown selected"
-        " in a Finder window. Not for reading what is in a file (Read with its machineId)."
-        " Returns the Mac it opened on."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "path": {"type": "string", "description": "The file or folder: ~/Work/Acme deck.pptx."},
-            "in": {"type": "string", "enum": ["app", "finder"], "description": "Default app."},
-            "machineId": _MACHINE,
-        },
-        "required": ["path"],
-    },
-}
 
-_CHANGE: JsonObject = {
-    "description": (
-        "Perform requested ordinary changes to files or folders on the user's Mac: rename (path"
-        " and the new name), move or copy (paths into the folder to, optionally as name), trash"
-        " (paths go to the Trash), make_folder (name inside path). Ask only for missing file"
-        " choices. A name"
-        " already taken is refused unless replace, and then what is there goes to the Trash"
-        " first: use replace only when the user asked to replace it. Not for notes in a"
-        " connected Obsidian vault: the Obsidian tools change those. Trash, replacement and"
-        " explicit review requests use the file action card before execution. Returns each file"
-        " changed with its path now and anything replaced that went to the Trash, and under"
-        " not_done those it couldn't change."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "action": {
-                "type": "string",
-                "enum": list(_ACTIONS),
-                "description": "Required: what to do with the files: rename, move, copy, trash or"
-                " make_folder.",
-            },
-            "paths": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "The files or folders, up to 50.",
-            },
-            "path": {"type": "string", "description": "One file or folder, instead of paths."},
-            "to": {"type": "string", "description": "move, copy: the folder they go into."},
-            "name": {"type": "string", "description": "rename, make_folder: the new name."},
-            "replace": {"type": "boolean", "description": "Replace a file of that name."},
-            "machineId": _MACHINE,
-        },
-        "required": ["action"],
-    },
-}
+class OpenMacFileParams(BaseModel):
+    path: str = Field(description="The file or folder: ~/Work/Acme deck.pptx.")
+    open_in: Literal["app", "finder"] | None = Field(
+        default=None, alias="in", description="Default app."
+    )
+    machineId: str | None = Field(default=None, description=_MACHINE_DESCRIPTION)
 
-_FROM_CLOUD_COMPUTER: JsonObject = {
-    "description": (
-        "Copy a file from your cloud computer out to the user's computer, verbatim. Use this to"
-        " hand the user a file you generated or downloaded in the cloud computer (a"
-        " spreadsheet, report, log, archive, anything) by placing it on their selected computer"
-        " where machine-targeted Shell, their editor, and apps can reach it. Any type or size;"
-        " the bytes are copied exactly (no truncation, binaries are safe). This is for putting a"
-        " file ON their disk; to instead show a file inline in chat (an image, a video, or a"
-        " downloadable attachment) publish it in the chat. Give the cloud_path of the file and"
-        " its machineId; it lands under its own name in that computer's ~/Downloads by default,"
-        " or at a computer_path you choose.\n\n"
-        f"Atlas copies up to 100 MB, only when the user asks. Instead of cloud_path, from takes"
-        f" {file_sources.REACHABLE} or a saved result. A name already taken gets a number,"
-        " unless replace, and then the file there goes to the Trash first: use replace only when"
-        " the user asked to replace it. Returns where it went on that computer: tell the user."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "cloud_path": {
-                "type": "string",
-                "minLength": 1,
-                "description": "Path of the file in your cloud computer to push out. Absolute"
-                " (e.g. /data/home/report.pdf) or relative to this task's folder, or ~/…. Any"
-                " file type and any size; copied verbatim. Expand any glob in Shell first and"
-                " pass a concrete path. Required unless from is given.",
-            },
-            "computer_path": {
-                "type": "string",
-                "minLength": 1,
-                "description": "Destination path on the selected user's computer. Absolute, or"
-                " relative to that computer's ~/Downloads; a folder when it ends in /. Omit to"
-                " land it under its original filename in ~/Downloads.",
-            },
-            "machineId": _MACHINE_ID,
-            "from": {
-                **file_sources.SHAPE,
-                "description": "Instead of cloud_path, a file anywhere else Atlas reaches."
-                f" {file_sources.ONE_FILE} A saved result is {{path}} too: saved/….",
-            },
-            "replace": {
-                "type": "boolean",
-                "description": "Replace a file of that name, only when the user asked to.",
-            },
-        },
-        "required": ["machineId"],
-    },
-}
 
-_TO_CLOUD_COMPUTER: JsonObject = {
-    "description": (
-        "Copy a file from the user's computer into your cloud computer, verbatim. Use this to"
-        " bring a user's file (any type or size: a CSV, PDF, archive, image, dataset, binary)"
-        " onto your cloud computer so you can work on it with Shell or Read, or open it in the"
-        " cloud computer's browser (parent agents delegate that GUI interaction to"
-        " computerUse). This is the deliberate way to get a file into the cloud computer: the"
-        " user does not have to drag it into chat first, and unlike reading the file and"
-        " re-writing it, the bytes are copied exactly (no truncation, binaries are safe). Give"
-        " the file's absolute path on the selected user's computer and its machineId; it lands"
-        " in ~/uploads by default, or at a cloud_path you choose. Then open it with Shell at the"
-        " path reported back.\n\n"
-        "Atlas copies up to 100 MB. Instead of computer_path, from takes a file the user sent"
-        " in this chat, one Atlas made or one already on the cloud computer, when code has to run"
-        " on it (clean up a CSV, chart a sheet, convert a file) or a web page needs it uploaded;"
-        " a file in Drive, OneDrive, an email or Slack is DownloadFile's. The path reported back"
-        " is also what DraftExternalMessage's attachments and its direct sends' take as {path},"
-        " and what the document tools take. Editing, attaching and saving a file need no copy:"
-        " those tools take the file itself. To change the file on the user's computer, edit the"
-        " copy, then copy it back with CopyFromCloudComputer and replace. Returns the path it"
-        " landed at on the cloud computer."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "cloud_path": {
-                "type": "string",
-                "minLength": 1,
-                "description": "Where to put it inside your cloud computer: ~/…, or relative to"
-                " this task's folder. Omit to land it in ~/uploads under its original filename.",
-            },
-            "computer_path": {
-                "type": "string",
-                "minLength": 1,
-                "description": "Absolute path of the file to pull, on the selected user's"
-                " computer. Any file type and any size; copied verbatim, so binaries and large"
-                " files are safe, unlike reading then re-writing it as text. Required unless from"
-                " is given.",
-            },
-            "machineId": {
-                "type": "string",
-                "description": "Registered machine identifier, from ListMachines. Required with"
-                " computer_path.",
-            },
-            "from": {
-                "type": "object",
-                "properties": {
-                    key: file_sources.SHAPE["properties"][key]
-                    for key in ("message_file_id", "published_id", "path", "inside")
-                },
-                "description": "Instead of computer_path, a file Atlas reaches: {message_file_id}"
-                " a file the user sent in this chat, {published_id} a file Atlas made, or {path} a"
-                " file already on your cloud computer (in the task folder, or ~/…).",
-            },
-        },
-    },
-}
+class EditMacFilesParams(BaseModel):
+    action: Literal["rename", "move", "copy", "trash", "make_folder"] = Field(
+        description="Required: what to do with the files: rename, move, copy, trash or make_folder."
+    )
+    paths: list[str] | None = Field(default=None, description="The files or folders, up to 50.")
+    path: str | None = Field(default=None, description="One file or folder, instead of paths.")
+    to: str | None = Field(default=None, description="move, copy: the folder they go into.")
+    name: str | None = Field(default=None, description="rename, make_folder: the new name.")
+    replace: bool | None = Field(default=None, description="Replace a file of that name.")
+    machineId: str | None = Field(default=None, description=_MACHINE_DESCRIPTION)
+
+
+class LocalFileSourceParams(BaseModel):
+    message_file_id: str | None = Field(
+        default=None,
+        description="A file the user sent in this chat, or with an answer to this card's"
+        " question: the id its message names.",
+    )
+    published_id: str | None = Field(
+        default=None,
+        description="A file Atlas made: its id, as WriteDocument or PublishFile gave it.",
+    )
+    path: str | None = Field(
+        default=None,
+        description="A file on your cloud computer: a path in the task folder, or ~/…"
+        " anywhere in its home folder.",
+    )
+    inside: str | None = Field(
+        default=None,
+        description="With a saved email file (.eml or .msg) named any other way: the name"
+        " of a file attached in it, to take that file instead.",
+    )
+
+
+class FileSourceParams(LocalFileSourceParams):
+    file_id: str | None = Field(
+        default=None,
+        description="A Drive or OneDrive file's id from SearchConnectedFiles, or a Slack"
+        " file's id (F…) or link from SearchSlack or ReadSlackConversation.",
+    )
+    message_id: str | None = Field(
+        default=None,
+        description="With attachment_id: an email's attachment, from ReadEmailThread.",
+    )
+    attachment_id: str | None = Field(default=None)
+    account: str | None = Field(
+        default=None,
+        description="With file_id or message_id: the account or Slack workspace the file"
+        " is in, when more than one could hold it.",
+    )
+
+
+class CopyFromCloudComputerParams(BaseModel):
+    cloud_path: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Path of the file in your cloud computer to push out. Absolute"
+        " (e.g. /data/home/report.pdf) or relative to this task's folder, or ~/…. Any"
+        " file type and any size; copied verbatim. Expand any glob in Shell first and"
+        " pass a concrete path. Required unless from is given.",
+    )
+    computer_path: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Destination path on the selected user's computer. Absolute, or"
+        " relative to that computer's ~/Downloads; a folder when it ends in /. Omit to"
+        " land it under its original filename in ~/Downloads.",
+    )
+    machineId: str = Field(description=_MACHINE_ID_DESCRIPTION)
+    source_file: FileSourceParams | None = Field(
+        default=None,
+        alias="from",
+        description="Instead of cloud_path, a file anywhere else Atlas reaches."
+        f" {file_sources.ONE_FILE} A saved result is {{path}} too: saved/….",
+    )
+    replace: bool | None = Field(
+        default=None,
+        description="Replace a file of that name, only when the user asked to.",
+    )
+
+
+class CopyToCloudComputerParams(BaseModel):
+    cloud_path: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Where to put it inside your cloud computer: ~/…, or relative to"
+        " this task's folder. Omit to land it in ~/uploads under its original filename.",
+    )
+    computer_path: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Absolute path of the file to pull, on the selected user's"
+        " computer. Any file type and any size; copied verbatim, so binaries and large"
+        " files are safe, unlike reading then re-writing it as text. Required unless from"
+        " is given.",
+    )
+    machineId: str | None = Field(
+        default=None,
+        description="Registered machine identifier, from ListMachines. Required with"
+        " computer_path.",
+    )
+    source_file: LocalFileSourceParams | None = Field(
+        default=None,
+        alias="from",
+        description="Instead of computer_path, a file Atlas reaches: {message_file_id}"
+        " a file the user sent in this chat, {published_id} a file Atlas made, or {path} a"
+        " file already on your cloud computer (in the task folder, or ~/…).",
+    )
+
+
+_OPEN: JsonObject = schema_from_model(
+    "Open a file or folder on the user's Mac, on their screen, when they ask: in its own app"
+    " (a deck in Keynote or PowerPoint, a folder in Finder), or with in=finder shown selected"
+    " in a Finder window. Not for reading what is in a file (Read with its machineId)."
+    " Returns the Mac it opened on.",
+    OpenMacFileParams,
+)
+
+_CHANGE: JsonObject = schema_from_model(
+    "Perform requested ordinary changes to files or folders on the user's Mac: rename (path"
+    " and the new name), move or copy (paths into the folder to, optionally as name), trash"
+    " (paths go to the Trash), make_folder (name inside path). Ask only for missing file"
+    " choices. A name"
+    " already taken is refused unless replace, and then what is there goes to the Trash"
+    " first: use replace only when the user asked to replace it. Not for notes in a"
+    " connected Obsidian vault: the Obsidian tools change those. Trash, replacement and"
+    " explicit review requests use the file action card before execution. Returns each file"
+    " changed with its path now and anything replaced that went to the Trash, and under"
+    " not_done those it couldn't change.",
+    EditMacFilesParams,
+)
+
+_FROM_CLOUD_COMPUTER: JsonObject = schema_from_model(
+    "Copy a file from your cloud computer out to the user's computer, verbatim. Use this to"
+    " hand the user a file you generated or downloaded in the cloud computer (a"
+    " spreadsheet, report, log, archive, anything) by placing it on their selected computer"
+    " where machine-targeted Shell, their editor, and apps can reach it. Any type or size;"
+    " the bytes are copied exactly (no truncation, binaries are safe). This is for putting a"
+    " file ON their disk; to instead show a file inline in chat (an image, a video, or a"
+    " downloadable attachment) publish it in the chat. Give the cloud_path of the file and"
+    " its machineId; it lands under its own name in that computer's ~/Downloads by default,"
+    " or at a computer_path you choose.\n\n"
+    f"Atlas copies up to 100 MB, only when the user asks. Instead of cloud_path, from takes"
+    f" {file_sources.REACHABLE} or a saved result. A name already taken gets a number,"
+    " unless replace, and then the file there goes to the Trash first: use replace only when"
+    " the user asked to replace it. Returns where it went on that computer: tell the user.",
+    CopyFromCloudComputerParams,
+)
+
+_TO_CLOUD_COMPUTER: JsonObject = schema_from_model(
+    "Copy a file from the user's computer into your cloud computer, verbatim. Use this to"
+    " bring a user's file (any type or size: a CSV, PDF, archive, image, dataset, binary)"
+    " onto your cloud computer so you can work on it with Shell or Read, or open it in the"
+    " cloud computer's browser (parent agents delegate that GUI interaction to"
+    " computerUse). This is the deliberate way to get a file into the cloud computer: the"
+    " user does not have to drag it into chat first, and unlike reading the file and"
+    " re-writing it, the bytes are copied exactly (no truncation, binaries are safe). Give"
+    " the file's absolute path on the selected user's computer and its machineId; it lands"
+    " in ~/uploads by default, or at a cloud_path you choose. Then open it with Shell at the"
+    " path reported back.\n\n"
+    "Atlas copies up to 100 MB. Instead of computer_path, from takes a file the user sent"
+    " in this chat, one Atlas made or one already on the cloud computer, when code has to run"
+    " on it (clean up a CSV, chart a sheet, convert a file) or a web page needs it uploaded;"
+    " a file in Drive, OneDrive, an email or Slack is DownloadFile's. The path reported back"
+    " is also what DraftExternalMessage's attachments and its direct sends' take as {path},"
+    " and what the document tools take. Editing, attaching and saving a file need no copy:"
+    " those tools take the file itself. To change the file on the user's computer, edit the"
+    " copy, then copy it back with CopyFromCloudComputer and replace. Returns the path it"
+    " landed at on the cloud computer.",
+    CopyToCloudComputerParams,
+)
 
 _FILES = (Line("Files", "paths"), Line("File", "path"))
 _REPLACES = Line("Replaces one there", "replace")

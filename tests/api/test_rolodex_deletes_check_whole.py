@@ -153,7 +153,7 @@ def test_a_delete_card_names_pages_on_its_lines_never_a_file_or_an_empty_takes(
 
     [forgets] = [e["payload"]["card"] for e in forgotten if e["type"] == "approval.request"]
     [deletes] = cards
-    assert [line["label"] for line in forgets["tool_action"]["lines"]] == ["Deletes", "Why"]
+    assert [line["label"] for line in forgets["body"]["tool_action"]["lines"]] == ["Deletes", "Why"]
     assert {"label": "Writes", "value": "Priya Shah", "before": None} in (
-        deletes["tool_action"]["lines"]
+        deletes["body"]["tool_action"]["lines"]
     )

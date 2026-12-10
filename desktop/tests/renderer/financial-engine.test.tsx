@@ -80,8 +80,7 @@ it("keeps a built-in brief's stuck card an Answer without money even when stale 
   atlasWork(engine, "pre-card", {
     title: "Premeeting notes",
     needs_you: true,
-    stuck_reason: "Atlas couldn't read your calendar.",
-    stuck_fix: "try_again",
+    stuck: { fix: "try_again", reason: "Atlas couldn't read your calendar." },
     routine_id: "brief:pre",
     financial: RATE,
     category: "save",

@@ -68,9 +68,9 @@ export function ConnectedList({
     const label = labelOf(c, rows);
     const holding = held[c.id] !== undefined;
     const status = cardStatus(c, { offline, held: holding });
-    const heading =
-      status.health === "ok" && c.account && status.words === c.account ? c.name : label;
-    const when = c.readAt ? readWhen(c.readAt, now) : (c.account ?? null);
+    const account = c.identity?.account;
+    const heading = status.health === "ok" && account && status.words === account ? c.name : label;
+    const when = c.access?.readAt ? readWhen(c.access.readAt, now) : (account ?? null);
     const line = connectedLine(c, { offline, held: holding });
     return (
       <ConnectedCard
@@ -100,7 +100,7 @@ export function ConnectedList({
         manage={{
           onClick: () => onManageCustom(c),
           disabled: offline,
-          title: offline ? OFFLINE : undefined,
+          ...(offline ? { title: OFFLINE } : {}),
         }}
       />
     );
@@ -258,5 +258,5 @@ export function MacFix({
 
 export function labelOf(c: Connector, rows: readonly Connector[]): string {
   const twin = rows.some((other) => other !== c && other.name === c.name);
-  return twin && c.account ? `${c.name}, ${c.account}` : c.name;
+  return twin && c.identity?.account ? `${c.name}, ${c.identity.account}` : c.name;
 }

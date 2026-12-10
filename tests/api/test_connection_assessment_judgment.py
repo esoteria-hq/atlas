@@ -134,5 +134,5 @@ def test_initial_assessment_still_surfaces_a_concrete_source_access_failure(
     card = stuck_card(rpc)
     assert card["origin"]["kind"] == "connection"
     assert card["needs_you"]
-    assert "mailbox search was refused" in card["stuck_reason"]
+    assert "mailbox search was refused" in card["stuck"]["reason"]
     assert "error" in str(fake_openai.requests[-1]["input"])

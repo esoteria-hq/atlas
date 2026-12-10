@@ -11,7 +11,7 @@ import { openMainWindow } from "./open-main-window";
 const card = (id: string): ApprovalCard => {
   const found = WAITING.find((each) => each.id === id);
   if (!found) throw new Error(`No card ${id}`);
-  return { ...structuredClone(found), status: "pending" };
+  return { ...structuredClone(found), status: "pending", lifecycle: { status: "pending" } };
 };
 
 async function withMenuBar(cards: ApprovalCard[]) {

@@ -219,7 +219,7 @@ def test_starting_a_campaign_waits_on_a_launch_card_whose_approve_sends_its_star
     updates = updates_until_settled(rpc)
 
     assert (card["kind"], card["summary"]) == ("app.launch", "Run start campaign in Smartlead")
-    assert card["app_launch"] == {
+    assert card["body"]["app_launch"] == {
         "app": "Smartlead",
         "action": "startCampaign",
         "called": "campaign",
@@ -242,7 +242,7 @@ def test_a_campaign_whose_name_cant_be_looked_up_reads_by_its_id(
 
     card = proposed(fake_openai, rpc, "startCampaign", {"campaign_id": 3021})
 
-    assert card["app_launch"]["campaign"] == "3021"
+    assert card["body"]["app_launch"]["campaign"] == "3021"
 
 
 def test_pausing_a_campaign_runs_at_once_and_sends_only_its_own_status(
@@ -294,7 +294,10 @@ def test_adding_people_to_a_campaign_that_is_sending_waits_on_a_launch_card_coun
         "person" if people == 1 else "people"
     )
     named = "3021" if action == "pushLeadToSubsequence" else "Q4 founders"
-    assert (card["app_launch"]["campaign"], card["app_launch"]["people"]) == (named, people)
+    assert (card["body"]["app_launch"]["campaign"], card["body"]["app_launch"]["people"]) == (
+        named,
+        people,
+    )
     assert connected.calls == [ApiCall("getCampaign", {"campaign_id": "3021"}, {}, {})]
 
 
@@ -322,7 +325,7 @@ def test_adding_leads_when_smartlead_wont_say_the_campaigns_status_waits_on_a_la
 
     card = proposed(fake_openai, rpc, "addLeadsToCampaign", TWO_LEADS)
 
-    assert (card["kind"], card["app_launch"]["people"]) == ("app.launch", 2)
+    assert (card["kind"], card["body"]["app_launch"]["people"]) == ("app.launch", 2)
     assert connected.called("addLeadsToCampaign") == []
 
 

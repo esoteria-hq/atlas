@@ -12,7 +12,7 @@ import {
   sessionFilesKey,
   useSessionFiles,
 } from "../../api/session-files";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { Icon } from "../../components/icon";
 import { usePlace } from "../../components/long-list";
 import { mediaPaths, withoutMedia } from "../../components/media-lines";
@@ -192,7 +192,7 @@ function ReplyParts({
   askAgain,
 }: {
   litGroup: string | null;
-  onGroup?: (group: string) => void;
+  onGroup?: ((group: string) => void) | undefined;
   shown: Reply["parts"];
   streaming: boolean;
   keys: boolean;
@@ -434,7 +434,7 @@ function useNewestFileOnceDone(
 ) {
   const { chat, madeFiles } = useChatStores();
   const queries = useQueryClient();
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const sessionId = useSessionId();
   const pane = useSidePane();
   const wasStreaming = useRef(streaming);
@@ -445,7 +445,7 @@ function useNewestFileOnceDone(
     void queries
       .fetchQuery({
         queryKey: sessionFilesKey(sessionId),
-        queryFn: () => sources.sessionFiles(sessionId),
+        queryFn: () => filesApi.sessionFiles(sessionId),
       })
       .then(({ files }) => {
         const made = storedReplyId(replyId)
@@ -459,7 +459,19 @@ function useNewestFileOnceDone(
         const newest = sentHere.at(-1) ?? made.find((file) => file.kind !== "image");
         if (newest) pane.offer(sessionId, fileItem(newest));
       });
-  }, [streaming, words, sent, replyId, answer, sessionId, queries, sources, pane, chat, madeFiles]);
+  }, [
+    streaming,
+    words,
+    sent,
+    replyId,
+    answer,
+    sessionId,
+    queries,
+    filesApi,
+    pane,
+    chat,
+    madeFiles,
+  ]);
 }
 
 function storedAnswers(messages: readonly { id: string; role: string }[]): Set<string> {

@@ -9,7 +9,7 @@ import {
   type KeyField,
   type OwnClientApp,
 } from "../../api/connectors";
-import { useSources } from "../../api/sources";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -50,7 +50,7 @@ export function OwnAppSetup({
   app: OwnClientApp;
   folded?: boolean;
 }) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const queries = useQueryClient();
   const [clientId, setClientId] = useState("");
   const [secret, setSecret] = useState("");
@@ -62,7 +62,7 @@ export function OwnAppSetup({
     if (!ready || busy) return;
     setBusy(true);
     setRefusal(null);
-    const saved = await attempt(sources.saveOwnApp(c.id, clientId.trim(), secret.trim()));
+    const saved = await attempt(connectorsApi.saveOwnApp(c.id, clientId.trim(), secret.trim()));
     setBusy(false);
     if (!saved.ok) {
       setRefusal(reason(saved.error));
@@ -147,12 +147,12 @@ export function OwnAppInstead({ c, app }: { c: Connector; app: OwnClientApp }) {
 }
 
 export function OwnAppSaved({ c, app }: { c: Connector; app: OwnClientApp }) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const queries = useQueryClient();
   const [busy, setBusy] = useState(false);
   const change = async () => {
     setBusy(true);
-    const removed = await attempt(sources.removeOwnApp(c.id));
+    const removed = await attempt(connectorsApi.removeOwnApp(c.id));
     setBusy(false);
     if (!removed.ok) {
       toast(`Atlas couldn't change your ${c.name} app. ${reason(removed.error)}`);

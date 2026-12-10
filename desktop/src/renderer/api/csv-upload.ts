@@ -1,14 +1,12 @@
 // A CSV export the user drops on the Connectors page, sent whole to the engine; what landed comes
 // back.
-import { answerOf } from "../../shared/engine-client";
+import { answerOf, type EngineClient, EngineError } from "../../shared/engine-client";
 import { RPC_ERROR_CODES } from "../../contract/generated";
-import type { CsvRead, Refused } from "./connectors";
-import { type EngineClient, EngineError } from "../../shared/engine-client";
-import type { AtlasSources } from "./sources";
+import type { ConnectorsApi, CsvRead, Refused } from "./connectors";
 
 export type CsvUpload = "addFromCsv";
 
-export function csvSources(engine: EngineClient): Pick<AtlasSources, CsvUpload> {
+export function csvSources(engine: EngineClient): Pick<ConnectorsApi, CsvUpload> {
   return {
     addFromCsv: async (file): Promise<CsvRead | Refused> => {
       try {

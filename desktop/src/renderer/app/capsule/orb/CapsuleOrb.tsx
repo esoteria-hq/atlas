@@ -32,7 +32,7 @@ export function CapsuleOrb({
 }: {
   state: CapsuleOrbState;
   paused: boolean;
-  says?: string;
+  says?: string | undefined;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const orb = useRef<AtlasOrb | null>(null);

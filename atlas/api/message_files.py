@@ -24,18 +24,10 @@ from atlas.api.contracts.message_files import (
     MessageFileWriteParams,
     MessageFileWriteResult,
 )
-from atlas.api.contracts.registry_chat import (
-    MESSAGE_FILE_FINISH,
-    MESSAGE_FILE_READ,
-    MESSAGE_FILE_RECEIVED,
-    MESSAGE_FILE_REMOVE,
-    MESSAGE_FILE_START,
-    MESSAGE_FILE_WRITE,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.stored_sessions import HistoryCorrection, HistoryMessage
 from atlas.api.live_sessions import LiveSessions
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.routines import Connection
 from atlas.api.rpc_errors import RpcError
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
@@ -248,10 +240,32 @@ def attach(connection: FilesConnection, files: FilesOnMessage, message_id: int) 
 
 
 MESSAGE_FILE_ANSWERS = (
-    answered_by(MESSAGE_FILE_START, start),
-    answered_by(MESSAGE_FILE_WRITE, write),
-    answered_by(MESSAGE_FILE_READ, read),
-    answered_by(MESSAGE_FILE_REMOVE, remove),
-    answered_by(MESSAGE_FILE_RECEIVED, received),
-    answered_by(MESSAGE_FILE_FINISH, finish),
+    rpc(
+        "message_file.start",
+        start,
+        "Begin sending a file with the user's next message in an open chat session.",
+    ),
+    rpc("message_file.write", write, "Send the file's next chunk."),
+    rpc(
+        "message_file.read",
+        read,
+        (
+            "Read back a chunk of a file the user sent in a chat, to show it there. Refused"
+            " (-32602) for a file not sent in that chat."
+        ),
+    ),
+    rpc(
+        "message_file.remove",
+        remove,
+        (
+            "Take a file back from a card's waiting question before answering it. Refused"
+            " (-32602) once that question is no longer waiting."
+        ),
+    ),
+    rpc(
+        "message_file.received",
+        received,
+        ("How much of a file on its way has arrived: the offset its next chunk goes at."),
+    ),
+    rpc("message_file.finish", finish, "Check the file whole and keep it."),
 )

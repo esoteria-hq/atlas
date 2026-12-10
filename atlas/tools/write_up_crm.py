@@ -34,7 +34,7 @@ _ADDRESS = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
 def refusal(name: str, arguments: JsonObject, context: ToolContext) -> str | None:
     """Why this call can't run, when it changes the user's CRM in a brief run that was given no
     EditCrmRecord, or names someone whose CRM change already waits on a card; else None."""
-    task = context.task
+    task = context.run_state.task
     if task is None or not _changes_a_crm(name, arguments):
         return None
     root = tasks.root(context.database, task)

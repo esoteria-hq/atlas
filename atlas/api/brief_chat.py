@@ -36,7 +36,11 @@ class BriefAccounts(RoutineAccounts, Protocol):
 async def invoke(
     agent: Agent, accounts: BriefAccounts, name: str, args: JsonObject, context: ToolContext
 ) -> str:
-    if context.trigger != "chat" or context.task is None or context.task.parent_id:
+    if (
+        context.run_state.trigger != "chat"
+        or context.run_state.task is None
+        or context.run_state.task.parent_id
+    ):
         return tool_error("Request briefs in the user's chat.")
     run = None
     mine = False
@@ -82,7 +86,7 @@ async def invoke(
         run = found or await brief_request.generate(agent, using, params)
         until = time.monotonic() + 60  # real clock: a time limit on waiting for the brief
         while time.monotonic() < until:  # real clock: a time limit on waiting for the brief
-            if context.stopped and context.stopped.is_set():
+            if context.run_state.stopped and context.run_state.stopped.is_set():
                 if mine:
                     tasks.stop(context.database, run.task_id, now=accounts.clock().timestamp())
                     agent.stop_descendants(run.task_id)

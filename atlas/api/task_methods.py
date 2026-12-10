@@ -16,19 +16,6 @@ from atlas.api import (
 from atlas.api.approval_cards import ApprovalDesk
 from atlas.api.contracts.compose import AskedQuestion
 from atlas.api.contracts.message_files import MessageFileView
-from atlas.api.contracts.registry_chat import SESSION_MARKS
-from atlas.api.contracts.registry_tasks import (
-    TASK_ANSWER,
-    TASK_ANSWERED,
-    TASK_CONTINUE,
-    TASK_DELETE,
-    TASK_DISMISS_QUESTION,
-    TASK_LIST,
-    TASK_QUESTIONS,
-    TASK_RESOLVE,
-    TASK_STOP,
-    TASK_TODOS,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.tasks import (
     ChatQuestionAnswer,
@@ -37,6 +24,7 @@ from atlas.api.contracts.tasks import (
     TaskAnsweredParams,
     TaskAnsweredResult,
     TaskAnswerParams,
+    TaskContinueChangeParams,
     TaskContinueParams,
     TaskContinueResult,
     TaskDismissQuestionParams,
@@ -50,7 +38,7 @@ from atlas.api.contracts.tasks import (
     TaskView,
 )
 from atlas.api.live_sessions import LiveSessions
-from atlas.api.method_answers import after_the_answer, answered_by
+from atlas.api.method_answers import after_the_answer, rpc
 from atlas.api.routines import Connection, RoutineAccounts
 from atlas.api.rpc_errors import RpcError
 from atlas.api.task_cleanup import delete_task, revoke_stopped
@@ -568,15 +556,40 @@ async def _answer(connection: TaskConnection, params: TaskAnswerParams) -> TaskC
 
 
 TASK_ANSWERS = (
-    answered_by(TASK_ANSWER, answer),
-    answered_by(TASK_ANSWERED, answered),
-    answered_by(TASK_DISMISS_QUESTION, dismiss_question),
-    answered_by(TASK_QUESTIONS, questions),
-    answered_by(TASK_DELETE, delete),
-    answered_by(TASK_RESOLVE, resolve),
-    answered_by(TASK_LIST, list_tasks),
-    answered_by(TASK_TODOS, read_todos),
-    answered_by(SESSION_MARKS, session_marks),
-    answered_by(TASK_CONTINUE, continue_task),
-    answered_by(TASK_STOP, stop),
+    rpc(
+        "task.answer",
+        answer,
+        "Answer an owned task question and queue the same execution to continue.",
+    ),
+    rpc(
+        "task.answered",
+        answered,
+        ("Read a chat's answered questions: what each asked and the user's answer to each."),
+    ),
+    rpc(
+        "task.dismiss_question",
+        dismiss_question,
+        (
+            "Dismiss the question a chat's task waits on: the task ends, and Atlas is told on"
+            " its next turn to carry on without an answer."
+        ),
+    ),
+    rpc("task.questions", questions, "Read a task's persisted pending questions."),
+    rpc(
+        "task.delete",
+        delete,
+        ("Revoke and delete a task family, retaining billed usage and retrying cloud cleanup."),
+        params=TaskContinueChangeParams,
+    ),
+    rpc("task.resolve", resolve, "Record a verified outcome for an unknown step."),
+    rpc("task.list", list_tasks, "Inspect persistent task progress."),
+    rpc("task.todos", read_todos, "Read one bounded page of a retained Task checklist."),
+    rpc("session.marks", session_marks, "Which sessions Atlas works in or wait on you."),
+    rpc(
+        "task.continue",
+        continue_task,
+        "Explicitly continue saved work.",
+        params=TaskContinueChangeParams,
+    ),
+    rpc("task.stop", stop, "Stop a task and its descendants.", params=TaskContinueChangeParams),
 )

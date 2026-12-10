@@ -43,7 +43,11 @@ async function openOn(verdict: typeof signIn.verdict, account: FakeAccount, plat
   const engine = new FakeEngine();
   engine.refusing = true;
   signIn.verdict = verdict;
-  const opened = await openMainWindow({ engine, platform, bridge: { account: account.bridge } });
+  const opened = await openMainWindow({
+    engine,
+    ...(platform !== undefined ? { platform } : {}),
+    bridge: { account: account.bridge },
+  });
   await wait(1_000);
   return { ...opened, engine };
 }

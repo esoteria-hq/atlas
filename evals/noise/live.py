@@ -344,10 +344,11 @@ def cards_seen(listed: dict[str, Any], approvals: dict[str, Any]) -> list[dict[s
 
 
 def _draft_words(card: dict[str, Any]) -> str:
-    email = dict(card.get("email") or {}).get("body")
-    slack = dict(card.get("slack") or {}).get("text")
-    text = dict(card.get("text_message") or {}).get("text")
-    request = dict(card.get("request") or {}).get("body")
+    body: dict[str, Any] = dict(card.get("body") or {})
+    email = dict(body.get("email") or {}).get("body")
+    slack = dict(body.get("slack") or {}).get("text")
+    text = dict(body.get("text_message") or {}).get("text")
+    request = dict(body.get("request") or {}).get("body")
     return str(email or slack or text or request or "")
 
 

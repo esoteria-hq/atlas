@@ -4,7 +4,7 @@ import { atom } from "nanostores";
 import { type CSSProperties, use, useEffect, useRef, useState } from "react";
 import { useFile } from "../../api/files";
 import { useEngine } from "../../api/engine-context";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { Icon, type IconName } from "../../components/icon";
 import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
@@ -194,7 +194,7 @@ function FilePreview({ id }: { id: string }) {
   );
   const pages = file.data?.kind === "pdf" || file.data?.kind === "office";
   const fills =
-    !!file.data && (isCanvas(file.data) || (file.data.retained && isWebPage(file.data)));
+    !!file.data && (isCanvas(file.data) || (file.data.meta.retained && isWebPage(file.data)));
   return (
     <div
       className={cn(
@@ -229,11 +229,11 @@ function FileKeys({ file }: { file: PaneFile }) {
 }
 
 function SentFileKeys({ file }: { file: PaneFile }) {
-  const sources = useSources();
+  const files = useFilesApi();
   const [busy, setBusy] = useState(false);
   const download = async () => {
     setBusy(true);
-    await downloadFile(sources, file);
+    await downloadFile(files, file);
     setBusy(false);
   };
   return (
@@ -245,7 +245,7 @@ function SentFileKeys({ file }: { file: PaneFile }) {
 }
 
 function MacFileKeys({ path, name }: { path: string; name: string }) {
-  const mac = useSources().macFiles;
+  const mac = useFilesApi().macFiles;
   const open = async (how: "app" | "finder") => {
     if (!(await window.atlas.mac.openFile(path, how))) toast(`Atlas couldn't open ${name}.`);
   };
@@ -274,13 +274,13 @@ function MacFileKeys({ path, name }: { path: string; name: string }) {
 }
 
 function MadeFileKeys({ file }: { file: PaneFile }) {
-  const sources = useSources();
+  const files = useFilesApi();
   const opened = useFile(file.id).data;
   const [busy, setBusy] = useState(false);
   const downloading = downloadWords(opened ?? file);
   const download = async () => {
     setBusy(true);
-    await downloadFile(sources, opened ?? file);
+    await downloadFile(files, opened ?? file);
     setBusy(false);
   };
   return (
@@ -291,8 +291,8 @@ function MadeFileKeys({ file }: { file: PaneFile }) {
           {downloading}
         </Button>
       )}
-      {opened?.driveFile && (
-        <DriveFileKey driveFile={opened.driveFile} removed={opened.driveRemoved} />
+      {opened?.drive && (
+        <DriveFileKey driveFile={opened.drive.file} removed={opened.drive.removed} />
       )}
     </>
   );

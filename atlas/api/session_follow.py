@@ -7,11 +7,6 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from atlas.api import request_keys
-from atlas.api.contracts.registry_sessions import (
-    SESSION_CREATE,
-    SESSION_EVENTS_SINCE,
-    SESSION_RESUME,
-)
 from atlas.api.contracts.replay import SessionEventsSinceParams, SessionEventsSinceResult
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.sessions import (
@@ -24,7 +19,7 @@ from atlas.api.contracts.sessions import (
 )
 from atlas.api.history import chat_grouping, history_comeback, history_comebacks
 from atlas.api.live_sessions import LiveSession
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.harness import run_admission
 from atlas.store import sessions as stored
@@ -129,7 +124,31 @@ def _not_found(session_id: str) -> RpcError:
 
 
 FOLLOW_ANSWERS = (
-    answered_by(SESSION_CREATE, _session_create),
-    answered_by(SESSION_RESUME, _session_resume),
-    answered_by(SESSION_EVENTS_SINCE, _session_events_since),
+    rpc(
+        "session.create",
+        _session_create,
+        (
+            "Start a session and attach this client to it. Nothing is stored until its first"
+            " message. Under a request key, the chat that key names: the same chat each time,"
+            " after a restart too."
+        ),
+    ),
+    rpc(
+        "session.resume",
+        _session_resume,
+        (
+            "Attach this client to a stored chat session, live or not, so it receives the"
+            " session's events and can submit to it; returns the run going now, if any, as of"
+            " the session's latest event."
+        ),
+    ),
+    rpc(
+        "session.events.since",
+        _session_events_since,
+        (
+            "After a reconnect: attach this client to the session again and return the events"
+            " it missed, or say it must reload the session because they can't be replayed"
+            " exactly."
+        ),
+    ),
 )

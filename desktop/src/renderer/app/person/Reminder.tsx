@@ -1,8 +1,12 @@
 // A reminder about someone, set from their page and shown as the page's line until its day.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { type PersonReminder, type ReminderAsk, useReminders } from "../../api/person";
-import { useSources } from "../../api/sources";
+import {
+  type PersonReminder,
+  type ReminderAsk,
+  useReminders,
+  useRemindersApi,
+} from "../../api/person";
 import { Drawer, DrawerField } from "../../components/drawer";
 import { toast, toastWithUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -16,7 +20,7 @@ import { waitsForAtlas } from "../rolodex";
 const OFFLINE = "Atlas hasn't answered yet, so no reminder is set yet. Ask again when it's back.";
 
 export function useReminder(email: string | null, first: string, offline: boolean) {
-  const sources = useSources();
+  const reminders = useRemindersApi();
   const queries = useQueryClient();
   const reminder = useReminders(email).data?.[0] ?? null;
   const reload = () => void queries.invalidateQueries({ queryKey: ["people", "reminders", email] });
@@ -28,7 +32,7 @@ export function useReminder(email: string | null, first: string, offline: boolea
       return false;
     }
     try {
-      const { reminder: set, existed } = await sources.setReminder(ask);
+      const { reminder: set, existed } = await reminders.setReminder(ask);
       reload();
       if (existed) {
         toast(
@@ -50,7 +54,7 @@ export function useReminder(email: string | null, first: string, offline: boolea
 
   const cancel = async (canceled: PersonReminder, isUndo = false) => {
     try {
-      await sources.cancelReminder(canceled.id);
+      await reminders.cancelReminder(canceled.id);
     } catch {
       toast("Atlas couldn't cancel that reminder. It is still set; try again.");
       return;
@@ -66,7 +70,7 @@ export function useReminder(email: string | null, first: string, offline: boolea
       {
         label: "Cancel reminder",
         run: () =>
-          void sources
+          void reminders
             .setReminder({ email: canceled.email, day: canceled.day, what: canceled.what })
             .then(
               () => {

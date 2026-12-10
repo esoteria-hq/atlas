@@ -4,7 +4,7 @@ import { clockAt } from "../../../shared/clock-words";
 import { type SourceRecord, useDocument, useMarkRead } from "../../api/documents";
 import type { MeetingView } from "../../api/meeting";
 import { TryAgain } from "./TryAgain";
-import { useSources } from "../../api/sources";
+import { useRecordingActionsApi } from "../../api/live-meetings";
 import { Skeleton } from "../../components/page";
 import { useNavigator } from "../../store/nav";
 import { trailIdOfFile } from "../shell/links";
@@ -84,7 +84,7 @@ export function BriefTab({
 }
 
 function TryBriefAgain({ meetingId, onChanged }: { meetingId: string; onChanged: () => void }) {
-  const { retryBrief } = useSources();
+  const { retryBrief } = useRecordingActionsApi();
   return (
     <TryAgain
       retry={retryBrief ? () => retryBrief(meetingId) : null}

@@ -28,13 +28,13 @@ def test_an_expired_goals_stuck_card_becomes_the_result_saying_it_ended(
         stuck_cards.stuck(
             database, task_id, "Atlas couldn't reach the billing app.", now=clock().timestamp()
         )
-    assert rpc.call("execution.get", {"task_id": task_id})["card"]["stuck_fix"] == "try_again"
+    assert rpc.call("execution.get", {"task_id": task_id})["card"]["stuck"]["fix"] == "try_again"
     clock.now += timedelta(days=3)
     deadline = time.monotonic() + HANG_GUARD
-    while (card := rpc.call("execution.get", {"task_id": task_id})["card"])["stuck_reason"]:
+    while (card := rpc.call("execution.get", {"task_id": task_id})["card"])["stuck"]:
         assert time.monotonic() < deadline, card
         time.sleep(0.01)
-    assert (card["stuck_fix"], card["needs_you"]) == (None, False)
+    assert (card["stuck"], card["needs_you"]) == (None, False)
     assert card["communication"] == (
         "This work ended before it finished. Its routine's deadline passed."
         " It got nothing done before then."

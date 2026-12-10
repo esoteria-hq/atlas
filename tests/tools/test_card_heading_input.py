@@ -28,6 +28,7 @@ from atlas.tools.registry import (
     registered_names,
     unregister,
 )
+from atlas.tools.tool_context import RunContext
 from atlas.tools.tool_effects import makes_cards
 from atlas.tools.toolsets import TOOLSETS
 
@@ -91,7 +92,9 @@ async def test_the_heading_never_reaches_the_tool() -> None:
     )
     try:
         with closing(connect()) as database:
-            context = ToolContext("s1", MemoryStore(), database, tool_call_id="c1")
+            context = ToolContext(
+                "s1", MemoryStore(), database, run_state=RunContext(tool_call_id="c1")
+            )
             await dispatch(
                 "RunTestAction",
                 json.dumps({"method": "x", "heading": "Reply to Priya"}),
@@ -132,7 +135,9 @@ async def test_quiet_never_reaches_the_tool_and_is_refused_outside_atlas_own_wor
     )
     try:
         with closing(connect()) as database:
-            context = ToolContext("s1", MemoryStore(), database, tool_call_id="c1")
+            context = ToolContext(
+                "s1", MemoryStore(), database, run_state=RunContext(tool_call_id="c1")
+            )
             refused = await dispatch(
                 "RunTestAction",
                 json.dumps({"method": "x", "quiet": "Left alone before."}),
@@ -177,7 +182,10 @@ def test_a_heading_naming_one_cards_figure_is_kept_only_on_that_card(
         ]
     )
 
-    give_heading(ToolContext(session, MemoryStore(), database, tool_call_id="c1"), "Renew at $48k")
+    give_heading(
+        ToolContext(session, MemoryStore(), database, run_state=RunContext(tool_call_id="c1")),
+        "Renew at $48k",
+    )
 
     headings = [find_card(database, card.id) for card in (renewal, kickoff)]
     assert [card.heading if card else None for card in headings] == ["Renew at $48k", None]

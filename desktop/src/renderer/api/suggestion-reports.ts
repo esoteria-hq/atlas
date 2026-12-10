@@ -2,8 +2,8 @@
 // changes nothing.
 import { useEffect, useRef } from "react";
 import type { SuggestionPickedBy, SuggestionPlace } from "../../contract/generated";
+import { useChatApi } from "./chat-engine";
 import { type AskChip, type PageRef, placeOf } from "./page-ask";
-import { useSources } from "./sources";
 
 const APART = "\u0000";
 
@@ -21,7 +21,7 @@ export function usePlaceReports(
   { kind, id }: SuggestionPlace,
   left: readonly AskChip[],
 ): (chip: AskChip, how: SuggestionPickedBy, ask: (question: string) => void) => void {
-  const { reportSuggestions } = useSources();
+  const { reportSuggestions } = useChatApi();
   const shown = left.map((chip) => chip.label).join(APART);
   const reported = useRef<{ place: string; labels: Set<string> } | null>(null);
   useEffect(() => {
@@ -32,10 +32,14 @@ export function usePlaceReports(
     const fresh = shown.split(APART).filter((label) => !seen.has(label));
     if (fresh.length === 0) return;
     for (const label of fresh) seen.add(label);
-    reportSuggestions.shown({ kind, id }, fresh).catch(() => undefined);
+    reportSuggestions
+      .shown({ kind, ...(id !== undefined ? { id } : {}) }, fresh)
+      .catch(() => undefined);
   }, [reportSuggestions, kind, id, shown]);
   return (chip, how, ask) => {
-    reportSuggestions?.picked({ kind, id }, chip, how).catch(() => undefined);
+    reportSuggestions
+      ?.picked({ kind, ...(id !== undefined ? { id } : {}) }, chip, how)
+      .catch(() => undefined);
     ask(chip.ask);
   };
 }

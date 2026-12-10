@@ -1,6 +1,6 @@
 // Memory in words (old Atlas tests/knowledge_memory.test.ts, the pure half).
 import { describe, expect, it } from "vitest";
-import type { LearnedLine } from "../../src/renderer/api/memory";
+import type { LearnedLineItem } from "../../src/renderer/api/memory";
 import { NO_FILES } from "./fake-memory";
 import {
   citeOf,
@@ -83,7 +83,7 @@ describe("the prototype's header and cites", () => {
   });
 
   it("a learned line cites what it read, its time and its day; else the reader that learned it", () => {
-    const line: LearnedLine = {
+    const line: LearnedLineItem = {
       key: "k",
       text: "Keel wants a 24 t lane.",
       shown: "Keel wants a 24 t lane.",
@@ -141,7 +141,7 @@ describe("the prototype's header and cites", () => {
       to: "Priya Shah",
     };
     expect(citeOf(email, sent, now)).toBe("your email to Priya Shah “Re: Pricing”, today");
-    const line: LearnedLine = {
+    const line: LearnedLineItem = {
       key: "k",
       text: "Pricing is $50 a seat",
       shown: "Pricing is $50 a seat",
@@ -159,7 +159,7 @@ describe("the prototype's header and cites", () => {
     const wrote = new Date(2026, 9, 31, 6, 15).toISOString();
     const inDeals = { kind: "slack" as const, channel: "#deals", to: null };
     expect(citeOf(inDeals, wrote, now)).toBe("your Slack message in #deals, today");
-    const line: LearnedLine = {
+    const line: LearnedLineItem = {
       key: "k",
       text: "Billing is annual only",
       shown: "Billing is annual only",
@@ -189,7 +189,7 @@ describe("the prototype's header and cites", () => {
     expect(citeOf(inWhatsApp, wrote, now)).toBe(
       "what you wrote on your Mac in WhatsApp “Dana Reyes”, today",
     );
-    const line: LearnedLine = {
+    const line: LearnedLineItem = {
       key: "k",
       text: "Only sells annual contracts",
       shown: "Only sells annual contracts",
@@ -219,7 +219,7 @@ describe("the prototype's header and cites", () => {
     const sun = new Date(2026, 8, 27, 10, 0);
     expect(new Date(weekStart(sun)).getDay()).toBe(1);
     expect(new Date(weekStart(sun)).getDate()).toBe(21);
-    const line = (text: string, at: Date): LearnedLine => ({
+    const line = (text: string, at: Date): LearnedLineItem => ({
       key: text,
       text,
       shown: text,

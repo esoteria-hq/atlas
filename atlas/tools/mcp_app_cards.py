@@ -34,10 +34,10 @@ async def capture(
 ) -> None:
     """Keep the app card for this step when `tool` names an app and the run is a chat's."""
     uri = tool.get("app")
-    providers = context.providers
+    providers = context.services.providers
     if (
         not isinstance(uri, str)
-        or context.trigger != "chat"
+        or context.run_state.trigger != "chat"
         or not context.session_id
         or not isinstance(providers, Providers)
     ):
@@ -58,7 +58,7 @@ async def capture(
     mcp_app_cards.add(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         connection_id=connection.id,
         server=connection.name,
         tool=str(tool["name"]),

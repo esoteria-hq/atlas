@@ -35,23 +35,9 @@ const SPEND: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Get emails from Apollo for “Sustainability heads”",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  browser: null,
-  finance: null,
-  purchase: null,
-  spend: EMAILS,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
+  body: { kind: "credits.spend", spend: EMAILS },
   proposed_at: 1_791_558_000,
   click_only: true,
   yes_word: "Spend credits",
@@ -94,7 +80,10 @@ describe("the cost card", () => {
   });
 
   it("says how many people the rep left out were dropped from the list first", async () => {
-    await proposed(new FakeEngine(), { ...SPEND, spend: { ...EMAILS, left_out: 3 } });
+    await proposed(new FakeEngine(), {
+      ...SPEND,
+      body: { kind: "credits.spend", spend: { ...EMAILS, left_out: 3 } },
+    });
 
     expect(card()).toHaveTextContent("3 people you left out were dropped from the list first.");
   });
@@ -102,10 +91,13 @@ describe("the cost card", () => {
   it("names no balance when it is unknown, with the engine's warnings", async () => {
     await proposed(new FakeEngine(), {
       ...SPEND,
-      spend: {
-        ...EMAILS,
-        balance: null,
-        warnings: ["Apollo didn't say how many credits you have left."],
+      body: {
+        kind: "credits.spend",
+        spend: {
+          ...EMAILS,
+          balance: null,
+          warnings: ["Apollo didn't say how many credits you have left."],
+        },
       },
     });
 
@@ -139,7 +131,7 @@ describe("the cost card", () => {
   it("won't approve a count over the list or over the balance", async () => {
     const { user } = await proposed(new FakeEngine(), {
       ...SPEND,
-      spend: { ...EMAILS, balance: 50 },
+      body: { kind: "credits.spend", spend: { ...EMAILS, balance: 50 } },
     });
 
     const howMany = within(card()).getByRole("spinbutton", { name: "How many" });
@@ -188,15 +180,18 @@ describe("the cost card", () => {
       ...SPEND,
       account: "Acme Research",
       summary: "Research “Sustainability heads” in Clay",
-      spend: {
-        ...EMAILS,
-        app: "Clay",
-        action: "Research each company: “Does this company buy carbon credits?”",
-        count: 120,
-        most: 120,
-        unit: "companies",
-        credits_each: 3,
-        estimated_credits: 360,
+      body: {
+        kind: "credits.spend",
+        spend: {
+          ...EMAILS,
+          app: "Clay",
+          action: "Research each company: “Does this company buy carbon credits?”",
+          count: 120,
+          most: 120,
+          unit: "companies",
+          credits_each: 3,
+          estimated_credits: 360,
+        },
       },
     };
     const { user } = await proposed(engine, research);
@@ -260,8 +255,7 @@ const APP_SPEND: ApprovalCard = {
   ...SPEND,
   id: "card-2",
   summary: "Run Email-Finder in Hunter",
-  spend: null,
-  app_action: FIND_PRIYA,
+  body: { kind: "credits.app_action", app_action: FIND_PRIYA },
 };
 
 const appCard = () => screen.getByRole("region", { name: APP_SPEND.summary });
@@ -290,7 +284,15 @@ describe("the cost card for an app action", () => {
   it("says a charge made every time as it is", async () => {
     const verify: ApprovalCard = {
       ...APP_SPEND,
-      app_action: { ...FIND_PRIYA, action: "Email-Verifier", estimated_credits: 0.5, up_to: false },
+      body: {
+        kind: "credits.app_action",
+        app_action: {
+          ...FIND_PRIYA,
+          action: "Email-Verifier",
+          estimated_credits: 0.5,
+          up_to: false,
+        },
+      },
     };
     await proposed(new FakeEngine(), verify);
 
@@ -301,16 +303,19 @@ describe("the cost card for an app action", () => {
   it("says when the estimate and the balance are unknown, with the engine's warnings", async () => {
     await proposed(new FakeEngine(), {
       ...APP_SPEND,
-      app_action: {
-        ...FIND_PRIYA,
-        action: "Find-People",
-        estimated_credits: null,
-        up_to: false,
-        balance: null,
-        warnings: [
-          "Atlas doesn't know what Hunter's Find-People costs, so it can't estimate it.",
-          "Hunter didn't say how many credits you have left.",
-        ],
+      body: {
+        kind: "credits.app_action",
+        app_action: {
+          ...FIND_PRIYA,
+          action: "Find-People",
+          estimated_credits: null,
+          up_to: false,
+          balance: null,
+          warnings: [
+            "Atlas doesn't know what Hunter's Find-People costs, so it can't estimate it.",
+            "Hunter didn't say how many credits you have left.",
+          ],
+        },
       },
     });
 

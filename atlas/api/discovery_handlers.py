@@ -12,8 +12,7 @@ from atlas.api.contracts.discovery import (
     DiscoveryState,
     DiscoveryStatus,
 )
-from atlas.api.contracts.registry_briefs import DISCOVERY_SEEN, DISCOVERY_STATUS
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.store import connections, first_discovery
 from atlas.store.db import transaction
 
@@ -92,6 +91,6 @@ async def seen(connection: "RpcConnection", params: DiscoverySeenParams) -> Disc
 
 
 DISCOVERY_ANSWERS = (
-    answered_by(DISCOVERY_STATUS, status),
-    answered_by(DISCOVERY_SEEN, seen),
+    rpc("discovery.status", status, "Read initial-discovery coverage and useful findings."),
+    rpc("discovery.seen", seen, "Record actual Home visibility of a useful discovery."),
 )

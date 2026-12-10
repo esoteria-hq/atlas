@@ -28,6 +28,7 @@ from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.tools.capabilities import capability_line
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 from tests.store.work_origins import NOW, asked, run_of, saved_routine, subagent, woken
 
 EVERY_NOTE = [
@@ -69,8 +70,8 @@ def _context(database: sqlite3.Connection, task: tasks.Task) -> ToolContext:
         task.session_id,
         MemoryStore(),
         database,
-        task=task,
         clock=lambda: datetime.fromtimestamp(NOW + 60, UTC),
+        run_state=RunContext(task=task),
     )
 
 

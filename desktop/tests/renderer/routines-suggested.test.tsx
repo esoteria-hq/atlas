@@ -61,9 +61,11 @@ const QUARTER: RoutineSuggestion = {
   cadence: "every Monday at 9 am",
   evidence: "You asked about the quarter's deals four times this month.",
   subjects: [{ name: "Dana Whitfield", page: "people/dana-whitfield.md" }],
-  instruction: "List the deals due to close this quarter.",
-  schedule: "0 9 * * 1",
-  next: at(12, 9),
+  draft: {
+    instruction: "List the deals due to close this quarter.",
+    schedule: "0 9 * * 1",
+    next: at(12, 9),
+  },
 };
 
 const WEEK_AHEAD: RoutineSuggestion = {
@@ -73,9 +75,12 @@ const WEEK_AHEAD: RoutineSuggestion = {
   what: "lays out your coming week each Sunday",
   cadence: "every Sunday at 6 pm",
   evidence: "You have 6 meetings with people outside your company in the next 7 days.",
-  instruction: "Lay out my coming week day by day.\nThe plan comes to me as this routine's result.",
-  schedule: "0 18 * * 0",
-  next: at(11, 18),
+  draft: {
+    instruction:
+      "Lay out my coming week day by day.\nThe plan comes to me as this routine's result.",
+    schedule: "0 18 * * 0",
+    next: at(11, 18),
+  },
 };
 
 function controlUndoClock() {

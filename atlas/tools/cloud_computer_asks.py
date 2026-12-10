@@ -33,7 +33,7 @@ def saved_secrets(context: ToolContext) -> dict[str, str]:
 
 def computer_client(context: ToolContext) -> CloudComputer | None:
     """The run's cloud computer as the client its asks go through; None when the run has none."""
-    computer = context.cloud_computer
+    computer = context.services.cloud_computer
     if isinstance(computer, CloudComputer):
         return computer
     if computer is None:
@@ -47,12 +47,12 @@ async def _ask[T](
     computer = computer_client(context)
     if computer is None:
         raise CloudComputerError(NO_CLOUD_COMPUTER)
-    if context.reviewed_card_id:
+    if context.action.reviewed_card_id:
         action_reviews.check(
-            context.database, context.reviewed_card_id, now=context.clock().timestamp()
+            context.database, context.action.reviewed_card_id, now=context.clock().timestamp()
         )
-    elif context.task and not tasks.owned(
-        context.database, context.task, now=context.clock().timestamp()
+    elif context.run_state.task and not tasks.owned(
+        context.database, context.run_state.task, now=context.clock().timestamp()
     ):
         raise Stopped
     if has_cloud_computer():
@@ -90,18 +90,18 @@ def _asker(context: ToolContext, owner: tasks.Task | None, *, browser_only: bool
     session_id = owner.session_id if owner else context.session_id
     return Asker(
         session_id,
-        context.trigger,
+        context.run_state.trigger,
         owner.id if owner else None,
         owner.epoch if owner else None,
-        context.authority_guard,
-        context.expected_evidence,
+        context.decision.authority_guard,
+        context.action.expected_evidence,
         task_folders.folder_of(context.database, session_id, now=context.clock()),
         browser_only=browser_only,
     )
 
 
 def _own_task(context: ToolContext) -> tasks.Task | None:
-    owner = context.task
+    owner = context.run_state.task
     while owner is not None and owner.subagent_type == "computerUse" and owner.parent_id:
         parent = tasks.find(context.database, owner.parent_id)
         if parent is None:
@@ -113,7 +113,11 @@ def _own_task(context: ToolContext) -> tasks.Task | None:
 def run_asker(context: ToolContext) -> Asker:
     """The browser owner (`tasks.browser_owner`) and session, with its chat task folder."""
     own = _own_task(context)
-    owner = tasks.browser_owner(context.database, context.task) if context.task else None
+    owner = (
+        tasks.browser_owner(context.database, context.run_state.task)
+        if context.run_state.task
+        else None
+    )
     borrowed = owner is not None and own is not None and owner.id != own.id
     return _asker(context, owner, browser_only=borrowed)
 
@@ -126,9 +130,9 @@ def task_asker(context: ToolContext) -> Asker:
 async def or_stop[T](context: ToolContext, waiting: Awaitable[T]) -> T:
     """`waiting`'s result, unless the user presses Stop first (`Stopped`, and it is cancelled)."""
     asked = asyncio.ensure_future(waiting)
-    if context.stopped is None:
+    if context.run_state.stopped is None:
         return await asked
-    stop = asyncio.ensure_future(context.stopped.wait())
+    stop = asyncio.ensure_future(context.run_state.stopped.wait())
     try:
         await asyncio.wait({asked, stop}, return_when=asyncio.FIRST_COMPLETED)
     except asyncio.CancelledError:

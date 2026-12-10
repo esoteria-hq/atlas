@@ -23,7 +23,7 @@ def _meeting(action: str, attendees: list[str]) -> Json:
 
 def test_a_tool_that_always_asks_proposes_only_cards_the_floor_keeps() -> None:
     card_of = {"RequestCardPurchase": "finance.buy", "ProposeFinanceChange": "finance.write"}
-    assert tools_where(lambda tool: tool.effects.always_asks) == set(card_of)
+    assert tools_where(lambda tool: tool.governance.effects.always_asks) == set(card_of)
     assert not any(clear_of_floor(kind, {"amount": "1.00"}) for kind in card_of.values())
 
 

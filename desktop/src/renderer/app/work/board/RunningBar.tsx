@@ -37,7 +37,7 @@ export function useWorking(chats: readonly string[]): {
     queries: watched.map((session) => ({
       queryKey: ["durable-tasks", session, null] as const,
       queryFn: () => engine.request("task.list", { session_id: session, latest: true }),
-      refetchInterval: (query: { state: { data?: TaskListResult } }) =>
+      refetchInterval: (query: { state: { data?: TaskListResult | undefined } }) =>
         jobWorks(query.state.data?.tasks ?? []) ? LIVE_EVERY_MS : QUIET_EVERY_MS,
     })),
   });

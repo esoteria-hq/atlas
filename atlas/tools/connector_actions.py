@@ -162,7 +162,7 @@ async def call_actions(
 def _rows() -> list[str]:
     ranked = {name: rank for rank, name in enumerate(_PAGE_ORDER)}
     return sorted(
-        tools_where(lambda tool: tool.row is not None),
+        tools_where(lambda tool: tool.connector.row is not None),
         key=lambda name: (ranked.get(name, len(ranked)), name),
     )
 

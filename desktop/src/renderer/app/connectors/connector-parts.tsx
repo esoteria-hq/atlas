@@ -3,7 +3,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsMarks.tsx and
 // ConnectorsSheet.tsx `Kv`.
 import { Fragment, type ReactNode, useId, useState } from "react";
-import type { Connector, SignInProblem } from "../../api/connectors";
+import { type Connector, connectorId, type ConnectorSignInProblem } from "../../api/connectors";
 import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { iconOf, logoOf } from "./connector-logos";
@@ -181,11 +181,11 @@ export function ConnectorMark({
   large = false,
   small = false,
 }: {
-  c: Pick<Connector, "id" | "connector" | "monogram" | "glyph">;
+  c: Pick<Connector, "id" | "monogram" | "identity" | "copy">;
   large?: boolean;
   small?: boolean;
 }) {
-  const key = c.connector ?? c.id;
+  const key = connectorId(c);
   const logo = logoOf(key);
   const icon = logo ? undefined : iconOf(key);
   const size = large
@@ -216,10 +216,10 @@ export function ConnectorMark({
       </span>
     );
   }
-  if (c.glyph) {
+  if (c.copy?.glyph) {
     return (
       <span aria-hidden="true" className={square}>
-        <Icon name={c.glyph} size={large ? "l" : small ? "s" : "m"} />
+        <Icon name={c.copy.glyph} size={large ? "l" : small ? "s" : "m"} />
       </span>
     );
   }
@@ -265,7 +265,7 @@ export function MatchLine({
   );
 }
 
-export function SignInProblemNote({ problem }: { problem: SignInProblem }) {
+export function SignInProblemNote({ problem }: { problem: ConnectorSignInProblem }) {
   const [copied, setCopied] = useState(false);
   const link = problem.adminLink;
   return (

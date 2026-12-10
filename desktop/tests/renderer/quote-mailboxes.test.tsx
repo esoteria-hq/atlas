@@ -17,7 +17,7 @@ const MAILBOX_CARD: ApprovalCard = {
   ...QUOTE_CARD,
   id: "quote-mailboxes",
   summary: "Atlas mailboxes, 6 for 1 month; Mailbox domains, 3",
-  quote: MAILBOX_QUOTE,
+  body: { kind: "sales.quote", quote: MAILBOX_QUOTE },
 };
 
 const card = () => screen.getByRole("region", { name: MAILBOX_CARD.summary });
@@ -88,7 +88,10 @@ describe("a Quote card buying Atlas mailboxes", () => {
   it("shows months said in words as chosen, none of the buttons pressed", async () => {
     await proposed(new FakeEngine(), {
       ...MAILBOX_CARD,
-      quote: { ...MAILBOX_QUOTE, mailboxes: { count: 6, months: 6 } },
+      body: {
+        kind: "sales.quote",
+        quote: { ...MAILBOX_QUOTE, mailboxes: { count: 6, months: 6 } },
+      },
     });
 
     expect(months()).toHaveTextContent("6 months");
@@ -143,7 +146,10 @@ describe("a Quote card buying Atlas mailboxes", () => {
 
   it("a campaign Atlas runs from them says how many send it, and once paid that they are getting ready", async () => {
     const engine = new FakeEngine();
-    const campaign: ApprovalCard = { ...MAILBOX_CARD, quote: MAILBOX_CAMPAIGN_QUOTE };
+    const campaign: ApprovalCard = {
+      ...MAILBOX_CARD,
+      body: { kind: "sales.quote", quote: MAILBOX_CAMPAIGN_QUOTE },
+    };
     await proposed(engine, campaign);
 
     expect(card()).toHaveTextContent(

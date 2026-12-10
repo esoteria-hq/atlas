@@ -17,7 +17,13 @@ import {
 } from "../../api/custom-mcp";
 import { useStore } from "@nanostores/react";
 import { useEffect, useRef, useState } from "react";
-import { ADD_ACCOUNT, type Connector, needsYou, useConnectors } from "../../api/connectors";
+import {
+  ADD_ACCOUNT,
+  type Connector,
+  connectorId,
+  needsYou,
+  useConnectors,
+} from "../../api/connectors";
 import { AtlasLine, Page, ReadFailed, Skeleton, type Stat } from "../../components/page";
 import { useSaid } from "../../components/say";
 import { useConnectorsStore } from "../../store/connectors";
@@ -107,9 +113,7 @@ export function ConnectorsPage() {
   const open = (c: Connector) => setSheet({ id: c.id, mode: "connect" });
   const firstMail =
     need.length === 0 && customs.length === 0 && !list.some((c) => c.status === "on" && reads(c))
-      ? list.find(
-          (c) => c.status === "off" && ["google", "microsoft"].includes(c.connector ?? c.id),
-        )
+      ? list.find((c) => c.status === "off" && ["google", "microsoft"].includes(connectorId(c)))
       : undefined;
   useSaid(
     firstMail && !read.isPending && !read.isError
@@ -249,7 +253,8 @@ function Sheets({
   const [held, hold] = useState<Sheet>(null);
   const c =
     sheet &&
-    (list.find((one) => one.id === sheet.id) ?? list.find((one) => one.connector === sheet.id));
+    (list.find((one) => one.id === sheet.id) ??
+      list.find((one) => one.identity?.connector === sheet.id));
   if (!sheet || !c) return null;
   const close = () => onSheet(null);
   if (c.local) return <LocalManage c={c} local={c.local} onClose={close} />;
@@ -259,7 +264,7 @@ function Sheets({
         c={c}
         onKeep={() => onSheet({ id: c.id, mode: "manage" })}
         onGone={close}
-        onAgain={() => onAgain(c.connector ?? c.id)}
+        onAgain={() => onAgain(connectorId(c))}
       />
     );
   }

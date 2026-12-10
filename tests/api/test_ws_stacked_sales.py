@@ -157,7 +157,7 @@ def test_uncertain_vendor_lookup_is_not_retried_or_claimed_complete(
     decide(rpc, card, "approve")
     settled = updates_until_settled(rpc)[-1]
     assert settled["status"] == "unknown"
-    assert "can't tell" in settled["problem"].lower()
+    assert "can't tell" in settled["lifecycle"]["problem"].lower()
     assert len([name for name, _ in fake_hunter.tool_calls if name == "Email-Finder"]) == 1
     assert fake_hunter.credits == 2379
 

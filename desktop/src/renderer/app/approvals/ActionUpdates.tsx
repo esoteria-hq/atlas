@@ -65,7 +65,8 @@ export function ActionUpdates({ recentOnly = false }: { recentOnly?: boolean } =
   );
 }
 
-const decidedAt = (card: ApprovalCard): number => card.decided_at ?? card.proposed_at;
+const decidedAt = (card: ApprovalCard): number =>
+  (card.lifecycle.status !== "pending" ? card.lifecycle.decided_at : null) ?? card.proposed_at;
 
 function ReceiptRow({ card }: { card: ApprovalCard }) {
   const state = useCardState(card);

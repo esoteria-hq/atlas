@@ -20,6 +20,7 @@ from atlas.store.db import connect
 from atlas.store.sessions import Message, add_message, create_session
 from atlas.tools import write_up_crm
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 from tests.fakes.clock import MovableClock
 
 NOW = 1_794_000_000.0
@@ -116,7 +117,10 @@ def test_p1_17_write_up_crm_duplicate_guard_catches_edit_crm_record(
         now=NOW,
     )
 
-    ctx = cast(ToolContext, type("_Ctx", (), {"database": database, "task": task})())
+    ctx = cast(
+        ToolContext,
+        type("_Ctx", (), {"database": database, "run_state": RunContext(task=task)})(),
+    )
     reason = write_up_crm.refusal(
         "EditCrmRecord",
         {"record": "alice@acme.test", "changes": {"title": "SVP Sales"}},

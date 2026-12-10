@@ -22,7 +22,8 @@ it("names the opened card by its printed title and describes it by the summary",
   for (const card of [invite, buy]) engine.cards.set(card.id, card);
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
-  const printed = `${buy.purchase?.item} · ${buy.purchase?.amount.display}`;
+  if (buy.body.kind !== "finance.buy") throw new Error("The preview world has a finance.buy card");
+  const printed = `${buy.body.purchase.item} · ${buy.body.purchase.amount.display}`;
   for (const [card, title] of [
     [invite, invite.heading],
     [buy, printed],

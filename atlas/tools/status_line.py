@@ -5,7 +5,7 @@ harness (through the registry) share."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, assert_never
+from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from atlas.tools.declarations import Namespace
@@ -109,46 +109,29 @@ def on_your(computer: str) -> StatusKind:
             return "on_your_computer"
 
 
+_NAMESPACE_KIND: dict[Namespace, StatusKind] = {
+    "slack": "slack",
+    "calendar": "calendar",
+    "mac": "on_your_mac",
+    "computer": "on_your_computer",
+    "email": "mail",
+    "cloud-computer": "on_its_cloud_computer",
+    "research": "reading",
+    "atlas-data": "prospecting",
+    "notion": "notion",
+    "linear": "linear",
+    "figma": "figma",
+    "github": "github",
+    "google": "google",
+    "microsoft": "microsoft",
+    "instantly": "outreach",
+    "finance": "finance",
+    "apps": "apps",
+    "atlas": "working",
+}
+
+
 def kind_of_namespace(namespace: Namespace) -> StatusKind:
     """The kind of a tool's steps in `namespace`, for a tool that declares none of its own where it
-    registers (`register(status=...)`, read by `registry.status_kind`). Every namespace has one: a
-    namespace this leaves out fails type checking."""
-    match namespace:
-        case "slack":
-            return "slack"
-        case "calendar":
-            return "calendar"
-        case "mac":
-            return "on_your_mac"
-        case "computer":
-            return "on_your_computer"
-        case "email":
-            return "mail"
-        case "cloud-computer":
-            return "on_its_cloud_computer"
-        case "research":
-            return "reading"
-        case "atlas-data":
-            return "prospecting"
-        case "notion":
-            return "notion"
-        case "linear":
-            return "linear"
-        case "figma":
-            return "figma"
-        case "github":
-            return "github"
-        case "google":
-            return "google"
-        case "microsoft":
-            return "microsoft"
-        case "instantly":
-            return "outreach"
-        case "finance":
-            return "finance"
-        case "apps":
-            return "apps"
-        case "atlas":
-            return "working"
-        case _:
-            assert_never(namespace)
+    registers (`register(status=...)`, read by `registry.status_kind`)."""
+    return _NAMESPACE_KIND[namespace]

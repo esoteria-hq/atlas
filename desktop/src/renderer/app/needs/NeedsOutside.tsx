@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import type { ApprovalCard, NotificationTarget } from "../../../contract/generated";
 import { type Need, needCounts, needWords, useNeeds } from "../../api/needs";
 import { MENU_ITEMS, type NeedsMenuItem, type NeedsSummary } from "../../../shared/needs-summary";
-import { finishOffScreen, hear } from "../../store/voice";
+import { type Heard, finishOffScreen, hear } from "../../store/voice";
 import { actableOf } from "../approvals/card-voice";
 import { toast } from "../../components/toast";
 
@@ -101,13 +101,13 @@ export function NeedsOutside() {
           toast("Review the updated card in Needs you");
           return;
         }
-        const heard = {
+        const heard: Heard = {
           target: cardId,
           verb,
           words: "",
           at: Date.now(),
           pressed: true,
-          reviewedCard,
+          submission: { reviewedCard },
         };
         hear(heard);
         finishOffScreen(heard);

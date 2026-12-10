@@ -24,7 +24,7 @@ async def run_tool_round(
     run: "RunContext", reply: ModelReply, offered: frozenset[str], total: Usage
 ) -> AsyncIterator[RunEvent]:
     """Run every tool call of `reply` in batches until done, parked, stopped, or redirected."""
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     browser_changed, index = False, 0
     for batch in batches(reply.tool_calls):
         rest, index = reply.tool_calls[index:], index + len(batch)

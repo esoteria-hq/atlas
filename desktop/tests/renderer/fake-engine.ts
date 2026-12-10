@@ -81,7 +81,7 @@ import { healthHandlers } from "./fake-health";
 import { MCP_HANDLERS } from "./fake-custom-mcp";
 import { pageHandlers } from "./fake-pages";
 import { documentHandlers } from "./fake-document-methods";
-import { type FakeSessionRecord, FakeStatusLines } from "./fake-status-lines";
+import { createSessionRecord, type FakeSessionRecord, FakeStatusLines } from "./fake-status-lines";
 
 export { FakeRun };
 
@@ -502,7 +502,11 @@ export class FakeEngine extends FakeWorkEngine {
       }
       task.status = "ready";
       this.submit(
-        { session_id: task.session_id, text: params.text, file_ids: params.file_ids },
+        {
+          session_id: task.session_id,
+          text: params.text,
+          ...(params.file_ids !== undefined ? { file_ids: params.file_ids } : {}),
+        },
         {
           socket: exchange.socket,
           refuse: exchange.refuse,
@@ -786,13 +790,7 @@ export class FakeEngine extends FakeWorkEngine {
   private liveSession(sessionId: string): LiveSession {
     const existing = this.sessions.get(sessionId);
     if (existing) return existing;
-    const created: LiveSession = {
-      seq: 0,
-      run: null,
-      sockets: new Set(),
-      recent: [],
-      droppedThrough: 0,
-    };
+    const created: LiveSession = createSessionRecord();
     this.sessions.set(sessionId, created);
     return created;
   }

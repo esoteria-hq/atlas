@@ -84,7 +84,7 @@ def approved(rpc: Rpc, card: Json) -> Json:
 
 
 def lines(card: Json) -> list[tuple[str, str]]:
-    return [(line["label"], line["value"]) for line in card["finance"]["lines"]]
+    return [(line["label"], line["value"]) for line in card["body"]["finance"]["lines"]]
 
 
 def test_a_new_customer_waits_on_a_card_then_is_made_once_with_the_cards_requestid(
@@ -111,7 +111,7 @@ def test_a_new_customer_waits_on_a_card_then_is_made_once_with_the_cards_request
         ("Email", "ap@northwind.com"),
         ("Company", "Northwind Traders"),
     ]
-    assert card["finance"]["warnings"] == []
+    assert card["body"]["finance"]["warnings"] == []
     [made] = esoteria.writes
     assert (made.path, made.body) == (
         "/customer",
@@ -126,7 +126,7 @@ def test_a_new_customer_waits_on_a_card_then_is_made_once_with_the_cards_request
         c for c in esoteria.records(ESOTERIA.realm, "Customer") if c["DisplayName"] == "Northwind"
     ]
     assert settled["status"] == "sent"
-    assert settled["finance"]["outcome"] == (
+    assert settled["body"]["finance"]["outcome"] == (
         f"QuickBooks made the customer Northwind (id {northwind['Id']})."
     )
 
@@ -137,10 +137,10 @@ def test_a_customer_whose_name_quickbooks_has_is_warned_of_and_refused_in_its_wo
     card = propose(fake_openai, rpc, "customer_create", {"name": "acme"})
     settled = approved(rpc, card)
 
-    assert card["finance"]["warnings"] == [
+    assert card["body"]["finance"]["warnings"] == [
         "QuickBooks already has a customer named acme (id 58): it won't make another of that name."
     ]
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "QuickBooks refused (400): Duplicate Name Exists Error: The name supplied already exists."
         " : Id=58 Nothing was changed.",
@@ -166,7 +166,7 @@ def test_an_invoice_is_made_with_its_item_lines_on_approve_and_not_emailed(
         ("Due", "2026-11-12"),
         ("Emailed", "Not yet: email it on its own card"),
     ]
-    assert card["finance"]["money"] == {
+    assert card["body"]["finance"]["money"] == {
         "amount_minor": 200150,
         "currency": "USD",
         "display": "$2,001.50",
@@ -193,7 +193,7 @@ def test_an_invoice_is_made_with_its_item_lines_on_approve_and_not_emailed(
     }
     [invoice] = [i for i in esoteria.records(ESOTERIA.realm, "Invoice") if i["Id"] != OPEN["Id"]]
     assert (invoice["TotalAmt"], invoice["EmailStatus"]) == (2001.5, "NotSet")
-    assert settled["finance"]["outcome"] == (
+    assert settled["body"]["finance"]["outcome"] == (
         f"QuickBooks made invoice {invoice['DocNumber']} for Acme, $2,001.50. Email it"
         " on its own card."
     )
@@ -207,7 +207,7 @@ def test_an_invoice_for_a_customer_changed_meanwhile_is_stopped(
 
     settled = approved(rpc, card)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "In QuickBooks, it changed after the card was made, so nothing was changed. Ask Atlas"
         " for a new card.",
@@ -230,8 +230,8 @@ def test_emailing_an_invoice_waits_on_a_card_then_sends_it_once(
         ("Due", "2026-10-31"),
         ("Emailed to", "ap@acme.com"),
     ]
-    assert card["finance"]["warnings"] == []
-    assert card["finance"]["money"]["display"] == "$1,500.00"
+    assert card["body"]["finance"]["warnings"] == []
+    assert card["body"]["finance"]["money"]["display"] == "$1,500.00"
     reads = [r.path for r in esoteria.reads]
     assert reads[-2:] == ["/invoice/131", "/invoice/131"]
     [sent] = esoteria.writes
@@ -243,7 +243,9 @@ def test_emailing_an_invoice_waits_on_a_card_then_sends_it_once(
     assert sent.query == {"minorversion": "75", "requestid": f"atlas-{card['id']}-1"}
     assert esoteria.record(ESOTERIA.realm, "Invoice", "131")["EmailStatus"] == "EmailSent"
     assert settled["status"] == "sent"
-    assert settled["finance"]["outcome"] == "QuickBooks emailed invoice 1038 to ap@acme.com."
+    assert (
+        settled["body"]["finance"]["outcome"] == "QuickBooks emailed invoice 1038 to ap@acme.com."
+    )
 
 
 def test_an_invoice_emailed_to_another_address_says_so_and_sends_it_there(
@@ -255,7 +257,9 @@ def test_an_invoice_emailed_to_another_address_says_so_and_sends_it_there(
     assert ("Emailed to", "cfo@acme.com") in lines(card)
     [sent] = esoteria.writes
     assert sent.query["sendTo"] == "cfo@acme.com"
-    assert settled["finance"]["outcome"] == "QuickBooks emailed invoice 1038 to cfo@acme.com."
+    assert (
+        settled["body"]["finance"]["outcome"] == "QuickBooks emailed invoice 1038 to cfo@acme.com."
+    )
 
 
 def test_a_stale_synctoken_stops_the_email_card_without_sending(
@@ -266,7 +270,7 @@ def test_a_stale_synctoken_stops_the_email_card_without_sending(
 
     settled = approved(rpc, card)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "In QuickBooks, it changed after the card was made, so nothing was changed. Ask Atlas"
         " for a new card.",
@@ -281,7 +285,7 @@ def test_a_paid_or_already_emailed_invoice_is_warned_of(
 
     card = propose(fake_openai, rpc, "invoice_email", {"invoice_id": "131"})
 
-    assert card["finance"]["warnings"] == [
+    assert card["body"]["finance"]["warnings"] == [
         "QuickBooks says it's paid.",
         "QuickBooks emailed it before: this sends it again.",
     ]
@@ -310,7 +314,7 @@ def test_quickbooks_failing_on_its_side_mid_change_ends_the_card_unknown(
 
     settled = approved(rpc, card)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "unknown",
         "Atlas can't tell whether QuickBooks made the change: check it in QuickBooks before"
         " asking again.",

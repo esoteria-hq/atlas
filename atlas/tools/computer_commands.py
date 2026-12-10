@@ -18,10 +18,10 @@ def chosen_computer(
     """The computer a command goes to: the one its card was decided for, the one it names, or the
     one with Commands on that the user used last, one on a platform it is `preferring` (a coding
     job's) first."""
-    named = context.reviewed_device_id or text(args, "device_id")
+    named = context.action.reviewed_device_id or text(args, "device_id")
     if named:
         return named
-    devices = context.devices
+    devices = context.services.devices
     on = devices.switched_on(COMMANDS) if devices is not None else ()
     first = next((d for d in on if d.platform in preferring), on[0] if on else None)
     return first.device_id if first else None

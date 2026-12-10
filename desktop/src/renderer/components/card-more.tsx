@@ -34,7 +34,7 @@ export function CardMore({
         {items.map((item) => (
           <DropdownMenuItem
             key={item.label}
-            disabled={item.disabled}
+            {...(item.disabled !== undefined ? { disabled: item.disabled } : {})}
             onSelect={item.run}
             className="h-[30px]"
           >

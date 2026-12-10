@@ -13,58 +13,89 @@ from atlas.api import (
     routine_upcoming,
     routines,
 )
-from atlas.api.contracts.registry_routines import (
-    EVENT_INGEST,
-    EXECUTION_ASK,
-    EXECUTION_ATTENTION,
-    EXECUTION_GET,
-    EXECUTION_LIST,
-    ROUTINE_CARDS,
-    ROUTINE_DELETE,
-    ROUTINE_FIX,
-    ROUTINE_LIST,
-    ROUTINE_READ,
-    ROUTINE_RESET_MEMORY,
-    ROUTINE_RESTORE,
-    ROUTINE_RUN,
-    ROUTINE_RUN_WORDS,
-    ROUTINE_SAVE,
-    ROUTINE_SET,
-    ROUTINE_STOP,
-    ROUTINE_SUGGESTION_ADD,
-    ROUTINE_SUGGESTION_DISMISS,
-    ROUTINE_SUGGESTION_RESTORE,
-    ROUTINE_SUGGESTIONS,
-    ROUTINE_TEMPLATES,
-    ROUTINE_UPCOMING,
-)
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 
 if TYPE_CHECKING:
     pass
 
 ROUTINE_ANSWERS = (
-    answered_by(EVENT_INGEST, routines.ingest),
-    answered_by(EXECUTION_LIST, executions.list_cards),
-    answered_by(EXECUTION_GET, executions.get),
-    answered_by(EXECUTION_ASK, executions.ask),
-    answered_by(EXECUTION_ATTENTION, card_attention.attention),
-    answered_by(ROUTINE_CARDS, routines.cards),
-    answered_by(ROUTINE_READ, routines.read),
-    answered_by(ROUTINE_LIST, routines.list_routines),
-    answered_by(ROUTINE_UPCOMING, routine_upcoming.upcoming),
-    answered_by(ROUTINE_RUN_WORDS, routine_run_words.run_words),
-    answered_by(ROUTINE_SAVE, routines.save),
-    answered_by(ROUTINE_RUN, routines.run),
-    answered_by(ROUTINE_SET, routines.change),
-    answered_by(ROUTINE_FIX, routines.fix),
-    answered_by(ROUTINE_STOP, routines.stop),
-    answered_by(ROUTINE_DELETE, routines.delete),
-    answered_by(ROUTINE_RESTORE, routines.restore),
-    answered_by(ROUTINE_RESET_MEMORY, routines.reset_memory),
-    answered_by(ROUTINE_SUGGESTIONS, routine_suggestions.list_suggestions),
-    answered_by(ROUTINE_TEMPLATES, routine_templates.list_templates),
-    answered_by(ROUTINE_SUGGESTION_ADD, routine_suggestions.add),
-    answered_by(ROUTINE_SUGGESTION_DISMISS, routine_suggestions.dismiss),
-    answered_by(ROUTINE_SUGGESTION_RESTORE, routine_suggestions.restore),
+    rpc(
+        "event.ingest",
+        routines.ingest,
+        "Accept a supported event once under a saved standing instruction.",
+    ),
+    rpc("execution.list", executions.list_cards, "Read routine execution cards."),
+    rpc("execution.get", executions.get, "Read a retained execution."),
+    rpc("execution.ask", executions.ask, "Discuss a selected execution."),
+    rpc(
+        "execution.attention",
+        card_attention.attention,
+        (
+            "Not now sets the card aside until 8am the next morning in the user's time zone;"
+            " Dismiss removes it for good with the approval cards its work prepared. Work, Open"
+            " items and action permission stay as they are."
+        ),
+    ),
+    rpc(
+        "routine.cards",
+        routines.cards,
+        ("Read the Routine cards a conversation shows: each routine saved or changed there."),
+    ),
+    rpc("routine.read", routines.read, "Read a routine sentence without scheduling it."),
+    rpc("routine.list", routines.list_routines, "Read routines and actual runs."),
+    rpc(
+        "routine.upcoming",
+        routine_upcoming.upcoming,
+        ("Read what runs in the user's next days, Atlas's own briefs included, by day."),
+    ),
+    rpc(
+        "routine.run_words",
+        routine_run_words.run_words,
+        "Read what one run of a routine said, whole, as its row opens.",
+    ),
+    rpc("routine.save", routines.save, "Create or edit a routine."),
+    rpc("routine.run", routines.run, "Run now without overlapping work."),
+    rpc("routine.set", routines.change, "Pause or enable a routine."),
+    rpc(
+        "routine.fix",
+        routines.fix,
+        "Fix a stuck routine: answer its question or make its fix; it runs once.",
+    ),
+    rpc("routine.stop", routines.stop, "Stop this goal and its derived future work."),
+    rpc("routine.delete", routines.delete, "Delete a routine."),
+    rpc("routine.restore", routines.restore, "Restore a routine."),
+    rpc(
+        "routine.reset_memory",
+        routines.reset_memory,
+        "Clear a routine's remembered progress and baseline.",
+    ),
+    rpc(
+        "routine.suggestions",
+        routine_suggestions.list_suggestions,
+        ("Read the routines Atlas suggests, each with what it found in the user's work."),
+    ),
+    rpc(
+        "routine.templates",
+        routine_templates.list_templates,
+        (
+            "Read the routines to start from, each with the apps it needs, whether they are"
+            " connected and Atlas's suggestion of it while that holds."
+        ),
+    ),
+    rpc(
+        "routine.suggestion_add",
+        routine_suggestions.add,
+        (
+            "Save a suggestion as the user's routine, in the words they changed it to; their"
+            " Add is the ask."
+        ),
+    ),
+    rpc(
+        "routine.suggestion_dismiss", routine_suggestions.dismiss, "Hide a suggestion for 30 days."
+    ),
+    rpc(
+        "routine.suggestion_restore",
+        routine_suggestions.restore,
+        "Bring back a dismissed suggestion.",
+    ),
 )

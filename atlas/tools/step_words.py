@@ -146,7 +146,7 @@ def _words(name: str, arguments: JsonObject, atlas_mailboxes: bool) -> Words:
     declared = declarations.declaration(name)
     if declared is None:
         return _ANY_STEP
-    step = declared.step
+    step = declared.presentation.step
     if atlas_mailboxes and step.atlas_mailboxes:
         return step.atlas_mailboxes
     return (step.about and step.about(arguments)) or step.words

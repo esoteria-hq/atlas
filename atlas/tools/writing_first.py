@@ -7,8 +7,9 @@ words started changes it, as only it changes memory; any run offered it may read
 (docs/adr/2026-11-09-the-users-word-on-writing-first-is-a-setting.md)."""
 
 import json
+from typing import Literal
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from atlas import bringing, config
 from atlas.config_proactivity import level_of
@@ -21,6 +22,7 @@ from atlas.tools.registry import (
     ToolContext,
     Words,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.users_word import latest
@@ -30,91 +32,87 @@ _CHANGES = ("hours", "notifications_a_day")
 _HH_MM = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
 _DAY = {"start": "08:00", "end": "20:00"}
 
-SCHEMA: JsonObject = {
-    "description": (
-        "Change when and how often you write to the user first: the notifications you send "
-        "when they aren't in the conversation (a card from your own work, a routine's or an Open "
-        "item check's, a card you post by yourself in a chat). Call it as soon as they state one "
-        "or take one back, then confirm in one sentence. A complaint or an aside counts, such as "
-        '"you check in too much", "stop pinging me so often" or "not before 9am". The hours and '
-        "the number live only here: never save them to memory too, where a copy would go stale. "
-        "Outside the hours those notifications wait until the hours open, urgent or not; your "
-        "work, routines and rounds still run at any hour, and their cards still wait on Needs "
-        "you. Their chats with you are never held or counted. Pass only what they changed: a "
-        "field left out keeps what is saved, null clears it, and within hours pass only the end "
-        'they named ("not before 10am" is {"start": "10:00"}), which keeps the other end as '
-        "saved. Every call returns the hours (null: any hour) and the number as saved after it "
-        "(null: none of theirs, so default_notifications_a_day holds), and about_the_number "
-        "and about_the_hours: tell the user what they say, whether the number is your default "
-        "or theirs included. For how much you bring in general (\"you're bringing me too "
-        'much", "be quieter", "bring me less", "be more proactive"), pass level alone: the '
-        "level's default number then holds, and a number they chose stays theirs. The level is "
-        "the whole answer: save no Preference for it. Set "
-        "notifications_a_day only when the user names a number or complains about the "
-        'notifications themselves, how often you ping or check in ("stop pinging me so '
-        'often", "too many notifications"). For such a complaint with no number, first call '
-        "it with no arguments, which changes nothing, to read the number in force, then set "
-        "notifications_a_day lower: about half, and from 1 to 0. Every new complaint about "
-        "the notifications lowers it again, and so does a general one when the level is "
-        "already quiet; never answer one only by reading or asking. "
-        "At 0 tell the user plainly that cards from your own work notify them only when you mark "
-        "them urgent and the rest arrive quietly on Needs you, and that their routines and the "
-        "follow-ups they set up still notify within their hours: 0 doesn't quiet those. Not for "
-        "which topics, people or kinds of card to raise or skip, or the tone: those are "
-        "Preferences to save with UpdateMemory. "
-        "Only in the user's own conversation."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "hours": {
-                "type": ["object", "null"],
-                "description": (
-                    "The hours of the user's day you may write to them first, on their clock, "
-                    "24-hour HH:MM; an end before the start runs past midnight. Give the start, "
-                    "the end or both; the one left out stays as saved (08:00 or 20:00 when none "
-                    "are). null: any hour."
-                ),
-                "properties": {
-                    "start": {"type": "string", "pattern": _HH_MM},
-                    "end": {"type": "string", "pattern": _HH_MM},
-                },
-                "additionalProperties": False,
-            },
-            "notifications_a_day": {
-                "type": ["integer", "null"],
-                "minimum": 0,
-                "maximum": 100,
-                "description": (
-                    "The most cards a day, counted from midnight on the user's clock (the "
-                    "engine's until their time zone is saved), whose "
-                    "notification may ring among those from work you started yourself (an app's "
-                    "change, a round's Wake-up, your own follow-up); each card counts once, rung "
-                    "or still waiting to. Past it such a card arrives quietly on Needs you. A card "
-                    "you marked urgent with a specific reason rings past it and counts. "
-                    "Notifications from a routine, an Open item check finishing the user's own "
-                    "task or a card you post in a chat aren't counted, only held to the hours. "
-                    "0: of those, only urgent cards ring. null: Atlas's default."
-                ),
-            },
-            "level": {
-                "type": "string",
-                "enum": ["quiet", "balanced", "eager"],
-                "description": (
-                    "How much you bring the user from work you started yourself. quiet: only "
-                    "what clearly needs them, the rest quietly or not at all; balanced: as you "
-                    "judge, the default; eager: anything plausibly useful. Set it when they ask "
-                    'you to be quieter or more proactive in general ("bring me less", "be more '
-                    'proactive"), not for one kind of card. Pass it alone: leave '
-                    "notifications_a_day out unless they named a number or complained about the "
-                    "notifications themselves. It sets the default number a day when they gave "
-                    "none: 3, 10 or 20."
-                ),
-            },
-        },
-        "additionalProperties": False,
-    },
-}
+
+class WritingFirstHoursItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    start: str | None = Field(default=None, pattern=_HH_MM)
+    end: str | None = Field(default=None, pattern=_HH_MM)
+
+
+class SetWritingFirstParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    hours: WritingFirstHoursItem | None = Field(
+        default=None,
+        json_schema_extra={"type": ["object", "null"]},
+        description="The hours of the user's day you may write to them first, on their clock, "
+        "24-hour HH:MM; an end before the start runs past midnight. Give the start, "
+        "the end or both; the one left out stays as saved (08:00 or 20:00 when none "
+        "are). null: any hour.",
+    )
+    notifications_a_day: int | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        json_schema_extra={"type": ["integer", "null"]},
+        description="The most cards a day, counted from midnight on the user's clock (the "
+        "engine's until their time zone is saved), whose "
+        "notification may ring among those from work you started yourself (an app's "
+        "change, a round's Wake-up, your own follow-up); each card counts once, rung "
+        "or still waiting to. Past it such a card arrives quietly on Needs you. A card "
+        "you marked urgent with a specific reason rings past it and counts. "
+        "Notifications from a routine, an Open item check finishing the user's own "
+        "task or a card you post in a chat aren't counted, only held to the hours. "
+        "0: of those, only urgent cards ring. null: Atlas's default.",
+    )
+    level: Literal["quiet", "balanced", "eager"] | None = Field(
+        default=None,
+        description="How much you bring the user from work you started yourself. quiet: only "
+        "what clearly needs them, the rest quietly or not at all; balanced: as you "
+        "judge, the default; eager: anything plausibly useful. Set it when they ask "
+        'you to be quieter or more proactive in general ("bring me less", "be more '
+        'proactive"), not for one kind of card. Pass it alone: leave '
+        "notifications_a_day out unless they named a number or complained about the "
+        "notifications themselves. It sets the default number a day when they gave "
+        "none: 3, 10 or 20.",
+    )
+
+
+SCHEMA: JsonObject = schema_from_model(
+    "Change when and how often you write to the user first: the notifications you send "
+    "when they aren't in the conversation (a card from your own work, a routine's or an Open "
+    "item check's, a card you post by yourself in a chat). Call it as soon as they state one "
+    "or take one back, then confirm in one sentence. A complaint or an aside counts, such as "
+    '"you check in too much", "stop pinging me so often" or "not before 9am". The hours and '
+    "the number live only here: never save them to memory too, where a copy would go stale. "
+    "Outside the hours those notifications wait until the hours open, urgent or not; your "
+    "work, routines and rounds still run at any hour, and their cards still wait on Needs "
+    "you. Their chats with you are never held or counted. Pass only what they changed: a "
+    "field left out keeps what is saved, null clears it, and within hours pass only the end "
+    'they named ("not before 10am" is {"start": "10:00"}), which keeps the other end as '
+    "saved. Every call returns the hours (null: any hour) and the number as saved after it "
+    "(null: none of theirs, so default_notifications_a_day holds), and about_the_number "
+    "and about_the_hours: tell the user what they say, whether the number is your default "
+    "or theirs included. For how much you bring in general (\"you're bringing me too "
+    'much", "be quieter", "bring me less", "be more proactive"), pass level alone: the '
+    "level's default number then holds, and a number they chose stays theirs. The level is "
+    "the whole answer: save no Preference for it. Set "
+    "notifications_a_day only when the user names a number or complains about the "
+    'notifications themselves, how often you ping or check in ("stop pinging me so '
+    'often", "too many notifications"). For such a complaint with no number, first call '
+    "it with no arguments, which changes nothing, to read the number in force, then set "
+    "notifications_a_day lower: about half, and from 1 to 0. Every new complaint about "
+    "the notifications lowers it again, and so does a general one when the level is "
+    "already quiet; never answer one only by reading or asking. "
+    "At 0 tell the user plainly that cards from your own work notify them only when you mark "
+    "them urgent and the rest arrive quietly on Needs you, and that their routines and the "
+    "follow-ups they set up still notify within their hours: 0 doesn't quiet those. Not for "
+    "which topics, people or kinds of card to raise or skip, or the tone: those are "
+    "Preferences to save with UpdateMemory. "
+    "Only in the user's own conversation.",
+    SetWritingFirstParams,
+)
 
 _AT_ZERO = (
     "Tell the user both: cards from your own work notify them only when you mark one urgent, and "

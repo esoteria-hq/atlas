@@ -13,7 +13,10 @@ from atlas.model_providers import ServerModel
 from atlas.store import model_keys, vault
 from atlas.store.db import connect
 from atlas.store.run_kind import kind_of
-from tests.api.rpc import Rpc
+from tests.api.rpc import Json, Rpc
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
+from tests.fakes.side_calls import is_side_call
+from tests.waits import until
 
 NOW = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
 
@@ -121,3 +124,84 @@ def test_background_model_falls_back_to_primary_when_unset() -> None:
             None, model="deepseek-flash", profile="test", database=db, background=True
         )
         assert bg_transport.uses_background_model() is False
+
+
+def test_chat_subagent_is_not_hijacked_by_background_model_slot(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    bg_hits: list[str] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        bg_hits.append(str(request.url))
+        payload = (
+            "event: response.completed\n"
+            'data: {"type":"response.completed","response":{"id":"r1","status":"completed",'
+            '"output":[{"type":"message","role":"assistant","content":[{"type":"output_text",'
+            '"text":"From background server."}]}],'
+            '"usage":{"input_tokens":1,"output_tokens":1}}}\n\n'
+        )
+        return httpx2.Response(
+            200, headers={"content-type": "text/event-stream"}, content=payload.encode()
+        )
+
+    own_model.use_http(httpx2.MockTransport(handle))
+    try:
+        with closing(connect()) as db:
+            server = ServerModel("http://127.0.0.1:11434/v1", window=131_072, acts=True, sees=False)
+            model_keys.save_background(
+                db, "model-server", "qwen3:8b", SecretStr(""), now=NOW.timestamp(), server=server
+            )
+
+        def is_child(body: Json) -> bool:
+            return "Your assignment:" in prompt_sent(body)
+
+        def is_parent(body: Json) -> bool:
+            return not is_child(body) and not is_side_call(body)
+
+        fake_openai.reply(
+            ToolCall(
+                "Task",
+                {"subagent_type": "executor", "description": "Acme", "prompt": "Check Acme."},
+            ),
+            when=is_parent,
+        )
+        fake_openai.reply("Checking Acme.", when=is_parent)
+        fake_openai.reply("Acme is active.", when=is_child)
+        fake_openai.fallback_reply("Acme is active.", when=is_parent)
+
+        session = rpc.call("session.create")["session_id"]
+        rpc.submit(session, "Check Acme")
+        until(
+            lambda: (
+                bool(bg_hits)
+                or all(t["status"] == "completed" for t in rpc.call("task.list")["tasks"])
+            )
+        )
+
+        assert bg_hits == []
+        child_reqs = [body for body in fake_openai.requests if is_child(body)]
+        assert len(child_reqs) == 1
+        with closing(connect()) as db:
+            [child_task] = [t for t in rpc.call("task.list")["tasks"] if t["parent_id"]]
+            assert frozen_prompt.frozen_size(db, child_task["session_id"]) == "full"
+    finally:
+        own_model.use_http(None)
+
+
+def test_slim_child_subagents_keep_their_core_browser_and_work_tools() -> None:
+    from atlas.tools.discovery import defined
+
+    slim_child = defined("child", "slim")
+    assert {
+        "OpenUrl",
+        "ReadPageElements",
+        "ClickElement",
+        "TypeIntoElement",
+        "WaitForPage",
+        "Shell",
+        "Read",
+        "SearchFiles",
+        "WriteFile",
+        "EditFile",
+        "PublishFile",
+    } <= slim_child

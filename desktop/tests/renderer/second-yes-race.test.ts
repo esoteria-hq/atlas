@@ -34,12 +34,12 @@ describe("a second yes", () => {
   it("to the card as it was asked about confirms it", async () => {
     askedAbout(POST);
     expect(await sayYes()).toMatchObject({ kind: "acted" });
-    expect($heard.get()[CARD]).toMatchObject({ verb: "approve", confirming: true });
+    expect($heard.get()[CARD]).toMatchObject({ verb: "approve", confirm: { confirming: true } });
   });
 
   it("after the card took a new revision confirms nothing", async () => {
     askedAbout(POST);
-    addActable(CARD, { ...POST, revision: 2 });
+    addActable(CARD, { ...POST, approval: { ...POST.approval, revision: 2 } });
     expect(await sayYes()).not.toMatchObject({ kind: "acted" });
     expect($heard.get()).toEqual({});
   });

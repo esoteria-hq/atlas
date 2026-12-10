@@ -43,6 +43,7 @@ function withRoutine(engine: FakeEngine): void {
     followups: [],
     discussion: [],
     category: "answer",
+    disposition: { kind: "active" },
   });
 }
 

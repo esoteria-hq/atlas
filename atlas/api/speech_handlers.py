@@ -10,16 +10,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlas import config, local_models, provider_keys, speech_models
-from atlas.api.contracts.registry_speech import (
-    SPEECH_CANCEL,
-    SPEECH_CHOOSE,
-    SPEECH_DELETE,
-    SPEECH_DOWNLOAD,
-    SPEECH_GET,
-    SPEECH_REMOVE_KEY,
-    SPEECH_SAVE_KEY,
-    SPEECH_TEST_KEY,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.speech import (
     CloudSpeechModelView,
@@ -32,7 +22,7 @@ from atlas.api.contracts.speech import (
     SpeechSaveKeyParams,
     SpeechView,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.config_voice import explicit_speech_model, speech_model
 from atlas.local_models import LocalModels
@@ -209,12 +199,73 @@ def _model_of(provider_id: str) -> CloudModel:
 
 
 SPEECH_ANSWERS = (
-    answered_by(SPEECH_GET, get),
-    answered_by(SPEECH_CHOOSE, choose),
-    answered_by(SPEECH_DOWNLOAD, download),
-    answered_by(SPEECH_CANCEL, cancel),
-    answered_by(SPEECH_DELETE, delete),
-    answered_by(SPEECH_SAVE_KEY, save_key),
-    answered_by(SPEECH_TEST_KEY, test_key),
-    answered_by(SPEECH_REMOVE_KEY, remove_key),
+    rpc(
+        "speech.get",
+        get,
+        (
+            "Every speech model Atlas can hear the user with, local ones with their downloads"
+            " and cloud ones with whether their provider's key is there, and the one chosen."
+            " Never a key."
+        ),
+    ),
+    rpc(
+        "speech.choose",
+        choose,
+        (
+            "Listen with this model from the next press, file or meeting on, no restart."
+            " Refused (invalid params) for a model Atlas doesn't know, a local one not on this"
+            " computer yet, or a cloud one whose provider has no key."
+        ),
+    ),
+    rpc(
+        "speech.download",
+        download,
+        (
+            "Start downloading a local model in the engine's background; speech.get says how"
+            " far it has got. Refused (invalid params) for an id that isn't a local model."
+        ),
+    ),
+    rpc(
+        "speech.cancel",
+        cancel,
+        (
+            "Stop a local model's download; nothing half-fetched stays. Refused (invalid"
+            " params) for an id that isn't a local model."
+        ),
+    ),
+    rpc(
+        "speech.delete",
+        delete,
+        (
+            "Delete a local model from this computer. Refused (invalid params) for the model"
+            " Atlas listens with now, or an id that isn't a local model."
+        ),
+    ),
+    rpc(
+        "speech.save_key",
+        save_key,
+        (
+            "Try the user's key on Atlas's short built-in clip with the provider's model and"
+            " keep it in the key file only if the provider heard it."  # allow-word: internals
+            " Refused (invalid params)"
+            " when the text can't be a key; nothing is kept unless it works."
+        ),
+    ),
+    rpc(
+        "speech.test_key",
+        test_key,
+        (
+            "Try the provider's saved key on Atlas's short built-in clip and say plainly"
+            " whether it works. Keeps nothing."
+        ),
+    ),
+    rpc(
+        "speech.remove_key",
+        remove_key,
+        (
+            "Forget the provider's key from the key file. When Atlas"  # allow-word: internals
+            " listened with that"
+            " provider, it listens with the local default again."
+        ),
+    ),
 )

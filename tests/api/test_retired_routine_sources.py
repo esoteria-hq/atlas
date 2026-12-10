@@ -61,7 +61,7 @@ def test_a_legacy_change_routine_pauses_with_one_routine_owned_card(
             assert routine["enabled"] is False and routine["trigger"]["kind"] == "event"
             assert routine["next_at"] is None
             assert card["routine_id"] == identity and card["needs_you"]
-            assert "set time" in card["stuck_reason"]
+            assert "set time" in card["stuck"]["reason"]
             assert len(rpc.call("execution.list")["cards"]) == 1
             with pytest.raises(RpcError, match="set time"):
                 rpc.call("routine.set", {"routine_id": identity, "enabled": True})

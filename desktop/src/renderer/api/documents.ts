@@ -2,14 +2,52 @@
 // and
 // the read stamp (ported from old Atlas apps/desktop/src/renderer/lib/api/documents.ts).
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type Backs, useBacks } from "./backs";
+import { useDocumentsApi } from "./engine-documents";
 import { followed } from "./followed-pages";
-import { type AtlasSources, useSources } from "./sources";
 import type { DocumentSummary } from "../../contract/generated";
 import type { Link } from "./trail";
 
 /** What Atlas wrote: a morning brief, a meeting's brief (pre) or write-up (post), a routine's report, or a
  * document from a chat. */
 export type DocKind = "morning" | "document" | "routine" | "atlas" | "pre" | "post";
+
+/** Meeting metadata on a meeting brief or write-up document. */
+interface DocMeeting {
+  /** The meeting a brief or write-up is for (its calendar entry, for one that was no meeting). */
+  id?: string | null;
+  /** A meeting document's meeting start (ISO). */
+  startsAt?: string;
+  /** A brief Atlas wrote for something that turned out to be no meeting: it reads as a Document. */
+  notAMeeting?: boolean;
+}
+
+/** Where a document came from: its chat, routine, work area, task, or skill. */
+interface DocOrigin {
+  /** Where it came from, as the user knows it: its chat's name, its routine's, or the heading of
+   * the card of Atlas's own work that made it. */
+  from?: string;
+  /** The work that wrote it (a brief's run), whose result card carries it. */
+  taskId?: string;
+  /** The routine whose run made a routine report. */
+  routine?: { id: string; name: string };
+  /** The skill that wrote it, as the engine names it: an area page places the document by it. Never
+   * shown. */
+  skillId?: string;
+  /** The work area of that work's chat, as the engine says; absent for none. */
+  area?: NonNullable<DocumentSummary["area"]>;
+}
+
+/** Published file or session attachment carried by a document. */
+interface DocAttachment {
+  /** The published file behind a chat or routine document, previewed in the reader. */
+  file?: string;
+  /** The session of the work a file document belongs to: a chat document's chat, which Open the
+   * chat opens even when a Subagent of that chat made the file. */
+  session?: string;
+  /** A web page or a Canvas (a dashboard), which has its own icon. */
+  page?: boolean;
+}
 
 export interface DocSummary {
   id: string;
@@ -18,11 +56,6 @@ export interface DocSummary {
   title: string;
   /** One line under the title on what it says; may be empty. */
   line: string;
-  /** Where it came from, as the user knows it: its chat's name, its routine's, or the heading of
-   * the card of Atlas's own work that made it. */
-  from?: string;
-  /** A web page or a Canvas (a dashboard), which has its own icon. */
-  page?: boolean;
   /** Up to three points Home's card shows. */
   points?: string[];
   /** When Atlas wrote it (ISO). */
@@ -31,26 +64,12 @@ export interface DocSummary {
   forDate: string;
   /** When the user first opened it (ISO); null while unread. */
   readAt: string | null;
-  /** A meeting document's meeting start (ISO). */
-  startsAt?: string;
-  /** A brief Atlas wrote for something that turned out to be no meeting: it reads as a Document. */
-  notAMeeting?: boolean;
-  /** The meeting a brief or write-up is for (its calendar entry, for one that was no meeting). */
-  meetingId?: string | null;
-  /** The work that wrote it (a brief's run), whose result card carries it. */
-  taskId?: string;
-  /** The published file a document from a chat, or a routine's report, is: the reader previews it. */
-  file?: string;
-  /** The session of the work a file document belongs to: a chat document's chat, which Open the
-   * chat opens even when a Subagent of that chat made the file. */
-  session?: string;
-  /** The work area of that work's chat, as the engine says; absent for none. */
-  area?: NonNullable<DocumentSummary["area"]>;
-  /** The routine whose run made a routine report. */
-  routine?: { id: string; name: string };
-  /** The skill that wrote it, as the engine names it: an area page places the document by it. Never
-   * shown. */
-  skillId?: string;
+  /** Meeting metadata when the document is a meeting brief or write-up. */
+  meeting?: DocMeeting;
+  /** Origin metadata: source label, task, routine, skill, and work area. */
+  origin?: DocOrigin;
+  /** Published file, chat session, and page flag for file-backed documents. */
+  attachment?: DocAttachment;
   /** Where Atlas read it from, how many more besides, and when it last checked. */
   sources?: { records: SourceRecord[]; more: number; checkedAt?: string };
 }
@@ -115,34 +134,43 @@ export interface OpenDocument {
   briefId?: string;
 }
 
-export function useDocuments() {
-  return useQuery(documentsQuery(useSources()));
+export interface DocumentsApi {
+  documents(): Promise<DocumentsList>;
+  /** One document for the reader; null when it isn't kept any more. */
+  document(id: string): Promise<OpenDocument | null>;
+  /** Stamps it read; resolves with when (ISO). */
+  markDocumentRead(id: string): Promise<string>;
 }
 
-export const documentsQuery = (sources: Pick<AtlasSources, "documents" | "backs">) =>
+export function useDocuments() {
+  return useQuery(documentsQuery(useDocumentsApi(), useBacks()));
+}
+
+export const documentsQuery = (api: Pick<DocumentsApi, "documents">, backs: Backs) =>
   queryOptions({
     queryKey: ["documents"],
-    queryFn: () => sources.documents(),
-    ...followed("documents", sources.backs.briefs ? 5000 : false),
+    queryFn: () => api.documents(),
+    ...followed("documents", backs.briefs ? 5000 : false),
   });
 
 /** One document for the reader; null data when it isn't kept any more. */
 export function useDocument(id: string) {
-  const sources = useSources();
+  const api = useDocumentsApi();
+  const backs = useBacks();
   return useQuery({
     queryKey: ["document", id],
-    queryFn: () => sources.document(id),
-    refetchInterval: sources.backs.briefs ? 5000 : false,
+    queryFn: () => api.document(id),
+    refetchInterval: backs.briefs ? 5000 : false,
   });
 }
 
 /** Stamp a document read: every list says so at once, and Home lets it go. A stamp that fails
  * (offline) leaves it unread until it is opened again. */
 export function useMarkRead() {
-  const sources = useSources();
+  const api = useDocumentsApi();
   const queries = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => sources.markDocumentRead(id),
+    mutationFn: (id: string) => api.markDocumentRead(id),
     onSuccess: (at, id) => {
       queries.setQueryData<DocumentsList>(["documents"], (list) => list && noteRead(list, id, at));
       queries.setQueryData<OpenDocument | null>(["document", id], (open) =>

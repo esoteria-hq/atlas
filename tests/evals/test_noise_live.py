@@ -21,7 +21,7 @@ def _draft(execution_id: str, category: str, cents: int | None) -> dict[str, Any
         "execution_id": execution_id,
         "category": category,
         "financial": {"amount_cents": cents} if cents is not None else None,
-        "email": {"body": "Here are the discovery questions."},
+        "body": {"kind": "email", "email": {"body": "Here are the discovery questions."}},
     }
 
 
@@ -89,7 +89,10 @@ def test_a_slack_drafts_words_count_with_the_cards_own() -> None:
         "execution_id": "w1",
         "category": "answer",
         "financial": None,
-        "slack": {"text": "I'll call Dana once I know where the import fix stands."},
+        "body": {
+            "kind": "slack",
+            "slack": {"text": "I'll call Dana once I know where the import fix stands."},
+        },
     }
     cards = cards_seen({"cards": [_work("w1", "answer")]}, {"cards": [slack]})
 
@@ -102,12 +105,15 @@ def test_a_requests_body_counts_with_the_cards_own_words() -> None:
         "execution_id": "w1",
         "category": "answer",
         "financial": None,
-        "request": {
-            "app": "Google",
-            "method_id": "drive.replies.create",
-            "http_method": "POST",
-            "url": "https://www.googleapis.com/drive/v3/files/proposal/comments/c1/replies",
-            "body": '{\n  "content": "Approved: the pricing section is fine."\n}',
+        "body": {
+            "kind": "request",
+            "request": {
+                "app": "Google",
+                "method_id": "drive.replies.create",
+                "http_method": "POST",
+                "url": "https://www.googleapis.com/drive/v3/files/proposal/comments/c1/replies",
+                "body": '{\n  "content": "Approved: the pricing section is fine."\n}',
+            },
         },
     }
     cards = cards_seen({"cards": [_work("w1", "answer")]}, {"cards": [reply]})

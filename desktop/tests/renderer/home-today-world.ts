@@ -94,9 +94,11 @@ export function holdUp(engine: FakeEngine) {
     {
       title: "HubSpot stopped letting Atlas in",
       needs_you: true,
-      stuck_reason: "HubSpot no longer accepts Atlas's sign-in.",
-      stuck_fix: "connect",
-      stuck_connector: "hubspot",
+      stuck: {
+        fix: "connect",
+        reason: "HubSpot no longer accepts Atlas's sign-in.",
+        connector: "hubspot",
+      },
     },
     { status: "waiting", wait_reason: "connect" },
   );

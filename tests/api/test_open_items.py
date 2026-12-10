@@ -529,9 +529,9 @@ def test_inherited_deadline_preserves_a_pending_outcome_with_inactive_monitoring
     assert state["monitoring"] == "paused"
     assert state["check_at"] is None
     assert "horizon" in state["inactive_reason"]
-    [card] = [c for c in rpc.call("execution.list")["cards"] if c["stuck_reason"]]
+    [card] = [c for c in rpc.call("execution.list")["cards"] if c["stuck"]]
     assert card["needs_you"] is True
-    assert card["stuck_reason"] == (
+    assert card["stuck"]["reason"] == (
         "Atlas stopped checking on “Invoice 123 remains unpaid.”: its deadline passed and it"
         " isn't done yet. Check on it yourself, or ask Atlas to keep following it."
     )

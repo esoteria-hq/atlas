@@ -19,8 +19,8 @@ export function PaletteOption({
   id: string;
   selected: boolean;
   group?: string;
-  sub?: string;
-  snippet?: SnippetPart[];
+  sub?: string | undefined;
+  snippet?: SnippetPart[] | undefined;
   end?: string;
   onPick: () => void;
   children: ReactNode;

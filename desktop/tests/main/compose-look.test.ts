@@ -27,8 +27,8 @@ describe("the look, named", () => {
     const compose = composeHarness();
     compose.helper.capture = {
       app: "Google Chrome",
-      url: "https://www.amplitude.com/chart/1",
-      image: { media_type: "image/jpeg", data: "/9j/p" },
+      page: { url: "https://www.amplitude.com/chart/1" },
+      picture: { kind: "image", image: { media_type: "image/jpeg", data: "/9j/p" } },
     };
     await press(compose, "what is this chart?");
     await vi.advanceTimersByTimeAsync(700);
@@ -40,7 +40,10 @@ describe("the look, named", () => {
 
   it("carries the look on the answer as a row", async () => {
     const compose = composeHarness();
-    compose.helper.capture = { app: "Mail", image: { media_type: "image/jpeg", data: "/9j/p" } };
+    compose.helper.capture = {
+      app: "Mail",
+      picture: { kind: "image", image: { media_type: "image/jpeg", data: "/9j/p" } },
+    };
     await press(compose, "what is she asking?");
     compose.engine.answer("Whether Thursday works.");
     expect(answer(compose)?.seen).toEqual({
@@ -63,7 +66,10 @@ describe("the look, named", () => {
 
   it("never says Looking at over a never-look window", async () => {
     const compose = composeHarness();
-    compose.helper.capture = { app: "Firefox", noImage: "unchecked_browser" };
+    compose.helper.capture = {
+      app: "Firefox",
+      picture: { kind: "none", reason: "unchecked_browser" },
+    };
     await press(compose, "what is this?");
     expect(lines(compose).filter((l) => /Looking at|Can't see/.test(l))).toEqual([]);
   });
@@ -73,6 +79,7 @@ describe("when Atlas could not look", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  const noImage = (reason: string) => ({ kind: "none" as const, reason });
   const row = async (capture: Harness["helper"]["capture"], accessibility = true) => {
     const compose = composeHarness({ accessibility });
     compose.helper.capture = capture;
@@ -83,46 +90,51 @@ describe("when Atlas could not look", () => {
   };
 
   it("each row, in the table's words, with a key only where allowing helps", async () => {
-    expect((await row({ app: "1Password 8", noImage: "blocked_app" })).seen).toEqual({
+    expect((await row({ app: "1Password 8", picture: noImage("blocked_app") })).seen).toEqual({
       mark: "eye-off",
       words: "Atlas never looks at 1Password 8.",
       label: "Atlas never looks at 1Password 8.",
     });
-    expect((await row({ app: "Firefox", noImage: "unchecked_browser" })).seen?.words).toBe(
+    expect((await row({ app: "Firefox", picture: noImage("unchecked_browser") })).seen?.words).toBe(
       "Atlas never looks at Firefox.",
     );
     expect(
-      (await row({ app: "Google Chrome", host: "accounts.google.com", noImage: "blocked_app" }))
-        .seen?.words,
+      (
+        await row({
+          app: "Google Chrome",
+          page: { host: "accounts.google.com" },
+          picture: noImage("blocked_app"),
+        })
+      ).seen?.words,
     ).toBe("Atlas never looks at accounts.google.com.");
-    expect((await row({ app: "Safari", noImage: "private_window" })).seen?.words).toBe(
+    expect((await row({ app: "Safari", picture: noImage("private_window") })).seen?.words).toBe(
       "Atlas didn't look at a private window.",
     );
-    expect((await row({ app: "Mail", noImage: "screen_recording_denied" })).seen).toEqual({
+    expect((await row({ app: "Mail", picture: noImage("screen_recording_denied") })).seen).toEqual({
       mark: "eye-off",
       words: "Atlas couldn't see Mail.",
       label: "Atlas couldn't see Mail.",
       act: "screen-settings",
     });
-    expect((await row({ noImage: "screen_recording_denied" })).seen?.words).toBe(
+    expect((await row({ picture: noImage("screen_recording_denied") })).seen?.words).toBe(
       "Atlas couldn't see your screen.",
     );
-    expect((await row({ noImage: "no_window" }, false)).seen).toMatchObject({
+    expect((await row({ picture: noImage("no_window") }, false)).seen).toMatchObject({
       words: "Atlas can't read windows yet.",
       act: "typing-settings",
     });
-    expect((await row({ noImage: "no_window" }, true)).seen).toEqual({
+    expect((await row({ picture: noImage("no_window") }, true)).seen).toEqual({
       mark: "eye-off",
       words: "No window was in front.",
       label: "No window was in front.",
     });
-    expect((await row({ app: "Mail", noImage: "capture_failed" })).seen?.words).toBe(
+    expect((await row({ app: "Mail", picture: noImage("capture_failed") })).seen?.words).toBe(
       "The picture didn't take. Going by your words.",
     );
   });
 
   it("Allow opens its settings once and the capsule goes, fast", async () => {
-    const { compose } = await row({ app: "Mail", noImage: "screen_recording_denied" });
+    const { compose } = await row({ app: "Mail", picture: noImage("screen_recording_denied") });
     compose.controller.seenActPressed();
     compose.controller.seenActPressed();
     expect(compose.settingsOpened).toEqual(["screen-settings"]);

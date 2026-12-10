@@ -43,29 +43,32 @@ def propose(
 ) -> str:
     """Create a card showing the entire exact call; no write occurs here."""
     checked = {key: value for key, value in args.items() if key not in _NAMES_NOT_VALUES}
-    encoded = json.dumps([checked, context.action_evidence], ensure_ascii=False, sort_keys=True)
+    encoded = json.dumps(
+        [checked, context.action.action_evidence], ensure_ascii=False, sort_keys=True
+    )
     if redact(encoded) != encoded:
         return tool_error("Credentials cannot be included in an action card.")
     card = create_card(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         connection_id=connection_id,
         account=account or str(args.get("connection") or _mac_named(args, context) or "Atlas"),
         kind="tool.action",
         payload={
             "tool": name,
             "arguments": args,
-            "evidence": context.expected_evidence,
-            "device_id": context.reviewed_device_id,
-            "context": context.action_evidence,
+            "evidence": context.action.expected_evidence,
+            "device_id": context.action.reviewed_device_id,
+            "context": context.action.action_evidence,
             "names": _read(args, context) if names is None else names,
         },
         summary=summary
         or _said(
             name,
             args,
-            stackless_campaigns.atlas_run(context.database, context.tool_call_id) is not None,
+            stackless_campaigns.atlas_run(context.database, context.run_state.tool_call_id)
+            is not None,
             about,
         ),
         now=context.clock().timestamp(),
@@ -105,10 +108,12 @@ def _said(name: str, args: JsonObject, atlas_mailboxes: bool, about: str = "") -
 
 def _mac_named(args: JsonObject, context: ToolContext) -> str:
     device_id = args.get("machineId")
-    if not isinstance(device_id, str) or context.devices is None:
+    if not isinstance(device_id, str) or context.services.devices is None:
         return ""
     on_line = [
-        d for c in ("obsidian", "apple_notes", "mac_files") for d in context.devices.switched_on(c)
+        d
+        for c in ("obsidian", "apple_notes", "mac_files")
+        for d in context.services.devices.switched_on(c)
     ]
     return next((d.name for d in on_line if d.device_id == device_id), "your Mac")
 
@@ -118,21 +123,27 @@ async def execute(card: Card, base: ToolContext) -> Card:
     task = action_reviews.task_for(base.database, card.id)
 
     def guard() -> None:
-        if base.authority_guard:
-            base.authority_guard()
+        if base.decision.authority_guard:
+            base.decision.authority_guard()
         action_reviews.check(base.database, card.id, now=base.clock().timestamp())
 
     context = replace(
         base,
         session_id=card.session_id,
-        tool_call_id=card.tool_call_id,
-        task=task,
-        trigger=task.trigger if task else "chat",
-        reviewed_card_id=card.id,
-        authority_guard=guard,
-        expected_evidence=card.payload.get("evidence"),
-        action_evidence=card.payload.get("context"),
-        reviewed_device_id=card.payload.get("device_id"),
+        run_state=replace(
+            base.run_state,
+            tool_call_id=card.tool_call_id,
+            task=task,
+            trigger=task.trigger if task else "chat",
+        ),
+        decision=replace(base.decision, authority_guard=guard),
+        action=replace(
+            base.action,
+            reviewed_card_id=card.id,
+            expected_evidence=card.payload.get("evidence"),
+            action_evidence=card.payload.get("context"),
+            reviewed_device_id=card.payload.get("device_id"),
+        ),
     )
     try:
         guard()
@@ -181,7 +192,7 @@ def _reaches_atlas_supplied(context: ToolContext) -> bool:
     return any(
         (connection := find_connection(context.database, connection_id)) is not None
         and connection.atlas_supplied
-        for connection_id in context.provider_connection_ids or ()
+        for connection_id in context.action.provider_connection_ids or ()
     )
 
 
@@ -201,7 +212,7 @@ async def prepare(name: str, args: JsonObject, context: ToolContext) -> str:
             {"ref": args.get("ref"), "summary": "Review the requested website change"}, context
         )
     if name in {"ClickPoint", "PressKey", "TypeIntoElement"} and (
-        (context.action_evidence or {}).get("sends") is True
+        (context.action.action_evidence or {}).get("sends") is True
     ):
         from atlas.tools.cloud_computer import park_for_review
 
@@ -267,11 +278,13 @@ async def prepare(name: str, args: JsonObject, context: ToolContext) -> str:
 async def _prepare_note(args: JsonObject, context: ToolContext) -> str:
     from atlas.tools.apple_notes import writing
 
-    devices = context.devices
+    devices = context.services.devices
     on_line = devices.switched_on("apple_notes") if devices is not None else ()
     if not on_line:
         return tool_error("No Mac with Apple Notes is connected.")
-    context = replace(context, reviewed_device_id=on_line[0].device_id)
+    context = replace(
+        context, action=replace(context.action, reviewed_device_id=on_line[0].device_id)
+    )
     if writing(args) != "append":
         return propose("MacWriteNotes", args, context, account=on_line[0].name)
     assert devices is not None
@@ -283,7 +296,7 @@ async def _prepare_note(args: JsonObject, context: ToolContext) -> str:
             "notes.read",
             {"id": args.get("note_id")},
             within_s=30,
-            device_id=context.reviewed_device_id,
+            device_id=context.action.reviewed_device_id,
         )
     except (NotAnswered, Refused) as error:
         return tool_error(str(error))
@@ -291,7 +304,7 @@ async def _prepare_note(args: JsonObject, context: ToolContext) -> str:
     card = approvals.propose_on_device(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         device_id=answer.device_id,
         device_name=answer.device_name,
         kind="notes.append",
@@ -310,9 +323,11 @@ async def _prepare_note(args: JsonObject, context: ToolContext) -> str:
 
 
 def _read(args: JsonObject, context: ToolContext) -> dict[str, str]:
-    if context.task is None:
+    if context.run_state.task is None:
         return {}
-    return read_names.names_read(context.database, context.task.id, read_names.ids_in(args))
+    return read_names.names_read(
+        context.database, context.run_state.task.id, read_names.ids_in(args)
+    )
 
 
 def _prepare_command(name: str, args: JsonObject, context: ToolContext) -> str:
@@ -326,15 +341,18 @@ def _prepare_command(name: str, args: JsonObject, context: ToolContext) -> str:
     refusal = floor.computer_command_refusal(command) if isinstance(command, str) else None
     if refusal is not None:
         return tool_error(floor.COMPUTER_COMMAND_REFUSED[refusal])
-    devices = context.devices
+    devices = context.services.devices
     on_line = devices.switched_on("mac_commands") if devices is not None else ()
     takes = TAKES_CODING_JOBS if name == "CodingAgent" else ()
     device = chosen_computer(args, context, preferring=takes)
     chosen = next((d for d in on_line if d.device_id == device), None)
     if chosen is None:
         return tool_error("No computer with Commands switched on is connected.")
-    seen = {**(context.action_evidence or {}), "platform": chosen.platform}
-    context = replace(context, reviewed_device_id=chosen.device_id, action_evidence=seen)
+    seen = {**(context.action.action_evidence or {}), "platform": chosen.platform}
+    context = replace(
+        context,
+        action=replace(context.action, reviewed_device_id=chosen.device_id, action_evidence=seen),
+    )
     return propose(name, {**args, "device_id": chosen.device_id}, context, account=chosen.name)
 
 
@@ -349,7 +367,7 @@ async def _prepare_mac_file(name: str, args: JsonObject, context: ToolContext) -
         if isinstance(prepared, str):
             return prepared
         args = prepared
-    devices = context.devices
+    devices = context.services.devices
     on_line = devices.switched_on("mac_files") if devices is not None else ()
     named = args.get("machineId")
     chosen = (
@@ -359,7 +377,7 @@ async def _prepare_mac_file(name: str, args: JsonObject, context: ToolContext) -
     )
     if chosen is None:
         return tool_error("The requested Mac with files enabled is not connected.")
-    context = replace(context, reviewed_device_id=chosen.device_id)
+    context = replace(context, action=replace(context.action, reviewed_device_id=chosen.device_id))
     args = {**args, "machineId": chosen.device_id}
     account = chosen.name
     return propose(name, args, context, account=account)

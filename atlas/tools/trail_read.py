@@ -6,12 +6,20 @@ import sqlite3
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any
 
+from pydantic import BaseModel, Field
+
 from atlas.config import rep_timezone
 from atlas.store import trail_kept
 from atlas.store.search import match_expression
 from atlas.store.trail import ByKind, Entry
 from atlas.text_security import redact
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 DAYS = 30
 MOST = 200
@@ -32,52 +40,49 @@ _SAY_SO: dict[ByKind, str] = {
     "allowed_once": "Allow once",
 }
 
-SCHEMA: JsonObject = {
-    "description": (
-        "Read What Atlas did, Atlas's own record of everything it sent, did and made for the "
-        "user: emails, Slack messages, texts and invites that went out, changes it made, "
-        "documents and briefs, routine runs, Rolodex readings. Returns them newest first, each "
-        "saying when, what, to whom, on whose say-so (the user's yes on a card, a rule, Auto "
-        "Review, a routine, the user asking) and whether it went with no card. Use it before "
-        "saying what "
-        "Atlas sent or did over any period ('what went out without asking me this month?'), and "
-        "answer from these records, never from the chat. Read-only. Not for what Atlas learned "
-        "(RecallMemory) or for the words of an earlier chat (SearchPastChats)."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "since": {
-                "type": "string",
-                "description": (
-                    f"The first day to read, YYYY-MM-DD in the user's time. Default {DAYS} days "
-                    "ago."
-                ),
-            },
-            "until": {
-                "type": "string",
-                "description": "The last day to read, YYYY-MM-DD in the user's time; default today",
-            },
-            "went_out": {
-                "type": "boolean",
-                "description": "Only what left under the user's name: sends, posts, invites.",
-            },
-            "query": {
-                "type": "string",
-                "description": (
-                    "Optional keyword or FTS5 search over what Atlas did: matches action text, "
-                    "recipients, subjects, message bodies, details, and say-so."
-                ),
-            },
-            "limit": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": MOST,
-                "description": f"Most records to return, newest first (default 50, max {MOST}).",
-            },
-        },
-    },
-}
+
+class ReadTrailParams(BaseModel):
+    since: str | None = Field(
+        default=None,
+        description=(
+            f"The first day to read, YYYY-MM-DD in the user's time. Default {DAYS} days ago."
+        ),
+    )
+    until: str | None = Field(
+        default=None,
+        description="The last day to read, YYYY-MM-DD in the user's time; default today",
+    )
+    went_out: bool | None = Field(
+        default=None,
+        description="Only what left under the user's name: sends, posts, invites.",
+    )
+    query: str | None = Field(
+        default=None,
+        description=(
+            "Optional keyword or FTS5 search over what Atlas did: matches action text, "
+            "recipients, subjects, message bodies, details, and say-so."
+        ),
+    )
+    limit: int | None = Field(
+        default=None,
+        ge=1,
+        le=MOST,
+        description=f"Most records to return, newest first (default 50, max {MOST}).",
+    )
+
+
+SCHEMA: JsonObject = schema_from_model(
+    "Read What Atlas did, Atlas's own record of everything it sent, did and made for the "
+    "user: emails, Slack messages, texts and invites that went out, changes it made, "
+    "documents and briefs, routine runs, Rolodex readings. Returns them newest first, each "
+    "saying when, what, to whom, on whose say-so (the user's yes on a card, a rule, Auto "
+    "Review, a routine, the user asking) and whether it went with no card. Use it before "
+    "saying what "
+    "Atlas sent or did over any period ('what went out without asking me this month?'), and "
+    "answer from these records, never from the chat. Read-only. Not for what Atlas learned "
+    "(RecallMemory) or for the words of an earlier chat (SearchPastChats).",
+    ReadTrailParams,
+)
 
 
 def read_trail(args: JsonObject, context: ToolContext) -> str:

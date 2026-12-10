@@ -1,5 +1,5 @@
 {
-  "sync": "9df3519e7f52924ad8faaae388ad3bf0ba14a191",
+  "sync": "95a81d8da11ae469ef203a749fb5f5c79b08b0c2",
   "skill": "formal-task-runs",
   "covers": {
     "atlas/store/lifecycles.py": {
@@ -45,7 +45,7 @@
       "finished": "07c8e889eb6eb840"
     },
     "atlas/harness/loop.py": {
-      "_turns": "b1815390643eb0a3"
+      "_turns": "9d704a85227fb78b"
     },
     "atlas/harness/agent.py": {
       "Agent._task_events": "7d0482874f62cdcd"

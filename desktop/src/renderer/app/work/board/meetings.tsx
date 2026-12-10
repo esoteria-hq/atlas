@@ -1,7 +1,7 @@
 // The area's meetings today: the user's meetings from now to the end of their day, not declined, in
 // order; who is on each in the Calendar's own words; its brief once it is a document; and the
 // Calendar's `Join` for the next one.
-import type { Meeting } from "../../../api/meetings";
+import type { CalendarMeeting } from "../../../api/meetings";
 import { endOf, guestsOf, isAllDay, lineOf, startOf, useJoin, whoOf } from "../../calendar";
 import type { Person } from "../../../api/people";
 import type { Me } from "../../calendar";
@@ -10,23 +10,28 @@ import { ROVING_ROW } from "../../../components/use-roving-list";
 import { JOIN } from "./board-words";
 
 /** The meetings left in the user's day from `now`, not declined, in order. */
-export function meetingsToday(meetings: readonly Meeting[], now: number): Meeting[] {
+export function meetingsToday(
+  meetings: readonly CalendarMeeting[],
+  now: number,
+): CalendarMeeting[] {
   const night = new Date(now);
   night.setHours(24, 0, 0, 0);
   return meetings
-    .filter((m) => !m.declined && !isAllDay(m) && endOf(m) > now && startOf(m) < night.getTime())
+    .filter(
+      (m) => !m.flags?.declined && !isAllDay(m) && endOf(m) > now && startOf(m) < night.getTime(),
+    )
     .sort((a, b) => startOf(a) - startOf(b));
 }
 
 /** Who is on it, as the Calendar's guest line says them: "Dana Ortiz, Sam Lee and 2 others". */
-export function guestWords(m: Meeting, people: readonly Person[], me: Me): string | null {
+export function guestWords(m: CalendarMeeting, people: readonly Person[], me: Me): string | null {
   const { named, others } = lineOf(guestsOf(whoOf(m.attendees, people, me)));
   if (named.length === 0) return null;
   return `${named.join(", ")}${others > 0 ? ` and ${others} ${others === 1 ? "other" : "others"}` : ""}`;
 }
 
 /** The brief's document, once it is one. */
-export const briefOf = (m: Meeting): string | null =>
+export const briefOf = (m: CalendarMeeting): string | null =>
   m.brief.state === "ready" && m.brief.documentId ? m.brief.documentId : null;
 
 /** How early the join key comes on the next meeting. */
@@ -34,7 +39,7 @@ export const JOIN_SOON_MS = 15 * 60_000;
 
 /** Whether `m` is joinable now: it has a web link and is under way or starts within 15
  * minutes. Only the next meeting is asked. */
-export function joinsNow(m: Meeting, now: number): boolean {
+export function joinsNow(m: CalendarMeeting, now: number): boolean {
   const start = startOf(m);
   return (
     !!m.joinUrl && /^https?:\/\//i.test(m.joinUrl) && endOf(m) > now && start - now <= JOIN_SOON_MS
@@ -42,7 +47,7 @@ export function joinsNow(m: Meeting, now: number): boolean {
 }
 
 /** The Calendar's `Join`, opening the user's own call as the Calendar does (`useJoin`). */
-export function JoinKey({ meeting, now }: { meeting: Meeting; now: number }) {
+export function JoinKey({ meeting, now }: { meeting: CalendarMeeting; now: number }) {
   const { join } = useJoin(now);
   return (
     <Button size="sm" variant="ghost" {...ROVING_ROW} data-join="" onClick={() => join(meeting)}>

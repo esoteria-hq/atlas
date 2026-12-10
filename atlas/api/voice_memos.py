@@ -12,7 +12,6 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from atlas import config
-from atlas.api.contracts.registry_chat import VOICE_MEMO_AUDIO, VOICE_MEMO_SEGMENTS
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.voice_memos import (
     VoiceMemoAudioParams,
@@ -20,7 +19,7 @@ from atlas.api.contracts.voice_memos import (
     VoiceMemoParams,
     VoiceMemoSegmentsResult,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.integrations import deepgram_speak
 from atlas.integrations.deepgram_speak import SpeakFailed
@@ -163,6 +162,22 @@ def _memo(database: sqlite3.Connection, params: VoiceMemoParams) -> SentMessage:
 
 
 VOICE_MEMO_ANSWERS = (
-    answered_by(VOICE_MEMO_SEGMENTS, memo_segments),
-    answered_by(VOICE_MEMO_AUDIO, memo_audio),
+    rpc(
+        "voice_memo.segments",
+        memo_segments,
+        (
+            "The stretches a voice memo Atlas sent is spoken in, in order, and whether words"
+            " past the last are left unspoken. Refused (invalid params) for a call that sent no"
+            " memo."
+        ),
+    ),
+    rpc(
+        "voice_memo.audio",
+        memo_audio,
+        (
+            "One stretch of a voice memo, spoken: made by Atlas's voice the first time it is"
+            " asked for and kept, so playing it again costs nothing. Refused (unavailable) when"
+            " the voice can't speak it now, with why."
+        ),
+    ),
 )

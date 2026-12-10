@@ -30,8 +30,8 @@ def by_name(*contracts: MethodContract[Any, Any]) -> dict[str, MethodContract[An
     for contract in contracts:
         if contract.name in methods:
             raise ValueError(
-                f"The method {contract.name!r} is declared twice: keep one declaration, in its"
-                " area's contracts/registry_<area>.py."
+                f"The method {contract.name!r} is declared twice: keep one rpc(...) declaration,"
+                " in its handler module."
             )
         methods[contract.name] = contract
     return methods

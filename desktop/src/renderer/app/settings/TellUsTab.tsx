@@ -1,7 +1,6 @@
 // Settings' Tell us: where the user writes Esoteria a few words (`feedback.send`).
 import { useRef, useState } from "react";
-import { MOST_WORDS } from "../../api/feedback";
-import { useSources } from "../../api/sources";
+import { MOST_WORDS, useFeedbackApi } from "../../api/feedback";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Textarea } from "../../components/ui/textarea";
@@ -16,7 +15,7 @@ type Note = "writing" | "sending" | "failed";
 const THANKS = "Thanks, we read every note.";
 
 export function TellUsTab() {
-  const sources = useSources();
+  const feedback = useFeedbackApi();
   const [words, setWords] = useState("");
   const [note, setNote] = useState<Note>("writing");
   const sending = note === "sending";
@@ -27,7 +26,7 @@ export function TellUsTab() {
     const going = new AbortController();
     sendings.current = going;
     setNote("sending");
-    const sent = await attempt(sources.tellUs(words.trim(), going.signal));
+    const sent = await attempt(feedback.tellUs(words.trim(), going.signal));
     if (!sent.ok) {
       if (!going.signal.aborted) setNote("failed");
       return;

@@ -7,9 +7,17 @@ from difflib import SequenceMatcher
 from functools import cache
 from typing import Any, cast
 
+from pydantic import BaseModel, Field
+
 from atlas import config, paths
 from atlas.tools.arguments import text
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _CLOSE_ENOUGH = 0.45
 
@@ -110,40 +118,35 @@ def ui_map(args: JsonObject, context: ToolContext) -> str:
     )
 
 
+class ReadUiMapParams(BaseModel):
+    surface: str = Field(
+        description="A surface id from the atlas-app-map skill, such as sidebar, "
+        "connectors or settings/vault."
+    )
+    item: str | None = Field(
+        default=None,
+        description="One row of that surface, by its anchor (morning-brief) or its "
+        "label. Leave it out for the whole surface.",
+    )
+
+
 register(
     "ReadUiMap",
-    {
-        "description": (
-            "Look up the Atlas desktop app's map: the real places and paths in its main window, "
-            "so you can tell the user exactly where something is. The atlas-app-map skill lists "
-            "the surfaces. {surface} returns that surface's rows: each row's label, path (the "
-            "clicks "
-            "that reach it), what it does, its controls, any confirm step, and a link. "
-            "{surface, item} gives one row, by its anchor or label. An unknown surface answers "
-            "with the valid ids, so retry with one of them rather than guessing a path; an "
-            "unknown item answers with the closest row, marked closest, or the whole surface. "
-            "Give the user the path in words, and the link as a markdown link such as "
-            "[Settings › Vault › Add a login](#atlas/settings/vault/add-login): in the app it "
-            "opens that page or Settings section at the row and marks it. Never invent a path "
-            "the map doesn't have. Not for controlling the app."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "surface": {
-                    "type": "string",
-                    "description": "A surface id from the atlas-app-map skill, such as sidebar, "
-                    "connectors or settings/vault.",
-                },
-                "item": {
-                    "type": "string",
-                    "description": "One row of that surface, by its anchor (morning-brief) or its "
-                    "label. Leave it out for the whole surface.",
-                },
-            },
-            "required": ["surface"],
-        },
-    },
+    schema_from_model(
+        "Look up the Atlas desktop app's map: the real places and paths in its main window, "
+        "so you can tell the user exactly where something is. The atlas-app-map skill lists "
+        "the surfaces. {surface} returns that surface's rows: each row's label, path (the "
+        "clicks "
+        "that reach it), what it does, its controls, any confirm step, and a link. "
+        "{surface, item} gives one row, by its anchor or label. An unknown surface answers "
+        "with the valid ids, so retry with one of them rather than guessing a path; an "
+        "unknown item answers with the closest row, marked closest, or the whole surface. "
+        "Give the user the path in words, and the link as a markdown link such as "
+        "[Settings › Vault › Add a login](#atlas/settings/vault/add-login): in the app it "
+        "opens that page or Settings section at the row and marks it. Never invent a path "
+        "the map doesn't have. Not for controlling the app.",
+        ReadUiMapParams,
+    ),
     ui_map,
     namespace="atlas",
     step=("look", "up a place in Atlas"),

@@ -71,7 +71,7 @@ def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | 
     call; or the refusal of a pid not known yet, or of the user's Don't allow. None when it may go
     on."""
     pid = parsed.get("pid")
-    task = context.task
+    task = context.run_state.task
     if name not in USES_AN_APP or task is None or not isinstance(pid, int):
         return None
     found = app_of(pid, context)
@@ -95,7 +95,7 @@ def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | 
     card = create_card(
         database,
         session_id=turn.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         connection_id=None,
         account=f"Your {_COMPUTER[platform]}",
         kind=MAC_APP_CARD,

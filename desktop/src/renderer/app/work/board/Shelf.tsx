@@ -29,7 +29,7 @@ export function Shelf<T>({
   label: string;
   count?: boolean;
   items: readonly T[];
-  total?: number;
+  total?: number | undefined;
   keyOf: (item: T) => string;
   all?: ShelfAll;
   /** A table in place of the grid of tiles: its head row, then at most `rows` of its rows. */
@@ -57,7 +57,7 @@ export function Shelf<T>({
   return (
     <section data-shelf={id} aria-labelledby={heading} className="flex flex-col gap-3">
       <div className="flex items-baseline gap-3">
-        <SectionLabel id={heading} count={count ? held : undefined}>
+        <SectionLabel id={heading} {...(count ? { count: held } : {})}>
           <button
             type="button"
             aria-expanded={!folded}

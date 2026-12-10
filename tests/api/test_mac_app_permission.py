@@ -164,7 +164,7 @@ def test_the_first_use_of_an_app_asks_and_allow_lets_the_call_run_with_changes_s
             "Allow",
             True,
         )
-        assert card["mac_app"] == {"app": "Notes"}
+        assert card["body"]["mac_app"] == {"app": "Notes"}
 
         rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
         read = mac.next_ask()

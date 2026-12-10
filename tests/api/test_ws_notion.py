@@ -377,4 +377,4 @@ def test_a_reviewed_notion_page_reads_by_its_title_looked_up_once(
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Add Friday to the Acme plan"))
     page = "Acme account plan" if titled else PAGE
-    assert {"label": "Page", "value": page, "before": None} in card["tool_action"]["lines"]
+    assert {"label": "Page", "value": page, "before": None} in card["body"]["tool_action"]["lines"]

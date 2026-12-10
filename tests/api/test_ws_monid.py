@@ -353,12 +353,12 @@ def test_monid_run_paid_proposes_spend_card_with_balance_and_sends_idempotency_k
 
     card = card_of(rpc.submit(session_id, "Fetch that Reddit post with ScrapeCreators via Monid"))
     assert card["kind"] == "credits.spend"
-    assert card["app_action"]["balance"] == 12.5
+    assert card["body"]["app_action"]["balance"] == 12.5
     assert not any(str(r.url) == "https://api.monid.ai/v1/run" for r in server.requests)
 
     decide(rpc, card, "approve")
     updates = updates_until_settled(rpc)
-    assert updates[-1]["app_action"]["outcome"]["balance"] == 12.49812
+    assert updates[-1]["body"]["app_action"]["outcome"]["balance"] == 12.49812
     [paid_req] = [r for r in server.requests if str(r.url) == "https://api.monid.ai/v1/run"]
     assert paid_req.headers["idempotency-key"].startswith("atlas-")
 

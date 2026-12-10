@@ -17,18 +17,8 @@ from atlas.api.contracts.artifacts import (
     SheetView,
 )
 from atlas.api.contracts.message_files import FilePictureResult, MessageFileParams
-from atlas.api.contracts.registry_approvals import (
-    APPROVAL_CARD_FILE_PICTURE,
-    APPROVAL_CARD_FILE_SHEETS,
-    APPROVAL_CARD_FILE_TEXT,
-)
-from atlas.api.contracts.registry_chat import (
-    MESSAGE_FILE_PICTURE,
-    MESSAGE_FILE_SHEETS,
-    MESSAGE_FILE_TEXT,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals.approvals import CardRefused
 from atlas.connections.clients import Sheets
@@ -151,10 +141,60 @@ async def card_file_picture(connection: RpcConnection, params: CardFileParams) -
 
 
 FILE_READ_ANSWERS = (
-    answered_by(MESSAGE_FILE_TEXT, message_file_text),
-    answered_by(MESSAGE_FILE_SHEETS, message_file_sheets),
-    answered_by(MESSAGE_FILE_PICTURE, message_file_picture),
-    answered_by(APPROVAL_CARD_FILE_TEXT, card_file_text),
-    answered_by(APPROVAL_CARD_FILE_SHEETS, card_file_sheets),
-    answered_by(APPROVAL_CARD_FILE_PICTURE, card_file_picture),
+    rpc(
+        "message_file.text",
+        message_file_text,
+        (
+            "A file the user sent in a chat as its words, read as data, for the side pane: a"
+            " Word or PowerPoint file, a notebook or an email file. Refused (-32602) for a file"
+            " not sent in that chat, or one with no words Atlas can read."
+        ),
+    ),
+    rpc(
+        "message_file.sheets",
+        message_file_sheets,
+        (
+            "A workbook the user sent in a chat as its sheets, cut to the side pane's grid."
+            " Refused (-32602) for a file not sent in that chat, or one that isn't a readable"
+            " workbook."
+        ),
+    ),
+    rpc(
+        "message_file.picture",
+        message_file_picture,
+        (
+            "A picture the user sent in a chat as the engine draws it for the side pane (the"
+            " desktop can't draw an iPhone's HEIC or a TIFF): a JPEG, or a PNG with"
+            " transparency, at most 2048 pixels on its long side. Refused (-32602) for a file"
+            " not sent in that chat, one that isn't a picture, or one Atlas can't open."
+        ),
+    ),
+    rpc(
+        "approval.card_file_text",
+        card_file_text,
+        (
+            "A card's file as its words, read as data, fetched as it would be to send: a Word"
+            " or PowerPoint file, a notebook or an email file. Refused (invalid params) as"
+            " approval.card_file is, and for a file with no words Atlas can read."
+        ),
+    ),
+    rpc(
+        "approval.card_file_sheets",
+        card_file_sheets,
+        (
+            "A workbook a card sends as its sheets, cut to the side pane's grid, fetched as it"
+            " would be to send. Refused (invalid params) as approval.card_file is, and for a"
+            " file that isn't a readable workbook."
+        ),
+    ),
+    rpc(
+        "approval.card_file_picture",
+        card_file_picture,
+        (
+            "A picture a card sends as the engine draws it for the side pane (the desktop can't"
+            " draw an iPhone's HEIC or a TIFF), fetched as it would be to send. Refused"
+            " (invalid params) as approval.card_file is, and for a file Atlas can't open as a"
+            " picture."
+        ),
+    ),
 )

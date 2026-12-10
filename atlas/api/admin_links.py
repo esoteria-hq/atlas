@@ -14,9 +14,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from atlas import sign_in_return
 from atlas.api.connectors import find_connector
 from atlas.api.contracts.connections import ConnectionInviteParams, ConnectionInviteResult
-from atlas.api.contracts.registry_connections import CONNECTION_INVITE
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.sign_ins import CALLBACK_PATH, CantStart, NotSetUp, SignIns
 from atlas.config import finance_switched_on
@@ -126,4 +125,16 @@ def add_admin_link_routes(app: FastAPI, admin_links: AdminLinks) -> None:
         return RedirectResponse(opens, status_code=303)
 
 
-INVITE_ANSWERS = (answered_by(CONNECTION_INVITE, invite),)
+INVITE_ANSWERS = (
+    rpc(
+        "connection.invite",
+        invite,
+        (
+            "An admin link for a connector only an admin may connect (`admin_invite`): the user"
+            " sends it to their finance admin, whose browser it takes to a fresh sign-in for"
+            " this profile. It works for seven days, until a sign-in from it connects; the"
+            " connection then records who signed in. Refused (invalid params) for any other"
+            " connector, or one this server can't sign in to or the profile switched off."
+        ),
+    ),
+)

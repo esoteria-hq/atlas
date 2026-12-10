@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ApprovalCard, CardFile } from "../../../contract/generated";
 import { cardFileId } from "../../api/card-file-sources";
 import { shownOf } from "../../api/engine-reads";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -22,8 +22,13 @@ export interface FilesOff {
 
 const AS_THEY_WENT: FilesOff = { takenOff: [], takeOff: null };
 
-const filesOf = (card: ApprovalCard): CardFile[] =>
-  card.email?.attached ?? card.slack?.attached ?? card.text_message?.attached ?? [];
+function filesOf(card: ApprovalCard): CardFile[] {
+  const { body } = card;
+  if (body.kind === "email.send") return body.email.attached ?? [];
+  if (body.kind === "slack.send") return body.slack.attached ?? [];
+  if (body.kind === "imessage.send") return body.text_message.attached ?? [];
+  return [];
+}
 
 /** `kept`: the positions still shown, in the card's order, once the user took some off; none when
  * they took none off, so an untouched card sends no edit of its files. */
@@ -70,7 +75,7 @@ export function CardFiles({
   off: FilesOff;
 }) {
   const inItsChat = useSessionId() === card.session_id;
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const [viewing, setViewing] = useState<number | null>(null);
   const on = files.flatMap((file, position) =>
     off.takenOff.includes(position) ? [] : [{ file, position }],
@@ -108,7 +113,7 @@ export function CardFiles({
       {viewing !== null && (
         <PictureViewer
           pictures={pictures.map(({ file, position }) =>
-            viewedPicture(sources, {
+            viewedPicture(filesApi, {
               id: cardFileId({ cardId: card.id, index: position, name: file.name }),
               name: file.name,
             }),

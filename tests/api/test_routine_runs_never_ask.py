@@ -66,6 +66,6 @@ def test_a_run_changes_its_own_routine_itself_with_no_card_waiting_on_the_user(
     card = settled(rpc, rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"])
 
     assert refusals(fake_openai) == []
-    assert (card["stuck_reason"], card["stuck_fix"], card["needs_you"]) == (None, None, False)
+    assert (card["stuck"], card["needs_you"]) == (None, False)
     [changed] = rpc.call("routine.list")["routines"]
     assert changed["instruction"] == CAREERS

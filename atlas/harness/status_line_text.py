@@ -132,67 +132,68 @@ def status_line_request(context_text: str, effort: Effort) -> ModelRequest:
     )
 
 
+def _child_summary(children: Mapping[str, _ChildLike]) -> str:
+    parts = [
+        detail for child in children.values() if (detail := child.latest_doing or child.description)
+    ]
+    return "; ".join(parts[:4])
+
+
 def build_status_input(state: _StatusInputState) -> str:
     """Compact bounded input (<= `STATUS_INPUT_CHARS`) with user prompt, phase, active
     parent/child sanitized steps, recent completed steps, thought context, and previous line."""
     lines: list[str] = []
     if state.prompt:
         lines.append(f"User request: {state.prompt[:500]}")
-    for note in state.follow_ups:
-        if note:
-            lines.append(f"User follow-up: {note}")
-    lines.append(
+    lines.extend(f"User follow-up: {note}" for note in state.follow_ups if note)
+    phase_line = (
         "Phase: running background work"
         if state.phase == "waiting_children"
         else "Phase: working on reply"
     )
-    if state.parent_calls:
-        active = "; ".join(call.doing for call in state.parent_calls.values() if call.doing)
-        if active:
-            lines.append(f"Current activity: {active}")
-    if state.children:
-        parts: list[str] = []
-        for child in state.children.values():
-            detail = child.latest_doing or child.description
-            if detail:
-                parts.append(detail)
-        if parts:
-            lines.append(f"Background work: {'; '.join(parts[:4])}")
-    recent = list(state.recent_completed)
-    if recent:
-        lines.append(f"Recently finished: {'; '.join(recent)}")
-    if state.latest_thought:
-        lines.append(f"Focus: {state.latest_thought}")
-    if state.published.text:
-        lines.append(f"Previous status: {state.published.text}")
+    lines.append(phase_line)
+    active = "; ".join(call.doing for call in state.parent_calls.values() if call.doing)
+    bg = _child_summary(state.children)
+    recent = "; ".join(state.recent_completed)
+    optional = (
+        ("Current activity", active),
+        ("Background work", bg),
+        ("Recently finished", recent),
+        ("Focus", state.latest_thought),
+        ("Previous status", state.published.text or ""),
+    )
+    lines.extend(f"{label}: {value}" for label, value in optional if value)
     return "\n".join(lines)[:STATUS_INPUT_CHARS]
+
+
+def _extract_raw_status(text: str) -> str | None:
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
+    body = fenced.group(1).strip() if fenced else text
+    if (extracted := _json_status(body)) is not None:
+        return extracted
+    cut_off = body.startswith("```") and body.count("```") % 2 == 1
+    if body.startswith(('{"', '["', "[{")) or cut_off:
+        return None
+    return next((line.strip() for line in body.splitlines() if line.strip()), "")
 
 
 def parse_status_line(raw: str) -> str | None:
     """Validate and normalize side-model JSON output at the boundary."""
     text = raw.strip()
-    if not text:
+    if not text or (extracted := _extract_raw_status(text)) is None:
         return None
-    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
-    if fenced:
-        text = fenced.group(1).strip()
-    extracted = _json_status(text)
-    if extracted is None:
-        cut_off = text.startswith("```") and text.count("```") % 2 == 1
-        if text.startswith(('{"', '["', "[{")) or cut_off:
-            return None
-        extracted = next((line.strip() for line in text.splitlines() if line.strip()), "")
     normalized = _normalize_phrase(extracted)
     if normalized is None or len(normalized) > MOST_CHARS:
         return None
     words = normalized.split()
-    if len(words) < 2 or len(words) > MAX_STATUS_WORDS:
-        return None
-    if normalized.lower() in _GENERIC_FILLER:
-        return None
-    if names_a_tool(normalized) or _FORBIDDEN_INTERNAL.search(normalized):
-        return None
-    return normalized
+    invalid = (
+        len(words) < 2
+        or len(words) > MAX_STATUS_WORDS
+        or normalized.lower() in _GENERIC_FILLER
+        or names_a_tool(normalized)
+        or _FORBIDDEN_INTERNAL.search(normalized) is not None
+    )
+    return None if invalid else normalized
 
 
 def synthesize_children_fallback(children: list[Task], steps_by_task: dict[str, str]) -> str:

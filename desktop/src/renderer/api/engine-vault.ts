@@ -2,15 +2,7 @@
 // password.
 import type { ContactDetails, LoginDetails, LoginEdit, VaultEntry } from "../../contract/generated";
 import type { AlreadyDone, EngineClient } from "../../shared/engine-client";
-import type { AtlasSources } from "./sources";
-
-export type VaultFromEngine =
-  | "vaultEntries"
-  | "saveVaultEntry"
-  | "editVaultEntry"
-  | "saveVaultLogin"
-  | "editVaultLogin"
-  | "removeVaultEntry";
+import { defineEngineApi, useEngineApi } from "./engine-api";
 
 export interface VaultSources {
   /** Every saved entry, oldest first; a login without its password. */
@@ -27,7 +19,7 @@ export interface VaultSources {
   removeVaultEntry(id: string): Promise<void>;
 }
 
-export function vaultSources(engine: EngineClient): Pick<AtlasSources, VaultFromEngine> {
+export function vaultSources(engine: EngineClient): VaultSources {
   return {
     vaultEntries: async () => (await engine.request("vault.list", {})).entries,
     saveVaultEntry: (details) => engine.once("vault.save", { kind: "contact", details }),
@@ -38,4 +30,10 @@ export function vaultSources(engine: EngineClient): Pick<AtlasSources, VaultFrom
       await engine.once("vault.delete", { id });
     },
   };
+}
+
+export const vaultApi = defineEngineApi<VaultSources>("vault", vaultSources);
+
+export function useVaultApi(): VaultSources {
+  return useEngineApi(vaultApi);
 }

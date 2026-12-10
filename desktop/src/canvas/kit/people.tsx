@@ -20,7 +20,7 @@ const initials = (name: string): string =>
 const hueOf = (name: string): number =>
   [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 3;
 
-function Face(props: { name: string; size: AvatarSize; neutral?: boolean }): ReactNode {
+function Face(props: { name: string; size: AvatarSize; neutral?: boolean | undefined }): ReactNode {
   const theme = useCanvasTheme();
   return (
     <span

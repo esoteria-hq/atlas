@@ -84,7 +84,8 @@ export class Microphone {
           return;
         }
       }
-      audio.source = this.context?.createMediaStreamSource(stream);
+      const source = this.context?.createMediaStreamSource(stream);
+      if (source) audio.source = source;
       capture.port.postMessage({ kind: "start", takeId });
       audio.source?.connect(capture);
     } catch (error) {

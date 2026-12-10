@@ -2,6 +2,9 @@
 
 import json
 from dataclasses import asdict, replace
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.campaign_types import Plan, Route, parse_plan
 from atlas.connections import crm_changes
@@ -11,11 +14,18 @@ from atlas.store.prospects import list_by_id
 from atlas.store.stackless_campaigns import Funding
 from atlas.tools.action_words import USES_CREDITS
 from atlas.tools.campaign_manage import manage
-from atlas.tools.campaign_plan_schema import plan_schema
+from atlas.tools.campaign_plan_schema import CampaignPlanChangesParams, CampaignPlanParams
 from atlas.tools.campaign_provider_control import pause
 from atlas.tools.campaign_skills import versions
 from atlas.tools.connected import reachable_from
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
@@ -24,11 +34,11 @@ async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
         action = args.get("action")
         if set(args) - {"action", "plan", "campaign_id", "expected_revision", "changes"}:
             raise ValueError("Use only the declared campaign plan fields.")
-        if context.task is None:
+        if context.run_state.task is None:
             raise ValueError("An active task owns the campaign plan.")
         funded = None
         if action == "create":
-            funded = stackless_campaigns.unspent(context.database, context.task)
+            funded = stackless_campaigns.unspent(context.database, context.run_state.task)
             plan = _atlas_run(parse_plan(args.get("plan")), args.get("plan"), funded)
         elif action == "revise":
             previous = campaigns.find(context.database, str(args.get("campaign_id", "")))
@@ -49,10 +59,10 @@ async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
         if action == "create":
             saved = campaigns.create(
                 context.database,
-                context.task,
+                context.run_state.task,
                 plan,
                 effective,
-                context.instruction_revision,
+                context.run_state.instruction_revision,
                 now=context.clock().timestamp(),
             )
             work_area_rules.campaign_made(context.database, saved.session_id)
@@ -64,12 +74,12 @@ async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
                 raise ValueError("Read the current campaign and supply its expected_revision.")
             saved = campaigns.revise(
                 context.database,
-                context.task,
+                context.run_state.task,
                 str(args.get("campaign_id", "")),
                 revision,
                 plan,
                 effective,
-                context.instruction_revision,
+                context.run_state.instruction_revision,
                 now=context.clock().timestamp(),
             )
         result = (
@@ -118,7 +128,7 @@ def _selected(plan: Plan, context: ToolContext) -> Plan:
         connection = find_connection(context.database, route.connection_id)
         if connection is None or connection.state != "connected":
             raise ValueError("Select an available connected account for every campaign route.")
-        if route.tool not in context.offered:
+        if route.tool not in context.catalog.offered:
             raise ValueError("The selected operation is unavailable to this task.")
         if route.provider and route.provider != connection.provider:
             raise ValueError("The route provider does not match its actual connected account.")
@@ -160,10 +170,35 @@ async def update_campaign(args: JsonObject, context: ToolContext) -> str:
     return await campaign_plan(args, context)
 
 
+class UpdateCampaignParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["create", "revise", "pause", "resume", "stop"] = Field(
+        description="Required. create a campaign's plan, revise it, or pause,"
+        " resume or stop its remaining work."
+    )
+    campaign_id: str | None = Field(
+        default=None,
+        description="The campaign's id. Required except for create.",
+    )
+    expected_revision: int | None = Field(
+        default=None,
+        ge=1,
+        description="The campaign's revision as ReadCampaign gave it. Required except for create.",
+    )
+    changes: CampaignPlanChangesParams | None = Field(
+        default=None,
+        description="For revise: only the plan fields that change.",
+    )
+    plan: CampaignPlanParams | None = Field(
+        default=None,
+        description="Required for create: the whole plan.",
+    )
+
+
 register(
     "UpdateCampaign",
-    {
-        "description": "Change one Atlas-owned campaign, the one write tool for what Atlas keeps"
+    schema_from_model(
+        "Change one Atlas-owned campaign, the one write tool for what Atlas keeps"
         " of it. create or revise saves this requested campaign's durable plan, audience, count,"
         " exclusions, voice, sequence, connected routes and effective skill versions. This"
         " private plan grants no execution authority. Draft/research plans never authorize"
@@ -181,35 +216,8 @@ register(
         " scope first.\n"
         "Not for one person's assessment or draft (UpdateCampaignPerson) or a reply"
         " (UpdateCampaignReply). Returns the campaign as saved, with its new revision.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["create", "revise", "pause", "resume", "stop"],
-                    "description": "Required. create a campaign's plan, revise it, or pause,"
-                    " resume or stop its remaining work.",
-                },
-                "campaign_id": {
-                    "type": "string",
-                    "description": "The campaign's id. Required except for create.",
-                },
-                "expected_revision": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "description": "The campaign's revision as ReadCampaign gave it. Required"
-                    " except for create.",
-                },
-                "changes": {
-                    **plan_schema(changes=True),
-                    "description": "For revise: only the plan fields that change.",
-                },
-                "plan": {**plan_schema(), "description": "Required for create: the whole plan."},
-            },
-            "required": ["action"],
-            "additionalProperties": False,
-        },
-    },
+        UpdateCampaignParams,
+    ),
     update_campaign,
     needs=None,
     namespace="atlas",

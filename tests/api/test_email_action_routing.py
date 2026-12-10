@@ -106,10 +106,11 @@ def test_native_email_route_prepares_the_final_message_on_its_own_card(
     [card] = rpc.call("approval.list")["cards"]
     assert card["id"] == called.result["approval_id"]
     assert (card["kind"], card["status"], card["account"]) == ("email.send", "pending", account)
-    assert card["email"]["to"] == ["priya@acme.com"]
-    assert card["email"]["subject"] == "Thursday"
-    assert card["email"]["body"] == "Thursday works."
-    assert card["request"] is None
+    assert card["body"]["kind"] == "email.send"
+    assert card["body"]["email"]["to"] == ["priya@acme.com"]
+    assert card["body"]["email"]["subject"] == "Thursday"
+    assert card["body"]["email"]["body"] == "Thursday works."
+    assert "request" not in card["body"]
     assert fake_google.sent(GOOGLE) == []
     assert fake_microsoft.mailbox(MICROSOFT).sent == []
 
@@ -159,5 +160,5 @@ def test_calendar_forward_keeps_its_existing_generic_review(
     [card] = rpc.call("approval.list")["cards"]
     assert card["id"] == called.result["approval_id"]
     assert card["kind"] == "microsoft.request"
-    assert card["request"]["method_id"] == "me.events.event.forward"
+    assert card["body"]["request"]["method_id"] == "me.events.event.forward"
     assert fake_microsoft.calls("/me/events/event-one/forward") == []

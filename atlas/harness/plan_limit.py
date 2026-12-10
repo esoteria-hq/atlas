@@ -15,7 +15,7 @@ def waits(run: "RunContext", total: Usage, resets_at: float | None) -> MessageCo
     None when the plan didn't say): a yield its task carries on from, nothing it did lost or done
     again. None when the turn ends saying so instead: the user's own turn, or a task that no longer
     owns its run."""
-    task, of = run.tool_context.task, run.tool_context.run
+    task, of = run.tool_context.run_state.task, run.tool_context.run
     if (
         task is None
         or (task.trigger in task_progress.SOMEONE_WAITING and of.users_words)

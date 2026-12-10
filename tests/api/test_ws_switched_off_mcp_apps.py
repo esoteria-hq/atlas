@@ -207,7 +207,7 @@ def test_starting_a_dayai_campaigns_drafting_waits_on_a_launch_card_sending_noth
     card, output = propose(fake_openai, rpc, {**launch, "arguments": {"campaignId": "camp-7"}})
 
     assert card["kind"] == "app.launch"
-    shown = card["app_launch"]
+    shown = card["body"]["app_launch"]
     assert (shown["app"], shown["action"], shown["called"]) == (
         "Day.ai",
         "draft_campaign_outreach",
@@ -255,7 +255,7 @@ def test_a_lusha_phone_reveal_proposes_a_cost_card_at_5_credits_spending_nothing
     )
 
     assert card["kind"] == "credits.spend"
-    shown = card["app_action"]
+    shown = card["body"]["app_action"]
     # A phone costs 5 credits, and Lusha charges at least 1 even when it finds nothing.
     assert (shown["estimated_credits"], shown["up_to"], shown["balance"]) == (5.0, False, 2380.0)
     assert [tool for tool, _ in lusha.tool_calls] == ["account_usage"]
@@ -272,7 +272,7 @@ def test_a_lusha_email_reveal_costs_a_credit_a_contact(
         {"app": "lusha", "action": "prospecting_contact_enrich", "arguments": reveal},
     )
 
-    assert card["app_action"]["estimated_credits"] == 2.0
+    assert card["body"]["app_action"]["estimated_credits"] == 2.0
 
 
 @pytest.fixture
@@ -300,7 +300,7 @@ def test_an_explorium_fetch_costs_a_credit_a_result_and_two_with_its_intent_filt
         fake_openai, rpc, {"app": "explorium", "action": "fetch-prospects", "arguments": fetch}
     )
 
-    shown = card["app_action"]
+    shown = card["body"]["app_action"]
     # Explorium charges only for the records it returns, and its server has no balance read.
     assert (shown["estimated_credits"], shown["up_to"], shown["balance"]) == (estimate, True, None)
 
@@ -314,7 +314,7 @@ def test_an_explorium_fetch_asking_more_than_100_results_is_held_to_100(
         fake_openai, rpc, {"app": "explorium", "action": "fetch-prospects", "arguments": fetch}
     )
 
-    assert card["app_action"]["estimated_credits"] == 100.0
+    assert card["body"]["app_action"]["estimated_credits"] == 100.0
 
 
 # Tools each vendor's docs say delete, or touch members, admins, billing or keys.

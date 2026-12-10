@@ -96,7 +96,9 @@ def output_of(fake_openai: FakeOpenAI, call_id: str) -> Json:
 
 
 def withdrawn_reason(rpc: Rpc, card: str) -> str | None:
-    return rpc.call("execution.get", {"task_id": card})["card"]["withdrawn_reason"]
+    return rpc.call("execution.get", {"task_id": card})["card"]["disposition"].get(
+        "withdrawn_reason"
+    )
 
 
 def test_a_wake_up_that_wrote_its_item_and_waits_on_a_draft_is_its_items_live_card(

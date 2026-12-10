@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas.connections import contacts
 from atlas.connections.reach import (
@@ -23,7 +24,15 @@ from atlas.tools import step_words
 from atlas.tools.arguments import count, text
 from atlas.tools.connected import reach_from, reachable_from
 from atlas.tools.mac_contacts import mac_people
-from atlas.tools.registry import Account, JsonObject, Step, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    JsonObject,
+    Step,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 def _no_contacts() -> str:
@@ -91,27 +100,22 @@ def _listed(reach: Reach, contact: Contact) -> JsonObject:
     }
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Find people by name, address or company in the address books of the user's connected"
-        " accounts, the people they've"
-        " emailed (source emailed) and their company's directory. Returns each person with the"
-        " account they came from, their addresses, phones, company, title and source. Not for"
-        " what Atlas knows about a person (SearchRolodex)."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "query": {
-                "type": "string",
-                "description": "Required: a name, an email address, a phone number or a company.",
-            },
-            "account": {"type": "string", "description": "Only this account's contacts."},
-            "max_results": {"type": "integer", "description": "Per source; default 10."},
-        },
-        "required": ["query"],
-    },
-}
+class FindContactsParams(BaseModel):
+    query: str = Field(
+        description="Required: a name, an email address, a phone number or a company."
+    )
+    account: str | None = Field(default=None, description="Only this account's contacts.")
+    max_results: int | None = Field(default=None, description="Per source; default 10.")
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Find people by name, address or company in the address books of the user's connected"
+    " accounts, the people they've"
+    " emailed (source emailed) and their company's directory. Returns each person with the"
+    " account they came from, their addresses, phones, company, title and source. Not for"
+    " what Atlas knows about a person (SearchRolodex).",
+    FindContactsParams,
+)
 
 register(
     "FindContacts",

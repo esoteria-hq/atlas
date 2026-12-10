@@ -4,10 +4,12 @@ what a handler leaves to run once its answer is sent (`after_the_answer`)."""
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
+from weakref import WeakKeyDictionary
 
 from pydantic import BaseModel
 
@@ -19,6 +21,7 @@ if TYPE_CHECKING:
 type Handler = Callable[[RpcConnection, Any], Awaitable[BaseModel]]
 
 _AFTER: ContextVar[list[Callable[[], None]] | None] = ContextVar("after_the_answer", default=None)
+_DECORATED_RPCS: WeakKeyDictionary[Callable[..., Any], MethodAnswer] = WeakKeyDictionary()
 
 
 def answering() -> list[Callable[[], None]]:
@@ -46,6 +49,74 @@ class MethodAnswer:
     handler: Handler
 
 
+def _model_from_annotation(fn: Callable[..., Any], raw: Any, label: str) -> type[BaseModel]:
+    """Resolve a Pydantic BaseModel annotation from `fn`'s globals without evaluating code."""
+    value: Any = raw
+    if isinstance(raw, str):
+        parts = raw.strip().split(".")
+        value = fn.__globals__.get(parts[0])
+        for part in parts[1:]:
+            value = getattr(value, part, None)
+    if not (isinstance(value, type) and issubclass(value, BaseModel)):
+        raise TypeError(
+            f"{fn.__module__}.{fn.__qualname__}: {label} annotation must be a BaseModel, "
+            f"got {raw!r}"
+        )
+    return value
+
+
+def rpc[P: BaseModel, R: BaseModel](
+    name: str,
+    handler: Callable[[RpcConnection, P], Awaitable[R]],
+    doc: str = "",
+    *,
+    params: type[P] | None = None,
+) -> MethodAnswer:
+    """Declare and bind one /ws RPC method from its handler's type annotations.
+
+    `params` may narrow the wire model to a subclass of the handler's parameter type (for example,
+    a `*ChangeParams` subclass that adds `request_key`).
+    """
+    sig = inspect.signature(handler)
+    parameters = list(sig.parameters.values())
+    if len(parameters) < 2:
+        raise TypeError(
+            f"{name}: RPC handler {handler.__qualname__} must take (connection, params)"
+        )
+    params_model = params or _model_from_annotation(handler, parameters[1].annotation, "params")
+    result_model = _model_from_annotation(handler, sig.return_annotation, "return")
+    contract = MethodContract(
+        name,
+        cast("type[P]", params_model),
+        cast("type[R]", result_model),
+        doc or inspect.cleandoc(handler.__doc__ or ""),
+    )
+    return MethodAnswer(contract, handler)
+
+
+def rpc_handler(
+    name: str,
+    doc: str = "",
+    *,
+    params: type[BaseModel] | None = None,
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Decorator binding a `MethodAnswer` directly to an RPC handler function (`rpc_of(fn)`)."""
+
+    def decorate[F: Callable[..., Any]](handler: F) -> F:
+        _DECORATED_RPCS[handler] = rpc(name, handler, doc, params=params)
+        return handler
+
+    return decorate
+
+
+def rpc_of(handler: Callable[..., Any]) -> MethodAnswer:
+    """Return the `MethodAnswer` attached by `@rpc_handler`."""
+    answer = _DECORATED_RPCS.get(handler)
+    if answer is None:
+        raise TypeError(f"{handler.__qualname__} is not decorated with @rpc_handler")
+    return answer
+
+
 def answered_by[P: BaseModel, R: BaseModel](
     method: MethodContract[P, R], handler: Callable[[RpcConnection, P], Awaitable[R]]
 ) -> MethodAnswer:
@@ -59,7 +130,7 @@ def answered_by_name(
 ) -> dict[str, Handler]:
     """Each method's handler by its name. Raises, naming the methods, when a method is answered
     twice, a method in `methods` is unanswered, or an answer's contract is not the one in
-    `methods` (an area's tuple left it out)."""
+    `methods`."""
     handlers: dict[str, Handler] = {}
     twice: set[str] = set()
     unknown: set[str] = set()
@@ -72,18 +143,17 @@ def answered_by_name(
         handlers[name] = each.handler
     unanswered = set(methods) - set(handlers)
     for words, names, fix in (
-        ("answered twice", twice, "Keep one answered_by for each, in one handler module."),
+        ("answered twice", twice, "Keep one rpc(...) declaration for each method."),
         (
             "not in the contract",
             unknown,
-            "Declare each in its area's contracts/registry_<area>.py and list it in that file's"
-            " tuple, or drop its answered_by.",
+            "Register each method with rpc(...) in its handler module's *_ANSWERS tuple.",
         ),
         (
             "not answered",
             unanswered,
-            "Answer each with answered_by(contract, handler) in its handler module's *_ANSWERS"
-            " tuple; a new area's tuple joins area_handlers.py.",
+            "Answer each with rpc(...) in its handler module's *_ANSWERS tuple; a new area's tuple"
+            " joins area_handlers.py.",
         ),
     ):
         if names:

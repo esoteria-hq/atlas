@@ -4,11 +4,20 @@ Atlas read on its own."""
 import json
 from datetime import UTC, datetime
 
+from pydantic import BaseModel, Field
+
 from atlas import config, files_computer
 from atlas.tools.arguments import BadMoment, moment, text
 from atlas.tools.mac_files import computer_status, machine_id, on_your_computer
 from atlas.tools.on_the_mac import ask_mac, on_mac
-from atlas.tools.registry import JsonObject, OnTheMac, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    OnTheMac,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _CONNECTOR = "mac_files"
 _WITHIN_S = 60
@@ -60,27 +69,26 @@ async def list_changed_mac_documents(args: JsonObject, context: ToolContext) -> 
     return json.dumps({**on_mac(answered), **result}, ensure_ascii=False)
 
 
+class ListChangedComputerDocumentsParams(BaseModel):
+    since: str | None = Field(default=None, description="Changed on or after (ISO 8601).")
+    before: str | None = Field(default=None, description="Changed before (ISO 8601).")
+    cursor: str | None = Field(default=None, description="The cursor of the page before.")
+
+
 def _schema() -> JsonObject:
     alone = "on their Mac" if files_computer.on_a_mac() else "for their {computer}"
     switched = files_computer.said(f"switched on {alone}", "switched on for their computers")
-    return {
-        "description": (
-            "List the documents changed in a span in the folders the user lets Atlas read on its"
-            f" own ({switched}), newest first, a page at a time. Returns each one's path, size,"
-            " when it changed and its pages, and a cursor when more follow. Not a search:"
-            " SearchComputerFiles finds files by words or name. Read one with Read and its"
-            " machineId."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "since": {"type": "string", "description": "Changed on or after (ISO 8601)."},
-                "before": {"type": "string", "description": "Changed before (ISO 8601)."},
-                "cursor": {"type": "string", "description": "The cursor of the page before."},
-                **({"machineId": machine_id()} if files_computer.both() else {}),
-            },
-        },
-    }
+    schema = schema_from_model(
+        "List the documents changed in a span in the folders the user lets Atlas read on its"
+        f" own ({switched}), newest first, a page at a time. Returns each one's path, size,"
+        " when it changed and its pages, and a cursor when more follow. Not a search:"
+        " SearchComputerFiles finds files by words or name. Read one with Read and its"
+        " machineId.",
+        ListChangedComputerDocumentsParams,
+    )
+    if files_computer.both():
+        schema["parameters"]["properties"]["machineId"] = machine_id()
+    return schema
 
 
 register(

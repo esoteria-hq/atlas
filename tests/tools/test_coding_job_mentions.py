@@ -19,6 +19,7 @@ from atlas.store.display_metadata import DisplayMetadata
 from atlas.store.sessions import Message, StoredNote, ToolCall
 from atlas.tools.registry import ToolContext
 from atlas.tools.send_to_user import send_to_user
+from atlas.tools.tool_context import RunContext
 
 JOB = "job-6d30ecdca95c6c34ae2b46b3"
 TITLE = "Build a wc-style line, word and character counter in Python"
@@ -51,7 +52,7 @@ def _chat_with_a_job(database: sqlite3.Connection, *, place: Place = CLOUD_COMPU
     )
     job = Job(JOB, task.id, "atlas", place, "", TITLE, None, 2.0, None, tool_call_id="call-launch")
     coding_jobs.started(database, job, give_up_at=3600.0)
-    return ToolContext("s-1", MemoryStore(), database, trigger="chat")
+    return ToolContext("s-1", MemoryStore(), database, run_state=RunContext(trigger="chat"))
 
 
 def _send(context: ToolContext, content: str, **more: object) -> dict[str, object]:
@@ -76,7 +77,7 @@ def test_a_file_sent_with_words_about_the_job_goes_when_it_lists_the_job() -> No
         )
 
         sent = _send(
-            replace(context, task=task),
+            replace(context, run_state=replace(context.run_state, task=task)),
             "The README the job wrote.",
             type="attachment",
             url=made.id,

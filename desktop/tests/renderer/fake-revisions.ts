@@ -52,7 +52,11 @@ export class FakeRevisions {
         const revised = this.rewrite(structuredClone(started), params.words);
         if (!revised) return refuse(failure(UNCHANGED, card));
         this.before.set(card.id, structuredClone(started));
-        this.changed({ ...revised, edited: true, status: "pending" }, answer);
+        const lifecycle =
+          revised.lifecycle.status === "pending"
+            ? revised.lifecycle
+            : { status: "pending" as const };
+        this.changed({ ...revised, edited: true, status: "pending", lifecycle }, answer);
       });
     },
     "approval.revise_undo": ({ approval_id }, { answer, refuse }) => {
@@ -69,16 +73,17 @@ export class FakeRevisions {
   private refused(card: ApprovalCard | undefined): string | null {
     if (!card) return NOT_IN_WORDS;
     if (card.status !== "pending") return alreadyDecided(card);
+    const { body } = card;
     const words =
-      card.email ??
-      card.slack ??
-      card.note ??
-      card.text_message ??
-      card.crm ??
-      card.browser ??
-      card.spend ??
-      card.quote ??
-      (card.calendar && ["create", "update"].includes(card.calendar.action));
+      body.kind === "email.send" ||
+      body.kind === "slack.send" ||
+      body.kind === "notes.append" ||
+      body.kind === "imessage.send" ||
+      body.kind === "crm.change" ||
+      body.kind === "browser.send" ||
+      body.kind === "credits.spend" ||
+      (body.kind === "sales.quote" && !!body.quote) ||
+      (body.kind === "calendar.change" && ["create", "update"].includes(body.calendar.action));
     return words ? null : NOT_IN_WORDS;
   }
 
@@ -93,16 +98,16 @@ export class FakeRevisions {
 }
 
 function withEdits(card: ApprovalCard, edits: ApprovalReviseParams["edits"]): ApprovalCard {
-  if (!edits || !card.email) return card;
+  if (!edits || card.body.kind !== "email.send") return card;
   const given = edits as EmailEdits;
-  const email = { ...card.email };
+  const email = { ...card.body.email };
   if (typeof given.subject === "string") email.subject = given.subject;
   if (typeof given.body === "string") email.body = given.body;
   for (const field of ["to", "cc", "bcc"] as const) {
     const addresses = given[field];
     if (addresses) email[field] = addresses;
   }
-  return { ...card, email };
+  return { ...card, body: { ...card.body, email } };
 }
 
 function failure(message: string, card: ApprovalCard | undefined): RpcFailure["error"] {
@@ -117,35 +122,55 @@ const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "frida
 
 function rewritten(card: ApprovalCard, words: string): ApprovalCard | null {
   const day = WEEKDAYS.findIndex((name) => words.toLowerCase().includes(name));
-  if (card.calendar && day >= 0) {
+  const { body } = card;
+  if (body.kind === "calendar.change" && day >= 0) {
     const moved = (iso: string) => {
       const at = new Date(iso);
       at.setDate(at.getDate() + ((day - at.getDay() + 7) % 7 || 7));
       return at.toISOString();
     };
-    card.calendar = {
-      ...card.calendar,
-      start: moved(card.calendar.start),
-      end: moved(card.calendar.end),
+    body.calendar = {
+      ...body.calendar,
+      start: moved(body.calendar.start),
+      end: moved(body.calendar.end),
     };
     return card;
   }
   const before = JSON.stringify(card);
-  if (card.email) card.email.body = shorter(card.email.body);
-  if (card.slack) card.slack = { ...card.slack, text: shorter(card.slack.text) };
-  if (card.slack) card.slack.markup = card.slack.text;
-  if (card.note) card.note.text = shorter(card.note.text);
-  if (card.text_message) card.text_message.text = shorter(card.text_message.text);
-  if (card.calendar) card.calendar.description = shorter(card.calendar.description);
-  if (card.crm?.note) card.crm.note = shorter(card.crm.note);
-  if (card.browser)
-    card.browser.fields = card.browser.fields.map((field) => ({
-      ...field,
-      value: shorter(field.value),
-    }));
-  if (card.spend && card.spend.count > 1) {
-    card.spend.count = Math.ceil(card.spend.count / 2);
-    card.spend.estimated_credits = card.spend.count * card.spend.credits_each;
+  switch (body.kind) {
+    case "email.send":
+      body.email.body = shorter(body.email.body);
+      break;
+    case "slack.send":
+      body.slack = { ...body.slack, text: shorter(body.slack.text) };
+      body.slack.markup = body.slack.text;
+      break;
+    case "notes.append":
+      body.note.text = shorter(body.note.text);
+      break;
+    case "imessage.send":
+      body.text_message.text = shorter(body.text_message.text);
+      break;
+    case "calendar.change":
+      body.calendar.description = shorter(body.calendar.description);
+      break;
+    case "crm.change":
+      if (body.crm.note) body.crm.note = shorter(body.crm.note);
+      break;
+    case "browser.send":
+      body.browser.fields = body.browser.fields.map((field) => ({
+        ...field,
+        value: shorter(field.value),
+      }));
+      break;
+    case "credits.spend":
+      if (body.spend.count > 1) {
+        body.spend.count = Math.ceil(body.spend.count / 2);
+        body.spend.estimated_credits = body.spend.count * body.spend.credits_each;
+      }
+      break;
+    default:
+      break;
   }
   return JSON.stringify(card) === before ? null : card;
 }

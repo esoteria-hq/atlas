@@ -151,10 +151,10 @@ def test_the_users_own_gmail_reply_withdraws_the_reply_card_and_the_card_says_wh
 
     until(lambda: rpc.call("execution.list")["cards"] == [])
     withdrawn = rpc.call("execution.get", {"task_id": card["id"]})["card"]
-    assert withdrawn["dismissed"] is True and withdrawn["withdrawn_reason"] == WHY
+    assert withdrawn["disposition"] == {"kind": "dismissed", "withdrawn_reason": WHY}
     [listed] = rpc.call("trail.dismissed")["cards"]
     assert (listed["id"], listed["withdrawn_reason"]) == (card["id"], WHY)
     assert live(item) == []
     assert rpc.call("trail.bring_back", {"card": "atlas", "id": card["id"]})["accepted"]
     [back] = rpc.call("execution.list")["cards"]
-    assert back["id"] == card["id"] and back["withdrawn_reason"] is None
+    assert back["id"] == card["id"] and back["disposition"] == {"kind": "active"}

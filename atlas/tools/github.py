@@ -5,6 +5,8 @@ import hashlib
 import json
 from typing import Any, cast
 
+from pydantic import BaseModel, Field
+
 from atlas.connections import github, github_work
 from atlas.connections.reach import NotConnected, Reach, reachable
 from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
@@ -16,12 +18,21 @@ from atlas.tools.arguments import count, exact_text, text
 from atlas.tools.call_targets import Found, Target
 from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, task_asker
 from atlas.tools.connected import using
-from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    EmptyParams,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 def _record(context: ToolContext, checkout_id: str) -> dict[str, object]:
     record = store.receipt(context.database, checkout_id)
-    if record is None or context.task is None:
+    if record is None or context.run_state.task is None:
         raise ValueError("Choose an existing checkout returned by CloneGitHubRepository.")
     if not owns(record, context):
         raise ValueError("A checkout belongs to the chat that made it.")
@@ -32,9 +43,9 @@ def owns(receipt: dict[str, object], context: ToolContext) -> bool:
     """Whether this run may use the checkout `receipt`: one made in its task folder, which every
     task working there reaches (an older one, in the private work folder of the task that made
     it, only that task)."""
-    assert context.task is not None
+    assert context.run_state.task is not None
     folder = receipt.get("folder")
-    return receipt.get("task_id") == context.task.id or (
+    return receipt.get("task_id") == context.run_state.task.id or (
         folder is not None and folder == task_asker(context).folder
     )
 
@@ -71,12 +82,12 @@ async def repositories(_args: JsonObject, context: ToolContext) -> str:
 
 
 async def checkout(args: JsonObject, context: ToolContext) -> str:
-    if context.task is None:
+    if context.run_state.task is None:
         return tool_error("Private checkout must belong to a durable task.")
     try:
         line = github_work.connection(using(context), text(args, "connection_id") or "")
         identity = hashlib.sha256(
-            (context.task.id + "\0" + context.tool_call_id).encode()
+            (context.run_state.task.id + "\0" + context.run_state.tool_call_id).encode()
         ).hexdigest()[:32]
         repo_id = count(args, "repository_id", 0)
         line = github_work.scoped(line, repo_id)
@@ -92,10 +103,10 @@ async def checkout(args: JsonObject, context: ToolContext) -> str:
                     **snapshot,
                     "checkout_id": identity,
                     "connection_id": line.connection.id,
-                    "task_id": context.task.id,
+                    "task_id": context.run_state.task.id,
                     "folder": folder,
                     "path": path,
-                    "branch": "atlas/" + context.task.id,
+                    "branch": "atlas/" + context.run_state.task.id,
                     "status": "pending",
                 },
             )
@@ -150,7 +161,7 @@ def publish_connection(args: JsonObject, context: ToolContext) -> tuple[dict[str
 
 def _checkout(args: JsonObject, context: ToolContext) -> tuple[dict[str, object], Reach]:
     receipt = _record(context, text(args, "checkout_id") or "")
-    if context.action_connection_id not in (None, str(receipt["connection_id"])):
+    if context.action.action_connection_id not in (None, str(receipt["connection_id"])):
         raise ValueError("The checkout's selected account changed. Prepare the action again.")
     return receipt, github_work.connection(using(context), str(receipt["connection_id"]))
 
@@ -180,7 +191,7 @@ async def publish(args: JsonObject, context: ToolContext) -> str:
             )
         receipt, line = found.data, _scoped(found.reach, found.data)
         await github.repository(line, int(cast(int, receipt["repository_id"])))
-        if context.reviewed_card_id is not None:
+        if context.action.reviewed_card_id is not None:
             snapshot = cast(JsonObject, args["_snapshot"])
         else:
             exported = await ask_whole_cloud_computer(
@@ -247,24 +258,46 @@ async def reconcile(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error), uncertain=True)
 
 
-_CHECKOUT: JsonObject = {
-    "type": "string",
-    "description": "Required: the checkout's id, from CloneGitHubRepository or"
-    " ListGitHubRepositories.",
-}
+_CHECKOUT_DESCRIPTION = (
+    "Required: the checkout's id, from CloneGitHubRepository or ListGitHubRepositories."
+)
+
+
+class CloneGitHubRepositoryParams(BaseModel):
+    connection_id: str = Field(
+        description="Required: the GitHub connection's id, from ListGitHubRepositories."
+    )
+    repository_id: int = Field(
+        description="Required: the repository's id, from ListGitHubRepositories."
+    )
+
+
+class PublishGitHubBranchParams(BaseModel):
+    checkout_id: str = Field(description=_CHECKOUT_DESCRIPTION)
+    message: str | None = Field(
+        default=None,
+        description='What the push says it changes; "Atlas task changes" if not given.',
+    )
+    title: str | None = Field(
+        default=None,
+        description="The pull request's title, only when the user asked to open or update one.",
+    )
+    body: str | None = Field(default=None, description="The pull request's description.")
+
+
+class CheckGitHubWriteParams(BaseModel):
+    checkout_id: str = Field(description=_CHECKOUT_DESCRIPTION)
 
 
 register(
     "ListGitHubRepositories",
-    {
-        "description": (
-            "List connected GitHub repositories selected by the user and this task's checkouts."
-            " Returns each connection's selected repositories (id, full_name) and each checkout's"
-            " checkout_id, path, repository and branch. Not for issues, pull requests or code"
-            " search: find those with SearchAppActions."
-        ),
-        "parameters": {"type": "object", "properties": {}, "required": []},
-    },
+    schema_from_model(
+        "List connected GitHub repositories selected by the user and this task's checkouts."
+        " Returns each connection's selected repositories (id, full_name) and each checkout's"
+        " checkout_id, path, repository and branch. Not for issues, pull requests or code"
+        " search: find those with SearchAppActions.",
+        EmptyParams,
+    ),
     repositories,
     needs=Account("repositories"),
     namespace="github",
@@ -273,33 +306,17 @@ register(
 )
 register(
     "CloneGitHubRepository",
-    {
-        "description": (
-            "Check out a selected private repository in this task folder, only when the user"
-            " explicitly asked you to clone or check it out here, or the work depends on"
-            " something only this cloud computer has; say which applies and why before you call"
-            " it. Not for a change to its code, however small, which goes to a coding job"
-            " (CodingAgent launch), nor for a quick look, which the GitHub tools give without a"
-            " checkout. Credentials remain on the Server. Returns the checkout: its checkout_id,"
-            " path, branch and base commit. Not for a repository the user didn't select"
-            " (ListGitHubRepositories shows those you may clone)."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "connection_id": {
-                    "type": "string",
-                    "description": "Required: the GitHub connection's id, from"
-                    " ListGitHubRepositories.",
-                },
-                "repository_id": {
-                    "type": "integer",
-                    "description": "Required: the repository's id, from ListGitHubRepositories.",
-                },
-            },
-            "required": ["connection_id", "repository_id"],
-        },
-    },
+    schema_from_model(
+        "Check out a selected private repository in this task folder, only when the user"
+        " explicitly asked you to clone or check it out here, or the work depends on"
+        " something only this cloud computer has; say which applies and why before you call"
+        " it. Not for a change to its code, however small, which goes to a coding job"
+        " (CodingAgent launch), nor for a quick look, which the GitHub tools give without a"
+        " checkout. Credentials remain on the Server. Returns the checkout: its checkout_id,"
+        " path, branch and base commit. Not for a repository the user didn't select"
+        " (ListGitHubRepositories shows those you may clone).",
+        CloneGitHubRepositoryParams,
+    ),
     checkout,
     needs=Account("repositories"),
     namespace="github",
@@ -339,8 +356,8 @@ def _publish_card(call: Call) -> ActionCard:
 
 register(
     "PublishGitHubBranch",
-    {
-        "description": "Push a checkout's committed HEAD to its Atlas task branch, only when the"
+    schema_from_model(
+        "Push a checkout's committed HEAD to its Atlas task branch, only when the"
         " user explicitly asked you to push that checkout yourself. Any other change to a"
         " Repository goes to a coding job (CodingAgent launch), which pushes its own work and"
         " opens its own pull request. "
@@ -348,25 +365,8 @@ register(
         "Never overwrite the default branch. Reconcile uncertain outcomes before retrying. "
         "Returns the card the push waits on, then the branch, its commit and any pull request's"
         " link once pushed. Not for settling an unconfirmed push: use CheckGitHubWrite instead.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "checkout_id": _CHECKOUT,
-                "message": {
-                    "type": "string",
-                    "description": 'What the push says it changes; "Atlas task changes"'
-                    " if not given.",
-                },
-                "title": {
-                    "type": "string",
-                    "description": "The pull request's title, only when the user asked to open or"
-                    " update one.",
-                },
-                "body": {"type": "string", "description": "The pull request's description."},
-            },
-            "required": ["checkout_id"],
-        },
-    },
+        PublishGitHubBranchParams,
+    ),
     publish,
     needs=Account("repositories"),
     card=_publish_card,
@@ -378,18 +378,12 @@ register(
 )
 register(
     "CheckGitHubWrite",
-    {
-        "description": (
-            "Read GitHub to reconcile an uncertain PublishGitHubBranch push without replaying it."
-            " Returns whether the write is confirmed, with its commit and pull request, or that"
-            " it is still unconfirmed. Not for publishing changes (PublishGitHubBranch)."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {"checkout_id": _CHECKOUT},
-            "required": ["checkout_id"],
-        },
-    },
+    schema_from_model(
+        "Read GitHub to reconcile an uncertain PublishGitHubBranch push without replaying it."
+        " Returns whether the write is confirmed, with its commit and pull request, or that"
+        " it is still unconfirmed. Not for publishing changes (PublishGitHubBranch).",
+        CheckGitHubWriteParams,
+    ),
     reconcile,
     needs=Account("repositories"),
     namespace="github",

@@ -35,6 +35,14 @@ export interface UpdateReceipt {
   commit: string;
 }
 
+/** Release channel selection and persistence for the updater. */
+interface UpdateChannelPort {
+  /** Release channel this computer checks ("stable" or "canary"). */
+  current: ReleaseChannel;
+  /** Persists a newly selected channel before the updater re-checks. */
+  onChange(channel: ReleaseChannel): void;
+}
+
 export interface UpdaterPorts {
   current: string;
   build: string | null;
@@ -42,10 +50,8 @@ export interface UpdaterPorts {
   builtAt: number | null;
   /** What is new in this build, as its package carries it; absent or null when it has none. */
   notes?: ReleaseNotes | null;
-  /** Release channel this computer checks ("stable" or "canary"). */
-  channel?: ReleaseChannel;
-  /** Persists a newly selected channel before the updater re-checks. */
-  onChannelChange?: (channel: ReleaseChannel) => void;
+  /** Release channel this computer checks and persists when changed; defaults to "stable". */
+  channel?: UpdateChannelPort;
   now?: () => number;
   driver?: UpdateDriver;
   compatibility(): Promise<Pick<Compatibility, "min_version"> | null>;
@@ -69,6 +75,13 @@ export function withoutUpdater(current: string): UpdateState {
     canUpdate: false,
     phase: "idle",
     channel: "stable",
+    progress: null,
+    error: null,
+    minVersion: null,
+    currentBuild: null,
+    targetBuild: null,
+    latestNotes: null,
+    currentNotes: null,
     justUpdated: false,
   };
 }
@@ -99,7 +112,7 @@ class DesktopUpdater {
       checks: !!ports.driver,
       canUpdate: !!ports.driver,
       phase: "idle",
-      channel: ports.channel ?? "stable",
+      channel: ports.channel?.current ?? "stable",
       currentBuild: ports.build,
       currentNotes: ports.notes ?? null,
     };
@@ -120,7 +133,7 @@ class DesktopUpdater {
   setChannel = async (channel: ReleaseChannel): Promise<UpdateState> => {
     if (this.installing() || this.value.phase === "downloading") return this.state();
     if (this.value.channel !== channel) {
-      this.ports.onChannelChange?.(channel);
+      this.ports.channel?.onChange(channel);
       this.target = null;
       this.update({
         channel,

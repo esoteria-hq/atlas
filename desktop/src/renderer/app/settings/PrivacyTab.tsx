@@ -5,8 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { RPC_ERROR_CODES } from "../../../contract/generated";
 import { EngineError, NotSentError, failureWords } from "../../../shared/engine-client";
+import { useAccountApi } from "../../api/engine-account";
 import { ForgetNotAsked, useSettings } from "../../api/settings";
-import { useSources } from "../../api/sources";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -129,7 +129,7 @@ async function downloadExport(exportData: () => Promise<Uint8Array>, name: strin
 }
 
 function useExportAndForget(forgotten: () => void) {
-  const sources = useSources();
+  const account = useAccountApi();
   const queries = useQueryClient();
   const { sessions } = useChatStores();
   const [busy, setBusy] = useState<"export" | "forget" | null>(null);
@@ -137,7 +137,7 @@ function useExportAndForget(forgotten: () => void) {
   const exportAll = async () => {
     setBusy("export");
     const name = `atlas-export-${dayKeyOf(new Date())}.json`;
-    const done = await attempt(downloadExport(() => sources.exportData(), name));
+    const done = await attempt(downloadExport(() => account.exportData(), name));
     setBusy(null);
     if (!done.ok) throw done.error;
   };
@@ -145,7 +145,7 @@ function useExportAndForget(forgotten: () => void) {
     setBusy("forget");
     setLeft(null);
     const done = await attempt(
-      sources.forgetEverything().then((r) => {
+      account.forgetEverything().then((r) => {
         forgotten();
         void queries.invalidateQueries();
         sessions.refresh();

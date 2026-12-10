@@ -342,7 +342,7 @@ def test_a_change_card_names_the_conversation_and_the_message_not_their_ids(
     )
 
     [card] = _cards(events)
-    assert card["tool_action"]["lines"] == [
+    assert card["body"]["tool_action"]["lines"] == [
         {"label": "Conversation", "value": "#acme-deal", "before": None},
         {
             "label": "Message",

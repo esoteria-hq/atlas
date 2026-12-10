@@ -28,8 +28,9 @@ export function stateOf(provider: WebProviderView, shown: WebSearchView): Provid
   if (provider.id === "free" && !shown.browser) {
     return { kind: "unsupported", said: "Atlas's browser isn't set up here." };
   }
-  if (shown.in_use === provider.id) return { kind: "chosen", keyFrom };
-  if (provider.id === "free" || provider.key_from) return { kind: "ready", keyFrom };
+  const keyFromProp = keyFrom !== undefined ? { keyFrom } : {};
+  if (shown.in_use === provider.id) return { kind: "chosen", ...keyFromProp };
+  if (provider.id === "free" || provider.key_from) return { kind: "ready", ...keyFromProp };
   return { kind: "setup" };
 }
 

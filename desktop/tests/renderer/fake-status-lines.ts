@@ -11,6 +11,10 @@ export interface FakeSessionRecord<TSocket, TEvent> {
   droppedThrough: number;
 }
 
+export function createSessionRecord<TSocket, TEvent>(): FakeSessionRecord<TSocket, TEvent> {
+  return { seq: 0, run: null, sockets: new Set(), recent: [], droppedThrough: 0 };
+}
+
 export interface SessionStatusState {
   line: string | null;
   onCloudComputer: boolean;

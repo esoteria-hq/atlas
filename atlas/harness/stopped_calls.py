@@ -44,7 +44,8 @@ def stop(run: "RunContext", cut: SoFar, usage: Usage) -> list[RunEvent]:
     """End a stopped run: save what the model call it cut short finished (nothing, when the
     stop came between calls) as the reply's last message, marked interrupted, and answer each
     call kept with it as cancelled."""
-    if run.tool_context.task and not tasks.same_execution(run.connection, run.tool_context.task):
+    task = run.tool_context.run_state.task
+    if task and not tasks.same_execution(run.connection, task):
         return [MessageComplete("interrupted", "", usage=usage)]
     stopped = cut.kept()
     with transaction(run.connection):
@@ -53,7 +54,7 @@ def stop(run: "RunContext", cut: SoFar, usage: Usage) -> list[RunEvent]:
             run.session_id,
             kept(run, stopped),
             now=run.now(),
-            task_id=run.tool_context.task.id if run.tool_context.task else None,
+            task_id=task.id if task else None,
         )
         events = not_run(run, stopped.tool_calls, CANCELLED)
     return [*events, MessageComplete("interrupted", cut.text, usage=usage)]
@@ -62,7 +63,8 @@ def stop(run: "RunContext", cut: SoFar, usage: Usage) -> list[RunEvent]:
 def cut_short(run: "RunContext", cut: SoFar) -> list[RunEvent]:
     """Keep what a model call a correction cut short finished, as a stop does: its words and calls,
     marked interrupted, each call answered as not run."""
-    if run.tool_context.task and not tasks.same_execution(run.connection, run.tool_context.task):
+    task = run.tool_context.run_state.task
+    if task and not tasks.same_execution(run.connection, task):
         return []
     finished = cut.kept()
     if not finished.content and not finished.tool_calls:
@@ -73,7 +75,7 @@ def cut_short(run: "RunContext", cut: SoFar) -> list[RunEvent]:
             run.session_id,
             kept(run, finished),
             now=run.now(),
-            task_id=run.tool_context.task.id if run.tool_context.task else None,
+            task_id=task.id if task else None,
         )
         return not_run(
             run, finished.tool_calls, CANCELLED_FOR_CORRECTION, summary=NOT_RUN_CORRECTED

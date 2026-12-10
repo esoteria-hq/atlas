@@ -48,7 +48,7 @@ async def inspect_action(name: str, args: JsonObject, context: ToolContext) -> J
 
 
 async def _evidence(name: str, args: JsonObject, context: ToolContext) -> JsonObject:
-    computer, task = computer_client(context), context.task
+    computer, task = computer_client(context), context.run_state.task
     if computer is None or task is None:
         raise ValueError("No task computer is connected to inspect this action.")
     if name == "FetchPageFile":

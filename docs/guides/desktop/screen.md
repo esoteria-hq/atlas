@@ -192,7 +192,7 @@ and drive `computer.update` through `engine.publish`.
   `Button`s.
 
 Teaching reads use `api/teaching.ts` (the chat's newest demonstration, read again while it
-records) over the live `AtlasSources` methods. Healthy reads refresh every second; failed reads
+records) over `useTeachingApi`. Healthy reads refresh every second; failed reads
 stop polling and show Try again, with the existing connection banner refreshing failures when
 Atlas reconnects.
 

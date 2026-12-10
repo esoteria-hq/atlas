@@ -13,7 +13,7 @@ export const PLACE_LINK = "#atlas/";
 
 const LEAVES = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 
-function Outside({ href, children }: { href?: string; children?: ReactNode }) {
+function Outside({ href, children }: { href?: string | undefined; children?: ReactNode }) {
   return href?.startsWith(PLACE_LINK) || (href && !LEAVES.test(href)) ? (
     <>{children}</>
   ) : href ? (
@@ -101,11 +101,11 @@ export const Markdown = memo(function Markdown({
    * Inside a page whose title is its one h1: the text's own headings step down a level, looking the
    * same.
    */
-  inner?: boolean;
+  inner?: boolean | undefined;
   /** A document keeps its headings' sizes and a reading measure; an answer's are one size. */
-  variant?: "answer" | "document";
+  variant?: "answer" | "document" | undefined;
   /** Links that lead inside the app, opened there instead of in the browser. */
-  follow?: Follow;
+  follow?: Follow | undefined;
 }) {
   const base = inner ? { ...COMPONENTS, ...STEPPED } : COMPONENTS;
   const components: Components = follow

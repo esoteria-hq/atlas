@@ -8,13 +8,7 @@ from typing import TYPE_CHECKING, Any, cast
 from atlas import config
 from atlas.api import promise_states
 from atlas.api.brief_execution import admit
-from atlas.api.contracts.meetings import RecordingParams
-from atlas.api.contracts.registry_write_ups import (
-    WRITE_UP_RATE,
-    WRITE_UP_REWRITE,
-    WRITE_UP_TELL,
-    WRITE_UP_UNDO_REWRITE,
-)
+from atlas.api.contracts.meetings import RecordingChangeParams, RecordingParams
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.write_ups import (
     WriteUpRateParams,
@@ -24,7 +18,7 @@ from atlas.api.contracts.write_ups import (
     WriteUpTellResult,
     WriteUpUndoResult,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.transcript_handlers import require
 from atlas.store import briefs, meetings, tasks, write_ups
@@ -179,8 +173,36 @@ async def undo_rewrite(connection: RpcConnection, params: RecordingParams) -> Wr
 
 
 WRITE_UP_ANSWERS = (
-    answered_by(WRITE_UP_TELL, tell),
-    answered_by(WRITE_UP_RATE, rate),
-    answered_by(WRITE_UP_REWRITE, rewrite),
-    answered_by(WRITE_UP_UNDO_REWRITE, undo_rewrite),
+    rpc(
+        "write_up.tell",
+        tell,
+        (
+            "Ask Atlas to do one of the user's promises from the meeting's write-up, with the"
+            " user's answer to what it needs: a task in a chat of its own, or busy when the"
+            " queue is full."
+        ),
+    ),
+    rpc(
+        "write_up.rate",
+        rate,
+        (
+            "The user's thumbs up or down on the meeting's write-up and what was off; the next"
+            " write-up Atlas writes reads the newest of them."
+        ),
+    ),
+    rpc(
+        "write_up.rewrite",
+        rewrite,
+        (
+            "Write the meeting up again from its transcript as it stands, keeping the earlier"
+            " write-up for Undo."
+        ),
+        params=RecordingChangeParams,
+    ),
+    rpc(
+        "write_up.undo_rewrite",
+        undo_rewrite,
+        "Set the rewrite aside and put the write-up it replaced back.",
+        params=RecordingChangeParams,
+    ),
 )

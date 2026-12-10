@@ -5,7 +5,7 @@ import { onTheWeb } from "../lib/platform";
 import { keptRequestKeys } from "../store/request-keys-kept";
 
 export {
-  type ConnectionState,
+  type SocketConnectionState,
   type EngineAddress,
   EngineClient,
   EngineError,

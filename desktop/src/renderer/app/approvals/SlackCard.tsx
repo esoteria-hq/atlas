@@ -7,7 +7,7 @@ import type {
   SlackMessage,
 } from "../../../contract/generated";
 import { KIND_FACTS } from "../../../contract/generated";
-import { useConnectors } from "../../api/connectors";
+import { connectorId, useConnectors } from "../../api/connectors";
 import { CardFiles, type FilesOff } from "./card-files";
 import { Lines, Warnings } from "./card-parts";
 import { ClickToEditWords, type InPlaceProps, sendsOnModEnter, useReport } from "./in-place";
@@ -46,8 +46,7 @@ function useSeveralWorkspaces(card: ApprovalCard): boolean {
   if (!connectors || providers.length === 0) return false;
   return (
     connectors.filter(
-      (connector) =>
-        connector.status === "on" && providers.includes(connector.connector ?? connector.id),
+      (connector) => connector.status === "on" && providers.includes(connectorId(connector)),
     ).length > 1
   );
 }

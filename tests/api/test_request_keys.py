@@ -15,7 +15,6 @@ from pydantic import Field, SecretStr
 
 from atlas import paths
 from atlas.api.contracts.events import JsonValue
-from atlas.api.contracts.registry import METHODS
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.rpc import RpcErrorBody, RpcErrorCode, RpcFailure, RpcSuccess
 from atlas.api.contracts.tasks import TaskAnswerParams
@@ -29,6 +28,7 @@ from atlas.api.request_keys import (
     answer_once,
     fingerprint,
 )
+from atlas.api.ws import METHODS
 from atlas.store import answered_requests
 from atlas.store.db import connect
 

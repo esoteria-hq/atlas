@@ -329,6 +329,7 @@ it("on Approvals, a routine's question said waits out one Undo, then answers its
     followups: [],
     discussion: [],
     category: "answer",
+    disposition: { kind: "active" },
   });
   engine.handlers["task.questions"] = (_params, { answer }) =>
     answer({

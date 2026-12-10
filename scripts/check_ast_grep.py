@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCAN_PATHS = ("atlas", "desktop/src/renderer")
+SCAN_PATHS = ("atlas", "cloud_computer/cloud_computer", "desktop/src/renderer")
 
 
 def ast_grep_binary() -> str:

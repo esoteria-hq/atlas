@@ -1,6 +1,6 @@
 // How far Atlas is out of reach: one state kept by main from every socket and sign-in check, which
 // the tray and the window's banner both read.
-import type { ConnectionState } from "./chat-socket";
+import type { SocketConnectionState } from "./chat-socket";
 import {
   type CheckAnswer,
   isPlanVerdict,
@@ -89,7 +89,7 @@ export const REACH_WORDS: Record<Reach, ReachWords> = {
 /** What a window shows: main's one state (`atlas`), except that while Atlas is reached and this
  * window's own chat socket (`own`) isn't open, this chat isn't connected, so it says Checking
  * connection (the tray still says Connected: Atlas is). */
-export function windowReach(atlas: Reach, own: ConnectionState): Reach {
+export function windowReach(atlas: Reach, own: SocketConnectionState): Reach {
   const ownDown = own === "connecting" || own === "reconnecting";
   return atlas === "open" && ownDown ? "checking" : atlas;
 }
@@ -97,7 +97,7 @@ export function windowReach(atlas: Reach, own: ConnectionState): Reach {
 /** The one state: fed each socket's moves and each check's verdict, it says the reach and tells
  * `onChange` listeners each time it changes, the 20 s mark included. */
 export class AtlasReach {
-  private readonly sockets = new Map<SocketName, ConnectionState>();
+  private readonly sockets = new Map<SocketName, SocketConnectionState>();
   private lastAnswer: CheckAnswer | null = null;
   private everOpen = false;
   private answeredAt = Date.now();
@@ -121,7 +121,7 @@ export class AtlasReach {
   }
 
   /** A socket moved; `closed` is one gone (a window that closed, Atlas quitting). */
-  socket(name: SocketName, state: ConnectionState): void {
+  socket(name: SocketName, state: SocketConnectionState): void {
     const wasOpen = this.anyOpen();
     if (state === "closed") this.sockets.delete(name);
     else this.sockets.set(name, state);

@@ -18,21 +18,25 @@ async def execute(card: Card, context: ToolContext, guard: Callable[[], None]) -
     """Execute once under the caller's guard; callers own eligibility, approval and failures."""
     with guarded(guard):
         if card.kind == "tool.action":
-            return await action_review.execute(card, replace(context, authority_guard=guard))
-        if not isinstance(context.providers, Providers):
+            return await action_review.execute(
+                card, replace(context, decision=replace(context.decision, authority_guard=guard))
+            )
+        if not isinstance(context.services.providers, Providers):
             raise AuthorityChanged("The connected providers are unavailable.")
         using = Using(
             context.database,
-            context.providers,
+            context.services.providers,
             context.clock,
-            stopped=context.stopped,
-            waiting=context.waiting,
+            stopped=context.run_state.stopped,
+            waiting=context.run_state.waiting,
             cloud_computer=computer_client(context),
             before_request=guard,
             in_its_run=True,
         )
         devices = (
-            context.devices if isinstance(context.devices, Devices) else Devices(context.database)
+            context.services.devices
+            if isinstance(context.services.devices, Devices)
+            else Devices(context.database)
         )
         done = await approvals.execute(card, using, devices)
         return await checked_sends.found_at_once(done, using)

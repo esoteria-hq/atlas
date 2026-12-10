@@ -95,6 +95,8 @@ class StatusUpdate:
     on_cloud_computer: bool = False
 
 
+CLEARED = StatusUpdate(None)
+
 type StatusListener = Callable[[str, StatusUpdate], None]
 
 
@@ -152,7 +154,7 @@ class _SessionState:
     prompt: str
     started_at: float
     generation: int = 0
-    published: StatusUpdate = field(default_factory=lambda: StatusUpdate(None, False))
+    published: StatusUpdate = field(default_factory=lambda: CLEARED)
     published_origin: LineOrigin | None = None
     parent_calls: dict[str, _ActiveCall] = field(default_factory=dict[str, _ActiveCall])
     children: dict[str, _ChildState] = field(default_factory=dict[str, _ChildState])
@@ -175,6 +177,17 @@ class _SessionState:
         )
 
 
+@dataclass(frozen=True)
+class StatusLineRuntime:
+    """Runtime hooks and settings for `StatusLineDirector`."""
+
+    effort: Effort
+    clock: Callable[[], datetime]
+    one_offs: OneOffTasks
+    on_status: StatusListener = no_status_listener
+    schedule: Schedule = _schedule_on_loop
+
+
 class StatusLineDirector:
     """Single engine owner of chat and Compose status lines, including quiet-window pacing,
     async side-model authoring, cloud-computer immediacy, and background subagent tracking."""
@@ -183,20 +196,15 @@ class StatusLineDirector:
         self,
         connection: sqlite3.Connection,
         transport: _ReplyTransport,
-        *,
-        effort: Effort,
-        clock: Callable[[], datetime],
-        on_status: StatusListener = no_status_listener,
-        one_offs: OneOffTasks,
-        schedule: Schedule = _schedule_on_loop,
+        runtime: StatusLineRuntime,
     ) -> None:
         self._connection = connection
         self._transport = transport
-        self._effort: Effort = effort
-        self._clock = clock
-        self._on_status = on_status
-        self._one_offs = one_offs
-        self._schedule = schedule
+        self._effort: Effort = runtime.effort
+        self._clock = runtime.clock
+        self._on_status = runtime.on_status
+        self._one_offs = runtime.one_offs
+        self._schedule = runtime.schedule
         self._sessions: dict[str, _SessionState] = {}
 
     def _now(self) -> float:
@@ -358,30 +366,35 @@ class StatusLineDirector:
         words = step_words(name, arguments)
         call = _ActiveCall(call_id, kind, words.doing, words.did, on_cc)
         (state.parent_calls if child is None else child.active_calls)[call_id] = call
-
         if kind == "speaking" and not on_cc:
             return
         if on_cc:
-            self._cancel_quiet_timer(state)
-            if state.published_origin == "authored" and state.published.text is not None:
-                self._emit(state, state.published.text, "authored")
-            else:
-                cloud_kind = kind if STATUS_PHRASES[kind] else _cloud_kind()
-                state.fallback_kind = cloud_kind
-                self._emit(state, self._draw_phrase(state, cloud_kind), "specific")
-            self._request_side_call(state, urgent=False)
-            return
-        if child is not None:
-            if state.phase == "waiting_children" and state.published.text is None:
-                active = tasks.active_children(self._connection, state.root_task_id)
-                self._emit(
-                    state,
-                    synthesize_children_fallback(active, _child_steps(state.children)),
-                    "specific",
-                )
-            self._request_side_call(state, urgent=False)
-            return
+            self._on_cloud_tool_start(state, kind)
+        elif child is not None:
+            self._on_child_tool_start(state)
+        else:
+            self._on_parent_tool_start(state, kind)
+        self._request_side_call(state, urgent=False)
 
+    def _on_cloud_tool_start(self, state: _SessionState, kind: StatusKind) -> None:
+        self._cancel_quiet_timer(state)
+        if state.published_origin == "authored" and state.published.text is not None:
+            self._emit(state, state.published.text, "authored")
+            return
+        cloud_kind = kind if STATUS_PHRASES[kind] else _cloud_kind()
+        state.fallback_kind = cloud_kind
+        self._emit(state, self._draw_phrase(state, cloud_kind), "specific")
+
+    def _on_child_tool_start(self, state: _SessionState) -> None:
+        if state.phase == "waiting_children" and state.published.text is None:
+            active = tasks.active_children(self._connection, state.root_task_id)
+            self._emit(
+                state,
+                synthesize_children_fallback(active, _child_steps(state.children)),
+                "specific",
+            )
+
+    def _on_parent_tool_start(self, state: _SessionState, kind: StatusKind) -> None:
         if pace_of(kind) == "immediate":
             if state.published_origin != "authored":
                 self._cancel_quiet_timer(state)
@@ -392,7 +405,6 @@ class StatusLineDirector:
             state.published_origin == "generic" and state.fallback_kind == "working"
         ):
             self._arm_quiet_window(state, "working")
-        self._request_side_call(state, urgent=False)
 
     def _on_tool_complete(
         self, state: _SessionState, child: _ChildState | None, call_id: str, name: str
@@ -473,21 +485,26 @@ class StatusLineDirector:
                 child.active_calls.clear()
             self._sync_cloud_flag(state)
             return
-        if (finished := state.children.pop(task.id, None)) is not None and finished.description:
+        self._record_child_done(state, task.id)
+        if state.phase == "waiting_children":
+            self._refresh_waiting_root(state, root.id)
+
+    def _record_child_done(self, state: _SessionState, task_id: str) -> None:
+        if (finished := state.children.pop(task_id, None)) is not None and finished.description:
             done_note = f"Finished {finished.description}"
             if not state.recent_completed or state.recent_completed[-1] != done_note:
                 state.recent_completed.append(done_note)
         self._sync_cloud_flag(state)
-        if state.phase != "waiting_children":
-            return
-        fresh_root = tasks.find(self._connection, root.id)
+
+    def _refresh_waiting_root(self, state: _SessionState, root_id: str) -> None:
+        fresh_root = tasks.find(self._connection, root_id)
         if fresh_root is None or fresh_root.stop_requested or fresh_root.superseded:
-            self.clear(root.session_id)
+            self.clear(state.session_id)
         elif _can_wait_on_children(self._connection, fresh_root):
             if state.children or tasks.active_children(self._connection, fresh_root.id):
                 self._request_side_call(state, urgent=False)
         elif fresh_root.status not in ("ready", "running"):
-            self.clear(root.session_id)
+            self.clear(state.session_id)
 
     def abort(self, task: Task) -> None:
         """Called by `track` when a run is interrupted, crashes, or ends without completion."""
@@ -519,14 +536,14 @@ class StatusLineDirector:
         `StatusUpdate(None, False)` so any live client clears even after a cold restart."""
         state = self._sessions.pop(session_id, None)
         if state is None:
-            self._on_status(session_id, StatusUpdate(None, False))
+            self._on_status(session_id, CLEARED)
             return
         state.generation += 1
         self._cancel_timers_and_call(state)
-        if state.published != StatusUpdate(None, False):
-            state.published = StatusUpdate(None, False)
+        if state.published != CLEARED:
+            state.published = CLEARED
             state.published_origin = None
-            self._on_status(session_id, StatusUpdate(None, False))
+            self._on_status(session_id, CLEARED)
 
     def snapshot(self, session_id: str) -> StatusUpdate | None:
         """Authoritative current status for `session.resume` and `task.list`."""

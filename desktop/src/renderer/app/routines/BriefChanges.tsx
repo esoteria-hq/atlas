@@ -2,9 +2,9 @@
 // at once as the briefs' settings.
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
+import { useAccountApi } from "../../api/engine-account";
 import { ROUTINES_KEY } from "../../api/routines";
 import { type BriefChanges, SETTINGS_KEY, useSettings } from "../../api/settings";
-import { useSources } from "../../api/sources";
 import { toast } from "../../components/toast";
 import { buttonVariants } from "../../components/ui/button";
 import {
@@ -33,7 +33,7 @@ const OUTSIDE = "Only meetings with someone outside your company";
 const isLead = (value: string): value is keyof typeof LEADS => value in LEADS;
 
 function useBriefChange() {
-  const { configureBriefs } = useSources();
+  const { configureBriefs } = useAccountApi();
   const settings = useSettings().data;
   const queries = useQueryClient();
   const offline = useOffline();

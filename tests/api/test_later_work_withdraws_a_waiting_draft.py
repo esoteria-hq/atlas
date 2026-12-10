@@ -119,7 +119,11 @@ def test_later_work_withdraws_the_waiting_draft_its_earlier_work_proposed(
     [newer] = later["reviews"]
     assert [card["id"] for card in rpc.call("approval.list")["cards"]] == [newer["id"]]
     withdrawn = draft_of(rpc, earlier, draft)
-    assert (withdrawn["status"], withdrawn["decided_by"], withdrawn["problem"]) == (
+    assert (
+        withdrawn["status"],
+        withdrawn["lifecycle"]["decided_by"],
+        withdrawn["lifecycle"]["problem"],
+    ) == (
         "dismissed",
         None,
         WHY,
@@ -159,7 +163,7 @@ def test_a_draft_named_with_the_item_its_items_were_merged_into_is_withdrawn(
 
     assert output_of(fake_openai, "withdraw-the-draft")["withdrawn"] is True
     assert draft not in {card["id"] for card in rpc.call("approval.list")["cards"]}
-    assert draft_of(rpc, earlier, draft)["problem"] == WHY
+    assert draft_of(rpc, earlier, draft)["lifecycle"]["problem"] == WHY
 
 
 def elsewhere() -> str:

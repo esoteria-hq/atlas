@@ -43,7 +43,13 @@ from atlas.harness.openai_transport import OpenAITransport
 from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
-from atlas.harness.status_lines import StatusLineDirector, StatusListener, no_status_listener
+from atlas.harness.status_lines import (
+    StatusLineDirector,
+    StatusLineRuntime,
+    StatusListener,
+    no_status_listener,
+)
+from atlas.harness.subagent_routing import TurnRouter
 from atlas.harness.titles import TitleListener, Titler
 from atlas.harness.vision import Looker
 from atlas.harness.wall_clock import utc_now
@@ -53,7 +59,6 @@ from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
 from atlas.store import (
     connect_cards,
-    model_keys,
     review_sources,
     run_kind,
     runs,
@@ -76,16 +81,19 @@ from atlas.tools.registry import (
     ActionReviewer,
     CardDesk,
     CloudComputerAccess,
+    DecisionContext,
     Delegator,
     DeviceLine,
     Lookups,
     ProviderAccess,
+    ServiceContext,
     ToolContext,
     Transcriber,
     WebSearch,
     capability_names,
     within_scope,
 )
+from atlas.tools.registry import RunContext as ToolRunContext
 
 type Clock = Callable[[], datetime]
 
@@ -172,13 +180,12 @@ class Agent:
         self._transport = OpenAITransport(
             openai, model=language_model.model, profile=profile, database=connection, clock=clock
         )
-        self._bg_transport = OpenAITransport(
+        self._routing = TurnRouter(
             openai,
-            model=language_model.model,
+            language_model=language_model,
             profile=profile,
             database=connection,
             clock=clock,
-            background=True,
         )
         self.atlas_key = self._transport.atlas_key
         self._openai, self._profile = openai, profile
@@ -192,14 +199,10 @@ class Agent:
             on_title=on_title,
             one_offs=self.one_offs,
         )
-        self.status_lines = StatusLineDirector(
-            connection,
-            self._transport,
-            effort=language_model.effort.status_line,
-            clock=clock,
-            on_status=on_status,
-            one_offs=self.one_offs,
+        status_runtime = StatusLineRuntime(
+            language_model.effort.status_line, clock, self.one_offs, on_status
         )
+        self.status_lines = StatusLineDirector(connection, self._transport, status_runtime)
         self._looker = Looker(
             connection, self._transport, effort=language_model.effort.vision, clock=clock
         )
@@ -240,8 +243,8 @@ class Agent:
         checked = await within_scope(name, arguments, self._tool_context(task, RunControl()))
         if isinstance(checked, str):
             return checked
-        assert checked.authority_guard is not None
-        return checked.authority_guard
+        assert checked.decision.authority_guard is not None
+        return checked.decision.authority_guard
 
     async def read_app_act(
         self, words: str, shown: app_act_reading.Shown = app_act_reading.A_LIT_CARD
@@ -500,16 +503,8 @@ class Agent:
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
-        is_background = task.trigger not in {"chat", "compose"}
-        effort = (
-            (model_keys.effort(self._connection) or self._language_model.effort.run)
-            if not is_background
-            else self._language_model.effort.background_run
-        )
-        transport = (
-            self._bg_transport
-            if is_background and model == self._language_model.model
-            else self._transport_for(model)
+        effort, transport = self._routing.route(
+            task, model=model, transport_for=self._transport_for
         )
         return run_turns(
             RunContext(
@@ -553,28 +548,30 @@ class Agent:
                 clock=self._clock,
             ),
             self._connection,
-            providers=self._providers,
-            cloud_computer=self._cloud_computer,
-            web=self._web,
-            transcriber=self._transcriber,
-            blitz=self._blitz,
-            trigger=task.trigger,
             memory_writes="full"
             if run_kind.started_by_the_user(self._connection, task)
             else "heard",
-            look_at=self._looker.for_session(task.session_id),
             clock=self._clock,
-            stopped=control.stopped,
-            devices=self._devices,
-            coding_wire=lambda messages: self._transport.coding_wire(messages=messages),
-            task=task,
-            delegate=self._delegations.invoke,
-            authorize=request_scope.check,
-            card_desk=self._card_desk,
-            prepare_review=self._prepare_review,
-            inspect_action=self._inspect,
-            routine_control=self._routine_control,
-            auto_review=self._reviews,
+            services=ServiceContext(
+                providers=self._providers,
+                cloud_computer=self._cloud_computer,
+                web=self._web,
+                transcriber=self._transcriber,
+                blitz=self._blitz,
+                look_at=self._looker.for_session(task.session_id),
+                devices=self._devices,
+                coding_wire=lambda messages: self._transport.coding_wire(messages=messages),
+            ),
+            run_state=ToolRunContext(trigger=task.trigger, stopped=control.stopped, task=task),
+            decision=DecisionContext(
+                delegate=self._delegations.invoke,
+                authorize=request_scope.check,
+                card_desk=self._card_desk,
+                prepare_review=self._prepare_review,
+                inspect_action=self._inspect,
+                routine_control=self._routine_control,
+                auto_review=self._reviews,
+            ),
         )
 
     def _not_started(

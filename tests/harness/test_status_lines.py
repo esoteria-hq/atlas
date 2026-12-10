@@ -30,6 +30,7 @@ from atlas.harness.status_lines import (
     STATUS_LINE_PROMPT,
     STATUS_LINE_SCHEMA,
     StatusLineDirector,
+    StatusLineRuntime,
     StatusUpdate,
 )
 from atlas.one_off_tasks import OneOffTasks
@@ -171,11 +172,13 @@ async def test_quiet_windows_anchor_thinking_and_generic_to_turn_start() -> None
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda sid, update: emitted.append((sid, update)),
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda sid, update: emitted.append((sid, update)),
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         task = _begin(
             db, session_id="s1", instruction="Check Acme's renewal", now=clock().timestamp()
@@ -223,11 +226,13 @@ async def test_generic_tool_during_thinking_window_suppresses_thinking_until_fiv
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda _sid, update: emitted.append(update),
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda _sid, update: emitted.append(update),
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         task = _begin(db, session_id="s1", instruction="Plan my day", now=clock().timestamp())
 
@@ -260,11 +265,13 @@ async def test_authored_line_wins_immediately_and_is_never_downgraded_by_fallbac
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda _sid, update: emitted.append(update),
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda _sid, update: emitted.append(update),
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         task = _begin(
             db, session_id="s1", instruction="When does Acme renew?", now=clock().timestamp()
@@ -317,11 +324,13 @@ async def test_side_calls_are_capped_and_errors_fall_back_silently() -> None:
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda _sid, update: emitted.append(update),
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda _sid, update: emitted.append(update),
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         task = _begin(db, session_id="s1", instruction="Audit all items", now=clock().timestamp())
 
@@ -349,11 +358,13 @@ async def test_on_cloud_computer_is_never_delayed_and_clears_immediately() -> No
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda _sid, update: emitted.append(update),
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda _sid, update: emitted.append(update),
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         task = _begin(db, session_id="s1", instruction="Open pricing", now=clock().timestamp())
 
@@ -396,11 +407,13 @@ async def test_correction_cancels_stale_call_and_triggers_urgent_prompt_refresh(
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda _sid, update: emitted.append(update),
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda _sid, update: emitted.append(update),
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         task = _begin(db, session_id="s1", instruction="Check Acme", now=clock().timestamp())
 
@@ -434,11 +447,13 @@ async def test_yielded_keeps_line_alive_and_waiting_children_tracks_background_h
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda _sid, update: emitted.append(update),
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda _sid, update: emitted.append(update),
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         root = _begin(
             db, session_id="s1", instruction="Compare Acme and Globex", now=clock().timestamp()
@@ -510,11 +525,13 @@ async def test_cold_snapshot_synthesizes_fallback_from_db_after_restart() -> Non
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda _sid, _u: None,
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda _sid, _u: None,
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         root = _begin(db, session_id="s1", instruction="Audit vendors", now=clock().timestamp())
         child = _begin(
@@ -558,11 +575,13 @@ async def test_compose_uses_quiet_windows_without_side_calls() -> None:
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda sid, u: emitted.append((sid, u)),
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda sid, u: emitted.append((sid, u)),
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         compose = _begin(db, session_id="comp1", trigger="compose", now=clock().timestamp())
         routine = _begin(db, session_id="rout1", trigger="job", now=clock().timestamp())
@@ -600,11 +619,13 @@ async def test_build_status_input_respects_budget_and_includes_prompt_and_though
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda _sid, _u: None,
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda _sid, _u: None,
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         task = _begin(
             db,
@@ -651,11 +672,13 @@ async def test_dirty_flag_triggers_trailing_edge_call_after_inflight_finishes() 
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda _sid, u: emitted.append(u),
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda _sid, u: emitted.append(u),
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         task = _begin(db, session_id="s1", instruction="Check Acme", now=clock().timestamp())
 
@@ -692,11 +715,13 @@ async def test_abort_clear_close_speaking_noop_and_wake_from_waiting_children() 
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda _sid, u: emitted.append(u),
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda _sid, u: emitted.append(u),
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         root = _begin(db, session_id="s1", instruction="Check Acme", now=clock().timestamp())
         director.start(root)
@@ -748,11 +773,13 @@ async def test_late_child_start_does_not_rehydrate_stopped_or_user_waiting_root(
         director = StatusLineDirector(
             db,
             transport,
-            effort="none",
-            clock=clock,
-            on_status=lambda _sid, u: emitted.append(u),
-            one_offs=one_offs,
-            schedule=scheduler,
+            StatusLineRuntime(
+                effort="none",
+                clock=clock,
+                on_status=lambda _sid, u: emitted.append(u),
+                one_offs=one_offs,
+                schedule=scheduler,
+            ),
         )
         root = _begin(db, session_id="s1", instruction="Draft reply", now=clock().timestamp())
         child = _begin(

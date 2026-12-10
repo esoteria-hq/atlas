@@ -45,10 +45,12 @@ export class FakeSecureForms {
   private settle(form: SecureForm, state: SecureFormState): SecureForm {
     form.state = state;
     form.settled_at = state === "uncertain" ? null : 1_791_550_060;
-    for (const work of this.engine.executions.values())
-      work.secure_forms = work.secure_forms?.map((each) =>
-        each.id === form.id ? structuredClone(form) : each,
-      );
+    for (const work of this.engine.executions.values()) {
+      if (work.secure_forms)
+        work.secure_forms = work.secure_forms.map((each) =>
+          each.id === form.id ? structuredClone(form) : each,
+        );
+    }
     return this.asked.changed(form);
   }
 

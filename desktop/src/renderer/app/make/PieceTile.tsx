@@ -2,8 +2,7 @@
 // integrated paper footer.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ArtifactView } from "../../../contract/generated";
-import { openFile } from "../../api/published-files";
-import { useSources } from "../../api/sources";
+import { openFile, useFilesApi } from "../../api/published-files";
 import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { ROVING_ROW } from "../../components/use-roving-list";
@@ -56,7 +55,7 @@ export function PieceTile({
   onOpen: (piece: Piece) => void;
   arrived?: boolean;
 }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const face = piece.versions[0];
   const [pointer, setPointer] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -74,7 +73,7 @@ export function PieceTile({
   const isPicture = piece.kind === "picture";
   const download = async () => {
     setSaving(true);
-    await downloadFile(sources, openFile(face));
+    await downloadFile(filesApi, openFile(face));
     setSaving(false);
   };
   return (
@@ -194,12 +193,12 @@ function PictureCard({
   fallbackMeta: string;
   versionTag: string | null;
 }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const box = useRef<HTMLSpanElement>(null);
   const near = useNearView(box);
   const { attach, bytes, failed } = usePicture(
     near
-      ? viewedPicture(sources, { id: file.id, name: file.name, mediaType: file.media_type })
+      ? viewedPicture(filesApi, { id: file.id, name: file.name, mediaType: file.media_type })
       : null,
   );
   if (failed)

@@ -50,7 +50,7 @@ from atlas.api.contracts.billing import BillingView
 from atlas.api.contracts.device import DeviceAsk, DeviceFrame
 from atlas.api.contracts.invite import InviteView
 from atlas.api.contracts.plan import PlanView
-from atlas.api.contracts.registry import DEVICE_METHODS, EVENTS, METHODS, PROFILE_EVENTS
+from atlas.api.contracts.registry import DEVICE_METHODS, EVENTS, PROFILE_EVENTS
 from atlas.api.contracts.request_keys import RUN_AGAIN_WHEN_UNKNOWN
 from atlas.api.contracts.rpc import (
     EventParams,
@@ -61,6 +61,7 @@ from atlas.api.contracts.rpc import (
 )
 from atlas.api.draft_mode import NO_RULE_TO_ALLOW
 from atlas.api.expired_cards import NOT_OFFERED
+from atlas.api.ws import METHODS
 from atlas.api.yes_forms import UNDER_WAY, WENT
 from atlas.app_sites import APP_SITES
 from atlas.approvals.approval_authority import (

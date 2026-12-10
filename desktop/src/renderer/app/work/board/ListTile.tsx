@@ -6,7 +6,8 @@
 // on `Lists` after the lists Atlas fills (`FilledListTile`).
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
-import { type AtlasSources, useSources } from "../../../api/sources";
+import type { FilesApi } from "../../../api/files";
+import { useFilesApi } from "../../../api/published-files";
 import { Icon } from "../../../components/icon";
 import { agoOf } from "../../../lib/time";
 import { useNearView } from "../../../lib/use-near-view";
@@ -28,10 +29,10 @@ export const peekOf = (rows: readonly (readonly string[])[]): string[][] =>
   rows.slice(0, PEEK_ROWS).map((row) => row.slice(0, PEEK_COLUMNS).map((cell) => cell ?? ""));
 
 /** A sheet's rows from the engine (`artifact.sheets`); a CSV kept as text may answer none. */
-export const sheetQuery = (sources: Pick<AtlasSources, "fileSheets">, id: string) => ({
+export const sheetQuery = (files: Pick<FilesApi, "fileSheets">, id: string) => ({
   queryKey: ["board-sheet", id] as const,
   queryFn: async (): Promise<PeekSheet | null> => {
-    const { sheets } = await sources.fileSheets(id);
+    const { sheets } = await files.fileSheets(id);
     const first = sheets[0];
     return first ? { rows: first.rows, truncated: first.truncated } : null;
   },
@@ -47,12 +48,12 @@ export function ListTile({
   now: number;
   onOpen: () => void;
 }) {
-  const sources = useSources();
+  const files = useFilesApi();
   const box = useRef<HTMLSpanElement>(null);
   const near = useNearView(box);
   const face = piece.versions[0];
   const read = useQuery({
-    ...sheetQuery(sources, face?.id ?? ""),
+    ...sheetQuery(files, face?.id ?? ""),
     enabled: near && !!face,
   });
   if (!face) return null;

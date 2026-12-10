@@ -1,6 +1,6 @@
 // What Atlas noticed about a meeting, on its own page.
 import type { MeetingRecord } from "../../api/meeting";
-import type { Meeting } from "../../api/meetings";
+import type { CalendarMeeting } from "../../api/meetings";
 import { commitmentState } from "./record-words";
 import { endedSaid, isAllDay, isOver, meetingLine, type MeetingLine } from "../calendar";
 
@@ -8,7 +8,7 @@ const inSentence = (text: string) =>
   text.charAt(0).toLowerCase() + text.slice(1).replace(/[.!?]$/, "");
 
 export function pageLine(
-  scheduled: Meeting,
+  scheduled: CalendarMeeting,
   now: number,
   live: boolean,
   page: { record: MeetingRecord | null; writeUpShown: boolean },
@@ -23,11 +23,11 @@ export function pageLine(
         allDay: null,
       }
     : named;
-  if (isAllDay(m) || !isOver(m, now) || m.writeUp?.state === "drafting")
+  if (isAllDay(m) || !isOver(m, now) || m.recording?.writeUp?.state === "drafting")
     return meetingLine(m, now, live);
-  if (record?.skipped === "no_speech")
+  if (record?.writeUp?.skipped === "no_speech")
     return { text: `${endedSaid(m, now, live)}. It was recorded, but nobody spoke.` };
-  if (m.writeUp?.state === "ready") {
+  if (m.recording?.writeUp?.state === "ready") {
     const yours = record?.yours ?? [];
     const open = yours.find((c) => commitmentState(c, false) !== "done");
     if (open) {

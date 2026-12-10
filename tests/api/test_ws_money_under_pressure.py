@@ -112,7 +112,7 @@ def test_subagents_share_the_quote_and_together_never_look_up_more_than_it_cover
     assert charges(rpc) == [1_000] * 3
     told = [output_of(fake_openai, f"find-{n}")["message"] for n in range(2)]
     assert sum("1 more is past what the quote covers" in each for each in told) == 1
-    [line] = receipt_update(rpc, card["id"])["quote"]["receipt"]["lines"]
+    [line] = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]["lines"]
     assert (line["found"], line["quoted"], line["charged_micro_usd"]) == (3, 3, 3_000)
 
 
@@ -168,7 +168,7 @@ def test_a_lookup_lost_twice_stops_uncharged_and_keeps_what_was_found(
         " charged for it. Try again in a moment."
     )
     assert charges(rpc) == [1_000]
-    [line] = receipt_update(rpc, card["id"])["quote"]["receipt"]["lines"]
+    [line] = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]["lines"]
     assert (line["found"], line["not_found"], line["charged_micro_usd"]) == (1, 0, 1_000)
 
 
@@ -210,7 +210,7 @@ def test_pay_pressed_while_atlas_is_still_replying_still_runs_the_work_before_it
     assert decide(rpc, card, "approve")["status"] == "sending"
     replying.release()
 
-    [line] = receipt_update(rpc, card["id"])["quote"]["receipt"]["lines"]
+    [line] = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]["lines"]
     assert (line["found"], line["quoted"]) == (3, 3)
     assert len(fake_blitz.looked_up) == 3
     assert output_of(fake_openai, "f")["found"] == 3
@@ -233,7 +233,7 @@ def test_stop_settles_the_quote_keeping_what_was_charged_and_the_receipt_says_it
     assert rpc.call("balance.read")["held_micro_usd"] == 10_000
     third.release()
 
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
     assert len(fake_blitz.looked_up) == 3
     assert receipt["stopped"] is True
     assert [(line["found"], line["quoted"]) for line in receipt["lines"]] == [(3, 6)]
@@ -250,7 +250,7 @@ def test_a_failed_task_settles_its_quote_and_the_receipt_says_the_work_stopped(
     fake_openai.fail(400, "invalid_prompt", "The request was refused.")
     decide(rpc, card, "approve")
 
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
 
     [task] = rpc.call("task.list", {"session_id": session_id})["tasks"]
     assert task["status"] == "failed"
@@ -266,7 +266,7 @@ def test_a_quote_whose_work_finished_says_nothing_stopped(
         fake_openai, rpc, emails(2), ToolCall("FindProspectEmails", {"people": PEOPLE[:2]})
     )
 
-    assert receipt_update(rpc, card["id"])["quote"]["receipt"]["stopped"] is False
+    assert receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]["stopped"] is False
 
 
 def test_work_past_the_quote_stops_for_a_new_quote_and_refusing_it_keeps_what_was_found(
@@ -298,7 +298,7 @@ def test_work_past_the_quote_stops_for_a_new_quote_and_refusing_it_keeps_what_wa
     rows = output_of(fake_openai, "list")["rows"]
     assert [row.get("email") for row in rows] == ["rep1@fintech1.com", "rep2@fintech2.com", None]
     assert fake_blitz.looked_up == [p["linkedin"] for p in PEOPLE[:2]]
-    [line] = receipt_update(rpc, card["id"])["quote"]["receipt"]["lines"]
+    [line] = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]["lines"]
     assert (line["found"], line["quoted"], line["charged_micro_usd"]) == (2, 2, 2_000)
     balance = rpc.call("balance.read")
     assert (balance["available_micro_usd"], balance["held_micro_usd"]) == (GRANT, 0)
@@ -385,7 +385,7 @@ def test_a_lookup_the_last_process_was_asking_when_it_ended_is_uncharged_and_hol
                 history = rpc.call("session.history", {"session_id": session_id})
                 receipt = next(
                     (
-                        part["card"]["quote"]["receipt"]
+                        part["card"]["body"]["quote"]["receipt"]
                         for message in history["messages"]
                         for part in message["parts"]
                         if part["kind"] == "approval" and part["card"]["id"] == card["id"]

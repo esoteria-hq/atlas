@@ -2,7 +2,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { CanvasImageResult, CanvasSourceView, CanvasView } from "../../../contract/generated";
-import type { AtlasSources } from "../../api/sources";
+import type { FilesApi } from "../../api/files";
 import { Button } from "../../components/ui/button";
 
 export const REFRESH_EVERY_MS = 2_000;
@@ -18,13 +18,13 @@ export function sourcesForFrame(
 const NONE: readonly never[] = [];
 
 export function useLiveSources(
-  sources: AtlasSources,
+  files: Pick<FilesApi, "refreshCanvas" | "canvasImage">,
   canvas: CanvasView,
   frame: RefObject<HTMLIFrameElement | null>,
 ) {
   const fileId = canvas.file_id;
   const given = canvas.sources ?? NONE;
-  const pictures = usePictures(sources, canvas);
+  const pictures = usePictures(files, canvas);
   const [read, setRead] = useState<readonly CanvasSourceView[]>([]);
   const [reading, setReading] = useState(false);
   const inFlight = useRef(false);
@@ -35,7 +35,7 @@ export function useLiveSources(
     if (!hasSources || inFlight.current) return;
     inFlight.current = true;
     setReading(true);
-    sources
+    files
       .refreshCanvas(fileId)
       .then((answer) => setRead(answer.sources))
       .catch(() => undefined)
@@ -61,7 +61,10 @@ export function useLiveSources(
   return { live, reading, refresh, tell, hasSources, pictures };
 }
 
-function usePictures(sources: AtlasSources, canvas: CanvasView): Record<string, string> {
+function usePictures(
+  files: Pick<FilesApi, "canvasImage">,
+  canvas: CanvasView,
+): Record<string, string> {
   const images = canvas.images ?? NONE;
   const combine = (read: { data?: CanvasImageResult | undefined }[]) => {
     const pictures: Record<string, string> = {};
@@ -75,7 +78,7 @@ function usePictures(sources: AtlasSources, canvas: CanvasView): Record<string, 
   return useQueries({
     queries: images.map((image) => ({
       queryKey: ["canvas-image", canvas.canvas_id, image.name, image.digest],
-      queryFn: () => sources.canvasImage(canvas.canvas_id, image.name),
+      queryFn: () => files.canvasImage(canvas.canvas_id, image.name),
       staleTime: Infinity,
     })),
     combine,

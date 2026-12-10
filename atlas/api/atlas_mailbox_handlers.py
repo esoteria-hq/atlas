@@ -13,9 +13,8 @@ from atlas.api.contracts.atlas_mailboxes import (
     QuoteMonthsParams,
     QuoteMonthsResult,
 )
-from atlas.api.contracts.registry_atlas_mailboxes import APPROVAL_QUOTE_MONTHS, ATLAS_MAILBOX_LIST
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import after_the_answer, answered_by
+from atlas.api.method_answers import after_the_answer, rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals import card_summaries, mailbox_quotes, mailbox_renewals
 from atlas.approvals.approvals import (
@@ -80,6 +79,25 @@ async def months(connection: RpcConnection, params: QuoteMonthsParams) -> QuoteM
 
 
 ATLAS_MAILBOX_ANSWERS = (
-    answered_by(ATLAS_MAILBOX_LIST, listing),
-    answered_by(APPROVAL_QUOTE_MONTHS, months),
+    rpc(
+        "atlas_mailbox.list",
+        listing,
+        (
+            "The user's Atlas mailboxes, the soonest to end first: each one's address, domain,"
+            " the order that bought it, the months paid for, when they end and its state"
+            " (ordered, ready, ending, ended)."
+        ),
+    ),
+    rpc(
+        "approval.quote_months",
+        months,
+        (
+            "Keep a waiting Quote card's Atlas mailboxes for `months` (the card's 1, 3 and 12"
+            " buttons): the engine prices its mailboxes and domains for them and the total"
+            " again, at the price it checked; the card answers still waiting and"
+            " approval.update follows. A card that buys no Atlas mailboxes, months out of range"
+            " or an unknown card is refused (invalid params); a decided card is refused"
+            " (already decided)."
+        ),
+    ),
 )

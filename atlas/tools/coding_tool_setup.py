@@ -4,7 +4,9 @@ Claude Code and Codex on their Mac (the Coding tool setup)
 
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
 
 from atlas import config
 from atlas.tools.action_cards import ActionCard, Call, Line
@@ -17,6 +19,7 @@ from atlas.tools.registry import (
     ToolContext,
     Words,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.untrusted import FROM_OTHERS
@@ -38,10 +41,10 @@ async def fetch_connected_activity(args: JsonObject, context: ToolContext) -> st
     source = text(args, "source")
     if source not in SOURCES:
         return tool_error("source must be claude_code or codex.")
-    devices = context.devices
+    devices = context.services.devices
     if devices is None:
         return tool_error("This Atlas can't reach the user's computers.")
-    if context.reviewed_card_id is None:
+    if context.action.reviewed_card_id is None:
         macs = [d.device_id for d in devices.switched_on(CONNECTOR) if d.platform == "macos"]
         if not macs:
             return tool_error(
@@ -49,10 +52,10 @@ async def fetch_connected_activity(args: JsonObject, context: ToolContext) -> st
                 or "Files is switched on only for a computer that isn't a Mac."
             )
         named = text(args, "machineId")
-        if context.prepare_review is None:
+        if context.decision.prepare_review is None:
             return tool_error(_NO_PREPARER)
         held = {"source": source, "machineId": named if named in macs else macs[0]}
-        return await context.prepare_review(TOOL, held, context)
+        return await context.decision.prepare_review(TOOL, held, context)
     answered = await ask_mac(
         context,
         CONNECTOR,
@@ -123,46 +126,42 @@ def _step(args: JsonObject) -> Words | None:
     return ("read", f"your {label} setup") if label else None
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Fetch a bounded summary of one of the user's connected sources so you can understand"
-        " how they already work. Only call after the user explicitly asks you to use, or grants"
-        " access in this conversation to, that source. Never call proactively. Returns up to 40"
-        " items, each with a kind, a title, a short excerpt, and a time when known; never full"
-        " threads or configuration values. An empty result carries a note saying why. Sources:"
-        " claude_code: the Claude Code setup on the user's own computer, read by their desktop"
-        " app after they approve a permission card: MCP connector names and transports,"
-        " installed plugins, skill and command names, and the user's recent prompts, shortened."
-        " Never secrets, URLs, file paths, emails, or the assistant's replies. codex: the Codex"
-        " CLI setup on the user's own computer, read the same way: MCP connector names and"
-        " transports, skill and prompt names, and the user's recent prompts, shortened. A local"
-        " source shows the user one approval card before anything is read; your framing line is"
-        " the ask, so do not put a confirmation widget in front of the call. If the user"
-        " declines, or their desktop app is closed, the call fails with a reason; tell the user"
-        " in a line and offer another way, such as pasting their instructions file. A local"
-        " result also carries usage (session_count, last_active_at) and says found: false when"
-        " that tool is not set up on the computer. Use what comes back to propose new routines"
-        " and connectors, or to remake an old connector through AskToConnect with fresh"
-        " credentials from the user. Never copy configuration or credentials. It is the only"
-        " way into that setup: when the user asks how they use Claude Code or Codex, call it"
-        " first, and never read ~/.claude, ~/.claude.json or ~/.codex yourself with Read,"
-        " Shell or a command on the user's computer, nor look for another way in when one is"
-        " refused. Not for a project's own files or instructions on the user's computer: read"
-        " those with Read and its machineId."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "source": {
-                "type": "string",
-                "enum": list(SOURCES),
-                "description": "The connected source to read. Only sources currently connected"
-                " for this user are available.",
-            },
-        },
-        "required": ["source"],
-    },
-}
+class FetchConnectedActivityParams(BaseModel):
+    source: Literal["claude_code", "codex"] = Field(
+        description=(
+            "The connected source to read. Only sources currently connected"
+            " for this user are available."
+        ),
+    )
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Fetch a bounded summary of one of the user's connected sources so you can understand"
+    " how they already work. Only call after the user explicitly asks you to use, or grants"
+    " access in this conversation to, that source. Never call proactively. Returns up to 40"
+    " items, each with a kind, a title, a short excerpt, and a time when known; never full"
+    " threads or configuration values. An empty result carries a note saying why. Sources:"
+    " claude_code: the Claude Code setup on the user's own computer, read by their desktop"
+    " app after they approve a permission card: MCP connector names and transports,"
+    " installed plugins, skill and command names, and the user's recent prompts, shortened."
+    " Never secrets, URLs, file paths, emails, or the assistant's replies. codex: the Codex"
+    " CLI setup on the user's own computer, read the same way: MCP connector names and"
+    " transports, skill and prompt names, and the user's recent prompts, shortened. A local"
+    " source shows the user one approval card before anything is read; your framing line is"
+    " the ask, so do not put a confirmation widget in front of the call. If the user"
+    " declines, or their desktop app is closed, the call fails with a reason; tell the user"
+    " in a line and offer another way, such as pasting their instructions file. A local"
+    " result also carries usage (session_count, last_active_at) and says found: false when"
+    " that tool is not set up on the computer. Use what comes back to propose new routines"
+    " and connectors, or to remake an old connector through AskToConnect with fresh"
+    " credentials from the user. Never copy configuration or credentials. It is the only"
+    " way into that setup: when the user asks how they use Claude Code or Codex, call it"
+    " first, and never read ~/.claude, ~/.claude.json or ~/.codex yourself with Read,"
+    " Shell or a command on the user's computer, nor look for another way in when one is"
+    " refused. Not for a project's own files or instructions on the user's computer: read"
+    " those with Read and its machineId.",
+    FetchConnectedActivityParams,
+)
 
 register(
     TOOL,

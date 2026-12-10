@@ -7,7 +7,7 @@ Files a tool reads or carries: a file the user sent, a file's words, connected d
   `integrations.file_text`, over 30,000 characters saved whole (`kept`) and marked
   `FROM_OTHERS`; a picture is looked at (`look_at(..., rep_file=True)`, so with words for the
   user's own pictures, never the browser's) with the model's `question`. A recording (Audio) is
-  heard by `context.transcriber` (`integrations.deepgram.Transcriber`: one channel, the file's
+  heard by `context.services.transcriber` (`integrations.deepgram.Transcriber`: one channel, the file's
   kept media type, streamed from the kept file a chunk at a time; a video's sound the same way)
   the first time it is read, by the speech model the user chose then (`voice.speech_model`,
   `voice.chosen_speech.ChosenFiles`). A cloud model (`voice.cloud_stt.CloudFiles`) is sent the

@@ -19,8 +19,8 @@ it.each(["screen", "selection"])(
   async (stage) => {
     const compose = composeHarness();
     let finish: () => void = () => {};
-    const { selection: _ignored, ...rest } = compose.helper.capture;
-    const capture = { ...rest, target: "field" };
+    const { selection: _ignored, ...pageRest } = compose.helper.capture.page ?? {};
+    const capture = { ...compose.helper.capture, page: pageRest, targets: { insert: "field" } };
     if (stage === "screen")
       compose.helper.captureScreen = () =>
         new Promise((resolve) => {
@@ -88,7 +88,10 @@ it("canceling an answer delivery before the app check finishes inserts nothing",
 
 it("reads a read-only highlight after release without treating its context token as insertion permission", async () => {
   const compose = composeHarness({ platform: "win32" });
-  compose.helper.capture = { app: "Google Chrome", selectionTarget: "read-only-context" };
+  compose.helper.capture = {
+    app: "Google Chrome",
+    targets: { selection: "read-only-context" },
+  };
   let readTarget = "";
   compose.helper.captureSelection = async (target) => {
     readTarget = target;
@@ -110,7 +113,11 @@ it("reads a read-only highlight after release without treating its context token
 describe("what stays on this computer", () => {
   it("never sends a capture's bundle id or never-look host", async () => {
     const { screenOf } = await import("../../src/main/compose/context");
-    const sent = screenOf({ app: "Firefox", bundleId: "org.mozilla.firefox", host: "zz.example" });
+    const sent = screenOf({
+      app: "Firefox",
+      bundleId: "org.mozilla.firefox",
+      page: { host: "zz.example" },
+    });
     expect(JSON.stringify(sent)).not.toMatch(/mozilla|zz\.example/);
   });
 });

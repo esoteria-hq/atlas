@@ -13,8 +13,7 @@ export const POST: Actable = {
   putsAside: true,
   kind: "slack.send",
   summary: "Post in #launch",
-  rule: { question: "Post it in #launch?", waitMs: 30_000 },
-  revision: 1,
+  approval: { rule: { question: "Post it in #launch?", waitMs: 30_000 }, revision: 1 },
 };
 
 export const readAs = (verb: ComposeAppActResult["verb"]): ComposeAppActResult => ({

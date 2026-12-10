@@ -336,3 +336,61 @@ def test_reasoning_effort_persists_and_validates(database: sqlite3.Connection) -
     with pytest.raises(KeyRefused, match="Low, Medium, High, or Max"):
         model_keys.set_effort(database, "ultra", now=NOW + 10)
     assert model_keys.effort(database) == "low"
+
+
+def test_subagent_subscription_restricts_models_and_clears_when_leaving_subscription(
+    database: sqlite3.Connection,
+) -> None:
+    model_keys.choose_subscription(database, "claude", model="claude-opus-5-5", now=NOW)
+    saved = model_keys.save_subagent_subscription(
+        database, "claude", "claude-haiku-5-5", effort="low", now=NOW + 1
+    )
+    assert saved.mode == "subscription"
+    assert saved.subscription == "claude"
+    assert saved.model == "claude-haiku-5-5"
+    assert saved.effort == "low"
+    assert model_keys.saved_subagent(database) == saved
+
+    with pytest.raises(KeyRefused, match="Claude subscription only runs Claude models"):
+        model_keys.save_subagent_subscription(database, "claude", "gpt-5.6-luna", now=NOW + 2)
+
+    model_keys.choose_subscription(database, "chatgpt", model="gpt-6.2-sol", now=NOW + 3)
+    assert model_keys.saved_subagent(database) is None
+
+    saved_gpt = model_keys.save_subagent_subscription(
+        database, "chatgpt", "gpt-5.6-luna", effort="medium", now=NOW + 4
+    )
+    assert saved_gpt.subscription == "chatgpt"
+    assert saved_gpt.model == "gpt-5.6-luna"
+
+    with pytest.raises(KeyRefused, match="ChatGPT subscription only runs ChatGPT and Codex models"):
+        model_keys.save_subagent_subscription(database, "chatgpt", "claude-haiku-5-5", now=NOW + 5)
+
+    model_keys.leave_subscription(database)
+    assert model_keys.saved_subagent(database) is None
+
+
+def test_subagent_provider_seals_key_reuses_primary_key_and_removes(
+    database: sqlite3.Connection,
+) -> None:
+    model_keys.save(database, "anthropic", "claude-opus-5-5", CLAUDE, now=NOW)
+    reused = model_keys.kept(database, "anthropic", None, subagent=True)
+    assert reused.get_secret_value() == CLAUDE.get_secret_value()
+
+    saved = model_keys.save_subagent_provider(
+        database,
+        model_keys.SubagentProviderSpec("anthropic", "claude-haiku-5-5", reused, effort="low"),
+        now=NOW + 1,
+    )
+    assert saved.mode == "provider"
+    assert saved.provider == "anthropic"
+    assert saved.model == "claude-haiku-5-5"
+    assert model_keys.has_working_subagent_provider(database) is True
+    opened = model_keys.opened_subagent(database)
+    assert opened is not None and opened.key.get_secret_value() == CLAUDE.get_secret_value()
+
+    model_keys.refused_subagent(database, "401", now=NOW + 2, saved_at=saved.saved_at)
+    assert model_keys.has_working_subagent_provider(database) is False
+
+    assert model_keys.remove_subagent(database) is True
+    assert model_keys.saved_subagent(database) is None

@@ -3,7 +3,7 @@
 // part with nothing is not drawn. `Under way` is a thin plum bar per chat, never a light.
 import type { ReactNode } from "react";
 import type { Connector } from "../../../api/connectors";
-import type { Meeting } from "../../../api/meetings";
+import type { CalendarMeeting } from "../../../api/meetings";
 import { usePeople } from "../../../api/people";
 import type { Routine } from "../../../api/routines";
 import { useRepZone } from "../../../api/settings";
@@ -87,7 +87,13 @@ function SideCard({
  * time order, each its time, its name and who is on it; the brief opens once it is a document,
  * else the meeting. The next one carries the Calendar's `Join` while it is under way or within 15
  * minutes. `All N` goes to the Calendar. */
-export function TodaySide({ meetings, now }: { meetings: readonly Meeting[]; now: number }) {
+export function TodaySide({
+  meetings,
+  now,
+}: {
+  meetings: readonly CalendarMeeting[];
+  now: number;
+}) {
   const navigator = useNavigator();
   const people = usePeople(meetings.flatMap((m) => m.attendees)).data?.people ?? [];
   const me = useMe();
@@ -164,7 +170,9 @@ export function AppsSide({
         {apps.map((app) => {
           const connected = app.status === "on" || app.status === "need";
           const stopped = app.status === "need";
-          const line = connected ? app.found || app.reads || null : app.why || app.what || null;
+          const line = connected
+            ? app.access?.found || app.reads || null
+            : app.copy?.why || app.what || null;
           const state = connected ? statusOf(app, offline, new Date(now)) : CONNECT;
           return (
             <li key={app.id} className="min-w-0">

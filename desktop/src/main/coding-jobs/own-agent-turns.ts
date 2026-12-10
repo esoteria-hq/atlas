@@ -59,7 +59,7 @@ async function ownProcess(
   const log = join(folder, "agent.log");
   const from = existsSync(output) ? statSync(output).size : 0;
   const logFrom = existsSync(log) ? statSync(log).size : 0;
-  const resume = kept.session !== null && (kept.resumable ?? kept.turns > 1);
+  const resume = kept.session !== null && kept.resumable;
   if (!resume) kept.session = program.newSession();
   ports.keep(kept);
   const spec = {
@@ -71,8 +71,8 @@ async function ownProcess(
     resume,
     brief: kept.brief,
     skills: giveSkills(ports.skills, folder, agent),
-    model: kept.model ?? null,
-    harness: kept.harness ?? null,
+    model: kept.model,
+    harness: kept.harness,
   };
   const { command, env: added } = program.process(spec);
   const merged =
@@ -143,7 +143,7 @@ async function ownProcess(
   }
   const outcome = explained(went, log, logFrom);
   if (outcome.session) kept.session = outcome.session;
-  kept.resumable = (kept.resumable ?? false) || (session.told > 0 && kept.session !== null);
+  kept.resumable = kept.resumable || (session.told > 0 && kept.session !== null);
   ports.keep(kept);
   return { outcome, died, told: session.told };
 }

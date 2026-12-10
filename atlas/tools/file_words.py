@@ -44,11 +44,11 @@ async def picture_words(
 ) -> str:
     """What a look at the picture `content` sees, every word in it quoted. Raises LookFailed, and
     LookFailed too when this run can't look."""
-    if context.look_at is None:
+    if context.services.look_at is None:
         raise LookFailed("Atlas can't look at pictures here.")
     picture = Picture("application/octet-stream", base64.b64encode(content).decode())
     prompt = f"{_LOOK}\n\nQuestion about the picture: {question}" if question else _LOOK
-    return await context.look_at(picture, prompt, rep_file=True)
+    return await context.services.look_at(picture, prompt, rep_file=True)
 
 
 @dataclass(frozen=True)
@@ -76,11 +76,11 @@ async def file_words(
         return FileWords(file_text.interactive_text(read))
     wanted = _wanted(pages, len(read.pages))
     scanned = [page for page in read.scanned if page in wanted]
-    can_look = context.look_at is not None and bool(scanned) and file_text.renders_pages()
+    can_look = context.services.look_at is not None and bool(scanned) and file_text.renders_pages()
     looked_at = scanned[:MOST_SCANNED] if can_look else []
     left = scanned[MOST_SCANNED:] if can_look else []
     covered = range(wanted.start, left[0] if left else wanted.stop)
-    words = await _read_by_looking(content, looked_at, context.look_at)
+    words = await _read_by_looking(content, looked_at, context.services.look_at)
     parts: list[str] = []
     for page in covered:
         if page in words:

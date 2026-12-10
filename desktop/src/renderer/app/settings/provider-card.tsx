@@ -58,19 +58,19 @@ export interface ProviderCardProps {
   /** A call for this card is running: its keys wait. */
   busy?: boolean;
   /** Download, and Retry after a failed one. */
-  onDownload?: () => void;
-  onCancel?: () => void;
-  onUse?: () => void;
+  onDownload?: (() => void) | undefined;
+  onCancel?: (() => void) | undefined;
+  onUse?: (() => void) | undefined;
   /** Set up: the page opens the provider's key sheet. */
-  onSetup?: () => void;
-  onTest?: () => Promise<KeyCheck>;
+  onSetup?: (() => void) | undefined;
+  onTest?: (() => Promise<KeyCheck>) | undefined;
   /** Remove key on a cloud service, Delete on a local model. */
-  onRemove?: () => void;
+  onRemove?: (() => void) | undefined;
   /** Change, beside Use and on the chosen one: the page opens the provider's sheet again (another
    * model, another key). */
-  onChange?: () => void;
+  onChange?: (() => void) | undefined;
   /** A sentence to act on, under the card: a key refused, a plan's program signed out. */
-  problem?: string;
+  problem?: string | undefined;
 }
 
 /** "714 MB", "1.4 GB", in the thousands a Mac's Finder counts in. */
@@ -306,7 +306,7 @@ export function DownloadProgress({
   received: number;
   total: number;
   busy?: boolean;
-  onCancel?: () => void;
+  onCancel?: (() => void) | undefined;
 }) {
   const share = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0;
   const words = `${sizeWords(received)} of ${sizeWords(total)}`;

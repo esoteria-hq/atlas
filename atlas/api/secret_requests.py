@@ -22,14 +22,9 @@ from atlas.api.contracts.cloud_secrets import (
     SecretRequestResult,
     SecretRequestSubmitParams,
 )
-from atlas.api.contracts.registry_cloud_secrets import (
-    SECRET_REQUEST_DISMISS,
-    SECRET_REQUEST_LIST,
-    SECRET_REQUEST_SUBMIT,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.live_sessions import LiveSession
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.task_admission import resume_answer
 from atlas.harness.agent import Run
@@ -208,7 +203,30 @@ def _carry_on(
 
 
 SECRET_REQUEST_ANSWERS = (
-    answered_by(SECRET_REQUEST_LIST, list_requests),
-    answered_by(SECRET_REQUEST_SUBMIT, submit),
-    answered_by(SECRET_REQUEST_DISMISS, dismiss),
+    rpc(
+        "secret_request.list",
+        list_requests,
+        (
+            "The chat's Secret request cards, oldest first, each under the reply whose"
+            " request_secret step asked: waiting, saved, declined or ended. Never a value."
+        ),
+    ),
+    rpc(
+        "secret_request.submit",
+        submit,
+        (
+            "The secret the user pasted into a waiting card: saved for every later command and"
+            " the chat carried on, told only its name. Never answered back or logged. Refused"
+            " (invalid params) for a card no longer waiting or a name or size the cloud"
+            " computer refuses."
+        ),
+    ),
+    rpc(
+        "secret_request.dismiss",
+        dismiss,
+        (
+            "The user's Dismiss on a waiting Secret request card: declined, and the chat"
+            " carries on without it. Refused (invalid params) for a card no longer waiting."
+        ),
+    ),
 )

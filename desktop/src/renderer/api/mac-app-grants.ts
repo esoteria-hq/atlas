@@ -20,7 +20,11 @@ export function useMacAppGrants() {
   useEffect(
     () =>
       engine.on("approval.update", ({ payload: { card } }) => {
-        if (card.kind === "mac_app.use" && card.always_allowed)
+        if (
+          card.kind === "mac_app.use" &&
+          (card.lifecycle.status === "sending" || card.lifecycle.status === "sent") &&
+          card.lifecycle.always_allowed
+        )
           void queries.invalidateQueries({ queryKey: MAC_APP_GRANTS_KEY });
       }),
     [engine, queries],
