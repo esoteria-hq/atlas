@@ -27,7 +27,7 @@ describe("obsidianConfigPath", () => {
         { APPDATA: "C:\\Users\\dana\\AppData\\Roaming" },
         "C:\\Users\\dana",
       ),
-    ).toBe(join("C:\\Users\\dana\\AppData\\Roaming", "obsidian", "obsidian.json"));
+    ).toBe("C:\\Users\\dana\\AppData\\Roaming\\obsidian\\obsidian.json");
     expect(obsidianConfigPath("linux", {}, "/home/dana")).toBe(
       "/home/dana/.config/obsidian/obsidian.json",
     );

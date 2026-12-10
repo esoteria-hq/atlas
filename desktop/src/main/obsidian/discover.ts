@@ -1,6 +1,6 @@
 // Auto-discover local Obsidian vaults from Obsidian's own obsidian.json registry.
 import { lstat, readFile, realpath } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, posix, win32 } from "node:path";
 import type { ObsidianDiscoveredVault } from "../../contract/generated";
 import { errorCode, isRecord } from "../../shared/narrow";
 
@@ -17,14 +17,14 @@ export function obsidianConfigPath(
   home: string,
 ): string {
   if (platform === "darwin") {
-    return join(home, "Library", "Application Support", "obsidian", "obsidian.json");
+    return posix.join(home, "Library", "Application Support", "obsidian", "obsidian.json");
   }
   if (platform === "win32") {
-    const appData = env.APPDATA || join(home, "AppData", "Roaming");
-    return join(appData, "obsidian", "obsidian.json");
+    const appData = env.APPDATA || win32.join(home, "AppData", "Roaming");
+    return win32.join(appData, "obsidian", "obsidian.json");
   }
-  const configHome = env.XDG_CONFIG_HOME || join(home, ".config");
-  return join(configHome, "obsidian", "obsidian.json");
+  const configHome = env.XDG_CONFIG_HOME || posix.join(home, ".config");
+  return posix.join(configHome, "obsidian", "obsidian.json");
 }
 
 function vaultName(path: string): string {
