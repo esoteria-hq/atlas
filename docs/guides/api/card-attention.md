@@ -70,10 +70,9 @@ app, title and link; `api/card_about.py`), `set_aside_until` and `dismissed`. Ea
 the work prepared carries the same about line as its own `ApprovalCard.about` (null for a card
 made in a chat), so it holds whatever becomes of the result card. Exact permission remains on
 action cards.
-A stuck card (`store/stuck_cards.py`) carries `stuck_reason` in plain words, `stuck_fix`
-(`connect`, `take_over`, `try_again` or `apply`: every stuck card has one, and `ExecutionCard`
-refuses a reason without its fix) and, for Connect, `stuck_connector` (the
-provider id the Connectors page opens): it surfaces whatever its quiet choice, `needs_you` is true
+A stuck card (`store/stuck_cards.py`) carries `ExecutionCard.stuck` (a discriminated union with
+`reason` in plain words, `fix` of `connect`, `take_over`, `try_again` or `apply`, and for Connect
+`StuckConnect.connector`, the provider id the Connectors page opens): it surfaces whatever its quiet choice, `needs_you` is true
 and one `stuck` notification tells the user, again only for a new reason; the fix or the user's Stop
 takes it off. The engine's own stuck cards (a connection's, the calendar briefs need, a brief that
 can't be written) keep their reason and fix the same way (`watched_stuck_cards.stick`): Connect with the

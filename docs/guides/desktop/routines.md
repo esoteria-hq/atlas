@@ -6,7 +6,7 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   and Delete's question in `RoutineRows.tsx`), Atlas's suggestions above them, and the built-in
   routines as one line under the month's total, their switches behind Manage (`RoutineSheets.tsx`,
   with a routine's runs). The Morning brief's row carries the brief's own switch and its time,
-  saved with Save (`MorningBrief.tsx`: `sources.setMorningBrief`,
+  saved with Save (`MorningBrief.tsx`: `AccountApi.setMorningBrief`,
   `setMorningTime`, the brief's settings the built-in routine reads); with no such row, they stand
   as a small Morning brief group at the page's top. Under its name the row says what holds it
   (`useMorningBriefLine`): its settings couldn't be read (Try again stands in for its keys), Atlas
