@@ -61,7 +61,6 @@ import {
 } from "./glances";
 import type { AccountsLine } from "./glances/app-accounts";
 import type { GlanceLine } from "./glances/outbox";
-import type { EngineClient } from "../shared/engine-client";
 import { answerThisDevice, readThisDevice } from "./device/this-device";
 import { type Dictate, startDictate } from "./dictate";
 import { pasteKeyFor } from "./dictate/deliver";
@@ -242,21 +241,9 @@ function startAtlas(): void {
       deviceBusy = line.busy;
     });
     let keysBusy = () => true;
-    const updates = startUpdates(
-      mainWindow,
-      () => keysBusy() || deviceBusy() || selfHosting.busy(),
-    );
+    const appBusy = () => keysBusy() || deviceBusy();
+    const updates = startUpdates(mainWindow, () => appBusy() || selfHosting.busy());
     startup.useUpdates(updates);
-    const syncPrewarm = () => {
-      const updateState = updates.state();
-      if (updateState.phase === "ready" && updateState.available && updateState.targetBuild) {
-        selfHosting.prewarmEngine(updateState.targetBuild);
-      } else if (updateState.phase === "verifying" || updateState.phase === "installing") {
-        selfHosting.stopPrewarm();
-      }
-    };
-    updates.onState(syncPrewarm);
-    syncPrewarm();
     const keys = startKeys({
       signIn,
       openedAtLogin: login.openedAtLogin(),
@@ -292,16 +279,7 @@ function startAtlas(): void {
       },
     });
     keysBusy = keys.busy;
-    selfHosting.updateEngine(() => keysBusy() || deviceBusy(), {
-      ready: () => deviceLine.then(() => undefined),
-      onUpdated: () => {
-        keys.engine.reachable();
-        void deviceLine.then((line) => line.check());
-        void signIn.check(readConnection()).then((verdict) => {
-          if (verdict === "signed-in") keys.engine.reachable();
-        });
-      },
-    });
+    selfHosting.startEngineUpdates(appBusy, deviceLine, keys.engine, signIn, updates);
     linkOpened = () => keys.front?.leaving();
     mainWindow.once("ready-to-show", () => setImmediate(keys.openCapsule));
     let scripted: { answers: ScriptedAnswers; came: (outcome: ReportOutcome) => void } | null =
@@ -387,7 +365,6 @@ function startAtlas(): void {
         });
       },
     );
-    app.on("before-quit", () => selfHosting.stopPrewarm());
     app.on("will-quit", () => {
       selfHosting.stopAll();
       stopCrashReports();
@@ -448,7 +425,7 @@ interface VoiceRuntime {
   helper: Helper;
   screenControl: ScreenControlController;
   front: CapsuleFront | null;
-  engine: GlanceLine & AccountsLine & Pick<EngineClient, "reachable">;
+  engine: GlanceLine & AccountsLine & { reachable(): void };
 }
 
 function startKeys({

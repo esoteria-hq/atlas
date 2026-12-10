@@ -73,9 +73,9 @@ export function offerEsoteriaAppsOver(engine: EngineClient): void {
   });
 }
 
-interface UpdateEngineOptions {
-  ready?: () => Promise<void>;
-  onUpdated?: () => void;
+interface DesktopUpdateFeed {
+  state(): { phase: string; available: boolean; targetBuild: string | null };
+  onState(listener: () => void): () => void;
 }
 
 export interface SelfHosting {
@@ -83,13 +83,15 @@ export interface SelfHosting {
    * it. */
   busy(): boolean;
   stopAll(): void;
-  /** Brings Atlas on this computer up to the app's version when it is older, once `busy` (the
-   * app's other work) says nothing is working. */
-  updateEngine(busy: () => boolean, options?: UpdateEngineOptions): void;
-  /** Pre-fetches the next build's engine code and packages in the background before restart. */
-  prewarmEngine(commit: string): void;
-  /** Stops any background prewarm without touching a foreground install or update. */
-  stopPrewarm(): void;
+  /** Brings Atlas on this computer up to the app's version when it is older, prewarms verified
+   * desktop updates before restart, and wakes sockets once the update completes. */
+  startEngineUpdates(
+    busy: () => boolean,
+    deviceLine: Promise<{ check(): void }>,
+    keysEngine: { reachable(): void },
+    signIn: { check(connection: ReturnType<typeof readConnection>): Promise<string> },
+    updates: DesktopUpdateFeed,
+  ): void;
 }
 
 export function answerSelfHosting(): SelfHosting {
@@ -221,6 +223,26 @@ export function answerSelfHosting(): SelfHosting {
       return outcome;
     },
   });
+  const prewarmEngine = (commit: string) => {
+    if (!isCommitSha(commit)) return;
+    if (!runsHere(process.platform)) return;
+    if (!app.isPackaged && !process.env["ATLAS_INSTALL_FROM"]) return;
+    if (lastPrewarmCommit === commit) return;
+    lastPrewarmCommit = commit;
+    const epoch = ++prewarmEpoch;
+    void checkInstalledHere().then((here) => {
+      if (!here || epoch !== prewarmEpoch) return;
+      void setUp.prewarm(commit);
+    });
+  };
+  const stopPrewarm = () => {
+    prewarmEpoch += 1;
+    lastPrewarmCommit = null;
+    setUp.stopPrewarm();
+  };
+
+  app.on("before-quit", stopPrewarm);
+
   return {
     busy: () => setUp.busy() || plans.busy(),
     stopAll: () => {
@@ -229,28 +251,27 @@ export function answerSelfHosting(): SelfHosting {
       setUp.stopAll();
       plans.stopAll();
     },
-    updateEngine: (busy, options) => {
+    startEngineUpdates: (busy, deviceLine, keysEngine, signIn, updates) => {
+      const sync = () => {
+        const updateState = updates.state();
+        if (updateState.phase === "ready" && updateState.available && updateState.targetBuild) {
+          prewarmEngine(updateState.targetBuild);
+        } else if (updateState.phase === "verifying" || updateState.phase === "installing") {
+          stopPrewarm();
+        }
+      };
+      updates.onState(sync);
+      sync();
       othersBusy = busy;
-      updateReady = options?.ready;
-      updateDone = options?.onUpdated;
+      updateReady = () => deviceLine.then(() => undefined);
+      updateDone = () => {
+        keysEngine.reachable();
+        void deviceLine.then((line) => line.check());
+        void signIn
+          .check(readConnection())
+          .then((v) => v === "signed-in" && keysEngine.reachable());
+      };
       void engine.start();
-    },
-    prewarmEngine: (commit) => {
-      if (!isCommitSha(commit)) return;
-      if (!runsHere(process.platform)) return;
-      if (!app.isPackaged && !process.env["ATLAS_INSTALL_FROM"]) return;
-      if (lastPrewarmCommit === commit) return;
-      lastPrewarmCommit = commit;
-      const epoch = ++prewarmEpoch;
-      void checkInstalledHere().then((here) => {
-        if (!here || epoch !== prewarmEpoch) return;
-        void setUp.prewarm(commit);
-      });
-    },
-    stopPrewarm: () => {
-      prewarmEpoch += 1;
-      lastPrewarmCommit = null;
-      setUp.stopPrewarm();
     },
   };
 }
