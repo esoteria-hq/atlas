@@ -609,3 +609,37 @@ MANAGE_BROWSER_TABS = schema_from_model(
     "its number, address and title, and after a switch the page now in front.",
     ManageBrowserTabsParams,
 )
+
+
+class _CaptureComputerAudioParams(BaseModel):
+    seconds: int | None = Field(
+        default=None,
+        ge=1,
+        le=300,
+        description="How long to record, in seconds (1 to 300): 30 unless set.",
+    )
+    format: Literal["mp3", "opus"] | None = Field(
+        default=None,
+        description="Audio encoding format: mp3 unless set.",
+    )
+    silence_seconds: float | None = Field(
+        default=None,
+        gt=0,
+        le=60,
+        description="Optional trailing silence threshold in seconds to stop capturing early.",
+    )
+    publish: bool | None = Field(
+        default=None,
+        description="true to also publish the audio file for download in chat; false unless "
+        "set keeps it on the cloud computer for ListenToAudio or listenAudio.",
+    )
+
+
+CAPTURE_COMPUTER_AUDIO = schema_from_model(
+    "Record bounded browser or desktop audio from the computer's virtual audio sink into a "
+    "compact mp3 or opus file in ~/downloads/, ready to pass to ListenToAudio or listenAudio. "
+    "Not for video screen demos (RecordScreen) or audio files already saved on disk "
+    "(ListenToAudio). Returns the saved audio path, size, digest and whether it is partial, "
+    "plus published file metadata when publish is true.",
+    _CaptureComputerAudioParams,
+)

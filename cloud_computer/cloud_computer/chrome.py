@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import websockets
 
+from cloud_computer.audio_capture import active_audio_sink
 from cloud_computer.contracts_base import task_digest
 from cloud_computer.web_bot_auth import RequestSigning, Signer
 from cloud_computer.workload_control import launch_arguments
@@ -122,6 +123,10 @@ _RUNTIME_ENVIRONMENT = frozenset(
         "XDG_RUNTIME_DIR",
         "XDG_CONFIG_HOME",
         "XDG_CACHE_HOME",
+        "PULSE_SINK",
+        "ATLAS_AUDIO_SINK",
+        "PULSE_SERVER",
+        "PULSE_RUNTIME_PATH",
         "__CF_USER_TEXT_ENCODING",
     }
 )
@@ -320,6 +325,11 @@ class Chrome:
         runtime's settings cross into it, never the service's credentials."""
         on = _on(platform)
         startup = self._startup_extensions()
+        merged = {**os.environ, **self._environment}
+        sink = active_audio_sink(merged, probe_pactl=False)
+        headless_flags = (
+            ["--headless=new"] if sink is not None else ["--headless=new", "--mute-audio"]
+        )
         arguments = [
             str(find_chrome(self._executable, platform=platform)),
             f"--user-data-dir={self._profile_dir}",
@@ -329,16 +339,14 @@ class Chrome:
             *([f"--load-extension={','.join(str(each) for each in startup)}"] if startup else []),
             *([f"--accept-lang={self._languages}"] if self._languages else []),
             *([f"--user-agent={self._user_agent}"] if self._user_agent else []),
-            *(["--headless=new", "--mute-audio"] if self._headless else []),
+            *(headless_flags if self._headless else []),
             *(_KEEPS_RENDERING if self._shown else ()),
             "about:blank",
         ]
         allowed = _RUNTIME_ENVIRONMENT | on.environment
-        environment = {
-            name: value
-            for name, value in {**os.environ, **self._environment}.items()
-            if name in allowed
-        }
+        environment = {name: value for name, value in merged.items() if name in allowed}
+        if sink is not None:
+            environment.setdefault("PULSE_SINK", sink.name)
         return arguments, environment
 
     async def load_extension(self, ext_id: str) -> bool:

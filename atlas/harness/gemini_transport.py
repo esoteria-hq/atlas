@@ -1,18 +1,23 @@
 """Gemini's own API for the two video Subagent types, which run on Gemini
 (docs/specs/2026-11-01-subagents.md)."""
 
+import asyncio
+import base64
+import contextlib
 import json
 import logging
 import sqlite3
 import time
 from collections.abc import AsyncGenerator, Callable
+from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import httpx
 
 from atlas import config
 from atlas.credential_values import remember
+from atlas.harness.model_apis import GEMINI
 from atlas.harness.model_call_limits import Heard
 from atlas.harness.model_errors import AllowanceUsedUp
 from atlas.harness.openai_transport import (
@@ -26,8 +31,9 @@ from atlas.harness.openai_transport import (
     TextDelta,
     missing_key,
 )
+from atlas.harness.own_model import NOTHING, OwnKeyRoute
 from atlas.harness.wall_clock import utc_now
-from atlas.pictures import YOUTUBE_LINK
+from atlas.pictures import YOUTUBE_LINK, Picture, VideoSegment
 from atlas.store import allowances, traces
 from atlas.store.sessions import Message
 from atlas.store.usage import Usage
@@ -37,10 +43,101 @@ logger = logging.getLogger(__name__)
 
 # A call's reply may take a while: the model watches the whole video first.
 _WAIT_SECONDS = 300.0
+INLINE_MAX_BYTES = 20_000_000
+LONG_VIDEO_SECONDS = 20 * 60
+DEFAULT_CHAPTER_SECONDS = 20 * 60
+POLL_SECONDS = 1.0
+_POLL_ATTEMPTS = 90
+_GEMINI_UPLOAD = "https://generativelanguage.googleapis.com/upload/v1beta/files"
 _NOT_SET_UP = (
     "Atlas can't watch videos: it has no video model. Say so when a video matters, and never claim"
     " you watched one."
 )
+
+type MediaResolution = Literal["LOW", "MEDIUM", "HIGH"]
+
+
+@dataclass(frozen=True)
+class ChapterOptions:
+    """Slicing bounds and resolution controls for `chapter_segments`."""
+
+    chapter_seconds: float = DEFAULT_CHAPTER_SECONDS
+    overlap_seconds: float = 0.0
+    low_resolution: bool | None = None
+    fps: float | None = None
+
+
+def video_segment(
+    picture: Picture,
+    segment: VideoSegment,
+    *,
+    low_resolution: bool | None = None,
+) -> Picture:
+    """Attach Gemini `videoMetadata` bounds and resolution hints to a video or YouTube `Picture`."""
+    if segment.start_seconds is not None and segment.start_seconds < 0:
+        raise ValueError("start_seconds must be non-negative")
+    if segment.end_seconds is not None and segment.end_seconds <= 0:
+        raise ValueError("end_seconds must be positive")
+    if (
+        segment.start_seconds is not None
+        and segment.end_seconds is not None
+        and segment.end_seconds <= segment.start_seconds
+    ):
+        raise ValueError("end_seconds must be greater than start_seconds")
+    if segment.fps is not None and segment.fps <= 0:
+        raise ValueError("fps must be positive")
+    if segment.duration_seconds is not None and segment.duration_seconds <= 0:
+        raise ValueError("duration_seconds must be positive")
+    span = (
+        segment.end_seconds - segment.start_seconds
+        if segment.start_seconds is not None and segment.end_seconds is not None
+        else None
+    )
+    auto_low = (
+        segment.duration_seconds is not None and segment.duration_seconds > LONG_VIDEO_SECONDS
+    ) or (span is not None and span > LONG_VIDEO_SECONDS)
+    use_low = (segment.low_resolution or auto_low) if low_resolution is None else low_resolution
+    return replace(picture, video=replace(segment, low_resolution=use_low))
+
+
+def chapter_segments(
+    picture: Picture,
+    total_seconds: float,
+    options: ChapterOptions | None = None,
+) -> list[Picture]:
+    """Slice a long video or YouTube link into sequential time-bounded Gemini segments."""
+    opts = options or ChapterOptions()
+    if total_seconds <= 0:
+        raise ValueError("total_seconds must be positive")
+    if opts.chapter_seconds <= 0:
+        raise ValueError("chapter_seconds must be positive")
+    if opts.overlap_seconds < 0 or opts.overlap_seconds >= opts.chapter_seconds:
+        raise ValueError("overlap_seconds must be in [0, chapter_seconds)")
+    use_low = (
+        total_seconds > LONG_VIDEO_SECONDS if opts.low_resolution is None else opts.low_resolution
+    )
+    step = opts.chapter_seconds - opts.overlap_seconds
+    segments: list[Picture] = []
+    start = 0.0
+    while start < total_seconds:
+        end = min(total_seconds, start + opts.chapter_seconds)
+        segments.append(
+            video_segment(
+                picture,
+                VideoSegment(
+                    start_seconds=start,
+                    end_seconds=end,
+                    fps=opts.fps,
+                    duration_seconds=total_seconds,
+                    low_resolution=use_low,
+                ),
+                low_resolution=use_low,
+            )
+        )
+        if end >= total_seconds:
+            break
+        start += step
+    return segments
 
 
 def client() -> httpx.AsyncClient:
@@ -64,10 +161,23 @@ class GeminiTransport(OpenAITransport):
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._key = key
+        self._media_resolution: MediaResolution | None = None
         if key:
             remember(key)
-        super().__init__(None, model=model, profile=profile, database=database, clock=clock)
+        own: OwnKeyRoute | None = None
+        try:
+            super().__init__(None, model=model, profile=profile, database=database, clock=clock)
+        except ValueError:
+            own = OwnKeyRoute(GEMINI, NOTHING, 900_000)
+            super().__init__(
+                None, model=model, profile=profile, database=database, own=own, clock=clock
+            )
         self._own = None
+
+    def with_media_resolution(self, resolution: MediaResolution | None) -> "GeminiTransport":
+        """Override Gemini `generationConfig.mediaResolution` for calls on this transport."""
+        self._media_resolution = resolution
+        return self
 
     @property
     def atlas_key(self) -> bool:
@@ -85,7 +195,8 @@ class GeminiTransport(OpenAITransport):
         if not self._key:
             logger.error("no Gemini key on the server: %s is missing", self._api.key_name)
             raise ModelNotSetUp(_NOT_SET_UP, cause=missing_key(self._api))
-        body = _body(request)
+        uploaded: list[str] = []
+        uploaded_uris: dict[int, str] = {}
         scope = f"{self._profile}:{request.cache_scope}"
         reservation = self._reserve(self.estimated_cost(request))
         text, usage, first_token, actual, traced = "", Usage(), None, 0.0, None
@@ -93,18 +204,27 @@ class GeminiTransport(OpenAITransport):
         failure: tuple[int | None, str | None, str] | None = None
         try:
             started = time.time()  # noqa: TID251 - measures how long a real call took
-            traced = traces.begin(
-                self._database,
-                _recorded(body, self.model, scope),
-                model=self.model,
-                now=started,
-                runs_own=request.runs_own,
-            )
-            if traced is not None:
-                yield CallTraced(traced.id)
-            taken = self._clock()
-            actual = None
             async with client() as http:
+                try:
+                    uploaded, uploaded_uris = await _upload_large_media(
+                        http, self._key, request, self._api.base_url
+                    )
+                except httpx.HTTPError as error:
+                    logger.warning("Gemini upload failed: %s", error)
+                    failure = (None, "unreachable", redact(f"Gemini didn't answer: {error}"))
+                    raise ModelError("Atlas couldn't reach its video model.") from error
+                body = _body(request, uploaded_uris, media_resolution=self._media_resolution)
+                traced = traces.begin(
+                    self._database,
+                    _recorded(body, self.model, scope),
+                    model=self.model,
+                    now=started,
+                    runs_own=request.runs_own,
+                )
+                if traced is not None:
+                    yield CallTraced(traced.id)
+                taken = self._clock()
+                actual = None
                 try:
                     response = await http.post(
                         f"{self._api.base_url}/models/{self.model}:generateContent",
@@ -115,6 +235,13 @@ class GeminiTransport(OpenAITransport):
                     logger.warning("Gemini didn't answer: %s", error)
                     failure = (None, "unreachable", redact(f"Gemini didn't answer: {error}"))
                     raise ModelError("Atlas couldn't reach its video model.") from error
+                finally:
+                    for name in uploaded:
+                        with contextlib.suppress(httpx.HTTPError):
+                            await http.delete(
+                                f"{self._api.base_url}/{name}",
+                                headers={"x-goog-api-key": self._key},
+                            )
             first_token = time.time()  # noqa: TID251 - measures how long a real call took
             if response.status_code >= 400:
                 logger.warning(
@@ -190,25 +317,164 @@ def _refused(response: httpx.Response) -> tuple[int | None, str | None, str]:
     return status, str(code) if code else None, redact(f"Gemini error {status}: {message}")
 
 
-def _body(request: ModelRequest) -> dict[str, Any]:
+def _duration_offset(seconds: float) -> str:
+    if seconds == int(seconds):
+        return f"{int(seconds)}s"
+    return f"{seconds:.3f}".rstrip("0").rstrip(".") + "s"
+
+
+def _video_metadata(segment: VideoSegment | None) -> dict[str, Any] | None:
+    if segment is None:
+        return None
+    meta: dict[str, Any] = {}
+    if segment.start_seconds is not None:
+        meta["startOffset"] = _duration_offset(segment.start_seconds)
+    if segment.end_seconds is not None:
+        meta["endOffset"] = _duration_offset(segment.end_seconds)
+    if segment.fps is not None:
+        meta["fps"] = segment.fps
+    return meta or None
+
+
+def _needs_low_resolution(request: ModelRequest, uploaded_uris: dict[int, str]) -> bool:
+    for message in request.history:
+        if message.role == "tool":
+            continue
+        for picture in message.pictures:
+            if picture.media_type.startswith("video/") and id(picture) in uploaded_uris:
+                return True
+            segment = picture.video
+            if segment is None:
+                continue
+            if segment.low_resolution:
+                return True
+            if (
+                segment.duration_seconds is not None
+                and segment.duration_seconds > LONG_VIDEO_SECONDS
+            ):
+                return True
+            if (
+                segment.start_seconds is not None
+                and segment.end_seconds is not None
+                and (segment.end_seconds - segment.start_seconds) > LONG_VIDEO_SECONDS
+            ):
+                return True
+    return False
+
+
+def _body(
+    request: ModelRequest,
+    uploaded_uris: dict[int, str] | None = None,
+    *,
+    media_resolution: MediaResolution | None = None,
+) -> dict[str, Any]:
+    uris = uploaded_uris or {}
+    resolution = media_resolution or ("LOW" if _needs_low_resolution(request, uris) else None)
+    generation_config: dict[str, Any] = {"maxOutputTokens": request.answer_tokens}
+    if resolution is not None:
+        generation_config["mediaResolution"] = resolution
     return {
         "systemInstruction": {"parts": [{"text": request.instructions}]},
-        "contents": [_content(message) for message in request.history if message.role != "tool"],
-        "generationConfig": {"maxOutputTokens": request.answer_tokens},
+        "contents": [
+            _content(message, uris) for message in request.history if message.role != "tool"
+        ],
+        "generationConfig": generation_config,
     }
 
 
-def _content(message: Message) -> dict[str, Any]:
+def _content(message: Message, uploaded_uris: dict[int, str]) -> dict[str, Any]:
     sent = redact(message.content if message.api_content is None else message.api_content)
     parts: list[dict[str, Any]] = [{"text": sent}] if sent else []
-    parts += [
-        # A YouTube link Gemini fetches itself.
-        {"file_data": {"file_uri": picture.data}}
-        if picture.media_type == YOUTUBE_LINK
-        else {"inline_data": {"mime_type": picture.media_type, "data": picture.data}}
-        for picture in message.pictures
-    ]
+    for picture in message.pictures:
+        metadata = _video_metadata(picture.video)
+        if picture.media_type == YOUTUBE_LINK:
+            part: dict[str, Any] = {"file_data": {"file_uri": picture.data}}
+        elif id(picture) in uploaded_uris:
+            part = {
+                "file_data": {
+                    "mime_type": picture.media_type,
+                    "file_uri": uploaded_uris[id(picture)],
+                }
+            }
+        else:
+            part = {"inline_data": {"mime_type": picture.media_type, "data": picture.data}}
+        if metadata is not None:
+            part["videoMetadata"] = metadata
+        parts.append(part)
     return {"role": "model" if message.role == "assistant" else "user", "parts": parts}
+
+
+async def _upload_large_media(
+    http: httpx.AsyncClient, key: str, request: ModelRequest, base_url: str
+) -> tuple[list[str], dict[int, str]]:
+    """Upload media attachments over `INLINE_MAX_BYTES` via Gemini's resumable Files API."""
+    names: list[str] = []
+    uris: dict[int, str] = {}
+    for message in request.history:
+        if message.role == "tool":
+            continue
+        for picture in message.pictures:
+            if picture.media_type == YOUTUBE_LINK:
+                continue
+            if not (
+                picture.media_type.startswith("video/") or picture.media_type.startswith("audio/")
+            ):
+                continue
+            raw = base64.b64decode(picture.data)
+            if len(raw) <= INLINE_MAX_BYTES:
+                continue
+            name, uri = await _upload_one(http, key, picture, raw, base_url)
+            if name:
+                names.append(name)
+            uris[id(picture)] = uri
+    return names, uris
+
+
+async def _upload_one(
+    http: httpx.AsyncClient, key: str, picture: Picture, raw: bytes, base_url: str
+) -> tuple[str, str]:
+    start = await http.post(
+        _GEMINI_UPLOAD,
+        headers={
+            "x-goog-api-key": key,
+            "X-Goog-Upload-Protocol": "resumable",
+            "X-Goog-Upload-Command": "start",
+            "X-Goog-Upload-Header-Content-Length": str(len(raw)),
+            "X-Goog-Upload-Header-Content-Type": picture.media_type,
+        },
+        json={"file": {"display_name": "atlas-media"}},
+    )
+    upload_url = start.headers.get("x-goog-upload-url")
+    if start.status_code >= 400 or not upload_url:
+        raise ModelError("Atlas couldn't upload this media file to its video model.")
+    done = await http.post(
+        upload_url,
+        headers={
+            "Content-Length": str(len(raw)),
+            "X-Goog-Upload-Offset": "0",
+            "X-Goog-Upload-Command": "upload, finalize",
+        },
+        content=raw,
+    )
+    if done.status_code >= 400:
+        raise ModelError("Atlas couldn't finish uploading this media file to its video model.")
+    payload = cast(dict[str, Any], done.json())
+    info = cast(dict[str, Any], payload.get("file") or {})
+    uri = str(info.get("uri") or "")
+    name = str(info.get("name") or "")
+    if not uri:
+        raise ModelError("Atlas's video model returned no file URI for the uploaded media.")
+    state = str(info.get("state") or "ACTIVE")
+    for _ in range(_POLL_ATTEMPTS):
+        if state == "ACTIVE":
+            return name, uri
+        if state == "FAILED":
+            raise ModelError("Atlas's video model couldn't process this media file.")
+        await asyncio.sleep(POLL_SECONDS)  # noqa: TID251 - polls external file processing
+        poll = await http.get(f"{base_url}/{name}", headers={"x-goog-api-key": key})
+        polled = cast(dict[str, Any], poll.json()) if poll.status_code < 400 else {}
+        state = str(polled.get("state") or "ACTIVE")
+    raise ModelError("Atlas's video model took too long to process this media file.")
 
 
 def _text(answer: dict[str, Any]) -> str | None:

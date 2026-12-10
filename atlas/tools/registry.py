@@ -26,6 +26,8 @@ from atlas.tools.action_decision.scope import within_scope as within_scope
 from atlas.tools.acts import acts as acts
 from atlas.tools.added_fields import card_words_of, offered_parameters, retry_of
 from atlas.tools.added_fields import without_quiet as without_quiet
+from atlas.tools.audio_parts import compact_if_large as compact_if_large
+from atlas.tools.audio_parts import transcribe_audio as transcribe_audio
 from atlas.tools.auto_review_calls import works_a_screen as works_a_screen
 from atlas.tools.card_arrival import arrived
 from atlas.tools.card_arrival import of_call as arrival_of
@@ -113,6 +115,7 @@ from atlas.tools.status_line import StatusKind as StatusKind
 from atlas.tools.status_line import read_status as read_status
 
 # What a tool call may use of its run, for the tools and the harness.
+from atlas.tools.subagent_types import AUDIO_TYPES as AUDIO_TYPES
 from atlas.tools.subagent_types import BACKGROUND_TYPES as BACKGROUND_TYPES
 from atlas.tools.subagent_types import MEDIA as MEDIA
 from atlas.tools.subagent_types import OFFERED_TYPES as OFFERED_TYPES
