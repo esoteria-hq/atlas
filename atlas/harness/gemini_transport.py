@@ -9,8 +9,9 @@ import logging
 import sqlite3
 import time
 from collections.abc import AsyncGenerator, Callable
+from dataclasses import replace
 from datetime import datetime
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import httpx
 
@@ -32,7 +33,7 @@ from atlas.harness.openai_transport import (
 )
 from atlas.harness.own_model import NOTHING, OwnKeyRoute
 from atlas.harness.wall_clock import utc_now
-from atlas.pictures import YOUTUBE_LINK, Picture
+from atlas.pictures import YOUTUBE_LINK, Picture, VideoSegment
 from atlas.store import allowances, traces
 from atlas.store.sessions import Message
 from atlas.store.usage import Usage
@@ -43,6 +44,8 @@ logger = logging.getLogger(__name__)
 # A call's reply may take a while: the model watches the whole video first.
 _WAIT_SECONDS = 300.0
 INLINE_MAX_BYTES = 20_000_000
+LONG_VIDEO_SECONDS = 20 * 60
+DEFAULT_CHAPTER_SECONDS = 20 * 60
 POLL_SECONDS = 1.0
 _POLL_ATTEMPTS = 90
 _GEMINI_UPLOAD = "https://generativelanguage.googleapis.com/upload/v1beta/files"
@@ -50,6 +53,87 @@ _NOT_SET_UP = (
     "Atlas can't watch videos: it has no video model. Say so when a video matters, and never claim"
     " you watched one."
 )
+
+type MediaResolution = Literal["LOW", "MEDIUM", "HIGH"]
+
+
+def video_segment(
+    picture: Picture,
+    *,
+    start_seconds: float | None = None,
+    end_seconds: float | None = None,
+    fps: float | None = None,
+    duration_seconds: float | None = None,
+    low_resolution: bool | None = None,
+) -> Picture:
+    """Attach Gemini `videoMetadata` bounds and resolution hints to a video or YouTube `Picture`."""
+    if start_seconds is not None and start_seconds < 0:
+        raise ValueError("start_seconds must be non-negative")
+    if end_seconds is not None and end_seconds <= 0:
+        raise ValueError("end_seconds must be positive")
+    if start_seconds is not None and end_seconds is not None and end_seconds <= start_seconds:
+        raise ValueError("end_seconds must be greater than start_seconds")
+    if fps is not None and fps <= 0:
+        raise ValueError("fps must be positive")
+    if duration_seconds is not None and duration_seconds <= 0:
+        raise ValueError("duration_seconds must be positive")
+    span = (
+        end_seconds - start_seconds
+        if start_seconds is not None and end_seconds is not None
+        else None
+    )
+    auto_low = (duration_seconds is not None and duration_seconds > LONG_VIDEO_SECONDS) or (
+        span is not None and span > LONG_VIDEO_SECONDS
+    )
+    use_low = auto_low if low_resolution is None else low_resolution
+    return replace(
+        picture,
+        video=VideoSegment(
+            start_seconds=start_seconds,
+            end_seconds=end_seconds,
+            fps=fps,
+            duration_seconds=duration_seconds,
+            low_resolution=use_low,
+        ),
+    )
+
+
+def chapter_segments(
+    picture: Picture,
+    total_seconds: float,
+    *,
+    chapter_seconds: float = DEFAULT_CHAPTER_SECONDS,
+    overlap_seconds: float = 0.0,
+    low_resolution: bool | None = None,
+    fps: float | None = None,
+) -> list[Picture]:
+    """Slice a long video or YouTube link into sequential time-bounded Gemini segments."""
+    if total_seconds <= 0:
+        raise ValueError("total_seconds must be positive")
+    if chapter_seconds <= 0:
+        raise ValueError("chapter_seconds must be positive")
+    if overlap_seconds < 0 or overlap_seconds >= chapter_seconds:
+        raise ValueError("overlap_seconds must be in [0, chapter_seconds)")
+    use_low = total_seconds > LONG_VIDEO_SECONDS if low_resolution is None else low_resolution
+    step = chapter_seconds - overlap_seconds
+    segments: list[Picture] = []
+    start = 0.0
+    while start < total_seconds:
+        end = min(total_seconds, start + chapter_seconds)
+        segments.append(
+            video_segment(
+                picture,
+                start_seconds=start,
+                end_seconds=end,
+                fps=fps,
+                duration_seconds=total_seconds,
+                low_resolution=use_low,
+            )
+        )
+        if end >= total_seconds:
+            break
+        start += step
+    return segments
 
 
 def client() -> httpx.AsyncClient:
@@ -71,8 +155,10 @@ class GeminiTransport(OpenAITransport):
         profile: str,
         database: sqlite3.Connection | None = None,
         clock: Callable[[], datetime] = utc_now,
+        media_resolution: MediaResolution | None = None,
     ) -> None:
         self._key = key
+        self._media_resolution: MediaResolution | None = media_resolution
         if key:
             remember(key)
         own: OwnKeyRoute | None = None
@@ -119,7 +205,7 @@ class GeminiTransport(OpenAITransport):
                     logger.warning("Gemini upload failed: %s", error)
                     failure = (None, "unreachable", redact(f"Gemini didn't answer: {error}"))
                     raise ModelError("Atlas couldn't reach its video model.") from error
-                body = _body(request, uploaded_uris)
+                body = _body(request, uploaded_uris, media_resolution=self._media_resolution)
                 traced = traces.begin(
                     self._database,
                     _recorded(body, self.model, scope),
@@ -223,14 +309,68 @@ def _refused(response: httpx.Response) -> tuple[int | None, str | None, str]:
     return status, str(code) if code else None, redact(f"Gemini error {status}: {message}")
 
 
-def _body(request: ModelRequest, uploaded_uris: dict[int, str] | None = None) -> dict[str, Any]:
+def _duration_offset(seconds: float) -> str:
+    if seconds == int(seconds):
+        return f"{int(seconds)}s"
+    return f"{seconds:.3f}".rstrip("0").rstrip(".") + "s"
+
+
+def _video_metadata(segment: VideoSegment | None) -> dict[str, Any] | None:
+    if segment is None:
+        return None
+    meta: dict[str, Any] = {}
+    if segment.start_seconds is not None:
+        meta["startOffset"] = _duration_offset(segment.start_seconds)
+    if segment.end_seconds is not None:
+        meta["endOffset"] = _duration_offset(segment.end_seconds)
+    if segment.fps is not None:
+        meta["fps"] = segment.fps
+    return meta or None
+
+
+def _needs_low_resolution(request: ModelRequest, uploaded_uris: dict[int, str]) -> bool:
+    for message in request.history:
+        if message.role == "tool":
+            continue
+        for picture in message.pictures:
+            if picture.media_type.startswith("video/") and id(picture) in uploaded_uris:
+                return True
+            segment = picture.video
+            if segment is None:
+                continue
+            if segment.low_resolution:
+                return True
+            if (
+                segment.duration_seconds is not None
+                and segment.duration_seconds > LONG_VIDEO_SECONDS
+            ):
+                return True
+            if (
+                segment.start_seconds is not None
+                and segment.end_seconds is not None
+                and (segment.end_seconds - segment.start_seconds) > LONG_VIDEO_SECONDS
+            ):
+                return True
+    return False
+
+
+def _body(
+    request: ModelRequest,
+    uploaded_uris: dict[int, str] | None = None,
+    *,
+    media_resolution: MediaResolution | None = None,
+) -> dict[str, Any]:
     uris = uploaded_uris or {}
+    resolution = media_resolution or ("LOW" if _needs_low_resolution(request, uris) else None)
+    generation_config: dict[str, Any] = {"maxOutputTokens": request.answer_tokens}
+    if resolution is not None:
+        generation_config["mediaResolution"] = resolution
     return {
         "systemInstruction": {"parts": [{"text": request.instructions}]},
         "contents": [
             _content(message, uris) for message in request.history if message.role != "tool"
         ],
-        "generationConfig": {"maxOutputTokens": request.answer_tokens},
+        "generationConfig": generation_config,
     }
 
 
@@ -238,19 +378,21 @@ def _content(message: Message, uploaded_uris: dict[int, str]) -> dict[str, Any]:
     sent = redact(message.content if message.api_content is None else message.api_content)
     parts: list[dict[str, Any]] = [{"text": sent}] if sent else []
     for picture in message.pictures:
+        metadata = _video_metadata(picture.video)
         if picture.media_type == YOUTUBE_LINK:
-            parts.append({"file_data": {"file_uri": picture.data}})
+            part: dict[str, Any] = {"file_data": {"file_uri": picture.data}}
         elif id(picture) in uploaded_uris:
-            parts.append(
-                {
-                    "file_data": {
-                        "mime_type": picture.media_type,
-                        "file_uri": uploaded_uris[id(picture)],
-                    }
+            part = {
+                "file_data": {
+                    "mime_type": picture.media_type,
+                    "file_uri": uploaded_uris[id(picture)],
                 }
-            )
+            }
         else:
-            parts.append({"inline_data": {"mime_type": picture.media_type, "data": picture.data}})
+            part = {"inline_data": {"mime_type": picture.media_type, "data": picture.data}}
+        if metadata is not None:
+            part["videoMetadata"] = metadata
+        parts.append(part)
     return {"role": "model" if message.role == "assistant" else "user", "parts": parts}
 
 
