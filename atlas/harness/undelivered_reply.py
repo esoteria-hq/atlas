@@ -18,7 +18,6 @@ from atlas.tools.registry import (
     REACT_TO_MESSAGE,
     SEND_TO_USER,
     SENT_UNFINISHED,
-    SET_STATUS,
     concrete_call,
     ends_turn,
     job_words_refused,
@@ -95,7 +94,7 @@ HELPERS_WAKE_YOU = (
     "correction or an answer, and never tell the user you are waiting on them."
 )
 
-_NOT_WORK = frozenset({SEND_TO_USER, REACT_TO_MESSAGE, SET_STATUS, "TodoWrite"})
+_NOT_WORK = frozenset({SEND_TO_USER, REACT_TO_MESSAGE, "TodoWrite"})
 
 
 @dataclass(frozen=True)

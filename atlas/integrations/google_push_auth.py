@@ -3,6 +3,7 @@ Atlas couldn't check, because it couldn't download Google's signing certificates
 valid nor invalid: it is `Unchecked`, and its notice is left for Pub/Sub to deliver again."""
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,6 +26,14 @@ STALE_SECONDS = 86400
 RETRY_SECONDS = 60
 # Pub/Sub waits about 10 seconds for a push's answer; the download must leave time to give one.
 TIMEOUT_SECONDS = 5
+_MAX_AGE = re.compile(r"(?:^|,)\s*max-age\s*=\s*(\d+)", re.IGNORECASE)
+
+
+def _fresh_for(cache_control: str) -> float:
+    match = _MAX_AGE.search(cache_control)
+    if not match:
+        return FRESH_SECONDS
+    return float(max(FRESH_SECONDS, min(int(match.group(1)), STALE_SECONDS)))
 
 
 @dataclass(frozen=True)
@@ -47,11 +56,13 @@ _CERTIFICATES = TypeAdapter(dict[str, str])
 
 
 class Certificates:
-    """Google's signing certificates, downloaded every five minutes and kept for a day."""
+    """Google's signing certificates, cached by Cache-Control and revalidated with ETag."""
 
     def __init__(self, http: httpx.AsyncClient | None) -> None:
         self._http = http
         self._kept: tuple[float, dict[str, str]] | None = None
+        self._etag: str | None = None
+        self._fresh_until = 0.0
         self._retry_at = 0.0
         self._failure = ""
 
@@ -86,11 +97,13 @@ class Certificates:
 
     async def _current(self, now: float) -> tuple[dict[str, str], bool] | Unchecked:
         kept = self._kept
-        if kept is not None and now - kept[0] < FRESH_SECONDS:
+        if kept is not None and now < self._fresh_until:
             return kept[1], True
         if now >= self._retry_at:
             try:
-                downloaded = await self._download()
+                downloaded, etag, ttl = await self._download(
+                    etag=self._etag if kept is not None else None
+                )
             except (httpx.HTTPError, ValueError) as error:
                 self._retry_at = now + RETRY_SECONDS
                 self._failure = (
@@ -100,17 +113,35 @@ class Certificates:
                 age = "none kept" if kept is None else f"kept from {round(now - kept[0])} s ago"
                 logger.warning("%s; %s", self._failure, age)
             else:
-                self._kept = (now, downloaded)
-                return downloaded, True
+                certs = kept[1] if downloaded is None and kept is not None else downloaded
+                if certs is not None:
+                    self._kept = (now, certs)
+                    if etag is not None:
+                        self._etag = etag
+                    self._fresh_until = now + ttl
+                    return certs, True
         if kept is not None and now - kept[0] < STALE_SECONDS:
             return kept[1], False
         return Unchecked(self._failure)
 
-    async def _download(self) -> dict[str, str]:
+    async def _download(
+        self, *, etag: str | None = None
+    ) -> tuple[dict[str, str] | None, str | None, float]:
+        headers = {"If-None-Match": etag} if etag else {}
         if self._http is None:
             async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
-                response = await client.get(CERTIFICATES)
+                response = await client.get(CERTIFICATES, headers=headers)
         else:
-            response = await self._http.get(CERTIFICATES, timeout=TIMEOUT_SECONDS)
+            response = await self._http.get(CERTIFICATES, headers=headers, timeout=TIMEOUT_SECONDS)
+        if response.status_code == 304 and etag is not None:
+            return (
+                None,
+                response.headers.get("etag") or etag,
+                _fresh_for(response.headers.get("cache-control", "")),
+            )
         response.raise_for_status()
-        return _CERTIFICATES.validate_json(response.content)
+        return (
+            _CERTIFICATES.validate_json(response.content),
+            response.headers.get("etag"),
+            _fresh_for(response.headers.get("cache-control", "")),
+        )

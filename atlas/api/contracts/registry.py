@@ -209,8 +209,8 @@ EVENTS: dict[str, EventContract] = {
     ),
     "status_line.set": EventContract(
         StatusLineSetPayload,
-        "The Status line beside the orb says what Atlas is doing, from its SetStatus or the"
-        " phrase for the step it runs; only from a chat's run, which shows no steps.",
+        "The Status line beside the orb says what Atlas is doing, written automatically for the"
+        " request and current work or else the phrase for the step it runs.",
     ),
     "status_line.cleared": EventContract(
         StatusLineClearedPayload,

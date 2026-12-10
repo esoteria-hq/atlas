@@ -72,6 +72,8 @@ export function createOpenSession(
       refreshWhenBack: false,
       startedFrom: null,
       attachedCard: null,
+      statusLine: null,
+      onCloudComputer: false,
       ...state,
     }));
   };
@@ -208,6 +210,8 @@ async function showStored(
   if (!current()) return false;
   transcript.update(({ messages }) => ({
     messages: withInflight(messages, resumed.inflight, transcript.newReply),
+    statusLine: resumed.status_line ?? resumed.inflight?.status_line ?? null,
+    onCloudComputer: Boolean(resumed.on_cloud_computer || resumed.inflight?.on_cloud_computer),
   }));
   const history = await pageOf(engine, sessionId, null);
   copies?.write(sessionId, history);

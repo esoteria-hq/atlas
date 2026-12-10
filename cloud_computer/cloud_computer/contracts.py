@@ -358,6 +358,7 @@ class ManagedRunRequest(RunRequest):
 
 class CommandStatusRequest(SessionRequest):
     command_id: str = Field(min_length=1, max_length=256)
+    include_output: bool = True
 
 
 class ManagedCommand(Command):

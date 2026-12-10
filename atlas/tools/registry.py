@@ -115,9 +115,14 @@ from atlas.tools.services import ProviderAccess as ProviderAccess
 from atlas.tools.services import Transcriber as Transcriber
 from atlas.tools.services import WebSearch as WebSearch
 from atlas.tools.skill_guides import connected_connectors as connected_connectors
+from atlas.tools.status_line import MOST_CHARS as MOST_CHARS
 from atlas.tools.status_line import STATUS_PHRASES as STATUS_PHRASES
 from atlas.tools.status_line import StatusKind as StatusKind
-from atlas.tools.status_line import read_status as read_status
+from atlas.tools.status_line import StatusPace as StatusPace
+from atlas.tools.status_line import pace_of as pace_of
+from atlas.tools.step_words import names_a_tool as names_a_tool
+from atlas.tools.step_words import step_words as step_words
+from atlas.tools.step_words import thought_line as thought_line
 
 # What a tool call may use of its run, for the tools and the harness.
 from atlas.tools.subagent_types import AUDIO_TYPES as AUDIO_TYPES
@@ -173,7 +178,6 @@ from atlas.tools.toolsets import ROLODEX_READS as ROLODEX_READS
 from atlas.tools.toolsets import SAVES_SKILLS as SAVES_SKILLS
 from atlas.tools.toolsets import SEND_TO_USER as SEND_TO_USER
 from atlas.tools.toolsets import SENT_UNFINISHED as SENT_UNFINISHED
-from atlas.tools.toolsets import SET_STATUS as SET_STATUS
 from atlas.tools.toolsets import SUBAGENT_TOOLS as SUBAGENT_TOOLS
 from atlas.tools.toolsets import USERS_APPS as USERS_APPS
 from atlas.tools.toolsets import drives_the_screen as drives_the_screen

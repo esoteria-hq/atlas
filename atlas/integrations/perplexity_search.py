@@ -24,6 +24,7 @@ from atlas.integrations.tavily import Found, TimeRange, WebAdmission, WebError
 _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 # Perplexity's passages run longer than Tavily's, so each is cut to about Tavily's longest.
 SNIPPET_CHARS = 1_500
+_MAX_TOKENS_PER_PAGE = 512
 _ENDS_A_WORD = re.compile(r"\s+\S*$")
 
 
@@ -55,7 +56,12 @@ class PerplexitySearch:
         result's publication date its `published`. Perplexity has no news topic, so a search of
         news is an ordinary search. A search Perplexity answered is charged one request; one it
         refused (a 429 among them) nothing; one that never answered stays uncertain."""
-        body: dict[str, Any] = {"query": query, "max_results": limit, "search_type": "fast"}
+        body: dict[str, Any] = {
+            "query": query,
+            "max_results": limit,
+            "search_type": "fast",
+            "max_tokens_per_page": _MAX_TOKENS_PER_PAGE,
+        }
         if time_range is not None:
             body["search_recency_filter"] = time_range
         policy = config.execution_policy()

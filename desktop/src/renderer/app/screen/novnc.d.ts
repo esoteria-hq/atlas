@@ -9,6 +9,8 @@ declare module "@novnc/novnc" {
     viewOnly: boolean;
     scaleViewport: boolean;
     resizeSession: boolean;
+    qualityLevel: number;
+    compressionLevel: number;
     disconnect(): void;
     /** No `down` sends a press and a release; ignored while `viewOnly`. */
     sendKey(keysym: number, code: string | null, down?: boolean): void;

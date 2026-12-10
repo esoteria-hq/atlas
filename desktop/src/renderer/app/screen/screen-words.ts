@@ -34,9 +34,11 @@ export function onCloudComputer(part: ReplyPart): "ask" | "atlas" | "helper" | n
 export function cloudComputerUse(
   messages: readonly TranscriptMessage[],
   helpers: readonly TaskView[],
+  sessionOnCloudComputer = false,
 ): { now: boolean; used: boolean } {
   const newest = messages.at(-1);
   const now =
+    sessionOnCloudComputer ||
     (newest?.role === "atlas" && newest.status === "streaming" && !!newest.onCloudComputer) ||
     helpers.some((task) => task.status === "running" && helpsOnCloudComputer(task.subagent_type));
   const used =

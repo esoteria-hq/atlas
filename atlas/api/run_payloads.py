@@ -15,8 +15,6 @@ from atlas.api.contracts.events import (
     ProviderWait,
     ReasoningThoughtPayload,
     RunUsage,
-    StatusLineClearedPayload,
-    StatusLineSetPayload,
     StatusUpdatePayload,
     ToolCompletePayload,
     ToolStartPayload,
@@ -35,7 +33,6 @@ from atlas.harness.events import (
     MessageSentRetract,
     Reacted,
     RunEvent,
-    StatusLine,
     Thinking,
     ToolComplete,
     ToolStart,
@@ -72,12 +69,6 @@ def payload(event: RunEvent) -> BaseModel:
             )
         case Reacted(message_id=message_id, emoji=emoji):
             return MessageReactionPayload(message_id=message_id, emoji=emoji)
-        case StatusLine(text=line, on_cloud_computer=on):
-            return (
-                StatusLineClearedPayload()
-                if line is None
-                else StatusLineSetPayload(text=line, on_cloud_computer=on)
-            )
         case ToolStart(call_id=call_id, name=name, arguments=arguments, at=at):
             words = step_words(name, arguments)
             return ToolStartPayload(

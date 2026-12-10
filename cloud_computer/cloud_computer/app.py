@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
+from starlette.middleware.gzip import GZipMiddleware
 
 from cloud_computer.activity import Activity
 from cloud_computer.answer_hiding import hide_held_fills
@@ -63,6 +64,7 @@ from cloud_computer.guard import (
     refusal_while_the_user_holds,
     took_over_while_acting,
 )
+from cloud_computer.gzip_requests import AcceptGzipRequests, CoalesceSmallResponses
 from cloud_computer.idle_closing import ON_THIS_COMPUTER, IdleClosing
 from cloud_computer.idle_sleep_routes import add_idle_sleep_routes
 from cloud_computer.linkedin import LinkedInPace
@@ -176,6 +178,9 @@ def create_app(
     add_guard(app, service, key_hash, recovery)
     app.add_middleware(NamesItsVersion)
     hide_held_fills(app, service.browsers.held_fill_values)
+    app.add_middleware(CoalesceSmallResponses, minimum_size=500)
+    app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
+    app.add_middleware(AcceptGzipRequests)
 
     _error_handlers(app, service)
     _add_routes(app, service, storage, feed_network or FeedNetwork(), key_hash, release)

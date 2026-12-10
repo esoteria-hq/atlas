@@ -32,6 +32,13 @@ _BASE = "https://www.googleapis.com/calendar/v3"
 _OWN_ROLES = frozenset({"owner", "writer"})
 # A calendar's refusals that leave the account's other calendars answering.
 _ONE_CALENDARS = frozenset({"failed", "not_found", "not_allowed"})
+_CALENDAR_LIST_FIELDS = "nextPageToken,items(id,summary,timeZone,primary,accessRole)"
+_EVENT_FIELDS = (
+    "id,status,summary,start(date,dateTime,timeZone),end(date,dateTime,timeZone),"
+    "location,description,hangoutLink,htmlLink,"
+    "organizer(email,self),attendees(email,responseStatus,displayName,self)"
+)
+_EVENTS_LIST_FIELDS = f"timeZone,nextPageToken,items({_EVENT_FIELDS})"
 
 
 @dataclass(frozen=True)
@@ -46,7 +53,9 @@ async def _own_calendars(http: httpx.AsyncClient, access_token: str) -> list[_Ca
     items: list[Json] = []
     page: str | None = None
     while True:
-        params = {"pageToken": page} if page else None
+        params: Json = {"fields": _CALENDAR_LIST_FIELDS}
+        if page:
+            params["pageToken"] = page
         listed = await _call(http, access_token, "GET", "/users/me/calendarList", params=params)
         items += listed.get("items", [])
         page = listed.get("nextPageToken")
@@ -76,6 +85,7 @@ async def events(
         "singleEvents": "true",
         "orderBy": "startTime",
         "maxResults": 250,
+        "fields": _EVENTS_LIST_FIELDS,
     }
     listed = await asyncio.gather(
         *(_calendar_events(http, access_token, calendar.id, params) for calendar in own)
@@ -120,7 +130,11 @@ async def event(
     http: httpx.AsyncClient, access_token: str, calendar_id: str, event_id: str
 ) -> CalendarEvent:
     found = await _call(
-        http, access_token, "GET", f"/calendars/{segment(calendar_id)}/events/{segment(event_id)}"
+        http,
+        access_token,
+        "GET",
+        f"/calendars/{segment(calendar_id)}/events/{segment(event_id)}",
+        params={"fields": _EVENT_FIELDS},
     )
     if found.get("status") == "cancelled":
         raise MeetingCancelled
@@ -137,6 +151,7 @@ async def primary_events(
         "singleEvents": "true",
         "orderBy": "startTime",
         "maxResults": 250,
+        "fields": _EVENTS_LIST_FIELDS,
     }
     page = await _call(http, access_token, "GET", "/calendars/primary/events", params=params)
     found = [
@@ -219,7 +234,11 @@ async def create(
     request_id: str | None = None,
 ) -> str:
     """The new event's id. Raises ProviderError."""
-    params = {"sendUpdates": "all" if notify else "none", "conferenceDataVersion": 1}
+    params: Json = {
+        "sendUpdates": "all" if notify else "none",
+        "conferenceDataVersion": 1,
+        "fields": "id",
+    }
     body = _body(fields)
     if request_id:
         body["id"] = request_id
@@ -258,6 +277,7 @@ async def made(
             access_token,
             "GET",
             f"/calendars/{segment(calendar_id)}/events/{segment(event_id)}",
+            params={"fields": "id"},
         )
     except ProviderError as error:
         if error.kind == "not_found":
@@ -277,7 +297,11 @@ async def update(
 ) -> str:
     """Change only the fields given; a guest kept on a new guest list keeps all Google holds on
     them (their answer, optional, comment, guests they bring). Raises ProviderError."""
-    params = {"sendUpdates": "all" if notify else "none", "conferenceDataVersion": 1}
+    params: Json = {
+        "sendUpdates": "all" if notify else "none",
+        "conferenceDataVersion": 1,
+        "fields": "id",
+    }
     path = f"/calendars/{segment(calendar_id)}/events/{segment(event_id)}"
     body = _body(fields)
     for name in ("start", "end"):
@@ -289,7 +313,9 @@ async def update(
         # A patch replaces an array whole, so each guest kept is sent back as Google holds them.
         held = {
             str(guest["email"]).lower(): guest
-            for guest in (await _call(http, access_token, "GET", path)).get("attendees", [])
+            for guest in (
+                await _call(http, access_token, "GET", path, params={"fields": "attendees"})
+            ).get("attendees", [])
         }
         body["attendees"] = [
             held.get(email.lower(), {"email": email}) for email in fields.attendees
@@ -313,7 +339,9 @@ async def cancel(
     would only drop it from the user's calendar and tell no one. Raises ProviderError."""
     path = f"/calendars/{segment(calendar_id)}/events/{segment(event_id)}"
     params = {"sendUpdates": "all" if notify else "none"}
-    found = await _call(http, access_token, "GET", path)
+    found = await _call(
+        http, access_token, "GET", path, params={"fields": "attendees,organizer(self)"}
+    )
     held: list[Json] = found.get("attendees", [])
     own = _own_guest(held, account)
     # Google leaves `self` out when it is false; an event with no organizer is the calendar's own.
@@ -322,7 +350,14 @@ async def cancel(
         await _call(http, access_token, "DELETE", path, params=params)
     else:
         attendees = [{**g, "responseStatus": "declined"} if g is own else g for g in held]
-        await _call(http, access_token, "PATCH", path, params=params, body={"attendees": attendees})
+        await _call(
+            http,
+            access_token,
+            "PATCH",
+            path,
+            params={**params, "fields": "id"},
+            body={"attendees": attendees},
+        )
     return event_id
 
 
@@ -340,7 +375,9 @@ async def respond(
     `account`'s address; every other guest is sent back as Google holds them, as a patch replaces
     the guest list whole. Its organizer is told. Raises ProviderError."""
     path = f"/calendars/{segment(calendar_id)}/events/{segment(event_id)}"
-    held: list[Json] = (await _call(http, access_token, "GET", path)).get("attendees", [])
+    held: list[Json] = (
+        await _call(http, access_token, "GET", path, params={"fields": "attendees"})
+    ).get("attendees", [])
     own = _own_guest(held, account)
     attendees = [{**g, "responseStatus": response} if g is own else g for g in held]
     if own is None:
@@ -350,7 +387,7 @@ async def respond(
         access_token,
         "PATCH",
         path,
-        params={"sendUpdates": "all"},
+        params={"sendUpdates": "all", "fields": "id"},
         body={"attendees": attendees},
     )
     return event_id

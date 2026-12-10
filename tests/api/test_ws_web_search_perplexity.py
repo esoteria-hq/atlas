@@ -54,7 +54,12 @@ def test_web_search_answers_perplexitys_fast_results_best_first(
     assert called.result["untrusted"] == FROM_THE_WEB
     assert called.step["summary"] == "Found 2 results for 'acme pricing'."
     (request,) = fake_perplexity.asked("POST", "/search")
-    assert request.body == {"query": "acme pricing", "max_results": 5, "search_type": "fast"}
+    assert request.body == {
+        "query": "acme pricing",
+        "max_results": 5,
+        "search_type": "fast",
+        "max_tokens_per_page": 512,
+    }
     assert fake_tavily.requests == []
 
 
@@ -73,6 +78,7 @@ def test_a_time_range_becomes_perplexitys_recency_filter_and_news_adds_nothing(
         "query": "acme funding",
         "max_results": 20,
         "search_type": "fast",
+        "max_tokens_per_page": 512,
         "search_recency_filter": "week",
     }
 

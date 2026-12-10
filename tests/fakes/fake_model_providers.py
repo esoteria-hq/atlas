@@ -26,12 +26,14 @@ API reference documents one (`provider_model_lists.LISTS`), and Save's small cal
     fake.tries                                           # each model tried: "<host> <model>"
 """
 
+import gzip
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 
 import httpx2
+import zstandard
 
 from atlas.harness.model_tries import TRY_TOOL
 from tests.fakes.fake_openai import FakeOpenAI
@@ -194,12 +196,13 @@ class FakeProviders(httpx2.AsyncBaseTransport):
             if request.url.host == GOOGLE:
                 return _google_error(400, "INVALID_ARGUMENT", KEY_NOT_VALID, "API_KEY_INVALID")
             return httpx2.Response(401, json={})
-        if _a_try(request.content):
-            return self._tried(request)
+        raw = _decoded(request, await request.aread())
+        if _a_try(raw):
+            return self._tried(request, raw)
         if path.endswith("/responses") and self.openai is not None:
             self.responses.append((f"{request.url.host}{path}", request.headers))
             return await self.openai.handle_async_request(request)
-        body = json.loads(request.content)
+        body = json.loads(raw)
         self.requests.append((request.headers, body))
         google = request.url.host == GOOGLE
         if _key(request.headers) in self.busy:
@@ -233,9 +236,9 @@ class FakeProviders(httpx2.AsyncBaseTransport):
             200, headers={"content-type": "text/event-stream"}, content=events.encode()
         )
 
-    def _tried(self, request: httpx2.Request) -> httpx2.Response:
+    def _tried(self, request: httpx2.Request, raw: bytes) -> httpx2.Response:
         host, path = request.url.host, request.url.path
-        body = json.loads(request.content)
+        body = json.loads(raw)
         model = body.get("model") or path.rsplit("/", 1)[-1].removesuffix(":generateContent")
         self.tries.append(f"{host} {model}")
         if _key(request.headers) not in self.keys:
@@ -268,6 +271,16 @@ class FakeProviders(httpx2.AsyncBaseTransport):
         return httpx2.Response(
             200, json={"type": "message", "content": [used], "stop_reason": "tool_use"}
         )
+
+
+def _decoded(request: httpx2.Request, raw: bytes) -> bytes:
+    encoding = request.headers.get("content-encoding", "").strip().lower()
+    if encoding == "zstd":
+        with zstandard.ZstdDecompressor().stream_reader(raw) as reader:
+            return reader.read()
+    if encoding == "gzip":
+        return gzip.decompress(raw)
+    return raw
 
 
 def _a_try(content: bytes) -> bool:

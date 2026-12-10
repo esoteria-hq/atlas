@@ -155,16 +155,23 @@ def add_share_routes(
                 403,
                 link=(f"/sign-in?next={quote(SHARE_PREFIX + link, safe='/')}", "Sign in again"),
             )
+        if_none_match = request.headers.get("if-none-match")
         if share.canvas_id is not None:
             # Opened at top level, the sealed page could navigate its own window.
             drawn = request.query_params.get("drawn") == "1"
             framed = request.headers.get("sec-fetch-dest") == "iframe"
-            return _canvas(database, share.canvas_id, link, drawn=drawn and framed)
+            return _canvas(
+                database,
+                share.canvas_id,
+                link,
+                drawn=drawn and framed,
+                if_none_match=if_none_match,
+            )
         file = published_files.find(database, share.file_id or "")
         if file is None:
             return _gone()
         if request.query_params.get("download") == "1":
-            return _download(file)
+            return _download(file, if_none_match=if_none_match)
         kept = paths.published_dir() / file.id
         if kept.is_symlink() or not kept.is_file():
             return _gone()
@@ -176,7 +183,7 @@ def add_share_routes(
         )
 
 
-def _download(file: published_files.PublishedFile) -> Response:
+def _download(file: published_files.PublishedFile, *, if_none_match: str | None = None) -> Response:
     try:
         descriptor = no_follow.open_file(paths.published_dir() / file.id, os.O_RDONLY)
     except OSError:
@@ -186,6 +193,22 @@ def _download(file: published_files.PublishedFile) -> Response:
     if not stat.S_ISREG(found.st_mode):
         stream.close()
         return _gone()
+
+    etag = (
+        f'"{file.digest[:32]}"'
+        if found.st_size == file.size
+        else f'W/"{found.st_size:x}-{found.st_mtime_ns:x}"'
+    )
+    if canvas_pages.etag_matches(if_none_match, etag):
+        stream.close()
+        return Response(
+            status_code=304,
+            headers={
+                "ETag": etag,
+                "Content-Security-Policy": _POLICY,
+                "Cache-Control": "no-store",
+            },
+        )
 
     def chunks() -> Iterator[bytes]:
         with stream:
@@ -199,12 +222,20 @@ def _download(file: published_files.PublishedFile) -> Response:
             "Content-Length": str(found.st_size),
             "Content-Disposition": f"attachment; filename*=UTF-8''{quote(file.name)}",
             "Content-Security-Policy": _POLICY,
+            "ETag": etag,
             "Cache-Control": "no-store",
         },
     )
 
 
-def _canvas(database: sqlite3.Connection, canvas_id: str, link: str, *, drawn: bool) -> Response:
+def _canvas(
+    database: sqlite3.Connection,
+    canvas_id: str,
+    link: str,
+    *,
+    drawn: bool,
+    if_none_match: str | None = None,
+) -> Response:
     found = canvases.find(database, canvas_id)
     kit = canvas_pages.runtime()
     if found is None or found.current is None:
@@ -212,8 +243,14 @@ def _canvas(database: sqlite3.Connection, canvas_id: str, link: str, *, drawn: b
     if kit is None:
         return _page(found.title, "This Canvas can't be shown here yet.", 503)
     if drawn:
-        return canvas_pages.drawn(
-            kit, found.current.module, found.title, carried=canvas_pages.kept(database, found)
+        return canvas_pages.or_not_modified(
+            canvas_pages.drawn(
+                kit,
+                found.current.module,
+                found.title,
+                carried=canvas_pages.kept(database, found),
+            ),
+            if_none_match,
         )
     title = html.escape(found.title)
     body = (

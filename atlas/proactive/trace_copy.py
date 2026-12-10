@@ -2,6 +2,7 @@
 own Langfuse, oldest first
 (docs/adr/2026-12-03-a-self-hosted-atlas-copies-traces-only-to-the-users-own-langfuse.md)."""
 
+import asyncio
 import hashlib
 import logging
 from collections.abc import Awaitable, Callable
@@ -22,37 +23,68 @@ logger = logging.getLogger(__name__)
 _EACH_RUN = 50
 # Seconds between the engine's copies.
 EVERY = 5.0
+_CLIENT_LIMITS = httpx.Limits(
+    max_connections=10,
+    max_keepalive_connections=5,
+    keepalive_expiry=60.0,
+)
 
 
 type Copier = Callable[[Using], Awaitable[Counts]]
 
 
-def copier(http: Callable[[], httpx.AsyncClient] | None = None) -> Copier:
-    """One copy, made every `EVERY` seconds, on a client `http` makes (by default one with a
-    30-second timeout)."""
+class _Copier:
+    """Reusable Langfuse trace copier that keeps one `httpx.AsyncClient` alive across copy
+    cycles on the same event loop and closes it cleanly when Langfuse is switched off or the
+    copier is cancelled/closed."""
 
-    looked_for_jobs_left: list[bool] = []
+    def __init__(self, http: Callable[[], httpx.AsyncClient] | None = None) -> None:
+        self._factory = http
+        self._client: httpx.AsyncClient | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._looked_for_jobs_left = False
 
-    async def copy(using: Using) -> Counts:
+    def _persistent_client(self) -> httpx.AsyncClient:
+        loop = asyncio.get_running_loop()
+        if self._client is None or self._client.is_closed or self._loop is not loop:
+            self._client = (self._factory or _client)()
+            self._loop = loop
+        return self._client
+
+    async def aclose(self) -> None:
+        client, self._client, self._loop = self._client, None, None
+        if client is not None and not client.is_closed:
+            await client.aclose()
+
+    async def __call__(self, using: Using) -> Counts:
         now = using.clock().timestamp()
         traces.drop_job_calls_before(using.database, now - trace_outbox.KEPT_THERE)
         desktop_beats.drop_sessionless_before(using.database, now - trace_outbox.KEPT_THERE)
-        if not looked_for_jobs_left:
+        if not self._looked_for_jobs_left:
             profile = config.profile_name()
             left = trace_outbox.queue_jobs_left(
                 using.database, lambda job_run_id: traces.job_trace_id(profile, job_run_id), now=now
             )
             if left:
                 logger.warning("queued %d job runs a killed worker never queued for Langfuse", left)
-            looked_for_jobs_left.append(True)
+            self._looked_for_jobs_left = True
         settings = langfuse_settings()
         if settings is None:
+            await self.aclose()
             return {"sent": 0, "failed": 0}
-        async with (http or _client)() as client:
-            labels = trace_spans.Labels(settings.environment, settings.release)
+        client = self._persistent_client()
+        labels = trace_spans.Labels(settings.environment, settings.release)
+        try:
             return await _copy(using, Langfuse(settings, client), config.profile_name(), labels)
+        except asyncio.CancelledError:
+            await self.aclose()
+            raise
 
-    return copy
+
+def copier(http: Callable[[], httpx.AsyncClient] | None = None) -> Copier:
+    """One copy, made every `EVERY` seconds, reusing a persistent client `http` makes (by default
+    one with a 30-second timeout and 60-second keep-alive)."""
+    return _Copier(http)
 
 
 class _MaybeTaken(Exception):
@@ -298,4 +330,4 @@ async def _score(using: Using, langfuse: Langfuse, run_id: str, name: str) -> No
 
 
 def _client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=30)
+    return httpx.AsyncClient(timeout=30, limits=_CLIENT_LIMITS)

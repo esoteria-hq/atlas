@@ -8,11 +8,14 @@ import logging
 import wave
 from collections.abc import AsyncIterator
 
+import av
+import httpx
 import pytest
 
 from atlas import provider_keys
 from atlas.integrations.deepgram import ListenFailed
 from atlas.speech_models import GROQ_WHISPER, CloudModel
+from atlas.voice import cloud_speech
 from atlas.voice.cloud_stt import CloudFiles, CloudStt
 from atlas.voice.stt import SpeechKeyRefused
 from tests.voice.audio import voice
@@ -29,6 +32,7 @@ class Groq:
     def __init__(self, *, refuses: bool = False) -> None:
         self.refuses = refuses
         self.heard: list[float] = []
+        self.sent_bytes: list[int] = []
 
     async def __call__(
         self, model: CloudModel, key: str, wav: bytes, *, language: str | None = None
@@ -36,8 +40,11 @@ class Groq:
         assert model == GROQ_WHISPER and key == "gsk_the-users-key"
         if self.refuses:
             raise SpeechKeyRefused("Groq refused the key.")
-        with wave.open(io.BytesIO(wav)) as audio:
-            seconds = audio.getnframes() / audio.getframerate()
+        self.sent_bytes.append(len(wav))
+        with av.open(io.BytesIO(wav), mode="r") as container:
+            stream = container.streams.audio[0]
+            samples = sum(frame.samples for frame in container.decode(audio=0))
+            seconds = samples / stream.rate
         self.heard.append(seconds)
         return " ".join(["word"] * round(seconds))
 
@@ -100,6 +107,7 @@ async def test_a_sent_recording_is_heard_in_parts_cut_at_pauses_as_one_voice(
 
     assert len(groq.heard) == 3 and 64.5 < sum(groq.heard) < 65.5
     assert all(26 <= seconds <= 30 for seconds in groq.heard[:2])
+    assert sum(groq.sent_bytes) < 65 * A_SECOND * 0.35
     assert {turn.speaker for turn in transcript.turns} == {"Speaker 1"}
     assert sum(len(turn.text.split()) for turn in transcript.turns) == sum(
         round(seconds) for seconds in groq.heard
@@ -113,3 +121,32 @@ async def test_a_sent_recording_with_a_refused_key_tells_the_model_where_to_fix_
 ) -> None:
     with pytest.raises(ListenFailed, match="Groq key was refused.*Settings › Speech"):
         await CloudFiles(GROQ_WHISPER, Groq(refuses=True)).transcribe(_sent(2.0), "audio/wav")
+
+
+async def test_cloud_files_reuses_one_http_client_across_all_parts(
+    groq_key: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen_clients: list[int] = []
+    seen_audio: list[bytes] = []
+
+    async def fake_hear(
+        model: CloudModel,
+        key: str,
+        audio: bytes,
+        *,
+        language: str | None = None,
+        http: httpx.AsyncClient | None = None,
+    ) -> str:
+        assert http is not None
+        seen_clients.append(id(http))
+        seen_audio.append(audio)
+        return "hello"
+
+    monkeypatch.setattr(cloud_speech, "hear", fake_hear)
+
+    transcript = await CloudFiles(GROQ_WHISPER).transcribe(_sent(65.0), "audio/wav", about="f-2")
+
+    assert len(seen_clients) == 3
+    assert len(set(seen_clients)) == 1
+    assert all(chunk.startswith(b"ID3") or chunk[:2] == b"\xff\xf3" for chunk in seen_audio)
+    assert transcript.turns

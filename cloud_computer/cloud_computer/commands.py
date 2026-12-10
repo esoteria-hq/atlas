@@ -128,7 +128,10 @@ class Commands:
             self._save(request.command_id, record)
         if request.command_id in self._live:
             self._save(request.command_id, record)
-        return self._answer(record)
+        answer = self._answer(record)
+        if not request.include_output and answer.status == "running":
+            return answer.model_copy(update={"output": ""})
+        return answer
 
     async def cancel(
         self, session_id: str, *, apps_only: bool = False, only: str | None = None

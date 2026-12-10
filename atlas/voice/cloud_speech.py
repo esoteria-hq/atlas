@@ -6,13 +6,16 @@ describe them. The key never appears in a message or a log line."""
 import asyncio
 import base64
 import importlib.resources
+import io
 import json
 import logging
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
+import numpy as np
 
 from atlas.speech_models import CloudModel, ProviderId
 from atlas.voice.stt import SpeechKeyRefused, SpeechToTextUnavailable
@@ -22,6 +25,51 @@ logger = logging.getLogger(__name__)
 _WITHIN_S = 60.0
 _TIMEOUT = httpx.Timeout(_WITHIN_S, connect=10.0)
 _WAV = "audio/wav"
+MP3 = "audio/mpeg"
+_OGG = "audio/ogg"
+
+
+def encode_pcm16_mp3(pcm: bytes, *, rate: int = 16_000, bit_rate: int = 64_000) -> bytes:
+    """Encode mono 16-bit signed PCM at `rate` Hz to compact MP3 (`audio/mpeg`) via PyAV."""
+    usable = (len(pcm) // 2) * 2
+    if usable == 0:
+        return b""
+    # Only once audio is encoded: loading av's FFmpeg libraries slows the engine's start.
+    import av
+
+    samples = np.frombuffer(pcm[:usable], dtype=np.int16).reshape(1, -1)
+    output = io.BytesIO()
+    with av.open(output, mode="w", format="mp3") as container:
+        muxer: Any = container
+        stream: Any = muxer.add_stream("libmp3lame", rate=rate)
+        stream.layout = "mono"
+        stream.bit_rate = bit_rate
+        frame = av.AudioFrame.from_ndarray(samples, format="s16", layout="mono")
+        frame.sample_rate = rate
+        for packet in stream.encode(frame):
+            muxer.mux(packet)
+        for packet in stream.encode(None):
+            muxer.mux(packet)
+    return output.getvalue()
+
+
+def _sniff_media_type(audio: bytes) -> str:
+    if audio.startswith(b"OggS"):
+        return _OGG
+    if audio.startswith(b"ID3") or (
+        len(audio) >= 2 and audio[0] == 0xFF and (audio[1] & 0xE0) == 0xE0
+    ):
+        return MP3
+    return _WAV
+
+
+def _audio_meta(audio: bytes, media_type: str | None = None) -> tuple[str, str]:
+    kind = media_type or _sniff_media_type(audio)
+    if kind == MP3:
+        return ("speech.mp3", MP3)
+    if kind == _OGG:
+        return ("speech.ogg", _OGG)
+    return ("speech.wav", kind)
 
 
 def _post(
@@ -47,11 +95,14 @@ def _post(
     )
 
 
-def _audio_file(wav: bytes) -> tuple[str | None, bytes, str]:
-    return ("speech.wav", wav, _WAV)
+def _audio_file(audio: bytes, media_type: str | None = None) -> tuple[str | None, bytes, str]:
+    filename, kind = _audio_meta(audio, media_type)
+    return (filename, audio, kind)
 
 
-def _openai(model: CloudModel, key: str, wav: bytes, language: str | None) -> httpx.Request:
+def _openai(
+    model: CloudModel, key: str, audio: bytes, language: str | None, media_type: str | None
+) -> httpx.Request:
     # gpt-transcribe takes a list of languages in place of the older models' one `language`.
     data: dict[str, str | list[str]] = {"model": model.model}
     if language:
@@ -60,12 +111,16 @@ def _openai(model: CloudModel, key: str, wav: bytes, language: str | None) -> ht
         "https://api.openai.com/v1/audio/transcriptions",
         headers={"Authorization": f"Bearer {key}"},
         data=data,
-        files=[("file", _audio_file(wav))],
+        files=[("file", _audio_file(audio, media_type))],
     )
 
 
-def _one_language(url: str) -> Callable[[CloudModel, str, bytes, str | None], httpx.Request]:
-    def request(model: CloudModel, key: str, wav: bytes, language: str | None) -> httpx.Request:
+def _one_language(
+    url: str,
+) -> Callable[[CloudModel, str, bytes, str | None, str | None], httpx.Request]:
+    def request(
+        model: CloudModel, key: str, audio: bytes, language: str | None, media_type: str | None
+    ) -> httpx.Request:
         data: dict[str, str | list[str]] = {"model": model.model}
         if language:
             data["language"] = language
@@ -73,13 +128,15 @@ def _one_language(url: str) -> Callable[[CloudModel, str, bytes, str | None], ht
             url,
             headers={"Authorization": f"Bearer {key}"},
             data=data,
-            files=[("file", _audio_file(wav))],
+            files=[("file", _audio_file(audio, media_type))],
         )
 
     return request
 
 
-def _elevenlabs(model: CloudModel, key: str, wav: bytes, language: str | None) -> httpx.Request:
+def _elevenlabs(
+    model: CloudModel, key: str, audio: bytes, language: str | None, media_type: str | None
+) -> httpx.Request:
     # Not `enable_logging=false`: ElevenLabs keeps zero retention for enterprise accounts.
     data: dict[str, str | list[str]] = {"model_id": model.model}
     if language:
@@ -88,7 +145,7 @@ def _elevenlabs(model: CloudModel, key: str, wav: bytes, language: str | None) -
         "https://api.elevenlabs.io/v1/speech-to-text",
         headers={"xi-api-key": key},
         data=data,
-        files=[("file", _audio_file(wav))],
+        files=[("file", _audio_file(audio, media_type))],
     )
 
 
@@ -99,10 +156,12 @@ _ASSEMBLYAI_LANGUAGES = {
 }  # fmt: skip
 
 
-def _assemblyai(model: CloudModel, key: str, wav: bytes, language: str | None) -> httpx.Request:
-    files = [("audio", _audio_file(wav))]
+def _assemblyai(
+    model: CloudModel, key: str, audio: bytes, language: str | None, media_type: str | None
+) -> httpx.Request:
+    files = [("audio", _audio_file(audio, media_type))]
     if language in _ASSEMBLYAI_LANGUAGES:
-        config = json.dumps({"language_codes": [language]}).encode()
+        config = json.dumps({"language_codes": [language]}, separators=(",", ":")).encode()
         files.append(("config", (None, config, "application/json")))
     return _post(
         "https://sync.assemblyai.com/v1/transcribe",
@@ -111,7 +170,10 @@ def _assemblyai(model: CloudModel, key: str, wav: bytes, language: str | None) -
     )
 
 
-def _deepgram(model: CloudModel, key: str, wav: bytes, language: str | None) -> httpx.Request:
+def _deepgram(
+    model: CloudModel, key: str, audio: bytes, language: str | None, media_type: str | None
+) -> httpx.Request:
+    _, kind = _audio_meta(audio, media_type)
     params = {"model": model.model, "smart_format": "true", "mip_opt_out": "true"}
     if language:
         params["language"] = language
@@ -119,9 +181,9 @@ def _deepgram(model: CloudModel, key: str, wav: bytes, language: str | None) -> 
         params["detect_language"] = "true"
     return _post(
         "https://api.deepgram.com/v1/listen",
-        headers={"Authorization": f"Token {key}", "Content-Type": _WAV},
+        headers={"Authorization": f"Token {key}", "Content-Type": kind},
         params=params,
-        content=wav,
+        content=audio,
     )
 
 
@@ -144,16 +206,19 @@ _GEMINI_LOCALES = {
 }  # fmt: skip
 
 
-def _gemini(model: CloudModel, key: str, wav: bytes, language: str | None) -> httpx.Request:
+def _gemini(
+    model: CloudModel, key: str, audio: bytes, language: str | None, media_type: str | None
+) -> httpx.Request:
+    _, kind = _audio_meta(audio, media_type)
     config: dict[str, Any] = {"mode": "VERBATIM"}
     if language in _GEMINI_LOCALES:
         config["languageCodes"] = [_GEMINI_LOCALES[language]]
-    audio = {"inlineData": {"mimeType": _WAV, "data": base64.b64encode(wav).decode()}}
+    part = {"inlineData": {"mimeType": kind, "data": base64.b64encode(audio).decode()}}
     return _post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model.model}:generateContent",
         headers={"x-goog-api-key": key},
         body={
-            "contents": [{"parts": [audio]}],
+            "contents": [{"parts": [part]}],
             "generationConfig": {"audioTranscriptionConfig": config},
         },
     )
@@ -204,7 +269,7 @@ class _Provider:
     """How one provider is asked to hear a WAV, where its answer keeps the text, and how it
     says it refused the key."""
 
-    request: Callable[[CloudModel, str, bytes, str | None], httpx.Request]
+    request: Callable[[CloudModel, str, bytes, str | None, str | None], httpx.Request]
     text: Callable[[Any], Any]
     refuses: Callable[[httpx.Response], bool] = _refuses_401_403
 
@@ -242,17 +307,18 @@ async def hear(
     language: str | None = None,
     http: httpx.AsyncClient | None = None,
 ) -> str:
-    """What `model`'s provider heard in `wav` (a whole 16 kHz mono PCM16 WAV file), stripped;
+    """What `model`'s provider heard in `wav` (WAV, MP3, or Ogg audio bytes), stripped;
     "" when it heard no words. `language` is an ISO 639-1 code to steer it, or None to let it
     find the language. Raises SpeechKeyRefused when the provider refuses `key`, and
     SpeechToTextUnavailable, its message a short reason ("the connection failed"), when it
     can't be reached or answers with anything but text."""
     provider = _PROVIDERS[model.provider.id]
     name = model.provider.name
-    request = provider.request(model, key, wav, language)
+    request = provider.request(model, key, wav, language, None)
+    client_cm = nullcontext(http) if http is not None else httpx.AsyncClient()
     try:
-        async with httpx.AsyncClient() as owned, asyncio.timeout(_WITHIN_S):
-            response = await (http or owned).send(request)
+        async with client_cm as client, asyncio.timeout(_WITHIN_S):
+            response = await client.send(request)
     except (TimeoutError, httpx.TimeoutException) as error:
         raise SpeechToTextUnavailable("no answer in time") from error
     except httpx.HTTPError as error:

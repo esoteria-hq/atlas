@@ -224,8 +224,8 @@ SCHEMA: JsonObject = schema_from_model(
     "computer by the path a tool there returned, which the user opens on that computer. A "
     "path a tool gave (a tool on the user's computer, or a coding job's end or "
     "list_artifacts) goes exactly as given, ~/… "
-    "included: never write ~ out as a folder or make it a file:// URL. Not for what you are "
-    "doing now (SetStatus) or a message to anyone else (DraftExternalMessage). Returns that "
+    "included: never write ~ out as a folder or make it a file:// URL. Not for a message to "
+    "anyone else (DraftExternalMessage). Returns that "
     "the message was sent, or why it wasn't (a file that couldn't be attached).",
     SendToUserParams,
 )

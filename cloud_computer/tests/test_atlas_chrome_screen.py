@@ -29,6 +29,7 @@ from cloud_computer.page_screen_frames import (
     CTRL,
     Copied,
     Copy,
+    CrispFrame,
     FromViewer,
     Key,
     PageFrame,
@@ -71,13 +72,13 @@ class Watching:
         try:
             while True:
                 if (message := decode_to_viewer(self._socket.receive_bytes())) is not None:
-                    if isinstance(message, PageFrame):
+                    if isinstance(message, PageFrame | CrispFrame):
                         self.latest = message
                     self._got.put(message)
         except (WebSocketDisconnect, EndOfStream, CancelledError):
             self._got.put(None)
 
-    latest: PageFrame | None = None
+    latest: PageFrame | CrispFrame | None = None
 
     def send(self, message: FromViewer) -> None:
         self._socket.send_bytes(encode(message))
@@ -96,8 +97,17 @@ class Watching:
                 return message
         raise AssertionError(f"No {kind.__name__} as wanted came in {seconds} s.")
 
-    def painted(self, colour: str) -> PageFrame:
-        return self.until(PageFrame, lambda frame: paint_of(frame) == colour)
+    def painted(self, colour: str, seconds: float = 20) -> PageFrame | CrispFrame:
+        deadline = time.monotonic() + seconds
+        while (left := deadline - time.monotonic()) > 0:
+            try:
+                message = self._got.get(timeout=left)
+            except queue.Empty:
+                break
+            assert message is not None, "The service closed the Screen."
+            if isinstance(message, PageFrame | CrispFrame) and paint_of(message) == colour:
+                return message
+        raise AssertionError(f"No frame painted {colour} came in {seconds} s.")
 
     def nothing_but_frames(self, seconds: float) -> None:
         with pytest.raises(AssertionError, match="No"):
@@ -116,8 +126,9 @@ def watching(service: TestClient, task_id: str = "here", view: View = PANE) -> G
         yield viewer
 
 
-def paint_of(frame: PageFrame) -> str:
-    picture = Image.open(io.BytesIO(frame.jpeg)).convert("RGB")
+def paint_of(frame: PageFrame | CrispFrame) -> str:
+    raw = frame.jpeg if isinstance(frame, PageFrame) else frame.png
+    picture = Image.open(io.BytesIO(raw)).convert("RGB")
     red, green, blue = cast(
         tuple[int, int, int], picture.getpixel((picture.width - 4, picture.height - 4))
     )
@@ -127,8 +138,9 @@ def paint_of(frame: PageFrame) -> str:
     )
 
 
-def picture_size(frame: PageFrame) -> tuple[int, int]:
-    return Image.open(io.BytesIO(frame.jpeg)).size
+def picture_size(frame: PageFrame | CrispFrame) -> tuple[int, int]:
+    raw = frame.jpeg if isinstance(frame, PageFrame) else frame.png
+    return Image.open(io.BytesIO(raw)).size
 
 
 def layout_becomes(data_dir: Path, task_id: str, wanted: str) -> None:
@@ -153,7 +165,7 @@ def press_on(viewer: Watching, data_dir: Path, task_id: str, element: str) -> No
         viewer.send(Pointer(frame.seq, x, y, action, "left", 1, 0, 0, 0))
 
 
-def pictured_at(viewer: Watching, width_over_height: float) -> PageFrame:
+def pictured_at(viewer: Watching, width_over_height: float) -> PageFrame | CrispFrame:
     deadline = time.monotonic() + 10
     while (frame := viewer.latest) is None or abs(_shape_of(frame) - width_over_height) > 0.02:
         assert time.monotonic() < deadline, "No picture showed the page as it is laid out."
@@ -161,7 +173,7 @@ def pictured_at(viewer: Watching, width_over_height: float) -> PageFrame:
     return frame
 
 
-def pictured_again(viewer: Watching, after: PageFrame) -> PageFrame:
+def pictured_again(viewer: Watching, after: PageFrame | CrispFrame) -> PageFrame | CrispFrame:
     deadline = time.monotonic() + 10
     while (frame := viewer.latest) is None or frame.seq <= after.seq:
         assert time.monotonic() < deadline, "No picture came for the page's new layout."
@@ -169,7 +181,7 @@ def pictured_again(viewer: Watching, after: PageFrame) -> PageFrame:
     return frame
 
 
-def _shape_of(frame: PageFrame) -> float:
+def _shape_of(frame: PageFrame | CrispFrame) -> float:
     width, height = picture_size(frame)
     return width / height
 
@@ -346,7 +358,7 @@ def test_hand_back_with_the_pane_open_keeps_what_the_user_typed_for_the_next_run
         assert service.post("/browser/release", json=done).status_code == 200
         checks.run()
         take_over(service, "done")
-        layout_becomes(data_dir, "done", "900x600@2")
+        layout_becomes(data_dir, "done", "900x600@1.5")
         in_the_page(data_dir, "done", "field.focus()", visible=True)
         viewer.send(Text("Dana"))
         field_becomes(data_dir, "done", "Dana")
@@ -441,7 +453,7 @@ def test_input_reaches_the_page_only_while_the_user_holds_it(data_dir: Path, pag
             field_becomes(data_dir, "here", "")
 
             take_over(service)
-            layout_becomes(data_dir, "here", "900x600@2")
+            layout_becomes(data_dir, "here", "900x600@1.5")
             press_on(viewer, data_dir, "here", "field")
             typed(viewer, "a")
             viewer.send(Text("bc"))
@@ -454,7 +466,7 @@ def test_altgr_from_a_windows_pane_types_its_character(data_dir: Path, pages: st
         assert navigate(service, f"{pages}/painted.html").status_code == 200
         with watching(service) as viewer:
             take_over(service)
-            layout_becomes(data_dir, "here", "900x600@2")
+            layout_becomes(data_dir, "here", "900x600@1.5")
             press_on(viewer, data_dir, "here", "field")
             for character, code, key_code in (("@", "KeyQ", 81), ("€", "KeyE", 69)):
                 for action in ("down", "up"):
@@ -475,9 +487,9 @@ def test_held_the_page_is_as_sharp_as_the_pane_and_hand_back_gives_atlas_its_pix
             layout_becomes(data_dir, "here", "900x600@1")
 
             take_over(service)
-            layout_becomes(data_dir, "here", "900x600@2")
+            layout_becomes(data_dir, "here", "900x600@1.5")
             viewer.send(View(width=500, height=400, scale=2, keys="pc"))
-            layout_becomes(data_dir, "here", "768x614@2")
+            layout_becomes(data_dir, "here", "768x614@1.5")
 
             hand_back(service)
 
@@ -517,7 +529,7 @@ def test_a_failed_hand_back_fit_is_retried_and_restores_atlas_pixel_ratio(
             layout_becomes(data_dir, "here", "900x600@1")
 
             take_over(service)
-            layout_becomes(data_dir, "here", "900x600@2")
+            layout_becomes(data_dir, "here", "900x600@1.5")
 
             monkeypatch.setattr(CDPClient, "send_raw", flaky_send)
             hand_back(service)
@@ -539,7 +551,7 @@ def test_every_take_over_and_hand_back_pictures_the_unchanging_page_at_its_new_l
             frame = pictured_at(viewer, PANE.width / PANE.height)
             for _ in range(40):
                 take_over(service)
-                layout_becomes(data_dir, "here", "900x600@2")
+                layout_becomes(data_dir, "here", "900x600@1.5")
                 frame = pictured_again(viewer, frame)
                 hand_back(service)
                 layout_becomes(data_dir, "here", "900x600@1")
@@ -553,7 +565,7 @@ def test_a_popup_the_user_opens_shows_and_atlas_carries_on_in_the_tab_they_left(
         assert navigate(service, f"{pages}/painted.html?paint=red").status_code == 200
         with watching(service) as viewer:
             take_over(service)
-            layout_becomes(data_dir, "here", "900x600@2")
+            layout_becomes(data_dir, "here", "900x600@1.5")
 
             press_on(viewer, data_dir, "here", "popup")
             viewer.painted("blue")
@@ -580,7 +592,7 @@ def test_text_goes_in_at_the_caret_and_copy_reads_the_selection_but_never_a_pass
         assert navigate(service, f"{pages}/painted.html").status_code == 200
         with watching(service) as viewer:
             take_over(service)
-            layout_becomes(data_dir, "here", "900x600@2")
+            layout_becomes(data_dir, "here", "900x600@1.5")
             press_on(viewer, data_dir, "here", "field")
             viewer.send(Text("Dana Scully"))
             field_becomes(data_dir, "here", "Dana Scully")

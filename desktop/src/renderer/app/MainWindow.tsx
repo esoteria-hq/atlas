@@ -85,7 +85,7 @@ export function MainWindow({
     () => new CanvasFrames((canvas) => window.atlas.canvases.serve(canvas)),
   );
   const [screen] = useState(() => createScreen(engine, sidePane));
-  const fetchPicture = useCardPicture(engine);
+  const [fetchPicture] = useState<FetchPicture>(() => cardPicture(engine));
   const [shelf] = useState(() => (pageCopy === undefined ? indexedDbShelf() : pageCopy));
   const copied = usePageCopy(queries, shelf);
   const [sayBack] = useState(() => (card: ApprovalCard) => {
@@ -392,7 +392,7 @@ function readMeetingsAgainOnCapture(queries: QueryClient) {
   });
 }
 
-function useCardPicture(engine: EngineClient): FetchPicture {
+function cardPicture(engine: EngineClient): FetchPicture {
   return (cardId) =>
     engine
       .request("approval.picture", { approval_id: cardId })

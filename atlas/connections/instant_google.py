@@ -156,7 +156,7 @@ async def _own_calendars(reach: Reach, token: str) -> list[str]:
         token,
         "GET",
         google.CALENDAR + "/users/me/calendarList",
-        params={"minAccessRole": "owner", "maxResults": 250},
+        params={"minAccessRole": "owner", "maxResults": 250, "fields": "items(id,primary)"},
     )
     items = [cast(dict[str, Any], item) for item in page.get("items", []) if isinstance(item, dict)]
     items.sort(key=lambda item: not item.get("primary"))

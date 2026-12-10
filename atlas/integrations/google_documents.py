@@ -29,6 +29,26 @@ _APPS: tuple[tuple[str, str, str, str], ...] = (
 # A Google link's file id: docs.google.com/<app>/d/<id>/…, drive.google.com/file/d/<id>/…, or
 # …?id=<id>.
 _LINKED = re.compile(r"^https?://(?:docs|drive)\.google\.com/.*?(?:/d/|[?&]id=)([\w-]+)")
+_DOC_PARA = "paragraph(paragraphStyle/namedStyleType,elements/textRun/content)"
+_DOC_BODY = (
+    f"content({_DOC_PARA},"
+    f"table/tableRows/tableCells/content({_DOC_PARA},"
+    f"table/tableRows/tableCells/content({_DOC_PARA})))"
+)
+_DOC_TAB = f"tabProperties/title,documentTab/body({_DOC_BODY})"
+_DOC_FIELDS = f"body({_DOC_BODY}),tabs({_DOC_TAB},childTabs({_DOC_TAB},childTabs({_DOC_TAB})))"
+_SLIDE_TEXT = "text/textElements/textRun/content"
+_SLIDE_LEAF = f"shape({_SLIDE_TEXT}),table/tableRows/tableCells({_SLIDE_TEXT})"
+_SLIDE_GROUP = (
+    f"elementGroup/children({_SLIDE_LEAF},"
+    f"elementGroup/children({_SLIDE_LEAF},"
+    f"elementGroup/children({_SLIDE_LEAF})))"
+)
+_SLIDE_NOTES = (
+    "slideProperties/notesPage("
+    f"notesProperties/speakerNotesObjectId,pageElements(objectId,shape({_SLIDE_TEXT})))"
+)
+_SLIDES_FIELDS = f"slides(pageElements({_SLIDE_LEAF},{_SLIDE_GROUP}),{_SLIDE_NOTES})"
 
 
 def file_id(named: str) -> str:
@@ -56,7 +76,9 @@ async def doc_text(http: httpx.AsyncClient, access_token: str, doc_id: str) -> s
     """A Doc's words, every tab's: headings marked with #, a table's rows as | cells |. Raises
     ProviderError."""
     url = f"https://docs.googleapis.com/v1/documents/{segment(doc_id)}"
-    found = await _read(http, access_token, url, {"includeTabsContent": "true"})
+    found = await _read(
+        http, access_token, url, {"includeTabsContent": "true", "fields": _DOC_FIELDS}
+    )
     if found is None:
         raise ProviderError("not_found", "Google has no such document.")
     tabs = _tabs(cast(list[Json], found.get("tabs") or []))
@@ -71,7 +93,7 @@ async def slides_text(http: httpx.AsyncClient, access_token: str, deck_id: str) 
     """A Slides file's words, slide by slide: its text boxes, tables and speaker notes. Raises
     ProviderError."""
     url = f"https://slides.googleapis.com/v1/presentations/{segment(deck_id)}"
-    found = await _read(http, access_token, url, {})
+    found = await _read(http, access_token, url, {"fields": _SLIDES_FIELDS})
     if found is None:
         raise ProviderError("not_found", "Google has no such presentation.")
     slides: list[str] = []

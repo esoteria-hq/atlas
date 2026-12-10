@@ -556,7 +556,7 @@ class _Reading:
         if isinstance(call, dict):
             given = cast(JsonObject, call)
             call_id = str(given.get("id") or f"call_{uuid4().hex}")
-            arguments = json.dumps(given.get("args") or {})
+            arguments = json.dumps(given.get("args") or {}, separators=(",", ":"))
             done = ToolCall(call_id, str(given.get("name") or ""), arguments)
             self.calls.append(done)
             found += self._signature(part, call_id)

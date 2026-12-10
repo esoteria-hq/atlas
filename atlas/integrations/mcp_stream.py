@@ -45,10 +45,18 @@ async def post(
     http: httpx.AsyncClient, url: str, body: dict[str, Any], headers: dict[str, str]
 ) -> httpx.Response:
     """Read at most 2 MiB and 20 seconds; never wait for SSE EOF after the matching answer."""
+    payload = json.dumps(body, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode(
+        "utf-8"
+    )
+    request_headers = (
+        headers
+        if any(k.lower() == "content-type" for k in headers)
+        else {**headers, "Content-Type": "application/json"}
+    )
     try:
         async with (
             asyncio.timeout(20),
-            http.stream("POST", url, json=body, headers=headers) as response,
+            http.stream("POST", url, content=payload, headers=request_headers) as response,
         ):
             if response.is_redirect:
                 raise httpx.RemoteProtocolError(

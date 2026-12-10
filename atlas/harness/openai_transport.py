@@ -36,6 +36,7 @@ from atlas.harness import (
     session_context,
     subscription_choice,
 )
+from atlas.harness.compressed_http import llm_http_client
 from atlas.harness.function_tools import sendable
 from atlas.harness.model_apis import ModelApi, api_of
 from atlas.harness.model_call_limits import FIRST_TOKEN, Heard, Limits, Stalled, watched
@@ -146,7 +147,14 @@ def client_from_config(model: str | None = None) -> AsyncOpenAI | None:
         return None
     policy = config.execution_policy()
     timeout = openai.Timeout(policy.model_idle_seconds, connect=policy.model_connect_seconds)
-    return AsyncOpenAI(api_key=key, base_url=api.base_url, max_retries=0, timeout=timeout)
+    http = llm_http_client(base_url=api.base_url, wire="responses", timeout=timeout)
+    return AsyncOpenAI(
+        api_key=key,
+        base_url=api.base_url,
+        max_retries=0,
+        timeout=timeout,
+        http_client=http,
+    )
 
 
 class OpenAITransport:

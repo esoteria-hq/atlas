@@ -189,6 +189,8 @@ export function createSending(given: SendContext) {
       transcript.update(({ messages }) => ({
         messages: [...messages, message, transcript.newReply()],
         attachedCard: null,
+        statusLine: null,
+        onCloudComputer: false,
       }));
       void submit(context, message, { ...about, ...(giveBack ? { giveBack } : {}) });
       return true;
@@ -378,6 +380,8 @@ function replace(context: Sending, at: number, text: string): boolean {
   const before = state.messages;
   transcript.update(() => ({
     messages: [...before.slice(0, at), message, transcript.newReply()],
+    statusLine: null,
+    onCloudComputer: false,
   }));
   void submit(context, message, {
     replacement: { messageId: replaced.messageId, before },

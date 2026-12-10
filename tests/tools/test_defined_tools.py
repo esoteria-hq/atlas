@@ -159,7 +159,6 @@ ON_THE_CLOUD_COMPUTER = frozenset(
 CHAT_ALWAYS_SENT = {
     "SendToUser",
     "ReactToMessage",
-    "SetStatus",
     "UpdateMemory",
     "RecallMemory",
     "UpdateRoutine",
@@ -189,13 +188,13 @@ CHAT_ALWAYS_SENT = {
 HACKER_NEWS = {"SearchHackerNews", "ListHackerNewsStories"}
 
 
-def test_a_chat_defines_exactly_the_28_always_sent_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_chat_defines_exactly_the_27_always_sent_tools(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TAVILY_API_KEY", "test-key")
 
     tools, _ = assemble_tools("chat")
 
     # Hacker News starts on (docs/adr/2026-11-07-hacker-news-starts-on.md).
-    assert len(tools) == 28
+    assert len(tools) == 27
     assert {tool["name"] for tool in tools} == CHAT_ALWAYS_SENT | HACKER_NEWS
 
 

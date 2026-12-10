@@ -1,5 +1,7 @@
 """Authenticated cloud activity and the broker's idle-sleep admission handshake."""
 
+import asyncio
+import weakref
 from dataclasses import dataclass
 from typing import Protocol, cast
 
@@ -7,6 +9,28 @@ import httpx
 
 # The service's port on every machine.
 SERVICE_PORT = 8790
+
+_POOL_LIMITS = httpx.Limits(max_connections=64, max_keepalive_connections=32, keepalive_expiry=30.0)
+_CLIENTS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _pooled_client() -> httpx.AsyncClient:
+    loop = asyncio.get_running_loop()
+    client = _CLIENTS.get(loop)
+    if client is None or client.is_closed:
+        client = httpx.AsyncClient(limits=_POOL_LIMITS)
+        _CLIENTS[loop] = client
+    return client
+
+
+async def close_probe_client() -> None:
+    """Close the pooled HTTP client for the current event loop, if one was created."""
+    loop = asyncio.get_running_loop()
+    client = _CLIENTS.pop(loop, None)
+    if client is not None and not client.is_closed:
+        await client.aclose()
 
 
 @dataclass(frozen=True)
@@ -18,11 +42,11 @@ class Activity:
 async def probe(address: str, key: str) -> Activity | None:
     """What the service at `address` says; None when it doesn't answer (it is still starting)."""
     try:
-        async with httpx.AsyncClient(timeout=3.0) as http:
-            response = await http.get(
-                f"http://{address}:{SERVICE_PORT}/activity",
-                headers={"Authorization": f"Bearer {key}"},
-            )
+        response = await _pooled_client().get(
+            f"http://{address}:{SERVICE_PORT}/activity",
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=3.0,
+        )
         answer: object = response.json() if response.is_success else None
     except (httpx.HTTPError, ValueError):
         return None
@@ -40,14 +64,15 @@ async def probe(address: str, key: str) -> Activity | None:
 async def quiesce(address: str, key: str) -> bool:
     """Fence new work, drain commands and persist browsers before an hour-ceiling stop."""
     try:
-        async with httpx.AsyncClient(timeout=20) as http:
-            response = await http.post(
-                f"http://{address}:{SERVICE_PORT}/machine/quiesce",
-                headers={"Authorization": f"Bearer {key}"},
-            )
-            return response.is_success
+        response = await _pooled_client().post(
+            f"http://{address}:{SERVICE_PORT}/machine/quiesce",
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=20.0,
+        )
     except httpx.HTTPError:
         return False
+    else:
+        return response.is_success
 
 
 class IdleControl(Protocol):
@@ -60,6 +85,20 @@ class IdleControl(Protocol):
 
 
 class HttpIdleControl:
+    def __init__(self, *, client: httpx.AsyncClient | None = None) -> None:
+        self._client = client
+
+    def _http(self) -> httpx.AsyncClient:
+        return self._client if self._client is not None else _pooled_client()
+
+    async def aclose(self) -> None:
+        """Close the client this controller uses."""
+        if self._client is not None:
+            if not self._client.is_closed:
+                await self._client.aclose()
+            return
+        await close_probe_client()
+
     async def prepare_hibernation(
         self, address: str, key: str, idle_for: float, identity: str
     ) -> bool:
@@ -83,51 +122,29 @@ class HttpIdleControl:
     async def recover(self, address: str, key: str) -> dict[str, object] | None:
         return await self._post(address, key, "resume", {})
 
-    @staticmethod
     async def _post(
-        address: str, key: str, path: str, body: dict[str, object]
+        self, address: str, key: str, path: str, body: dict[str, object] | None = None
     ) -> dict[str, object] | None:
         try:
-            async with httpx.AsyncClient(timeout=20) as http:
-                response = await http.post(
-                    f"http://{address}:{SERVICE_PORT}/machine/{path}",
-                    headers={"Authorization": f"Bearer {key}"},
-                    json=body,
-                )
-                answer: object = response.json() if response.is_success else None
-                return cast(dict[str, object], answer) if isinstance(answer, dict) else None
+            response = await self._http().post(
+                f"http://{address}:{SERVICE_PORT}/machine/{path}",
+                headers={"Authorization": f"Bearer {key}"},
+                json=body,
+                timeout=20.0,
+            )
+            answer: object = response.json() if response.is_success else None
+            return cast(dict[str, object], answer) if isinstance(answer, dict) else None
         except (httpx.HTTPError, ValueError):
             return None
 
     async def prepare(self, address: str, key: str, idle_for: float) -> bool:
         """Recheck idle use, close admission and save browsers; failures never authorize stop."""
-        try:
-            async with httpx.AsyncClient(timeout=20) as http:
-                response = await http.post(
-                    f"http://{address}:{SERVICE_PORT}/machine/prepare-sleep",
-                    headers={"Authorization": f"Bearer {key}"},
-                    json={"idle_for": idle_for},
-                )
-                answer: object = response.json() if response.is_success else None
-                return (
-                    isinstance(answer, dict)
-                    and cast(dict[str, object], answer).get("prepared") is True
-                )
-        except (httpx.HTTPError, ValueError):
-            return False
+        answer = await self._post(address, key, "prepare-sleep", {"idle_for": idle_for})
+        return answer is not None and answer.get("prepared") is True
 
     async def resume(self, address: str, key: str) -> bool:
         """Release an idle admission hold only when the broker has no pending EC2 stop."""
-        try:
-            async with httpx.AsyncClient(timeout=20) as http:
-                response = await http.post(
-                    f"http://{address}:{SERVICE_PORT}/machine/resume",
-                    headers={"Authorization": f"Bearer {key}"},
-                )
-                answer: object = response.json() if response.is_success else None
-                return isinstance(answer, dict) and (
-                    cast(dict[str, object], answer).get("released") is True
-                    or cast(dict[str, object], answer).get("phase") == "awake"
-                )
-        except (httpx.HTTPError, ValueError):
-            return False
+        answer = await self._post(address, key, "resume")
+        return answer is not None and (
+            answer.get("released") is True or answer.get("phase") == "awake"
+        )

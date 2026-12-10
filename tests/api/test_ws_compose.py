@@ -210,7 +210,6 @@ def test_a_press_runs_with_the_compose_surface_and_chat_tools_plus_asking_back(
         "UpdateSkill",
         "SendToUser",
         "ReactToMessage",
-        "SetStatus",
     }
     pressed_names = {tool["name"] for tool in pressed["tools"]}
     assert "AskUserQuestion" in pressed_names

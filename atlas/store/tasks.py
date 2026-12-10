@@ -1,10 +1,9 @@
 """Durable tasks, execution ownership and recorded tool outcomes for one profile."""
 
-import json
 import sqlite3
 import uuid
 from dataclasses import dataclass, replace
-from typing import Any, Literal, cast
+from typing import Literal
 
 from atlas import browsing_place, config
 from atlas.store import execution_cards, routine_memory, routine_states, stuck_cards, waits
@@ -13,7 +12,8 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS, TaskStatus
 from atlas.store.mac_shell_jobs import drop as drop_mac_shell_jobs
 from atlas.store.notifications import record as record_notice
-from atlas.tool_names import old_names
+from atlas.store.task_steps import read_skill as read_skill
+from atlas.store.task_steps import steps as steps
 
 LEASE = 60
 """Seconds a running task stays its owner's; each pass of the engine renews it."""
@@ -595,29 +595,19 @@ def uncertain_steps(database: sqlite3.Connection, task: Task) -> bool:
     return bool(changed)
 
 
-def read_skill(database: sqlite3.Connection, task_id: str, name: str) -> bool:
-    """Whether the task's run loaded the skill `name` with Skill (under its name now or an old
-    one, `atlas.tool_names`), by any of its ids."""
-    loads = ("Skill", *old_names("Skill"))
-    for (output,) in database.execute(
-        "SELECT output FROM task_steps WHERE task_id=? AND name IN"
-        f" ({','.join('?' * len(loads))}) AND status='completed'",
-        (task_id, *loads),
-    ):
-        try:
-            loaded: object = json.loads(output or "")
-        except ValueError:
-            continue
-        if isinstance(loaded, dict):
-            fields = cast(dict[str, object], loaded)
-            if fields.get("name") == name and "error" not in fields:
-                return True
-    return False
-
-
 def children(database: sqlite3.Connection, task_id: str) -> list[Task]:
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM tasks WHERE parent_id=? ORDER BY created_at,id", (task_id,)
+    )
+    return [Task(*row) for row in rows]
+
+
+def active_children(database: sqlite3.Connection, parent_id: str) -> list[Task]:
+    """Non-terminal, non-superseded direct children of `parent_id`, oldest first."""
+    rows = database.execute(
+        f"SELECT {_COLUMNS} FROM tasks WHERE parent_id=? "
+        f"AND status IN {TASKS.sql('unfinished')} AND superseded=0 ORDER BY created_at,id",
+        (parent_id,),
     )
     return [Task(*row) for row in rows]
 
@@ -702,33 +692,6 @@ def queued_count(database: sqlite3.Connection) -> int:
     ).fetchone()[0]
 
 
-def steps(
-    database: sqlite3.Connection, task_id: str, *, whole: bool = False
-) -> list[dict[str, str]]:
-    """`task_id`'s steps, oldest first, each with its result's words cut to 200 characters; with
-    `whole`, uncut (up to 4,000), for a reader that filters them before cutting them itself."""
-    rows = database.execute(
-        "SELECT call_id,name,arguments,status,output FROM task_steps WHERE task_id=? "
-        "ORDER BY rowid",
-        (task_id,),
-    )
-    found: list[dict[str, str]] = []
-    for call_id, name, arguments, status, output in rows:
-        result: dict[str, Any] = json.loads(output) if output else {}
-        said = str(result.get("message", result.get("error", result.get("output", ""))))
-        summary = said[:4000] if whole else said[:200]
-        found.append(
-            {
-                "call_id": call_id,
-                "name": name,
-                "arguments": arguments,
-                "status": status,
-                "summary": summary,
-            }
-        )
-    return found
-
-
 def family_sessions(database: sqlite3.Connection, task: Task) -> list[str]:
     """The sessions of every task in the trees rooted in `task`'s root session (each task begun
     there, its Subagents and theirs), the root session first."""
@@ -788,6 +751,18 @@ def root(database: sqlite3.Connection, task: Task) -> Task:
         assert parent is not None
         task = parent
     return task
+
+
+def chat_root(database: sqlite3.Connection, task: Task) -> Task | None:
+    """The root chat task `task` belongs to, walking `parent_id` up; None when the root is not a
+    chat task or a parent is missing."""
+    current = task
+    while current.parent_id:
+        parent = find(database, current.parent_id)
+        if parent is None:
+            return None
+        current = parent
+    return current if current.trigger == "chat" else None
 
 
 def resource_wait(database: sqlite3.Connection, session_id: str, waiting: bool) -> None:

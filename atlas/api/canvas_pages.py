@@ -1,6 +1,7 @@
 """A Canvas's page, served sandboxed to scripts alone so it reaches no network."""
 
 import base64
+import hashlib
 import html
 import json
 import re
@@ -8,7 +9,7 @@ import secrets
 import sqlite3
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from atlas import paths
@@ -75,18 +76,68 @@ def kept(database: sqlite3.Connection, found: canvases.Canvas) -> dict[str, obje
     }
 
 
+def etag_matches(if_none_match: str | None, etag: str) -> bool:
+    """Whether `if_none_match` matches `etag` using RFC 9110 weak comparison."""
+    if not if_none_match:
+        return False
+    target = etag.removeprefix("W/").strip()
+    for part in if_none_match.split(","):
+        candidate = part.strip()
+        if candidate == "*" or candidate.removeprefix("W/").strip() == target:
+            return True
+    return False
+
+
+def _etag(
+    runtime: str,
+    module: str,
+    title: str,
+    theme: Theme,
+    carried: dict[str, object] | None,
+) -> str:
+    digest = hashlib.sha256()
+    for part in (
+        runtime,
+        module,
+        title,
+        theme,
+        json.dumps(carried or {}, separators=(",", ":"), sort_keys=True),
+    ):
+        encoded = part.encode()
+        digest.update(len(encoded).to_bytes(8, "big"))
+        digest.update(encoded)
+    return f'W/"{digest.hexdigest()[:32]}"'
+
+
+def or_not_modified(response: Response, if_none_match: str | None) -> Response:
+    """Return a 304 Not Modified response when `if_none_match` matches `response`'s ETag."""
+    etag = response.headers.get("etag")
+    if etag and etag_matches(if_none_match, etag):
+        return Response(
+            status_code=304,
+            headers={
+                "ETag": etag,
+                "Cache-Control": "private, no-cache",
+            },
+        )
+    return response
+
+
 def drawn(
     runtime: str,
     module: str,
     title: str,
     theme: Theme = "light",
     carried: dict[str, object] | None = None,
-) -> HTMLResponse:
+) -> Response:
     """The page drawing `module` (CommonJS, as the engine's compiler writes it) in `theme`, under
     `title`, with what `kept` gives it, under a policy of a nonce made for this answer alone."""
+    etag = _etag(runtime, module, title, theme, carried)
     nonce = secrets.token_urlsafe(18)
     named = html.escape(title)
-    options = _in_script(json.dumps({"theme": theme, **(carried or {}), "nonce": nonce}))
+    options = _in_script(
+        json.dumps({"theme": theme, **(carried or {}), "nonce": nonce}, separators=(",", ":"))
+    )
     page = "".join(
         (
             "<!doctype html>",
@@ -108,7 +159,8 @@ def drawn(
             # It loads only what it carries inline, and opens no window that needs it.
             "Cross-Origin-Opener-Policy": "same-origin",
             "Cross-Origin-Embedder-Policy": "require-corp",
-            "Cache-Control": "no-store",
+            "ETag": etag,
+            "Cache-Control": "private, no-cache",
             "Referrer-Policy": "no-referrer",
         },
     )
@@ -116,7 +168,7 @@ def drawn(
 
 def add_canvas_page_routes(app: FastAPI, database: sqlite3.Connection) -> None:
     @app.get("/canvases/{file_id}", response_class=HTMLResponse)
-    async def canvas(file_id: str, theme: str = "light") -> Response:
+    async def canvas(file_id: str, request: Request, theme: str = "light") -> Response:
         version = canvases.of_file(database, file_id)
         found = canvases.find(database, version.canvas_id) if version else None
         if version is None or found is None:
@@ -125,4 +177,7 @@ def add_canvas_page_routes(app: FastAPI, database: sqlite3.Connection) -> None:
         if kit is None:
             return PlainTextResponse("This Canvas can't be shown here yet.", status_code=503)
         shown: Theme = "dark" if theme == "dark" else "light"
-        return drawn(kit, version.module, found.title, shown, kept(database, found))
+        return or_not_modified(
+            drawn(kit, version.module, found.title, shown, kept(database, found)),
+            request.headers.get("if-none-match"),
+        )

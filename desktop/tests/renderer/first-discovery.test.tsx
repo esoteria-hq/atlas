@@ -230,3 +230,28 @@ it("says every discovery state with Atlas as its subject, never I", () => {
   ]);
   for (const line of lines) expect(line).not.toMatch(/\bI('m|'ve|'ll)?\b/);
 });
+
+it.each(["ready", "partial", "paused", "excluded", "empty"] as const)(
+  "stops 2s polling once discovery reaches terminal state %s",
+  async (state) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const engine = new FakeEngine();
+    engine.discovery = {
+      state,
+      started_at: 1791558000,
+      window_after: 1788966000,
+      first_card_at: null,
+      target_at: 1791559800,
+      findings: [],
+      accounts: [],
+    };
+    await openMainWindow({ engine });
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    const reads = () => engine.requests.filter((r) => r.method === "discovery.status").length;
+    const before = reads();
+
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(reads()).toBe(before);
+    vi.useRealTimers();
+  },
+);

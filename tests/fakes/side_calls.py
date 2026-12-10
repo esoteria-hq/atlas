@@ -24,6 +24,8 @@ from atlas.harness.compression_text import SUMMARIZER_INSTRUCTIONS
 from atlas.harness.coordinator_prompt import OPENING as COORDINATOR_OPENING
 from atlas.harness.draft_revising import INSTRUCTIONS as REVISE_INSTRUCTIONS
 from atlas.harness.memory_upkeep import INSTRUCTIONS as MEMORY_UPKEEP_INSTRUCTIONS
+from atlas.harness.status_lines import STATUS_LINE_PROMPT
+from atlas.harness.titles import TITLE_PROMPT
 from atlas.harness.vision import REP_PICTURE_INSTRUCTIONS, VISION_INSTRUCTIONS
 from atlas.your_voice.learn import INSTRUCTIONS as YOUR_VOICE_INSTRUCTIONS
 
@@ -50,8 +52,18 @@ def routine_reading_reply(**fields: Any) -> str:
 
 
 def is_title_call(body: dict[str, Any]) -> bool:
-    """A session-title call: the only call the engine makes at effort none."""
-    return body.get("reasoning", {}).get("effort") == "none"
+    """A session-title call: the only call sent its instructions."""
+    return body.get("instructions") == TITLE_PROMPT
+
+
+def is_status_line_call(body: dict[str, Any]) -> bool:
+    """A live status-line call: the only call sent its instructions."""
+    return body.get("instructions") == STATUS_LINE_PROMPT
+
+
+def status_line_reply(text: str) -> str:
+    """A status-line side-model answer in its strict JSON shape."""
+    return json.dumps({"status": text})
 
 
 def is_memory_upkeep_call(body: dict[str, Any]) -> bool:
@@ -181,6 +193,7 @@ def is_side_call(body: dict[str, Any]) -> bool:
         or is_coordinator_call(body)
         or body.get("instructions", "").startswith(routine_reading.INSTRUCTIONS)
         or is_title_call(body)
+        or is_status_line_call(body)
         or is_memory_upkeep_call(body)
         or is_skill_review_call(body)
         or is_lessons_review_call(body)
@@ -214,9 +227,9 @@ def is_auto_review_call(body: dict[str, Any]) -> bool:
 
 
 def matches_ambient_decision(when: Callable[[dict[str, Any]], bool], body: dict[str, Any]) -> bool:
-    """Whether `when` explicitly targets an ambient-decision side call rather than blindly matching
-    the embedded event text in `input`."""
-    if not is_ambient_decision_call(body):
+    """Whether `when` explicitly targets an ambient-decision or status-line side call rather than
+    blindly matching the embedded prompt or event text in `input`."""
+    if not (is_ambient_decision_call(body) or is_status_line_call(body)):
         return True
     try:
         return not when({**body, "instructions": ""})

@@ -14,7 +14,7 @@ A map of this area's topic files.
   credits, `ends_run` (with Connect cards and AskUserQuestion), arguments.
 - `docs/guides/tools/toolsets.md`: namespaces, GetDynamicTools and CallDynamicTool, the tools sent
   with every request, the word search, the capability line, run kinds and toolsets.
-- `docs/guides/tools/send-to-user.md`: SendToUser, ReadTrail, SetStatus, ReactToMessage, info cards
+- `docs/guides/tools/send-to-user.md`: SendToUser, ReadTrail, ReactToMessage, info cards
   and a chat's questions.
 - `docs/guides/tools/subagents.md`: the Subagent tools and types, reports, the to-do list.
 - `docs/guides/tools/connectors.md`: connector guides and instructions, provider clients and their

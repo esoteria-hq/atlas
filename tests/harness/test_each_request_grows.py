@@ -65,7 +65,7 @@ def _dismissed_while_atlas_works(_body: dict[str, Any]) -> dict[str, Any]:
             now=now,
         )
         approvals.dismiss(connection, card.id, now=now, by="pressed")
-    return {"status": "is reading the Acme thread"}
+    return {"todos": []}
 
 
 def _news(body: dict[str, Any]) -> list[str]:
@@ -92,7 +92,7 @@ def _first_change(before: list[Any], after: list[Any]) -> str:
 async def test_every_request_starts_with_the_whole_request_before_it(
     fake_openai: FakeOpenAI,
 ) -> None:
-    fake_openai.reply(Reasoning("enc-acme"), ToolCall("SetStatus", _dismissed_while_atlas_works))
+    fake_openai.reply(Reasoning("enc-acme"), ToolCall("TodoWrite", _dismissed_while_atlas_works))
     fake_openai.reply(
         ToolCall("SendToUser", {"content": "Acme renews in March.", "end_turn": True})
     )

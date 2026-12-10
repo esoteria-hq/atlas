@@ -42,7 +42,12 @@ from atlas.store.sessions import REPS_CHAT
 from tests.api.open_item_writes import file_call
 from tests.api.tool_runs import in_computer_use
 from tests.fakes.fake_openai import FakeOpenAI, Hold, Part, ToolCall, conversation
-from tests.fakes.side_calls import is_side_call, is_title_call
+from tests.fakes.side_calls import (
+    is_side_call,
+    is_status_line_call,
+    is_title_call,
+    status_line_reply,
+)
 
 type Json = dict[str, Any]
 type Clock = Callable[[], datetime]
@@ -194,9 +199,24 @@ def _opening(model: FakeOpenAI, clock: Clock) -> None:
 
 
 def _other_turns(model: FakeOpenAI, issue: str) -> None:
+    model.fallback_reply(
+        status_line_reply("is comparing the two hotels"),
+        when=lambda body: (
+            is_status_line_call(body)
+            and BUSY_WORDS in json.dumps(body.get("input"), ensure_ascii=False)
+        ),
+    )
     busy = _turn(lambda said: BUSY_WORDS in said)
     model.fallback_reply(
-        ToolCall("SetStatus", {"status": "is comparing the two hotels"}), BUSY, when=busy(0)
+        ToolCall(
+            "TodoWrite",
+            {
+                "todos": [{"id": "hotels", "content": "Compare hotels", "status": "in_progress"}],
+                "merge": False,
+            },
+        ),
+        BUSY,
+        when=busy(0),
     )
     model.fallback_reply(
         say(
@@ -331,7 +351,18 @@ def _steps(mode: str, clock: Clock, *, address: str, issue: str) -> list[tuple[P
             ]
         case "take your time":
             return [
-                (ToolCall("SetStatus", {"status": "is looking at the rates again"}), BUSY),
+                (
+                    ToolCall(
+                        "TodoWrite",
+                        {
+                            "todos": [
+                                {"id": "check", "content": "Check update", "status": "in_progress"}
+                            ],
+                            "merge": False,
+                        },
+                    ),
+                    BUSY,
+                ),
                 (news,),
             ]
         case "ask me":
