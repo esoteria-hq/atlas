@@ -21,6 +21,7 @@ export function bindCapsule(
   meetings: MeetingController,
   front: CapsuleFront | null,
   helper: Helper,
+  onScreenControlStop?: () => void,
 ): void {
   const grants = systemGrantPorts(helper);
   const noticeDeps: NoticeActDeps = {
@@ -64,6 +65,7 @@ export function bindCapsule(
           );
       else if (action.kind === "meeting-keep") meetings.keep();
       else if (action.kind === "meeting-brief") meetings.openBrief();
+      else if (action.kind === "screen-control-stop") onScreenControlStop?.();
       else if (action.kind === "answers") compose.controller.answered(action.answers);
       else if (action.kind === "decide")
         compose.controller.decidePressed(action.card, action.decision);

@@ -12,6 +12,7 @@ from atlas.tools import (
     file_shares,
     mac_app_permission,
     research_authority,
+    screen_lease,
     tool_effects,
     unasked_money,
     write_up_crm,
@@ -49,6 +50,8 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
     context = permitted
     if (asking := mac_app_permission.asked(name, parsed, context)) is not None:
         return asking
+    if (asking_screen := screen_lease.asked(name, parsed, context)) is not None:
+        return asking_screen
     if (
         context.run_state.task
         and not context.run.decided_card

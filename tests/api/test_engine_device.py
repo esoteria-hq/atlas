@@ -165,7 +165,7 @@ def test_beside_a_mac_asleep_a_search_says_it_reads_the_computer_atlas_runs_on(
         t["name"]: t for toolset in ("chat", "rolodex_reading") for t in definitions(toolset)
     }
     assert "machineId engine" in offered["SearchComputerFiles"]["description"]
-    assert {"OpenMacFile", "EditMacFiles"} <= offered.keys()
+    assert {"OpenComputerFile", "EditComputerFiles"} <= offered.keys()
     searched = step_words("SearchComputerFiles", {"words": "Acme", "machineId": ENGINE_DEVICE_ID})
     assert searched.did == "Searched files on your computer"
 
@@ -432,3 +432,43 @@ def test_on_a_pc_the_engine_names_its_device_this_pc(devices: Devices, home: Pat
     EngineDevice(devices, platform="win32", home=home).tick(0)
 
     assert own(devices).name == "This PC"
+
+
+def test_a_self_hosted_linux_engine_beside_a_mac_with_apps_alone_recognizes_the_mac_for_apps(
+    devices: Devices, home: Path
+) -> None:
+    engine = EngineDevice(devices, platform="linux", home=home, name="atlas-box", kernel="6.8.0")
+    devices.attach(
+        "mac-1", name="MacBook", platform="macos", connectors=["mac_apps"], line=_MacApp()
+    )
+
+    engine.tick(0)
+
+    assert files_computer.apps_computer() == "Mac"
+    assert not files_computer.on_a_mac()
+    assert not files_computer.commands_on_a_mac()
+    assert files_computer.an_app_records_glances()
+
+    devices.attach(
+        "pc-1", name="Work PC", platform="windows", connectors=["mac_apps"], line=_MacApp()
+    )
+    engine.tick(1)
+
+    assert files_computer.apps_computer() == "computer"
+
+
+def test_a_linux_desktop_app_sets_apps_computer_to_computer_without_glances(
+    devices: Devices, home: Path
+) -> None:
+    engine = EngineDevice(devices, platform="linux", home=home, name="atlas-box", kernel="6.8.0")
+    engine.tick(0)
+    assert files_computer.apps_computer() is None
+
+    devices.attach(
+        "linux-1", name="Workstation", platform="linux", connectors=["mac_apps"], line=_MacApp()
+    )
+    engine.tick(1)
+
+    assert files_computer.apps_computer() == "computer"
+    assert not files_computer.on_a_mac()
+    assert not files_computer.an_app_records_glances()

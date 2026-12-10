@@ -51,6 +51,9 @@ PR_CHECKS_RUN_WHEN = {
     ("helpers.yml", "windows-arm"): (
         "${{ !github.event.pull_request.draft && github.event_name != 'merge_group' }}"
     ),
+    ("helpers.yml", "linux-arm64"): (
+        "${{ !github.event.pull_request.draft && github.event_name != 'merge_group' }}"
+    ),
     ("pr-evidence.yml", "evidence"): f"${{{{ {OPEN_PR} }}}}",
     ("pr-evidence.yml", "move-uploads"): (
         f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
@@ -650,7 +653,7 @@ def test_the_queue_calls_the_native_helper_workflow() -> None:
     assert "needs" not in call
     assert "workflow_call" in triggers(workflow)
     assert "push" not in triggers(workflow)
-    assert set(jobs_of(workflow)) == {"mac", "windows", "windows-arm"}
+    assert set(jobs_of(workflow)) == {"mac", "windows", "windows-arm", "linux-x64", "linux-arm64"}
 
 
 def test_the_nightly_try_of_opencodes_next_build_blocks_nothing_and_stays_cheap() -> None:

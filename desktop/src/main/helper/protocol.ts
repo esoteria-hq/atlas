@@ -19,3 +19,9 @@ export type KeyEvent =
 export type FocusEvent =
   | { event: "focus.app"; app: string; pid: number; bundle_id?: string }
   | { event: "focus.window" | "focus.title"; pid: number; title?: string };
+
+/** Physical user mouse/keyboard input reported while foreground screen control is active. */
+export type ScreenInputEvent =
+  | { event: "screen.input"; kind: "move"; x: number; y: number; synthetic?: boolean }
+  | { event: "screen.input"; kind: "click"; x: number; y: number; synthetic?: boolean }
+  | { event: "screen.input"; kind: "key"; key?: string; synthetic?: boolean };

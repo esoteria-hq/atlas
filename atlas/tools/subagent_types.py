@@ -137,6 +137,14 @@ _COMPUTER_USE_HOLD = (
 )
 
 # Each type's purpose as `Task` describes it (docs/specs/2026-11-01-subagents.md).
+_USER_COMPUTER_CLOUD_PLACEMENT = (
+    "The user's computer is a second computer: computerUse and Screenshot cannot see it. "
+    "Use it when the request points at the user's computer, such as their screen, anything "
+    "they have open, apps installed there, or sound and video they should see or hear; the "
+    "user hears sound only from the user's computer. When nothing points at the user's "
+    "computer, use your cloud computer; websites go to computerUse."
+)
+
 OFFERED_TYPES: dict[SubagentType, str] = {
     "executor": _executor(cloud_computer=True, browser=True),
     "clone": _clone(cloud_computer=True, browser=True),
@@ -176,12 +184,14 @@ OFFERED_TYPES: dict[SubagentType, str] = {
     "userComputerUse": (
         "Delegate a self-contained step in one app on the user's own computer to a background "
         "Subagent that drives that app through Atlas there, without taking the user's screen or "
-        "cursor: Notes, Finder, Calendar, Mail, Keynote, any app with a Dock icon. The user's "
-        "computer is a second computer: computerUse and Screenshot cannot see it. Use it when the "
-        "request points at the user's computer, such as their screen, anything they have open, "
-        "apps installed there, or sound and video they should see or hear; the user hears sound "
-        "only from the user's computer. When nothing points at the user's computer, use your cloud "
-        "computer; websites go to computerUse. To send an email as the user from Mail, use "
+        "cursor: Notes, Finder, Calendar, Mail, Keynote, any app with a Dock icon. When the user "
+        "has also enabled Full-screen control and the task needs system UI (system launchers, "
+        "menu bar or panel extras, OS dialogs, cross-app drags, or full keyboard shortcuts), it "
+        "can escalate to foreground full-screen control after the user approves a per-task "
+        "session grant card, "
+        "while still preferring background single-app tools whenever one app suffices. "
+        + _USER_COMPUTER_CLOUD_PLACEMENT
+        + " To send an email as the user from Mail, use "
         "DraftExternalMessage instead; its card is the user's approval. It works one app "
         "at a time and cannot ask follow-ups, so give it the app, the exact values, the outcome "
         "rather than the clicks, a stop point and what to report. It stops right before deleting "
@@ -219,6 +229,22 @@ def _computer_use(*, cloud_computer: bool) -> str:
     )
 
 
+def _user_computer_use(*, cloud_computer: bool, browser: bool) -> str:
+    if cloud_computer:
+        return OFFERED_TYPES["userComputerUse"]
+    placement = (
+        "The user's apps are outside Atlas's browser: computerUse cannot see them. Use it when "
+        "the request points at apps on the user's computer, such as their screen, anything they "
+        "have open, apps installed there, or sound and video they should see or hear; websites "
+        "go to computerUse."
+        if browser
+        else "Use it when the request points at apps on the user's computer, such as their "
+        "screen, anything they have open, apps installed there, or sound and video they should "
+        "see or hear."
+    )
+    return OFFERED_TYPES["userComputerUse"].replace(_USER_COMPUTER_CLOUD_PLACEMENT, placement)
+
+
 def offered_in(toolset: str) -> dict[SubagentType, str]:
     """The types a run of `toolset` may start, with what each is for: those `ONLY_IN_CHAT` in the
     user's chat alone, the video types only once their model has its key, listenAudio whenever
@@ -232,6 +258,7 @@ def offered_in(toolset: str) -> dict[SubagentType, str]:
         "clone": _clone(cloud_computer=computer, browser=browser),
         "knowledgeWork": _knowledge_work(cloud_computer=computer),
         "computerUse": _computer_use(cloud_computer=computer),
+        "userComputerUse": _user_computer_use(cloud_computer=computer, browser=browser),
     }
     return {
         name: text
@@ -356,8 +383,8 @@ _PRIVATE_MESSAGES = frozenset(
 )
 _USER_COMPUTER_CHANGES = frozenset(
     {
-        "OpenMacFile",
-        "EditMacFiles",
+        "OpenComputerFile",
+        "EditComputerFiles",
         "CopyFromCloudComputer",
         "RunComputerCommand",
         "CheckComputerCommand",

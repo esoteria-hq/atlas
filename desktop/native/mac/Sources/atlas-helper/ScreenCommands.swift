@@ -1,0 +1,358 @@
+// Foreground full-desktop screen-control commands (`screen-*` and `watch-screen-input`):
+// full-display screenshot with Atlas window masking, global pointer/keyboard events tagged with
+// `ScreenCommands.syntheticTag`, system-wide AX hit-testing, and physical user input watching.
+import AppKit
+import ApplicationServices
+import Carbon
+import CoreGraphics
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+enum ScreenCommands {
+    /// Magic `kCGEventSourceUserData` tag ("ATLS") stamped on every foreground event Atlas posts so
+    /// `watch-screen-input` marks Atlas's own synthetic input as `synthetic: true`.
+    static let syntheticTag: Int64 = 0x4154_4C53
+
+    static let names: Set<String> = [
+        "watch-screen-input",
+        "screen-screenshot",
+        "screen-click",
+        "screen-drag",
+        "screen-move",
+        "screen-scroll",
+        "screen-key",
+        "screen-type",
+        "screen-hit-test",
+    ]
+
+    private static let dragSteps = 12
+    private static let longestEdge = 1400
+    private static let longestText = 20_000
+    private static let source = CGEventSource(stateID: .privateState)
+
+    static func handle(_ cmd: String, _ request: [String: Any]) -> [String: Any] {
+        do {
+            return try answer(cmd, Fields(request), raw: request)
+        } catch let refusal as Refusal {
+            return failure(refusal.code)
+        } catch {
+            return failure("bad_request")
+        }
+    }
+
+    private static func answer(_ cmd: String, _ fields: Fields, raw: [String: Any]) throws
+        -> [String: Any]
+    {
+        switch cmd {
+        case "watch-screen-input":
+            guard let on = raw["on"] as? NSNumber, CFGetTypeID(on) == CFBooleanGetTypeID() else {
+                throw Refusal("bad_request")
+            }
+            return ScreenInputWatch.shared.turn(on.boolValue)
+        case "screen-screenshot":
+            return try screenshot(atlasRects: parseRects(raw["atlas_rects"]))
+        case "screen-click":
+            let point = CGPoint(x: try fields.number("x"), y: try fields.number("y"))
+            let clicks = try fields.optionalInt("clicks") ?? 1
+            guard (1...3).contains(clicks) else { throw Refusal("bad_request") }
+            return try click(at: point, button: try fields.button(), clicks: clicks)
+        case "screen-drag":
+            let from = try parsePoint(raw["from"])
+            let to = try parsePoint(raw["to"])
+            return try drag(from: from, to: to, button: try fields.button())
+        case "screen-move":
+            let point = CGPoint(x: try fields.number("x"), y: try fields.number("y"))
+            return try move(to: point)
+        case "screen-scroll":
+            let point = CGPoint(x: try fields.number("x"), y: try fields.number("y"))
+            guard let direction = ScrollDirection(rawValue: try fields.string("direction")) else {
+                throw Refusal("bad_request")
+            }
+            let amount = try fields.optionalInt("amount") ?? 3
+            guard (1...50).contains(amount) else { throw Refusal("bad_request") }
+            return try scroll(at: point, direction: direction, amount: amount)
+        case "screen-key":
+            guard let combo = KeyCombo.parse(try fields.string("key")) else {
+                throw Refusal("unknown_key")
+            }
+            return try pressKey(combo)
+        case "screen-type":
+            let text = try fields.string("text")
+            guard text.count <= longestText else { throw Refusal("bad_request") }
+            return try typeText(text)
+        case "screen-hit-test":
+            let point = CGPoint(x: try fields.number("x"), y: try fields.number("y"))
+            return try hitTest(at: point)
+        default:
+            return failure("unknown_command")
+        }
+    }
+
+    private static func requireAccessibility() throws {
+        guard AXIsProcessTrusted() else { throw Refusal("accessibility_denied") }
+    }
+
+    private static func parsePoint(_ value: Any?) throws -> CGPoint {
+        guard
+            let object = value as? [String: Any],
+            let x = object["x"] as? NSNumber, CFGetTypeID(x) != CFBooleanGetTypeID(),
+            let y = object["y"] as? NSNumber, CFGetTypeID(y) != CFBooleanGetTypeID()
+        else { throw Refusal("bad_request") }
+        return CGPoint(x: x.doubleValue, y: y.doubleValue)
+    }
+
+    private static func parseRects(_ value: Any?) throws -> [CGRect] {
+        guard let raw = value else { return [] }
+        guard let list = raw as? [[String: Any]] else { throw Refusal("bad_request") }
+        return try list.map { rect in
+            guard
+                let x = rect["x"] as? NSNumber, CFGetTypeID(x) != CFBooleanGetTypeID(),
+                let y = rect["y"] as? NSNumber, CFGetTypeID(y) != CFBooleanGetTypeID(),
+                let w = rect["width"] as? NSNumber, CFGetTypeID(w) != CFBooleanGetTypeID(),
+                let h = rect["height"] as? NSNumber, CFGetTypeID(h) != CFBooleanGetTypeID()
+            else { throw Refusal("bad_request") }
+            return CGRect(x: x.doubleValue, y: y.doubleValue, width: w.doubleValue, height: h.doubleValue)
+        }
+    }
+
+    private static func screenshot(atlasRects: [CGRect]) throws -> [String: Any] {
+        guard CGPreflightScreenCaptureAccess() else { throw Refusal("screen_recording_denied") }
+        let displayId = CGMainDisplayID()
+        let bounds = CGDisplayBounds(displayId)
+        guard bounds.width > 0, bounds.height > 0 else { throw Refusal("capture_failed") }
+        let temp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("atlas-screen-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-x", "-m", "-t", "png", temp.path]
+        try? process.run()
+        process.waitUntilExit()
+        guard
+            process.terminationStatus == 0,
+            let imageSource = CGImageSourceCreateWithURL(temp as CFURL, nil),
+            let captured = CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
+        else { throw Refusal("capture_failed") }
+
+        let scale = min(1.0, Double(longestEdge) / Double(max(bounds.width, bounds.height)))
+        let outWidth = max(1, Int((bounds.width * scale).rounded()))
+        let outHeight = max(1, Int((bounds.height * scale).rounded()))
+        guard
+            let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let ctx = CGContext(
+                data: nil, width: outWidth, height: outHeight, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { throw Refusal("capture_failed") }
+        ctx.interpolationQuality = .high
+        ctx.draw(captured, in: CGRect(x: 0, y: 0, width: outWidth, height: outHeight))
+
+        // Paint opaque exclusion masks over Atlas's own windows so their pixels never leave the host.
+        ctx.setFillColor(CGColor(red: 0.08, green: 0.08, blue: 0.1, alpha: 1.0))
+        for rect in atlasRects {
+            let localX = (rect.minX - bounds.minX) * scale
+            let localY = (rect.minY - bounds.minY) * scale
+            let localW = rect.width * scale
+            let localH = rect.height * scale
+            let flippedY = Double(outHeight) - localY - localH
+            ctx.fill(CGRect(x: localX, y: flippedY, width: localW, height: localH))
+        }
+
+        guard let masked = ctx.makeImage(), let jpeg = encodeJpeg(masked) else {
+            throw Refusal("capture_failed")
+        }
+        return [
+            "ok": true,
+            "image": ["media_type": "image/jpeg", "data": jpeg.base64EncodedString()],
+            "width": outWidth,
+            "height": outHeight,
+            "screen_bounds": wireBounds(bounds),
+            "scale": scale,
+        ]
+    }
+
+    private static func encodeJpeg(_ image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)
+        else { return nil }
+        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
+        return CGImageDestinationFinalize(dest) ? (data as Data) : nil
+    }
+
+    private static func postMouse(_ type: CGEventType, at point: CGPoint, button: MouseButton, clicks: Int) throws {
+        guard let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: button.cg)
+        else { throw Refusal("input_failed") }
+        event.setIntegerValueField(.mouseEventClickState, value: Int64(clicks))
+        event.setIntegerValueField(.eventSourceUserData, value: syntheticTag)
+        event.post(tap: .cghidEventTap)
+    }
+
+    private static func click(at point: CGPoint, button: MouseButton, clicks: Int) throws -> [String: Any] {
+        try requireAccessibility()
+        let (down, _, up) = button.types
+        try postMouse(.mouseMoved, at: point, button: button, clicks: 0)
+        for n in 1...clicks {
+            try postMouse(down, at: point, button: button, clicks: n)
+            try postMouse(up, at: point, button: button, clicks: n)
+        }
+        return ["ok": true, "via": "events"]
+    }
+
+    private static func drag(from start: CGPoint, to end: CGPoint, button: MouseButton) throws -> [String: Any] {
+        try requireAccessibility()
+        let (down, dragged, up) = button.types
+        try postMouse(.mouseMoved, at: start, button: button, clicks: 0)
+        try postMouse(down, at: start, button: button, clicks: 1)
+        for step in 1...dragSteps {
+            let t = CGFloat(step) / CGFloat(dragSteps)
+            let pt = CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
+            try postMouse(dragged, at: pt, button: button, clicks: 1)
+            Thread.sleep(forTimeInterval: 0.008)
+        }
+        try postMouse(up, at: end, button: button, clicks: 1)
+        return ["ok": true, "via": "events"]
+    }
+
+    private static func move(to point: CGPoint) throws -> [String: Any] {
+        try requireAccessibility()
+        try postMouse(.mouseMoved, at: point, button: .left, clicks: 0)
+        return ["ok": true, "via": "events"]
+    }
+
+    private static func scroll(at point: CGPoint, direction: ScrollDirection, amount: Int) throws -> [String: Any] {
+        try requireAccessibility()
+        try postMouse(.mouseMoved, at: point, button: .left, clicks: 0)
+        let lines = Int32(amount * 3)
+        let vertical = direction.isVertical ? (direction.isForward ? -lines : lines) : 0
+        let horizontal = direction.isVertical ? 0 : (direction.isForward ? -lines : lines)
+        guard let event = CGEvent(
+            scrollWheelEvent2Source: source, units: .line, wheelCount: 2,
+            wheel1: vertical, wheel2: horizontal, wheel3: 0)
+        else { throw Refusal("input_failed") }
+        event.location = point
+        event.setIntegerValueField(.eventSourceUserData, value: syntheticTag)
+        event.post(tap: .cghidEventTap)
+        return ["ok": true, "via": "events"]
+    }
+
+    private static func pressKey(_ combo: KeyCombo) throws -> [String: Any] {
+        try requireAccessibility()
+        if IsSecureEventInputEnabled() { throw Refusal("secure_input") }
+        guard
+            let down = CGEvent(keyboardEventSource: source, virtualKey: combo.keycode, keyDown: true),
+            let up = CGEvent(keyboardEventSource: source, virtualKey: combo.keycode, keyDown: false)
+        else { throw Refusal("input_failed") }
+        down.flags = combo.flags
+        up.flags = combo.flags
+        down.setIntegerValueField(.eventSourceUserData, value: syntheticTag)
+        up.setIntegerValueField(.eventSourceUserData, value: syntheticTag)
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+        return ["ok": true, "via": "events"]
+    }
+
+    private static func typeText(_ text: String) throws -> [String: Any] {
+        try requireAccessibility()
+        if IsSecureEventInputEnabled() { throw Refusal("secure_input") }
+        for scalar in text.unicodeScalars {
+            var utf16 = Array(String(scalar).utf16)
+            guard
+                let down = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
+                let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false)
+            else { throw Refusal("input_failed") }
+            down.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: &utf16)
+            up.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: &utf16)
+            down.setIntegerValueField(.eventSourceUserData, value: syntheticTag)
+            up.setIntegerValueField(.eventSourceUserData, value: syntheticTag)
+            down.post(tap: .cghidEventTap)
+            up.post(tap: .cghidEventTap)
+        }
+        return ["ok": true, "via": "events"]
+    }
+
+    private static func hitTest(at point: CGPoint) throws -> [String: Any] {
+        try requireAccessibility()
+        let systemWide = AXUIElementCreateSystemWide()
+        var found: AXUIElement?
+        let status = AXUIElementCopyElementAtPosition(systemWide, Float(point.x), Float(point.y), &found)
+        var reply: [String: Any] = ["ok": true]
+        guard status == .success, let element = found else { return reply }
+        var pid: pid_t = 0
+        if AXUIElementGetPid(element, &pid) == .success, pid > 0 {
+            reply["pid"] = Int(pid)
+            if let app = NSRunningApplication(processIdentifier: pid) {
+                if let name = app.localizedName, !name.isEmpty { reply["app"] = name }
+                if let bundle = app.bundleIdentifier, !bundle.isEmpty { reply["bundle_id"] = bundle }
+            }
+        }
+        if let role = axString(element, kAXRoleAttribute) { reply["role"] = role }
+        if let subrole = axString(element, kAXSubroleAttribute) { reply["subrole"] = subrole }
+        if let title = axString(element, kAXTitleAttribute) { reply["title"] = title }
+        if let desc = axString(element, kAXDescriptionAttribute) { reply["description"] = desc }
+        return reply
+    }
+
+    private static func axString(_ element: AXUIElement, _ attr: String) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attr as CFString, &value) == .success,
+            let text = value as? String, !text.isEmpty
+        else { return nil }
+        return text
+    }
+}
+
+/// Passive CGEventTap streaming `{"event": "screen.input", ...}` while foreground screen control is armed.
+final class ScreenInputWatch {
+    static let shared = ScreenInputWatch()
+    private var tap: CFMachPort?
+    private var source: CFRunLoopSource?
+
+    func turn(_ on: Bool) -> [String: Any] {
+        if !on {
+            stop()
+            return ["ok": true]
+        }
+        if tap != nil { return ["ok": true] }
+        guard AXIsProcessTrusted() else { return failure("accessibility_denied") }
+        let mask: CGEventMask =
+            (1 << CGEventType.mouseMoved.rawValue)
+            | (1 << CGEventType.leftMouseDown.rawValue)
+            | (1 << CGEventType.rightMouseDown.rawValue)
+            | (1 << CGEventType.keyDown.rawValue)
+        let callback: CGEventTapCallBack = { _, type, event, _ in
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let port = ScreenInputWatch.shared.tap { CGEvent.tapEnable(tap: port, enable: true) }
+                return Unmanaged.passUnretained(event)
+            }
+            let tag = event.getIntegerValueField(.eventSourceUserData)
+            let synthetic = tag == ScreenCommands.syntheticTag
+            if type == .keyDown {
+                Output.line(["event": "screen.input", "kind": "key", "synthetic": synthetic])
+            } else {
+                let loc = event.location
+                Output.line([
+                    "event": "screen.input", "kind": "mouse",
+                    "x": Double(loc.x), "y": Double(loc.y), "synthetic": synthetic,
+                ])
+            }
+            return Unmanaged.passUnretained(event)
+        }
+        guard let port = CGEvent.tapCreate(
+            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
+            eventsOfInterest: mask, callback: callback, userInfo: nil)
+        else { return failure("tap_refused") }
+        let runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
+        CGEvent.tapEnable(tap: port, enable: true)
+        tap = port
+        source = runLoopSource
+        return ["ok": true]
+    }
+
+    private func stop() {
+        if let port = tap { CGEvent.tapEnable(tap: port, enable: false) }
+        if let src = source { CFRunLoopRemoveSource(CFRunLoopGetMain(), src, .commonModes) }
+        source = nil
+        tap = nil
+    }
+}

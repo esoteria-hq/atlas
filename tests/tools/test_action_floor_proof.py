@@ -151,6 +151,56 @@ CARDS: dict[str, tuple[str, JsonObject]] = {
             },
         ),
     ),
+    "screen click on ordinary button": (
+        "tool.action",
+        _tool(
+            "ClickComputerScreen",
+            {"observation_id": "obs-1", "x": 320, "y": 240},
+            {"target": {"role": "AXButton", "title": "Next"}},
+        ),
+    ),
+    "screen click on send button": (
+        "tool.action",
+        _tool(
+            "ClickComputerScreen",
+            {"observation_id": "obs-1", "x": 320, "y": 240},
+            {"target": {"role": "AXButton", "title": "Send"}},
+        ),
+    ),
+    "screen click on unnamed target": (
+        "tool.action",
+        _tool(
+            "ClickComputerScreen",
+            {"observation_id": "obs-1", "x": 320, "y": 240},
+            {"target": {"role": "AXButton"}},
+        ),
+    ),
+    "screen drag": (
+        "tool.action",
+        _tool(
+            "DragComputerScreen",
+            {"observation_id": "obs-1", "start_x": 100, "start_y": 100, "end_x": 300, "end_y": 200},
+        ),
+    ),
+    "screen destructive shortcut": (
+        "tool.action",
+        _tool(
+            "PressKeyOnComputerScreen",
+            {"observation_id": "obs-1", "key": "cmd+shift+delete"},
+        ),
+    ),
+    "screen control lease": (
+        "screen_control.lease",
+        {
+            "tool": "LookAtComputerScreen",
+            "arguments": {},
+            "device_id": "mac-1",
+            "device_name": "Rowan's MacBook Pro",
+            "platform": "macos",
+            "shortcut": "Cmd+Shift+Escape",
+            "task_id": "task-1",
+        },
+    ),
     "credits spend": ("credits.spend", {"app": "Apollo", "estimated_credits": 40.0}),
 }
 DIRECT = {"email.send": "SendEmail", "slack.send": "SendSlackMessage"}

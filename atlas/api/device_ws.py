@@ -29,6 +29,7 @@ from atlas.api.contracts.device import (
     DeviceMacRoute,
     DeviceReady,
     DeviceRefusal,
+    DeviceScreenAborted,
     DeviceTimezone,
 )
 from atlas.api.contracts.mac_coding_jobs import CodingJobOnTheMac
@@ -65,6 +66,15 @@ class _Answer:
 type Heard = Callable[[OnTheLine, LineSaid, frozenset[str]], None]
 # Told each coding job's end a Device says, as it says it.
 type CodingEnded = Callable[[OnTheLine, CodingJobOnTheMac], None]
+# Told each foreground screen-control abort a Device reports, as it arrives.
+type ScreenAborted = Callable[[OnTheLine, DeviceScreenAborted], None]
+
+
+@dataclass(frozen=True)
+class _DeviceCallbacks:
+    heard: Heard
+    coding_ended: CodingEnded
+    screen_aborted: ScreenAborted
 
 
 def add_device_routes(
@@ -72,9 +82,16 @@ def add_device_routes(
     devices: Devices,
     heard: Heard | None = None,
     coding_ended: CodingEnded | None = None,
+    screen_aborted: ScreenAborted | None = None,
 ) -> None:
     """WS /device. `heard` is told each hello, switch and `active` once it is answered, and each
-    line closing; `coding_ended`, each coding job's end a Device tells."""
+    line closing; `coding_ended`, each coding job's end a Device tells; `screen_aborted`, each
+    foreground screen-control abort frame."""
+    callbacks = _DeviceCallbacks(
+        heard=heard or _nobody,
+        coding_ended=coding_ended or _no_coding,
+        screen_aborted=screen_aborted or _no_screen_abort,
+    )
 
     @app.websocket("/device")
     async def device_line(socket: WebSocket) -> None:
@@ -84,8 +101,7 @@ def add_device_routes(
             await _serve(
                 line,
                 devices,
-                heard or _nobody,
-                coding_ended or _no_coding,
+                callbacks,
                 named_device(socket.headers, "desktop"),
             )
         except _Gone:
@@ -99,8 +115,7 @@ def add_device_routes(
 async def _serve(
     line: "_SocketLine",
     devices: Devices,
-    heard: Heard,
-    coding_ended: CodingEnded,
+    callbacks: _DeviceCallbacks,
     signed_in_as: str | None,
 ) -> None:
     hello = await line.receive()
@@ -120,7 +135,7 @@ async def _serve(
         devices.zoned(device, hello.timezone)
     try:
         await line.send(DeviceReady())
-        heard(device, "hello", frozenset())
+        callbacks.heard(device, "hello", frozenset())
         while True:
             frame = await line.receive()
             before, open_before = device.connectors, device.files_open
@@ -129,20 +144,22 @@ async def _serve(
                 await line.send(DeviceReady())
                 same = before == device.connectors and open_before == device.files_open
                 if not same or device.files_open is None:
-                    heard(device, "connectors", before)
+                    callbacks.heard(device, "connectors", before)
             elif isinstance(frame, DeviceTimezone | DeviceMacRoute):
                 await line.send(DeviceReady())
             elif isinstance(frame, DeviceActive):
-                heard(device, "active", before)
+                callbacks.heard(device, "active", before)
             elif isinstance(frame, DeviceCodingJobEnded):
-                coding_ended(device, frame.job)
+                callbacks.coding_ended(device, frame.job)
                 await line.send(DeviceCodingJobHeard(job_id=frame.job.job_id))
+            elif isinstance(frame, DeviceScreenAborted):
+                callbacks.screen_aborted(device, frame)
     except _Gone as gone:
         if gone.code == _SIGNED_OUT:
             devices.signed_out(device)
     finally:
         devices.detach(device)
-        heard(device, "gone", device.connectors)
+        callbacks.heard(device, "gone", device.connectors)
 
 
 def _nobody(device: OnTheLine, said: LineSaid, before: frozenset[str]) -> None:
@@ -150,6 +167,10 @@ def _nobody(device: OnTheLine, said: LineSaid, before: frozenset[str]) -> None:
 
 
 def _no_coding(device: OnTheLine, said: CodingJobOnTheMac) -> None:
+    pass
+
+
+def _no_screen_abort(device: OnTheLine, said: DeviceScreenAborted) -> None:
     pass
 
 
@@ -166,6 +187,8 @@ def _take(
         devices.active(device)
     elif isinstance(frame, DeviceCodingJobEnded):
         pass
+    elif isinstance(frame, DeviceScreenAborted):
+        devices.screen_leases.mark_aborted(device.device_id, frame.lease_id, frame.reason)
     elif isinstance(frame, _Answer | DeviceRefusal):
         line.settle(frame)
     else:
@@ -236,7 +259,14 @@ class _SocketLine:
         self, frame: DeviceAsk | DeviceCancel | DeviceReady | DeviceCodingJobHeard
     ) -> None:
         try:
-            await self._socket.send_text(frame.model_dump_json())
+            exclude = (
+                {"params": {"whole_disk"}}
+                if isinstance(frame, DeviceAsk)
+                and "whole_disk" not in frame.params.model_fields_set
+                and getattr(frame.params, "whole_disk", None) is False
+                else None
+            )
+            await self._socket.send_text(frame.model_dump_json(exclude=exclude))
         except (RuntimeError, OSError) as error:
             # The socket buffers a frame and then drains it, so one that failed may have gone out.
             raise LineLost from error

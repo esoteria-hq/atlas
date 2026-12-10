@@ -12,6 +12,7 @@ from atlas.store import action_permissions, auto_review_rules, card_expiries, se
 from atlas.store.approvals import Card
 from atlas.store.mac_app_grants import MAC_APP_CARD
 from atlas.tool_names import current_arguments, current_name
+from atlas.tools import screen_lease
 from atlas.tools.tool_effects import on_users_computer
 
 EXPIRED = "Error: {tool} did not run: its approval card expired before anyone answered it."
@@ -19,6 +20,7 @@ UNANSWERED_ON_THE_MAC = (
     "The request to run this on the user's computer went unanswered, so nothing ran."
 )
 UNANSWERED_APP = "The request to use {app} on the user's computer went unanswered, so nothing ran."
+UNANSWERED_SCREEN = "The request to control the user's screen went unanswered, so nothing ran."
 NOT_OFFERED = "Only a chat card that expired with a rule to save can save it for next time."
 
 type NextTime = Literal["offered", "saved"]
@@ -30,6 +32,8 @@ def expired_problem(card: Card) -> str:
         return UNANSWERED_ON_THE_MAC
     if card.kind == MAC_APP_CARD:
         return UNANSWERED_APP.format(app=card.payload["app"])
+    if card.kind == screen_lease.SCREEN_CONTROL_CARD:
+        return UNANSWERED_SCREEN
     return EXPIRED.format(tool=tool_of(card))
 
 

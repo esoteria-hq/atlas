@@ -234,7 +234,9 @@ def off_the_line(names: Collection[str], devices: object | None, *, asked: bool)
         name
         for name in names
         if isinstance(needs := needs_of(name), OnTheMac)
-        and not needs.reaches(devices.switched_on(needs.connector))
+        and not needs.reaches(
+            devices.desktop_apps() if needs.desktop_app else devices.switched_on(needs.connector)
+        )
         and stored_devices.with_connector(devices.database, needs.connector)
     )
     if asked or not files_locked(devices):
@@ -278,7 +280,9 @@ def _back_on_the_line(
     ), offered | back
 
 
-def definitions(toolset: str, *, users_own: bool = False) -> list[JsonObject]:
+def definitions(
+    toolset: str, *, users_own: bool = False, size: PromptSize = "full"
+) -> list[JsonObject]:
     """The toolset's available tools as Responses API function tools, in the toolset's order,
     as work the user's own words started (`users_own`) is offered them, or other work is."""
     return [
@@ -292,14 +296,18 @@ def definitions(toolset: str, *, users_own: bool = False) -> list[JsonObject]:
         }
         for name in tools_in(toolset)
         if (tool := declared_now(name)) and (tool.check_fn is None or tool.check_fn())
-        for schema in [_offered_schema(tool, toolset, users_own=users_own)]
+        for schema in [_offered_schema(tool, toolset, users_own=users_own, size=size)]
     ]
 
 
-def _offered_schema(tool: Declaration, toolset: str, *, users_own: bool) -> JsonObject:
+def _offered_schema(
+    tool: Declaration, toolset: str, *, users_own: bool, size: PromptSize = "full"
+) -> JsonObject:
     exposure = tool.exposure
     if exposure.for_others is not None and not users_own:
         return exposure.for_others
+    if size == "slim" and exposure.in_slim is not None:
+        return exposure.in_slim(toolset)
     return exposure.in_toolset(toolset) if exposure.in_toolset else tool.schema
 
 
@@ -588,13 +596,14 @@ def assemble_tools(
     *,
     users_own: bool = False,
     unserved: Collection[str] = (),
+    size: PromptSize = "full",
 ) -> tuple[list[JsonObject], list[JsonObject]]:
     """The toolset's defined tools with the bridges, and the pinned concrete catalog, narrowed
     before assembling: to `allowed` for a session already pinned, else to the toolset less the
     retired tools."""
     from atlas.tools.discovery import assemble, defined
 
-    concrete = definitions(toolset, users_own=users_own)
+    concrete = definitions(toolset, users_own=users_own, size=size)
     defining = defined(toolset) - frozenset(unserved)
     if allowed is not None:
         return assemble([tool for tool in concrete if tool["name"] in allowed], defining)
@@ -622,20 +631,25 @@ def kind_tools(
     working: frozenset[str] | None = None,
     users_own: bool = False,
     unserved: frozenset[str] = frozenset(),
+    size: PromptSize = "full",
 ) -> tuple[list[JsonObject], list[JsonObject]]:
     """The tools a session of `kind` pins, its defined tools with the bridges, and its catalog: its
     toolset's (`assemble_tools`), or for a session that already pinned some (`pinned`) narrowed to
     those again."""
     if pinned is None:
-        return assemble_tools(kind.toolset, allowed=working, users_own=users_own, unserved=unserved)
+        return assemble_tools(
+            kind.toolset, allowed=working, users_own=users_own, unserved=unserved, size=size
+        )
     root = not kind.sealed and not kind.subagent
     if root and renamed:
-        return assemble_tools(kind.toolset, users_own=users_own, unserved=unserved)
+        return assemble_tools(kind.toolset, users_own=users_own, unserved=unserved, size=size)
     if root:
         pinned = pinned | _ROOT_KEEPS
         if kind.name == "chat":
             pinned = pinned | defined_tools(kind.toolset)
-    return assemble_tools(kind.toolset, allowed=pinned, users_own=users_own, unserved=unserved)
+    return assemble_tools(
+        kind.toolset, allowed=pinned, users_own=users_own, unserved=unserved, size=size
+    )
 
 
 @dataclass(frozen=True)

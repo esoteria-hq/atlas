@@ -55,17 +55,19 @@ const SECRET_NAMES = SECRET_NAME_PATTERNS.map((pattern) => new RegExp(`^${patter
  * home, never read from HOME; the same folder unless Atlas was started with a stand-in HOME), the
  * system's keychains, and Atlas's own `atlasFolders`. The secret places, off-limits at any depth,
  * are `SECRETS`, apart. */
+const asPosix = (path: string) => path.replaceAll("\\", "/");
+
 export function offLimitsRoots(
   home: string,
   accountHome: string,
   atlasFolders: readonly string[],
 ): string[] {
-  const homes = [...new Set([home, accountHome])];
+  const homes = [...new Set([asPosix(home), asPosix(accountHome)])];
   return [
     ...homes.flatMap((folder) => AT_HOME.map((place) => join(folder, place))),
     ...linkedFrom(homes),
     ...SYSTEM,
-    ...atlasFolders,
+    ...atlasFolders.map(asPosix),
   ];
 }
 
@@ -79,16 +81,22 @@ export function offLimitsOn(
   atlasFolders: readonly string[],
   accountHome: string,
 ): (real: string) => boolean {
-  const roots = offLimitsRoots(home, accountHome, atlasFolders).map((root) => root.toLowerCase());
-  const standIn = home.toLowerCase() === accountHome.toLowerCase() ? null : home.toLowerCase();
+  const posixHome = asPosix(home);
+  const posixAccountHome = asPosix(accountHome);
+  const roots = offLimitsRoots(posixHome, posixAccountHome, atlasFolders).map((root) =>
+    root.toLowerCase(),
+  );
+  const standIn =
+    posixHome.toLowerCase() === posixAccountHome.toLowerCase() ? null : posixHome.toLowerCase();
   const within = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
   return (real) => {
+    const posix = asPosix(real);
     const onDataVolume = `${DATA_VOLUME.toLowerCase()}/`;
-    const lower = real.toLowerCase();
+    const lower = posix.toLowerCase();
     const path = lower.startsWith(onDataVolume) ? lower.slice(DATA_VOLUME.length) : lower;
     return (
       roots.some((root) => within(path, root)) ||
-      isSecret(real) ||
+      isSecret(posix) ||
       (standIn !== null && !within(path, standIn))
     );
   };
@@ -99,11 +107,12 @@ const SECRET_PLACES = SECRETS.map((place) => place.toLowerCase().split("/"));
 /** Whether a path is below a secret place at any depth, or named as a secret is: off-limits
  * wherever it is, whatever the home folder. */
 export function isSecret(path: string): boolean {
-  const names = path.toLowerCase().split("/");
+  const posix = asPosix(path);
+  const names = posix.toLowerCase().split("/");
   return (
     names.some((_, at) =>
       SECRET_PLACES.some((place) => place.every((name, next) => names[at + next] === name)),
-    ) || SECRET_NAMES.some((secret) => secret.test(basename(path)))
+    ) || SECRET_NAMES.some((secret) => secret.test(basename(posix)))
   );
 }
 
@@ -115,7 +124,7 @@ function linkedFrom(homes: readonly string[]): string[] {
     return [...shared.secrets, ...shared.at_roots].flatMap((place) => {
       const named = join(home, place);
       try {
-        const real = realpathSync(named);
+        const real = asPosix(realpathSync(named));
         return real === named ? [] : [real];
       } catch {
         return [];

@@ -28,6 +28,7 @@ from atlas.api.contracts.approval_bodies import (
     QuoteCardBody,
     RequestCardBody,
     RuleCardBody,
+    ScreenControlCardBody,
     SkillCardBody,
     SlackCardBody,
     TextCardBody,
@@ -36,6 +37,7 @@ from atlas.api.contracts.approval_bodies import (
 )
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
+from atlas.api.contracts.screen_control import ScreenControlLease
 from atlas.api.held_policies import KindPolicy
 from atlas.api.plain_headings import Heading, NameOf, no_heading
 from atlas.api.quote_views import quote_of
@@ -274,6 +276,17 @@ _MAC_APP = KindView(
     body=_of_card(lambda card: MacAppCardBody(mac_app=MacAppUse(app=str(card.payload["app"])))),
     held=held_policies.MAC_APP,
 )
+_SCREEN_CONTROL = KindView(
+    body=_of_card(
+        lambda card: ScreenControlCardBody(
+            screen_control=ScreenControlLease(
+                shortcut=str(card.payload.get("shortcut") or "Cmd+Shift+Escape"),
+                device_name=str(card.payload.get("device_name") or card.account),
+            )
+        )
+    ),
+    held=held_policies.SCREEN_CONTROL,
+)
 _OFFER = KindView(
     body=_of_card(lambda card: OfferCardBody(offer=_lessons_offer(card.payload))),
     held=held_policies.OFFER,
@@ -324,6 +337,8 @@ def _record(kind: CardKind) -> KindView:
             return _AUTO_REVIEW
         case "mac_app.use":
             return _MAC_APP
+        case "screen_control.lease":
+            return _SCREEN_CONTROL
         case "skill.save":
             return _SKILL
         case "lessons.offer":

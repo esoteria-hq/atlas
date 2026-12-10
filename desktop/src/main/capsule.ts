@@ -74,7 +74,8 @@ const pressable = (view: CapsuleView): boolean =>
   view.kind === "answer" ||
   view.kind === "questions" ||
   view.kind === "meeting-offer" ||
-  view.kind === "meeting-check-in";
+  view.kind === "meeting-check-in" ||
+  view.kind === "screen-control";
 
 const withSheet = (view: CapsuleView): boolean =>
   view.kind === "meeting-offer" ||
@@ -100,7 +101,11 @@ export class CapsuleWindow implements ComposeCapsule {
   /** Told when the renderer died, before its replacement loads: a take it was hearing is over. */
   onRendererGone: (() => void) | null = null;
   get idle(): boolean {
-    return this.view.kind === "hidden" || this.view.kind === "meeting-check-in";
+    return (
+      this.view.kind === "hidden" ||
+      this.view.kind === "meeting-check-in" ||
+      this.view.kind === "screen-control"
+    );
   }
   private made: BrowserWindow | null = null;
   private listening = false;

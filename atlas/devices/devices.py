@@ -15,6 +15,7 @@ from typing import Any, Literal, Protocol
 from atlas import config, files_computer, time_zones
 from atlas.connector_tiles import mac_app_tile
 from atlas.devices import local_folders
+from atlas.devices.screen_leases import ScreenLeases
 from atlas.store import devices as stored
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ CONNECTOR_NAMES: Mapping[str, str] = {
     "mac_files": "Files",
     "mac_commands": "Commands",
     "mac_apps": "Apps",
+    "mac_screen_control": "Full-screen control",
     "mac_contacts": "Contacts",
     "apple_mail": "Mail",
     "obsidian": "Obsidian",
@@ -125,6 +127,7 @@ class Devices:
         self._order = itertools.count(1)
         self._used: dict[str, int] = {}
         self._quiet: set[str] = set()
+        self.screen_leases = ScreenLeases(clock=clock)
 
     def attach(
         self,
@@ -156,7 +159,10 @@ class Devices:
         connectors: Collection[str],
         files_open: Collection[str] | None = None,
     ) -> None:
+        had_screen = "mac_screen_control" in device.connectors
         device.connectors = _owned(device.device_id, device.platform, connectors)
+        if had_screen and "mac_screen_control" not in device.connectors:
+            self.screen_leases.device_lost(device.device_id, reason="switched_off")
         folders = _folders(files_open)
         if device.files_open is not None and folders != device.files_open:
             device.files_changed_at = self._clock()
@@ -200,6 +206,8 @@ class Devices:
     def detach(self, device: OnTheLine) -> None:
         """The Device's line closed; a newer line from the same Device stays."""
         self._on_line = [d for d in self._on_line if d is not device]
+        if not any(d.device_id == device.device_id for d in self._on_line):
+            self.screen_leases.device_lost(device.device_id, reason="disconnect")
 
     def on_line(self) -> frozenset[str]:
         """The ids of the Devices on the line now."""
@@ -211,6 +219,17 @@ class Devices:
         user uses them or they redial."""
         on = (d for d in self._on_line if connector in d.connectors)
         return sorted(on, key=lambda d: (d.device_id in self._quiet, -d.recency))
+
+    def desktop_apps(self) -> list[OnTheLine]:
+        """Connected desktop app Devices on the line now (never the engine's own Device): a Mac
+        app with `mac_files` switched on, or any Windows/Linux desktop app, in recency order."""
+        apps = (
+            d
+            for d in self._on_line
+            if d.device_id != ENGINE_DEVICE_ID
+            and (d.platform != "macos" or "mac_files" in d.connectors)
+        )
+        return sorted(apps, key=lambda d: (d.device_id in self._quiet, -d.recency))
 
     def files_open(self) -> list[OnTheLine]:
         """The Devices on the line now with Files switched on and a folder of it open to Atlas, in

@@ -679,6 +679,7 @@ register(
     _start_schema(OFFERED_TYPES),
     _start,
     in_toolset=lambda toolset: _start_schema(offered_in(toolset), listed=toolset != "chat"),
+    in_slim=lambda toolset: _start_schema(offered_in(toolset), listed=True),
     namespace="atlas",
     step=("hand", "part of this to another Atlas"),
     status=_started_status,

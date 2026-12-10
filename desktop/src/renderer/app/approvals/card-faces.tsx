@@ -59,6 +59,15 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
       };
     case "mac_app.use":
       return { shown: <LastsTheRequest />, editor: null };
+    case "screen_control.lease":
+      return {
+        shown: (
+          <p className="m-0 text-meta text-ink-3">
+            Stops immediately on {body.screen_control.shortcut}, mouse movement, or Stop.
+          </p>
+        ),
+        editor: null,
+      };
     case "email.send":
       return {
         shown: <EmailShown card={card} email={body.email} off={off} />,

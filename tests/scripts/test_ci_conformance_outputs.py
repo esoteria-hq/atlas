@@ -20,7 +20,11 @@ PROOFS = {
         "coding-conformance": "cloud-computer / coding-conformance",
     },
     "mac-commands": {"box": "mac-commands / box"},
-    "native-helpers": {"mac": "native-helpers / mac", "windows": "native-helpers / windows"},
+    "native-helpers": {
+        "mac": "native-helpers / mac",
+        "windows": "native-helpers / windows",
+        "linux-x64": "native-helpers / linux-x64",
+    },
     "windows-desktop": {"tests": "windows-desktop / tests"},
     "mac-desktop": {"tests": "mac-desktop / tests"},
 }
@@ -118,6 +122,12 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
             "windows",
             "dotnet run --project "
             "desktop/native/conformance/windows-shortcuts/AtlasShortcutChecks.csproj",
+        ),
+        (
+            helpers,
+            "linux-x64",
+            "xvfb-run -a python3 desktop/native/conformance/run.py "
+            "desktop/native/linux/atlas-helper",
         ),
         (windows_desktop, "tests", "bun run test"),
         (mac_desktop, "tests", "bun run test"),

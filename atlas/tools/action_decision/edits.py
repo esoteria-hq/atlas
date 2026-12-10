@@ -33,7 +33,7 @@ def ordinary(kind: str, payload: JsonObject) -> bool:
             and not declared.emails_a_list
             and not declared.deletes(args)
             and not args.get("replace")
-            and not (name == "EditMacFiles" and args.get("action") == "trash")
+            and not (name == "EditComputerFiles" and args.get("action") == "trash")
         )
     if kind == "calendar.change":
         return payload.get("action") in {"create", "update"} and payload.get("notify") is False

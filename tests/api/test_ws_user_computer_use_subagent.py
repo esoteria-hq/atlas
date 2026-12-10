@@ -6,11 +6,14 @@ Apps switched on is connected; with Apps switched off there, the computer refuse
 import json
 import time
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from atlas import files_computer
+from atlas.api.engine_device import EngineDevice
+from atlas.devices.devices import Devices
 from atlas.store import auto_review_blocks, mac_app_grants
 from atlas.store.auto_review_blocks import FLOOR_HELD
 from atlas.store.db import connect
@@ -167,7 +170,8 @@ def test_a_chat_starts_usercomputeruse_and_its_app_actions_reach_the_users_compu
     assert prompt_sent(told).startswith("You are Atlas running as the userComputerUse Subagent.")
     for section in (
         "## The user's computer",
-        "Your app tools drive apps on the user's own computer, a Mac or a Windows PC",
+        "Your app tools drive apps on the user's own computer, a Mac, a Windows PC, "
+        "or a Linux computer",
         "Valid coordinates are x=0..1279 and y=0..799.",
         "## Confirmation policy",
         "**Always confirm right before the action** for: deleting data",
@@ -222,6 +226,50 @@ def test_an_app_on_a_pc_answers_naming_the_computer_never_a_mac(
     for call_id in ("list", "look"):
         said = _output(fake_openai, call_id)
         assert (said["computer"], said["machineId"]) == ("Rowan's PC", "pc-1"), said
+        assert "mac" not in said, said
+
+
+def test_an_app_on_a_linux_computer_answers_naming_the_computer_never_a_mac(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with closing(connect()) as database:
+        mac_app_grants.always_allow(database, "libreoffice-calc", "LibreOffice Calc", "card", now=0)
+    calc = {
+        "name": "LibreOffice Calc",
+        "pid": 9012,
+        "bundle_id": "libreoffice-calc",
+        "checks_bundle_id": True,
+        "active": False,
+        "hidden": False,
+    }
+    fake_openai.reply(_start("In LibreOffice Calc, check the open sheet."), when=_parent)
+    fake_openai.reply("Checking LibreOffice Calc.", when=_parent)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
+    fake_openai.reply(
+        ToolCall("LookAtComputerApp", {"pid": 9012, "question": "What's open?"}, call_id="look"),
+        when=_child,
+    )
+    fake_openai.reply("Status: done\nThe Q4 budget sheet is open.", when=_child)
+    fake_openai.fallback_reply("Q4 budget sheet is open in LibreOffice Calc.", when=is_vision_call)
+    fake_openai.fallback_reply("The Q4 budget sheet is open.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(
+        client, "mac_apps", device_id="linux-1", name="Rowan's Linux", platform="linux"
+    ) as linux_box:
+        rpc.submit(session, "Check what is open in LibreOffice Calc")
+        linux_box.answer(linux_box.next_ask(), {"apps": [calc]})
+        looked = linux_box.next_ask()
+        linux_box.answer(
+            looked,
+            {"image": PICTURE, "width": 1280, "height": 800, "window": WINDOW, "scale": 1.4},
+        )
+        _settled(rpc)
+
+    assert looked["params"]["expected_bundle_id"] == "libreoffice-calc"
+    for call_id in ("list", "look"):
+        said = _output(fake_openai, call_id)
+        assert (said["computer"], said["machineId"]) == ("Rowan's Linux", "linux-1"), said
         assert "mac" not in said, said
 
 
@@ -295,8 +343,8 @@ def test_on_a_computer_with_no_mac_or_windows_app_the_start_says_apps_isnt_avail
     rpc.submit(session, "Read my Acme call note in Notes")
 
     assert _output(fake_openai, "start")["error"] == (
-        "Apps isn't available here: it works only through the Atlas app on a Mac or a Windows"
-        " PC, and the user has neither."
+        "Apps isn't available here: it works only through the Atlas app on a Mac, a Windows"
+        " PC or a Linux computer, and the user has none."
     )
 
 
@@ -487,3 +535,28 @@ def test_an_apps_later_steps_go_to_the_computer_that_answered_its_first(
 
     assert clicked["method"] == "apps.click"
     assert _output(fake_openai, "click")["machineId"] == "mac-2"
+
+
+def test_a_linux_engine_starts_usercomputeruse_when_a_connected_mac_has_only_apps_on(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, tmp_path: Path
+) -> None:
+    fake_openai.reply(_start("In Notes, list open windows."), when=_parent)
+    fake_openai.reply("Checking Notes.", when=_parent)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
+    fake_openai.reply("Status: done\nNotes is running.", when=_child)
+    fake_openai.fallback_reply("Notes is running.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps") as mac:
+        with closing(connect()) as database:
+            EngineDevice(Devices(database), platform="linux", home=tmp_path, name="atlas-box").tick(
+                0
+            )
+        assert rpc.call("mac_app_grants.list")["computer"] == "Mac"
+        rpc.submit(session, "Check Notes on my Mac")
+        listed = mac.next_ask()
+        mac.answer(listed, {"apps": [{**NOTES, "hidden": False}]})
+        _settled(rpc)
+
+    assert listed["method"] == "apps.list"
+    assert "error" not in _output(fake_openai, "start")

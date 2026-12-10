@@ -10,6 +10,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from atlas import config, files_computer
+from atlas.devices import local_folders
 from atlas.devices.devices import ENGINE_DEVICE_ID, Answered
 from atlas.integrations import file_text
 from atlas.tools.arguments import BadMoment, count, flag, moment, text
@@ -66,7 +67,7 @@ async def mac_files_search(args: JsonObject, context: ToolContext) -> str:
     limit = count(args, "max_results", 20, at_most=50)
     answers: list[DeviceAnswer] = []
     for folder in where.folders:
-        params = {
+        params: JsonObject = {
             "words": words,
             "name": name,
             "kind": kind,
@@ -75,6 +76,8 @@ async def mac_files_search(args: JsonObject, context: ToolContext) -> str:
             "changed_before": before.timestamp() if before else None,
             "limit": limit,
         }
+        if context.asked_by_the_user and local_folders.whole_disk_enabled():
+            params["whole_disk"] = True
         answered = await ask_mac(
             context,
             _CONNECTOR,
@@ -134,11 +137,13 @@ async def mac_folder_list(args: JsonObject, context: ToolContext) -> str:
         context, path, folder=True, device_id=text(args, "machineId")
     ):
         return refused
-    params = {
+    params: JsonObject = {
         "path": path,
         "hidden": flag(args, "hidden"),
         "limit": count(args, "max_results", 100, at_most=200),
     }
+    if context.asked_by_the_user and local_folders.whole_disk_enabled():
+        params["whole_disk"] = True
     answered = await ask_mac(
         context,
         _CONNECTOR,
@@ -256,10 +261,15 @@ def beside_the_mac(does: str) -> str:
     Files reads a Mac's files and those of the computer Atlas runs on; "" otherwise."""
     if not files_computer.both():
         return ""
+    scope = (
+        "anywhere not off-limits there"
+        if local_folders.whole_disk_enabled()
+        else "only in the folders Files reads there (its Desktop, Documents and Downloads, and"
+        " documents mounted for Atlas, each as switched on)"
+    )
     return (
-        f" With machineId engine it {does} {_atlas_runs_on()} instead, only in the folders Files"
-        " reads there (its Desktop, Documents and Downloads, and documents mounted for Atlas, each"
-        " as switched on); a result names the computer that answered."
+        f" With machineId engine it {does} {_atlas_runs_on()} instead, {scope};"
+        " a result names the computer that answered."
     )
 
 
@@ -336,6 +346,14 @@ def _search() -> JsonObject:
         )
         if files_computer.on_a_mac()
         else (
+            f"Find files anywhere on the user's {files_computer.word()}: by words inside them (and"
+            " in their names) and/or words in their name. Returns them newest changed first, each"
+            " with its path, size, when it changed and its kind. Narrow with kind, folder"
+            " (~/Documents, ~/Work/Clients; default the home folder and any mounted documents) and"
+            " after or before."
+        )
+        if local_folders.whole_disk_enabled()
+        else (
             f"Find files in {in_its_folders()}: by words inside them (and in their names) and/or"
             " words in their name. Returns them newest changed first, each with its path, size,"
             " when it changed and its kind. Narrow with kind, folder (~/Documents,"
@@ -362,6 +380,11 @@ def _list() -> JsonObject:
             "~/Desktop, /Volumes/T7",
         )
         if files_computer.on_a_mac()
+        else (
+            f"anywhere on the user's {files_computer.word()}",
+            "~, ~/Documents, ~/Work",
+        )
+        if local_folders.whole_disk_enabled()
         else (f"in {in_its_folders()}", "~/Documents, ~/Downloads")
     )
     schema = schema_from_model(

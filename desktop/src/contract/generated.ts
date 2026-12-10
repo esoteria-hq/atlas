@@ -619,6 +619,12 @@ export interface MacAppCardBody {
   mac_app: MacAppUse;
 }
 
+/** The screen-control session grant on a screen_control.lease card. */
+export interface ScreenControlCardBody {
+  kind: "screen_control.lease";
+  screen_control: ScreenControlLease;
+}
+
 /** The write and recorded outcome on a tool.action card. */
 export interface ToolActionCardBody {
   kind: "tool.action";
@@ -660,6 +666,7 @@ export type CardBody =
   | OfferCardBody
   | AutoReviewCardBody
   | MacAppCardBody
+  | ScreenControlCardBody
   | ToolActionCardBody
   | ToolRequestCardBody;
 
@@ -1659,6 +1666,7 @@ export type ApprovalKind =
   | "rule.change"
   | "auto_review.action"
   | "mac_app.use"
+  | "screen_control.lease"
   | "skill.save"
   | "lessons.offer";
 
@@ -5254,6 +5262,7 @@ export type DeviceConnector =
   | "mac_files"
   | "mac_commands"
   | "mac_apps"
+  | "mac_screen_control"
   | "mac_contacts"
   | "apple_mail"
   | "obsidian"
@@ -5560,6 +5569,7 @@ export type DeviceMethod =
   | "files.open"
   | "files.change"
   | "files.write"
+  | "files.patch"
   | "coding_tools.read"
   | "commands.run"
   | "commands.shell"
@@ -5591,7 +5601,19 @@ export type DeviceMethod =
   | "apps.type"
   | "apps.set_value"
   | "apps.action"
-  | "apps.wait";
+  | "apps.wait"
+  | "screen.lease_start"
+  | "screen.lease_suspend"
+  | "screen.lease_resume"
+  | "screen.lease_end"
+  | "screen.screenshot"
+  | "screen.click"
+  | "screen.drag"
+  | "screen.move"
+  | "screen.scroll"
+  | "screen.key"
+  | "screen.type"
+  | "screen.hit_test";
 
 export type DeviceParams =
   | ObsidianSearchParams
@@ -5623,6 +5645,7 @@ export type DeviceParams =
   | FilesOpenParams
   | FilesChangeParams
   | FilesWriteParams
+  | FilesPatchParams
   | CodingToolsReadParams
   | CommandsRunParams
   | CommandsShellParams
@@ -5653,7 +5676,8 @@ export type DeviceParams =
   | AppsTypeParams
   | AppsSetValueParams
   | AppsActionParams
-  | AppsWaitParams;
+  | AppsWaitParams
+  | ScreenDeviceParams;
 
 export type DeviceResult =
   | ObsidianSearchResult
@@ -5685,6 +5709,7 @@ export type DeviceResult =
   | FilesOpenResult
   | FilesChangeResult
   | FilesWriteResult
+  | FilesPatchResult
   | CodingToolsReadResult
   | CommandsRunResult
   | CommandsShellResult
@@ -5704,7 +5729,8 @@ export type DeviceResult =
   | AppsStateResult
   | AppsScreenshotResult
   | AppActed
-  | AppsWaitResult;
+  | AppsWaitResult
+  | ScreenDeviceResult;
 
 /**
  * What the Device found or did for the ask with this id; the engine checks `result` against
@@ -5728,7 +5754,12 @@ export type DeviceRefusalCode =
   | "exists"
   | "failed"
   | "accessibility_denied"
-  | "screen_recording_denied";
+  | "screen_recording_denied"
+  | "lease_expired"
+  | "user_aborted"
+  | "atlas_window_blocked"
+  | "secure_input"
+  | "elevated_window";
 
 /** The Device didn't do the ask with this id; `message` says why in the user's words. */
 export interface DeviceRefusal {
@@ -5745,6 +5776,7 @@ export type DeviceFrame =
   | DeviceMacRoute
   | DeviceActive
   | DeviceCodingJobEnded
+  | DeviceScreenAborted
   | DeviceAnswer
   | DeviceRefusal;
 
@@ -6551,6 +6583,30 @@ export interface FeedListResult {
 export interface FeedRemoveParams {
   request_key?: string | null;
   feed_id: string;
+}
+
+// atlas.api.contracts.files_reach: Settings › Auto-review › Files on this computer: whether
+// user-initiated chat may reach files anywhere on disk on a self-hosted Windows or Linux engine
+// (`files.whole_disk` in config.yaml, off by default).
+
+/** Whether whole-disk chat reach is available on this engine and currently switched on. */
+export interface FilesReach {
+  /**
+   * True on a self-hosted Windows or Linux engine whose files the engine reads itself; false on a
+   * Mac or hosted server.
+   */
+  available: boolean;
+  /** True when user-initiated chat may search, list and read files anywhere on disk. */
+  whole_disk: boolean;
+  /** What the user calls this computer (for example, 'computer' or 'PC') when available. */
+  computer?: string | null;
+}
+
+export type FilesReachGetParams = Record<string, never>;
+
+export interface FilesReachSetParams {
+  request_key?: string | null;
+  whole_disk: boolean;
 }
 
 // atlas.api.contracts.finance_picture: Finance's money picture (`finance.picture`): what the user's
@@ -8183,6 +8239,8 @@ export interface FilesSearchParams {
   changed_after: number | null;
   changed_before: number | null;
   limit: number;
+  /** Search outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
 }
 
 /** A file or folder on the Mac as it is now. */
@@ -8213,6 +8271,8 @@ export interface FilesListParams {
   path: string;
   hidden: boolean;
   limit: number;
+  /** List outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
 }
 
 export interface MacFolderEntry {
@@ -8242,6 +8302,8 @@ export interface FilesReadParams {
   path: string;
   fingerprint: string | null;
   offset: number;
+  /** Read outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
 }
 
 export interface FilesReadResult {
@@ -8291,6 +8353,8 @@ export interface FilesChangeParams {
   to: string | null;
   name: string | null;
   replace: boolean;
+  /** Change outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
 }
 
 export interface FilesChangeResult {
@@ -8317,12 +8381,43 @@ export interface FilesWriteParams {
   data: string;
   end: boolean;
   replace: boolean;
+  /** Write outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
 }
 
 export interface FilesWriteResult {
   /** Where the file is (or, before its last chunk, will be asked to go), as the user sees it. */
   path: string;
   /** What a replaced file went to the Trash as, as the user saw it. */
+  trashed: string[];
+}
+
+/**
+ * Replace `old_string` with `new_string` in a plain-text file at `path` on the user's
+ * computer (`replace_all` replaces every match; otherwise `old_string` must match once). A
+ * copy of the previous file goes to the Trash first before the updated file takes its place.
+ * Refused as `changed` when `fingerprint` does not match, `off_limits` where passwords and
+ * sign-ins are kept, and `bad_request` inside a connected Obsidian vault or when `old_string`
+ * is not found (or matches more than once without `replace_all`).
+ */
+export interface FilesPatchParams {
+  path: string;
+  old_string: string;
+  new_string: string;
+  replace_all: boolean;
+  fingerprint?: string | null;
+  /** Patch outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
+}
+
+export interface FilesPatchResult {
+  /** Where the file really is, as the user sees it. */
+  path: string;
+  /** How many places were replaced. */
+  replaced: number;
+  /** Unified diff of the change. */
+  diff: string;
+  /** Backup copy placed in the Trash, as the user saw it. */
   trashed: string[];
 }
 
@@ -12047,6 +12142,217 @@ export interface SavedLoginResult {
   row: SavedLoginRow;
 }
 
+// atlas.api.contracts.screen_control: Foreground full-desktop control over the device line (WS
+// /device): session leases, suspension while approval cards wait, and instant physical abort.
+
+/** The default and longest duration of one foreground screen-control lease, in seconds. */
+export const DEFAULT_SCREEN_LEASE_TTL_S = 600;
+
+export const MAX_SCREEN_LEASE_TTL_S = 3600;
+
+export type ScreenAbortReason =
+  "hotkey" | "physical_input" | "stop_button" | "expired" | "disconnect" | "switched_off";
+
+export type ScreenMediaType = "image/jpeg" | "image/png";
+
+export type ScreenButton = "left" | "right" | "middle";
+
+export type ScreenScrollDirection = "up" | "down" | "left" | "right";
+
+export type ScreenActVia = "events" | "ax";
+
+/** Start a time-bounded foreground screen-control lease on this computer for one chat task. */
+export interface ScreenLeaseStartParams {
+  lease_id: string;
+  task_id: string;
+  ttl_seconds?: number;
+  summary?: string | null;
+}
+
+/** How the foreground screen-control lease stands on this computer. */
+export interface ScreenLeaseStateResult {
+  lease_id: string;
+  active: boolean;
+  suspended?: boolean;
+  /** When the lease expires automatically, Unix seconds. */
+  expires_at?: number | null;
+}
+
+/** Pause the active foreground screen-control lease while an approval card waits on the user. */
+export interface ScreenLeaseSuspendParams {
+  lease_id: string;
+  reason?: string | null;
+}
+
+/** Resume a paused foreground screen-control lease once its approval card settles. */
+export interface ScreenLeaseResumeParams {
+  lease_id: string;
+}
+
+/** End the foreground screen-control lease cleanly once its task finishes or stops. */
+export interface ScreenLeaseEndParams {
+  lease_id: string;
+  reason?: string | null;
+}
+
+export interface ScreenLeaseEndedResult {
+  lease_id: string;
+  ended: boolean;
+}
+
+/**
+ * A foreground screen-control session grant card (`screen_control.lease`): "Let Atlas
+ * control your screen for this task?".
+ */
+export interface ScreenControlLease {
+  /** The global shortcut that aborts foreground screen control immediately. */
+  shortcut: string;
+  /** The computer whose screen Atlas asks to control. */
+  device_name: string;
+}
+
+/** The user or computer ended the active foreground screen-control lease immediately. */
+export interface DeviceScreenAborted {
+  type: "screen.aborted";
+  lease_id: string;
+  reason: ScreenAbortReason;
+}
+
+/** A rectangle on the user's display in screen coordinates. */
+export interface ScreenRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** One coordinate on the user's display in screen coordinates. */
+export interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
+/** A captured display picture, base64-encoded. */
+export interface ScreenImage {
+  media_type: ScreenMediaType;
+  data: string;
+}
+
+/** Capture the active full display under an active foreground screen-control lease. */
+export interface ScreenScreenshotParams {
+  lease_id: string;
+  /** Optional extra Atlas window exclusion rects; the desktop also reads live windows. */
+  atlas_rects?: ScreenRect[];
+}
+
+/** A full-display capture with its fresh observation id and Atlas exclusion metadata. */
+export interface ScreenScreenshotResult {
+  observation_id: string;
+  image: ScreenImage;
+  width: number;
+  height: number;
+  screen_bounds: ScreenRect;
+  scale: number;
+  excluded_rects?: ScreenRect[];
+}
+
+/** Click a global screen coordinate under an active foreground screen-control lease. */
+export interface ScreenClickParams {
+  lease_id: string;
+  observation_id: string;
+  x: number;
+  y: number;
+  button: ScreenButton;
+  clicks?: number;
+}
+
+/** Drag between two global screen coordinates under an active foreground lease. */
+export interface ScreenDragParams {
+  lease_id: string;
+  observation_id: string;
+  start: ScreenPoint;
+  end: ScreenPoint;
+  button: ScreenButton;
+}
+
+/** Move the cursor to a global screen coordinate under an active foreground lease. */
+export interface ScreenMoveParams {
+  lease_id: string;
+  observation_id: string;
+  x: number;
+  y: number;
+}
+
+/** Scroll at a global screen coordinate under an active foreground lease. */
+export interface ScreenScrollParams {
+  lease_id: string;
+  observation_id: string;
+  x: number;
+  y: number;
+  direction: ScreenScrollDirection;
+  amount?: number;
+}
+
+/** Press a key or keyboard shortcut under an active foreground lease. */
+export interface ScreenKeyParams {
+  lease_id: string;
+  observation_id: string;
+  key: string;
+}
+
+/** Type text into the focused non-Atlas target under an active foreground lease. */
+export interface ScreenTypeParams {
+  lease_id: string;
+  observation_id: string;
+  text: string;
+}
+
+/** How a foreground screen action was delivered. */
+export interface ScreenActedResult {
+  via?: ScreenActVia;
+}
+
+/** Inspect the UI element and app at a global screen coordinate before acting. */
+export interface ScreenHitTestParams {
+  lease_id: string;
+  x: number;
+  y: number;
+}
+
+/** The target found at a global screen coordinate for Action Floor inspection. */
+export interface ScreenHitTestResult {
+  is_atlas?: boolean;
+  app?: string;
+  title?: string;
+  description?: string;
+  ax_role?: string;
+  pid?: number | null;
+  bundle_id?: string | null;
+  subrole?: string | null;
+  window_bounds?: ScreenRect | null;
+}
+
+export type ScreenDeviceParams =
+  | ScreenLeaseStartParams
+  | ScreenLeaseSuspendParams
+  | ScreenLeaseResumeParams
+  | ScreenLeaseEndParams
+  | ScreenScreenshotParams
+  | ScreenClickParams
+  | ScreenDragParams
+  | ScreenMoveParams
+  | ScreenScrollParams
+  | ScreenKeyParams
+  | ScreenTypeParams
+  | ScreenHitTestParams;
+
+export type ScreenDeviceResult =
+  | ScreenLeaseStateResult
+  | ScreenLeaseEndedResult
+  | ScreenScreenshotResult
+  | ScreenActedResult
+  | ScreenHitTestResult;
+
 // atlas.api.contracts.secure_forms: The Secure Form on the wire: a run asks the user to type
 // private values that go straight into fields on its cloud computer's page. The card shows each
 // field (password inputs for secrets), Submit, Dismiss and Do it on the screen. Values travel only
@@ -15107,6 +15413,13 @@ export interface RpcMethods {
   "execution.list": { params: ExecutionListParams; result: ExecutionListResult };
   /** Keep a few words the user wrote in Tell us, for Esoteria; refused when only spaces. */
   "feedback.send": { params: FeedbackSendParams; result: FeedbackSendResult };
+  /** Whether opt-in whole-disk chat file reach is available and enabled on this computer. */
+  "files_reach.get": { params: FilesReachGetParams; result: FilesReach };
+  /**
+   * Switch opt-in whole-disk chat file reach on or off in config.yaml on a self-hosted Windows or
+   * Linux computer.
+   */
+  "files_reach.set": { params: FilesReachSetParams; result: FilesReach };
   /**
    * Cash, what is owed to the user, what of it is overdue and what was spent this month, read now
    * from each connected money app's reads (Stripe, QuickBooks, Xero). Each figure is one amount per
@@ -16330,6 +16643,11 @@ export interface DeviceMethods {
   /** Open a file or folder on the user's screen, in its own app or shown in Finder. */
   "files.open": { params: FilesOpenParams; result: FilesOpenResult };
   /**
+   * Replace exact text in a plain-text file on the user's computer, putting a backup copy in the
+   * Trash before committing the updated file.
+   */
+  "files.patch": { params: FilesPatchParams; result: FilesPatchResult };
+  /**
    * Say whether each listed file is still at its path, moved (found again by size and fingerprint)
    * or gone.
    */
@@ -16415,6 +16733,30 @@ export interface DeviceMethods {
   "obsidian.search": { params: ObsidianSearchParams; result: ObsidianSearchResult };
   /** Create, append or edit in the same vault; edits require the read fingerprint. */
   "obsidian.write": { params: ObsidianWriteParams; result: ObsidianWriteResult };
+  /** Click a global screen coordinate under an approved foreground lease. */
+  "screen.click": { params: ScreenClickParams; result: ScreenActedResult };
+  /** Drag between two global screen coordinates under an approved foreground lease. */
+  "screen.drag": { params: ScreenDragParams; result: ScreenActedResult };
+  /** Inspect the UI element and app at a global screen coordinate for Action Floor review. */
+  "screen.hit_test": { params: ScreenHitTestParams; result: ScreenHitTestResult };
+  /** Press a key or keyboard shortcut under an approved foreground lease. */
+  "screen.key": { params: ScreenKeyParams; result: ScreenActedResult };
+  /** End the foreground screen-control lease cleanly once its task finishes or stops. */
+  "screen.lease_end": { params: ScreenLeaseEndParams; result: ScreenLeaseEndedResult };
+  /** Resume a paused foreground screen-control lease once its approval card settles. */
+  "screen.lease_resume": { params: ScreenLeaseResumeParams; result: ScreenLeaseStateResult };
+  /** Start an approved foreground screen-control lease on this computer. */
+  "screen.lease_start": { params: ScreenLeaseStartParams; result: ScreenLeaseStateResult };
+  /** Pause the active foreground screen-control lease while an approval card waits. */
+  "screen.lease_suspend": { params: ScreenLeaseSuspendParams; result: ScreenLeaseStateResult };
+  /** Move the cursor to a global screen coordinate under an approved foreground lease. */
+  "screen.move": { params: ScreenMoveParams; result: ScreenActedResult };
+  /** Capture the active full display under an approved foreground lease, masking Atlas. */
+  "screen.screenshot": { params: ScreenScreenshotParams; result: ScreenScreenshotResult };
+  /** Scroll at a global screen coordinate under an approved foreground lease. */
+  "screen.scroll": { params: ScreenScrollParams; result: ScreenActedResult };
+  /** Type text into the focused non-Atlas target under an approved foreground lease. */
+  "screen.type": { params: ScreenTypeParams; result: ScreenActedResult };
 }
 
 /** Read or do something on the Device; answered by an answer or a refusal with the same id. */
@@ -16629,6 +16971,7 @@ export const HELD_ACTIONS: readonly ApprovalKind[] = [
   "mac_app.use",
   "microsoft.request",
   "notes.append",
+  "screen_control.lease",
   "tool.action",
 ];
 
@@ -16792,6 +17135,14 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     accountProviders: [],
   },
   "mac_app.use": {
+    family: "held_action",
+    messagesSomeone: false,
+    staysWithTheUser: false,
+    launchesCampaign: false,
+    publishes: false,
+    accountProviders: [],
+  },
+  "screen_control.lease": {
     family: "held_action",
     messagesSomeone: false,
     staysWithTheUser: false,

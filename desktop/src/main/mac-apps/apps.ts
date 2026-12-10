@@ -85,6 +85,18 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
     "bad_request",
     "Windows can't send Ctrl, Shift or the Windows key to an app in the background: use the app's menu or button for it instead.",
   ],
+  display_unavailable: [
+    "failed",
+    "No X11 display is reachable on this computer (DISPLAY is unset or unavailable): open Atlas inside a graphical X11 session and try again.",
+  ],
+  wayland_unsupported: [
+    "off_limits",
+    "Atlas can't drive apps in a pure Wayland session without X11/XWayland yet: switch to an X11 session or enable XWayland and try again.",
+  ],
+  atspi_unavailable: [
+    "accessibility_denied",
+    "Desktop accessibility (AT-SPI2) isn't running on this computer: turn on desktop accessibility in your desktop settings and reopen the app.",
+  ],
   automation_failed: [
     "failed",
     "The app didn't answer Atlas in time: it may or may not have done it, so look before trying again.",
