@@ -37,6 +37,7 @@ from atlas.harness import (
     subscription_choice,
 )
 from atlas.harness.compressed_http import llm_http_client
+from atlas.harness.fast_side_calls import reasoning_headroom
 from atlas.harness.function_tools import sendable
 from atlas.harness.model_apis import ModelApi, api_of
 from atlas.harness.model_call_limits import FIRST_TOKEN, Heard, Limits, Stalled, watched
@@ -98,6 +99,7 @@ from atlas.tools.registry import from_others
 
 if TYPE_CHECKING:
     from atlas.harness.messages_transport import MessagesRelay
+    from atlas.harness.side_workers import SideCallPool
 
 logger = logging.getLogger(__name__)
 
@@ -174,6 +176,7 @@ class OpenAITransport:
         clock: Callable[[], datetime] = utc_now,
         background: bool = False,
         subagent: bool = False,
+        side_pool: "SideCallPool | None" = None,
     ) -> None:
         """Without a client (no key on the server) every call fails with a ModelError saying so.
         Raises ValueError for a model with no list price in `pricing.PRICES` or no API in
@@ -190,6 +193,7 @@ class OpenAITransport:
         self._server = own.server if own else None
         self._background = background
         self._subagent = subagent
+        self._side_pool = side_pool
         self._own = (
             None
             if own or database is None
@@ -309,11 +313,11 @@ class OpenAITransport:
             return None
         if claude_subscription.serves(request, self._database):
             return await claude_subscription.once(
-                request, self.responses_body(request), self._database
+                request, self.responses_body(request), self._database, side_pool=self._side_pool
             )
         if codex_subscription.serves(request, self._database):
             return await codex_subscription.once(
-                request, self.responses_body(request), self._database
+                request, self.responses_body(request), self._database, side_pool=self._side_pool
             )
         return None
 
@@ -460,7 +464,8 @@ class OpenAITransport:
     def _fitting(self, request: ModelRequest) -> int:
         """The input tokens `request` sends; InputTooLarge past what a call may carry."""
         tokens = input_tokens(request)
-        if tokens > self.usable_tokens(request.answer_tokens, REASONING_HEADROOM_TOKENS):
+        headroom = reasoning_headroom(request.effort, REASONING_HEADROOM_TOKENS)
+        if tokens > self.usable_tokens(request.answer_tokens, headroom):
             raise InputTooLarge(
                 "This input is too large for Atlas's model request budget. "
                 "Provide a smaller instruction or move source material into readable parts."
@@ -488,7 +493,8 @@ class OpenAITransport:
         """The cost reserved before dispatch: the request's estimated input tokens (`tokens`, or
         `request_size.input_tokens`), all uncached, and its whole answer and reasoning headroom."""
         tokens = input_tokens(request) if tokens is None else tokens
-        return _reserved(self._price, tokens, request.answer_tokens)
+        headroom = reasoning_headroom(request.effort, REASONING_HEADROOM_TOKENS)
+        return _reserved(self._price, tokens, request.answer_tokens, headroom=headroom)
 
     def responses_body(
         self, request: ModelRequest, *, include_effort: bool = True
@@ -523,7 +529,10 @@ class OpenAITransport:
             "reasoning": reasoning,
             "include": ["reasoning.encrypted_content"] if encrypted else omit,
             "store": False,
-            "max_output_tokens": request.answer_tokens + REASONING_HEADROOM_TOKENS,
+            "max_output_tokens": (
+                request.answer_tokens
+                + reasoning_headroom(request.effort, REASONING_HEADROOM_TOKENS)
+            ),
             "prompt_cache_key": f"{self._profile}:{request.cache_scope}",
             "user": anonymous_id(self._profile) if self._api.user_ids else omit,
         }
@@ -757,11 +766,13 @@ def least_reserved(model: str, answer_tokens: int) -> float:
     return _reserved(price_of(model), 0, answer_tokens)
 
 
-def _reserved(price: Price, tokens: int, answer_tokens: int) -> float:
+def _reserved(
+    price: Price, tokens: int, answer_tokens: int, *, headroom: int = REASONING_HEADROOM_TOKENS
+) -> float:
     return price.bill(
         input_tokens=tokens,
         cached_tokens=0,
         cache_write_tokens=0,
-        output_tokens=answer_tokens + REASONING_HEADROOM_TOKENS,
+        output_tokens=answer_tokens + headroom,
         reasoning_tokens=0,
     ).cost_usd

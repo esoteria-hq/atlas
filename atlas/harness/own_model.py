@@ -16,6 +16,7 @@ from pydantic import SecretStr
 
 from atlas import config
 from atlas.harness.compressed_http import llm_http_client
+from atlas.harness.fast_side_calls import is_fast_side_call
 from atlas.harness.model_apis import OWN_KEY_APIS, ModelApi
 from atlas.harness.model_call_limits import Heard
 from atlas.harness.model_errors import ModelError, ModelNotSetUp, ModelTooSlow, YourKeyNeeded
@@ -144,6 +145,8 @@ class OwnModel:
         self._slot = slot
         self._made: tuple[tuple[_Slot, str, str, float], OwnTransport] | None
         self._made = None
+        self._fast_made: tuple[tuple[str, str, float], OwnTransport] | None = None
+        self._fast_refused: set[tuple[str, str, float]] = set()
 
     def transport(self) -> "OwnTransport | None":
         """The transport a call goes out on with the user's key; None for Atlas's own. Raises
@@ -212,52 +215,20 @@ class OwnModel:
         """`own`'s stream of `request`. A key the provider refuses is kept as refused, so later
         calls wait for a new one, and the user is told in plain words whose key it was."""
         slot: _Slot = self._made[0][0] if self._made else "primary"
-        sub = model_keys.saved_subagent(self._database) if slot == "subagent" else None
-        saved: model_keys.OwnKey | model_keys.SubagentProvider | None = (
-            (sub if sub is not None and sub.mode == "provider" else None)
-            if slot == "subagent"
-            else model_keys.saved_background(self._database)
-            if slot == "background"
-            else model_keys.saved(self._database)
-        )
+        saved = self._saved_for(slot)
+        fast = self._fast_transport_for(request, slot, saved)
+        if fast is not None:
+            answered = False
+            async for part in self._stream_fast(fast, request, heard, saved):
+                answered = answered or _is_answer_part(part)
+                yield part
+            if answered:
+                return
         try:
             async for part in own.stream(request, heard=heard):
                 yield part
         except ModelNotSetUp as error:
-            if saved is None or (chosen := provider(saved.provider)) is None:
-                raise
-            if error.status in REFUSED:
-                mark_refused = (
-                    model_keys.refused_subagent
-                    if slot == "subagent"
-                    else model_keys.refused_background
-                    if slot == "background"
-                    else model_keys.refused
-                )
-                mark_refused(
-                    self._database,
-                    str(error.cause),
-                    now=self._clock().timestamp(),
-                    saved_at=saved.saved_at,
-                )
-                said = refused_words(chosen)
-            elif error.status == 402:
-                said = (
-                    f"Your {chosen.shown} account is out of credit. Top it up, or save another"
-                    f" key in {SETTINGS}."
-                )
-            elif error.status == 429:
-                said = str(error)
-            else:
-                said = (
-                    f"{chosen.shown} wouldn't take a call on your key. Try again later, or save"
-                    f" another key in {SETTINGS}."
-                )
-            stands_in = model_keys.atlas_stands_in(
-                model_keys.plan(self._database), atlas_key=self._atlas_key
-            )
-            held = ModelNotSetUp if stands_in else YourKeyNeeded
-            raise held(said, cause=error.cause, status=error.status) from error
+            raise self._wrap_not_set_up(error, slot, saved) from error
         except ModelError as error:
             from atlas.harness import image_fallback
 
@@ -267,6 +238,121 @@ class OwnModel:
             if server is None or (said := _server_says(error, server)) is None:
                 raise
             raise said from error
+
+    def _saved_for(self, slot: _Slot) -> model_keys.OwnKey | model_keys.SubagentProvider | None:
+        if slot == "subagent":
+            sub = model_keys.saved_subagent(self._database)
+            return sub if sub is not None and sub.mode == "provider" else None
+        if slot == "background":
+            return model_keys.saved_background(self._database)
+        return model_keys.saved(self._database)
+
+    def _wrap_not_set_up(
+        self,
+        error: ModelNotSetUp,
+        slot: _Slot,
+        saved: model_keys.OwnKey | model_keys.SubagentProvider | None,
+    ) -> ModelNotSetUp:
+        if saved is None or (chosen := provider(saved.provider)) is None:
+            return error
+        if error.status in REFUSED:
+            mark_refused = (
+                model_keys.refused_subagent
+                if slot == "subagent"
+                else model_keys.refused_background
+                if slot == "background"
+                else model_keys.refused
+            )
+            mark_refused(
+                self._database,
+                str(error.cause),
+                now=self._clock().timestamp(),
+                saved_at=saved.saved_at,
+            )
+            said = refused_words(chosen)
+        elif error.status == 402:
+            said = (
+                f"Your {chosen.shown} account is out of credit. Top it up, or save another"
+                f" key in {SETTINGS}."
+            )
+        elif error.status == 429:
+            said = str(error)
+        else:
+            said = (
+                f"{chosen.shown} wouldn't take a call on your key. Try again later, or save"
+                f" another key in {SETTINGS}."
+            )
+        stands_in = model_keys.atlas_stands_in(
+            model_keys.plan(self._database), atlas_key=self._atlas_key
+        )
+        held = ModelNotSetUp if stands_in else YourKeyNeeded
+        return held(said, cause=error.cause, status=error.status)
+
+    async def _stream_fast(
+        self,
+        fast: tuple[tuple[str, str, float], "OwnTransport"],
+        request: "ModelRequest",
+        heard: Heard,
+        saved: model_keys.OwnKey | model_keys.SubagentProvider | None,
+    ) -> AsyncGenerator["StreamPart"]:
+        from atlas.harness.openai_stream_events import CallTraced
+
+        fast_key, fast_transport = fast
+        yielded = False
+        try:
+            async for part in fast_transport.stream(request, heard=heard):
+                if not isinstance(part, CallTraced):
+                    yielded = True
+                yield part
+        except ModelError as error:
+            if yielded or isinstance(error, ModelNotSetUp) or error.status not in (400, 404):
+                raise
+            logger.info(
+                "fast side model %s unavailable on %s (status %s); falling back to %s",
+                fast_key[1],
+                fast_key[0],
+                error.status,
+                saved.model if saved else "primary",
+            )
+            self._fast_refused.add(fast_key)
+            self._fast_made = None
+
+    def _fast_transport_for(
+        self,
+        request: "ModelRequest",
+        slot: _Slot,
+        saved: model_keys.OwnKey | model_keys.SubagentProvider | None,
+    ) -> tuple[tuple[str, str, float], "OwnTransport"] | None:
+        if slot != "primary" or saved is None or not is_fast_side_call(request):
+            return None
+        chosen = provider(saved.provider)
+        if chosen is None or not chosen.fast_model or chosen.fast_model == saved.model:
+            return None
+        fast_key = (saved.provider, chosen.fast_model, saved.saved_at)
+        if fast_key in self._fast_refused:
+            return None
+        if self._fast_made is not None and self._fast_made[0] == fast_key:
+            return fast_key, self._fast_made[1]
+        opened = model_keys.opened(self._database)
+        if opened is None:
+            return None
+        transport = transport_for(
+            opened.own.provider,
+            chosen.fast_model,
+            opened.key.get_secret_value(),
+            context=TransportContext(
+                profile=self._profile, database=self._database, clock=self._clock
+            ),
+            server=opened.own.server,
+        )
+        self._fast_made = (fast_key, transport)
+        return fast_key, transport
+
+
+def _is_answer_part(part: "StreamPart") -> bool:
+    from atlas.harness.openai_stream_events import CallTraced
+
+    return not isinstance(part, CallTraced)
 
 
 @dataclass(frozen=True)

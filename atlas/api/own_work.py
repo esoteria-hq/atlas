@@ -416,6 +416,7 @@ def _loops(engine: Engine) -> list[Concern]:
             else []
         ),
         Concern("waiting_chats", start=lambda: agent.name_waiting_chats()),
+        Concern("warm_side_calls", start=lambda: agent.warm_side_calls()),
     ]
 
 

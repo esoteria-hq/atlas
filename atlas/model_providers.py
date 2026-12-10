@@ -86,6 +86,9 @@ class Provider:
     list_shape: ModelListShape = "openai"
     # Words in the names of listed models that aren't chat models calling tools, lowercase.
     not_chat: tuple[str, ...] = ()
+    # Fast sibling model for lightweight side calls (chat titles, status lines); None uses the
+    # user's chosen model.
+    fast_model: str | None = None
 
     @property
     def default_model(self) -> str:
@@ -145,6 +148,7 @@ PROVIDERS: dict[ProviderName, Provider] = {
         # newest first, each with its name, date and lifecycle; every Claude model calls tools.
         models_path="/v1/models?limit=1000",
         list_shape="anthropic",
+        fast_model="claude-haiku-5-5",
     ),
     # openrouter.ai/docs: its Anthropic-compatible Messages surface at /api/v1/messages, keyed
     # with a Bearer token, reaches any model it routes to; /api/v1/key reads the key itself.
@@ -180,6 +184,7 @@ PROVIDERS: dict[ProviderName, Provider] = {
         "https://platform.deepseek.com/api_keys",
         # api-docs.deepseek.com/quick_start/pricing, read 2026-12-05: each model it lists calls
         # tools.
+        fast_model="deepseek-flash",
     ),
     # Kimi takes keys from platform.kimi.ai (not platform.kimi.com); K3.1's window is 1,048,576
     # tokens.
@@ -196,6 +201,7 @@ PROVIDERS: dict[ProviderName, Provider] = {
         "https://platform.kimi.ai/console/api-keys",
         # platform.kimi.ai/docs/api/list-models, read 2026-12-05: each model's date and window,
         # and no word on tools; Save's try refuses one that takes none (`model_tries`).
+        fast_model="kimi-k3.1-pro-highspeed",
     ),
     # Google gives anyone a key with a free daily allowance; GET /models answers a key it doesn't
     # take with a 400 `API_KEY_INVALID`. The budget is far below the 1M windows, as the free tier
@@ -233,6 +239,7 @@ PROVIDERS: dict[ProviderName, Provider] = {
             "veo",
             "aqa",
         ),
+        fast_model="gemini-3.5-flash-lite",
     ),
     # The user's own server: Ollama (0.13.3+), LM Studio (0.3.29+), llama-server and vLLM serve the
     # Responses API at /v1, stateless with `store: false`; most take no key.

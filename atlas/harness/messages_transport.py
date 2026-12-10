@@ -101,7 +101,7 @@ def messages_request(
         "cache_control": {"type": "ephemeral"},
     }
     output_config: dict[str, Any] = {}
-    if effort is not None:
+    if effort is not None and effort != "none":
         output_config["effort"] = _EFFORTS[effort]
     tools = body.get("tools")
     if isinstance(tools, list) and tools:
@@ -122,7 +122,7 @@ def messages_request(
             pass
     if output_config:
         request["output_config"] = output_config
-    if effort is not None:
+    if effort is not None and effort != "none":
         request["thinking"] = (
             {"type": "adaptive", "display": "summarized"} if summaries else {"type": "adaptive"}
         )

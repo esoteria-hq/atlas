@@ -1,12 +1,15 @@
 """A model call beside a run made on the user's own ChatGPT subscription
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
+from __future__ import annotations
+
 import asyncio
 import json
 import logging
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from atlas import config
 from atlas.harness import codex_program, codex_subscription, subscription_choice
@@ -20,6 +23,7 @@ from atlas.harness.codex_turns import (
     refused_words,
     usage_of,
 )
+from atlas.harness.fast_side_calls import is_fast_side_call
 from atlas.harness.model_call_limits import Limits
 from atlas.harness.model_errors import ModelError, ModelTooSlow, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
@@ -27,9 +31,20 @@ from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
 
+if TYPE_CHECKING:
+    from atlas.harness.side_workers import SideCallPool
+
 logger = logging.getLogger(__name__)
 
 _BUSY = 429
+
+
+@dataclass(frozen=True)
+class CodexTarget:
+    codex: Path
+    sign_in: SignInFolder
+    chosen_model: str | None = None
+    side_pool: SideCallPool | None = None
 
 
 async def reply(
@@ -45,30 +60,17 @@ async def reply(
     instructions and input Codex is told. Raises YourKeyNeeded when Codex is gone or isn't signed in
     with ChatGPT, and ModelError for anything else that kept Codex from answering: a retryable one
     when the plan is at its limit."""
+    return await reply_to(request, body, CodexTarget(codex, sign_in, chosen_model=chosen_model))
+
+
+async def reply_to(request: ModelRequest, body: dict[str, Any], target: CodexTarget) -> ModelReply:
+    """Same as `reply`, optionally reusing `target.side_pool` for fast side calls."""
     answer = _answer_tool(request)
     schema = _schema(request, answer)
-    if subscription_choice.atlas_folder_gone("chatgpt", sign_in):
+    if subscription_choice.atlas_folder_gone("chatgpt", target.sign_in):
         words = codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]
         raise YourKeyNeeded(words, cause="Atlas's own Codex folder is gone")
-    folder = codex_subscription.work_folder()
-    try:
-        async with codex_program.opened(
-            codex, Path(folder.name), sign_in, chosen_model=chosen_model
-        ) as opened:
-            if (words := refused_words(opened.account, sign_in)) is not None:
-                raise YourKeyNeeded(words, cause=f"Codex is signed in as {opened.account}")
-            model, text, usage = await _turn(opened, request, body, schema, sign_in)
-    except TimeoutError as stalled:
-        logger.warning("a call on Codex timed out waiting for output")
-        raise ModelTooSlow() from stalled
-    except OSError as gone:
-        said = codex_subscription.not_installed(sign_in)
-        raise YourKeyNeeded(said, cause="Codex is not installed") from gone
-    except CodexBroke as broke:
-        logger.warning("a call on Codex failed: %s", broke)
-        raise ModelError(NOT_FINISHED) from broke
-    finally:
-        folder.cleanup()
+    model, text, usage = await _run_turn(request, body, schema, target)
     if schema is None:
         return ModelReply(model, text, usage=usage)
     said = _as_asked(text, schema)
@@ -78,15 +80,65 @@ async def reply(
     return ModelReply(model, "", tool_calls=[call], usage=usage)
 
 
+async def _run_turn(
+    request: ModelRequest,
+    body: dict[str, Any],
+    schema: JsonObject | None,
+    target: CodexTarget,
+) -> tuple[str, str, Usage]:
+    try:
+        if target.side_pool is not None and is_fast_side_call(request):
+            from atlas.harness.side_workers import CodexSlotKey
+
+            key = CodexSlotKey(
+                codex=target.codex,
+                sign_in=target.sign_in,
+                model=target.chosen_model,
+                effort=request.effort,
+            )
+            return await target.side_pool.run_codex_turn(
+                key,
+                runner=lambda opened, disabled: _turn(
+                    (opened, disabled), request, body, schema, target.sign_in
+                ),
+            )
+        folder = codex_subscription.work_folder()
+        try:
+            async with codex_program.opened(
+                target.codex,
+                Path(folder.name),
+                target.sign_in,
+                chosen_model=target.chosen_model,
+                effort=request.effort,
+            ) as opened:
+                if (words := refused_words(opened.account, target.sign_in)) is not None:
+                    raise YourKeyNeeded(words, cause=f"Codex is signed in as {opened.account}")
+                return await _turn((opened, None), request, body, schema, target.sign_in)
+        finally:
+            folder.cleanup()
+    except TimeoutError as stalled:
+        logger.warning("a call on Codex timed out waiting for output")
+        raise ModelTooSlow() from stalled
+    except OSError as gone:
+        said = codex_subscription.not_installed(target.sign_in)
+        raise YourKeyNeeded(said, cause="Codex is not installed") from gone
+    except CodexBroke as broke:
+        logger.warning("a call on Codex failed: %s", broke)
+        raise ModelError(NOT_FINISHED) from broke
+
+
 async def _turn(
-    opened: codex_program.Opened,
+    session: tuple[codex_program.Opened, JsonObject | None],
     request: ModelRequest,
     body: dict[str, Any],
     schema: JsonObject | None,
     sign_in: SignInFolder,
 ) -> tuple[str, str, Usage]:
+    opened, disabled = session
     connection = opened.connection
-    thread, model = await codex_program.start_thread(opened, [], str(body["instructions"]))
+    thread, model = await codex_program.start_thread(
+        opened, [], str(body["instructions"]), disabled=disabled
+    )
     turn: JsonObject = {
         "threadId": thread,
         "input": [
