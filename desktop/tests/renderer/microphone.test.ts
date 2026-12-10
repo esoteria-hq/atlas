@@ -465,3 +465,120 @@ it("forwards non-empty open PCM blocks to onPcm and calls onRelease when release
   port.onmessage({ data: { kind: "audio", takeId: "press", pcm: new Float32Array([0.3]) } });
   expect(blocks).toEqual([sample]);
 });
+
+it("preloads the worklet on warm without opening a mic and resumes a suspended context on open", async () => {
+  const events: MicEvent[] = [];
+  const port = { onmessage: vi.fn<(event: { data: unknown }) => void>(), postMessage: vi.fn() };
+  const track = Object.assign(new EventTarget(), {
+    stop: vi.fn(),
+    getSettings: () => ({ echoCancellation: true }),
+  });
+  const source = { connect: vi.fn(), disconnect: vi.fn() };
+  const addModule = vi.fn(async () => {});
+  const resume = vi.fn(async () => {
+    contextState = "running";
+  });
+  let contextState: AudioContextState = "suspended";
+  const getUserMedia = vi.fn(async () => ({ getTracks: () => [track] }));
+  vi.stubGlobal("window", {
+    atlas: { capsule: { sendMic: (event: MicEvent) => events.push(event) } },
+  });
+  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      get state() {
+        return contextState;
+      }
+      audioWorklet = { addModule };
+      resume = resume;
+      createMediaStreamSource() {
+        return source;
+      }
+    },
+  );
+  vi.stubGlobal(
+    "AudioWorkletNode",
+    class {
+      port = port;
+    },
+  );
+
+  const mic = new Microphone({ onPcm: () => {} });
+  mic.warm();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(addModule).toHaveBeenCalledOnce();
+  expect(getUserMedia).not.toHaveBeenCalled();
+
+  await mic.open("press");
+  expect(addModule).toHaveBeenCalledOnce();
+  expect(resume).toHaveBeenCalledOnce();
+  expect(source.connect).toHaveBeenCalledOnce();
+  mic.stop("drop");
+});
+
+it("reads audio preferences in parallel with loading the capture worklet", async () => {
+  const { track } = microphone();
+  let finishModule: () => void = () => {};
+  const pendingModule = new Promise<void>((resolve) => {
+    finishModule = resolve;
+  });
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      audioWorklet = { addModule: () => pendingModule };
+      createMediaStreamSource() {
+        return { connect: vi.fn(), disconnect: vi.fn() };
+      }
+    },
+  );
+  vi.stubGlobal("navigator", {
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) },
+  });
+  const preferences = vi.fn(async () => ({
+    microphones: [{ kind: "system" as const }],
+    meetings: null,
+  }));
+  const mic = new Microphone({ onPcm: () => {}, preferences });
+
+  const opening = mic.open("parallel");
+  expect(preferences).toHaveBeenCalledOnce();
+
+  finishModule();
+  await opening;
+  mic.stop("drop");
+});
+
+it("enumerates devices at most once per take across multiple named microphone fallbacks", async () => {
+  const { track } = microphone();
+  const enumerateDevices = vi.fn(async () => [
+    { kind: "audioinput", label: "USB mic", deviceId: "usb" },
+    { kind: "audioinput", label: "Laptop mic", deviceId: "laptop" },
+  ]);
+  let attempts = 0;
+  vi.stubGlobal("navigator", {
+    mediaDevices: {
+      enumerateDevices,
+      getUserMedia: async () => {
+        attempts += 1;
+        if (attempts === 1) throw Object.assign(new Error("busy"), { name: "NotReadableError" });
+        return { getTracks: () => [track] };
+      },
+    },
+  });
+  const mic = new Microphone({
+    onPcm: () => {},
+    preferences: async () => ({
+      microphones: [
+        { kind: "device", name: "Missing mic" },
+        { kind: "device", name: "USB mic" },
+        { kind: "device", name: "Laptop mic" },
+      ],
+      meetings: null,
+    }),
+  });
+
+  await mic.open("multi-named");
+  expect(enumerateDevices).toHaveBeenCalledOnce();
+  mic.stop("drop");
+});
