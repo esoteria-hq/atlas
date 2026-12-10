@@ -1,4 +1,4 @@
-// P2-D1: Dark mode theme selector (System / Light / Dark / Obsidian), DOM theme sync, and dark lockup.
+// P2-D1: Theme selector (System / Light / Dark / Obsidian), DOM theme sync, and dark lockup.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { appTheme } from "../../src/renderer/lib/app-theme";

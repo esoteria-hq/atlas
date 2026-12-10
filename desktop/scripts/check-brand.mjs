@@ -45,7 +45,7 @@ const flag = (name) => {
 const src = flag("--src") ?? join(desktop, "src");
 const renderer = join(src, "renderer");
 
-/** Brand v5 colours, status pill tokens (done/paused), Dark/Obsidian neutral ramps, plus black for shadows. */
+/** Brand v5 colours, status pill tokens, Dark/Obsidian neutrals, and black for shadows. */
 export const BRAND = new Set(
   "121117 f3f2f4 09090d ffffff 6e6b76 e2e0e6 edebf0 8e8b97 24232c 5b2a63 2440ff 5a1f22 e23d28 a970b6 6c85ff d06b73 ff5a44 131319 000000 15803d 4ade80 b45309 d97706 fbbf24 0e0e13 1b1a22 c4c1cc 9693a1 31303d 08080a 0d0d0f 151518 1e1e21 2a2a2e f4f4f5 bebec4 909096 68686d".split(
     " ",
@@ -315,7 +315,7 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Extract the body of the first CSS block whose opening header matches `pattern` (handles nested blocks). */
+/** Extract the body of the first CSS block whose header matches `pattern` (handles nesting). */
 function extractBlock(css, pattern) {
   const match = pattern.exec(css);
   if (!match) return null;
@@ -346,7 +346,7 @@ function parseHexTokens(block) {
   return map;
 }
 
-/** The faintest text (`ink-3`) and chat bubble text hold 4.5:1 on every fill across Light, Dark, and Obsidian. */
+/** Faintest text (`ink-3`) and chat bubble text hold 4.5:1 across Light, Dark, and Obsidian. */
 function checkContrast() {
   const css = withoutComments(readFileSync(join(renderer, "app/main-window.css"), "utf8"));
   const lightBlock = extractBlock(css, /@theme\s*\{/);

@@ -6,7 +6,7 @@ import { atom } from "nanostores";
 import { holdKept, keep, readKept } from "./kept";
 
 export type ThemeChoice = "system" | "light" | "dark" | "obsidian";
-export type ResolvedAppearance = "light" | "dark" | "obsidian";
+type ResolvedAppearance = "light" | "dark" | "obsidian";
 export type ResolvedTheme = "light" | "dark";
 
 const THEME_KEY = "atlas.appearance.theme";
