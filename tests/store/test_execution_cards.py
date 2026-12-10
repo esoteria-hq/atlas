@@ -64,7 +64,7 @@ def test_execution_cards_with_same_scheduled_at_order_newest_inserted_first() ->
         earlier = [card.task_id for card in execution_cards.earlier(database, third)]
         assert earlier == ["aaaa", "zzzz"]
 
-        execution_attention.set_aside(database, "zzzz", AT + 3600, AT)
-        execution_attention.set_aside(database, "aaaa", AT + 3600, AT)
+        execution_attention.not_now(database, "zzzz", AT + 3600)
+        execution_attention.not_now(database, "aaaa", AT + 3600)
         aside = [card.task_id for card in execution_cards.set_aside_cards(database)]
         assert aside == ["aaaa", "zzzz"]
