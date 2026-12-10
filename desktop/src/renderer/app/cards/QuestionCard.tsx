@@ -1,12 +1,13 @@
 // Question cards in chat and on Approvals: lettered options, the user's own words, and dismissal.
-import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
-import { answerOf } from "../../api";
+import { answerOf, failureWords } from "../../api";
 import type { AskedQuestion, TaskQuestionsResult, TaskView } from "../../../contract/generated";
+import { useTaskQuestions } from "../../api/asked-cards";
 import { useEngine } from "../../api/engine-context";
 import { EXECUTIONS } from "../../api/executions";
-import { kept } from "../../api/page-copy";
-import { answeredNow } from "../session/use-tasks";
+import { attempt } from "../../lib/attempt";
+import { dismissedNow } from "../session/use-tasks";
 import { useRepZone } from "../../api/settings";
 import { useNow } from "../../lib/use-now";
 import {
@@ -71,9 +72,11 @@ export interface AnsweredQuestions {
 }
 
 const FILES_ONLY = "Use the attached files for this question.";
+const DISMISS_FAILED = "Atlas couldn't dismiss this question. Try again in a moment.";
 
 interface QuestionCardProps {
   task: TaskView;
+  chatSessionId?: string | null | undefined;
   answer: Answer;
   canSend?: boolean | undefined;
   takesWords?: boolean | undefined;
@@ -96,13 +99,9 @@ interface QuestionCardProps {
 }
 
 export function QuestionCard(props: QuestionCardProps) {
-  const engine = useEngine();
-  const { task } = props;
-  const asked = useQuery({
-    queryKey: ["task-questions", task.id, task.optional_question_id ?? task.updated_at],
-    queryFn: () => engine.request("task.questions", { task_id: task.id }),
-    ...kept,
+  const asked = useTaskQuestions(props.task, {
     enabled: !props.settled,
+    chatSessionId: props.chatSessionId,
   });
   return <Asked key={asked.data?.question_id ?? "asking"} asked={asked} {...props} />;
 }
@@ -136,7 +135,14 @@ export function AnsweredQuestionCard({
         return (
           <div key={`${index}:${question.question}`} className="flex flex-col gap-2">
             <CardHeading>{question.question}</CardHeading>
-            <Options question={question} answer={said} picks={picks} disabled onPick={() => {}} />
+            <Options
+              question={question}
+              answer={said}
+              picks={picks}
+              disabled
+              readOnly
+              onPick={() => {}}
+            />
             {own.length > 0 && (
               <p className="m-0 px-2 text-meta text-ink-2">Your answer: {own.join(", ")}</p>
             )}
@@ -159,7 +165,14 @@ function Asked(props: AskedProps) {
   const { step, several, last, question } = steps;
   if (!question)
     return (asked.isPending && !settled) || asked.isError ? (
-      <Unread task={task} from={from} meta={meta} failed={asked.isError} />
+      <Unread
+        task={task}
+        from={from}
+        meta={meta}
+        failed={asked.isError}
+        retrying={asked.isFetching}
+        onRetry={() => void asked.refetch()}
+      />
     ) : null;
   const filesAnswer = !several && !steps.draft && files.ids.length > 0;
   const main = () => {
@@ -219,7 +232,7 @@ function Asked(props: AskedProps) {
               }
             />
             {asking.waitingSaid.length > 0 && <SayingBars waiting={asking.waitingSaid} />}
-            <QuestionFiles files={files} />
+            <QuestionFiles files={files} disabled={disabled} />
             {steps.writing && (
               <div className="flex">
                 <AnswerBox
@@ -231,7 +244,11 @@ function Asked(props: AskedProps) {
                   value={steps.drafts[step] ?? ""}
                   disabled={disabled}
                   ref={ownWords}
-                  attach={question.answer_kind === "file" ? <AttachKey files={files} /> : undefined}
+                  attach={
+                    question.answer_kind === "file" ? (
+                      <AttachKey files={files} disabled={disabled} />
+                    ) : undefined
+                  }
                   onChange={steps.setDraft}
                   onEnter={main}
                 />
@@ -241,7 +258,6 @@ function Asked(props: AskedProps) {
               task={task}
               asking={asking}
               notNow={notNow}
-              inChat={props.inChat ?? false}
               ready={steps.pending || filesAnswer}
               onMain={main}
             />
@@ -255,9 +271,12 @@ function Asked(props: AskedProps) {
             onBringBack={() => notNow.backNow?.(questionId)}
           />
         )}
-        {!outOfReach && (problem || files.problem || asked.isError) && (
+        {!outOfReach && (problem || asking.dismissProblem || files.problem || asked.isError) && (
           <CardProblem>
-            {problem || files.problem || "The question could not be read. Try again."}
+            {problem ||
+              asking.dismissProblem ||
+              files.problem ||
+              "The question could not be read. Try again."}
           </CardProblem>
         )}
       </CardFrame>
@@ -292,14 +311,18 @@ function SetAsideFoot({
 
 function useAsking({
   task,
+  chatSessionId,
   asked,
   answer,
   canSend = true,
   takesWords = false,
   holdPress = false,
+  notNow,
   settled = false,
   inChat = false,
 }: AskedProps) {
+  const engine = useEngine();
+  const queries = useQueryClient();
   const questions = asked.data?.questions ?? [];
   const quiet =
     settled ||
@@ -307,11 +330,15 @@ function useAsking({
       lifecycle: { status: "pending", set_aside_until: asked.data?.set_aside_until ?? null },
     });
   const questionId = asked.data?.question_id;
+  const chatSession = chatSessionId ?? task.session_id;
   const files = useQuestionFiles(task, asked, inChat);
   const litCard = useLitCard();
   const [sending, setSending] = useState(false);
+  const [dismissing, setDismissing] = useState(false);
+  const [dismissProblem, setDismissProblem] = useState<string | null>(null);
   const send = async ({ text, by, answers = [] }: QuestionReply) => {
     setSending(true);
+    setDismissProblem(null);
     const went = await answer({ text, by, questionId, fileIds: [...files.ids], answers });
     setSending(false);
     if (went) void asked.refetch();
@@ -320,11 +347,42 @@ function useAsking({
   const voice = useHeldAnswer({
     taskId: task.id,
     sessionId: task.session_id,
+    ...(chatSessionId ? { chatSessionId } : {}),
     questionId: questionId ?? null,
     fileIds: files.ids,
   });
   const outOfReach = useKeysWait();
-  const disabled = sending || files.busy || !canSend || quiet || outOfReach;
+  const disabled =
+    sending || dismissing || !!notNow?.busy || files.busy || !canSend || quiet || outOfReach;
+  const dismissInChat =
+    inChat && !notNow && questionId && !task.optional_question_id && asked.data?.blocking !== false
+      ? () => {
+          if (disabled) return;
+          setDismissing(true);
+          setDismissProblem(null);
+          void attempt(
+            engine
+              .once("task.dismiss_question", {
+                task_id: task.id,
+                question_id: questionId,
+              })
+              .then(answerOf),
+          )
+            .then(async (done) => {
+              if (!done.ok) {
+                setDismissProblem(failureWords(done.error, DISMISS_FAILED));
+                return;
+              }
+              if (!done.value.accepted) {
+                setDismissProblem(DISMISS_FAILED);
+                return;
+              }
+              await dismissedNow(queries, chatSession, task.id);
+              void queries.invalidateQueries({ queryKey: EXECUTIONS });
+            })
+            .finally(() => setDismissing(false));
+        }
+      : undefined;
   const go = (reply: QuestionReply) => {
     if (!holdPress) return void send(reply);
     const { answers, ...base } = reply;
@@ -372,6 +430,8 @@ function useAsking({
     files,
     voice,
     disabled,
+    dismissInChat,
+    dismissProblem,
     go,
     steps,
     ownWords: wrote.take,
@@ -385,42 +445,17 @@ function QuestionKeys({
   task,
   asking,
   notNow,
-  inChat,
   ready,
   onMain,
 }: {
   task: TaskView;
   asking: ReturnType<typeof useAsking>;
   notNow: QuestionCardProps["notNow"];
-  inChat: boolean;
   ready: boolean;
   onMain: () => void;
 }) {
-  const engine = useEngine();
-  const queries = useQueryClient();
-  const [dismissing, setDismissing] = useState(false);
-  const { questions, questionId, disabled, steps } = asking;
+  const { questions, questionId, disabled, dismissInChat, steps } = asking;
   const { step, several, last, question } = steps;
-  const dismissInChat =
-    inChat && !notNow && questionId
-      ? () => {
-          if (dismissing) return;
-          setDismissing(true);
-          void engine
-            .once("task.dismiss_question", {
-              task_id: task.id,
-              question_id: questionId,
-            })
-            .then(answerOf)
-            .then(async ({ accepted }) => {
-              if (!accepted) return;
-              await answeredNow(queries, task.session_id, task.id);
-              void queries.invalidateQueries({ queryKey: EXECUTIONS });
-            })
-            .catch(() => undefined)
-            .finally(() => setDismissing(false));
-        }
-      : undefined;
   const mainWord =
     several && !last
       ? "Next"
@@ -450,15 +485,13 @@ function QuestionKeys({
       {notNow && (
         <>
           {notNow.stopBringing && (
-            <CardMore
-              items={[{ label: STOP_BRINGING, run: notNow.stopBringing, disabled: notNow.busy }]}
-            />
+            <CardMore items={[{ label: STOP_BRINGING, run: notNow.stopBringing, disabled }]} />
           )}
-          <NotNowKey disabled={notNow.busy} onClick={() => notNow.press(questionId)} />
+          <NotNowKey disabled={disabled} onClick={() => notNow.press(questionId)} />
           <Button
             size="sm"
             variant="ghost"
-            disabled={notNow.busy}
+            disabled={disabled}
             onClick={() => notNow.dismiss(questionId)}
           >
             Stop
@@ -466,12 +499,7 @@ function QuestionKeys({
         </>
       )}
       {dismissInChat && (
-        <Button
-          size="sm"
-          variant="decline"
-          disabled={disabled || dismissing}
-          onClick={dismissInChat}
-        >
+        <Button size="sm" variant="decline" disabled={disabled} onClick={dismissInChat}>
           {several ? "Dismiss" : "Skip"}
         </Button>
       )}
@@ -517,7 +545,13 @@ function Unread({
   from,
   meta,
   failed,
-}: Pick<QuestionCardProps, "task" | "from" | "meta"> & { failed: boolean }) {
+  retrying,
+  onRetry,
+}: Pick<QuestionCardProps, "task" | "from" | "meta"> & {
+  failed: boolean;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
   const outOfReach = useKeysWait();
   return (
     <CardFrame id={task.id} label="Question">
@@ -528,7 +562,14 @@ function Unread({
         {...(meta !== undefined ? { meta } : {})}
       />
       {failed && !outOfReach ? (
-        <CardProblem>The question could not be read. Try again.</CardProblem>
+        <>
+          <CardProblem>The question could not be read. Try again.</CardProblem>
+          <CardFoot card={task.id}>
+            <Button type="button" size="sm" variant="ghost" disabled={retrying} onClick={onRetry}>
+              Try again
+            </Button>
+          </CardFoot>
+        </>
       ) : (
         <Skeleton />
       )}
@@ -541,6 +582,7 @@ export function Options({
   answer,
   picks = [],
   disabled,
+  readOnly = false,
   onPick,
   other,
 }: {
@@ -548,6 +590,7 @@ export function Options({
   answer: string | undefined;
   picks?: readonly string[] | undefined;
   disabled: boolean;
+  readOnly?: boolean | undefined;
   onPick: (option: string) => void;
   other?: { open: boolean; onOpen: () => void } | undefined;
 }) {
@@ -598,7 +641,9 @@ export function Options({
         )}
       </ul>
       {answer === SKIPPED && (
-        <p className="m-0 px-2 text-faint text-ink-3">Skipped. Pick one to answer it after all.</p>
+        <p className="m-0 px-2 text-faint text-ink-3">
+          {readOnly ? "Skipped." : "Skipped. Pick one to answer it after all."}
+        </p>
       )}
     </div>
   );

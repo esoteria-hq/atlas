@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from contextlib import closing
 from datetime import UTC, datetime
@@ -94,18 +95,22 @@ def test_search_past_chats_filters_by_date_range_and_source() -> None:
         ctx = _context(database, "current", t_new)
 
         only_jobs = json.loads(
-            session_search.session_search({"query": "Pricing", "source": "job"}, ctx)
+            asyncio.run(session_search.session_search({"query": "Pricing", "source": "job"}, ctx))
         )
         assert [r["session_id"] for r in only_jobs["results"]] == ["job-new"]
 
         only_april = json.loads(
-            session_search.session_search(
-                {"query": "Pricing", "since": "2026-04-01", "until": "2026-04-30"}, ctx
+            asyncio.run(
+                session_search.session_search(
+                    {"query": "Pricing", "since": "2026-04-01", "until": "2026-04-30"}, ctx
+                )
             )
         )
         assert [r["session_id"] for r in only_april["results"]] == ["chat-old"]
 
-        browsed_chats = json.loads(session_search.session_search({"source": "chat"}, ctx))
+        browsed_chats = json.loads(
+            asyncio.run(session_search.session_search({"source": "chat"}, ctx))
+        )
         assert [r["session_id"] for r in browsed_chats["results"]] == ["chat-old"]
 
 

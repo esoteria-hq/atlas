@@ -138,6 +138,7 @@ TABLES: dict[str, Fate] = {
         "saved_login_rows",
         "screen_endings",
         "screen_hand_overs",
+        "secret_requests",
         "secure_forms",
         "sends_not_made_again",
         "sent_messages",
@@ -215,6 +216,10 @@ TABLES: dict[str, Fate] = {
         "open_item_reconciliations",
         "open_item_notes",
         "open_item_touches",
+        "open_item_steps",
+        "open_item_attempts",
+        "open_item_embeddings",
+        "open_item_watch_health",
         "failed_yeses",
     ),
     "proactive_observations": Thinned(
@@ -225,6 +230,8 @@ TABLES: dict[str, Fate] = {
     "app_items": GoesWith("proactive_observations"),
     "observation_owners": GoesWith("proactive_observations"),
     "page_suggestions": Forgotten("page suggestions"),
+    "attention_offers": Forgotten("attention budget"),
+    "attention_suppressed_topics": Forgotten("attention budget"),
     "day_starters": Forgotten("day starters"),
     "guest_week": _IDS,
     "guest_asks": _IDS,
@@ -234,9 +241,6 @@ TABLES: dict[str, Fate] = {
     ),
     "suggestion_events": Forgotten("suggestions shown and picked"),
     "takes": Forgotten("Dictate takes"),
-    "secret_requests": Thinned(
-        "secret requests", keeps="a kept session's: the value never reaches this table"
-    ),
     "demonstrations": Scrubbed(
         "demonstrations",
         keeps="a kept session's whole; a gone one's id, state and task, so its recording on the "
@@ -355,6 +359,7 @@ TABLES: dict[str, Fate] = {
         _ROUTINES,
         "routines",
         "github_routine_ends",
+        "playbook_adoptions",
         "routine_automation",
         "routine_controls",
         "routine_folders",
@@ -484,6 +489,10 @@ TABLES: dict[str, Fate] = {
         "which Plan the gateway named for this profile, not what Atlas learned: it names it again "
         "on its next request"
     ),
+    "emergency_stop": Kept(
+        "the operator's global emergency stop switch, kept so Forget everything never releases "
+        "an active halt"
+    ),
     "left_out_people": Kept("who is Left out, so Atlas never writes to them"),
     "sign_in_name": Kept(
         "the name of the Account the user signs in to Atlas with, not what Atlas learned: the "
@@ -559,4 +568,6 @@ TABLES: dict[str, Fate] = {
     ),
     "rejected_notices": NoWords("a refused notice's provider, route and reason, never its content"),
     "skill_embeddings": Kept("cached skill description vectors, rebuilt on demand"),
+    "message_embeddings": Forgotten("search embeddings"),
+    "rolodex_embeddings": Forgotten("search embeddings"),
 }

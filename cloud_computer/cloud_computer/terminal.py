@@ -2,18 +2,14 @@
 
 import asyncio
 import contextlib
-import json
 import os
 import secrets
 import shlex
 import signal
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextvars import ContextVar
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, Protocol, cast
-
-from pydantic import AfterValidator, TypeAdapter
+from typing import Protocol, cast
 
 from cloud_computer import cli_logins, command_secrets, repository_terminal
 from cloud_computer.commands import OUTPUT_LIMIT, Commands
@@ -25,11 +21,21 @@ from cloud_computer.contracts import (
     NativeApp,
     RepositoryRequest,
 )
-from cloud_computer.contracts_base import TaskFolder, task_digest
+from cloud_computer.contracts_base import task_digest
+from cloud_computer.egress_proxy import EgressPolicy, ProxyCredential, command_egress_proxy
 from cloud_computer.files import FileRefusal, NoSuchFile
 from cloud_computer.native_idle import drained
 from cloud_computer.rep_clock import RepClock
 from cloud_computer.storage import Storage
+from cloud_computer.terminal_runner import (
+    RunnerTerminal as RunnerTerminal,
+)
+from cloud_computer.terminal_runner import (
+    coding_job_flag as coding_job_flag,
+)
+from cloud_computer.terminal_runner import (
+    run_runner as run_runner,
+)
 from cloud_computer.terminal_sandbox import (
     APP_FILES,
     InHome,
@@ -47,10 +53,6 @@ _CHUNK = 65_536
 LONGEST_MANAGED_SECONDS = 24 * 60 * 60
 _GUI: ContextVar[int | None] = ContextVar("terminal_display", default=None)
 _SUSPENDABLE: ContextVar[str | None] = ContextVar("suspendable_app", default=None)
-_TASK_FOLDER: TypeAdapter[str | None] = TypeAdapter(TaskFolder)
-_SECRETS: TypeAdapter[dict[str, str]] = TypeAdapter(
-    Annotated[dict[str, str], AfterValidator(command_secrets.checked)]
-)
 _APPS_A_PERSON_LOGS_IN_FROM = frozenset({"terminal"})
 
 
@@ -66,6 +68,9 @@ class Terminal(Protocol):
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
         coding_job: cli_logins.CodingJobScope = False,
+        proxy_credentials: Sequence[ProxyCredential] | None = None,
+        egress_allowlist: Sequence[str] | None = None,
+        egress_policy: EgressPolicy | None = None,
     ) -> Command:
         """Run `command`; a `coding_job`'s sees none of the user's logins but its coding agents'
         own folders (`terminal_sandbox.seen_logins`)."""
@@ -163,6 +168,9 @@ class LocalTerminal:
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
         coding_job: cli_logins.CodingJobScope = False,
+        proxy_credentials: Sequence[ProxyCredential] | None = None,
+        egress_allowlist: Sequence[str] | None = None,
+        egress_policy: EgressPolicy | None = None,
     ) -> Command:
         caller = asyncio.current_task()
         if caller is not None:
@@ -178,6 +186,9 @@ class LocalTerminal:
                 folder,
                 secrets,
                 coding_job,
+                proxy_credentials,
+                egress_allowlist,
+                egress_policy,
             )
         finally:
             if caller is not None:
@@ -194,41 +205,61 @@ class LocalTerminal:
         folder: str | None,
         secrets: dict[str, str] | None = None,
         coding_job: cli_logins.CodingJobScope = False,
+        proxy_credentials: Sequence[ProxyCredential] | None = None,
+        egress_allowlist: Sequence[str] | None = None,
+        egress_policy: EgressPolicy | None = None,
     ) -> Command:
         self._storage.admit()
-        process, display = await self._launch(
-            command, task_id, cli_logins, folder, secrets, coding_job
+        transfer = repository_terminal.INPUT.get()
+        proxy = (
+            None
+            if transfer is not None
+            else command_egress_proxy(
+                egress_policy=egress_policy,
+                egress_allowlist=egress_allowlist,
+                proxy_credentials=proxy_credentials,
+            )
         )
-        self._running.setdefault(session_id, set()).add(process)
-        if display is not None:
-            self._apps.add(process.pid)
-            if quiet_command := _SUSPENDABLE.get():
-                self._quiet_apps.add(process.pid)
-                self._quiet_commands.add(quiet_command)
-        output = asyncio.ensure_future(_read(process, on_output))
-        watching = asyncio.create_task(self._watch_storage(process))
-        timed_out = False
+        if proxy is not None:
+            await proxy.start()
         try:
-            await asyncio.wait_for(process.wait(), time_limit)
-        except TimeoutError:
-            timed_out = True
-            _kill(process)
-            await process.wait()
-        except asyncio.CancelledError:
-            _kill(process)
-            await process.wait()
-            await output
-            raise
+            proxy_env = proxy.sandbox_environment() if proxy is not None else None
+            process, display = await self._launch(
+                command, task_id, cli_logins, folder, secrets, coding_job, proxy_env
+            )
+            self._running.setdefault(session_id, set()).add(process)
+            if display is not None:
+                self._apps.add(process.pid)
+                if quiet_command := _SUSPENDABLE.get():
+                    self._quiet_apps.add(process.pid)
+                    self._quiet_commands.add(quiet_command)
+            output = asyncio.ensure_future(_read(process, on_output))
+            watching = asyncio.create_task(self._watch_storage(process))
+            timed_out = False
+            try:
+                await asyncio.wait_for(process.wait(), time_limit)
+            except TimeoutError:
+                timed_out = True
+                _kill(process)
+                await process.wait()
+            except asyncio.CancelledError:
+                _kill(process)
+                await process.wait()
+                await output
+                raise
+            finally:
+                _kill(process)
+                watching.cancel()
+                await asyncio.gather(watching, return_exceptions=True)
+                self._running[session_id].discard(process)
+                self._apps.discard(process.pid)
+                self._quiet_apps.discard(process.pid)
+                if quiet_command := _SUSPENDABLE.get():
+                    self._quiet_commands.discard(quiet_command)
+            kept, cut = await output
         finally:
-            _kill(process)
-            watching.cancel()
-            await asyncio.gather(watching, return_exceptions=True)
-            self._running[session_id].discard(process)
-            self._apps.discard(process.pid)
-            self._quiet_apps.discard(process.pid)
-            if quiet_command := _SUSPENDABLE.get():
-                self._quiet_commands.discard(quiet_command)
-        kept, cut = await output
+            if proxy is not None:
+                await proxy.close()
         stopped = process.pid in self._stopped
         self._stopped.discard(process.pid)
         full = process.pid in self._full
@@ -236,9 +267,12 @@ class LocalTerminal:
         if full:
             kept += b"\nStorage is full or at its reserve. The command paused; saved files remain."
         killed = timed_out or stopped or full
+        rendered = kept.decode(errors="replace")
+        if proxy is not None and proxy.secret_values:
+            rendered = command_secrets.hidden(rendered, proxy.secret_values)
         return Command(
             exit_code=None if killed else process.returncode,
-            output=kept.decode(errors="replace"),
+            output=rendered,
             timed_out=timed_out,
             stopped=stopped or full,
             cut=cut,
@@ -252,6 +286,7 @@ class LocalTerminal:
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
         coding_job: cli_logins.CodingJobScope = False,
+        proxy_env: dict[str, str] | None = None,
     ) -> tuple[asyncio.subprocess.Process, int | None]:
         transfer = repository_terminal.INPUT.get()
         if folder is not None:
@@ -300,6 +335,7 @@ class LocalTerminal:
                         **command_secrets.environment(None if transfer is not None else secrets),
                         **logins.environment,
                         **self.rep_clock.environment(),
+                        **(proxy_env if proxy_env is not None and transfer is None else {}),
                     },
                     pass_fds=tuple(
                         fd for fd in (descriptor, transfer, *logins.descriptors()) if fd is not None
@@ -495,251 +531,6 @@ class LocalTerminal:
         await self._commands.aclose()
 
 
-class RunnerTerminal:
-    """Runs commands in `terminal-runner`, the terminal user's process, over its socket; each ask
-    carries the user's clock, which the runner checks again before it keeps it."""
-
-    def __init__(self, socket: Path, *, rep_clock: RepClock | None = None) -> None:
-        self._socket = socket
-        self._rep_clock = rep_clock or RepClock()
-
-    async def repository(self, request: RepositoryRequest) -> dict[str, str]:
-        return {
-            k: str(v)
-            for k, v in (await self._ask({"op": "repository", **request.model_dump()})).items()
-        }
-
-    async def run(
-        self,
-        session_id: str,
-        command: str,
-        time_limit: int,
-        task_id: str | None = None,
-        *,
-        cli_logins: bool = False,
-        folder: str | None = None,
-        secrets: dict[str, str] | None = None,
-        coding_job: cli_logins.CodingJobScope = False,
-    ) -> Command:
-        answer = await self._ask(
-            {
-                "op": "run",
-                "session_id": session_id,
-                "command": command,
-                "time_limit": time_limit,
-                "task_id": task_id,
-                "cli_logins": cli_logins,
-                "folder": folder,
-                "secrets": secrets or {},
-                "coding_job": coding_job,
-            }
-        )
-        return Command.model_validate(answer)
-
-    async def stop(self, session_id: str, command_id: str | None = None) -> None:
-        await self._ask({"op": "stop", "session_id": session_id, "command_id": command_id})
-
-    async def start(self, request: ManagedRunRequest) -> ManagedCommand:
-        return ManagedCommand.model_validate(
-            await self._ask({"op": "start", **request.model_dump()})
-        )
-
-    async def start_long(
-        self,
-        request: ManagedRunRequest,
-        time_limit: int,
-        *,
-        coding_job: cli_logins.CodingJobScope = False,
-    ) -> ManagedCommand:
-        asked = {"op": "start_long", "time_limit": time_limit, "coding_job": coding_job}
-        return ManagedCommand.model_validate(await self._ask({**asked, **request.model_dump()}))
-
-    async def status(self, request: CommandStatusRequest) -> ManagedCommand:
-        return ManagedCommand.model_validate(
-            await self._ask({"op": "status", **request.model_dump()})
-        )
-
-    async def open_app(
-        self,
-        session_id: str,
-        task_id: str,
-        display: int,
-        app: NativeApp,
-        path: str | None,
-        folder: str | None = None,
-    ) -> ManagedCommand:
-        return ManagedCommand.model_validate(
-            await self._ask(
-                {
-                    "op": "app",
-                    "session_id": session_id,
-                    "task_id": task_id,
-                    "display": display,
-                    "app": app,
-                    "path": path,
-                    "folder": folder,
-                }
-            )
-        )
-
-    async def stop_apps(self, session_id: str) -> None:
-        await self._ask({"op": "stop_apps", "session_id": session_id})
-
-    async def forget(self, session_id: str, task_id: str) -> None:
-        await self._ask({"op": "forget", "session_id": session_id, "task_id": task_id})
-
-    async def active(self, *, include_apps: bool = False) -> bool:
-        return bool((await self._ask({"op": "active", "include_apps": include_apps})).get("active"))
-
-    async def task_active(self, task_id: str) -> bool:
-        return bool((await self._ask({"op": "task_active", "task_id": task_id})).get("active"))
-
-    async def stop_task(self, task_id: str) -> None:
-        await self._ask({"op": "stop_task", "task_id": task_id})
-
-    async def quiesce(self) -> None:
-        await self._ask({"op": "quiesce"})
-
-    async def recover(self) -> None:
-        await self._ask({"op": "recover"})
-
-    async def aclose(self) -> None:
-        """Closing the connection leaves managed work running in the runner."""
-
-    async def _ask(self, request: dict[str, object]) -> dict[str, object]:
-        reader, writer = await asyncio.open_unix_connection(self._socket, limit=2 * OUTPUT_LIMIT)
-        try:
-            asked = {**request, "timezone": self._rep_clock.zone}
-            writer.write(json.dumps(asked).encode() + b"\n")
-            await writer.drain()
-            answer = json.loads(await reader.readline())
-            if "error" in answer:
-                if answer.get("not_found") is True:
-                    raise NoSuchFile(str(answer["error"]))
-                raise FileRefusal(str(answer["error"]))
-            return answer
-        finally:
-            writer.close()
-
-
-def run_runner(socket: Path, work: Path, *, sandbox: bool = False) -> None:
-    """`terminal-runner`: run each request's command with a `LocalTerminal`, one JSON line in and
-    one out per connection, until the process is stopped."""
-    socket.unlink(missing_ok=True)
-    asyncio.run(_serve_runner(socket, LocalTerminal(work, sandbox=sandbox)))
-
-
-async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
-    async def answer(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        try:
-            request = json.loads(await reader.readline())
-            terminal.rep_clock.heard(request.pop("timezone", None))
-            operation = request.pop("op")
-            if operation == "repository":
-                reply = await terminal.repository(RepositoryRequest.model_validate(request))
-            elif operation == "app":
-                app = request["app"]
-                if app not in ("terminal", "editor", "document", "spreadsheet", "files"):
-                    raise FileRefusal("Choose a supported native app.")
-                reply = (
-                    await terminal.open_app(
-                        str(request["session_id"]),
-                        str(request["task_id"]),
-                        int(request["display"]),
-                        app,
-                        request.get("path"),
-                        _rechecked(request).folder,
-                    )
-                ).model_dump()
-            elif operation == "forget":
-                await terminal.forget(str(request["session_id"]), str(request["task_id"]))
-                reply = {}
-            elif operation == "stop_apps":
-                await terminal.stop_apps(str(request["session_id"]))
-                reply = {}
-            elif operation == "start":
-                reply = (
-                    await terminal.start(ManagedRunRequest.model_validate(request))
-                ).model_dump()
-            elif operation == "start_long":
-                limit = int(request.pop("time_limit"))
-                coding_job = coding_job_flag(request.pop("coding_job", None))
-                reply = (
-                    await terminal.start_long(
-                        ManagedRunRequest.model_validate(request), limit, coding_job=coding_job
-                    )
-                ).model_dump()
-            elif operation == "status":
-                reply = (
-                    await terminal.status(CommandStatusRequest.model_validate(request))
-                ).model_dump()
-            elif operation == "active":
-                reply = {
-                    "active": await terminal.active(
-                        include_apps=request.get("include_apps") is True
-                    )
-                }
-            elif operation == "task_active":
-                reply = {"active": await terminal.task_active(str(request["task_id"]))}
-            elif operation == "stop_task":
-                await terminal.stop_task(str(request["task_id"]))
-                reply = {"stopped": True}
-            elif operation == "quiesce":
-                await terminal.quiesce()
-                reply = {"stopped": True}
-            elif operation == "recover":
-                await terminal.recover()
-                reply = {}
-            elif operation == "stop":
-                only = request.get("command_id")
-                await terminal.stop(str(request["session_id"]), str(only) if only else None)
-                reply = {}
-            else:
-                rechecked = _rechecked(request)
-                ran = await terminal.run(
-                    str(request["session_id"]),
-                    str(request["command"]),
-                    int(request["time_limit"]),
-                    request.get("task_id"),
-                    cli_logins=request.get("cli_logins") is True,
-                    folder=rechecked.folder,
-                    secrets=rechecked.secrets,
-                    coding_job=coding_job_flag(request.get("coding_job")),
-                )
-                reply = ran.model_dump()
-            writer.write(json.dumps(reply).encode() + b"\n")
-            await writer.drain()
-        except (FileRefusal, OSError, ValueError) as error:
-            failed: dict[str, object] = {"error": str(error)}
-            if isinstance(error, NoSuchFile):
-                failed["not_found"] = True
-            writer.write(json.dumps(failed).encode() + b"\n")
-            await writer.drain()
-        finally:
-            writer.close()
-
-    server = await asyncio.start_unix_server(answer, path=socket, limit=70_000_000)
-    os.chmod(socket, 0o660)
-    async with server:
-        await server.serve_forever()
-
-
-@dataclass(frozen=True)
-class _Rechecked:
-    folder: str | None
-    secrets: dict[str, str]
-
-
-def _rechecked(request: dict[str, Any]) -> _Rechecked:
-    """A request's task folder and secrets checked again by the runner: it binds the folder
-    writable, so it must stay in the home folder, and the service forwarding both runs as the
-    browser's user."""
-    return _Rechecked(
-        _TASK_FOLDER.validate_python(request.get("folder")),
-        _SECRETS.validate_python(request.get("secrets") or {}),
-    )
-
-
 async def _read(
     process: asyncio.subprocess.Process,
     on_output: Callable[[bytes, bool], None] | None = None,
@@ -755,34 +546,6 @@ async def _read(
         if changed and on_output:
             on_output(bytes(kept), cut)
     return bytes(kept), cut
-
-
-def coding_job_flag(value: object) -> cli_logins.CodingJobScope:
-    """Validate the `coding_job` scope crossing the runner Unix socket."""
-    if value is True:
-        return True
-    if isinstance(value, str) and value in ("atlas", "pi", "claude_code", "codex"):
-        return value
-    if isinstance(value, dict):
-        entry = cast(dict[str, object], value)
-        if entry.get("agent") != "acp":
-            return False
-        raw_id = entry.get("id")
-        raw_dirs = entry.get("state_dirs", [])
-        if not isinstance(raw_id, str) or not isinstance(raw_dirs, list):
-            return False
-        items = cast(list[object], raw_dirs)
-        if not all(isinstance(each, str) for each in items):
-            return False
-        try:
-            slug = cli_logins.validate_harness_slug(raw_id)
-            dirs = [cli_logins.validate_harness_state_dir(each) for each in cast(list[str], items)]
-        except ValueError:
-            return False
-        if len(dirs) > 4:
-            return False
-        return {"agent": "acp", "id": slug, "state_dirs": dirs}
-    return False
 
 
 def _kill(process: asyncio.subprocess.Process) -> None:

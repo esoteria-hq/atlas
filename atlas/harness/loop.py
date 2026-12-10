@@ -40,7 +40,7 @@ from atlas.harness.control import (
     CallCancelled,
     RunControl,
 )
-from atlas.harness.corrections import take_corrections
+from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import (
     Compacted,
     Compacting,
@@ -129,6 +129,7 @@ class RunContext:
 
     answer_filter: Callable[[str], str] | None = None
     tool_answers: ToolAnswers | None = None
+    cache_scope: str | None = None
     skill_note: str = ""
     relevant_skills: str = ""
     recorded_tool_outputs: dict[str, str] = field(default_factory=dict[str, str])
@@ -167,7 +168,7 @@ class RunContext:
 async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
     """Run one quantum, ending with an answer, blocker, Stop or private checkpoint yield."""
     offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
-    run.speaks = SEND_TO_USER in offered
+    run.speaks = SEND_TO_USER in offered and not run.tool_context.run.subagent
     if run.speaks and (stored := active_history(run.connection, run.session_id)):
         run.began_after = stored[-1].id
     match on_subscription(run):
@@ -723,13 +724,7 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
     task = run.tool_context.run_state.task
     if grace and task:
         run.checkpoint_revision = checkpoints.revision(run.connection, task)
-    run.tool_context = replace(
-        run.tool_context,
-        run_state=replace(
-            run.tool_context.run_state,
-            instruction_revision=checkpoints.revision(run.connection, task) if task else None,
-        ),
-    )
+    sync_instruction_revision(run)
     request = _request(run, grace)
     run.turn_chars = 0
     stream = (
@@ -754,7 +749,7 @@ def _request(run: RunContext, grace: bool) -> ModelRequest:
         run.effort,
         RUN_ANSWER_TOKENS,
         run.tools,
-        cache_scope=run.session_id,
+        cache_scope=run.cache_scope or run.session_id,
         runs_own=True,
         calls_allowed=not grace and not run.answering,
         recorded_tool_outputs=run.recorded_tool_outputs,

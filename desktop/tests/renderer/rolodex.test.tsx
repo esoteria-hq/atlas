@@ -188,11 +188,11 @@ describe("the Rolodex on its pages", () => {
     expect(engine.rolodexPages.opened).toEqual(["deals/northwind-pilot.md"]);
   });
 
-  it("sits in the reading column, as the pages beside it in the rail do", async () => {
+  it("sits in the wide workspace column, aligned with Routines and Calendar", async () => {
     await openRolodex(engineWith(PRIYA, RAJ));
     expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
       "data-page-column",
-      "read",
+      "wide",
     );
   });
 

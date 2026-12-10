@@ -12,7 +12,7 @@ function standIn(): { folder: string; image: string; started: string } {
   const folder = mkdtempSync(join(tmpdir(), "atlas-reopen-"));
   const started = join(folder, "started");
   const image = join(folder, "Atlas.AppImage");
-  writeFileSync(image, `#!/bin/sh\necho "$@" > ${started}\n`);
+  writeFileSync(image, `#!/bin/sh\necho "$@" > ${started}.tmp && mv ${started}.tmp ${started}\n`);
   chmodSync(image, 0o755);
   return { folder, image, started };
 }

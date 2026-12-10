@@ -23,6 +23,7 @@ from atlas.harness import (
     run_admission,
     run_record,
     sent_pictures,
+    session_fork,
     task_authority,
     task_endings,
 )
@@ -44,6 +45,7 @@ from atlas.harness.own_model import TransportContext
 from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
+from atlas.harness.side_workers import SideCallPool
 from atlas.harness.status_lines import (
     StatusLineDirector,
     StatusLineRuntime,
@@ -178,9 +180,13 @@ class Agent:
         self._openai, self._profile = openai, profile
         self._first_pictures: dict[str, tuple[int, Sequence[Picture]]] = {}
         self._transports = {language_model.model: self._transport}
+        self._side_pool = SideCallPool(one_offs=self.one_offs, clock=clock)
+        side = self._side_pool.transport(
+            openai, model=language_model.model, profile=profile, database=connection
+        )
         self._titler = Titler(
             connection,
-            self._transport,
+            side,
             effort=language_model.effort.title,
             clock=clock,
             on_title=on_title,
@@ -189,7 +195,7 @@ class Agent:
         status_runtime = StatusLineRuntime(
             language_model.effort.status_line, clock, self.one_offs, on_status
         )
-        self.status_lines = StatusLineDirector(connection, self._transport, status_runtime)
+        self.status_lines = StatusLineDirector(connection, side, status_runtime)
         self._looker = Looker(
             connection, self._transport, effort=language_model.effort.vision, clock=clock
         )
@@ -249,12 +255,8 @@ class Agent:
         )
 
     def _asking(self) -> Asking:
-        return Asking(
-            self._transport,
-            self._language_model.effort.reading,
-            self._connection,
-            self._clock().timestamp(),
-        )
+        effort = self._language_model.effort.reading
+        return Asking(self._transport, effort, self._connection, self._clock().timestamp())
 
     def stop_descendants(self, task_id: str) -> None:
         pending = [task_id]
@@ -272,6 +274,14 @@ class Agent:
             ):
                 self.status_lines.clear(found.session_id)
             pending.extend(child.id for child in tasks.children(self._connection, current))
+
+    def stop_all(self) -> int:
+        """Stop every run currently executing in this engine immediately."""
+        controls = list(self._controls.values())
+        for control in controls:
+            control.stop()
+        self._first_pictures.clear()
+        return len(controls)
 
     def rebuild_prompts(self) -> None:
         """Every stored session's frozen prompt built again from what Atlas holds now (Forget
@@ -310,10 +320,15 @@ class Agent:
         (`Titler.name_waiting`). Call it on the event loop as the engine starts."""
         self._titler.name_waiting()
 
+    def warm_side_calls(self) -> None:
+        """Pre-warm the active subscription's lightweight side-call worker on engine start."""
+        self._side_pool.warm_for(self._connection)
+
     async def aclose(self) -> None:
         """Stop the title and status-line calls left going, when its one-off tasks are its own;
         the engine's close before it (`api.own_work`)."""
         self.status_lines.close()
+        await self._side_pool.aclose()
         if self._own_one_offs:
             await self.one_offs.aclose()
 
@@ -381,17 +396,17 @@ class Agent:
         narrowed children share root scope and cost tracking. `input_kind`: typed or spoken, kept so
         speech never makes a typed yes (`typed_yes`)."""
         now, zone, control = self._clock(), rep_timezone(), RunControl()
-        model = self._model_of(
-            subagent_type or (resume_task.subagent_type if resume_task else None)
-        )
+        kind = subagent_type or (resume_task.subagent_type if resume_task else None)
+        model = session_fork.model_for_run(self._connection, session_id, kind, self._model_of(kind))
         with transaction(self._connection):
             if truncate_before is not None:
                 deactivate_from(self._connection, session_id, truncate_before)
                 tell_again_from(self._connection, session_id, truncate_before)
+            is_readonly = readonly or bool(resume_task and resume_task.readonly)
             prompt, tools = self._frozen(
                 *(session_id, trigger, toolset, instructions, now, zone, surface),
                 parent_id=parent_id,
-                subagent=(subagent_type, readonly),
+                subagent=(kind, is_readonly),
                 model=model,
                 from_atlas=from_atlas,
             )
@@ -400,7 +415,7 @@ class Agent:
             if resume_task is None or answer_text is not None:
                 settled = take_outcomes(self._connection, session_id, now=now.timestamp())
             sent = self._messages.content(model_text or text, settled, now, zone)
-            if allowed_tools is not None:
+            if allowed_tools is not None and kind != "clone":
                 prompt, tools, catalog = frozen_prompt.narrowed(
                     self._connection,
                     session_id,
@@ -455,25 +470,9 @@ class Agent:
         )
         if not run_kind.kind_of(toolset).sealed:
             events = self._follow_run(session_id, events, trigger, resume_task is None)
-        return self._finish_run(
-            task,
-            control,
-            events,
-            capability_names(tools, catalog),
-            (message_id, model, trigger == "compose" and answer_filter is None),
-        )
-
-    def _finish_run(
-        self,
-        task: tasks.Task,
-        control: RunControl,
-        events: AsyncIterator[RunEvent],
-        offered: frozenset[str],
-        meta: tuple[int, str, bool],
-    ) -> Run:
-        message_id, model, streams = meta
-        speaks = SEND_TO_USER in offered
-        quiet = speaks or task.trigger == "compose"
+        offered = capability_names(tools, catalog)
+        speaks = SEND_TO_USER in offered and task.parent_id is None
+        quiet = speaks or trigger == "compose"
         track = quiet or task.parent_id is not None
         visible = self._task_events(
             task,
@@ -481,15 +480,14 @@ class Agent:
             control,
             model,
             names_files=self._tool_answers is None
-            and task.trigger == "chat"
+            and trigger == "chat"
             and not speaks
             and "PublishFile" in offered,
         )
         browsing = tasks.browser_owner(self._connection, task).session_id
         stream = self.status_lines.settle_stream(task, visible) if track else visible
-        return Run(
-            message_id, self._then_after_run(task, browsing, stream), control, quiet, streams
-        )
+        out = self._then_after_run(task, browsing, stream)
+        return Run(message_id, out, control, quiet, trigger == "compose" and answer_filter is None)
 
     def _turns(
         self,
@@ -530,6 +528,7 @@ class Agent:
                 pictures=sent_pictures.of(task.session_id),
                 answer_filter=answer_filter,
                 tool_answers=self._tool_answers,
+                cache_scope=session_fork.cache_scope(self._connection, task),
             )
         )
 
@@ -730,10 +729,8 @@ class Agent:
         current = task
         while current.subagent_type == "computerUse" and current.parent_id:
             parent = tasks.find(self._connection, current.parent_id)
-            if parent is None:
-                return False
-            if parent.status == "running":
-                return True
+            if parent is None or parent.status == "running":
+                return parent is not None
             current = parent
         return False
 

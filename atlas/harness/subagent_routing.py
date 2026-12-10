@@ -7,7 +7,7 @@ from datetime import datetime
 from openai import AsyncOpenAI
 
 from atlas.config import Effort, LanguageModelConfig
-from atlas.harness import subscription_choice
+from atlas.harness import session_fork, subscription_choice
 from atlas.harness.openai_transport import OpenAITransport
 from atlas.store import model_keys, run_kind, tasks
 
@@ -21,16 +21,21 @@ def _active_subagent_model(
     started_by_user: bool,
 ) -> model_keys.SubagentModel | None:
     """The configured subagent model that applies to `task`, or None to stay on primary."""
-    if task.parent_id is None or not started_by_user or model != default_model:
+    if (
+        task.parent_id is None
+        or not started_by_user
+        or model != default_model
+        or task.subagent_type == "clone"
+    ):
         return None
     sub = model_keys.saved_subagent(database)
     if sub is None:
         return None
     if sub.mode == "subscription":
         return sub if subscription_choice.chosen(database) == sub.subscription else None
-    if sub.refused_at is not None:
-        return None
-    if task.subagent_type == "computerUse" and sub.server is not None and not sub.server.sees:
+    if sub.refused_at is not None or (
+        task.subagent_type == "computerUse" and sub.server is not None and not sub.server.sees
+    ):
         return None
     return sub
 
@@ -104,7 +109,11 @@ class TurnRouter:
             started_by_user=started_by_user,
         )
         effort = self.effort_for(task, model=model)
-        uses_bg = is_background and not started_by_user
+        uses_bg = (
+            is_background
+            and not started_by_user
+            and not session_fork.shares_parent_transport(self._database, task)
+        )
         if uses_bg and model == self._language_model.model:
             transport = self._bg_transport
         elif active_sub is not None and active_sub.mode == "provider":

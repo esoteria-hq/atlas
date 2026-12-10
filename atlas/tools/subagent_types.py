@@ -32,6 +32,7 @@ type SubagentType = Literal[
     "userComputerUse",
     "watchVideo",
     "videoReview",
+    "clone",
     "listenAudio",
 ]
 # Started for the Coordinator, never by a model's `Task`
@@ -45,25 +46,31 @@ SUBAGENT_TYPES: tuple[SubagentType, ...] = (
     "userComputerUse",
     "watchVideo",
     "videoReview",
+    "clone",
     "listenAudio",
 )
 ON_THE_CLOUD_COMPUTER: frozenset[SubagentType] = frozenset({"computerUse"})
 
 
-def _work_tools(cloud_computer: bool) -> str:
+def _work_tools(*, cloud_computer: bool) -> str:
     shell = "the cloud computer's shell and files, " if cloud_computer else ""
     return f"{shell}web search, the user's connected apps and Atlas's research sources"
 
 
-def _executor(cloud_computer: bool, browser: bool) -> str:
-    browser_work = (
-        ", and browser and desktop work to computerUse"
-        if cloud_computer
-        else ", and browser work to computerUse"
-        if browser
-        else ""
-    )
-    tools = _work_tools(cloud_computer)
+_PASS_READONLY = "Pass readonly: true when it must change nothing."
+
+
+def _browser_work(*, cloud_computer: bool, browser: bool) -> str:
+    if cloud_computer:
+        return ", and browser and desktop work to computerUse"
+    if browser:
+        return ", and browser work to computerUse"
+    return ""
+
+
+def _executor(*, cloud_computer: bool, browser: bool) -> str:
+    browser_work = _browser_work(cloud_computer=cloud_computer, browser=browser)
+    tools = _work_tools(cloud_computer=cloud_computer)
     return (
         f"Your workhorse: a background Subagent with your work tools ({tools}) that carries "
         "one stream of work while you stay available to the user. Reuse or resume "
@@ -71,15 +78,30 @@ def _executor(cloud_computer: bool, browser: bool) -> str:
         "active executors; four is a soft maximum unless the user is explicitly multitasking or "
         "asks for parallel threads. It starts with no context. The prompt must be "
         "self-contained: the goal, the specifics, relevant conversation context, any memories or "
-        "user preferences that matter, explicit success criteria, and what to report back. Pass "
-        "readonly: true when it must change nothing. It runs headless and cannot talk to the "
+        "user preferences that matter, explicit success criteria, and what to report back. "
+        f"{_PASS_READONLY} It runs headless and cannot talk to the "
         "user; it reports its result back to you, and you deliver it. It has no browser, "
         "desktop, skill, document or Subagent tools, so decks, spreadsheets and documents go to "
         f"knowledgeWork{browser_work}."
     )
 
 
-def _knowledge_work(cloud_computer: bool) -> str:
+def _clone(*, cloud_computer: bool, browser: bool) -> str:
+    browser_work = _browser_work(cloud_computer=cloud_computer, browser=browser)
+    tools = _work_tools(cloud_computer=cloud_computer)
+    return (
+        f"A cache-sharing background Subagent forked from this conversation: it inherits your "
+        f"full conversation history, instructions and prompt-cache prefix, and works with your "
+        f"work tools ({tools}) under the same safety boundary as executor. Use it when the task "
+        "depends on nuance or details already in this conversation so you don't have to restate "
+        f"them in the prompt. Give a concise assignment and what to report back. {_PASS_READONLY} "
+        "It runs headless and cannot talk to the user or start "
+        "further Subagents; it reports its result back to you in its final message. Decks, "
+        f"spreadsheets and documents still go to knowledgeWork{browser_work}."
+    )
+
+
+def _knowledge_work(*, cloud_computer: bool) -> str:
     return (
         "A background Subagent for office deliverables: decks, spreadsheets, documents, Notion "
         "pages, emails, Slack messages and reports. It makes PowerPoint, Word, Excel, PDF, CSV and "
@@ -87,7 +109,8 @@ def _knowledge_work(cloud_computer: bool) -> str:
         "user reads is a Canvas), as new drafts, "
         "edits or updates. Send document and deck work here, not to executor. It has your work "
         "tools "
-        f"({_work_tools(cloud_computer)}), the document tools and skills of its own; it has no "
+        f"({_work_tools(cloud_computer=cloud_computer)}), the document tools and skills of its "
+        "own; it has no "
         "browser, desktop or Subagent tools. Use it for a new deliverable of these kinds or when "
         "a skill names it; it follows the skills for the deliverable it builds. Before you start "
         "one for a deck, spreadsheet or document, load that deliverable's skill (slides for a "
@@ -123,6 +146,7 @@ _USER_COMPUTER_CLOUD_PLACEMENT = (
 
 OFFERED_TYPES: dict[SubagentType, str] = {
     "executor": _executor(cloud_computer=True, browser=True),
+    "clone": _clone(cloud_computer=True, browser=True),
     "knowledgeWork": _knowledge_work(cloud_computer=True),
     "computerUse": (
         "Delegate a self-contained browser or desktop task to a background Subagent that "
@@ -189,7 +213,7 @@ MEDIA = "_media"
 ONLY_IN_CHAT: frozenset[SubagentType] = frozenset({"userComputerUse"})
 
 
-def _computer_use(cloud_computer: bool) -> str:
+def _computer_use(*, cloud_computer: bool) -> str:
     if cloud_computer:
         return OFFERED_TYPES["computerUse"]
     return (
@@ -229,9 +253,10 @@ def offered_in(toolset: str) -> dict[SubagentType, str]:
     computer, browser = has_cloud_computer(), has_browser()
     said: dict[SubagentType, str] = {
         **OFFERED_TYPES,
-        "executor": _executor(computer, browser),
-        "knowledgeWork": _knowledge_work(computer),
-        "computerUse": _computer_use(computer),
+        "executor": _executor(cloud_computer=computer, browser=browser),
+        "clone": _clone(cloud_computer=computer, browser=browser),
+        "knowledgeWork": _knowledge_work(cloud_computer=computer),
+        "computerUse": _computer_use(cloud_computer=computer),
         "userComputerUse": _user_computer_use(cloud_computer=computer, browser=browser),
     }
     return {
@@ -322,6 +347,7 @@ _KEEPS_ATLAS = frozenset(
         "UpdateMemory",
         "SetConnectorInstructions",
         "UpdateRoutine",
+        "ManagePlaybook",
         "ReadRoutineSource",
         "UpdateSkill",
         "UpdateOpenItems",
@@ -561,15 +587,17 @@ def manifests(catalog: frozenset[str]) -> dict[SubagentType | BackgroundType, Ma
     browser = _browser()
     grouped = frozenset[str]().union(*(tools for _, tools in common))
     work = (catalog & _WORK) - grouped - browser - _SKILLS - _DOCUMENTS
+    executor_manifest = _manifest(
+        catalog,
+        work,
+        *common,
+        (_DRIVES_BROWSER, browser),
+        (_LOADS_SKILLS, _SKILLS),
+        (_DECKS, _DOCUMENTS),
+    )
     return {
-        "executor": _manifest(
-            catalog,
-            work,
-            *common,
-            (_DRIVES_BROWSER, browser),
-            (_LOADS_SKILLS, _SKILLS),
-            (_DECKS, _DOCUMENTS),
-        ),
+        "executor": executor_manifest,
+        "clone": executor_manifest,
         "knowledgeWork": _manifest(
             catalog, work | _DOCUMENTS | _SKILLS, *common, (_DRIVES_BROWSER, browser)
         ),

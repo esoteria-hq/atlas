@@ -5,10 +5,11 @@
 // closes it. What the user types goes only on `secure_form.submit`, never into the chat, and the
 // inputs are emptied once it is sent or the panel closes. A form that ended shrinks to its settled
 // line.
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import type { SecureForm } from "../../src/contract/generated";
+import { ASKED_CARDS } from "../../src/renderer/api/asked-cards";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -457,4 +458,159 @@ it("refreshes an open form after an engine restart reveals an unfinished submiss
   ).toBeVisible();
   const card = within(screen.getByRole("region", { name: "Enter your Acme code" }));
   expect(card.queryByText("Opens a secure form")).toBeNull();
+});
+
+it("pressing Escape in an open Secure Form dialog during a running turn closes the dialog without stopping the turn", async () => {
+  const engine = new FakeEngine();
+  const opened = await openSessionPage(engine);
+  await opened.user.type(opened.messageBox(), "Sign in to Acme for me{Enter}");
+  const run = await engine.nextRun();
+  await engineDoes(() => {
+    run.toolStart("call-1", "request_user_form", {});
+    engine.secureForms.ask(LOGIN(run.sessionId));
+    run.delta("Waiting on your form.");
+  });
+  const card = within(await screen.findByRole("region", { name: "Sign in to Acme" }));
+  const panel = await panelOf(opened.user, card);
+  panel.getByRole("button", { name: "Cancel" }).focus();
+
+  await opened.user.keyboard("{Escape}");
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(engine.calls).not.toContain("session.interrupt");
+});
+
+it("an uncertain inline non-secret form renders Cancel and lets the user dismiss it", async () => {
+  const engine = new FakeEngine();
+  engine.secureForms.uncertainSubmission = true;
+  const { user, card } = await asked(engine, PLAIN);
+
+  await user.type(card.getByLabelText("Account number"), "AC-7781");
+  await user.click(card.getByRole("button", { name: "Submit" }));
+
+  const unknown = "The fill outcome is unknown. The page may already hold what you typed.";
+  expect(await card.findByText(unknown)).toBeVisible();
+  await user.click(card.getByRole("button", { name: "Cancel" }));
+
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole("region", { name: "Enter your Acme account number" })).getByRole(
+        "status",
+      ),
+    ).toHaveTextContent("Cancelled"),
+  );
+  expect(engine.requests.map((request) => request.method)).toContain("secure_form.dismiss");
+});
+
+it("an uncertain background inline non-secret form offers Not now, Stop and Cancel on Needs you", async () => {
+  const engine = new FakeEngine();
+  const form: SecureForm = {
+    ...PLAIN("job-invoices"),
+    task_id: "invoices",
+    state: "uncertain",
+    asked_at: 1_800_000_000,
+  };
+  engine.secureForms.forms.push(structuredClone(form));
+  atlasWork(
+    engine,
+    "invoices",
+    { title: "Fill Acme account number", needs_you: true, secure_forms: [form] },
+    { status: "waiting", wait_reason: "answer" },
+  );
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+
+  const card = within(
+    await screen.findByRole("region", { name: "Enter your Acme account number" }),
+  );
+  expect(
+    card
+      .getAllByRole("button")
+      .map((key) => key.textContent)
+      .filter(Boolean),
+  ).toEqual(["Not now", "Stop", "Cancel"]);
+});
+
+it("ASKED_CARDS.secure_form treats uncertain forms as still asking", () => {
+  const uncertain: SecureForm = {
+    ...LOGIN("s1"),
+    state: "uncertain",
+    asked_at: 1_800_000_000,
+  };
+  expect(ASKED_CARDS.secure_form.asking(uncertain)).toBe(true);
+});
+
+it("keeps the dialog open on Escape or backdrop click while Submit is in flight, shows any failure, then allows Escape", async () => {
+  const engine = new FakeEngine();
+  let finishSubmit: (() => void) | null = null;
+  engine.handlers["secure_form.submit"] = (_params, { refuse }) => {
+    finishSubmit = () =>
+      refuse({ code: -32603, message: "The browser could not fill the page right now." });
+  };
+  const { user, card } = await asked(engine);
+
+  const panel = await panelOf(user, card);
+  await user.type(panel.getByLabelText("Email"), EMAIL);
+  await user.type(panel.getByLabelText("Password"), PASSWORD);
+  await user.click(panel.getByRole("button", { name: "Submit" }));
+
+  await waitFor(() => expect(finishSubmit).not.toBeNull());
+  await user.keyboard("{Escape}");
+  const dialog = screen.getByRole("dialog", { name: "Sign in to Acme" });
+  expect(dialog).toBeVisible();
+  const backdrop = dialog.previousElementSibling;
+  expect(backdrop).not.toBeNull();
+  fireEvent.pointerDown(backdrop as Element);
+  fireEvent.click(backdrop as Element);
+  expect(screen.getByRole("dialog", { name: "Sign in to Acme" })).toBeVisible();
+  expect(engine.requests.filter((request) => request.method === "secure_form.submit")).toHaveLength(
+    1,
+  );
+
+  await engineDoes(() => finishSubmit?.());
+
+  expect(
+    await within(screen.getByRole("dialog", { name: "Sign in to Acme" })).findByText(
+      "The browser could not fill the page right now.",
+    ),
+  ).toBeVisible();
+  expect(engine.requests.filter((request) => request.method === "secure_form.submit")).toHaveLength(
+    1,
+  );
+
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("keeps the dialog open and locks inputs and Enter submit while Cancel is in flight", async () => {
+  const engine = new FakeEngine();
+  const originalDismiss = engine.handlers["secure_form.dismiss"];
+  let finishDismiss: (() => void) | null = null;
+  engine.handlers["secure_form.dismiss"] = (params, exchange) => {
+    finishDismiss = () => originalDismiss(params, exchange);
+  };
+  const { user, card } = await asked(engine, SAVABLE);
+
+  const panel = await panelOf(user, card);
+  await user.type(panel.getByLabelText("Email"), EMAIL);
+  await user.type(panel.getByLabelText("Password"), PASSWORD);
+  await user.click(panel.getByRole("button", { name: "Cancel" }));
+
+  await waitFor(() => expect(finishDismiss).not.toBeNull());
+  expect(panel.getByLabelText("Email")).toBeDisabled();
+  expect(panel.getByLabelText("Password")).toBeDisabled();
+  expect(panel.getByRole("checkbox", { name: "Save to the Vault" })).toBeDisabled();
+
+  const form = panel.getByLabelText("Email").closest("form");
+  expect(form).not.toBeNull();
+  fireEvent.submit(form as HTMLFormElement);
+  expect(engine.requests.filter((request) => request.method === "secure_form.submit")).toHaveLength(
+    0,
+  );
+
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("dialog", { name: "Sign in to Acme" })).toBeVisible();
+
+  await engineDoes(() => finishDismiss?.());
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });

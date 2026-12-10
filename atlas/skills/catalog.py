@@ -26,6 +26,23 @@ _SCANS_KEPT = 1024
 SUPPORT = {"references", "scripts", "templates", "assets"}
 
 
+_PLAYBOOK_KEYS = frozenset(
+    {"default_schedule", "needs", "preferences", "never", "getting_started", "starts_enabled"}
+)
+
+
+@dataclass(frozen=True)
+class PlaybookSpec:
+    """Structured adoptable Playbook metadata declared in SKILL.md `playbook:` frontmatter."""
+
+    default_schedule: str | None
+    needs: tuple[str, ...]
+    preferences: tuple[str, ...]
+    never: tuple[str, ...]
+    getting_started: str
+    starts_enabled: bool = False
+
+
 @dataclass(frozen=True)
 class Skill:
     id: str
@@ -40,12 +57,22 @@ class Skill:
     packages: tuple[str, ...] = ()
     # Listed only in a Subagent's prompt (frontmatter `subagent_only: true`); loads for any run.
     subagent_only: bool = False
+    include_tools: tuple[str, ...] = ()
+    playbook: PlaybookSpec | None = None
 
     def view(self) -> dict[str, Any]:
         return {
             k: v
             for k, v in asdict(self).items()
-            if k not in {"directory", "requires_tools", "packages", "subagent_only"}
+            if k
+            not in {
+                "directory",
+                "requires_tools",
+                "packages",
+                "subagent_only",
+                "include_tools",
+                "playbook",
+            }
         }
 
 
@@ -131,7 +158,61 @@ def parse(content: str) -> dict[str, Any]:
             raise ValueError(field + " must be a bounded list of names or requirements.")
     if not isinstance(document.get("subagent_only", False), bool):
         raise ValueError("subagent_only must be true or false.")
+    if "playbook" in document and document["playbook"] is not None:
+        playbook_spec(document["playbook"])
     return document
+
+
+def playbook_spec(value: object) -> PlaybookSpec | None:
+    """Parse and strictly validate optional `playbook:` frontmatter into a PlaybookSpec."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError("playbook frontmatter must be a YAML mapping.")
+    raw = cast(dict[object, object], value)
+    unknown = sorted(str(k) for k in raw if not isinstance(k, str) or k not in _PLAYBOOK_KEYS)
+    if unknown:
+        raise ValueError("playbook frontmatter has unknown fields: " + ", ".join(unknown))
+    schedule_raw = raw.get("default_schedule")
+    if schedule_raw is not None:
+        if not isinstance(schedule_raw, str) or not schedule_raw.strip() or len(schedule_raw) > 120:
+            raise ValueError("playbook.default_schedule must be a non-empty schedule string.")
+        default_schedule: str | None = schedule_raw.strip()
+    else:
+        default_schedule = None
+    needs = _playbook_list(raw.get("needs"), "needs", max_len=100)
+    preferences = _playbook_list(raw.get("preferences"), "preferences", max_len=100)
+    never = _playbook_list(raw.get("never"), "never", max_len=300)
+    getting_started_raw = raw.get("getting_started", "")
+    if not isinstance(getting_started_raw, str) or len(getting_started_raw) > 2000:
+        raise ValueError("playbook.getting_started must be a bounded string.")
+    starts_enabled_raw = raw.get("starts_enabled", False)
+    if not isinstance(starts_enabled_raw, bool):
+        raise ValueError("playbook.starts_enabled must be true or false.")
+    return PlaybookSpec(
+        default_schedule=default_schedule,
+        needs=needs,
+        preferences=preferences,
+        never=never,
+        getting_started=getting_started_raw.strip(),
+        starts_enabled=starts_enabled_raw,
+    )
+
+
+def _playbook_list(value: object, field: str, *, max_len: int) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise ValueError(f"playbook.{field} must be a list of non-empty strings.")
+    items = cast(list[object], value)
+    if len(items) > 32:
+        raise ValueError(f"playbook.{field} may list at most 32 entries.")
+    result: list[str] = []
+    for entry in items:
+        if not isinstance(entry, str) or not entry.strip() or len(entry) > max_len:
+            raise ValueError(f"playbook.{field} entries must be non-empty strings.")
+        result.append(entry.strip())
+    return tuple(result)
 
 
 def catalog(
@@ -285,6 +366,8 @@ def _listed(origin: str, root: Path) -> list[Skill]:
                 string_list(data.get("requires_tools", [])),
                 string_list(data.get("packages", [])),
                 data.get("subagent_only") is True,
+                _include_tools_of(data.get("include_tools")),
+                _safe_playbook_spec(data.get("playbook")),
             )
         )
     return result
@@ -313,12 +396,26 @@ def _scanned(origin: str, folder: Path) -> _Scan:
         data = parse(instructions)
         if origin.startswith("checkout-") and (folder / ".atlas-unavailable").exists():
             raise ValueError(read_member(folder, ".atlas-unavailable").decode())
+        spec = playbook_spec(data.get("playbook"))
+        playbook_text = (
+            [
+                spec.default_schedule or "",
+                *spec.needs,
+                *spec.preferences,
+                *spec.never,
+                spec.getting_started,
+            ]
+            if spec is not None
+            else []
+        )
         metadata = "\n".join(
             [
                 data["name"],
                 data["description"],
                 *string_list(data.get("requires_tools", [])),
                 *string_list(data.get("packages", [])),
+                *_include_tools_of(data.get("include_tools")),
+                *playbook_text,
             ]
         )
         if problem := instruction_problem(metadata):
@@ -437,6 +534,36 @@ def string_list(value: object) -> tuple[str, ...]:
     return tuple(v for v in cast(list[object], value) if isinstance(v, str))[:100]
 
 
+def _safe_playbook_spec(value: object) -> PlaybookSpec | None:
+    try:
+        return playbook_spec(value)
+    except ValueError:
+        return None
+
+
+def _include_tools_of(value: object) -> tuple[str, ...]:
+    """Parse optional `include_tools` frontmatter (a space-separated string or YAML list of tool or
+    namespace names) into a bounded, deduplicated tuple; malformed entries are ignored safely."""
+    raw: list[str] = []
+    if isinstance(value, str):
+        raw.extend(value.split())
+    elif isinstance(value, list):
+        for item in cast(list[object], value):
+            if isinstance(item, str):
+                raw.extend(item.split())
+    seen: list[str] = []
+    added: set[str] = set()
+    for entry in raw:
+        cleaned = entry.strip()
+        if not cleaned or len(cleaned) > 200 or cleaned.startswith("-") or cleaned in added:
+            continue
+        added.add(cleaned)
+        seen.append(cleaned)
+        if len(seen) >= 100:
+            break
+    return tuple(seen)
+
+
 def read_member(root: Path, name: str) -> bytes:
     """Open every package component without following links, including concurrent changes."""
     safe_file(root, name)
@@ -475,6 +602,7 @@ def metadata(skills: list[Skill]) -> str:
                 "origin": skill.origin,
                 "version": skill.version,
                 **({"subagent_only": True} if skill.subagent_only else {}),
+                **({"include_tools": list(skill.include_tools)} if skill.include_tools else {}),
             }
             for skill in effective(skills)
             if skill.enabled and not skill.problem

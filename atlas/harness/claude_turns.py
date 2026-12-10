@@ -57,7 +57,7 @@ from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar, safe_call
 from atlas.harness.claude_history import ATLAS_TOOLS, first_message, follow_up
 from atlas.harness.control import CallCancelled
-from atlas.harness.corrections import take_corrections
+from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComplete
 from atlas.harness.loop import compress_due, deliver_reply, wrap_up
 from atlas.harness.openai_transport import ModelRequest
@@ -160,6 +160,7 @@ async def claude_turns(
         for taken in await take_corrections(run, cut=None):
             yield taken
         conversation_notes.write(run, grace=False)
+        sync_instruction_revision(run)
         spent = (left := _steps_left(run)) <= 0
         if not spent:
             turn = _Turn(run, offered, total, claude, left)
@@ -346,6 +347,7 @@ class _Turn:
         if not taken:
             return [], None
         conversation_notes.write(self._run, grace=False)
+        sync_instruction_revision(self._run)
         after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
         return taken, follow_up(after[before:])
 

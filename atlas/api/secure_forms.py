@@ -37,6 +37,7 @@ from atlas.store.secure_forms import State
 from atlas.tools.secure_form import receipt_for_the_run
 
 if TYPE_CHECKING:
+    from atlas.api.task_methods import TaskConnection
     from atlas.api.ws import RpcConnection
 
 _NO_LONGER = "This Secure Form no longer waits."
@@ -186,18 +187,23 @@ async def dismiss(connection: RpcConnection, params: SecureFormParams) -> Secure
         return SecureFormResult(form=view(settled))
 
 
-def end_waiting(connection: RpcConnection, session_id: str) -> str | None:
-    """The user wrote again in `session_id`: each form still waiting there ends, published, and
-    wakes nothing, as their message is the chat's next turn. What the model reads above that
-    message; None when no form waited. A form whose answer is under way is left to it."""
+def end_waiting(
+    connection: TaskConnection, session_id: str, *, task_ids: set[str] | None = None
+) -> str | None:
+    """The chat moved on or stopped: each form still waiting there ends, published, and wakes
+    nothing. Returns what the model reads above a new chat message, or None when no form waited. A
+    form whose answer is under way is left to it."""
     now = connection.accounts.clock().timestamp()
-    notes = [
-        _wrote_instead(_published(connection, form.id))
-        for form in secure_forms.of_session(connection.database, session_id)
-        if form.state == "waiting"
-        and form.id not in _ANSWERING
-        and secure_forms.settle(connection.database, form.id, "ended", now)
-    ]
+    notes: list[str] = []
+    for form in secure_forms.of_session(connection.database, session_id):
+        if task_ids is not None and form.task_id not in task_ids:
+            continue
+        if (
+            form.state == "waiting"
+            and form.id not in _ANSWERING
+            and secure_forms.settle(connection.database, form.id, "ended", now)
+        ):
+            notes.append(_wrote_instead(_published(connection, form.id)))
     return "\n".join(notes) or None
 
 
@@ -285,7 +291,7 @@ def _settled(
     return _published(connection, form.id)
 
 
-def _published(connection: RpcConnection, form_id: str) -> secure_forms.SecureForm:
+def _published(connection: TaskConnection, form_id: str) -> secure_forms.SecureForm:
     form = secure_forms.find(connection.database, form_id)
     assert form is not None
     connection.sessions.open(form.session_id).publish(SecureFormPayload(form=view(form)))

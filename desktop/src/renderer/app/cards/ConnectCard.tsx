@@ -39,7 +39,8 @@ import type { McpSetupTarget } from "../connectors/use-mcp-setup";
 import { Icon } from "../../components/icon";
 import { useSaid } from "../../components/say";
 import { Button } from "../../components/ui/button";
-import { ConnectorMark } from "../connectors/connector-parts";
+import { ConnectorMark, SignInProblemNote } from "../connectors/connector-parts";
+import { SignInCodeShown } from "../connectors/SignInCodeShown";
 import { ADD_ACCOUNT } from "../../api/connectors";
 import { useNavigator } from "../../store/nav";
 import { useCardRequest } from "./use-card-request";
@@ -82,7 +83,9 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
   const custom = useCustomMcp();
   const signIn = useSignInHere(card.connector, card.name);
   const readingSaved = !!card.server_url && !card.connection_id && !custom.data;
+  const waitingConnectors = !card.server_url && !another && signIn.loading;
   const connect = () => {
+    if (waitingConnectors) return;
     if (!card.server_url && !another && signIn.start()) return;
     if (!card.server_url)
       return nav.go("connectors", { id: card.connector, ...(another ? { tab: ADD_ACCOUNT } : {}) });
@@ -99,23 +102,41 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
     );
   };
   useSaid(
-    card.state === "waiting"
+    card.state === "waiting" && !signIn.keyFallback
       ? [
           {
             words: another ? "Add account" : "Connect",
             run: connect,
             effect: "goes",
-            doing: "Opening Connectors",
+            doing:
+              !card.server_url && !another && signIn.here
+                ? `Connecting ${card.name}`
+                : "Opening Connectors",
           },
         ]
       : [],
   );
+  if (signIn.keyFallback)
+    return (
+      <KeyCard
+        card={{
+          ...card,
+          key_help: {
+            words: signIn.keyFallback.keys.help ?? "",
+            link: signIn.keyFallback.keys.link ?? "",
+          },
+        }}
+        note={signIn.keyFallback.message}
+      />
+    );
   const signingIn = card.state === "waiting" && signIn.waiting;
   const label = signingIn ? `Waiting for ${card.name}` : line;
   const asking = card.state === "waiting" && !card.missed_account && !another;
   const name = asking ? card.name : label;
   const words = signingIn
-    ? [`Sign in to ${card.name} in your browser.`, signIn.hint].filter(Boolean).join(" ")
+    ? signIn.code
+      ? `Type the code below on ${card.name}.`
+      : [`Sign in to ${card.name} in your browser.`, signIn.hint].filter(Boolean).join(" ")
     : asking
       ? signIn.about
       : under;
@@ -148,16 +169,18 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
         </div>
         <span className="flex flex-none items-center gap-1.5">
           {card.state === "waiting" && !signingIn && (
-            <CardMainKey onClick={connect} disabled={readingSaved}>
+            <CardMainKey onClick={connect} disabled={readingSaved || waitingConnectors}>
               {another ? "Add account" : "Connect"}
             </CardMainKey>
           )}
           {signingIn && (
             <>
               <CardStatePill state={{ word: "Waiting", tone: "working" }} />
-              <Button size="sm" variant="quiet" onClick={() => void signIn.start()}>
-                Reopen
-              </Button>
+              {!signIn.code && (
+                <Button size="sm" variant="quiet" onClick={signIn.reopen}>
+                  Reopen
+                </Button>
+              )}
             </>
           )}
           {card.state === "connected" && (
@@ -165,6 +188,14 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
           )}
         </span>
       </section>
+      {signingIn && signIn.code && (
+        <div className="w-full max-w-[420px] rounded-[14px] bg-paper-2 p-3.5 shadow-(--shadow-card)">
+          <SignInCodeShown code={signIn.code} provider={card.name} />
+        </div>
+      )}
+      {card.state === "waiting" && !signingIn && signIn.problem && (
+        <SignInProblemNote problem={signIn.problem} />
+      )}
       {setup && <McpSetup target={setup} onClose={() => setSetup(null)} />}
       {signIn.asking && (
         <NoticeDrawer c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
@@ -187,7 +218,7 @@ function keySettled(card: ConnectCard): SettledLine | null {
   return null;
 }
 
-function KeyCard({ card }: { card: ConnectCard }) {
+function KeyCard({ card, note }: { card: ConnectCard; note?: string | null }) {
   const engine = useEngine();
   const keep = useKeepAskedCard("connect");
   const fieldId = useId();
@@ -199,6 +230,8 @@ function KeyCard({ card }: { card: ConnectCard }) {
   const target = both(card.target_account ?? "", card.target_workspace ?? "");
   const save = (event: FormEvent) => {
     event.preventDefault();
+    if (busy || !key.trim()) return;
+    setRefused(null);
     void request(async () => {
       const answer = await engine
         .once("connect_card.save_key", { card_id: card.id, key })
@@ -208,10 +241,12 @@ function KeyCard({ card }: { card: ConnectCard }) {
       keep(answer.card);
     }, "Atlas couldn't save that key.");
   };
-  const notNow = () =>
-    request(async () => {
+  const notNow = () => {
+    setRefused(null);
+    return request(async () => {
       keep((await engine.once("connect_card.not_now", { card_id: card.id }).then(answerOf)).card);
     }, "Atlas couldn't take that.");
+  };
   const missed = card.missed_account
     ? `That key is for ${both(card.missed_account, card.missed_workspace ?? "")}, not ${target}.`
     : null;
@@ -221,6 +256,7 @@ function KeyCard({ card }: { card: ConnectCard }) {
         <CardHead icon="key" source={card.name} kind="API key" />
         <div className="flex flex-col gap-1">
           <CardHeading>{heading}</CardHeading>
+          {note && waiting && <CardProblem>{note}</CardProblem>}
           {card.key_help && <CardSub>{card.key_help.words}</CardSub>}
         </div>
         <label htmlFor={fieldId} className="sr-only">
@@ -249,7 +285,13 @@ function KeyCard({ card }: { card: ConnectCard }) {
               </span>
             }
           >
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void notNow()}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void notNow()}
+            >
               Not now
             </Button>
             <CardMainKey type="submit" disabled={busy || !key.trim()}>

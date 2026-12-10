@@ -226,10 +226,8 @@ describe("radii, written down", () => {
 });
 
 describe("the scroll cue", () => {
-  it("is a mask on the body's last 20px, only while there is more", () => {
-    expect(rule(css("sheet.css"), ".sheet-body[data-more]")).toContain(
-      "mask-image: linear-gradient(#000 calc(100% - 20px), transparent);",
-    );
+  it("draws no cloudy fade mask on the sheet body", () => {
+    expect(css("sheet.css")).not.toContain("mask-image");
   });
 });
 

@@ -5,7 +5,7 @@ import hashlib
 import json
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Protocol
 
@@ -16,6 +16,7 @@ from cloud_computer.contracts import (
     ManagedCommand,
     ManagedRunRequest,
 )
+from cloud_computer.egress_proxy import EgressPolicy, ProxyCredential
 from cloud_computer.files import Conflict, NoSuchFile
 
 OUTPUT_LIMIT = 1_000_000
@@ -34,6 +35,9 @@ class Executor(Protocol):
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
         coding_job: cli_logins.CodingJobScope = False,
+        proxy_credentials: Sequence[ProxyCredential] | None = None,
+        egress_allowlist: Sequence[str] | None = None,
+        egress_policy: EgressPolicy | None = None,
     ) -> Command: ...
     async def stop(self, session_id: str) -> None: ...
 
@@ -68,7 +72,7 @@ class Commands:
         limit = time_limit or request.timeout
         previous = self._read(request.command_id)
         fingerprint = hashlib.sha256(
-            request.model_dump_json(exclude={"secrets"}).encode()
+            request.model_dump_json(exclude={"secrets", "proxy_credentials"}).encode()
         ).hexdigest()
         if previous is not None:
             if previous["fingerprint"] != fingerprint:
@@ -90,8 +94,12 @@ class Commands:
             "cut": False,
             "watched": None,
         }
-        if request.secrets:
-            self._hiding[request.command_id] = request.secrets
+        hidden_values = {
+            **request.secrets,
+            **{spec.name: spec.secret_value for spec in request.proxy_credentials},
+        }
+        if hidden_values:
+            self._hiding[request.command_id] = hidden_values
         self._save(request.command_id, record)
         task = asyncio.create_task(self._run(request, record, limit, coding_job))
         self._active[request.command_id] = task
@@ -226,6 +234,9 @@ class Commands:
                 folder=request.folder,
                 secrets=request.secrets,
                 coding_job=coding_job,
+                proxy_credentials=[spec.to_credential() for spec in request.proxy_credentials]
+                or None,
+                egress_allowlist=request.egress_allowlist,
             )
             record.update(result.model_dump())
             if watching is not None and record["watched"] is None:

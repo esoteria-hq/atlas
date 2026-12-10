@@ -305,6 +305,12 @@ function useEscapeStops(
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing) return;
       if (event.target instanceof HTMLInputElement) return;
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [data-slot="dialog-content"]',
+        )
+      )
+        return;
       event.preventDefault();
       event.stopPropagation();
       if (!inTheBox && key === "stop") onStop();

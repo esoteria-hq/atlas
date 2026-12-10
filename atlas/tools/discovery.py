@@ -18,9 +18,13 @@ from atlas.tools.registry import (
     NAMESPACES,
     JsonObject,
     ToolContext,
+    declared_now,
+    disclosure_refused,
     namespace_of,
+    off_the_line,
     schema_from_model,
     tool_error,
+    tools_working,
 )
 from atlas.tools.toolsets import (
     ASK_USER_QUESTION,
@@ -487,6 +491,52 @@ def find_tool(name: str, context: ToolContext) -> JsonObject | None:
         ),
         None,
     )
+
+
+def _can_disclose(name: str, context: ToolContext) -> bool:
+    """Whether `name` may be disclosed inline: permitted in `offered`, configured, connected,
+    online, and allowed by sealed, clone, and readonly rules."""
+    name = current_name(name)
+    if name in BRIDGES or name not in context.catalog.offered:
+        return False
+    tool = declared_now(name)
+    if tool is None or (tool.check_fn is not None and not tool.check_fn()):
+        return False
+    if disclosure_refused(context, name):
+        return False
+    if name in off_the_line((name,), context.services.devices, asked=context.asked_by_the_user):
+        return False
+    return name in tools_working(context.database, (name,))
+
+
+def resolve_included_tools(entries: Sequence[str], context: ToolContext) -> list[JsonObject]:
+    """Resolve a skill's `include_tools` entries (tool names, old names, or namespace names)
+    strictly against this run's pinned catalog, offered set, connection state, and manifest rules;
+    unknown or forbidden entries are omitted silently."""
+    if not entries:
+        return []
+    permitted = catalog_tools(context)
+    if not permitted:
+        return []
+    by_name: dict[str, JsonObject] = {tool["name"]: tool for tool in permitted}
+    by_namespace: dict[str, list[JsonObject]] = {}
+    for tool in sorted(permitted, key=lambda item: str(item["name"])):
+        by_namespace.setdefault(namespace_of(tool["name"]) or "atlas", []).append(tool)
+    resolved: list[JsonObject] = []
+    seen: set[str] = set()
+    for entry in entries:
+        if entry in NAMESPACES:
+            candidates = by_namespace.get(entry, [])
+        else:
+            tool = by_name.get(current_name(entry))
+            candidates = [tool] if tool is not None else []
+        for tool in candidates:
+            name = str(tool["name"])
+            if name in seen or not _can_disclose(name, context):
+                continue
+            seen.add(name)
+            resolved.append(tool)
+    return resolved
 
 
 class GetDynamicToolsParams(BaseModel):

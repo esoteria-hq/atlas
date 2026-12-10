@@ -1057,6 +1057,27 @@
       ]
     },
     {
+      "id": "settings/safety",
+      "title": "Settings › Safety & spend",
+      "about": "Global emergency stop to halt model calls, tool calls, and routines across restarts, plus optional rolling hourly and daily USD spend caps.",
+      "link": "#atlas/settings/safety",
+      "rows": [
+        {
+          "anchor": "safety-controls",
+          "label": "Global kill switch",
+          "path": "Settings › Safety & spend",
+          "about": "Engages or resumes the persistent emergency stop and configures rolling hourly and daily USD spend caps.",
+          "controls": [
+            "Emergency stop",
+            "Save caps"
+          ],
+          "link": "#atlas/settings/safety",
+          "source": "settings/SafetyTab.tsx",
+          "is_the_page": true
+        }
+      ]
+    },
+    {
       "id": "settings/vault",
       "title": "Settings › Vault",
       "about": "The user's website logins, addresses, phones and people, and the secrets their cloud computer's scripts use. Atlas looks here before asking and signs in without seeing a password.",

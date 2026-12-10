@@ -226,3 +226,32 @@ def test_codex_chat_receives_delegation_nudges_after_two_rounds_and_on_handoff(
 
     parent = next(s for s in fake_codex.runs if "call_task" in s.answers)
     assert HANDED_OFF in parent.answers["call_task"]["contentItems"][0]["text"]
+
+
+def test_a_codex_run_can_update_its_todo_checklist(rpc: Rpc, fake_codex: FakeCodex) -> None:
+    fake_codex.turn(
+        Step(Call("GetDynamicTools", {"namespace": "atlas", "toolName": "TodoWrite"}, "call_get")),
+        Step(
+            Call(
+                "CallDynamicTool",
+                {
+                    "namespace": "atlas",
+                    "toolName": "TodoWrite",
+                    "arguments": {
+                        "merge": True,
+                        "todos": [{"id": "check", "content": "Check fares", "status": "completed"}],
+                    },
+                },
+                "call_todo",
+            )
+        ),
+        Step(_said("Done.")),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Track the fare check")
+
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    answer = str(fake_codex.runs[-1].answers["call_todo"]["contentItems"][0]["text"])
+    assert "checklist update rejected" not in answer
+    assert [item["text"] for item in task["todos"]["items"]] == ["Check fares"]

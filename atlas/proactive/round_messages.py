@@ -11,6 +11,7 @@ from atlas.harness.rep_time import on_rep_clock_at
 from atlas.proactive import round_other_work
 from atlas.proactive.capabilities import round_products
 from atlas.store import (
+    attention_budget,
     heartbeat_file,
     last_looked,
     open_item_cards,
@@ -60,6 +61,9 @@ def opening(
         heading,
         _last_round(last, zone),
         morning or "",
+        attention_budget.format_for_prompt(
+            database, now=now, zone=zone, policy=attention_budget.policy_from_config()
+        ),
         connected,
         _standing_checks(),
         _items(database, zone, now),

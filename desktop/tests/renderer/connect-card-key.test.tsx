@@ -6,7 +6,7 @@
 // securely and kept private" and Atlas carries on.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import type { ConnectCard } from "../../src/contract/generated";
+import { RPC_ERROR_CODES, type ConnectCard } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
 
@@ -100,4 +100,49 @@ it("Not now puts it off as on any Connect card", async () => {
   const putOff = within(await screen.findByRole("region", { name: HEADING }));
   expect(await putOff.findByText("Not now")).toBeVisible();
   expect(putOff.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
+it("pressing Enter in the key field saves the key and never fires Not now", async () => {
+  const engine = new FakeEngine();
+  engine.instantlyKey(KEY, "Acme Outbound");
+  const { user, field } = await askedForKey(engine);
+
+  await user.type(field, `${KEY}{Enter}`);
+
+  await waitFor(() =>
+    expect(
+      engine.requests.find((request) => request.method === "connect_card.save_key")?.params,
+    ).toEqual({ card_id: "connect-1", key: KEY }),
+  );
+  expect(engine.calls).not.toContain("connect_card.not_now");
+});
+
+it("clicking Not now never fires connect_card.save_key", async () => {
+  const engine = new FakeEngine();
+  const { user, card, field } = await askedForKey(engine);
+
+  await user.type(field, KEY);
+  await user.click(card.getByRole("button", { name: "Not now" }));
+
+  await waitFor(() => expect(engine.calls).toContain("connect_card.not_now"));
+  expect(engine.calls).not.toContain("connect_card.save_key");
+});
+
+it("retrying Save clears a stale refusal so a new request error is shown", async () => {
+  const engine = new FakeEngine();
+  const { user, card, field } = await askedForKey(engine);
+
+  await user.type(field, "inst-key-wrong");
+  await user.click(card.getByRole("button", { name: "Save" }));
+  expect(await card.findByText(/didn't accept that key/)).toBeVisible();
+
+  engine.handlers["connect_card.save_key"] = (_params, { refuse }) =>
+    refuse({
+      code: RPC_ERROR_CODES.UNAVAILABLE,
+      message: "Key storage is temporarily unavailable.",
+    });
+  await user.click(card.getByRole("button", { name: "Save" }));
+
+  expect(await card.findByText("Key storage is temporarily unavailable.")).toBeVisible();
+  expect(card.queryByText(/didn't accept that key/)).toBeNull();
 });

@@ -26,6 +26,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.live_sessions import LiveSession
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
+from atlas.api.sign_in_answers import waiting_on
 from atlas.api.task_admission import resume_answer
 from atlas.harness.agent import Run
 from atlas.store import cloud_secrets, secret_requests, task_directions, tasks
@@ -36,6 +37,7 @@ from atlas.store.sessions import Message, add_message
 from atlas.store.vault import VaultUnavailable
 
 if TYPE_CHECKING:
+    from atlas.api.task_methods import TaskConnection
     from atlas.api.ws import RpcConnection
 
 _NO_LONGER = "This card no longer waits."
@@ -124,38 +126,34 @@ def _publish_answer(
     return SecretRequestResult(request=result)
 
 
+def end_waiting(
+    connection: TaskConnection, session_id: str, *, task_ids: set[str] | None = None
+) -> None:
+    """The chat moved on or stopped: each Secret request still waiting there ends, published."""
+    now = connection.accounts.clock().timestamp()
+    for request in secret_requests.of_session(connection.database, session_id):
+        if task_ids is not None and request.task_id not in task_ids:
+            continue
+        if request.state == "waiting" and secret_requests.settle(
+            connection.database, request.id, "ended", now
+        ):
+            settled = secret_requests.find(connection.database, request.id)
+            if settled is not None:
+                connection.sessions.publish(session_id, SecretRequestPayload(request=view(settled)))
+
+
 def _waiting(
     connection: RpcConnection, request_id: str
 ) -> tuple[secret_requests.SecretRequest, tasks.Task]:
     request = secret_requests.find(connection.database, request_id)
     if request is None or request.state != "waiting":
         raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)
-    task = _waiting_on(connection.database, request)
+    task = waiting_on(connection.database, request.task_id, request.tool_call_id)
     if task is None:
         settled = _settled(connection, request, "ended", connection.accounts.clock().timestamp())
         _publish_answer(connection.sessions.open(request.session_id), settled, "", None)
         raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)
     return request, task
-
-
-def _waiting_on(
-    database: sqlite3.Connection, request: secret_requests.SecretRequest
-) -> tasks.Task | None:
-    task = tasks.find(database, request.task_id) if request.task_id else None
-    if (
-        task is None
-        or task.status != "waiting"
-        or task.wait_reason != "answer"
-        or task.stop_requested
-        or task.superseded
-    ):
-        return None
-    latest = database.execute(
-        "SELECT call_id FROM task_steps WHERE task_id=? AND status='completed' "
-        "ORDER BY rowid DESC LIMIT 1",
-        (task.id,),
-    ).fetchone()
-    return task if latest and latest[0] == request.tool_call_id else None
 
 
 def _settled(

@@ -5046,6 +5046,76 @@ export interface McpCatalogResult {
   presets: McpPresetView[];
 }
 
+// atlas.api.contracts.decision: Wire contracts for Settings › Models › Decision over `/ws`.
+
+export type DedicatedDecisionProviderId =
+  | "openai"
+  | "anthropic"
+  | "perplexity"
+  | "openrouter"
+  | "gemini"
+  | "deepseek"
+  | "typesafe"
+  | "local";
+
+export type DecisionMode = "none" | "same_as_language" | "provider";
+
+export type DecisionProviderChoice =
+  | "auto"
+  | "off"
+  | "llm"
+  | "typesafe"
+  | "openai"
+  | "anthropic"
+  | "perplexity"
+  | "openrouter"
+  | "gemini"
+  | "deepseek"
+  | "local";
+
+/** One dedicated Decision model provider, its selectable models, and credential status. */
+export interface DecisionProviderView {
+  id: DedicatedDecisionProviderId;
+  name: string;
+  badge: string;
+  models: string[];
+  selected_model: string;
+  key_from?: "key_file" | "environment" | null;
+  reuses_language_key?: boolean;
+  base_url?: string | null;
+  is_local?: boolean;
+  keys_at?: string | null;
+  connected?: boolean;
+}
+
+/** Current ambient Decision model configuration and every supported dedicated provider. */
+export interface DecisionView {
+  mode: DecisionMode;
+  raw_provider: DecisionProviderChoice;
+  active_provider?: DedicatedDecisionProviderId | null;
+  active_model?: string | null;
+  active_label: string;
+  base_url?: string | null;
+  providers: DecisionProviderView[];
+}
+
+export type DecisionGetParams = Record<string, never>;
+
+/** Set the Decision model to None (`off`), Language (`llm`), or any dedicated provider. */
+export interface DecisionChooseParams {
+  request_key?: string | null;
+  provider: DecisionProviderChoice;
+  model?: string | null;
+  base_url?: string | null;
+  key?: string | null;
+}
+
+/** Remove a saved Decision provider API key from the profile key file. */
+export interface DecisionRemoveKeyParams {
+  request_key?: string | null;
+  provider: DedicatedDecisionProviderId;
+}
+
 // atlas.api.contracts.desktop_beats: The desktop's timings (`desktop.beats`): what happened on the
 // user's computer and when, sent to the engine to join the Trace of the run it belongs to.
 
@@ -9283,6 +9353,7 @@ export type ModelFix = "ours" | "yours";
 export type ModelProblemKind =
   | "no_model"
   | "plan_limit"
+  | "spend_limit"
   | "subscription_auth"
   | "key_refused"
   | "allowance_used"
@@ -9725,10 +9796,17 @@ export interface NotificationAckResult {
 
 export type ObsidianOperation = "create" | "append" | "edit";
 
+export interface ObsidianDiscoveredVault {
+  name: string;
+  path: string;
+  open?: boolean;
+}
+
 export interface ObsidianConnectionState {
   connected: boolean;
   vault: string | null;
   problem: string | null;
+  discovered?: ObsidianDiscoveredVault[];
 }
 
 export interface ObsidianSearchParams {
@@ -9816,6 +9894,26 @@ export interface OpenItemListResult {
   total: number;
   /** Null on the last page. */
   next_offset: number | null;
+}
+
+export type OpenItemMatchKind = "hybrid" | "semantic" | "lexical";
+
+/** Find open items matching `query` by hybrid semantic and lexical relevance. */
+export interface OpenItemSearchParams {
+  query: string;
+  limit?: number;
+  include_closed?: boolean;
+}
+
+export interface OpenItemSearchHit {
+  item: OpenItemView;
+  /** Relevance score; higher is closer. */
+  score: number;
+  matched_by: OpenItemMatchKind;
+}
+
+export interface OpenItemSearchResult {
+  hits: OpenItemSearchHit[];
 }
 
 // atlas.api.contracts.page_asks: Asking about a Rolodex page or a document: the page, the question,
@@ -10165,6 +10263,110 @@ export interface PlanView {
   manage: string;
   price: string | null;
   can_pay: boolean;
+}
+
+// atlas.api.contracts.playbooks: Wire contracts for adoptable Playbooks over the engine WebSocket.
+
+/** Structured adoptable Playbook metadata from SKILL.md frontmatter. */
+export interface PlaybookSpecView {
+  default_schedule: string | null;
+  needs: string[];
+  preferences: string[];
+  never: string[];
+  getting_started: string;
+  starts_enabled: boolean;
+}
+
+/** One adoptable Playbook skill with its current adoption status and live version. */
+export interface PlaybookView {
+  id: string;
+  name: string;
+  description: string;
+  origin: string;
+  version: string;
+  include_tools: string[];
+  playbook: PlaybookSpecView;
+  adopted: boolean;
+  routine_id?: string | null;
+  enabled?: boolean | null;
+  preferences?: { [key: string]: JsonValue };
+  state?: { [key: string]: JsonValue };
+}
+
+export type PlaybookListParams = Record<string, never>;
+
+export interface PlaybookListResult {
+  playbooks: PlaybookView[];
+}
+
+export interface PlaybookInspectParams {
+  playbook_id: string;
+}
+
+export interface PlaybookInspectResult {
+  playbook: PlaybookView;
+  instructions: string;
+}
+
+export interface PlaybookAdoptParams {
+  request_key?: string | null;
+  playbook_id: string;
+  name?: string | null;
+  schedule?: string | null;
+  timezone?: string | null;
+  preferences?: { [key: string]: JsonValue };
+  state?: { [key: string]: JsonValue };
+  activate?: boolean | null;
+}
+
+export interface PlaybookAdoptResult {
+  playbook_id: string;
+  routine_id: string;
+  name: string;
+  schedule: string | null;
+  enabled: boolean;
+  version: string;
+  preferences: { [key: string]: JsonValue };
+  state: { [key: string]: JsonValue };
+  getting_started: string;
+}
+
+export interface PlaybookConfigureParams {
+  request_key?: string | null;
+  routine_id: string;
+  preferences?: { [key: string]: JsonValue } | null;
+  state?: { [key: string]: JsonValue } | null;
+}
+
+export interface PlaybookConfigureResult {
+  playbook_id: string;
+  routine_id: string;
+  preferences: { [key: string]: JsonValue };
+  state: { [key: string]: JsonValue };
+  updated_at: number;
+}
+
+export type PlaybookStatusParams = Record<string, never>;
+
+export interface PlaybookStatusEntry {
+  routine_id: string;
+  routine_name: string;
+  playbook_id: string;
+  playbook_name: string;
+  live_version: string;
+  enabled: boolean;
+  schedule: string | null;
+  next_at: number | null;
+  preferences: { [key: string]: JsonValue };
+  state: { [key: string]: JsonValue };
+  adopted_at: number;
+  updated_at: number;
+}
+
+export interface PlaybookStatusResult {
+  adoptions: PlaybookStatusEntry[];
+  runs_last_hour: number;
+  max_runs_per_hour: number;
 }
 
 // atlas.api.contracts.project_folders: The user's Project folders over the device line
@@ -11819,6 +12021,57 @@ export interface ProfileEventFrame {
 }
 
 export type ServerFrame = RpcSuccess | RpcFailure | EventFrame | ProfileEventFrame;
+
+// atlas.api.contracts.safety: Wire contracts for global emergency stop and rolling USD spend caps
+// over `/ws`.
+
+/** Current emergency stop state alongside rolling hourly and daily USD spend totals and caps. */
+export interface SafetyState {
+  active: boolean;
+  reason: string;
+  engaged_at: number | null;
+  engaged_by: string;
+  released_at: number | null;
+  hourly_spent_usd: number;
+  hourly_cap_usd: number | null;
+  daily_spent_usd: number;
+  daily_cap_usd: number | null;
+}
+
+export type SafetyReadParams = Record<string, never>;
+
+/** Engage the global emergency stop with an optional human-readable reason. */
+export interface SafetyEmergencyStopParams {
+  request_key?: string | null;
+  reason?: string;
+}
+
+/** Updated emergency stop state plus how many queued tasks and live runs were halted. */
+export interface SafetyEmergencyStopResult {
+  active: boolean;
+  reason: string;
+  engaged_at: number | null;
+  engaged_by: string;
+  released_at: number | null;
+  hourly_spent_usd: number;
+  hourly_cap_usd: number | null;
+  daily_spent_usd: number;
+  daily_cap_usd: number | null;
+  stopped_tasks?: number;
+  stopped_live_runs?: number;
+}
+
+/** Release the global emergency stop so Atlas can run again. */
+export interface SafetyEmergencyResumeParams {
+  request_key?: string | null;
+}
+
+/** Persist rolling hourly and daily USD spend caps; null clears a cap. */
+export interface SafetySetSpendCapsParams {
+  request_key?: string | null;
+  hourly_cap_usd?: number | null;
+  daily_cap_usd?: number | null;
+}
 
 // atlas.api.contracts.saved_logins: The saved-login row on the wire: a chat's `browser_fill`
 // filling a login from the Vault, or `password_manager` having a manager fill one, shows a row with
@@ -15084,6 +15337,14 @@ export interface RpcMethods {
   /** Read billed model usage, estimates, and pending reservations separately. */
   "cost.read": { params: CostReadParams; result: CostReadResult };
   /**
+   * Choose None (direct to language model), same as Language, or any dedicated decision provider.
+   */
+  "decision.choose": { params: DecisionChooseParams; result: DecisionView };
+  /** Read the active ambient Decision model and all supported dedicated decision providers. */
+  "decision.get": { params: DecisionGetParams; result: DecisionView };
+  /** Remove a saved API key for a dedicated decision provider. */
+  "decision.remove_key": { params: DecisionRemoveKeyParams; result: DecisionView };
+  /**
    * Keep the desktop's timings (a Compose press's key, capsule, send, answer, typing; an error), to
    * join the Trace of the run each belongs to.
    */
@@ -15441,6 +15702,10 @@ export interface RpcMethods {
    */
   "open_item.list": { params: OpenItemListParams; result: OpenItemListResult };
   /**
+   * Search open items by hybrid semantic and lexical relevance so paraphrased lookups find them.
+   */
+  "open_item.search": { params: OpenItemSearchParams; result: OpenItemSearchResult };
+  /**
    * Ask about a person's page or a document, grounded in that page's own record; starts the work
    * before progress events, as meeting.ask does. A page Atlas can't find is refused.
    */
@@ -15478,6 +15743,16 @@ export interface RpcMethods {
   "permission_levels.set": { params: PermissionLevelSetParams; result: PermissionLevelsView };
   /** Answered at once, even mid-run: the desktop's heartbeat. */
   ping: { params: PingParams; result: PingResult };
+  /** Adopt a Playbook by creating a linked routine (paused by default) and saving preferences. */
+  "playbook.adopt": { params: PlaybookAdoptParams; result: PlaybookAdoptResult };
+  /** Update personal preferences or working state for an adopted Playbook. */
+  "playbook.configure": { params: PlaybookConfigureParams; result: PlaybookConfigureResult };
+  /** Inspect one adoptable Playbook's metadata, guardrails, and live instructions. */
+  "playbook.inspect": { params: PlaybookInspectParams; result: PlaybookInspectResult };
+  /** List available adoptable Playbooks and whether each is adopted. */
+  "playbook.list": { params: PlaybookListParams; result: PlaybookListResult };
+  /** Show adopted Playbooks, their live versions, routine state, and hourly routine rate usage. */
+  "playbook.status": { params: PlaybookStatusParams; result: PlaybookStatusResult };
   /**
    * After a dropped connection: did the message sent under this client_message_id land? Answered
    * once it has landed or never will (a correction still waiting for its run is waited for); a
@@ -15653,6 +15928,14 @@ export interface RpcMethods {
   "routine.templates": { params: RoutineTemplatesParams; result: RoutineTemplatesResult };
   /** Read what runs in the user's next days, Atlas's own briefs included, by day. */
   "routine.upcoming": { params: RoutineUpcomingParams; result: RoutineUpcomingResult };
+  /** Release the global emergency stop so Atlas can run again. */
+  "safety.emergency_resume": { params: SafetyEmergencyResumeParams; result: SafetyState };
+  /** Engage the global emergency stop and cancel active tasks and live runs. */
+  "safety.emergency_stop": { params: SafetyEmergencyStopParams; result: SafetyEmergencyStopResult };
+  /** Read emergency stop state and rolling hourly and daily USD spend against configured caps. */
+  "safety.read": { params: SafetyReadParams; result: SafetyState };
+  /** Save rolling hourly and daily USD spend caps in the profile configuration. */
+  "safety.set_spend_caps": { params: SafetySetSpendCapsParams; result: SafetyState };
   /**
    * The user's Allow, by click only, on a Vault login's ask before filling a website it isn't saved
    * for: the website is added to the login, the page in front is filled if still on it, and the

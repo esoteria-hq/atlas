@@ -52,6 +52,9 @@ type OneOffKind = Literal[
     # Foreground screen-control lease suspend, resume, or end notifications to the device
     # (`api.screen_lease_hooks`).
     "screen_lease",
+    # Pre-warming and non-blocking teardown of subscription side-call workers
+    # (`harness.side_workers`).
+    "side_worker",
 ]
 
 # The kinds Forget everything leaves going: each carries on what the user decided or asked for, or

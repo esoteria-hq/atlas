@@ -64,6 +64,11 @@
   --color-paused-soft: rgba(217, 119, 6, 0.11);
   --color-deny: #121117;
   --color-deny-soft: rgba(18, 17, 23, 0.06);
+  --color-bubble-user: #121117;
+  --color-bubble-user-ink: #ffffff;
+  --color-bubble-user-edge: transparent;
+  --color-bubble-atlas: #edebf0;
+  --color-bubble-atlas-edge: rgba(18, 17, 23, 0.07);
 
   --font-sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
@@ -211,18 +216,18 @@
   }
 }
 
-/* Dark theme overrides using brand v5 dark tokens (ASCII comments only). */
+/* Brand v5 dark tokens (ASCII comments only). */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --color-paper: #09090d;
   --color-paper-2: #131319;
   --color-paper-3: #24232c;
-  --color-well: #24232c;
+  --color-well: #0e0e13;
   --color-ink: #f3f2f4;
-  --color-ink-2: #e2e0e6;
-  --color-ink-3: #8e8b97;
+  --color-ink-2: #c4c1cc;
+  --color-ink-3: #9693a1;
   --color-ink-4: #6e6b76;
-  --color-graphite: #8e8b97;
+  --color-graphite: #9693a1;
   --color-hair: rgba(243, 242, 244, 0.14);
   --color-hair-2: rgba(243, 242, 244, 0.08);
   --color-grow: #6c85ff;
@@ -234,7 +239,7 @@
   --color-work: #a970b6;
   --color-work-soft: rgba(169, 112, 182, 0.16);
   --color-rec: #ff5a44;
-  --color-answer: #8e8b97;
+  --color-answer: #9693a1;
   --color-warn: #ff5a44;
   --color-warn-soft: rgba(255, 90, 68, 0.16);
   --color-done: var(--color-ink);
@@ -245,7 +250,12 @@
   --color-paused-soft: rgba(251, 191, 36, 0.15);
   --color-deny: #f3f2f4;
   --color-deny-soft: rgba(243, 242, 244, 0.1);
-  --surface-elevated: color-mix(in srgb, var(--color-paper-3) 46%, var(--color-paper-2));
+  --color-bubble-user: #31303d;
+  --color-bubble-user-ink: #f3f2f4;
+  --color-bubble-user-edge: rgba(243, 242, 244, 0.18);
+  --color-bubble-atlas: #1b1a22;
+  --color-bubble-atlas-edge: rgba(243, 242, 244, 0.08);
+  --surface-elevated: #1b1a22;
   --shadow-lift:
     0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(243, 242, 244, 0.06),
     0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 28px -20px rgba(0, 0, 0, 0.65);
@@ -269,6 +279,51 @@
   --shadow-ask-lit:
     0 0 0 1px rgba(243, 242, 244, 0.22), inset 0 1px 0 rgba(243, 242, 244, 0.08),
     0 16px 36px -20px rgba(0, 0, 0, 0.86);
+}
+
+/* Obsidian dark variant: true-black frame and neutral near-black surfaces, zero purple cast. */
+:root[data-theme="dark"][data-theme-variant="obsidian"] {
+  --color-paper: #000000;
+  --color-paper-2: #0d0d0f;
+  --color-paper-3: #1e1e21;
+  --color-well: #08080a;
+  --color-ink: #f4f4f5;
+  --color-ink-2: #bebec4;
+  --color-ink-3: #909096;
+  --color-ink-4: #68686d;
+  --color-graphite: #909096;
+  --color-answer: #909096;
+  --color-hair: rgba(255, 255, 255, 0.13);
+  --color-hair-2: rgba(255, 255, 255, 0.07);
+  --color-deny: #f4f4f5;
+  --color-deny-soft: rgba(255, 255, 255, 0.09);
+  --color-bubble-user: #2a2a2e;
+  --color-bubble-user-ink: #f4f4f5;
+  --color-bubble-user-edge: rgba(255, 255, 255, 0.16);
+  --color-bubble-atlas: #151518;
+  --color-bubble-atlas-edge: rgba(255, 255, 255, 0.08);
+  --surface-elevated: #151518;
+  --shadow-lift:
+    0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px -20px rgba(0, 0, 0, 0.72);
+  --shadow-pop:
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 24px 60px -24px rgba(0, 0, 0, 0.9);
+  --shadow-sheet:
+    0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(255, 255, 255, 0.045),
+    0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-raise:
+    0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 10px 26px -14px rgba(0, 0, 0, 0.84);
+  --shadow-card:
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 8px 22px -20px rgba(0, 0, 0, 0.8);
+  --shadow-ask:
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 12px 32px -20px rgba(0, 0, 0, 0.86);
+  --shadow-ask-lit:
+    0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 16px 36px -20px rgba(0, 0, 0, 0.9);
 }
 
 /* shadcn/ui's theme names, on paper and ink. */
@@ -483,23 +538,35 @@
 }
 
 /* Dark elevation tier: lift cards, inputs, active rail rows, and floating overlays above the
-   #131319 page canvas while keeping the outer shell and sticky headers on --color-paper-2. */
+   page canvas while keeping the outer shell and sticky headers on --color-paper-2. */
 :root[data-theme="dark"]
   :is(
     main .rounded-sheet.bg-paper-2,
     main .rounded-paper.bg-paper-2,
     main .rounded-paper-2.bg-paper-2,
+    main .rounded-\[14px\].bg-paper-2,
     main .card-frame.bg-paper-2,
     main .reply-error-card,
     main form.bg-paper-2,
     main .field-raise.bg-paper-2,
+    .raise,
+    .unread-rest,
     .rail-here,
     .toast.bg-paper-2,
     [role="menu"].bg-paper,
     [role="menu"].bg-paper-2,
+    [role="dialog"].bg-paper,
     [role="dialog"].bg-paper-2,
     [role="dialog"].bg-paper-2 .sticky.bg-paper-2,
-    [role="dialog"] .shadow-pop.bg-paper-2
+    [role="dialog"] .shadow-pop.bg-paper-2,
+    [role="alertdialog"].bg-paper,
+    [role="alertdialog"].bg-paper-2
   ) {
   background-color: var(--surface-elevated);
+}
+
+:root[data-theme="dark"]
+  [role="radiogroup"].bg-paper
+  [role="radio"][aria-checked="true"].bg-paper-2 {
+  background-color: var(--color-paper-3);
 }

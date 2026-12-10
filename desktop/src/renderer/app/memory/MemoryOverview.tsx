@@ -106,7 +106,7 @@ export function MemoryOverview() {
   return (
     <Page
       title="What Atlas knows"
-      measure="read"
+      measure="wide"
       right={
         !nothing ? (
           <Button

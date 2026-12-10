@@ -588,7 +588,12 @@ function DesktopBody({
   const show = showOffered(state, words);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className={cn("bg-ink p-2", expanded ? "relative min-h-0 flex-1" : "flex-none")}>
+      <div
+        className={cn(
+          'bg-ink p-2 [:root[data-theme="dark"]_&]:bg-paper',
+          expanded ? "relative min-h-0 flex-1" : "flex-none",
+        )}
+      >
         <div
           ref={target}
           data-holder={state.holder}

@@ -178,7 +178,7 @@
       "in": "localStorage",
       "owner": "src/renderer/store/theme.ts",
       "signOut": "keep",
-      "what": "Appearance theme choice: system, light, or dark."
+      "what": "Appearance theme choice: system, light, dark, or obsidian."
     },
     {
       "key": "desktop-state.json",
