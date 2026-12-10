@@ -131,7 +131,7 @@ def test_take_lock_preempts_live_prewarm_process_and_cleans_prewarm_dirs(pc: Com
         installed = pc.install("-From", str(pc.source), "-Machine")
 
         assert installed.returncode == 0, installed.stdout + installed.stderr
-        assert sleeper.wait(timeout=10) is not None
+        assert sleeper.wait(timeout=HANG_GUARD) is not None
         assert not prewarm_lock.exists()
         assert not (pc.install_dir / ".prewarm").exists()
     finally:

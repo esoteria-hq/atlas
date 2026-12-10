@@ -169,7 +169,7 @@ def test_real_install_terminates_live_prewarm_and_reclaims_prewarm_lock(tmp_path
     finally:
         if sleeper.poll() is None:
             sleeper.kill()
-            sleeper.wait(timeout=5)
+            sleeper.wait(timeout=HANG_GUARD)
 
 
 def test_prewarm_uses_separate_lock_and_does_not_block_or_clobber_active_install(
@@ -585,7 +585,7 @@ def test_real_install_terminates_live_prewarm_process_group_and_child_cleanly(
     finally:
         if prewarm_proc.poll() is None:
             os.killpg(os.getpgid(prewarm_proc.pid), 9)
-            prewarm_proc.wait(timeout=5)
+            prewarm_proc.wait(timeout=HANG_GUARD)
 
 
 def test_contended_install_fails_5_without_touching_prewarm_lock_or_scratch(
@@ -615,7 +615,7 @@ def test_contended_install_fails_5_without_touching_prewarm_lock_or_scratch(
         assert (pw_scratch / "marker").read_text() == "keep"
     finally:
         sleeper.kill()
-        sleeper.wait(timeout=5)
+        sleeper.wait(timeout=HANG_GUARD)
 
 
 def test_lock_waits_for_delayed_pid_and_prewarm_bails_on_empty_install_lock(
@@ -644,7 +644,7 @@ def test_lock_waits_for_delayed_pid_and_prewarm_bails_on_empty_install_lock(
     try:
         refused = linux.install("--no-app", "--machine")
     finally:
-        writer.join(timeout=5)
+        writer.join(timeout=HANG_GUARD)
 
     assert refused.returncode == 5, refused.stdout + refused.stderr
     assert (lock / "pid").read_text().strip() == str(os.getpid())
