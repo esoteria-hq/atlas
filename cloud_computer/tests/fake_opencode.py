@@ -59,14 +59,20 @@ def _locked() -> Generator[_Held]:
         yield _Held()
 
 
+def _write_atomic(path: str, content: str) -> None:
+    part = f"{path}.{os.getpid()}.tmp"
+    with open(part, "w") as out:
+        out.write(content)
+    os.replace(part, path)
+
+
 def _keep(held: _Held) -> None:
     os.makedirs(os.path.dirname(KEPT), exist_ok=True)
     kept = {
         key: {k: v for k, v in each.items() if k not in ("running", "interrupted", "inbox")}
         for key, each in SESSIONS.items()
     }
-    with open(KEPT, "w") as out:
-        json.dump(kept, out)
+    _write_atomic(KEPT, json.dumps(kept))
 
 
 def _publish(kind: str, session: str, **data: Any) -> None:
@@ -361,11 +367,9 @@ def main() -> None:
         with open(noted, "a") as out:
             out.write(os.environ.get("CODING_JOB_TOKEN", "") + "\n")
     if noted := os.environ.get("FAKE_OPENCODE_PID"):
-        with open(noted, "w") as out:
-            out.write(str(os.getpid()))
+        _write_atomic(noted, str(os.getpid()))
     if noted := os.environ.get("FAKE_OPENCODE_CONFIG"):
-        with open(noted, "w") as out:
-            out.write(os.environ.get("OPENCODE_CONFIG_CONTENT", ""))
+        _write_atomic(noted, os.environ.get("OPENCODE_CONFIG_CONTENT", ""))
     if "NO-START" in json.dumps(CONFIG.get("agents", {})):
         print("opencode: failed to listen on /api/session: EADDRINUSE", file=sys.stderr)
         sys.exit(1)
