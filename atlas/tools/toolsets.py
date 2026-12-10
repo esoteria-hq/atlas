@@ -285,6 +285,7 @@ _CHAT = (
     "Screenshot",
     "SavePageAsPdf",
     "RecordScreen",
+    "CaptureComputerAudio",
     "PublishScreenRecording",
     "Shell",
     "AwaitShell",

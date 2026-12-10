@@ -91,7 +91,6 @@ set, every request fails to connect. A request with any other key than the one t
 (401), as the service refuses it.
 """
 
-import hashlib
 import json
 import threading
 from dataclasses import asdict, dataclass
@@ -110,6 +109,7 @@ from atlas.integrations.cloud_computer_checkout import CheckoutResult
 from atlas.integrations.cloud_computer_private_fill import FieldCheck, PrivateFillReceipt
 from atlas.integrations.cloud_computer_wire import wire
 from tests.fakes import fake_cloud_computer_wire as held
+from tests.fakes.fake_cloud_computer_captures import CAPTURE_PATHS, capture_response
 from tests.fakes.fake_cloud_computer_control import TaskControls
 from tests.fakes.fake_cloud_computer_fences import TaskFences
 from tests.fakes.fake_cloud_computer_files import FakeFiles, answer
@@ -174,8 +174,10 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
         self.demonstration_session: str | None = "~/teach-sessions/teach-20261102T120000Z-demo"
         self.recording_active = False
         self.recording_paused = False
+        self.audio_active = False
         self._recordings: dict[str, str | None] = {}
         self.capture_started = threading.Event()
+        self.audio_started = threading.Event()
         self.screen = FakeScreen()
         self.has_screen = True
         self.controls = TaskControls()
@@ -454,15 +456,15 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                 return answer(200, {"ticket": self.screen.ticket})
             case "/computer/open" | "/computer/observe" | "/computer/action":
                 return self._native(path)
-            case (
-                "/computer/screenshot"
-                | "/computer/page-pdf"
-                | "/computer/record"
-                | "/computer/record/status"
-                | "/computer/record/resume"
-                | "/computer/record/stop"
-            ):
-                return self._capture(path, body)
+            case path if path in CAPTURE_PATHS:
+                return capture_response(
+                    self,
+                    path,
+                    body,
+                    files=self._files,
+                    recordings=self._recordings,
+                    control=self._control,
+                )
             case "/storage":
                 return answer(200, {"used_bytes": 0, "limit_bytes": 10737418240, "warning": False})
             case "/storage/configure":
@@ -657,54 +659,6 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                 )
             case _:
                 return answer(404, {"detail": "Not Found"})
-
-    def _capture(self, path: str, body: Json) -> httpx.Response:
-        prefix = "downloads/page-" if path == "/computer/page-pdf" else "downloads/screen-"
-        source = next((name for name in self._files if name.startswith(prefix)), None)
-        if source is None:
-            return answer(409, {"error": "No safe Screen output was scripted."})
-        content = self._files[source]
-        if path == "/computer/record":
-            self._recordings[str(body["recording_id"])] = body.get("task_id")
-            self.capture_started.set()
-        elif path in {
-            "/computer/record/status",
-            "/computer/record/stop",
-            "/computer/record/resume",
-        }:
-            recording_id = str(body["recording_id"])
-            if recording_id in self._recordings and self._recordings[recording_id] != body.get(
-                "task_id"
-            ):
-                return answer(404, {"error": "This task has no recording of that identity."})
-        partial = path == "/computer/record/stop"
-        if partial or path == "/computer/record/resume":
-            self.recording_active = self.recording_paused = False
-        if self.recording_paused:
-            # A frame it couldn't take safely gives the task to the user, as the service does.
-            self.controls.switch(body.get("task_id"), "rep")  # allow-word: rep - the service's word
-        return answer(
-            200,
-            {
-                "status": "paused"
-                if self.recording_paused
-                else "running"
-                if self.recording_active
-                else "partial"
-                if partial
-                else "completed",
-                "path": source,
-                "size": len(content),
-                "digest": hashlib.sha256(content).hexdigest(),
-                "partial": partial,
-                "detail": "Stopped; saved frames remain." if partial else None,
-                **(
-                    self._control(body.get("task_id"))
-                    if path.startswith("/computer/record")
-                    else {}
-                ),
-            },
-        )
 
     def _control(self, task_id: str | None) -> Json:
         return {"control": self.controls.state(task_id)}
