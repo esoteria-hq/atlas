@@ -11,12 +11,23 @@ from atlas.integrations import google_observation as google
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.url_parts import segment
 
+_CALENDAR_EVENT_FIELDS = (
+    "id,status,htmlLink,iCalUID,summary,description,location,eventType,"
+    "start,end,originalStartTime,recurrence,recurringEventId,hangoutLink,"
+    "organizer(email,displayName,self),"
+    "attendees(email,displayName,responseStatus,optional,comment,resource,self),"
+    "conferenceData(entryPoints(uri,entryPointType,label)),"
+    "attachments(fileUrl,title,mimeType,fileId)"
+)
+
 
 def fingerprint(value: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-async def snapshot(reach: Reach, product: str, resource: str, item: str) -> dict[str, Any]:
+async def snapshot(
+    reach: Reach, product: str, resource: str, item: str, *, fields: str | None = None
+) -> dict[str, Any]:
     reference = {"connection_id": reach.connection.id, "resource": resource, "item": item}
     try:
         if product == "drive":
@@ -37,6 +48,7 @@ async def snapshot(reach: Reach, product: str, resource: str, item: str) -> dict
                     + segment(resource)
                     + "/events/"
                     + segment(item),
+                    params={"fields": fields or _CALENDAR_EVENT_FIELDS},
                 )
             )
         else:

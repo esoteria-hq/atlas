@@ -80,6 +80,10 @@ _QUIET = {"SPAM": "spam", "TRASH": "trash"}
 _NOT_RECEIVED = frozenset({"DRAFT", "SPAM", "TRASH"})
 # The tabs Gmail files what services send under: updates, social networks' and forums' mail.
 _SERVICES_TABS = frozenset({"CATEGORY_UPDATES", "CATEGORY_SOCIAL", "CATEGORY_FORUMS"})
+_PART_META = "partId,filename,mimeType,body(attachmentId,size)"
+_ATTACHMENT_INFO_FIELDS = (
+    f"id,payload({_PART_META},parts({_PART_META},parts({_PART_META},parts({_PART_META},parts))))"
+)
 
 
 @dataclass(frozen=True)
@@ -126,7 +130,9 @@ async def thread_ids(
 ) -> list[str]:
     """The ids of the threads `query` finds, newest first; each thread's summary is
     `thread_summary`, one request each. Raises ProviderError."""
-    listed = await _get(http, access_token, "/threads", {"q": query, "maxResults": limit})
+    listed = await _get(
+        http, access_token, "/threads", {"q": query, "maxResults": limit, "fields": "threads(id)"}
+    )
     return [str(thread["id"]) for thread in listed.get("threads", [])]
 
 
@@ -135,7 +141,11 @@ async def thread_summary(
 ) -> ThreadSummary:
     """What a search shows of a thread: its subject, its newest sender, date and snippet. Raises
     ProviderError."""
-    metadata = {"format": "metadata", "metadataHeaders": ["From", "Subject", "Date"]}
+    metadata = {
+        "format": "metadata",
+        "metadataHeaders": ["From", "Subject", "Date"],
+        "fields": "id,messages(labelIds,snippet,internalDate,payload(headers))",
+    }
     return _summary(await _get(http, access_token, f"/threads/{segment(thread_id)}", metadata))
 
 
@@ -156,7 +166,11 @@ async def reply_to(
         http,
         access_token,
         f"/threads/{segment(thread_id)}",
-        {"format": "metadata", "metadataHeaders": headers},
+        {
+            "format": "metadata",
+            "metadataHeaders": headers,
+            "fields": "messages(labelIds,payload(headers))",
+        },
     )
     messages = _received(thread)
     first, last = _headers(messages[0]), _headers(messages[-1])
@@ -193,7 +207,12 @@ async def attachment_info(
 ) -> Attachment:
     """What the message says of one of its attachments: its name and type. Raises ProviderError
     (not_found when the message has no such attachment)."""
-    message = await _get(http, access_token, f"/messages/{segment(message_id)}", {"format": "full"})
+    message = await _get(
+        http,
+        access_token,
+        f"/messages/{segment(message_id)}",
+        {"format": "full", "fields": _ATTACHMENT_INFO_FIELDS},
+    )
     for part in _parts(message.get("payload", {})):
         body = part.get("body", {})
         if part.get("filename") and body.get("attachmentId") == attachment_id:
@@ -214,7 +233,9 @@ async def send(
     body: Json = {"raw": _encoded(message)}
     if thread_id:
         body["threadId"] = thread_id
-    return str((await _post(http, access_token, "/messages/send", body))["id"])
+    return str(
+        (await _post(http, access_token, "/messages/send", body, params={"fields": "id"}))["id"]
+    )
 
 
 # How many emails sent around a stamped send's try Atlas reads the stamp header of, one request
@@ -237,7 +258,9 @@ async def find_sent(
     before `until` (Unix seconds); None when it isn't there. Raises ProviderError, also when more
     was sent then than Atlas looks through, so it can't say."""
     query = {"q": f"rfc822msgid:{message_id.strip('<>')}", "includeSpamTrash": "true"}
-    found = await _get(http, access_token, "/messages", {**query, "maxResults": 1})
+    found = await _get(
+        http, access_token, "/messages", {**query, "maxResults": 1, "fields": "messages(id)"}
+    )
     if found.get("messages"):
         return str(found["messages"][0]["id"])
     recent = await _get(
@@ -248,6 +271,7 @@ async def find_sent(
             "q": f"in:sent after:{int(since)} before:{int(until) + 1}",
             "includeSpamTrash": "true",
             "maxResults": _SENT_LOOKED_THROUGH,
+            "fields": "nextPageToken,messages(id)",
         },
     )
     if recent.get("nextPageToken"):
@@ -257,7 +281,7 @@ async def find_sent(
             http,
             access_token,
             f"/messages/{segment(str(listed['id']))}",
-            {"format": "metadata", "metadataHeaders": stamp_header},
+            {"format": "metadata", "metadataHeaders": stamp_header, "fields": "payload(headers)"},
         )
         headers = message.get("payload", {}).get("headers", [])
         if any(
@@ -286,7 +310,9 @@ async def save_draft(
     if replacing:
         path = f"/drafts/{segment(replacing.draft_id)}"
         try:
-            now = await _get(http, access_token, path, {"format": "minimal"})
+            now = await _get(
+                http, access_token, path, {"format": "minimal", "fields": "message(id)"}
+            )
         except ProviderError as error:
             if error.kind != "not_found":
                 raise
@@ -294,8 +320,14 @@ async def save_draft(
             if now.get("message", {}).get("id") != replacing.version:
                 raise DraftChanged
             body = {"id": replacing.draft_id, "message": draft}
-            return _saved(await _put(http, access_token, path, body))
-    return _saved(await _post(http, access_token, "/drafts", {"message": draft}))
+            return _saved(
+                await _put(http, access_token, path, body, params={"fields": "id,message(id)"})
+            )
+    return _saved(
+        await _post(
+            http, access_token, "/drafts", {"message": draft}, params={"fields": "id,message(id)"}
+        )
+    )
 
 
 def _saved(draft: Json) -> DraftInMail:
@@ -306,7 +338,7 @@ async def find_label(
     http: httpx.AsyncClient, access_token: str, name: str = ATLAS_LABEL
 ) -> str | None:
     """The id of the mailbox's label named `name` (case-insensitive), or None."""
-    found = await _get(http, access_token, "/labels", {})
+    found = await _get(http, access_token, "/labels", {"fields": "labels(id,name)"})
     target = name.lower()
     for label in found.get("labels", []):
         if str(label.get("name", "")).lower() == target:
@@ -328,6 +360,7 @@ async def ensure_label(http: httpx.AsyncClient, access_token: str, name: str = A
                 "labelListVisibility": "labelShow",
                 "messageListVisibility": "show",
             },
+            params={"fields": "id"},
         )
     except ProviderError as error:
         if error.status == 409 and (existing := await find_label(http, access_token, name)):
@@ -344,6 +377,7 @@ async def add_label(
         access_token,
         f"/messages/{segment(message_id)}/modify",
         {"addLabelIds": [label_id]},
+        params={"fields": "id"},
     )
 
 
@@ -360,7 +394,7 @@ async def message_ids(
     seconds; spam and trash left out), newest first, and the next page's token (None after
     the last). Raises ProviderError."""
     within = f"after:{int(after)}" + (f" before:{int(before)}" if before is not None else "")
-    params: Json = {"q": within, "maxResults": size}
+    params: Json = {"q": within, "maxResults": size, "fields": "nextPageToken,messages(id)"}
     if page_token:
         params["pageToken"] = page_token
     listed = await _get(http, access_token, "/messages", params)
@@ -383,6 +417,7 @@ async def added_since(
         "startHistoryId": history_id,
         "historyTypes": "messageAdded",
         "maxResults": size,
+        "fields": "nextPageToken,historyId,history(messagesAdded(message(id,labelIds)))",
     }
     if page_token:
         params["pageToken"] = page_token
@@ -423,7 +458,11 @@ async def message_headers(
             http,
             access_token,
             f"/messages/{segment(message_id)}",
-            {"format": "metadata", "metadataHeaders": list(READING_HEADERS)},
+            {
+                "format": "metadata",
+                "metadataHeaders": list(READING_HEADERS),
+                "fields": "id,threadId,internalDate,labelIds,payload(headers)",
+            },
         )
     except ProviderError as error:
         if error.kind == "not_found":
@@ -457,14 +496,19 @@ async def message_headers(
 
 async def send_as_addresses(http: httpx.AsyncClient, access_token: str) -> list[str]:
     """Every address the account sends as, its own included. Raises ProviderError."""
-    found = await _get(http, access_token, "/settings/sendAs", {})
+    found = await _get(http, access_token, "/settings/sendAs", {"fields": "sendAs(sendAsEmail)"})
     return [str(entry["sendAsEmail"]) for entry in found.get("sendAs", [])]
 
 
 async def signature(http: httpx.AsyncClient, access_token: str, account: str) -> str:
     """The signature Gmail adds to the account's mail (HTML), from its own send-as address, else
     the primary one; "" for none. Raises ProviderError."""
-    found = await _get(http, access_token, "/settings/sendAs", {})
+    found = await _get(
+        http,
+        access_token,
+        "/settings/sendAs",
+        {"fields": "sendAs(sendAsEmail,isPrimary,signature)"},
+    )
     entries: list[Json] = found.get("sendAs", [])
     own = [e for e in entries if str(e.get("sendAsEmail", "")).lower() == account.lower()]
     primary = [e for e in entries if e.get("isPrimary")]
@@ -475,7 +519,7 @@ async def signature(http: httpx.AsyncClient, access_token: str, account: str) ->
 async def history_id(http: httpx.AsyncClient, access_token: str) -> str:
     """The mailbox's history id now: Gmail's marker for reading what changed since. Raises
     ProviderError."""
-    return str((await _get(http, access_token, "/profile", {}))["historyId"])
+    return str((await _get(http, access_token, "/profile", {"fields": "historyId"}))["historyId"])
 
 
 def _addresses(header: str) -> tuple[MailAddress, ...]:
@@ -484,18 +528,32 @@ def _addresses(header: str) -> tuple[MailAddress, ...]:
     )
 
 
-async def _post(http: httpx.AsyncClient, access_token: str, path: str, body: Json) -> Json:
+async def _post(
+    http: httpx.AsyncClient,
+    access_token: str,
+    path: str,
+    body: Json,
+    *,
+    params: Json | None = None,
+) -> Json:
     response = await http.post(
-        _BASE + path, json=body, headers={"Authorization": f"Bearer {access_token}"}
+        _BASE + path, params=params, json=body, headers={"Authorization": f"Bearer {access_token}"}
     )
     if response.is_error:
         raise provider_error("Google", response)
     return response.json()
 
 
-async def _put(http: httpx.AsyncClient, access_token: str, path: str, body: Json) -> Json:
+async def _put(
+    http: httpx.AsyncClient,
+    access_token: str,
+    path: str,
+    body: Json,
+    *,
+    params: Json | None = None,
+) -> Json:
     response = await http.put(
-        _BASE + path, json=body, headers={"Authorization": f"Bearer {access_token}"}
+        _BASE + path, params=params, json=body, headers={"Authorization": f"Bearer {access_token}"}
     )
     if response.is_error:
         raise provider_error("Google", response)

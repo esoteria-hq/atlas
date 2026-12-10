@@ -112,6 +112,20 @@ def item(raw: dict[str, Any], kind: str) -> dict[str, Any]:
     }
 
 
+_SNIPPET_FIELDS = "snippet(title,description,publishedAt,channelId,channelTitle)"
+_SEARCH_FIELDS = f"nextPageToken,items(id,{_SNIPPET_FIELDS})"
+_DETAIL_FIELDS = {
+    "video": f"items(id,{_SNIPPET_FIELDS},contentDetails(duration),statistics)",
+    "channel": f"items(id,{_SNIPPET_FIELDS},contentDetails(relatedPlaylists/uploads),statistics)",
+    "playlist": f"items(id,{_SNIPPET_FIELDS},contentDetails(itemCount))",
+}
+_PLAYLIST_FIELDS = (
+    "nextPageToken,items(id,"
+    "snippet(title,description,publishedAt,channelId,channelTitle,position,resourceId/videoId),"
+    "contentDetails(videoId,videoPublishedAt))"
+)
+
+
 async def search(
     http: httpx.AsyncClient, key: str, query: str, kind: str, limit: int, cursor: str | None
 ) -> dict[str, Any]:
@@ -123,6 +137,7 @@ async def search(
         "q": query,
         "type": kind,
         "maxResults": limit,
+        "fields": _SEARCH_FIELDS,
     }
     if cursor:
         params["pageToken"] = cursor
@@ -165,6 +180,7 @@ async def detail(http: httpx.AsyncClient, key: str, kind: str, value: str) -> di
             if kind != "playlist"
             else "snippet,contentDetails",
             "id": value,
+            "fields": _DETAIL_FIELDS[kind],
         },
         refusals=refusals(),
     )
@@ -213,6 +229,7 @@ async def playlist(
         "part": "snippet,contentDetails",
         "playlistId": value,
         "maxResults": limit,
+        "fields": _PLAYLIST_FIELDS,
     }
     if cursor:
         params["pageToken"] = cursor

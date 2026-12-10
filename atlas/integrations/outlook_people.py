@@ -12,12 +12,15 @@ from atlas.integrations.microsoft import GRAPH
 type Json = dict[str, Any]
 
 
+_FIELDS = "displayName,scoredEmailAddresses,phones,companyName,jobTitle,personType"
+
+
 async def search(
     http: httpx.AsyncClient, access_token: str, query: str, *, limit: int
 ) -> list[Contact]:
     response = await http.get(
         f"{GRAPH}/me/people",
-        params={"$search": f'"{query}"', "$top": limit},
+        params={"$search": f'"{query}"', "$top": limit, "$select": _FIELDS},
         headers={"Authorization": f"Bearer {access_token}"},
     )
     if response.is_error:

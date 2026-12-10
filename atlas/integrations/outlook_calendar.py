@@ -41,6 +41,10 @@ _SCHEDULE_SPAN = timedelta(days=61)
 # Statuses that leave time free; working elsewhere is still working (Graph's view shows it 0).
 _FREE = {"free", "workingElsewhere"}
 _DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_EVENT_FIELDS = (
+    "id,subject,start,end,isAllDay,isCancelled,location,bodyPreview,"
+    "onlineMeeting,organizer,attendees,responseStatus,webLink,originalStartTimeZone"
+)
 
 
 @dataclass(frozen=True)
@@ -61,6 +65,7 @@ async def events(
         "endDateTime": _utc(end),
         "$top": 250,
         "$orderby": "start/dateTime",
+        "$select": _EVENT_FIELDS,
     }
     found = await _call(http, access_token, "GET", "/me/calendarView", params=params)
     listed = [_event(item) for item in found.get("value", []) if not item.get("isCancelled")]
@@ -68,7 +73,13 @@ async def events(
 
 
 async def event(http: httpx.AsyncClient, access_token: str, event_id: str) -> CalendarEvent:
-    found = await _call(http, access_token, "GET", f"/me/events/{segment(event_id)}")
+    found = await _call(
+        http,
+        access_token,
+        "GET",
+        f"/me/events/{segment(event_id)}",
+        params={"$select": _EVENT_FIELDS},
+    )
     if found.get("isCancelled"):
         raise MeetingCancelled
     return _event(found)
@@ -163,7 +174,9 @@ async def create(
         body["transactionId"] = request_id
     if stamp:
         body["singleValueExtendedProperties"] = graph_stamps.stamped(stamp)
-    created = await _call(http, access_token, "POST", "/me/events", body=body)
+    created = await _call(
+        http, access_token, "POST", "/me/events", params={"$select": "id"}, body=body
+    )
     return str(created["id"])
 
 
