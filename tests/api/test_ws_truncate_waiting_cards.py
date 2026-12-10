@@ -276,7 +276,7 @@ def test_paused_task_with_valid_truncate_raises_session_busy_without_cutting_com
             owner="atlas",
             now=now,
         )
-        tasks.finish(database, paused, "waiting", now=now, wait_reason="recovery")
+        tasks.finish(database, paused, "waiting", now=now, wait_reason="reconciliation")
         tasks.requeue(database, comeback, now=now)
     secret_id, form_id, card_id = _seed_waiting_cards(session, paused.id, now=now)
 
@@ -295,7 +295,7 @@ def test_paused_task_with_valid_truncate_raises_session_busy_without_cutting_com
     with closing(connect()) as database:
         still_paused = tasks.find(database, paused.id)
         assert still_paused is not None
-        assert (still_paused.status, still_paused.wait_reason) == ("waiting", "recovery")
+        assert (still_paused.status, still_paused.wait_reason) == ("waiting", "reconciliation")
         still_comeback = tasks.find(database, comeback.id)
         assert still_comeback is not None and still_comeback.status == "ready"
         still_secret = secret_requests.find(database, secret_id)
