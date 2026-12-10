@@ -185,8 +185,8 @@ menu.setNav(0 arguments): send menu:set-nav [null,null] -> undefined
 menu.setNav(3 arguments): send menu:set-nav ["a","b"] -> undefined
 menu.setUndo(0 arguments): send menu:set-undo [null,null] -> undefined
 menu.setUndo(3 arguments): send menu:set-undo ["a","b"] -> undefined
-obsidian.connect(0 arguments): invoke atlas:obsidian-connect [] -> "answer on atlas:obsidian-connect"
-obsidian.connect(3 arguments): invoke atlas:obsidian-connect [] -> "answer on atlas:obsidian-connect"
+obsidian.connect(0 arguments): invoke atlas:obsidian-connect [null] -> "answer on atlas:obsidian-connect"
+obsidian.connect(3 arguments): invoke atlas:obsidian-connect ["a"] -> "answer on atlas:obsidian-connect"
 obsidian.disconnect(0 arguments): invoke atlas:obsidian-disconnect [] -> "answer on atlas:obsidian-disconnect"
 obsidian.disconnect(3 arguments): invoke atlas:obsidian-disconnect [] -> "answer on atlas:obsidian-disconnect"
 obsidian.read(0 arguments): invoke atlas:obsidian-state [] -> "answer on atlas:obsidian-state"
@@ -488,8 +488,8 @@ menu.setNav(0 arguments): send menu:set-nav [null,null] -> undefined
 menu.setNav(3 arguments): send menu:set-nav ["a","b"] -> undefined
 menu.setUndo(0 arguments): send menu:set-undo [null,null] -> undefined
 menu.setUndo(3 arguments): send menu:set-undo ["a","b"] -> undefined
-obsidian.connect(0 arguments): invoke atlas:obsidian-connect [] -> "answer on atlas:obsidian-connect"
-obsidian.connect(3 arguments): invoke atlas:obsidian-connect [] -> "answer on atlas:obsidian-connect"
+obsidian.connect(0 arguments): invoke atlas:obsidian-connect [null] -> "answer on atlas:obsidian-connect"
+obsidian.connect(3 arguments): invoke atlas:obsidian-connect ["a"] -> "answer on atlas:obsidian-connect"
 obsidian.disconnect(0 arguments): invoke atlas:obsidian-disconnect [] -> "answer on atlas:obsidian-disconnect"
 obsidian.disconnect(3 arguments): invoke atlas:obsidian-disconnect [] -> "answer on atlas:obsidian-disconnect"
 obsidian.read(0 arguments): invoke atlas:obsidian-state [] -> "answer on atlas:obsidian-state"

@@ -154,18 +154,29 @@ function VaultManage({
   );
   const [removing, setRemoving] = useState(false);
   const on = state.connected;
-  const change = (operation: "connect" | "disconnect") =>
+  const discovered = state.discovered ?? [];
+  const otherVaults = discovered.filter((entry) => entry.path !== state.vault);
+  const connectVault = (vaultPath?: string) =>
     void run(
-      () => window.atlas.obsidian[operation](),
+      () =>
+        vaultPath !== undefined
+          ? window.atlas.obsidian.connect(vaultPath)
+          : window.atlas.obsidian.connect(),
       (next) => {
         queries.setQueryData(VAULT_KEY, next);
-        if (operation === "disconnect") {
-          toast("Obsidian is disconnected.");
-          onClose();
-        } else if (next.connected && !next.problem) {
+        if (next.connected && !next.problem) {
           toast(`Atlas reaches ${next.vault ?? "your vault"}.`);
           if (!on) onClose();
         }
+      },
+    );
+  const disconnectVault = () =>
+    void run(
+      () => window.atlas.obsidian.disconnect(),
+      (next) => {
+        queries.setQueryData(VAULT_KEY, next);
+        toast("Obsidian is disconnected.");
+        onClose();
       },
     );
   if (removing) {
@@ -175,7 +186,7 @@ function VaultManage({
         blocked={busy ? {} : null}
         going={busy}
         onKeep={() => setRemoving(false)}
-        onDisconnect={() => change("disconnect")}
+        onDisconnect={disconnectVault}
       >
         <p className="m-0 text-body">
           Atlas stops looking up and editing notes in {state.vault ?? "your vault"}. Nothing in the
@@ -186,39 +197,88 @@ function VaultManage({
       </ConfirmDisconnect>
     );
   }
+  const foot = on ? (
+    <Button variant="sever" className="ml-auto" disabled={busy} onClick={() => setRemoving(true)}>
+      Disconnect
+    </Button>
+  ) : discovered.length > 0 ? (
+    <Button variant="ghost" disabled={busy} onClick={() => connectVault()}>
+      <Icon name="folder" size="xs" />
+      Choose another folder
+    </Button>
+  ) : (
+    <Button variant="primary" disabled={busy} onClick={() => connectVault()}>
+      Choose your vault
+    </Button>
+  );
   return (
-    <LocalPanel
-      c={c}
-      problem={problem ?? state.problem}
-      onClose={onClose}
-      foot={
-        on ? (
-          <Button
-            variant="sever"
-            className="ml-auto"
-            disabled={busy}
-            onClick={() => setRemoving(true)}
-          >
-            Disconnect
-          </Button>
-        ) : (
-          <Button variant="primary" disabled={busy} onClick={() => change("connect")}>
-            Choose your vault
-          </Button>
-        )
-      }
-    >
+    <LocalPanel c={c} problem={problem ?? state.problem} onClose={onClose} foot={foot}>
+      {!on && discovered.length > 0 && (
+        <PanelGroup label={discovered.length === 1 ? "Vault found" : "Your vaults"}>
+          <div className={PANEL_BOX}>
+            {discovered.map((entry) => (
+              <div key={entry.path} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-body font-medium text-ink">{entry.name}</span>
+                    {discovered.length > 1 && entry.open && (
+                      <span className="text-faint text-ink-3">Open</span>
+                    )}
+                  </div>
+                  <p className="m-0 truncate text-meta text-ink-3" title={entry.path}>
+                    {entry.path}
+                  </p>
+                </div>
+                <Button
+                  variant={discovered.length === 1 ? "primary" : "outline"}
+                  size="sm"
+                  disabled={busy}
+                  aria-label={`Connect ${entry.name}`}
+                  onClick={() => connectVault(entry.path)}
+                >
+                  Connect
+                </Button>
+              </div>
+            ))}
+          </div>
+        </PanelGroup>
+      )}
       {on && (
         <PanelGroup
           label="Vault"
           action={
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => change("connect")}>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => connectVault()}>
               <Icon name="folder" size="xs" />
               Change vault
             </Button>
           }
         >
           <FactRows rows={[["folder", "Folder", state.vault ?? "None chosen"]]} />
+        </PanelGroup>
+      )}
+      {on && otherVaults.length > 0 && (
+        <PanelGroup label="Other vaults">
+          <div className={PANEL_BOX}>
+            {otherVaults.map((entry) => (
+              <div key={entry.path} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate text-body text-ink">{entry.name}</span>
+                  <p className="m-0 truncate text-meta text-ink-3" title={entry.path}>
+                    {entry.path}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={`Switch to ${entry.name}`}
+                  onClick={() => connectVault(entry.path)}
+                >
+                  Switch
+                </Button>
+              </div>
+            ))}
+          </div>
         </PanelGroup>
       )}
     </LocalPanel>
