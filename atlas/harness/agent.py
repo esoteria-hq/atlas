@@ -22,7 +22,6 @@ from atlas.harness import (
     run_admission,
     run_record,
     sent_pictures,
-    subscription_choice,
     task_authority,
     task_endings,
 )
@@ -46,6 +45,7 @@ from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
 from atlas.harness.speaking import status_lined
+from atlas.harness.subagent_routing import TurnRouter
 from atlas.harness.titles import TitleListener, Titler
 from atlas.harness.vision import Looker
 from atlas.harness.wall_clock import utc_now
@@ -55,7 +55,6 @@ from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
 from atlas.store import (
     connect_cards,
-    model_keys,
     review_sources,
     run_kind,
     runs,
@@ -173,21 +172,12 @@ class Agent:
         self._transport = OpenAITransport(
             openai, model=language_model.model, profile=profile, database=connection, clock=clock
         )
-        self._bg_transport = OpenAITransport(
+        self._routing = TurnRouter(
             openai,
-            model=language_model.model,
+            language_model=language_model,
             profile=profile,
             database=connection,
             clock=clock,
-            background=True,
-        )
-        self._subagent_transport = OpenAITransport(
-            openai,
-            model=language_model.model,
-            profile=profile,
-            database=connection,
-            clock=clock,
-            subagent=True,
         )
         self.atlas_key = self._transport.atlas_key
         self._openai, self._profile = openai, profile
@@ -495,24 +485,9 @@ class Agent:
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
-        is_background = task.trigger not in {"chat", "compose"}
-        started_by_user = run_kind.started_by_the_user(self._connection, task)
-        active_sub = self._active_subagent_model(task, model=model, started_by_user=started_by_user)
-        effort = (
-            (model_keys.effort(self._connection) or self._language_model.effort.run)
-            if not is_background
-            else (
-                (active_sub.effort if active_sub is not None else None)
-                or self._language_model.effort.background_run
-            )
+        effort, transport = self._routing.route(
+            task, model=model, transport_for=self._transport_for
         )
-        uses_bg = is_background and not started_by_user
-        if uses_bg and model == self._language_model.model:
-            transport = self._bg_transport
-        elif active_sub is not None and active_sub.mode == "provider":
-            transport = self._subagent_transport
-        else:
-            transport = self._transport_for(model)
         return run_turns(
             RunContext(
                 self._connection,
@@ -532,20 +507,6 @@ class Agent:
                 tool_answers=self._tool_answers,
             )
         )
-
-    def _active_subagent_model(
-        self, task: tasks.Task, *, model: str, started_by_user: bool
-    ) -> model_keys.SubagentModel | None:
-        if task.parent_id is None or not started_by_user or model != self._language_model.model:
-            return None
-        sub = model_keys.saved_subagent(self._connection)
-        if sub is None or sub.refused_at is not None:
-            return None
-        if sub.mode == "subscription":
-            return sub if subscription_choice.chosen(self._connection) == sub.subscription else None
-        if task.subagent_type == "computerUse" and sub.server is not None and not sub.server.sees:
-            return None
-        return sub
 
     def _follow_run(
         self,

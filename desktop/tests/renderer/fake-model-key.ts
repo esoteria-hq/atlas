@@ -399,7 +399,7 @@ export class FakeModelKey {
             return refuse({
               code: RPC_ERROR_CODES.INVALID_PARAMS,
               message:
-                "Your ChatGPT subscription only runs OpenAI and Codex models (such as gpt-6.2-sol or gpt-5.6-luna). Choose an API provider or local server to run another model.",
+                "Your ChatGPT subscription only runs ChatGPT and Codex models (such as gpt-6.2-sol or gpt-5.6-luna). Choose an API provider or local server to run another model.",
             });
         }
         this.subagentSaved = null;

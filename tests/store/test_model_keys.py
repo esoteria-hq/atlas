@@ -363,7 +363,7 @@ def test_subagent_subscription_restricts_models_and_clears_when_leaving_subscrip
     assert saved_gpt.subscription == "chatgpt"
     assert saved_gpt.model == "gpt-5.6-luna"
 
-    with pytest.raises(KeyRefused, match="ChatGPT subscription only runs OpenAI and Codex models"):
+    with pytest.raises(KeyRefused, match="ChatGPT subscription only runs ChatGPT and Codex models"):
         model_keys.save_subagent_subscription(database, "chatgpt", "claude-haiku-5-5", now=NOW + 5)
 
     model_keys.leave_subscription(database)

@@ -59,7 +59,7 @@ const PREFERRED_SUBSCRIPTION_MODEL: Record<SubscriptionName, string> = {
 
 const SUBSCRIPTION_HELPER: Record<SubscriptionName, string> = {
   claude: "Uses your active Claude subscription (Claude models only).",
-  chatgpt: "Uses your active ChatGPT subscription (OpenAI/Codex models only).",
+  chatgpt: "Uses your active ChatGPT subscription (ChatGPT and Codex models only).",
 };
 
 function subscriptionModelsOf(

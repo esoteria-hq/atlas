@@ -109,7 +109,7 @@ describe("Settings › Models › Language › Subagents", () => {
 
     const form = within(subagents.getByRole("form", { name: "Subagent model" }));
     expect(
-      form.getByText("Uses your active ChatGPT subscription (OpenAI/Codex models only)."),
+      form.getByText("Uses your active ChatGPT subscription (ChatGPT and Codex models only)."),
     ).toBeVisible();
     expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("gpt-5.6-luna");
     expect(form.queryByLabelText(/key/i)).not.toBeInTheDocument();
@@ -125,7 +125,7 @@ describe("Settings › Models › Language › Subagents", () => {
     await user.click(editForm.getByRole("button", { name: "Save subagent model" }));
 
     expect(await editForm.findByRole("alert")).toHaveTextContent(
-      /only runs OpenAI and Codex models/i,
+      /only runs ChatGPT and Codex models/i,
     );
 
     await user.click(subagents.getByRole("button", { name: "Close" }));
