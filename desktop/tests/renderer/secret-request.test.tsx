@@ -7,7 +7,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { SecretRequest } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, signIn } from "./open-main-window";
 import { engineDoes, openSessionPage } from "./open-session";
 
 const KEY = "sk_test_fakeDesktopSecretValue1";
@@ -147,4 +147,37 @@ it("Settings empties a secret's box on Save, so a refused one keeps nothing type
   ).toBeVisible();
   expect(secrets.getByLabelText("Value")).toHaveValue("");
   expect(engine.secrets.saved.size).toBe(0);
+});
+
+it("Dismiss does not relabel Submit to Saving while dismissing", async () => {
+  const engine = new FakeEngine();
+  const { user, card } = await asked(engine);
+  engine.answering = false;
+
+  await user.click(card.getByRole("button", { name: "Dismiss" }));
+
+  await waitFor(() =>
+    expect(engine.requests.map((request) => request.method)).toContain("secret_request.dismiss"),
+  );
+  expect(card.getByRole("button", { name: "Submit" })).toBeDisabled();
+  expect(card.queryByRole("button", { name: "Saving…" })).toBeNull();
+});
+
+it("disables Submit while offline", async () => {
+  const engine = new FakeEngine();
+  const { user, card } = await asked(engine);
+
+  await user.type(card.getByLabelText("Stripe API key"), KEY);
+  expect(card.getByRole("button", { name: "Submit" })).toBeEnabled();
+
+  try {
+    signIn.verdict = "unreachable";
+    engine.refusing = true;
+    await engineDoes(() => engine.drop());
+
+    await waitFor(() => expect(card.getByRole("button", { name: "Submit" })).toBeDisabled());
+  } finally {
+    signIn.verdict = "signed-in";
+    engine.refusing = false;
+  }
 });

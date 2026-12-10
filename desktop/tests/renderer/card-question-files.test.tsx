@@ -9,6 +9,7 @@ import { useQuestionFiles } from "../../src/renderer/app/cards/QuestionFiles";
 import { messageFile } from "../../src/renderer/store/chat-files";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, shownCard } from "./open-main-window";
+import { openFromRail } from "./open-session";
 import { atlasWork } from "./fake-atlas-work";
 
 const region = async (name: string | RegExp) => within(await shownCard(name));
@@ -263,4 +264,64 @@ it("files already attached show with Remove on a choice question, with no picker
   expect(await card.findByText("pricing.txt")).toBeInTheDocument();
   expect(card.getByRole("button", { name: "Remove pricing.txt" })).toBeInTheDocument();
   expect(card.queryByLabelText("Files for this question")).toBeNull();
+});
+
+it("disables file remove and upload controls while an answer is in flight", async () => {
+  const engine = new FakeEngine();
+  engine.seed(
+    "acme",
+    [
+      ["rep", "Draft the renewal"],
+      ["atlas", "Send the pricing file."],
+    ],
+    "Acme",
+  );
+  engine.tasks.set("t1", {
+    steps: [],
+    id: "t1",
+    session_id: "acme",
+    instruction: "Draft the renewal",
+    parent_id: null,
+    status: "waiting",
+    wait_reason: "answer",
+    result: "",
+    stop_requested: false,
+    iterations: 1,
+    spent_usd: 0,
+    reserved_usd: 0,
+    created_at: 1,
+    updated_at: 2,
+  });
+  engine.handlers["task.questions"] = (_params, { answer }) =>
+    answer({
+      question_id: "pricing-question",
+      accepts_files: true,
+      files: [{ id: "mf-kept", name: "pricing.txt", size: 8, media_type: "text/plain" }],
+      questions: [
+        {
+          question: "Can you provide the pilot pricing file?",
+          options: [],
+          answer_kind: "file" as const,
+          presentation: "question",
+        },
+      ],
+    });
+  let releaseAnswer = () => {};
+  engine.handlers["task.answer"] = (_params, { answer }) => {
+    releaseAnswer = () => answer({ accepted: true });
+  };
+  const { user } = await openMainWindow({ engine });
+  await openFromRail("Acme");
+  const card = within(
+    await screen.findByRole("region", { name: "Can you provide the pilot pricing file?" }),
+  );
+  await card.findByText("pricing.txt");
+
+  await user.click(card.getByRole("button", { name: "Answer" }));
+
+  await waitFor(() =>
+    expect(card.getByRole("button", { name: "Remove pricing.txt" })).toBeDisabled(),
+  );
+  expect(card.getByLabelText("Files for this question")).toBeDisabled();
+  act(() => releaseAnswer());
 });
