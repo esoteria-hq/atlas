@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { answerer, DeviceRefused } from "../../src/main/device/asks";
 import { desktopFileOpen } from "../../src/main/mac-files/desktop-open";
+import { isSecret, offLimitsOn } from "../../src/main/mac-files/off-limits";
 
 describe("desktopFileOpen and non-Mac files.open routing", () => {
   let root = "";
@@ -120,5 +121,13 @@ describe("desktopFileOpen and non-Mac files.open routing", () => {
         ask({ type: "ask", id: "1", method: "files.open", params: { path: secret, how: "app" } }),
       ).rejects.toMatchObject({ code: "off_limits" });
     }
+    const winOffLimits = offLimitsOn(
+      "D:\\Users\\dana",
+      ["D:\\Users\\dana\\AppData\\Roaming\\Atlas"],
+      "D:\\Users\\dana",
+    );
+    expect(isSecret("D:\\Users\\dana\\.ssh\\id_rsa")).toBe(true);
+    expect(winOffLimits("D:\\Users\\dana\\Documents\\.env")).toBe(true);
+    expect(winOffLimits("D:\\Users\\dana\\Documents\\plan.md")).toBe(false);
   });
 });
