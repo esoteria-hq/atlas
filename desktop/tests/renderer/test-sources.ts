@@ -163,8 +163,6 @@ const API_FOR_KEY: Record<Exclude<keyof TestSources, "backs">, AnyDomainApi> = {
   renameRep: ACCOUNT,
   devices: ACCOUNT,
   timeZone: ACCOUNT,
-  atlasBalance: ACCOUNT,
-  atlasMailboxes: ACCOUNT,
   signOut: ACCOUNT,
   signOutDevice: ACCOUNT,
   exportData: ACCOUNT,

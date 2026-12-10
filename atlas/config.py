@@ -9,7 +9,6 @@ The profile's config.yaml is optional; every key has a default:
     cloud_computer: http://10.0.1.23:8790   # default: none, so chat offers no browser
     timezone: America/New_York   # default: unknown, so the model is given UTC and told so
     rep_name: "Dana Whitfield"   # default: none, so Account shows their Atlas sign-in's name
-    business_address: {"company": "Acme Inc", "address": "1 Main St"}  # default: none, so asked
     writing_first: {"hours": {"start": "09:00", "end": "20:00"}, "notifications_a_day": 3}
     bringing: "quiet"            # the user's level: quiet, balanced (default) or eager
     brief_pre_lead: 15_minutes   # a meeting's brief: 15_, 30_ or 60_minutes or day_before (default)
@@ -30,32 +29,11 @@ The profile's config.yaml is optional; every key has a default:
       link:
         test: on                 # Link's test mode: test cards, nothing charged; default: off
 
-The server's price list for the work Atlas supplies itself (`price_list:`, `price_list()`, with
-the other settings of what the operator supplies a profile in `atlas.config_supplies`) gives
-each unit dated entries of what the supplier charges Esoteria and what the user pays:
-
-    price_list:
-      blitz_result:              # one record Blitz returns: a company, person, email or phone
-        - dated: 2026-10-15
-          supplier_cost_usd: 0.001
-          rep_price_usd: 0.001
-      instantly_mailbox_month:   # an Atlas mailbox a month (and instantly_domain_year, a domain a
-        - dated: 2026-10-16      # year): a quote prices them by Instantly's own price check, this
-          supplier_cost_usd: 10  # list adding its markup (rep price less supplier cost)
-          rep_price_usd: 10
-
-and token trials (`token_trials()`), changes to what the model is sent that are each off until
+Token trials (`token_trials()`), changes to what the model is sent that are each off until
 switched on, to be measured against the default with `atlas cost`:
 
     token_trials:
       task_note_definitions_in_prompt: on  # the Task note's field definitions move to the prompt
-
-and the operator gives the Profile its Blitz share of Esoteria's one Blitz key (`blitz_share()`);
-without it Atlas's own lookups aren't offered:
-
-    blitz_share:
-      requests_a_second: 1       # of Blitz's rate (each endpoint's: 10 a second on its Start plan)
-      records_a_month: 20000     # of its monthly record allowance (200,000 on Start)
 
 and the builder, as the profile's user, says when an invited guest's Free week's Model allowance
 is used up (`model_allowance_used_up()`, `save_model_allowance`): while it holds, the engine makes
@@ -94,16 +72,10 @@ from atlas.config_profile import routed_name as routed_name
 from atlas.config_profile import self_hosted as self_hosted
 from atlas.config_profile import serve_as as serve_as
 from atlas.config_supplies import MODEL_ALLOWANCE_USED_UP
-from atlas.config_supplies import BlitzShare as BlitzShare
-from atlas.config_supplies import PriceEntry as PriceEntry
-from atlas.config_supplies import PriceList as PriceList
 from atlas.config_supplies import RedditAccess as RedditAccess
 from atlas.config_supplies import ResearchRate as ResearchRate
-from atlas.config_supplies import UnitPrice as UnitPrice
 from atlas.config_supplies import YouTubeQuota as YouTubeQuota
-from atlas.config_supplies import blitz_share as blitz_share
 from atlas.config_supplies import model_allowance_used_up as model_allowance_used_up
-from atlas.config_supplies import price_list as price_list
 from atlas.config_supplies import reddit_access as reddit_access
 from atlas.config_supplies import research_rate as research_rate
 from atlas.config_supplies import youtube_quota as youtube_quota
@@ -476,8 +448,8 @@ def save_cloud_computer_address(address: str) -> None:
 
 
 def setting(name: str) -> object:
-    """config.yaml's top-level `name:` as written (a setting a sibling module owns, such as
-    `atlas.business_address`); None when it has none."""
+    """config.yaml's top-level `name:` as written (a setting a sibling module owns); None when it
+    has none."""
     return _load(paths.config_file()).get(name)
 
 

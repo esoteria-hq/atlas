@@ -10,7 +10,6 @@ from atlas.authority import AuthorityChanged
 from atlas.campaign_types import Campaign
 from atlas.store import campaign_operations, prospect_imports, tasks
 from atlas.store.connections import find_connection
-from atlas.supplier_words import unnamed
 from atlas.tools.campaign_skills import unchanged
 from atlas.tools.registry import FinishedCall, JsonObject, ToolContext, dispatch
 from atlas.tools.saved import answered
@@ -85,9 +84,6 @@ async def run(
     )
     outcome = await dispatch(tool, json.dumps(arguments), nested, offered=context.catalog.offered)
     output = outcome.output
-    selected = find_connection(context.database, connection_id)
-    if selected is not None and selected.atlas_supplied:
-        output = unnamed(output)
     tasks.complete_step(context.database, task, receipt["call_id"], output)
     result: dict[str, Any] = json.loads(output)
     if outcome.ok:

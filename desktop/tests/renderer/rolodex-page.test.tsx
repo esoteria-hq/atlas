@@ -5,7 +5,6 @@ import type { ApprovalCard, PageDeal } from "../../src/contract/generated";
 import type { TestServed as Served } from "./open-main-window";
 import { FakeEngine } from "./fake-engine";
 import { FakePeople } from "./fake-people";
-import { QUOTE_CARD } from "./fake-quotes";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { openMainWindow, railTo } from "./open-main-window";
 import { NOW } from "./people-fixtures";
@@ -588,11 +587,14 @@ it("⌘K finds a deal's page and a topic's by name, each saying what it is, and 
 it("shows their page alone, never a card, however many drafts to them wait", async () => {
   const engine = engineWithPages();
   const email = (id: string, subject: string, place?: "chat"): ApprovalCard => ({
-    ...QUOTE_CARD,
     id,
+    session_id: "session-1",
     kind: "email.send",
     account: "rowan@example.com",
     summary: `Email to priya@northwind.com: ${subject}`,
+    status: "pending",
+    lifecycle: { status: "pending" },
+    edited: false,
     body: {
       kind: "email.send",
       email: {
@@ -604,9 +606,12 @@ it("shows their page alone, never a card, however many drafts to them wait", asy
         thread_id: null,
       },
     },
+    proposed_at: NOW.getTime() / 1000,
     click_only: false,
     yes_word: "Send",
-    ...(place ? { place } : {}),
+    no_word: "Discard",
+    place: place ?? "approvals",
+    category: "answer",
   });
   engine.cards.set("card-approvals", email("card-approvals", "Pricing"));
   engine.cards.set("card-chat", email("card-chat", "Kickoff notes", "chat"));

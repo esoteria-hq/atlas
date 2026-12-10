@@ -24,7 +24,6 @@ from tests.api.loop_passes import wait_out
 from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_blitz import FakeBlitz
 from tests.fakes.fake_claude import FakeClaude, claude_program, reviewing
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_codex import FakeCodex, codex_program
@@ -185,14 +184,6 @@ def perplexity_set_up() -> bool:
     return True
 
 
-@pytest.fixture
-def fake_blitz(clock: MovableClock) -> FakeBlitz:
-    """Blitz, behind Atlas's own lookups. The engine is always given it; chat offers them only
-    once the key file holds a Blitz key and config.yaml a price list and the Profile's Blitz share
-    (`tests/api/sales_quotes.py`'s `price_list` writes both)."""
-    return FakeBlitz(clock)
-
-
 class Waits(list[float]):
     """Each wait Atlas made before trying a busy provider again, in seconds; no test sleeps, and a
     wait moves the clock on as long. With `hold` set, a wait lasts until the test releases it (or
@@ -267,7 +258,6 @@ def client(
     fake_tavily: FakeTavily,
     fake_perplexity: FakePerplexity,
     perplexity_set_up: bool,
-    fake_blitz: FakeBlitz,
     clock: MovableClock,
     waits: Waits,
     learns_your_voice: bool,
@@ -294,7 +284,6 @@ def client(
         cloud_computer=fake_cloud_computer.client(),
         learn_your_voice=learns_your_voice,
         web=fake_tavily.client(clock),
-        blitz=fake_blitz.client(),
         meeting_transcriber=meeting_transcriber,
         **options,
     )

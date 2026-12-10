@@ -31,7 +31,6 @@ export function appOf(card: ApprovalCard): string | undefined {
     case "imessage.send":
     case "instantly.send":
     case "browser.send":
-    case "sales.quote":
     case "rule.change":
     case "skill.save":
     case "lessons.offer":

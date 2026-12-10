@@ -31,7 +31,7 @@ _SETTINGS = Kept("the user's settings and rules, which they change themselves")
 _CONNECTIONS = Kept("the user's connections, computers and own addresses")
 _CREDENTIALS = Kept("sealed sign-ins, secrets and passkeys: credentials, not what Atlas learned")
 _MONEY = Kept(
-    "the Atlas balance's money and what it paid for, so nothing is charged twice "
+    "allowances, research charges and model usage, so spend records stay intact "
     "(docs/adr/2026-10-31-forget-everything-takes-atlass-wake-ups.md)"
 )
 _WHAT_ATLAS_DID = Kept(
@@ -413,7 +413,7 @@ TABLES: dict[str, Fate] = {
         "campaign_work",
         "made_campaigns",
     ),
-    **_all(_LISTS, "prospect_lists", "prospect_rows", "company_lists", "company_rows"),
+    **_all(_LISTS, "prospect_lists", "prospect_rows"),
     **_all(
         _SETTINGS,
         "allowed_recipients",
@@ -452,17 +452,8 @@ TABLES: dict[str, Fate] = {
     ),
     **_all(
         _MONEY,
-        "atlas_balance_entries",
-        "atlas_data_results",
-        "atlas_lookup_pauses",
-        "atlas_mailbox_notices",
-        "atlas_mailbox_orders",
-        "atlas_mailbox_renewals",
-        "atlas_mailboxes",
         "call_allowances",
         "research_charges",
-        "sales_quote_lookups",
-        "stackless_campaign_quotes",
         "usage",
     ),
     **_all(

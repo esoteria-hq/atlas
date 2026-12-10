@@ -342,20 +342,15 @@ class ApprovalDesk:
         card_id: str,
         edits: dict[str, Any],
         *,
-        mailboxes: JsonObject | None = None,
         expected_revision: int | None = None,
         users: dict[str, Any] | None = None,
     ) -> ApprovalCard:
         """Keep the user's change in words on the waiting card (`approvals.revising`), made over
-        the user's unsent `users` edits, a Sales quote's Atlas `mailboxes` as
-        `mailbox_quotes.for_revision` priced them. Raises approvals.CardRefused."""
-        now = self._using.clock().timestamp()
+        the user's unsent `users` edits. Raises approvals.CardRefused."""
         revised = revising.revise(
             self._using.database,
             card_id,
             edits,
-            now=now,
-            mailboxes=mailboxes,
             expected_revision=expected_revision,
             users=users,
         )

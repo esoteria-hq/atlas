@@ -124,20 +124,6 @@ outbound communication, campaign sends, launch/enrollment and finance/protected 
 their exact action review. Supported ordinary edits go at once (`action_decision.edits`); Needs approval
 preserves the card. Unknown generic effects remain conservative.
 Generic launches with unverifiable recipient coverage cannot bypass current exclusions.
-A campaign Atlas runs on an accepted Sales quote from the user's own mailbox is an Atlas-funded
-send: the gate before a sales card runs recognises its quote from the server's records, never a
-tool argument, and launches the emails it covers (`store.stackless_campaigns`); any other keeps
-its card. One from the Atlas
-mailboxes a paid quote bought (`approvals.mailbox_orders`), or the user's own that a later quote
-names, is made and launched by `LaunchCampaign` in the user's Atlas-supplied workspace, the quote
-authorizing both with no card (what its steps, its cards, the workspace's answers and
-`CheckCampaignMailbox` say there never name the supplier: `atlas.supplier_words.unnamed`
-speaks of Atlas's mailbox partner, and `step_words` of "a campaign from your Atlas mailboxes"),
-once every one of those mailboxes is ready
-(`approvals.mailbox_readiness`); until then nothing is made and the task waits for them (wait
-reason `mailboxes`). Its campaign body carries the footer. An Atlas mailbox ending or ended (its
-end reached unrenewed: `approvals.mailbox_ends`) is never ready and no quote funds sending from
-it, so no campaign launches or reaches the workspace from it again.
 Automatically executed sales preparation is recorded in `requested_actions` in the approval
 transaction, just as ordinary edits are; its internal receipt does not become a review card.
 

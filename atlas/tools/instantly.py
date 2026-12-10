@@ -13,14 +13,12 @@ from pydantic import BaseModel, Field
 from atlas import config
 from atlas.connections import instantly_reads
 from atlas.connections.instantly_reads import NAMED_STATUSES, CampaignSummary, Reply, Step
-from atlas.connections.reach import NotConnected, Reach, atlas_supplied, nothing_does
+from atlas.connections.reach import NotConnected, Reach, nothing_does
 from atlas.integrations.errors import ProviderError
-from atlas.store import stackless_campaigns
-from atlas.store.stackless_campaigns import Funding
 from atlas.text_security import redact
 from atlas.tools.arguments import BadMoment, count, flag, moment, text
 from atlas.tools.call_targets import Found, Target
-from atlas.tools.connected import acting, reachable_from, using
+from atlas.tools.connected import acting, reachable_from
 from atlas.tools.registry import (
     Account,
     Effects,
@@ -151,13 +149,8 @@ async def instantly_replies(args: JsonObject, context: ToolContext) -> str:
 
 
 def workspace(context: ToolContext, name: str | None) -> Reach:
-    """The user's Instantly workspace named `name`, else their only one; for an operation of a
-    campaign Atlas runs from its quote's Atlas mailboxes, naming the workspace they were bought in,
-    the user's Atlas-supplied workspace (`stackless_campaigns.atlas_run`). Raises NotConnected,
+    """The user's Instantly workspace named `name`, else their only one. Raises NotConnected,
     naming the workspaces when there are several and none was named."""
-    run = stackless_campaigns.atlas_run(context.database, context.run_state.tool_call_id)
-    if run is not None and name == run[1].connection_id:
-        return atlas_workspace(context, run[1])
     reaches = acting(context, reachable_from(context, "instantly"))
     if not reaches:
         raise NotConnected(nothing_does("instantly"))
@@ -189,19 +182,6 @@ async def chosen_workspace(args: JsonObject, context: ToolContext) -> Reach:
     if found is None:
         raise NotConnected(nothing_does("instantly"))
     return found.reach
-
-
-def atlas_workspace(context: ToolContext, funded: Funding) -> Reach:
-    """The Atlas-supplied workspace the quote's Atlas mailboxes were bought in, which a campaign
-    Atlas runs from them sends through. Raises NotConnected once it isn't connected (or is another
-    workspace now)."""
-    reach = atlas_supplied(using(context))
-    if reach is None or reach.connection.id != funded.connection_id:
-        raise NotConnected(
-            "The Atlas mailboxes' workspace isn't switched on for this user any more, so Atlas"
-            " can't send from them. Nothing was made or sent."
-        )
-    return reach
 
 
 def _status(given: str | None) -> int | None:

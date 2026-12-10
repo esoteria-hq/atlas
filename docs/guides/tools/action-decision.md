@@ -320,14 +320,8 @@ routine results/questions on Approvals.
   LinkedIn, place, company web address), then the card's `outcome` (its words, the credits spent as Apollo
   reported them, else "about" the balance's drop, and the balance after); for `clay.research`
   `approvals.clay_research`, under `prospects_research.py` in `docs/guides/tools/prospect-lists.md`; for `app.action`
-  `approvals.app_spends`, under `apps_api.py` in `docs/guides/tools/apps-table.md`. A Sales quote (`sales.quote`,
-  `approvals.sales_quotes`, under `sales_quote.py` in `docs/guides/tools/sales-quote.md`) acts in no connection of the user's:
-  its Approve (Pay and start, a click only, refused while the Atlas balance doesn't cover it)
-  sets its maximum aside and is done at once, then buys its Atlas mailboxes, if it has any
-  (`approvals.mailbox_orders`), and its receipt follows when its task ends; a renewal quote's
-  (Pay and renew, `approvals.mailbox_renewals.pay`) charges the months and moves the mailboxes'
-  end on in the same write, and its receipt follows at the next look. Starting an Atlas
-  campaign emailing people waits for them too: an `instantly.send` card
+  `approvals.app_spends`, under `apps_api.py` in `docs/guides/tools/apps-table.md`. Starting an
+  Instantly campaign emailing people waits for them too: an `instantly.send` card
   (`approvals.launch_cards`, under `instantly_launch.py` in `docs/guides/tools/campaigns.md`); so does starting a campaign or
   sequence in an app of the apps table, or adding people to one that is sending: an `app.launch`
   card (`approvals.app_launches`, under `apps_api.py` in `docs/guides/tools/apps-table.md`). Apollo refusing

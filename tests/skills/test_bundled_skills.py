@@ -9,7 +9,6 @@ from atlas import paths
 from atlas.hosted_mcp_catalog import presets
 from atlas.skills import catalog
 from atlas.store.connections import PROVIDER_NAMES
-from atlas.tool_names import current_names
 from atlas.tools.skill_guides import ANY_APP, connector_guides
 
 OUTRIGHT = (
@@ -18,7 +17,6 @@ OUTRIGHT = (
     "unavailable until implemented",
     "are deferred",
 )
-STACKLESS_TOOLS = {"ProposeSalesQuote", "SaveBusinessAddress", "FindProspectCompanies"}
 
 
 def test_no_bundled_skill_calls_atlas_own_service_unavailable_outright() -> None:
@@ -33,7 +31,7 @@ def test_no_bundled_skill_calls_atlas_own_service_unavailable_outright() -> None
 
     outright = sorted(name for name, text in said.items() if any(o in text for o in OUTRIGHT))
     assert outright == []
-    everywhere = {s.name for s in bundled if not current_names(s.requires_tools) & STACKLESS_TOOLS}
+    everywhere = {s.name for s in bundled}
     speaking = [
         name
         for name, text in said.items()
@@ -84,12 +82,7 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 
     assert sorted(set(table) - shipped) == []
     assert sorted(set(table.values()) - known) == []
-    assert shipped - set(table) == {
-        "using-atlas-lookups",
-        "using-atlas-mailboxes",
-        "using-business-address",
-        "using-sales-quotes",
-    }
+    assert shipped - set(table) == set()
 
 
 # Every using-* package's version, including using-github's review and persistent CLI-login rules
@@ -112,8 +105,9 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # using-google says Contacts, Tasks, Meet and Forms are there only on an account that granted
 # them before,
 # docs/adr/2026-12-08-connect-google-asks-for-gmail-calendar-and-drive-alone.md).
-# using-monid guides Monid's first-class REST API connector and supersedes hosted MCP reference).
-GUIDE_VERSIONS = "a3436d27a2b3e2bfbad3d1ace06a1d28528bafcd33c3d28f9e39451b70a9cb98"
+# using-monid guides Monid's first-class REST API connector and supersedes hosted MCP reference;
+# Stackless retired the four atlas-own-service using-* guides).
+GUIDE_VERSIONS = "8a262499c30c9e30dbfe5aa0eb18e35f6ed23899e8b4d73d3ced82f071198bea"
 
 
 def test_no_connector_guide_package_changed() -> None:

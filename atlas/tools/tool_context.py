@@ -28,7 +28,6 @@ from atlas.tools.proposed_cards import Proposal
 from atlas.tools.services import (
     CloudComputerAccess,
     DeviceLine,
-    Lookups,
     ProviderAccess,
     Transcriber,
     WebSearch,
@@ -192,7 +191,6 @@ class ServiceContext:
     cloud_computer: CloudComputerAccess | None = None
     web: WebSearch | None = None
     transcriber: Transcriber | None = None
-    blitz: Lookups | None = None
     devices: DeviceLine | None = None
     look_at: Look | None = None
     # The API a new coding job's calls go through the model relay on; None where nothing asks before

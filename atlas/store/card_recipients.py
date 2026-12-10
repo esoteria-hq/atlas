@@ -79,7 +79,6 @@ def reach(kind: CardKind, payload: JsonObject, account: str = "") -> Reach:
             | "finance.write"
             | "finance.buy"
             | "tool.action"
-            | "sales.quote"
             | "rule.change"
             | "auto_review.action"
             | "mac_app.use"

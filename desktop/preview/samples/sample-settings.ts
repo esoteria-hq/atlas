@@ -1,5 +1,4 @@
 // Sample settings for development (see sample.ts); a change lasts until the window reloads.
-import type { AtlasBalance } from "../../src/contract/generated";
 import { on } from "./sample-dates";
 import { sampleRoutines, sampleSetRoutineOn } from "./sample-routines";
 import type { Device, Forgotten, SettingsRead } from "../../src/renderer/api/settings";
@@ -39,22 +38,6 @@ export async function sampleSetMorningBrief(on: boolean) {
 export const sampleDevices = async () => DEVICES;
 
 export const sampleTimeZone = async () => ({ name: "America/New_York", from: "this Mac" });
-
-export const sampleAtlasBalance = async (): Promise<AtlasBalance> => ({
-  available_micro_usd: 1_000_000_000,
-  held_micro_usd: 0,
-  entries: [
-    {
-      id: "testing-grant",
-      kind: "grant",
-      amount_micro_usd: 1_000_000_000,
-      at: Date.parse(on(-2, 9, 0)) / 1000,
-      quote_id: null,
-    },
-  ],
-});
-
-export const sampleAtlasMailboxes = async () => [];
 
 /** Signing out of a sample changes nothing behind it: the Signed out page's Check again lets the
  * window back in. */

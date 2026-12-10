@@ -9,7 +9,6 @@ import {
   type EmailDraft,
   HELD_ACTIONS,
   type MacAppUse,
-  type SalesQuote,
   type SentLifecycle,
   type SlackDestination,
   type YesForms,
@@ -22,12 +21,8 @@ type OlderBody =
   | { kind: "email.send"; email: Pick<EmailDraft, "to"> }
   | { kind: "slack.send"; slack: { destination: Pick<SlackDestination, "kind"> } }
   | { kind: "mac_app.use"; mac_app: Pick<MacAppUse, "app"> }
-  | { kind: "sales.quote"; quote?: SalesQuote | null }
   | {
-      kind: Exclude<
-        ApprovalCard["body"]["kind"],
-        "email.send" | "slack.send" | "mac_app.use" | "sales.quote"
-      >;
+      kind: Exclude<ApprovalCard["body"]["kind"], "email.send" | "slack.send" | "mac_app.use">;
     };
 
 type OlderCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "yes_word"> &
@@ -107,8 +102,6 @@ function lineOf(card: OlderCard, lifecycle: CardLifecycle, yes: YesForms): Line 
       );
     }
     case "sent":
-      if (card.body?.kind === "sales.quote" && card.body.quote && quoteGoing(card.body.quote))
-        return at("working", card.body.quote.receipt ? "Getting ready…" : "Working…");
       return wentLine(card, lifecycle, yes);
     case "failed": {
       const problem = lifecycle.problem ?? null;
@@ -180,6 +173,3 @@ const EXPIRED: readonly (readonly [string, string])[] = [
 
 const said = (...parts: (string | null | undefined)[]): string | null =>
   parts.filter(Boolean).join(" · ") || null;
-
-const quoteGoing = ({ receipt, mailboxes_ready: ready }: SalesQuote): boolean =>
-  !receipt || (!!ready && ready.ready < ready.of);

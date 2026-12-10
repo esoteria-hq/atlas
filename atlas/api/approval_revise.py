@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any, assert_never
 
 from pydantic import BaseModel, ValidationError
 
-from atlas import config
 from atlas.api.card_decisions import told_as_it_stands
 from atlas.api.contracts.approval_edits import (
     BrowserEdits,
@@ -30,7 +29,7 @@ from atlas.api.contracts.approval_revise import (
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
-from atlas.approvals import mailbox_quotes, revising
+from atlas.approvals import revising
 from atlas.approvals.approvals import (
     AlreadyDecided,
     CardRefused,
@@ -39,9 +38,8 @@ from atlas.approvals.approvals import (
     edited,
     waiting_card,
 )
-from atlas.approvals.sales_quotes import QuoteRefused
 from atlas.card_kinds import CardKind
-from atlas.store.approvals import Card, JsonObject
+from atlas.store.approvals import Card
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -73,7 +71,6 @@ def _edit_model(kind: CardKind) -> type[BaseModel] | None:
             | "finance.write"
             | "finance.buy"
             | "tool.action"
-            | "sales.quote"
             | "rule.change"
             | "auto_review.action"
             | "mac_app.use"
@@ -103,14 +100,11 @@ async def revise(connection: RpcConnection, params: ApprovalReviseParams) -> App
         if revision.outcome != "revised" or revision.fields is None:
             raise CardRefused(revision.reason or revising.UNUSABLE)
         after = revision.fields
-        now = connection.accounts.clock().timestamp()
-        edits = _checked(card.kind, revising.changed(started, before, after, now=now))
-        mailboxes = await _mailboxes(connection, card, {**before, **edits}, now)
+        edits = _checked(card.kind, revising.changed(started, before, after))
         return ApprovalReviseResult(
             card=desk.revise(
                 card.id,
                 edits,
-                mailboxes=mailboxes,
                 expected_revision=card.content_revision,
                 users=users,
             )
@@ -120,7 +114,7 @@ async def revise(connection: RpcConnection, params: ApprovalReviseParams) -> App
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     except AlreadyDecided as error:
         raise RpcError(RpcErrorCode.ALREADY_DECIDED, str(error)) from error
-    except (CardRefused, QuoteRefused) as error:
+    except CardRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
 
 
@@ -128,15 +122,6 @@ def _users(card: Card, params: ApprovalReviseParams) -> dict[str, Any]:
     if params.edits is None or _edit_model(card.kind) is None:
         return {}
     return _checked(card.kind, params.edits.model_dump(exclude_none=True))
-
-
-async def _mailboxes(
-    connection: RpcConnection, card: Card, plan: dict[str, Any], now: float
-) -> JsonObject | None:
-    if card.kind != "sales.quote" or card.payload.get("renewing"):
-        return None
-    using = connection.accounts.desk.using
-    return await mailbox_quotes.for_revision(plan, card.payload, using, config.price_list(), now)
 
 
 async def undo(
@@ -155,8 +140,6 @@ async def undo(
 
 
 def _checked(kind: CardKind, edits: dict[str, Any]) -> dict[str, Any]:
-    if kind == "sales.quote":
-        return edits
     model = _edit_model(kind)
     if model is None:
         raise KeyError(kind)

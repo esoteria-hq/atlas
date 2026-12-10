@@ -36,7 +36,6 @@ A map of this area's topic files.
 - `docs/guides/tools/canvas.md`: Canvases, their data and pictures.
 - `docs/guides/tools/cloud-computer.md`: the cloud computer's browser, Shell and screen tools.
 - `docs/guides/tools/prospect-lists.md`: prospect lists and Clay research.
-- `docs/guides/tools/sales-quote.md`: Sales quotes, mailbox renewal and Atlas's own lookups.
 - `docs/guides/tools/apps-table.md`: SearchAppActions and RunAppAction, sales-only access.
 - `docs/guides/tools/github.md`: GitHub's checkout and its MCP server.
 - `docs/guides/tools/campaigns.md`: Instantly, campaigns, Stacked workflows, opt-outs.

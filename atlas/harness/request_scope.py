@@ -3,7 +3,7 @@
 
 from typing import Any, cast
 
-from atlas.store import stackless_campaigns, tasks
+from atlas.store import tasks
 from atlas.tools.registry import JsonObject, ToolContext
 
 _MADE_CARDS = {"stacked_sales_action"}
@@ -30,20 +30,10 @@ def _runs_without_click(args: JsonObject, context: ToolContext) -> bool:
     if not isinstance(given, dict):
         return kind in _RECORD_KEEPING
     effect = cast(dict[str, Any], given)
-    if kind in _RECORD_KEEPING or (
+    return kind in _RECORD_KEEPING or (
         kind == "tool.action"
         and (
             effect.get("tool") == _APP_CHANGE
             or (effect.get("tool") == _CAMPAIGN_DRAFT and context.action.campaign_leads is not None)
         )
-    ):
-        return True
-    connection = args.get("connection_id")
-    covering = stackless_campaigns.authorizing(
-        context.database,
-        context.run_state.tool_call_id,
-        kind,
-        effect,
-        connection if isinstance(connection, str) else None,
     )
-    return covering is not None

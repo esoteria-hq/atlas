@@ -14,9 +14,7 @@ def people(count: int) -> list[str]:
     return [f"person{n}@acme.com" for n in range(count)]
 
 
-@pytest.mark.parametrize(
-    "kind", ["credits.spend", "finance.write", "finance.buy", "sales.quote", "rule.change"]
-)
+@pytest.mark.parametrize("kind", ["credits.spend", "finance.write", "finance.buy", "rule.change"])
 def test_money_spending_and_rule_cards_need_a_click(kind: CardKind) -> None:
     assert click_only(kind, {})
 

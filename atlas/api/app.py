@@ -63,7 +63,6 @@ from atlas.devices.devices import Devices, LineSaid, OnTheLine
 from atlas.harness import openai_transport, run_record
 from atlas.harness.agent import Agent, Clock, utc_now
 from atlas.integrations import webhook_config
-from atlas.integrations.blitz import Blitz, blitz_from_config
 from atlas.integrations.cloud_computer import (
     CloudComputer,
     ComputerUpdate,
@@ -112,7 +111,6 @@ def create_app(
     providers: Providers | None = None,
     cloud_computer: CloudComputer | None = None,
     web: Tavily | None = None,
-    blitz: Blitz | None = None,
     decider: Decider | None = None,
     profile: str | None = None,
     language_model: config.LanguageModelConfig | None = None,
@@ -140,7 +138,7 @@ def create_app(
     link_name, profile = profile or config.link_name(), profile or config.profile_name()
     providers = providers or providers_from_config()
     cloud_computer = cloud_computer or cloud_computer_from_config()
-    paid = (_web(web, connection, clock), blitz or blitz_from_config())
+    web = _web(web, connection, clock)
     sessions, devices = _live_sessions(connection, clock, event_buffers), Devices(connection, clock)
     loops, local = BackgroundLoops(), LocalModels()
     meetings = meeting_transcriber or ChosenMeetings(local, connection)
@@ -165,7 +163,7 @@ def create_app(
         devices,
         followers,
         desk,
-        paid,
+        web,
         transcriber or ChosenFiles(local, connection),
         routine_control,
         one_offs,
@@ -185,7 +183,7 @@ def create_app(
         recordings,
         teaching,
         _engine_jobs(using, desk, sessions, side, look_every=look_every),
-        paid[0],
+        web,
         side,
         bg,
         lm,
@@ -195,7 +193,6 @@ def create_app(
         decider,
         restart_within,
         followers,
-        paid[1],
         HostedMcp(connection, providers, clock, link_name),
         _sign_ins(using, link_name, voice, instant, sessions, one_offs),
         local,
@@ -412,13 +409,12 @@ def _agent(
     devices: Devices,
     followers: RolodexFollowers,
     desk: ApprovalDesk,
-    paid_clients: tuple[Tavily | None, Blitz | None],
+    web: Tavily | None,
     transcriber: Transcriber | None,
     routine_control: Delegator,
     one_offs: OneOffTasks,
 ) -> Agent:
     openai, reviewer = clients
-    web, blitz = paid_clients
     cloud_computer = using.cloud_computer
     return Agent(
         using.database,
@@ -432,7 +428,6 @@ def _agent(
         devices=devices,
         cloud_computer=cloud_computer,
         web=web,
-        blitz=blitz,
         transcriber=transcriber,
         after_run=cloud_computer.release if cloud_computer is not None else None,
         turn_ended=desk.turn_ended,

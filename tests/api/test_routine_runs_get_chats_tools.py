@@ -11,7 +11,6 @@ from typing import Any
 import pytest
 
 from atlas.connections.reach import NO_EMAIL
-from atlas.integrations.blitz import KEY_NAME
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_tool_catalog, frozen_tools
 from atlas.tools.toolsets import drives_the_screen
@@ -19,9 +18,7 @@ from tests.api.atlas_card_results import settled
 from tests.api.atlas_goals import make_atlas_goal, make_open_item_check
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc
-from tests.api.sales_quotes import price_list
 from tests.api.test_atlas_card_contract import refusals
-from tests.fakes.fake_blitz import KEY
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
@@ -101,11 +98,9 @@ def test_a_routine_run_gets_chats_tools_but_those_that_need_the_user_there(
     fake_cloud_computer: FakeCloudComputer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Everything chat may be offered: the cloud computer's tools and Atlas's paid service. The
+    # Everything chat may be offered: the cloud computer's tools. The
     # Vault's tools are left out of the comparison: a profile without a Vault key offers none.
-    monkeypatch.setenv(KEY_NAME, KEY)
     monkeypatch.delenv("ATLAS_VAULT_KEY")
-    price_list()
     name_cloud_computer()
     chat = chat_offers(rpc, fake_openai)
     fake_openai.reply("Nothing new this week.")
@@ -118,8 +113,6 @@ def test_a_routine_run_gets_chats_tools_but_those_that_need_the_user_there(
     assert {
         "FindApolloProspects",
         "FindApolloEmails",
-        "FindProspects",
-        "ProposeSalesQuote",
         "RequestCardPurchase",
         "UploadFile",
         "CopyFromCloudComputer",

@@ -159,18 +159,7 @@ account permissions. Convenience tools retain their narrower workflow semantics.
 A connected tool can perform several operations or return several results. Preserve each result's
 evidence, leave missing requirements outstanding and honor the user's provider/account choice.
 SaveAppProspects retains observed connected-app results without an Apollo-only identity or a CRM.
-Email presence never establishes verification. Stacked work uses the user's vendor credits with
-no Atlas dollar quote. Atlas's own service (Stackless: Atlas's lookups and Atlas mailboxes on a
-Sales quote) is a Profile's only where the server and the Profile are set up for it, so these
-packages say it runs only where it is offered for this user, and the prompt says whether it is.
-Four using-guides explain it (`using-sales-quotes`, `using-atlas-lookups`,
-`using-business-address`, `using-atlas-mailboxes`); each lists its tools in `requires_tools`, so
-it loads only there.
-
-`using-atlas-lookups` also covers every pinned Blitz operation exposed through concrete
-data partner tools: complete search filters, waterfall, job postings, profile/reverse
-enrichment, domain resolution, employee distributions and free service utilities. Discovery
-returns the same guide with each operation. Paid job searches and enrichment use their own
-quote lines; `ReadPartnerResult` reads complete retained results without another charge.
+Email presence never establishes verification. Connected work uses the user's own vendor credits
+and accounts.
 
 See [the implementation behavior](../docs/specs/2026-10-13-atlas-stacked-business-workflows.md).

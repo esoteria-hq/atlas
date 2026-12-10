@@ -80,9 +80,7 @@ conservative.
   SearchPastChats, a discussion's
   PublishFile MEDIA lines, and with WriteDocument or PublishFile
   its one line that a spreadsheet, document or deck goes to the user's drive by itself,
-  `DRIVE_FILES`, the tool result saying where and how a follow-up edits it). Atlas's own service
-  (Stackless) is not in the main instructions: none of their runs is offered `ProposeSalesQuote`,
-  and the chat learns it from the tool and its using-guides. The changing tier is the Skills section (`registry.skill_catalog_prompt`, from
+  `DRIVE_FILES`, the tool result saying where and how a follow-up edits it). The changing tier is the Skills section (`registry.skill_catalog_prompt`, from
   `tools/instruction_parts.py`: the rules naming a skill to load first (a site guide,
   `sign-in`, `unblock-research`, `purchases`, `payment-check`, `writing-routines`, `skill-authoring`), each
   only while its skill is listed and the run has the tools it is about (browser tools; routine; UpdateSkill, in the user's own conversation only), then the list's two opening

@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import type { ApprovalCard, SecureForm, TaskView, Worth } from "../../src/contract/generated";
 import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { EMAILS_QUOTE } from "./fake-quotes";
 import userEvent from "@testing-library/user-event";
 import { moreItems, openMainWindow, railTo, shownCard, cardOf } from "./open-main-window";
 import { engineDoes, messageBox, openFromRail, openSessionPage, sessionLog } from "./open-session";
@@ -372,19 +371,6 @@ const KINDS: Record<string, Kind> = {
       no_word: "Dismiss",
     },
     { top: "Ramp", title: "SaaStr Annual 2027 ticket · $399.00", yes: "Buy $399.00" },
-  ),
-  quote: kind(
-    {
-      kind: "sales.quote",
-      account: "Atlas",
-      summary: "Find work emails, up to 25",
-      heading: "Allow Atlas to find 25 work emails?",
-      body: { kind: "sales.quote", quote: EMAILS_QUOTE },
-      click_only: true,
-      yes_word: "Pay and start",
-      no_word: "Dismiss",
-    },
-    { top: "Atlas", yes: "Pay and start" },
   ),
   "rule change": kind(
     {

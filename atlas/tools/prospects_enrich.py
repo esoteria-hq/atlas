@@ -153,9 +153,8 @@ _ENRICH: JsonObject = schema_from_model(
     "Apollo credits and selected account. Load using-apollo. "
     + USES_CREDITS
     + " An explicit scoped Stacked request runs directly after runtime verification; "
-    "otherwise an exact card remains pending. No Atlas dollar quote applies. Phones "
-    "requiring an unavailable callback are unsupported. Preserve partial results and "
-    "verification status. Not for emails on Atlas's own Sales quote (FindProspectEmails). "
+    "otherwise an exact card remains pending. Phones requiring an unavailable callback "
+    "are unsupported. Preserve partial results and verification status. "
     "Returns how many rows got an email, with each email's verification status kept on the "
     "list, or the card waiting for the user's yes.",
     FindApolloEmailsParams,

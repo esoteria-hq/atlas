@@ -12,7 +12,6 @@ from atlas.api.own_work import ALL_OWN_WORK
 from atlas.integrations.providers import Providers
 from tests.api.conftest import FakeMeetingTranscriber
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_blitz import FakeBlitz
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_tavily import FakeTavily
@@ -23,7 +22,6 @@ def test_every_declared_concern_starts_with_the_engine_and_closes_when_it_stops(
     fake_openai: FakeOpenAI,
     fake_cloud_computer: FakeCloudComputer,
     fake_tavily: FakeTavily,
-    fake_blitz: FakeBlitz,
     clock: MovableClock,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -35,7 +33,6 @@ def test_every_declared_concern_starts_with_the_engine_and_closes_when_it_stops(
         providers=Providers(),
         cloud_computer=fake_cloud_computer.client(),
         web=fake_tavily.client(clock),
-        blitz=fake_blitz.client(),
         meeting_transcriber=FakeMeetingTranscriber(),
         learn_your_voice=False,
         observe_sources=True,

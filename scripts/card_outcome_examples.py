@@ -11,7 +11,6 @@ from atlas.api.contracts.approval_bodies import (
     CardBody,
     EmailCardBody,
     MacAppCardBody,
-    QuoteCardBody,
     SlackCardBody,
 )
 from atlas.api.contracts.approval_email import EmailDraft
@@ -25,7 +24,6 @@ from atlas.api.contracts.approval_lifecycle import (
     SentLifecycle,
     UnknownLifecycle,
 )
-from atlas.api.contracts.approval_quotes import SalesQuote
 from atlas.api.contracts.approvals import ApprovalCard, MacAppUse
 from atlas.api.outcome_views import outcome_view
 from atlas.store.approvals import Card
@@ -100,11 +98,6 @@ def _body(raw: dict[str, Any] | None) -> CardBody | None:
     if kind == "mac_app.use":
         return MacAppCardBody.model_construct(
             kind="mac_app.use", mac_app=MacAppUse.model_construct(app=raw["mac_app"]["app"])
-        )
-    if kind == "sales.quote":
-        quote = raw.get("quote")
-        return QuoteCardBody.model_construct(
-            kind="sales.quote", quote=SalesQuote.model_validate(quote) if quote else None
         )
     return None
 

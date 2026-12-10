@@ -429,10 +429,7 @@ register(
     needs=Account("instantly"),
     card=_DRAFT_CARD,
     namespace="instantly",
-    step=Step(
-        ("draft", "an Instantly campaign"),
-        atlas_mailboxes=("make", "a campaign from your Atlas mailboxes"),
-    ),
+    step=Step(("draft", "an Instantly campaign")),
     effects=Effects(makes_card=True, acts=True, emails_a_list=True),
     row=("Draft campaigns", "changes"),
     target=CHOSEN_WORKSPACE,

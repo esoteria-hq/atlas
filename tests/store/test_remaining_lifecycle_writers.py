@@ -1,4 +1,4 @@
-"""Hypothesis stateful writer suites covering open items, wake-ups, mailboxes, jobs, and logins."""
+"""Hypothesis stateful writer suites covering open items, wake-ups, jobs, and logins."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from hypothesis.stateful import initialize, invariant
 
 from atlas.store import (
     approvals,
-    atlas_mailboxes,
     jobs,
     observations,
     open_items,
@@ -22,7 +21,6 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.lifecycles import (
-    ATLAS_MAILBOX_ORDERS,
     JOB_RUNS,
     OPEN_ITEMS,
     SAVED_LOGIN_ROWS,
@@ -248,115 +246,6 @@ class WakeUpWriters(Writers):
         observations.cancel(self.database, self.obs, why="not relevant")
 
 
-class MailboxWriters(Writers):
-    """Drives ATLAS_MAILBOX_ORDERS and ATLAS_MAILBOXES across placement, recovery, and teardown."""
-
-    lifecycle = ATLAS_MAILBOX_ORDERS
-    ended = ("placed", "failed")
-    moves = {
-        "place_order": moves_to(("asking", "unknown"), "placed"),
-        "fail_order": moves_to(("asking", "unknown"), "failed"),
-        "unknown_order": moves_to(("asking",), "unknown"),
-        "ask_again_order": moves_to(("unknown",), "asking"),
-        "settle_interrupted": moves_to(("asking",), "unknown"),
-    }
-    promises = ("declared", "own moves", "ended stays ended")
-    checked: ClassVar[Counter[str]]
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.order_id: str | None = None
-        self.addresses: list[str] = []
-
-    @writer(recovered=st.booleans())
-    def start_order(self, recovered: bool) -> None:
-        if self.order_id is not None:
-            return
-        self.now += 1.0
-        if recovered:
-            atlas_mailboxes.recovered(
-                self.database,
-                "quote-1",
-                connection_id="conn-mail",
-                domains=["acme.test"],
-                months=1,
-                lines=[{"address": "hi@acme.test"}],
-                at=self.now,
-            )
-            order = atlas_mailboxes.order_of(self.database, "quote-1")
-        else:
-            order = atlas_mailboxes.begin(
-                self.database,
-                "quote-1",
-                connection_id="conn-mail",
-                domains=["acme.test"],
-                months=1,
-                lines=[{"address": "hi@acme.test"}],
-                at=self.now,
-            )
-        assert order is not None
-        self.order_id = order.id
-        self.ids.append(order.id)
-
-    @writer()
-    def place_order(self) -> None:
-        if self.order_id is None:
-            return
-        self.now += 1.0
-        atlas_mailboxes.placed(
-            self.database,
-            self.order_id,
-            [("hi@acme.test", "mb-1")],
-            ends_at=self.now + 86400.0,
-            mailboxes_charged=1,
-            domains_charged=1,
-            look_at=self.now + 60.0,
-        )
-        self.addresses = ["hi@acme.test"]
-
-    @writer()
-    def fail_order(self) -> None:
-        if self.order_id is None:
-            return
-        atlas_mailboxes.failed(self.database, self.order_id, "declined")
-
-    @writer()
-    def unknown_order(self) -> None:
-        if self.order_id is None:
-            return
-        self.now += 1.0
-        atlas_mailboxes.unknown(self.database, self.order_id, look_at=self.now + 30.0)
-
-    @writer()
-    def ask_again_order(self) -> None:
-        if self.order_id is None:
-            return
-        atlas_mailboxes.ask_again(self.database, self.order_id)
-
-    @writer()
-    def settle_interrupted(self) -> None:
-        self.now += 1.0
-        atlas_mailboxes.settle_interrupted(self.database, look_at=self.now + 30.0)
-
-    @writer()
-    def mark_ready(self) -> None:
-        if not self.addresses:
-            return
-        atlas_mailboxes.ready(self.database, self.addresses)
-
-    @writer()
-    def begin_ending(self) -> None:
-        if self.order_id is None:
-            return
-        atlas_mailboxes.ending(self.database, self.order_id)
-
-    @writer()
-    def finish_ended(self) -> None:
-        if not self.addresses:
-            return
-        atlas_mailboxes.ended(self.database, self.addresses)
-
-
 class JobRunWriters(Writers):
     """Drives JOB_RUNS across add, claim, lease renewal, success, failure, release, and cut-off."""
 
@@ -548,10 +437,6 @@ def test_open_item_writers_follow_lifecycle() -> None:
 
 def test_wake_up_writers_follow_lifecycle() -> None:
     in_random_order(WakeUpWriters)
-
-
-def test_mailbox_writers_follow_lifecycle() -> None:
-    in_random_order(MailboxWriters)
 
 
 def test_job_run_writers_follow_lifecycle() -> None:

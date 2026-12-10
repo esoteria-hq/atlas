@@ -221,13 +221,6 @@ class CampaignSend(BaseModel):
     action: CampaignSendAction
     workspace: str = Field(description="The Instantly workspace and the campaign's name.")
     campaign: str
-    atlas_mailboxes: bool = Field(
-        default=False,
-        description=(
-            "It sends from the user's Atlas mailboxes, in the workspace Atlas keeps for "
-            "them, which the user can't reach and the card never names the supplier of."
-        ),
-    )
     status: str = Field(
         description=(
             'Instantly\'s status for it when Atlas proposed it, in words ("draft", '

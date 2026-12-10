@@ -123,7 +123,7 @@ def update_settings(
     in there: another address is another connection) nor a YouTube key's owning project. Raises
     NoSuchConnection, SettingRefused."""
     connection = find_connection(database, connection_id)
-    if connection is None or connection.atlas_supplied:
+    if connection is None:
         raise NoSuchConnection(f"No connection {connection_id!r}.")
     connector = find_connector(connection.provider)
     asks = tuple(s for s in connector.settings if not s.secret) if connector else ()

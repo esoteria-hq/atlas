@@ -1,7 +1,7 @@
 // The user's settings and devices, as the Settings page shows them (ported from old Atlas
 // apps/desktop/src/renderer/views/atlas/SettingsTabs.tsx).
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { AtlasBalance, AtlasMailbox, BriefSettings } from "../../contract/generated";
+import type { BriefSettings } from "../../contract/generated";
 import { ForgetNotAsked, useAccountApi } from "./engine-account";
 import { kept } from "./page-copy";
 import type { Rep } from "./rep"; // allow-word: rep
@@ -80,10 +80,6 @@ export interface AccountApi {
   devices(): Promise<Device[]>;
   /** The user's time zone and the computer it came from; null until a computer says its zone. */
   timeZone(): Promise<AccountTimeZone | null>;
-  /** The user's Atlas balance and its entries; null where this Atlas keeps none. */
-  atlasBalance(): Promise<AtlasBalance | null>;
-  /** The user's Atlas mailboxes, the soonest to end first; null where this Atlas keeps none. */
-  atlasMailboxes(): Promise<AtlasMailbox[] | null>;
   /** Signs this computer out of Atlas; the user's other computers stay signed in. */
   signOut(): Promise<void>;
   /** Signs one of the Account's other Devices out, and forgets the computer it is; rejects when

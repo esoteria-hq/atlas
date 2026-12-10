@@ -168,7 +168,6 @@ type RecipientName = Literal[
     "deepgram",
     "tavily",
     "perplexity",
-    "blitz",
     "langfuse",
 ]
 

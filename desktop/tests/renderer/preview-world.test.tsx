@@ -33,7 +33,6 @@ const KINDS: Record<ApprovalCard["kind"], true> = {
   "finance.write": true,
   "finance.buy": true,
   "tool.action": true,
-  "sales.quote": true,
   "rule.change": true,
   "auto_review.action": true,
   "mac_app.use": true,

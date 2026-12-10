@@ -31,7 +31,6 @@ from atlas.api.brief_execution import ensure
 from atlas.api.google_observers import position_key
 from atlas.harness.agent import utc_now
 from atlas.harness.model_apis import api_of
-from atlas.integrations.blitz import Blitz
 from atlas.integrations.oauth import OAuthApp
 from atlas.integrations.providers import Provider, Providers
 from atlas.integrations.route_broker import RouteBroker
@@ -706,7 +705,6 @@ def application(fixture: LiveFixture, **options: Any) -> FastAPI:
         ),
         # Do not fall back to any real research credentials inherited by the driver shell.
         web=Tavily("verification-unavailable", transport=httpx.MockTransport(fixture.research)),
-        blitz=Blitz("verification-unavailable", transport=blocked),
         route_broker=RouteBroker(paths.atlas_home() / "no-server-route-broker.sock"),
         observe_sources=True,
         decider=fixture.decider,

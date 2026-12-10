@@ -11,7 +11,6 @@ from atlas import config
 from atlas.harness import own_model
 from tests.api.keyless_engine import keyless_engine
 from tests.api.rpc import Rpc
-from tests.api.sales_quotes import price_list
 from tests.fakes.fake_langfuse import ADDRESS, PUBLIC_KEY, SECRET_KEY
 from tests.fakes.fake_model_providers import FakeProviders
 
@@ -158,9 +157,8 @@ def test_with_no_ai_set_up_none_runs_atlas_but_the_services_are_still_named(
             ("TAVILY_API_KEY", "PERPLEXITY_API_KEY"),
             [("Tavily", TAVILY), ("Perplexity", f"{WEB_WATCHES}; what it searches the web for")],
         ),
-        (("BLITZ_API_KEY",), [("Blitz", "The people and companies it looks up")]),
     ],
-    ids=["typesafe", "deepgram", "tavily", "perplexity", "tavily-and-perplexity", "blitz"],
+    ids=["typesafe", "deepgram", "tavily", "perplexity", "tavily-and-perplexity"],
 )
 def test_a_service_is_named_whenever_a_call_can_take_some_of_it_there(
     rpc: Rpc,
@@ -168,7 +166,6 @@ def test_a_service_is_named_whenever_a_call_can_take_some_of_it_there(
     keys: tuple[str, ...],
     named: list[tuple[str, str]],
 ) -> None:
-    price_list()
     for name in keys:
         monkeypatch.setenv(name, f"{name.lower()}-value")
 
@@ -176,15 +173,6 @@ def test_a_service_is_named_whenever_a_call_can_take_some_of_it_there(
         (ATLAS_S_COMPANY, EVERYTHING, True),
         *((shown, gets, False) for shown, gets in named),
     ]
-
-
-def test_blitz_is_not_named_until_this_profile_has_its_share(
-    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    price_list(share=None)
-    monkeypatch.setenv("BLITZ_API_KEY", "blitz")
-
-    assert _recipients(rpc) == [(ATLAS_S_COMPANY, EVERYTHING, True)]
 
 
 def test_the_chosen_image_provider_is_named_as_a_data_recipient(

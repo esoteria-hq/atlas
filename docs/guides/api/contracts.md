@@ -106,9 +106,7 @@ How a request, its answer and an event are declared and carried: contract models
   only the gateway sets; the Account's own list is the gateway's, `contracts/account.py`), and the
   user's time zone with
   the Device it came from (`timezone {name, device_id}`, null until one says; the device line
-  sets it); `rep.rename` (1 to 60 characters) and `rep.forget_device` change them;
-  `rep.business_address` and `rep.save_business_address` read and save the user's business address
-  (`docs/guides/api/atlas-balance.md`).
+  sets it); `rep.rename` (1 to 60 characters) and `rep.forget_device` change them.
   `feedback.send` (`feedback_handlers.py`, `contracts/feedback.py`) keeps the few words the user
   writes in Tell us, 1 to 2,000 characters under its request key, in the profile's `feedback`
   (`store.guest_feedback.tell_us`), where the builder reads them for Esoteria

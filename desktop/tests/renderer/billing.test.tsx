@@ -264,19 +264,6 @@ describe("Settings' Billing", () => {
 
     expect(account.plansAsked).toEqual(["delete"]);
   });
-
-  it("holds the Atlas balance under the Plan, which no longer sits under Account", async () => {
-    const billing = await billingOf(new FakeAccount(null, PAID, STRIPE));
-
-    const balance = await within(billing).findByRole("region", { name: "Atlas balance" });
-    const plan = within(billing).getByRole("region", { name: "Your plan" });
-    expect(plan.compareDocumentPosition(balance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const history = within(billing).getByRole("region", { name: "History" });
-    expect(
-      balance.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(history).toHaveTextContent("+$1,000.00");
-  });
 });
 
 describe("the Mac app on the website", () => {

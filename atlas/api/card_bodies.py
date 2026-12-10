@@ -260,7 +260,6 @@ def campaign_send(card: Card) -> CampaignSend:
         action=payload["action"],
         workspace=str(payload["workspace"]),
         campaign=str(payload["campaign"]),
-        atlas_mailboxes=bool(payload.get("atlas_mailboxes")),
         status=str(payload["status"]),
         people=int(payload["people"]),
         adding=launch_cards.adding_emails(payload),

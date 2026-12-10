@@ -1,6 +1,4 @@
-"""Reconcile owned campaign mailbox messages through authenticated connected provider reads; a
-campaign in the user's Atlas-supplied workspace is checked in Atlas's words, never its supplier's
-name."""
+"""Reconcile owned campaign mailbox messages through authenticated connected provider reads."""
 
 import json
 from dataclasses import asdict, replace
@@ -13,8 +11,6 @@ from atlas.connections.campaign_threads import record_replies
 from atlas.connections.reach import NotConnected, Reach, reach_by_id
 from atlas.integrations.errors import ProviderError
 from atlas.store import campaign_events, campaign_providers, campaigns
-from atlas.store.connections import find_connection
-from atlas.supplier_words import unnamed
 from atlas.text_security import redact
 from atlas.tools.campaign_provider_check import check as provider_check
 from atlas.tools.connected import using
@@ -29,13 +25,6 @@ from atlas.tools.registry import (
 
 
 async def check(args: JsonObject, context: ToolContext) -> str:
-    answer = await _checked(args, context)
-    bound = campaign_providers.find(context.database, str(args.get("campaign_id", "")))
-    workspace = find_connection(context.database, bound["connection_id"]) if bound else None
-    return unnamed(answer) if workspace and workspace.atlas_supplied else answer
-
-
-async def _checked(args: JsonObject, context: ToolContext) -> str:
     try:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
         provider = campaign_providers.find(context.database, campaign.id) if campaign else None

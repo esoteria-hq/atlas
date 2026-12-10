@@ -59,8 +59,8 @@ class OnTheMac:
 
 type Needs = Account | OnTheMac
 
-# The group GetDynamicTools lists a tool in: Atlas's own, one per app, public research and the data
-# partner; `computer` holds what any of the user's computers serves (Files, Commands, Apps,
+# The group GetDynamicTools lists a tool in: Atlas's own, one per app and public research;
+# `computer` holds what any of the user's computers serves (Files, Commands, Apps,
 # ListMachines), `mac` what only a Mac does. A connected MCP connector is a namespace of its own, by
 # its connection id (`atlas.tools.discovery`).
 type Namespace = Literal[
@@ -81,7 +81,6 @@ type Namespace = Literal[
     "apps",
     "cloud-computer",
     "research",
-    "atlas-data",
 ]
 NAMESPACES: frozenset[str] = frozenset(get_args(Namespace.__value__))
 
@@ -93,12 +92,10 @@ type WordsFor = Callable[[JsonObject], Words | None]
 @dataclass(frozen=True)
 class Step:
     """A tool's step words: `words` for any call of it, `about` for a call whose arguments say
-    more (who an email goes to), `atlas_mailboxes` for its step in a campaign Atlas runs from
-    Atlas mailboxes (`store.stackless_campaigns.atlas_run`), which never names their supplier."""
+    more (who an email goes to)."""
 
     words: Words
     about: WordsFor | None = None
-    atlas_mailboxes: Words | None = None
 
 
 type ByArguments = bool | Callable[[JsonObject], bool]

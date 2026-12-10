@@ -290,7 +290,7 @@ register(
         "research_why and research_source when a configured workflow supplies them. "
         "Missing outputs remain outstanding. Current exclusions are applied. "
         "Also keeps the rows of a supplied CSV file read in this task. Not for finding new "
-        "people (FindApolloProspects, FindProspects). Returns the list's id and name, how "
+        "people (FindApolloProspects). Returns the list's id and name, how "
         "many rows it kept, who was left out and which fields stayed unresolved; read the "
         "retained list with ReadProspectList.",
         SaveAppProspectsParams,

@@ -6,7 +6,6 @@ from datetime import datetime
 from typing import cast
 from zoneinfo import ZoneInfo
 
-from atlas.approvals import sales_quotes
 from atlas.card_kinds import CardKind
 from atlas.connections import crm_changes
 from atlas.store.approvals import Card, JsonObject
@@ -43,7 +42,6 @@ _SHOWN: Mapping[CardKind, tuple[Shown, ...]] = {
 
 _MADE: Mapping[CardKind, Callable[[JsonObject], str]] = {
     "crm.change": crm_changes.summary,
-    "sales.quote": sales_quotes.summary,
 }
 
 

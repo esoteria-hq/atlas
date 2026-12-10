@@ -7,7 +7,7 @@ from atlas.tools.offered_toolsets import OfferedToolsets
 from atlas.tools.offered_toolsets import drives_the_screen as drives_the_screen
 from atlas.tools.offered_toolsets import never_asks as never_asks
 from atlas.tools.offered_toolsets import waits_on_the_user as waits_on_the_user
-from atlas.tools.research_and_lookups import PARTNER_DATA, PROSPECT_FINDS, research_tools
+from atlas.tools.research_and_lookups import research_tools
 
 ASK_USER_QUESTION = "AskUserQuestion"
 BROWSER_ASK_USER = "RequestTakeOver"
@@ -332,7 +332,6 @@ _ON_THE_CLOUD_COMPUTER = frozenset(
         "CheckGitHubWrite",
     }
 )
-_ATLAS_LOOKUPS = (*PROSPECT_FINDS, *PARTNER_DATA)
 # At the user's word
 # (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md).
 _MAC_FILE_CHANGES = (
@@ -405,9 +404,6 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         "EditProspectList",
         "FindApolloEmails",
         "RunClayResearch",
-        "ProposeSalesQuote",
-        "ProposeMailboxRenewal",
-        "SaveBusinessAddress",
         "SaveVaultEntry",
         "EditVaultEntry",
         "DeleteVaultEntry",
@@ -418,7 +414,6 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         "FillSentValue",
         "EnterSignInCode",
         "UsePasswordManager",
-        *_ATLAS_LOOKUPS,
         "CreateInstantlyCampaign",
         "LaunchInstantlyCampaign",
         "ProposeFinanceChange",
@@ -455,7 +450,7 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         "PublishResultCard",
         REPORT_ENVIRONMENT_PROBLEM,
     ),
-    "child": (*_UNASKED_READS, "UpdateRoutine", *_ATLAS_LOOKUPS, *_DRIVES_THE_USERS_COMPUTER),
+    "child": (*_UNASKED_READS, "UpdateRoutine", *_DRIVES_THE_USERS_COMPUTER),
 }
 # It adds its run controls (docs/adr/2026-10-29-routine-runs-get-chats-tools.md).
 NEEDS_THE_USER_THERE = frozenset(

@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from atlas import config, paths
 from atlas.api.app import create_app
 from atlas.cli import main
-from atlas.store import connections, takes
+from atlas.store import takes
 from atlas.store.db import connect
 from atlas.store.rolodex_pages import LOG, Change, ensure_folder, read, write
 from tests.fakes.unix_server import short_dir
@@ -114,20 +114,6 @@ def test_token_set_refuses_an_empty_token(monkeypatch: pytest.MonkeyPatch) -> No
 
     assert refused.value.code != 0
     assert not paths.token_hash().exists()
-
-
-def test_instantly_workspace_set_refuses_an_empty_key_storing_nothing(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(sys, "stdin", io.StringIO("\n"))
-
-    with pytest.raises(SystemExit) as refused:
-        main(["instantly-workspace", "set"])
-
-    assert refused.value.code == 2
-    assert "The workspace's key is empty." in capsys.readouterr().err
-    with closing(connect()) as database:
-        assert connections.atlas_supplied(database, "instantly") is None
 
 
 def test_cloud_computer_set_gives_the_profile_its_cloud_computer(

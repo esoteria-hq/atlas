@@ -126,29 +126,27 @@ def _as_after_you(verb: str) -> str:
     return verb[:-3] + "y" if verb.endswith("ies") else verb[:-1]
 
 
-def asked(name: str, arguments: JsonObject, *, atlas_mailboxes: bool = False) -> str:
+def asked(name: str, arguments: JsonObject) -> str:
     """What a call of `name` does, as the user would ask for it ("Make a Linear issue"); a tool with
     no words of its own "Work on your ask"."""
-    verb, rest = _words(name, arguments, atlas_mailboxes)
+    verb, rest = _words(name, arguments)
     return f"{verb.capitalize()} {rest}"
 
 
-def step_words(name: str, arguments: JsonObject, *, atlas_mailboxes: bool = False) -> StepWords:
+def step_words(name: str, arguments: JsonObject) -> StepWords:
     """The words for a call of `name` (the concrete tool, as `concrete_call` resolves it) with
     `arguments`; a tool with none of its own says "Working on your ask"."""
-    verb, rest = _words(name, arguments, atlas_mailboxes)
+    verb, rest = _words(name, arguments)
     doing, did = FORMS[verb]
     return StepWords(f"{doing} {rest}", f"{did} {rest}")
 
 
-def _words(name: str, arguments: JsonObject, atlas_mailboxes: bool) -> Words:
+def _words(name: str, arguments: JsonObject) -> Words:
     name, arguments = current_tool_call(name, arguments)
     declared = declarations.declaration(name)
     if declared is None:
         return _ANY_STEP
     step = declared.presentation.step
-    if atlas_mailboxes and step.atlas_mailboxes:
-        return step.atlas_mailboxes
     return (step.about and step.about(arguments)) or step.words
 
 

@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from atlas.approvals import purchases, sales_quotes, spend_approval
+from atlas.approvals import purchases, spend_approval
 from atlas.approvals.card_refusals import CardRefused as CardRefused
 from atlas.approvals.spend_approval import PasskeyAssertion
 from atlas.authority import AuthorityChanged
@@ -106,8 +106,4 @@ def check_approval(
         raise CardRefused(refusal_to_user(*held[0]))
     if by in ("spoken", "typed") and click_only(card.kind, payload):
         raise NeedsAClick()
-    if card.kind == "sales.quote" and (
-        held_back := sales_quotes.unpayable(database, payload, now=now)
-    ):
-        raise CardRefused(held_back)
     spend_approval.check(database, card, payload, passkey, by=by, now=now)

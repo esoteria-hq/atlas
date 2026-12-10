@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from atlas import audio_models, config, image_models, video_models
 from atlas.api.contracts.model_key import DataRecipient, RecipientName, SubscriptionName
 from atlas.harness.model_apis import GEMINI, api_of
-from atlas.integrations import blitz, perplexity_monitors, tavily, typesafe
+from atlas.integrations import perplexity_monitors, tavily, typesafe
 from atlas.langfuse_config import langfuse_settings
 from atlas.model_providers import PROVIDERS, ProviderName
 from atlas.store import model_keys
@@ -62,7 +62,6 @@ _SERVICES: tuple[tuple[RecipientName, str, str, Callable[[], bool]], ...] = (
             and config.secret(perplexity_monitors.KEY_NAME) is not None
         ),
     ),
-    ("blitz", "Blitz", "The people and companies it looks up", blitz.lookups_configured),
 )
 _PICTURES_MADE = (
     "Descriptions of pictures you ask it to make, and any pictures you give it to work from"

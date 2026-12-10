@@ -55,9 +55,7 @@ export const noKey = (card: ApprovalCard): string =>
         : "Deny";
 
 export function heldBack(card: ApprovalCard): string | null {
-  if (card.review_problem) return card.review_problem;
-  if (card.body.kind === "sales.quote" && card.body.quote) return card.body.quote.held_back;
-  return null;
+  return card.review_problem ?? null;
 }
 
 export function CardKeys({
@@ -115,9 +113,6 @@ export function CardKeys({
     ...(card.never_allow ? [{ key: "never" as const, label: "Never", run: onNever }] : []),
     ...(card.always_allow
       ? [{ key: "always" as const, label: alwaysAllowWords(card), run: onAlwaysAllow }]
-      : []),
-    ...(card.body.kind === "sales.quote" && card.body.quote
-      ? [{ key: "change" as const, label: "Change", run: onChangeHint }]
       : []),
   ].map((extra) => ({ ...extra, disabled: deciding }));
   const keys = (notNow.key ? 1 : 0) + 2 + extras.length;
@@ -181,7 +176,6 @@ export function CardKeys({
           {extraKey("save")}
           {extraKey("never")}
           {extraKey("always")}
-          {extraKey("change")}
           {reconnect ? (
             <CardMainKey onClick={reconnect.run}>
               <Icon name="plug" size="s" />
@@ -202,9 +196,9 @@ export function CardKeys({
   );
 }
 
-type ExtraKey = "myself" | "save" | "never" | "always" | "change";
+type ExtraKey = "myself" | "save" | "never" | "always";
 
-const MOVES_FIRST: readonly ExtraKey[] = ["save", "myself", "never", "change", "always"];
+const MOVES_FIRST: readonly ExtraKey[] = ["save", "myself", "never", "always"];
 
 const NO_SCREEN = atom<{ paneSessionId?: string | null }>({});
 

@@ -211,7 +211,6 @@ def test_the_users_own_figure_is_refused_on_every_payment(database: sqlite3.Conn
     [
         ("finance.buy", {}, True),
         ("credits.spend", {}, True),
-        ("sales.quote", {}, True),
         ("browser.send", PAY, True),
         ("browser.send", {**PAY, "button": "Cancel subscription"}, False),
         ("browser.send", {"site": "Notion", "button": "Send invite"}, False),

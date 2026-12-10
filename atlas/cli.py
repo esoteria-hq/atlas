@@ -1,6 +1,6 @@
 """The atlas CLI: profile API, worker, migration, compaction, Forget everything, retirement, runs'
-Traces and Reruns, the cache report, the prompt a kind of run sends, the Rolodex's accuracy, the
-cloud computer's setup and challenge counts and the Profile's Atlas-supplied Instantly workspace.
+Traces and Reruns, the cache report, the prompt a kind of run sends, the Rolodex's accuracy and the
+cloud computer's setup and challenge counts.
 A command loads only the modules it runs."""
 
 import argparse
@@ -22,7 +22,6 @@ COMMAND_MODULES: dict[str, tuple[str, str]] = {
     "linear-event": ("atlas.linear_event_setup", "add_command"),
     "slack-event": ("atlas.slack_event_setup", "add_command"),
     "graph-event": ("atlas.graph_event_setup", "add_command"),
-    "instantly-workspace": ("atlas.instantly_workspace", "add_command"),
     "trace": ("atlas.trace_command", "add_command"),
     "rerun": ("atlas.rerun_command", "add_command"),
     "prompt": ("atlas.prompt_command", "add_command"),
@@ -86,10 +85,6 @@ def _own_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> N
         from atlas.linear_event_setup import run_command
 
         run_command(args, parser)
-    elif args.command == "instantly-workspace":
-        from atlas import instantly_workspace
-
-        instantly_workspace.run_command(parser)
     elif args.command == "trace":
         from atlas import trace_command
 
@@ -436,7 +431,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
                 module, adds = COMMAND_MODULES[name]
                 getattr(importlib.import_module(module), adds)(commands)
 
-    own("linear-event", "slack-event", "graph-event", "instantly-workspace", "relay")
+    own("linear-event", "slack-event", "graph-event", "relay")
     serve = commands.add_parser("serve", help="run this profile's API")
     # Loopback or a Unix socket only: the gateway is the one public door.
     serve.add_argument("--host", default="127.0.0.1")

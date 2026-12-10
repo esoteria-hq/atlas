@@ -16,7 +16,6 @@ from atlas.api import (
     coding_job_cards,
     connect_cards,
     engine_stop,
-    engine_work,
     failed_yes_tries,
     finished_work_expiry,
     github_event_wakes,
@@ -69,7 +68,6 @@ from atlas.devices.devices import ENGINE_DEVICE_ID, Devices
 from atlas.harness.agent import Agent
 from atlas.harness.memory_upkeep import MemoryUpkeep
 from atlas.harness.openai_transport import OpenAITransport
-from atlas.integrations.blitz import Blitz
 from atlas.integrations.outbound_watchdog import Systemd, outbound_check, watchdog_for
 from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.tavily import Tavily
@@ -158,7 +156,6 @@ class Engine:
     decider: Decider | None
     restart_within: float
     followers: RolodexFollowers
-    blitz: Blitz | None
     hosted: HostedMcp
     sign_ins: SignIns
     speech_downloads: LocalModels = field(default_factory=LocalModels)
@@ -268,9 +265,8 @@ def _services(engine: Engine) -> list[Concern]:
 
 
 async def _close_paid(engine: Engine) -> None:
-    for client in (engine.web, engine.blitz):
-        if client is not None:
-            await client.aclose()
+    if engine.web is not None:
+        await engine.web.aclose()
 
 
 def _as_it_starts(engine: Engine) -> list[Concern]:
@@ -646,7 +642,6 @@ def _trace_copy(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
 def _waiting_cards(engine: Engine) -> list[Concern]:
     waiting = WaitingCards(engine.using.database, engine.sessions)
     return [
-        Concern("quotes", cadence=EveryPass(waiting.quotes)),
         Concern("reviews", cadence=EveryPass(waiting.reviews)),
     ]
 
@@ -662,14 +657,6 @@ def _beside_recovery(
                 lambda: task_recovery.UPKEEP_EVERY,
                 recovery.cloud_upkeep,
                 failed="the cloud computer's upkeep failed; the next pass tries again",
-            ),
-        ),
-        Concern(
-            "atlas_mailboxes",
-            cadence=Every(
-                lambda: engine_work.PASS_EVERY,
-                lambda: task_recovery.follow_mailboxes(engine.sessions, using),
-                failed="looking at the Atlas mailboxes failed",
             ),
         ),
         Concern(

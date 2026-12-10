@@ -286,13 +286,9 @@ def named_list(listed: ProspectList) -> dict[str, Any]:
     return {"list_id": listed.id, "list": listed.name}
 
 
-_SOURCES = {"blitz": "atlas"}
-
-
 def shown_source(source: str) -> str:
-    """Where a list's people came from, as the model reads it: an app's name, or "atlas" for
-    Atlas's own lookups."""
-    return _SOURCES.get(source, source)
+    """Where a list's people came from, as the model reads it."""
+    return source
 
 
 def shown_row(row: ProspectRow) -> dict[str, Any]:
@@ -450,11 +446,10 @@ _FIND: JsonObject = schema_from_model(
     "Find people in the user's Apollo by title, seniority, place, company size, company"
     " domain and keywords, and keep them as a named prospect list. Free: Apollo's people"
     " search spends no credits and gives no emails (FindApolloEmails gets those). Turn the"
-    " user's words into these filters (an industry goes in keywords). Not for Atlas's own"
-    " paid finders on a Sales quote (FindProspects). To narrow or widen, find again into a"
-    " new list. Returns the list's id and name, how many were kept, how many Apollo has and"
-    " the first rows; later steps take the list by its id or name, never the people"
-    " themselves.",
+    " user's words into these filters (an industry goes in keywords). To narrow or widen,"
+    " find again into a new list. Returns the list's id and name, how many were kept, how"
+    " many Apollo has and the first rows; later steps take the list by its id or name,"
+    " never the people themselves.",
     FindApolloProspectsParams,
 )
 

@@ -26,7 +26,6 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     # Races and fan-outs the caller awaits before it returns.
     ("atlas/tools/on_the_mac.py", "_wait"): (2, _AWAITED),
     ("atlas/tools/cloud_computer_asks.py", "or_stop"): (2, _AWAITED),
-    ("atlas/tools/atlas_lookup_gate.py", "_waited"): (2, _AWAITED),
     ("atlas/tools/cloud_computer.py", "park_for_review"): (1, _AWAITED),
     ("atlas/connections/reach.py", "Reach._wait_or_stop"): (2, _AWAITED),
     ("atlas/harness/tool_call.py", "run_call"): (1, _AWAITED),

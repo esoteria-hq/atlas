@@ -98,9 +98,7 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   first. `session.rename` gives a stored chat session the user's own title; `session.search` finds
   the chats the chat list shows by the user's words (best match first, each with a snippet;
   never a page ask or a brief's session, `store.sessions.REPS_CHAT`); `session.delete`
-  stops its task family, revokes cloud work, settles its paid Sales quotes as Stop does
-  (`sales_quotes.settle_chat`; their lookups, Atlas mailbox orders and mailboxes are the Atlas
-  balance's and stay), removes its messages, and drops it from the live registry so a later
+  stops its task family, revokes cloud work, removes its messages, and drops it from the live registry so a later
   submit is not found. Compose, job and event sessions are never listed,
   found, read, renamed, deleted or submitted to from chat (4004), live or not. Compose has
   read-only resume/replay for its own client; jobs/events cannot use chat resume.
@@ -250,9 +248,7 @@ text}`, from a user row marked `out_of_band`, never its sent copy) where the run
 - Every step reaches the app in plain words, never only its tool's name: `doing` while it runs
   ("Checking your calendar") and `did` once it ran ("Checked your calendar"), from
   `atlas.tools.step_words` with who or what from its arguments where cheap, on `tool.start`, each
-  history and `inflight` step, and `task.list`'s recorded `steps`; a recorded step of a campaign
-  Atlas runs from Atlas mailboxes (`store.stackless_campaigns.atlas_run` of its call) in Atlas's
-  words ("Made a campaign from your Atlas mailboxes"), never its supplier's name.
+  history and `inflight` step, and `task.list`'s recorded `steps`.
 
 - Widget questions retain each option's description and style in `option_details`, keyed by
   label, alongside the existing labels and values. The desktop renders every option's details.

@@ -21,7 +21,6 @@ _DOES = {
     "rolodex.read": "reading your mail and calendar",
     "link.purchases": "following your Link purchases",
     "calendar.offers": "following replies to the times you offered",
-    "atlas_mailboxes.renewal": "following when your Atlas mailboxes end",
     "memory.upkeep": "learning from what you tell it",
     "skill.review": "reviewing your week for skills",
     "lessons.review": "learning from what you did with its cards",
