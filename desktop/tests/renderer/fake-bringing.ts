@@ -42,6 +42,7 @@ export const emptyBringing = (): BringingPage => ({
     provider: "auto",
     effective: "llm",
     typesafe_configured: false,
+    llm_checks: 0,
   },
   webhooks: {
     hosted: false,

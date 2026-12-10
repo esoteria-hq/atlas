@@ -259,6 +259,7 @@ export function takeEvent(working: Working, event: SessionEvent): MessageComplet
       break;
     case "computer.update":
     case "mcp_app.card":
+    case "model_setup.card":
     case "coding_job.card":
     case "secure_form.card":
     case "saved_login.card":

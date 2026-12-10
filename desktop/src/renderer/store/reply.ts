@@ -251,6 +251,7 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
       return event.payload.status === "yielded" ? { note: "Continuing…", ...ended } : ended;
     }
     case "connect.card":
+    case "model_setup.card":
     case "secure_form.card":
     case "mcp_app.card":
     case "secret_request.card":

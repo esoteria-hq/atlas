@@ -5,6 +5,23 @@ import { holdKept, keep, readKept } from "./kept";
 const HEALTH_DISMISSED = "atlas.health-line.put-away";
 const MAC_APP_DISMISSED = "atlas.mac-app-line.put-away";
 const MAIL_OFFER_DISMISSED = "atlas.home.mail-offer.not-now";
+const MODEL_NUDGE_DISMISSED = "atlas.home.model-nudge.not-now";
+
+export type ModelNudgeKind = "background" | "decision";
+
+function readDismissedNudges(): readonly ModelNudgeKind[] {
+  const raw = readKept(MODEL_NUDGE_DISMISSED);
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (each): each is ModelNudgeKind => each === "background" || each === "decision",
+    );
+  } catch {
+    return [];
+  }
+}
 
 /** Holds what this owner keeps across Sign out's emptying of the storage (store/sign-out.ts): the
  * website's Get the Mac app line. The health line's words and the mail offer's Not now were the
@@ -53,6 +70,23 @@ export function useMailOfferDismissed(): { dismissed: boolean; dismiss: () => vo
     dismiss: () => {
       setDismissed(true);
       keep(MAIL_OFFER_DISMISSED, "1");
+    },
+  };
+}
+
+/** Per-capability dismissal for Home's quiet background/decision model suggestions. */
+export function useModelNudgeDismissed(): {
+  dismissed: ReadonlySet<ModelNudgeKind>;
+  dismiss: (kind: ModelNudgeKind) => void;
+} {
+  const [list, setList] = useState<readonly ModelNudgeKind[]>(() => readDismissedNudges());
+  return {
+    dismissed: new Set(list),
+    dismiss: (kind) => {
+      if (list.includes(kind)) return;
+      const next = [...list, kind];
+      setList(next);
+      keep(MODEL_NUDGE_DISMISSED, JSON.stringify(next));
     },
   };
 }
