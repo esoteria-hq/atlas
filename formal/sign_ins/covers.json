@@ -1,5 +1,5 @@
 {
-  "sync": "c509e5d24697f7db25ab88e2336d2a2da87db744",
+  "sync": "d0c0fdeea752d6b9e0d754757ebfed55f4a4be9f",
   "skill": "formal-sign-ins",
   "covers": {
     "atlas/api/secure_forms.py": {
@@ -48,9 +48,9 @@
       "handed_back": "5f553cceb53149f4"
     },
     "atlas/api/connect_cards.py": {
-      "not_now": "5d3fe4d1cd722a26",
-      "carry_on_connected": "3091dd84df9f172d",
-      "reply": "6e28ebbbe800dcfb",
+      "not_now": "6df2dae11581f811",
+      "carry_on_connected": "e0b2a6a2c44a8024",
+      "reply": "eb9307aeef55c07f",
       "_once_done": "2e6a4289044e4434",
       "_resume": "ebb8a2e28cede40c"
     },
