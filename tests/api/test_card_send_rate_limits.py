@@ -47,12 +47,12 @@ def test_the_card_says_gmail_is_rate_limiting_while_atlas_waits_to_try_again(
 
     limited = updates[-1]
     assert limited["status"] == "sending"
-    assert limited["rate_limited"] == {
+    assert limited["lifecycle"]["rate_limited"] == {
         "provider": "Gmail",
         "retry_at": retry_at,
     }
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["rate_limited"]) == ("sent", None)
+    assert (settled["status"], settled["lifecycle"].get("rate_limited")) == ("sent", None)
     assert len(fake_google.sent(GMAIL)) == 1
 
 
@@ -71,9 +71,9 @@ def test_a_send_still_rate_limited_ends_saying_nothing_was_sent(
     settled = updates_until_settled(rpc)[-1]
 
     assert settled["status"] == "failed"
-    assert settled["problem"] == (
+    assert settled["lifecycle"]["problem"] == (
         "Gmail is still rate limiting, so nothing was sent. Try again in a few minutes."
     )
-    assert settled["rate_limited"] is None
+    assert settled["lifecycle"].get("rate_limited") is None
     assert fake_google.sent(GMAIL) == []
     assert waits

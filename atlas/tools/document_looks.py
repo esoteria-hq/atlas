@@ -79,7 +79,7 @@ async def inspect_images(
         _placeholder_text(result)
     if not result.images:
         return
-    if not context.look_at:
+    if not context.services.look_at:
         result.verification.warnings.append("Visual inspection is unavailable.")
         return
     look = _LOOKS.get(Path(name).suffix.lower(), _PAGE)
@@ -92,7 +92,7 @@ async def inspect_images(
         if named and page not in named:
             continue
         try:
-            answer = await context.look_at(
+            answer = await context.services.look_at(
                 Picture("image/jpeg", image),
                 look.frame
                 + (

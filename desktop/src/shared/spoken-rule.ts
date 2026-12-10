@@ -22,7 +22,7 @@ export function spokenRuleOf(card: object): SpokenRule {
 
 /** How the lit card was lit, said with a spoken decide: by its arrival on the page, or by the user
  * moving the light to it. */
-export type LitBy = "arrival" | "opened";
+export type CardLitBy = "arrival" | "opened";
 
 /** The refusal of a spoken decide that must be asked about first. */
 export const NEEDS_A_CONFIRM = 4015;
@@ -52,7 +52,7 @@ export function confirmAskedOf(data: unknown): ConfirmAsked | null {
 /** The fields a spoken `approval.decide` adds (`lit`, `confirm_id`), sent only when the card's
  * rule is not "absent", so an engine without the rule never receives a field it doesn't know. */
 export interface SpokenDecide {
-  lit: LitBy;
+  lit: CardLitBy;
   confirmId?: string;
   /** This decide is the second yes to a question the user was asked. */
   confirming?: boolean;

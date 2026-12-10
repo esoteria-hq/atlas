@@ -54,7 +54,7 @@ def open_folders(context: ToolContext, device_id: str | None) -> OpenFolders | N
     """The folders of Files open to Atlas on the Mac `device_id` names, else on the one the user
     used last with a folder open; None when the run reaches no Devices, no such Mac is on the line
     or its Atlas doesn't say which are open."""
-    devices = context.devices
+    devices = context.services.devices
     if devices is None:
         return None
     named = devices.called(device_id, _CONNECTOR) if device_id is not None else None

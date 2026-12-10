@@ -86,7 +86,7 @@ function LocalPanel({
       foot={foot}
     >
       <PanelGroup label="What Atlas can do">
-        <p className="m-0 text-body">{c.purpose || c.what}</p>
+        <p className="m-0 text-body">{c.copy?.purpose || c.what}</p>
       </PanelGroup>
       {children}
       <PanelGroup label="What Atlas reads">

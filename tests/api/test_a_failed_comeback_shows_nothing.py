@@ -50,4 +50,8 @@ def test_a_comeback_that_failed_leaves_its_chat_as_it_was(
     assert _chat(rpc, session) == before
     fails(at(9, 21), 2)
     assert _chat(rpc, session) == before
-    assert [c for c in rpc.call("execution.list")["cards"] if c["open_item_id"] == item]
+    assert [
+        c
+        for c in rpc.call("execution.list")["cards"]
+        if c["open_item"] and c["open_item"]["id"] == item
+    ]

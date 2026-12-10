@@ -185,5 +185,6 @@ export function useReachChanges() {
         void landingPlace({ askLost: false }).then((place) => navigator.go(place));
       }
     }
+    return undefined;
   }, [reach, navigator, queries]);
 }

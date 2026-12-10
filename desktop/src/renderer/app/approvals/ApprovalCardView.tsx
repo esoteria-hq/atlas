@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { type Worth, worthOf } from "../../api/worth";
+import { type CardWorth, worthOf } from "../../api/worth";
 import {
   CardFrame,
   CardProblem,
@@ -69,14 +69,14 @@ import { Warnings } from "./card-parts";
 
 interface ApprovalCardViewProps {
   part: CardPart;
-  compact?: boolean;
-  worth?: Worth;
-  aimOnShow?: boolean;
-  from?: CardFrom | null;
-  roving?: boolean;
+  compact?: boolean | undefined;
+  worth?: CardWorth | undefined;
+  aimOnShow?: boolean | undefined;
+  from?: CardFrom | null | undefined;
+  roving?: boolean | undefined;
   /** In a chat: once settled it shrinks to its settled line. */
-  settles?: boolean;
-  letter?: boolean;
+  settles?: boolean | undefined;
+  letter?: boolean | undefined;
 }
 
 function useEditAt(can: boolean, editing: boolean, edit: () => void) {
@@ -176,9 +176,10 @@ export function ApprovalCardView({
       {waiting && !spoken && recipients.carriesRule && recipients.rule && (
         <AddingRecipients rule={recipients.rule} />
       )}
-      {waiting && card.charge && card.kind !== "finance.buy" && !card.spend && (
-        <ChargeShown charge={card.charge} />
-      )}
+      {waiting &&
+        card.charge &&
+        card.kind !== "finance.buy" &&
+        card.body.kind !== "credits.spend" && <ChargeShown charge={card.charge} />}
       {waiting && voice.keptOver && !deciding && (
         <KeptYours kept={voice.keptOver} filesOff={voice.takenOff.length > 0} />
       )}
@@ -241,19 +242,24 @@ function cardPill({
   return inChat ? null : <CategoryTag {...money} />;
 }
 
-function useApprovalCard(part: CardPart, given: Worth | undefined, from?: CardFrom | null) {
+function useApprovalCard(part: CardPart, given: CardWorth | undefined, from?: CardFrom | null) {
   const onDecide = useContext(DecideContext);
   const { card: currentCard, deciding } = part;
   const editsNow = useRef<() => CardEdits | undefined>(() => undefined);
   const voice = useCardVoice(currentCard, onDecide, editsNow);
-  const card = { ...voice.reviewedCard, review_problem: currentCard.review_problem };
+  const card: ApprovalCard = {
+    ...voice.reviewedCard,
+    ...(currentCard.review_problem !== undefined
+      ? { review_problem: currentCard.review_problem }
+      : {}),
+  };
   const worth = given ?? worthOf(card);
   const { editing, setEditing, spoken } = voice;
   const waiting = card.status === "pending" && !setAside(card);
   useEditingHold(card.id, waiting && voice.edited);
-  const stuck = card.status === "failed" && !!card.stuck;
+  const stuck = card.lifecycle.status === "failed" && !!card.lifecycle.stuck;
   const lit = useLitCard() === card.id;
-  const inLink = card.kind === "finance.buy" && card.purchase?.provider === "link";
+  const inLink = card.body.kind === "finance.buy" && card.body.purchase.provider === "link";
   const { off, kept: filesKept } = filesNow(card, voice, deciding || !!spoken);
   const money = {
     financial: card.financial,
@@ -464,11 +470,11 @@ function WaitingKeys({
 }) {
   const myself = useSendItMyself(card.id, () => decide("do_it_myself"));
   const reconnectLocksKeys = useWaitsOn(card) !== null;
-  if (card.kind === "auto_review.action" && card.auto_review)
+  if (card.body.kind === "auto_review.action")
     return (
       <AutoReviewKeys
         card={card}
-        block={card.auto_review}
+        block={card.body.auto_review}
         lit={lit}
         deciding={deciding}
         onAlwaysAllow={() => decide("always_allow")}
@@ -513,7 +519,7 @@ function AsideOrStuckKeys({
   deciding: boolean;
   decide: (decision: ApprovalDecision) => void;
 }) {
-  const stuck = card.status === "failed" && !!card.stuck;
+  const stuck = card.lifecycle.status === "failed" && !!card.lifecycle.stuck;
   return (
     <>
       {card.status === "pending" && setAside(card) && (

@@ -32,7 +32,7 @@ export function ChatTaskPlan({
   connected,
 }: {
   job: ChatJob;
-  newest?: TranscriptMessage;
+  newest?: TranscriptMessage | undefined;
   connected: boolean;
 }) {
   if (!job.task)

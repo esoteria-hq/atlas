@@ -45,13 +45,13 @@ async def leave_login_card(args: JsonObject, context: ToolContext) -> str:
         asked = LoginCardArguments.model_validate(args)
     except ValidationError:
         return tool_error("Give the sign-in page's address as `address`.")
-    if context.task is None:
+    if context.run_state.task is None:
         return tool_error("A login card belongs to a run's work, and this call has none.")
     if instead := connect_first.instead_of_signing_in(context, asked.address):
         return tool_error(instead)
     try:
         card = login_cards.leave(
-            context.database, context.task, asked.address, now=context.clock().timestamp()
+            context.database, context.run_state.task, asked.address, now=context.clock().timestamp()
         )
     except ValueError as error:
         return tool_error(str(error))
@@ -82,7 +82,7 @@ def report_signed_in(args: JsonObject, context: ToolContext) -> str:
         SignedInArguments.model_validate(args)
     except ValidationError:
         return tool_error("ReportSignedIn takes no arguments.")
-    task = context.task
+    task = context.run_state.task
     now = context.clock().timestamp()
     if task is None or not login_cards.mark_signed_in(context.database, task.id, now=now):
         return tool_error("Only a login card's own sign-in work reports its site signed in.")

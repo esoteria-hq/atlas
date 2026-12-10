@@ -109,19 +109,10 @@ def _etag(
     return f'W/"{digest.hexdigest()[:32]}"'
 
 
-def drawn(
-    runtime: str,
-    module: str,
-    title: str,
-    theme: Theme = "light",
-    carried: dict[str, object] | None = None,
-    *,
-    if_none_match: str | None = None,
-) -> Response:
-    """The page drawing `module` (CommonJS, as the engine's compiler writes it) in `theme`, under
-    `title`, with what `kept` gives it, under a policy of a nonce made for this answer alone."""
-    etag = _etag(runtime, module, title, theme, carried)
-    if etag_matches(if_none_match, etag):
+def or_not_modified(response: Response, if_none_match: str | None) -> Response:
+    """Return a 304 Not Modified response when `if_none_match` matches `response`'s ETag."""
+    etag = response.headers.get("etag")
+    if etag and etag_matches(if_none_match, etag):
         return Response(
             status_code=304,
             headers={
@@ -129,6 +120,19 @@ def drawn(
                 "Cache-Control": "private, no-cache",
             },
         )
+    return response
+
+
+def drawn(
+    runtime: str,
+    module: str,
+    title: str,
+    theme: Theme = "light",
+    carried: dict[str, object] | None = None,
+) -> Response:
+    """The page drawing `module` (CommonJS, as the engine's compiler writes it) in `theme`, under
+    `title`, with what `kept` gives it, under a policy of a nonce made for this answer alone."""
+    etag = _etag(runtime, module, title, theme, carried)
     nonce = secrets.token_urlsafe(18)
     named = html.escape(title)
     options = _in_script(
@@ -173,11 +177,7 @@ def add_canvas_page_routes(app: FastAPI, database: sqlite3.Connection) -> None:
         if kit is None:
             return PlainTextResponse("This Canvas can't be shown here yet.", status_code=503)
         shown: Theme = "dark" if theme == "dark" else "light"
-        return drawn(
-            kit,
-            version.module,
-            found.title,
-            shown,
-            kept(database, found),
-            if_none_match=request.headers.get("if-none-match"),
+        return or_not_modified(
+            drawn(kit, version.module, found.title, shown, kept(database, found)),
+            request.headers.get("if-none-match"),
         )

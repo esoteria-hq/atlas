@@ -56,7 +56,7 @@ async def propose_spend(
     card = approvals.propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         reach=reach,
         kind="credits.spend",
         payload=payload,
@@ -94,8 +94,8 @@ def propose_launch(
     answer."""
     starts = launched(launch, arguments)
     names = (
-        read_names.names_read(context.database, context.task.id, {starts.campaign})
-        if context.task and starts.campaign
+        read_names.names_read(context.database, context.run_state.task.id, {starts.campaign})
+        if context.run_state.task and starts.campaign
         else {}
     )
     if starts.campaign and looked_up and starts.campaign not in names:
@@ -116,7 +116,7 @@ def propose_launch(
     card = approvals.propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         reach=reach,
         kind="app.launch",
         payload=payload,

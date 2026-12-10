@@ -77,9 +77,9 @@ def test_the_tidy_up_redoes_an_out_of_date_card_whose_new_card_replaces_it_marke
     for said in [item, card, MOVED]:
         assert said in opening
     [new] = rpc.call("execution.list")["cards"]
-    assert new["open_item_id"] == item
+    assert new["open_item"] is not None and new["open_item"]["id"] == item
     old = rpc.call("execution.get", {"task_id": card})["card"]
-    assert old["withdrawn_reason"] == f"Updated: {MOVED}"
+    assert old["disposition"] == {"kind": "dismissed", "withdrawn_reason": f"Updated: {MOVED}"}
     result = until(lambda: _record(rpc, f"result:{new['id']}"))
     assert result["origin"] == "atlas:tidy_up"
     assert result["by"] == {"kind": "tidy_up", "name": MOVED}
@@ -125,7 +125,7 @@ def test_a_card_the_user_is_discussing_is_not_replaced_and_gets_a_note_instead(
     [refused] = answers(fake_openai, is_wake_up)
     assert "working on" in refused["error"] and card in refused["error"]
     assert shown["communication"].startswith("The review is still open.")
-    assert shown["withdrawn_reason"] is None
+    assert shown["disposition"].get("withdrawn_reason") is None
     assert titles(rpc) == ["PR #94 waits on its review"]
 
 
@@ -163,7 +163,10 @@ def test_the_tidy_up_is_refused_a_second_start_for_an_item_and_a_closed_item(
     assert "already started a Wake-up for it" in again["error"]
     assert "closed" in was_closed["error"]
     assert titles(rpc) == ["PR #94 waits on its review"]
-    assert rpc.call("execution.get", {"task_id": card})["card"]["withdrawn_reason"] is None
+    assert (
+        rpc.call("execution.get", {"task_id": card})["card"]["disposition"].get("withdrawn_reason")
+        is None
+    )
 
 
 def test_a_wake_up_the_round_started_never_replaces_the_items_card(
@@ -224,7 +227,10 @@ def test_the_tidy_up_never_redoes_a_card_whose_draft_waits_so_it_is_never_re_dat
     assert quiet_for(0.5, lambda: any(map(is_wake_up, fake_openai.requests)))
     assert titles(rpc) == ["PR #94 waits on its review"]
     assert waiting_drafts(rpc) == [draft]
-    assert rpc.call("execution.get", {"task_id": card})["card"]["withdrawn_reason"] is None
+    assert (
+        rpc.call("execution.get", {"task_id": card})["card"]["disposition"].get("withdrawn_reason")
+        is None
+    )
 
 
 def test_for_a_real_change_in_its_source_the_tidy_up_withdraws_a_draft_and_starts_afresh(
@@ -250,7 +256,7 @@ def test_for_a_real_change_in_its_source_the_tidy_up_withdraws_a_draft_and_start
     assert withdrawn["withdrawn"] is True
     assert started["started"] is True
     old = rpc.call("execution.get", {"task_id": card})["card"]
-    assert old["withdrawn_reason"] == priced
+    assert old["disposition"] == {"kind": "dismissed", "withdrawn_reason": priced}
     [ended] = old["reviews"]
     assert (ended["id"], ended["status"]) == (draft, "dismissed")
     assert draft not in waiting_drafts(rpc)

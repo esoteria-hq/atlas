@@ -161,7 +161,7 @@ def test_offering_times_drafts_the_email_as_a_card_with_each_time_on_the_reps_cl
 
     card = answer["card"]
     assert (card["kind"], card["status"], card["account"]) == ("email.send", "pending", REP)
-    email = card["email"]
+    email = card["body"]["email"]
     assert email["to"] == [ELENA]
     assert email["subject"] == "Times for a 30-minute call"
     assert "- Tue, Oct 13, 10:00 am to 10:30 am EDT\n" in email["body"]
@@ -220,7 +220,7 @@ def test_the_side_call_writes_the_words_around_the_times_in_the_reps_voice(
     )
     fake_openai.reply({"subject": "Next step", "body": written}, when=is_offer_email_call)
 
-    email = offer(rpc, note="Great speaking today.")["card"]["email"]
+    email = offer(rpc, note="Great speaking today.")["card"]["body"]["email"]
 
     assert (email["subject"], email["body"]) == ("Next step", written)
     [asked] = [r for r in fake_openai.side_requests if is_offer_email_call(r)]
@@ -236,7 +236,7 @@ def test_a_written_email_that_drops_a_time_gives_way_to_the_plain_draft(
         {"subject": "Next step", "body": "Does Tuesday at 10 work?"}, when=is_offer_email_call
     )
 
-    email = offer(rpc)["card"]["email"]
+    email = offer(rpc)["card"]["body"]["email"]
 
     assert email["subject"] == "Times for a 30-minute call"
     assert "- Wed, Oct 14, 11:00 am to 11:30 am EDT" in email["body"]
@@ -261,7 +261,7 @@ def test_when_the_guest_picks_a_time_a_card_to_book_it_with_a_call_link_waits(
         f"Invite {ELENA}: Acme next steps, Wed, Oct 14, 11:00 am to 11:30 am EDT (the time"
         f" {ELENA} picked)"
     )
-    change = booking["calendar"]
+    change = booking["body"]["calendar"]
     assert change["action"] == "create"
     assert change["title"] == "Acme next steps"
     assert datetime.fromisoformat(change["start"]) == WED_11
@@ -316,7 +316,7 @@ def test_a_reply_that_picks_no_time_books_nothing_and_is_read_again_beside_the_n
     clock.now += EVERY
     booking = proposed(rpc)
 
-    assert datetime.fromisoformat(booking["calendar"]["start"]) == TUE_10
+    assert datetime.fromisoformat(booking["body"]["calendar"]["start"]) == TUE_10
     [_, second] = [str(conversation(r)) for r in fake_openai.side_requests if is_offer_pick_call(r)]
     assert second.index("next week instead") < second.index("Fine, Tuesday then.")
 
@@ -425,11 +425,11 @@ def test_send_the_link_drafts_the_email_with_the_meetings_join_link(
     ]
 
     assert card["kind"] == "email.send"
-    assert card["email"]["to"] == ["raj@acme.com"]
-    assert card["email"]["subject"] == "Link for Acme demo"
+    assert card["body"]["email"]["to"] == ["raj@acme.com"]
+    assert card["body"]["email"]["subject"] == "Link for Acme demo"
     assert (
         "Here's the link for Acme demo, Tue, Oct 13, 10:00 am to 11:00 am EDT:\n"
-        "https://meet.google.com/abc-defg-hij" in card["email"]["body"]
+        "https://meet.google.com/abc-defg-hij" in card["body"]["email"]["body"]
     )
     assert proposed(rpc)["id"] == card["id"]
 
@@ -452,8 +452,10 @@ def test_send_the_link_is_refused_for_a_meeting_with_no_link(
 def test_the_draft_greets_each_guest_by_the_first_name_on_their_rolodex_page(rpc: Rpc) -> None:
     keep(person("Elena Ruiz", ELENA))
 
-    assert offer(rpc)["card"]["email"]["body"].startswith("Hi Elena,\n\n")
-    assert offer(rpc, guests=["raj@acme.com"])["card"]["email"]["body"].startswith("Hi,\n\n")
+    assert offer(rpc)["card"]["body"]["email"]["body"].startswith("Hi Elena,\n\n")
+    assert offer(rpc, guests=["raj@acme.com"])["card"]["body"]["email"]["body"].startswith(
+        "Hi,\n\n"
+    )
 
 
 def test_a_guest_left_out_by_their_page_gets_no_offer(rpc: Rpc) -> None:
@@ -469,7 +471,9 @@ def test_a_guest_left_out_by_their_page_gets_no_offer(rpc: Rpc) -> None:
 def test_the_offer_asks_the_guest_who_picks_the_time_to_pick_for_everyone(rpc: Rpc) -> None:
     keep(person("Elena Ruiz", ELENA))
 
-    email = offer(rpc, guests=[ELENA, "raj@acme.com"], decides_for_group=ELENA)["card"]["email"]
+    email = offer(rpc, guests=[ELENA, "raj@acme.com"], decides_for_group=ELENA)["card"]["body"][
+        "email"
+    ]
 
     assert "Elena, please pick the one that suits everyone" in email["body"]
     assert "Reply with the one that suits you" not in email["body"]
@@ -485,7 +489,9 @@ def test_the_side_call_is_told_who_picks_and_an_email_that_never_says_gives_way(
     )
     fake_openai.reply({"subject": "Next step", "body": silent}, when=is_offer_email_call)
 
-    email = offer(rpc, guests=[ELENA, "raj@acme.com"], decides_for_group=ELENA)["card"]["email"]
+    email = offer(rpc, guests=[ELENA, "raj@acme.com"], decides_for_group=ELENA)["card"]["body"][
+        "email"
+    ]
 
     [asked] = [r for r in fake_openai.side_requests if is_offer_email_call(r)]
     assert f"Who picks the time for everyone: Elena <{ELENA}>" in str(conversation(asked))

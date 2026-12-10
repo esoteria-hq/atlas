@@ -26,7 +26,7 @@ async def run_tool(
 ) -> AsyncGenerator[ToolWaiting | ToolComplete]:
     """Run one call, reporting its step's waits on busy providers as they start and end; save its
     result, then report it."""
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     name, arguments = concrete_call(call.name, call.arguments)
     if task and not tasks.start_step(run.connection, task, call.call_id, name, arguments):
         previous = run.connection.execute(
@@ -59,13 +59,16 @@ async def run_tool(
         return
     context = replace(
         run.tool_context,
-        tool_call_id=call.call_id,
-        offered=offered,
-        evidence_sources=merged_sources(
-            [message.source_refs for message in active_messages(run.connection, run.session_id)]
-        )
-        if name in {"WriteFile", "EditFile"}
-        else (),
+        run_state=replace(
+            run.tool_context.run_state,
+            tool_call_id=call.call_id,
+            evidence_sources=merged_sources(
+                [message.source_refs for message in active_messages(run.connection, run.session_id)]
+            )
+            if name in {"WriteFile", "EditFile"}
+            else (),
+        ),
+        catalog=replace(run.tool_context.catalog, offered=offered),
     )
     waited, started = False, time.time()  # noqa: TID251 - measures how long a real call took
     async with aclosing(run_call(call.name, call.arguments, context, offered=offered)) as told:

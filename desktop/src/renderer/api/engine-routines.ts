@@ -1,24 +1,152 @@
 // The Routines page's sources the engine serves: schedules, run outcomes, worth and suggestions.
-import { answerOf } from "../../shared/engine-client";
-import { EngineError, type EngineClient } from "../../shared/engine-client";
-import type { Reads } from "./source-map";
-import {
-  type Routine,
-  RoutineRefusal,
-  type RoutineSuggestion,
-  eventSaid,
-  triggerSaid,
-} from "./routines";
-import { monthWorths } from "./engine-worth";
-import { isBrief } from "./executions";
+import { answerOf, EngineError, type EngineClient } from "../../shared/engine-client";
+import { clockWords } from "../../shared/clock-words";
 import type {
   RoutineReadResult,
   RoutineRunWords,
   RoutineSuggestionView,
+  RoutineTrigger,
   RoutineView,
+  RoutineWatch,
   TaskView,
 } from "../../contract/generated";
 import { waitWords } from "../lib/wait-words";
+import { defineEngineApi, useEngineApi } from "./engine-api";
+import { monthWorths } from "./engine-worth";
+import { isBrief } from "./executions";
+import type { Routine, RoutinesApi, RoutineSuggestion } from "./routines";
+
+/** Atlas refused a change to a routine, saying why in its own words (the engine's reason); any
+ * other failure leaves it unknown whether the change landed. */
+export class RoutineRefusal extends Error {}
+
+/** The zone a routine keeps, in the user's words: the place they named, else their own. */
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** "Monday", "weekday", "Monday and Thursday", "Monday, Wednesday and Friday"; null for a day
+ * field it can't say plainly. */
+function daysSaid(field: string): string | null {
+  if (field === "*" || field === "0-6" || field === "1-7") return "day";
+  if (field === "1-5" || field === "MON-FRI") return "weekday";
+  const days: number[] = [];
+  for (const part of field.split(",")) {
+    const range = /^(\d)-(\d)$/.exec(part);
+    if (range) {
+      for (let d = Number(range[1]); d <= Number(range[2]); d++) days.push(d % 7);
+    } else if (/^\d$/.test(part)) days.push(Number(part) % 7);
+    else return null;
+  }
+  const named = [...new Set(days)]
+    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+    .flatMap((d) => DAYS[d] ?? []);
+  return named.length ? listSaid(named, "and") : null;
+}
+
+/** A routine's five-field schedule in words ("Every Friday at 4 pm", "Every weekday at 8 am"); null
+ * when it isn't one of those. */
+export function cronSaid(cron: string): string | null {
+  const [minute = "", hour = "", dom = "", month = "", dow = "", ...more] = cron
+    .trim()
+    .split(/\s+/);
+  if (more.length || !dow) return null;
+  if (/^\d+$/.test(minute) && hour === "*" && dom === "*" && month === "*" && dow === "*")
+    return Number(minute) === 0 ? "Every hour" : `Every hour at ${Number(minute)} past`;
+  if (!/^\d+$/.test(minute) || !/^\d+$/.test(hour) || month !== "*") return null;
+  const at = clockWords(Number(hour), Number(minute));
+  if (dom === "*") {
+    const days = daysSaid(dow.toUpperCase());
+    return days ? `Every ${days} at ${at}` : null;
+  }
+  if (/^\d+$/.test(dom) && dow === "*") {
+    const n = Number(dom);
+    const th =
+      n % 10 === 1 && n !== 11
+        ? "st"
+        : n % 10 === 2 && n !== 12
+          ? "nd"
+          : n % 10 === 3 && n !== 13
+            ? "rd"
+            : "th";
+    return `On the ${n}${th} of each month at ${at}`;
+  }
+  return null;
+}
+
+/** A schedule as the user reads it: in words, or "On its own schedule" for one Atlas can't say. */
+export const scheduleSaid = (cron: string) => cronSaid(cron) ?? "On its own schedule";
+
+export function zoneSaid(timezone: string | null | undefined): string {
+  return timezone ?? "your time zone, wherever you are";
+}
+
+/** What starts a routine an app event or GitHub starts, in the user's words, with who and what an
+ * email or Slack routine waits for ("On a source change, from Kofi or acme.com, about “the field
+ * visit”") and the pull request or Repository GitHub's events are in ("On GitHub, pull request
+ * #12 in acme/site"); undefined for a timed one. */
+export function eventSaid(trigger: RoutineTrigger | null | undefined): string | undefined {
+  if (trigger?.kind === "github") {
+    return trigger.pr
+      ? `On GitHub, pull request #${trigger.pr} in ${trigger.repo}`
+      : `On GitHub events in ${trigger.repo}`;
+  }
+  if (trigger?.kind !== "event") return undefined;
+  if (trigger.source === "custom.webhook") return "On a verified webhook";
+  const filters = filtersSaid(trigger).map(({ term, value }) => `${term.toLowerCase()} ${value}`);
+  return ["On a source change", ...filters].join(", ");
+}
+
+/** An email or Slack routine's filters in words, each only when set: From "Kofi or acme.com",
+ * About "“the field visit”"; none for any other trigger. */
+export function filtersSaid(
+  trigger: RoutineTrigger | null | undefined,
+): { term: "From" | "About"; value: string }[] {
+  if (trigger?.kind !== "event") return [];
+  const from = trigger.sent_by ?? [];
+  return [
+    ...(from.length ? [{ term: "From" as const, value: listSaid(from, "or") }] : []),
+    ...(trigger.about ? [{ term: "About" as const, value: `“${trigger.about}”` }] : []),
+  ];
+}
+
+/** Names as a sentence lists them: "A", "A or B", "A, B and C". */
+function listSaid(names: readonly string[], last: "and" | "or"): string {
+  return names.length > 1
+    ? `${names.slice(0, -1).join(", ")} ${last} ${names.at(-1)}`
+    : names.join("");
+}
+
+type WatchOfKind = { [W in RoutineWatch as W["kind"]]: W };
+
+const WATCH_SAID: { [K in keyof WatchOfKind]: (watch: WatchOfKind[K]) => string } = {
+  page: (watch) => watch.url.replace(/^https:\/\//, ""),
+  feed: () => "a feed",
+  hacker_news: (watch) => `Hacker News (${watch.value})`,
+  mail: (watch) =>
+    watch.sent_by?.length ? `mail from ${listSaid(watch.sent_by, "or")}` : "new mail",
+  web: (watch) => `the web for “${watch.query}”`,
+};
+
+function watchSaid<K extends keyof WatchOfKind>(kind: K, watch: WatchOfKind[K]): string {
+  return WATCH_SAID[kind](watch);
+}
+
+/** The pages, feeds, mailboxes and web topics a schedule watches, as "watching
+ * acme.com/pricing and a feed"; empty for one that watches none. */
+export function watchingSaid(trigger: RoutineTrigger | null | undefined): string {
+  if (trigger?.kind !== "schedule" || !trigger.watches?.length) return "";
+  const named = trigger.watches.map((watch) => watchSaid(watch.kind, watch));
+  return `watching ${listSaid(named, "and")}`;
+}
+
+/** When a routine runs, as its row says it: "Every Friday at 4 pm (your time zone, wherever you
+ * are)", with what it watches; "On a source change" or "Once" for the others. */
+export function triggerSaid(trigger: RoutineTrigger | null | undefined): string {
+  if (trigger?.kind === "schedule") {
+    const watching = watchingSaid(trigger);
+    return `${scheduleSaid(trigger.cron)} (${zoneSaid(trigger.timezone)})${watching ? `, ${watching}` : ""}`;
+  }
+  return eventSaid(trigger) ?? "Once";
+}
 
 export function runWords(routineId: string, run: TaskView, delivered?: string): string {
   const said = delivered || run.result;
@@ -59,17 +187,8 @@ async function inWords<T>(sent: Promise<T>): Promise<T> {
 function routineOf(r: RoutineView): Routine {
   return {
     id: r.id,
-    automation: r.automation,
-    ended: r.ended,
-    trigger: r.trigger,
-    endsAt: r.ends_at,
-    timezone: r.timezone,
-    revision: r.revision,
-    memory: r.memory,
     name: r.name,
-    area: r.area ?? null,
     does: BUILT_IN_DOES[r.id] ?? r.description ?? "",
-    instruction: r.instruction,
     cadence: r.cadence ?? triggerSaid(r.trigger),
     builtIn: r.built_in ?? false,
     on: r.enabled,
@@ -78,22 +197,43 @@ function routineOf(r: RoutineView): Routine {
     stuck: r.stuck ?? null,
     hasRuns: true,
     worth: monthWorths(r.worth),
+    display: { area: r.area ?? null },
+    schedule: {
+      ...(r.automation !== undefined ? { automation: r.automation } : {}),
+      ...(r.ended !== undefined ? { ended: r.ended } : {}),
+      trigger: r.trigger,
+      ...(r.ends_at !== undefined ? { endsAt: r.ends_at } : {}),
+      timezone: r.timezone,
+    },
+    editing: {
+      instruction: r.instruction,
+      ...(r.revision !== undefined ? { revision: r.revision } : {}),
+      ...(r.memory !== undefined ? { memory: r.memory } : {}),
+    },
     runs: [
-      ...(r.runs ?? []).map((t) => ({
-        taskId: t.id,
-        documentId: r.documents?.[t.id],
-        sessionId: t.session_id,
-        at: new Date(t.created_at * 1000).toISOString(),
-        status: t.status === "completed" ? ("ran" as const) : t.status,
-        quiet: r.checks?.find((check) => check.task_id === t.id)?.outcome === "quiet",
-        heading: r.run_words?.[t.id]?.heading ?? null,
-        said: runWords(r.id, t, r.run_words?.[t.id]?.text),
-        cut: cutWords(r.id, r.run_words?.[t.id]),
-      })),
+      ...(r.runs ?? []).map((t) => {
+        const documentId = r.documents?.[t.id];
+        return {
+          refs: {
+            taskId: t.id,
+            ...(documentId !== undefined ? { documentId } : {}),
+            sessionId: t.session_id,
+          },
+          at: new Date(t.created_at * 1000).toISOString(),
+          status: t.status === "completed" ? ("ran" as const) : t.status,
+          output: {
+            quiet: r.checks?.find((check) => check.task_id === t.id)?.outcome === "quiet",
+            heading: r.run_words?.[t.id]?.heading ?? null,
+            said: runWords(r.id, t, r.run_words?.[t.id]?.text),
+            cut: cutWords(r.id, r.run_words?.[t.id]),
+          },
+        };
+      }),
       ...(r.skipped ?? []).map((skip) => ({
         at: new Date(skip.at * 1000).toISOString(),
         status: "skipped" as const,
         said: skip.reason,
+        skip: {},
       })),
     ].sort((a, b) => b.at.localeCompare(a.at)),
   };
@@ -110,9 +250,11 @@ const suggestionOf = (s: RoutineSuggestionView): RoutineSuggestion => ({
   turnsOn: s.turns_on ?? null,
   subjects: s.subjects ?? [],
   figure: s.figure ?? null,
-  instruction: s.instruction ?? null,
-  schedule: s.schedule ?? null,
-  next: s.next_at == null ? null : new Date(s.next_at * 1000).toISOString(),
+  draft: {
+    instruction: s.instruction ?? null,
+    schedule: s.schedule ?? null,
+    next: s.next_at == null ? null : new Date(s.next_at * 1000).toISOString(),
+  },
 });
 
 function readingOf(result: RoutineReadResult) {
@@ -123,11 +265,13 @@ function readingOf(result: RoutineReadResult) {
     trigger: result.trigger ?? null,
     scheduleSaid: result.schedule_said ?? (eventSaid(result.trigger) || null),
     endsAt: result.ends_at ?? null,
-    problem: result.problem,
+    ...(result.problem !== undefined ? { problem: result.problem } : {}),
   };
 }
 
-export function engineRoutines(engine: EngineClient): Reads<"routines"> {
+type RoutineSources = RoutinesApi;
+
+export function engineRoutines(engine: EngineClient): RoutineSources {
   return {
     routines: async () => {
       const listed = await engine.requestNewer(
@@ -156,15 +300,17 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
       try {
         await inWords(
           engine.once("routine.save", {
-            id: draft.id,
-            expected_revision: draft.revision,
+            ...(draft.editing?.id !== undefined ? { id: draft.editing.id } : {}),
+            ...(draft.editing?.revision !== undefined
+              ? { expected_revision: draft.editing.revision }
+              : {}),
             name: draft.name,
             instruction: draft.task,
             description: draft.description || null,
             trigger,
             ends_at: draft.endsAt ?? null,
-            enabled: draft.id ? (draft.on ?? null) : null,
-            preserve_memory: draft.preserveMemory ?? false,
+            enabled: draft.editing ? (draft.editing.on ?? null) : null,
+            preserve_memory: draft.editing?.preserveMemory ?? false,
           }),
         );
       } catch (refused) {
@@ -259,4 +405,10 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
         throw new Error("Atlas could not bring the suggestion back.");
     },
   };
+}
+
+export const routinesApi = defineEngineApi<RoutinesApi>("routines", engineRoutines);
+
+export function useRoutinesApi(): RoutinesApi {
+  return useEngineApi(routinesApi);
 }

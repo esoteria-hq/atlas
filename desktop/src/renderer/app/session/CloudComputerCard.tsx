@@ -66,14 +66,18 @@ export function SignInCard({
 }: {
   sessionId: string;
   taskId: string;
-  request?: HumanControlRequest | null;
+  request?: HumanControlRequest | null | undefined;
   waiting: boolean;
 }) {
   const screen = useScreenStore();
   const state = useStore(screen.$screen);
   const kept = useStore(screen.$endings)[taskId];
   const ended = waiting ? undefined : kept;
-  const step: AskedStep = { key: taskId, sessionId, taskId: request?.task_id };
+  const step: AskedStep = {
+    key: taskId,
+    sessionId,
+    ...(request?.task_id !== undefined ? { taskId: request.task_id } : {}),
+  };
   const here = state.sessionId === sessionId;
   return (
     <AskCard
@@ -113,12 +117,12 @@ function AskCard({
 }: {
   purpose: HumanControlPurpose;
   instruction: string;
-  ended?: HandBackEnding;
+  ended?: HandBackEnding | undefined;
   inControl: boolean;
   browser: BrowserPlace | null;
   problem: string | null;
   sessionId: string | null;
-  taskId?: string | null;
+  taskId?: string | null | undefined;
   onTakeOver: () => Promise<void>;
   onHandBack: (ending: HandBackEnding) => Promise<void>;
   onOpen: () => void;
@@ -163,7 +167,7 @@ function AskCard({
           icon: "computer",
           source: words.name,
           ...ENDED[ended],
-          detail: instruction || undefined,
+          ...(instruction ? { detail: instruction } : {}),
           keys:
             pictureOf({ browser }) !== null ? (
               <Button variant="quiet" size="sm" onClick={onOpen}>
@@ -182,7 +186,7 @@ function AskCard({
         {pictureOf({ browser }) !== null ? (
           <ScreenPreview
             sessionId={sessionId}
-            taskId={taskId}
+            taskId={taskId ?? null}
             inControl={inControl}
             onTakeOver={() => run(onTakeOver)}
           />

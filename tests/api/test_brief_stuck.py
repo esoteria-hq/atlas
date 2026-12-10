@@ -77,8 +77,8 @@ def test_a_morning_brief_that_could_not_start_in_its_window_is_stuck_until_tried
     assert card["routine_id"] == "brief:morning"
     assert card["task"]["wait_reason"] == "try-again"
     assert "too much other work was waiting" in card["task"]["result"]
-    assert "too much other work was waiting" in card["stuck_reason"]
-    assert card["stuck_fix"] == "try_again"
+    assert "too much other work was waiting" in card["stuck"]["reason"]
+    assert card["stuck"]["fix"] == "try_again"
     assert notifications_of(card["id"]) == 1
     assert fake_openai.requests == []
 
@@ -198,9 +198,9 @@ def test_a_pre_meeting_brief_the_queue_kept_out_until_the_meeting_is_near_is_stu
     assert needing(rpc) == []
     clock.now = datetime(2026, 10, 10, 14, 57, tzinfo=UTC)
     [card] = until(lambda: needing(rpc))
-    assert card["stuck_fix"] == "try_again"
-    assert "Acme call" in card["stuck_reason"]
-    assert "too much other work was waiting" in card["stuck_reason"]
+    assert card["stuck"]["fix"] == "try_again"
+    assert "Acme call" in card["stuck"]["reason"]
+    assert "too much other work was waiting" in card["stuck"]["reason"]
     assert fake_openai.requests == []
 
 
@@ -240,8 +240,8 @@ def test_a_removed_calendar_is_one_stuck_card_until_a_calendar_is_back(
     [card] = until(lambda: needing(rpc))
     assert card["title"] == "Meeting briefs need your calendar"
     assert card["task"]["wait_reason"] == "connect"
-    assert (card["stuck_fix"], card["stuck_connector"]) == ("connect", "google")
-    assert card["stuck_reason"].startswith("Atlas writes a brief before each meeting")
+    assert (card["stuck"]["fix"], card["stuck"]["connector"]) == ("connect", "google")
+    assert card["stuck"]["reason"].startswith("Atlas writes a brief before each meeting")
     passes.wait()
     assert [c["id"] for c in needing(rpc)] == [card["id"]]
     assert notifications_of(card["id"]) == 1

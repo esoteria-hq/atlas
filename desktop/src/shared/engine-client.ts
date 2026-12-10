@@ -2,7 +2,7 @@
 // its lifecycle is declared in chat-socket.ts and moved only by `move`.
 import {
   CONNECT_TIMEOUT_MS,
-  type ConnectionState,
+  type SocketConnectionState,
   HEARTBEAT_INTERVAL_MS,
   type Link,
   MOVES,
@@ -41,7 +41,7 @@ import {
   type SessionEventsSinceResult,
 } from "../contract/generated";
 
-export type { ConnectionState } from "./chat-socket";
+export type { SocketConnectionState } from "./chat-socket";
 export { FIRST_OPEN_MS } from "./first-open";
 export {
   ALREADY_DONE,
@@ -142,13 +142,13 @@ export class EngineClient {
   private readonly random: () => number;
   private readonly socketOpener: (url: string, protocols: string[]) => Socket;
   private link: Link = { kind: "unstarted" };
-  private current: ConnectionState = says(this.link);
+  private current: SocketConnectionState = says(this.link);
   private nextId = 0;
   private readonly pending = new Map<number, Pending>();
   private readonly firstOpen = new FirstOpen();
   private readonly listeners = new Set<(event: SessionEvent) => void>();
   private readonly profileListeners = new Set<(event: ProfileEvent) => void>();
-  private readonly stateListeners = new Set<(state: ConnectionState) => void>();
+  private readonly stateListeners = new Set<(state: SocketConnectionState) => void>();
   private readonly staleListeners = new Set<(sessionId: string) => void>();
   private readonly followed = new FollowedSessions();
   private readonly keys: RequestKeys;
@@ -176,7 +176,7 @@ export class EngineClient {
     this.keys = new RequestKeys(keyStore);
   }
 
-  get state(): ConnectionState {
+  get state(): SocketConnectionState {
     return this.current;
   }
 
@@ -444,7 +444,7 @@ export class EngineClient {
     return () => this.profileListeners.delete(heard);
   }
 
-  onState(listener: (state: ConnectionState) => void): () => void {
+  onState(listener: (state: SocketConnectionState) => void): () => void {
     this.stateListeners.add(listener);
     return () => this.stateListeners.delete(listener);
   }

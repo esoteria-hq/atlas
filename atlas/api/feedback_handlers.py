@@ -4,9 +4,8 @@ them for Esoteria."""
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.feedback import FeedbackSendParams, FeedbackSendResult
-from atlas.api.contracts.registry_feedback import FEEDBACK_SEND
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.store import guest_feedback
 
@@ -22,4 +21,10 @@ async def send(connection: "RpcConnection", params: FeedbackSendParams) -> Feedb
     return FeedbackSendResult(kept=True)
 
 
-FEEDBACK_ANSWERS = (answered_by(FEEDBACK_SEND, send),)
+FEEDBACK_ANSWERS = (
+    rpc(
+        "feedback.send",
+        send,
+        ("Keep a few words the user wrote in Tell us, for Esoteria; refused when only spaces."),
+    ),
+)

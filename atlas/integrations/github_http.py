@@ -22,6 +22,51 @@ def _cache_key(token: str, path: str) -> tuple[str, str]:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()[:16], path
 
 
+async def _read_bounded(received: httpx.Response) -> httpx.Response:
+    content = bytearray()
+    async for chunk in received.aiter_bytes():
+        if len(content) + len(chunk) > 70_000_000:
+            raise ProviderError("failed", "The GitHub response exceeded its byte bound.")
+        content.extend(chunk)
+    clean_headers = {
+        k: v for k, v in received.headers.items() if k.lower() not in _STRIPPED_HEADERS
+    }
+    return httpx.Response(
+        received.status_code,
+        content=bytes(content),
+        headers=clean_headers,
+        request=received.request,
+    )
+
+
+def _store_etag(key: tuple[str, str] | None, response: httpx.Response) -> None:
+    if (
+        key is None
+        or response.status_code != 200
+        or len(response.content) > _ETAG_MAX_BYTES
+        or not (etag := response.headers.get("etag"))
+    ):
+        return
+    _ETAG_CACHE.pop(key, None)
+    _ETAG_CACHE[key] = (etag, response.content)
+    while len(_ETAG_CACHE) > _ETAG_CACHE_MAX:
+        del _ETAG_CACHE[next(iter(_ETAG_CACHE))]
+
+
+def _raise_for_error(method: str, response: httpx.Response, now: float) -> None:
+    if method != "GET" and response.status_code >= 500:
+        raise ProviderError("failed", "GitHub did not confirm this write. Reconcile its outcome.")
+    if not response.is_error:
+        return
+    if (limited := _rate_limited(response, now)) is not None:
+        raise limited
+    if response.status_code == 403:
+        raise ProviderError(
+            "not_allowed", "GitHub access was removed or permissions are insufficient."
+        )
+    raise provider_error("GitHub", response)
+
+
 async def request(
     http: httpx.AsyncClient,
     token: str,
@@ -53,45 +98,12 @@ async def request(
                 _ETAG_CACHE.pop(key, None)
                 _ETAG_CACHE[key] = cached
                 return json.loads(cached[1]) if cached[1] else {}
-            content = bytearray()
-            async for chunk in received.aiter_bytes():
-                if len(content) + len(chunk) > 70_000_000:
-                    raise ProviderError("failed", "The GitHub response exceeded its byte bound.")
-                content.extend(chunk)
-            clean_headers = {
-                k: v for k, v in received.headers.items() if k.lower() not in _STRIPPED_HEADERS
-            }
-            response = httpx.Response(
-                received.status_code,
-                content=bytes(content),
-                headers=clean_headers,
-                request=received.request,
-            )
+            response = await _read_bounded(received)
     except httpx.HTTPError as error:
         raise ProviderError("failed", "GitHub did not confirm the request.") from error
-    if method != "GET" and response.status_code >= 500:
-        raise ProviderError("failed", "GitHub did not confirm this write. Reconcile its outcome.")
-    if response.is_error:
-        if (limited := _rate_limited(response, now)) is not None:
-            raise limited
-        if response.status_code == 403:
-            raise ProviderError(
-                "not_allowed", "GitHub access was removed or permissions are insufficient."
-            )
-        raise provider_error("GitHub", response)
-    if len(response.content) > 70_000_000:
-        raise ProviderError("failed", "The GitHub response exceeded its byte bound.")
+    _raise_for_error(method, response, now)
     parsed: Any = response.json() if response.content else {}
-    if (
-        key is not None
-        and response.status_code == 200
-        and len(response.content) <= _ETAG_MAX_BYTES
-        and (etag := response.headers.get("etag"))
-    ):
-        _ETAG_CACHE.pop(key, None)
-        _ETAG_CACHE[key] = (etag, response.content)
-        while len(_ETAG_CACHE) > _ETAG_CACHE_MAX:
-            del _ETAG_CACHE[next(iter(_ETAG_CACHE))]
+    _store_etag(key, response)
     return parsed
 
 

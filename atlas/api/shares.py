@@ -14,7 +14,6 @@ from fastapi.responses import HTMLResponse, Response, StreamingResponse
 
 from atlas import config, no_follow, paths
 from atlas.api import canvas_pages
-from atlas.api.contracts.registry_files import SHARE_CREATE, SHARE_LIST, SHARE_REVOKE
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.shares import (
     ShareCreateParams,
@@ -25,7 +24,7 @@ from atlas.api.contracts.shares import (
     ShareTarget,
     ShareView,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.bearer import VIEWER_HEADER
 from atlas.sign_in_return import SHARE_PREFIX, style_source
@@ -244,12 +243,14 @@ def _canvas(
     if kit is None:
         return _page(found.title, "This Canvas can't be shown here yet.", 503)
     if drawn:
-        return canvas_pages.drawn(
-            kit,
-            found.current.module,
-            found.title,
-            carried=canvas_pages.kept(database, found),
-            if_none_match=if_none_match,
+        return canvas_pages.or_not_modified(
+            canvas_pages.drawn(
+                kit,
+                found.current.module,
+                found.title,
+                carried=canvas_pages.kept(database, found),
+            ),
+            if_none_match,
         )
     title = html.escape(found.title)
     body = (
@@ -306,7 +307,11 @@ _FRAMING_POLICY = f"{_POLICY}; style-src {style_source(_FRAMING_STYLE)}; frame-s
 
 
 SHARE_ANSWERS = (
-    answered_by(SHARE_CREATE, create),
-    answered_by(SHARE_LIST, listing),
-    answered_by(SHARE_REVOKE, revoke),
+    rpc(
+        "share.create",
+        create,
+        ("Share a file or Canvas with named people, or as a link that ends; its address."),
+    ),
+    rpc("share.list", listing, "The shares of a file or Canvas open now, the newest first."),
+    rpc("share.revoke", revoke, "Stop a share at once."),
 )

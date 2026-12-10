@@ -323,13 +323,13 @@ class _ResponseCompressor:
         body = cast(bytes, message.get("body", b""))
         more_body = bool(message.get("more_body", False))
         if not self._started:
-            await self._on_first_body(message, body, more_body)
+            await self._on_first_body(message, body, more_body=more_body)
             return
         if self._encoder is not None:
             message["body"] = await self._run_stream(body, final=not more_body)
         await self._send(message)
 
-    async def _on_first_body(self, message: Message, body: bytes, more_body: bool) -> None:
+    async def _on_first_body(self, message: Message, body: bytes, *, more_body: bool) -> None:
         self._started = True
         if not more_body and len(body) < self._minimum_size:
             self._passthrough = True

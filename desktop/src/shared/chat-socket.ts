@@ -10,9 +10,9 @@ export const CONNECTION_STATES = [
   "not-set-up",
   "closed",
 ] as const;
-export type ConnectionState = (typeof CONNECTION_STATES)[number];
+export type SocketConnectionState = (typeof CONNECTION_STATES)[number];
 
-export function isConnectionState(value: unknown): value is ConnectionState {
+export function isConnectionState(value: unknown): value is SocketConnectionState {
   return CONNECTION_STATES.some((state) => state === value);
 }
 
@@ -44,7 +44,7 @@ export interface Socket {
 export type Link =
   | { kind: "unstarted" }
   | { kind: "stopped" }
-  | ({ kind: "asking"; says: ConnectionState } & Tries)
+  | ({ kind: "asking"; says: SocketConnectionState } & Tries)
   | ({ kind: "not-set-up"; retry: Timer } & Tries)
   | ({ kind: "dialling"; socket: Socket; giveUp: Timer } & Tries)
   | {
@@ -72,7 +72,7 @@ export const MOVES: { readonly [K in LinkKind]: readonly LinkKind[] } = {
   waiting: ["asking", "waiting", "stopped"],
 };
 
-export function says(link: Link): ConnectionState {
+export function says(link: Link): SocketConnectionState {
   switch (link.kind) {
     case "unstarted":
       return "connecting";

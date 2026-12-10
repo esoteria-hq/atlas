@@ -3,9 +3,10 @@
 It returns at once (docs/adr/2026-10-09-proposing-never-blocks-a-run.md)."""
 
 import json
-from typing import Any, cast
+from typing import Annotated, Any, cast
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas.approvals import approvals, cost_cards
 from atlas.approvals.cost_cards import credits
@@ -25,6 +26,7 @@ from atlas.tools.registry import (
     JsonObject,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
     within_scope,
 )
@@ -90,7 +92,7 @@ async def prospects_enrich(args: JsonObject, context: ToolContext) -> str:
     card = approvals.propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         reach=reach,
         kind="credits.spend",
         payload=payload,
@@ -124,45 +126,40 @@ def _answer(result: dict[str, Any], message: str) -> str:
     return json.dumps({**result, "message": message}, ensure_ascii=False)
 
 
-_ENRICH: JsonObject = {
-    "description": (
-        "Get work emails from Apollo for kept prospect rows that lack them, with the user's "
-        "Apollo credits and selected account. Load using-apollo. "
-        + USES_CREDITS
-        + " An explicit scoped Stacked request runs directly after runtime verification; "
-        "otherwise an exact card remains pending. No Atlas dollar quote applies. Phones "
-        "requiring an unavailable callback are unsupported. Preserve partial results and "
-        "verification status. Not for emails on Atlas's own Sales quote (FindProspectEmails). "
-        "Returns how many rows got an email, with each email's verification status kept on the "
-        "list, or the card waiting for the user's yes."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "list": {"type": "string", "description": "Required. The list's id or name."},
-            "rows": {
-                "type": "array",
-                "items": {"type": "integer", "minimum": 1},
-                "minItems": 1,
-                "description": "Optional. Only these retained row numbers; default every kept row.",
-            },
-            "count": {
-                "type": "integer",
-                "description": "Optional. How many people, the first that many without an email;"
-                " default all of them.",
-            },
-            "phones": {
-                "type": "boolean",
-                "description": "Optional. Whether the user asked for phone numbers too.",
-            },
-            "account": {
-                "type": "string",
-                "description": "Optional. The Apollo account, when the user connected several.",
-            },
-        },
-        "required": ["list"],
-    },
-}
+class FindApolloEmailsParams(BaseModel):
+    list_ref: str = Field(alias="list", description="Required. The list's id or name.")
+    rows: list[Annotated[int, Field(ge=1)]] | None = Field(
+        default=None,
+        min_length=1,
+        description="Optional. Only these retained row numbers; default every kept row.",
+    )
+    count: int | None = Field(
+        default=None,
+        description="Optional. How many people, the first that many without an email;"
+        " default all of them.",
+    )
+    phones: bool | None = Field(
+        default=None,
+        description="Optional. Whether the user asked for phone numbers too.",
+    )
+    account: str | None = Field(
+        default=None,
+        description="Optional. The Apollo account, when the user connected several.",
+    )
+
+
+_ENRICH: JsonObject = schema_from_model(
+    "Get work emails from Apollo for kept prospect rows that lack them, with the user's "
+    "Apollo credits and selected account. Load using-apollo. "
+    + USES_CREDITS
+    + " An explicit scoped Stacked request runs directly after runtime verification; "
+    "otherwise an exact card remains pending. No Atlas dollar quote applies. Phones "
+    "requiring an unavailable callback are unsupported. Preserve partial results and "
+    "verification status. Not for emails on Atlas's own Sales quote (FindProspectEmails). "
+    "Returns how many rows got an email, with each email's verification status kept on the "
+    "list, or the card waiting for the user's yes.",
+    FindApolloEmailsParams,
+)
 
 register(
     "FindApolloEmails",

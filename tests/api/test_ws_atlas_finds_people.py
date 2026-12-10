@@ -69,7 +69,7 @@ def test_the_quote_prices_each_step_and_research_and_writing_is_free(
 ) -> None:
     _, card = propose(fake_openai, rpc, PLAN, ASK)
 
-    quote = card["quote"]
+    quote = card["body"]["quote"]
     assert [
         (line["what"], line["most"], line["price_each_micro_usd"], line["most_cost_micro_usd"])
         for line in quote["lines"]
@@ -423,14 +423,14 @@ def test_the_receipt_shows_found_of_quoted_for_every_line(
 
     assert [
         (line["what"], line["found"], line["quoted"], line["not_found"], line["charged_micro_usd"])
-        for line in settled["quote"]["receipt"]["lines"]
+        for line in settled["body"]["quote"]["receipt"]["lines"]
     ] == [
         ("Find companies", 60, 100, 0, 60_000),
         ("Find people", 62, 200, 0, 62_000),
         ("Find work emails", 40, 200, 22, 40_000),
         ("Find phones", 10, 50, 40, 10_000),
     ]
-    receipt = settled["quote"]["receipt"]
+    receipt = settled["body"]["quote"]["receipt"]
     assert (receipt["charged_micro_usd"], receipt["returned_micro_usd"]) == (170_000, 380_000)
     assert receipt["balance_micro_usd"] == GRANT - 170_000
     assert "12 more are past what the quote covers" in output_of(fake_openai, "phones")["message"]

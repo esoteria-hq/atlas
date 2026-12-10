@@ -3,13 +3,22 @@
 import csv
 import io
 import json
-from typing import Any, cast
+from typing import Annotated, Any, Literal, cast
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas import apps, config
 from atlas.store import campaign_operations, prospect_imports, tasks
 from atlas.store.prospects import Prospect, Research, make_list
 from atlas.tool_names import current_name
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _FIELDS = frozenset(
     {
@@ -33,7 +42,7 @@ _FIELDS = frozenset(
 def import_prospects(args: JsonObject, context: ToolContext) -> str:
     """Import observed values only; authored rows cannot supply contact or verification."""
     try:
-        task = context.task
+        task = context.run_state.task
         if task is None or not tasks.owned(context.database, task, now=context.clock().timestamp()):
             raise ValueError("An active task owns this import.")
         if args.get("campaign_operation_id"):
@@ -94,7 +103,7 @@ def import_prospects(args: JsonObject, context: ToolContext) -> str:
             people=people,
             research=research,
             session_id=context.session_id,
-            tool_call_id=context.tool_call_id,
+            tool_call_id=context.run_state.tool_call_id,
             now=context.clock().timestamp(),
         )
         return json.dumps(
@@ -228,76 +237,64 @@ def _mapped(row: JsonObject, path: str | list[str]) -> str:
     return " ".join(values)
 
 
+class SaveAppProspectsParams(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "anyOf": [{"required": ["from_call"]}, {"required": ["campaign_operation_id"]}]
+        },
+    )
+    format: Literal["csv"] | None = Field(
+        default=None,
+        description="Required for a supplied file read: csv. Leave it out for an app's response.",
+    )
+    name: str = Field(
+        max_length=200,
+        description="Required. A short name for the list, the way the user would say it.",
+    )
+    ask: str | None = Field(
+        default=None,
+        max_length=4000,
+        description="Optional. The user's ask, in their words.",
+    )
+    from_call: str | None = Field(
+        default=None,
+        description="The call_id of the completed call in this task whose rows to"
+        " keep. Give it or campaign_operation_id, not both.",
+    )
+    campaign_operation_id: str | None = Field(
+        default=None,
+        description="The campaign operation whose recorded rows to keep, from"
+        " RunCampaignStep. Give it or from_call, not both.",
+    )
+    rows_path: str | None = Field(
+        default=None,
+        max_length=200,
+        description="Required for an app's response. The dotted path to the"
+        " array of rows in it (data.people).",
+    )
+    field_paths: dict[str, str | Annotated[list[str], Field(max_length=4)]] = Field(
+        description="Required. Each prospect field (name, title, company,"
+        " website, place, linkedin, email, email_status, provider_record_id and the"
+        " research_ fields) mapped to its path in a row, or to up to four paths joined.",
+    )
+
+
 register(
     "SaveAppProspects",
-    {
-        "description": (
-            "Retain prospects from an actual completed RunAppAction in this task. Supply paths "
-            "into its observed response, not invented rows. Supports any connected API/MCP source "
-            "without Apollo or a CRM. Provider IDs stay independent; email presence does not "
-            "prove verification. Independently map observed research_question, research_answer, "
-            "research_why and research_source when a configured workflow supplies them. "
-            "Missing outputs remain outstanding. Current exclusions are applied. "
-            "Also keeps the rows of a supplied CSV file read in this task. Not for finding new "
-            "people (FindApolloProspects, FindProspects). Returns the list's id and name, how "
-            "many rows it kept, who was left out and which fields stayed unresolved; read the "
-            "retained list with ReadProspectList."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "format": {
-                    "type": "string",
-                    "enum": ["csv"],
-                    "description": "Required for a supplied file read: csv. Leave it out for an"
-                    " app's response.",
-                },
-                "name": {
-                    "type": "string",
-                    "maxLength": 200,
-                    "description": "Required. A short name for the list, the way the user would"
-                    " say it.",
-                },
-                "ask": {
-                    "type": "string",
-                    "maxLength": 4000,
-                    "description": "Optional. The user's ask, in their words.",
-                },
-                "from_call": {
-                    "type": "string",
-                    "description": "The call_id of the completed call in this task whose rows to"
-                    " keep. Give it or campaign_operation_id, not both.",
-                },
-                "campaign_operation_id": {
-                    "type": "string",
-                    "description": "The campaign operation whose recorded rows to keep, from"
-                    " RunCampaignStep. Give it or from_call, not both.",
-                },
-                "rows_path": {
-                    "type": "string",
-                    "maxLength": 200,
-                    "description": "Required for an app's response. The dotted path to the"
-                    " array of rows in it (data.people).",
-                },
-                "field_paths": {
-                    "description": "Required. Each prospect field (name, title, company,"
-                    " website, place, linkedin, email, email_status, provider_record_id and the"
-                    " research_ fields) mapped to its path in a row, or to up to four paths"
-                    " joined.",
-                    "type": "object",
-                    "additionalProperties": {
-                        "oneOf": [
-                            {"type": "string"},
-                            {"type": "array", "items": {"type": "string"}, "maxItems": 4},
-                        ]
-                    },
-                },
-            },
-            "required": ["name", "field_paths"],
-            "anyOf": [{"required": ["from_call"]}, {"required": ["campaign_operation_id"]}],
-            "additionalProperties": False,
-        },
-    },
+    schema_from_model(
+        "Retain prospects from an actual completed RunAppAction in this task. Supply paths "
+        "into its observed response, not invented rows. Supports any connected API/MCP source "
+        "without Apollo or a CRM. Provider IDs stay independent; email presence does not "
+        "prove verification. Independently map observed research_question, research_answer, "
+        "research_why and research_source when a configured workflow supplies them. "
+        "Missing outputs remain outstanding. Current exclusions are applied. "
+        "Also keeps the rows of a supplied CSV file read in this task. Not for finding new "
+        "people (FindApolloProspects, FindProspects). Returns the list's id and name, how "
+        "many rows it kept, who was left out and which fields stayed unresolved; read the "
+        "retained list with ReadProspectList.",
+        SaveAppProspectsParams,
+    ),
     import_prospects,
     namespace="atlas",
     step=("keep", "prospects from your connected tools"),

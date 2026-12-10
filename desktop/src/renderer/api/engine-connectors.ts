@@ -1,21 +1,6 @@
-// The Connectors page's sources the engine serves: its connectors and the user's connections
-// under each (connector.list) as the page's tiles, with the last sign-in that didn't connect
-// (connection.list's sign_in_problem); a sign-in started by the engine (connection.start, given
-// what its drawer asks first: an app at the user's own address, that address, and, while Atlas
-// runs on another computer, the port of main's sign-in relay), opened in the user's browser
-// through the bridge (at the one host the engine named, for an app at the user's own address),
-// or for a sign-in by a code to type on the provider's page (GitHub's) that code handed to the
-// drawer, and watched until it lands or comes back unconnected; a
-// key the engine tests and keeps (connection.add_key) and the answers a connection asks for
-// (connection.update); a link for the user's admin to sign in with instead (connection.invite);
-// the user's own app with a provider, for an Atlas with no app of Esoteria's there, saved or
-// removed (connector.own_app.save, connector.own_app.remove), or the token it showed pasted where
-// the provider's sign-in can't come back to this Atlas (connector.own_app.connect);
-// removing a connection (connection.remove); switching the user's one mailbox to another account
-// (a sign-in beside it, then the old one removed); and the health line: Atlas's AI model when it
-// can't be called (model.health), else the first connection that stopped working, else Atlas's
-// Chrome that can't start (browser.health).
-import { answerOf } from "../../shared/engine-client";
+// Engine-backed Connectors API: connector list, sign-in (OAuth, device code, API key, own app,
+// admin invite), connection updates/removal, account switching, mailbox lookup, and health alerts.
+import { answerOf, type EngineClient } from "../../shared/engine-client";
 import type {
   ConnectionAddKeyResult,
   ConnectionView,
@@ -31,41 +16,43 @@ import type {
 } from "../../contract/generated";
 import type { OwnSignIn } from "../../preload/bridge";
 import { heldOn, NO_AI } from "../../shared/no-ai";
-import type { EngineClient } from "./index";
-import {
-  type Connector,
-  type ConnectorShelf,
-  type ConnectorsRead,
-  type HowItConnects,
-  type KeyAnswer,
-  type KeyField,
-  type KeyInstead,
-  type OwnApp,
-  type PastedKeys,
-  type SignInCode,
-  SignInNotConnected,
-  signsInBuiltIn,
-  signsInNow,
-  type WhatItRead,
+import type {
+  Connector,
+  ConnectorsApi,
+  ShelfMeta,
+  ConnectorsRead,
+  HowItConnects,
+  KeyAnswer,
+  KeyField,
+  KeyInstead,
+  OwnApp,
+  PastedKeys,
+  SignInCode,
+  WhatItRead,
 } from "./connectors";
-import type { AtlasSources, HealthAlert } from "./sources";
+import { csvSources } from "./csv-upload";
+import { readAccount } from "./engine-account";
+import { defineEngineApi, useEngineApi } from "./engine-api";
+import type { HealthAlert, ModelHealthAlert } from "./health";
+import { linkedInSources } from "./linkedin-upload";
 import { every } from "../lib/timers";
 
-/** The sources that come from the engine in every build, sample data or not. */
-export type EngineServed =
-  | "connectors"
-  | "signInTo"
-  | "connectWithKey"
-  | "inviteAdmin"
-  | "saveOwnApp"
-  | "removeOwnApp"
-  | "connectOwnApp"
-  | "saveAnswers"
-  | "switchAccount"
-  | "disconnect"
-  | "health";
+/** Whether the sign-in goes through Esoteria's desktop app: it is there, and no own app's client
+ * is saved in its place (a pasted token is a connection of its own, so it never is). */
+export function signsInBuiltIn(app: OwnApp): boolean {
+  return app.builtIn && (app.kind === "token" || app.clientId === null);
+}
 
-const SHELVES: Record<EngineShelf, Omit<ConnectorShelf, "id">> = {
+/** Whether Connect signs in at once: no own app is asked for, Esoteria's desktop app signs in, or
+ * the user's own app's client is saved. */
+export function signsInNow(app: OwnApp | null): boolean {
+  return !app || signsInBuiltIn(app) || (app.kind === "client" && app.clientId !== null);
+}
+
+/** A sign-in the provider sent back without connecting: the connector's tiles carry why. */
+export class SignInNotConnected extends Error {}
+
+const SHELVES: Record<EngineShelf, Omit<ShelfMeta, "id">> = {
   mail_and_calendar: { name: "Mail and calendar", icon: "mail" },
   crm: { name: "CRM", icon: "crm" },
   find_people: { name: "Find people", icon: "people" },
@@ -92,7 +79,7 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
   },
   custom_mcp: { hint: "Sign in to your hosted MCP server.", ticks: false },
   google: {
-    hint: "Google may warn that it hasn't verified Atlas yet: choose Advanced, then Go to Atlas (unsafe).",
+    hint: "Pick your Google account, choose what Atlas may access, then press Continue.",
     ticks: true,
   },
   microsoft: {
@@ -293,7 +280,7 @@ export function engineConnectors({
   openSignIn: (url: string, own?: OwnSignIn) => Promise<void>;
   /** Where main's sign-in relay listens while Atlas runs on another computer; null otherwise. */
   signInRelay?: () => Promise<number | null>;
-}): Pick<AtlasSources, EngineServed> {
+}): Omit<ConnectorsApi, "waysIn" | "addFromCsv" | "addLinkedInConnections"> {
   const list = async () => (await engine.request("connector.list", {})).connectors;
   const remove = async (id: string, read: WhatItRead) => {
     await engine.once("connection.remove", {
@@ -415,9 +402,27 @@ export function engineConnectors({
       return account(landed);
     },
     disconnect: remove,
+    mailAccount: async () => {
+      const { mailbox } = await readAccount(engine);
+      return mailbox ? { provider: mailbox.provider, account: mailbox.address } : null;
+    },
     health: async () =>
       (await modelHealth(engine)) ?? healthOf(await list()) ?? (await browserHealth(engine)),
   };
+}
+
+export const connectorsApi = defineEngineApi<ConnectorsApi>("connectors", (engine) => ({
+  ...engineConnectors({
+    engine,
+    openSignIn: (...page) => window.atlas.openSignIn(...page),
+    signInRelay: () => window.atlas.signInRelay(),
+  }),
+  ...csvSources(engine),
+  ...linkedInSources(engine),
+}));
+
+export function useConnectorsApi(): ConnectorsApi {
+  return useEngineApi(connectorsApi);
 }
 
 function keyAnswer({ connection, refused, guesses, setup }: ConnectionAddKeyResult): KeyAnswer {
@@ -427,7 +432,7 @@ function keyAnswer({ connection, refused, guesses, setup }: ConnectionAddKeyResu
     account: account(connection),
     guesses,
     notice: connection.notice,
-    setup,
+    ...(setup !== undefined ? { setup } : {}),
   };
 }
 
@@ -443,8 +448,9 @@ async function modelHealth(engine: EngineClient): Promise<HealthAlert | null> {
       detail: "Start a plan and Atlas carries on where it left off.",
       others: 0,
       kind: "model",
+      action: "start_plan",
       modelKind: "allowance_used",
-      startsPlan: true,
+      resetsAt: null,
     };
   if (kind === "plan_limit") {
     const view = await engine.request("model_key.get", {}).catch(() => null);
@@ -455,9 +461,9 @@ async function modelHealth(engine: EngineClient): Promise<HealthAlert | null> {
       detail: `${resetLine}Background work is paused until then, or switch models in Settings › Models.`,
       others: 0,
       kind: "model",
+      action: fix === "yours" ? "open_model" : null,
       modelKind: "plan_limit",
       resetsAt: resets_at ?? null,
-      opensModel: fix === "yours",
     };
   }
   if (fix === "yours")
@@ -466,13 +472,16 @@ async function modelHealth(engine: EngineClient): Promise<HealthAlert | null> {
       others: 0,
       kind: "model",
       modelKind: kind ?? null,
+      resetsAt: null,
     };
   return {
     text: "Atlas can't reach its AI model",
     detail: `${problem} Atlas holds its work meanwhile and carries on by itself once it's fixed.`,
     others: 0,
     kind: "model",
+    action: null,
     modelKind: kind ?? "model_error",
+    resetsAt: null,
   };
 }
 
@@ -514,26 +523,26 @@ async function browserHealth(engine: EngineClient): Promise<HealthAlert | null> 
     detail: fix ?? "",
     others: 0,
     kind: "browser",
-    command: command ?? undefined,
+    ...(command != null ? { command } : {}),
   };
 }
 
 async function heldOnYours(
   engine: EngineClient,
   problem: string,
-): Promise<Pick<HealthAlert, "text" | "detail" | "opensModel">> {
+): Promise<Pick<ModelHealthAlert, "text" | "detail" | "action">> {
   const view = await engine.request("model_key.get", {}).catch(() => null);
   const on = view ? heldOn(view) : "key";
   const carriesOn = "Atlas holds its work meanwhile and carries on by itself once it can.";
   if (on === "no-ai")
-    return { text: NO_AI.title, detail: `${NO_AI.choices} ${carriesOn}`, opensModel: true };
+    return { text: NO_AI.title, detail: `${NO_AI.choices} ${carriesOn}`, action: "open_model" };
   const [named, why] = problem.split(/: (.*)/s);
   if (on === "subscription" && why)
-    return { text: named ?? problem, detail: `${why} ${carriesOn}`, opensModel: true };
+    return { text: named ?? problem, detail: `${why} ${carriesOn}`, action: "open_model" };
   return {
     text: "Atlas needs your AI key",
     detail: `${problem} Atlas holds its work meanwhile and carries on by itself once a key works.`,
-    opensModel: true,
+    action: "open_model",
   };
 }
 
@@ -575,37 +584,48 @@ export function connectorsRead(
   return {
     shelves,
     connectors: connectors.flatMap((c): Connector[] => {
+      const signInProblem =
+        problem?.provider === c.id ? { text: problem.text, adminLink: problem.admin_link } : null;
       const tile = {
-        signInProblem:
-          problem?.provider === c.id ? { text: problem.text, adminLink: problem.admin_link } : null,
         name: c.name,
         monogram: c.name.slice(0, 2).toUpperCase(),
         shelf: c.shelf,
         what: c.what,
-        why: c.why ?? null,
         reads: c.reads,
-        mayDraft: c.may_draft,
         connect: howItConnects(c, relayPort),
+        copy: {
+          why: c.why ?? null,
+          mayDraft: c.may_draft,
+        },
+        issue: { signInProblem },
       };
       const offered = c.offered || (c.connects_by !== "key" && !!c.own_app);
       if (!c.connections.length) return offered ? [{ ...tile, id: c.id, status: "off" }] : [];
       return c.connections.map((connection) => ({
         ...tile,
         id: connection.id,
-        connector: c.id,
         status: connection.state === "connected" ? "on" : "need",
-        note: connection.state === "connected" ? connection.notice : "needs reconnecting",
-        account: account(connection),
-        connectedBy: connection.connected_by,
-        problem: connection.problem,
-        workspace: place(connection),
-        member:
-          connection.workspace || connection.crm_account
-            ? [connection.name, connection.address].filter(Boolean).join(" · ")
-            : null,
-        products: c.connects_by === "sign_in" && SIGN_INS[c.id].ticks ? connection.products : null,
-        answers: connection.settings,
-        spine: mailboxes.length === 1 && mailboxes[0]?.id === connection.id,
+        identity: {
+          connector: c.id,
+          account: account(connection),
+          connectedBy: connection.connected_by,
+          workspace: place(connection),
+          member:
+            connection.workspace || connection.crm_account
+              ? [connection.name, connection.address].filter(Boolean).join(" · ")
+              : null,
+        },
+        access: {
+          products:
+            c.connects_by === "sign_in" && SIGN_INS[c.id].ticks ? connection.products : null,
+          answers: connection.settings,
+          spine: mailboxes.length === 1 && mailboxes[0]?.id === connection.id,
+        },
+        issue: {
+          signInProblem,
+          note: connection.state === "connected" ? connection.notice : "needs reconnecting",
+          problem: connection.problem,
+        },
       }));
     }),
   };
@@ -626,7 +646,16 @@ function howItConnects(c: ConnectorView, relayPort: number | null): HowItConnect
     c.connects_by === "sign_in_or_key"
       ? { keys: pastedKeys(c), shown: adminInvite ? "beside" : "folded" }
       : null;
-  return { kind: "signIn", provider: c.name, hint, beforehand, fields, orKey, adminInvite, ownApp };
+  return {
+    kind: "signIn",
+    provider: c.name,
+    hint,
+    ...(beforehand !== undefined ? { beforehand } : {}),
+    fields,
+    orKey,
+    adminInvite,
+    ownApp,
+  };
 }
 
 const OWN_APP_SIGN_INS: Partial<Record<Provider, { hint: string }>> = {
@@ -676,7 +705,11 @@ function settingField(setting: ConnectorSetting): KeyField {
   const words = { id, label, help, value };
   return setting.kind === "choice"
     ? { ...words, kind: "choice", choices: setting.choices }
-    : { ...words, kind: "text", secret: setting.secret };
+    : {
+        ...words,
+        kind: "text",
+        ...(setting.secret !== undefined ? { secret: setting.secret } : {}),
+      };
 }
 
 function pastedKeys(c: ConnectorView): PastedKeys {

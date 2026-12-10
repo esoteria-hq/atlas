@@ -109,15 +109,19 @@ function piLastSummary(said: Line[]): string {
       }
     }
     if (piAgentEnded(event) && Array.isArray(event["messages"])) {
-      const messages: unknown[] = event["messages"];
-      for (let i = messages.length - 1; i >= 0; i -= 1) {
-        const msg = messages[i];
-        if (isRecord(msg) && msg["role"] === "assistant") {
-          const text = piMessageText(msg);
-          if (text) return text;
-        }
-      }
+      const text = lastAssistantText(event["messages"]);
+      if (text) return text;
     }
+  }
+  return "";
+}
+
+function lastAssistantText(messages: unknown[]): string {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i];
+    if (!isRecord(msg) || msg["role"] !== "assistant") continue;
+    const text = piMessageText(msg);
+    if (text) return text;
   }
   return "";
 }

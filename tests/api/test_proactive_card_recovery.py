@@ -282,19 +282,17 @@ def test_try_again_on_a_source_repair_rereads_access_before_resuming_the_same_ca
     finally:
         hold.release()
     card = waiting_card(rpc)
-    assert "cannot be read" in card["stuck_reason"]
-    assert card["stuck_fix"] == "try_again"
+    assert "cannot be read" in card["stuck"]["reason"]
+    assert card["stuck"]["fix"] == "try_again"
     before = card["task"]["updated_at"]
     assert rpc.call("task.continue", {"task_id": card["id"]})["accepted"]
 
     def stuck_again() -> Json | None:
         current = rpc.call("execution.get", {"task_id": card["id"]})["card"]
-        return (
-            current if current["task"]["updated_at"] > before and current["stuck_reason"] else None
-        )
+        return current if current["task"]["updated_at"] > before and current["stuck"] else None
 
     current = until(stuck_again)
-    assert "cannot be read" in current["stuck_reason"]
+    assert "cannot be read" in current["stuck"]["reason"]
     assert len(fake_openai.requests) == 1
     linear.denied = False
     fake_openai.reply(

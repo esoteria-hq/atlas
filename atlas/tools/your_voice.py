@@ -6,7 +6,13 @@ import json
 from datetime import UTC, datetime
 
 from atlas.memory import your_voice
-from atlas.tools.registry import JsonObject, ToolContext, register
+from atlas.tools.registry import (
+    EmptyParams,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+)
 
 
 def read_voice(_args: JsonObject, _context: ToolContext) -> str:
@@ -20,19 +26,17 @@ def read_voice(_args: JsonObject, _context: ToolContext) -> str:
 
 register(
     "GetUserVoice",
-    {
-        "description": (
-            "Read how the user writes, learned from their sent mail and their edits to your "
-            "drafts: greetings, sign-offs, length, tone, and phrases they use or avoid. Call it "
-            "before writing words the user "
-            "will send as themselves (emails, messages, replies, posts), then fit the style to "
-            "where the words are going. Not for your own replies to the user. The user's request "
-            "in this conversation beats their saved preferences, and both beat this learned "
-            'style. Returns the style and the day it was learned, or "No writing style learned '
-            "yet\" when there isn't one."
-        ),
-        "parameters": {"type": "object", "properties": {}, "required": []},
-    },
+    schema_from_model(
+        "Read how the user writes, learned from their sent mail and their edits to your "
+        "drafts: greetings, sign-offs, length, tone, and phrases they use or avoid. Call it "
+        "before writing words the user "
+        "will send as themselves (emails, messages, replies, posts), then fit the style to "
+        "where the words are going. Not for your own replies to the user. The user's request "
+        "in this conversation beats their saved preferences, and both beat this learned "
+        'style. Returns the style and the day it was learned, or "No writing style learned '
+        "yet\" when there isn't one.",
+        EmptyParams,
+    ),
     read_voice,
     namespace="atlas",
     step=("check", "how you write"),

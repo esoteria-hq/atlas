@@ -93,11 +93,11 @@ def test_a_change_in_words_rewrites_the_draft_and_it_stays_waiting(
     card = rpc.call("approval.revise", {"approval_id": email, "words": "make it shorter"})["card"]
 
     assert (card["status"], card["edited"]) == ("pending", True)
-    assert card["email"]["body"] == shorter
-    assert card["email"]["to"] == ["priya@acme.com"]
+    assert card["body"]["email"]["body"] == shorter
+    assert card["body"]["email"]["to"] == ["priya@acme.com"]
     assert stored(email).payload["body"] == shorter
     assert stored(email).proposed_payload == TO_PRIYA
-    assert next_update(rpc)["email"]["body"] == shorter
+    assert next_update(rpc)["body"]["email"]["body"] == shorter
     asked = json.loads(conversation(fake_openai.side_requests[-1])[-1]["content"])
     assert asked["change"] == "make it shorter"
     assert asked["draft"] == {"subject": "Contract", "body": TO_PRIYA["body"]}
@@ -119,9 +119,9 @@ def test_undo_puts_back_the_version_before_the_change(
     )["card"]
 
     assert (card["status"], card["edited"]) == ("pending", False)
-    assert card["email"]["body"] == TO_PRIYA["body"]
+    assert card["body"]["email"]["body"] == TO_PRIYA["body"]
     assert stored(email).payload == TO_PRIYA
-    assert next_update(rpc)["email"]["body"] == TO_PRIYA["body"]
+    assert next_update(rpc)["body"]["email"]["body"] == TO_PRIYA["body"]
     with pytest.raises(RpcError) as again:
         rpc.call(
             "approval.revise_undo",
@@ -148,7 +148,7 @@ def test_undo_after_a_second_change_goes_back_one_change(
         {"approval_id": email, "expected_revision": stored(email).content_revision},
     )["card"]
 
-    assert (card["email"]["body"], card["edited"]) == ("Thursday at 2 works.", True)
+    assert (card["body"]["email"]["body"], card["edited"]) == ("Thursday at 2 works.", True)
     assert stored(email).proposed_payload == TO_PRIYA
 
 
@@ -256,19 +256,19 @@ SPEND: Json = {
 def shown(kind: str, card: Json) -> object:
     match kind:
         case "slack.send":
-            return card["slack"]["text"]
+            return card["body"]["slack"]["text"]
         case "notes.append":
-            return card["note"]["text"]
+            return card["body"]["note"]["text"]
         case "imessage.send":
-            return card["text_message"]["text"]
+            return card["body"]["text_message"]["text"]
         case "calendar.change":
-            return card["calendar"]["start"]
+            return card["body"]["calendar"]["start"]
         case "crm.change":
-            return [(change["field"], change["new"]) for change in card["crm"]["changes"]]
+            return [(change["field"], change["new"]) for change in card["body"]["crm"]["changes"]]
         case "browser.send":
-            return [field["value"] for field in card["browser"]["fields"]]
+            return [field["value"] for field in card["body"]["browser"]["fields"]]
         case _:
-            return (card["spend"]["count"], card["spend"]["estimated_credits"])
+            return (card["body"]["spend"]["count"], card["body"]["spend"]["estimated_credits"])
 
 
 @pytest.mark.parametrize(
@@ -367,7 +367,7 @@ def test_a_crm_card_names_its_record_never_its_id(rpc: Rpc, place: tuple[str, st
 
     [card] = [each for each in rpc.call("approval.list")["cards"] if each["id"] == card_id]
 
-    assert card["crm"]["record"] == "deal Acme pilot"
+    assert card["body"]["crm"]["record"] == "deal Acme pilot"
 
 
 def refused(rpc: Rpc, card_id: str, words: str = "make it shorter") -> RpcError:
@@ -517,7 +517,7 @@ def test_a_slow_rewrite_cannot_overwrite_a_newer_accepted_revision(
                 revised_draft({"subject": "Contract", "body": "Newer revision."}), when=_routed
             )
             latest = other.call("approval.revise", {"approval_id": email, "words": "new change"})
-            assert latest["card"]["email"]["body"] == "Newer revision."
+            assert latest["card"]["body"]["email"]["body"] == "Newer revision."
     finally:
         hold.release()
 
@@ -562,7 +562,7 @@ def test_a_keyed_change_in_words_is_answered_before_its_update(
     )
 
     assert "approval.update" not in rpc.before_answer(asked)
-    assert next_update(rpc)["email"]["body"] == "Thursday."
+    assert next_update(rpc)["body"]["email"]["body"] == "Thursday."
 
 
 def test_a_keyed_undo_of_a_change_in_words_is_answered_before_its_update(
@@ -584,4 +584,4 @@ def test_a_keyed_undo_of_a_change_in_words_is_answered_before_its_update(
     )
 
     assert "approval.update" not in rpc.before_answer(asked)
-    assert next_update(rpc)["email"]["body"] == TO_PRIYA["body"]
+    assert next_update(rpc)["body"]["email"]["body"] == TO_PRIYA["body"]

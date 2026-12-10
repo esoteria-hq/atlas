@@ -48,13 +48,13 @@ export function Composer({
   onSend: (text: string, sentWith: SentWith) => boolean;
   onSendFiles: (files: readonly File[]) => Promise<SentFiles>;
   onStop: () => void;
-  picked?: CanvasSelection | null;
-  onUnpick?: () => void;
-  attachedCard?: AttachedCard | null;
-  onDetachCard?: () => void;
-  quiet?: boolean;
-  placeholder?: string;
-  handles?: BoxHandles;
+  picked?: CanvasSelection | null | undefined;
+  onUnpick?: (() => void) | undefined;
+  attachedCard?: AttachedCard | null | undefined;
+  onDetachCard?: (() => void) | undefined;
+  quiet?: boolean | undefined;
+  placeholder?: string | undefined;
+  handles?: BoxHandles | undefined;
 }) {
   const [text, setText] = useUnsent(unsent, sessionId);
   const screen = use(ScreenContext);
@@ -197,7 +197,7 @@ export function PickedChip({
   onRemove,
 }: {
   picked: CanvasSelection;
-  onRemove?: () => void;
+  onRemove?: (() => void) | undefined;
 }) {
   const said = picked.text ? ` · ${picked.text}` : "";
   return (

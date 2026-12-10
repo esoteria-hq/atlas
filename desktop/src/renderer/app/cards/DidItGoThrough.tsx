@@ -86,7 +86,7 @@ export function DidItGoThrough({
   return (
     <div onKeyDown={(event) => letterKey(event, asked, pick)}>
       <CardFrame id={task.id} label="Did this go through?" book={workBookOf(work)}>
-        <CardHead icon="help" kind={CARD_KIND.question} from={from} tag={tag} />
+        <CardHead icon="help" kind={CARD_KIND.question} from={from ?? null} tag={tag} />
         {work && <FigureSource of={workMoney(work)} />}
         <div className="flex flex-col gap-1">
           <CardHeading>{heading}</CardHeading>

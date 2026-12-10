@@ -80,7 +80,7 @@ problem when one has no connection (`routine_needs.not_connected`), so Save stay
 that kind of brief is the user's own version of its skill (`UpdateSkill`), a one-off is not, and
 which meetings get one is `UpdateBriefNotes`' set_meetings switch, and whether a write-up brings
 its Deal update its set_crm switch. Pydantic descriptors are
-contracts/routines.py, executions.py and registry_routines.py. Alerts carry exact execution ids.
+contracts/routines.py, executions.py and routine_handlers.py. Alerts carry exact execution ids.
 `routine.set` on undoes a Stop on a routine that is not an automated goal: it clears its stopped
 control and gives a scheduled routine its next run (`tests/api/test_routine_switch.py`).
 `routine.set` on a check routine of the release before while its item isn't tracked resumes the

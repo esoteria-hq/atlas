@@ -4,56 +4,54 @@ round, which opens with it."""
 import json
 from typing import cast
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from atlas.store import last_looked, round_wake_ups, rounds
 from atlas.store.db import transaction
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
-SCHEMA: JsonObject = {
-    "description": (
-        "End this round with a short note for the next round: what you went over and anything "
-        "it should know or pick up. The next round opens with it. In apps, name each app you "
-        "went over for what's new, by the connection_id and product your first message listed, "
-        "so the next round knows when it was last looked at. Not for anything the user should "
-        "see (PublishResultCard). This ends the run and returns that the note was kept."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "note": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 4000,
-                "description": (
-                    "Required. What this round went over and what the next should know or pick up."
-                ),
-            },
-            "apps": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "connection_id": {"type": "string"},
-                        "product": {"type": "string"},
-                    },
-                    "required": ["connection_id", "product"],
-                    "additionalProperties": False,
-                },
-                "description": (
-                    "Each app this round went over for what's new, by "
-                    "its connection_id and product."
-                ),
-            },
-        },
-        "required": ["note"],
-    },
-}
+
+class RoundAppItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    connection_id: str
+    product: str
+
+
+class WriteRoundNoteParams(BaseModel):
+    note: str = Field(
+        min_length=1,
+        max_length=4000,
+        description="Required. What this round went over and what the next should know or pick up.",
+    )
+    apps: list[RoundAppItem] | None = Field(
+        default=None,
+        description=(
+            "Each app this round went over for what's new, by its connection_id and product."
+        ),
+    )
+
+
+SCHEMA: JsonObject = schema_from_model(
+    "End this round with a short note for the next round: what you went over and anything "
+    "it should know or pick up. The next round opens with it. In apps, name each app you "
+    "went over for what's new, by the connection_id and product your first message listed, "
+    "so the next round knows when it was last looked at. Not for anything the user should "
+    "see (PublishResultCard). This ends the run and returns that the note was kept.",
+    WriteRoundNoteParams,
+)
 
 
 def round_note(args: JsonObject, context: ToolContext) -> str:
     note = args.get("note")
     if not isinstance(note, str) or not note.strip():
         return tool_error("Write what you went over and anything for the next round.")
-    found = rounds.of_run(context.database, context.task)
+    found = rounds.of_run(context.database, context.run_state.task)
     if found is None or found.task_id is None:
         return tool_error("Only a round leaves a round note.")
     named = _named(args.get("apps") or [])

@@ -77,7 +77,10 @@ def test_a_newer_reply_on_the_same_thread_replaces_the_one_still_waiting(
         if e["type"] == "approval.update" and e["payload"]["card"]["id"] == first["id"]
     ]
     assert withdrawn["status"] == "dismissed"
-    assert withdrawn["problem"] == "Replaced by a newer reply Atlas drafted on the same thread."
+    assert (
+        withdrawn["lifecycle"]["problem"]
+        == "Replaced by a newer reply Atlas drafted on the same thread."
+    )
     said = output_of(fake_openai, "call-2")
     assert said["approval_id"] == second["id"]
     assert [each["approval_id"] for each in said["replaced"]] == [first["id"]]

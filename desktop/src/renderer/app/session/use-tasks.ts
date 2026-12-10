@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { TaskListResult, TaskView } from "../../../contract/generated";
-import { MARKS_KEY, type SessionMark } from "../../api/chat-extras";
+import { MARKS_KEY, type ChatSessionMark } from "../../api/chat-extras";
 import { ANSWERED_QUESTIONS } from "../../api/chat-pages";
 import { useEngine } from "../../api/engine-context";
 import { EXECUTIONS } from "../../api/executions";
@@ -49,7 +49,7 @@ export function useTasks({
   running = false,
 }: {
   sessionId: string | null;
-  taskId?: string;
+  taskId?: string | undefined;
   running?: boolean | ((tasks: TaskView[]) => boolean);
 }) {
   const engine = useEngine();
@@ -103,7 +103,7 @@ export async function answeredNow(queries: QueryClient, session: string, task: s
     );
     keepNow(query.queryKey);
   }
-  queries.setQueryData<Record<string, SessionMark>>(MARKS_KEY, (now) => {
+  queries.setQueryData<Record<string, ChatSessionMark>>(MARKS_KEY, (now) => {
     if (now?.[session] !== "needsYou") return now;
     const { [session]: _answered, ...rest } = now;
     return rest;

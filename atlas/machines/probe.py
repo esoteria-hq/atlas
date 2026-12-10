@@ -69,9 +69,10 @@ async def quiesce(address: str, key: str) -> bool:
             headers={"Authorization": f"Bearer {key}"},
             timeout=20.0,
         )
-        return response.is_success
     except httpx.HTTPError:
         return False
+    else:
+        return response.is_success
 
 
 class IdleControl(Protocol):

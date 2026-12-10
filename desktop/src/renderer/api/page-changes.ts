@@ -28,7 +28,11 @@ const ON_CARDS_MONEY: readonly QueryKey[] = [FINANCIAL_KEY, TALLY_KEY];
 export function readPagesAgainOnChange(engine: EngineClient, queries: QueryClient): () => void {
   const readAgain = (keys: readonly QueryKey[], predicate?: (query: Query) => boolean) => {
     const reads = keys.map((queryKey) =>
-      readAgainOneAtATime(queries, { queryKey, predicate, refetchType: "active" }),
+      readAgainOneAtATime(queries, {
+        queryKey,
+        ...(predicate ? { predicate } : {}),
+        refetchType: "active",
+      }),
     );
     return () => {
       for (const read of reads) read();

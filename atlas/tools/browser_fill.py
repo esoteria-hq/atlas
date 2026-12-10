@@ -170,8 +170,8 @@ async def browser_fill(args: JsonObject, context: ToolContext) -> str:
         row = saved_login_rows.start(
             context.database,
             session_id=context.session_id,
-            tool_call_id=context.tool_call_id,
-            task_id=context.task.id if context.task else None,
+            tool_call_id=context.run_state.tool_call_id,
+            task_id=context.run_state.task.id if context.run_state.task else None,
             source="vault",
             vault_entry=entry_id,
             origin=origin,
@@ -205,8 +205,8 @@ def _asked(
     row = saved_login_rows.ask(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
-        task_id=context.task.id if context.task else None,
+        tool_call_id=context.run_state.tool_call_id,
+        task_id=context.run_state.task.id if context.run_state.task else None,
         vault_entry=entry_id,
         origin=origin,
         title=login_title(login),

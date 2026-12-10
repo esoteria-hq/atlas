@@ -58,6 +58,7 @@ function work(
     followups: [],
     discussion: [],
     category: "answer",
+    disposition: { kind: "active" },
     ...card,
   };
   engine.executions.set(id, made);
@@ -156,15 +157,18 @@ function pipelineCheck(engine: FakeEngine): void {
       heading: "Ask Dan for a date to plan Litware's rollout",
       category: "grow",
       category_reason: "Litware's rollout is $19,200 in Grow.",
-      email: {
-        to: ["dan@litware.com"],
-        cc: [],
-        bcc: [],
-        subject: "Litware rollout: a next step",
-        body:
-          "Hi Dan,\n\nNow that the pilot has wrapped, could we find 30 minutes next week to plan " +
-          "the rollout?\n\nBest,\nDana",
-        thread_id: null,
+      body: {
+        kind: "email.send",
+        email: {
+          to: ["dan@litware.com"],
+          cc: [],
+          bcc: [],
+          subject: "Litware rollout: a next step",
+          body:
+            "Hi Dan,\n\nNow that the pilot has wrapped, could we find 30 minutes next week to plan " +
+            "the rollout?\n\nBest,\nDana",
+          thread_id: null,
+        },
       },
     }),
   );
@@ -185,10 +189,12 @@ function routineAsks(engine: FakeEngine): void {
       ...routine("own-read", "Weekly pipeline read"),
       title: "The pipeline read is stuck",
       needs_you: true,
-      stuck_reason:
-        "HubSpot timed out three times reading this week's deals, so the read stopped halfway. " +
-        "Try again reads them now.",
-      stuck_fix: "try_again",
+      stuck: {
+        fix: "try_again",
+        reason:
+          "HubSpot timed out three times reading this week's deals, so the read stopped halfway. " +
+          "Try again reads them now.",
+      },
       category: "grow",
       category_reason: "The read finds the deals that need a push this week.",
     },
@@ -201,10 +207,12 @@ function routineAsks(engine: FakeEngine): void {
       ...routine("own-portal", "Litware order forms"),
       title: "Litware's portal wants a one-time code",
       needs_you: true,
-      stuck_reason:
-        "Litware's supplier portal sent a one-time code to your phone, which Atlas can't read. " +
-        "Take over, enter it, then hand the computer back and Atlas downloads the order forms.",
-      stuck_fix: "take_over",
+      stuck: {
+        fix: "take_over",
+        reason:
+          "Litware's supplier portal sent a one-time code to your phone, which Atlas can't read. " +
+          "Take over, enter it, then hand the computer back and Atlas downloads the order forms.",
+      },
       category: "grow",
       category_reason: "The order forms start Litware's rollout.",
     },
@@ -287,13 +295,16 @@ function atlasResults(engine: FakeEngine): void {
       heading: "Tell Priya staging is ready Thursday",
       category: "grow",
       category_reason: "The Acme pilot is $12,000 in Grow.",
-      email: {
-        to: ["priya@acme.com"],
-        cc: [],
-        bcc: [],
-        subject: "Re: Acme staging: when can we start?",
-        body: "Hi Priya,\n\nStaging will be ready Thursday; the pilot can start then.\n\nBest,\nDana",
-        thread_id: "t-acme-staging",
+      body: {
+        kind: "email.send",
+        email: {
+          to: ["priya@acme.com"],
+          cc: [],
+          bcc: [],
+          subject: "Re: Acme staging: when can we start?",
+          body: "Hi Priya,\n\nStaging will be ready Thursday; the pilot can start then.\n\nBest,\nDana",
+          thread_id: "t-acme-staging",
+        },
       },
     }),
   );
@@ -334,11 +345,13 @@ function atlasAsks(engine: FakeEngine): void {
       },
       title: "HubSpot stopped letting Atlas in",
       needs_you: true,
-      stuck_reason:
-        "HubSpot no longer accepts Atlas's sign-in, so Atlas can't read deals or log activity " +
-        "there. Connect it again and Atlas carries on with what it held.",
-      stuck_fix: "connect",
-      stuck_connector: "hubspot",
+      stuck: {
+        fix: "connect",
+        reason:
+          "HubSpot no longer accepts Atlas's sign-in, so Atlas can't read deals or log activity " +
+          "there. Connect it again and Atlas carries on with what it held.",
+        connector: "hubspot",
+      },
     },
     { status: "waiting", wait_reason: "connect" },
   );
@@ -385,7 +398,7 @@ function dismissed(engine: FakeEngine): void {
     communication: "Fabrikam's usage doubled this quarter; Nina may want to renew before May.",
     category: "save",
     category_reason: "An early renewal locks in this year's price.",
-    dismissed: true,
+    disposition: { kind: "dismissed" },
     scheduled_at: hoursAgo(26),
   });
   const own = card("c-dismissed", "s-wins", 30 * 60, {
@@ -393,13 +406,16 @@ function dismissed(engine: FakeEngine): void {
     summary: "Email to sam@globex.com: Pricing sheet",
     heading: "Send Sam the pricing sheet",
     status: "dismissed",
-    email: {
-      to: ["sam@globex.com"],
-      cc: [],
-      bcc: [],
-      subject: "Pricing sheet",
-      body: "Hi Sam,\n\nHere is the pricing sheet we discussed.\n\nDana",
-      thread_id: null,
+    body: {
+      kind: "email.send",
+      email: {
+        to: ["sam@globex.com"],
+        cc: [],
+        bcc: [],
+        subject: "Pricing sheet",
+        body: "Hi Sam,\n\nHere is the pricing sheet we discussed.\n\nDana",
+        thread_id: null,
+      },
     },
   });
   engine.cards.set(own.id, own);

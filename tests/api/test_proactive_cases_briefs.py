@@ -171,14 +171,14 @@ def test_the_morning_brief_is_written_at_its_time_into_documents(
             assert quiet_for(0.5, lambda: rpc.call("document.list")["documents"])
         until(lambda: at_rest(rpc.call("task.list")["tasks"]))
     if row.missed:
-        until(lambda: [c for c in rpc.call("execution.list")["cards"] if c.get("stuck_reason")])
+        until(lambda: [c for c in rpc.call("execution.list")["cards"] if c["stuck"]])
     documents = rpc.call("document.list")["documents"]
     assert sorted(d["for_date"] for d in documents) == list(row.written), documents
     assert all(d["kind"] == "morning" for d in documents)
-    stuck = [c for c in rpc.call("execution.list")["cards"] if c.get("stuck_reason")]
+    stuck = [c for c in rpc.call("execution.list")["cards"] if c["stuck"]]
     assert bool(stuck) is row.missed, stuck
     if row.missed:
-        assert "Atlas wasn't running then" in stuck[0]["stuck_reason"], stuck[0]
+        assert "Atlas wasn't running then" in stuck[0]["stuck"]["reason"], stuck[0]
 
 
 @dataclass(frozen=True)

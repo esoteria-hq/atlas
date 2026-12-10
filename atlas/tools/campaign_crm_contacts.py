@@ -30,12 +30,12 @@ async def ensure(
     *,
     retry_failed: bool = False,
 ) -> JsonObject:
-    assert context.task is not None
+    assert context.run_state.task is not None
     receipt = campaign_crm.claim_contact(
         context.database,
         campaign,
-        context.task,
-        context.instruction_revision,
+        context.run_state.task,
+        context.run_state.instruction_revision,
         fields,
         reach.connection.id,
         now=context.clock().timestamp(),
@@ -43,16 +43,16 @@ async def ensure(
     )
     if receipt["reused"]:
         return await _reuse(receipt, fields, reach, context)
-    task = context.task
+    task = context.run_state.task
 
     def guard() -> None:
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
         campaign_operations.current(
             context.database,
             campaign,
             task,
-            context.instruction_revision,
+            context.run_state.instruction_revision,
             context.clock().timestamp(),
             historical=True,
         )
@@ -122,8 +122,8 @@ async def ensure(
 async def _reuse(
     receipt: JsonObject, fields: dict[str, str], reach: Reach, context: ToolContext
 ) -> JsonObject:
-    if context.authority_guard:
-        context.authority_guard()
+    if context.decision.authority_guard:
+        context.decision.authority_guard()
     if receipt["status"] == "started" and campaign_crm.contact_in_flight(
         context.database, receipt["operation_id"], now=context.clock().timestamp()
     ):
@@ -167,14 +167,17 @@ async def _reuse(
 async def _authorize(
     campaign: Campaign, fields: dict[str, str], reach: Reach, context: ToolContext
 ) -> None:
-    if context.task and tasks.root(context.database, context.task).trigger == "compose":
+    if (
+        context.run_state.task
+        and tasks.root(context.database, context.run_state.task).trigger == "compose"
+    ):
         raise ValueError(
             "Not run: a campaign's CRM contacts can't be added from Compose. Nothing was added."
             " Tell the user they can ask for it in Atlas's chat, as part of the campaign."
         )
     if (
-        context.authorize is None
-        or await context.authorize(
+        context.decision.authorize is None
+        or await context.decision.authorize(
             "stacked_sales_action",
             {
                 "kind": "crm.change",

@@ -101,13 +101,13 @@ def on_the_line(
     if not run.run.atlas_own:
         tools, catalog = without_quiet(tools), without_quiet(catalog)
     names = capability_names(tools, catalog)
-    away = off_the_line(names, run.devices, asked=run.asked_by_the_user)
+    away = off_the_line(names, run.services.devices, asked=run.asked_by_the_user)
     if not away:
-        return tools, replace(run, tool_catalog=catalog)
+        return tools, replace(run, catalog=replace(run.catalog, tool_catalog=catalog))
     left_out = tuple(tool for tool in [*tools, *catalog] if tool["name"] in away)
     offered = [tool for tool in catalog if tool["name"] not in away]
     return [tool for tool in tools if tool["name"] not in away], replace(
-        run, tool_catalog=offered, left_out=left_out
+        run, catalog=replace(run.catalog, tool_catalog=offered, left_out=left_out)
     )
 
 

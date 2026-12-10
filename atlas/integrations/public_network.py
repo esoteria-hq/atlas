@@ -243,23 +243,27 @@ class _Stream(httpx.AsyncByteStream):
         self._most_bytes = most_bytes
         self._encoding = encoding
 
-    async def __aiter__(self) -> AsyncIterator[bytes]:
-        decoder = _decoder(self._encoding, self._most_bytes) if self._encoding else None
+    async def _iter_decoded(self, decoder: _Decoder | None) -> AsyncIterator[bytes]:
         wire_limit = self._most_bytes + _WIRE_OVERHEAD if decoder else self._most_bytes
         wire_size = 0
-        try:
-            async for chunk in self._response.aiter_stream():
-                wire_size += len(chunk)
-                if wire_size > wire_limit:
-                    raise _SizeExceeded
-                if decoder is None:
-                    yield chunk
-                else:
-                    for piece in decoder.feed(chunk):
-                        yield piece
-            if decoder is not None and wire_size > 0:
-                for piece in decoder.finish():
+        async for chunk in self._response.aiter_stream():
+            wire_size += len(chunk)
+            if wire_size > wire_limit:
+                raise _SizeExceeded
+            if decoder is None:
+                yield chunk
+            else:
+                for piece in decoder.feed(chunk):
                     yield piece
+        if decoder is not None and wire_size > 0:
+            for piece in decoder.finish():
+                yield piece
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        decoder = _decoder(self._encoding, self._most_bytes) if self._encoding else None
+        try:
+            async for piece in self._iter_decoded(decoder):
+                yield piece
         except _SizeExceeded as error:
             raise httpx.ReadError(_LIMIT_MESSAGE) from error
         except _DecodeError as error:

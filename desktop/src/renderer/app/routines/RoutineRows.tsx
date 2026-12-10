@@ -57,7 +57,7 @@ export function Tag({ warn = false, children }: { warn?: boolean; children: Reac
   );
 }
 
-export function AreaTag({ area }: { area?: AreaId | null }) {
+export function AreaTag({ area }: { area?: AreaId | null | undefined }) {
   const named = area ? areaById(area) : null;
   return named ? <Tag>{named.label}</Tag> : null;
 }

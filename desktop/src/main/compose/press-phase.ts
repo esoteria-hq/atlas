@@ -101,6 +101,31 @@ export const thinking = (heard: string | null | undefined) =>
 /** The press ended before its words did anything (Esc, or the capsule closed). */
 export const STOPPED: PressOutcome = { went: "nothing", notice: null };
 
+/** Timers running while a press works (busy notice, heard-words hold). */
+interface WorkingTimers {
+  /** The key was pressed while Atlas works: the bar says it is still on the last ask until this
+   * timer brings the Status line back. */
+  still?: Timer;
+  heard?: Timer;
+}
+
+/** What Atlas heard: shown in the line's place until the first Status line, and at least until
+ * `until` (epoch ms). */
+interface WorkingHeard {
+  text: string | null;
+  until: number;
+}
+
+/** Optional visual and status accessories shown on an answer sheet. */
+interface AnswerSheet {
+  /** What Atlas looked at for the press, or why not, as the row says it. */
+  seen?: SeenRow;
+  /** The Connect card the run put up, in its compact form. */
+  connect?: { name: string; why: string };
+  /** Atlas's own small visual, and whether the full answer is more than fits. */
+  visual?: { content: AnswerVisual; bigger: boolean };
+}
+
 export interface Working {
   kind: "working";
   /** The capsule's line: the engine's Status line as shown, or a note on the press itself. */
@@ -111,11 +136,11 @@ export interface Working {
   going: boolean;
   /** Where the user was when they pressed; Tab types there. */
   app: string | null;
-  sessionId?: string;
+  sessionId: string | null;
   /** Events that came before the press's answer named its session. */
   early: SessionEvent[];
   stopRequested: boolean;
-  questions?: AskedQuestion[];
+  questions: AskedQuestion[];
   /** The cards this run drafted, in order, each as the engine last said it stands. */
   drafted: ApprovalCard[];
   /** Stops hearing the engine for this run: its events, and its connection dropping. */
@@ -123,22 +148,17 @@ export interface Working {
   context: Promise<Capture>;
   /** While Atlas's window has the words: drops them there and ends the press. */
   dropWords?: () => void;
-  /** The key was pressed while Atlas works: the bar says it is still on the last ask until this
-   * timer brings the Status line back. */
-  still?: Timer;
-  /** What Atlas heard: shown in the line's place until the first Status line, and at least until
-   * `heardUntil` (epoch ms). */
-  heard: string | null;
-  heardUntil: number;
-  heardTimer?: Timer;
+  timers: WorkingTimers;
+  heard: WorkingHeard;
   /** The catalog's Connect card the run put up: the answer offers its key. */
   connect?: ConnectCard;
   /** The press followed up what the capsule showed. */
-  follow?: boolean;
+  follow: boolean;
   /** The capture proved a field to type into. */
-  hasTarget?: boolean;
-  /** What the press looked at, once its capture is back; null for none (Atlas's window). */
-  seen?: Seen | null;
+  hasTarget: boolean;
+  /** What the press looked at, once its capture is back; `{ state: "none" }` before or for Atlas's
+   * window. */
+  seen: Seen | { state: "none" };
 }
 
 export interface Answer {
@@ -156,18 +176,12 @@ export interface Answer {
   /** Tab's 30 s: when it runs out, Tab goes back to the apps and the foot's hint goes. */
   tabTimer?: Timer;
   /** A click back in the user's app settled it. */
-  settled?: true;
+  settled: boolean;
   /** It teaches how to ask more. */
-  askMore?: true;
-  /** What Atlas looked at for the press, or why not, as the row says it. */
-  seen?: SeenRow;
-  /** The Connect card the run put up, in its compact form. */
-  connect?: { name: string; why: string };
-  /** Atlas's own small visual, and whether the full answer is more than fits. */
-  visual?: AnswerVisual;
-  bigger?: true;
+  askMore: boolean;
   /** The engine can open the press's session at this answer: the sheet has the door. */
-  openable?: true;
+  openable: boolean;
+  sheet: AnswerSheet;
 }
 
 export type Phase =
@@ -277,10 +291,10 @@ export function takeEvent(working: Working, event: SessionEvent): MessageComplet
 /** The capsule while the press works: until a Status line has shown, what Atlas heard holds the
  * line's place. */
 export function workingView(working: Working): CapsuleView {
-  const { going, line, still } = working;
-  const shown = still ? NOTICES.busy : line;
-  if (line !== null) working.heard = null;
-  const heard = working.heard;
+  const { going, line, timers } = working;
+  const shown = timers.still ? NOTICES.busy : line;
+  if (line !== null) working.heard.text = null;
+  const heard = working.heard.text;
   return shown === null && heard
     ? { kind: "working", going, line: null, heard }
     : // The key pressed while Atlas works is told how to stop it at once.
@@ -288,13 +302,13 @@ export function workingView(working: Working): CapsuleView {
         kind: "working",
         going,
         line: shown,
-        ...(still && { escNow: true as const }),
+        ...(timers.still && { escNow: true as const }),
       };
 }
 
 export function answerView(answer: Answer): CapsuleView {
-  const { text, insertable, line, card, app, settled, askMore, seen, connect, visual, bigger } =
-    answer;
+  const { text, insertable, line, card, app, settled, askMore, openable, sheet } = answer;
+  const { seen, connect, visual } = sheet;
   const closesAt = answer.timer.closesAt;
   return {
     kind: "answer",
@@ -302,13 +316,12 @@ export function answerView(answer: Answer): CapsuleView {
     insertable,
     line,
     app,
-    ...(settled && { settled }),
-    ...(askMore && { askMore }),
+    ...(settled && { settled: true as const }),
+    ...(askMore && { askMore: true as const }),
     ...(seen && { seen }),
     ...(connect && { connect }),
-    ...(visual && { visual }),
-    ...(bigger && { bigger }),
-    ...(answer.openable && { openable: true }),
+    ...(visual && { visual: visual.content, ...(visual.bigger && { bigger: true as const }) }),
+    ...(openable && { openable: true as const }),
     ...(closesAt !== null && { closesAt }),
     ...(card && { card: card.view }),
   };

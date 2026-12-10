@@ -436,7 +436,7 @@ def test_an_expired_goals_unfinished_run_is_a_result_saying_it_ended_not_a_stuck
         time.sleep(0.01)
     [card] = rpc.call("execution.list")["cards"]
     assert card["id"] == task_id
-    assert (card["stuck_reason"], card["stuck_fix"], card["needs_you"]) == (None, None, False)
+    assert (card["stuck"], card["needs_you"]) == (None, False)
     assert card["communication"].startswith(
         "This work ended before it finished. Its routine's deadline passed."
     )

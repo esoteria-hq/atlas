@@ -12,6 +12,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import ToolContext, definitions, namespace_of, subagent_manifest
+from atlas.tools.tool_context import CatalogContext
 from tests.api.cloud_computers import name_cloud_computer
 
 
@@ -21,8 +22,9 @@ def _context(catalog: list[dict[str, Any]]) -> Iterator[ToolContext]:
             "describe",
             MemoryStore(),
             database,
-            tool_catalog=catalog,
-            offered=frozenset(tool["name"] for tool in catalog),
+            catalog=CatalogContext(
+                tool_catalog=catalog, offered=frozenset(tool["name"] for tool in catalog)
+            ),
         )
 
 

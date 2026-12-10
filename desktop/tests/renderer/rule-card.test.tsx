@@ -17,24 +17,12 @@ const ADD_RULE: ApprovalCard = {
   summary: `Add rule to Allow automatically: "${SENTENCE}"`,
   heading: "Add rule?",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  crm: null,
-  note: null,
-  text_message: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
-  rule: { action: "add", text: SENTENCE, kind: "allow_automatically", before: null },
+  body: {
+    kind: "rule.change",
+    rule: { action: "add", text: SENTENCE, kind: "allow_automatically", before: null },
+  },
   proposed_at: 1_791_558_000,
   click_only: true,
   yes_word: "Add rule",
@@ -105,7 +93,12 @@ describe("the Add rule? card", () => {
 
     await engineDoes(() =>
       engine.publish(run.sessionId, "approval.update", {
-        card: { ...ADD_RULE, session_id: run.sessionId, status: "sent", decided_at: 1_791_558_060 },
+        card: {
+          ...ADD_RULE,
+          session_id: run.sessionId,
+          status: "sent",
+          lifecycle: { status: "sent", decided_at: 1_791_558_060 },
+        },
       }),
     );
     expect(within(card()).getByRole("status")).toHaveTextContent("Added rule");
@@ -122,11 +115,14 @@ describe("the Add rule? card", () => {
       ...ADD_RULE,
       heading: "Update rule?",
       yes_word: "Update rule",
-      rule: {
-        action: "update",
-        text: changed,
-        kind: "allow_automatically",
-        before: { text: SENTENCE, kind: "allow_automatically" },
+      body: {
+        kind: "rule.change",
+        rule: {
+          action: "update",
+          text: changed,
+          kind: "allow_automatically",
+          before: { text: SENTENCE, kind: "allow_automatically" },
+        },
       },
     });
 
@@ -153,7 +149,7 @@ describe("Settings → Auto-review after an Add rule? card", () => {
     engine.autoReview.seed(SENTENCE, "allow_automatically", "chat");
     await engineDoes(() =>
       engine.publish("session-1", "approval.update", {
-        card: { ...ADD_RULE, status: "sent" },
+        card: { ...ADD_RULE, status: "sent", lifecycle: { status: "sent" } },
       }),
     );
 
@@ -176,9 +172,19 @@ describe("Settings → Auto-review after Always allow next time", () => {
         card: {
           ...ADD_RULE,
           kind: "auto_review.action",
-          rule: null,
+          body: {
+            kind: "auto_review.action",
+            auto_review: {
+              reason: "",
+              rule: SENTENCE,
+              review_failed: false,
+              why_failed: null,
+              app: "Email",
+              lines: [],
+            },
+          },
           status: "dismissed",
-          allow_next_time: "saved",
+          lifecycle: { status: "dismissed", allow_next_time: "saved" },
         },
       }),
     );

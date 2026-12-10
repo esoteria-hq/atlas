@@ -125,9 +125,11 @@ def test_a_block_goes_back_to_atlas_with_the_reason_and_only_the_retry_makes_the
         "pending",
         "Allow once",
     )
-    assert card["auto_review"]["reason"] == REASON
-    assert card["auto_review"]["rule"] == RULE
-    assert {"label": "Record", "value": PILOT, "before": None} in card["auto_review"]["lines"]
+    assert card["body"]["auto_review"]["reason"] == REASON
+    assert card["body"]["auto_review"]["rule"] == RULE
+    assert {"label": "Record", "value": PILOT, "before": None} in card["body"]["auto_review"][
+        "lines"
+    ]
     assert card["click_only"] is False
     assert [c["kind"] for c in rpc.call("approval.list")["cards"]] == ["auto_review.action"]
     assert fake_hubspot.writes == []
@@ -250,7 +252,7 @@ def test_always_allow_requires_a_click_before_saving_or_running(
     assert refused.value.code == error_code
     assert rpc.call("auto_review.read")["allow_automatically"] == []
     [waiting] = rpc.call("approval.list")["cards"]
-    assert (waiting["id"], waiting["status"], waiting["decided_by"]) == (
+    assert (waiting["id"], waiting["status"], waiting["lifecycle"].get("decided_by")) == (
         card["id"],
         "pending",
         None,
@@ -259,7 +261,7 @@ def test_always_allow_requires_a_click_before_saving_or_running(
 
     approve_spoken(rpc, card)
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["decided_by"]) == ("sent", "spoken")
+    assert (settled["status"], settled["lifecycle"]["decided_by"]) == ("sent", "spoken")
     assert len(fake_hubspot.writes) == 1
     assert rpc.call("auto_review.read")["allow_automatically"] == []
 
@@ -371,9 +373,9 @@ def test_a_failed_review_makes_the_card_at_once(
 
     [card] = _cards(events)
     assert card["kind"] == "auto_review.action"
-    assert card["auto_review"]["review_failed"] is True
-    assert card["auto_review"]["why_failed"] == "The call to its model failed."
-    assert card["auto_review"]["rule"] is None
+    assert card["body"]["auto_review"]["review_failed"] is True
+    assert card["body"]["auto_review"]["why_failed"] == "The call to its model failed."
+    assert card["body"]["auto_review"]["rule"] is None
     assert fake_hubspot.writes == []
 
 
@@ -475,8 +477,8 @@ def test_an_ask_first_rule_pauses_the_edit_on_a_card_that_says_so_to_the_user(
     )
     [card] = _cards(events)
     assert card["id"] == first["approval_id"]
-    assert card["auto_review"]["reason"] == f"Your Ask first rule “{ask}” asks you first."
-    assert card["auto_review"]["rule"] is None
+    assert card["body"]["auto_review"]["reason"] == f"Your Ask first rule “{ask}” asks you first."
+    assert card["body"]["auto_review"]["rule"] is None
     assert card["paused_by_rule"] == ask
     assert fake_hubspot.writes == []
 

@@ -5,10 +5,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AtlasMailboxState, BalanceEntryKind } from "../../src/contract/generated";
 import type { NotForgotten } from "../../src/preload/bridge";
-import type { EngineClient } from "../../src/renderer/api";
-import { SAMPLES } from "../../src/renderer/api/sample";
 import { homeGreetings } from "../../src/renderer/app/home/greeting";
-import { sourcesFor } from "../../src/renderer/api/source-map";
 import { FakeEngine } from "./fake-engine";
 import { memoryShelf } from "./memory-shelf";
 import { openMainWindow, railTo, settle, statuses } from "./open-main-window";
@@ -489,13 +486,6 @@ describe("the rep's name and Account", () => {
       expect.stringContaining("Forget everything couldn't let this Mac's Glances go"),
     );
   });
-
-  it("bun run dev keeps the samples' devices, settings and Sign out", () => {
-    const dev = sourcesFor({ engine: {} as EngineClient, build: "dev" });
-    for (const key of ["devices", "settings", "signOut"] as const)
-      expect(dev[key]).toBe(SAMPLES.account[key]);
-  });
-
   it("coalesces concurrent user, devices, timeZone and mailAccount reads into one 'rep.get' RPC", async () => {
     const engine = priya();
     const { user } = await openMainWindow({ engine });

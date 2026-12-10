@@ -408,9 +408,11 @@ def connected_connectors(database: sqlite3.Connection) -> frozenset[str]:
 def usage_guides(context: "ToolContext", providers: Iterable[str]) -> dict[str, str]:
     """Return logical guide names only when the effective package can actually be loaded."""
     providers = tuple(providers)
-    if not providers or "Skill" not in context.offered:
+    if not providers or "Skill" not in context.catalog.offered:
         return {}
-    skills = catalog.effective(catalog.catalog(context.offered, extra_roots=context.skill_roots))
+    skills = catalog.effective(
+        catalog.catalog(context.catalog.offered, extra_roots=context.catalog.skill_roots)
+    )
     counts = Counter(skill.name for skill in skills)
     available = {
         skill.name
@@ -426,10 +428,12 @@ def usage_guides(context: "ToolContext", providers: Iterable[str]) -> dict[str, 
 
 def usage_reference(context: "ToolContext", name: str, file_path: str) -> dict[str, str] | None:
     """Link an on-demand member only when the effective usable package actually contains it."""
-    if "Skill" not in context.offered:
+    if "Skill" not in context.catalog.offered:
         return None
     try:
-        skill = catalog.resolve(name, context.offered, extra_roots=context.skill_roots)
+        skill = catalog.resolve(
+            name, context.catalog.offered, extra_roots=context.catalog.skill_roots
+        )
         catalog.safe_file(skill.directory, file_path)
     except ValueError:
         return None

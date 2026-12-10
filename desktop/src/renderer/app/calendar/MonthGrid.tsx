@@ -1,6 +1,6 @@
 // The month: six weeks from Monday, one Tab stop, the arrows moving by day and week.
 import { type KeyboardEvent, useRef } from "react";
-import type { Meeting } from "../../api/meetings";
+import type { CalendarMeeting } from "../../api/meetings";
 import { Icon } from "../../components/icon";
 import { cn } from "../../lib/utils";
 import {
@@ -31,7 +31,7 @@ export function MonthGrid({
   y: number;
   mo: number;
   chosen: number;
-  meetings: readonly Meeting[];
+  meetings: readonly CalendarMeeting[];
   state: "reading" | "failed" | "ready";
   now: number;
   onPick: (day: number, open?: string | null) => void;
@@ -113,7 +113,7 @@ function DayCell({
   date: Date;
   now: number;
   chosen: boolean;
-  meetings: readonly Meeting[];
+  meetings: readonly CalendarMeeting[];
   state: "reading" | "failed" | "ready";
   onPick: (open?: string | null) => void;
 }) {
@@ -157,13 +157,13 @@ function DayCell({
           type="button"
           tabIndex={-1}
           className={cn("day-bar", isOver(m, now) && "over", isAllDay(m) && "all-day")}
-          title={`${m.offCalendar ? "Recorded, not on your calendar: " : ""}${timeOf(m)}, ${meetingName(m)}`}
+          title={`${m.flags?.offCalendar ? "Recorded, not on your calendar: " : ""}${timeOf(m)}, ${meetingName(m)}`}
           onClick={(event) => {
             event.stopPropagation();
             onPick(m.id);
           }}
         >
-          {m.offCalendar && <Icon name="mic" size="xs" />}
+          {m.flags?.offCalendar && <Icon name="mic" size="xs" />}
           <span className="tabular-nums">{timeOf(m)}</span>
         </button>
       ))}

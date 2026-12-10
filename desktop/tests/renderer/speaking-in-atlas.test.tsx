@@ -20,30 +20,19 @@ const EMAIL: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to sam@globex.com: Pricing for Q4",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: {
-    to: ["sam@globex.com"],
-    cc: [],
-    bcc: [],
-    subject: "Re: Pricing for Q4",
-    body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
-    thread_id: "t-pricing",
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["sam@globex.com"],
+      cc: [],
+      bcc: [],
+      subject: "Re: Pricing for Q4",
+      body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
+      thread_id: "t-pricing",
+    },
   },
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
@@ -55,9 +44,16 @@ const OLDER: ApprovalCard = {
   ...EMAIL,
   id: "card-older",
   summary: "Email to ana@initech.com: Renewal",
-  email: {
-    ...(EMAIL.email as NonNullable<ApprovalCard["email"]>),
-    to: ["ana@initech.com"],
+  body: {
+    kind: "email.send",
+    email: {
+      ...(EMAIL.body.kind === "email.send"
+        ? EMAIL.body.email
+        : (() => {
+            throw new Error("EMAIL must be email.send");
+          })()),
+      to: ["ana@initech.com"],
+    },
   },
   proposed_at: NOW - 600,
 };
@@ -68,7 +64,19 @@ const INVITE: ApprovalCard = {
   kind: "calendar.change",
   summary: "Invite sam@globex.com: Thursday 2pm",
   yes_word: "Book",
-  email: null,
+  body: {
+    kind: "calendar.change",
+    calendar: {
+      action: "create",
+      title: "Thursday 2pm",
+      start: "2026-10-15T14:00:00+00:00",
+      end: "2026-10-15T14:30:00+00:00",
+      attendees: ["sam@globex.com"],
+      location: "",
+      description: "",
+      response: null,
+    },
+  },
 };
 
 const TO_THE_LIST: ApprovalCard = {
@@ -82,7 +90,7 @@ const TO_THE_LIST: ApprovalCard = {
 async function openWith(cards: ApprovalCard[], keys?: FakeKeys) {
   const engine = new FakeEngine();
   for (const card of cards) engine.cards.set(card.id, structuredClone(card));
-  return { ...(await openMainWindow({ engine, keys })), engine };
+  return { ...(await openMainWindow({ engine, ...(keys !== undefined ? { keys } : {}) })), engine };
 }
 
 async function toApprovals(user: Awaited<ReturnType<typeof openWith>>["user"]) {

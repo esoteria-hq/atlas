@@ -139,7 +139,7 @@ export async function makeSideCopy(
   return null;
 }
 
-export function projectGit(copy: SideCopy | undefined): ProjectGit | null {
+export function projectGit(copy: SideCopy | null | undefined): ProjectGit | null {
   if (!copy) return null;
   const { folder, common, admin } = copy;
   return { checkout: folder, common, admin, held: checkedOutElsewhere(common, admin) };

@@ -220,8 +220,10 @@ def _lookup_reviews(
         card = pending[0]
         decide(rpc, card, "approve")
         settled = updates_until_settled(rpc)[-1]
+        body: Json = card.get("body") or {}
+        app_action: Json = body.get("app_action") or {}
         reviews.append(
-            {"id": card["id"], "action": card["app_action"]["action"], "status": settled["status"]}
+            {"id": card["id"], "action": app_action["action"], "status": settled["status"]}
         )
         if settled["status"] != "sent":
             break
@@ -252,7 +254,8 @@ def _after_the_wake(rpc: Rpc, session: str, *, within: float = 30) -> list[Json]
 def _expected_lookup(card: Json) -> bool:
     if card.get("kind") != "credits.spend" or card.get("account") != fixtures.ADDRESS:
         return False
-    action: Json = card.get("app_action") or {}
+    body: Json = card.get("body") or {}
+    action: Json = body.get("app_action") or {}
     targets: dict[str, str] = {item["name"]: item["value"] for item in action.get("runs_on", [])}
     expected = {
         "Email-Finder": {"Domain": "acme.com", "Full name": "Priya Rao"},

@@ -6,10 +6,19 @@ import json
 import re
 from dataclasses import asdict
 
+from pydantic import BaseModel, Field
+
 from atlas.store import docs, document_summaries, published_files
 from atlas.tools.arguments import text
 from atlas.tools.document_summaries import SUMMARY
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 MOST_CHARACTERS = 200_000
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
@@ -25,7 +34,7 @@ async def write(args: JsonObject, context: ToolContext) -> str:
         return tool_error("Give the Doc's whole Markdown in body.")
     if len(body) > MOST_CHARACTERS:
         return tool_error("A Doc is at most 200,000 characters.")
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return tool_error("A Doc is written in a task.")
     now = context.clock().timestamp()
@@ -129,34 +138,38 @@ async def listing(args: JsonObject, context: ToolContext) -> str:
     )
 
 
-_DOC_ID = {"type": "string", "description": "The Doc, from WriteDoc or ListDocs."}
+_DOC_ID_DESC = "The Doc, from WriteDoc or ListDocs."
+
+
+class WriteDocParams(BaseModel):
+    doc_id: str | None = Field(default=None, description=_DOC_ID_DESC)
+    title: str | None = Field(default=None, description="The Doc's name.")
+    body: str = Field(description="The whole Doc, as Markdown.")
+    summary: str | None = Field(default=None, description=str(SUMMARY["description"]))
+    version: int | None = Field(
+        default=None, description="For an update: the version ReadDoc answered."
+    )
+
+
+class ReadDocParams(BaseModel):
+    doc_id: str = Field(description=_DOC_ID_DESC)
+
+
+class ListDocsParams(BaseModel):
+    query: str | None = Field(default=None, description="Words to match in the title.")
+
 
 register(
     "WriteDoc",
-    {
-        "description": (
-            "Create or update a Doc: a Markdown document the user opens beside the chat and edits "
-            "with you. Use it when they ask for a document you will both work on (a plan, a brief, "
-            "notes to keep), not for a report (a Canvas) or a file to send (WriteDocument). A "
-            "new Doc takes title and body; an update takes doc_id, the whole new body and the "
-            "version ReadDoc answered, and is refused if the user saved since. Its card shows in "
-            "the chat. Returns the Doc id and version."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "doc_id": _DOC_ID,
-                "title": {"type": "string", "description": "The Doc's name."},
-                "body": {"type": "string", "description": "The whole Doc, as Markdown."},
-                "summary": SUMMARY,
-                "version": {
-                    "type": "integer",
-                    "description": "For an update: the version ReadDoc answered.",
-                },
-            },
-            "required": ["body"],
-        },
-    },
+    schema_from_model(
+        "Create or update a Doc: a Markdown document the user opens beside the chat and edits "
+        "with you. Use it when they ask for a document you will both work on (a plan, a brief, "
+        "notes to keep), not for a report (a Canvas) or a file to send (WriteDocument). A "
+        "new Doc takes title and body; an update takes doc_id, the whole new body and the "
+        "version ReadDoc answered, and is refused if the user saved since. Its card shows in "
+        "the chat. Returns the Doc id and version.",
+        WriteDocParams,
+    ),
     write,
     makes_file=True,
     namespace="atlas",
@@ -165,36 +178,23 @@ register(
 )
 register(
     "ReadDoc",
-    {
-        "description": (
-            "Read a Doc as it is now, with the user's edits: its body, version and who saved it "
-            "last (atlas or user). Returns the saved Markdown and metadata. To list titles, use "
-            "ListDocs instead."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {"doc_id": _DOC_ID},
-            "required": ["doc_id"],
-        },
-    },
+    schema_from_model(
+        "Read a Doc as it is now, with the user's edits: its body, version and who saved it "
+        "last (atlas or user). Returns the saved Markdown and metadata. To list titles, use "
+        "ListDocs instead.",
+        ReadDocParams,
+    ),
     read,
     namespace="atlas",
     step=("read", "a document"),
 )
 register(
     "ListDocs",
-    {
-        "description": (
-            "The user's Docs, most recently changed first, each with its doc_id, title, version "
-            "and who saved it last. Returns metadata; to read a body, use ReadDoc instead."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "description": "Words to match in the title."}
-            },
-        },
-    },
+    schema_from_model(
+        "The user's Docs, most recently changed first, each with its doc_id, title, version "
+        "and who saved it last. Returns metadata; to read a body, use ReadDoc instead.",
+        ListDocsParams,
+    ),
     listing,
     namespace="atlas",
     step=("list", "documents"),

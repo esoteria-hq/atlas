@@ -21,7 +21,7 @@ function turns(count: number): Said[] {
 function newestPageOf(engine: FakeEngine, limit: number) {
   const history = engine.handlers["session.history"];
   engine.handlers["session.history"] = (params, reply) =>
-    history({ ...params, turns: params.before == null ? limit : params.turns }, reply);
+    history(params.before == null ? { ...params, turns: limit } : params, reply);
 }
 
 const page = () => {

@@ -35,7 +35,7 @@ const SLACK: SlackMessage = {
   text: "The numbers.",
   markup: "The numbers.",
   warnings: [],
-  attached: EMAIL.attached,
+  ...(EMAIL.attached !== undefined ? { attached: EMAIL.attached } : {}),
 };
 
 const CARD: ApprovalCard = {
@@ -45,23 +45,9 @@ const CARD: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to sam@acme.com: Price list",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: EMAIL,
-  calendar: null,
-  request: null,
-  slack: null,
-  crm: null,
-  note: null,
-  text_message: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
+  body: { kind: "email.send", email: EMAIL },
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Send",
@@ -73,8 +59,7 @@ const POST: ApprovalCard = {
   ...CARD,
   kind: "slack.send",
   summary: "Slack message to #deals in Esoteria",
-  email: null,
-  slack: SLACK,
+  body: { kind: "slack.send", slack: SLACK },
 };
 
 const card = (proposing: ApprovalCard) => screen.getByRole("region", { name: proposing.summary });
@@ -196,9 +181,12 @@ describe("an email card's files", () => {
       });
       const scanned: ApprovalCard = {
         ...CARD,
-        email: {
-          ...EMAIL,
-          attached: [{ name: "scan.tif", size: 2048, source: "message_file" }],
+        body: {
+          kind: "email.send",
+          email: {
+            ...EMAIL,
+            attached: [{ name: "scan.tif", size: 2048, source: "message_file" }],
+          },
         },
       };
       const { user, computer } = await proposed(engine, scanned);
@@ -235,9 +223,12 @@ describe("an email card's files", () => {
       engine.cardFiles.set("card-1:0", "the logo's own bytes");
       const logo: ApprovalCard = {
         ...CARD,
-        email: {
-          ...EMAIL,
-          attached: [{ name: "logo.bmp", size: 2048, source: "message_file" }],
+        body: {
+          kind: "email.send",
+          email: {
+            ...EMAIL,
+            attached: [{ name: "logo.bmp", size: 2048, source: "message_file" }],
+          },
         },
       };
       const { user } = await proposed(engine, logo);
@@ -256,7 +247,7 @@ describe("an email card's files", () => {
   });
 
   it("a decided card shows the files it went with and no ✕", async () => {
-    await proposed(new FakeEngine(), { ...CARD, status: "sent" });
+    await proposed(new FakeEngine(), { ...CARD, status: "sent", lifecycle: { status: "sent" } });
     await openSettled(card(CARD));
 
     const attached = within(card(CARD)).getByRole("list", { name: "Attached" });
@@ -270,7 +261,10 @@ describe("an email card's files", () => {
       { name: "Acme pitch.pptx", size: 4096, source: "published", drive_state: "removed" },
       { name: "Acme proposal.docx", size: 4096, source: "published", drive_state: "current" },
     ];
-    await proposed(new FakeEngine(), { ...CARD, email: { ...EMAIL, attached } });
+    await proposed(new FakeEngine(), {
+      ...CARD,
+      body: { kind: "email.send", email: { ...EMAIL, attached } },
+    });
 
     const shown = within(card(CARD));
     expect(

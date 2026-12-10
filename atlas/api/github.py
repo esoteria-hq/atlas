@@ -12,9 +12,8 @@ from atlas.api.contracts.github import (
     GitHubSelectParams,
     GitHubSelectResult,
 )
-from atlas.api.contracts.registry_connections import GITHUB_REPOSITORIES, GITHUB_SELECT
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.connections.github import available
 from atlas.connections.github_work import connection as reach_connection
@@ -69,6 +68,6 @@ async def select(connection: Connection, params: GitHubSelectParams) -> GitHubSe
 
 
 GITHUB_ANSWERS = (
-    answered_by(GITHUB_REPOSITORIES, repositories),
-    answered_by(GITHUB_SELECT, select),
+    rpc("github.repositories", repositories, "List available and selected GitHub repositories."),
+    rpc("github.select", select, "Select GitHub repository access explicitly."),
 )

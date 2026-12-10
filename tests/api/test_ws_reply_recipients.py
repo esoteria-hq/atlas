@@ -51,8 +51,8 @@ def test_a_reply_after_the_users_own_note_to_nobody_goes_to_whom_it_answers(
     events = drafted(fake_openai, rpc)
 
     card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
-    assert card["email"]["replying_to"]["sender"] == TAYLOR
-    assert card["email"]["to"] == [TAYLOR]
+    assert card["body"]["email"]["replying_to"]["sender"] == TAYLOR
+    assert card["body"]["email"]["to"] == [TAYLOR]
 
 
 def test_a_reply_that_reaches_nobody_makes_no_card_and_says_why(

@@ -256,12 +256,12 @@ def test_a_paid_quote_funds_only_the_campaign_it_was_paid_for(
         "rep2@fintech2.com",
         "rep3@fintech3.com",
     ]
-    assert (waiting["kind"], waiting["status"], waiting["email"]["to"]) == (
+    assert (waiting["kind"], waiting["status"], waiting["body"]["email"]["to"]) == (
         "email.send",
         "pending",
         ["rep1@fintech1.com"],
     )
-    assert waiting["email"]["footer"] == ""
+    assert waiting["body"]["email"]["footer"] == ""
 
 
 def test_an_outlook_campaign_email_ends_with_the_footer_too(
@@ -292,7 +292,7 @@ def test_a_campaign_quote_goes_out_over_as_many_days_as_the_rep_says(
 
     _, card = propose(fake_openai, rpc, slow, ASK)
 
-    assert card["quote"]["sending"]["over_days"] == 400
+    assert card["body"]["quote"]["sending"]["over_days"] == 400
 
 
 def test_job_and_enrichment_lines_never_enlarge_the_funded_recipient_count(
@@ -349,7 +349,7 @@ def test_the_quote_names_the_sender_and_the_sequence_and_previews_the_footer(
 
     _, card = propose(fake_openai, rpc, written, ASK)
 
-    quote = card["quote"]
+    quote = card["body"]["quote"]
     assert quote["sending"] == {
         "mailbox": ACCOUNT,
         "atlas_mailboxes": None,
@@ -388,14 +388,14 @@ def test_change_in_words_changes_the_sequence_but_never_the_sender(
 
     asked = json.loads(conversation(fake_openai.side_requests[-1])[-1]["content"])
     assert asked["draft"] == {**plan, "emails": 2, "over_days": 4}
-    assert revised["quote"]["sending"] == {
+    assert revised["body"]["quote"]["sending"] == {
         "mailbox": ACCOUNT,
         "atlas_mailboxes": None,
         "owned": False,
         "emails": 3,
         "over_days": 7,
     }
-    assert revised["quote"]["footer"] == FOOTER
+    assert revised["body"]["quote"]["footer"] == FOOTER
 
 
 def test_a_quote_sends_only_from_a_mailbox_the_rep_connected(
@@ -420,8 +420,11 @@ def test_a_campaign_beyond_its_quote_waits_on_a_card_that_shows_its_footer(
     rpc.events_until_complete(session_id=session_id)
 
     [waiting] = rpc.call("approval.list")["cards"]
-    assert (waiting["kind"], waiting["email"]["to"]) == ("email.send", ["rep1@fintech1.com"])
-    assert waiting["email"]["footer"] == FOOTER
+    assert (waiting["kind"], waiting["body"]["email"]["to"]) == (
+        "email.send",
+        ["rep1@fintech1.com"],
+    )
+    assert waiting["body"]["email"]["footer"] == FOOTER
     assert fake_google.sent(ACCOUNT) == []
 
 
@@ -437,7 +440,7 @@ def test_the_quote_settles_as_the_campaign_launches_and_a_later_lookup_needs_a_n
     fake_openai.reply(hold, "Launched.", when=after("more"))
     decide(rpc, card, "approve")
 
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
     hold.wait_reached()
     assert running(rpc, session_id)
     hold.release()

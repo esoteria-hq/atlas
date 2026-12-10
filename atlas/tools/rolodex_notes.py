@@ -4,7 +4,9 @@
 See docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md."""
 
 import json
-from typing import cast
+from typing import Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas.memory.credentials import holds_a_credential
 from atlas.memory.threats import first_threat_message
@@ -12,7 +14,13 @@ from atlas.store import rolodex_forgotten, rolodex_notes, tasks, vault
 from atlas.store import rolodex_pages as pages
 from atlas.store.rolodex_notes import KINDS, OUTCOMES, LeftBy, NotPending
 from atlas.tools.arguments import text
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.untrusted import carries_a_secret
 
 _LEFT = (
@@ -49,7 +57,7 @@ def leave_note(args: JsonObject, context: ToolContext) -> str:
         left_by=_left_by(context),
         now=context.clock().timestamp(),
         session_id=_users_session(context),
-        task_id=context.task.id if context.task else None,
+        task_id=context.run_state.task.id if context.run_state.task else None,
     )
     return json.dumps({"note": note.id, "message": _LEFT.format(id=note.id)})
 
@@ -67,7 +75,7 @@ def settle_note(args: JsonObject, context: ToolContext) -> str:
             note,
             outcome,
             why=why,
-            reading=context.task.id if context.task else None,
+            reading=context.run_state.task.id if context.run_state.task else None,
             now=context.clock().timestamp(),
         )
     except NotPending:
@@ -80,9 +88,9 @@ def _left_by(context: ToolContext) -> LeftBy:
 
 
 def _users_session(context: ToolContext) -> str | None:
-    if context.task is None:
+    if context.run_state.task is None:
         return context.session_id or None
-    return tasks.root(context.database, context.task).session_id
+    return tasks.root(context.database, context.run_state.task).session_id
 
 
 def _guard_note(context: ToolContext, texts: tuple[str, ...]) -> str | None:
@@ -106,74 +114,54 @@ def _forgotten(context: ToolContext, written: tuple[str, ...]) -> tuple[int, ...
     return tuple(dict.fromkeys(mark for found in marks for mark in found))
 
 
+class LeaveRolodexNoteParams(BaseModel):
+    about: str = Field(
+        description="Their page's path (people/sam-lee.md) or, with none, their name.",
+    )
+    kind: Literal["person", "company", "group"] = Field(
+        description="Whom it is about: a person, a company or a group.",
+    )
+    claim: str = Field(description="The claim, in one sentence.")
+    words: str = Field(description="The exact words the claim came from, quoted.")
+    source: str = Field(
+        description=(
+            "Where those words were: whose email or message, its subject or id, or the chat."
+        ),
+    )
+
+
+class SettleRolodexNoteParams(BaseModel):
+    note: str = Field(description="The note's id (n_…).")
+    outcome: Literal["applied", "rejected"] = Field(
+        description="applied once the page holds it, or rejected.",
+    )
+    why: str = Field(description="The source that bears it out, or why none does.")
+
+
 register(
     "LeaveRolodexNote",
-    {
-        "description": (
-            "Leave a Rolodex note: something you learned about a person, company or group that"
-            " their Rolodex page should know (a new role, a move, a new address, what they asked"
-            " for), when this run can't change pages. The next Rolodex reading checks it against"
-            " its sources and applies it or rejects it; a claim from someone else's message is"
-            " never taken on their word alone. One claim per note. Not for a run that changes"
-            " pages itself: there, change the page with UpdateRolodex. Returns the note's id."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "about": {
-                    "type": "string",
-                    "description": "Their page's path (people/sam-lee.md) or, with none, their"
-                    " name.",
-                },
-                "kind": {
-                    "type": "string",
-                    "enum": list(KINDS),
-                    "description": "Whom it is about: a person, a company or a group.",
-                },
-                "claim": {"type": "string", "description": "The claim, in one sentence."},
-                "words": {
-                    "type": "string",
-                    "description": "The exact words the claim came from, quoted.",
-                },
-                "source": {
-                    "type": "string",
-                    "description": "Where those words were: whose email or message, its subject"
-                    " or id, or the chat.",
-                },
-            },
-            "required": ["about", "kind", "claim", "words", "source"],
-        },
-    },
+    schema_from_model(
+        "Leave a Rolodex note: something you learned about a person, company or group that"
+        " their Rolodex page should know (a new role, a move, a new address, what they asked"
+        " for), when this run can't change pages. The next Rolodex reading checks it against"
+        " its sources and applies it or rejects it; a claim from someone else's message is"
+        " never taken on their word alone. One claim per note. Not for a run that changes"
+        " pages itself: there, change the page with UpdateRolodex. Returns the note's id.",
+        LeaveRolodexNoteParams,
+    ),
     leave_note,
     namespace="atlas",
     step=("note", "what to check for your Rolodex"),
 )
 register(
     "SettleRolodexNote",
-    {
-        "description": (
-            "Settle a Rolodex note this reading was handed, once you have applied it to its page"
-            " or decided not to: applied, or rejected, with why. Only for the notes this reading"
-            " was handed, not for one you would leave yourself (LeaveRolodexNote). Returns the"
-            " note's id and its outcome."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "note": {"type": "string", "description": "The note's id (n_…)."},
-                "outcome": {
-                    "type": "string",
-                    "enum": list(OUTCOMES),
-                    "description": "applied once the page holds it, or rejected.",
-                },
-                "why": {
-                    "type": "string",
-                    "description": "The source that bears it out, or why none does.",
-                },
-            },
-            "required": ["note", "outcome", "why"],
-        },
-    },
+    schema_from_model(
+        "Settle a Rolodex note this reading was handed, once you have applied it to its page"
+        " or decided not to: applied, or rejected, with why. Only for the notes this reading"
+        " was handed, not for one you would leave yourself (LeaveRolodexNote). Returns the"
+        " note's id and its outcome.",
+        SettleRolodexNoteParams,
+    ),
     settle_note,
     namespace="atlas",
     step=("record", "what came of a note for your Rolodex"),

@@ -1,6 +1,11 @@
 // The fake engine's Atlas mailboxes (atlas_mailbox.list) and a waiting Quote card's months for
 // them.
-import type { AtlasMailbox, QuoteMonthsParams, SalesQuote } from "../../src/contract/generated";
+import type {
+  ApprovalCard,
+  AtlasMailbox,
+  QuoteMonthsParams,
+  SalesQuote,
+} from "../../src/contract/generated";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 import type { FakeStacklessEngine } from "./fake-stackless-engine";
@@ -24,12 +29,16 @@ export class FakeAtlasMailboxes {
       "approval.quote_months": (params, { answer, refuse }) => {
         this.months.push(params);
         const card = this.engine.cards.get(params.approval_id);
+        const quote = card?.body.kind === "sales.quote" ? card.body.quote : null;
         const refused =
-          this.refusal ?? (card?.quote?.mailboxes ? null : "This quote buys no Atlas mailboxes.");
-        if (refused || !card?.quote) {
+          this.refusal ?? (quote?.mailboxes ? null : "This quote buys no Atlas mailboxes.");
+        if (refused || !card || !quote) {
           return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: refused ?? "" });
         }
-        const changed = { ...card, quote: forMonths(card.quote, params.months) };
+        const changed: ApprovalCard = {
+          ...card,
+          body: { kind: "sales.quote", quote: forMonths(quote, params.months) },
+        };
         this.engine.cards.set(card.id, structuredClone(changed));
         answer({ card: structuredClone(changed) });
         this.engine.publish(card.session_id, "approval.update", { card: structuredClone(changed) });

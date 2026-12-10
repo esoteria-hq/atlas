@@ -33,7 +33,7 @@ export function TaskQuestionCard({
         .once("task.answer", {
           task_id: task.id,
           text,
-          question_id: questionId,
+          ...(questionId !== undefined ? { question_id: questionId } : {}),
           ...(by === "spoken" ? { by } : {}),
           ...(fileIds.length ? { file_ids: [...fileIds] } : {}),
         })

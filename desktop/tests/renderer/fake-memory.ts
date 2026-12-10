@@ -1,12 +1,12 @@
 // A fake of what Atlas remembers, behind the Memory sources; every change is recorded and kept.
 import type {
   AddableFile,
+  MemoryApi,
   MemoryFile,
   MemoryFiles,
-  MemoryMarker,
-  MemoryPoint,
+  MemoryMarkerItem,
+  MemoryPointItem,
 } from "../../src/renderer/api/memory";
-import type { AtlasSources } from "../../src/renderer/api/sources";
 
 export class FakeMemory {
   /** Every change, in order. */
@@ -17,15 +17,15 @@ export class FakeMemory {
   failing = false;
   /** What each change refuses with, by its name ("edit", "addLine", …). */
   readonly refuse = new Map<string, string>();
-  private readonly gone = new Map<string, MemoryPoint>();
+  private readonly gone = new Map<string, MemoryPointItem>();
   /** The "don't relearn" markers Forget kept. */
-  markers: MemoryMarker[] = [];
+  markers: MemoryMarkerItem[] = [];
 
   /** Status returned by refreshVoice(). */
   voiceRefreshStatus: "started" | "already_running" | "no_mail" | "disabled" | "held" = "started";
 
   constructor(
-    public points: MemoryPoint[],
+    public points: MemoryPointItem[],
     public files: MemoryFiles,
   ) {}
 
@@ -39,7 +39,7 @@ export class FakeMemory {
     }
   }
 
-  get sources(): Partial<AtlasSources> {
+  get sources(): Partial<MemoryApi> {
     const change = (name: string, call: string) => {
       const refusal = this.refuse.get(name);
       if (refusal) throw new Error(refusal);

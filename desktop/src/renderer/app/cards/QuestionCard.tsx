@@ -75,22 +75,24 @@ const FILES_ONLY = "Use the attached files for this question.";
 interface QuestionCardProps {
   task: TaskView;
   answer: Answer;
-  canSend?: boolean;
-  takesWords?: boolean;
-  holdPress?: boolean;
-  from?: CardFrom | null;
-  work?: WorkWorth | null;
-  meta?: string;
-  problem?: string | null;
-  notNow?: {
-    press: (question?: string | null) => void;
-    dismiss: (question?: string | null) => void;
-    busy: boolean;
-    backNow?: (question?: string | null) => void;
-    stopBringing?: () => void;
-  };
-  settled?: boolean;
-  inChat?: boolean;
+  canSend?: boolean | undefined;
+  takesWords?: boolean | undefined;
+  holdPress?: boolean | undefined;
+  from?: CardFrom | null | undefined;
+  work?: WorkWorth | null | undefined;
+  meta?: string | undefined;
+  problem?: string | null | undefined;
+  notNow?:
+    | {
+        press: (question?: string | null) => void;
+        dismiss: (question?: string | null) => void;
+        busy: boolean;
+        backNow?: (question?: string | null) => void;
+        stopBringing?: () => void;
+      }
+    | undefined;
+  settled?: boolean | undefined;
+  inChat?: boolean | undefined;
 }
 
 export function QuestionCard(props: QuestionCardProps) {
@@ -193,8 +195,8 @@ function Asked(props: AskedProps) {
           <CardHead
             icon="help"
             kind={CARD_KIND.question}
-            from={from}
-            meta={meta}
+            from={from ?? null}
+            {...(meta !== undefined ? { meta } : {})}
             tag={<WorkCategoryTag work={work} />}
           />
         )}
@@ -299,7 +301,11 @@ function useAsking({
   inChat = false,
 }: AskedProps) {
   const questions = asked.data?.questions ?? [];
-  const quiet = settled || setAside({ set_aside_until: asked.data?.set_aside_until ?? null });
+  const quiet =
+    settled ||
+    setAside({
+      lifecycle: { status: "pending", set_aside_until: asked.data?.set_aside_until ?? null },
+    });
   const questionId = asked.data?.question_id;
   const files = useQuestionFiles(task, asked, inChat);
   const litCard = useLitCard();
@@ -319,10 +325,11 @@ function useAsking({
   });
   const outOfReach = useKeysWait();
   const disabled = sending || files.busy || !canSend || quiet || outOfReach;
-  const go = (reply: QuestionReply) =>
-    holdPress
-      ? voice.hold({ ...reply, answers: reply.by === "spoken" ? reply.answers : undefined })
-      : void send(reply);
+  const go = (reply: QuestionReply) => {
+    if (!holdPress) return void send(reply);
+    const { answers, ...base } = reply;
+    voice.hold(reply.by === "spoken" && answers !== undefined ? { ...base, answers } : base);
+  };
   const steps = useSteps({ questions, answer: go, disabled, tapAnswers: holdPress });
   const [wrote] = useState(() => new FocusForPress());
   const only = steps.several ? undefined : questions[0];
@@ -431,7 +438,7 @@ function QuestionKeys({
     <CardFoot
       card={task.id}
       lit={asking.lit || arrived}
-      words={words}
+      {...(words !== undefined ? { words } : {})}
       menu={
         several ? (
           <span className="text-meta text-ink-3 tabular-nums">
@@ -514,7 +521,12 @@ function Unread({
   const outOfReach = useKeysWait();
   return (
     <CardFrame id={task.id} label="Question">
-      <CardHead icon="help" kind={CARD_KIND.question} from={from} meta={meta} />
+      <CardHead
+        icon="help"
+        kind={CARD_KIND.question}
+        from={from ?? null}
+        {...(meta !== undefined ? { meta } : {})}
+      />
       {failed && !outOfReach ? (
         <CardProblem>The question could not be read. Try again.</CardProblem>
       ) : (
@@ -534,10 +546,10 @@ export function Options({
 }: {
   question: AskedQuestion;
   answer: string | undefined;
-  picks?: readonly string[];
+  picks?: readonly string[] | undefined;
   disabled: boolean;
   onPick: (option: string) => void;
-  other?: { open: boolean; onOpen: () => void };
+  other?: { open: boolean; onOpen: () => void } | undefined;
 }) {
   const optionId = useId();
   if (question.options.length === 0) return null;
@@ -605,13 +617,13 @@ function OptionRow({
   children,
 }: {
   letter: string;
-  picked?: boolean;
-  expanded?: boolean;
+  picked?: boolean | undefined;
+  expanded?: boolean | undefined;
   disabled: boolean;
-  danger?: boolean;
-  primary?: boolean;
-  descriptionId?: string;
-  quiet?: boolean;
+  danger?: boolean | undefined;
+  primary?: boolean | undefined;
+  descriptionId?: string | undefined;
+  quiet?: boolean | undefined;
   onClick: () => void;
   children: string;
 }) {
@@ -639,7 +651,13 @@ function OptionRow({
   );
 }
 
-export function OptionLetter({ letter, picked = false }: { letter: string; picked?: boolean }) {
+export function OptionLetter({
+  letter,
+  picked = false,
+}: {
+  letter: string;
+  picked?: boolean | undefined;
+}) {
   return (
     <span
       aria-hidden="true"

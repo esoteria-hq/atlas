@@ -70,7 +70,7 @@ it("Needs you says it may be out of date once the set-aside cards' reads keep fa
     ...structuredClone(PRICING_DRAFT),
     id: "aside",
     heading: "Send the pricing note",
-    set_aside_until: Date.now() / 1000 + 86_400,
+    lifecycle: { status: "pending", set_aside_until: Date.now() / 1000 + 86_400 },
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);

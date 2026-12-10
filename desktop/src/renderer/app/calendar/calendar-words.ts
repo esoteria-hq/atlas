@@ -1,17 +1,18 @@
 // A calendar in words and days: the month's cells, a day's meetings, today's next call and Join.
 import { clockAt } from "../../../shared/clock-words";
-import type { Meeting } from "../../api/meetings";
+import type { CalendarMeeting } from "../../api/meetings";
 import { dayKeyOf, daysFrom, weekdayDateOf } from "../../lib/time";
 
 export { daysFrom };
 
 const JOIN_EARLY_MS = 15 * 60_000;
 
-export const startOf = (m: Meeting) => Date.parse(m.start);
-export const endOf = (m: Meeting) => Date.parse(m.end);
-export const isAllDay = (m: Meeting) => !!m.allDay || endOf(m) - startOf(m) >= 23 * 3_600_000;
-export const isOver = (m: Meeting, now: number) => now >= endOf(m);
-export const isOn = (m: Meeting, now: number) =>
+export const startOf = (m: CalendarMeeting) => Date.parse(m.start);
+export const endOf = (m: CalendarMeeting) => Date.parse(m.end);
+export const isAllDay = (m: CalendarMeeting) =>
+  !!m.allDay || endOf(m) - startOf(m) >= 23 * 3_600_000;
+export const isOver = (m: CalendarMeeting, now: number) => now >= endOf(m);
+export const isOn = (m: CalendarMeeting, now: number) =>
   !isAllDay(m) && now >= startOf(m) && now < endOf(m);
 
 export function timeOfDay(t: number): string {
@@ -20,7 +21,7 @@ export function timeOfDay(t: number): string {
   const said = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
   return h < 7 || h >= 19 ? `${said} ${h < 12 ? "am" : "pm"}` : said;
 }
-export const timeOf = (m: Meeting) => (isAllDay(m) ? "All day" : timeOfDay(startOf(m)));
+export const timeOf = (m: CalendarMeeting) => (isAllDay(m) ? "All day" : timeOfDay(startOf(m)));
 
 export function awayWord(n: number): string {
   if (n === 0) return "Today";
@@ -37,7 +38,7 @@ export function dayName(t: number, now: number): string {
 export const monthName = (y: number, mo: number, form: "long" | "short" = "long") =>
   new Date(y, mo, 1).toLocaleDateString("en-US", { month: form });
 
-export const meetingName = (m: Meeting) =>
+export const meetingName = (m: CalendarMeeting) =>
   m.title.trim() || m.attendees.find((a) => a.trim())?.trim() || "Meeting";
 
 /** Monday first, always six weeks: the month's day numbers, 0 for a cell outside it. */
@@ -54,7 +55,12 @@ export const monthWindow = (y: number, mo: number): [number, number] => [
   new Date(y, mo + 1, 1).getTime(),
 ];
 
-export function onDay(list: readonly Meeting[], y: number, mo: number, d: number): Meeting[] {
+export function onDay(
+  list: readonly CalendarMeeting[],
+  y: number,
+  mo: number,
+  d: number,
+): CalendarMeeting[] {
   const key = new Date(y, mo, d).getTime();
   const ymd = dayKeyOf(new Date(y, mo, d));
   return list
@@ -67,7 +73,7 @@ export function onDay(list: readonly Meeting[], y: number, mo: number, d: number
     );
 }
 
-export function nextToday(list: readonly Meeting[], now: number): Meeting | null {
+export function nextToday(list: readonly CalendarMeeting[], now: number): CalendarMeeting | null {
   const d = new Date(now);
   const carried = list.filter((m) => isOn(m, now) && daysFrom(startOf(m), now) < 0);
   const open = [...carried, ...onDay(list, d.getFullYear(), d.getMonth(), d.getDate())].filter(
@@ -76,7 +82,7 @@ export function nextToday(list: readonly Meeting[], now: number): Meeting | null
   return open.find((m) => !!m.joinUrl || m.attendees.length > 0) ?? open[0] ?? null;
 }
 
-export function whenWord(m: Meeting, now: number, live = false): string {
+export function whenWord(m: CalendarMeeting, now: number, live = false): string {
   const s = startOf(m);
   const n = daysFrom(s, now);
   if (isAllDay(m))
@@ -96,7 +102,7 @@ export function whenWord(m: Meeting, now: number, live = false): string {
 export const webLink = (url: string | null | undefined): url is string =>
   !!url && /^https?:\/\//i.test(url);
 
-export const joinable = (m: Meeting, now: number, next: Meeting | null) =>
+export const joinable = (m: CalendarMeeting, now: number, next: CalendarMeeting | null) =>
   webLink(m.joinUrl) &&
   (daysFrom(startOf(m), now) === 0 || isOn(m, now)) &&
   !isOver(m, now) &&
@@ -107,5 +113,5 @@ export const dayWindow = (day: Date): [number, number] => [
   new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime(),
 ];
 
-export const namedIn = (meetings: readonly Meeting[]): string[] =>
+export const namedIn = (meetings: readonly CalendarMeeting[]): string[] =>
   meetings.flatMap((m) => (m.organizer ? [...m.attendees, m.organizer] : m.attendees));

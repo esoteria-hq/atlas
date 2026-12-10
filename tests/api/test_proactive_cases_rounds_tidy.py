@@ -239,12 +239,12 @@ def test_the_tidy_up_redoes_withdraws_and_closes(
     titles = [c["title"] for c in rpc.call("execution.list")["cards"]]
     assert titles == list(case.titles), titles
     old = rpc.call("execution.get", {"task_id": card})["card"]
-    assert old["withdrawn_reason"] == case.withdrawn, old["withdrawn_reason"]
+    assert old["disposition"].get("withdrawn_reason") == case.withdrawn, old["disposition"]
     if case.redo == "join":
         assert "Heads-up: it moved to Friday." in (old["communication"] or "")
     found = item_now(item)
     if case.status == "merged":
         assert found.status != "open"
-        assert old["open_item_id"] == other, old["open_item_id"]
+        assert old["open_item"] and old["open_item"]["id"] == other, old["open_item"]
     else:
         assert found.status == case.status, found.status

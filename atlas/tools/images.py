@@ -11,7 +11,9 @@ import json
 from dataclasses import asdict
 from datetime import UTC
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas import image_models, provider_keys
 from atlas.image_models import MOST_REFERENCES, RATIOS, ImageModel, Ratio
@@ -26,7 +28,14 @@ from atlas.store import allowances, paid_calls, published_files, tasks
 from atlas.store.usage import Usage
 from atlas.tools.arguments import text
 from atlas.tools.chat_pictures import reached
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 NO_ONE_MAKES_PICTURES = (
     "Atlas can't make pictures yet: nobody is set up to make them. "
@@ -42,7 +51,7 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     ratio: Ratio | None = next((each for each in RATIOS if each == asked), None)
     if ratio is None:
         return tool_error(f"aspect_ratio is one of {', '.join(RATIOS)}, not {asked!r}.")
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return tool_error("Make a picture within a task so its file can be kept.")
     model = image_models.in_use()
@@ -99,7 +108,7 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         now=context.clock().timestamp(),
     )
     if not tasks.owned(context.database, task, now=context.clock().timestamp()) or (
-        context.stopped and context.stopped.is_set()
+        context.run_state.stopped and context.run_state.stopped.is_set()
     ):
         return tool_error("The task stopped before the picture could be kept.")
     name = _file_name(text(args, "filename"), made.media_type, context)
@@ -175,45 +184,43 @@ def _file_name(asked: str | None, media_type: str, context: ToolContext) -> str:
     return stem + _EXTENSIONS.get(media_type, ".png")
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Make a picture from a text description, as a file the user sees in the chat.\n"
-        "Only when the user explicitly asks for a picture (an icon, a mockup, an illustration, a "
-        "visual asset); never just to be helpful. Not for data visualizations such as charts, "
-        "plots or tables: build those from the data with code or a Canvas.\n"
-        "Describe it concretely: the subjects, layout, style, colours, any words in it exactly, "
-        "and constraints. Set aspect_ratio when the user asks for one. When the user gives "
-        "pictures to make it from (a photo they sent, a picture you made), name them in "
-        "reference_images.\n"
-        "Returns the picture file, shown under your answer. Atlas can't "
-        "make videos: say so if asked for one."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "description": {"type": "string", "description": "A detailed description of it."},
-            "aspect_ratio": {
-                "type": "string",
-                "enum": list(RATIOS),
-                "description": "Its shape, when the user asked for one. 1:1 otherwise.",
-            },
-            "filename": {
-                "type": "string",
-                "description": "A name for the file, such as notes-icon.png, without a folder. "
-                "Without it, the time it was made names it.",
-            },
-            "reference_images": {
-                "type": "array",
-                "items": {"type": "string"},
-                "maxItems": MOST_REFERENCES,
-                "description": "Pictures to make it from, each by its id: a PNG, JPEG or WebP "
-                "the user sent in this chat (the file_id its message names) or one Atlas made "
-                "(its published_id).",
-            },
-        },
-        "required": ["description"],
-    },
-}
+class GenerateImageParams(BaseModel):
+    description: str = Field(description="A detailed description of it.")
+    aspect_ratio: Literal["1:1", "4:3", "3:4", "16:9", "9:16"] | None = Field(
+        default=None,
+        description="Its shape, when the user asked for one. 1:1 otherwise.",
+    )
+    filename: str | None = Field(
+        default=None,
+        description=(
+            "A name for the file, such as notes-icon.png, without a folder. "
+            "Without it, the time it was made names it."
+        ),
+    )
+    reference_images: list[str] | None = Field(
+        default=None,
+        max_length=MOST_REFERENCES,
+        description=(
+            "Pictures to make it from, each by its id: a PNG, JPEG or WebP "
+            "the user sent in this chat (the file_id its message names) or one Atlas made "
+            "(its published_id)."
+        ),
+    )
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Make a picture from a text description, as a file the user sees in the chat.\n"
+    "Only when the user explicitly asks for a picture (an icon, a mockup, an illustration, a "
+    "visual asset); never just to be helpful. Not for data visualizations such as charts, "
+    "plots or tables: build those from the data with code or a Canvas.\n"
+    "Describe it concretely: the subjects, layout, style, colours, any words in it exactly, "
+    "and constraints. Set aspect_ratio when the user asks for one. When the user gives "
+    "pictures to make it from (a photo they sent, a picture you made), name them in "
+    "reference_images.\n"
+    "Returns the picture file, shown under your answer. Atlas can't "
+    "make videos: say so if asked for one.",
+    GenerateImageParams,
+)
 
 register(
     "GenerateImage",

@@ -43,7 +43,7 @@ def approved(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json = WITH_THE_DECK)
 
 
 def outcome(card: Json) -> tuple[str, str | None]:
-    return card["status"], card["problem"]
+    return card["status"], card["lifecycle"].get("problem")
 
 
 @pytest.mark.parametrize("host", ["uploads.example.net", "uploads.slack.com", "slack.com"])
@@ -185,4 +185,4 @@ def test_when_slack_is_slow_to_say_where_the_files_went_the_card_still_links_to_
 
     settled = approved(fake_openai, rpc)
 
-    assert (settled["status"], settled["link"]) == ("sent", link)
+    assert (settled["status"], settled["lifecycle"]["link"]) == ("sent", link)

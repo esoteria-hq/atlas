@@ -83,50 +83,61 @@ function buildImportGraph(desktopRoot: string, allFiles: string[]): ImportGraph 
   for (const file of allFiles) {
     const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node) => {
-      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-        const target = resolveImport(desktopRoot, file, node.moduleSpecifier.text);
-        if (target) {
-          const clause = node.importClause;
-          if (!clause) mark(target, "*");
-          else {
-            if (clause.name) mark(target, "default");
-            if (clause.namedBindings) {
-              if (ts.isNamespaceImport(clause.namedBindings)) mark(target, "*");
-              else {
-                for (const el of clause.namedBindings.elements)
-                  mark(target, (el.propertyName ?? el.name).text);
-              }
-            }
-          }
-        }
-      } else if (
-        ts.isExportDeclaration(node) &&
-        node.moduleSpecifier &&
-        ts.isStringLiteral(node.moduleSpecifier)
-      ) {
-        const target = resolveImport(desktopRoot, file, node.moduleSpecifier.text);
-        if (target) {
-          if (!node.exportClause) mark(target, "*");
-          else if (ts.isNamedExports(node.exportClause)) {
-            for (const el of node.exportClause.elements)
-              mark(target, (el.propertyName ?? el.name).text);
-          } else mark(target, "*");
-        }
-      } else if (
-        ts.isCallExpression(node) &&
-        node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-        node.arguments.length > 0 &&
-        node.arguments[0] &&
-        ts.isStringLiteral(node.arguments[0])
-      ) {
-        const target = resolveImport(desktopRoot, file, node.arguments[0].text);
-        if (target) mark(target, "*");
-      }
+      markNodeImports(desktopRoot, file, node, mark);
       ts.forEachChild(node, visit);
     };
     visit(sf);
   }
   return { importedFiles, importedNames };
+}
+
+function markNodeImports(
+  desktopRoot: string,
+  file: string,
+  node: ts.Node,
+  mark: (target: string, name: string) => void,
+): void {
+  if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+    const target = resolveImport(desktopRoot, file, node.moduleSpecifier.text);
+    if (!target) return;
+    const clause = node.importClause;
+    if (!clause) {
+      mark(target, "*");
+      return;
+    }
+    if (clause.name) mark(target, "default");
+    const bindings = clause.namedBindings;
+    if (!bindings) return;
+    if (ts.isNamespaceImport(bindings)) {
+      mark(target, "*");
+      return;
+    }
+    for (const el of bindings.elements) mark(target, (el.propertyName ?? el.name).text);
+    return;
+  }
+  if (
+    ts.isExportDeclaration(node) &&
+    node.moduleSpecifier &&
+    ts.isStringLiteral(node.moduleSpecifier)
+  ) {
+    const target = resolveImport(desktopRoot, file, node.moduleSpecifier.text);
+    if (!target) return;
+    if (node.exportClause && ts.isNamedExports(node.exportClause)) {
+      for (const el of node.exportClause.elements) mark(target, (el.propertyName ?? el.name).text);
+      return;
+    }
+    mark(target, "*");
+    return;
+  }
+  if (
+    ts.isCallExpression(node) &&
+    node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+    node.arguments[0] &&
+    ts.isStringLiteral(node.arguments[0])
+  ) {
+    const target = resolveImport(desktopRoot, file, node.arguments[0].text);
+    if (target) mark(target, "*");
+  }
 }
 
 function hasModuleAugmentation(source: string, fileName: string): boolean {
@@ -147,27 +158,29 @@ function exportedSymbols(source: string, fileName: string): Map<string, number> 
       found.set("default", lineOf(stmt));
       continue;
     }
-    if (isExport) {
+    if (!isExport) {
       if (
-        (ts.isFunctionDeclaration(stmt) ||
-          ts.isClassDeclaration(stmt) ||
-          ts.isInterfaceDeclaration(stmt) ||
-          ts.isTypeAliasDeclaration(stmt) ||
-          ts.isEnumDeclaration(stmt)) &&
-        stmt.name
+        ts.isExportDeclaration(stmt) &&
+        stmt.exportClause &&
+        ts.isNamedExports(stmt.exportClause)
       ) {
-        found.set(stmt.name.text, lineOf(stmt));
-      } else if (ts.isVariableStatement(stmt)) {
-        for (const decl of stmt.declarationList.declarations) {
-          if (ts.isIdentifier(decl.name)) found.set(decl.name.text, lineOf(decl));
-        }
+        for (const el of stmt.exportClause.elements) found.set(el.name.text, lineOf(el));
       }
-    } else if (
-      ts.isExportDeclaration(stmt) &&
-      stmt.exportClause &&
-      ts.isNamedExports(stmt.exportClause)
+      continue;
+    }
+    if (
+      (ts.isFunctionDeclaration(stmt) ||
+        ts.isClassDeclaration(stmt) ||
+        ts.isInterfaceDeclaration(stmt) ||
+        ts.isTypeAliasDeclaration(stmt) ||
+        ts.isEnumDeclaration(stmt)) &&
+      stmt.name
     ) {
-      for (const el of stmt.exportClause.elements) found.set(el.name.text, lineOf(el));
+      found.set(stmt.name.text, lineOf(stmt));
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name)) found.set(decl.name.text, lineOf(decl));
+      }
     }
   }
   return found;

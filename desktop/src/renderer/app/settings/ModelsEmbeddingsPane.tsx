@@ -44,7 +44,10 @@ export function EmbeddingsPane() {
     setBusy(id);
     const res = await attempt(call);
     setBusy(null);
-    if (!res.ok) return toast(reason(res.error));
+    if (!res.ok) {
+      toast(reason(res.error));
+      return;
+    }
     if (res.value instanceof AlreadyDone) return;
     settle(res.value);
     done?.(res.value);

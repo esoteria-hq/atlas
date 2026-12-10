@@ -6,6 +6,8 @@ import base64
 import json
 from collections.abc import AsyncIterator
 
+from pydantic import BaseModel, Field
+
 from atlas.integrations import deepgram, file_text
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.pictures import Picture
@@ -13,7 +15,14 @@ from atlas.store import message_files, task_inputs, video_answers
 from atlas.store.message_files import KeptTranscript, MessageFile
 from atlas.tools.arguments import text
 from atlas.tools.file_words import PAGES, file_words
-from atlas.tools.registry import JsonObject, LookFailed, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    LookFailed,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.saved import kept
 from atlas.tools.services import Transcript
 from atlas.tools.untrusted import FROM_OTHERS
@@ -51,8 +60,8 @@ def cant_read(name: str, *, cloud_computer: bool) -> str:
 async def message_file_read(args: JsonObject, context: ToolContext) -> str:
     file_id = text(args, "file_id") or ""
     file = message_files.in_session(context.database, context.session_id, file_id)
-    if file is None and context.task is not None:
-        file = task_inputs.readable_for_task(context.database, context.task, file_id)
+    if file is None and context.run_state.task is not None:
+        file = task_inputs.readable_for_task(context.database, context.run_state.task, file_id)
     if file is None:
         return tool_error(
             f"No file {file_id!r} belongs to this chat or card: "
@@ -87,11 +96,13 @@ async def _read(
     content: bytes,
 ) -> str:
     if kind_word == "Picture":
-        if context.look_at is None:
+        if context.services.look_at is None:
             return tool_error("Atlas can't look at pictures here.")
         try:
             sent = Picture(media_type, base64.b64encode(content).decode())
-            answer = await context.look_at(sent, text(args, "question") or _LOOK, rep_file=True)
+            answer = await context.services.look_at(
+                sent, text(args, "question") or _LOOK, rep_file=True
+            )
         except LookFailed as failed:
             return tool_error(str(failed))
         result = {"name": name, "type": kind_word, "answer": answer}
@@ -118,7 +129,7 @@ async def transcript(file: MessageFile, context: ToolContext) -> KeptTranscript 
     kept_one = message_files.transcript_of(context.database, file)
     if kept_one is not None:
         return kept_one
-    transcriber = context.transcriber
+    transcriber = context.services.transcriber
     if transcriber is None:
         return f"Atlas can't listen to audio here, so it can't read {file.name}."
     try:
@@ -179,36 +190,29 @@ def _clock(seconds: float) -> str:
     return f"{hours}:{minutes:02}:{whole:02}"
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Read a file the user sent with a message in this chat, by the file_id the message names."
-        " Returns a PDF, Word, Excel (as CSV per sheet), PowerPoint, CSV, text, data, web page or"
-        " code file as text (a PDF's scanned pages read by looking at them), a notebook as its"
-        " cells, an email file as its header, words and attachments' names (with inside, one"
-        " file attached in it, read by its own kind), an audio recording as its transcript"
-        " (who said what, each turn with its time,"
-        " heard once and kept for the chat), or what a picture shows, looked at with your"
-        " question. Long files are cut, the whole saved for Read. Not for a file in Drive, an email"
-        " or Slack (ReadConnectedFile) or one on the cloud computer (Read)."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "file_id": {"type": "string", "description": "The file's id, as the message names it."},
-            "question": {
-                "type": "string",
-                "description": "For a picture: what to look for in it.",
-            },
-            "pages": PAGES,
-            "inside": {
-                "type": "string",
-                "description": "For a saved email file (.eml or .msg): the name of a file"
-                " attached in it, as reading the email lists it, to read that file instead.",
-            },
-        },
-        "required": ["file_id"],
-    },
-}
+class ReadMessageFileParams(BaseModel):
+    file_id: str = Field(description="The file's id, as the message names it.")
+    question: str | None = Field(default=None, description="For a picture: what to look for in it.")
+    pages: str | None = Field(default=None, description=str(PAGES["description"]))
+    inside: str | None = Field(
+        default=None,
+        description="For a saved email file (.eml or .msg): the name of a file"
+        " attached in it, as reading the email lists it, to read that file instead.",
+    )
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Read a file the user sent with a message in this chat, by the file_id the message names."
+    " Returns a PDF, Word, Excel (as CSV per sheet), PowerPoint, CSV, text, data, web page or"
+    " code file as text (a PDF's scanned pages read by looking at them), a notebook as its"
+    " cells, an email file as its header, words and attachments' names (with inside, one"
+    " file attached in it, read by its own kind), an audio recording as its transcript"
+    " (who said what, each turn with its time,"
+    " heard once and kept for the chat), or what a picture shows, looked at with your"
+    " question. Long files are cut, the whole saved for Read. Not for a file in Drive, an email"
+    " or Slack (ReadConnectedFile) or one on the cloud computer (Read).",
+    ReadMessageFileParams,
+)
 
 register(
     "ReadMessageFile",

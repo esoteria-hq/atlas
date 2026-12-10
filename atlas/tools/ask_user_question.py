@@ -5,6 +5,8 @@ check's card), which ends the run, one card of options at a time
 import json
 from dataclasses import dataclass
 
+from pydantic import BaseModel, Field
+
 from atlas.store import (
     card_headings,
     execution_cards,
@@ -35,97 +37,106 @@ from atlas.tools.registry import (
     ToolContext,
     parse_arguments,
     register,
+    schema_from_model,
     tool_error,
 )
+from atlas.tools.tool_effects import MOST_REASON_CHARS
 from atlas.tools.untrusted import carries_a_secret
 
-SCHEMA: JsonObject = {
-    "description": (
-        "Ask the user a decision only they can make. Default to deciding and "
-        "proceeding: retrieve what tools can find, make an educated guess, and write what you "
-        "were asked to write instead of asking how to word it. Ask only when a wrong guess has "
-        "real consequences (deleting, sending, submitting, buying), the remaining ambiguity "
-        "would change the result, or the answer depends on something only the user knows. When "
-        "you ask, use this card, never a question in prose; put what you found and prepared in "
-        "happened, without repeating the question or its options. The question ends your run, "
-        "and only one can be open at a time: the user's answer arrives as their next message. "
-        "Ask one natural question with 2 to 4 short one-line options that read like replies, "
-        "every one real and something Atlas can carry out (never a connector the "
-        "capability line says is unavailable); the user may always write their own answer "
-        "instead. Use multi_select when several apply, and name a destructive option in danger. "
-        "On a card of your own work, a question that is of no use after a known moment (the "
-        "meeting it is about starts) gives that moment in useful_until with why, so the card "
-        "leaves then. "
-        "To get a file, ask for it in your message: the user attaches it to their reply. A "
-        "dismissed question is a decline: don't ask it again.\n"
-        "Compose shows questions in that conversation; wake-ups and Open item checks show "
-        "them on the task's card. Saved routines and subagents report blockers to their owner "
-        "instead of asking. An answer settles only what was asked; it does not authorize "
-        "another action or bypass its required card. Not in a chat, where a question is a "
-        "SendToUser widget. Returns that the user was asked."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "happened": {
-                "type": "string",
-                "maxLength": 2000,
-                "description": (
-                    "On a task's card: what happened and what is prepared, in a few plain "
-                    "sentences, shown under the question."
-                ),
-            },
-            "open_item": {
-                "type": "string",
-                "maxLength": 100,
-                "description": (
-                    "On a wake-up's card: the id of the Open item this decision is about (every "
-                    "question belongs to one; read the Open items list, or write its block first)."
-                ),
-            },
-            "heading": {
-                "type": "string",
-                "maxLength": card_headings.MOST_CHARS,
-                "description": (
-                    "The card's heading when the question shows on a task's card (a wake-up or "
-                    "an Open item check): the decision in a few words, at most 60 characters, no "
-                    "link or id. Leave it out when the first question can be the heading."
-                ),
-            },
-            **useful_until.PROPERTIES,
-            **card_arrival.QUIET,
-            "questions": {
-                "type": "array",
-                "description": "Required. Usually one question; at most 3 that belong together.",
-                "minItems": 1,
-                "maxItems": MOST_QUESTIONS,
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "question": {"type": "string", "description": "One short question."},
-                        "options": {
-                            "type": "array",
-                            "minItems": FEWEST_OPTIONS,
-                            "maxItems": MOST_OPTIONS,
-                            "items": {"type": "string"},
-                            "description": "2 to 4 short one-line answers the user can tap.",
-                        },
-                        "multi_select": {
-                            "type": "boolean",
-                            "description": "True when several options may apply at once.",
-                        },
-                        "danger": {
-                            "type": "string",
-                            "description": "The option, word for word, that destroys something.",
-                        },
-                    },
-                    "required": ["question", "options"],
-                },
-            },
-        },
-        "required": ["questions"],
-    },
-}
+
+class AskQuestionItem(BaseModel):
+    question: str = Field(description="One short question.")
+    options: list[str] = Field(
+        min_length=FEWEST_OPTIONS,
+        max_length=MOST_OPTIONS,
+        description="2 to 4 short one-line answers the user can tap.",
+    )
+    multi_select: bool | None = Field(
+        default=None, description="True when several options may apply at once."
+    )
+    danger: str | None = Field(
+        default=None, description="The option, word for word, that destroys something."
+    )
+
+
+_USEFUL_UNTIL_DESC = str(useful_until.PROPERTIES["useful_until"]["description"])
+_USEFUL_UNTIL_WHY_DESC = str(useful_until.PROPERTIES["useful_until_why"]["description"])
+_QUIET_DESC = str(card_arrival.QUIET["quiet"]["description"])
+
+
+class AskUserQuestionParams(BaseModel):
+    happened: str | None = Field(
+        default=None,
+        max_length=2000,
+        description=(
+            "On a task's card: what happened and what is prepared, in a few plain "
+            "sentences, shown under the question."
+        ),
+    )
+    open_item: str | None = Field(
+        default=None,
+        max_length=100,
+        description=(
+            "On a wake-up's card: the id of the Open item this decision is about (every "
+            "question belongs to one; read the Open items list, or write its block first)."
+        ),
+    )
+    heading: str | None = Field(
+        default=None,
+        max_length=card_headings.MOST_CHARS,
+        description=(
+            "The card's heading when the question shows on a task's card (a wake-up or "
+            "an Open item check): the decision in a few words, at most 60 characters, no "
+            "link or id. Leave it out when the first question can be the heading."
+        ),
+    )
+    useful_until: str | None = Field(
+        default=None,
+        max_length=40,
+        description=_USEFUL_UNTIL_DESC,
+    )
+    useful_until_why: str | None = Field(
+        default=None,
+        max_length=200,
+        description=_USEFUL_UNTIL_WHY_DESC,
+    )
+    quiet: str | None = Field(
+        default=None,
+        max_length=MOST_REASON_CHARS,
+        description=_QUIET_DESC,
+    )
+    questions: list[AskQuestionItem] = Field(
+        min_length=1,
+        max_length=MOST_QUESTIONS,
+        description="Required. Usually one question; at most 3 that belong together.",
+    )
+
+
+SCHEMA: JsonObject = schema_from_model(
+    "Ask the user a decision only they can make. Default to deciding and "
+    "proceeding: retrieve what tools can find, make an educated guess, and write what you "
+    "were asked to write instead of asking how to word it. Ask only when a wrong guess has "
+    "real consequences (deleting, sending, submitting, buying), the remaining ambiguity "
+    "would change the result, or the answer depends on something only the user knows. When "
+    "you ask, use this card, never a question in prose; put what you found and prepared in "
+    "happened, without repeating the question or its options. The question ends your run, "
+    "and only one can be open at a time: the user's answer arrives as their next message. "
+    "Ask one natural question with 2 to 4 short one-line options that read like replies, "
+    "every one real and something Atlas can carry out (never a connector the "
+    "capability line says is unavailable); the user may always write their own answer "
+    "instead. Use multi_select when several apply, and name a destructive option in danger. "
+    "On a card of your own work, a question that is of no use after a known moment (the "
+    "meeting it is about starts) gives that moment in useful_until with why, so the card "
+    "leaves then. "
+    "To get a file, ask for it in your message: the user attaches it to their reply. A "
+    "dismissed question is a decline: don't ask it again.\n"
+    "Compose shows questions in that conversation; wake-ups and Open item checks show "
+    "them on the task's card. Saved routines and subagents report blockers to their owner "
+    "instead of asking. An answer settles only what was asked; it does not authorize "
+    "another action or bypass its required card. Not in a chat, where a question is a "
+    "SendToUser widget. Returns that the user was asked.",
+    AskUserQuestionParams,
+)
 
 
 def _offers_choices(questions: list[Question]) -> bool:
@@ -147,7 +158,7 @@ def ask_user_question(args: JsonObject, context: ToolContext) -> str:
             " (they may always write their own answer). To get a file, ask for it in your"
             " message instead."
         )
-    if context.task is not None and asked_already(context):
+    if context.run_state.task is not None and asked_already(context):
         return tool_error(ONE_AT_A_TIME)
     happened = args.get("happened", "")
     if not isinstance(happened, str) or len(happened) > 2000:
@@ -160,19 +171,21 @@ def ask_user_question(args: JsonObject, context: ToolContext) -> str:
     if arrival is not None and carries_a_secret(arrival.reason):
         return tool_error("Keep credentials out of why the card is quiet.")
     card = None
-    if context.task:
-        destination = execution_cards.owning_card(context.database, context.task.id)
+    if context.run_state.task:
+        destination = execution_cards.owning_card(context.database, context.run_state.task.id)
         card = execution_cards.find(context.database, destination) if destination else None
     if card is None and ("useful_until" in args or "useful_until_why" in args):
         return tool_error(
             "useful_until is only for a question on a card of your own work; leave it out here."
         )
-    if context.task and card:
+    if context.run_state.task and card:
         source = execution_cards.given_words(context.database, context.session_id)
         if (
             happened.strip()
             and card_headings.unwritten_dollars(happened, source)
-            and execution_cards.owning_card(context.database, context.task.id, discussions=False)
+            and execution_cards.owning_card(
+                context.database, context.run_state.task.id, discussions=False
+            )
         ):
             return tool_error(
                 "What happened names a dollar figure no evidence in this work writes as money; "
@@ -182,7 +195,7 @@ def ask_user_question(args: JsonObject, context: ToolContext) -> str:
         item = _item_of(args, context, card)
         if isinstance(item, Refusal):
             return tool_error(item.why)
-        root = tasks.root(context.database, context.task).id
+        root = tasks.root(context.database, context.run_state.task).id
         moment = useful_until.read(args, context.database, card, root, context.clock().timestamp())
         if isinstance(moment, useful_until.Refusal):
             return tool_error(moment.why)
@@ -202,7 +215,7 @@ def ask_user_question(args: JsonObject, context: ToolContext) -> str:
                 open_item_notes.asked(
                     context.database,
                     item,
-                    context.tool_call_id,
+                    context.run_state.tool_call_id,
                     questions[0].question,
                     context.clock().timestamp(),
                 )
@@ -240,8 +253,8 @@ def _item_of(
     if card.open_item_id and named is None:
         named = card.open_item_id
     if named is None:
-        assert context.task is not None
-        root = tasks.root(context.database, context.task).id
+        assert context.run_state.task is not None
+        root = tasks.root(context.database, context.run_state.task).id
         if card.origin_kind == "routine" or not execution_cards.atlas_initiated(
             context.database, root
         ):
@@ -269,8 +282,8 @@ def asked_already(context: ToolContext) -> bool:
     or a SendToUser widget) already asked."""
     for message in reversed(active_messages(context.database, context.session_id)):
         calls = [call.call_id for call in message.tool_calls]
-        if context.tool_call_id in calls:
-            earlier = message.tool_calls[: calls.index(context.tool_call_id)]
+        if context.run_state.tool_call_id in calls:
+            earlier = message.tool_calls[: calls.index(context.run_state.tool_call_id)]
             return any(_asks(call.name, call.arguments) for call in earlier)
     return False
 

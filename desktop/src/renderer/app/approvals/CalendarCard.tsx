@@ -98,8 +98,8 @@ export function CalendarShown({
   changed,
 }: {
   change: CalendarChange;
-  account?: string | null;
-  changed?: readonly string[];
+  account?: string | null | undefined;
+  changed?: readonly string[] | undefined;
 }) {
   const before = change.before ?? undefined;
   const zone = change.zone ?? "";
@@ -140,7 +140,7 @@ export function CalendarShown({
             change.attendees.length > 0 && (
               <ManyGuests
                 attendees={change.attendees}
-                also={account}
+                also={account ?? null}
                 few={change.attendees.join(", ")}
               />
             ),

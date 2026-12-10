@@ -54,23 +54,23 @@ export function RoutineRuns({
   onDraft: () => void;
   onPause: () => void;
   onRun: () => void;
-  onDryRun?: () => void;
-  onResetMemory?: () => void;
-  onSaveInstruction?: (instruction: string) => Promise<string | null>;
+  onDryRun?: (() => void) | undefined;
+  onResetMemory?: (() => void) | undefined;
+  onSaveInstruction?: ((instruction: string) => Promise<string | null>) | undefined;
   onEdit: () => void;
   onDelete: () => void;
-  onStop?: () => void;
-  reviewOf?: (taskId: string) => RunReview | undefined;
-  nothingToRun?: string;
-  connectToRun?: ConnectFirst;
+  onStop?: (() => void) | undefined;
+  reviewOf?: ((taskId: string) => RunReview | undefined) | undefined;
+  nothingToRun?: string | undefined;
+  connectToRun?: ConnectFirst | undefined;
 }) {
   const navigator = useNavigator();
   const offline = useOffline();
   const skippedCount = r.runs.filter(
-    (run) => run.status === "skipped" && run.skipped !== "off",
+    (run) => run.status === "skipped" && run.skip.reason !== "off",
   ).length;
   const [editingInstruction, setEditingInstruction] = useState(false);
-  const [draftInstruction, setDraftInstruction] = useState(r.instruction ?? "");
+  const [draftInstruction, setDraftInstruction] = useState(r.editing?.instruction ?? "");
   const [savingInstruction, setSavingInstruction] = useState(false);
   const [instructionProblem, setInstructionProblem] = useState<string | null>(null);
   const saveInstruction = async () => {
@@ -99,6 +99,14 @@ export function RoutineRuns({
             : "What each run finds comes to Home, and anything waiting for you to Needs you.",
         found: false,
       };
+  const schedule = r.schedule;
+  const triggerKind = schedule?.trigger?.kind;
+  const showEnds = !r.builtIn && triggerKind !== "once";
+  const ends = endsSaid(schedule?.endsAt, schedule?.timezone);
+  const endsValue = ends ?? "When you stop it";
+  const ended = schedule?.ended;
+  const modeValue = ended ? ENDED_WORDS[ended].line : cap(READS_NOTHING);
+  const watching = watchingSaid(schedule?.trigger);
   return (
     <Drawer
       title={r.name}
@@ -127,12 +135,8 @@ export function RoutineRuns({
         facts={[
           { term: "How often", value: howOften(r) },
           ...(r.on && next ? [{ term: "Next", value: cap(next) }] : []),
-          ...(r.builtIn || r.trigger?.kind === "once"
-            ? []
-            : [{ term: "Ends", value: endsSaid(r.endsAt, r.timezone) ?? "When you stop it" }]),
-          ...(r.on
-            ? []
-            : [{ term: "Mode", value: r.ended ? ENDED_WORDS[r.ended].line : cap(READS_NOTHING) }]),
+          ...(showEnds ? [{ term: "Ends", value: endsValue }] : []),
+          ...(r.on ? [] : [{ term: "Mode", value: modeValue }]),
         ]}
       />
       <details className="group text-meta">
@@ -148,11 +152,11 @@ export function RoutineRuns({
                 term: "Delivery",
                 value: "What it finds comes to you; a run with nothing new stays here quietly",
               },
-              ...(watchingSaid(r.trigger)
+              ...(watching
                 ? [
                     {
                       term: "Watches",
-                      value: `${watchingSaid(r.trigger).replace(/^watching /, "")}; an unchanged one costs nothing`,
+                      value: `${watching.replace(/^watching /, "")}; an unchanged one costs nothing`,
                     },
                   ]
                 : []),
@@ -173,7 +177,7 @@ export function RoutineRuns({
           )}
         </div>
       </details>
-      {!r.builtIn && r.instruction && (
+      {!r.builtIn && r.editing?.instruction && (
         <details className="group text-meta">
           <summary className="cursor-pointer list-none text-ink-3 hover:text-ink [&::-webkit-details-marker]:hidden">
             <Icon name="chev" size="xs" className="mr-1 inline group-open:rotate-90" />
@@ -210,7 +214,7 @@ export function RoutineRuns({
                     disabled={savingInstruction}
                     onClick={() => {
                       setEditingInstruction(false);
-                      setDraftInstruction(r.instruction ?? "");
+                      setDraftInstruction(r.editing?.instruction ?? "");
                       setInstructionProblem(null);
                     }}
                   >
@@ -221,7 +225,7 @@ export function RoutineRuns({
             ) : (
               <>
                 <p className="m-0 rounded-lg border border-hairline bg-paper-2 p-2.5 text-faint whitespace-pre-wrap text-ink-2">
-                  {r.instruction}
+                  {r.editing.instruction}
                 </p>
                 {onSaveInstruction && (
                   <div>
@@ -230,7 +234,7 @@ export function RoutineRuns({
                       variant="quiet"
                       disabled={offline}
                       onClick={() => {
-                        setDraftInstruction(r.instruction ?? "");
+                        setDraftInstruction(r.editing?.instruction ?? "");
                         setEditingInstruction(true);
                       }}
                     >
@@ -244,13 +248,13 @@ export function RoutineRuns({
         </details>
       )}
       <RoutineAutomationFacts r={r} />
-      {r.trigger?.kind === "event" && r.trigger.source === "custom.webhook" && (
+      {r.schedule?.trigger?.kind === "event" && r.schedule.trigger.source === "custom.webhook" && (
         <WebhookSetup key={r.id} routineId={r.id} enabled={r.on} />
       )}
-      {Array.isArray(r.memory?.progress?.pending_items) &&
-        r.memory.progress.pending_items.length > 0 && (
+      {Array.isArray(r.editing?.memory?.progress?.pending_items) &&
+        r.editing.memory.progress.pending_items.length > 0 && (
           <p className="m-0 text-meta text-ink-2">
-            Unfinished work: {r.memory.progress.pending_items.map(String).join(", ")}
+            Unfinished work: {r.editing.memory.progress.pending_items.map(String).join(", ")}
           </p>
         )}
       <div className="flex items-baseline justify-between gap-2">
@@ -264,6 +268,7 @@ export function RoutineRuns({
       <ul aria-label="Recent runs" className={LIST}>
         {(rows.length ? rows : [none]).map((run) => {
           const review = run.taskId ? reviewOf?.(run.taskId) : undefined;
+          const docId = run.documentId;
           return (
             <RunLine
               key={`${run.at}:${run.taskId ?? run.outcome}`}
@@ -271,9 +276,7 @@ export function RoutineRuns({
               run={run}
               review={review}
               onReview={review && (() => navigator.go("approvals", review))}
-              onDocument={
-                run.documentId ? () => navigator.go("documents", { id: run.documentId }) : undefined
-              }
+              onDocument={docId ? () => navigator.go("documents", { id: docId }) : undefined}
             />
           );
         })}
@@ -293,9 +296,9 @@ function RunLine({
 }: {
   routineId: string;
   run: RunRow;
-  review?: RunReview;
-  onReview?: () => void;
-  onDocument?: () => void;
+  review?: RunReview | undefined;
+  onReview?: (() => void) | undefined;
+  onDocument?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const whole = useRunWords(routineId, run, open);
@@ -385,16 +388,16 @@ function RunsKeys({
   onDraft: () => void;
   onPause: () => void;
   onRun: () => void;
-  onDryRun?: () => void;
+  onDryRun?: (() => void) | undefined;
   onDelete: () => void;
-  onStop?: () => void;
-  nothingToRun?: string;
+  onStop?: (() => void) | undefined;
+  nothingToRun?: string | undefined;
 }) {
   const offline = useOffline();
   const why = offline ? OFFLINE : undefined;
   return (
     <>
-      {!r.on && !r.ended ? (
+      {!r.on && !r.schedule?.ended ? (
         <Button variant="primary" disabled={offline} title={why} onClick={onDraft}>
           <Icon name="repeat" size="s" />
           Resume
@@ -415,7 +418,7 @@ function RunsKeys({
           {r.running ? "Running now" : "Run it now"}
         </Button>
       ) : null}
-      {!r.builtIn && !r.ended && onDryRun && (
+      {!r.builtIn && !r.schedule?.ended && onDryRun && (
         <Button variant="quiet" disabled={offline || r.running} title={why} onClick={onDryRun}>
           Dry run
         </Button>
@@ -431,11 +434,13 @@ function RunsKeys({
           Pause
         </Button>
       )}
-      {onStop && r.automation && ["active", "paused"].includes(r.automation.state) && (
-        <Button variant="deny" disabled={offline} title={why} onClick={onStop}>
-          Stop this goal
-        </Button>
-      )}
+      {onStop &&
+        r.schedule?.automation &&
+        ["active", "paused"].includes(r.schedule.automation.state) && (
+          <Button variant="deny" disabled={offline} title={why} onClick={onStop}>
+            Stop this goal
+          </Button>
+        )}
       {!r.builtIn && (
         <Button variant="deny" disabled={offline} title={why} onClick={onDelete}>
           <Icon name="trash" size="s" />

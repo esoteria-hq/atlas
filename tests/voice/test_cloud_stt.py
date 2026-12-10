@@ -127,7 +127,7 @@ async def test_cloud_files_reuses_one_http_client_across_all_parts(
     groq_key: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen_clients: list[int] = []
-    seen_media_types: list[str | None] = []
+    seen_audio: list[bytes] = []
 
     async def fake_hear(
         model: CloudModel,
@@ -135,12 +135,11 @@ async def test_cloud_files_reuses_one_http_client_across_all_parts(
         audio: bytes,
         *,
         language: str | None = None,
-        media_type: str | None = None,
         http: httpx.AsyncClient | None = None,
     ) -> str:
         assert http is not None
         seen_clients.append(id(http))
-        seen_media_types.append(media_type)
+        seen_audio.append(audio)
         return "hello"
 
     monkeypatch.setattr(cloud_speech, "hear", fake_hear)
@@ -149,5 +148,5 @@ async def test_cloud_files_reuses_one_http_client_across_all_parts(
 
     assert len(seen_clients) == 3
     assert len(set(seen_clients)) == 1
-    assert seen_media_types == [cloud_speech.MP3] * 3
+    assert all(chunk.startswith(b"ID3") or chunk[:2] == b"\xff\xf3" for chunk in seen_audio)
     assert transcript.turns

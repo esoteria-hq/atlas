@@ -45,8 +45,8 @@ async def decide(card: Card, context: ToolContext) -> Stacked | None:
     card goes now through Stacked's receipt, or is refused and dismissed (a repeat of an effect that
     has a receipt, a refused scope, someone the user left out, an authority that changed). None
     leaves the existing review policy in place."""
-    task = context.task
-    if task is None or context.authorize is None or not eligible(card, context.run):
+    task = context.run_state.task
+    if task is None or context.decision.authorize is None or not eligible(card, context.run):
         return None
     evidence = cast(JsonObject, card.payload.get("context") or {})
     if card.kind == "tool.action" and evidence.get("requires_exact_review"):
@@ -65,7 +65,7 @@ async def decide(card: Card, context: ToolContext) -> Stacked | None:
                 dismissed,
             )
         )
-    decision = await context.authorize(
+    decision = await context.decision.authorize(
         "stacked_sales_action",
         {
             "kind": card.kind,
@@ -90,15 +90,19 @@ async def decide(card: Card, context: ToolContext) -> Stacked | None:
         action_reviews.check(context.database, card.id, now=context.clock().timestamp())
         if problem := _exclusion_problem(card, context):
             raise AuthorityChanged(problem)
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
 
     try:
         guard()
     except AuthorityChanged as error:
         return Stacked(Refused.because(str(error) + " Nothing was sent.", withdraws=dismissed))
     funded = stackless_campaigns.authorizing(
-        context.database, context.tool_call_id, card.kind, card.payload, card.connection_id
+        context.database,
+        context.run_state.tool_call_id,
+        card.kind,
+        card.payload,
+        card.connection_id,
     )
     if funded is None and (
         levels.waits_on_its_card(context)

@@ -6,8 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.atlas_balance import AtlasBalance, BalanceEntry, BalanceReadParams
-from atlas.api.contracts.registry_balance import BALANCE_READ
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.store import atlas_balance
 
 if TYPE_CHECKING:
@@ -32,4 +31,14 @@ async def read(connection: RpcConnection, params: BalanceReadParams) -> AtlasBal
     )
 
 
-BALANCE_ANSWERS = (answered_by(BALANCE_READ, read),)
+BALANCE_ANSWERS = (
+    rpc(
+        "balance.read",
+        read,
+        (
+            "The user's Atlas balance: what is available for Atlas-supplied sales work, what"
+            " open holds set aside, and every entry (the testing grant, and each Sales quote's"
+            " hold, charges and release), the newest written first, in millionths of a dollar."
+        ),
+    ),
+)

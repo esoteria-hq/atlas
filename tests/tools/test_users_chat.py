@@ -12,6 +12,7 @@ from atlas.store.db import connect
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall
 from atlas.store.usage import Usage
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 from atlas.tools.users_chat import in_users_chat
 
 NOW = 1_800_000_000.0
@@ -48,7 +49,11 @@ def _step(database: sqlite3.Connection, tool: str) -> None:
 
 def _in_chat(database: sqlite3.Connection, task: tasks.Task, trigger: str = "chat") -> bool:
     found = tasks.find(database, task.id)
-    return in_users_chat(ToolContext("chat", MemoryStore(), database, trigger=trigger, task=found))
+    return in_users_chat(
+        ToolContext(
+            "chat", MemoryStore(), database, run_state=RunContext(trigger=trigger, task=found)
+        )
+    )
 
 
 def test_the_chats_run_answering_the_users_words_is_their_chat(

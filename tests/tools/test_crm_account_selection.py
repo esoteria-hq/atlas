@@ -17,6 +17,7 @@ from atlas.store.rolodex_pages import Change, write
 from atlas.store.sessions import create_session
 from atlas.tools.crm_change import crm_change
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import ServiceContext
 from tests.crm_week.hubspot import MAYA_IN_HUBSPOT, MAYAS_RECORDS
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_hubspot import FakeHubSpot
@@ -39,7 +40,11 @@ async def test_a_change_goes_to_the_account_the_page_links_among_two_of_one_crm(
         providers = Providers(fake_hubspot.provider())
         try:
             context = ToolContext(
-                "selection", MemoryStore(), database, providers=providers, clock=clock
+                "selection",
+                MemoryStore(),
+                database,
+                clock=clock,
+                services=ServiceContext(providers=providers),
             )
             args = {"record": "priya@acme.com", "changes": {"title": "VP"}}
             chosen = json.loads(await crm_change(args, context))
@@ -68,7 +73,11 @@ async def test_one_account_connected_twice_names_each_and_accepts_its_connection
         providers = Providers(fake_hubspot.provider())
         try:
             context = ToolContext(
-                "selection", MemoryStore(), database, providers=providers, clock=clock
+                "selection",
+                MemoryStore(),
+                database,
+                clock=clock,
+                services=ServiceContext(providers=providers),
             )
             args = {"record": PRIYA, "changes": {"title": "VP"}}
             refused = json.loads(await crm_change(args, context))
@@ -98,7 +107,11 @@ async def test_a_crm_named_by_an_accounts_address_is_that_account_and_an_unknown
         providers = Providers(fake_hubspot.provider())
         try:
             context = ToolContext(
-                "selection", MemoryStore(), database, providers=providers, clock=clock
+                "selection",
+                MemoryStore(),
+                database,
+                clock=clock,
+                services=ServiceContext(providers=providers),
             )
             args = {"record": PRIYA, "changes": {"title": "VP"}}
             chosen = json.loads(await crm_change({**args, "crm": "Maya@OldCo.io"}, context))

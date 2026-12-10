@@ -14,9 +14,8 @@ from atlas.api.contracts.passkeys import (
     PasskeyRegisterParams,
     PasskeyRegisterResult,
 )
-from atlas.api.contracts.registry_passkeys import PASSKEY_BEGIN, PASSKEY_REGISTER
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals import approvals, spend_approval
 from atlas.store import failed_cards, passkeys
@@ -96,6 +95,24 @@ def _deciding(connection: RpcConnection, card_id: str) -> Card:
 
 
 PASSKEY_ANSWERS = (
-    answered_by(PASSKEY_BEGIN, begin),
-    answered_by(PASSKEY_REGISTER, register),
+    rpc(
+        "passkey.begin",
+        begin,
+        (
+            "Before an Approve (or Try again) on a card with a `charge`: a one-time challenge"
+            " for this computer's passkey naming the card, its revision and its charge as the"
+            " edits make it, good once for five minutes; or `registered` false with no"
+            " challenge when this computer has no passkey yet. A card that spends nothing, one"
+            " no longer waiting, a changed revision or edits it can't take are refused (invalid"
+            " params)."
+        ),
+    ),
+    rpc(
+        "passkey.register",
+        register,
+        (
+            "Keep this computer's passkey, once: a computer that has one already, or a key that"
+            " isn't one of its algorithm, is refused (invalid params)."
+        ),
+    ),
 )

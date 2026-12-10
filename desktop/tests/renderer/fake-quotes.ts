@@ -178,24 +178,9 @@ export const QUOTE_CARD: ApprovalCard = {
   account: "Atlas",
   summary: "Find work emails, up to 25",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  browser: null,
-  finance: null,
-  purchase: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  quote: EMAILS_QUOTE,
+  body: { kind: "sales.quote", quote: EMAILS_QUOTE },
   proposed_at: Date.UTC(2026, 9, 9, 15, 0) / 1000,
   click_only: true,
   yes_word: "Pay and start",
@@ -289,8 +274,8 @@ export const TWO_HUNDRED_QUOTE: SalesQuote = {
  * with `reason`, as the engine's recovery look publishes it. */
 export function holdBack(engine: FakeEngine, id: string, reason: string): void {
   const card = engine.cards.get(id);
-  if (!card?.quote) throw new Error(`no quote card ${id}`);
-  card.quote.held_back = reason;
+  if (card?.body.kind !== "sales.quote" || !card.body.quote) throw new Error(`no quote card ${id}`);
+  card.body.quote.held_back = reason;
   engine.publish(card.session_id, "approval.update", { card: structuredClone(card) });
 }
 
@@ -298,17 +283,30 @@ export function holdBack(engine: FakeEngine, id: string, reason: string): void {
  * the engine's approval.update says (after Pay, then as its recovery look finds more ready). */
 export function mailboxesReady(engine: FakeEngine, id: string, ready: number): void {
   const card = engine.cards.get(id);
-  if (!card?.quote?.mailboxes) throw new Error(`no quote card buying mailboxes ${id}`);
+  if (card?.body.kind !== "sales.quote" || !card.body.quote?.mailboxes)
+    throw new Error(`no quote card buying mailboxes ${id}`);
   card.status = "sent";
-  card.quote.mailboxes_ready = { ready, of: card.quote.mailboxes.count };
+  card.lifecycle = {
+    status: "sent",
+    ...(card.lifecycle.status !== "pending"
+      ? { decided_at: card.lifecycle.decided_at, decided_by: card.lifecycle.decided_by }
+      : {}),
+  };
+  card.body.quote.mailboxes_ready = { ready, of: card.body.quote.mailboxes.count };
   engine.publish(card.session_id, "approval.update", { card: structuredClone(card) });
 }
 
 /** The paid quote's task ended: the card keeps its receipt, as an approval.update says. */
 export function settleQuote(engine: FakeEngine, id: string, receipt: QuoteReceipt): void {
   const card = engine.cards.get(id);
-  if (!card?.quote) throw new Error(`no quote card ${id}`);
+  if (card?.body.kind !== "sales.quote" || !card.body.quote) throw new Error(`no quote card ${id}`);
   card.status = "sent";
-  card.quote.receipt = receipt;
+  card.lifecycle = {
+    status: "sent",
+    ...(card.lifecycle.status !== "pending"
+      ? { decided_at: card.lifecycle.decided_at, decided_by: card.lifecycle.decided_by }
+      : {}),
+  };
+  card.body.quote.receipt = receipt;
   engine.publish(card.session_id, "approval.update", { card: structuredClone(card) });
 }

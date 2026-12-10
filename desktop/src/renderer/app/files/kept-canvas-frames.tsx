@@ -5,8 +5,8 @@ import { createContext, use, useEffect, useRef } from "react";
 import type { CanvasView } from "../../../contract/generated";
 import type { ShownCanvas } from "../../../preload/bridge";
 import type { CanvasTheme } from "../../../shared/canvas-theme";
-import { fileQuery } from "../../api/files";
-import { type AtlasSources, useSources } from "../../api/sources";
+import { type FilesApi, fileQuery } from "../../api/files";
+import { useFilesApi } from "../../api/published-files";
 import { appTheme } from "../../lib/app-theme";
 import { type OneTimer, oneTimer } from "../../lib/timers";
 
@@ -16,9 +16,9 @@ export const SETTLE_MS = 300;
 
 const FRAME_CLASS = "min-h-[70vh] w-full flex-1 rounded-[6px] bg-paper-2 shadow-lift";
 
-export const canvasQuery = (sources: AtlasSources, fileId: string) => ({
+export const canvasQuery = (files: Pick<FilesApi, "canvas">, fileId: string) => ({
   queryKey: ["canvas", fileId],
-  queryFn: () => sources.canvas(fileId),
+  queryFn: () => files.canvas(fileId),
 });
 
 export interface Drawing {
@@ -262,7 +262,7 @@ export function KeptCanvasFrames() {
 /** Draws `file`'s Canvas ahead while its card shows (null: not a Canvas); answers a draw-now. */
 export function useCanvasAhead(file: { id: string; madeAt: number } | null): () => void {
   const frames = useCanvasFrames();
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const queries = useQueryClient();
   const ahead = useRef<Ahead | null>(null);
   const fileId = file?.id ?? null;
@@ -272,8 +272,8 @@ export function useCanvasAhead(file: { id: string; madeAt: number } | null): () 
     const asked = frames.ahead({
       madeAt,
       draw: async () => {
-        void queries.prefetchQuery(fileQuery(sources, fileId));
-        const canvas = await queries.fetchQuery(canvasQuery(sources, fileId));
+        void queries.prefetchQuery(fileQuery(filesApi, fileId));
+        const canvas = await queries.fetchQuery(canvasQuery(filesApi, fileId));
         return canvas ? frames.draw(canvas, appTheme()) : null;
       },
     });
@@ -282,6 +282,6 @@ export function useCanvasAhead(file: { id: string; madeAt: number } | null): () 
       asked.withdraw();
       ahead.current = null;
     };
-  }, [frames, sources, queries, fileId, madeAt]);
+  }, [frames, filesApi, queries, fileId, madeAt]);
   return () => ahead.current?.now();
 }

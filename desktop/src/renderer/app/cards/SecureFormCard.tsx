@@ -138,8 +138,8 @@ export function SecureFormCard({
   settles = false,
 }: {
   form: SecureForm;
-  from?: CardFrom;
-  notNow?: WorkNotNow;
+  from?: CardFrom | undefined;
+  notNow?: WorkNotNow | undefined;
   settles?: boolean;
 }) {
   const settled = settles ? settledLine(form) : null;
@@ -155,7 +155,7 @@ export function SecureFormCard({
     return <SecureFormRow form={form} from={from} notNow={notNow} />;
   return (
     <CardFrame label={form.reason} compact>
-      <CardHead icon="lock" kind="Secure Form" from={from} meta={siteOf(form.origin)} />
+      <CardHead icon="lock" kind="Secure Form" from={from ?? null} meta={siteOf(form.origin)} />
       <CardHeading>{form.reason}</CardHeading>
       {form.state === "waiting" ? (
         <FormFields form={form} intro={STRAIGHT_IN} notNow={notNow} />
@@ -172,8 +172,8 @@ function SecureFormRow({
   notNow,
 }: {
   form: SecureForm;
-  from?: CardFrom;
-  notNow?: WorkNotNow;
+  from?: CardFrom | undefined;
+  notNow?: WorkNotNow | undefined;
 }) {
   const [panel, setPanel] = useState(false);
   const stop = useStopWork(form.task_id);
@@ -182,10 +182,7 @@ function SecureFormRow({
   const about = from ? aboutWords(from) : null;
   return (
     <section aria-label={form.reason} className={ROW}>
-      <ConnectorMark
-        c={{ id: site, connector: site, monogram: site.slice(0, 1).toUpperCase() }}
-        small
-      />
+      <ConnectorMark c={{ id: site, monogram: site.slice(0, 1).toUpperCase() }} small />
       <div className="flex min-w-[12rem] flex-1 flex-col">
         <span className="text-body font-medium text-ink">{form.reason}</span>
         <span className="text-meta text-ink-3 [overflow-wrap:anywhere]">
@@ -297,10 +294,10 @@ function FormFields({
   notNow,
 }: {
   form: SecureForm;
-  intro?: string;
-  note?: string;
-  cancel?: ReturnType<typeof useCancel>;
-  notNow?: WorkNotNow;
+  intro?: string | undefined;
+  note?: string | undefined;
+  cancel?: ReturnType<typeof useCancel> | undefined;
+  notNow?: WorkNotNow | undefined;
 }) {
   const engine = useEngine();
   const queries = useQueryClient();

@@ -23,14 +23,9 @@ from atlas.api.contracts.connect_cards import (
 )
 from atlas.api.contracts.connections import ConnectionAddKeyParams
 from atlas.api.contracts.connectors import KeyHelp
-from atlas.api.contracts.registry_chat import (
-    CONNECT_CARD_LIST,
-    CONNECT_CARD_NOT_NOW,
-    CONNECT_CARD_SAVE_KEY,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.live_sessions import CorrectionRefused, LiveSessions
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.harness.agent import Agent
 from atlas.store import connect_cards, tasks
@@ -243,7 +238,34 @@ def _resume(
 
 
 CONNECT_CARD_ANSWERS = (
-    answered_by(CONNECT_CARD_LIST, list_cards),
-    answered_by(CONNECT_CARD_NOT_NOW, not_now),
-    answered_by(CONNECT_CARD_SAVE_KEY, save_key),
+    rpc(
+        "connect_card.list",
+        list_cards,
+        (
+            "The chat's Connect cards, oldest first, each under the reply whose AskToConnect"
+            " step asked: waiting, connected or Not now."
+        ),
+    ),
+    rpc(
+        "connect_card.not_now",
+        not_now,
+        (
+            "The user's Not now on a waiting Connect card: their reply, so Atlas carries the"
+            " chat on doing what it can without that connector. Connecting it (any account of"
+            " it, connected after Atlas asked) is the other reply, which the engine notices by"
+            " itself. Refused (invalid params) for a card no longer waiting."
+        ),
+    ),
+    rpc(
+        "connect_card.save_key",
+        save_key,
+        (
+            "Save on a waiting Connect card that asks for its app's key (`key_help`): the key"
+            " is tested and kept exactly as `connection.add_key` does, and once it connects the"
+            ' card settles and the chat carries on ("I connected Instantly: carry on."), the'
+            " model never seeing the key. A key the app refuses is answered with its words and"
+            " the card waits on. Refused (invalid params) for a card no longer waiting or one"
+            " that doesn't ask for a key."
+        ),
+    ),
 )

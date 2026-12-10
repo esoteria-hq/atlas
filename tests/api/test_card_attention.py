@@ -66,12 +66,15 @@ def test_not_now_sets_a_card_aside_until_eight_the_next_morning_in_the_reps_time
     aside = attend(rpc, {"task_id": card, "action": "not_now"})
     assert aside == {"accepted": True, "until_at": _NEXT_MORNING}
     assert _listed(rpc) == []
-    assert rpc.call("execution.get", {"task_id": card})["card"]["set_aside_until"] == _NEXT_MORNING
+    assert rpc.call("execution.get", {"task_id": card})["card"]["disposition"] == {
+        "kind": "set_aside",
+        "until": _NEXT_MORNING,
+    }
     clock.now = datetime.fromtimestamp(_NEXT_MORNING - 60, UTC)
     assert _listed(rpc) == []
     clock.now = datetime.fromtimestamp(_NEXT_MORNING, UTC)
     assert _listed(rpc) == [card]
-    assert rpc.call("execution.get", {"task_id": card})["card"]["set_aside_until"] is None
+    assert rpc.call("execution.get", {"task_id": card})["card"]["disposition"] == {"kind": "active"}
 
 
 def test_a_waiting_card_back_in_the_morning_tells_the_rep_nothing_new(
@@ -114,7 +117,9 @@ def test_a_dismissed_result_leaves_for_good_and_what_atlas_did_brings_it_back(
     }
     clock.now += timedelta(days=2)
     assert _listed(rpc) == []
-    assert rpc.call("execution.get", {"task_id": card})["card"]["dismissed"] is True
+    assert (
+        rpc.call("execution.get", {"task_id": card})["card"]["disposition"]["kind"] == "dismissed"
+    )
     [dismissed] = rpc.call("trail.dismissed")["cards"]
     assert dismissed["card"] == "atlas"
     assert dismissed["id"] == card
@@ -124,7 +129,7 @@ def test_a_dismissed_result_leaves_for_good_and_what_atlas_did_brings_it_back(
         "brought": "card",
     }
     assert _listed(rpc) == [card]
-    assert rpc.call("execution.get", {"task_id": card})["card"]["dismissed"] is False
+    assert rpc.call("execution.get", {"task_id": card})["card"]["disposition"] == {"kind": "active"}
     assert rpc.call("trail.dismissed")["cards"] == []
 
 
@@ -142,7 +147,7 @@ def test_dismissing_a_stuck_card_stops_its_work_and_dismisses_it(
     assert attend(rpc, {"task_id": card, "action": "dismiss"})["accepted"]
     assert card not in _listed(rpc)
     after = rpc.call("execution.get", {"task_id": card})["card"]
-    assert (after["stuck_reason"], after["dismissed"]) == (None, True)
+    assert (after["stuck"], after["disposition"]["kind"]) == (None, "dismissed")
     assert [each["id"] for each in rpc.call("trail.dismissed")["cards"]] == [card]
     assert _notice_kinds(rpc) == []
 
@@ -157,9 +162,9 @@ def test_dismissing_a_question_card_stops_the_work_waiting_for_the_answer(
         )
     assert attend(rpc, {"task_id": card, "action": "dismiss"})["accepted"]
     after = rpc.call("execution.get", {"task_id": card})["card"]
-    assert (after["task"]["status"], after["dismissed"], after["needs_you"]) == (
+    assert (after["task"]["status"], after["disposition"]["kind"], after["needs_you"]) == (
         "stopped",
-        True,
+        "dismissed",
         False,
     )
 
@@ -173,9 +178,9 @@ def test_dismissing_a_stuck_card_stops_the_work_waiting_on_the_rep(
         database.execute("UPDATE tasks SET status='waiting',wait_reason=? WHERE id=?", (wait, card))
     assert attend(rpc, {"task_id": card, "action": "dismiss"})["accepted"]
     after = rpc.call("execution.get", {"task_id": card})["card"]
-    assert (after["task"]["status"], after["dismissed"], after["needs_you"]) == (
+    assert (after["task"]["status"], after["disposition"]["kind"], after["needs_you"]) == (
         "stopped",
-        True,
+        "dismissed",
         False,
     )
 
@@ -247,7 +252,7 @@ def test_a_card_stuck_while_set_aside_comes_back_at_once_and_tells_the_rep(
     with closing(connect()) as database:
         stuck_cards.stuck(database, card, "Atlas lost the thread.", now=clock.now.timestamp())
     assert _listed(rpc) == [card]
-    assert rpc.call("execution.get", {"task_id": card})["card"]["set_aside_until"] is None
+    assert rpc.call("execution.get", {"task_id": card})["card"]["disposition"] == {"kind": "active"}
     assert _notice_kinds(rpc) == ["stuck"]
 
 
@@ -280,7 +285,7 @@ def test_a_dismissed_card_that_becomes_stuck_comes_back_and_tells_the_rep(
     with closing(connect()) as database:
         stuck_cards.stuck(database, card, "Atlas lost the thread.", now=clock.now.timestamp())
     assert _listed(rpc) == [card]
-    assert rpc.call("execution.get", {"task_id": card})["card"]["dismissed"] is False
+    assert rpc.call("execution.get", {"task_id": card})["card"]["disposition"] == {"kind": "active"}
     assert rpc.call("trail.dismissed")["cards"] == []
     assert _notice_kinds(rpc) == ["stuck"]
 
@@ -349,7 +354,7 @@ def test_bring_it_back_now_undoes_not_now_on_a_card_and_on_a_chats_question(
     assert attend(rpc, {"task_id": card, "action": "back_now"})["accepted"]
     assert _listed(rpc) == [card]
     assert rpc.call("execution.list", {"set_aside": True})["cards"] == []
-    assert rpc.call("execution.get", {"task_id": card})["card"]["set_aside_until"] is None
+    assert rpc.call("execution.get", {"task_id": card})["card"]["disposition"] == {"kind": "active"}
 
     asking = _chat_question(clock.now)
     attend(rpc, {"task_id": asking, "action": "not_now"})

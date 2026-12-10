@@ -43,5 +43,5 @@ class DeskCards:
     def settled(self, output: str, context: ToolContext, *, waiting: bool) -> str:
         result = keep_one_reply(self._desk, output, context) if waiting else output
         self._followers.check()
-        self._desk.look_for_sent(context.session_id, context.tool_call_id)
+        self._desk.look_for_sent(context.session_id, context.run_state.tool_call_id)
         return result

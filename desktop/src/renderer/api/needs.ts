@@ -19,7 +19,7 @@ import { type CustomsRead, failedBeforeWords } from "./failed-before-mark";
 import { cardGroups, groupOf, groupTitle } from "./card-groups";
 import { type Connector, useConnectors } from "./connectors";
 import { useCustomMcp } from "./custom-mcp";
-import { groupWorth, type Worth, worthOf } from "./worth";
+import { groupWorth, type CardWorth, worthOf } from "./worth";
 import {
   isUrgentAlert,
   liveTasks,
@@ -126,7 +126,7 @@ export function chatWaitKind(task: TaskView): NeedKind | null {
 export const isBlocker = (need: Need): need is Extract<Need, { from: "work" }> =>
   need.from === "work" &&
   need.work.origin.kind === "connection" &&
-  need.work.stuck_fix === "connect";
+  need.work.stuck?.fix === "connect";
 
 function holderOf(
   part: CardPart,
@@ -139,7 +139,9 @@ function holderOf(
   if (lost?.fix !== "Reconnect") return undefined;
   const holders = blockers.filter(
     (blocker) =>
-      blocker.work.stuck_connector === lost.app.connector && blocker.work.origin.id === lost.app.id,
+      blocker.work.stuck?.fix === "connect" &&
+      blocker.work.stuck.connector === lost.app.connector &&
+      blocker.work.origin.id === lost.app.id,
   );
   return holders.length === 1 ? holders[0]?.key : undefined;
 }
@@ -289,13 +291,13 @@ export function needsOf({
 
 /** The figure a need's row shows and the sort counts: a card group's total (`groupWorth`), never
  * its first card's alone, else the card's own; none for Atlas's own work. */
-export function needWorth(need: Need): Worth | undefined {
+export function needWorth(need: Need): CardWorth | undefined {
   if (need.from !== "approval") return undefined;
   return need.group ? groupWorth(need.group.map((part) => part.card)) : worthOf(need.part.card);
 }
 
 /** The figures a need puts in play, for the page's line: each card of a group, else its own. */
-export function needWorths(need: Need): (Worth | undefined)[] {
+export function needWorths(need: Need): (CardWorth | undefined)[] {
   if (need.from !== "approval") return [];
   return (need.group ?? [need.part]).map((part) => worthOf(part.card));
 }
@@ -346,8 +348,8 @@ export function useNeeds(): {
     waiting: waitingParts(state),
     stuck: stuckParts(state),
     works: read.data?.cards ?? [],
-    connectors,
-    customs,
+    ...(connectors !== undefined ? { connectors } : {}),
+    ...(customs !== undefined ? { customs } : {}),
     now: today,
     connectorsReadAt: connectorsRead.dataUpdatedAt / 1000,
     customsReadAt: customsRead.dataUpdatedAt / 1000,
@@ -386,10 +388,11 @@ export function needWords(need: Need): { title: string; line: string; detail: st
       detail: need.group ? null : (card.row_detail ?? null),
       line:
         need.kind === "unblock"
-          ? (card.stopped_on ?? "Its yes didn't go. Nothing was sent.")
+          ? ((card.lifecycle.status === "failed" ? card.lifecycle.stopped_on : null) ??
+            "Its yes didn't go. Nothing was sent.")
           : need.reminder
             ? need.reminder
-            : card.purchase?.provider === "link"
+            : card.body.kind === "finance.buy" && card.body.purchase.provider === "link"
               ? "You allow it in Link on your phone"
               : "",
     };

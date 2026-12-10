@@ -8,7 +8,7 @@ import type { EngineClient } from "../api";
 import { keepNow, kept } from "../api/page-copy";
 import { oneReadAtATime, retryDelay } from "../api/read-again";
 import type { CardPart } from "./chat";
-import { setAside } from "../../shared/card-outcome";
+import { setAside, setAsideUntilOf } from "../../shared/card-outcome";
 import { cardDecisions, type Decide } from "./chat-cards";
 import { updater } from "./updater";
 import { keyedTimers, oneTimer } from "../lib/timers";
@@ -124,13 +124,20 @@ export function createApprovals(
                 event &&
                 (event.at > beganAt ||
                   (event.card.state_revision ?? 1) > (card.state_revision ?? 1));
-              const retry = event?.card.rate_limited;
+              const retry =
+                event?.card.lifecycle.status === "sending"
+                  ? event.card.lifecycle.rate_limited
+                  : null;
               const sameRevision =
                 event && (event.card.state_revision ?? 1) === (card.state_revision ?? 1);
               const latest = keepEvent
                 ? event.card
-                : sameRevision && retry && card.status === "sending"
-                  ? { ...card, rate_limited: retry, outcome: event.card.outcome }
+                : sameRevision && retry && card.lifecycle.status === "sending"
+                  ? {
+                      ...card,
+                      lifecycle: { ...card.lifecycle, rate_limited: retry },
+                      ...(event.card.outcome !== undefined ? { outcome: event.card.outcome } : {}),
+                    }
                   : card;
               observed.set(card.id, { card: latest, at: event?.at ?? 0 });
               return [card.id, latest];
@@ -167,7 +174,7 @@ export function createApprovals(
   const wakes = keyedTimers<string>();
   const wakeAt = (card: ApprovalCard) => {
     wakes.cancel(card.id);
-    const wait = (card.set_aside_until ?? 0) * 1000 - Date.now() + 1000;
+    const wait = (setAsideUntilOf(card) ?? 0) * 1000 - Date.now() + 1000;
     if (wait >= LONGEST_WAIT_MS) return;
     wakes.start(card.id, Math.max(0, wait), refresh);
   };
@@ -277,8 +284,8 @@ export const waitingParts = ({ parts }: ApprovalsState): CardPart[] =>
 
 /** A card whose yes failed with nothing gone, in front of the user as a stuck card until they try
  * again or dismiss it. */
-export const stuckCard = (card: Pick<ApprovalCard, "status" | "stuck">): boolean =>
-  card.status === "failed" && !!card.stuck;
+export const stuckCard = (card: Pick<ApprovalCard, "lifecycle">): boolean =>
+  card.lifecycle.status === "failed" && !!card.lifecycle.stuck;
 
 export const stuckParts = ({ parts }: ApprovalsState): CardPart[] =>
   parts.filter((part) => onApprovals(part) && stuckCard(part.card));

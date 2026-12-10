@@ -20,7 +20,7 @@ def looked(question: str, name: str) -> list[str]:
         return '{"passed": true, "reason": "Readable."}'
 
     result = Generated(content="", verification=Verification(), images=["cGFnZQ=="])
-    context = cast(ToolContext, SimpleNamespace(look_at=look_at))
+    context = cast(ToolContext, SimpleNamespace(services=SimpleNamespace(look_at=look_at)))
     asyncio.run(inspect_images(result, context, name, question))
     assert result.verification.layout == "passed"
     return asked
@@ -35,7 +35,7 @@ def test_a_file_no_model_here_can_look_at_is_finished_saying_why_it_wasnt_looked
     # As the document worker hands it over: drawn, its look still to come.
     drawn = Verification(layout="unavailable", pages=1)
     result = Generated(content="", verification=drawn, images=["cGFnZQ=="])
-    context = cast(ToolContext, SimpleNamespace(look_at=look_at))
+    context = cast(ToolContext, SimpleNamespace(services=SimpleNamespace(look_at=look_at)))
     asyncio.run(inspect_images(result, context, "Pitch.pptx"))
 
     # Not sent marked Unfinished either (2026-12-07's run on a Claude plan with no key).
@@ -101,7 +101,7 @@ def test_every_slide_is_looked_at_and_each_failing_one_is_named() -> None:
         return next(answers)
 
     result = Generated(content="", verification=Verification(), images=["cGFnZQ=="] * 3)
-    context = cast(ToolContext, SimpleNamespace(look_at=look_at))
+    context = cast(ToolContext, SimpleNamespace(services=SimpleNamespace(look_at=look_at)))
     asyncio.run(inspect_images(result, context, "Recap.pptx"))
 
     assert result.verification.layout == "failed"
@@ -124,7 +124,7 @@ def _looked_at(name: str, answers: list[str | Exception]) -> tuple[Generated, in
         return answer
 
     result = Generated(content="", verification=Verification(), images=["cGFnZQ=="] * len(answers))
-    context = cast(ToolContext, SimpleNamespace(look_at=look_at))
+    context = cast(ToolContext, SimpleNamespace(services=SimpleNamespace(look_at=look_at)))
     asyncio.run(inspect_images(result, context, name))
     return result, asked
 
@@ -160,7 +160,7 @@ def _asked_about(question: str, slides: int) -> list[str]:
         return '{"passed": true, "reason": "Fine."}'
 
     result = Generated(content="", verification=Verification(), images=["cGFnZQ=="] * slides)
-    context = cast(ToolContext, SimpleNamespace(look_at=look_at))
+    context = cast(ToolContext, SimpleNamespace(services=SimpleNamespace(look_at=look_at)))
     asyncio.run(inspect_images(result, context, "Recap.pptx", question))
     return asked
 
@@ -192,7 +192,7 @@ def test_a_storyboards_slides_are_never_failed_for_their_plan_text() -> None:
         return '{"passed": true, "reason": "Fine."}'
 
     result = Generated(content="", verification=Verification(), images=["cGFnZQ=="])
-    context = cast(ToolContext, SimpleNamespace(look_at=look_at))
+    context = cast(ToolContext, SimpleNamespace(services=SimpleNamespace(look_at=look_at)))
     asyncio.run(inspect_images(result, context, "Recap.pptx", storyboard=True))
 
     assert "storyboard" in asked[0]
@@ -215,7 +215,7 @@ def _checked_deck(slide_text: list[str], *, storyboard: bool = False) -> Verific
         images=["cGFnZQ=="] * len(slide_text),
         slide_text=slide_text,
     )
-    context = cast(ToolContext, SimpleNamespace(look_at=look_at))
+    context = cast(ToolContext, SimpleNamespace(services=SimpleNamespace(look_at=look_at)))
     asyncio.run(inspect_images(result, context, "Order.pptx", storyboard=storyboard))
     return result.verification
 
@@ -252,7 +252,7 @@ def test_a_storyboard_is_never_failed_for_bracketed_plan_text() -> None:
 
 def test_a_decks_placeholder_text_fails_it_even_when_its_slides_could_not_be_looked_at() -> None:
     result = Generated(content="", verification=Verification(), slide_text=["Ship [quantities]"])
-    context = cast(ToolContext, SimpleNamespace(look_at=None))
+    context = cast(ToolContext, SimpleNamespace(services=SimpleNamespace(look_at=None)))
     asyncio.run(inspect_images(result, context, "Order.pptx"))
 
     assert result.verification.outcome == "failed"

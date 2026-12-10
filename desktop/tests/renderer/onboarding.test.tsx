@@ -3,11 +3,11 @@ import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { GrantKey } from "../../src/preload/bridge";
-import type { AtlasSources } from "../../src/renderer/api/sources";
 import { composeKeyName, dictateKeyName } from "../../src/renderer/lib/platform";
 import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
 import { openMainWindow, signIn, statuses } from "./open-main-window";
+import type { TestSourcePatch } from "./test-sources";
 
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
 const permissions = () => screen.getByRole("list", { name: "Permissions" });
@@ -26,7 +26,7 @@ const laterRow = (name: string) => rowIn(later(), name);
 async function firstLaunch(
   options: {
     platform?: string;
-    sources?: Partial<AtlasSources>;
+    sources?: TestSourcePatch;
     engine?: FakeEngine;
     glances?: boolean;
   } = {},

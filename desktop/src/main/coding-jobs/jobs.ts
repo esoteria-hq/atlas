@@ -105,40 +105,33 @@ import { COMPUTER } from "../computer-word";
 
 export const CODING_JOBS_FOLDER = "Atlas/coding-jobs";
 
+interface CodingJobPaths {
+  skills?: string;
+  pushes?: string;
+  temps?: string;
+}
+
+interface CodingJobHost {
+  cloneUrl?: (repo: string) => string;
+  stop?: (pid: number) => Promise<void>;
+  engine?: () => string | null;
+  sweep?: SweepTimes;
+  openFolder?: (folder: string) => Promise<boolean>;
+}
+
 export interface CodingJobPorts {
   home: string;
   /** How the user's own shell runs a command line outside the box: zsh as a login shell, so their
    * PATH, git credential helper and sign-ins are there. */
   shell: (command: string) => { program: string; args: string[] };
-  /** How a command line runs inside the job's box: a shell that reads none of the user's startup
-   * files (which the box can't read, and where keys are often exported); `shell` unless given. */
+  /** How a command line runs inside the job's box; `shell` unless given. */
   boxShell?: (command: string) => { program: string; args: string[] };
   env: Record<string, string | undefined>;
-  /** Atlas's coding agent's program, installed on first use. */
   openCode(): Promise<string>;
-  cloneUrl?: (repo: string) => string;
-  /** The box a job's coding agent runs in (`box.ts`, `linux-box.ts`); none runs it unboxed, which
-   * only a test does. */
   box?: JobBox;
-  /** Whether a real path is off-limits to a job (`offLimitsOn`), Atlas's own folders and its coding
-   * jobs' among them: no Project folder's job works there. */
   offLimits(real: string): boolean;
-  /** Atlas's coding skills as the app carries them (`skills.ts`); none gives the job none. */
-  skills?: string;
-  /** Where the app keeps a job's Work branch while it pushes it, out of the job's box: Atlas's
-   * own data, or `~/Atlas/coding-job-pushes`. */
-  pushes?: string;
-  /** Where jobs' temporary folders are made (`box.ts`, `jobTemp`), where it really is:
-   * /tmp unless given. */
-  temps?: string;
-  stop?: (pid: number) => Promise<void>;
-  /** The engine's address this app reaches (client.json's `server_url`), which a model relay
-   * named by its path alone is read against (`relayAddress`). */
-  engine?: () => string | null;
-  /** How long the sweep of the locks a turn left waits: `SWEEP_TIMES` unless given. */
-  sweep?: SweepTimes;
-  /** Reveals a local job's repository folder in the user's file manager. */
-  openFolder?: (folder: string) => Promise<boolean>;
+  paths?: CodingJobPaths;
+  host?: CodingJobHost;
   ended(job: CodingJobOnTheMac): void;
 }
 
@@ -192,8 +185,8 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   const tokens = new Map<string, string>();
   const relayOf = (kept: Kept): CodingRelay | null => {
     const token = tokens.get(kept.job_id);
-    const base = kept.relay_url && relayAddress(kept.relay_url, ports.engine?.() ?? null);
-    return base && token ? { base_url: base, token, wire: kept.relay_wire ?? "responses" } : null;
+    const base = kept.relay_url && relayAddress(kept.relay_url, ports.host?.engine?.() ?? null);
+    return base && token ? { base_url: base, token, wire: kept.relay_wire } : null;
   };
   const relayed = (jobId: string, relay: CodingRelay | null | undefined) => {
     if (relay) tokens.set(jobId, relay.token);
@@ -203,13 +196,13 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   const named = (jobId: string, given: Record<string, string> | undefined) => {
     if (given && Object.keys(given).length > 0) secrets.set(jobId, given);
   };
-  const stop = ports.stop ?? stopFamily;
-  const cloneUrl = ports.cloneUrl ?? ((repo: string) => `https://github.com/${repo}.git`);
-  const pushes = ports.pushes ?? join(ports.home, "Atlas", "coding-job-pushes");
+  const stop = ports.host?.stop ?? stopFamily;
+  const cloneUrl = ports.host?.cloneUrl ?? ((repo: string) => `https://github.com/${repo}.git`);
+  const pushes = ports.paths?.pushes ?? join(ports.home, "Atlas", "coding-job-pushes");
   const env = { ...ports.env, GIT_TERMINAL_PROMPT: "0", GH_PROMPT_DISABLED: "1" };
 
   const folderOf = (jobId: string) => join(root, jobId);
-  const tempOf = (jobId: string) => jobTemp(jobId, ports.temps);
+  const tempOf = (jobId: string) => jobTemp(jobId, ports.paths?.temps);
   const realFolderOf = (jobId: string) => {
     try {
       return realpathSync(folderOf(jobId));
@@ -300,7 +293,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     if (existsSync(events)) copyFileSync(events, transcript);
     // An end that never reached its turn's close (Atlas quit, a fault) still shows the pictures
     // earlier turns named that are still saved.
-    const remembered = kept.named?.length
+    const remembered = kept.named.length
       ? savedArtifacts(join(folder, REPOSITORY), kept.named, shown)
       : [];
     kept.end = {
@@ -324,7 +317,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     current: (jobId) => live.get(jobId)?.kept ?? read(jobId),
     keep,
     working: (jobId) => live.has(jobId),
-    times: ports.sweep ?? SWEEP_TIMES,
+    times: ports.host?.sweep ?? SWEEP_TIMES,
   });
 
   const keepMessages = (jobId: string, messages: Record<string, unknown>[]) => {
@@ -340,7 +333,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       ? await makeSideCopy(
           run,
           kept.project,
-          { ...(kept.branch !== undefined && { ended: kept.branch }), work: kept.work_branch },
+          { ...(kept.branch !== null && { ended: kept.branch }), work: kept.work_branch },
           repository,
         )
       : existsSync(join(repository, ".git"))
@@ -478,7 +471,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     spawnBoxed,
     take,
     stop,
-    skills: ports.skills,
+    skills: ports.paths?.skills,
     relayOf,
     secretsOf: (jobId) => secrets.get(jobId),
     keepMessages,
@@ -523,7 +516,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       const commits = await commitsOf(kept, kept.branch);
       const ended = state.halted === null ? outcome : { ...outcome, ...HALTS[state.halted] };
       const repository = join(folderOf(kept.job_id), REPOSITORY);
-      kept.named = namedIn(repository, outcome.summary, kept.named ?? []);
+      kept.named = namedIn(repository, outcome.summary, kept.named);
       const progress = await progressOf(kept, kept.named);
       const published =
         ended.state === "done" && state.pending.length === 0
@@ -761,8 +754,8 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       "coding.open_folder": async ({ job_id }) => {
         found(job_id);
         const repoFolder = join(folderOf(job_id), REPOSITORY);
-        if (!existsSync(repoFolder) || !ports.openFolder) return { job_id, opened: false };
-        return { job_id, opened: await ports.openFolder(repoFolder) };
+        if (!existsSync(repoFolder) || !ports.host?.openFolder) return { job_id, opened: false };
+        return { job_id, opened: await ports.host.openFolder(repoFolder) };
       },
     },
     tellAgain: () => {

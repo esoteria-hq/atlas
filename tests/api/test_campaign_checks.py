@@ -426,5 +426,5 @@ def test_a_follow_up_card_approved_after_the_person_replied_sends_nothing(
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve", "edits": {}})
     done = updates_until_settled(rpc)[-1]
     assert done["status"] == "failed", done
-    assert "replied" in done["problem"].lower()
+    assert "replied" in done["lifecycle"]["problem"].lower()
     assert len(fake_google.sent("rep@acme.com")) == 1

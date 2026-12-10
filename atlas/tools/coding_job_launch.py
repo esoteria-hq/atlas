@@ -115,7 +115,7 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         return tool_error(
             folder + _RUNS_ON_THE_MAC.format(computer=files_computer.coding_computer())
         )
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return tool_error("A coding job needs a task to belong to.")
     if computer_client(context) is None or not cloud_computer_configured():
@@ -130,7 +130,10 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
     attachments = await coding_attachments.handed(*named, context)
     if isinstance(attachments, str):
         return attachments
-    job_id = "job-" + hashlib.sha256(f"{task.id}\0{context.tool_call_id}".encode()).hexdigest()[:24]
+    job_id = (
+        "job-"
+        + hashlib.sha256(f"{task.id}\0{context.run_state.tool_call_id}".encode()).hexdigest()[:24]
+    )
     branch = f"atlas/{job_id}"
     now = context.clock().timestamp()
     title = text(args, "title") or title_of(prompt)
@@ -149,12 +152,7 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error))
     except Stopped:
         return tool_error(STOPPED)
-    relayed = None
-    if relay is not None:
-        wire = context.coding_wire(True) if context.coding_wire is not None else "responses"
-        relay_wire = "messages" if wire == "messages" else "responses"
-        token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task.id, now=now)
-        relayed = ModelRelay(relay, token, wire=relay_wire)
+    relayed = _build_relay(relay, job_id, task.id, context, now)
     brief = _BRIEF.format(branch=branch) + (_PUSHED if place.repository else _STAYS)
     launched = Launch(
         job_id,
@@ -178,11 +176,23 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         branch,
         now,
         None,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         model=model,
         secret_names=tuple(secrets),
     )
     return await _started(launched, job, place.note, context)
+
+
+def _build_relay(
+    relay: str | None, job_id: str, task_id: str, context: ToolContext, now: float
+) -> ModelRelay | None:
+    if relay is None:
+        return None
+    coding_wire = context.services.coding_wire
+    wire = coding_wire(True) if coding_wire is not None else "responses"
+    relay_wire = "messages" if wire == "messages" else "responses"
+    token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task_id, now=now)
+    return ModelRelay(relay, token, wire=relay_wire)
 
 
 async def _started(launched: Launch, job: Job, note: str, context: ToolContext) -> str:

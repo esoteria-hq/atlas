@@ -27,7 +27,10 @@ function listening() {
   const setAsideFor = (seconds: number) =>
     heard.get("approval.update")?.({
       payload: {
-        card: { ...structuredClone(PRICING_DRAFT), set_aside_until: Date.now() / 1000 + seconds },
+        card: {
+          ...structuredClone(PRICING_DRAFT),
+          lifecycle: { status: "pending", set_aside_until: Date.now() / 1000 + seconds },
+        },
       },
     });
   return { engine, setAsideFor };

@@ -92,9 +92,14 @@ describe("a card's top line", () => {
             origin: { kind: origin, id: `${origin}:1` },
             title: "Main still red",
             needs_you: true,
-            stuck_reason: "Atlas couldn't read why main is failing.",
-            stuck_fix: fix as StuckFix,
-            stuck_connector: fix === "connect" ? "github" : null,
+            stuck:
+              (fix as StuckFix) === "connect"
+                ? {
+                    fix: "connect",
+                    reason: "Atlas couldn't read why main is failing.",
+                    connector: "github",
+                  }
+                : { fix: fix as StuckFix, reason: "Atlas couldn't read why main is failing." },
           },
           { status: "waiting", wait_reason: "try-again" },
         );

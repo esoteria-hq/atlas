@@ -31,7 +31,7 @@ from atlas.voice.bleed import RATE
 from atlas.voice.local_meeting_stt import NO_SOUND, NoSound, Unreadable, kept, mono, split_channels
 from atlas.voice.meeting_stt import Json, MeetingTranscript, turns_from_words
 from atlas.voice.stt import OnChecked, OnPartial, SpeechKeyRefused, SpeechToTextUnavailable
-from atlas.voice.whole_takes import Hear, WholeTakeStream, pause
+from atlas.voice.whole_takes import WholeTakeStream, pause
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,7 @@ class CloudHear(Protocol):
 
 
 async def _hear(model: CloudModel, key: str, wav: bytes, *, language: str | None = None) -> str:
-    return await cloud_speech.hear(model, key, wav, language=language, media_type=cloud_speech.MP3)
+    return await cloud_speech.hear(model, key, wav, language=language)
 
 
 def _bound_hear(hear: CloudHear, client: httpx.AsyncClient | None) -> CloudHear:
@@ -60,9 +60,7 @@ def _bound_hear(hear: CloudHear, client: httpx.AsyncClient | None) -> CloudHear:
         return hear
 
     async def bound(model: CloudModel, key: str, wav: bytes, *, language: str | None = None) -> str:
-        return await cloud_speech.hear(
-            model, key, wav, language=language, media_type=cloud_speech.MP3, http=client
-        )
+        return await cloud_speech.hear(model, key, wav, language=language, http=client)
 
     return bound
 
@@ -70,26 +68,14 @@ def _bound_hear(hear: CloudHear, client: httpx.AsyncClient | None) -> CloudHear:
 class _CloudTakeStream(WholeTakeStream):
     """A take stream that owns a reusable `httpx.AsyncClient` and closes it when the take ends."""
 
-    def __init__(
-        self,
-        hear: Hear,
-        on_partial: OnPartial | None,
-        *,
-        by: str,
-        sent: bool,
-        kind: Listening,
-        take_id: str | None,
-        owned_client: httpx.AsyncClient | None,
-    ) -> None:
-        super().__init__(hear, on_partial, by=by, sent=sent, kind=kind, take_id=take_id)
-        self._owned_client = owned_client
+    owned_client: httpx.AsyncClient | None = None
 
     async def close(self) -> None:
         try:
             await super().close()
         finally:
-            if self._owned_client is not None and not self._owned_client.is_closed:
-                await self._owned_client.aclose()
+            if self.owned_client is not None and not self.owned_client.is_closed:
+                await self.owned_client.aclose()
 
 
 class CloudStt:
@@ -133,15 +119,16 @@ class CloudStt:
             encoded = await asyncio.to_thread(_encode_audio, pcm)
             return await hear_call(self._model, key, encoded, language=language)
 
-        return _CloudTakeStream(
+        stream = _CloudTakeStream(
             hear,
             on_partial,
             by=provider.name,
             sent=True,
             kind=kind,
             take_id=take_id,
-            owned_client=owned,
         )
+        stream.owned_client = owned
+        return stream
 
 
 class CloudFiles:

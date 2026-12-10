@@ -126,11 +126,11 @@ def _start_only(text: str, chars: int, why: str) -> Kept:
 
 
 def _can_read_saved(context: ToolContext) -> bool:
-    return "Read" in context.offered
+    return "Read" in context.catalog.offered
 
 
 def _searched(context: ToolContext) -> str:
-    return ", and SearchFiles finds words in it" if "SearchFiles" in context.offered else ""
+    return ", and SearchFiles finds words in it" if "SearchFiles" in context.catalog.offered else ""
 
 
 def _ends(lines: tuple[str, ...], chars: int) -> tuple[int, int]:

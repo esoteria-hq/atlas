@@ -3,11 +3,22 @@ keep an eye out for something, and takes one out when asked (`store.heartbeat_fi
 
 import json
 import sqlite3
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from atlas.memory.credentials import holds_a_credential
 from atlas.memory.threats import first_threat_message
 from atlas.store import heartbeat_file, vault
-from atlas.tools.registry import AsItRuns, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    AsItRuns,
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.untrusted import carries_a_secret
 from atlas.work_areas import WorkArea
 
@@ -56,40 +67,32 @@ def _reads_or_removes(arguments: JsonObject) -> bool:
     return arguments.get("action") != "add"
 
 
+class UpdateStandingChecksParams(BaseModel):
+    action: Literal["read", "add", "remove"] = Field(
+        description="Required. read the checks, add one or remove one.",
+    )
+    check: str | None = Field(
+        default=None,
+        max_length=300,
+        description="For add and remove: the check, one short line in the user's words.",
+    )
+
+
 register(
     "UpdateStandingChecks",
-    {
-        "description": (
-            "HEARTBEAT.md, the user's standing checks: watches with no end, such as \"watch for "
-            'any charge over $100" or "tell me if a big customer goes quiet". Every round runs '
-            "each one. Add one only when the user asks you to keep an eye out for something, "
-            "in their words, one short line; first read the checks and the Open items "
-            "(UpdateOpenItems read), and reuse "
-            "an item, its check or a routine that already covers it. Not for something with an "
-            "end: that is an Open item (UpdateOpenItems). Remove one when the user says to stop "
-            "watching. A line led by a work area's name and (Tune), such as \"Marketing (Tune): "
-            "...\", is the check the user set on that area's page with its Tune key, not an app. "
-            "Returns every standing check as it now reads."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["read", "add", "remove"],
-                    "description": "Required. read the checks, add one or remove one.",
-                },
-                "check": {
-                    "type": "string",
-                    "maxLength": 300,
-                    "description": (
-                        "For add and remove: the check, one short line in the user's words."
-                    ),
-                },
-            },
-            "required": ["action"],
-        },
-    },
+    schema_from_model(
+        "HEARTBEAT.md, the user's standing checks: watches with no end, such as \"watch for "
+        'any charge over $100" or "tell me if a big customer goes quiet". Every round runs '
+        "each one. Add one only when the user asks you to keep an eye out for something, "
+        "in their words, one short line; first read the checks and the Open items "
+        "(UpdateOpenItems read), and reuse "
+        "an item, its check or a routine that already covers it. Not for something with an "
+        "end: that is an Open item (UpdateOpenItems). Remove one when the user says to stop "
+        "watching. A line led by a work area's name and (Tune), such as \"Marketing (Tune): "
+        "...\", is the check the user set on that area's page with its Tune key, not an app. "
+        "Returns every standing check as it now reads.",
+        UpdateStandingChecksParams,
+    ),
     standing_checks,
     namespace="atlas",
     step=("check", "standing checks"),

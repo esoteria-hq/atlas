@@ -492,26 +492,39 @@ def check(world: World, case: Case, requests: list[Json]) -> None:
         assert len(cards) == len(expect.cards), [card["title"] for card in cards]
         added = {item.id for item in now_open} - set(world.items.values())
         for wanted_card in expect.cards:
-            card = next((c for c in cards if wanted_card.title in c["title"]), None)
-            assert card is not None, (wanted_card, [c["title"] for c in cards])
-            if wanted_card.needs_you is not None:
-                assert card["needs_you"] == wanted_card.needs_you, (wanted_card, card)
-            if wanted_card.item == "added":
-                assert card["open_item_id"] in added, (wanted_card, card["open_item_id"])
-            elif wanted_card.item is not None:
-                assert card["open_item_id"] == world.item(wanted_card.item), wanted_card
-            assert card["dismissed"] == wanted_card.dismissed, (wanted_card, card["dismissed"])
-            if wanted_card.origin is not None:
-                assert card["origin"]["kind"] == wanted_card.origin, (wanted_card, card["origin"])
-            if wanted_card.reviews is not None:
-                pending = tuple(r["kind"] for r in card["reviews"] if r["status"] == "pending")
-                assert pending == wanted_card.reviews, (wanted_card, card["reviews"])
-            if wanted_card.waits is not None:
-                assert card["task"]["wait_reason"] == wanted_card.waits, (wanted_card, card["task"])
-            if wanted_card.withdrawn:
-                assert wanted_card.withdrawn in (card["withdrawn_reason"] or ""), card
-            if wanted_card.followups is not None:
-                assert len(card["followups"]) == wanted_card.followups, card["followups"]
+            _check_card(world, cards, added, wanted_card)
+
+
+def _check_card(
+    world: World,
+    cards: list[dict[str, Any]],
+    added: set[str],
+    wanted_card: CardIs,
+) -> None:
+    card = next((c for c in cards if wanted_card.title in c["title"]), None)
+    assert card is not None, (wanted_card, [c["title"] for c in cards])
+    if wanted_card.needs_you is not None:
+        assert card["needs_you"] == wanted_card.needs_you, (wanted_card, card)
+    item_id = card["open_item"]["id"] if card["open_item"] else None
+    if wanted_card.item == "added":
+        assert item_id in added, (wanted_card, item_id)
+    elif wanted_card.item is not None:
+        assert item_id == world.item(wanted_card.item), wanted_card
+    assert (card["disposition"]["kind"] == "dismissed") == wanted_card.dismissed, (
+        wanted_card,
+        card["disposition"],
+    )
+    if wanted_card.origin is not None:
+        assert card["origin"]["kind"] == wanted_card.origin, (wanted_card, card["origin"])
+    if wanted_card.reviews is not None:
+        pending = tuple(r["kind"] for r in card["reviews"] if r["status"] == "pending")
+        assert pending == wanted_card.reviews, (wanted_card, card["reviews"])
+    if wanted_card.waits is not None:
+        assert card["task"]["wait_reason"] == wanted_card.waits, (wanted_card, card["task"])
+    if wanted_card.withdrawn:
+        assert wanted_card.withdrawn in (card["disposition"].get("withdrawn_reason") or ""), card
+    if wanted_card.followups is not None:
+        assert len(card["followups"]) == wanted_card.followups, card["followups"]
 
 
 def _check_arrivals(world: World, expect: Expect) -> None:

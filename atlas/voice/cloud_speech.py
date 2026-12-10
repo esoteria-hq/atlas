@@ -305,7 +305,6 @@ async def hear(
     wav: bytes,
     *,
     language: str | None = None,
-    media_type: str | None = None,
     http: httpx.AsyncClient | None = None,
 ) -> str:
     """What `model`'s provider heard in `wav` (WAV, MP3, or Ogg audio bytes), stripped;
@@ -315,7 +314,7 @@ async def hear(
     can't be reached or answers with anything but text."""
     provider = _PROVIDERS[model.provider.id]
     name = model.provider.name
-    request = provider.request(model, key, wav, language, media_type)
+    request = provider.request(model, key, wav, language, None)
     client_cm = nullcontext(http) if http is not None else httpx.AsyncClient()
     try:
         async with client_cm as client, asyncio.timeout(_WITHIN_S):

@@ -12,6 +12,7 @@ from atlas.store.db import connect
 from atlas.store.rolodex_notes import LeftBy
 from atlas.store.sessions import DisplayMetadata, Message
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 from atlas.tools.users_word import NotSaid, users_word
 
 NOW = 1_800_000_000.0
@@ -31,7 +32,7 @@ def _said(database: sqlite3.Connection, message: Message) -> int:
 
 
 def _context(database: sqlite3.Connection) -> ToolContext:
-    return ToolContext("chat", MemoryStore(), database, trigger="chat")
+    return ToolContext("chat", MemoryStore(), database, run_state=RunContext(trigger="chat"))
 
 
 def test_words_the_user_wrote_in_this_chat_are_their_word(database: sqlite3.Connection) -> None:
@@ -78,7 +79,11 @@ def test_the_users_words_in_their_discussion_of_a_card_are_their_word(
     theirs = "Leave Sam Lee out, he asked me not to email him again"
     task = _task(database, "chat", theirs, "discussion")
     discussion = ToolContext(
-        "chat", MemoryStore(), database, trigger="job", task=task, memory_writes="full"
+        "chat",
+        MemoryStore(),
+        database,
+        memory_writes="full",
+        run_state=RunContext(trigger="job", task=task),
     )
 
     assert users_word({"users_word": theirs}, discussion) == theirs
@@ -88,7 +93,9 @@ def test_words_in_a_run_other_peoples_words_began_are_not_the_users_word(
     database: sqlite3.Connection,
 ) -> None:
     _said(database, Message("user", f"Good news: {QUOTE}."))
-    heard = ToolContext("chat", MemoryStore(), database, trigger="chat", memory_writes="heard")
+    heard = ToolContext(
+        "chat", MemoryStore(), database, memory_writes="heard", run_state=RunContext(trigger="chat")
+    )
 
     assert isinstance(users_word(ASKED, heard), NotSaid)
 
@@ -112,7 +119,11 @@ def _task(database: sqlite3.Connection, session: str, said: str, toolset: str) -
 def _reading(database: sqlite3.Connection) -> ToolContext:
     task = _task(database, "reading", "A reading", "rolodex_reading")
     return ToolContext(
-        "reading", MemoryStore(), database, trigger="job", task=task, memory_writes="heard"
+        "reading",
+        MemoryStore(),
+        database,
+        memory_writes="heard",
+        run_state=RunContext(trigger="job", task=task),
     )
 
 

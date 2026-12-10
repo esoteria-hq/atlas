@@ -17,7 +17,7 @@ from atlas.devices.devices import Devices, JsonObject
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.declarations import declared_now
-from atlas.tools.tool_context import ToolContext
+from atlas.tools.tool_context import ServiceContext, ToolContext
 from atlas.tools.toolsets import USERS_APPS
 
 # The desktop's own longest wait for an Apps call: a helper that hasn't answered yet
@@ -98,7 +98,9 @@ def _list_apps(after_s: float | None) -> tuple[JsonObject, float]:
             connectors=[USERS_APPS],
             line=_StartingPc(after_s),
         )
-        context = ToolContext("s-1", MemoryStore(), database, devices=devices)
+        context = ToolContext(
+            "s-1", MemoryStore(), database, services=ServiceContext(devices=devices)
+        )
         call = tool.handler({}, context)
         assert not isinstance(call, str)
         said, took = _run(call)

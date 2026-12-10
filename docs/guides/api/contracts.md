@@ -22,15 +22,12 @@ How a request, its answer and an event are declared and carried: contract models
   refuses a missing field or an unknown word, so deploy order and the minimum client version
   matter for those four (`docs/adr/2026-10-25-the-desktop-checks-the-gateways-account-answers.md`).
 
-- WebSocket JSON-RPC methods and events are assembled in `contracts/registry.py`. A method is
-  declared once, in its area's `registry_<area>.py`: a constant naming it with its models and doc
-  (`MAC_APP_GRANTS_LIST = MethodContract("mac_app_grants.list", Params, Result, "…")`), listed in
-  that file's tuple (`MAC_APP_GRANT_METHODS`), which `registry_methods.py` joins with `by_name`
-  (`registry_types.py`; a name declared twice raises). `DEVICE_METHODS` is declared the same way.
-  The handler module that answers the method lists `answered_by(MAC_APP_GRANTS_LIST, listing)` in
-  its `*_ANSWERS` tuple (`method_answers.py`), which pyright checks against the contract's params
-  and result; a new area's tuple goes in `area_handlers.py`. So adding a method touches its
-  models, its area's `registry_<area>.py` and its handler module, and nothing else in the engine;
+- WebSocket JSON-RPC events and device methods live in `contracts/registry.py`, while each /ws
+  method is declared once beside its handler in its handler module's `*_ANSWERS` tuple via
+  `rpc("method.name", handler, doc)` (`method_answers.py`). `ws.py` builds `METHODS` from
+  `area_handlers.AREA_ANSWERS` and its own answers with `by_name` (`registry_types.py`; a name
+  declared twice raises), and pyright checks each handler's params and result models. Adding a
+  method touches its models and its handler module, and nothing else in the engine;
   the generator also writes from it the `RpcMethods`, `EventPayloads` and `ProfileEventPayloads`
   maps, `RPC_ERROR_CODES` and the generic request, answer and event types (`SessionEvent`,
   `ProfileEvent`; `EventFrame`, `ProfileEventFrame` and `ServerFrame`, every frame the engine
@@ -96,7 +93,7 @@ How a request, its answer and an event are declared and carried: contract models
   request is answered in its own task, started eagerly: one that doesn't wait is answered
   before the next frame is read, as if inline, and a correction waiting for the run holds up
   nothing else on the socket. `ping` is answered at once, mid-run too: it is the desktop's
-  heartbeat. The user's own methods are in `rep_handlers.py` (`registry_rep.py`): `rep.get`
+  heartbeat. The user's own methods are in `rep_handlers.py`: `rep.get`
   serves the user's name (`store.users_name`: `rep_name` in `config.yaml` once the user names
   themselves, else the name of the Account they signed in to Atlas with, which the gateway names
   in `x-atlas-account-name` on each request it forwards with the token and `sign_in_name.py` keeps

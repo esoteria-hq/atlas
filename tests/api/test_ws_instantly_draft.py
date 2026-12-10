@@ -413,7 +413,7 @@ def test_the_create_campaign_card_shows_the_resolved_defaults_sequence_and_every
     fake_openai.reply("Ready for your yes.")
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Create this paused campaign"))
-    lines = {line["label"]: line["value"] for line in card["tool_action"]["lines"]}
+    lines = {line["label"]: line["value"] for line in card["body"]["tool_action"]["lines"]}
     assert lines["Daily limit"] == "30"
     assert lines["Stops on a reply"] == "Yes"
     assert "09:00 to 17:00" in lines["Schedule"]

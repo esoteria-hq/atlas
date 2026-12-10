@@ -191,7 +191,7 @@ def test_atlas_shares_a_file_only_on_the_user_s_yes_on_its_card(
     [card] = rpc.call("approval.list")["cards"]
     assert card["kind"] == "tool.action"
     assert card["yes_word"] == "Allow"
-    assert [(line["label"], line["value"]) for line in card["tool_action"]["lines"]] == [
+    assert [(line["label"], line["value"]) for line in card["body"]["tool_action"]["lines"]] == [
         ("File", "Acme notes.docx"),
         ("With", "dana@acme.com"),
     ]

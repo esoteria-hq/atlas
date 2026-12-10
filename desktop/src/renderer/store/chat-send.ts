@@ -190,7 +190,7 @@ export function createSending(given: SendContext) {
         messages: [...messages, message, transcript.newReply()],
         attachedCard: null,
       }));
-      void submit(context, message, { ...about, giveBack });
+      void submit(context, message, { ...about, ...(giveBack ? { giveBack } : {}) });
       return true;
     },
     async sendFiles(files: readonly File[]): Promise<SentFiles> {

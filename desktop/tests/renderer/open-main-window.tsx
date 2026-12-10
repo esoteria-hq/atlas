@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type {
   AtlasBridge,
-  ConnectionState,
+  SocketConnectionState,
   HeardOutcome,
   OwnSignIn,
   ServerConnection,
@@ -13,8 +13,28 @@ import type {
 } from "../../src/preload/bridge";
 import { DEV_SERVER, FakeCompose, FakeWindowShown, fakeBridge } from "./fake-bridge";
 import { AtlasReach } from "../../src/shared/reach";
-import type { AtlasSources } from "../../src/renderer/api/sources";
-import { type Build, type Served, sourcesFor } from "../../src/renderer/api/source-map";
+import { EMPTY } from "../../preview/samples/empty";
+import { SAMPLES } from "../../preview/samples/sample";
+import { backsApi } from "../../src/renderer/api/backs";
+import { chatApi } from "../../src/renderer/api/chat-engine";
+import { accountApi, engineRep } from "../../src/renderer/api/engine-account";
+import { documentsApi } from "../../src/renderer/api/engine-documents";
+import { routinesApi } from "../../src/renderer/api/engine-routines";
+import { meetingsApi, recordingActionsApi } from "../../src/renderer/api/live-meetings";
+import { remindersApi } from "../../src/renderer/api/person";
+import { filesApi } from "../../src/renderer/api/published-files";
+import type { EngineClient } from "../../src/shared/engine-client";
+import { applyTestSources, type TestSourcePatch } from "./test-sources";
+
+export type TestBuild = "packaged" | "dev" | "tests";
+export type TestServed = {
+  meetings?: "engine" | "sample" | "empty";
+  routines?: "engine" | "sample" | "empty";
+  documents?: "engine" | "sample" | "empty";
+  reminders?: "sample" | "empty";
+  account?: "engine" | "sample";
+  files?: "engine" | "sample";
+};
 import type { CopyShelf } from "../../src/renderer/api/page-copy";
 import { MainWindow } from "../../src/renderer/app/MainWindow";
 import { WORK } from "../../src/renderer/app/shell/nav";
@@ -25,10 +45,10 @@ import { FakeComputer } from "./fake-grants";
 export { DEV_SERVER };
 
 export interface MainWindowOptions {
-  /** Which build's map the window reads (`api/source-map.ts`); the tests' when not given. */
-  build?: Build;
-  /** Other servers for some groups than the build's: `{ meetings: "engine" }`. */
-  served?: Served;
+  /** Which build's defaults the window reads; "tests" when not given. */
+  build?: TestBuild;
+  /** Other servers for some groups than the test defaults: `{ meetings: "engine" }`. */
+  served?: TestServed;
   /** A fresh one when not given. */
   engine?: FakeEngine;
   /** What main knows of the user's server; null when Atlas isn't set up. */
@@ -37,7 +57,7 @@ export interface MainWindowOptions {
    * Over what the build's map serves; a test that gives `routines` or `documents` serves that whole
    * group.
    */
-  sources?: Partial<AtlasSources>;
+  sources?: TestSourcePatch;
   platform?: string;
   fullScreen?: boolean;
   /** Onboarded, everything allowed, when not given. */
@@ -77,7 +97,7 @@ export function windowShown(shown: boolean): void {
   act(() => mainWindow.shown.show(shown));
 }
 
-export function composeSocket(state: ConnectionState): void {
+export function composeSocket(state: SocketConnectionState): void {
   act(() => main.atlasReach.socket("compose", state));
 }
 
@@ -101,9 +121,9 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
     main: main.atlasReach,
     cantStart: () => engineStart.cantStart,
     shown: mainWindow.shown,
-    platform: options.platform,
-    keys: options.keys,
-    fullScreen: options.fullScreen,
+    ...(options.platform !== undefined ? { platform: options.platform } : {}),
+    ...(options.keys !== undefined ? { keys: options.keys } : {}),
+    ...(options.fullScreen !== undefined ? { fullScreen: options.fullScreen } : {}),
     openSignIn,
     compose,
   });
@@ -113,10 +133,9 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
   const { container } = render(
     <MainWindow
       pageCopy={options.pageCopy ?? null}
-      sources={(client) => ({
-        ...sourcesFor({ engine: client, build: options.build ?? "tests", served: served(options) }),
-        ...options.sources,
-      })}
+      configure={(client) =>
+        configureTestSources(client, options.build ?? "tests", served(options), options.sources)
+      }
     />,
   );
   await drawn(container);
@@ -127,7 +146,9 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
   const say = async (words: string, dropped?: () => boolean): Promise<HeardOutcome> => {
     let outcome: HeardOutcome = { kind: "unhandled" };
     await act(async () => {
-      outcome = await compose.say(words, { dropped });
+      outcome = await compose.say(words, {
+        ...(dropped !== undefined ? { dropped } : {}),
+      });
     });
     return outcome;
   };
@@ -147,12 +168,47 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
  */
 export const userOnTheClock = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
-function served({ sources = {}, served }: MainWindowOptions): Served {
+function served({ sources = {}, served }: MainWindowOptions): TestServed {
   return {
     ...(sources.routines ? { routines: "empty" } : {}),
     ...(sources.documents ? { documents: "empty" } : {}),
     ...served,
   };
+}
+
+function configureTestSources(
+  engine: EngineClient,
+  build: TestBuild,
+  overrides: TestServed,
+  sources?: TestSourcePatch,
+): void {
+  const proactivity = build !== "packaged";
+  const meetings = overrides.meetings ?? (build === "tests" ? "empty" : "engine");
+  const routines = overrides.routines ?? "engine";
+  const documents = overrides.documents ?? "engine";
+  const reminders = overrides.reminders ?? (build === "dev" ? "sample" : "empty");
+  const account = overrides.account ?? (build === "dev" ? "sample" : "engine");
+  const files = overrides.files ?? (build === "dev" ? "sample" : "engine");
+  const briefs = documents === "engine";
+  backsApi.replace(engine, { proactivity, ...(briefs ? { briefs: true } : {}) });
+  if (meetings === "empty") {
+    meetingsApi.replace(engine, EMPTY.meetings);
+    recordingActionsApi.replace(engine, {});
+    chatApi.override(engine, { ...EMPTY.pageAsks, pageAsks: undefined });
+  } else if (meetings === "sample") {
+    meetingsApi.replace(engine, SAMPLES.meetings);
+    recordingActionsApi.replace(engine, {});
+    chatApi.override(engine, { ...SAMPLES.pageAsks, pageAsks: undefined });
+  }
+  if (routines === "empty") routinesApi.replace(engine, EMPTY.routines);
+  else if (routines === "sample") routinesApi.replace(engine, SAMPLES.routines);
+  if (documents === "empty") documentsApi.replace(engine, EMPTY.documents);
+  else if (documents === "sample") documentsApi.replace(engine, SAMPLES.documents);
+  remindersApi.replace(engine, reminders === "sample" ? SAMPLES.reminders : EMPTY.reminders);
+  if (account === "sample")
+    accountApi.replace(engine, { ...engineRep(engine), ...SAMPLES.account });
+  if (files === "sample") filesApi.replace(engine, SAMPLES.files);
+  if (sources) applyTestSources(engine, sources);
 }
 
 function allowed(): FakeComputer {

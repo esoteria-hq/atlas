@@ -1,6 +1,7 @@
 """ASGI middleware that advertises and decompresses gzip-encoded HTTP request bodies."""
 
 import zlib
+from typing import Any
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -80,6 +81,30 @@ def _is_gzip_request(scope: Scope) -> bool:
     return encodings == ["gzip"]
 
 
+def _decompress_chunk(decompressor: Any, chunk: bytes, out: bytearray, max_bytes: int) -> None:
+    remaining = max_bytes - len(out)
+    try:
+        piece = decompressor.decompress(chunk, remaining + 1)
+    except zlib.error as error:
+        raise _GzipInvalid("Invalid gzip request body.") from error
+    out.extend(piece)
+    if len(out) > max_bytes or decompressor.unconsumed_tail:
+        raise _GzipTooLarge("Compressed request body exceeds size limit.")
+
+
+def _finish_gzip(decompressor: Any, out: bytearray, max_bytes: int) -> bytes:
+    try:
+        tail = decompressor.flush()
+    except zlib.error as error:
+        raise _GzipInvalid("Invalid gzip request body.") from error
+    out.extend(tail)
+    if len(out) > max_bytes:
+        raise _GzipTooLarge("Compressed request body exceeds size limit.")
+    if not decompressor.eof:
+        raise _GzipInvalid("Incomplete gzip request body.")
+    return bytes(out)
+
+
 async def _read_gzip(receive: Receive, max_bytes: int) -> bytes:
     decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
     out = bytearray()
@@ -91,28 +116,12 @@ async def _read_gzip(receive: Receive, max_bytes: int) -> bytes:
         chunk = bytes(message.get("body", b""))
         if chunk:
             saw_data = True
-            remaining = max_bytes - len(out)
-            try:
-                piece = decompressor.decompress(chunk, remaining + 1)
-            except zlib.error as error:
-                raise _GzipInvalid("Invalid gzip request body.") from error
-            out.extend(piece)
-            if len(out) > max_bytes or decompressor.unconsumed_tail:
-                raise _GzipTooLarge("Compressed request body exceeds size limit.")
+            _decompress_chunk(decompressor, chunk, out, max_bytes)
         if not message.get("more_body", False):
             break
     if not saw_data:
         return b""
-    try:
-        tail = decompressor.flush()
-    except zlib.error as error:
-        raise _GzipInvalid("Invalid gzip request body.") from error
-    out.extend(tail)
-    if len(out) > max_bytes:
-        raise _GzipTooLarge("Compressed request body exceeds size limit.")
-    if not decompressor.eof:
-        raise _GzipInvalid("Incomplete gzip request body.")
-    return bytes(out)
+    return _finish_gzip(decompressor, out, max_bytes)
 
 
 class CoalesceSmallResponses:

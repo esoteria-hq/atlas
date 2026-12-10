@@ -89,7 +89,7 @@ export function StarterTile({
   mark: IconName;
   pinned: boolean;
   isNew: boolean;
-  app: Pick<Connector, "id" | "connector" | "monogram" | "name"> | null;
+  app: Pick<Connector, "id" | "monogram" | "name" | "identity" | "copy"> | null;
   made: LastMade | null;
   subject?: Subject | null;
   waits: boolean;
@@ -233,7 +233,7 @@ function Trailing({
   app,
 }: {
   subject: Subject | null;
-  app: Pick<Connector, "id" | "connector" | "monogram" | "name"> | null;
+  app: Pick<Connector, "id" | "monogram" | "name" | "identity" | "copy"> | null;
 }) {
   return (
     <>

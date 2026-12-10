@@ -136,7 +136,7 @@ def test_a_quotes_mailboxes_and_domains_are_priced_by_the_price_check_for_the_ex
 
     _, card = propose(fake_openai, rpc, written, "Get me 6 mailboxes for a month")
 
-    assert card["quote"]["lines"] == [
+    assert card["body"]["quote"]["lines"] == [
         {
             "step": "mailboxes",
             "what": "Atlas mailboxes",
@@ -154,9 +154,9 @@ def test_a_quotes_mailboxes_and_domains_are_priced_by_the_price_check_for_the_ex
             "most_cost_micro_usd": 45 * DOLLAR,
         },
     ]
-    assert card["quote"]["mailboxes"] == {"count": 6, "months": 1}
-    assert card["quote"]["maximum_micro_usd"] == 105 * DOLLAR
-    assert card["quote"]["left_after_micro_usd"] == GRANT - 105 * DOLLAR
+    assert card["body"]["quote"]["mailboxes"] == {"count": 6, "months": 1}
+    assert card["body"]["quote"]["maximum_micro_usd"] == 105 * DOLLAR
+    assert card["body"]["quote"]["left_after_micro_usd"] == GRANT - 105 * DOLLAR
     assert order_asks(fake_instantly, simulation=True)[-1] == [
         "reachacme.com",
         "tryreach.com",
@@ -225,7 +225,7 @@ def test_the_receipt_shows_the_mailboxes_bought_their_charge_and_when_they_end(
 
     pay(fake_openai, rpc, session_id, card, "Your mailboxes are on their way.")
 
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
     assert receipt["lines"] == [
         {
             "step": "mailboxes",
@@ -251,7 +251,8 @@ def test_the_receipt_shows_the_mailboxes_bought_their_charge_and_when_they_end(
 
 def costs(card: Json) -> list[tuple[str, int]]:
     return [
-        (line["step"], line["most_cost_micro_usd"] // DOLLAR) for line in card["quote"]["lines"]
+        (line["step"], line["most_cost_micro_usd"] // DOLLAR)
+        for line in card["body"]["quote"]["lines"]
     ]
 
 
@@ -267,12 +268,15 @@ def test_the_months_buttons_keep_the_mailboxes_longer_and_the_total_follows(
         {"approval_id": card["id"], "months": 12, "expected_revision": three["content_revision"]},
     )["card"]
 
-    assert (three["status"], three["quote"]["mailboxes"]) == ("pending", {"count": 6, "months": 3})
+    assert (three["status"], three["body"]["quote"]["mailboxes"]) == (
+        "pending",
+        {"count": 6, "months": 3},
+    )
     assert costs(three) == [("mailboxes", 180), ("domains", 45)]
-    assert three["quote"]["maximum_micro_usd"] == 225 * DOLLAR
-    assert twelve["quote"]["mailboxes"] == {"count": 6, "months": 12}
+    assert three["body"]["quote"]["maximum_micro_usd"] == 225 * DOLLAR
+    assert twelve["body"]["quote"]["mailboxes"] == {"count": 6, "months": 12}
     assert costs(twelve) == [("mailboxes", 720), ("domains", 45)]
-    assert twelve["quote"]["left_after_micro_usd"] == GRANT - 765 * DOLLAR
+    assert twelve["body"]["quote"]["left_after_micro_usd"] == GRANT - 765 * DOLLAR
     assert len(order_asks(fake_instantly, simulation=True)) == checks
     pay(fake_openai, rpc, session_id, twelve, "Your mailboxes are on their way.")
     assert charges(rpc) == [720 * DOLLAR, 45 * DOLLAR]
@@ -304,7 +308,7 @@ def test_a_months_choice_is_no_edit_of_the_quote_once_paid_and_settled(
     settled = receipt_update(rpc, card["id"])
 
     assert (three["edited"], settled["edited"]) == (False, False)
-    assert settled["quote"]["receipt"]["mailboxes_end_at"] == 1_799_506_800.0
+    assert settled["body"]["quote"]["receipt"]["mailboxes_end_at"] == 1_799_506_800.0
 
 
 def test_the_step_above_a_quote_leaves_its_months_and_figures_to_the_card(
@@ -345,13 +349,13 @@ def test_any_number_of_months_in_words_and_a_new_count_checked_afresh(
         "approval.revise", {"approval_id": card["id"], "words": "4 mailboxes for 13 months"}
     )["card"]
 
-    assert (six["quote"]["mailboxes"], costs(six)) == (
+    assert (six["body"]["quote"]["mailboxes"], costs(six)) == (
         {"count": 6, "months": 6},
         [("mailboxes", 360), ("domains", 45)],
     )
     assert checked_for_six == 0
     assert order_asks(fake_instantly, simulation=True)[-1] == ["reachacme.com", "tryreach.com"]
-    assert (four["quote"]["mailboxes"], costs(four)) == (
+    assert (four["body"]["quote"]["mailboxes"], costs(four)) == (
         {"count": 4, "months": 13},
         [("mailboxes", 520), ("domains", 60)],
     )
@@ -364,9 +368,9 @@ def test_any_whole_number_of_months_is_priced_and_only_the_balance_bounds_it(
 
     long = rpc.call("approval.quote_months", {"approval_id": card["id"], "months": 121})["card"]
 
-    assert long["quote"]["mailboxes"] == {"count": 6, "months": 121}
+    assert long["body"]["quote"]["mailboxes"] == {"count": 6, "months": 121}
     assert costs(long) == [("mailboxes", 7_260), ("domains", 495)]
-    assert (long["status"], long["quote"]["held_back"]) == (
+    assert (long["status"], long["body"]["quote"]["held_back"]) == (
         "pending",
         "That's more than your Atlas balance of $1,000.00: ask Atlas for fewer.",
     )
@@ -452,7 +456,7 @@ def test_the_atlas_supplied_workspace_is_never_the_reps_connector_nor_theirs_to_
 
     assert [(c["provider"], c["name"]) for c in listed] == [("instantly", "Acme Outbound")]
     assert {r.key for r in fake_instantly.requests} == {ATLAS_KEY}
-    assert card["quote"]["mailboxes"] == {"count": 6, "months": 1}
+    assert card["body"]["quote"]["mailboxes"] == {"count": 6, "months": 1}
 
 
 def test_bought_months_are_kept_when_the_work_stops_and_only_the_rest_goes_back(
@@ -463,7 +467,7 @@ def test_bought_months_are_kept_when_the_work_stops_and_only_the_rest_goes_back(
     fake_openai.fail(400, "invalid_prompt", "The request was refused.")
     decide(rpc, card, "approve")
 
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
 
     assert receipt["stopped"] is True
     assert [
@@ -496,7 +500,7 @@ def test_an_order_cut_off_keeps_its_hold_and_is_found_among_the_orders_never_ord
     held = rpc.call("balance.read")["held_micro_usd"]
     told = task_note(fake_openai.requests[-1])
     clock.now += timedelta(seconds=61)
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
 
     assert held == 105 * DOLLAR
     assert "answer was lost" in told and "never buys twice" in told
@@ -545,7 +549,7 @@ def test_the_months_are_charged_at_the_price_the_order_was_placed_at(
 
     pay(fake_openai, rpc, session_id, card, "Your mailboxes are on their way.")
 
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
     assert charges(rpc) == [48 * DOLLAR, 45 * DOLLAR]
     assert (receipt["charged_micro_usd"], receipt["returned_micro_usd"]) == (
         93 * DOLLAR,
@@ -594,7 +598,7 @@ def test_an_unknown_order_found_after_the_quotes_lookups_settles_them_all_once(
     time.sleep(0.7)
     held = rpc.call("balance.read")["held_micro_usd"]
     clock.now += timedelta(seconds=61)
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
 
     assert held == 105_010_000
     assert charges(rpc) == [1_000, 1_000, 1_000, 60 * DOLLAR, 45 * DOLLAR]
@@ -639,7 +643,7 @@ def test_an_order_the_last_process_was_asking_is_looked_for_at_the_next_start(
     with engine() as client, client.websocket_connect("/ws") as socket:
         read_orders(fake_instantly, 1)
         looked(fake_instantly, clock, 2)
-        receipt = receipt_update(Rpc(socket), card["id"])["quote"]["receipt"]
+        receipt = receipt_update(Rpc(socket), card["id"])["body"]["quote"]["receipt"]
 
     asked = [(r.method, r.path) for r in fake_instantly.requests if r.path == ORDERS]
     assert asked[-5:] == [("POST", ORDERS), *[("GET", ORDERS)] * 3, ("POST", ORDERS)]
@@ -681,4 +685,4 @@ def test_changing_only_the_listed_supplier_cost_invalidates_a_mailbox_quote(
     [waiting] = rpc.call("approval.list")["cards"]
 
     assert waiting["id"] == card["id"]
-    assert "prices have changed" in waiting["quote"]["held_back"]
+    assert "prices have changed" in waiting["body"]["quote"]["held_back"]

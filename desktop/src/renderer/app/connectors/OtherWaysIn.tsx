@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useWaysIn, WAYS_IN_KEY } from "../../api/connectors";
 import { PEOPLE_KEY } from "../../api/people";
-import { useSources } from "../../api/sources";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { Icon } from "../../components/icon";
 import { Section } from "../../components/page";
 import { toast } from "../../components/toast";
@@ -115,31 +115,49 @@ export function OtherWaysIn() {
 }
 
 function useTake(log: (handed: Handed) => void) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const queries = useQueryClient();
   const navigator = useNavigator();
   const offline = useOffline();
   const toRolodex = { label: "Open the Rolodex", onClick: () => navigator.go("rolodex") };
-  return async (kind: DropKind, files: ArrayLike<File> | null) => {
+  return async (kind: DropKind, files: ArrayLike<File> | null): Promise<void> => {
     const f = takeFile(kind, files);
-    if (typeof f === "string") return toast(f);
-    if (offline) return toast("Atlas hasn't answered yet. Drop it again when it's back.");
+    if (typeof f === "string") {
+      toast(f);
+      return;
+    }
+    if (offline) {
+      toast("Atlas hasn't answered yet. Drop it again when it's back.");
+      return;
+    }
     const at = clockOf(new Date());
     try {
       if (kind === "linkedIn") {
-        const r = await sources.addLinkedInConnections(f);
-        if ("refused" in r) return toast(`${f.name}: ${r.refused}`);
+        const r = await connectorsApi.addLinkedInConnections(f);
+        if ("refused" in r) {
+          toast(`${f.name}: ${r.refused}`);
+          return;
+        }
         log({ name: f.name, at, said: linkedInLine(r) });
         void queries.invalidateQueries({ queryKey: WAYS_IN_KEY });
-        if (!linkedInLanded(r)) return toast(`${f.name}: ${linkedInLine(r)}`);
+        if (!linkedInLanded(r)) {
+          toast(`${f.name}: ${linkedInLine(r)}`);
+          return;
+        }
         toast(`Your LinkedIn connections are handed in. ${linkedInLine(r)}`, { action: toRolodex });
         void queries.invalidateQueries({ queryKey: PEOPLE_KEY });
         return;
       }
-      const r = await sources.addFromCsv(f);
-      if ("refused" in r) return toast(`${f.name}: ${r.refused}`);
+      const r = await connectorsApi.addFromCsv(f);
+      if ("refused" in r) {
+        toast(`${f.name}: ${r.refused}`);
+        return;
+      }
       log({ name: f.name, at, said: csvLine(r) });
-      if (!csvLanded(r)) return toast(`${f.name}: ${csvLine(r)}`);
+      if (!csvLanded(r)) {
+        toast(`${f.name}: ${csvLine(r)}`);
+        return;
+      }
       toast(`${f.name}: ${csvLine(r)}`, { action: toRolodex });
       void queries.invalidateQueries({ queryKey: PEOPLE_KEY });
     } catch {
@@ -175,7 +193,7 @@ function DropRow({
       label={title}
       description={said}
       onOpen={() => input.current?.click()}
-      className={over ? "raise" : undefined}
+      {...(over ? { className: "raise" } : {})}
       afterRoom={after ? "pr-[150px]" : "pr-3"}
       after={
         <>

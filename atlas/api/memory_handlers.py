@@ -30,9 +30,8 @@ from atlas.api.contracts.memory import (
     SellingField,
     VoiceFile,
 )
-from atlas.api.contracts.registry_memory import MEMORY_FILES, MEMORY_OVERVIEW
 from atlas.api.memory_origin import Origins, wrote
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.memory import archive, daily, heard, log, rep_word, your_voice
 from atlas.memory.addressing import as_you
 from atlas.memory.evidence import parse as parse_evidence
@@ -372,6 +371,20 @@ def _date(at: float | None) -> str | None:
 
 
 MEMORY_ANSWERS = (
-    answered_by(MEMORY_OVERVIEW, overview),
-    answered_by(MEMORY_FILES, files),
+    rpc(
+        "memory.overview",
+        overview,
+        (
+            "What Atlas keeps in mind: About you and what it remembers, each with where it came"
+            " from."
+        ),
+    ),
+    rpc(
+        "memory.files",
+        files,
+        (
+            "Every memory file line by line: About you, Context, Facts, How you sell,"
+            " Preferences, Your voice and Recently learned."
+        ),
+    ),
 )

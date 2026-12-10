@@ -7,13 +7,13 @@ import {
   MAX_ERROR_DETAIL,
   RPC_ERROR_CODES,
 } from "../contract/generated";
-import { type ConnectionState, EngineError } from "../shared/engine-client";
+import { type SocketConnectionState, EngineError } from "../shared/engine-client";
 import { tallySpeech } from "./speech-counts";
 
 export interface BeatLine {
-  readonly state: ConnectionState;
+  readonly state: SocketConnectionState;
   once(method: "desktop.beats", params: { beats: DesktopBeat[] }): Promise<unknown>;
-  onState(listener: (state: ConnectionState) => void): () => void;
+  onState(listener: (state: SocketConnectionState) => void): () => void;
 }
 
 /** Default window over which individual beats coalesce into one `desktop.beats` RPC. */

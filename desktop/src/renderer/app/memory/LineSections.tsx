@@ -2,13 +2,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import {
-  type HeardLine,
-  type LearnedLine,
+  type HeardLineItem,
+  type LearnedLineItem,
   MEMORY_KEY,
   type MemoryFiles,
-  type MemoryLine,
+  type MemoryLineItem,
 } from "../../api/memory";
-import { useSources } from "../../api/sources";
+import { useMemoryApi } from "../../api/engine-memory";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -87,7 +87,7 @@ export function LinesSection({
   onAsk,
 }: {
   file: "about" | "context" | "preferences";
-  lines: readonly MemoryLine[];
+  lines: readonly MemoryLineItem[];
   full: { used: number; cap: number } | null;
   now: Date;
   changes: FileChanges;
@@ -152,7 +152,7 @@ function KeptLine({
   changes,
 }: {
   file: "about" | "context" | "preferences";
-  line: MemoryLine;
+  line: MemoryLineItem;
   at: number;
   now: Date;
   changes: FileChanges;
@@ -186,9 +186,9 @@ function LineEdit({
   line: { text, shown },
 }: {
   file: "about" | "context" | "preferences";
-  line: MemoryLine;
+  line: MemoryLineItem;
 }) {
-  const sources = useSources();
+  const memoryApi = useMemoryApi();
   const queries = useQueryClient();
   const offline = useOffline();
   const [draft, setDraft] = useState<string | null>(null);
@@ -202,7 +202,7 @@ function LineEdit({
       setError("This line couldn't be updated. Your words are still here. Refresh and try again.");
       setBusy(false);
     };
-    const fixed = await attempt(sources.fixLine(file, text, draft.trim()));
+    const fixed = await attempt(memoryApi.fixLine(file, text, draft.trim()));
     if (!fixed.ok) return failed();
     setDraft(null);
     const reread = await attempt(queries.invalidateQueries({ queryKey: MEMORY_KEY }));
@@ -306,7 +306,15 @@ export function LearnedSection({
   );
 }
 
-function HeardRow({ line, now, changes }: { line: HeardLine; now: Date; changes: FileChanges }) {
+function HeardRow({
+  line,
+  now,
+  changes,
+}: {
+  line: HeardLineItem;
+  now: Date;
+  changes: FileChanges;
+}) {
   const offline = useOffline();
   const busy = changes.busy === busyKey.heard(line.key);
   return (
@@ -349,7 +357,7 @@ function LearnedRow({
   lit,
   changes,
 }: {
-  line: LearnedLine;
+  line: LearnedLineItem;
   at: number;
   now: Date;
   lit: boolean;

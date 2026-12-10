@@ -5,11 +5,20 @@ import binascii
 import json
 import re
 
+from pydantic import BaseModel, Field
+
 from atlas.connections import file_sources
 from atlas.store import canvas_images, canvases
 from atlas.tools.arguments import text
 from atlas.tools.file_shape import file_bytes, named
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 MOST_BYTES = 5 * 1024 * 1024
 MOST_INLINE_BYTES = 1024 * 1024
@@ -90,34 +99,64 @@ async def keep(args: JsonObject, context: ToolContext) -> str:
     )
 
 
+class CanvasFileSourceParams(BaseModel):
+    message_file_id: str | None = Field(
+        default=None,
+        description=str(file_sources.SHAPE["properties"]["message_file_id"]["description"]),
+    )
+    published_id: str | None = Field(
+        default=None,
+        description=str(file_sources.SHAPE["properties"]["published_id"]["description"]),
+    )
+    path: str | None = Field(
+        default=None,
+        description=str(file_sources.SHAPE["properties"]["path"]["description"]),
+    )
+    file_id: str | None = Field(
+        default=None,
+        description=str(file_sources.SHAPE["properties"]["file_id"]["description"]),
+    )
+    message_id: str | None = Field(
+        default=None,
+        description=str(file_sources.SHAPE["properties"]["message_id"]["description"]),
+    )
+    attachment_id: str | None = Field(default=None)
+    inside: str | None = Field(
+        default=None,
+        description=str(file_sources.SHAPE["properties"]["inside"]["description"]),
+    )
+    account: str | None = Field(
+        default=None,
+        description=str(file_sources.SHAPE["properties"]["account"]["description"]),
+    )
+
+
+class SaveCanvasImageParams(BaseModel):
+    canvas_id: str = Field(description="The Canvas, from ListCanvases.")
+    file: CanvasFileSourceParams | None = Field(
+        default=None, description="The source picture file."
+    )
+    data: str | None = Field(default=None, description="The picture's bytes as base64.")
+    name: str | None = Field(
+        default=None,
+        description="The name its reference takes; defaults to its file's name.",
+    )
+
+
 register(
     "SaveCanvasImage",
-    {
-        "description": (
-            "Add a picture (a screenshot, a rendered chart, a picture from the web) to a Canvas so "
-            "it can show it. The picture comes from file (a file on the cloud computer or in the "
-            "chat) or data (inline base64); either way its bytes are copied into the Canvas's own "
-            "store, so the page never reaches the cloud computer or the web. A picture from the "
-            "web is downloaded to the cloud computer first. Returns the asset:<name> reference "
-            'for the kit\'s <Image src="asset:<name>" alt="…" />; the Canvas must exist, and the '
-            "write that references the picture may come before or after it. PNG, JPEG, WebP or "
-            "GIF by its bytes, at most 5 MB (1 MB inline), 20 and 8 MB in all to a Canvas; the "
-            "same name replaces the picture. Not for attaching a file to a chat."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "canvas_id": {"type": "string", "description": "The Canvas, from ListCanvases."},
-                "file": {**file_sources.SHAPE, "description": "The source picture file."},
-                "data": {"type": "string", "description": "The picture's bytes as base64."},
-                "name": {
-                    "type": "string",
-                    "description": "The name its reference takes; defaults to its file's name.",
-                },
-            },
-            "required": ["canvas_id"],
-        },
-    },
+    schema_from_model(
+        "Add a picture (a screenshot, a rendered chart, a picture from the web) to a Canvas so "
+        "it can show it. The picture comes from file (a file on the cloud computer or in the "
+        "chat) or data (inline base64); either way its bytes are copied into the Canvas's own "
+        "store, so the page never reaches the cloud computer or the web. A picture from the "
+        "web is downloaded to the cloud computer first. Returns the asset:<name> reference "
+        'for the kit\'s <Image src="asset:<name>" alt="…" />; the Canvas must exist, and the '
+        "write that references the picture may come before or after it. PNG, JPEG, WebP or "
+        "GIF by its bytes, at most 5 MB (1 MB inline), 20 and 8 MB in all to a Canvas; the "
+        "same name replaces the picture. Not for attaching a file to a chat.",
+        SaveCanvasImageParams,
+    ),
     keep,
     namespace="atlas",
     step=("save", "a picture in a Canvas"),

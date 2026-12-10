@@ -143,7 +143,7 @@ def test_a_mobile_lookup_in_prospeo_proposes_a_cost_card_with_its_estimate_and_s
     assert card["kind"] == "credits.spend"
     assert card["summary"] == "Run enrich_person in Prospeo"
     # A mobile costs 10 credits rather than an email's 1, only when Prospeo finds it.
-    shown = card["app_action"]
+    shown = card["body"]["app_action"]
     assert (shown["estimated_credits"], shown["up_to"], shown["balance"]) == (10.0, True, 99.0)
     assert shown["warnings"] == []
     assert output["message"].startswith(
@@ -203,7 +203,7 @@ def test_a_theirstack_company_search_is_held_to_25_results_and_its_card_estimate
         fake_openai, rpc, {"app": "theirstack", "action": "search_companies", "arguments": search}
     )
 
-    shown = card["app_action"]
+    shown = card["body"]["app_action"]
     assert {argument["name"]: argument["value"] for argument in shown["runs_on"]}["Limit"] == "25"
     assert (shown["estimated_credits"], shown["up_to"], shown["balance"]) == (75.0, True, 2380.0)
 
@@ -217,7 +217,7 @@ def test_a_theirstack_search_left_without_a_limit_is_estimated_at_25(
         fake_openai, rpc, {"app": "theirstack", "action": "search_companies", "arguments": search}
     )
 
-    assert card["app_action"]["estimated_credits"] == 75.0
+    assert card["body"]["app_action"]["estimated_credits"] == 75.0
 
 
 def test_creating_a_theirstack_webhook_says_what_its_events_cost_on_its_card(
@@ -229,7 +229,7 @@ def test_creating_a_theirstack_webhook_says_what_its_events_cost_on_its_card(
         fake_openai, rpc, {"app": "theirstack", "action": "create_webhook", "arguments": hook}
     )
 
-    shown = card["app_action"]
+    shown = card["body"]["app_action"]
     assert shown["estimated_credits"] is None
     [costs] = shown["warnings"]
     assert costs.startswith("TheirStack's create_webhook costs no one figure: each job it sends")
@@ -302,7 +302,7 @@ def test_rocketreachs_search_runs_at_once_and_a_lookup_waits_on_a_card_without_i
     )
 
     assert searched["response"] == {"profiles": [{"id": 101, "name": "Ada Lovelace"}]}
-    shown = card["app_action"]
+    shown = card["body"]["app_action"]
     assert (shown["estimated_credits"], shown["balance"]) == (1.0, None)
     assert [tool for tool, _ in rocketreach.tool_calls] == ["person_search"]
 

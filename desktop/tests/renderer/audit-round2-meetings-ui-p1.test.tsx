@@ -18,8 +18,8 @@ afterEach(() => vi.useRealTimers());
 describe("P1.20: MeetingPage shows failed transcript status and single Retry button immediately", () => {
   it("renders failed transcript message and exactly one Try transcription again button", async () => {
     const failedMeetings = acmeWith({
-      transcriptState: "failed",
-      failed: true,
+      transcript: { state: "failed" },
+      writeUp: { failed: true },
       turns: [],
       summary: "",
     });

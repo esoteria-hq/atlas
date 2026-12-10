@@ -13,8 +13,7 @@ import { useReadPeopleOnChange } from "../api/people";
 import { mainReach } from "../api/sign-in";
 import { CrashBoundary } from "../components/crash";
 import { useGuardKeys } from "../components/fresh-press-guard";
-import { type AtlasSources, type HealthAlert, SourcesContext } from "../api/sources";
-import { sourcesFor } from "../api/source-map";
+import { HEALTH_KEY, type HealthAlert } from "../api/health";
 import { useCheckOnWake } from "../api/wake-checks";
 import type { EngineClient } from "../../shared/engine-client";
 import { createChat } from "../store/chat";
@@ -39,11 +38,11 @@ import { EngineUpdateHold } from "./first-launch";
 import "./main-window.css";
 import { type Decide, DecideContext, type FetchPicture, PictureContext } from "./approvals";
 import { ApprovalsContext, createApprovals } from "../store/approvals";
+import { setAsideUntilOf } from "../../shared/card-outcome";
 import { toastSetAside } from "./cards/set-aside-toast";
 import { type AccountTimeZone, TIME_ZONE_KEY } from "../api/settings";
 import type { ApprovalCard, RunStatus } from "../../contract/generated";
 import { EXECUTIONS } from "../api/executions";
-import { HEALTH_KEY } from "../api/health";
 import { answeredNow, ChatContext, type ChatStores } from "./session";
 import { PAGES, TAKEOVERS } from "./shell/nav";
 import { ScreenMetaHost } from "./shell/screen-meta";
@@ -63,19 +62,19 @@ const loadScreenView = () => import("./screen/screen-view");
 
 const RAIL_VIEWS = [...PAGES.map((page) => page.section), "person" as const].map(pageView);
 
-const defaultSources = (engine: EngineClient): AtlasSources =>
-  sourcesFor({ engine, build: import.meta.env.DEV ? "dev" : "packaged" });
-
 export function MainWindow({
-  sources = defaultSources,
+  configure,
   pageCopy,
 }: {
-  sources?: (engine: EngineClient) => AtlasSources;
+  configure?: (engine: EngineClient) => void;
   pageCopy?: CopyShelf | null;
 }) {
   useGuardKeys();
-  const [engine] = useState(createEngineClient);
-  const [pageSources] = useState(() => sources(engine));
+  const [engine] = useState(() => {
+    const client = createEngineClient();
+    configure?.(client);
+    return client;
+  });
   const [queries] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );
@@ -91,7 +90,7 @@ export function MainWindow({
   const copied = usePageCopy(queries, shelf);
   const [sayBack] = useState(() => (card: ApprovalCard) => {
     const zone = queries.getQueryData<AccountTimeZone | null>(TIME_ZONE_KEY)?.name;
-    toastSetAside(card.set_aside_until ?? 0, zone, () =>
+    toastSetAside(setAsideUntilOf(card) ?? 0, zone, () =>
       engine.request("approval.decide", {
         approval_id: card.id,
         decision: "back_now",
@@ -131,7 +130,8 @@ export function MainWindow({
   useStartUpdates(update);
   useEffect(() => {
     setDecideOffScreen((heard) => {
-      if (!heard.reviewedCard) return;
+      const reviewedCard = heard.submission?.reviewedCard;
+      if (!reviewedCard) return;
       if (heard.verb === "revise" || heard.verb === "value") return;
       const decision = heard.verb;
       const by = heard.pressed ? "pressed" : "spoken";
@@ -139,11 +139,11 @@ export function MainWindow({
         heard.target,
         decision,
         by,
-        heard.edits,
-        heard.reviewedCard?.content_revision ?? 1,
+        heard.submission?.edits,
+        reviewedCard.content_revision ?? 1,
         undefined,
-        heard.draft,
-        heard.allowRecipients,
+        heard.submission?.draft,
+        heard.submission?.allowRecipients,
         spokenOf(heard),
       );
     });
@@ -206,8 +206,8 @@ export function MainWindow({
   useLongFrames(() => navigator.$nav.get().section);
   useEffect(() => (launched ? prefetchPages([loadScreenView], RAIL_VIEWS) : undefined), [launched]);
   useEffect(
-    () => (launched ? readPagesAhead(engine, queries, pageReads(pageSources, engine)) : undefined),
-    [launched, engine, queries, pageSources],
+    () => (launched ? readPagesAhead(engine, queries, pageReads(engine)) : undefined),
+    [launched, engine, queries],
   );
   useEffect(
     () => (launched ? readChatsAhead(engine, queries, chatStores.sessions) : undefined),
@@ -222,56 +222,54 @@ export function MainWindow({
   );
   const decide: Decide = (...decision) =>
     void chatStores.chat.decide(...decision).then((card) => {
-      if (decision[1] === "not_now" && card?.set_aside_until) sayBack(card);
+      if (decision[1] === "not_now" && card && setAsideUntilOf(card)) sayBack(card);
     });
   if (!launched || !copied) return null;
 
   return (
     <CrashBoundary label="main window">
       <QueryClientProvider client={queries}>
-        <SourcesContext value={pageSources}>
-          <NavigatorContext value={navigator}>
-            <ReachContext value={reach}>
-              <ChatContext value={chatStores}>
-                <JoinedContext value={joined}>
-                  <ConnectorsContext value={connectors}>
-                    <UpdateContext value={update}>
-                      <EngineContext value={engine}>
-                        <ApprovalsContext value={approvals}>
-                          <DecideContext.Provider value={decide}>
-                            <PictureContext.Provider value={fetchPicture}>
-                              <ScreenContext value={screen}>
-                                <SidePaneContext value={sidePane}>
-                                  <CanvasFramesContext value={canvasFrames}>
-                                    <CanvasHostContext value={canvasHost}>
-                                      <ScreenMetaHost>
-                                        <UpdateRequired preparing={preparingUpdate}>
-                                          <EngineUpdateHold>
-                                            <Shell>
-                                              <Suspense fallback={null}>
-                                                <Page />
-                                              </Suspense>
-                                            </Shell>
-                                            <NeedsOutside />
-                                          </EngineUpdateHold>
-                                        </UpdateRequired>
-                                        <KeptCanvasFrames />
-                                      </ScreenMetaHost>
-                                    </CanvasHostContext>
-                                  </CanvasFramesContext>
-                                </SidePaneContext>
-                              </ScreenContext>
-                            </PictureContext.Provider>
-                          </DecideContext.Provider>
-                        </ApprovalsContext>
-                      </EngineContext>
-                    </UpdateContext>
-                  </ConnectorsContext>
-                </JoinedContext>
-              </ChatContext>
-            </ReachContext>
-          </NavigatorContext>
-        </SourcesContext>
+        <NavigatorContext value={navigator}>
+          <ReachContext value={reach}>
+            <ChatContext value={chatStores}>
+              <JoinedContext value={joined}>
+                <ConnectorsContext value={connectors}>
+                  <UpdateContext value={update}>
+                    <EngineContext value={engine}>
+                      <ApprovalsContext value={approvals}>
+                        <DecideContext.Provider value={decide}>
+                          <PictureContext.Provider value={fetchPicture}>
+                            <ScreenContext value={screen}>
+                              <SidePaneContext value={sidePane}>
+                                <CanvasFramesContext value={canvasFrames}>
+                                  <CanvasHostContext value={canvasHost}>
+                                    <ScreenMetaHost>
+                                      <UpdateRequired preparing={preparingUpdate}>
+                                        <EngineUpdateHold>
+                                          <Shell>
+                                            <Suspense fallback={null}>
+                                              <Page />
+                                            </Suspense>
+                                          </Shell>
+                                          <NeedsOutside />
+                                        </EngineUpdateHold>
+                                      </UpdateRequired>
+                                      <KeptCanvasFrames />
+                                    </ScreenMetaHost>
+                                  </CanvasHostContext>
+                                </CanvasFramesContext>
+                              </SidePaneContext>
+                            </ScreenContext>
+                          </PictureContext.Provider>
+                        </DecideContext.Provider>
+                      </ApprovalsContext>
+                    </EngineContext>
+                  </UpdateContext>
+                </ConnectorsContext>
+              </JoinedContext>
+            </ChatContext>
+          </ReachContext>
+        </NavigatorContext>
       </QueryClientProvider>
     </CrashBoundary>
   );

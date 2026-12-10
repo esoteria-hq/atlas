@@ -1,6 +1,12 @@
 // The Trail's words and order: its doors, its housekeeping and whose say-so each record went on.
 import type { DocKind } from "../../api/documents";
-import { isQuiet, type MonthBy, type TrailPage, type TrailRecord } from "../../api/trail";
+import {
+  isQuiet,
+  type MonthBy,
+  type TrailAttribution,
+  type TrailPage,
+  type TrailEntry,
+} from "../../api/trail";
 
 export { isQuiet };
 import type { IconName } from "../../components/icon";
@@ -32,23 +38,24 @@ export const EMPTY_SAYS: Record<TrailTab, string> = {
   answer: "No answers yet",
 };
 
-export const isWritten = (record: TrailRecord): boolean =>
-  !isQuiet(record) && record.kind === "made" && !record.out && !record.worth;
+export const isWritten = (record: TrailEntry): boolean =>
+  !isQuiet(record) && record.kind === "made" && !record.flags?.out && !record.value?.worth;
 
-export const isAction = (record: TrailRecord): boolean => !isQuiet(record) && !isWritten(record);
+export const isAction = (record: TrailEntry): boolean => !isQuiet(record) && !isWritten(record);
 
-export const inTab = (record: TrailRecord, tab: TrailTab, now: Date): boolean => {
+export const inTab = (record: TrailEntry, tab: TrailTab, now: Date): boolean => {
   if (tab === "all") return true;
   if (tab === "actions") return isAction(record);
   if (tab === "written") return isWritten(record);
   if (tab === "dismissed") return false;
   const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   if (!record.at || Date.parse(record.at) < month) return false;
-  if (tab === "answer") return record.worth === "answer";
-  return typeof record.worth === "object" && record.worth.book === tab;
+  const worth = record.value?.worth;
+  if (tab === "answer") return worth === "answer";
+  return typeof worth === "object" && worth.book === tab;
 };
 
-type ByKind = NonNullable<TrailRecord["by"]>["kind"];
+type ByKind = NonNullable<TrailAttribution["by"]>["kind"];
 
 const LET_GO_BY = {
   rule: (name?: string) => (name ? `your rule “${name}”` : "your rule"),
@@ -63,7 +70,7 @@ export const letGoBy = (kind: keyof typeof LET_GO_BY, name?: string): string =>
 
 /** Whose say-so a record went on, naming truly what let it go: never the user's yes for something
  * nobody decided. */
-export function byWords(by: TrailRecord["by"]): string | null {
+export function byWords(by: TrailAttribution["by"]): string | null {
   if (!by) return null;
   switch (by.kind) {
     case "yes":
@@ -92,22 +99,23 @@ export function byWords(by: TrailRecord["by"]): string | null {
   }
 }
 
-export const byAtlasItself = (by: TrailRecord["by"]): boolean =>
+export const byAtlasItself = (by: TrailAttribution["by"]): boolean =>
   by?.kind === "own" || by?.kind === "round" || by?.kind === "tidy_up";
 
-export const isNoCardResult = (record: TrailRecord): boolean =>
-  !!record.wentWithoutCard && !!record.unseen;
+export const isNoCardResult = (record: TrailEntry): boolean =>
+  !!record.flags?.wentWithoutCard && !!record.flags?.unseen;
 
-export const matches = (record: TrailRecord, find: string): boolean => {
+export const matches = (record: TrailEntry, find: string): boolean => {
   const words = find.trim().toLowerCase();
-  const sent = record.sent;
+  const sent = record.receipt?.sent;
+  const by = record.attribution?.by;
   return (
     !words ||
     [
       record.text,
-      record.detail ?? "",
-      byWords(record.by) ?? "",
-      record.by?.name ?? "",
+      record.display?.detail ?? "",
+      byWords(by) ?? "",
+      by?.name ?? "",
       ...(sent ? [...(sent.to ?? []), sent.subject ?? "", sent.body] : []),
     ]
       .join(" ")
@@ -240,13 +248,14 @@ function actionIcon(from: string): IconName {
 
 const isDocKind = (key: string): key is DocKind => Object.hasOwn(KIND, key);
 
-export function iconOf(record: TrailRecord): IconName {
+export function iconOf(record: TrailEntry): IconName {
   if (record.kind === "learned") return "book";
-  if (record.kind === "did") return actionIcon(record.from ?? "");
-  const doc = record.from?.startsWith("document:") ? record.from.slice("document:".length) : "";
+  const origin = record.display?.from ?? "";
+  if (record.kind === "did") return actionIcon(origin);
+  const doc = origin.startsWith("document:") ? origin.slice("document:".length) : "";
   if (isDocKind(doc)) return KIND[doc].icon;
-  if (record.from === "file") return "file";
-  if (record.from === "meeting") return "mic";
+  if (origin === "file") return "file";
+  if (origin === "meeting") return "mic";
   return "doc";
 }
 
@@ -266,11 +275,11 @@ export function dayOf(at: string | null, now: Date, zone: string | undefined): s
 }
 
 interface Chore {
-  holds: (record: TrailRecord) => boolean;
-  said: (records: readonly TrailRecord[]) => string;
+  holds: (record: TrailEntry) => boolean;
+  said: (records: readonly TrailEntry[]) => string;
 }
 
-const from = (record: TrailRecord) => record.from ?? "";
+const from = (record: TrailEntry) => record.display?.from ?? "";
 
 const CHORES: readonly Chore[] = [
   {
@@ -278,9 +287,9 @@ const CHORES: readonly Chore[] = [
     said: (records) => {
       const pages = records
         .filter((r) => from(r) === "rolodex")
-        .reduce((sum, r) => sum + (r.covers ?? 1), 0);
+        .reduce((sum, r) => sum + (r.display?.covers ?? 1), 0);
       if (pages) return `Kept ${plural(pages, "Rolodex page", "Rolodex pages")} up to date`;
-      return records.some((r) => r.inboxRun?.status === "success")
+      return records.some((r) => r.attribution?.inboxRun?.status === "success")
         ? "Read what's new into your Rolodex"
         : "Couldn't read what's new into your Rolodex";
     },
@@ -290,7 +299,7 @@ const CHORES: readonly Chore[] = [
     said: (records) => {
       const routines = new Set(records.map(from));
       if (routines.size > 1) return `Ran ${routines.size} of your routines`;
-      const name = records[0]?.by?.name;
+      const name = records[0]?.attribution?.by?.name;
       const ran = name ? `Ran your ${name} routine` : "Ran your routine";
       return records.length > 1 ? `${ran} ${records.length} times` : ran;
     },
@@ -327,8 +336,8 @@ const CHORES: readonly Chore[] = [
   },
 ];
 
-export function behindSaid(records: readonly TrailRecord[]): string {
-  const kindOf = (record: TrailRecord) => CHORES.find(({ holds }) => holds(record));
+export function behindSaid(records: readonly TrailEntry[]): string {
+  const kindOf = (record: TrailEntry) => CHORES.find(({ holds }) => holds(record));
   const said = CHORES.flatMap((chore) => {
     const these = records.filter((record) => kindOf(record) === chore);
     return these.length ? [chore.said(these)] : [];

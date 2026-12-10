@@ -329,35 +329,23 @@ def test_canvas_page_etag_and_304_not_modified() -> None:
     assert first.headers["cache-control"] == "private, no-cache"
     assert '"sources":{"a":1}' in bytes(first.body).decode()
 
-    unchanged = canvas_pages.drawn(
-        runtime,
-        module,
-        "Q4 pipeline",
-        "light",
-        {"sources": {"a": 1}},
-        if_none_match=etag,
+    unchanged = canvas_pages.or_not_modified(
+        canvas_pages.drawn(runtime, module, "Q4 pipeline", "light", {"sources": {"a": 1}}),
+        etag,
     )
     assert unchanged.status_code == 304
     assert unchanged.headers["etag"] == etag
     assert unchanged.body == b""
 
-    strong_match = canvas_pages.drawn(
-        runtime,
-        module,
-        "Q4 pipeline",
-        "light",
-        {"sources": {"a": 1}},
-        if_none_match=f'"other", {etag.removeprefix("W/")}',
+    strong_match = canvas_pages.or_not_modified(
+        canvas_pages.drawn(runtime, module, "Q4 pipeline", "light", {"sources": {"a": 1}}),
+        f'"other", {etag.removeprefix("W/")}',
     )
     assert strong_match.status_code == 304
 
-    dark = canvas_pages.drawn(
-        runtime,
-        module,
-        "Q4 pipeline",
-        "dark",
-        {"sources": {"a": 1}},
-        if_none_match=etag,
+    dark = canvas_pages.or_not_modified(
+        canvas_pages.drawn(runtime, module, "Q4 pipeline", "dark", {"sources": {"a": 1}}),
+        etag,
     )
     assert dark.status_code == 200
     assert dark.headers["etag"] != etag

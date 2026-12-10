@@ -19,6 +19,7 @@ from atlas.store.db import connect
 from atlas.store.sessions import find_session
 from atlas.tools.registry import ToolContext
 from atlas.tools.skill_guides import connector_guides, connector_skills
+from atlas.tools.tool_context import RunContext
 from atlas.tools.toolsets import tools_in
 from tests.harness.run_kinds import kind
 from tests.store.work_origins import NOW, asked
@@ -60,8 +61,8 @@ def _note(database: sqlite3.Connection, prompt: str) -> str:
         task.session_id,
         MemoryStore(),
         database,
-        task=task,
         clock=lambda: datetime.fromtimestamp(NOW + 60, UTC),
+        run_state=RunContext(task=task),
     )
     return task_note(
         database,

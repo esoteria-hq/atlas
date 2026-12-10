@@ -1,5 +1,5 @@
 {
-  "sync": "7d992d19c4e9855011f32ae92561d8f026251152",
+  "sync": "c509e5d24697f7db25ab88e2336d2a2da87db744",
   "skill": "formal-action-floor",
   "covers": {
     "atlas/tools/action_decision/floor.py": {
@@ -9,18 +9,18 @@
       "_tool_clear": "476237908cc5e5d8"
     },
     "atlas/tools/action_decision/sends.py": {
-      "goes_now": "295d80b4b46d72c2",
+      "goes_now": "76162dac29068d36",
       "reaches_people": "57c9be41eece4cdd",
       "_no_draft_step": "a64b150ccee6978a",
-      "skips_review": "5b1689583cb8c681"
+      "skips_review": "a5baeea253c312e6"
     },
     "atlas/tools/action_decision/edits.py": {
       "ordinary": "2143975abd2baea1",
-      "waits": "d61d1c00147ad9a3",
-      "_auto_reviewed_app_write": "337e98258dc7f988"
+      "waits": "723647e12feaa2c9",
+      "_auto_reviewed_app_write": "5351c67a2d2dfff3"
     },
     "atlas/tools/action_decision/when_a_card_is_made.py": {
-      "at_once": "4ba1f987411d6edd"
+      "at_once": "6155438392261c97"
     },
     "atlas/tools/outside_content.py": {
       "read": "595f445e30d78006"

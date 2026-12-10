@@ -6,15 +6,15 @@ import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { WebContents } from "electron";
 import type { DesktopBeat } from "../../src/contract/generated";
-import { type ConnectionState, EngineError } from "../../src/shared/engine-client";
+import { type SocketConnectionState, EngineError } from "../../src/shared/engine-client";
 import { BEAT_BATCH_MS, Beats, type BeatLine, beatErrors } from "../../src/main/beats";
 import { LogFile, logWindow } from "../../src/main/log-file";
 
 class FakeLine implements BeatLine {
-  state: ConnectionState = "open";
+  state: SocketConnectionState = "open";
   sent: DesktopBeat[][] = [];
   refuse = false;
-  private listeners = new Set<(state: ConnectionState) => void>();
+  private listeners = new Set<(state: SocketConnectionState) => void>();
 
   async once(
     _method: "desktop.beats",
@@ -25,12 +25,12 @@ class FakeLine implements BeatLine {
     return { kept: params.beats.length };
   }
 
-  onState(listener: (state: ConnectionState) => void): () => void {
+  onState(listener: (state: SocketConnectionState) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
-  become(state: ConnectionState): void {
+  become(state: SocketConnectionState): void {
     this.state = state;
     for (const listener of this.listeners) listener(state);
   }

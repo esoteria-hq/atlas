@@ -32,10 +32,10 @@ export function HomeSection({
   children,
 }: {
   label: string;
-  count?: number;
-  tone?: "stopped";
+  count?: number | undefined;
+  tone?: "stopped" | undefined;
   links?: readonly SectionLink[];
-  more?: SectionLink;
+  more?: SectionLink | undefined;
   hint?: ReactNode;
   anchor?: string;
   children: ReactNode;
@@ -48,7 +48,11 @@ export function HomeSection({
       className="@container flex flex-col gap-3"
     >
       <div className="flex items-baseline gap-3">
-        <SectionLabel id={id} count={count} tone={tone}>
+        <SectionLabel
+          id={id}
+          {...(count !== undefined ? { count } : {})}
+          {...(tone !== undefined ? { tone } : {})}
+        >
           {label}
         </SectionLabel>
         {(links.length > 0 || more || hint) && (
@@ -98,7 +102,7 @@ export function HomeMore({
   figure?: string | null;
   onOpen: () => void;
 }) {
-  return <FoldRow words={words} figure={figure} onOpen={onOpen} />;
+  return <FoldRow words={words} figure={figure ?? null} onOpen={onOpen} />;
 }
 
 export function HomeRow({

@@ -36,8 +36,8 @@ export function ReadTile({
       tile="read"
       id={doc.id}
       label={unread ? `${doc.title}, unread` : doc.title}
-      {...(doc.from ? { description: doc.from } : {})}
-      caption={doc.from}
+      {...(doc.origin?.from ? { description: doc.origin.from } : {})}
+      caption={doc.origin?.from}
       onOpen={onOpen}
       arrived={arrived}
     >

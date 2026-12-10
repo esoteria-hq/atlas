@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas.approvals import approvals, cost_cards
 from atlas.approvals.cost_cards import credits
@@ -27,6 +28,7 @@ from atlas.tools.registry import (
     JsonObject,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
     within_scope,
 )
@@ -98,7 +100,7 @@ async def prospects_research(args: JsonObject, context: ToolContext) -> str:
     card = approvals.propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         reach=reach,
         kind="credits.spend",
         payload=payload,
@@ -155,46 +157,39 @@ def _answer(result: dict[str, Any], message: str) -> str:
     return json.dumps({**result, "message": message}, ensure_ascii=False)
 
 
-_RESEARCH: JsonObject = {
-    "description": (
-        "Research kept prospect companies with the selected account's configured Clay "
-        "function, with the user's Clay credits. Load using-clay; a connection alone exposes no "
-        "arbitrary function. "
-        + USES_CREDITS
-        + " Explicitly requested Stacked research runs directly after runtime scope verification; "
-        "otherwise the exact card remains pending. Retain asynchronous job identity, evidence "
-        "and partial results. No Atlas dollar quote applies; an email result alone is not "
-        "verification. Not for one company the user asks about (web research does that). "
-        "Returns how many companies were researched, each row's answer (Yes, No or Unclear, why "
-        "and its source) kept on the list, or the card waiting for the user's yes."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "list": {"type": "string", "description": "Required. The list's id or name."},
-            "question": {
-                "type": "string",
-                "description": "Required. What to find out about each company, as a question"
-                " Clay can answer Yes, No or Unclear.",
-            },
-            "rows": {
-                "type": "array",
-                "items": {"type": "integer"},
-                "description": "Optional. Only these rows, by number; default every kept row.",
-            },
-            "count": {
-                "type": "integer",
-                "description": "Optional. How many companies, the first that many; default all"
-                " of them.",
-            },
-            "account": {
-                "type": "string",
-                "description": "Optional. The Clay workspace, when the user connected several.",
-            },
-        },
-        "required": ["list", "question"],
-    },
-}
+class RunClayResearchParams(BaseModel):
+    prospect_list: str = Field(alias="list", description="Required. The list's id or name.")
+    question: str = Field(
+        description="Required. What to find out about each company, as a question"
+        " Clay can answer Yes, No or Unclear.",
+    )
+    rows: list[int] | None = Field(
+        default=None,
+        description="Optional. Only these rows, by number; default every kept row.",
+    )
+    count: int | None = Field(
+        default=None,
+        description="Optional. How many companies, the first that many; default all of them.",
+    )
+    account: str | None = Field(
+        default=None,
+        description="Optional. The Clay workspace, when the user connected several.",
+    )
+
+
+_RESEARCH: JsonObject = schema_from_model(
+    "Research kept prospect companies with the selected account's configured Clay "
+    "function, with the user's Clay credits. Load using-clay; a connection alone exposes no "
+    "arbitrary function. "
+    + USES_CREDITS
+    + " Explicitly requested Stacked research runs directly after runtime scope verification; "
+    "otherwise the exact card remains pending. Retain asynchronous job identity, evidence "
+    "and partial results. No Atlas dollar quote applies; an email result alone is not "
+    "verification. Not for one company the user asks about (web research does that). "
+    "Returns how many companies were researched, each row's answer (Yes, No or Unclear, why "
+    "and its source) kept on the list, or the card waiting for the user's yes.",
+    RunClayResearchParams,
+)
 
 register(
     "RunClayResearch",

@@ -1,6 +1,6 @@
 // Activity as one long list, drawn only where the user looks.
 import { Children, type ReactNode, useState } from "react";
-import type { TrailRecord } from "../../api/trail";
+import type { TrailEntry } from "../../api/trail";
 import { LongList } from "../../components/long-list";
 import { cn } from "../../lib/utils";
 import { BehindLine, type Day, DayHead, type Weight, WroteHead } from "./trail-rows";
@@ -17,12 +17,12 @@ type Part =
   | { kind: "end"; key: string };
 
 type SheetPart =
-  | { kind: "row"; key: string; record: TrailRecord; weight: Weight; last: boolean; slice: Slice }
+  | { kind: "row"; key: string; record: TrailEntry; weight: Weight; last: boolean; slice: Slice }
   | {
       kind: "behind";
       key: string;
       day: string;
-      records: TrailRecord[];
+      records: TrailEntry[];
       shown: boolean;
       slice: Slice;
     };
@@ -32,7 +32,7 @@ interface Unplaced {
 }
 
 function sheetOf(day: Day, shown: boolean): SheetPart[] {
-  const lines = (records: readonly TrailRecord[], weight: Weight) =>
+  const lines = (records: readonly TrailEntry[], weight: Weight) =>
     records.map((record, i): Unplaced => ({
       place: (slice) => ({
         kind: "row",
@@ -90,8 +90,8 @@ export function TrailLong({
   children,
 }: {
   days: readonly Day[];
-  row: (record: TrailRecord, weight: Weight) => ReactNode;
-  forceOpen: (quiet: readonly TrailRecord[]) => boolean;
+  row: (record: TrailEntry, weight: Weight) => ReactNode;
+  forceOpen: (quiet: readonly TrailEntry[]) => boolean;
   inView: string | null;
   children?: ReactNode;
 }) {

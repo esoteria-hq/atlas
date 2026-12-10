@@ -132,7 +132,7 @@ def test_a_change_its_server_signs_atlas_out_of_asks_to_reconnect_it_and_settles
     back = ended(rpc, card)
 
     assert back["status"] == "pending"
-    assert back["failed_before"]["connection_id"] == saved["id"]
+    assert back["lifecycle"]["failed_before"]["connection_id"] == saved["id"]
     assert calls(server) == 1
     [asked] = rpc.call("connect_card.list", {"session_id": card["session_id"]})["cards"]
     assert (asked["connector"], asked["name"], asked["state"]) == (
@@ -194,7 +194,7 @@ def test_allow_once_after_a_reconnect_that_changed_the_tool_is_refused_in_words(
     decide(rpc, card, "approve")
 
     done = ended(rpc, card)
-    assert (done["status"], done["problem"]) == (
+    assert (done["status"], done["lifecycle"]["problem"]) == (
         "failed",
         "This action changed in Company CRM after its card was made, so it didn't run. "
         "Ask Atlas for it again to see a new card.",

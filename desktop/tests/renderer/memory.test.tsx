@@ -1,7 +1,7 @@
 // Memory (old Atlas views/atlas/MemoryOverview.tsx, MemoryScreen.tsx, MemoryMore.tsx).
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MemoryFiles, MemoryPoint } from "../../src/renderer/api/memory";
+import type { MemoryFiles, MemoryPointItem } from "../../src/renderer/api/memory";
 import { FakeMemory, NO_FILES } from "./fake-memory";
 import { FakeTrail, unfoldTrail } from "./fake-trail";
 import { openMainWindow, railTo, searchTo, statuses } from "./open-main-window";
@@ -10,7 +10,9 @@ const NOW = new Date(2026, 9, 9, 9, 30);
 const at = (day: number, hour = 9, minute = 0) =>
   new Date(2026, 9, day, hour, minute).toISOString();
 
-const point = (over: Partial<MemoryPoint> & Pick<MemoryPoint, "id" | "text">): MemoryPoint => ({
+const point = (
+  over: Partial<MemoryPointItem> & Pick<MemoryPointItem, "id" | "text">,
+): MemoryPointItem => ({
   group: "you",
   kind: "about",
   ...over,
@@ -48,7 +50,7 @@ const WHO_BUYS = point({
 const FILES: MemoryFiles = {
   ...NO_FILES,
   business: {
-    lines: [{ text: LANES.text, shown: LANES.text, source: LANES.source, at: at(1) }],
+    lines: [{ text: LANES.text, shown: LANES.text, source: LANES.source ?? null, at: at(1) }],
     rewrittenAt: at(9, 9),
     nextAt: at(9, 10),
     dropped: [{ text: "Ships to Asia.", shown: "Ships to Asia.", why: "removed", at: at(5) }],
@@ -539,7 +541,7 @@ describe("the memory files", () => {
       undo: "u-asia",
     };
     const business = {
-      lines: [{ text: LANES.text, shown: LANES.text, source: LANES.source, at: at(1) }],
+      lines: [{ text: LANES.text, shown: LANES.text, source: LANES.source ?? null, at: at(1) }],
       rewrittenAt: null,
       nextAt: null,
       dropped: [moved],

@@ -288,25 +288,19 @@ async def create_draft(http: httpx.AsyncClient, access_token: str, email: Outgoi
             http,
             access_token,
             "POST",
-            f"/me/messages/{segment(email.in_reply_to)}/createReply",
-            params={"$select": "id"},
+            f"/me/messages/{segment(email.in_reply_to)}/createReply?$select=id",
         )
         draft_id = str(reply["id"])
         await _call(
             http,
             access_token,
             "PATCH",
-            f"/me/messages/{segment(draft_id)}",
+            f"/me/messages/{segment(draft_id)}?$select=id",
             content,
-            params={"$select": "id"},
         )
     else:
         draft_id = str(
-            (
-                await _call(
-                    http, access_token, "POST", "/me/messages", content, params={"$select": "id"}
-                )
-            )["id"]
+            (await _call(http, access_token, "POST", "/me/messages?$select=id", content))["id"]
         )
     return draft_id
 
@@ -478,11 +472,9 @@ async def _call(
     method: str,
     path: str,
     body: Json | None = None,
-    *,
-    params: Json | None = None,
 ) -> Json:
     headers = {"Authorization": f"Bearer {access_token}", "Prefer": 'IdType="ImmutableId"'}
-    response = await http.request(method, GRAPH + path, params=params, json=body, headers=headers)
+    response = await http.request(method, GRAPH + path, json=body, headers=headers)
     if response.is_error:
         raise provider_error("Microsoft", response)
     return response.json() if response.content else {}

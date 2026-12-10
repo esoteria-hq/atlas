@@ -7,9 +7,10 @@ import json
 import re
 import zoneinfo
 from dataclasses import asdict, dataclass, replace
-from typing import cast
+from typing import Literal, cast
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas import config
 from atlas.connections.instantly_drafts import (
@@ -44,6 +45,7 @@ from atlas.tools.registry import (
     Step,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
     within_scope,
 )
@@ -93,7 +95,7 @@ async def instantly_draft_campaign(args: JsonObject, context: ToolContext) -> st
         schedule=schedule,
         daily_limit=count(args, "daily_limit", _A_DAY_EACH * len(chosen)),
         stop_on_reply=True
-        if context.campaign_leads is not None
+        if context.action.campaign_leads is not None
         else config.instantly().stop_on_reply,
     )
     if review := await _review_campaign(args, context, listed, rows, reach, draft):
@@ -153,7 +155,10 @@ def _list(args: JsonObject, context: ToolContext) -> tuple[ProspectList, _Sorted
     left_out = left_out_people(context.database)
     rows = _Sorted([], [], [])
     for row in list_rows(context.database, listed.id, kept=True, limit=-1).rows:
-        if context.campaign_leads is not None and str(row.row) not in context.campaign_leads:
+        if (
+            context.action.campaign_leads is not None
+            and str(row.row) not in context.action.campaign_leads
+        ):
             continue
         if is_left_out(row.prospect, left_out):
             rows.left_out.append(row)
@@ -311,84 +316,67 @@ def _stopped(
     return tool_error(message, **(result | {"added": stopped.added.added, "uncertain": True}))
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Put a prospect list into a new campaign in the user's Instantly, made paused: nothing"
-        " is sent until the user approves its Launch card. Requested scoped preparation runs "
-        "without another card. "
-        + USES_CREDITS
-        + " Write the sequence first (the first email and its"
-        " follow-ups, in the user's voice) and give the sending accounts the user chose; without"
-        " them, this answers which accounts the workspace has, to ask the user. The campaign is"
-        f" named “{PREFIX}<name>”, sends Mon-Fri {_FROM}-{_TO} in the user's timezone and"
-        f" {_A_DAY_EACH} emails a day per sending account unless asked otherwise, and stops a"
-        " person's follow-ups when they reply. The list's kept people with an email are added;"
-        " anyone already in a campaign or list in the workspace, anyone the user left out and"
-        " rows without an email are skipped. Returns the paused campaign's id, status,"
-        " sending accounts and schedule, how many people were added and who was skipped and"
-        " why. Not for launching it: that is LaunchInstantlyCampaign's card."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "list": {"type": "string", "description": "The prospect list's id or name."},
-            "name": {"type": "string", "description": f"The campaign's name, after “{PREFIX}”."},
-            "sequence": {
-                "type": "array",
-                "description": (
-                    "The emails, first first. Personalise with Instantly's {{firstName}} and"
-                    " {{companyName}}."
-                ),
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "subject": {
-                            "type": "string",
-                            "description": (
-                                "Needed on the first email; leave a follow-up's empty to send"
-                                " it as a reply in the same thread."
-                            ),
-                        },
-                        "body": {
-                            "type": "string",
-                            "description": "Plain text; a blank line between paragraphs.",
-                        },
-                        "then_wait_days": {
-                            "type": "integer",
-                            "description": f"Days before the next email. Default {_WAIT_DAYS}.",
-                        },
-                    },
-                    "required": ["body"],
-                },
-            },
-            "sending_accounts": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "The addresses the user chose to send from.",
-            },
-            "daily_limit": {
-                "type": "integer",
-                "description": f"Emails a day in all. Default {_A_DAY_EACH} per sending account.",
-            },
-            "send_days": {
-                "type": "array",
-                "items": {
-                    "type": "string",
-                    "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
-                },
-                "description": "The days it sends on; weekdays if not given.",
-            },
-            "send_from": {"type": "string", "description": f"HH:MM. Default {_FROM}."},
-            "send_to": {"type": "string", "description": f"HH:MM. Default {_TO}."},
-            "timezone": {
-                "type": "string",
-                "description": "Named sending timezone; omitted uses the user timezone.",
-            },
-            "workspace": WORKSPACE,
-        },
-        "required": ["list", "name", "sequence"],
-    },
-}
+SendDay = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+class InstantlySequenceEmailItem(BaseModel):
+    subject: str | None = Field(
+        default=None,
+        description=(
+            "Needed on the first email; leave a follow-up's empty to send"
+            " it as a reply in the same thread."
+        ),
+    )
+    body: str = Field(description="Plain text; a blank line between paragraphs.")
+    then_wait_days: int | None = Field(
+        default=None,
+        description=f"Days before the next email. Default {_WAIT_DAYS}.",
+    )
+
+
+class CreateInstantlyCampaignParams(BaseModel):
+    list_name: str = Field(alias="list", description="The prospect list's id or name.")
+    name: str = Field(description=f"The campaign's name, after “{PREFIX}”.")
+    sequence: list[InstantlySequenceEmailItem] = Field(
+        description=(
+            "The emails, first first. Personalise with Instantly's {{firstName}} and"
+            " {{companyName}}."
+        ),
+    )
+    sending_accounts: list[str] | None = Field(
+        default=None, description="The addresses the user chose to send from."
+    )
+    daily_limit: int | None = Field(
+        default=None,
+        description=f"Emails a day in all. Default {_A_DAY_EACH} per sending account.",
+    )
+    send_days: list[SendDay] | None = Field(
+        default=None, description="The days it sends on; weekdays if not given."
+    )
+    send_from: str | None = Field(default=None, description=f"HH:MM. Default {_FROM}.")
+    send_to: str | None = Field(default=None, description=f"HH:MM. Default {_TO}.")
+    timezone: str | None = Field(
+        default=None,
+        description="Named sending timezone; omitted uses the user timezone.",
+    )
+    workspace: str | None = Field(default=None, description=str(WORKSPACE["description"]))
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Put a prospect list into a new campaign in the user's Instantly, made paused: nothing"
+    " is sent until the user approves its Launch card. Requested scoped preparation runs "
+    "without another card. " + USES_CREDITS + " Write the sequence first (the first email and its"
+    " follow-ups, in the user's voice) and give the sending accounts the user chose; without"
+    " them, this answers which accounts the workspace has, to ask the user. The campaign is"
+    f" named “{PREFIX}<name>”, sends Mon-Fri {_FROM}-{_TO} in the user's timezone and"
+    f" {_A_DAY_EACH} emails a day per sending account unless asked otherwise, and stops a"
+    " person's follow-ups when they reply. The list's kept people with an email are added;"
+    " anyone already in a campaign or list in the workspace, anyone the user left out and"
+    " rows without an email are skipped. Returns the paused campaign's id, status,"
+    " sending accounts and schedule, how many people were added and who was skipped and"
+    " why. Not for launching it: that is LaunchInstantlyCampaign's card.",
+    CreateInstantlyCampaignParams,
+)
 
 
 def _emails_shown(emails: object) -> str | None:
@@ -461,7 +449,7 @@ async def _review_campaign(
 ) -> str | None:
     leads = _leads(rows.adding, context)
     digest = hashlib.sha256(json.dumps([asdict(draft), leads], sort_keys=True).encode()).hexdigest()
-    if context.reviewed_card_id:
+    if context.action.reviewed_card_id:
         if digest != args.get("review_digest"):
             return tool_error("The campaign or prospect list changed. Prepare a fresh card.")
     else:
@@ -479,13 +467,18 @@ async def _review_campaign(
                 "sending_accounts": list(draft.accounts),
                 "review_digest": digest,
             },
-            replace(scoped, action_evidence={"campaign": asdict(draft), "leads": leads}),
+            replace(
+                scoped,
+                action=replace(
+                    scoped.action, action_evidence={"campaign": asdict(draft), "leads": leads}
+                ),
+            ),
             account=reach.connection.name,
         )
     return None
 
 
 def _leads(rows: list[ProspectRow], context: ToolContext) -> list[JsonObject]:
-    if context.campaign_leads is None:
+    if context.action.campaign_leads is None:
         return [lead(row.prospect) for row in rows]
-    return [context.campaign_leads[str(row.row)] for row in rows]
+    return [context.action.campaign_leads[str(row.row)] for row in rows]

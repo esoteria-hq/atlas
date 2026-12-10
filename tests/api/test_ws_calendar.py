@@ -678,7 +678,7 @@ def test_an_invite_card_shows_the_users_day_around_the_meeting(
     card = card_of(rpc.submit(session_id, "Book Acme pricing with Priya on Tuesday at 3"))
 
     assert card is not None
-    assert card["calendar"]["day"] == [
+    assert card["body"]["calendar"]["day"] == [
         {
             "title": "Pipeline review",
             "start": "2026-10-13T10:00:00-04:00",
