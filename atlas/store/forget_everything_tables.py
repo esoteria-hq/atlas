@@ -482,6 +482,10 @@ TABLES: dict[str, Fate] = {
         "which Plan the gateway named for this profile, not what Atlas learned: it names it again "
         "on its next request"
     ),
+    "emergency_stop": Kept(
+        "the operator's global emergency stop switch, kept so Forget everything never releases "
+        "an active halt"
+    ),
     "left_out_people": Kept("who is Left out, so Atlas never writes to them"),
     "sign_in_name": Kept(
         "the name of the Account the user signs in to Atlas with, not what Atlas learned: the "
