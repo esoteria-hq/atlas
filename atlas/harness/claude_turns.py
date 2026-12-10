@@ -298,7 +298,10 @@ class _Turn:
                         self.spent = True
                         break
                     self._run.skill_note = await skill_context_prompt(
-                        replace(self._run.tool_context, offered=self._offered)
+                        replace(
+                            self._run.tool_context,
+                            catalog=replace(self._run.tool_context.catalog, offered=self._offered),
+                        )
                     )
                     taken, prompt = await self._next_follow_up(request)
                     for event in taken:
