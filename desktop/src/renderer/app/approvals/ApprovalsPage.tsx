@@ -91,7 +91,7 @@ export function ApprovalsPage() {
   return (
     <Page
       title="Needs you"
-      measure="read"
+      measure="wide"
       right={
         <div className="flex items-center gap-2">
           {stale && <OutOfDateNote />}
