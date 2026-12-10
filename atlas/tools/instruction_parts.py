@@ -245,7 +245,7 @@ RETRIEVED_PER_TURN = (
 def _listed_skills(
     tool_names: Collection[str], *, model: str, subagent: bool, connected: Collection[str]
 ) -> tuple[list[dict[str, Any]], list[str]] | None:
-    from atlas import video_models
+    from atlas import audio_models, video_models
     from atlas.config import model_input_budget
     from atlas.skills.catalog import catalog, metadata
     from atlas.tools.skill_guides import cut_first, listed
@@ -255,7 +255,12 @@ def _listed_skills(
         for skill in json.loads(metadata(listed(catalog(frozenset(tool_names)), connected)))
         if subagent or not skill.get("subagent_only")
     ]
-    room = int((video_models.input_budget(model) or model_input_budget(model)) * LIST_SHARE) * 4
+    budget = (
+        video_models.input_budget(model)
+        or audio_models.input_budget(model)
+        or model_input_budget(model)
+    )
+    room = int(budget * LIST_SHARE) * 4
     lines = skill_list(skills, room=room, cut_first_names=cut_first())
     return (skills, lines) if lines else None
 

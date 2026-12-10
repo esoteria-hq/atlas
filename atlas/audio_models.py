@@ -9,7 +9,7 @@ import logging
 from dataclasses import dataclass
 from typing import Literal, cast
 
-from atlas import config, provider_keys
+from atlas import config, config_voice, provider_keys, speech_models
 
 logger = logging.getLogger(__name__)
 
@@ -254,3 +254,32 @@ def in_use() -> AudioModel | None:
     if selected is not None:
         return selected if is_ready(selected) else None
     return UNCHOSEN if is_ready(UNCHOSEN) else None
+
+
+def listens_to_audio() -> bool:
+    """Whether Atlas can listen to audio: an active native Audio model is ready, or Speech
+    transcription is ready (local speech runtime supported, or the chosen cloud speech key is
+    present)."""
+    if in_use() is not None:
+        return True
+    speech = config_voice.speech_model()
+    if isinstance(speech, speech_models.LocalSpeechModel):
+        return speech_models.runtime_supported()
+    return bool(provider_keys.value(speech.key))
+
+
+_PROVIDER_BUDGETS: dict[AudioProviderId, int] = {
+    "gemini": 900_000,
+    "openai": 128_000,
+    "mistral": 128_000,
+    "openrouter": 128_000,
+    "model-server": 128_000,
+}
+
+
+def input_budget(model: str) -> int | None:
+    """Configured context budget for the active Audio model, or None when `model` isn't it."""
+    active = in_use()
+    if active is not None and active.model == model:
+        return _PROVIDER_BUDGETS.get(active.provider.id, 128_000)
+    return None

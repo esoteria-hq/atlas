@@ -264,3 +264,77 @@ def test_feed_address_query_string_is_read_and_credentials_still_refused(tmp_pat
         ):
             refused = client.post("/feeds/read", json={**ASKER, "url": private})
             assert refused.status_code != 200
+
+
+def test_rss_and_atom_enclosures_parse_into_structured_fields(tmp_path: Path) -> None:
+    rss_body = (
+        b'<rss version="2.0"><channel><title>Founder Podcast</title>'
+        b"<item><guid>ep-1</guid><title>Episode 1</title>"
+        b"<link>https://podcast.example/ep-1</link><description>Notes</description>"
+        b'<enclosure url="https://cdn.example/ep-1.mp3" type="audio/mpeg" length="48123456"/>'
+        b'<enclosure url="javascript:alert(1)" type="audio/mpeg" length="10"/>'
+        b"</item>"
+        b"<item><guid>ep-2</guid><title>Text Post</title>"
+        b"<link>https://podcast.example/ep-2</link><description>No audio</description></item>"
+        b"</channel></rss>"
+    )
+    atom_body = (
+        b'<feed xmlns="http://www.w3.org/2005/Atom"><title>Audio Atom</title><entry>'
+        b"<id>urn:ep:2</id><title>Episode 2</title>"
+        b'<link rel="alternate" href="https://podcast.example/ep-2"/>'
+        b'<link rel="enclosure" href="https://cdn.example/ep-2.m4a"'
+        b' type="audio/mp4" length="9876"/>'
+        b'<link rel="enclosure" href="https://cdn.example/ep-2.m4a"'
+        b' type="audio/mp4" length="9876"/>'
+        b"<summary>Atom audio notes</summary></entry></feed>"
+    )
+
+    async def resolve(host: str, port: int) -> tuple[str, ...]:
+        return ("93.184.216.34",)
+
+    responses = [
+        b"HTTP/1.1 200 OK\r\nContent-Length: "
+        + str(len(rss_body)).encode()
+        + b"\r\n\r\n"
+        + rss_body,
+        b"HTTP/1.1 200 OK\r\nContent-Length: "
+        + str(len(atom_body)).encode()
+        + b"\r\n\r\n"
+        + atom_body,
+    ]
+
+    class Sockets(httpcore.AsyncMockBackend):
+        async def connect_tcp(
+            self,
+            host: str,
+            port: int,
+            timeout: float | None = None,  # noqa: ASYNC109 - httpcore's network backend interface names it so
+            local_address: str | None = None,
+            socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+        ) -> httpcore.AsyncNetworkStream:
+            return httpcore.AsyncMockStream([responses.pop(0)])
+
+    backend = Sockets([])
+    app = create_app(
+        data_dir=tmp_path, key_hash=hash_of(KEY), feed_network=FeedNetwork(resolve, backend)
+    )
+    with TestClient(app, headers={"Authorization": "Bearer " + KEY}) as client:
+        assert client.post("/tasks/claim", json=ASKER).status_code == 200
+        rss_resp = client.post(
+            "/feeds/read", json={**ASKER, "url": "https://podcast.example/rss.xml"}
+        )
+        assert rss_resp.status_code == 200, rss_resp.text
+        rss_entries = rss_resp.json()["entries"]
+        assert rss_entries[0]["enclosures"] == [
+            {"url": "https://cdn.example/ep-1.mp3", "type": "audio/mpeg", "length": 48123456}
+        ]
+        assert rss_entries[1]["enclosures"] == []
+
+        atom_resp = client.post(
+            "/feeds/read", json={**ASKER, "url": "https://podcast.example/atom.xml"}
+        )
+        assert atom_resp.status_code == 200, atom_resp.text
+        atom_entries = atom_resp.json()["entries"]
+        assert atom_entries[0]["enclosures"] == [
+            {"url": "https://cdn.example/ep-2.m4a", "type": "audio/mp4", "length": 9876}
+        ]

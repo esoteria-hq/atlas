@@ -4,7 +4,7 @@ route's input operating budget."""
 import json
 from typing import TYPE_CHECKING
 
-from atlas import video_models
+from atlas import audio_models, video_models
 from atlas.config import model_input_budget
 from atlas.source_evidence import ContextNote, summary_evidence, tool_result
 from atlas.store.sessions import JsonObject
@@ -66,6 +66,10 @@ def usable_tokens(
     total = (
         budget
         if budget is not None
-        else (video_models.input_budget(model) or model_input_budget(model))
+        else (
+            video_models.input_budget(model)
+            or audio_models.input_budget(model)
+            or model_input_budget(model)
+        )
     )
     return total - answer_tokens - reasoning_tokens

@@ -4,6 +4,7 @@ answer goes into the app in front within one Press."""
 
 from collections.abc import Collection
 
+from atlas.audio_models import listens_to_audio
 from atlas.harness.prompt_sentences import (
     NO_VIDEOS,
 )
@@ -192,9 +193,14 @@ def _hands_over(names: Collection[str]) -> str:
 
 
 _VIDEOS = (
-    "- You can't watch videos. Send a video the user sent to a watchVideo Subagent and one you "
-    "made to videoReview through Task file_attachments: one sent in chat by its message_file_id, "
-    "else its path. Never claim you watched one."
+    "- You can't watch videos. Send visual videos the user sent to a watchVideo Subagent and one "
+    "you made to videoReview through Task file_attachments or video_url: one sent in chat by its "
+    "message_file_id, else its path. Never claim you watched one."
+)
+_AUDIO = (
+    "- Route podcasts, interviews, lectures, calls, and voice notes (even on YouTube or web "
+    "media links) audio-first to a listenAudio Subagent via Task audio_url or file_attachments; "
+    "reserve visual video review for visual recordings."
 )
 _CHAT_PRIVATE = (
     "- Keep this machinery private. Never mention executors, todos, dispatching, Subagents, or "
@@ -251,6 +257,7 @@ def delegating(
         *([_THE_SCREEN] if looks else []),
         *([_hands_over(names)] if hands_over else []),
         *([_VIDEOS if watches_videos() else NO_VIDEOS] if videos else []),
+        *([_AUDIO] if videos and listens_to_audio() else []),
         _CHAT_PRIVATE if chat else _BACKGROUND_PRIVATE,
     ]
     return f"{heading}\n" + "\n".join(lines)

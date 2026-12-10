@@ -12,7 +12,7 @@ import pytest
 
 from atlas import audio_models, provider_keys
 from atlas.connections.files import FileContent
-from atlas.integrations import audio_providers
+from atlas.integrations import audio_providers, media_fetch
 from atlas.integrations.deepgram import Transcript, Turn
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
@@ -167,3 +167,77 @@ async def test_connected_file_read_transcribes_audio_attachments() -> None:
         )
     assert "Welcome back to the podcast." in words.text
     assert transcriber.calls == [(b"ID3meeting-audio", "audio/mpeg")]
+
+
+async def test_listen_to_audio_extracts_web_media_url_via_media_fetch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    extracted: list[tuple[str, str]] = []
+
+    async def fake_fetch(
+        url: str, *, mode: str = "audio", max_bytes: int | None = None
+    ) -> media_fetch.FetchedMedia:
+        extracted.append((url, mode))
+        return media_fetch.FetchedMedia(
+            name="interview.mp3",
+            media_type="audio/mpeg",
+            content=b"ID3youtube-interview-audio",
+            source_url=url,
+        )
+
+    monkeypatch.setattr(media_fetch, "fetch_media", fake_fetch)
+    transcriber = _FakeTranscriber()
+    with closing(connect()) as db:
+        raw = await audio_tool.listen_to_audio(
+            {
+                "source": {"url": "https://www.youtube.com/watch?v=abc123"},
+                "mode": "transcript",
+            },
+            _context(db, transcriber=transcriber),
+        )
+    result = json.loads(raw)
+    assert "error" not in result
+    assert extracted == [("https://www.youtube.com/watch?v=abc123", "audio")]
+    assert "Welcome back to the podcast." in result["text"]
+    assert transcriber.calls == [(b"ID3youtube-interview-audio", "audio/mpeg")]
+
+
+async def test_listen_to_audio_falls_back_to_media_fetch_for_html_podcast_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def html_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            text="<html><body>Podcast Episode</body></html>",
+            headers={"content-type": "text/html"},
+        )
+
+    async def fake_fetch(
+        url: str, *, mode: str = "audio", max_bytes: int | None = None
+    ) -> media_fetch.FetchedMedia:
+        return media_fetch.FetchedMedia(
+            name="episode42.mp3",
+            media_type="audio/mpeg",
+            content=b"ID3podcast-page-audio",
+            source_url=url,
+        )
+
+    monkeypatch.setattr(
+        audio_providers,
+        "download_client",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(html_handler)),
+    )
+    monkeypatch.setattr(media_fetch, "fetch_media", fake_fetch)
+    transcriber = _FakeTranscriber()
+    with closing(connect()) as db:
+        raw = await audio_tool.listen_to_audio(
+            {
+                "source": {"url": "https://podcast.example.com/episodes/42"},
+                "mode": "transcript",
+            },
+            _context(db, transcriber=transcriber),
+        )
+    result = json.loads(raw)
+    assert "error" not in result
+    assert result["name"] == "episode42.mp3"
+    assert transcriber.calls == [(b"ID3podcast-page-audio", "audio/mpeg")]

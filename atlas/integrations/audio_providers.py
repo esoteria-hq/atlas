@@ -20,9 +20,9 @@ _CHECK_SECONDS = 20.0
 _LISTEN_SECONDS = 180.0
 _GEMINI = "https://generativelanguage.googleapis.com/v1beta"
 _GEMINI_UPLOAD = "https://generativelanguage.googleapis.com/upload/v1beta/files"
-_INLINE_MAX_BYTES = 20_000_000
-_POLL_SECONDS = 1.0
-_POLL_ATTEMPTS = 60
+INLINE_MAX_BYTES = 20_000_000
+POLL_SECONDS = 1.0
+_POLL_ATTEMPTS = 90
 
 _AUDIO_FORMATS: dict[str, str] = {
     "audio/wav": "wav",
@@ -209,6 +209,13 @@ async def check_server(address: str, model: str, key: str | None = None) -> tupl
     return KeyCheck(True, f"Connected to {clean_model} at {base_v1}."), base_v1
 
 
+async def _gemini_delete(client: httpx2.AsyncClient, key: str, name: str) -> None:
+    if not name:
+        return
+    with contextlib.suppress(httpx2.HTTPError):
+        await client.delete(f"{_GEMINI}/{name}", headers={"x-goog-api-key": key})
+
+
 async def _gemini_upload(
     client: httpx2.AsyncClient, key: str, content: bytes, media_type: str
 ) -> tuple[str, str]:
@@ -252,20 +259,28 @@ async def _gemini_upload(
     name = str(file_info.get("name") or "")
     uri = str(file_info["uri"])
     state = str(file_info.get("state") or "ACTIVE")
-    for _ in range(_POLL_ATTEMPTS):
-        if state == "ACTIVE":
-            return name, uri
-        if state == "FAILED":
-            raise AudioListenFailed("Gemini couldn't process this audio file.")
-        await asyncio.sleep(_POLL_SECONDS)  # noqa: TID251 - polls external file processing
-        poll = await client.get(f"{_GEMINI}/{name}", headers={"x-goog-api-key": key})
-        polled = _json(poll)
-        state = (
-            str(cast(dict[str, Any], polled).get("state") or "ACTIVE")
-            if isinstance(polled, dict)
-            else "FAILED"
-        )
-    raise AudioListenFailed("Gemini took too long to process this audio file.")
+    try:
+        for _ in range(_POLL_ATTEMPTS):
+            if state == "ACTIVE":
+                return name, uri
+            if state == "FAILED":
+                raise AudioListenFailed("Gemini couldn't process this audio file.")
+            await asyncio.sleep(POLL_SECONDS)  # noqa: TID251 - polls external file processing
+            poll = await client.get(f"{_GEMINI}/{name}", headers={"x-goog-api-key": key})
+            if poll.is_error:
+                raise AudioListenFailed(
+                    f"Gemini couldn't check the uploaded audio (HTTP {poll.status_code})."
+                )
+            polled = _json(poll)
+            state = (
+                str(cast(dict[str, Any], polled).get("state") or "ACTIVE")
+                if isinstance(polled, dict)
+                else "FAILED"
+            )
+        raise AudioListenFailed("Gemini took too long to process this audio file.")
+    except BaseException:
+        await _gemini_delete(client, key, name)
+        raise
 
 
 async def _listen_gemini(
@@ -278,7 +293,7 @@ async def _listen_gemini(
 ) -> str:
     uploaded_name: str | None = None
     try:
-        if len(content) > _INLINE_MAX_BYTES:
+        if len(content) > INLINE_MAX_BYTES:
             uploaded_name, uri = await _gemini_upload(client, key, content, media_type)
             audio_part: dict[str, Any] = {"file_data": {"mime_type": media_type, "file_uri": uri}}
         else:
@@ -321,8 +336,7 @@ async def _listen_gemini(
         return text
     finally:
         if uploaded_name:
-            with contextlib.suppress(httpx2.HTTPError):
-                await client.delete(f"{_GEMINI}/{uploaded_name}", headers={"x-goog-api-key": key})
+            await _gemini_delete(client, key, uploaded_name)
 
 
 async def _listen_openai_compat(

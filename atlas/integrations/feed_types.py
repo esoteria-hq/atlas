@@ -6,6 +6,13 @@ from urllib.parse import parse_qsl, urlsplit
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class Enclosure(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str = Field(max_length=2048)
+    type: str | None = Field(default=None, max_length=200)
+    length: int | None = Field(default=None, ge=0)
+
+
 class Entry(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(max_length=2048)
@@ -14,6 +21,7 @@ class Entry(BaseModel):
     text: str = Field(max_length=8000)
     published_at: str | None = Field(default=None, max_length=100)
     updated_at: str | None = Field(default=None, max_length=100)
+    enclosures: list[Enclosure] = Field(default_factory=list[Enclosure], max_length=20)
 
 
 class Page(BaseModel):

@@ -14,12 +14,12 @@ import httpx
 
 from atlas import video_models
 from atlas.connections.file_sources import SHAPE, Refused
-from atlas.integrations import video_links
+from atlas.integrations import audio_providers, media_fetch, video_links
 from atlas.pictures import Unreadable, prepared
 from atlas.store import message_files, task_inputs, tasks, video_answers
 from atlas.store.db import transaction
 from atlas.store.message_files import MessageFile
-from atlas.tools import video_parts
+from atlas.tools import audio_parts, video_parts
 from atlas.tools.file_shape import file_bytes, named
 from atlas.tools.mac_file_bytes import mac_file_bytes
 from atlas.tools.message_files import transcript
@@ -34,6 +34,7 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.subagent_types import (
+    AUDIO_TYPES,
     MEDIA,
     MOST_ATTACHED_BYTES,
     OFFERED_TYPES,
@@ -50,19 +51,25 @@ async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
     videos: list[MessageFile] = []
     linked: tuple[list[JsonObject], list[MessageFile]] = ([], [])
     question = str(args.get("prompt") or "")
+    subagent_type = args.get("subagent_type")
     if name == "Task" and isinstance(args.get("video_url"), str):
         found = await _from_link(str(args["video_url"]), context)
         if isinstance(found, str):
             return tool_error(found)
         linked = found
+    if name == "Task" and isinstance(args.get("audio_url"), str):
+        audio_found = await _from_audio_link(str(args["audio_url"]))
+        if isinstance(audio_found, str):
+            return tool_error(audio_found)
+        linked = ([*linked[0], *audio_found], linked[1])
     attached = args.get("file_attachments")
     if name == "Task" and (attached or linked[0]):
-        media = await _attached(attached, context) if attached else []
+        media = await _attached(attached, context, subagent_type=subagent_type) if attached else []
         if isinstance(media, str):
             return tool_error(media)
         media = [*media, *linked[0]]
         args = {
-            **{key: value for key, value in args.items() if key != "video_url"},
+            **{key: value for key, value in args.items() if key not in {"video_url", "audio_url"}},
             MEDIA: media,
         }
         videos = [
@@ -114,24 +121,18 @@ def _ending(media_type: str) -> str:
     return endings[0] if endings else mimetypes.guess_extension(media_type) or ".mp4"
 
 
-async def _from_link(
-    url: str, context: ToolContext
-) -> tuple[list[JsonObject], list[MessageFile]] | str:
-    kind = video_links.kind_of(url)
-    if kind == "youtube":
-        return [{"media_type": video_links.YOUTUBE, "data": url}], []
-    if kind == "page":
-        return (
-            "That link is a page, not a video file or a YouTube link. Start a computerUse "
-            "Subagent to open it on the cloud computer and download the video if the page offers "
-            "a download, then attach its path. With no download, read the page's transcript "
-            "instead and say the answer comes from it. A page that needs a sign-in hands the user "
-            "Take over."
-        )
-    try:
-        name, media_type, content = await video_links.download(url, message_files.MAX_VIDEO_BYTES)
-    except (ValueError, httpx.HTTPError) as error:
-        return f"Atlas couldn't download the video at {url}: {error}"
+_PAGE_FALLBACK = (
+    "That link is a page, not a video file or a YouTube link. Start a computerUse "
+    "Subagent to open it on the cloud computer and download the video if the page offers "
+    "a download, then attach its path. With no download, read the page's transcript "
+    "instead and say the answer comes from it. A page that needs a sign-in hands the user "
+    "Take over."
+)
+
+
+def _keep_video_download(
+    context: ToolContext, name: str, media_type: str, content: bytes
+) -> tuple[list[JsonObject], list[MessageFile]]:
     with transaction(context.database):
         file = message_files.kept_download(
             context.database,
@@ -142,6 +143,74 @@ async def _from_link(
             now=context.clock().timestamp(),
         )
     return [{"media_type": media_type, "data": base64.b64encode(content).decode()}], [file]
+
+
+async def _from_audio_link(url: str) -> list[JsonObject] | str:
+    if media_fetch.is_web_media_host(url):
+        try:
+            fetched = await media_fetch.fetch_media(
+                url, mode="audio", max_bytes=message_files.MAX_AUDIO_BYTES
+            )
+        except media_fetch.MediaFetchError as error:
+            return str(error)
+        return [
+            {
+                "media_type": fetched.media_type,
+                "data": base64.b64encode(fetched.content).decode(),
+            }
+        ]
+    try:
+        _, media_type, content = await audio_providers.download_url(
+            url, message_files.MAX_AUDIO_BYTES
+        )
+    except ValueError as error:
+        if "does not point to an audio file" in str(error):
+            try:
+                fetched = await media_fetch.fetch_media(
+                    url, mode="audio", max_bytes=message_files.MAX_AUDIO_BYTES
+                )
+            except media_fetch.MediaFetchError as fetch_error:
+                return str(fetch_error)
+            return [
+                {
+                    "media_type": fetched.media_type,
+                    "data": base64.b64encode(fetched.content).decode(),
+                }
+            ]
+        return f"Atlas couldn't download the audio at {url}: {error}"
+    except httpx.HTTPError as error:
+        return f"Atlas couldn't download the audio at {url}: {error}"
+    return [{"media_type": media_type, "data": base64.b64encode(content).decode()}]
+
+
+async def _from_link(
+    url: str, context: ToolContext
+) -> tuple[list[JsonObject], list[MessageFile]] | str:
+    kind = video_links.kind_of(url)
+    if kind == "youtube":
+        active_video = video_models.in_use()
+        if active_video is None or active_video.provider.id == "gemini":
+            return [{"media_type": video_links.YOUTUBE, "data": url}], []
+        try:
+            fetched = await media_fetch.fetch_media(
+                url, mode="video", max_bytes=message_files.MAX_VIDEO_BYTES
+            )
+        except media_fetch.MediaFetchError as error:
+            return f"Atlas couldn't fetch the YouTube video at {url}: {error}"
+        return _keep_video_download(context, fetched.name, fetched.media_type, fetched.content)
+    if kind == "page":
+        try:
+            fetched = await media_fetch.fetch_media(
+                url, mode="video", max_bytes=message_files.MAX_VIDEO_BYTES
+            )
+        except media_fetch.MediaFetchError:
+            return _PAGE_FALLBACK
+        return _keep_video_download(context, fetched.name, fetched.media_type, fetched.content)
+    try:
+        name, media_type, content = await video_links.download(url, message_files.MAX_VIDEO_BYTES)
+    except (ValueError, httpx.HTTPError) as error:
+        return f"Atlas couldn't download the video at {url}: {error}"
+    return _keep_video_download(context, name, media_type, content)
 
 
 async def _watched_in_parts(
@@ -282,7 +351,9 @@ def _keep_asked(
             video_answers.answered(context.database, task_id, child.result)
 
 
-async def _attached(given: object, context: ToolContext) -> list[JsonObject] | str:
+async def _attached(
+    given: object, context: ToolContext, *, subagent_type: object = None
+) -> list[JsonObject] | str:
     listed = cast(list[object], given) if isinstance(given, list) else []
     shapes = [_mac(each) or named(each) for each in listed]
     if not shapes or any(shape is None for shape in shapes):
@@ -309,20 +380,37 @@ async def _attached(given: object, context: ToolContext) -> list[JsonObject] | s
             found_name, content = found.name, found.content
         guessed = mimetypes.guess_type(found_name)[0] or ""
         kind = message_files.kind_of(found_name, guessed)
-        video = (
+        resolved_type = (
             message_files.media_type_of(found_name, guessed)
-            if kind and kind.word == "Video"
+            if kind and kind.word in {"Video", "Audio"}
             else guessed
         )
-        if video.startswith("video/"):
-            entry: JsonObject = {"media_type": video, "data": base64.b64encode(content).decode()}
+        if resolved_type.startswith("audio/"):
+            media.append({"media_type": resolved_type, "data": base64.b64encode(content).decode()})
+            continue
+        if resolved_type.startswith("video/"):
+            if subagent_type in AUDIO_TYPES:
+                try:
+                    audio_type, audio_bytes = await asyncio.to_thread(
+                        audio_parts.compact_if_large, content, resolved_type
+                    )
+                except ValueError as error:
+                    return str(error)
+                media.append(
+                    {"media_type": audio_type, "data": base64.b64encode(audio_bytes).decode()}
+                )
+                continue
+            entry: JsonObject = {
+                "media_type": resolved_type,
+                "data": base64.b64encode(content).decode(),
+            }
             if "message_file_id" not in shape and not _teach_recording(shape):
                 with transaction(context.database):
                     kept = message_files.kept_download(
                         context.database,
                         context.session_id,
                         found_name,
-                        video,
+                        resolved_type,
                         content,
                         now=context.clock().timestamp(),
                     )
@@ -334,7 +422,7 @@ async def _attached(given: object, context: ToolContext) -> list[JsonObject] | s
         try:
             picture = await prepared(content)
         except Unreadable as error:
-            return f"{found_name} is neither a video nor a picture Atlas can read: {error}."
+            return f"{found_name} is neither audio, a video, nor a picture Atlas can read: {error}."
         media.append({"media_type": picture.media_type, "data": picture.data})
     return media
 
@@ -413,13 +501,11 @@ def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> 
                         },
                     },
                 },
-                "description": "Optional array of images or videos to attach to the Subagent: a "
-                "file the user sent in this chat (message_file_id), one Atlas made, a path on the "
-                "cloud computer or a file on the user's computer (mac_path). Files are read and "
-                "attached to the Subagent's context. Use to forward relevant media to any "
-                "Subagent (e.g. pass a user-attached image's message_file_id so the Subagent sees "
-                "the actual image rather than a prose description). A video goes only to "
-                "watchVideo or videoReview, up to 20 MB.",
+                "description": "Optional array of images, audio, or videos to attach to the "
+                "Subagent: a file the user sent in this chat (message_file_id), one Atlas made, a "
+                "path on the cloud computer or a file on the user's computer (mac_path). Files "
+                "are read and attached to the Subagent's context. A video goes only to watchVideo "
+                "or videoReview; an audio file goes only to listenAudio.",
             },
             "prompt": {"type": "string", "description": "The task for the Subagent to perform"},
             "resume": {
@@ -452,8 +538,14 @@ def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> 
             "video_url": {
                 "type": "string",
                 "description": "Optional, for watchVideo: a video link the user pasted. A public "
-                "YouTube link is watched as it is; a link to a video file is downloaded and kept "
-                "with the chat; any other page needs the cloud computer.",
+                "YouTube link is watched as it is on Gemini (or extracted for other video models);"
+                " a link to a video file or web media page is downloaded and kept with the chat.",
+            },
+            "audio_url": {
+                "type": "string",
+                "description": "Optional, for listenAudio: a public HTTPS audio file, podcast "
+                "enclosure URL, or web media link (YouTube, SoundCloud, Vimeo, Loom, X, podcast "
+                "page) to extract audio from and listen to.",
             },
             "at": {
                 "type": "string",

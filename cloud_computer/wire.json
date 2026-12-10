@@ -3147,9 +3147,59 @@
       ],
       "type": "object"
     },
+    "FeedEnclosure": {
+      "additionalProperties": false,
+      "description": "A media enclosure linked from an RSS `<enclosure>` or Atom `<link rel=\"enclosure\">`.",
+      "properties": {
+        "length": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Length"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Type"
+        },
+        "url": {
+          "maxLength": 2048,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "FeedEnclosure",
+      "type": "object"
+    },
     "FeedEntry": {
       "additionalProperties": false,
       "properties": {
+        "enclosures": {
+          "items": {
+            "$ref": "#/$defs/FeedEnclosure"
+          },
+          "maxItems": 20,
+          "title": "Enclosures",
+          "type": "array"
+        },
         "id": {
           "maxLength": 2048,
           "title": "Id",

@@ -5,9 +5,9 @@ Supports both fast speaker-diarized speech-to-text (`context.transcriber`) and n
 understanding (music, tone, emotion, sound effects, audio quality) via the user's configured Audio
 model in Settings › Models › Audio."""
 
+import asyncio
 import json
 import mimetypes
-from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import cast
 
@@ -15,15 +15,15 @@ import httpx
 
 from atlas import audio_models, provider_keys
 from atlas.connections import file_sources
-from atlas.integrations import audio_providers, deepgram
+from atlas.integrations import audio_providers, deepgram, media_fetch
 from atlas.store import message_files
+from atlas.tools import audio_parts
 from atlas.tools.arguments import text
 from atlas.tools.cloud_computer_asks import Stopped
 from atlas.tools.file_shape import file_bytes
 from atlas.tools.mac_file_bytes import mac_file_bytes
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
 from atlas.tools.saved import kept
-from atlas.tools.services import Transcript
 from atlas.tools.untrusted import FROM_OTHERS
 from atlas.tools.wording import counted
 
@@ -36,20 +36,8 @@ _NO_AUDIO_MODEL = (
 )
 
 
-async def _chunks(data: bytes, size: int = message_files.CHUNK_BYTES) -> AsyncIterator[bytes]:
-    for offset in range(0, len(data), size):
-        yield data[offset : offset + size]
-
-
 def _clock(seconds: float) -> str:
-    hours, rest = divmod(int(seconds), 3600)
-    minutes, whole = divmod(rest, 60)
-    return f"{hours}:{minutes:02}:{whole:02}"
-
-
-def _format_transcript(heard: Transcript) -> str:
-    lines = [f"{turn.speaker} ({_clock(turn.at_sec)}): {turn.text}" for turn in heard.turns]
-    return "\n".join(lines) or _NO_WORDS
+    return audio_parts.clock(seconds)
 
 
 def _guess_audio_type(name: str, media_type: str) -> str:
@@ -65,13 +53,35 @@ def _guess_audio_type(name: str, media_type: str) -> str:
     return media_type or "audio/mpeg"
 
 
+async def _download_or_extract(url: str) -> tuple[str, str, bytes] | str:
+    if media_fetch.is_web_media_host(url):
+        try:
+            fetched = await media_fetch.fetch_media(
+                url, mode="audio", max_bytes=message_files.MAX_AUDIO_BYTES
+            )
+        except media_fetch.MediaFetchError as error:
+            return str(error)
+        return fetched.name, fetched.media_type, fetched.content
+    try:
+        return await audio_providers.download_url(url, message_files.MAX_AUDIO_BYTES)
+    except ValueError as error:
+        if "does not point to an audio file" in str(error):
+            try:
+                fetched = await media_fetch.fetch_media(
+                    url, mode="audio", max_bytes=message_files.MAX_AUDIO_BYTES
+                )
+            except media_fetch.MediaFetchError as fetch_error:
+                return str(fetch_error)
+            return fetched.name, fetched.media_type, fetched.content
+        return f"Atlas couldn't download the audio at {url}: {error}"
+    except httpx.HTTPError as error:
+        return f"Atlas couldn't download the audio at {url}: {error}"
+
+
 async def _resolve_source(source: JsonObject, context: ToolContext) -> tuple[str, str, bytes] | str:
     url = text(source, "url")
     if url:
-        try:
-            return await audio_providers.download_url(url, message_files.MAX_AUDIO_BYTES)
-        except (ValueError, httpx.HTTPError) as error:
-            return f"Atlas couldn't download the audio at {url}: {error}"
+        return await _download_or_extract(url)
 
     mac_path = text(source, "mac_path")
     if mac_path:
@@ -132,12 +142,20 @@ async def listen_to_audio(args: JsonObject, context: ToolContext) -> str:
         else:
             key = provider_keys.value(active_audio.key) if active_audio.key else None
             server_url = None
+        listen_type, listen_bytes = media_type, content
+        if active_audio.provider.id != "gemini" and len(content) > audio_parts.COMPACT_BYTES:
+            try:
+                listen_type, listen_bytes = await asyncio.to_thread(
+                    audio_parts.compact_if_large, content, media_type
+                )
+            except ValueError as error:
+                return tool_error(str(error))
         try:
             analysis = await audio_providers.listen(
                 active_audio,
                 key,
-                content,
-                media_type,
+                listen_bytes,
+                listen_type,
                 question,
                 server_url=server_url,
             )
@@ -156,22 +174,23 @@ async def listen_to_audio(args: JsonObject, context: ToolContext) -> str:
                 return tool_error(f"Atlas can't listen to audio here, so it can't read {name}.")
         else:
             try:
-                heard = await transcriber.transcribe(_chunks(content), media_type, about=name)
+                formatted, seconds, speakers = await audio_parts.transcribe_audio(
+                    transcriber, content, media_type, about=name
+                )
             except deepgram.TranscriberUnavailable:
                 if not parts:
                     return tool_error(f"Atlas can't listen to audio here, so it can't read {name}.")
-            except deepgram.ListenFailed as failed:
+            except (deepgram.ListenFailed, ValueError) as failed:
                 if not parts:
                     return tool_error(str(failed))
             else:
-                formatted = _format_transcript(heard)
-                length = _clock(heard.seconds)
+                length = _clock(seconds)
                 shown = kept(context, f"{name} audio transcript", formatted, _TEXT_CHARS)
                 result["length"] = length
-                result["speakers"] = heard.speakers
+                result["speakers"] = speakers
                 result["text"] = shown.text
                 result.update(shown.saved)
-                parts.append(f"Transcribed {name}: {length}, {counted(heard.speakers, 'speaker')}.")
+                parts.append(f"Transcribed {name}: {length}, {counted(speakers, 'speaker')}.")
 
     result["message"] = " ".join(parts)
     return json.dumps(result, ensure_ascii=False)
@@ -181,10 +200,13 @@ _SCHEMA: JsonObject = {
     "description": (
         "Listen to or transcribe an audio file from any source: a chat upload (message_file_id),"
         " cloud computer file (path), user's Mac/PC file (mac_path), Google Drive / OneDrive /"
-        " Slack / email attachment (file_id or message_id + attachment_id + account), or a direct"
-        " public HTTPS audio URL (url). Use mode='transcript' for fast speaker-diarized speech"
-        " transcripts, mode='listen' with a question to hear music, tone, emotion, background"
-        " sounds, or audio quality through the user's configured Audio model, or mode='auto'."
+        " Slack / email attachment (file_id or message_id + attachment_id + account), or a public"
+        " HTTPS audio or web media URL (url). Use mode='transcript' for fast speaker-diarized"
+        " speech transcripts, mode='listen' with a question to hear music, tone, emotion,"
+        " background sounds, or audio quality through the user's configured Audio model, or"
+        " mode='auto'. Not for visual videos (use watchVideo) or long multi-question podcasts"
+        " (use the listenAudio Subagent). Returns the file name, media type, timestamped"
+        " transcript text with length and speaker count, and/or native audio analysis."
     ),
     "parameters": {
         "type": "object",
@@ -208,7 +230,8 @@ _SCHEMA: JsonObject = {
                     "url": {
                         "type": "string",
                         "description": (
-                            "A direct public HTTPS audio file URL (.mp3, .m4a, .wav, ...)."
+                            "A public HTTPS audio file (.mp3, .m4a, .wav, ...), podcast enclosure,"
+                            " or web media URL (YouTube, Vimeo, Loom, X, SoundCloud, podcast page)."
                         ),
                     },
                 },
