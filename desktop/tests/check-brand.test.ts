@@ -110,3 +110,19 @@ it("fails when obsidian bubble-user-ink drops below 4.5:1 on bubble-user", () =>
   expect(passed).toBe(false);
   expect(said).toMatch(/contrast\trenderer\/app\/main-window\.css\tobsidian bubble-user-ink/);
 });
+
+it("fails when a dark theme overrides a checked token with a non-hex value", () => {
+  const realCss = readFileSync(join(desktop, "src/renderer/app/main-window.css"), "utf8");
+  const darkAt = realCss.indexOf(':root[data-theme="dark"]');
+  const broken =
+    realCss.slice(0, darkAt) +
+    realCss
+      .slice(darkAt)
+      .replace(
+        /--color-well:\s*#[0-9a-fA-F]{6};/,
+        "--color-well: color-mix(in srgb, #09090d 50%, #131319);",
+      );
+  const { passed, said } = checkBrand({ "app/main-window.css": broken });
+  expect(passed).toBe(false);
+  expect(said).toMatch(/contrast\trenderer\/app\/main-window\.css\tdark missing ink-3 or well/);
+});

@@ -216,7 +216,7 @@
   }
 }
 
-/* Dark theme overrides using polished brand v5 dark tokens (ASCII comments only). */
+/* Brand v5 dark tokens (ASCII comments only). */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --color-paper: #09090d;
@@ -565,6 +565,8 @@
   background-color: var(--surface-elevated);
 }
 
-:root[data-theme="dark"] [role="radiogroup"] [role="radio"][aria-checked="true"].bg-paper-2 {
+:root[data-theme="dark"]
+  [role="radiogroup"].bg-paper
+  [role="radio"][aria-checked="true"].bg-paper-2 {
   background-color: var(--color-paper-3);
 }

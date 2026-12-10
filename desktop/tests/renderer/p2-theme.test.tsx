@@ -2,13 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { appTheme } from "../../src/renderer/lib/app-theme";
-import {
-  $resolvedAppearance,
-  $resolvedTheme,
-  $themeChoice,
-  initTheme,
-  setTheme,
-} from "../../src/renderer/store/theme";
+import { $resolvedTheme, $themeChoice, initTheme, setTheme } from "../../src/renderer/store/theme";
 import { FakeSettings } from "./fake-settings";
 import { openMainWindow, railTo } from "./open-main-window";
 
@@ -74,7 +68,6 @@ it("resolves Obsidian to dark polarity with data-theme-variant and clears the va
 
   setTheme("obsidian");
   expect($themeChoice.get()).toBe("obsidian");
-  expect($resolvedAppearance.get()).toBe("obsidian");
   expect($resolvedTheme.get()).toBe("dark");
   expect(document.documentElement.dataset.theme).toBe("dark");
   expect(document.documentElement.dataset.themeVariant).toBe("obsidian");
@@ -82,21 +75,18 @@ it("resolves Obsidian to dark polarity with data-theme-variant and clears the va
   expect(localStorage.getItem("atlas.appearance.theme")).toBe("obsidian");
 
   setTheme("dark");
-  expect($resolvedAppearance.get()).toBe("dark");
   expect($resolvedTheme.get()).toBe("dark");
   expect(document.documentElement.dataset.theme).toBe("dark");
   expect(document.documentElement.dataset.themeVariant).toBeUndefined();
 
   setTheme("obsidian");
   setTheme("system");
-  expect($resolvedAppearance.get()).toBe("dark");
   expect($resolvedTheme.get()).toBe("dark");
   expect(document.documentElement.dataset.theme).toBe("dark");
   expect(document.documentElement.dataset.themeVariant).toBeUndefined();
 
   setTheme("obsidian");
   setTheme("light");
-  expect($resolvedAppearance.get()).toBe("light");
   expect($resolvedTheme.get()).toBe("light");
   expect(document.documentElement.dataset.theme).toBe("light");
   expect(document.documentElement.dataset.themeVariant).toBeUndefined();

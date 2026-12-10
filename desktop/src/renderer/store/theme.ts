@@ -35,8 +35,9 @@ function readInitialChoice(): ThemeChoice {
 }
 
 export const $themeChoice = atom<ThemeChoice>(readInitialChoice());
-export const $resolvedAppearance = atom<ResolvedAppearance>(resolveAppearance($themeChoice.get()));
-export const $resolvedTheme = atom<ResolvedTheme>(themePolarity($resolvedAppearance.get()));
+export const $resolvedTheme = atom<ResolvedTheme>(
+  themePolarity(resolveAppearance($themeChoice.get())),
+);
 
 let listening = false;
 
@@ -50,7 +51,6 @@ function writeToDom(appearance: ResolvedAppearance): void {
 
 function syncFromCurrent(): void {
   const appearance = resolveAppearance($themeChoice.get());
-  $resolvedAppearance.set(appearance);
   $resolvedTheme.set(themePolarity(appearance));
   writeToDom(appearance);
 }
@@ -82,11 +82,9 @@ export const holdTheme = () => holdKept([THEME_KEY]);
 export function useTheme(): {
   choice: ThemeChoice;
   resolved: ResolvedTheme;
-  appearance: ResolvedAppearance;
   setTheme: (choice: ThemeChoice) => void;
 } {
   const choice = useStore($themeChoice);
   const resolved = useStore($resolvedTheme);
-  const appearance = useStore($resolvedAppearance);
-  return { choice, resolved, appearance, setTheme };
+  return { choice, resolved, setTheme };
 }

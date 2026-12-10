@@ -315,7 +315,6 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Extract the body of the first CSS block whose header matches `pattern` (handles nesting). */
 function extractBlock(css, pattern) {
   const match = pattern.exec(css);
   if (!match) return null;
@@ -331,8 +330,7 @@ function extractBlock(css, pattern) {
   return null;
 }
 
-/** Parse `--name: #hex` or `--name: var(--other)` declarations from a CSS block. */
-function parseHexTokens(block) {
+function parseColorTokens(block) {
   const map = new Map();
   for (const m of block.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/gi)) {
     const val = m[2].trim();
@@ -340,7 +338,7 @@ function parseHexTokens(block) {
     if (hexMatch) map.set(m[1], hexOf(hexMatch[1]));
     else {
       const refMatch = /^var\((--[a-z0-9-]+)\)$/.exec(val);
-      if (refMatch) map.set(m[1], refMatch[1]);
+      map.set(m[1], refMatch ? refMatch[1] : null);
     }
   }
   return map;
@@ -355,45 +353,18 @@ function checkContrast() {
     css,
     /:root\[data-theme="dark"\]\[data-theme-variant="obsidian"\]\s*\{/,
   );
+  const baseFills = [
+    "--color-paper",
+    "--color-paper-2",
+    "--color-paper-3",
+    "--color-well",
+    "--color-bubble-atlas",
+  ];
+  const darkFills = [...baseFills, "--surface-elevated"];
   const themes = [
-    [
-      "light",
-      lightBlock,
-      null,
-      [
-        "--color-paper",
-        "--color-paper-2",
-        "--color-paper-3",
-        "--color-well",
-        "--color-bubble-atlas",
-      ],
-    ],
-    [
-      "dark",
-      darkBlock,
-      "light",
-      [
-        "--color-paper",
-        "--color-paper-2",
-        "--color-paper-3",
-        "--color-well",
-        "--color-bubble-atlas",
-        "--surface-elevated",
-      ],
-    ],
-    [
-      "obsidian",
-      obsidianBlock,
-      "dark",
-      [
-        "--color-paper",
-        "--color-paper-2",
-        "--color-paper-3",
-        "--color-well",
-        "--color-bubble-atlas",
-        "--surface-elevated",
-      ],
-    ],
+    ["light", lightBlock, null, baseFills],
+    ["dark", darkBlock, "light", darkFills],
+    ["obsidian", obsidianBlock, "dark", darkFills],
   ];
   const maps = new Map();
   for (const [name, block, parent, fills] of themes) {
@@ -402,7 +373,7 @@ function checkContrast() {
       continue;
     }
     const merged = new Map(parent ? maps.get(parent) : undefined);
-    for (const [k, v] of parseHexTokens(block)) merged.set(k, v);
+    for (const [k, v] of parseColorTokens(block)) merged.set(k, v);
     maps.set(name, merged);
     const resolveHex = (key, depth = 0) => {
       if (depth > 4) return null;

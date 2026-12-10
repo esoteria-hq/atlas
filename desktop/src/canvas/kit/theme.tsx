@@ -108,7 +108,7 @@ export const DARK: CanvasTheme = {
   fill: {
     hover: "rgba(243, 242, 244, 0.06)",
     accent: "#4a63ff",
-    accentSubtle: "rgba(140, 155, 255, 0.12)",
+    accentSubtle: "rgba(108, 133, 255, 0.14)",
     successSubtle: "rgba(95, 207, 143, 0.12)",
     warningSubtle: "rgba(240, 179, 87, 0.12)",
     dangerSubtle: "rgba(255, 138, 115, 0.12)",
