@@ -18,6 +18,8 @@ from atlas.api import (
     mac_shell_stops,
     message_files,
     request_keys,
+    saved_logins,
+    secret_requests,
     secure_forms,
     sent_once,
     session_corrections,
@@ -249,7 +251,7 @@ def _start_run(
         session.id,
         owner=connection.agent.owner,
         now=connection.accounts.clock,
-        close_forms=lambda: secure_forms.end_waiting(connection, session.id),
+        close_forms=lambda: _close_waiting_cards(connection, session.id),
     )
     instead, answer_task = intake.instead, intake.carries_on
     told = _model_words(connection, params, card_context)
@@ -294,6 +296,12 @@ def _start_run(
     return PromptSubmitResult(status="streaming", message_id=run.message_id)
 
 
+def _close_waiting_cards(connection: RpcConnection, session_id: str) -> str | None:
+    secret_requests.end_waiting(connection, session_id)
+    saved_logins.end_waiting(connection, session_id)
+    return secure_forms.end_waiting(connection, session_id)
+
+
 async def _session_interrupt(
     connection: RpcConnection, params: SessionInterruptParams
 ) -> SessionInterruptResult:
@@ -309,12 +317,15 @@ async def _session_interrupt(
     stopping = task is not None and task.status in TASKS.group("unfinished")
     if task and stopping:
         action_reviews.keep_own_cards(connection.database, task.id)
+        connection.accounts.desk.withdraw_task(task.id, keeping=True)
         tasks.stop(
             connection.database,
             task.id,
             now=connection.accounts.clock().timestamp(),
             keeping_hand_overs=True,
         )
+        secret_requests.end_waiting(connection, params.session_id)
+        saved_logins.end_waiting(connection, params.session_id)
         connection.agent.stop_descendants(task.id)
         if computer := connection.accounts.cloud_computer:
             for descendant in tasks.with_subagents(connection.database, task.id):

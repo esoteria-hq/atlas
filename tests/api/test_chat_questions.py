@@ -4,7 +4,6 @@ Dismiss in a chat lets Atlas carry on without an answer, told once on its next t
 (`docs/specs/2026-10-30-chat-questions.md`)."""
 
 import json
-import time
 from contextlib import closing
 from typing import Any
 
@@ -18,7 +17,7 @@ from atlas.store.db import connect
 from tests.api.rpc import Rpc
 from tests.api.widgets import widget_arguments
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 type Json = dict[str, Any]
 
@@ -151,26 +150,21 @@ def test_dismissing_a_chat_question_tells_the_turn_idle(
     with client.websocket_connect("/ws") as socket:
         chat = Rpc(socket, turn_states=True)
         session, task, question = _asked(fake_openai, chat)
-
-        def turns(events: list[Json]) -> list[Json]:
-            return [
-                e["payload"]["turn"]
-                for e in events
-                if e["type"] == "turn.state" and e["payload"]["session_id"] == session
-            ]
-
         chat.received()
+
         assert chat.call("task.dismiss_question", {"task_id": task, "question_id": question}) == {
             "accepted": True
         }
 
-        heard: list[Json] = []
-        deadline = time.monotonic() + HANG_GUARD
         idle = {"state": "idle", "ended": "answered"}
-        while not heard or heard[-1] != idle:
-            assert time.monotonic() < deadline, f"never heard {idle}; heard {heard}"
-            heard.extend(turns(chat.received()))
-            time.sleep(0.02)
+        until(
+            lambda: any(
+                e["type"] == "turn.state"
+                and e["payload"]["session_id"] == session
+                and e["payload"]["turn"] == idle
+                for e in chat.received()
+            )
+        )
 
 
 @pytest.mark.parametrize("stale", ["superseded", "newer_task"])

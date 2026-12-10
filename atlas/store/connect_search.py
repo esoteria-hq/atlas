@@ -13,6 +13,17 @@ _ASKS_TO_CONNECT = (
 _PUT_UP_A_CONNECT_CARD = "call_id IN (SELECT tool_call_id FROM connect_cards)"
 ASKS_THE_USER = f"({ASKED} OR {_ASKS_TO_CONNECT} OR {_PUT_UP_A_CONNECT_CARD})"
 
+_CARD_TOOLS = (
+    "RequestUserForm",
+    *old_names("RequestUserForm"),
+    "FillVaultLogin",
+    *old_names("FillVaultLogin"),
+    "RequestSecret",
+    *old_names("RequestSecret"),
+)
+_ASKS_ON_A_CARD = f"name IN ({', '.join(f'{name!r}' for name in _CARD_TOOLS)})"
+ASKS_A_CARD = f"({ASKS_THE_USER} OR {_ASKS_ON_A_CARD})"
+
 
 def is_search(arguments: Mapping[str, object]) -> bool:
     return arguments.get("query") is not None

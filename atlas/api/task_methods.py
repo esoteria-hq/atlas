@@ -11,6 +11,8 @@ from atlas.api import (
     event_choices,
     mac_shell_stops,
     question_notes,
+    saved_logins,
+    secret_requests,
     stuck_connections,
 )
 from atlas.api.approval_cards import ApprovalDesk
@@ -291,17 +293,22 @@ async def stop(
         connection.database, ids, now=connection.accounts.clock().timestamp()
     )
     connection.agent.stop_descendants(params.task_id)
+    stopped_sessions: set[str] = set()
     for task_id in ids:
         connection.accounts.desk.stop_task(task_id)
         connection.accounts.desk.withdraw_task(task_id)
         task = tasks.find(connection.database, task_id)
         if task:
             connection.agent.status_lines.clear(task.session_id)
+            stopped_sessions.add(task.session_id)
             if session := connection.sessions.get(task.session_id):
                 session.interrupt()
                 session.tell_turn()
             if computer := connection.accounts.cloud_computer:
                 await revoke_stopped(computer, connection.database, task)
+    for session_id in stopped_sessions:
+        secret_requests.end_waiting(connection, session_id)
+        saved_logins.end_waiting(connection, session_id)
     await coding_job_stops.send(connection.database, connection.accounts.cloud_computer, None, now)
     await mac_shell_stops.send(connection.database, connection.devices)
     for campaign_id in campaign_ids:
@@ -406,7 +413,15 @@ async def dismiss_question(
     if task is None or task.trigger != "chat":
         return TaskContinueResult(accepted=False)
     current = await questions(connection, TaskContinueParams(task_id=task.id))
-    if current.question_id != params.question_id:
+    current_task = tasks.current(database, task.session_id)
+    if (
+        current.question_id != params.question_id
+        or current_task is None
+        or current_task.id != task.id
+        or current_task.superseded
+        or current_task.stop_requested
+        or ((session := connection.sessions.get(task.session_id)) is not None and session.running)
+    ):
         return TaskContinueResult(accepted=False)
     now = connection.accounts.clock().timestamp()
     told = question_notes.dismissed(question_notes.asked(database, task))
@@ -423,6 +438,7 @@ async def dismiss_question(
             stored.add_note(database, last, stored.StoredNote(trusted=told), now=now)
     if ended:
         after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
+        after_the_answer(partial(connection.sessions.tell_turn, task.session_id))
     return TaskContinueResult(accepted=bool(ended))
 
 
