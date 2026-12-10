@@ -161,6 +161,14 @@ async def save_key(
     )
 
 
+def _shown(
+    sessions: LiveSessions, database: sqlite3.Connection, card: connect_cards.ConnectCard
+) -> ConnectCard:
+    read = getattr(sessions, "connect_card", None)
+    found = read(card.session_id, card.tool_call_id) if callable(read) else None
+    return found if isinstance(found, ConnectCard) else view(database, card)
+
+
 def carry_on_connected(
     agent: Agent, sessions: LiveSessions, database: sqlite3.Connection, now: float
 ) -> None:
@@ -172,8 +180,9 @@ def carry_on_connected(
         connect_cards.note_missed(database, card.id, connection.id)
         noted = connect_cards.find(database, card.id)
         assert noted is not None
-        shown = sessions.connect_card(noted.session_id, noted.tool_call_id) or view(database, noted)
-        sessions.open(card.session_id).publish(ConnectCardPayload(card=shown))
+        sessions.open(card.session_id).publish(
+            ConnectCardPayload(card=_shown(sessions, database, noted))
+        )
     for card in connect_cards.answered(database):
         if connect_cards.settle(database, card.id, "connected", now):
             settled = connect_cards.find(database, card.id)
@@ -199,8 +208,7 @@ def reply(
         else f"Not now: do what you can without {card.name}."
     )
     session = sessions.open(card.session_id)
-    shown = sessions.connect_card(card.session_id, card.tool_call_id) or view(database, card)
-    session.publish(ConnectCardPayload(card=shown))
+    session.publish(ConnectCardPayload(card=_shown(sessions, database, card)))
     if connect_cards.current_request(database, card) is None:
         return
     if session.running:
