@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "Live chat and Compose streaming",
+      "sentence": "Watch chat and Compose replies stream live with faster dictation, synced voice waveforms, and clearer status updates."
+    },
+    {
+      "name": "Self-hosted local computer use",
+      "sentence": "Let a self-hosted Atlas control your screen, edit local files, and work across Mac, Windows, and Linux apps."
+    },
+    {
+      "name": "Audio, video, and model routing",
+      "sentence": "Add your own audio, video, and subagent models, and discover missing model capabilities right from Chat and Settings."
+    },
+    {
+      "name": "New Research and Obsidian connectors",
+      "sentence": "Connect Treg, Monid, and Blitz in Connectors, and auto-discover local Obsidian vaults for one-click switching."
+    },
+    {
+      "name": "Safety caps and Obsidian theme",
+      "sentence": "Set rolling spend caps and emergency stops, adopt playbooks, and switch to the new Obsidian theme with refreshed typography."
+    }
+  ],
+  "fixed": [
+    "Self-hosted app updates now prewarm in the background without locking your window behind a full-screen blocker.",
+    "Inline Connect and Question cards in chats now reconnect apps cleanly and clear properly when stopped.",
+    "Failed chat turns now report errors accurately instead of losing error details after an opening reply.",
+    "Work and Make pages now classify items accurately and keep background tasks isolated from your chats.",
+    "Atlas's browser stays stable during sessions and connector tiles show their full descriptions without cutting off."
+  ],
+  "more_fixes": 6
+}

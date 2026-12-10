@@ -1,6 +1,6 @@
 {
   "name": "atlas-desktop",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "private": true,
   "description": "Atlas desktop app for Mac, Windows and Linux",
   "main": "out/main/index.js",
