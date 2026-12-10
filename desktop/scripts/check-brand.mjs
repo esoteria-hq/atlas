@@ -45,9 +45,9 @@ const flag = (name) => {
 const src = flag("--src") ?? join(desktop, "src");
 const renderer = join(src, "renderer");
 
-/** Brand v5 colours, status pill tokens (done/paused), plus black for shadows. */
+/** Brand v5 colours, status pill tokens (done/paused), Dark/Obsidian neutral ramps, plus black for shadows. */
 export const BRAND = new Set(
-  "121117 f3f2f4 09090d ffffff 6e6b76 e2e0e6 edebf0 8e8b97 24232c 5b2a63 2440ff 5a1f22 e23d28 a970b6 6c85ff d06b73 ff5a44 131319 000000 15803d 4ade80 b45309 d97706 fbbf24".split(
+  "121117 f3f2f4 09090d ffffff 6e6b76 e2e0e6 edebf0 8e8b97 24232c 5b2a63 2440ff 5a1f22 e23d28 a970b6 6c85ff d06b73 ff5a44 131319 000000 15803d 4ade80 b45309 d97706 fbbf24 0e0e13 1b1a22 c4c1cc 9693a1 31303d 08080a 0d0d0f 151518 1e1e21 2a2a2e f4f4f5 bebec4 909096 68686d".split(
     " ",
   ),
 );
@@ -315,22 +315,125 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** The faintest text (`ink-3`) holds 4.5:1 on every fill it is drawn on (Fable 2026-11-13): the
- * grounds, the quiet fill and the well, the darkest (a disabled key). */
+/** Extract the body of the first CSS block whose opening header matches `pattern` (handles nested blocks). */
+function extractBlock(css, pattern) {
+  const match = pattern.exec(css);
+  if (!match) return null;
+  const start = match.index + match[0].length;
+  let depth = 1;
+  for (let i = start; i < css.length; i++) {
+    if (css[i] === "{") depth++;
+    else if (css[i] === "}") {
+      depth--;
+      if (depth === 0) return css.slice(start, i);
+    }
+  }
+  return null;
+}
+
+/** Parse `--name: #hex` or `--name: var(--other)` declarations from a CSS block. */
+function parseHexTokens(block) {
+  const map = new Map();
+  for (const m of block.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/gi)) {
+    const val = m[2].trim();
+    const hexMatch = /^#([0-9a-fA-F]{3,6})\b/.exec(val);
+    if (hexMatch) map.set(m[1], hexOf(hexMatch[1]));
+    else {
+      const refMatch = /^var\((--[a-z0-9-]+)\)$/.exec(val);
+      if (refMatch) map.set(m[1], refMatch[1]);
+    }
+  }
+  return map;
+}
+
+/** The faintest text (`ink-3`) and chat bubble text hold 4.5:1 on every fill across Light, Dark, and Obsidian. */
 function checkContrast() {
-  const css = readFileSync(join(renderer, "app/main-window.css"), "utf8");
-  const theme = css.slice(css.indexOf("@theme"));
-  const token = (name) =>
-    hexOf(new RegExp(`--color-${name}:\\s*#([0-9a-fA-F]{3,6})\\b`).exec(theme)?.[1] ?? "");
-  const text = token("ink-3");
-  for (const fill of ["paper", "paper-2", "paper-3", "well"]) {
-    const ratio = contrast(text, token(fill));
-    if (!(ratio >= 4.5))
-      fail(
-        "contrast",
-        "renderer/app/main-window.css",
-        `ink-3 #${text} on ${fill} #${token(fill)} is ${ratio.toFixed(2)}:1, under 4.5`,
-      );
+  const css = withoutComments(readFileSync(join(renderer, "app/main-window.css"), "utf8"));
+  const lightBlock = extractBlock(css, /@theme\s*\{/);
+  const darkBlock = extractBlock(css, /:root\[data-theme="dark"\]\s*\{/);
+  const obsidianBlock = extractBlock(
+    css,
+    /:root\[data-theme="dark"\]\[data-theme-variant="obsidian"\]\s*\{/,
+  );
+  const themes = [
+    [
+      "light",
+      lightBlock,
+      null,
+      [
+        "--color-paper",
+        "--color-paper-2",
+        "--color-paper-3",
+        "--color-well",
+        "--color-bubble-atlas",
+      ],
+    ],
+    [
+      "dark",
+      darkBlock,
+      "light",
+      [
+        "--color-paper",
+        "--color-paper-2",
+        "--color-paper-3",
+        "--color-well",
+        "--color-bubble-atlas",
+        "--surface-elevated",
+      ],
+    ],
+    [
+      "obsidian",
+      obsidianBlock,
+      "dark",
+      [
+        "--color-paper",
+        "--color-paper-2",
+        "--color-paper-3",
+        "--color-well",
+        "--color-bubble-atlas",
+        "--surface-elevated",
+      ],
+    ],
+  ];
+  const maps = new Map();
+  for (const [name, block, parent, fills] of themes) {
+    if (!block) {
+      fail("contrast", "renderer/app/main-window.css", `missing ${name} token block`);
+      continue;
+    }
+    const merged = new Map(parent ? maps.get(parent) : undefined);
+    for (const [k, v] of parseHexTokens(block)) merged.set(k, v);
+    maps.set(name, merged);
+    const resolveHex = (key, depth = 0) => {
+      if (depth > 4) return null;
+      const v = merged.get(key);
+      if (!v) return null;
+      return v.startsWith("--") ? resolveHex(v, depth + 1) : v;
+    };
+    const assertPair = (fgKey, bgKey) => {
+      const fg = resolveHex(fgKey);
+      const bg = resolveHex(bgKey);
+      const fgLabel = fgKey.replace(/^--color-/, "");
+      const bgLabel = bgKey.replace(/^--(?:color-)?/, "");
+      if (!fg || !bg) {
+        fail(
+          "contrast",
+          "renderer/app/main-window.css",
+          `${name} missing ${fgLabel} or ${bgLabel}`,
+        );
+        return;
+      }
+      const ratio = contrast(fg, bg);
+      if (!(ratio >= 4.5))
+        fail(
+          "contrast",
+          "renderer/app/main-window.css",
+          `${name} ${fgLabel} #${fg} on ${bgLabel} #${bg} is ${ratio.toFixed(2)}:1, under 4.5`,
+        );
+    };
+    for (const fill of fills) assertPair("--color-ink-3", fill);
+    assertPair("--color-bubble-user-ink", "--color-bubble-user");
+    assertPair("--color-ink", "--color-bubble-atlas");
   }
 }
 

@@ -1,6 +1,6 @@
 // The brand check (scripts/check-brand.mjs) run on a planted source tree (`--src`).
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -84,4 +84,29 @@ it("passes an image the kit lists in the brand folder", () => {
   const { passed, said } = checkBrand({ "assets/brand/app-icon.png": "png" });
   expect(said).toContain("on brand");
   expect(passed).toBe(true);
+});
+
+it("fails when dark ink-3 drops below 4.5:1 on elevated dark fills", () => {
+  const realCss = readFileSync(join(desktop, "src/renderer/app/main-window.css"), "utf8");
+  const darkAt = realCss.indexOf(':root[data-theme="dark"]');
+  const broken =
+    realCss.slice(0, darkAt) +
+    realCss.slice(darkAt).replace(/--color-ink-3:\s*#[0-9a-fA-F]{6};/, "--color-ink-3: #6e6b76;");
+  const { passed, said } = checkBrand({ "app/main-window.css": broken });
+  expect(passed).toBe(false);
+  expect(said).toMatch(/contrast\trenderer\/app\/main-window\.css\tdark ink-3/);
+});
+
+it("fails when obsidian bubble-user-ink drops below 4.5:1 on bubble-user", () => {
+  const realCss = readFileSync(join(desktop, "src/renderer/app/main-window.css"), "utf8");
+  const obsidianAt = realCss.indexOf(':root[data-theme="dark"][data-theme-variant="obsidian"]');
+  expect(obsidianAt).toBeGreaterThan(-1);
+  const broken =
+    realCss.slice(0, obsidianAt) +
+    realCss
+      .slice(obsidianAt)
+      .replace(/--color-bubble-user-ink:\s*#[0-9a-fA-F]{6};/, "--color-bubble-user-ink: #68686d;");
+  const { passed, said } = checkBrand({ "app/main-window.css": broken });
+  expect(passed).toBe(false);
+  expect(said).toMatch(/contrast\trenderer\/app\/main-window\.css\tobsidian bubble-user-ink/);
 });
