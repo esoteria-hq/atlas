@@ -221,21 +221,25 @@ describe("the page view", () => {
     expect(socket.sent).toEqual([example("the pane's size and a Mac's keys").message]);
   });
 
-  it("debounces resizes and sends the view again with a PC's keys off a Mac", async () => {
+  it("debounces small resizes and sends large jumps at once with a PC's keys off a Mac", async () => {
     vi.useFakeTimers();
     window.atlas = { ...window.atlas, platform: "win32" };
     vi.stubGlobal("devicePixelRatio", 1.25);
     const { target, socket } = await opened();
     const before = socket.sent.length;
 
-    target.getBoundingClientRect = () => box(0, 0, 900, 500);
+    target.getBoundingClientRect = () => box(0, 0, 780, 480);
     for (const changed of resized) changed();
-    target.getBoundingClientRect = () => box(0, 0, 1056, 660);
+    target.getBoundingClientRect = () => box(0, 0, 820, 510);
     for (const changed of resized) changed();
     expect(socket.sent).toHaveLength(before);
 
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(120);
     expect(socket.sent).toHaveLength(before + 1);
+
+    target.getBoundingClientRect = () => box(0, 0, 1056, 660);
+    for (const changed of resized) changed();
+    expect(socket.sent).toHaveLength(before + 2);
     expect(socket.sent.at(-1)).toEqual(example("a PC's pane at a fractional pixel ratio").message);
   });
 

@@ -190,13 +190,34 @@ def test_websearch_in_browser_uses_an_isolated_task_so_the_chats_tab_is_untouche
 def test_screenshot_works_on_atlas_chrome_by_publishing_the_browser_picture(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    fake_cloud_computer.page("https://acme.test/", title="Acme", snapshot="Acme")
+    fake_cloud_computer.showing("https://acme.test/", title="Acme Pricing", snapshot="Acme")
 
     called = run_tool(fake_openai, rpc, "Screenshot", {})
 
     assert "error" not in called.result
     assert called.result["capture_type"] == "viewport_screenshot"
+    assert called.result["file"]["name"] == "acme-pricing-screenshot.jpg"
+    assert called.result["file"]["id"] in called.result["message"]
+
+
+def test_screenshot_on_atlas_chrome_falls_back_to_page_screenshot_when_title_is_blank(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    fake_cloud_computer.showing("https://acme.test/", title="   ", snapshot="Acme")
+
+    called = run_tool(fake_openai, rpc, "Screenshot", {})
+
+    assert "error" not in called.result
     assert called.result["file"]["name"] == "page-screenshot.jpg"
+
+
+def test_atlas_chrome_prompt_and_visual_rules_explain_browser_screenshots() -> None:
+    from atlas.harness.chat_sections import FILES_AND_VISUALS
+    from atlas.harness.computer_sections import ATLAS_CHROME
+
+    assert "Screenshot" in ATLAS_CHROME
+    assert "Screenshot" in FILES_AND_VISUALS
+    assert "Atlas's browser" in FILES_AND_VISUALS or "browser" in FILES_AND_VISUALS
 
 
 def test_duckduckgo_redirect_unwrapping_rejects_lookalike_hosts() -> None:
