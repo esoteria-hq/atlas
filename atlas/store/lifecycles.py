@@ -211,6 +211,21 @@ CONNECT_CARDS = Lifecycle[ConnectCardState, str](
     ),
 )
 
+type ModelSetupCardState = Literal["waiting", "configured", "not_now"]
+
+MODEL_SETUP_CARDS = Lifecycle[ModelSetupCardState, str](
+    table="model_setup_cards",
+    column="state",
+    moves={"waiting": ("configured", "not_now"), "configured": (), "not_now": ()},
+    groups={},
+    starts=("waiting",),
+    rests=("waiting", "configured", "not_now"),
+    literals=(
+        "atlas.api.contracts.model_setup_cards.ModelSetupCardState",
+        "atlas.store.lifecycles.ModelSetupCardState",
+    ),
+)
+
 type SecureFormState = Literal["waiting", "filled", "declined", "on_screen", "ended"]
 
 # A Secure Form is asked waiting (`secure_forms.ask`), and settles once (`secure_forms.settle`).
@@ -687,6 +702,7 @@ DECLARED: tuple[Lifecycle[Any, Any], ...] = (
     OPEN_ITEMS,
     OPEN_ITEM_MONITORING,
     CONNECT_CARDS,
+    MODEL_SETUP_CARDS,
     SECURE_FORMS,
     ROLODEX_NOTES,
     RUNS,

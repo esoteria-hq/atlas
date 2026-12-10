@@ -53,6 +53,7 @@ from atlas.api.memory_handlers import MEMORY_ANSWERS
 from atlas.api.message_files import MESSAGE_FILE_ANSWERS
 from atlas.api.model_health import MODEL_HEALTH_ANSWERS
 from atlas.api.model_key_handlers import MODEL_KEY_ANSWERS
+from atlas.api.model_setup_cards import MODEL_SETUP_CARD_ANSWERS
 from atlas.api.month_worth import WORTH_ANSWERS
 from atlas.api.notifications import NOTIFICATION_ANSWERS
 from atlas.api.offer_handlers import OFFER_ANSWERS
@@ -115,6 +116,7 @@ AREA_ANSWERS = (
     *AUDIO_ANSWERS,
     *COMPOSE_ANSWERS,
     *CONNECT_CARD_ANSWERS,
+    *MODEL_SETUP_CARD_ANSWERS,
     *CONNECTION_ANSWERS,
     *COST_ANSWERS,
     *MCP_ANSWERS,

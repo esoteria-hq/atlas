@@ -6,6 +6,7 @@ import sqlite3
 
 _ASKED_BY = (
     "connect_cards",
+    "model_setup_cards",
     "saved_login_rows",
     "mcp_app_cards",
     "secure_forms",

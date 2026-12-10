@@ -14,6 +14,7 @@ from atlas.store import (
     approvals,
     connect_cards,
     mcp_app_cards,
+    model_setup_cards,
     saved_login_rows,
     secret_requests,
     secure_forms,
@@ -41,6 +42,7 @@ _POINTS_AT_A_CARD = re.compile(
 _MADE_BY_CALL: tuple[Callable[[sqlite3.Connection, str, str], object], ...] = (
     lambda database, session, call: approvals.cards_of_call(database, session, call) or None,
     connect_cards.of_call,
+    model_setup_cards.of_call,
     secure_forms.of_call,
     secret_requests.of_call,
     mcp_app_cards.of_call,

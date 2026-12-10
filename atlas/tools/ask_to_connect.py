@@ -2,9 +2,11 @@
 asked with words instead, the apps Atlas can connect that match (`connectable_apps`)."""
 
 import json
+from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
+from atlas import audio_models, image_models, video_models
 from atlas.store import (
     checkpoints,
     connect_cards,
@@ -13,7 +15,14 @@ from atlas.store import (
     custom_mcp,
     stuck_cards,
 )
-from atlas.tools import connect_by_address, connectable_apps, reconnect_guard, step_words
+from atlas.store.model_setup_cards import ModelCapability
+from atlas.tools import (
+    connect_by_address,
+    connectable_apps,
+    missing_model,
+    reconnect_guard,
+    step_words,
+)
 from atlas.tools.card_claims import now_a_card
 from atlas.tools.registry import (
     FinishedCall,
@@ -35,6 +44,13 @@ class AskToConnectParams(BaseModel):
     connector: str | None = Field(
         default=None,
         description="The provider id the Connectors page has, such as hubspot.",
+    )
+    model: Literal["image", "video", "audio"] | None = Field(
+        default=None,
+        description=(
+            "Instead of connector: a missing model capability ('image', 'video', or 'audio') "
+            "to show a one-click Model setup card for in chat."
+        ),
     )
     server_url: str | None = Field(
         default=None,
@@ -100,6 +116,8 @@ SCHEMA: JsonObject = schema_from_model(
 
 def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
     connector, why, query = args.get("connector"), args.get("why"), args.get("query")
+    if (model := args.get("model")) is not None:
+        return _ask_model(model, why, context)
     if connect_search.is_search(args):
         if connector is not None:
             return tool_error("Pass query to find an app, or connector to ask for one, not both.")
@@ -249,11 +267,37 @@ def _connectable_here(context: ToolContext) -> str:
     return f"Apps the user can connect here with AskToConnect: {', '.join(ids)}."
 
 
+def _ask_model(raw: object, why: object, context: ToolContext) -> str:
+    if raw not in {"image", "video", "audio"}:
+        return tool_error("model must be 'image', 'video', or 'audio'.")
+    capability = cast(ModelCapability, raw)
+    if context.run_state.trigger != "chat":
+        return tool_error("A Model setup card is for a chat.")
+    if not isinstance(why, str) or not why.strip():
+        return tool_error("Say in a few words what you need the model for.")
+    already = (
+        image_models.in_use() is not None
+        if capability == "image"
+        else video_models.watches_videos()
+        if capability == "video"
+        else audio_models.in_use() is not None
+    )
+    if already:
+        return tool_error(f"An {capability} model is already configured.")
+    asked = missing_model.model_setup_card_instead(context, capability, why)
+    if asked is None:
+        return tool_error(f"No {capability} model is configured yet in Settings › Models.")
+    return asked
+
+
 def _ends_run(call: FinishedCall) -> bool:
     return (
         call.ok
         and not connect_search.is_search(call.args)
-        and call.result.get("connect_card") is not None
+        and (
+            call.result.get("connect_card") is not None
+            or call.result.get("model_setup_card") is not None
+        )
     )
 
 

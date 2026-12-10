@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlas import audio_models, provider_keys
+from atlas.api import model_setup_cards
 from atlas.api.contracts.audio import (
     AudioGetParams,
     AudioKeyCheckView,
@@ -36,7 +37,7 @@ async def get(_: RpcConnection, __: AudioGetParams) -> AudioView:
     return view()
 
 
-async def choose(_: RpcConnection, params: AudioModelParams) -> AudioView:
+async def choose(connection: RpcConnection, params: AudioModelParams) -> AudioView:
     model = audio_models.choice(params.model)
     if model is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Atlas doesn't know that audio model.")
@@ -51,10 +52,17 @@ async def choose(_: RpcConnection, params: AudioModelParams) -> AudioView:
             f"Add your {model.provider.name} key before Atlas listens to audio with it.",
         )
     audio_models.choose(model)
+    model_setup_cards.carry_on_configured(
+        connection.agent,
+        connection.sessions,
+        connection.database,
+        "audio",
+        now=connection.accounts.clock().timestamp(),
+    )
     return view()
 
 
-async def save_key(_: RpcConnection, params: AudioSaveKeyParams) -> AudioKeyResult:
+async def save_key(connection: RpcConnection, params: AudioSaveKeyParams) -> AudioKeyResult:
     model = audio_models.for_provider(params.provider, params.model)
     assert model.key is not None
     typed_key = params.key.get_secret_value() if params.key is not None else None
@@ -74,6 +82,13 @@ async def save_key(_: RpcConnection, params: AudioSaveKeyParams) -> AudioKeyResu
             provider_keys.save(model.key, key)
         if params.model is not None or audio_models.in_use() is None:
             audio_models.choose(model)
+        model_setup_cards.carry_on_configured(
+            connection.agent,
+            connection.sessions,
+            connection.database,
+            "audio",
+            now=connection.accounts.clock().timestamp(),
+        )
     return AudioKeyResult(works=check.works, said=check.said, audio=view())
 
 
@@ -105,7 +120,7 @@ async def remove_key(_: RpcConnection, params: AudioProviderParams) -> AudioView
     return view()
 
 
-async def save_server(_: RpcConnection, params: AudioSaveServerParams) -> AudioKeyResult:
+async def save_server(connection: RpcConnection, params: AudioSaveServerParams) -> AudioKeyResult:
     typed_key = params.key.get_secret_value().strip() if params.key is not None else None
     key = typed_key or provider_keys.value(audio_models.SERVER_KEY_NAME)
     if typed_key:
@@ -116,6 +131,13 @@ async def save_server(_: RpcConnection, params: AudioSaveServerParams) -> AudioK
     check, normalized = await audio_providers.check_server(params.address, params.model, key)
     if check.works:
         audio_models.save_server(normalized, params.model, key=key if typed_key else None)
+        model_setup_cards.carry_on_configured(
+            connection.agent,
+            connection.sessions,
+            connection.database,
+            "audio",
+            now=connection.accounts.clock().timestamp(),
+        )
     return AudioKeyResult(works=check.works, said=check.said, audio=view())
 
 

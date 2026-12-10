@@ -6,7 +6,9 @@ from collections.abc import Collection
 
 from atlas.harness.prompt_text import ANSWER_BEFORE_THE_CARD
 
-_CONNECT_CARD_MAKERS = frozenset({"AskToConnect", "DraftExternalMessage"})
+_CONNECT_CARD_MAKERS = frozenset(
+    {"AskToConnect", "DraftExternalMessage", "GenerateImage", "ListenToAudio"}
+)
 
 
 def owed(ended_by: Collection[str], text: str, *, last_call: bool, interrupted: bool) -> bool:

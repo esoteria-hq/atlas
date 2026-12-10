@@ -26,6 +26,7 @@ from atlas.integrations.image_providers import (
 )
 from atlas.store import allowances, paid_calls, published_files, tasks
 from atlas.store.usage import Usage
+from atlas.tools import missing_model
 from atlas.tools.arguments import text
 from atlas.tools.chat_pictures import reached
 from atlas.tools.registry import (
@@ -39,7 +40,7 @@ from atlas.tools.registry import (
 
 NO_ONE_MAKES_PICTURES = (
     "Atlas can't make pictures yet: nobody is set up to make them. "
-    "Pick who makes them in Settings › Image."
+    "Pick who makes them in Settings › Models › Image."
 )
 
 
@@ -57,6 +58,12 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     model = image_models.in_use()
     key = provider_keys.value(model.key) if model else None
     if model is None or key is None:
+        if (
+            asked := missing_model.model_setup_card_instead(
+                context, "image", "to generate your picture"
+            )
+        ) is not None:
+            return asked
         return tool_error(NO_ONE_MAKES_PICTURES)
     references = await _references(args.get("reference_images"), model, context)
     if isinstance(references, str):
@@ -226,6 +233,7 @@ register(
     "GenerateImage",
     _SCHEMA,
     image_generate,
+    ends_run=lambda call: call.ok and missing_model.made_a_model_setup_card(call.result),
     makes_file=True,
     namespace="atlas",
     step=("make", "a picture"),

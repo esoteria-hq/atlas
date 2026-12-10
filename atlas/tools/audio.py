@@ -18,7 +18,7 @@ from atlas import audio_models, provider_keys
 from atlas.connections import file_sources
 from atlas.integrations import audio_providers, deepgram, media_fetch
 from atlas.store import message_files
-from atlas.tools import audio_parts
+from atlas.tools import audio_parts, missing_model
 from atlas.tools.arguments import text
 from atlas.tools.cloud_computer_asks import Stopped
 from atlas.tools.file_shape import file_bytes
@@ -185,6 +185,16 @@ def _parse_listen_args(
 async def listen_to_audio(args: JsonObject, context: ToolContext) -> str:
     parsed = _parse_listen_args(args)
     if isinstance(parsed, str):
+        if (
+            parsed == _NO_AUDIO_MODEL
+            and (
+                asked := missing_model.model_setup_card_instead(
+                    context, "audio", "to listen to this audio clip"
+                )
+            )
+            is not None
+        ):
+            return asked
         return tool_error(parsed)
     source, mode, question, active_audio = parsed
     loaded = await _resolve_source(source, context)
@@ -300,6 +310,7 @@ register(
     "ListenToAudio",
     _SCHEMA,
     listen_to_audio,
+    ends_run=lambda call: call.ok and missing_model.made_a_model_setup_card(call.result),
     namespace="atlas",
     step=("read", "an audio file"),
     status="reading",

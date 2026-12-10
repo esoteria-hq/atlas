@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlas import provider_keys, video_models
+from atlas.api import model_setup_cards
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.video import (
     LocalVideoServerView,
@@ -36,7 +37,7 @@ async def get(_: RpcConnection, __: VideoGetParams) -> VideoView:
     return view()
 
 
-async def choose(_: RpcConnection, params: VideoModelParams) -> VideoView:
+async def choose(connection: RpcConnection, params: VideoModelParams) -> VideoView:
     model = video_models.choice(params.model)
     if model is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Atlas doesn't know that video model.")
@@ -51,10 +52,17 @@ async def choose(_: RpcConnection, params: VideoModelParams) -> VideoView:
             f"Add your {model.provider.name} key before Atlas watches videos with it.",
         )
     video_models.choose(model)
+    model_setup_cards.carry_on_configured(
+        connection.agent,
+        connection.sessions,
+        connection.database,
+        "video",
+        now=connection.accounts.clock().timestamp(),
+    )
     return view()
 
 
-async def save_key(_: RpcConnection, params: VideoSaveKeyParams) -> VideoKeyResult:
+async def save_key(connection: RpcConnection, params: VideoSaveKeyParams) -> VideoKeyResult:
     model = video_models.for_provider(params.provider, params.model)
     assert model.key is not None
     typed_key = params.key.get_secret_value() if params.key is not None else None
@@ -74,6 +82,13 @@ async def save_key(_: RpcConnection, params: VideoSaveKeyParams) -> VideoKeyResu
             provider_keys.save(model.key, key)
         if params.model is not None or video_models.in_use() is None:
             video_models.choose(model)
+        model_setup_cards.carry_on_configured(
+            connection.agent,
+            connection.sessions,
+            connection.database,
+            "video",
+            now=connection.accounts.clock().timestamp(),
+        )
     return VideoKeyResult(works=check.works, said=check.said, video=view())
 
 
@@ -105,7 +120,7 @@ async def remove_key(_: RpcConnection, params: VideoProviderParams) -> VideoView
     return view()
 
 
-async def save_server(_: RpcConnection, params: VideoSaveServerParams) -> VideoKeyResult:
+async def save_server(connection: RpcConnection, params: VideoSaveServerParams) -> VideoKeyResult:
     typed_key = params.key.get_secret_value().strip() if params.key is not None else None
     key = typed_key or provider_keys.value(video_models.SERVER_KEY_NAME)
     if typed_key:
@@ -116,6 +131,13 @@ async def save_server(_: RpcConnection, params: VideoSaveServerParams) -> VideoK
     check, normalized = await video_providers.check_server(params.address, params.model, key)
     if check.works:
         video_models.save_server(normalized, params.model, key=key if typed_key else None)
+        model_setup_cards.carry_on_configured(
+            connection.agent,
+            connection.sessions,
+            connection.database,
+            "video",
+            now=connection.accounts.clock().timestamp(),
+        )
     return VideoKeyResult(works=check.works, said=check.said, video=view())
 
 

@@ -352,17 +352,18 @@ def test_a_reference_that_isnt_a_users_or_atlass_picture_is_refused_by_name(
     assert images.requests == []
 
 
-def test_with_no_one_set_up_to_make_pictures_atlas_says_to_pick_one_in_settings_image(
+def test_with_no_one_set_up_to_make_pictures_atlas_shows_a_model_setup_card_in_chat(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
-    refused = run_tool(fake_openai, rpc, "GenerateImage", {"description": ICON})
+    asked = run_tool(fake_openai, rpc, "GenerateImage", {"description": ICON})
 
-    assert refused.result["error"] == (
-        "Atlas can't make pictures yet: nobody is set up to make them. "
-        "Pick who makes them in Settings › Image."
-    )
+    assert asked.result["model_setup_card"]
+    assert asked.result["capability"] == "image"
+    [card] = rpc.call("model_setup_card.list", {"session_id": asked.session_id})["cards"]
+    assert card["capability"] == "image"
+    assert card["state"] == "waiting"
 
 
 def _output(body: Json, call_id: str) -> Json:

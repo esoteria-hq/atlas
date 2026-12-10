@@ -2768,6 +2768,11 @@ export interface BringingDecision {
   provider: DecisionProvider;
   effective: EffectiveDecisionProvider;
   typesafe_configured: boolean;
+  /**
+   * Recent ambient event filter checks run through the main language model (excluding TypeSafe Jev
+   * and watched-item fast paths).
+   */
+  llm_checks?: number;
 }
 
 /** Self-hosted real-time webhook routing status and saved settings; never returns tokens. */
@@ -9646,6 +9651,94 @@ export interface ModelKeyLocalServersView {
   servers: LocalModelServerView[];
 }
 
+// atlas.api.contracts.model_setup_cards: Model setup cards on the wire: in a chat, Atlas offers to
+// configure an image, video or audio model the request needs, with inline key entry, 1-click key
+// reuse when a compatible provider key is already saved, or a link to Settings › Models, and Not
+// now.
+
+export type ModelCapability = "image" | "video" | "audio";
+
+export type ModelSetupCardState = "waiting" | "configured" | "not_now";
+
+/** One cloud provider that can satisfy a model setup card. */
+export interface ModelSetupProvider {
+  /** Provider id such as "openai", "gemini" or "fal". */
+  id: string;
+  /** Display name such as "Google", "OpenAI" or "fal". */
+  name: string;
+  /** Default model id that becomes active when this provider is used. */
+  model: string;
+  /** URL where the user gets an API key for this provider. */
+  keys_at: string;
+  /** Where an already-available key for this provider lives; null when no key is set. */
+  key_from?: "key_file" | "environment" | null;
+}
+
+/** A chat card asking the user to configure an image, video or audio model. */
+export interface ModelSetupCard {
+  id: string;
+  session_id: string;
+  /** The tool call that put up this card, so it sits under that reply. */
+  tool_call_id: string;
+  /** Which model slot the request needs. */
+  capability: ModelCapability;
+  /** Human label such as "Image model" or "Video model". */
+  name: string;
+  /** Atlas's words for what it needs the model for: "to generate your picture". */
+  why: string;
+  state: ModelSetupCardState;
+  asked_at: number;
+  /** Once configured, the active provider and model ("Google · Imagen 3"). */
+  configured_label?: string;
+  /**
+   * A compatible provider that already has a saved or environment API key while the card waits,
+   * enabling one-click activation without pasting a key.
+   */
+  reusable_provider?: ModelSetupProvider | null;
+  /** Cloud providers the card offers for inline key setup while it waits. */
+  providers?: ModelSetupProvider[];
+}
+
+/** The `model_setup.card` event payload: a Model setup card asked or settled. */
+export interface ModelSetupCardPayload {
+  card: ModelSetupCard;
+}
+
+export interface ModelSetupCardListParams {
+  session_id: string;
+}
+
+export interface ModelSetupCardListResult {
+  cards: ModelSetupCard[];
+}
+
+export interface ModelSetupCardNotNowParams {
+  request_key?: string | null;
+  card_id: string;
+}
+
+export interface ModelSetupCardNotNowResult {
+  card: ModelSetupCard;
+}
+
+export interface ModelSetupCardSaveKeyParams {
+  request_key?: string | null;
+  card_id: string;
+  /** Provider id chosen in the card. */
+  provider: string;
+  /**
+   * API key pasted in the card; omit or pass null to activate an already-saved key for one-click
+   * reuse.
+   */
+  key?: string | null;
+}
+
+export interface ModelSetupCardSaveKeyResult {
+  card: ModelSetupCard;
+  /** The provider's refusal when the key failed verification; null when saved. */
+  refused?: string | null;
+}
+
 // atlas.api.contracts.notifications: Lease and acknowledge notifications: each says what its card
 // needs and the card's heading.
 
@@ -15429,6 +15522,28 @@ export interface RpcMethods {
    * works.
    */
   "model_key.use_subscription": { params: ModelKeyUseSubscriptionParams; result: ModelKeyView };
+  /**
+   * The chat's Model setup cards, oldest first, each under the reply whose step asked: waiting,
+   * configured or Not now.
+   */
+  "model_setup_card.list": { params: ModelSetupCardListParams; result: ModelSetupCardListResult };
+  /**
+   * The user's Not now on a waiting Model setup card: settles the card and resumes the chat without
+   * that model. Refused (invalid params) for a card no longer waiting.
+   */
+  "model_setup_card.not_now": {
+    params: ModelSetupCardNotNowParams;
+    result: ModelSetupCardNotNowResult;
+  };
+  /**
+   * Configure a waiting Model setup card's capability with a provider's API key (or omit key to
+   * activate an already-saved key in one click). Once configured, settles the card and carries the
+   * chat on automatically.
+   */
+  "model_setup_card.save_key": {
+    params: ModelSetupCardSaveKeyParams;
+    result: ModelSetupCardSaveKeyResult;
+  };
   /** Acknowledge delivered notices without rerunning their tasks. */
   "notification.ack": { params: NotificationAckParams; result: NotificationAckResult };
   /** Claim useful task notifications once across Devices; suppress the actively viewed chat. */
@@ -16130,6 +16245,12 @@ export interface EventPayloads {
   "message.sent_delta": MessageSentDeltaPayload;
   /** Drop an in-progress streamed SendToUser bubble (cancelled, failed, or non-text send). */
   "message.sent_retract": MessageSentRetractPayload;
+  /**
+   * Atlas asked the user to configure an image, video or audio model (right after the step's
+   * tool.complete; the run ends next), or that card settled: configured, or Not now. Either
+   * settling is the user's reply, and a run carrying the chat on follows.
+   */
+  "model_setup.card": ModelSetupCardPayload;
   /**
    * Atlas asked the user: the questions of its question step (a chat's SendToUser widget, in the
    * widget's shape; AskUserQuestion elsewhere), right after that step's tool.complete; the run ends
