@@ -4,6 +4,7 @@
 MAC_LABEL=ai.esoteria.atlas.engine
 MAC_EXIT_TIMEOUT=120
 LINUX_UNIT=atlas.service
+linux_unit_changed=""
 
 # The PATH the engine runs with: the user's own, so it finds their Claude Code, Codex and Node,
 # and the places those install to.
@@ -36,7 +37,7 @@ linux_unit() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$LINUX_UNIT"
 # service, keeping its process id and signals, and a reader it leaves behind writes what the
 # service and its children say to log $1, moving it aside at 5 MB and keeping three old ones.
 write_log_writer() {
-  cat >"$install_dir/log-writer" <<'EOF'
+  write_if_changed "$install_dir/log-writer" <<'EOF'
 """Runs a command with its output in a log that stays within 20 MB, for scripts/install.sh.
 
   python -I log-writer <log> <command> [<argument>...]
@@ -119,7 +120,7 @@ write_mac_service() {
   launcher="$launcher then starts again by itself within 10 seconds.\"; echo \"\$said\" >&2;"
   launcher="$launcher echo \"\$said\" >\"\$ATLAS_HOME/engine-cant-start.txt\"; exit 78; };"
   launcher="$launcher export ATLAS_VAULT_KEY; fi; exec \"\$@\""
-  cat >"$plist" <<EOF
+  write_if_changed "$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -159,7 +160,7 @@ EOF
 write_linux_unit() {
   unit=$(linux_unit)
   mkdir -p "$(dirname "$unit")"
-  cat >"$unit" <<EOF
+  write_if_changed "$unit" <<EOF
 # Atlas's engine for this user, written by scripts/install.sh: the same \`atlas serve\` as the
 # server's atlas-serve@.service, on $(engine_host), started at login and again whenever it stops.
 [Unit]
@@ -186,6 +187,7 @@ UMask=0077
 [Install]
 WantedBy=default.target
 EOF
+  linux_unit_changed=$file_changed
 }
 
 mac_job_loaded() { launchctl print "$1" >/dev/null 2>&1; }
@@ -201,9 +203,22 @@ stop_mac_service() {
     deadline=$((SECONDS + MAC_EXIT_TIMEOUT + 10))
     while mac_job_loaded "$target"; do
       [ "$SECONDS" -lt "$deadline" ] || return 1
-      sleep 0.2
+      sleep 0.05
     done
   done
+}
+
+# Stops only the engine service (leaving Atlas's Chrome running) so --update can mutate $code
+# without mutating files beneath a live engine process.
+stop_engine_service() {
+  if [ "$os" = macos ]; then
+    stop_mac_service ||
+      fail 8 "the engine from before didn't stop within $((MAC_EXIT_TIMEOUT + 10)) seconds, so the new one couldn't start."
+  elif [ "$supervisor" = processes ]; then
+    [ -x "$install_dir/atlas-service" ] && quietly "$install_dir/atlas-service" stop engine
+  else
+    [ -f "$(linux_unit)" ] && quietly systemctl --user stop "$LINUX_UNIT" || true
+  fi
 }
 
 # Tries gui/<uid> first; on a headless Mac over SSH with no GUI login session, falls back to
@@ -238,11 +253,34 @@ start_service() {
     write_autostart
   else
     write_linux_unit
-    if ! { quietly systemctl --user daemon-reload &&
-      quietly systemctl --user enable "$LINUX_UNIT" &&
-      quietly systemctl --user restart "$LINUX_UNIT"; }; then
-      fail 8 "systemd wouldn't start the engine ($(linux_unit))."
+    if [ "$linux_unit_changed" = yes ]; then
+      if ! { quietly systemctl --user daemon-reload &&
+        quietly systemctl --user enable "$LINUX_UNIT"; }; then
+        fail 8 "systemd wouldn't start the engine ($(linux_unit))."
+      fi
     fi
+    quietly systemctl --user restart "$LINUX_UNIT" ||
+      fail 8 "systemd wouldn't start the engine ($(linux_unit))."
+  fi
+}
+
+restart_engine_best_effort() {
+  if [ "$os" = macos ]; then
+    write_mac_service || true
+    stop_mac_service || true
+    bootstrap_mac_service "$MAC_LABEL" "$(mac_plist)" || true
+  elif [ "$supervisor" = processes ]; then
+    write_engine_process || true
+    write_atlas_service || true
+    quietly "$install_dir/atlas-service" stop engine || true
+    quietly "$install_dir/atlas-service" start engine || true
+  else
+    write_linux_unit || true
+    if [ "$linux_unit_changed" = yes ]; then
+      quietly systemctl --user daemon-reload || true
+      quietly systemctl --user enable "$LINUX_UNIT" || true
+    fi
+    quietly systemctl --user restart "$LINUX_UNIT" || true
   fi
 }
 
@@ -259,8 +297,13 @@ engine_log_tail() {
 wait_for_engine() {
   token=""
   [ -n "$engine_client" ] && token=$(client_field token "$engine_client")
+  wait_step=${ATLAS_INSTALL_WAIT_STEP:-0.15}
+  case "$wait_step" in
+    1) max_tries=120 ;;
+    *) max_tries=800 ;;
+  esac
   tries=0
-  while [ "$tries" -lt 120 ]; do
+  while [ "$tries" -lt "$max_tries" ]; do
     if [ -n "$token" ]; then
       status=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "http://127.0.0.1:$port/health" 2>/dev/null)
       [ "$status" = 200 ] && return 0
@@ -273,7 +316,7 @@ wait_for_engine() {
       case "$status" in "" | 000) ;; *) return 0 ;; esac
     fi
     tries=$((tries + 1))
-    sleep 1
+    sleep "$wait_step"
   done
   engine_log_tail
   fail 8 "the engine started but didn't answer on 127.0.0.1:$port within two minutes."

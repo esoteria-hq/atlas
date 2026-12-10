@@ -282,7 +282,11 @@ def test_an_engine_refusing_the_apps_token_while_the_profile_has_one_is_not_up(
     tmp_path: Path,
 ) -> None:
     linux = computer(tmp_path)
-    a_program(linux, "sleep", '[ "$1" = 1 ] || exec "$(dirname "$FAKES")/host-tools/sleep" "$@"\n')
+    a_program(
+        linux,
+        "sleep",
+        '[ "$1" = 1 ] || [ "$1" = 0.15 ] || exec "$(dirname "$FAKES")/host-tools/sleep" "$@"\n',
+    )
     linux.atlas_home.mkdir()
     (linux.atlas_home / "client.json").write_text(
         json.dumps(

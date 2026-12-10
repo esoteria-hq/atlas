@@ -336,6 +336,10 @@ write_settings() {
   # a later manual installer run still follows the user's chosen branch (or main).
   kept_ref=$ref
   [ -n "$machine" ] && kept_ref=$saved_ref
-  printf 'source=%s\nref=%s\nport=%s\nbrowser=%s\nlisten=%s\n' "$source" "$kept_ref" "$port" "$browser" "$listen" >"$install_dir/settings"
-  [ -z "$chrome_port" ] || printf 'chrome_port=%s\n' "$chrome_port" >>"$install_dir/settings"
+  settings_tmp="$install_dir/settings.tmp.$$"
+  {
+    printf 'source=%s\nref=%s\nport=%s\nbrowser=%s\nlisten=%s\n' "$source" "$kept_ref" "$port" "$browser" "$listen"
+    [ -z "$chrome_port" ] || printf 'chrome_port=%s\n' "$chrome_port"
+  } >"$settings_tmp"
+  commit_if_changed "$settings_tmp" "$install_dir/settings"
 }
