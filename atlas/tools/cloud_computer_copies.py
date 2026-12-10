@@ -5,6 +5,8 @@ reaches, and into the task's old work folder for a run with no task folder."""
 import hashlib
 import json
 
+from pydantic import BaseModel, Field
+
 from atlas import home_paths
 from atlas.connections import file_sources
 from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
@@ -21,7 +23,14 @@ from atlas.tools.cloud_computer_asks import (
 )
 from atlas.tools.file_shape import file_bytes
 from atlas.tools.folders import plain
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 MOST_UPLOADED = 100 * 1024 * 1024
 UPLOADS = home_paths.shown(home_paths.UPLOADS)
@@ -114,31 +123,41 @@ async def download_file(args: JsonObject, context: ToolContext) -> str:
     )
 
 
+class DownloadFileParams(BaseModel):
+    file_id: str | None = Field(
+        default=None,
+        description="A Drive or OneDrive file's id from SearchConnectedFiles, or a Slack"
+        " file's id (F…) or link from SearchSlack or ReadSlackConversation.",
+    )
+    message_id: str | None = Field(
+        default=None,
+        description="With attachment_id: an email's attachment, from ReadEmailThread.",
+    )
+    attachment_id: str | None = Field(
+        default=None,
+        description="With message_id: the attachment's id, from ReadEmailThread.",
+    )
+    account: str | None = Field(
+        default=None,
+        description="With file_id or message_id: the account or Slack workspace the file"
+        " is in, when more than one could hold it.",
+    )
+
+
 register(
     "DownloadFile",
-    {
-        "description": (
-            "Fetch a file from the user's Google Drive, OneDrive or SharePoint, an email's"
-            " attachment in Gmail or Outlook, or a file posted in Slack onto your cloud computer"
-            " (a chat's go into ~/uploads/), up to 100 MB, when code has to run on it or a web"
-            " page needs it uploaded. Not for URLs (WebFetch) or files already on the cloud"
-            " computer. Name a drive or Slack file by file_id, with its account when more than"
-            " one could hold it, or an attachment by message_id and attachment_id from"
-            " ReadEmailThread. A name already there gets a number. Editing, attaching and"
-            " saving a file need no copy: those tools take the file itself. Returns the file's"
-            " path on the cloud computer, which Shell, Read and AttachFileToElement take."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                **{key: file_sources.SHAPE["properties"][key] for key in _CONNECTED},
-                "attachment_id": {
-                    "type": "string",
-                    "description": "With message_id: the attachment's id, from ReadEmailThread.",
-                },
-            },
-        },
-    },
+    schema_from_model(
+        "Fetch a file from the user's Google Drive, OneDrive or SharePoint, an email's"
+        " attachment in Gmail or Outlook, or a file posted in Slack onto your cloud computer"
+        " (a chat's go into ~/uploads/), up to 100 MB, when code has to run on it or a web"
+        " page needs it uploaded. Not for URLs (WebFetch) or files already on the cloud"
+        " computer. Name a drive or Slack file by file_id, with its account when more than"
+        " one could hold it, or an attachment by message_id and attachment_id from"
+        " ReadEmailThread. A name already there gets a number. Editing, attaching and"
+        " saving a file need no copy: those tools take the file itself. Returns the file's"
+        " path on the cloud computer, which Shell, Read and AttachFileToElement take.",
+        DownloadFileParams,
+    ),
     download_file,
     check_fn=cloud_computer_configured,
     device="cloud computer",

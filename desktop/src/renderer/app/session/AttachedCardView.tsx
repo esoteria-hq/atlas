@@ -15,7 +15,7 @@ export function attachedCardOf(work: ExecutionCard): AttachedCard {
   return {
     execution_id: work.id,
     title: work.title,
-    about: work.about,
+    ...(work.about !== undefined ? { about: work.about } : {}),
     summary: resultWords(work) ?? "",
     your_move: work.your_move ?? "",
   };
@@ -57,7 +57,7 @@ export function AttachedCardChip({
   onRemove,
 }: {
   card: AttachedCard;
-  onRemove?: () => void;
+  onRemove?: (() => void) | undefined;
 }) {
   const said = aboutSaid(card.about);
   const source = [said?.routine, said?.on].filter(Boolean).join(" · ");

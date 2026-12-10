@@ -21,6 +21,7 @@ from atlas.store.rolodex_pages import Change, write
 from atlas.store.sessions import DisplayMetadata, Message
 from atlas.tools.memory import recall_memory, update_memory
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.tools.test_rolodex_page_tools import run
@@ -131,7 +132,7 @@ def test_the_users_word_about_something_else_keeps_nothing_they_said_to_forget()
         sessions.create_session(database, "s-1", source="chat", model="m", now=1.0)
         said = Message("user", "Remember that Priya's birthday is in May")
         sessions.add_message(database, "s-1", said, now=1.0)
-        context = ToolContext("s-1", MemoryStore(), database, trigger="chat")
+        context = ToolContext("s-1", MemoryStore(), database, run_state=RunContext(trigger="chat"))
         entry = {
             "action": "write",
             "section": "Facts",
@@ -153,7 +154,11 @@ def test_work_atlas_started_has_no_users_word(trigger: str) -> None:
         said = Message("user", "Remember that Priya is moving to Lisbon")
         sessions.add_message(database, "s-1", said, now=1.0)
         context = ToolContext(
-            "s-1", MemoryStore(), database, memory_writes="heard", trigger=trigger
+            "s-1",
+            MemoryStore(),
+            database,
+            memory_writes="heard",
+            run_state=RunContext(trigger=trigger),
         )
         entry = {
             "action": "write",
@@ -181,7 +186,7 @@ def test_words_atlas_wrote_into_the_chat_are_never_the_users_word(atlas_wrote: M
         sessions.create_session(database, "s-1", source="chat", model="m", now=1.0)
         sessions.add_message(database, "s-1", Message("user", "Thanks, what's next?"), now=1.0)
         sessions.add_message(database, "s-1", atlas_wrote, now=2.0)
-        context = ToolContext("s-1", MemoryStore(), database, trigger="chat")
+        context = ToolContext("s-1", MemoryStore(), database, run_state=RunContext(trigger="chat"))
         entry = {
             "action": "write",
             "section": "Facts",

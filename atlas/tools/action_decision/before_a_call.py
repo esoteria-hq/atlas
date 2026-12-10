@@ -36,7 +36,7 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
         return Refused.because(reason)
     if reason := write_up_crm.refusal(name, parsed, context):
         return Refused.because(reason)
-    if reason := coding_job_folders.refusal(name, parsed, context.offered):
+    if reason := coding_job_folders.refusal(name, parsed, context.catalog.offered):
         return Refused.because(reason)
     if reason := unasked_money.refusal(name, parsed, context):
         return Refused.because(reason)
@@ -51,16 +51,18 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
     if (asking_screen := screen_lease.asked(name, parsed, context)) is not None:
         return asking_screen
     if (
-        context.task
+        context.run_state.task
         and not context.run.decided_card
         and (
             status := action_reviews.repeat(
-                context.database, context.task, name, json.dumps(parsed)
+                context.database, context.run_state.task, name, json.dumps(parsed)
             )
         )
     ):
         return Repeats(status)
-    if context.task is not None and (tool_effects.scope_checked(name, parsed) or financial_read):
+    if context.run_state.task is not None and (
+        tool_effects.scope_checked(name, parsed) or financial_read
+    ):
         inspected = await action_context.with_live_evidence(name, parsed, context)
         if isinstance(inspected, str):
             return Refused.because(inspected)
@@ -72,7 +74,7 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
         tool_effects.held_for_review(name, parsed, context)
         or (levels.needs_approval(context) and not tool_effects.makes_cards(name))
     ):
-        if context.prepare_review is None:
+        if context.decision.prepare_review is None:
             return Refused.because(NO_PREPARER)
         return Held(context)
     let_go = await auto_review_gate.as_it_runs(name, parsed, context)

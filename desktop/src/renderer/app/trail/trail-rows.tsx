@@ -1,7 +1,7 @@
 // The pieces of Activity's list: days, day cards, the integrated fold footer and a record's row.
 import { useId, useRef } from "react";
 import { useRepZone } from "../../api/settings";
-import type { TrailRecord } from "../../api/trail";
+import type { TrailEntry } from "../../api/trail";
 import { figure } from "../../api/worth";
 import { BookMark } from "../../components/book-mark";
 import { Icon, type IconName } from "../../components/icon";
@@ -26,9 +26,9 @@ import {
 
 export interface Day {
   day: string;
-  acted: TrailRecord[];
-  wrote: TrailRecord[];
-  quiet: TrailRecord[];
+  acted: TrailEntry[];
+  wrote: TrailEntry[];
+  quiet: TrailEntry[];
 }
 
 export type Weight = "acted" | "wrote" | "quiet";
@@ -41,14 +41,10 @@ export const CARD_ROWS =
 
 export const FLAT_ROWS = CARD_ROWS;
 
-export function daysOf(
-  records: readonly TrailRecord[],
-  now: Date,
-  zone: string | undefined,
-): Day[] {
+export function daysOf(records: readonly TrailEntry[], now: Date, zone: string | undefined): Day[] {
   const days: Day[] = [];
   for (const record of records) {
-    const day = dayOf(record.live ? now.toISOString() : record.at, now, zone);
+    const day = dayOf(record.display?.live ? now.toISOString() : record.at, now, zone);
     let last = days.at(-1);
     if (last?.day !== day) {
       last = { day, acted: [], wrote: [], quiet: [] };
@@ -71,7 +67,7 @@ export function BehindLine({
   controls,
   onToggle,
 }: {
-  records: readonly TrailRecord[];
+  records: readonly TrailEntry[];
   shown: boolean;
   controls?: string;
   onToggle: () => void;
@@ -132,7 +128,7 @@ export function Row({
   onOpen,
   onCloseRun,
 }: {
-  record: TrailRecord;
+  record: TrailEntry;
   weight: Weight;
   offline: boolean;
   runOpen: boolean;
@@ -143,20 +139,23 @@ export function Row({
   onOpen: () => void;
   onCloseRun: () => void;
 }) {
-  const held = record.live === "writing" && offline;
-  const working = record.live === "writing" && !held;
-  const by = byWords(record.by);
-  const said = [by, record.detail].filter(Boolean).join(" · ");
-  const drawn = weight === "wrote" ? (record.detail?.match(/from “[^”]+”/)?.[0] ?? "") : said;
+  const live = record.display?.live;
+  const detail = record.display?.detail;
+  const byValue = record.attribution?.by;
+  const held = live === "writing" && offline;
+  const working = live === "writing" && !held;
+  const by = byWords(byValue);
+  const said = [by, detail].filter(Boolean).join(" · ");
+  const drawn = weight === "wrote" ? (detail?.match(/from “[^”]+”/)?.[0] ?? "") : said;
   const sub = held ? "Held until Atlas is back online" : drawn;
   const described = useId();
   const unsaid = !held && said !== drawn ? said : "";
-  const state = record.unseen ? (weight === "wrote" ? ", unread" : ", new") : "";
+  const state = record.flags?.unseen ? (weight === "wrote" ? ", unread" : ", new") : "";
   const money = moneyWords(record);
-  const run = record.inboxRun !== undefined;
+  const run = record.attribution?.inboxRun !== undefined;
   const button = useRef<HTMLButtonElement>(null);
   const zone = useRepZone();
-  const when = record.live ? "now" : record.at ? clockIn(new Date(record.at), zone) : "";
+  const when = live ? "now" : record.at ? clockIn(new Date(record.at), zone) : "";
   const describedBy = [unsaid || sub, money, when].filter(Boolean).join(", ");
   const quiet = weight === "quiet";
   const badge = showKindBadge && !quiet ? (weight === "acted" ? "Action" : "Written") : null;
@@ -189,10 +188,10 @@ export function Row({
           <b
             className={cn(
               quiet ? "text-meta leading-5" : "text-body leading-5",
-              record.unseen ? "font-medium text-ink" : "font-normal text-ink-2",
+              record.flags?.unseen ? "font-medium text-ink" : "font-normal text-ink-2",
               narrow && "min-[901px]:truncate",
               record.kind === "made" &&
-                !record.live &&
+                !live &&
                 "decoration-hair underline-offset-4 group-hover:underline group-focus-visible:underline",
             )}
           >
@@ -202,7 +201,7 @@ export function Row({
             <span
               className={cn(
                 "flex min-w-0 flex-wrap items-center gap-1.5 text-faint leading-4 text-ink-3",
-                byAtlasItself(record.by) && "text-ink-2",
+                byAtlasItself(byValue) && "text-ink-2",
                 working && "working",
               )}
             >
@@ -225,15 +224,15 @@ export function Row({
             narrow && "min-[901px]:hidden",
           )}
         >
-          {record.financial ? (
-            <CategoryTag figureOnly financial={record.financial} />
+          {record.value?.financial ? (
+            <CategoryTag figureOnly financial={record.value.financial} />
           ) : (
-            <Worth worth={record.worth} />
+            <Worth worth={record.value?.worth} />
           )}
           <span
             className={cn(
               "text-faint whitespace-nowrap text-ink-3",
-              weight === "wrote" && !record.live && ROW_TIME,
+              weight === "wrote" && !live && ROW_TIME,
             )}
           >
             {when}
@@ -258,15 +257,15 @@ export function Row({
   );
 }
 
-function moneyWords(record: TrailRecord): string {
-  const tagged = record.financial ? pillWorth({ financial: record.financial }) : null;
+function moneyWords(record: TrailEntry): string {
+  const tagged = record.value?.financial ? pillWorth({ financial: record.value.financial }) : null;
   if (tagged?.amount) return `${tagged.word} ${tagged.amount}`;
-  const worth = record.worth;
+  const worth = record.value?.worth;
   if (!worth || worth === "answer" || (!worth.other && worth.usd === 0)) return "";
   return `${worth.book === "grow" ? "Grow" : "Save"} ${figure(worth)}`;
 }
 
-function Worth({ worth }: { worth: TrailRecord["worth"] }) {
+function Worth({ worth }: { worth: NonNullable<TrailEntry["value"]>["worth"] }) {
   if (!worth || worth === "answer") return null;
   if (!worth.other && worth.usd === 0) return null;
   return (
@@ -292,4 +291,4 @@ function Mark({ icon, quiet }: { icon: IconName; quiet: boolean }) {
   );
 }
 
-export const rowId = (record: TrailRecord) => `record-${record.id.replace(/[^\w-]/g, "-")}`;
+export const rowId = (record: TrailEntry) => `record-${record.id.replace(/[^\w-]/g, "-")}`;

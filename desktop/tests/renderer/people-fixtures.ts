@@ -14,17 +14,11 @@ export const DANA: Person = {
   company: "Keel Marine",
   companyDomain: "keelmarine.com",
   relationship: "client",
-  evidence: [
-    { kind: "invoice", from: "mail" },
-    { kind: "invoice", from: "mail" },
-  ],
-  lastTouch: at(9, 8),
-  twoWay: true,
-  openAmount: 14_400,
-  nextStep: "Send the renewal terms",
-  nextStepDue: "2026-10-09",
-  nextStepWhose: "user",
-  tags: ["Renewal"],
+  profile: {
+    lastTouch: at(9, 8),
+    openDeal: { amount: 14_400, currency: null },
+    tags: ["Renewal"],
+  },
 };
 
 export const MARTA: Person = {
@@ -33,9 +27,7 @@ export const MARTA: Person = {
   name: "Marta Ruiz",
   company: "Castell Freight",
   relationship: "client",
-  evidence: [{ kind: "contract", from: "file" }],
-  lastTouch: at(8, 20),
-  twoWay: true,
+  profile: { lastTouch: at(8, 20) },
 };
 
 export const LEE: Person = {
@@ -44,9 +36,7 @@ export const LEE: Person = {
   name: "Lee Park",
   company: "Northwind",
   relationship: "prospect",
-  evidence: [{ kind: "thread", from: "mail" }],
-  lastTouch: at(9, 8),
-  twoWay: true,
+  profile: { lastTouch: at(9, 8) },
 };
 
 export const M_RUIZ: Person = {
@@ -55,6 +45,5 @@ export const M_RUIZ: Person = {
   name: "M. Ruiz",
   company: "Castell Freight",
   relationship: null,
-  met: true,
-  lastTouch: at(9, 1),
+  profile: { lastTouch: at(9, 1) },
 };

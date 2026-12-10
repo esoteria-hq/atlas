@@ -4,11 +4,11 @@ import { useFromRest } from "../../components/use-roving-list";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSources } from "../../api/sources";
+import { useMeetingsApi } from "../../api/live-meetings";
 import { toast } from "../../components/toast";
 import { FindTime } from "./FindTime";
 import { NewMeetingForm } from "./NewMeetingForm";
-import { type Meeting, type MeetingsRead, useMeetings } from "../../api/meetings";
+import { type CalendarMeeting, type MeetingsRead, useMeetings } from "../../api/meetings";
 import { type Person, usePeople } from "../../api/people";
 import { Icon } from "../../components/icon";
 import { AtlasLine, Page, type Stat } from "../../components/page";
@@ -85,7 +85,7 @@ function useCalendarData(view: ReturnType<typeof useCalendarView>, today: Date, 
 
 function useOpenMeeting() {
   const navigator = useNavigator();
-  return (m: Meeting, doc?: DocKey) =>
+  return (m: CalendarMeeting, doc?: DocKey) =>
     navigator.go("meeting", { id: m.id, ...(doc ? { tab: doc } : {}) });
 }
 
@@ -148,16 +148,14 @@ export function CalendarPage() {
       month.isError ||
       thisMonth.isPending ||
       (!thisMonth.data && !month.data));
-  const askSpec = {
-    ...calendarAsk({
-      month: `${monthName(y, mo)} ${y}`,
-      today: todays.map((m) => `${timeOf(m)} ${meetingName(m)}`),
-      next: nextUp ? meetingName(nextUp) : null,
-      connected: thisMonth.data?.calendar === "connected",
-    }),
-    ...(line.ask && { example: line.ask }),
-    ...((month.isError || thisMonth.isError) && { example: undefined }),
-  };
+  const { example: baseExample, ...restAsk } = calendarAsk({
+    month: `${monthName(y, mo)} ${y}`,
+    today: todays.map((m) => `${timeOf(m)} ${meetingName(m)}`),
+    next: nextUp ? meetingName(nextUp) : null,
+    connected: thisMonth.data?.calendar === "connected",
+  });
+  const example = month.isError || thisMonth.isError ? undefined : line.ask || baseExample;
+  const askSpec = { ...restAsk, ...(example !== undefined ? { example } : {}) };
 
   return (
     <Page
@@ -332,12 +330,12 @@ function CalendarKeys({
   createKey: RefObject<HTMLButtonElement | null>;
   onCreate: () => void;
 }) {
-  const sources = useSources();
-  const hasActions = Boolean(sources.createMeeting);
+  const meetingsApi = useMeetingsApi();
+  const hasActions = Boolean(meetingsApi.createMeeting);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {sources.createMeeting && <RecordingKeys meetingId={null} />}
-      {sources.createMeeting && !noCalendar && (
+      {meetingsApi.createMeeting && <RecordingKeys meetingId={null} />}
+      {meetingsApi.createMeeting && !noCalendar && (
         <Button ref={createKey} size="sm" variant="quiet" disabled={!connected} onClick={onCreate}>
           <Icon name="plus" size="xs" />
           New meeting
@@ -365,7 +363,7 @@ function CalendarSettings({
   createKey: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }) {
-  const sources = useSources();
+  const meetingsApi = useMeetingsApi();
   const [byHand, setByHand] = useState(false);
   const queries = useQueryClient();
   const close = () => {
@@ -382,7 +380,7 @@ function CalendarSettings({
           <select
             value={read.connection_id ?? ""}
             onChange={(event) => {
-              void sources.selectCalendar?.(event.target.value).then(
+              void meetingsApi.selectCalendar?.(event.target.value).then(
                 () => queries.invalidateQueries({ queryKey: ["meetings"] }),
                 () => toast("Atlas couldn't switch calendars. Try again."),
               );

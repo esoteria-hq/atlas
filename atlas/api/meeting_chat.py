@@ -11,9 +11,8 @@ from atlas.api.contracts.meetings import (
     MeetingHistoryResult,
     MeetingParams,
 )
-from atlas.api.contracts.registry_meetings import MEETING_ASK, MEETING_HISTORY
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.on_screen import as_heard
 from atlas.api.page_chat import kept_asks, page_instructions, page_question, start_page_answer
 from atlas.api.rpc_errors import RpcError
@@ -94,6 +93,10 @@ async def history(connection: RpcConnection, params: MeetingParams) -> MeetingHi
 
 
 MEETING_CHAT_ANSWERS = (
-    answered_by(MEETING_ASK, ask),
-    answered_by(MEETING_HISTORY, history),
+    rpc(
+        "meeting.ask",
+        ask,
+        ("Start meeting work before progress events; read results through its task and history."),
+    ),
+    rpc("meeting.history", history, "The questions and answers kept on this meeting's page."),
 )

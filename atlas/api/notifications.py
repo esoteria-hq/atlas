@@ -9,8 +9,7 @@ from atlas.api.contracts.notifications import (
     NotificationClaimResult,
     TaskNotification,
 )
-from atlas.api.contracts.registry_desktop import NOTIFICATION_ACK, NOTIFICATION_CLAIM
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.routines import Connection
 from atlas.store import (
     briefs,
@@ -154,6 +153,14 @@ def document_destination(connection: Connection, task_id: str) -> str | None:
 
 
 NOTIFICATION_ANSWERS = (
-    answered_by(NOTIFICATION_CLAIM, claim),
-    answered_by(NOTIFICATION_ACK, acknowledge),
+    rpc(
+        "notification.claim",
+        claim,
+        ("Claim useful task notifications once across Devices; suppress the actively viewed chat."),
+    ),
+    rpc(
+        "notification.ack",
+        acknowledge,
+        "Acknowledge delivered notices without rerunning their tasks.",
+    ),
 )

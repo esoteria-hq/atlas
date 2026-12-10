@@ -20,9 +20,9 @@ def app_to_connect(context: ToolContext, url: str | None) -> str | None:
 
 def last_page(context: ToolContext) -> str | None:
     """The page this work, its helpers included, last acted on in the cloud computer's browser."""
-    if context.task is None:
+    if context.run_state.task is None:
         return None
-    root = tasks.root(context.database, context.task)
+    root = tasks.root(context.database, context.run_state.task)
     family = [task.id for task in tasks.with_subagents(context.database, root.id)]
     return reviewed_calls.last_url(context.database, family)
 

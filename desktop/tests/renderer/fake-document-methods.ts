@@ -21,7 +21,7 @@ export function documentHandlers(engine: FakeEngine): Pick<FakeEngine["handlers"
         // The user's day on their own clock, as the engine says it, never the UTC one.
         today: dayKeyOf(new Date()),
       }),
-    "document.get": ({ id }, { answer }) => answer({ document: engine.documents.get(id) }),
+    "document.get": ({ id }, { answer }) => answer({ document: engine.documents.get(id) ?? null }),
     "document.read": ({ id }, { answer }) => {
       const doc = engine.documents.get(id);
       if (doc) doc.read_at ??= Date.now() / 1000;

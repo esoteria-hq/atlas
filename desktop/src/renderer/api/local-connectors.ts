@@ -325,19 +325,20 @@ function macTile(app: MacConnectorState): Connector {
     id: app.connector,
     name: words.name,
     monogram: monogramOf(words.name),
-    glyph: words.glyph,
     shelf: words.shelf,
     what: words.what,
-    purpose: words.does,
     reads: words.reads,
     status: TILE_STATUS[state],
     connect: null,
-    note:
-      state === "kept"
-        ? refused.length
-          ? `needs access to ${folderNames(refused)} in System Settings`
-          : words.refused
-        : null,
+    copy: { glyph: words.glyph, purpose: words.does },
+    issue: {
+      note:
+        state === "kept"
+          ? refused.length
+            ? `needs access to ${folderNames(refused)} in System Settings`
+            : words.refused
+          : null,
+    },
     local: { kind: "mac", app },
   };
 }
@@ -348,14 +349,16 @@ function routeTile(on: boolean): Connector {
     id: "mac_route",
     name: "Browsing through this Mac",
     monogram: "BR",
-    glyph: "globe",
     shelf: "research",
     what: "Sites see your Mac's address when Atlas browses",
-    purpose:
-      "The cloud computer reaches websites through this Mac's internet connection while this Mac is awake with Atlas open, so sites see the address your own sign-ins come from. When this Mac sleeps or Atlas quits, browsing goes back to the cloud.",
     reads: "nothing on this Mac: it only carries the cloud computer's web pages",
     status: on ? "on" : "off",
     connect: null,
+    copy: {
+      glyph: "globe",
+      purpose:
+        "The cloud computer reaches websites through this Mac's internet connection while this Mac is awake with Atlas open, so sites see the address your own sign-ins come from. When this Mac sleeps or Atlas quits, browsing goes back to the cloud.",
+    },
     local: { kind: "route", on },
   };
 }
@@ -368,13 +371,15 @@ function vaultTile(state: ObsidianConnectionState): Connector {
     monogram: "OB",
     shelf: "docs",
     what: "Notes in the vault you choose",
-    purpose:
-      "Atlas looks up and edits notes in your vault when you ask. It does no background reading. Keep Atlas running on this computer to reach the vault.",
     reads: "the notes in your vault",
     status: state.connected ? (state.problem ? "need" : "on") : "off",
     connect: null,
-    note: state.connected && state.problem ? "can't reach its vault" : null,
-    account: state.connected ? state.vault : null,
+    copy: {
+      purpose:
+        "Atlas looks up and edits notes in your vault when you ask. It does no background reading. Keep Atlas running on this computer to reach the vault.",
+    },
+    identity: { account: state.connected ? state.vault : null },
+    issue: { note: state.connected && state.problem ? "can't reach its vault" : null },
     local: { kind: "vault", state },
   };
 }
@@ -407,11 +412,11 @@ function feedsTile(read: FeedListResult): Connector {
     monogram: "RS",
     shelf: "research",
     what: "Public news and blog feeds you add",
-    purpose: read.notice,
     reads: "the public feeds you add",
     status: n ? "on" : "off",
     connect: null,
-    found: n ? `${n} ${n === 1 ? "feed" : "feeds"}` : null,
+    copy: { purpose: read.notice },
+    access: { found: n ? `${n} ${n === 1 ? "feed" : "feeds"}` : null },
     local: { kind: "feeds", read },
   };
 }

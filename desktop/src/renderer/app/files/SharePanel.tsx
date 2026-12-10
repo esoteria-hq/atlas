@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { DriveFileView, ShareView } from "../../../contract/generated";
 import { reason } from "../../api";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -13,13 +13,19 @@ const LINK_DAYS = [1, 7, 30] as const;
 
 export const sharesKey = (fileId: string) => ["shares", fileId] as const;
 
-type SharedFile = { id: string; name: string; kind?: string; driveFile?: DriveFileView | null };
+type SharedFile = {
+  id: string;
+  name: string;
+  kind?: string;
+  driveFile?: DriveFileView | null;
+  drive?: { file: DriveFileView } | null;
+};
 
 export function SharePanel({ file }: { file: SharedFile }) {
   const { id: fileId, name } = file;
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const queries = useQueryClient();
-  const shares = useQuery({ queryKey: sharesKey(fileId), queryFn: () => sources.shares(fileId) });
+  const shares = useQuery({ queryKey: sharesKey(fileId), queryFn: () => filesApi.shares(fileId) });
   const [people, setPeople] = useState("");
   const [days, setDays] = useState<number>(7);
   const [busy, setBusy] = useState(false);
@@ -31,7 +37,7 @@ export function SharePanel({ file }: { file: SharedFile }) {
       toast(`Atlas couldn't share ${name}: ${reason(error)}`);
       setBusy(false);
     };
-    const made = await attempt(sources.share(fileId, how));
+    const made = await attempt(filesApi.share(fileId, how));
     if (!made.ok) return failed(made.error);
     const read = await attempt(reread());
     if (!read.ok) return failed(read.error);
@@ -55,7 +61,7 @@ export function SharePanel({ file }: { file: SharedFile }) {
   };
   const revoke = async (share: ShareView) => {
     try {
-      await sources.revokeShare(share.id);
+      await filesApi.revokeShare(share.id);
       await reread();
       toast("Revoked. It no longer opens.");
     } catch (error) {
@@ -122,12 +128,12 @@ export function SharePanel({ file }: { file: SharedFile }) {
 }
 
 function DownloadInstead({ file }: { file: SharedFile }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const [busy, setBusy] = useState(false);
   const words = downloadWords(file);
   const download = async () => {
     setBusy(true);
-    await downloadFile(sources, file);
+    await downloadFile(filesApi, file);
     setBusy(false);
   };
   return (

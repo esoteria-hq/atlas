@@ -192,7 +192,7 @@ def test_expired_webhook_evidence_can_be_repaired_on_the_same_card(
     [card] = until(lambda: rpc.call("execution.list")["cards"])
     task = card["task"]["id"]
     deadline = time.monotonic() + HANG_GUARD
-    while not rpc.call("execution.get", {"task_id": task})["card"]["stuck_reason"]:
+    while not rpc.call("execution.get", {"task_id": task})["card"]["stuck"]:
         assert time.monotonic() < deadline
         time.sleep(0.02)
     clock.now += timedelta(days=2)

@@ -1,8 +1,7 @@
 // A copy of one of the user's files put in their Downloads, saved by main, never over another file.
 import type { CanvasView, DriveFileView } from "../../../contract/generated";
 import { appTheme } from "../../lib/app-theme";
-import type { Downloaded } from "../../api/files";
-import type { AtlasSources } from "../../api/sources";
+import type { Downloaded, FilesApi } from "../../api/files";
 import { toast } from "../../components/toast";
 import { sourcesForFrame } from "./canvas-live";
 import { DRIVE } from "./DriveFileKey";
@@ -18,21 +17,28 @@ export function downloadWords(file: { kind?: string } | null | undefined): strin
 
 /** Where the copy is once it is in Downloads; null when it isn't. */
 export async function downloadFile(
-  sources: AtlasSources,
-  file: { id: string; name: string; kind?: string; driveFile?: DriveFileView | null },
+  files: FilesApi,
+  file: {
+    id: string;
+    name: string;
+    kind?: string;
+    driveFile?: DriveFileView | null;
+    drive?: { file: DriveFileView } | null;
+  },
 ): Promise<string | null> {
-  if (isCanvas(file)) return downloadCanvas(sources, file.id);
-  if (file.kind === "doc") return downloadDoc(sources, file.id);
-  const got = await sources.fileDownload(file.id).catch(() => null);
+  if (isCanvas(file)) return downloadCanvas(files, file.id);
+  if (file.kind === "doc") return downloadDoc(files, file.id);
+  const got = await files.fileDownload(file.id).catch(() => null);
   const saved = got
     ? await window.atlas.files.saveToDownloads(got.name || file.name, got.bytes).catch(() => null)
     : null;
-  toast(saved && got ? savedWords(got, file.driveFile) : "Atlas couldn't save it to Downloads.");
+  const driveFile = file.drive?.file ?? file.driveFile;
+  toast(saved && got ? savedWords(got, driveFile) : "Atlas couldn't save it to Downloads.");
   return saved;
 }
 
-async function downloadCanvas(sources: AtlasSources, fileId: string): Promise<string | null> {
-  const canvas = await sources.canvas(fileId).catch(() => null);
+async function downloadCanvas(files: FilesApi, fileId: string): Promise<string | null> {
+  const canvas = await files.canvas(fileId).catch(() => null);
   const saved =
     canvas &&
     (await (
@@ -42,15 +48,15 @@ async function downloadCanvas(sources: AtlasSources, fileId: string): Promise<st
         theme: appTheme(),
         title: canvas.title,
         sources: sourcesForFrame(canvas.sources ?? []),
-        pictures: await picturesOf(sources, canvas),
+        pictures: await picturesOf(files, canvas),
       }) ?? Promise.resolve(null)
     ).catch(() => null));
   toast(saved ? "Saved to Downloads as a PDF." : "Atlas couldn't save it to Downloads.");
   return saved;
 }
 
-async function downloadDoc(sources: AtlasSources, fileId: string): Promise<string | null> {
-  const doc = await sources.doc(fileId).catch(() => null);
+async function downloadDoc(files: FilesApi, fileId: string): Promise<string | null> {
+  const doc = await files.doc(fileId).catch(() => null);
   const saved =
     doc &&
     (await window.atlas.files
@@ -60,13 +66,10 @@ async function downloadDoc(sources: AtlasSources, fileId: string): Promise<strin
   return saved;
 }
 
-async function picturesOf(
-  sources: AtlasSources,
-  canvas: CanvasView,
-): Promise<Record<string, string>> {
+async function picturesOf(files: FilesApi, canvas: CanvasView): Promise<Record<string, string>> {
   const read = await Promise.all(
     (canvas.images ?? []).map(async ({ name }) => {
-      const got = await sources.canvasImage(canvas.canvas_id, name).catch(() => null);
+      const got = await files.canvasImage(canvas.canvas_id, name).catch(() => null);
       return got?.data && got.media_type
         ? [[name, `data:${got.media_type};base64,${got.data}`] as const]
         : [];

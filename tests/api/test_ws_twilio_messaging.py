@@ -313,16 +313,19 @@ def test_twilio_sending_waits_for_review_and_posts_the_exact_bound_form(
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Send this exact SMS to Priya"))
     assert not any(r.method == "POST" for r in vendor.requests)
-    lines = {line["label"]: line["value"] for line in card["tool_action"]["lines"]}
+    lines = {line["label"]: line["value"] for line in card["body"]["tool_action"]["lines"]}
     assert lines["To"] == "+14155550123" and lines["Body"] == "Hello Priya"
     decide(rpc, card, "approve")
     finished = updates_until_settled(rpc)[-1]
     assert finished["status"] == "sent", finished
-    assert finished["provider_accepted"] == "Twilio"
-    assert finished["result_id"] == MESSAGE
+    assert finished["lifecycle"]["provider_accepted"] == "Twilio"
+    assert finished["lifecycle"]["result_id"] == MESSAGE
     listed = rpc.call("approval.list", {"include_recent": True})["cards"]
     receipt = next(item for item in listed if item["id"] == card["id"])
-    assert (receipt["provider_accepted"], receipt["result_id"]) == ("Twilio", MESSAGE)
+    assert (
+        receipt["lifecycle"]["provider_accepted"],
+        receipt["lifecycle"]["result_id"],
+    ) == ("Twilio", MESSAGE)
     [sent] = [r for r in vendor.requests if r.method == "POST"]
     assert sent.headers["content-type"] == "application/x-www-form-urlencoded"
     assert httpx.QueryParams(sent.content.decode())["From"] == NUMBER
@@ -387,5 +390,5 @@ def test_twilio_send_on_a_card_made_before_they_were_left_out_sends_nothing(
 
     finished = updates_until_settled(rpc)[-1]
     assert finished["status"] == "failed"
-    assert "Priya Rao" in finished["problem"]
+    assert "Priya Rao" in finished["lifecycle"]["problem"]
     assert not any(r.method == "POST" for r in vendor.requests)

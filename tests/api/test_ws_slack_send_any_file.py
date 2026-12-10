@@ -77,7 +77,7 @@ def test_a_file_the_rep_sent_one_atlas_made_and_one_on_the_cloud_computer_go_as_
 
     events = ask(fake_openai, rpc, session, {**TO_DEALS, "files": files}, prices)
 
-    shown = [file["name"] for file in card_of(events)["slack"]["attached"]]
+    shown = [file["name"] for file in card_of(events)["body"]["slack"]["attached"]]
     assert shown == ["prices.csv", "Acme proposal.pdf", "pipeline.png"]
     assert fake_slack.calls("files.getUploadURLExternal") == []
     assert commit(fake_openai, rpc, events)["status"] == "sent"
@@ -153,7 +153,7 @@ def test_a_file_whose_chat_was_deleted_since_the_card_shares_nothing(
 
     done = commit(fake_openai, rpc, events)
 
-    assert (done["status"], done["problem"]) == (
+    assert (done["status"], done["lifecycle"]["problem"]) == (
         "failed",
         "prices.csv is gone: the chat it was sent in was deleted. Nothing was shared.",
     )
@@ -171,7 +171,7 @@ def test_a_file_atlas_made_that_changed_since_the_card_shares_nothing(
 
     done = commit(fake_openai, rpc, events)
 
-    assert (done["status"], done["problem"]) == (
+    assert (done["status"], done["lifecycle"]["problem"]) == (
         "failed",
         "Acme proposal.pdf changed since the card was made. Nothing was shared.",
     )
@@ -192,7 +192,7 @@ def test_a_cloud_computer_file_that_changed_since_the_card_shares_nothing(
 
     done = commit(fake_openai, rpc, events)
 
-    assert (done["status"], done["problem"]) == (
+    assert (done["status"], done["lifecycle"]["problem"]) == (
         "failed",
         "pipeline.png changed since the card was made. Nothing was shared.",
     )

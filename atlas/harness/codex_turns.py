@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, cast
 
 from atlas.config import execution_policy
 from atlas.harness import (
+    after_step,
     codex_program,
     codex_subscription,
     conversation_notes,
@@ -113,10 +114,12 @@ async def codex_turns(
     while True:
         async for compacted in compress_due(run):
             yield compacted
-        run.skill_note = await skill_context_prompt(replace(run.tool_context, offered=offered))
+        run.skill_note = await skill_context_prompt(
+            replace(run.tool_context, catalog=replace(run.tool_context.catalog, offered=offered))
+        )
         for taken in await take_corrections(run, cut=None):
             yield taken
-        conversation_notes.write(run, False)
+        conversation_notes.write(run, grace=False)
         spent = _steps_left(run) <= 0
         if not spent:
             turn = _Turn(run, offered, total, codex)
@@ -134,7 +137,7 @@ async def codex_turns(
 
 
 def _steps_left(run: "RunContext") -> int:
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     spent = tasks.find(run.connection, task.id) if task else None
     return execution_policy().iterations - (spent.iterations if spent else 0)
 
@@ -161,10 +164,14 @@ class _Turn:
         self._thread = ""
         self._turn = ""
         self._words = ""
-        chosen_sub = model_keys.subscription(run.connection)
-        self._chosen_model: str | None = (
-            chosen_sub.model if chosen_sub and chosen_sub.name == "chatgpt" else None
-        )
+        sub = model_keys.saved_subagent(run.connection) if run.tool_context.run.subagent else None
+        if sub is not None and sub.mode == "subscription" and sub.subscription == "chatgpt":
+            self._chosen_model: str | None = sub.model
+        else:
+            chosen_sub = model_keys.subscription(run.connection)
+            self._chosen_model = (
+                chosen_sub.model if chosen_sub and chosen_sub.name == "chatgpt" else None
+            )
         self._model = codex_program.model(self._chosen_model)
         self._usage: list[Usage] = []
         self._error: str | None = None
@@ -232,7 +239,12 @@ class _Turn:
                             self.spent = True
                             break
                         self._run.skill_note = await skill_context_prompt(
-                            replace(self._run.tool_context, offered=self._offered)
+                            replace(
+                                self._run.tool_context,
+                                catalog=replace(
+                                    self._run.tool_context.catalog, offered=self._offered
+                                ),
+                            )
                         )
                         taken, prompt = await self._next_follow_up(request)
                         for event in taken:
@@ -274,7 +286,7 @@ class _Turn:
         taken = await take_corrections(self._run, cut=None)
         if not taken:
             return [], None
-        conversation_notes.write(self._run, False)
+        conversation_notes.write(self._run, grace=False)
         after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
         return taken, follow_up(after[before:])
 
@@ -469,7 +481,7 @@ class _Turn:
 
     async def _step(self, call: ToolCall) -> AsyncGenerator[RunEvent]:
         run = self._run
-        task = run.tool_context.task
+        task = run.tool_context.run_state.task
         if _steps_left(run) <= 0:
             self.spent = self._ended = True
             return
@@ -512,7 +524,7 @@ class _Turn:
             yield event
 
     def _after(self, call: ToolCall, done: ToolComplete | None, before: str) -> list[RunEvent]:
-        run, task = self._run, self._run.tool_context.task
+        run, task = self._run, self._run.tool_context.run_state.task
         current = tasks.find(run.connection, task.id) if task else None
         if run.control.stop_requested:
             self._ended = True
@@ -535,6 +547,11 @@ class _Turn:
                 "complete", before, usage=self.total, before_steps=bool(before.strip())
             )
             return [self._end(ended)]
+        started = done is not None and done.ok and done.name == "Task"
+        run.delegate_note = ""
+        after_step.nudge(run, [call.name], started=started)
+        conversation_notes.write(run, grace=False)
+        run.delegate_note = ""
         return []
 
     def _finished(self, turn: JsonObject) -> list[RunEvent]:
@@ -591,7 +608,7 @@ class _Turn:
         return (filtered(words) if filtered else words), to_type
 
     def _save(self, message: stored.Message) -> bool:
-        run, task = self._run, self._run.tool_context.task
+        run, task = self._run, self._run.tool_context.run_state.task
         message = replace(
             stopped_calls.kept(run, message),
             tool_calls=[safe_call(call) for call in message.tool_calls],
@@ -637,6 +654,7 @@ class _Turn:
                     from_others=from_others(message.tool_name),
                     call_id=message.tool_call_id,
                     references=message.source_refs,
+                    news=tuple(note.news for note in message.notes if note.news),
                 )
         return "Not run: the turn ended."
 

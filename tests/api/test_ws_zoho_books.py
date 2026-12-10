@@ -17,6 +17,7 @@ from atlas.integrations.zoho_books import books_app
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, assemble_tools, capability_names, dispatch
+from atlas.tools.tool_context import ActionContext, CatalogContext, RunContext, ServiceContext
 from tests.api.finance_chat import run_tool, switch_finance
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
@@ -289,7 +290,7 @@ def test_a_document_draft_waits_on_finance_then_sends_only_bound_unsent_payload_
     card = propose(fake_openai, rpc, f"{family}_create", {"customer_id": "58", "lines": LINES})
     assert not vendor.writes
     assert card["kind"] == "finance.write"
-    assert card["finance"]["money"] == {
+    assert card["body"]["finance"]["money"] == {
         "amount_minor": 12500,
         "currency": "USD",
         "display": "$125.00",
@@ -304,7 +305,7 @@ def test_a_document_draft_waits_on_finance_then_sends_only_bound_unsent_payload_
         "line_items": [{"item_id": "5", "quantity": 1, "rate": 125.0, "description": "Onboarding"}],
         "send": False,
     }
-    assert "It was not sent" in settled["finance"]["outcome"]
+    assert "It was not sent" in settled["body"]["finance"]["outcome"]
 
 
 @pytest.mark.parametrize("status", [401, 429, 503, 200])
@@ -320,8 +321,8 @@ def test_accepted_create_with_failed_verification_is_unknown_and_never_submitted
     settled = approve(rpc, card)
     assert settled["status"] == "unknown"
     assert len(vendor.writes) == 1
-    assert "check it" in settled["problem"].lower()
-    assert "9001" in settled["problem"]
+    assert "check it" in settled["lifecycle"]["problem"].lower()
+    assert "9001" in settled["lifecycle"]["problem"]
 
 
 def test_provider_ignoring_draft_fields_is_not_reported_as_a_verified_change(
@@ -371,7 +372,7 @@ def test_a_draft_changed_after_review_stops_without_writing(
     vendor.records["/invoices/131"]["total"] = 500
     settled = approve(rpc, card)
     assert settled["status"] == "failed"
-    assert "changed" in settled["problem"].lower()
+    assert "changed" in settled["lifecycle"]["problem"].lower()
     assert not vendor.writes
 
 
@@ -623,11 +624,10 @@ def test_finance_reads_and_guides_follow_account_restrictions_on_all_general_sur
                 "books-surface",
                 MemoryStore(),
                 database,
-                providers=providers,
-                offered=offered,
-                tool_catalog=catalog,
-                provider_connection_ids=selected,
-                trigger="compose" if toolset == "compose" else "chat",
+                services=ServiceContext(providers=providers),
+                run_state=RunContext(trigger="compose" if toolset == "compose" else "chat"),
+                catalog=CatalogContext(offered=offered, tool_catalog=catalog),
+                action=ActionContext(provider_connection_ids=selected),
             )
             loaded = asyncio.run(
                 dispatch("Skill", '{"name":"using-zoho-books"}', context, offered=offered)

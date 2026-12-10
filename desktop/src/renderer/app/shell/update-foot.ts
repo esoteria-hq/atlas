@@ -58,7 +58,7 @@ function cardFor(state: UpdateState, told: CardTold): UpdateCard | null {
         return {
           kind: "ready",
           version,
-          notes: state.latestNotes ?? null,
+          notes: state.latestNotes,
           installing: phase !== "ready",
         };
       case "idle":

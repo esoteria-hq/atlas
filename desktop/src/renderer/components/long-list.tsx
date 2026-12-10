@@ -233,8 +233,8 @@ export function LongList<T>({
         getItemType={typeOf}
         estimatedItemSize={estimate}
         drawDistance={SPARE_PX}
-        stickyHeaderIndices={stuck}
-        initialScrollIndex={start ?? undefined}
+        {...(stuck ? { stickyHeaderIndices: stuck } : {})}
+        {...(start !== null ? { initialScrollIndex: start } : {})}
         // Parts put in or grown above what the user reads leave it in place, as scroll anchoring
         // does.
         maintainVisibleContentPosition={HOLD_IN_PLACE}

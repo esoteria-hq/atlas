@@ -253,7 +253,7 @@ function ConnectorTile({
     <AppTile
       name={c.name}
       mark={<ConnectorMark c={c} />}
-      line={locked ? (c.note ?? NOT_SWITCHED_ON) : (c.signInProblem?.text ?? c.what)}
+      line={locked ? (c.issue?.note ?? NOT_SWITCHED_ON) : (c.issue?.signInProblem?.text ?? c.what)}
       locked={locked}
       connect={
         locked
@@ -262,7 +262,7 @@ function ConnectorTile({
               label: `Connect ${c.name}`,
               onClick: onConnect,
               disabled: waits,
-              title: waits ? OFFLINE : undefined,
+              ...(waits ? { title: OFFLINE } : {}),
             }
       }
     />

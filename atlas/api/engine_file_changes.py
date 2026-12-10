@@ -13,6 +13,7 @@ import shutil
 import urllib.parse
 from collections import deque
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -81,7 +82,7 @@ def patch(
     if not params.old_string:
         raise Refused("bad_request", "old_string must not be empty.")
     reach = files.reach()
-    whole_disk = files.whole_disk_chat(params.whole_disk)
+    whole_disk = files.whole_disk_chat(requested=params.whole_disk)
     real = resolve(reach, params.path, files.name, whole_disk=whole_disk)
     shown = reach.shown(real)
     _check_changeable(reach, files, real)
@@ -102,7 +103,7 @@ def patch(
     except UnicodeDecodeError:
         raise Refused("bad_request", f"{shown} isn't a UTF-8 text file.") from None
     updated, replaced = _apply_replacement(
-        text, params.old_string, params.new_string, params.replace_all, shown
+        text, params.old_string, params.new_string, replace_all=params.replace_all, shown=shown
     )
     partial = os.path.join(
         os.path.dirname(real), f".{os.path.basename(real)}.{secrets.token_hex(8)}.atlas-partial"
@@ -130,7 +131,7 @@ def write(
     if not _UPLOAD_RE.fullmatch(params.upload):
         raise Refused("bad_request", "That isn't an upload Atlas began.")
     reach = files.reach()
-    whole_disk = files.whole_disk_chat(params.whole_disk)
+    whole_disk = files.whole_disk_chat(requested=params.whole_disk)
     named = reach.named(params.path)
     if reach.off_limits(named) or _is_startup_path(reach, named):
         raise off_limits(files.name)
@@ -154,33 +155,70 @@ def write(
             handle.write(data)
     if not params.end:
         return FilesWriteResult(path=reach.shown(wanted), trashed=[])
-    return _finish_write(files, reach, partial, wanted, params.replace, limit)
+    staged = _StagedWrite(partial=partial, wanted=wanted, replace=params.replace, most_looked=limit)
+    return _finish_write(files, reach, staged)
 
 
-def _finish_write(
-    files: "EngineFiles",
-    reach: Reach,
-    partial: str,
-    wanted: str,
-    replace: bool,
-    most_looked: int,
-) -> FilesWriteResult:
+@dataclass(frozen=True)
+class _StagedWrite:
+    partial: str
+    wanted: str
+    replace: bool
+    most_looked: int
+
+
+def _finish_write(files: "EngineFiles", reach: Reach, staged: _StagedWrite) -> FilesWriteResult:
     trashed: list[str] = []
     try:
-        if replace and os.path.lexists(wanted):
-            if os.path.isdir(wanted) and not a_link(wanted):
-                raise Refused("bad_request", f"{reach.shown(wanted)} is a folder, not a file.")
-            if (why := _why_left_as_is(reach, wanted, most_looked)) is not None:
-                raise _refusal(why, reach.shown(wanted), most_looked)
-            shown = reach.shown(wanted)
-            _trash_path(files, wanted, shown)
+        if staged.replace and os.path.lexists(staged.wanted):
+            if os.path.isdir(staged.wanted) and not a_link(staged.wanted):
+                raise Refused(
+                    "bad_request", f"{reach.shown(staged.wanted)} is a folder, not a file."
+                )
+            if (why := _why_left_as_is(reach, staged.wanted, staged.most_looked)) is not None:
+                raise _refusal(why, reach.shown(staged.wanted), staged.most_looked)
+            shown = reach.shown(staged.wanted)
+            _trash_path(files, staged.wanted, shown)
             trashed.append(shown)
-            os.replace(partial, wanted)
+            os.replace(staged.partial, staged.wanted)
             return FilesWriteResult(path=shown, trashed=trashed)
-        target = _place_free(partial, wanted)
+        target = _place_free(staged.partial, staged.wanted)
         return FilesWriteResult(path=reach.shown(target), trashed=trashed)
     finally:
-        _unlink_quiet(partial)
+        _unlink_quiet(staged.partial)
+
+
+def _make_folder(
+    files: "EngineFiles", reach: Reach, params: FilesChangeParams, *, whole_disk: bool
+) -> FilesChangeResult:
+    parent = _resolve_folder(reach, params.path, files.name, whole_disk=whole_disk)
+    _check_changeable(reach, files, os.path.join(parent, "_"))
+    made = _destination(reach, files.name, parent, params.name)
+    _check_changeable(reach, files, made)
+    if os.path.lexists(made):
+        raise Refused("exists", f"{reach.shown(parent)} already holds {os.path.basename(made)}.")
+    os.mkdir(made)
+    return FilesChangeResult(path=reach.shown(made), trashed=[])
+
+
+def _trash_replaced_target(
+    files: "EngineFiles",
+    reach: Reach,
+    target: str,
+    *,
+    replace: bool,
+    limit: int,
+) -> list[str]:
+    if not os.path.lexists(target):
+        return []
+    if not replace:
+        into = os.path.dirname(target)
+        raise Refused("exists", f"{reach.shown(into)} already holds {os.path.basename(target)}.")
+    shown_target = reach.shown(target)
+    if (why := _why_left_as_is(reach, target, limit)) is not None:
+        raise _refusal(why, shown_target, limit)
+    _trash_path(files, target, shown_target)
+    return [shown_target]
 
 
 def change(
@@ -189,18 +227,9 @@ def change(
     """Rename, move, copy, trash, or create a folder with safety and Trash checks."""
     limit = MOST_LOOKED if most_looked is None else most_looked
     reach = files.reach()
-    whole_disk = files.whole_disk_chat(params.whole_disk)
+    whole_disk = files.whole_disk_chat(requested=params.whole_disk)
     if params.action == "make_folder":
-        parent = _resolve_folder(reach, params.path, files.name, whole_disk=whole_disk)
-        _check_changeable(reach, files, os.path.join(parent, "_"))
-        made = _destination(reach, files.name, parent, params.name)
-        _check_changeable(reach, files, made)
-        if os.path.lexists(made):
-            raise Refused(
-                "exists", f"{reach.shown(parent)} already holds {os.path.basename(made)}."
-            )
-        os.mkdir(made)
-        return FilesChangeResult(path=reach.shown(made), trashed=[])
+        return _make_folder(files, reach, params, whole_disk=whole_disk)
     source = _resolve_entry(reach, params.path, files.name, whole_disk=whole_disk)
     shown_source = reach.shown(source)
     _check_changeable(reach, files, source)
@@ -223,17 +252,7 @@ def change(
         raise Refused("bad_request", f"{shown_source} is already there.")
     if _within(reach.off_limits.fold(target), reach.off_limits.fold(source)):
         raise Refused("bad_request", f"{shown_source} can't go inside itself.")
-    trashed: list[str] = []
-    if os.path.lexists(target):
-        if not params.replace:
-            raise Refused(
-                "exists", f"{reach.shown(into)} already holds {os.path.basename(target)}."
-            )
-        shown_target = reach.shown(target)
-        if (why := _why_left_as_is(reach, target, limit)) is not None:
-            raise _refusal(why, shown_target, limit)
-        _trash_path(files, target, shown_target)
-        trashed.append(shown_target)
+    trashed = _trash_replaced_target(files, reach, target, replace=params.replace, limit=limit)
     if params.action == "copy":
         _copy_entry(source, target)
     else:
@@ -395,7 +414,7 @@ def _in_obsidian_vault(files: "EngineFiles", real: str, home: str) -> bool:
 
 
 def _apply_replacement(
-    text: str, old_string: str, new_string: str, replace_all: bool, shown: str
+    text: str, old_string: str, new_string: str, *, replace_all: bool, shown: str
 ) -> tuple[str, int]:
     count = text.count(old_string)
     if count == 1 or (count > 1 and replace_all):
@@ -446,7 +465,6 @@ def _place_free(staged: str, wanted: str) -> str:
         candidate = wanted if n == 1 else f"{stem} {n}{ext}"
         try:
             os.link(staged, candidate)
-            return candidate
         except FileExistsError:
             n += 1
         except OSError as error:
@@ -456,6 +474,8 @@ def _place_free(staged: str, wanted: str) -> str:
                 os.replace(staged, candidate)
                 return candidate
             n += 1
+        else:
+            return candidate
 
 
 def _drop_partials(folder: str, name: str) -> None:
@@ -572,7 +592,6 @@ def _trash_freedesktop(files: "EngineFiles", target: str, shown: str) -> None:
                 n += 1
                 continue
             os.rename(target, dest_path)
-            return
         except OSError as error:
             _unlink_quiet(info_path)
             code = "bad_request" if error.errno == errno.EXDEV else "failed"
@@ -581,6 +600,8 @@ def _trash_freedesktop(files: "EngineFiles", target: str, shown: str) -> None:
                 f"Atlas couldn't move {shown} to the Trash ({error.strerror}), and won't"
                 " permanently delete it.",
             ) from None
+        else:
+            return
 
 
 def _trash_windows(target: str, shown: str) -> None:

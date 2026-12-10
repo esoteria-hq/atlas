@@ -166,14 +166,20 @@ async def test_open_computer_file_refuses_when_no_desktop_app_is_connected(
     from atlas.memory.store import MemoryStore
     from atlas.store.db import connect
     from atlas.tools.mac_file_changes import mac_file_open
-    from atlas.tools.tool_context import ToolContext
+    from atlas.tools.tool_context import RunContext, ServiceContext, ToolContext
 
     home = Path(str(tmp_path)) / "home"
     (home / "Documents").mkdir(parents=True)
     with closing(connect()) as database:
         devices = Devices(database)
         EngineDevice(devices, platform="linux", home=home, name="framework").tick(0.0)
-        context = ToolContext("s-open", MemoryStore(), database, trigger="chat", devices=devices)
+        context = ToolContext(
+            "s-open",
+            MemoryStore(),
+            database,
+            services=ServiceContext(devices=devices),
+            run_state=RunContext(trigger="chat"),
+        )
         raw = await mac_file_open({"path": "~/Documents/deck.pptx", "machineId": "engine"}, context)
     assert "desktop app" in json.loads(raw)["error"]
 

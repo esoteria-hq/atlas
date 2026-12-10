@@ -6,8 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { ArtifactView } from "../../../contract/generated";
-import { chatOf, openFile } from "../../api/published-files";
-import { useSources } from "../../api/sources";
+import { chatOf, openFile, useFilesApi } from "../../api/published-files";
 import { CardMainKey, pressMainKey } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
 import { OpenLayer } from "../../components/open-layer";
@@ -186,7 +185,7 @@ function BarActions({
   onClose: () => void;
   onDeleted: () => void;
 }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const queries = useQueryClient();
   const navigator = useNavigator();
   const offline = useStore(useReach().$reach) === "offline";
@@ -204,7 +203,7 @@ function BarActions({
   const opened = openFile(file);
   const download = async () => {
     setSaving(true);
-    const saved = await downloadFile(sources, opened);
+    const saved = await downloadFile(filesApi, opened);
     setSaving(false);
     if (saved) setCopy(saved);
   };
@@ -214,7 +213,7 @@ function BarActions({
       toast("Atlas couldn't find the copy in your Downloads.");
   };
   const saveToDrive = async () => {
-    const placed = await attempt(sources.saveFileToDrive(file.id));
+    const placed = await attempt(filesApi.saveFileToDrive(file.id));
     toast(
       placed.ok ? `Saved to your ${DRIVE[placed.value.provider]}.` : refusedWords(placed.error),
     );
@@ -222,7 +221,7 @@ function BarActions({
   };
   const remove = async () => {
     const gone = await attempt(
-      Promise.all(piece.versions.map((version) => sources.deleteFile?.(version.id))),
+      Promise.all(piece.versions.map((version) => filesApi.deleteFile?.(version.id))),
     );
     if (!gone.ok) {
       toast("Atlas could not remove this file.");
@@ -232,7 +231,7 @@ function BarActions({
     onDeleted();
   };
   const drive = !file.drive_file && !isCanvas(file) && !offline;
-  const canDelete = !offline && !!sources.deleteFile;
+  const canDelete = !offline && !!filesApi.deleteFile;
 
   return (
     <div className="flex flex-none flex-wrap items-center gap-1.5" data-piece-foot="">
@@ -346,9 +345,9 @@ function Shown({ file }: { file: ArtifactView }) {
 }
 
 function Picture({ file }: { file: ArtifactView }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const { attach, bytes, failed } = usePicture(
-    viewedPicture(sources, { id: file.id, name: file.name, mediaType: file.media_type }),
+    viewedPicture(filesApi, { id: file.id, name: file.name, mediaType: file.media_type }),
   );
   return (
     <span className="flex min-h-[280px] items-center justify-center">

@@ -108,25 +108,33 @@ def _signature(stats: os.stat_result) -> tuple[int, int, int, int]:
     return (stats.st_ino, stats.st_size, stats.st_mtime_ns, stats.st_ctime_ns)
 
 
+def _search_scopes(
+    files: "EngineFiles", reach: Reach, params: FilesSearchParams, *, whole_disk: bool
+) -> list[str]:
+    if params.folder is None or params.folder.rstrip("/") == "~":
+        if not whole_disk:
+            return [root.real for root in reach.on_roots()]
+        home_prefix = reach.home.rstrip(os.sep) + os.sep
+        return [
+            reach.home,
+            *(
+                root.real
+                for root in reach.roots
+                if root.folder.key == local_folders.MOUNTED
+                and root.real != reach.home
+                and not root.real.startswith(home_prefix)
+            ),
+        ]
+    scope = resolve(reach, params.folder, files.name, whole_disk=whole_disk)
+    if not os.path.isdir(scope):
+        raise Refused("bad_request", f"{params.folder} isn't a folder.")
+    return [scope]
+
+
 def search(files: "EngineFiles", params: FilesSearchParams) -> FilesSearchResult:
     reach = files.reach()
-    whole_disk = files.whole_disk_chat(params.whole_disk)
-    if params.folder is None or params.folder.rstrip("/") == "~":
-        if whole_disk:
-            scopes = [reach.home]
-            for root in reach.roots:
-                if root.folder.key == local_folders.MOUNTED and not (
-                    root.real == reach.home
-                    or root.real.startswith(reach.home.rstrip(os.sep) + os.sep)
-                ):
-                    scopes.append(root.real)
-        else:
-            scopes = [root.real for root in reach.on_roots()]
-    else:
-        scope = resolve(reach, params.folder, files.name, whole_disk=whole_disk)
-        if not os.path.isdir(scope):
-            raise Refused("bad_request", f"{params.folder} isn't a folder.")
-        scopes = [scope]
+    whole_disk = files.whole_disk_chat(requested=params.whole_disk)
+    scopes = _search_scopes(files, reach, params, whole_disk=whole_disk)
     named = words_of(params.name)
     said = words_of(params.words)
     walked, walk_cut = _walk(reach, scopes, whole_disk=whole_disk)
@@ -254,7 +262,7 @@ def _words_inside(entry: _Entry) -> str:
 
 def list_folder(files: "EngineFiles", params: FilesListParams) -> FilesListResult:
     reach = files.reach()
-    whole_disk = files.whole_disk_chat(params.whole_disk)
+    whole_disk = files.whole_disk_chat(requested=params.whole_disk)
     if not whole_disk and params.path.rstrip("/") == "~":
         folders = [root.shown for root in reach.on_roots()]
         raise Refused(

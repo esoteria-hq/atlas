@@ -27,7 +27,7 @@ def hands_over_after(run: "RunContext", reply: ModelReply, call_id: str) -> bool
 
 def hands_over(run: "RunContext", call: ToolCall) -> bool:
     """Whether `call`, which ended a Subagent's run, leaves it waiting on the user's Hand back."""
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     if task is None or task.parent_id is None:
         return False
     name, arguments = concrete_call(call.name, call.arguments)
@@ -63,14 +63,14 @@ def owes_send(run: "RunContext", reply: ModelReply, grace: bool) -> undelivered_
     ):
         return None
     return undelivered_reply.due(
-        run.connection, run.session_id, run.tool_context.task, run.began_after
+        run.connection, run.session_id, run.tool_context.run_state.task, run.began_after
     )
 
 
 def needs_reminder(run: "RunContext", ends_run: bool, reminded: bool, grace: bool) -> bool:
     """Whether the run, ending with its to-do list open and nothing asked, gets one more call
     to settle the list (Hermes's stop gate)."""
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     return bool(
         not ends_run
         and not reminded

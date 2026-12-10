@@ -9,7 +9,7 @@ const SEND: Actable = {
   yes: "Sending",
   yesWord: "Send",
   kind: "email.send",
-  rule: "passed",
+  approval: { ...POST.approval, rule: "passed" },
 };
 
 afterEach(() => forgetVoice());

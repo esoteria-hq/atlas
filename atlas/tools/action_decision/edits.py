@@ -47,21 +47,21 @@ def waits(kind: str, payload: JsonObject, context: ToolContext) -> bool:
     Auto-review that Auto Review checks first."""
     if (
         levels.waits_on_its_card(context)
-        or context.task is None
-        or context.authorize is None
-        or context.authority_guard is None
+        or context.run_state.task is None
+        or context.decision.authorize is None
+        or context.decision.authority_guard is None
     ):
         return True
-    if context.permission_level == "always_allow" and clear_of_floor(kind, payload):
+    if context.action.permission_level == "always_allow" and clear_of_floor(kind, payload):
         return False
     if _auto_reviewed_app_write(kind, payload, context):
         return False
     if not ordinary(kind, payload):
         return True
     if (
-        context.permission_level == "auto_review"
-        and context.dispatched is not None
-        and effects(context.dispatched.tool).auto_review == "when its card runs"
+        context.action.permission_level == "auto_review"
+        and context.decision.dispatched is not None
+        and effects(context.decision.dispatched.tool).auto_review == "when its card runs"
         and clear_of_floor(kind, payload)
     ):
         return False
@@ -79,10 +79,10 @@ def _auto_reviewed_app_write(kind: str, payload: JsonObject, context: ToolContex
     """Atlas's own app changes go through Auto Review
     (docs/adr/2026-11-01-atlas-own-actions-go-through-auto-review.md)."""
     if (
-        context.task is None
+        context.run_state.task is None
         or kind != "tool.action"
         or current_name(str(payload.get("tool"))) != "RunAppAction"
-        or context.permission_level != "auto_review"
+        or context.action.permission_level != "auto_review"
         or not clear_of_floor(kind, payload)
     ):
         return False

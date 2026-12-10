@@ -38,7 +38,7 @@ def test_write_file_with_machine_id_works_without_a_cloud_computer_after_card_ap
         mac.answer(ask, {"path": "~/Work/plan.md", "trashed": ["~/Work/plan.md"]})
         done = updates_until_settled(rpc)[-1]
 
-    result = json.loads(done["action_result"])
+    result = json.loads(done["body"]["action_result"])
     assert result["machineId"] == "mac-1"
     assert result["path"] == "~/Work/plan.md"
     assert result["trashed"] == ["~/Work/plan.md"]
@@ -85,7 +85,7 @@ def test_edit_file_with_machine_id_patches_on_the_mac_after_card_approval(
         )
         done = updates_until_settled(rpc)[-1]
 
-    result = json.loads(done["action_result"])
+    result = json.loads(done["body"]["action_result"])
     assert result["machineId"] == "mac-1"
     assert result["replaced"] == 1
     assert result["trashed"] == ["~/Work/plan.md"]
@@ -152,7 +152,7 @@ def test_write_file_with_engine_machine_id_on_linux(
     write_card = card_of(rpc.events_until_complete())
     decide(rpc, write_card, "approve")
     write_done = updates_until_settled(rpc)[-1]
-    assert json.loads(write_done["action_result"])["machineId"] == "engine"
+    assert json.loads(write_done["body"]["action_result"])["machineId"] == "engine"
     assert (home / "Documents/notes.md").read_text() == "Line one.\nLine two.\n"
 
 
@@ -183,7 +183,7 @@ def test_edit_file_with_engine_machine_id_on_linux(
     edit_card = card_of(rpc.events_until_complete())
     decide(rpc, edit_card, "approve")
     edit_done = updates_until_settled(rpc)[-1]
-    edit_result = json.loads(edit_done["action_result"])
+    edit_result = json.loads(edit_done["body"]["action_result"])
     assert edit_result["machineId"] == "engine"
     assert edit_result["replaced"] == 1
     assert edit_result["trashed"] == ["~/Documents/notes.md"]

@@ -172,7 +172,6 @@ export const LEFT_OFF = {
   "eslint/logical-assignment-operators":
     "style: 2 findings, written the other way here (layout is bun fmt's)",
   "eslint/max-classes-per-file": "pedantic: 27 findings, stricter than the desktop's style",
-  "eslint/max-depth": "pedantic: 6 findings, stricter than the desktop's style",
   "eslint/max-lines": "pedantic: 259 findings, stricter than the desktop's style",
   "eslint/max-lines-per-function": "pedantic: 1,029 findings, stricter than the desktop's style",
   "eslint/max-params": "style: 200 findings, written the other way here (layout is bun fmt's)",

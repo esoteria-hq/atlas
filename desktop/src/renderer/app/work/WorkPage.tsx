@@ -7,7 +7,7 @@ import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { SessionListEntry } from "../../../contract/generated";
-import { useConnectors } from "../../api/connectors";
+import { connectorId, useConnectors } from "../../api/connectors";
 import { useDocuments } from "../../api/documents";
 import { useModelOff } from "../../api/health";
 import { useNeeds } from "../../api/needs";
@@ -167,9 +167,7 @@ function AreaPage({ area }: { area: Area }) {
     acts.length === 0;
   useDayOneFocus(field, dayOne && !disabled);
 
-  const shownOnShelf = new Set(
-    [...shelves.moneyApps, ...shelves.channels].map((app) => app.connector ?? app.id),
-  );
+  const shownOnShelf = new Set([...shelves.moneyApps, ...shelves.channels].map(connectorId));
   const connectApps = connectTilesFor(area, ordered, connectors, shownOnShelf);
   const channelApps =
     shelves.channels.length > 0
@@ -411,7 +409,7 @@ function AreaPage({ area }: { area: Area }) {
             <AreaApps
               area={area}
               apps={extraApps}
-              onOpen={(app) => navigator.go("connectors", { id: app.connector ?? app.id })}
+              onOpen={(app) => navigator.go("connectors", { id: connectorId(app) })}
             />
           </div>
         )}

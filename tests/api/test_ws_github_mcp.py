@@ -275,7 +275,7 @@ def test_a_pull_request_waits_on_its_card_and_approve_opens_exactly_it(
     assert github.mcp.tool_calls == []
     [card] = pending(rpc)
     assert card["heading"] == "Allow Atlas to create pull request in GitHub?"
-    shown = {line["label"]: line["value"] for line in card["tool_action"]["lines"]}
+    shown = {line["label"]: line["value"] for line in card["body"]["tool_action"]["lines"]}
     words = {"Title": "Fix the login page typo", "Body": "Fixes the typo."}
     assert shown | {"Owner": "acme", "Repo": "private", "Head": "atlas/fix-typo", **words} == shown
     decide(rpc, card, "approve")

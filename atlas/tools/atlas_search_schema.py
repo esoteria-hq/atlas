@@ -1,12 +1,16 @@
 """What `FindProspectCompanies` and `FindProspects` offer the model and read from its call."""
 
-from typing import cast
+from typing import Literal, cast, get_args
+
+from pydantic import BaseModel, Field
 
 from atlas.integrations.blitz_search import CompanyFilters, Hiring, PeopleFilters
-from atlas.tools.registry import JsonObject
+from atlas.tools.registry import JsonObject, schema_from_model
 
-SIZES = ("1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001-10000", "10001+")
-FUNDING_STAGES = (
+SizeLiteral = Literal[
+    "1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001-10000", "10001+"
+]
+FundingStageLiteral = Literal[
     "Pre seed",
     "Seed",
     "Series A",
@@ -30,9 +34,9 @@ FUNDING_STAGES = (
     "Post IPO debt",
     "Post IPO secondary",
     "Undisclosed",
-)
-LEVELS = ("C-Team", "VP", "Director", "Manager", "Staff", "Other")
-DEPARTMENTS = (
+]
+LevelLiteral = Literal["C-Team", "VP", "Director", "Manager", "Staff", "Other"]
+DepartmentLiteral = Literal[
     "Sales & Business Development",
     "Advertising & Marketing",
     "General Business & Management",
@@ -55,125 +59,115 @@ DEPARTMENTS = (
     "Art, Culture and Creative Professionals",
     "Writing/Editing",
     "Other",
+]
+
+SIZES: tuple[str, ...] = get_args(SizeLiteral)
+FUNDING_STAGES: tuple[str, ...] = get_args(FundingStageLiteral)
+LEVELS: tuple[str, ...] = get_args(LevelLiteral)
+DEPARTMENTS: tuple[str, ...] = get_args(DepartmentLiteral)
+
+
+class _CompanyFilterParams(BaseModel):
+    name: str = Field(
+        description="Required. A short name for the list, as the user would say it.",
+    )
+    ask: str | None = Field(default=None, description="The user's ask, in their words.")
+    industries: list[str] | None = Field(
+        default=None,
+        description="LinkedIn's industry names exactly, such as “Financial Services” or"
+        " “Software Development”; a narrower kind of business goes in keywords.",
+    )
+    keywords: list[str] | None = Field(
+        default=None, description="Words in what the company does, such as fintech."
+    )
+    exclude_keywords: list[str] | None = Field(
+        default=None, description="Leave out companies with these words."
+    )
+    sizes: list[SizeLiteral] | None = Field(default=None, description="Employee ranges.")
+    employees_min: int | None = Field(default=None, description="The fewest employees.")
+    employees_max: int | None = Field(default=None, description="The most employees.")
+    hq_countries: list[str] | None = Field(
+        default=None, description="Headquarters' country codes, such as US or GB."
+    )
+    hq_states: list[str] | None = Field(
+        default=None, description="Headquarters' states or regions."
+    )
+    hq_cities: list[str] | None = Field(default=None, description="Headquarters' cities.")
+    funding_stages: list[FundingStageLiteral] | None = Field(
+        default=None, description="The last funding round's type."
+    )
+    funded_since: int | None = Field(default=None, description="The last round's earliest year.")
+    total_funding_min: int | None = Field(default=None, description="In US dollars.")
+    total_funding_max: int | None = Field(default=None, description="In US dollars.")
+    revenue_min: int | None = Field(default=None, description="Yearly, in US dollars.")
+    revenue_max: int | None = Field(default=None, description="Yearly, in US dollars.")
+
+
+class FindProspectCompaniesParams(_CompanyFilterParams):
+    hiring_for: list[str] | None = Field(
+        default=None,
+        description="Job titles they're hiring for now; [Exact title] in brackets"
+        " for that title only.",
+    )
+    hiring_within_days: int | None = Field(
+        default=None, description="Only jobs posted in the last this many days."
+    )
+    most: int | None = Field(
+        default=None, description="How many companies at most; default what the quote has left."
+    )
+
+
+class FindProspectsParams(_CompanyFilterParams):
+    companies: str | None = Field(default=None, description="A company list's id or name.")
+    per_company: int | None = Field(
+        default=None,
+        description="At most this many people (up to 50) at each company on the list.",
+    )
+    titles: list[str] | None = Field(
+        default=None,
+        description="Job titles, matched as words; [Exact title] in brackets for that title only.",
+    )
+    exclude_titles: list[str] | None = Field(
+        default=None, description="Leave out people with these titles."
+    )
+    levels: list[LevelLiteral] | None = Field(default=None, description="Seniority.")
+    departments: list[DepartmentLiteral] | None = Field(
+        default=None, description="Their job's department."
+    )
+    person_countries: list[str] | None = Field(
+        default=None, description="Where they are: country codes."
+    )
+    person_cities: list[str] | None = Field(default=None, description="Where they are: cities.")
+    recent_hires: bool | None = Field(
+        default=None, description="Only people who started their job in the last 90 days."
+    )
+    most: int | None = Field(
+        default=None, description="How many people at most; default what the quote has left."
+    )
+
+
+COMPANIES: JsonObject = schema_from_model(
+    "Find companies with Atlas's own lookups, inside the Sales quote the user paid for in"
+    " this task (refused without one): by industry, keywords, size, headquarters, funding"
+    " and revenue, or by who is hiring for which jobs (with hiring, no funding or revenue)."
+    " Keeps them as a company list; find the people at them with FindProspects. Each"
+    " company found is charged against the quote; a search finding nothing is free. Not for"
+    " the user's own Apollo (FindApolloProspects) or one company the user names (web"
+    " research). Returns how many were found and the list's first rows.",
+    FindProspectCompaniesParams,
 )
 
-_WORDS: JsonObject = {"type": "array", "items": {"type": "string"}}
-_WHOLE: JsonObject = {"type": "integer"}
-
-
-def _enum(values: tuple[str, ...], description: str) -> JsonObject:
-    return {
-        "type": "array",
-        "items": {"type": "string", "enum": list(values)},
-        "description": description,
-    }
-
-
-_COMPANY_FILTERS: JsonObject = {
-    "industries": {
-        **_WORDS,
-        "description": "LinkedIn's industry names exactly, such as “Financial Services” or"
-        " “Software Development”; a narrower kind of business goes in keywords.",
-    },
-    "keywords": {**_WORDS, "description": "Words in what the company does, such as fintech."},
-    "exclude_keywords": {**_WORDS, "description": "Leave out companies with these words."},
-    "sizes": _enum(SIZES, "Employee ranges."),
-    "employees_min": {**_WHOLE, "description": "The fewest employees."},
-    "employees_max": {**_WHOLE, "description": "The most employees."},
-    "hq_countries": {**_WORDS, "description": "Headquarters' country codes, such as US or GB."},
-    "hq_states": {**_WORDS, "description": "Headquarters' states or regions."},
-    "hq_cities": {**_WORDS, "description": "Headquarters' cities."},
-    "funding_stages": _enum(FUNDING_STAGES, "The last funding round's type."),
-    "funded_since": {"type": "integer", "description": "The last round's earliest year."},
-    "total_funding_min": {"type": "integer", "description": "In US dollars."},
-    "total_funding_max": {"type": "integer", "description": "In US dollars."},
-    "revenue_min": {"type": "integer", "description": "Yearly, in US dollars."},
-    "revenue_max": {"type": "integer", "description": "Yearly, in US dollars."},
-}
-_NAMING: JsonObject = {
-    "name": {
-        "type": "string",
-        "description": "Required. A short name for the list, as the user would say it.",
-    },
-    "ask": {"type": "string", "description": "The user's ask, in their words."},
-}
-
-COMPANIES: JsonObject = {
-    "description": (
-        "Find companies with Atlas's own lookups, inside the Sales quote the user paid for in"
-        " this task (refused without one): by industry, keywords, size, headquarters, funding"
-        " and revenue, or by who is hiring for which jobs (with hiring, no funding or revenue)."
-        " Keeps them as a company list; find the people at them with FindProspects. Each"
-        " company found is charged against the quote; a search finding nothing is free. Not for"
-        " the user's own Apollo (FindApolloProspects) or one company the user names (web"
-        " research). Returns how many were found and the list's first rows."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            **_NAMING,
-            **_COMPANY_FILTERS,
-            "hiring_for": {
-                **_WORDS,
-                "description": "Job titles they're hiring for now; [Exact title] in brackets"
-                " for that title only.",
-            },
-            "hiring_within_days": {
-                "type": "integer",
-                "description": "Only jobs posted in the last this many days.",
-            },
-            "most": {
-                "type": "integer",
-                "description": "How many companies at most; default what the quote has left.",
-            },
-        },
-        "required": ["name"],
-    },
-}
-
-PEOPLE: JsonObject = {
-    "description": (
-        "Find people with Atlas's own lookups, inside the Sales quote the user paid for in this"
-        " task (refused without one): by title, level, department and where they are, at the"
-        " companies on a company list (from FindProspectCompanies), at companies these filters"
-        " match, or anywhere. With per_company, at most that many at each company on the list."
-        " Keeps them as a prospect list (no emails yet: find them with FindProspectEmails). Each"
-        " person found is charged against the quote; a search finding nothing is free. Not for"
-        " the user's own Apollo (FindApolloProspects). Returns how many were found and the"
-        " list's first rows."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            **_NAMING,
-            "companies": {"type": "string", "description": "A company list's id or name."},
-            "per_company": {
-                "type": "integer",
-                "description": "At most this many people (up to 50) at each company on the list.",
-            },
-            "titles": {
-                **_WORDS,
-                "description": "Job titles, matched as words; [Exact title] in brackets for"
-                " that title only.",
-            },
-            "exclude_titles": {**_WORDS, "description": "Leave out people with these titles."},
-            "levels": _enum(LEVELS, "Seniority."),
-            "departments": _enum(DEPARTMENTS, "Their job's department."),
-            "person_countries": {**_WORDS, "description": "Where they are: country codes."},
-            "person_cities": {**_WORDS, "description": "Where they are: cities."},
-            "recent_hires": {
-                "type": "boolean",
-                "description": "Only people who started their job in the last 90 days.",
-            },
-            **_COMPANY_FILTERS,
-            "most": {
-                "type": "integer",
-                "description": "How many people at most; default what the quote has left.",
-            },
-        },
-        "required": ["name"],
-    },
-}
+PEOPLE: JsonObject = schema_from_model(
+    "Find people with Atlas's own lookups, inside the Sales quote the user paid for in this"
+    " task (refused without one): by title, level, department and where they are, at the"
+    " companies on a company list (from FindProspectCompanies), at companies these filters"
+    " match, or anywhere. With per_company, at most that many at each company on the list."
+    " Keeps them as a prospect list (no emails yet: find them with FindProspectEmails). Each"
+    " person found is charged against the quote; a search finding nothing is free. Not for"
+    " the user's own Apollo (FindApolloProspects). Returns how many were found and the"
+    " list's first rows.",
+    FindProspectsParams,
+)
 
 
 def company_filters(args: JsonObject) -> CompanyFilters:

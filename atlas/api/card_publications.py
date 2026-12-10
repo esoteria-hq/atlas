@@ -63,7 +63,7 @@ class CardPublications:
                 self._sessions.open(view.session_id).show_card_raw(view)
             else:
                 self._sessions.publish(view.session_id, ApprovalUpdatePayload(card=view))
-                if view.failed_before is not None:
+                if view.lifecycle.status == "pending" and view.lifecycle.failed_before is not None:
                     self._sessions.publish_waiting_connect(
                         view.session_id, stored[card_id].tool_call_id
                     )

@@ -1,6 +1,6 @@
 // The Calendar's Atlas line: what another month holds, or today's next call and what's ready.
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { Meeting, MeetingsRead } from "../../api/meetings";
+import type { CalendarMeeting, MeetingsRead } from "../../api/meetings";
 import type { LineAct } from "../../components/page";
 import { isAllDay, meetingName, monthName, startOf, whenWord } from "./calendar-words";
 import type { DocKey } from "./meeting-docs";
@@ -16,9 +16,9 @@ export function calendarLine(page: {
   isThisMonth: boolean;
   month: Read;
   thisMonth: Read;
-  next: Meeting | null;
+  next: CalendarMeeting | null;
   joined: ReadonlySet<string>;
-  open: (m: Meeting, doc: DocKey) => void;
+  open: (m: CalendarMeeting, doc: DocKey) => void;
   toToday: () => void;
   toConnectors: () => void;
 }): { text: string; acts: LineAct[]; ask?: string } {
@@ -50,10 +50,13 @@ export function calendarLine(page: {
   };
 }
 
-export function laterThan(meetings: readonly Meeting[], now: number): Meeting | null {
+export function laterThan(
+  meetings: readonly CalendarMeeting[],
+  now: number,
+): CalendarMeeting | null {
   return (
     meetings
-      .filter((m) => !m.transcriptOnly && !isAllDay(m) && startOf(m) > now)
+      .filter((m) => !m.flags?.transcriptOnly && !isAllDay(m) && startOf(m) > now)
       .sort((a, b) => startOf(a) - startOf(b))[0] ?? null
   );
 }

@@ -85,14 +85,25 @@ it("shows a routine's unfinished work and its quiet checks as rows that say noth
       id: "watch-acme",
       name: "Acme watch",
       does: "Report Funding news about Acme.",
-      memory: {
-        previous_result: "Acme raised $20m",
-        progress: { pending_items: ["Verify announcement"] },
-        unfinished: [{ task_id: "failed-check", status: "failed" }],
+      editing: {
+        memory: {
+          previous_result: "Acme raised $20m",
+          progress: { pending_items: ["Verify announcement"] },
+          unfinished: [{ task_id: "failed-check", status: "failed" }],
+        },
       },
       runs: [
-        { at: at(9, 9), status: "ran", quiet: true, said: "Nothing relevant changed" },
-        { at: at(8, 9), status: "ran", taskId: "t-raised", said: "Acme raised $20m" },
+        {
+          at: at(9, 9),
+          status: "ran",
+          output: { quiet: true, said: "Nothing relevant changed" },
+        },
+        {
+          at: at(8, 9),
+          status: "ran",
+          refs: { taskId: "t-raised" },
+          output: { said: "Acme raised $20m" },
+        },
       ],
     }),
   ]);

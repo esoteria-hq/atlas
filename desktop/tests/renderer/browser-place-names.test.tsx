@@ -302,7 +302,10 @@ describe("before the engine says where Atlas browses", () => {
     engine.cloud.browser = "cloud_computer";
     const staleHealth: (() => void)[] = [];
     engine.handlers["browser.health"] = (_params, { answer }) => {
-      const snapshot = { ...engine.browserProblem, browser: engine.cloud.browser };
+      const snapshot = {
+        ...engine.browserProblem,
+        ...(engine.cloud.browser !== undefined ? { browser: engine.cloud.browser } : {}),
+      };
       staleHealth.push(() => answer(snapshot));
     };
 

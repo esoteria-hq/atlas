@@ -17,6 +17,7 @@ from atlas.store.sessions import Message, ToolCall
 from atlas.tools import info_card_ids
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.send_to_user import send_to_user
+from atlas.tools.tool_context import CatalogContext, RunContext
 
 _STORIES = [
     ("Acme raises $40M Series C", "https://news.ycombinator.com/item?id=1"),
@@ -45,9 +46,8 @@ def _chat(database: sqlite3.Connection, call_id: str) -> ToolContext:
         "s-1",
         MemoryStore(),
         database,
-        trigger="chat",
-        tool_call_id=call_id,
-        offered=frozenset({"SendToUser", "SearchHackerNews"}),
+        run_state=RunContext(trigger="chat", tool_call_id=call_id),
+        catalog=CatalogContext(offered=frozenset({"SendToUser", "SearchHackerNews"})),
     )
 
 
@@ -108,7 +108,8 @@ def test_two_names_in_a_sentence_on_what_matters_are_fine(database: sqlite3.Conn
 
 
 def test_no_card_is_given_where_nobody_is_shown_cards(database: sqlite3.Connection) -> None:
-    alone = replace(_chat(database, "find"), offered=frozenset({"SearchHackerNews"}))
+    base = _chat(database, "find")
+    alone = replace(base, catalog=replace(base.catalog, offered=frozenset({"SearchHackerNews"})))
 
     assert (
         info_card_ids.headline(

@@ -5,6 +5,8 @@ import sqlite3
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 
+from pydantic import BaseModel, Field
+
 from atlas import config
 from atlas.approvals.sales_quotes import Covering, dollars
 from atlas.integrations.blitz import PROVIDER, Blitz, Found, lookups_configured
@@ -28,7 +30,13 @@ from atlas.store.prospects import (
 from atlas.tools.arguments import text
 from atlas.tools.atlas_lookup_gate import PAST_THE_QUOTE, LookupNotAsked, asked, charged, gate
 from atlas.tools.prospects import named_list, no_list_named, shown_row
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 FOUND_BY_ATLAS = "from_atlas_data_partner"
 _THE_US = frozenset({"us", "usa", "united states", "united states of america"})
@@ -202,7 +210,7 @@ def _people(args: JsonObject, context: ToolContext) -> tuple[ProspectList, int] 
         search={},
         people=people,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         now=context.clock().timestamp(),
     )
     return made.list, made.left_out
@@ -263,62 +271,54 @@ def _answer(finding: _Finding, listed: ProspectList, tally: _Tally, context: Too
     return json.dumps(result, ensure_ascii=False)
 
 
-_EMAILS_SCHEMA: JsonObject = {
-    "description": (
-        "Find people's work emails with Atlas's own lookups, from their LinkedIn profiles,"
-        " inside the Sales quote the user paid for in this task; refused without one. Give the"
-        " people (each with a name and LinkedIn profile) to put them on a new prospect list, or"
-        " name a list. Each email found is charged against the quote; one not found is free."
-        " Not for emails from the user's own Apollo (FindApolloEmails). Returns how many were"
-        " found and the list's first rows."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "people": {
-                "type": "array",
-                "description": "The people to find emails for, instead of a list; give"
-                " people or list.",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "name": {"type": "string"},
-                        "linkedin": {"type": "string", "description": "Their profile's address."},
-                        "title": {"type": "string"},
-                        "company": {"type": "string"},
-                    },
-                    "required": ["name", "linkedin"],
-                },
-            },
-            "name": {
-                "type": "string",
-                "description": "Optional. A short name for the new list of people.",
-            },
-            "ask": {"type": "string", "description": "Optional. The user's ask, in their words."},
-            "list": {
-                "type": "string",
-                "description": "A list's id or name, instead of people; give people or list.",
-            },
-        },
-    },
-}
+class ProspectEmailPersonItem(BaseModel):
+    name: str
+    linkedin: str = Field(description="Their profile's address.")
+    title: str | None = Field(default=None)
+    company: str | None = Field(default=None)
 
-_PHONES_SCHEMA: JsonObject = {
-    "description": (
-        "Find phones for the people on a prospect list who are in the US, with Atlas's own"
-        " lookups, from their LinkedIn profiles, inside the Sales quote the user paid for in this"
-        " task; refused without one. Only when the user asks for phones. Each phone found is"
-        " charged against the quote; one not found is free. Not for emails (FindProspectEmails)."
-        " Returns how many were found and the list's first rows."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "list": {"type": "string", "description": "Required. The list's id or name."}
-        },
-        "required": ["list"],
-    },
-}
+
+class FindProspectEmailsParams(BaseModel):
+    people: list[ProspectEmailPersonItem] | None = Field(
+        default=None,
+        description="The people to find emails for, instead of a list; give people or list.",
+    )
+    name: str | None = Field(
+        default=None,
+        description="Optional. A short name for the new list of people.",
+    )
+    ask: str | None = Field(
+        default=None,
+        description="Optional. The user's ask, in their words.",
+    )
+    list: str | None = Field(
+        default=None,
+        description="A list's id or name, instead of people; give people or list.",
+    )
+
+
+class FindProspectPhonesParams(BaseModel):
+    list: str = Field(description="Required. The list's id or name.")
+
+
+_EMAILS_SCHEMA: JsonObject = schema_from_model(
+    "Find people's work emails with Atlas's own lookups, from their LinkedIn profiles,"
+    " inside the Sales quote the user paid for in this task; refused without one. Give the"
+    " people (each with a name and LinkedIn profile) to put them on a new prospect list, or"
+    " name a list. Each email found is charged against the quote; one not found is free."
+    " Not for emails from the user's own Apollo (FindApolloEmails). Returns how many were"
+    " found and the list's first rows.",
+    FindProspectEmailsParams,
+)
+
+_PHONES_SCHEMA: JsonObject = schema_from_model(
+    "Find phones for the people on a prospect list who are in the US, with Atlas's own"
+    " lookups, from their LinkedIn profiles, inside the Sales quote the user paid for in this"
+    " task; refused without one. Only when the user asks for phones. Each phone found is"
+    " charged against the quote; one not found is free. Not for emails (FindProspectEmails)."
+    " Returns how many were found and the list's first rows.",
+    FindProspectPhonesParams,
+)
 
 register(
     "FindProspectEmails",

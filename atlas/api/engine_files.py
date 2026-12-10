@@ -72,7 +72,6 @@ class EngineFiles:
         name: str,
         account_home: Path | None = None,
         vaults: Callable[[], Sequence[Path]] | None = None,
-        trash_handler: Callable[[str, str], None] | None = None,
     ) -> None:
         """Files on a computer of `platform` (`sys.platform`, one `local_folders.PLATFORMS`
         names) with `home` its user's home folder and `account_home` the account's own, when
@@ -88,7 +87,7 @@ class EngineFiles:
         self.fingerprints = Fingerprints()
         self.insides = Insides()
         self._vaults = vaults
-        self.trash_handler = trash_handler
+        self.trash_handler: Callable[[str, str], None] | None = None
 
     def vault_paths(self) -> tuple[str, ...]:
         if self._vaults is None:
@@ -99,7 +98,7 @@ class EngineFiles:
         """The folders switched on in config.yaml that are on this computer."""
         return frozenset(f.key for f in local_folders.switched_on(self.folders) if f.path.is_dir())
 
-    def whole_disk_chat(self, requested: bool) -> bool:
+    def whole_disk_chat(self, *, requested: bool) -> bool:
         """Whether this chat ask may reach outside the enabled folders: both requested by a
         user-initiated chat ask and opted in via config.yaml's `files.whole_disk`."""
         return requested and local_folders.whole_disk_enabled()
@@ -272,7 +271,10 @@ def read(files: EngineFiles, params: FilesReadParams) -> FilesReadResult:
     """Up to CHUNK_BYTES of a file from `offset`, checked against its fingerprint."""
     reach = files.reach()
     real = resolve(
-        reach, params.path, files.name, whole_disk=files.whole_disk_chat(params.whole_disk)
+        reach,
+        params.path,
+        files.name,
+        whole_disk=files.whole_disk_chat(requested=params.whole_disk),
     )
     shown = reach.shown(real)
     if not os.path.isfile(real):

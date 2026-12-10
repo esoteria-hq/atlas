@@ -6,9 +6,8 @@ from atlas.api.contracts.campaigns import (
     CampaignListParams,
     CampaignListResult,
 )
-from atlas.api.contracts.registry_campaigns import CAMPAIGN_GET, CAMPAIGN_LIST
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.routines import Connection
 from atlas.api.rpc_errors import RpcError
 from atlas.api.task_views import campaign_view
@@ -34,6 +33,10 @@ async def listing(connection: Connection, params: CampaignListParams) -> Campaig
 
 
 CAMPAIGN_ANSWERS = (
-    answered_by(CAMPAIGN_GET, get),
-    answered_by(CAMPAIGN_LIST, listing),
+    rpc("campaign.get", get, "Read a retained campaign and its current or historical plan."),
+    rpc(
+        "campaign.list",
+        listing,
+        ("Read the latest 100 campaigns, optionally selected by source chat or linked task."),
+    ),
 )

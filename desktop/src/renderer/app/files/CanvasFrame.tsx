@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { cn } from "../../lib/utils";
 import { $resolvedTheme } from "../../store/theme";
 import type { OpenFile } from "../../api/files";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { ReadFailed } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import type { CanvasView } from "../../../contract/generated";
@@ -18,12 +18,12 @@ import { PaneTools } from "../side-pane/pane-tools";
 export const FOLLOW_MS = 15_000;
 
 export function CanvasFrame({ file }: { file: OpenFile }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const frames = useCanvasFrames();
   const theme = useStore($resolvedTheme);
   // A follow-up or a routine writes a new version while it is open; the pane follows it.
   const canvas = useQuery({
-    ...canvasQuery(sources, file.id),
+    ...canvasQuery(filesApi, file.id),
     refetchInterval: (query) => (query.state.status === "error" ? false : FOLLOW_MS),
   });
   const shown = canvas.data;
@@ -112,7 +112,7 @@ function Framed({
   const frames = useCanvasFrames();
   const slot = useRef<HTMLDivElement>(null);
   const frame = { current: drawing.frame };
-  const live = useLiveSources(useSources(), canvas, frame);
+  const live = useLiveSources(useFilesApi(), canvas, frame);
   const loaded = useSyncExternalStore(
     (heard) => frames.onLoad(drawing, heard),
     () => frames.loaded(drawing),

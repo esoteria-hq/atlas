@@ -26,22 +26,22 @@ class RunsNow:
     def level(self) -> PermissionLevel | None:
         """The user's permission level for the account's action the call is; None for a call of
         no account's action, one that only reads, or one carrying out a card the user decided."""
-        return self.context.permission_level
+        return self.context.action.permission_level
 
     @property
     def account(self) -> str | None:
         """The account the call is bound to, whose action's level was checked."""
-        return self.context.action_connection_id
+        return self.context.action.action_connection_id
 
     @property
     def target(self) -> Targeted | None:
         """What the call's target found in that account, for its handler."""
-        return self.context.target
+        return self.context.action.target
 
     @property
     def evidence(self) -> JsonObject | None:
         """The live facts of what the call acts on (a page's button, an app's contract)."""
-        return self.context.action_evidence
+        return self.context.action.action_evidence
 
 
 @dataclass(frozen=True)

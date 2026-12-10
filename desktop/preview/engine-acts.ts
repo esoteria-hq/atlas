@@ -22,41 +22,43 @@ async function answerChats(engine: FakeEngine): Promise<never> {
 
 /** The card done, as the engine says once it went. */
 function goOut(engine: FakeEngine, card: ApprovalCard): void {
-  if (card.purchase)
+  const { body } = card;
+  if (body.kind === "finance.buy")
     return engine.movePurchase(card.id, "sent", {
       status: "Paid",
       outcome: "SaaStr confirmed the order.",
       confirmation: "Order SA-27-0412: 1 x SaaStr Annual 2027 ticket.",
     });
-  if (card.finance)
-    return engine.settleFinance(card.id, "sent", `${card.finance.app} made the change.`);
-  if (card.campaign)
+  if (body.kind === "finance.write")
+    return engine.settleFinance(card.id, "sent", `${body.finance.app} made the change.`);
+  if (body.kind === "instantly.send")
     return engine.settleCampaign(
       card.id,
       "sent",
-      `Sending: “${card.campaign.campaign}” is active.`,
+      `Sending: “${body.campaign.campaign}” is active.`,
     );
-  if (card.spend) {
-    const said = `Looked up ${card.spend.count} people: found ${card.spend.count - 4} emails.`;
+  if (body.kind === "credits.spend") {
+    const said = `Looked up ${body.spend.count} people: found ${body.spend.count - 4} emails.`;
     return engine.settleSpend(card.id, "sent", {
       said,
-      credits_spent: card.spend.count - 4,
-      balance: (card.spend.balance ?? 0) - (card.spend.count - 4),
+      credits_spent: body.spend.count - 4,
+      balance: (body.spend.balance ?? 0) - (body.spend.count - 4),
     });
   }
-  if (card.app_action)
+  if (body.kind === "credits.app_action")
     return engine.settleAppAction(card.id, "sent", {
-      said: `Ran ${card.app_action.action} in ${card.app_action.app}: 1 credit spent.`,
+      said: `Ran ${body.app_action.action} in ${body.app_action.app}: 1 credit spent.`,
       answer: '{ "email": "anna.weber@fourthcoffee.com", "score": 94 }',
       credits_spent: 1,
-      balance: (card.app_action.balance ?? 1) - 1,
+      balance: (body.app_action.balance ?? 1) - 1,
     });
-  if (card.app_launch)
+  if (body.kind === "app.launch")
     return engine.settleAppLaunch(card.id, "sent", {
-      said: `Ran ${card.app_launch.action} in ${card.app_launch.app}.`,
+      said: `Ran ${body.app_launch.action} in ${body.app_launch.app}.`,
       answer: '{ "status": "active" }',
     });
-  const link = card.slack ? "https://northwind.slack.com/archives/C0DEALS/p1791558000" : null;
+  const link =
+    body.kind === "slack.send" ? "https://northwind.slack.com/archives/C0DEALS/p1791558000" : null;
   engine.settleCard(card.id, "sent", null, link);
 }
 
@@ -77,7 +79,8 @@ function sendApproved(engine: FakeEngine): void {
 function pagePicture(card: ApprovalCard): string | null {
   const canvas = document.createElement("canvas");
   const pen = canvas.getContext("2d");
-  if (!pen || !card.browser) return null;
+  if (!pen || card.body.kind !== "browser.send") return null;
+  const { browser } = card.body;
   canvas.width = 640;
   canvas.height = 360;
   pen.fillStyle = "#f3f2ef";
@@ -86,9 +89,9 @@ function pagePicture(card: ApprovalCard): string | null {
   pen.fillRect(40, 30, 560, 300);
   pen.fillStyle = "#1d1d1f";
   pen.font = "600 18px system-ui";
-  pen.fillText(card.browser.title, 64, 70);
+  pen.fillText(browser.title, 64, 70);
   pen.font = "14px system-ui";
-  card.browser.fields.forEach((field, i) => {
+  browser.fields.forEach((field, i) => {
     const top = 100 + i * 80;
     pen.fillStyle = "#666666";
     pen.fillText(field.label, 64, top);
@@ -100,7 +103,7 @@ function pagePicture(card: ApprovalCard): string | null {
   pen.fillStyle = "#0a66c2";
   pen.fillRect(496, 282, 80, 32);
   pen.fillStyle = "#ffffff";
-  pen.fillText(card.browser.button, 516, 303);
+  pen.fillText(browser.button, 516, 303);
   return canvas.toDataURL("image/jpeg", 0.85).split(",")[1] ?? null;
 }
 
@@ -109,7 +112,7 @@ export function actLikeTheEngine(engine: FakeEngine): void {
   void answerChats(engine);
   sendApproved(engine);
   for (const card of engine.cards.values()) {
-    const picture = card.browser ? pagePicture(card) : null;
+    const picture = card.body.kind === "browser.send" ? pagePicture(card) : null;
     if (picture) engine.pictures.set(card.id, picture);
   }
 }

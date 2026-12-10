@@ -54,7 +54,11 @@ function engineWithDana(suggests: PageSuggestion[]): FakeEngine {
 }
 
 async function openDana(engine: FakeEngine, pageCopy?: CopyShelf) {
-  const opened = await openMainWindow({ engine, pageCopy, served: { meetings: "engine" } });
+  const opened = await openMainWindow({
+    engine,
+    ...(pageCopy !== undefined ? { pageCopy } : {}),
+    served: { meetings: "engine" },
+  });
   await railTo(opened.user, "Rolodex");
   await opened.user.click(await screen.findByRole("tab", { name: /^Everyone/ }));
   await opened.user.click(

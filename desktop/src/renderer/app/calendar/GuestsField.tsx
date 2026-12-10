@@ -2,8 +2,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Person } from "../../api/people";
-import { type RolodexPageEntry, rolodexFindQuery, useRolodexFind } from "../../api/rolodex-pages";
-import { useSources } from "../../api/sources";
+import {
+  type RolodexPageEntry,
+  rolodexFindQuery,
+  useRolodexApi,
+  useRolodexFind,
+} from "../../api/rolodex-pages";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -45,7 +49,7 @@ export function GuestsField({
   onAdd: (guest: Guest) => void;
   onRemove: (guest: string) => void;
 }) {
-  const sources = useSources();
+  const rolodexApi = useRolodexApi();
   const queries = useQueryClient();
   const [typed, setTyped] = useState("");
   const asked = typed.trim().toLowerCase();
@@ -66,7 +70,7 @@ export function GuestsField({
   const enter = async (words: string) => {
     let found: readonly Guest[] = isAddress(words) ? [] : matched;
     if (!found.length && !isAddress(words)) {
-      const read = await attempt(queries.fetchQuery(rolodexFindQuery(sources, asked, SEARCHED)));
+      const read = await attempt(queries.fetchQuery(rolodexFindQuery(rolodexApi, asked, SEARCHED)));
       found = read.ok ? [...local, ...guestsOf(read.value.pages)] : local;
     }
     const best = newcomers(found)[0];

@@ -108,34 +108,23 @@ export function card(
   minutes: number,
   fields: Partial<ApprovalCard> & Pick<ApprovalCard, "kind" | "summary">,
 ): ApprovalCard {
+  const status = fields.status ?? "pending";
   return {
     id,
     session_id: session,
     account: "dana@northwind.io",
-    status: "pending",
+    status,
+    lifecycle: fields.lifecycle ?? { status },
     edited: false,
-    problem: null,
-    link: null,
-    email: null,
-    calendar: null,
-    request: null,
-    slack: null,
-    note: null,
-    text_message: null,
-    crm: null,
-    spend: null,
-    app_action: null,
-    app_launch: null,
-    campaign: null,
-    browser: null,
-    finance: null,
-    purchase: null,
+    body: { kind: "tool.action", tool_action: { app: "Atlas", lines: [] } },
     proposed_at: minutesAgo(minutes),
     click_only: CLICK_ONLY.has(fields.kind),
-    yes_word: fields.calendar?.action === "create" ? "Book" : YES[fields.kind],
+    yes_word:
+      fields.body?.kind === "calendar.change" && fields.body.calendar.action === "create"
+        ? "Book"
+        : YES[fields.kind],
     value: WORTH[id] ?? null,
     place: "approvals",
-    // The deal's book where one is behind it, else an answer (card_views._category).
     category: WORTH[id]?.book ?? "answer",
     category_reason: WORTH[id]?.basis ? `Reaches ${WORTH[id].basis}` : "",
     ...fields,
@@ -159,327 +148,385 @@ export const WAITING: ApprovalCard[] = [
   card("c-email", "s-globex", 12, {
     kind: "email.send",
     summary: "Email to marcus@globex.com: Globex renewal: revised terms",
-    email: {
-      to: ["marcus@globex.com"],
-      cc: ["sam@northwind.io"],
-      bcc: [],
-      subject: "Re: Globex renewal: revised terms",
-      body:
-        "Hi Marcus,\n\nAs promised, the revised renewal terms: 120 seats at $187.50 a year, 10% " +
-        "off the list price, with the same support plan.\n\nHappy to walk procurement through it " +
-        "on our call today.\n\nBest,\nDana",
-      thread_id: "t-globex-renewal",
-      attached: [{ name: "Globex renewal terms.pdf", size: 184_000, source: "file" }],
+    body: {
+      kind: "email.send",
+      email: {
+        to: ["marcus@globex.com"],
+        cc: ["sam@northwind.io"],
+        bcc: [],
+        subject: "Re: Globex renewal: revised terms",
+        body:
+          "Hi Marcus,\n\nAs promised, the revised renewal terms: 120 seats at $187.50 a year, 10% " +
+          "off the list price, with the same support plan.\n\nHappy to walk procurement through it " +
+          "on our call today.\n\nBest,\nDana",
+        thread_id: "t-globex-renewal",
+        attached: [{ name: "Globex renewal terms.pdf", size: 184_000, source: "file" }],
+      },
     },
   }),
   card("c-invite", "s-contoso", 40, {
     kind: "calendar.change",
     summary: "Invite elena@contoso.com: Contoso Q1 expansion",
-    calendar: {
-      action: "create",
-      title: "Contoso Q1 expansion",
-      start: inDays(2, 11),
-      end: inDays(2, 11, 30),
-      attendees: ["elena@contoso.com"],
-      location: "https://meet.google.com/qrs-tuvw-xyz",
-      description: "Q1 numbers for 40 more seats, as Elena asked on Oct 2.",
-      response: null,
+    body: {
+      kind: "calendar.change",
+      calendar: {
+        action: "create",
+        title: "Contoso Q1 expansion",
+        start: inDays(2, 11),
+        end: inDays(2, 11, 30),
+        attendees: ["elena@contoso.com"],
+        location: "https://meet.google.com/qrs-tuvw-xyz",
+        description: "Q1 numbers for 40 more seats, as Elena asked on Oct 2.",
+        response: null,
+      },
     },
   }),
   // Priya picked one of the times Dana offered from Find a time: the calendar.offers job's card.
   card("c-booking", "s-offer-acme", 50, {
     kind: "calendar.change",
     summary: "Invite priya@acme.com: Acme security review, at the time priya@acme.com picked",
-    calendar: {
-      action: "create",
-      title: "Acme security review",
-      start: inDays(3, 14),
-      end: inDays(3, 14, 30),
-      attendees: ["priya@acme.com"],
-      location: "",
-      description: "",
-      response: null,
-      conference: true,
+    body: {
+      kind: "calendar.change",
+      calendar: {
+        action: "create",
+        title: "Acme security review",
+        start: inDays(3, 14),
+        end: inDays(3, 14, 30),
+        attendees: ["priya@acme.com"],
+        location: "",
+        description: "",
+        response: null,
+        conference: true,
+      },
     },
   }),
   card("c-nudge", "s-fabrikam", 65, {
     kind: "email.send",
     summary: "Email to nina@fabrikam.com: Fabrikam pilot: next step",
-    email: {
-      to: ["nina@fabrikam.com"],
-      cc: [],
-      bcc: [],
-      subject: "Fabrikam pilot: next step",
-      body:
-        "Hi Nina,\n\nThe pilot wraps on Friday. Shall I send the order form for the 24 seats so " +
-        "there's no gap after it ends?\n\nBest,\nDana",
-      thread_id: "t-fabrikam-pilot",
+    body: {
+      kind: "email.send",
+      email: {
+        to: ["nina@fabrikam.com"],
+        cc: [],
+        bcc: [],
+        subject: "Fabrikam pilot: next step",
+        body:
+          "Hi Nina,\n\nThe pilot wraps on Friday. Shall I send the order form for the 24 seats so " +
+          "there's no gap after it ends?\n\nBest,\nDana",
+        thread_id: "t-fabrikam-pilot",
+      },
     },
   }),
   card("c-slack", "s-pipeline", 90, {
     kind: "slack.send",
     summary: "Slack to #deals: Acme pilot update",
-    slack: {
-      workspace: "Northwind",
-      workspace_address: "northwind.slack.com",
-      destination: {
-        channel_id: "C0DEALS",
-        label: "#deals",
-        kind: "channel",
-        shared: false,
-        members: 14,
+    body: {
+      kind: "slack.send",
+      slack: {
+        workspace: "Northwind",
+        workspace_address: "northwind.slack.com",
+        destination: {
+          channel_id: "C0DEALS",
+          label: "#deals",
+          kind: "channel",
+          shared: false,
+          members: 14,
+        },
+        thread: null,
+        text: "Acme pilot: kickoff held, security review Thursday, $12k in Contract Sent. @Sam Okafor",
+        markup:
+          "Acme pilot: kickoff held, security review Thursday, $12k in Contract Sent. <@U0SAM>",
+        warnings: [],
       },
-      thread: null,
-      text: "Acme pilot: kickoff held, security review Thursday, $12k in Contract Sent. @Sam Okafor",
-      markup: "Acme pilot: kickoff held, security review Thursday, $12k in Contract Sent. <@U0SAM>",
-      warnings: [],
     },
   }),
   card("c-crm", "s-acme", 110, {
     kind: "crm.change",
     summary: "Change Acme pilot in HubSpot: stage to Contract sent, close date to Nov 30",
-    crm: {
-      crm: "HubSpot",
-      kind: "deal",
-      record: "deal 18273645",
-      name: "Acme pilot",
-      changes: [
-        { field: "stage", label: "Stage", old: "Presentation scheduled", new: "Contract sent" },
-        { field: "close_date", label: "Close date", old: "", new: "2026-11-30" },
-      ],
-      note: "Priya signs Thursday, after the security review.",
-      stages: [
-        "Appointment scheduled",
-        "Qualified to buy",
-        "Presentation scheduled",
-        "Decision maker bought-in",
-        "Contract sent",
-        "Closed won",
-        "Closed lost",
-      ],
+    body: {
+      kind: "crm.change",
+      crm: {
+        crm: "HubSpot",
+        kind: "deal",
+        record: "deal 18273645",
+        name: "Acme pilot",
+        changes: [
+          { field: "stage", label: "Stage", old: "Presentation scheduled", new: "Contract sent" },
+          { field: "close_date", label: "Close date", old: "", new: "2026-11-30" },
+        ],
+        note: "Priya signs Thursday, after the security review.",
+        stages: [
+          "Appointment scheduled",
+          "Qualified to buy",
+          "Presentation scheduled",
+          "Decision maker bought-in",
+          "Contract sent",
+          "Closed won",
+          "Closed lost",
+        ],
+      },
     },
   }),
   card("c-note", "s-acme", 125, {
     kind: "notes.append",
     account: MAC,
     summary: "Add to “Acme call” in Notes",
-    note: {
-      mac: MAC,
-      title: "Acme call",
-      folder: "Deals",
-      account: "iCloud",
-      shared: true,
-      text: "Next: send the security questionnaire answers by Wednesday.",
+    body: {
+      kind: "notes.append",
+      note: {
+        mac: MAC,
+        title: "Acme call",
+        folder: "Deals",
+        account: "iCloud",
+        shared: true,
+        text: "Next: send the security questionnaire answers by Wednesday.",
+      },
     },
   }),
   card("c-text", "s-acme", 140, {
     kind: "imessage.send",
     account: MAC,
     summary: "Text to Acme deal",
-    text_message: {
-      mac: MAC,
-      to: "Acme deal",
-      group: true,
-      people: ["+15551234567", "priya@acme.com"],
-      replying_to: { sender: "priya@acme.com", text: "Can someone send the order form?" },
-      text: "Sending it now, Priya.",
-      attached: [{ name: "Acme order form.pdf", size: 182 * 1024, source: "published" }],
+    body: {
+      kind: "imessage.send",
+      text_message: {
+        mac: MAC,
+        to: "Acme deal",
+        group: true,
+        people: ["+15551234567", "priya@acme.com"],
+        replying_to: { sender: "priya@acme.com", text: "Can someone send the order form?" },
+        text: "Sending it now, Priya.",
+        attached: [{ name: "Acme order form.pdf", size: 182 * 1024, source: "published" }],
+      },
     },
   }),
   card("c-google", "s-acme", 160, {
     kind: "google.request",
     summary: "Add a task: Call Priya about the security review",
-    request: {
-      app: "Google",
-      method_id: "tasks.tasks.insert",
-      http_method: "POST",
-      url: "https://tasks.googleapis.com/tasks/v1/lists/@default/tasks",
-      body: '{\n  "title": "Call Priya about the security review",\n  "due": "2026-10-15"\n}',
+    body: {
+      kind: "google.request",
+      request: {
+        app: "Google",
+        method_id: "tasks.tasks.insert",
+        http_method: "POST",
+        url: "https://tasks.googleapis.com/tasks/v1/lists/@default/tasks",
+        body: '{\n  "title": "Call Priya about the security review",\n  "due": "2026-10-15"\n}',
+      },
     },
   }),
   card("c-microsoft", "s-contoso", 175, {
     kind: "microsoft.request",
     account: "dana@northwind.onmicrosoft.com",
     summary: "Share “Contoso Q1 numbers.xlsx” with elena@contoso.com",
-    request: {
-      app: "Microsoft",
-      method_id: "drive.items.invite",
-      http_method: "POST",
-      url: "https://graph.microsoft.com/v1.0/me/drive/items/01ABC/invite",
-      body:
-        '{\n  "recipients": [{ "email": "elena@contoso.com" }],\n  "roles": ["read"],\n' +
-        '  "requireSignIn": true\n}',
+    body: {
+      kind: "microsoft.request",
+      request: {
+        app: "Microsoft",
+        method_id: "drive.items.invite",
+        http_method: "POST",
+        url: "https://graph.microsoft.com/v1.0/me/drive/items/01ABC/invite",
+        body:
+          '{\n  "recipients": [{ "email": "elena@contoso.com" }],\n  "roles": ["read"],\n' +
+          '  "requireSignIn": true\n}',
+      },
     },
   }),
   card("c-credits", "s-prospects", 190, {
     kind: "credits.spend",
     summary: "Get emails from Apollo for “Sustainability heads”",
-    spend: {
-      app: "Apollo",
-      action: "Get work emails",
-      prospect_list: "Sustainability heads",
-      count: 40,
-      most: 64,
-      unit: "people",
-      credits_each: 1,
-      estimated_credits: 40,
-      balance: 1250,
-      left_out: 2,
-      warnings: [],
-      outcome: null,
+    body: {
+      kind: "credits.spend",
+      spend: {
+        app: "Apollo",
+        action: "Get work emails",
+        prospect_list: "Sustainability heads",
+        count: 40,
+        most: 64,
+        unit: "people",
+        credits_each: 1,
+        estimated_credits: 40,
+        balance: 1250,
+        left_out: 2,
+        warnings: [],
+        outcome: null,
+      },
     },
   }),
   card("c-app-action", "s-prospects", 200, {
     kind: "credits.spend",
     summary: "Run Email-Finder in Hunter",
-    app_action: {
-      app: "Hunter",
-      action: "Email-Finder",
-      runs_on: [
-        { name: "domain", value: "fourthcoffee.com" },
-        { name: "full_name", value: "Anna Weber" },
-      ],
-      estimated_credits: 1,
-      up_to: true,
-      balance: 2380,
-      warnings: [],
-      outcome: null,
+    body: {
+      kind: "credits.app_action",
+      app_action: {
+        app: "Hunter",
+        action: "Email-Finder",
+        runs_on: [
+          { name: "domain", value: "fourthcoffee.com" },
+          { name: "full_name", value: "Anna Weber" },
+        ],
+        estimated_credits: 1,
+        up_to: true,
+        balance: 2380,
+        warnings: [],
+        outcome: null,
+      },
     },
   }),
   card("c-campaign", "s-prospects", 215, {
     kind: "instantly.send",
     account: "Northwind Outbound",
     summary: "Launch “Atlas: Sustainability heads” in Northwind Outbound",
-    campaign: {
-      action: "launch",
-      workspace: "Northwind Outbound",
-      campaign: "Atlas: Sustainability heads",
-      status: "draft",
-      people: 38,
-      adding: [],
-      left_out: [],
-      emails: [
-        {
-          variants: [
-            {
-              subject: "Carbon reporting before the audit",
-              text: "Hi {{firstName}},\nA quick question about how {{companyName}} reports Scope 3.",
-            },
-          ],
-          then_wait_days: 3,
-        },
-        { variants: [{ subject: "", text: "Following up on my note." }], then_wait_days: 0 },
-      ],
-      cc: [],
-      bcc: [],
-      sending_accounts: ["dana@northwind-mail.com"],
-      schedule: ["Mon,Tue,Wed,Thu,Fri 09:00-17:00 America/New_York"],
-      daily_limit: 40,
-      stop_on_reply: true,
-      outcome: null,
+    body: {
+      kind: "instantly.send",
+      campaign: {
+        action: "launch",
+        workspace: "Northwind Outbound",
+        campaign: "Atlas: Sustainability heads",
+        status: "draft",
+        people: 38,
+        adding: [],
+        left_out: [],
+        emails: [
+          {
+            variants: [
+              {
+                subject: "Carbon reporting before the audit",
+                text: "Hi {{firstName}},\nA quick question about how {{companyName}} reports Scope 3.",
+              },
+            ],
+            then_wait_days: 3,
+          },
+          { variants: [{ subject: "", text: "Following up on my note." }], then_wait_days: 0 },
+        ],
+        cc: [],
+        bcc: [],
+        sending_accounts: ["dana@northwind-mail.com"],
+        schedule: ["Mon,Tue,Wed,Thu,Fri 09:00-17:00 America/New_York"],
+        daily_limit: 40,
+        stop_on_reply: true,
+        outcome: null,
+      },
     },
   }),
   card("c-app-launch", "s-prospects", 230, {
     kind: "app.launch",
     summary: "Run Start-Sequence in Hunter",
-    app_launch: {
-      app: "Hunter",
-      action: "Start-Sequence",
-      called: "sequence",
-      campaign: "42",
-      people: null,
-      runs_on: [{ name: "id", value: "42" }],
-      outcome: null,
+    body: {
+      kind: "app.launch",
+      app_launch: {
+        app: "Hunter",
+        action: "Start-Sequence",
+        called: "sequence",
+        campaign: "42",
+        people: null,
+        runs_on: [{ name: "id", value: "42" }],
+        outcome: null,
+      },
     },
   }),
   card("c-browser", "s-wingtip", 250, {
     kind: "browser.send",
     account: "www.linkedin.com",
     summary: "LinkedIn message to Rosa Lima",
-    browser: {
-      url: "https://www.linkedin.com/sales/inbox/compose",
-      site: "LinkedIn",
-      title: "Message Rosa Lima",
-      button: "Send",
-      fields: [
-        { label: "Subject", value: "Wingtip's reporting season" },
-        {
-          label: "Message",
-          value: "Hi Rosa,\nYou mentioned Wingtip is rebuilding its reporting. Worth a call?",
-        },
-      ],
+    body: {
+      kind: "browser.send",
+      browser: {
+        url: "https://www.linkedin.com/sales/inbox/compose",
+        site: "LinkedIn",
+        title: "Message Rosa Lima",
+        button: "Send",
+        fields: [
+          { label: "Subject", value: "Wingtip's reporting season" },
+          {
+            label: "Message",
+            value: "Hi Rosa,\nYou mentioned Wingtip is rebuilding its reporting. Worth a call?",
+          },
+        ],
+      },
     },
   }),
   card("c-finance", "s-expenses", 270, {
     kind: "finance.write",
     summary: "Set the memo on NOBU MALIBU, $184.50 on Oct 11",
-    finance: {
-      app: "Brex",
-      action: "memo_set",
-      lines: [
-        { label: "Merchant", value: "NOBU MALIBU" },
-        { label: "Amount", value: "$184.50" },
-        { label: "Date", value: "2026-10-11" },
-        { label: "Memo now", value: "None" },
-        { label: "New memo", value: "Dinner with Acme (Priya Shah)" },
-      ],
-      money: { amount_minor: 18450, currency: "USD", display: "$184.50" },
-      warnings: [],
-      outcome: null,
+    body: {
+      kind: "finance.write",
+      finance: {
+        app: "Brex",
+        action: "memo_set",
+        lines: [
+          { label: "Merchant", value: "NOBU MALIBU" },
+          { label: "Amount", value: "$184.50" },
+          { label: "Date", value: "2026-10-11" },
+          { label: "Memo now", value: "None" },
+          { label: "New memo", value: "Dinner with Acme (Priya Shah)" },
+        ],
+        money: { amount_minor: 18450, currency: "USD", display: "$184.50" },
+        warnings: [],
+        outcome: null,
+      },
     },
   }),
   card("c-buy-link", "s-expenses", 290, {
     kind: "finance.buy",
     summary: "Buy SaaStr Annual 2027 ticket from SaaStr for $399.00 with Visa ending 4242",
-    purchase: {
-      ...TICKET,
-      provider: "link",
-      app: "Link",
-      card: "Visa ending 4242",
-      pay_with: ["Visa ending 4242"],
-      status: "Waiting for you in Link",
+    body: {
+      kind: "finance.buy",
+      purchase: {
+        ...TICKET,
+        provider: "link",
+        app: "Link",
+        card: "Visa ending 4242",
+        pay_with: ["Visa ending 4242"],
+        status: "Waiting for you in Link",
+      },
     },
   }),
   card("c-buy-ramp", "s-expenses", 300, {
     kind: "finance.buy",
     summary: "Buy SaaStr Annual 2027 ticket from SaaStr for $399.00 with your Ramp Agent Card",
-    purchase: {
-      ...TICKET,
-      provider: "ramp",
-      app: "Ramp",
-      card: "Ramp Agent Card (Events)",
-      pay_with: ["Ramp Agent Card (Events)", "Visa ending 4242"],
-      status: null,
+    body: {
+      kind: "finance.buy",
+      purchase: {
+        ...TICKET,
+        provider: "ramp",
+        app: "Ramp",
+        card: "Ramp Agent Card (Events)",
+        pay_with: ["Ramp Agent Card (Events)", "Visa ending 4242"],
+        status: null,
+      },
     },
   }),
   card("c-quote", "s-prospects", 210, {
     kind: "sales.quote",
     account: "Atlas",
     summary: "Find work emails, up to 64",
-    quote: {
-      who: "The Sustainability heads list",
-      lines: [
-        {
-          step: "work_emails",
-          what: "Find work emails",
-          most: 64,
-          per: null,
-          price_each_micro_usd: 1_000,
-          most_cost_micro_usd: 64_000,
-        },
-      ],
-      sending: null,
-      footer: null,
-      mailboxes: null,
-      renewing: null,
-      mailboxes_ready: null,
-      maximum_micro_usd: 64_000,
-      set_aside_micro_usd: 70_000,
-      balance_micro_usd: 1_000_000_000,
-      left_after_micro_usd: 999_930_000,
-      held_back: null,
-      expires_at: Date.now() / 1000 + 24 * 3600,
-      receipt: null,
+    body: {
+      kind: "sales.quote",
+      quote: {
+        who: "The Sustainability heads list",
+        lines: [
+          {
+            step: "work_emails",
+            what: "Find work emails",
+            most: 64,
+            per: null,
+            price_each_micro_usd: 1_000,
+            most_cost_micro_usd: 64_000,
+          },
+        ],
+        sending: null,
+        footer: null,
+        mailboxes: null,
+        renewing: null,
+        mailboxes_ready: null,
+        maximum_micro_usd: 64_000,
+        set_aside_micro_usd: 70_000,
+        balance_micro_usd: 1_000_000_000,
+        left_after_micro_usd: 999_930_000,
+        held_back: null,
+        expires_at: Date.now() / 1000 + 24 * 3600,
+        receipt: null,
+      },
     },
   }),
   card("c-rule", "s-pipeline", 330, {
@@ -487,11 +534,14 @@ export const WAITING: ApprovalCard[] = [
     account: "Atlas",
     summary: 'Add rule to Allow automatically: "Send my follow-up emails without asking"',
     heading: "Add rule?",
-    rule: {
-      action: "add",
-      text: "Send my follow-up emails without asking",
-      kind: "allow_automatically",
-      before: null,
+    body: {
+      kind: "rule.change",
+      rule: {
+        action: "add",
+        text: "Send my follow-up emails without asking",
+        kind: "allow_automatically",
+        before: null,
+      },
     },
   }),
   card("c-skill", "s-pipeline", 328, {
@@ -499,12 +549,15 @@ export const WAITING: ApprovalCard[] = [
     account: "Atlas",
     summary: "Save as a skill: renewal-account-summary",
     heading: "Save as a skill?",
-    skill: {
-      action: "save",
-      name: "renewal-account-summary",
-      description: "Use this before a renewal call, for a one-page summary of the account.",
-      body: "# Steps\n1. Pull the account's open deals, owner and last touch from the CRM.\n2. Add the renewal date and what changed since the last call.\n3. Keep it to one page.",
-      why: "You asked for a one-page account summary before three renewal calls this week: Monday, Wednesday and Friday.",
+    body: {
+      kind: "skill.save",
+      skill: {
+        action: "save",
+        name: "renewal-account-summary",
+        description: "Use this before a renewal call, for a one-page summary of the account.",
+        body: "# Steps\n1. Pull the account's open deals, owner and last touch from the CRM.\n2. Add the renewal date and what changed since the last call.\n3. Keep it to one page.",
+        why: "You asked for a one-page account summary before three renewal calls this week: Monday, Wednesday and Friday.",
+      },
     },
   }),
   card("c-offer", "s-pipeline", 327, {
@@ -514,11 +567,14 @@ export const WAITING: ApprovalCard[] = [
       "Send these without asking? Send emails from me@example.com to dana@globex.com without a draft card",
     heading:
       "You sent my last 8 emails to Dana Lee as I wrote them. Send emails to Dana Lee without asking me?",
-    offer: {
-      offer: "send_without_asking",
-      said: "You sent my last 8 emails to Dana Lee as I wrote them. Send emails to Dana Lee without asking me?",
-      changes: "allow_automatically",
-      change: "Send emails from me@example.com to dana@globex.com without a draft card",
+    body: {
+      kind: "lessons.offer",
+      offer: {
+        offer: "send_without_asking",
+        said: "You sent my last 8 emails to Dana Lee as I wrote them. Send emails to Dana Lee without asking me?",
+        changes: "allow_automatically",
+        change: "Send emails from me@example.com to dana@globex.com without a draft card",
+      },
     },
   }),
   card("c-auto-review", "s-pipeline", 325, {
@@ -526,17 +582,20 @@ export const WAITING: ApprovalCard[] = [
     account: "dana@northwind.io",
     summary: "Change Acme pilot in HubSpot: stage to Closed lost",
     heading: "Mark the Acme pilot lost",
-    auto_review: {
-      reason:
-        "This marks the Acme pilot as lost in HubSpot. Nobody asked for that change in this chat.",
-      rule: "Update deal stages in HubSpot when the user asks",
-      review_failed: false,
-      why_failed: null,
-      app: "CRM",
-      lines: [
-        { label: "Record", value: "companies/acme.md#Acme pilot" },
-        { label: "Changes", value: '{"stage": "Closed lost"}' },
-      ],
+    body: {
+      kind: "auto_review.action",
+      auto_review: {
+        reason:
+          "This marks the Acme pilot as lost in HubSpot. Nobody asked for that change in this chat.",
+        rule: "Update deal stages in HubSpot when the user asks",
+        review_failed: false,
+        why_failed: null,
+        app: "CRM",
+        lines: [
+          { label: "Record", value: "companies/acme.md#Acme pilot" },
+          { label: "Changes", value: '{"stage": "Closed lost"}' },
+        ],
+      },
     },
   }),
   card("c-mac-app", "s-pipeline", 322, {
@@ -546,7 +605,7 @@ export const WAITING: ApprovalCard[] = [
     heading: "Let Atlas use Numbers on your Mac?",
     no_word: "Don't allow",
     always_allow: true,
-    mac_app: { app: "Numbers" },
+    body: { kind: "mac_app.use", mac_app: { app: "Numbers" } },
   }),
   card("c-screen-control", "s-pipeline", 321, {
     kind: "screen_control.lease",
@@ -556,20 +615,26 @@ export const WAITING: ApprovalCard[] = [
     heading: "Let Atlas control your screen for this task?",
     no_word: "Don't allow",
     always_allow: false,
-    screen_control: { shortcut: "Cmd+Shift+Escape", device_name: MAC },
+    body: {
+      kind: "screen_control.lease",
+      screen_control: { shortcut: "Cmd+Shift+Escape", device_name: MAC },
+    },
   }),
   card("c-tool", "s-pipeline", 320, {
     kind: "tool.action",
     account: "Northwind Linear",
     summary: "Make a Linear issue: Acme needs SSO before signing",
     heading: "Create the Linear issue Acme needs SSO before signing",
-    tool_action: {
-      app: "Linear",
-      lines: [
-        { label: "Title", value: "Acme needs SSO before signing" },
-        { label: "Team", value: "SALES-OPS" },
-        { label: "Priority", value: "2" },
-      ],
+    body: {
+      kind: "tool.action",
+      tool_action: {
+        app: "Linear",
+        lines: [
+          { label: "Title", value: "Acme needs SSO before signing" },
+          { label: "Team", value: "SALES-OPS" },
+          { label: "Priority", value: "2" },
+        ],
+      },
     },
   }),
 ];

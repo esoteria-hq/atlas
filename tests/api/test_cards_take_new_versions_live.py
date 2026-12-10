@@ -50,12 +50,12 @@ def test_make_it_shorter_rewrites_the_users_unsent_edits_not_the_stored_draft(
 
     asked = json.loads(conversation(fake_openai.side_requests[-1])[-1]["content"])
     assert asked["draft"] == {"subject": "Pilot", "body": EDITED}
-    assert (card["status"], card["email"]["body"], card["email"]["subject"]) == (
+    assert (card["status"], card["body"]["email"]["body"], card["body"]["email"]["subject"]) == (
         "pending",
         SHORTER,
         "Pilot",
     )
-    assert card["email"]["cc"] == ["raj@acme.com"]
+    assert card["body"]["email"]["cc"] == ["raj@acme.com"]
     assert next_update(rpc)["content_revision"] == card["content_revision"]
 
     undone = rpc.call(
@@ -63,7 +63,10 @@ def test_make_it_shorter_rewrites_the_users_unsent_edits_not_the_stored_draft(
         {"approval_id": email, "expected_revision": card["content_revision"]},
     )["card"]
 
-    assert (undone["email"]["body"], undone["email"]["cc"]) == (EDITED, ["raj@acme.com"])
+    assert (undone["body"]["email"]["body"], undone["body"]["email"]["cc"]) == (
+        EDITED,
+        ["raj@acme.com"],
+    )
     assert stored(email).proposed_payload == TO_PRIYA
 
 
@@ -86,5 +89,5 @@ def test_a_stale_send_is_refused_and_the_window_hears_the_new_version(
 
     shown = next_update(rpc)
     assert (shown["status"], shown["content_revision"]) == ("pending", changed.content_revision)
-    assert shown["email"]["body"] == "Updated in another window."
+    assert shown["body"]["email"]["body"] == "Updated in another window."
     assert stored(email).status == "pending"

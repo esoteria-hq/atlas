@@ -24,7 +24,7 @@ export function useAutoReview() {
       engine.on("approval.update", ({ payload: { card } }) => {
         if (
           (card.kind === "rule.change" && card.status === "sent") ||
-          card.allow_next_time === "saved" ||
+          (card.lifecycle.status === "dismissed" && card.lifecycle.allow_next_time === "saved") ||
           card.draft_rule_outcome === "added"
         )
           void queries.invalidateQueries({ queryKey: AUTO_REVIEW_KEY });

@@ -245,7 +245,7 @@ def test_atlas_launches_only_once_every_mailbox_is_ready_and_the_card_says_they_
     paid = card_update(rpc, card["id"], lambda shown: shown["status"] == "sent")
     replied(rpc, session_id, "Your mailboxes are getting ready.")
 
-    assert paid["quote"]["mailboxes_ready"] == {"ready": 0, "of": 4}
+    assert paid["body"]["quote"]["mailboxes_ready"] == {"ready": 0, "of": 4}
     assert "getting ready to send: 0 of 4" in output_of(fake_openai, "launch")["message"]
     assert (made_campaigns(fake_instantly), activated(fake_instantly)) == ([], [])
     [task] = [t for t in rpc.call("task.list")["tasks"] if t["session_id"] == session_id]
@@ -253,8 +253,10 @@ def test_atlas_launches_only_once_every_mailbox_is_ready_and_the_card_says_they_
 
     fake_instantly.orders.ready("sam@reachacme.com", "alex@reachacme.com")
     looked_again(fake_instantly, clock)
-    half = card_update(rpc, card["id"], lambda shown: shown["quote"]["mailboxes_ready"]["ready"])
-    assert half["quote"]["mailboxes_ready"] == {"ready": 2, "of": 4}
+    half = card_update(
+        rpc, card["id"], lambda shown: shown["body"]["quote"]["mailboxes_ready"]["ready"]
+    )
+    assert half["body"]["quote"]["mailboxes_ready"] == {"ready": 2, "of": 4}
     assert set(states(rpc).values()) == {"ready", "ordered"}
     assert made_campaigns(fake_instantly) == []
 
@@ -265,7 +267,9 @@ def test_atlas_launches_only_once_every_mailbox_is_ready_and_the_card_says_they_
     fake_instantly.orders.ready()
     looked_again(fake_instantly, clock)
     every = {"ready": 4, "of": 4}
-    ready = card_update(rpc, card["id"], lambda shown: shown["quote"]["mailboxes_ready"] == every)
+    ready = card_update(
+        rpc, card["id"], lambda shown: shown["body"]["quote"]["mailboxes_ready"] == every
+    )
     replied(rpc, session_id, "Launched.")
 
     assert ready["status"] == "sent"
@@ -349,7 +353,7 @@ def test_the_quote_says_its_atlas_mailboxes_send_the_campaign_and_never_names_th
 ) -> None:
     _, card = propose(fake_openai, rpc, QUOTE, ASK)
 
-    quote = card["quote"]
+    quote = card["body"]["quote"]
     assert quote["sending"] == {
         "mailbox": None,
         "atlas_mailboxes": 4,
@@ -416,7 +420,7 @@ def test_the_quote_settles_as_the_campaign_launches_with_the_mailboxes_end_date(
     fake_openai.reply(hold, "Launched.", when=after("more"))
     decide(rpc, card, "approve")
 
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
     hold.wait_reached()
     running = [t["status"] for t in rpc.call("task.list")["tasks"] if t["session_id"] == session_id]
     hold.release()
@@ -495,7 +499,7 @@ def test_change_in_words_changes_the_sequence_and_the_mailboxes_but_they_still_s
     with pytest.raises(RpcError) as refused:
         rpc.call("approval.revise", {"approval_id": card["id"], "words": "no mailboxes"})
 
-    assert revised["quote"]["sending"] == {
+    assert revised["body"]["quote"]["sending"] == {
         "mailbox": None,
         "atlas_mailboxes": 6,
         "owned": False,

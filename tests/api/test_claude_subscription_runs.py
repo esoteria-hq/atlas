@@ -229,3 +229,35 @@ def test_a_turn_that_works_on_the_plan_lets_work_held_for_the_model_go_on(
 
         assert went_on(rpc, held["id"]) == "completed", "held work waits on a plan that works"
         assert rpc.call("model.health")["problem"] is None
+
+
+def test_claude_chat_receives_delegation_nudges_after_two_rounds_and_on_handoff(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    from atlas.harness.delegating_prompt import DELEGATE_NOW, HANDED_OFF
+
+    fake_claude.turn(
+        Step(_atlas("SearchRolodex", {"words": "Acme"}, "toolu_one")),
+        Step(_atlas("SearchRolodex", {"words": "Globex"}, "toolu_two")),
+        Step(_atlas("SearchRolodex", {"words": "Contoso"}, "toolu_three")),
+        Step(_said("Checked all three.")),
+    )
+    rpc.submit(rpc.call("session.create")["session_id"], "Review Acme, Globex and Contoso")
+
+    chat = fake_claude.sessions[-1]
+    assert DELEGATE_NOW not in chat.answers["toolu_one"]
+    assert DELEGATE_NOW in chat.answers["toolu_two"]
+    assert DELEGATE_NOW not in chat.answers["toolu_three"]
+
+    fake_claude.turn(
+        Step(_atlas("Task", RESEARCH, "toolu_task")),
+        Step(_said("Researching Acme.", "toolu_on_it")),
+    )
+    fake_claude.turn(Step(REPORT), when=_child)
+    fake_claude.turn(Step(_said("Acme renews in March.")), when=_reported)
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Research Acme")
+    rpc.events_until_complete(session_id=session)
+
+    parent = next(s for s in fake_claude.sessions if "toolu_task" in s.answers)
+    assert HANDED_OFF in parent.answers["toolu_task"]

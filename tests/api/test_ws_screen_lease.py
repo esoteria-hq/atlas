@@ -17,7 +17,7 @@ from atlas.store import action_reviews, approvals, sessions, tasks
 from atlas.store.db import connect, transaction
 from atlas.tools import screen_lease
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
-from atlas.tools.tool_context import ToolContext
+from atlas.tools.tool_context import RunContext, ServiceContext, ToolContext
 from tests.api.fake_mac import FakeMac, mac_on_the_line
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.clock import MovableClock
@@ -85,11 +85,9 @@ def _context(
         session_id=task.session_id,
         memory=MemoryStore(clock=clock),
         database=database,
-        devices=devices,
-        task=task,
-        trigger=task.trigger,
-        tool_call_id="call-screen-1",
         clock=clock,
+        services=ServiceContext(devices=devices),
+        run_state=RunContext(task=task, trigger=task.trigger, tool_call_id="call-screen-1"),
     )
 
 
@@ -144,9 +142,12 @@ def test_screen_lease_card_copy_click_only_and_no_always_allow(
         assert "Cmd+Shift+Escape" in card["summary"]
         assert card["always_allow"] is False
         assert card["click_only"] is True
-        assert card["screen_control"] == {
-            "shortcut": "Cmd+Shift+Escape",
-            "device_name": "Rowan's MacBook Pro",
+        assert card["body"] == {
+            "kind": "screen_control.lease",
+            "screen_control": {
+                "shortcut": "Cmd+Shift+Escape",
+                "device_name": "Rowan's MacBook Pro",
+            },
         }
 
         with pytest.raises(RpcError, match="needs a click"):

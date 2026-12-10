@@ -531,11 +531,11 @@ def test_save_files_whole_disk_preserves_existing_folder_switches() -> None:
     assert local_folders.whole_disk_enabled() is False
 
     # Saving False when files: false keeps files: false.
-    atlas_config.save_files_whole_disk(False)
+    atlas_config.save_files_whole_disk(enabled=False)
     assert local_folders.whole_disk_enabled() is False
 
     # Saving True when files: false preserves desktop/documents/downloads: False.
-    atlas_config.save_files_whole_disk(True)
+    atlas_config.save_files_whole_disk(enabled=True)
     assert local_folders.whole_disk_enabled() is True
     saved = atlas_config.setting("files")
     assert isinstance(saved, dict)
@@ -546,10 +546,10 @@ def test_save_files_whole_disk_preserves_existing_folder_switches() -> None:
 
     # Preserves custom settings like home and downloads: false when toggling back off.
     config("files:\n  home: /tmp/custom\n  downloads: false\n")
-    atlas_config.save_files_whole_disk(True)
+    atlas_config.save_files_whole_disk(enabled=True)
     saved = atlas_config.setting("files")
     assert saved == {"home": "/tmp/custom", "downloads": False, "whole_disk": True}
-    atlas_config.save_files_whole_disk(False)
+    atlas_config.save_files_whole_disk(enabled=False)
     assert atlas_config.setting("files") == {
         "home": "/tmp/custom",
         "downloads": False,

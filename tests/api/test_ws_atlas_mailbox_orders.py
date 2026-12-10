@@ -61,7 +61,7 @@ def test_a_fault_after_the_order_is_placed_never_charges_it_twice(
 
     pay(fake_openai, rpc, session_id, card, "Your mailboxes are on their way.")
     clock.now += timedelta(seconds=61)
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
 
     assert len(order_asks(fake_instantly, simulation=False)) == 1
     assert charges(rpc) == [60 * DOLLAR, 45 * DOLLAR]
@@ -84,7 +84,7 @@ def test_a_retry_refused_because_its_domains_are_sold_looks_again_for_the_order_
     looked(fake_instantly, clock, 3)
     held = rpc.call("balance.read")["held_micro_usd"]
     looked(fake_instantly, clock, 2)
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
 
     assert len(order_asks(fake_instantly, simulation=False)) == 2
     assert len(fake_instantly.orders.placed) == 1
@@ -106,7 +106,7 @@ def test_an_order_found_after_its_answer_was_lost_is_charged_at_its_quotes_price
 
     pay(fake_openai, rpc, session_id, card, "Your mailboxes are on their way.")
     looked(fake_instantly, clock)
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
 
     assert charges(rpc) == [60 * DOLLAR, 45 * DOLLAR]
     assert receipt["charged_micro_usd"] == 105 * DOLLAR
@@ -221,7 +221,7 @@ def test_an_order_listed_only_after_atlas_asked_twice_is_still_found_charged_and
         before = orders_read(fake_instantly)
         clock.now += SLOWLY
         read_orders(fake_instantly, before + 1)
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
 
     assert (held, a_minute_on) == (105 * DOLLAR, 0)
     assert len(order_asks(fake_instantly, simulation=False)) == 2
@@ -242,7 +242,7 @@ def test_an_order_never_listed_is_given_up_a_day_on_and_what_was_set_aside_goes_
     before = orders_read(fake_instantly)
     clock.now += timedelta(days=1)
     read_orders(fake_instantly, before + 1)
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
 
     assert held == 105 * DOLLAR
     assert charges(rpc) == []

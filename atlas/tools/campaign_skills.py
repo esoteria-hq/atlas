@@ -32,7 +32,7 @@ def versions(plan: Plan, context: ToolContext) -> dict[str, str]:
     return {
         skill.name: skill.version
         for skill in catalog.effective(
-            catalog.catalog(context.offered, extra_roots=context.skill_roots)
+            catalog.catalog(context.catalog.offered, extra_roots=context.catalog.skill_roots)
         )
         if skill.enabled and skill.problem is None and skill.name in selected
     }

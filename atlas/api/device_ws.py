@@ -70,6 +70,13 @@ type CodingEnded = Callable[[OnTheLine, CodingJobOnTheMac], None]
 type ScreenAborted = Callable[[OnTheLine, DeviceScreenAborted], None]
 
 
+@dataclass(frozen=True)
+class _DeviceCallbacks:
+    heard: Heard
+    coding_ended: CodingEnded
+    screen_aborted: ScreenAborted
+
+
 def add_device_routes(
     app: FastAPI,
     devices: Devices,
@@ -80,6 +87,11 @@ def add_device_routes(
     """WS /device. `heard` is told each hello, switch and `active` once it is answered, and each
     line closing; `coding_ended`, each coding job's end a Device tells; `screen_aborted`, each
     foreground screen-control abort frame."""
+    callbacks = _DeviceCallbacks(
+        heard=heard or _nobody,
+        coding_ended=coding_ended or _no_coding,
+        screen_aborted=screen_aborted or _no_screen_abort,
+    )
 
     @app.websocket("/device")
     async def device_line(socket: WebSocket) -> None:
@@ -89,9 +101,7 @@ def add_device_routes(
             await _serve(
                 line,
                 devices,
-                heard or _nobody,
-                coding_ended or _no_coding,
-                screen_aborted or _no_screen_abort,
+                callbacks,
                 named_device(socket.headers, "desktop"),
             )
         except _Gone:
@@ -105,9 +115,7 @@ def add_device_routes(
 async def _serve(
     line: "_SocketLine",
     devices: Devices,
-    heard: Heard,
-    coding_ended: CodingEnded,
-    screen_aborted: ScreenAborted,
+    callbacks: _DeviceCallbacks,
     signed_in_as: str | None,
 ) -> None:
     hello = await line.receive()
@@ -127,7 +135,7 @@ async def _serve(
         devices.zoned(device, hello.timezone)
     try:
         await line.send(DeviceReady())
-        heard(device, "hello", frozenset())
+        callbacks.heard(device, "hello", frozenset())
         while True:
             frame = await line.receive()
             before, open_before = device.connectors, device.files_open
@@ -136,22 +144,22 @@ async def _serve(
                 await line.send(DeviceReady())
                 same = before == device.connectors and open_before == device.files_open
                 if not same or device.files_open is None:
-                    heard(device, "connectors", before)
+                    callbacks.heard(device, "connectors", before)
             elif isinstance(frame, DeviceTimezone | DeviceMacRoute):
                 await line.send(DeviceReady())
             elif isinstance(frame, DeviceActive):
-                heard(device, "active", before)
+                callbacks.heard(device, "active", before)
             elif isinstance(frame, DeviceCodingJobEnded):
-                coding_ended(device, frame.job)
+                callbacks.coding_ended(device, frame.job)
                 await line.send(DeviceCodingJobHeard(job_id=frame.job.job_id))
             elif isinstance(frame, DeviceScreenAborted):
-                screen_aborted(device, frame)
+                callbacks.screen_aborted(device, frame)
     except _Gone as gone:
         if gone.code == _SIGNED_OUT:
             devices.signed_out(device)
     finally:
         devices.detach(device)
-        heard(device, "gone", device.connectors)
+        callbacks.heard(device, "gone", device.connectors)
 
 
 def _nobody(device: OnTheLine, said: LineSaid, before: frozenset[str]) -> None:

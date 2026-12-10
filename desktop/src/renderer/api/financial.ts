@@ -8,18 +8,19 @@ import type {
   FinancialSummaryParams,
   FinancialView,
 } from "../../contract/generated";
+import { useWorthApi } from "./engine-worth";
 import { followed, unfollowed } from "./followed-pages";
-import { type AtlasSources, useSources } from "./sources";
+import type { WorthApi } from "./worth";
 import { byCurrency, figureList, preciseMoney } from "../../shared/money";
 
 export function useFinancial() {
-  const sources = useSources();
+  const api = useWorthApi();
   const engine = useEngine();
   const queries = useQueryClient();
   useEffect(() => {
     const refresh = (predicate?: (query: Query) => boolean) => {
       for (const key of ["financial", "trail", "routines", "executions", "execution"])
-        void queries.invalidateQueries({ queryKey: [key], predicate });
+        void queries.invalidateQueries({ queryKey: [key], ...(predicate ? { predicate } : {}) });
     };
     const off = engine.onProfileEvent("financial.changed", () => refresh(unfollowed));
     const state = engine.onState((s) => {
@@ -30,7 +31,7 @@ export function useFinancial() {
       state();
     };
   }, [engine, queries]);
-  return useQuery({ ...financialQuery(sources), enabled: !!sources.financial }).data;
+  return useQuery({ ...financialQuery(api), enabled: !!api.financial }).data;
 }
 
 /** Home's money line and What Atlas did's doors (`financial.summary`). */
@@ -41,19 +42,19 @@ export type WorkArea = NonNullable<FinancialSummaryParams["area"]>;
 
 /** One work area's money (`financial.summary { area }`), read again whenever Home's is. */
 export function useAreaFinancial(area: WorkArea) {
-  const sources = useSources();
+  const api = useWorthApi();
   useFinancial();
-  return useQuery({ ...areaFinancialQuery(sources, area), enabled: !!sources.financial }).data;
+  return useQuery({ ...areaFinancialQuery(api, area), enabled: !!api.financial }).data;
 }
 
-export const areaFinancialQuery = (sources: Pick<AtlasSources, "financial">, area: WorkArea) =>
+export const areaFinancialQuery = (sources: Pick<WorthApi, "financial">, area: WorkArea) =>
   queryOptions({
     queryKey: [...FINANCIAL_KEY, area],
     queryFn: () => sources.financial?.(area) ?? null,
     ...followed("money", 30_000),
   });
 
-export const financialQuery = (sources: Pick<AtlasSources, "financial">) =>
+export const financialQuery = (sources: Pick<WorthApi, "financial">) =>
   queryOptions({
     queryKey: FINANCIAL_KEY,
     queryFn: () => sources.financial?.() ?? null,

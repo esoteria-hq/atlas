@@ -68,7 +68,7 @@ it("stops waiting to confirm once the engine has the decision, the connection op
   expect(client.state).toBe("open");
   expect(shown.problem).toMatch(WAITING);
 
-  decided = { ...QUOTE_CARD, status: "sending" };
+  decided = { ...QUOTE_CARD, status: "sending", lifecycle: { status: "sending" } };
   await vi.advanceTimersByTimeAsync(10_000);
 
   expect(shown.problem).toBeNull();

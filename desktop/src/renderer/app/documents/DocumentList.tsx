@@ -25,7 +25,7 @@ import { useRovingList } from "../../components/use-roving-list";
 
 function matchesFilter(doc: DocSummary, needle: string): boolean {
   if (!needle) return true;
-  const hay = [headingOf(doc), doc.title, doc.line, doc.from, topLine(doc)]
+  const hay = [headingOf(doc), doc.title, doc.line, doc.origin?.from, topLine(doc)]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();

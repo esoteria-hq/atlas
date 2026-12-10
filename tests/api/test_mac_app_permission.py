@@ -164,7 +164,7 @@ def test_the_first_use_of_an_app_asks_and_allow_lets_the_call_run_with_changes_s
             "Allow",
             True,
         )
-        assert card["mac_app"] == {"app": "Notes"}
+        assert card["body"]["mac_app"] == {"app": "Notes"}
 
         rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
         read = mac.next_ask()
@@ -376,12 +376,14 @@ def test_settings_names_the_computer_whose_apps_are_always_allowed_and_none_off_
     beside_a_linux_app: bool,
     computer: str | None,
 ) -> None:
-    files_computer.engine_reads_on(
-        platform,
-        beside_a_mac=beside_a_mac,
-        mac_commands=beside_a_mac,
-        beside_a_windows_app=beside_a_windows_app,
-        beside_a_linux_app=beside_a_linux_app,
+    files_computer.set_computers(
+        files_computer.FilesComputers(
+            engine=platform,
+            mac=beside_a_mac,
+            commands=beside_a_mac,
+            windows_app=beside_a_windows_app,
+            linux_app=beside_a_linux_app,
+        )
     )
 
     assert rpc.call("mac_app_grants.list")["computer"] == computer

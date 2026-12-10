@@ -494,7 +494,7 @@ def save_line(name: str, value: str) -> None:
     write_setting(paths.config_file(), name, value)
 
 
-def save_files_whole_disk(enabled: bool) -> None:
+def save_files_whole_disk(*, enabled: bool) -> None:
     """Save `files.whole_disk` in config.yaml, preserving existing `files:` folder settings."""
     raw = _load(paths.config_file()).get("files")
     if raw is False and not enabled:

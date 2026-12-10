@@ -200,7 +200,7 @@ def test_changed_access_invalidates_an_already_prepared_custom_review(
     assert done["status"] == "failed"
     assert not [r for r in server.requests if json.loads(r.content)["method"] == "tools/call"]
     if change == "reconnected_schema":
-        assert done["problem"] == (
+        assert done["lifecycle"]["problem"] == (
             "This action changed in Company CRM after its card was made, so it didn't run. "
             "Ask Atlas for it again to see a new card."
         )

@@ -33,7 +33,7 @@ function Timeline(props: {
   start: number;
   end: number;
   events: DayEvent[];
-  mark?: { at: number; label: string };
+  mark?: { at: number; label: string } | undefined;
   hours: boolean;
 }): ReactNode {
   const top = (hour: number): number => (hour - props.start) * HOUR;

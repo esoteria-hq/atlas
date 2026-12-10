@@ -17,7 +17,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import routines
 from atlas.store.db import connect
 from atlas.tools import mac_files_own
-from atlas.tools.tool_context import ToolContext
+from atlas.tools.tool_context import RunContext, ServiceContext, ToolContext
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.rpc import Rpc
 from tests.api.test_automatic_routines import settled
@@ -207,7 +207,13 @@ async def test_atlas_s_own_run_reads_documents_mounted_outside_the_home_folder(
     with closing(connect()) as database:
         devices = Devices(database)
         EngineDevice(devices, platform="linux", home=tmp_path / "home", name="nas").tick(0.0)
-        context = ToolContext("s-1", MemoryStore(), database, trigger="event", devices=devices)
+        context = ToolContext(
+            "s-1",
+            MemoryStore(),
+            database,
+            services=ServiceContext(devices=devices),
+            run_state=RunContext(trigger="event"),
+        )
 
         in_reach = await mac_files_own.out_of_own_reach(
             context, f"{mounted}/Acme/brief.md", folder=False, device_id=None
@@ -305,8 +311,20 @@ async def test_whole_disk_chat_param_and_refusal_wording_follow_config(
     with closing(connect()) as database:
         devices = Devices(database)
         EngineDevice(devices, platform="linux", home=home, name="framework").tick(0.0)
-        bg_ctx = ToolContext("s-bg", MemoryStore(), database, trigger="event", devices=devices)
-        chat_ctx = ToolContext("s-chat", MemoryStore(), database, trigger="chat", devices=devices)
+        bg_ctx = ToolContext(
+            "s-bg",
+            MemoryStore(),
+            database,
+            services=ServiceContext(devices=devices),
+            run_state=RunContext(trigger="event"),
+        )
+        chat_ctx = ToolContext(
+            "s-chat",
+            MemoryStore(),
+            database,
+            services=ServiceContext(devices=devices),
+            run_state=RunContext(trigger="chat"),
+        )
 
         # Off a Mac with whole_disk=False: refusal trims the whole-computer clause.
         refused_off = await mac_files_own.out_of_own_reach(

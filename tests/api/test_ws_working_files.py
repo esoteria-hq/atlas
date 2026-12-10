@@ -252,7 +252,7 @@ def test_replacing_a_mac_file_with_one_the_rep_sent_waits_for_apply(
     }
     with mac_on_the_line(client, "mac_files") as mac:
         card = card_of(ask(fake_openai, rpc, session, "CopyFromCloudComputer", arguments, prices))
-        lines = {line["label"]: line["value"] for line in card["tool_action"]["lines"]}
+        lines = {line["label"]: line["value"] for line in card["body"]["tool_action"]["lines"]}
         assert lines["To"] == "~/Work/prices.csv"
         assert lines["From"] == "A file you sent"
         decide(rpc, card, "approve")
@@ -310,7 +310,7 @@ def test_a_file_that_changed_since_a_drive_card_puts_nothing_in_the_drive(
     decide(rpc, card, "approve")
     done = updates_until_settled(rpc)[-1]
 
-    assert (done["status"], done["problem"]) == (
+    assert (done["status"], done["lifecycle"]["problem"]) == (
         "failed",
         "Acme prices.xlsx changed since the card was made.",
     )

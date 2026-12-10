@@ -4,18 +4,18 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { DocView } from "../../../contract/generated";
 import type { OpenFile } from "../../api/files";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { Markdown } from "../../components/markdown";
 import { ReadFailed } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { FOLLOW_MS } from "./CanvasFrame";
 
 export function DocPane({ file }: { file: OpenFile }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const [editing, setEditing] = useState(false);
   const doc = useQuery({
     queryKey: ["doc", file.id],
-    queryFn: () => sources.doc(file.id),
+    queryFn: () => filesApi.doc(file.id),
     // Atlas's changes show while it is read; an edit in progress isn't moved under the user.
     refetchInterval: (query) => (editing || query.state.status === "error" ? false : FOLLOW_MS),
   });
@@ -67,7 +67,7 @@ function DocEditor({
   newest: () => Promise<DocView | null>;
   done: () => void;
 }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const queries = useQueryClient();
   const [from, setFrom] = useState(doc.version);
   const [text, setText] = useState(doc.body);
@@ -76,7 +76,7 @@ function DocEditor({
   const save = () => {
     setSaving(true);
     setRefused(null);
-    sources
+    filesApi
       .saveDoc(fileId, text, from)
       .then((answer) => {
         if (answer.refused) return setRefused(answer.refused);

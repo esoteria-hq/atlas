@@ -266,7 +266,7 @@ def _logged(
         json.dumps(
             {
                 "event": GET_DYNAMIC_TOOLS,
-                "trigger": context.trigger,
+                "trigger": context.run_state.trigger,
                 "namespace": namespace,
                 "toolName": tool_name,
                 "pattern": pattern,
@@ -309,7 +309,7 @@ def search(args: JsonObject, context: ToolContext) -> str:
         json.dumps(
             {
                 "event": GET_DYNAMIC_TOOLS,
-                "trigger": context.trigger,
+                "trigger": context.run_state.trigger,
                 "query": query,
                 "found": [tool["name"] for tool in results],
             },
@@ -479,7 +479,7 @@ def _availability(tool: JsonObject, context: ToolContext) -> JsonObject:
 def _reaching(needs: Needs, context: ToolContext) -> tuple[list[Reach], list[Device]]:
     match needs:
         case OnTheMac(connector):
-            devices = context.devices
+            devices = context.services.devices
             if devices is None:
                 on = ()
             elif needs.desktop_app:

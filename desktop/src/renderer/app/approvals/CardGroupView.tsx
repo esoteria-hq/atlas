@@ -88,7 +88,9 @@ export function CardGroupView({
       .request("approval.decide_all", {
         cards: target.map((part) => ({
           approval_id: part.card.id,
-          expected_revision: part.card.content_revision,
+          ...(part.card.content_revision !== undefined
+            ? { expected_revision: part.card.content_revision }
+            : {}),
         })),
         decision,
         decision_id: crypto.randomUUID(),
@@ -134,7 +136,7 @@ export function CardGroupView({
         <header className="flex flex-col gap-0.5">
           <CardHead
             icon={ICON[lead.kind]}
-            source={head.source}
+            {...(head.source !== undefined ? { source: head.source } : {})}
             kind={head.kind}
             from={from}
             // A chat's cards carry no tag; Needs you's carry theirs.
@@ -194,14 +196,13 @@ export function CardGroupView({
 }
 
 function lineDetail(card: ApprovalCard): string | undefined {
-  return (
-    card.email?.subject ||
-    card.slack?.destination.label ||
-    card.text_message?.to ||
-    card.calendar?.title ||
-    card.crm?.record ||
-    undefined
-  );
+  const { body } = card;
+  if (body.kind === "email.send") return body.email.subject || undefined;
+  if (body.kind === "slack.send") return body.slack.destination.label || undefined;
+  if (body.kind === "imessage.send") return body.text_message.to || undefined;
+  if (body.kind === "calendar.change") return body.calendar.title || undefined;
+  if (body.kind === "crm.change") return body.crm.record || undefined;
+  return undefined;
 }
 
 function GroupLine({

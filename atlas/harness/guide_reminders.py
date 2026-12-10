@@ -29,7 +29,7 @@ def after_step(
     if "Skill" not in offered:
         return []
     history = active_messages(connection, context.session_id)
-    offering = replace(context, offered=offered)
+    offering = replace(context, catalog=replace(context.catalog, offered=offered))
     guides = step_guides(history, lambda name, arguments: call_guides(name, arguments, offering))
     lines = due(guides, opened_guides(history))
     for line in lines:

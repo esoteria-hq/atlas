@@ -6,19 +6,15 @@ import re
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.meetings import (
+    RecordingChangeParams,
     RecordingParams,
     RecordingRegisterResult,
     SpeakerRenameParams,
     TranscriptDownloadResult,
 )
-from atlas.api.contracts.registry_meetings import (
-    RECORDING_RETRY,
-    TRANSCRIPT_DOWNLOAD,
-    TRANSCRIPT_RENAME_SPEAKER,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.meeting_handlers import recording_view
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.recordings import audio_path
 from atlas.api.rpc_errors import RpcError
 from atlas.store import meetings
@@ -100,7 +96,20 @@ async def retry_recording(
 
 
 TRANSCRIPT_ANSWERS = (
-    answered_by(RECORDING_RETRY, retry_recording),
-    answered_by(TRANSCRIPT_DOWNLOAD, download_transcript),
-    answered_by(TRANSCRIPT_RENAME_SPEAKER, rename_speaker),
+    rpc(
+        "recording.retry",
+        retry_recording,
+        ("Retry failed transcription from retained audio, without recording the call again."),
+        params=RecordingChangeParams,
+    ),
+    rpc(
+        "transcript.download",
+        download_transcript,
+        ("A plain-text transcript with timestamps, speaker names and capture caveats."),
+    ),
+    rpc(
+        "transcript.rename-speaker",
+        rename_speaker,
+        ("Correct a speaker name on every transcript turn, preserved in downloads and Page asks."),
+    ),
 )

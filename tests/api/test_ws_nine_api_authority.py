@@ -15,6 +15,7 @@ from atlas.integrations.providers import Provider, Providers
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, assemble_tools, capability_names, dispatch
+from atlas.tools.tool_context import ActionContext, CatalogContext, DecisionContext, ServiceContext
 from tests.api.rpc import Rpc
 from tests.api.test_ws_dataverse import (
     RECORD,
@@ -90,12 +91,13 @@ def test_dataverse_rechecks_scope_after_metadata_before_creating_or_updating(
             "dataverse-scope",
             MemoryStore(),
             database,
-            providers=dataverse_providers(vendor),
-            offered=offered,
-            tool_catalog=catalogue,
-            authority_guard=vendor.check,
-            provider_connection_ids=frozenset({str(connected["id"])}),
-            reviewed_card_id="trusted-reviewed-dataverse-card",
+            services=ServiceContext(providers=dataverse_providers(vendor)),
+            catalog=CatalogContext(offered=offered, tool_catalog=catalogue),
+            decision=DecisionContext(authority_guard=vendor.check),
+            action=ActionContext(
+                provider_connection_ids=frozenset({str(connected["id"])}),
+                reviewed_card_id="trusted-reviewed-dataverse-card",
+            ),
         )
         result = asyncio.run(
             dispatch(
@@ -127,12 +129,13 @@ def test_whatsapp_rechecks_scope_after_reading_the_reviewed_template_before_send
             "whatsapp-scope",
             MemoryStore(),
             database,
-            providers=Providers(provider),
-            offered=offered,
-            tool_catalog=catalogue,
-            authority_guard=vendor.check,
-            provider_connection_ids=frozenset({str(connected["connection"]["id"])}),
-            reviewed_card_id="trusted-reviewed-whatsapp-card",
+            services=ServiceContext(providers=Providers(provider)),
+            catalog=CatalogContext(offered=offered, tool_catalog=catalogue),
+            decision=DecisionContext(authority_guard=vendor.check),
+            action=ActionContext(
+                provider_connection_ids=frozenset({str(connected["connection"]["id"])}),
+                reviewed_card_id="trusted-reviewed-whatsapp-card",
+            ),
         )
         result = asyncio.run(
             dispatch(
@@ -168,11 +171,12 @@ def test_disconnecting_dataverse_during_metadata_preflight_stops_the_captured_to
             "dataverse-account-change",
             MemoryStore(),
             database,
-            providers=dataverse_providers(vendor),
-            offered=offered,
-            tool_catalog=catalogue,
-            provider_connection_ids=frozenset({identifier}),
-            reviewed_card_id="trusted-reviewed-dataverse-card",
+            services=ServiceContext(providers=dataverse_providers(vendor)),
+            catalog=CatalogContext(offered=offered, tool_catalog=catalogue),
+            action=ActionContext(
+                provider_connection_ids=frozenset({identifier}),
+                reviewed_card_id="trusted-reviewed-dataverse-card",
+            ),
         )
         result = asyncio.run(
             dispatch(
@@ -218,11 +222,12 @@ def test_disconnecting_whatsapp_after_template_read_stops_the_captured_token_sen
             "whatsapp-account-change",
             MemoryStore(),
             database,
-            providers=Providers(provider),
-            offered=offered,
-            tool_catalog=catalogue,
-            provider_connection_ids=frozenset({identifier}),
-            reviewed_card_id="trusted-reviewed-whatsapp-card",
+            services=ServiceContext(providers=Providers(provider)),
+            catalog=CatalogContext(offered=offered, tool_catalog=catalogue),
+            action=ActionContext(
+                provider_connection_ids=frozenset({identifier}),
+                reviewed_card_id="trusted-reviewed-whatsapp-card",
+            ),
         )
         result = asyncio.run(
             dispatch(

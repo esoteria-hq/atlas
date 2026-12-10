@@ -70,7 +70,7 @@ def test_email_request_prepares_a_card_without_sending(
     assert fake_google.sent("rowan@example.com") == []
     card = card_of(events)
     assert card["status"] == "pending"
-    assert card["email"]["body"] == "3 works."
+    assert card["body"]["email"]["body"] == "3 works."
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     assert len(fake_google.sent("rowan@example.com")) == 1
@@ -138,7 +138,7 @@ def test_new_chat_directions_withdraw_the_old_card_and_prepare_the_revision(
     fake_openai.reply(ToolCall("email_send", {**args, "body": "Thursday at 4"}))
     fake_openai.reply("Revised card ready.")
     revised = card_of(rpc.submit(session, "Change the body to Thursday at 4"))
-    assert revised["email"]["body"] == "Thursday at 4"
+    assert revised["body"]["email"]["body"] == "Thursday at 4"
     with pytest.raises(RpcError):
         decide(rpc, old, "approve")
     assert fake_google.sent("rowan@example.com") == []

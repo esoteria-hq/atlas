@@ -186,7 +186,7 @@ def _computer_use(cloud_computer: bool) -> str:
     )
 
 
-def _user_computer_use(cloud_computer: bool, browser: bool) -> str:
+def _user_computer_use(*, cloud_computer: bool, browser: bool) -> str:
     if cloud_computer:
         return OFFERED_TYPES["userComputerUse"]
     placement = (
@@ -212,7 +212,7 @@ def offered_in(toolset: str) -> dict[SubagentType, str]:
         "executor": _executor(computer, browser),
         "knowledgeWork": _knowledge_work(computer),
         "computerUse": _computer_use(computer),
-        "userComputerUse": _user_computer_use(computer, browser),
+        "userComputerUse": _user_computer_use(cloud_computer=computer, browser=browser),
     }
     return {
         name: text

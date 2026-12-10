@@ -11,7 +11,7 @@ from atlas.tools.registry import ToolContext, dispatch
 
 async def publish_named(context: ToolContext, answer: str) -> None:
     """Publish each MEDIA path once for this task through the normal scope checks."""
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return
     published = {

@@ -75,7 +75,7 @@ def test_every_mac_app_tool_by_any_name_it_had_reaches_the_floor() -> None:
     for tool in DRIVES_THE_USERS_COMPUTER:
         for name in (tool, *old_names(tool)):
             assert works_the_users_computer(name), name
-    inputs = tools_where(lambda tool: tool.effects.users_computer_input)
+    inputs = tools_where(lambda tool: tool.governance.effects.users_computer_input)
     assert inputs and inputs < DRIVES_THE_USERS_COMPUTER
 
 

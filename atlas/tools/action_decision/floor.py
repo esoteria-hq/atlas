@@ -116,6 +116,17 @@ def clear_of_floor(kind: str, payload: JsonObject) -> bool:
     return False
 
 
+def _tool_kept_effect(tool: str, payload: JsonObject) -> KeptEffect | None:
+    declared = declarations.effects(current_name(tool))
+    if declared.access_change:
+        return "access_change"
+    if declared.emails_a_list:
+        return "campaign_set_up"
+    arguments = _object(payload.get("arguments"))
+    replaces = declared.review == "card" and bool(arguments.get("replace"))
+    return "permanent" if declared.deletes(arguments) or replaces else None
+
+
 def kept_effect(kind: str, payload: JsonObject) -> KeptEffect | None:
     """The kind of effect that keeps a card of `kind` showing `payload` on the floor: a campaign's
     launch emails many people, and a list put into a paused campaign sets one up to."""
@@ -126,16 +137,9 @@ def kept_effect(kind: str, payload: JsonObject) -> KeptEffect | None:
     if kind == "calendar.change":
         return "permanent" if payload.get("action") == "cancel" else None
     tool = payload.get("tool")
-    if kind != "tool.action" or not isinstance(tool, str):
-        return None
-    declared = declarations.effects(current_name(tool))
-    if declared.access_change:
-        return "access_change"
-    if declared.emails_a_list:
-        return "campaign_set_up"
-    replaces = declared.review == "card" and bool(_object(payload.get("arguments")).get("replace"))
-    deletes = declared.deletes(_object(payload.get("arguments")))
-    return "permanent" if deletes or replaces else None
+    if kind == "tool.action" and isinstance(tool, str):
+        return _tool_kept_effect(tool, payload)
+    return None
 
 
 def keeps_its_card(kind: str, payload: JsonObject) -> bool:
@@ -215,28 +219,25 @@ def _is_destructive_key(arguments: JsonObject) -> bool:
     return pressed in _DELETES_FOR_GOOD
 
 
+def _target_words_clear(target: JsonObject, *, require_named: bool) -> bool:
+    if target.get("is_atlas") is True:
+        return False
+    words = " ".join(str(target.get(key) or "") for key in ("title", "description"))
+    return (not require_named or bool(words.strip())) and _APP_FLOOR.search(words) is None
+
+
 def screen_input_clear(name: str, arguments: JsonObject, target: JsonObject | None) -> bool:
     """Whether a foreground full-desktop screen input (`ClickComputerScreen`, `DragComputerScreen`,
     `PressKeyOnComputerScreen`, `TypeOnComputerScreen`) is clear of the fixed floor: drags,
     destructive shortcuts, unknown or unnamed hit-tested targets, Atlas windows, and sensitive
     AX/UI controls (send, pay, delete, grant, revoke, transfer, etc.) always keep their card."""
     name = current_name(name)
-    if name == "DragComputerScreen":
-        return False
     if name == "PressKeyOnComputerScreen":
         return not _is_destructive_key(arguments)
     if name == "ClickComputerScreen":
-        if target is None or target.get("is_atlas") is True:
-            return False
-        words = " ".join(str(target.get(key) or "") for key in ("title", "description"))
-        return bool(words.strip()) and _APP_FLOOR.search(words) is None
+        return target is not None and _target_words_clear(target, require_named=True)
     if name == "TypeOnComputerScreen":
-        if target is None:
-            return True
-        if target.get("is_atlas") is True:
-            return False
-        words = " ".join(str(target.get(key) or "") for key in ("title", "description"))
-        return _APP_FLOOR.search(words) is None
+        return target is None or _target_words_clear(target, require_named=False)
     return False
 
 

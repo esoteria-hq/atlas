@@ -6,7 +6,7 @@ import { focusManager } from "@tanstack/react-query";
 import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, actOf } from "./open-main-window";
-import type { TrailRecord } from "../../src/renderer/api/trail";
+import type { TrailEntry } from "../../src/renderer/api/trail";
 import { WAITING } from "../../preview/world-cards";
 import { resultTopLine } from "../../src/renderer/app/home/result-words";
 import {
@@ -102,8 +102,11 @@ describe("a Result opened on Home", () => {
       id: "card-stuck",
       proposed_at: Date.now() / 1000 - 600,
       status: "failed" as const,
-      problem: "Gmail said the address bounced.",
-      stuck: true,
+      lifecycle: {
+        status: "failed" as const,
+        problem: "Gmail said the address bounced.",
+        stuck: true,
+      },
     };
     await act(async () => engine.publish(stuck.session_id, "approval.request", { card: stuck }));
     await screen.findByRole("region", { name: "Stopping Atlas" });
@@ -182,13 +185,16 @@ describe("a Result opened on Home", () => {
   });
 
   it("names a Result's kind with its app on its card's top line, and the kind alone when no app is known", () => {
-    const record = (from: string, opens?: TrailRecord["opens"]): TrailRecord => ({
+    const record = (
+      from: string,
+      opens?: NonNullable<TrailEntry["receipt"]>["opens"],
+    ): TrailEntry => ({
       id: from,
       kind: "did",
       at: null,
       text: "",
-      from,
-      opens,
+      display: { from },
+      ...(opens ? { receipt: { opens } } : {}),
     });
     expect(resultTopLine(record("slack"))).toBe("Message · Slack");
     expect(resultTopLine(record("email_draft"))).toBe("Email");

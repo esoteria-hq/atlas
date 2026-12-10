@@ -43,31 +43,33 @@ class FilesComputers:
 _computers = FilesComputers()
 
 
+def set_computers(computers: FilesComputers) -> None:
+    """Record the full set of computers Files, Commands, and Apps reach."""
+    global _computers
+    _computers = computers
+
+
 def engine_reads_on(
     platform: str | None,
     *,
     beside_a_mac: bool = False,
     mac_commands: bool = False,
-    beside_a_mac_app: bool = False,
     beside_a_windows_app: bool = False,
     linux_commands: bool = False,
-    beside_a_linux_app: bool = False,
 ) -> None:
     """The engine's own Device answers for the files of a computer on `platform` (as the device
     line names it), `beside_a_mac` app that answers for a Mac's; None where it reads none.
-    `mac_commands`: a Mac app runs Shell's commands there. `beside_a_mac_app`: a Mac app is
-    remembered on the device line. `beside_a_windows_app`: a Windows app is remembered on the
-    device line. `linux_commands`: a Linux app is remembered with Commands on.
-    `beside_a_linux_app`: a Linux app is remembered on the device line."""
-    global _computers
-    _computers = FilesComputers(
-        platform,
-        beside_a_mac,
-        mac_commands,
-        beside_a_mac_app,
-        beside_a_windows_app,
-        linux_commands,
-        beside_a_linux_app,
+    `mac_commands`: a Mac app runs Shell's commands there. `beside_a_windows_app`: a Windows app
+    is remembered on the device line. `linux_commands`: a Linux app is remembered with Commands
+    on."""
+    set_computers(
+        FilesComputers(
+            engine=platform,
+            mac=beside_a_mac,
+            commands=mac_commands,
+            windows_app=beside_a_windows_app,
+            linux_commands=linux_commands,
+        )
     )
 
 

@@ -5,7 +5,9 @@ import json
 import mimetypes
 from datetime import UTC, datetime, tzinfo
 from pathlib import PurePosixPath
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
 
 from atlas import config, files_computer
 from atlas.devices import local_folders
@@ -26,6 +28,7 @@ from atlas.tools.registry import (
     ToolContext,
     Words,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.services import DeviceAnswer
@@ -306,6 +309,32 @@ def in_its_folders() -> str:
     )
 
 
+FileKind = Literal[
+    "folder", "pdf", "document", "spreadsheet", "presentation", "image", "text", "other"
+]
+
+
+class SearchComputerFilesParams(BaseModel):
+    words: str | None = Field(default=None, description="Words inside the file or its name.")
+    name: str | None = Field(default=None, description="Words in the file's name.")
+    kind: FileKind | None = Field(
+        default=None,
+        description="pdf is separate from document (Word/Pages). Omit to search across formats.",
+    )
+    folder: str | None = Field(default=None, description="Search only under this folder.")
+    after: str | None = Field(default=None, description="Changed on or after: YYYY-MM-DD.")
+    before: str | None = Field(default=None, description="Changed before: YYYY-MM-DD.")
+    max_results: int | None = Field(default=None, description="Default 20, at most 50.")
+    machineId: str | None = Field(default=None)
+
+
+class ListComputerFolderParams(BaseModel):
+    path: str = Field(description="The folder.")
+    hidden: bool | None = Field(default=None, description="Show hidden entries too.")
+    max_results: int | None = Field(default=None, description="Default 100, at most 200.")
+    machineId: str | None = Field(default=None)
+
+
 def _search() -> JsonObject:
     found = (
         (
@@ -331,35 +360,17 @@ def _search() -> JsonObject:
             " ~/Documents/Clients; default every folder Files reads) and after or before."
         )
     )
-    return {
-        "description": (
-            f"{found} Nothing found? Try other words: a synonym, the company's name, fewer words."
-            " PDFs have kind=pdf; kind=document includes Word and Pages but excludes PDF. When"
-            " looking for a document whose format isn't known, omit kind and search its name"
-            " first. A truncated search does not establish absence; narrow the filename or"
-            " folder. Not for listing a folder (ListComputerFolder) or Obsidian notes"
-            " (SearchObsidian)."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "words": {"type": "string", "description": "Words inside the file or its name."},
-                "name": {"type": "string", "description": "Words in the file's name."},
-                "kind": {
-                    "type": "string",
-                    "enum": list(_KINDS),
-                    "description": (
-                        "pdf is separate from document (Word/Pages). Omit to search across formats."
-                    ),
-                },
-                "folder": {"type": "string", "description": "Search only under this folder."},
-                "after": {"type": "string", "description": "Changed on or after: YYYY-MM-DD."},
-                "before": {"type": "string", "description": "Changed before: YYYY-MM-DD."},
-                "max_results": {"type": "integer", "description": "Default 20, at most 50."},
-                "machineId": machine_id(),
-            },
-        },
-    }
+    schema = schema_from_model(
+        f"{found} Nothing found? Try other words: a synonym, the company's name, fewer words."
+        " PDFs have kind=pdf; kind=document includes Word and Pages but excludes PDF. When"
+        " looking for a document whose format isn't known, omit kind and search its name"
+        " first. A truncated search does not establish absence; narrow the filename or"
+        " folder. Not for listing a folder (ListComputerFolder) or Obsidian notes"
+        " (SearchObsidian).",
+        SearchComputerFilesParams,
+    )
+    schema["parameters"]["properties"]["machineId"] = machine_id()
+    return schema
 
 
 def _list() -> JsonObject:
@@ -376,24 +387,17 @@ def _list() -> JsonObject:
         if local_folders.whole_disk_enabled()
         else (f"in {in_its_folders()}", "~/Documents, ~/Downloads")
     )
-    return {
-        "description": (
-            f"List one folder {where} (~ is the user's home folder)."
-            f"{beside_the_mac('lists a folder in')} Returns its folders first, then its files,"
-            " each with its size and when it changed. Not for finding files by words or name"
-            " (SearchComputerFiles)."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "path": {"type": "string", "description": f"The folder: {example}."},
-                "hidden": {"type": "boolean", "description": "Show hidden entries too."},
-                "max_results": {"type": "integer", "description": "Default 100, at most 200."},
-                "machineId": machine_id(),
-            },
-            "required": ["path"],
-        },
-    }
+    schema = schema_from_model(
+        f"List one folder {where} (~ is the user's home folder)."
+        f"{beside_the_mac('lists a folder in')} Returns its folders first, then its files,"
+        " each with its size and when it changed. Not for finding files by words or name"
+        " (SearchComputerFiles).",
+        ListComputerFolderParams,
+    )
+    props = schema["parameters"]["properties"]
+    props["path"]["description"] = f"The folder: {example}."
+    props["machineId"] = machine_id()
+    return schema
 
 
 def on_your_computer(verb: Verb, rest: str) -> Step:

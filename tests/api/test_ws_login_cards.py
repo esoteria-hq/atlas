@@ -13,6 +13,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import tasks
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 from atlas.tools.users_chat import user_is_there
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.loop_passes import engine_acted, engine_passes
@@ -337,7 +338,12 @@ def _user_is_there(card_id: str) -> bool:
     with closing(connect()) as database:
         work = tasks.find(database, card_id)
         assert work is not None
-        context = ToolContext(work.session_id, MemoryStore(), database, trigger="event", task=work)
+        context = ToolContext(
+            work.session_id,
+            MemoryStore(),
+            database,
+            run_state=RunContext(trigger="event", task=work),
+        )
         return user_is_there(context)
 
 

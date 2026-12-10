@@ -7,7 +7,7 @@ from atlas.approvals.card_endings import finish
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, NotAnswered
 from atlas.devices.devices import Refused as DeviceRefused
-from atlas.devices.screen_leases import LeaseConflict
+from atlas.devices.screen_leases import LeaseConflict, StartScreenLease
 from atlas.store import action_reviews, tasks
 from atlas.store.approvals import Card, heard
 
@@ -52,12 +52,14 @@ async def start(card: Card, using: Using, devices: Devices) -> Card:
             stopped=using.stopped,
         )
         devices.screen_leases.start(
-            lease_id=lease_id,
-            task_id=root_id,
-            device_id=answered.device_id,
-            device_name=answered.device_name,
-            platform=platform,
-            ttl_seconds=_LEASE_TTL_SECONDS,
+            StartScreenLease(
+                lease_id=lease_id,
+                task_id=root_id,
+                device_id=answered.device_id,
+                device_name=answered.device_name,
+                platform=platform,
+                ttl_seconds=_LEASE_TTL_SECONDS,
+            )
         )
     except (DeviceRefused, NotAnswered, LeaseConflict) as error:
         return finish(card, using, "failed", problem=str(error))

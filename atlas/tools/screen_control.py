@@ -10,7 +10,9 @@ whose screenshot runs through the side vision call so raw pixels never enter cha
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, cast
+from typing import Any, Literal, cast
+
+from pydantic import BaseModel, Field, ValidationError
 
 from atlas import files_computer
 from atlas.pictures import Picture
@@ -27,6 +29,7 @@ from atlas.tools.registry import (
     ToolContext,
     Words,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.screen_lease import ABORTED_REFUSAL, SCREEN_CONTROL_CONNECTOR
@@ -54,32 +57,66 @@ _SCREEN_PICTURE = (
 )
 
 
-@dataclass(frozen=True)
-class _Field:
-    kind: type[Any] | tuple[type[Any], ...]
-    words: str
-    schema: JsonObject
+type _MouseButton = Literal["left", "right", "middle"]
+type _ScrollDirection = Literal["up", "down", "left", "right"]
 
-
-def _integer(description: str) -> _Field:
-    return _Field(int, "a whole number", {"type": "integer", "description": description})
-
-
-def _number(description: str) -> _Field:
-    return _Field((int, float), "a number", {"type": "number", "description": description})
-
-
-def _string(description: str, *choices: str) -> _Field:
-    enum: JsonObject = {"enum": list(choices)} if choices else {}
-    return _Field(str, "text", {"type": "string", "description": description, **enum})
-
-
-_OBSERVATION = _string(
+_OBS_DESC = (
     "The fresh observation_id returned by your most recent LookAtComputerScreen call. Required."
 )
-_X = _number("Global horizontal screen coordinate from LookAtComputerScreen.")
-_Y = _number("Global vertical screen coordinate from LookAtComputerScreen.")
-_BUTTON = _string("Mouse button (default left).", "left", "right", "middle")
+_X_DESC = "Global horizontal screen coordinate from LookAtComputerScreen."
+_Y_DESC = "Global vertical screen coordinate from LookAtComputerScreen."
+
+
+class _LookAtScreenParams(BaseModel):
+    question: str | None = Field(
+        default=None, description="What to check or locate on the screen, including coordinates."
+    )
+
+
+class _ClickScreenParams(BaseModel):
+    observation_id: str = Field(description=_OBS_DESC)
+    x: float = Field(description=_X_DESC)
+    y: float = Field(description=_Y_DESC)
+    button: _MouseButton | None = Field(default=None, description="Mouse button (default left).")
+    clicks: int | None = Field(
+        default=None,
+        ge=1,
+        le=3,
+        description="1 for single click, 2 for double click, 3 for triple click.",
+    )
+
+
+class _DragScreenParams(BaseModel):
+    observation_id: str = Field(description=_OBS_DESC)
+    start_x: float = Field(description=_X_DESC)
+    start_y: float = Field(description=_Y_DESC)
+    end_x: float = Field(description=_X_DESC)
+    end_y: float = Field(description=_Y_DESC)
+    button: _MouseButton | None = Field(default=None, description="Mouse button (default left).")
+
+
+class _MoveScreenParams(BaseModel):
+    observation_id: str = Field(description=_OBS_DESC)
+    x: float = Field(description=_X_DESC)
+    y: float = Field(description=_Y_DESC)
+
+
+class _ScrollScreenParams(BaseModel):
+    observation_id: str = Field(description=_OBS_DESC)
+    x: float = Field(description=_X_DESC)
+    y: float = Field(description=_Y_DESC)
+    direction: _ScrollDirection = Field(description="Scroll direction.")
+    amount: int | None = Field(default=None, ge=1, le=50, description="1 to 50 steps (default 3).")
+
+
+class _PressKeyScreenParams(BaseModel):
+    observation_id: str = Field(description=_OBS_DESC)
+    key: str = Field(description="The key or chord with modifiers joined by +, e.g. cmd+space.")
+
+
+class _TypeScreenParams(BaseModel):
+    observation_id: str = Field(description=_OBS_DESC)
+    text: str = Field(min_length=1, description="The text to type, 1 to 20,000 characters.")
 
 
 @dataclass(frozen=True)
@@ -87,8 +124,7 @@ class _Spec:
     name: str
     method: str
     description: str
-    fields: dict[str, _Field]
-    required: tuple[str, ...] = ()
+    model: type[BaseModel]
     changes: bool = False
     needs_observation: bool = True
     own: tuple[str, ...] = ()
@@ -97,49 +133,33 @@ class _Spec:
 
 
 def _params(spec: _Spec, args: JsonObject) -> JsonObject | str:
-    params: JsonObject = {}
-    for name, given in spec.fields.items():
-        value = args.get(name)
-        if value is None:
-            continue
-        if isinstance(value, bool) is not (given.kind is bool) or not isinstance(value, given.kind):
-            return f"{name} must be {given.words}."
-        if (choices := given.schema.get("enum")) and value not in choices:
-            return f"{name} must be one of: {', '.join(choices)}."
-        if name not in spec.own:
-            params[name] = value
-    if missing := [name for name in spec.required if name not in params]:
-        return f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} required."
+    try:
+        validated = spec.model.model_validate(args)
+    except ValidationError as error:
+        first = error.errors()[0]
+        where = ".".join(str(part) for part in first["loc"])
+        return f"{where}: {first['msg']}" if where else str(first["msg"])
+    params: JsonObject = {
+        key: value
+        for key, value in validated.model_dump(exclude_none=True).items()
+        if key not in spec.own
+    }
     if spec.name == "DragComputerScreen":
         params["start"] = {"x": params.pop("start_x"), "y": params.pop("start_y")}
         params["end"] = {"x": params.pop("end_x"), "y": params.pop("end_y")}
-    if (
-        spec.name == "ClickComputerScreen"
-        and "clicks" in params
-        and not (1 <= int(params["clicks"]) <= 3)
-    ):
-        return "clicks must be between 1 and 3."
-    if (
-        spec.name == "ScrollComputerScreen"
-        and "amount" in params
-        and not (1 <= int(params["amount"]) <= 50)
-    ):
-        return "amount must be between 1 and 50."
-    if spec.name == "TypeOnComputerScreen" and not str(params.get("text") or ""):
-        return "text must be non-empty."
     return params
 
 
 def _root_task_id(context: ToolContext) -> str | None:
-    if context.task is None:
+    if context.run_state.task is None:
         return None
-    return tasks.root(context.database, context.task).id
+    return tasks.root(context.database, context.run_state.task).id
 
 
 def _lease_for(context: ToolContext) -> tuple[str, ScreenLeaseInfo] | str:
-    if context.devices is None or (root_id := _root_task_id(context)) is None:
+    if context.services.devices is None or (root_id := _root_task_id(context)) is None:
         return tool_error(NO_ACTIVE_LEASE)
-    leases = context.devices.screen_leases
+    leases = context.services.devices.screen_leases
     if reason := leases.aborted_reason(root_id):
         return tool_error(ABORTED_REFUSAL.format(reason=reason), code="user_aborted")
     lease = leases.active_for_task(root_id)
@@ -151,11 +171,11 @@ def _lease_for(context: ToolContext) -> tuple[str, ScreenLeaseInfo] | str:
 def _check_observation(
     root_id: str, lease: ScreenLeaseInfo, observation_id: str, context: ToolContext
 ) -> str | None:
-    if context.devices is None:
+    if context.services.devices is None:
         return tool_error(NO_ACTIVE_LEASE)
     if not observation_id:
         return tool_error(STALE_OBSERVATION, code="stale_observation")
-    if context.devices.screen_leases.is_observation_fresh(
+    if context.services.devices.screen_leases.is_observation_fresh(
         root_id, lease.lease_id, observation_id, max_age_s=OBSERVATION_MAX_AGE_S
     ):
         return None
@@ -197,8 +217,8 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
             changes=spec.changes,
         )
         if isinstance(reply, str):
-            if _refusal_code(reply) == "user_aborted" and context.devices is not None:
-                context.devices.screen_leases.mark_aborted(
+            if _refusal_code(reply) == "user_aborted" and context.services.devices is not None:
+                context.services.devices.screen_leases.mark_aborted(
                     lease.device_id, lease.lease_id, "user_aborted"
                 )
             return reply
@@ -218,14 +238,16 @@ async def _looked(
     context: ToolContext,
 ) -> str:
     """Only the side vision call's description enters chat history; raw screen pixels never do."""
-    if context.look_at is None:
+    if context.services.look_at is None:
         return tool_error("Atlas can't look at pictures outside a run.")
     result = reply.result
     observation_id = str(result.get("observation_id") or "")
     if not observation_id:
         return tool_error("The computer returned no observation_id for the display screenshot.")
-    if context.devices is not None:
-        context.devices.screen_leases.record_observation(root_id, lease.lease_id, observation_id)
+    if context.services.devices is not None:
+        context.services.devices.screen_leases.record_observation(
+            root_id, lease.lease_id, observation_id
+        )
     raw_bounds = result.get("screen_bounds")
     bounds: JsonObject = cast(JsonObject, raw_bounds) if isinstance(raw_bounds, dict) else {}
     raw_image = result.get("image")
@@ -246,7 +268,7 @@ async def _looked(
         + question
     )
     try:
-        description = await context.look_at(picture, prompt)
+        description = await context.services.look_at(picture, prompt)
     except LookFailed as error:
         return tool_error(str(error))
     return json.dumps(
@@ -281,7 +303,7 @@ _SPECS: tuple[_Spec, ...] = (
         "a question about what is visible. Returns a fresh observation_id required by every "
         "foreground screen action. Raw display pixels stay in a side vision call and never enter "
         "chat history. Prefer background app-* tools whenever a single app suffices.",
-        {"question": _string("What to check or locate on the screen, including coordinates.")},
+        _LookAtScreenParams,
         needs_observation=False,
         own=("question",),
         step=("look", "at your screen"),
@@ -293,14 +315,7 @@ _SPECS: tuple[_Spec, ...] = (
         "Requires a fresh observation_id from LookAtComputerScreen. Never clicks inside an Atlas "
         "window; sensitive targets or unnamed controls hold on an approval card. Returns how the "
         "click was sent. Not for driving a single app in the background (use ClickInComputerApp).",
-        {
-            "observation_id": _OBSERVATION,
-            "x": _X,
-            "y": _Y,
-            "button": _BUTTON,
-            "clicks": _integer("1 for single click, 2 for double click, 3 for triple click."),
-        },
-        ("observation_id", "x", "y"),
+        _ClickScreenParams,
         changes=True,
         said=_acted("Clicked"),
         step=("click", "on your screen"),
@@ -312,15 +327,7 @@ _SPECS: tuple[_Spec, ...] = (
         "fresh observation_id from LookAtComputerScreen. A foreground drag always holds on an "
         "approval card first. Returns how the drag was sent. Not for dragging inside one "
         "background app (use DragInComputerApp).",
-        {
-            "observation_id": _OBSERVATION,
-            "start_x": _X,
-            "start_y": _Y,
-            "end_x": _X,
-            "end_y": _Y,
-            "button": _BUTTON,
-        },
-        ("observation_id", "start_x", "start_y", "end_x", "end_y"),
+        _DragScreenParams,
         changes=True,
         said=_acted("Dragged"),
         step=("drag", "on your screen"),
@@ -331,8 +338,7 @@ _SPECS: tuple[_Spec, ...] = (
         "Move the cursor to global screen coordinates (x, y) under the active foreground lease. "
         "Requires a fresh observation_id from LookAtComputerScreen. Returns how the move was sent. "
         "Not for hovering inside one background app (use MoveInComputerApp).",
-        {"observation_id": _OBSERVATION, "x": _X, "y": _Y},
-        ("observation_id", "x", "y"),
+        _MoveScreenParams,
         said=_acted("Moved the cursor"),
         step=("look", "under the cursor on your screen"),
     ),
@@ -342,14 +348,7 @@ _SPECS: tuple[_Spec, ...] = (
         "Scroll at global screen coordinates (x, y) under the active foreground lease. Requires a "
         "fresh observation_id from LookAtComputerScreen. Returns how the scroll was sent. Not for "
         "scrolling inside one background app (use ScrollInComputerApp).",
-        {
-            "observation_id": _OBSERVATION,
-            "x": _X,
-            "y": _Y,
-            "direction": _string("Scroll direction.", "up", "down", "left", "right"),
-            "amount": _integer("1 to 50 steps (default 3)."),
-        },
-        ("observation_id", "x", "y", "direction"),
+        _ScrollScreenParams,
         said=_acted("Scrolled"),
         step=("scroll", "on your screen"),
     ),
@@ -360,11 +359,7 @@ _SPECS: tuple[_Spec, ...] = (
         "under the foreground lease. Requires a fresh observation_id from LookAtComputerScreen. "
         "Refused if an Atlas window is focused or secure input is active. Returns how the key was "
         "sent. Not for pressing keys inside one background app (use PressKeyInComputerApp).",
-        {
-            "observation_id": _OBSERVATION,
-            "key": _string("The key or chord with modifiers joined by +, e.g. cmd+space."),
-        },
-        ("observation_id", "key"),
+        _PressKeyScreenParams,
         changes=True,
         said=_acted("Pressed the key"),
         step=("press", "a key on your screen"),
@@ -376,11 +371,7 @@ _SPECS: tuple[_Spec, ...] = (
         "lease. Requires a fresh observation_id from LookAtComputerScreen. Refused if an Atlas "
         "window is focused or secure input (password field) is active. Returns how the text was "
         "sent. Not for typing into one background app (use TypeInComputerApp).",
-        {
-            "observation_id": _OBSERVATION,
-            "text": _string("The text to type, 1 to 20,000 characters."),
-        },
-        ("observation_id", "text"),
+        _TypeScreenParams,
         changes=True,
         said=_acted("Typed"),
         step=("type", "on your screen"),
@@ -389,14 +380,7 @@ _SPECS: tuple[_Spec, ...] = (
 
 
 def _schema(spec: _Spec) -> JsonObject:
-    return {
-        "description": spec.description,
-        "parameters": {
-            "type": "object",
-            "properties": {name: given.schema for name, given in spec.fields.items()},
-            "required": list(spec.required),
-        },
-    }
+    return schema_from_model(spec.description, spec.model)
 
 
 def _on_the_users_computer(words: Words) -> Step:

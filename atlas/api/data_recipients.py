@@ -106,6 +106,12 @@ def recipients(
         if kind in config.VIDEO_MODELS or (on and model == main):
             continue
         add(off_plan(_helper_model(model, main)), HELPERS)
+    if (
+        (sub := model_keys.saved_subagent(database)) is not None
+        and sub.mode == "provider"
+        and sub.refused_at is None
+    ):
+        add(sub.provider, HELPERS)
     if config.watches_videos():
         for kind in config.VIDEO_MODELS:
             add(off_plan(models[kind]), VIDEOS)

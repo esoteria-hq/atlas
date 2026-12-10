@@ -9,15 +9,10 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from atlas.api import event_choices
-from atlas.api.contracts.registry_webhooks import (
-    WEBHOOK_CREATE,
-    WEBHOOK_HISTORY,
-    WEBHOOK_LIST,
-    WEBHOOK_ROTATE,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.webhooks import (
     WebhookBindingView,
+    WebhookChangeParams,
     WebhookCreateParams,
     WebhookField,
     WebhookHistoryEntry,
@@ -27,7 +22,7 @@ from atlas.api.contracts.webhooks import (
     WebhookParams,
     WebhookSetupResult,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.integrations import custom_webhooks, webhook_config
 from atlas.integrations.route_broker import NotRouted, RouteBroker, route_broker_from_config
@@ -163,8 +158,10 @@ async def listing(connection: RpcConnection, params: WebhookListParams) -> Webho
 
 
 WEBHOOK_ANSWERS = (
-    answered_by(WEBHOOK_LIST, listing),
-    answered_by(WEBHOOK_CREATE, create),
-    answered_by(WEBHOOK_ROTATE, rotate),
-    answered_by(WEBHOOK_HISTORY, history),
+    rpc(
+        "webhook.list", listing, "Read declared webhook fields and verified state without secrets."
+    ),
+    rpc("webhook.create", create, "Configure a protected webhook and return its secret once."),
+    rpc("webhook.rotate", rotate, "Rotate the private signing proof.", params=WebhookChangeParams),
+    rpc("webhook.history", history, "Read non-secret verified delivery history."),
 )

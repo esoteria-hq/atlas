@@ -179,9 +179,9 @@ def locked(name: str, parsed: JsonObject, context: ToolContext) -> str | None:
         return None
     if not effects(name).scope_checked and not reviewed(name):
         return None
-    if context.task is None or not context.run.in_chat:
+    if context.run_state.task is None or not context.run.in_chat:
         return None
-    return LOCKED if holds_the_turn(context.database, context.task) else None
+    return LOCKED if holds_the_turn(context.database, context.run_state.task) else None
 
 
 def denied(name: str, parsed: JsonObject, context: ToolContext) -> str | None:
@@ -194,6 +194,52 @@ def denied(name: str, parsed: JsonObject, context: ToolContext) -> str | None:
     return DENIED
 
 
+def _command_refusal(name: str, parsed: JsonObject) -> Refused | None:
+    command = parsed.get("command")
+    if not isinstance(command, str):
+        return None
+    if name == "Shell" and not floor.command_clear(command):
+        return Refused.because(floor.COMMAND_REFUSED)
+    refusal = floor.computer_command_refusal(command)
+    if name == RUN_COMPUTER_COMMAND and refusal is not None:
+        return Refused.because(floor.COMPUTER_COMMAND_REFUSED[refusal])
+    return None
+
+
+def _checked_outcome(
+    checked: Review | Allowance | ReviewAnswer | None, context: ToolContext
+) -> Review | LetGo | None:
+    if isinstance(checked, ReviewAnswer):
+        rule = _rule_applied(checked, context)
+        return LetGo("rule", rule) if rule else LetGo("auto_review")
+    if checked == "this_call":
+        return LetGo("yes")
+    if checked == "this_turn":
+        return LetGo("allowed_once")
+    return checked
+
+
+def _bind_computer_review(
+    name: str, parsed: JsonObject, effect: str, context: ToolContext
+) -> tuple[JsonObject, str, bool] | None:
+    if name == RUN_COMPUTER_COMMAND:
+        if not through_auto_review(parsed, context):
+            return None
+        return {**parsed, "device_id": chosen_computer(parsed, context)}, effect, False
+    on_the_mac = name == CODING_AGENT and goes_to_the_mac(parsed, context)
+    if on_the_mac:
+        effect = _CODING_ON_THE_MAC
+        if parsed.get("action") == "launch":
+            # A coding job on the Mac is approved once at launch by that computer's Execution
+            # setting: only Always allow leaves it to Auto Review; Ask every time puts the whole
+            # job on its card and Never allow refuses it (`coding_on_the_mac`).
+            device = chosen_computer(parsed, context, preferring=TAKES_CODING_JOBS)
+            parsed = {**parsed, "where": "mac", "device_id": device}
+            if not through_auto_review(parsed, context):
+                return None
+    return parsed, effect, on_the_mac
+
+
 async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Review | LetGo | None:
     """For a tool whose own run changes something, called right before it runs: what the check
     says in the call's place (the block, a command the floor refuses, its card, or a Round's call
@@ -201,32 +247,18 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     a rule of the user's or on its own, the user's Allow on this exact call's card, or their Allow
     once earlier in the turn), or None when nothing checked it."""
     check = effects(name).auto_review
-    if not isinstance(check, AsItRuns) or only_looks(name, parsed):
+    if (
+        not isinstance(check, AsItRuns)
+        or only_looks(name, parsed)
+        or (check.could_carry_out is not None and not check.could_carry_out(parsed, context))
+    ):
         return None
-    if check.could_carry_out is not None and not check.could_carry_out(parsed, context):
+    if refused := _command_refusal(name, parsed):
+        return refused
+    bound = _bind_computer_review(name, parsed, check.effect, context)
+    if bound is None:
         return None
-    effect = check.effect
-    command = parsed.get("command")
-    if name == "Shell" and isinstance(command, str) and not floor.command_clear(command):
-        return Refused.because(floor.COMMAND_REFUSED)
-    refusal = floor.computer_command_refusal(command) if isinstance(command, str) else None
-    if name == RUN_COMPUTER_COMMAND and refusal is not None:
-        return Refused.because(floor.COMPUTER_COMMAND_REFUSED[refusal])
-    if name == RUN_COMPUTER_COMMAND and not through_auto_review(parsed, context):
-        return None
-    if name == RUN_COMPUTER_COMMAND:
-        parsed = {**parsed, "device_id": chosen_computer(parsed, context)}
-    on_the_mac = name == CODING_AGENT and goes_to_the_mac(parsed, context)
-    if on_the_mac and parsed.get("action") == "launch":
-        # A coding job on the Mac is approved once at launch by that computer's Execution
-        # setting: only Always allow leaves it to Auto Review; Ask every time puts the whole job
-        # on its card and Never allow refuses it (`coding_on_the_mac`).
-        device = chosen_computer(parsed, context, preferring=TAKES_CODING_JOBS)
-        parsed = {**parsed, "where": "mac", "device_id": device}
-        if not through_auto_review(parsed, context):
-            return None
-    if on_the_mac:
-        effect = _CODING_ON_THE_MAC
+    parsed, effect, on_the_mac = bound
     account = (
         "the user's computer"
         if works_the_users_computer(name) or name == RUN_COMPUTER_COMMAND or on_the_mac
@@ -247,14 +279,7 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
         command=_command(name, parsed, context),
         kept=floor_check,
     )
-    if isinstance(checked, ReviewAnswer):
-        rule = _rule_applied(checked, context)
-        return LetGo("rule", rule) if rule else LetGo("auto_review")
-    if checked == "this_call":
-        return LetGo("yes")
-    if checked == "this_turn":
-        return LetGo("allowed_once")
-    return checked
+    return _checked_outcome(checked, context)
 
 
 async def _app_floor(name: str, parsed: JsonObject, context: ToolContext) -> str | Refused | None:
@@ -278,22 +303,22 @@ async def _screen_floor(
 
 
 async def _hit_test_screen(parsed: JsonObject, context: ToolContext) -> JsonObject | Refused | None:
-    if context.task is None or context.devices is None:
+    if context.run_state.task is None or context.services.devices is None:
         return None
     x, y = parsed.get("x"), parsed.get("y")
     if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
         return None
-    root = tasks.root(context.database, context.task)
-    lease = context.devices.screen_leases.active_for_task(root.id)
+    root = tasks.root(context.database, context.run_state.task)
+    lease = context.services.devices.screen_leases.active_for_task(root.id)
     if lease is None:
         return None
     try:
-        answer = await context.devices.ask(
+        answer = await context.services.devices.ask(
             USERS_SCREEN_CONTROL,
             "screen.hit_test",
             {"lease_id": lease.lease_id, "x": x, "y": y},
             within_s=10,
-            stopped=context.stopped,
+            stopped=context.run_state.stopped,
             device_id=lease.device_id,
             changes=False,
         )
@@ -301,7 +326,7 @@ async def _hit_test_screen(parsed: JsonObject, context: ToolContext) -> JsonObje
         code = getattr(error, "code", None)
         if code in {"atlas_window_blocked", "user_aborted", "lease_expired"}:
             if code == "user_aborted":
-                context.devices.screen_leases.mark_aborted(
+                context.services.devices.screen_leases.mark_aborted(
                     lease.device_id, lease.lease_id, "user_aborted"
                 )
             return Refused(tool_error(getattr(error, "message", str(error)), code=str(code)))
@@ -321,7 +346,7 @@ async def as_its_card_runs(card: Card, context: ToolContext) -> Review | Allowed
     `when_a_card_is_made`): what lets it go (`Allowed`: a rule of the user's the reviewer applied,
     Auto Review, the action's Always allow, or the user's request with nothing checking it), else
     what the check says in its place."""
-    call = context.dispatched
+    call = context.decision.dispatched
     if call is None:
         return _unreviewed(context)
     name, arguments = call.tool, call.arguments
@@ -412,9 +437,9 @@ def _command(name: str, arguments: JsonObject, context: ToolContext) -> JsonObje
     skill, entrypoint = str(arguments.get("name") or ""), str(arguments.get("entrypoint") or "")
     try:
         script = str(
-            catalog.load(skill, entrypoint, context.offered, extra_roots=context.skill_roots)[
-                "content"
-            ]
+            catalog.load(
+                skill, entrypoint, context.catalog.offered, extra_roots=context.catalog.skill_roots
+            )["content"]
         )[:MESSAGE_CHARS]
     except (LookupError, OSError, ValueError, KeyError):
         script = None
@@ -430,7 +455,7 @@ def _command(name: str, arguments: JsonObject, context: ToolContext) -> JsonObje
 
 
 def _unreviewed(context: ToolContext) -> Allowed:
-    return Allowed("always_allow") if context.permission_level == "always_allow" else ASKED
+    return Allowed("always_allow") if context.action.permission_level == "always_allow" else ASKED
 
 
 def _allowed(answer: ReviewAnswer, context: ToolContext) -> Allowed:
@@ -462,13 +487,13 @@ async def _checked(
     no reviewer every review fails into the user's card (`tool_context.AutoReviewer`). A call the
     floor `kept` (its reason) is blocked with no review, whatever the level, the rules or the
     reviewer, and only the user's Allow on its card lets it go."""
-    task = context.task
+    task = context.run_state.task
     if task is None or context.run.decided_card:
         return None
     if kept is None and (
         skips_review(holds, context)
         if holds is not None
-        else context.permission_level not in (None, "auto_review")
+        else context.action.permission_level not in (None, "auto_review")
     ):
         return None
     if auto_review_blocks.use_allowance(
@@ -495,7 +520,7 @@ async def _checked(
         # A page the browser opens or WebFetch reads is on the site its address names.
         site_of({"url": arguments.get("url")})
         if name in _BY_ADDRESS
-        else site_of(context.action_evidence)
+        else site_of(context.action.action_evidence)
         if works_the_computer(name)
         else None
     )
@@ -505,12 +530,12 @@ async def _checked(
         for each in turn
     ):
         return "this_turn"
-    call = context.dispatched
+    call = context.decision.dispatched
     if call is not None and call.asks_approval:
         block = auto_review_blocks.awaiting_retry(context.database, task.id, name, arguments)
         if block is not None:
             return _card(block, context, holds, account)
-    reviewer = context.auto_review or no_reviewer
+    reviewer = context.decision.auto_review or no_reviewer
     answer = await reviewer(
         ReviewedCall(
             name, arguments, effect, account, description_of(name) or "", app_tool, command
@@ -532,7 +557,7 @@ def _blocked_review(
     site: str | None,
     holds: Card | None,
 ) -> Review:
-    task = context.task
+    task = context.run_state.task
     assert task is not None
     block = auto_review_blocks.record(
         context.database,
@@ -579,7 +604,7 @@ def _card(
     *,
     said: str = _WAITS,
 ) -> Review:
-    task, run = context.task, context.run
+    task, run = context.run_state.task, context.run
     assert task is not None
     subagent = run.subagent
     if brings_no_card(run) or (subagent and holds is not None and reaches_people(holds)):
@@ -599,7 +624,7 @@ def _card(
         session_id=tasks.root(context.database, task).session_id
         if subagent
         else context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         connection_id=holds.connection_id if holds else None,
         account=holds.account if holds else (account or "Atlas"),
         kind=AUTO_REVIEW_CARD,
@@ -612,9 +637,9 @@ def _card(
             "review_failed": block.review_failed,
             "failure": block.verdict.get("failure"),
             "holds": holds.id if holds else None,
-            "evidence": context.expected_evidence,
-            "context": context.action_evidence,
-            "device_id": context.reviewed_device_id,
+            "evidence": context.action.expected_evidence,
+            "context": context.action.action_evidence,
+            "device_id": context.action.reviewed_device_id,
             RETRIED_IN_ITS_RUN_KEY: subagent,
         },
         summary=holds.summary if holds else asked(block.tool, arguments),
@@ -645,7 +670,7 @@ def _asked_in_the_chat(
         run.trigger == "chat"
         and not run.subagent
         and card.kind in direct_sends()
-        and card.tool_call_id == context.tool_call_id
+        and card.tool_call_id == context.run_state.tool_call_id
         and block.verdict.get("send_concern") == "the_message"
         and not auto_review_blocks.blocked_before(context.database, block, name, arguments)
     )

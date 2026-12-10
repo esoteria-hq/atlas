@@ -5,9 +5,10 @@ import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import parseaddr
-from typing import cast
+from typing import Literal, cast
 
 import httpx
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas import config, mail_evidence
 from atlas.authority import AuthorityChanged
@@ -22,7 +23,14 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import OPEN_ITEM_MONITORING
 from atlas.tools import proactive_result
 from atlas.tools.connected import selected_connection
-from atlas.tools.registry import Account, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _READ_WITHIN_S = 30
 
@@ -42,7 +50,7 @@ class _Evidence:
 
 async def publish(args: JsonObject, context: ToolContext) -> str:
     """Only the admitted discovery task may publish; validate again after every awaited read."""
-    task = context.task
+    task = context.run_state.task
     batch = discovery.for_task(context.database, task.id) if task else None
     if task is None or task.toolset != "first_discovery" or batch is None:
         return tool_error("Only the admitted initial-discovery task can publish a finding.")
@@ -50,8 +58,8 @@ async def publish(args: JsonObject, context: ToolContext) -> str:
         reach = selected_connection(context, "mail", batch.connection_id)
         async with asyncio.timeout(_READ_WITHIN_S):
             found = await _evidence(reach, context, batch, args)
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
         if not tasks.owned(context.database, task, now=context.clock().timestamp()):
             return tool_error("The discovery task no longer owns this work.")
         if isinstance(found, str):
@@ -72,8 +80,8 @@ async def publish(args: JsonObject, context: ToolContext) -> str:
         if refusal:
             return tool_error(refusal)
         link = await mail.link(reach, message.message_id)
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
     except (ProviderError, TimeoutError, AuthorityChanged, httpx.HTTPError, NotConnected) as error:
         said = _unavailable(error)
         with transaction(context.database):
@@ -251,7 +259,11 @@ def _qualifies(
     own_addresses = {address.lower() for address in addresses}
     own = parseaddr(message.sender)[1].lower() in own_addresses
     kind = args["kind"]
-    own_batch = discovery.for_task(context.database, context.task.id) if context.task else None
+    own_batch = (
+        discovery.for_task(context.database, context.run_state.task.id)
+        if context.run_state.task
+        else None
+    )
     message_key = message.rfc_message_id or (
         discovery.message_key(context.database, own_batch.connection_id, message_id)
         if own_batch
@@ -333,7 +345,7 @@ def _outcome_refusal(
         and ref.get("resource") == thread
         for ref in sources
     ):
-        if context.task is None or item.origin_task_id != context.task.id:
+        if context.run_state.task is None or item.origin_task_id != context.run_state.task.id:
             return (
                 "The Open item must retain this exact conversation as evidence: name it on the "
                 f"item's Sources line ({thread})."
@@ -346,7 +358,7 @@ def _outcome_refusal(
                 item.revision,
                 {"source_refs": [*sources, source]},
                 evidence=str(args["quote"]),
-                task_id=context.task.id,
+                task_id=context.run_state.task.id,
                 now=context.clock().timestamp(),
             )
         except ValueError as error:
@@ -366,10 +378,86 @@ def _business_days(received: float, now: datetime) -> int:
     return count
 
 
+class PublishFirstDiscoveryParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(
+        min_length=1,
+        max_length=90,
+        description="Required. The card's heading: the person or thing first, one clause.",
+    )
+    text: str = Field(
+        min_length=1,
+        max_length=10000,
+        description="Required. What was found and what Atlas prepared.",
+    )
+    category: Literal["grow", "save", "answer"] = Field(
+        description="Required. grow, save or answer, for the outcome the evidence supports.",
+    )
+    reason: str = Field(
+        min_length=1,
+        max_length=1000,
+        description="Required. Why that category, in a sentence.",
+    )
+    kind: Literal["request", "promise", "stalled"] = Field(
+        description=(
+            "Required. request (someone asked), promise (the "
+            "user owes) or stalled (a buyer's stalled step)."
+        ),
+    )
+    thread_id: str = Field(
+        min_length=1,
+        max_length=500,
+        description="Required. The source message's thread id.",
+    )
+    message_id: str = Field(
+        min_length=1,
+        max_length=500,
+        description="Required. The source message's id.",
+    )
+    quote: str = Field(
+        min_length=1,
+        max_length=1000,
+        description="Required. The source message's words, quoted exactly.",
+    )
+    urgent: bool = Field(
+        description="Required. Whether it can't wait for the user's next look.",
+    )
+    due_at: str | None = Field(
+        default=None,
+        max_length=60,
+        description="When it is due, as an ISO date or time.",
+    )
+    deadline_quote: str | None = Field(
+        default=None,
+        max_length=1000,
+        description="The words in the message that set the deadline, when it set one.",
+    )
+    outcome_id: str = Field(
+        max_length=100,
+        description=(
+            "Retained Open item id, the item the card belongs to. Reuse its "
+            "identity for the same goal. "
+            "Save researched evidence before preparation; required for every finding, "
+            "including information-only results."
+        ),
+    )
+    intent: Literal["result", "prepared_action"] | None = Field(
+        default=None,
+        description=(
+            "result when nothing waits on the user; prepared_action when a prepared card does."
+        ),
+    )
+    prepared_files: list[str] | None = Field(
+        default=None,
+        max_length=8,
+        description="The ids of files this work made.",
+    )
+
+
 register(
     "PublishFirstDiscovery",
-    {
-        "description": "Publish one valuable initial discovery as a normal Atlas card. Choose "
+    schema_from_model(
+        "Publish one valuable initial discovery as a normal Atlas card. Choose "
         "the most urgent supported request, own overdue promise or engaged buyer's stalled step "
         "in the current batch. Read latest relevant context and Open items first. Deliver useful "
         "information or privately prepared work; never ask for missing files or background, "
@@ -379,116 +467,8 @@ register(
         "qualifies, finish quietly without calling this tool. Not for a later finding: after the "
         "first, use PublishResultCard. This ends the run and returns whether the card reaches "
         "the user now, or why it was refused.",
-        "parameters": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 90,
-                    "description": (
-                        "Required. The card's heading: the person or thing first, one clause."
-                    ),
-                },
-                "text": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 10000,
-                    "description": "Required. What was found and what Atlas prepared.",
-                },
-                "category": {
-                    "type": "string",
-                    "enum": ["grow", "save", "answer"],
-                    "description": (
-                        "Required. grow, save or answer, for the outcome the evidence supports."
-                    ),
-                },
-                "reason": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 1000,
-                    "description": "Required. Why that category, in a sentence.",
-                },
-                "kind": {
-                    "type": "string",
-                    "enum": ["request", "promise", "stalled"],
-                    "description": (
-                        "Required. request (someone asked), promise (the "
-                        "user owes) or stalled (a buyer's stalled step)."
-                    ),
-                },
-                "thread_id": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 500,
-                    "description": "Required. The source message's thread id.",
-                },
-                "message_id": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 500,
-                    "description": "Required. The source message's id.",
-                },
-                "quote": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 1000,
-                    "description": ("Required. The source message's words, quoted exactly."),
-                },
-                "urgent": {
-                    "type": "boolean",
-                    "description": ("Required. Whether it can't wait for the user's next look."),
-                },
-                "due_at": {
-                    "type": "string",
-                    "maxLength": 60,
-                    "description": "When it is due, as an ISO date or time.",
-                },
-                "deadline_quote": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "description": (
-                        "The words in the message that set the deadline, when it set one."
-                    ),
-                },
-                "outcome_id": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "description": "Retained Open item id, the item the card belongs to. Reuse its "
-                    "identity for the same goal. "
-                    "Save researched evidence before preparation; required for every finding, "
-                    "including information-only results.",
-                },
-                "intent": {
-                    "type": "string",
-                    "enum": ["result", "prepared_action"],
-                    "description": (
-                        "result when nothing waits on the user; "
-                        "prepared_action when a prepared card does."
-                    ),
-                },
-                "prepared_files": {
-                    "type": "array",
-                    "maxItems": 8,
-                    "items": {"type": "string"},
-                    "description": "The ids of files this work made.",
-                },
-            },
-            "required": [
-                "title",
-                "text",
-                "category",
-                "reason",
-                "kind",
-                "thread_id",
-                "message_id",
-                "quote",
-                "urgent",
-                "outcome_id",
-            ],
-        },
-    },
+        PublishFirstDiscoveryParams,
+    ),
     publish,
     ends_run=True,
     needs=Account("mail"),

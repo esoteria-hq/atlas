@@ -87,8 +87,11 @@ def test_a_slack_post_whose_answer_was_lost_is_found_by_its_words_as_slack_gives
     decide(rpc, card, "approve")
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["result_id"]) == ("sent", "1791558000.000001")
-    assert settled["link"] == "https://esoteria.slack.com/archives/C0DEALS/p1791558000000001"
+    assert (settled["status"], settled["lifecycle"]["result_id"]) == ("sent", "1791558000.000001")
+    assert (
+        settled["lifecycle"]["link"]
+        == "https://esoteria.slack.com/archives/C0DEALS/p1791558000000001"
+    )
     assert _stored(card).outcome == {"said": FOUND}
     assert _posted(fake_slack, "C0DEALS") == [AS_SLACK_KEEPS_THEM]
     tasks = rpc.call("task.list", {"session_id": session})["tasks"]
@@ -144,7 +147,7 @@ def test_the_same_words_from_someone_else_are_not_the_users_message(
     clock.now += timedelta(minutes=3)
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == ("failed", NOT_THERE)
+    assert (settled["status"], settled["lifecycle"]["problem"]) == ("failed", NOT_THERE)
 
 
 def test_a_slack_post_that_never_went_shows_not_sent_once_it_could_no_longer_land(
@@ -156,7 +159,11 @@ def test_a_slack_post_that_never_went_shows_not_sent_once_it_could_no_longer_lan
     decide(rpc, card, "approve")
     _wait_for(lambda: len(fake_slack.calls("conversations.history")) == 1)
     checking = [e["payload"]["card"] for e in rpc.received() if e["type"] == "approval.update"][-1]
-    assert (checking["status"], checking["checking"], checking["problem"]) == (
+    assert (
+        checking["status"],
+        checking["lifecycle"]["checking"],
+        checking["lifecycle"]["problem"],
+    ) == (
         "unknown",
         True,
         None,
@@ -166,7 +173,7 @@ def test_a_slack_post_that_never_went_shows_not_sent_once_it_could_no_longer_lan
     clock.now += timedelta(minutes=3)
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == ("failed", NOT_THERE)
+    assert (settled["status"], settled["lifecycle"]["problem"]) == ("failed", NOT_THERE)
 
     fake_slack.answer_again("chat.postMessage")
     decide(rpc, card, "try_again")
@@ -221,6 +228,6 @@ def test_a_lost_slack_answer_slack_then_cant_be_asked_about_still_asks_the_user(
     decide(rpc, card, "approve")
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == ("unknown", UNKNOWN_SLACK)
+    assert (settled["status"], settled["lifecycle"]["problem"]) == ("unknown", UNKNOWN_SLACK)
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert (task["status"], task["wait_reason"]) == ("waiting", "reconciliation")

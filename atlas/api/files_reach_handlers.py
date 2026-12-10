@@ -13,9 +13,8 @@ from atlas.api.contracts.files_reach import (
     FilesReachGetParams,
     FilesReachSetParams,
 )
-from atlas.api.contracts.registry_files_reach import FILES_REACH_GET, FILES_REACH_SET
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.devices import local_folders
 
@@ -34,7 +33,7 @@ async def _set_files_reach(_connection: RpcConnection, params: FilesReachSetPara
             "Whole-disk chat file reach is only available on a self-hosted Windows or Linux"
             " computer.",
         )
-    config.save_files_whole_disk(params.whole_disk)
+    config.save_files_whole_disk(enabled=params.whole_disk)
     return _now()
 
 
@@ -51,6 +50,15 @@ def _now() -> FilesReach:
 
 
 FILES_REACH_ANSWERS = (
-    answered_by(FILES_REACH_GET, _get_files_reach),
-    answered_by(FILES_REACH_SET, _set_files_reach),
+    rpc(
+        "files_reach.get",
+        _get_files_reach,
+        "Whether opt-in whole-disk chat file reach is available and enabled on this computer.",
+    ),
+    rpc(
+        "files_reach.set",
+        _set_files_reach,
+        "Switch opt-in whole-disk chat file reach on or off in config.yaml on a self-hosted"
+        " Windows or Linux computer.",
+    ),
 )

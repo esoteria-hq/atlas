@@ -45,7 +45,7 @@ def said(given: object) -> str | None:
 def asking(context: ToolContext, near: Reach | None = None) -> file_sources.Asking:
     """Who names a file in this run; `near` is the connection the file is for (an email's account,
     a Slack message's workspace), which a file in one of several is looked for in first."""
-    task = context.task
+    task = context.run_state.task
     return file_sources.Asking(
         using(context),
         context.session_id,

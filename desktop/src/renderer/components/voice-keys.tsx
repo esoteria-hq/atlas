@@ -15,7 +15,7 @@ export function DictateKey({
   disabled,
 }: {
   onWords: (words: string) => void;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
 }) {
   const voice = window.atlas.voice;
   const [take, setTake] = useState<VoiceTake<string> | null>(null);

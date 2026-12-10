@@ -17,7 +17,7 @@ from atlas.store.approvals import JsonObject, create_card, find_card
 from atlas.store.lifecycles import APPROVALS
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
 from atlas.tools.registry import ToolContext
-from atlas.tools.services import ScreenLeaseInfo
+from atlas.tools.services import ScreenLeaseInfo, ScreenLeaseTracker
 from atlas.tools.toolsets import DRIVES_THE_USERS_SCREEN, USERS_SCREEN_CONTROL
 
 SCREEN_CONTROL_CARD: CardKind = "screen_control.lease"
@@ -101,10 +101,27 @@ def in_request(database: sqlite3.Connection, task_ids: Collection[str]) -> InReq
 
 def active_lease(context: ToolContext) -> ScreenLeaseInfo | None:
     """The active foreground screen lease for `context`'s root task, if any."""
-    if context.task is None or context.devices is None:
+    if context.run_state.task is None or context.services.devices is None:
         return None
-    root = tasks.root(context.database, context.task)
-    return context.devices.screen_leases.active_for_task(root.id)
+    root = tasks.root(context.database, context.run_state.task)
+    return context.services.devices.screen_leases.active_for_task(root.id)
+
+
+def _existing_lease_state(
+    database: sqlite3.Connection, leases: ScreenLeaseTracker, root_id: str
+) -> Literal["active"] | WaitsOnCard | Refused | None:
+    if reason := leases.aborted_reason(root_id):
+        return Refused.because(ABORTED_REFUSAL.format(reason=reason), category="denied")
+    if leases.active_for_task(root_id) is not None:
+        return "active"
+    request = [each.id for each in tasks.with_subagents(database, root_id)]
+    said = in_request(database, request)
+    if said == "not_allowed":
+        return Refused.because(DENIED_REFUSAL, category="denied")
+    if said == "waiting":
+        waiting = json.dumps({ASKED: "waiting", "message": _STILL_WAITING})
+        return WaitsOnCard(waiting, None, ends_run=True, takes_heading=False)
+    return None
 
 
 def ensure_lease(
@@ -117,34 +134,26 @@ def ensure_lease(
     `WaitsOnCard` holding the `screen_control.lease` card."""
     if not is_chat_request(context):
         return Refused.because(CHAT_ONLY_REFUSAL, category="denied")
-    task = context.task
-    if task is None or context.devices is None:
+    task = context.run_state.task
+    devices = context.services.devices
+    if task is None or devices is None:
         return Refused.because("Full-screen control requires an active chat task and device.")
     database = context.database
     root = tasks.root(database, task)
-    leases = context.devices.screen_leases
-    if reason := leases.aborted_reason(root.id):
-        return Refused.because(ABORTED_REFUSAL.format(reason=reason), category="denied")
-    if leases.active_for_task(root.id) is not None:
-        return None
-    request = [each.id for each in tasks.with_subagents(database, root.id)]
-    said = in_request(database, request)
-    if said == "not_allowed":
-        return Refused.because(DENIED_REFUSAL, category="denied")
-    if said == "waiting":
-        waiting = json.dumps({ASKED: "waiting", "message": _STILL_WAITING})
-        return WaitsOnCard(waiting, None, ends_run=True, takes_heading=False)
-    on_line = context.devices.switched_on(SCREEN_CONTROL_CONNECTOR)
+    state = _existing_lease_state(database, devices.screen_leases, root.id)
+    if state is not None:
+        return None if state == "active" else state
+    on_line = devices.switched_on(SCREEN_CONTROL_CONNECTOR)
     if not on_line:
         return Refused.because(
-            context.devices.unreachable(SCREEN_CONTROL_CONNECTOR), category="switched_off"
+            devices.unreachable(SCREEN_CONTROL_CONNECTOR), category="switched_off"
         )
     device = on_line[0]
     shortcut = shortcut_for(device.platform)
     card = create_card(
         database,
         session_id=root.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         connection_id=device.device_id,
         account=device.name,
         kind=SCREEN_CONTROL_CARD,
@@ -172,27 +181,26 @@ def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | 
     session lease card, and refuses stale observation_ids before Auto Review or cards run."""
     if name not in SCREEN_CONTROL_TOOLS:
         return None
-    gated = ensure_lease(name, parsed, context)
-    if gated is not None:
+    if gated := ensure_lease(name, parsed, context):
         return gated
-    if name == "LookAtComputerScreen" or context.run.decided_card:
-        return None
-    if context.task is None or context.devices is None:
-        return None
-    root = tasks.root(context.database, context.task)
-    lease = context.devices.screen_leases.active_for_task(root.id)
-    if lease is None:
-        return None
-    obs_id = str(parsed.get("observation_id") or "")
-    if not obs_id or not context.devices.screen_leases.is_observation_fresh(
-        root.id, lease.lease_id, obs_id
+    if (
+        name == "LookAtComputerScreen"
+        or context.run.decided_card
+        or context.run_state.task is None
+        or context.services.devices is None
     ):
-        return Refused.because(
-            "That observation_id is missing or stale. Call LookAtComputerScreen first to get a "
-            "fresh observation_id before acting on the screen.",
-            category="stale_observation",
-        )
-    return None
+        return None
+    root = tasks.root(context.database, context.run_state.task)
+    leases = context.services.devices.screen_leases
+    lease = leases.active_for_task(root.id)
+    obs_id = str(parsed.get("observation_id") or "")
+    if lease is None or (obs_id and leases.is_observation_fresh(root.id, lease.lease_id, obs_id)):
+        return None
+    return Refused.because(
+        "That observation_id is missing or stale. Call LookAtComputerScreen first to get a "
+        "fresh observation_id before acting on the screen.",
+        category="stale_observation",
+    )
 
 
 def not_allowed(database: sqlite3.Connection, card_id: str) -> str | None:

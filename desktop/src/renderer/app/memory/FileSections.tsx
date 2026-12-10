@@ -1,7 +1,7 @@
 // Three of the memory files: Facts, How you sell and Your voice.
 import { type FormEvent, type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { isRecord, readJson } from "../../../shared/narrow";
-import type { MemoryFiles, MemoryLine, ShownLine } from "../../api/memory";
+import type { MemoryFiles, MemoryLineItem, ShownLine } from "../../api/memory";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -239,7 +239,7 @@ function BusinessLine({
   changes,
   onCorrect,
 }: {
-  line: MemoryLine;
+  line: MemoryLineItem;
   now: Date;
   changes: FileChanges;
   onCorrect: () => void;
@@ -564,7 +564,7 @@ function VoiceLine({
   onCorrect,
 }: {
   line: string;
-  when?: string;
+  when?: string | undefined;
   changes: FileChanges;
   onCorrect: () => void;
 }) {

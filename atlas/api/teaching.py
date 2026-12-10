@@ -5,15 +5,9 @@ or Discard recording deletes it (`docs/specs/2026-11-03-teach-a-task.md`)."""
 import sqlite3
 from typing import Any, Protocol
 
-from atlas.api.contracts.registry_skills import (
-    TEACHING_CANCEL,
-    TEACHING_FINISH,
-    TEACHING_GET,
-    TEACHING_LIST,
-    TEACHING_START,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.teaching import (
+    TeachingChangeParams,
     TeachingListParams,
     TeachingListResult,
     TeachingParams,
@@ -21,7 +15,7 @@ from atlas.api.contracts.teaching import (
     TeachingView,
 )
 from atlas.api.live_sessions import LiveSession, LiveSessions
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.teaching_processor import LIVE_STATES, TeachingProcessor
 from atlas.harness.agent import Agent
@@ -190,9 +184,19 @@ async def cancel(connection: Connection, params: TeachingParams) -> TeachingView
 
 
 TEACHING_ANSWERS = (
-    answered_by(TEACHING_START, start),
-    answered_by(TEACHING_GET, get),
-    answered_by(TEACHING_LIST, listing),
-    answered_by(TEACHING_FINISH, finish),
-    answered_by(TEACHING_CANCEL, cancel),
+    rpc("teaching.start", start, "Start an explicit cloud demonstration."),
+    rpc("teaching.get", get, "Read a retained demonstration."),
+    rpc("teaching.list", listing, "List retained demonstrations."),
+    rpc(
+        "teaching.finish",
+        finish,
+        ("Stop recording: Atlas learns the task from the video in the demonstration's chat."),
+        params=TeachingChangeParams,
+    ),
+    rpc(
+        "teaching.cancel",
+        cancel,
+        "Discard recording: the video is deleted.",
+        params=TeachingChangeParams,
+    ),
 )

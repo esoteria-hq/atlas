@@ -86,8 +86,8 @@ async def request_secret(args: JsonObject, context: ToolContext) -> str:
     request = secret_requests.ask(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
-        task_id=context.task.id if context.task else None,
+        tool_call_id=context.run_state.tool_call_id,
+        task_id=context.run_state.task.id if context.run_state.task else None,
         name=asked.name,
         label=asked.label,
         description=asked.description,

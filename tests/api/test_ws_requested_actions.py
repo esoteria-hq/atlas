@@ -150,10 +150,11 @@ def test_generic_mail_send_defers_to_the_native_email_card_before_sending(
     cards = [event["payload"]["card"] for event in events if event["type"] == "approval.request"]
     [card] = cards
     assert card["kind"] == "email.send"
-    assert card["request"] is None
-    assert card["email"]["to"] == ["priya@acme.com"]
-    assert card["email"]["subject"] == "Thursday"
-    assert card["email"]["body"] == "Thursday at 3 works."
+    assert card["body"]["kind"] == "email.send"
+    assert "request" not in card["body"]
+    assert card["body"]["email"]["to"] == ["priya@acme.com"]
+    assert card["body"]["email"]["subject"] == "Thursday"
+    assert card["body"]["email"]["body"] == "Thursday at 3 works."
     assert fake_microsoft.calls("/me/sendMail") == []
     assert fake_microsoft.mailbox(account).sent == []
     decide(rpc, card, "approve")

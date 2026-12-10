@@ -19,13 +19,8 @@ from atlas.api.contracts.coding_jobs import (
     CodingJobReplyResult,
 )
 from atlas.api.contracts.mac_coding_jobs import CodingDiffParams, CodingOpenFolderParams
-from atlas.api.contracts.registry_chat import (
-    CODING_JOB_DIFF,
-    CODING_JOB_OPEN_FOLDER,
-    CODING_JOB_REPLY,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.coding_agent_kinds import LONGEST_JOB, MAC, is_relayed
 from atlas.coding_job_results import ENDED
@@ -247,7 +242,25 @@ async def reply(connection: RpcConnection, params: CodingJobReplyParams) -> Codi
 
 
 CODING_JOB_ACTION_ANSWERS = (
-    answered_by(CODING_JOB_DIFF, diff),
-    answered_by(CODING_JOB_REPLY, reply),
-    answered_by(CODING_JOB_OPEN_FOLDER, open_folder),
+    rpc(
+        "coding_job.diff",
+        diff,
+        (
+            "The changed files and bounded unified diff for a coding job, read where the job"
+            " runs. Refused (-32602) for a job that doesn't exist or was deleted."
+        ),
+    ),
+    rpc(
+        "coding_job.reply",
+        reply,
+        (
+            "Send a direct user follow-up, steer, or retry to a coding job from its card or"
+            " side pane. Refused (-32602) for a job that doesn't exist or was deleted."
+        ),
+    ),
+    rpc(
+        "coding_job.open_folder",
+        open_folder,
+        "Open a local coding job's repository folder on the user's computer.",
+    ),
 )

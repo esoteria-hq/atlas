@@ -186,7 +186,7 @@ function TaskAsks({
         .once("task.answer", {
           task_id: task.id,
           text,
-          question_id: questionId,
+          ...(questionId !== undefined ? { question_id: questionId } : {}),
           ...(by === "spoken" ? { by } : {}),
           ...(fileIds.length ? { file_ids: [...fileIds] } : {}),
           ...(answers.length ? { answers: [...answers] } : {}),
@@ -210,7 +210,7 @@ function TaskAsks({
         .once("execution.attention", {
           task_id: task.id,
           action,
-          question_id: questionId,
+          ...(questionId !== undefined ? { question_id: questionId } : {}),
         })
         .then(answerOf)
         .then(async ({ accepted, until_at }) => {

@@ -84,7 +84,7 @@ export type LastMade =
 export function lastMadeOf(
   starterId: string,
   chats: readonly Pick<SessionListEntry, "id" | "starter">[],
-  documents: readonly Pick<DocSummary, "at" | "line" | "points" | "session" | "title">[],
+  documents: readonly Pick<DocSummary, "at" | "line" | "points" | "attachment" | "title">[],
   files: readonly Pick<
     ArtifactView,
     "id" | "name" | "media_type" | "session_id" | "root_session_id" | "created_at"
@@ -99,7 +99,7 @@ export function lastMadeOf(
     if (!best || at > best.at) best = { kind: "picture", file, at };
   }
   for (const doc of documents) {
-    if (!doc.session || !its.has(doc.session)) continue;
+    if (!doc.attachment?.session || !its.has(doc.attachment.session)) continue;
     const at = Date.parse(doc.at);
     if (!Number.isFinite(at) || (best && at <= best.at)) continue;
     const lines = [doc.line || doc.title, ...(doc.points ?? [])].filter(Boolean);

@@ -69,7 +69,9 @@ def reported_batch(database: sqlite3.Connection, task_id: str) -> None:
 def mark_reported(database: sqlite3.Connection, task_ids: list[str]) -> None:
     with transaction(database):
         database.executemany(
-            "UPDATE tasks SET reported=1 WHERE id=?", [(task_id,) for task_id in task_ids]
+            "UPDATE tasks SET reported=1, parent_told=status||':'||COALESCE(wait_reason,'') "
+            "WHERE id=?",
+            [(task_id,) for task_id in task_ids],
         )
 
 

@@ -2,7 +2,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApprovalCard, PageDeal } from "../../src/contract/generated";
-import type { Served } from "../../src/renderer/api/source-map";
+import type { TestServed as Served } from "./open-main-window";
 import { FakeEngine } from "./fake-engine";
 import { FakePeople } from "./fake-people";
 import { QUOTE_CARD } from "./fake-quotes";
@@ -593,17 +593,19 @@ it("shows their page alone, never a card, however many drafts to them wait", asy
     kind: "email.send",
     account: "rowan@example.com",
     summary: `Email to priya@northwind.com: ${subject}`,
-    quote: null,
+    body: {
+      kind: "email.send",
+      email: {
+        to: ["priya@northwind.com"],
+        cc: [],
+        bcc: [],
+        subject,
+        body: "Hi Priya,\n\nHere it is.\n\nRowan",
+        thread_id: null,
+      },
+    },
     click_only: false,
     yes_word: "Send",
-    email: {
-      to: ["priya@northwind.com"],
-      cc: [],
-      bcc: [],
-      subject,
-      body: "Hi Priya,\n\nHere it is.\n\nRowan",
-      thread_id: null,
-    },
     ...(place ? { place } : {}),
   });
   engine.cards.set("card-approvals", email("card-approvals", "Pricing"));

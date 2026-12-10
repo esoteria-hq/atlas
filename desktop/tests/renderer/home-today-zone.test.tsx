@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { Meeting as EngineMeeting } from "../../src/contract/generated";
-import type { Meeting } from "../../src/renderer/api/meetings";
+import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { FakeMeetings } from "./fake-meetings";
@@ -11,7 +11,7 @@ import { openMainWindow } from "./open-main-window";
 
 const HONOLULU = async () => ({ name: "Pacific/Honolulu", from: null });
 
-const meeting = (id: string, title: string, start: string): Meeting => ({
+const meeting = (id: string, title: string, start: string): CalendarMeeting => ({
   id,
   title,
   start,

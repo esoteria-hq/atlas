@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from atlas.api.card_views import card_view, cards_viewed
 from atlas.api.contracts.approval_actions import ActionLine, BrowserSend, ToolAction
+from atlas.api.contracts.approval_bodies import ToolActionCardBody, ToolRequestCardBody
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.store import approvals, custom_mcp
 from atlas.store.approvals import Card
@@ -82,7 +83,7 @@ def test_a_write_reviewed_on_a_card_that_says_not_how_it_reads_never_registers()
 
 
 def test_every_other_tool_reaching_a_tool_action_card_declares_how_it_reads() -> None:
-    mixed = registry.tools_where(lambda tool: tool.effects.review == "mixed")
+    mixed = registry.tools_where(lambda tool: tool.governance.effects.review == "mixed")
     reviewed = (mixed | _reaching_review()) - _OWN_CARDS
     assert {"RunAppAction", "PublishGitHubBranch", "CreateInstantlyCampaign", "Shell"} <= reviewed
     assert reviewed <= registry.registered_names()
@@ -125,8 +126,8 @@ def _card(tool: str, arguments: dict[str, Any], target: dict[str, Any] | None = 
 
 
 def _lines(view: ApprovalCard) -> list[tuple[str, str, str | None]]:
-    assert view.tool_action is not None
-    return [(line.label, line.value, line.before) for line in view.tool_action.lines]
+    assert isinstance(view.body, ToolActionCardBody)
+    return [(line.label, line.value, line.before) for line in view.body.tool_action.lines]
 
 
 def test_a_linear_comment_says_where_it_goes_and_what_it_says() -> None:
@@ -141,11 +142,10 @@ def test_a_linear_comment_says_where_it_goes_and_what_it_says() -> None:
         )
     )
 
-    assert view.tool_action is not None and view.tool_action.app == "Linear"
+    assert isinstance(view.body, ToolActionCardBody) and view.body.tool_action.app == "Linear"
     assert view.heading == "Allow Atlas to comment on ENG-412 in Linear?"
     assert view.yes_word == "Allow"
     assert _lines(view) == [("Issue", "ENG-412", None), ("Comment", "Customer wants Friday", None)]
-    assert view.request is None
 
 
 def test_a_heading_never_names_an_id_the_rep_cant_read() -> None:
@@ -208,7 +208,7 @@ def test_a_notion_edit_shows_the_words_before_and_after() -> None:
         )
     )
 
-    assert view.tool_action is not None and view.tool_action.app == "Notion"
+    assert isinstance(view.body, ToolActionCardBody) and view.body.tool_action.app == "Notion"
     assert view.yes_word == "Allow"
     assert ("Text", "Pilot starts in June", "Pilot starts in May") in _lines(view)
 
@@ -226,7 +226,7 @@ def test_an_apps_table_change_reads_from_the_actions_own_words() -> None:
         )
     )
 
-    assert view.tool_action is not None and view.tool_action.app == "Attio"
+    assert isinstance(view.body, ToolActionCardBody) and view.body.tool_action.app == "Attio"
     assert view.heading == "Allow Atlas to update record in Attio?"
     assert view.yes_word == "Allow"
     assert _lines(view) == [("Record id", "rec_81", None), ("Job title", "VP Sales", None)]
@@ -287,7 +287,7 @@ def test_an_app_action_named_by_its_api_path_reads_from_its_own_description(
 ) -> None:
     view = _hubspot(action, described)
 
-    assert view.tool_action is not None and view.tool_action.app == "HubSpot"
+    assert isinstance(view.body, ToolActionCardBody) and view.body.tool_action.app == "HubSpot"
     assert view.heading == heading
     assert view.row_title is not None and "/" not in view.row_title, view.row_title
     assert "crm" not in view.row_title.lower()
@@ -336,7 +336,7 @@ def test_a_custom_connections_card_with_no_target_names_the_connection_as_the_us
 
         [view] = cards_viewed(database, [_custom_action(database, saved.id)], now=2)
 
-    assert view.tool_action is not None and view.tool_action.app == "Company CRM"
+    assert isinstance(view.body, ToolActionCardBody) and view.body.tool_action.app == "Company CRM"
     assert view.heading == "Allow Atlas to run find contact in Company CRM?"
     assert "custom_mcp" not in (view.row_title or "")
 
@@ -345,7 +345,7 @@ def test_a_custom_connections_card_whose_connection_is_gone_never_names_its_raw_
     with closing(connect()) as database:
         [view] = cards_viewed(database, [_custom_action(database, "conn-gone")], now=2)
 
-    assert view.tool_action is not None and view.tool_action.app == "Custom MCP"
+    assert isinstance(view.body, ToolActionCardBody) and view.body.tool_action.app == "Custom MCP"
     assert view.heading == "Allow Atlas to run find contact in Custom MCP?"
 
 
@@ -427,17 +427,17 @@ def test_a_raw_google_request_in_a_task_keeps_its_exact_request_and_runs() -> No
     )
 
     assert view.yes_word == "Allow"
-    assert view.tool_action is None
-    assert view.request is not None and view.request.method_id == "tasks.tasks.insert"
-    assert view.request.app == "Google"
-    assert '"title": "Call Priya"' in view.request.body
+    assert isinstance(view.body, ToolRequestCardBody)
+    assert view.body.request.method_id == "tasks.tasks.insert"
+    assert view.body.request.app == "Google"
+    assert '"title": "Call Priya"' in view.body.request.body
 
 
 def test_a_card_whose_tool_is_gone_still_shows_every_argument() -> None:
     view = card_view(_card("retired_write", {"title": "Old"}))
 
-    assert view.tool_action is not None
-    assert view.tool_action.lines == [ActionLine(label="Title", value="Old")]
+    assert isinstance(view.body, ToolActionCardBody)
+    assert view.body.tool_action.lines == [ActionLine(label="Title", value="Old")]
     assert view.yes_word == "Allow"
 
 
@@ -445,8 +445,10 @@ def test_a_card_whose_tool_is_gone_is_named_by_the_app_its_tool_reached() -> Non
     gone = card_view(_card("linear_retired_write", {"title": "Old"}))
     unknown = card_view(_card("retired_write", {"title": "Old"}))
 
-    assert gone.tool_action is not None and gone.tool_action.app == "Linear"
-    assert unknown.tool_action is not None and unknown.tool_action.app == "Retired"
+    assert isinstance(gone.body, ToolActionCardBody) and gone.body.tool_action.app == "Linear"
+    assert (
+        isinstance(unknown.body, ToolActionCardBody) and unknown.body.tool_action.app == "Retired"
+    )
 
 
 def test_a_command_or_coding_job_card_names_the_computer_it_runs_on() -> None:
@@ -464,13 +466,18 @@ def test_a_command_or_coding_job_card_names_the_computer_it_runs_on() -> None:
     mac_command = card_view(_card("Shell", {"command": "ls", "machineId": "mac-1"}))
     cloud_command = card_view(_card("Shell", {"command": "ls"}))
 
-    assert on_the_mac.tool_action is not None and on_the_mac.tool_action.app == "Mac"
+    assert (
+        isinstance(on_the_mac.body, ToolActionCardBody) and on_the_mac.body.tool_action.app == "Mac"
+    )
     assert on_the_mac.heading == "Allow Atlas to start a coding job on your Mac?"
     assert on_the_cloud.heading == "Allow Atlas to start a coding job on your cloud computer?"
     assert sent_more.heading == "Allow Atlas to send a coding job more work?"
     assert ("Files", "A file you sent", None) in _lines(with_a_file)
     assert "mf-1" not in str(_lines(with_a_file))
-    assert mac_command.tool_action is not None and mac_command.tool_action.app == "Mac"
+    assert (
+        isinstance(mac_command.body, ToolActionCardBody)
+        and mac_command.body.tool_action.app == "Mac"
+    )
     assert mac_command.heading == "Allow Atlas to run a command on your Mac?"
     assert cloud_command.heading == "Allow Atlas to run a command on your cloud computer?"
 
@@ -481,9 +488,14 @@ def test_a_coding_job_or_command_card_held_for_a_linux_computer_names_it_so() ->
     on_linux = card_view(_card("CodingAgent", launch, {"platform": "linux"}))
     command = card_view(_card("RunComputerCommand", {"command": "ls"}, {"platform": "linux"}))
 
-    assert on_linux.tool_action is not None and on_linux.tool_action.app == "Computer"
+    assert (
+        isinstance(on_linux.body, ToolActionCardBody)
+        and on_linux.body.tool_action.app == "Computer"
+    )
     assert on_linux.heading == "Allow Atlas to start a coding job on your computer?"
-    assert command.tool_action is not None and command.tool_action.app == "Computer"
+    assert (
+        isinstance(command.body, ToolActionCardBody) and command.body.tool_action.app == "Computer"
+    )
     assert command.heading == "Allow Atlas to run a command on your computer?"
 
 

@@ -91,14 +91,14 @@ function SheetFrame({
 }: {
   kind: string;
   children: ReactNode;
-  widest?: number;
-  tallest?: number;
-  lit?: "ink" | "grow" | "save";
-  settled?: boolean;
-  sheet?: RefObject<HTMLDivElement | null>;
-  measured?: string;
-  mirror?: RefObject<HTMLSpanElement | null>;
-  writing?: boolean;
+  widest?: number | undefined;
+  tallest?: number | undefined;
+  lit?: "ink" | "grow" | "save" | undefined;
+  settled?: boolean | undefined;
+  sheet?: RefObject<HTMLDivElement | null> | undefined;
+  measured?: string | undefined;
+  mirror?: RefObject<HTMLSpanElement | null> | undefined;
+  writing?: boolean | undefined;
 }) {
   const reading = useReading();
   return (
@@ -366,7 +366,7 @@ function DraftedCard({ card }: { card: CapsuleCard }) {
   );
 }
 
-function Held({ text, tallest }: { text: string; tallest?: number }) {
+function Held({ text, tallest }: { text: string; tallest?: number | undefined }) {
   return (
     <div className="sheet-wrap">
       <div

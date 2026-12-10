@@ -26,7 +26,7 @@ def connect_card_instead(context: ToolContext, platform: str) -> str | None:
     from, and no card. None when one is connected, outside a chat, or when no app that does it can
     be connected here."""
     kind = _KIND.get(platform)
-    if kind is None or context.trigger != "chat" or _served(context, kind):
+    if kind is None or context.run_state.trigger != "chat" or _served(context, kind):
         return None
     doing = providers_doing(kind)
     named = [each for each in doing if _named_by_user(context, each, kind)]
@@ -84,7 +84,7 @@ def _which(platform: str, kind: str, offered: list[str]) -> str:
 
 
 def _named_by_user(context: ToolContext, provider: str, kind: str) -> bool:
-    if context.task is None:
+    if context.run_state.task is None:
         return False
     connector = native_connector(provider)
     names = {
@@ -92,7 +92,7 @@ def _named_by_user(context: ToolContext, provider: str, kind: str) -> bool:
         products_of(provider).get(kind, ""),
         (connector.tile.name if connector and connector.tile else None) or "",
     } - {""}
-    said = " ".join(task_directions.rep_instructions(context.database, context.task))
+    said = " ".join(task_directions.rep_instructions(context.database, context.run_state.task))
     return any(re.search(rf"\b{re.escape(name)}\b", said, re.IGNORECASE) for name in names)
 
 

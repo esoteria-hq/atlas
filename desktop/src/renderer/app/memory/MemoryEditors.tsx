@@ -67,7 +67,7 @@ export function AddLine({
 }: {
   value: string;
   onValue: (value: string) => void;
-  maxLength?: number;
+  maxLength?: number | undefined;
   placeholder: string;
   label: string;
   keyLabel: string;

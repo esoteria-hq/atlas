@@ -129,7 +129,7 @@ def seed(call: Call, client: httpx.Client, *, token: str = "dev") -> Json:
             for card in call("execution.list", {})["cards"]
             if card.get("origin") == {"kind": "connection", "id": result["connection_id"]}
         ]
-        if returned["status"] == "pending" and returned.get("failed_before") and stuck:
+        if returned["status"] == "pending" and returned["lifecycle"].get("failed_before") and stuck:
             held = [
                 task
                 for task in call("task.list", {})["tasks"]

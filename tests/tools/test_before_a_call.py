@@ -35,9 +35,16 @@ from atlas.tools.action_decision.floor import COMMAND_REFUSED
 from atlas.tools.action_decision.run_rules import ROUND, ROUND_SUBAGENT
 from atlas.tools.mac_app_permission import USES_AN_APP
 from atlas.tools.no_cloud_computer import NO_CLOUD_COMPUTER
-from atlas.tools.registry import JsonObject, ToolContext, ToolOutcome, tool_error
+from atlas.tools.registry import (
+    AutoReviewer,
+    DecisionContext,
+    JsonObject,
+    RunContext,
+    ToolContext,
+    ToolOutcome,
+    tool_error,
+)
 from atlas.tools.subagent_types import offered_in
-from atlas.tools.tool_context import AutoReviewer
 from atlas.tools.toolsets import TOOLSETS
 from tests.api.cloud_computers import name_atlas_chrome, name_cloud_computer
 from tests.fakes.fake_cloud_computer import Unasked
@@ -85,13 +92,11 @@ def _context(
         session_id=session,
         memory=MemoryStore(),
         database=database,
-        trigger=task.trigger,
         clock=lambda: datetime.fromtimestamp(NOW, UTC),
-        tool_call_id=call,
-        task=task,
-        authorize=authorize,
-        prepare_review=prepare_review,
-        auto_review=reviewer,
+        run_state=RunContext(trigger=task.trigger, tool_call_id=call, task=task),
+        decision=DecisionContext(
+            authorize=authorize, prepare_review=prepare_review, auto_review=reviewer
+        ),
     )
 
 
@@ -116,14 +121,24 @@ def _begin(
     )
 
 
+def _with_cloud(base: ToolContext) -> ToolContext:
+    return replace(base, services=replace(base.services, cloud_computer=Unasked()))
+
+
+def _with_coding(base: ToolContext) -> ToolContext:
+    return replace(
+        _with_cloud(base), catalog=replace(base.catalog, offered=frozenset({"CodingAgent"}))
+    )
+
+
 def _decide(name: str, arguments: JsonObject, context: ToolContext) -> Decision:
     return asyncio.run(decide_call(name, arguments, context))
 
 
 def _call(context: ToolContext, name: str, arguments: JsonObject, call: str) -> ToolContext:
-    assert context.task is not None
-    tasks.start_step(context.database, context.task, call, name, json.dumps(arguments))
-    return replace(context, tool_call_id=call)
+    assert context.run_state.task is not None
+    tasks.start_step(context.database, context.run_state.task, call, name, json.dumps(arguments))
+    return replace(context, run_state=replace(context.run_state, tool_call_id=call))
 
 
 @pytest.fixture
@@ -144,14 +159,15 @@ def test_a_campaigns_own_effect_made_outside_its_dispatcher_is_refused(
     database: sqlite3.Connection,
 ) -> None:
     context = _context(database)
-    assert context.task is not None
+    assert context.run_state.task is not None
     database.execute(
         "INSERT INTO campaigns (id, revision, status, origin_task_id, session_id, created_at,"
         " updated_at) VALUES ('c1', 1, 'running', ?, ?, ?, ?)",
-        (context.task.id, context.session_id, NOW, NOW),
+        (context.run_state.task.id, context.session_id, NOW, NOW),
     )
     database.execute(
-        "INSERT INTO campaign_tasks (campaign_id, task_id) VALUES ('c1', ?)", (context.task.id,)
+        "INSERT INTO campaign_tasks (campaign_id, task_id) VALUES ('c1', ?)",
+        (context.run_state.task.id,),
     )
 
     decision = _decide("SendEmail", {"to": ["sam@acme.com"], "body": "Hi"}, context)
@@ -212,9 +228,8 @@ def test_a_call_into_a_coding_jobs_folder_is_refused_and_points_to_the_job(
     database: sqlite3.Connection, name: str, arguments: JsonObject
 ) -> None:
     reviewer = ScriptedReviewer()
-    context = replace(
-        _context(database, reviewer), cloud_computer=Unasked(), offered=frozenset({"CodingAgent"})
-    )
+    base = _context(database, reviewer)
+    context = _with_coding(base)
 
     decision = _decide(name, arguments, context)
 
@@ -237,9 +252,8 @@ def test_a_call_into_a_coding_jobs_folder_is_refused_and_points_to_the_job(
 def test_a_subagents_call_into_a_coding_jobs_folder_is_refused_without_pointing_to_coding_agent(
     database: sqlite3.Connection, name: str, arguments: JsonObject
 ) -> None:
-    context = replace(
-        _context(database, ScriptedReviewer(), parent="chat"), cloud_computer=Unasked()
-    )
+    base = _context(database, ScriptedReviewer(), parent="chat")
+    context = _with_cloud(base)
 
     decision = _decide(name, arguments, context)
 
@@ -281,11 +295,8 @@ def test_a_subagents_call_into_a_coding_jobs_folder_is_refused_without_pointing_
 def test_a_call_elsewhere_a_jobs_file_attached_to_a_message_and_its_transcript_are_not_refused(
     database: sqlite3.Connection, name: str, arguments: JsonObject
 ) -> None:
-    context = replace(
-        _context(database, ScriptedReviewer()),
-        cloud_computer=Unasked(),
-        offered=frozenset({"CodingAgent"}),
-    )
+    base = _context(database, ScriptedReviewer())
+    context = _with_coding(base)
 
     decision = _decide(name, arguments, context)
 
@@ -354,11 +365,8 @@ def test_a_jobs_file_attached_or_uploaded_goes_through_the_decision_as_any_other
     elsewhere: tuple[str, JsonObject],
 ) -> None:
     def decided(name: str, arguments: JsonObject, call: str) -> Decision:
-        context = replace(
-            _context(database, ScriptedReviewer(), call=call),
-            cloud_computer=Unasked(),
-            offered=frozenset({"CodingAgent"}),
-        )
+        base = _context(database, ScriptedReviewer(), call=call)
+        context = _with_coding(base)
         return _decide(name, arguments, context)
 
     decision = decided(*job, "call-job")
@@ -382,11 +390,8 @@ def test_a_jobs_file_attached_or_uploaded_goes_through_the_decision_as_any_other
 def test_reading_or_copying_a_jobs_file_or_naming_it_outside_an_attachment_stays_refused(
     database: sqlite3.Connection, name: str, arguments: JsonObject
 ) -> None:
-    context = replace(
-        _context(database, ScriptedReviewer()),
-        cloud_computer=Unasked(),
-        offered=frozenset({"CodingAgent"}),
-    )
+    base = _context(database, ScriptedReviewer())
+    context = _with_coding(base)
 
     decision = _decide(name, arguments, context)
 
@@ -444,9 +449,9 @@ def test_needs_approval_on_a_tool_that_makes_no_card_holds_the_call_on_its_card(
     decision = _decide("CloneGitHubRepository", CLONE, _context(database))
 
     assert isinstance(decision, Held)
-    assert decision.context.permission_level == "needs_approval"
-    assert decision.context.review_required is True
-    assert decision.context.action_connection_id == account
+    assert decision.context.action.permission_level == "needs_approval"
+    assert decision.context.action.review_required is True
+    assert decision.context.action.action_connection_id == account
 
 
 def test_a_call_let_go_carries_the_level_and_account_it_was_found_in(
@@ -498,11 +503,11 @@ def test_a_start_denied_on_a_card_kept_from_before_starts_went_unreviewed_goes_a
     database: sqlite3.Connection,
 ) -> None:
     context = _context(database)
-    assert context.task is not None
+    assert context.run_state.task is not None
     block = auto_review_blocks.record(
         database,
         session_id=context.session_id,
-        task_id=context.task.id,
+        task_id=context.run_state.task.id,
         tool="Task",
         arguments=START,
         account="Atlas",
@@ -546,17 +551,18 @@ def _numbers_listed(context: ToolContext) -> ToolContext:
             }
         ]
     }
-    assert context.task is not None
+    assert context.run_state.task is not None
     listing = _call(context, "ListComputerApps", {}, "call-0")
-    tasks.complete_step(context.database, context.task, "call-0", json.dumps(listed))
-    return replace(listing, tool_call_id=context.tool_call_id)
+    tasks.complete_step(context.database, context.run_state.task, "call-0", json.dumps(listed))
+    return replace(
+        listing, run_state=replace(listing.run_state, tool_call_id=context.run_state.tool_call_id)
+    )
 
 
 def test_an_app_atlas_hasnt_found_yet_is_refused_until_it_finds_it(
     database: sqlite3.Connection,
 ) -> None:
     decision = _decide("ReadComputerAppState", {"pid": 42}, _context(database))
-
     assert decision == Refused.because(mac_app_permission.FIND_IT_FIRST)
 
 
@@ -657,13 +663,14 @@ def test_a_tool_held_for_review_waits_on_the_card_its_review_prepares(
     decision = _decide("CreateLinearIssue", ISSUE, _context(database))
 
     assert isinstance(decision, Held)
-    assert decision.context.action_connection_id == account
+    assert decision.context.action.action_connection_id == account
 
 
 def test_a_call_held_for_review_with_no_preparer_is_refused(
     database: sqlite3.Connection, account: str
 ) -> None:
-    context = replace(_context(database), prepare_review=None)
+    base = _context(database)
+    context = replace(base, decision=replace(base.decision, prepare_review=None))
 
     decision = _decide("CreateLinearIssue", ISSUE, context)
 
@@ -674,7 +681,8 @@ def test_a_call_on_a_card_the_user_decided_runs_with_no_auto_review(
     database: sqlite3.Connection, account: str
 ) -> None:
     reviewer = ScriptedReviewer(otherwise=fail())
-    context = replace(_context(database, reviewer), reviewed_card_id="card-the-user-allowed")
+    base = _context(database, reviewer)
+    context = replace(base, action=replace(base.action, reviewed_card_id="card-the-user-allowed"))
 
     decision = _decide("CreateLinearIssue", ISSUE, context)
 
@@ -688,7 +696,8 @@ def test_a_command_the_floor_refuses_is_refused_with_no_review(
 ) -> None:
     name_cloud_computer()
     reviewer = ScriptedReviewer()
-    context = replace(_context(database, reviewer), cloud_computer=Unasked())
+    base = _context(database, reviewer)
+    context = _with_cloud(base)
 
     decision = _decide("Shell", {"command": "gh repo delete northwind/site --yes"}, context)
 
@@ -702,7 +711,8 @@ def test_with_only_atlas_s_chrome_a_command_for_the_cloud_computer_is_refused_wi
 ) -> None:
     name_atlas_chrome()
     reviewer = ScriptedReviewer(otherwise=fail())
-    context = replace(_context(database, reviewer), cloud_computer=Unasked())
+    base = _context(database, reviewer)
+    context = _with_cloud(base)
 
     decision = _decide("Shell", {"command": "curl -sO https://example.com/plan.pdf"}, context)
 
@@ -755,9 +765,7 @@ def test_a_rounds_call_that_needs_approval_is_left_to_its_items_check_with_no_ca
     database: sqlite3.Connection,
 ) -> None:
     context = _context(database, ScriptedReviewer(otherwise=fail()), trigger="round")
-
     decision = _decide("UpdateRoutine", ROUTINE, context)
-
     assert isinstance(decision, LeftToCheck)
     assert json.loads(decision.output)["error"] == ROUND
     assert approvals.cards_of_call(database, context.session_id, "call-1") == []
@@ -767,9 +775,7 @@ def test_a_rounds_subagents_call_that_needs_approval_brings_no_card_either(
     database: sqlite3.Connection,
 ) -> None:
     context = _context(database, ScriptedReviewer(otherwise=fail()), parent="round")
-
     decision = _decide("UpdateRoutine", ROUTINE, context)
-
     assert isinstance(decision, LeftToCheck)
     assert json.loads(decision.output)["error"] == ROUND_SUBAGENT
     assert database.execute("SELECT count(*) FROM approvals").fetchone() == (0,)
@@ -785,9 +791,6 @@ def test_a_call_that_only_reads_runs_now_with_nothing_checking_it(
     database: sqlite3.Connection,
 ) -> None:
     reviewer = ScriptedReviewer()
-
     decision = _decide("TodoWrite", {"todos": []}, _context(database, reviewer))
-
-    assert isinstance(decision, RunsNow)
-    assert decision.let_go is None
+    assert isinstance(decision, RunsNow) and decision.let_go is None
     assert reviewer.asked == []

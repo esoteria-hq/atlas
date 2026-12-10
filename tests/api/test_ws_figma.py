@@ -552,7 +552,7 @@ def test_a_comment_card_reads_the_file_and_frame_by_their_names_in_figma(
     fake_openai.reply("Ready for your yes.")
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Prepare this comment for my review before posting"))
-    lines = {line["label"]: line["value"] for line in card["tool_action"]["lines"]}
+    lines = {line["label"]: line["value"] for line in card["body"]["tool_action"]["lines"]}
     assert (lines["File"], lines["Frame"]) == ("Pilot", "Checkout")
     [read] = [r for r in figma.requests if r.url.path == f"/v1/files/{key}/nodes"]
     assert read.url.params["ids"] == "1:2"

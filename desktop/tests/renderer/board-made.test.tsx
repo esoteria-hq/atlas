@@ -119,7 +119,7 @@ describe("Made", () => {
     const ids = [
       ...shelves.lists.flatMap((p) => p.versions.map((f) => f.id)),
       ...shelves.made.flatMap((p) => p.versions.map((f) => f.id)),
-      ...shelves.reads.map((d) => d.file ?? d.id),
+      ...shelves.reads.map((d) => d.attachment?.file ?? d.id),
     ];
     expect(new Set(ids).size).toBe(ids.length);
     expect(shelves.made.map((p) => p.id).sort()).toEqual(["brief", "deck", "pic", "sheet"]);

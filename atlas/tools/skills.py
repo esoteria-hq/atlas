@@ -4,7 +4,9 @@ import base64
 import hashlib
 import json
 from difflib import get_close_matches
-from typing import Any, cast
+from typing import Any, Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas.integrations import cloud_computer_files, skill_execution
 from atlas.integrations.cloud_computer import CloudComputerError, NoAnswer
@@ -23,6 +25,7 @@ from atlas.tools.registry import (
     Step,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.word_ranking import Entry, ranked
@@ -45,7 +48,7 @@ async def view(args: JsonObject, context: ToolContext) -> str:
         return tool_error("Give file_path only with a skill's name.")
     try:
         await skill_sources.refresh(context)
-        skills = catalog.catalog(context.offered, extra_roots=context.skill_roots)
+        skills = catalog.catalog(context.catalog.offered, extra_roots=context.catalog.skill_roots)
         if isinstance(query, str):
             return json.dumps(
                 {"matches": matches(query, skills, subagent=_lists_subagent_skills(context))}
@@ -67,7 +70,9 @@ async def view(args: JsonObject, context: ToolContext) -> str:
         member = str(file_path or "SKILL.md")
         if is_record(member):
             raise ValueError("Choose a member inside this skill package.")
-        loaded = catalog.load(str(name), member, context.offered, extra_roots=context.skill_roots)
+        loaded = catalog.load(
+            str(name), member, context.catalog.offered, extra_roots=context.catalog.skill_roots
+        )
         if member == "SKILL.md":
             work_area_rules.skill_loaded(context.database, context.session_id, loaded["name"])
         return json.dumps(
@@ -195,7 +200,11 @@ def save(args: JsonObject, context: ToolContext) -> str:
 
 
 def reset(args: JsonObject, context: ToolContext) -> str:
-    if context.task is None or context.task.parent_id or not users_own_conversation(context):
+    if (
+        context.run_state.task is None
+        or context.run_state.task.parent_id
+        or not users_own_conversation(context)
+    ):
         return tool_error(
             "Reset a personal skill only at the user's request in their chat or their reply on "
             "a card."
@@ -212,7 +221,7 @@ def reset(args: JsonObject, context: ToolContext) -> str:
             raise ValueError("Inspect the personal skill before resetting it.")
         defaults = [
             skill
-            for skill in catalog.catalog(extra_roots=context.skill_roots)
+            for skill in catalog.catalog(extra_roots=context.catalog.skill_roots)
             if skill.name == personal.name and skill.origin != "personal"
         ]
         management.remove(personal.id, expected_version=version)
@@ -242,7 +251,7 @@ def _words(identity: str) -> str:
 
 def _kept_frontmatter(name: str, context: ToolContext) -> str:
     try:
-        current = catalog.load(management.saved_name(name), extra_roots=context.skill_roots)
+        current = catalog.load(management.saved_name(name), extra_roots=context.catalog.skill_roots)
         front = catalog.parse(str(current["content"]))
     except (ValueError, OSError, UnicodeError):
         return ""
@@ -254,7 +263,7 @@ def _kept_frontmatter(name: str, context: ToolContext) -> str:
 
 
 def users_own_conversation(context: ToolContext) -> bool:
-    return context.task is not None and context.run.kind.own_conversation
+    return context.run_state.task is not None and context.run.kind.own_conversation
 
 
 def update(args: JsonObject, context: ToolContext) -> str:
@@ -284,118 +293,119 @@ def update(args: JsonObject, context: ToolContext) -> str:
     return save({**args, "files": members}, context)
 
 
+class SkillParams(BaseModel):
+    name: str | None = Field(
+        default=None,
+        description="The skill to load: its name as your skill catalog gives it,"
+        " or the name in its frontmatter. The catalog gives a skill by its path when"
+        " another skill shares its name; pass that path. A name no skill has returns"
+        " the closest matches instead.",
+    )
+    query: str | None = Field(
+        default=None,
+        description="Words that describe the task or the skill you need, passed"
+        " instead of name. Returns the skills that match best, to load by name;"
+        " loads nothing.",
+    )
+    file_path: str | None = Field(
+        default=None,
+        description="With name: one of the skill's reference or helper files, by"
+        " its path in the skill, such as templates/proposal.docx. Leave it out for"
+        " the instructions.",
+    )
+
+
+class UpdateSkillParams(BaseModel):
+    action: Literal["write", "delete"] = Field(
+        description="Required. write to save or rewrite a skill, delete to remove the user's own."
+    )
+    id: str | None = Field(
+        default=None,
+        min_length=1,
+        description="An existing skill's id. Required for delete. On write, pass"
+        " it only to rewrite that skill; omit it to create one (its id is made from the name).",
+    )
+    name: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Required on write: the job as the user would say it, in"
+        ' words with its own hyphens ("Demo follow-up email"), never an id.',
+    )
+    description: str | None = Field(
+        default=None,
+        description="Required on write: one line a reader uses to decide it"
+        ' applies ("use this when …").',
+    )
+    body: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Required on write. The recipe, in markdown.",
+    )
+    files: dict[str, str] | None = Field(
+        default=None,
+        description="On write: the skill's other files, each relative name mapped"
+        " to its UTF-8 text, such as templates/reply.md. Keep the files a rewritten"
+        " skill already has.",
+    )
+    expected_version: str | None = Field(
+        default=None,
+        description="The version Skill gave the user's own skill. Required to"
+        " rewrite or delete one; leave it out for a first customization.",
+    )
+
+
+class RunSkillHelperParams(BaseModel):
+    name: str = Field(description="Required. The loaded skill's name.")
+    entrypoint: str = Field(
+        description="Required. The helper's path in the skill, such as scripts/fill.py."
+    )
+    arguments: list[str] | None = Field(
+        default=None, description="The helper's command-line arguments."
+    )
+    stdin: str | None = Field(
+        default=None, description="Text to pass the helper on its standard input."
+    )
+
+
 register(
     "Skill",
-    {
-        "description": (
-            "Load one of your skills by name and get its instructions.\n"
-            "Returns the SKILL.md body without its frontmatter. Its instructions name the"
-            " helper files they use; load one with file_path, and do not guess at other file"
-            " names.\n"
-            "Call this instead of reading a SKILL.md some other way, then follow the"
-            " instructions. Pass query instead of name to search every skill, listed in your"
-            " instructions or not: it returns the closest names and loads nothing. Disabled"
-            " skills cannot load. Skills do not add tools."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "name": {
-                    "type": "string",
-                    "description": "The skill to load: its name as your skill catalog gives it,"
-                    " or the name in its frontmatter. The catalog gives a skill by its path when"
-                    " another skill shares its name; pass that path. A name no skill has returns"
-                    " the closest matches instead.",
-                },
-                "query": {
-                    "type": "string",
-                    "description": "Words that describe the task or the skill you need, passed"
-                    " instead of name. Returns the skills that match best, to load by name;"
-                    " loads nothing.",
-                },
-                "file_path": {
-                    "type": "string",
-                    "description": "With name: one of the skill's reference or helper files, by"
-                    " its path in the skill, such as templates/proposal.docx. Leave it out for"
-                    " the instructions.",
-                },
-            },
-        },
-    },
+    schema_from_model(
+        "Load one of your skills by name and get its instructions.\n"
+        "Returns the SKILL.md body without its frontmatter. Its instructions name the"
+        " helper files they use; load one with file_path, and do not guess at other file"
+        " names.\n"
+        "Call this instead of reading a SKILL.md some other way, then follow the"
+        " instructions. Pass query instead of name to search every skill, listed in your"
+        " instructions or not: it returns the closest names and loads nothing. Disabled"
+        " skills cannot load. Skills do not add tools.",
+        SkillParams,
+    ),
     view,
     namespace="atlas",
     step=Step(("read", "how Atlas does this"), about=step_words.finding_skills),
 )
 register(
     "UpdateSkill",
-    {
-        "description": (
-            "Save, rewrite, or delete one of the user's reusable skills, only when they"
-            " explicitly ask to save or change a workflow, or to remove one. A skill has no"
-            " trigger; a saved task that runs on a schedule is a routine. A lasting change the"
-            " user asks for in how a kind of work is done is that request: write the skill's"
-            " personal version straight away and confirm in one line once it's saved. That holds"
-            " for the built-in briefs too (morning-brief, meeting-brief, meeting-write-up): the"
-            " version loads wherever the skill does, in a chat as in the brief's own run. Not"
-            " for a change to the work at hand alone, which isn't saved. Any name works: it is"
-            " saved lowercase with hyphens ('Daily standup' becomes daily-standup). A personal"
-            " skill with the same"
-            " name completely replaces the built-in. For a first customization, load the"
-            " built-in with Skill, change only what the user asked for, and omit"
-            " expected_version; the built-in's other frontmatter, its sources among them, is"
-            " kept. Rewriting a personal skill needs its expected_version from Skill. Never"
-            " merge contradictory workflows. delete removes only the user's own skill, putting"
-            " back the built-in when theirs was a version of one; never a built-in. Returns a"
-            " line saying what was saved, for the user in their words."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["write", "delete"],
-                    "description": "Required. write to save or rewrite a skill, delete to remove"
-                    " the user's own.",
-                },
-                "id": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "An existing skill's id. Required for delete. On write, pass"
-                    " it only to rewrite that skill; omit it to create one (its id is made from"
-                    " the name).",
-                },
-                "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Required on write: the job as the user would say it, in"
-                    ' words with its own hyphens ("Demo follow-up email"), never an id.',
-                },
-                "description": {
-                    "type": "string",
-                    "description": "Required on write: one line a reader uses to decide it"
-                    ' applies ("use this when …").',
-                },
-                "body": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Required on write. The recipe, in markdown.",
-                },
-                "files": {
-                    "type": "object",
-                    "additionalProperties": {"type": "string"},
-                    "description": "On write: the skill's other files, each relative name mapped"
-                    " to its UTF-8 text, such as templates/reply.md. Keep the files a rewritten"
-                    " skill already has.",
-                },
-                "expected_version": {
-                    "type": "string",
-                    "description": "The version Skill gave the user's own skill. Required to"
-                    " rewrite or delete one; leave it out for a first customization.",
-                },
-            },
-            "required": ["action"],
-        },
-    },
+    schema_from_model(
+        "Save, rewrite, or delete one of the user's reusable skills, only when they"
+        " explicitly ask to save or change a workflow, or to remove one. A skill has no"
+        " trigger; a saved task that runs on a schedule is a routine. A lasting change the"
+        " user asks for in how a kind of work is done is that request: write the skill's"
+        " personal version straight away and confirm in one line once it's saved. That holds"
+        " for the built-in briefs too (morning-brief, meeting-brief, meeting-write-up): the"
+        " version loads wherever the skill does, in a chat as in the brief's own run. Not"
+        " for a change to the work at hand alone, which isn't saved. Any name works: it is"
+        " saved lowercase with hyphens ('Daily standup' becomes daily-standup). A personal"
+        " skill with the same"
+        " name completely replaces the built-in. For a first customization, load the"
+        " built-in with Skill, change only what the user asked for, and omit"
+        " expected_version; the built-in's other frontmatter, its sources among them, is"
+        " kept. Rewriting a personal skill needs its expected_version from Skill. Never"
+        " merge contradictory workflows. delete removes only the user's own skill, putting"
+        " back the built-in when theirs was a version of one; never a built-in. Returns a"
+        " line saying what was saved, for the user in their words.",
+        UpdateSkillParams,
+    ),
     update,
     namespace="atlas",
     step=Step(("save", "how Atlas does this"), about=step_words.skill_change),
@@ -408,7 +418,9 @@ async def run(args: JsonObject, context: ToolContext) -> str:
         guard(context)
         await skill_sources.refresh(context)
         skill = catalog.resolve(
-            str(args.get("name", "")), context.offered, extra_roots=context.skill_roots
+            str(args.get("name", "")),
+            context.catalog.offered,
+            extra_roots=context.catalog.skill_roots,
         )
         entrypoint = str(args.get("entrypoint", ""))
         if not entrypoint.startswith("scripts/"):
@@ -424,9 +436,9 @@ async def run(args: JsonObject, context: ToolContext) -> str:
         files = catalog.snapshot(skill)
         identity = hashlib.sha256(
             (
-                str(context.task.id if context.task else "")
+                str(context.run_state.task.id if context.run_state.task else "")
                 + ":"
-                + context.tool_call_id
+                + context.run_state.tool_call_id
                 + ":helper"
             ).encode()
         ).hexdigest()
@@ -477,41 +489,15 @@ async def run(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "RunSkillHelper",
-    {
-        "description": (
-            "Run a loaded skill's packaged Python, JavaScript or shell helper "
-            "on the task's cloud computer. Dependencies are prepared in that "
-            "task, not in the engine. Helper execution does not verify or "
-            "publish generated files. Not for your own commands: run those with "
-            "Shell. Returns the helper's output and the JSON result it printed, if "
-            "any."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "name": {
-                    "type": "string",
-                    "description": "Required. The loaded skill's name.",
-                },
-                "entrypoint": {
-                    "type": "string",
-                    "description": (
-                        "Required. The helper's path in the skill, such as scripts/fill.py."
-                    ),
-                },
-                "arguments": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "The helper's command-line arguments.",
-                },
-                "stdin": {
-                    "type": "string",
-                    "description": "Text to pass the helper on its standard input.",
-                },
-            },
-            "required": ["name", "entrypoint"],
-        },
-    },
+    schema_from_model(
+        "Run a loaded skill's packaged Python, JavaScript or shell helper "
+        "on the task's cloud computer. Dependencies are prepared in that "
+        "task, not in the engine. Helper execution does not verify or "
+        "publish generated files. Not for your own commands: run those with "
+        "Shell. Returns the helper's output and the JSON result it printed, if "
+        "any.",
+        RunSkillHelperParams,
+    ),
     run,
     card=ActionCard(
         APP,

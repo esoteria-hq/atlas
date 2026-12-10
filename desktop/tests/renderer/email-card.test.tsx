@@ -39,23 +39,9 @@ const REPLY: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to priya@acme.com: Re: Pilot",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: DRAFT,
-  calendar: null,
-  request: null,
-  slack: null,
-  crm: null,
-  note: null,
-  text_message: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
+  body: { kind: "email.send", email: DRAFT },
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Send",
@@ -190,7 +176,7 @@ describe("an email card", () => {
     engine.originals.set("card-1:m1", whole("<p>the first</p>"));
     const { user, computer } = await proposed(engine, {
       ...REPLY,
-      email: { ...DRAFT, replying_to: { ...REPLYING, messages: 4 } },
+      body: { kind: "email.send", email: { ...DRAFT, replying_to: { ...REPLYING, messages: 4 } } },
     });
 
     const answering = within(card()).getByRole("region", { name: "Replying to" });
@@ -240,7 +226,10 @@ describe("an email card", () => {
       preview: "Here is the quote.",
       mine: true,
     };
-    const { user } = await proposed(engine, { ...REPLY, email: { ...DRAFT, replying_to: own } });
+    const { user } = await proposed(engine, {
+      ...REPLY,
+      body: { kind: "email.send", email: { ...DRAFT, replying_to: own } },
+    });
 
     const following = within(card()).getByRole("region", { name: "Following up on" });
     expect(following).toHaveTextContent("Following up on your email");
@@ -258,7 +247,7 @@ describe("an email card", () => {
       body: "### Next steps\n\nIt's *really* close.\n\nBest,\nRowan",
       signature: "Rowan Holland\nFounder, Esoteria",
     };
-    await proposed(new FakeEngine(), { ...REPLY, email });
+    await proposed(new FakeEngine(), { ...REPLY, body: { kind: "email.send", email } });
 
     const shown = card();
     expect(within(shown).getByText("Next steps").tagName).toBe("STRONG");
@@ -273,11 +262,14 @@ describe("an email card", () => {
   it("shows a campaign email's footer after the signature, as it will arrive", async () => {
     await proposed(new FakeEngine(), {
       ...REPLY,
-      email: {
-        ...DRAFT,
-        body: "Hi Priya,\n\nBest,\nRowan",
-        signature: "Rowan Holland",
-        footer: 'Acme Inc · 1 Main St\nNot interested? Reply "stop" and I won\'t email again.',
+      body: {
+        kind: "email.send",
+        email: {
+          ...DRAFT,
+          body: "Hi Priya,\n\nBest,\nRowan",
+          signature: "Rowan Holland",
+          footer: 'Acme Inc · 1 Main St\nNot interested? Reply "stop" and I won\'t email again.',
+        },
       },
     });
 
@@ -312,12 +304,15 @@ describe("an email card", () => {
     ]);
     const { user } = await proposed(engine, {
       ...REPLY,
-      email: {
-        ...DRAFT,
-        attached: [
-          ...(DRAFT.attached ?? []),
-          { name: "Pipeline.xlsx", size: 9_000, source: "message_file" },
-        ],
+      body: {
+        kind: "email.send",
+        email: {
+          ...DRAFT,
+          attached: [
+            ...(DRAFT.attached ?? []),
+            { name: "Pipeline.xlsx", size: 9_000, source: "message_file" },
+          ],
+        },
       },
     });
 
@@ -337,9 +332,13 @@ describe("an email card", () => {
     const { user } = await proposed(engine, {
       ...REPLY,
       status: "sent",
+      lifecycle: { status: "sent" },
       edited: true,
-      email: { ...DRAFT, subject: "Re: Pilot, signed", body: "Hi Priya,\n\nSigned." },
-      email_before: DRAFT,
+      body: {
+        kind: "email.send",
+        email: { ...DRAFT, subject: "Re: Pilot, signed", body: "Hi Priya,\n\nSigned." },
+        email_before: DRAFT,
+      },
     });
 
     await openSettled(card());
@@ -355,7 +354,11 @@ describe("an email card", () => {
   });
 
   it("a card still waiting doesn't offer what changed", async () => {
-    await proposed(new FakeEngine(), { ...REPLY, edited: true, email_before: DRAFT });
+    await proposed(new FakeEngine(), {
+      ...REPLY,
+      edited: true,
+      body: { kind: "email.send", email: DRAFT, email_before: DRAFT },
+    });
 
     expect(within(card()).queryByRole("region", { name: "What you changed" })).toBeNull();
   });
@@ -371,7 +374,10 @@ describe("an email card", () => {
   it("shows read-only headers with no boxes or Add Cc, and edits only the body in place", async () => {
     await proposed(new FakeEngine(), {
       ...REPLY,
-      email: { ...DRAFT, thread_id: null, signature: "Rowan Holland" },
+      body: {
+        kind: "email.send",
+        email: { ...DRAFT, thread_id: null, signature: "Rowan Holland" },
+      },
     });
 
     expect(card()).toHaveTextContent("To priya@acme.com");
@@ -392,7 +398,7 @@ describe("an email card", () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine, {
       ...REPLY,
-      email: { ...DRAFT, thread_id: null },
+      body: { kind: "email.send", email: { ...DRAFT, thread_id: null } },
     });
 
     await user.click(within(card()).getByRole("textbox", { name: "Body" }));
@@ -455,7 +461,7 @@ describe("an email card's read-only headers", () => {
   it("hides Cc and Bcc completely when empty and shows no Add Cc button", async () => {
     await proposed(new FakeEngine(), {
       ...REPLY,
-      email: { ...DRAFT, cc: [], bcc: [], thread_id: null },
+      body: { kind: "email.send", email: { ...DRAFT, cc: [], bcc: [], thread_id: null } },
     });
 
     expect(card()).toHaveTextContent("To priya@acme.com");
@@ -468,11 +474,14 @@ describe("an email card's read-only headers", () => {
   it("shows Cc and Bcc as read-only lines when present in the draft", async () => {
     await proposed(new FakeEngine(), {
       ...REPLY,
-      email: {
-        ...DRAFT,
-        cc: ["sam@acme.com"],
-        bcc: ["crm@acme.com"],
-        thread_id: null,
+      body: {
+        kind: "email.send",
+        email: {
+          ...DRAFT,
+          cc: ["sam@acme.com"],
+          bcc: ["crm@acme.com"],
+          thread_id: null,
+        },
       },
     });
 

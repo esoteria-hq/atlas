@@ -109,7 +109,7 @@ def test_a_blocked_command_runs_nothing_and_its_retry_brings_the_card_whose_allo
     assert first["category"] == "auto_review_blocked"
     [card] = _cards(events)
     assert (card["kind"], card["status"]) == ("auto_review.action", "pending")
-    assert card["auto_review"]["reason"] == REASON
+    assert card["body"]["auto_review"]["reason"] == REASON
     assert len(reviewed(fake_openai)) == 1
     assert _commands(fake_cloud_computer) == []
 
@@ -248,7 +248,7 @@ def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_s
 
     [card] = _waiting_cards(rpc)
     assert (card["kind"], card["session_id"]) == ("auto_review.action", session)
-    assert card["auto_review"]["reason"] == REASON
+    assert card["body"]["auto_review"]["reason"] == REASON
     assert _commands(fake_cloud_computer) == []
     [reply] = [
         m
@@ -292,7 +292,7 @@ def test_a_subagent_starts_with_no_review_and_its_own_command_still_waits_on_its
     [card] = _waiting_cards(rpc)
     assert "error" not in _output(fake_openai, "start")
     assert card["kind"] == "auto_review.action"
-    assert card["auto_review"]["review_failed"] is True
+    assert card["body"]["auto_review"]["review_failed"] is True
     with closing(connect()) as database:
         block = auto_review_blocks.of_card(database, card["id"])
     assert block is not None and block.tool == "Shell"

@@ -58,9 +58,10 @@ def test_known_failure_has_the_exact_sentence_on_the_card_and_opened_outcome(
         failed = fail(database, card)
         shown = card_viewed(database, failed, now=2)
 
-    assert shown.stopped_on == expected
+    assert shown.lifecycle.status == "failed"
+    assert shown.lifecycle.stopped_on == expected
     assert shown.outcome and shown.outcome.why == expected
-    assert shown.problem == "Provider refused the change."
+    assert shown.lifecycle.problem == "Provider refused the change."
 
 
 def fail(database: sqlite3.Connection, card: approvals.Card) -> approvals.Card:
@@ -73,13 +74,16 @@ def fail(database: sqlite3.Connection, card: approvals.Card) -> approvals.Card:
 def test_unknown_and_pending_never_claim_that_nothing_was_sent() -> None:
     with closing(db.connect()) as database:
         card = draft(database, "Slack to #deals: Pilot")
-        assert card_viewed(database, card, now=2).stopped_on is None
+        pending_shown = card_viewed(database, card, now=2)
+        assert pending_shown.lifecycle.status == "pending"
+        assert "stopped_on" not in pending_shown.lifecycle.model_dump()
         approvals.start_sending(database, card.id, card.payload, now=2, by="pressed")
         unknown = approvals.finish(database, card.id, "unknown", problem="The reply was lost.")
         assert unknown is not None
         shown = card_viewed(database, unknown, now=2)
 
-    assert shown.stopped_on is None
+    assert shown.lifecycle.status == "unknown"
+    assert "stopped_on" not in shown.lifecycle.model_dump()
     assert shown.outcome and shown.outcome.state == "cant_tell"
     assert shown.outcome.why == "The reply was lost."
 
@@ -119,7 +123,8 @@ def test_reconnect_failure_words_match_connection_id_and_provider(
             assert card is not None
         shown = card_viewed(database, fail(database, card), now=2)
 
-    assert shown.stopped_on == expected
+    assert shown.lifecycle.status == "failed"
+    assert shown.lifecycle.stopped_on == expected
     assert shown.outcome and shown.outcome.why == expected
 
 
@@ -169,4 +174,5 @@ def test_incidental_app_hint_cannot_broaden_a_declared_kind_provider(
         )
         shown = card_viewed(database, fail(database, changed), now=2)
 
-    assert shown.stopped_on == expected
+    assert shown.lifecycle.status == "failed"
+    assert shown.lifecycle.stopped_on == expected

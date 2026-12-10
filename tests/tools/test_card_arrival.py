@@ -19,6 +19,7 @@ from atlas.store.db import connect, migrate
 from atlas.tools import card_arrival
 from atlas.tools.ask_user_question import ask_user_question
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 from atlas.tools.tool_effects import QUIET
 from tests.store import cards_log_records as records
 from tests.store import test_lesson_bounds as bounds
@@ -54,7 +55,11 @@ def in_memory() -> Iterator[sqlite3.Connection]:
 def _atlas_own(database: sqlite3.Connection) -> ToolContext:
     session, task = wake_up(database)
     return ToolContext(
-        session, MemoryStore(), database, trigger="event", task=task, clock=lambda: records.AT
+        session,
+        MemoryStore(),
+        database,
+        clock=lambda: records.AT,
+        run_state=RunContext(trigger="event", task=task),
     )
 
 
@@ -107,9 +112,8 @@ def _read_quiet(database: sqlite3.Connection, task_id: str) -> card_arrival.Arri
         task.session_id,
         MemoryStore(),
         database,
-        trigger="event",
-        task=task,
         clock=lambda: records.AT,
+        run_state=RunContext(trigger="event", task=task),
     )
     return card_arrival.read({"quiet": "The user leaves mail like this alone."}, context)
 

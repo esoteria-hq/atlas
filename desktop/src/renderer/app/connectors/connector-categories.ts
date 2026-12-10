@@ -1,6 +1,6 @@
 // Connector browsing uses business categories independently of execution shelves and skill packages.
 import type { ConnectorShelf as EngineShelf, McpPresetView } from "../../../contract/generated";
-import type { Connector } from "../../api/connectors";
+import { type Connector, connectorId } from "../../api/connectors";
 import type { IconName } from "../../components/icon";
 
 export const CATEGORIES = [
@@ -54,7 +54,7 @@ const NATIVE_CATEGORY: Readonly<Record<string, Category>> = {
   agentmail: "communication",
 };
 export const connectorCategory = (c: Connector): Category =>
-  NATIVE_CATEGORY[c.connector ?? c.id] ?? categoryForShelf(c.shelf);
+  NATIVE_CATEGORY[connectorId(c)] ?? categoryForShelf(c.shelf);
 
 /** A hosted app's category is the engine's (`work_areas.hosted_category`), which also places its
  * cards' area. */

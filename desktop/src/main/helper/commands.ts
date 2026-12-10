@@ -2,7 +2,8 @@
 import { composeBlocked, onlyTheName } from "../compose/never-look";
 import { type KeyChoices, helperChord } from "../../shared/keys";
 import { isFiniteNumber, isRecord } from "../../shared/narrow";
-import type { Capture, ComposeHelper } from "../compose/controller";
+import type { ComposePicture } from "../../contract/generated";
+import type { Bounds, Capture, ComposeHelper } from "../compose/controller";
 import type { InsertResult, PasteResult } from "../dictate/take";
 import type { Front } from "../listening";
 import type { HelperClient, HelperRequest } from "./client";
@@ -243,26 +244,38 @@ export class Helper implements ComposeHelper {
     });
     if (!reply.ok) return {};
     const capture: Capture = {};
-    for (const field of ["app", "title", "url", "selection", "target"] as const) {
-      const value = reply[field];
-      if (typeof value === "string" && value) capture[field] = value;
-    }
+    if (typeof reply["app"] === "string" && reply["app"]) capture.app = reply["app"];
     const bundleId = reply["bundle_id"];
     if (typeof bundleId === "string" && bundleId) capture.bundleId = bundleId;
-    const selectionTarget = reply["selection_target"];
-    if (typeof selectionTarget === "string" && selectionTarget)
-      capture.selectionTarget = selectionTarget;
-    const image = reply["image"];
-    if (isPicture(image)) {
-      capture.image = image;
-      const bounds = reply["bounds"];
-      if (isBounds(bounds)) capture.bounds = this.points ? this.points.rect(bounds) : bounds;
+    const page: NonNullable<Capture["page"]> = {};
+    for (const field of ["title", "url", "selection"] as const) {
+      const value = reply[field];
+      if (typeof value === "string" && value) page[field] = value;
     }
-    if (typeof reply["no_image"] === "string") capture.noImage = reply["no_image"];
+    if (Object.keys(page).length > 0) capture.page = page;
+    const targets: NonNullable<Capture["targets"]> = {};
+    if (typeof reply["target"] === "string" && reply["target"]) targets.insert = reply["target"];
+    const selectionTarget = reply["selection_target"];
+    if (typeof selectionTarget === "string" && selectionTarget) targets.selection = selectionTarget;
+    if (Object.keys(targets).length > 0) capture.targets = targets;
+    if (typeof reply["no_image"] === "string") {
+      capture.picture = { kind: "none", reason: reply["no_image"] };
+    } else {
+      const image = reply["image"];
+      if (isPicture(image)) {
+        const bounds = reply["bounds"];
+        capture.picture = {
+          kind: "image",
+          image,
+          ...(isBounds(bounds) && { bounds: this.points ? this.points.rect(bounds) : bounds }),
+        };
+      }
+    }
     const kept = onlyTheName(capture);
-    if (kept.noImage === "screen_recording_denied")
+    if (kept.picture?.kind === "none" && kept.picture.reason === "screen_recording_denied")
       this.screenRecording({ allowed: false, source: "capture" });
-    else if (kept.image) this.screenRecording({ allowed: true, source: "capture" });
+    else if (kept.picture?.kind === "image")
+      this.screenRecording({ allowed: true, source: "capture" });
     return kept;
   }
 
@@ -308,14 +321,14 @@ export function grantsFrom(reply: Record<string, unknown>): Grants {
   };
 }
 
-function isBounds(value: unknown): value is NonNullable<Capture["bounds"]> {
+function isBounds(value: unknown): value is Bounds {
   return (
     isRecord(value) &&
     ["x", "y", "width", "height"].every((side) => typeof value[side] === "number")
   );
 }
 
-function isPicture(value: unknown): value is NonNullable<Capture["image"]> {
+function isPicture(value: unknown): value is ComposePicture {
   return (
     isRecord(value) &&
     (value["media_type"] === "image/jpeg" || value["media_type"] === "image/png") &&

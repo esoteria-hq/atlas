@@ -46,7 +46,13 @@ from atlas.tools.action_decision.when_a_card_is_made import (
 from atlas.tools.auto_review_gate import CHAT_ASKS
 from atlas.tools.proposed_cards import TypedYes, capture_proposal
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
-from atlas.tools.tool_context import AutoReviewer, DispatchedCall
+from atlas.tools.tool_context import (
+    ActionContext,
+    AutoReviewer,
+    DecisionContext,
+    DispatchedCall,
+    RunContext,
+)
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow, block, fail
 
 NOW = 1791532800.0
@@ -112,15 +118,12 @@ def _context(
         session_id=task.session_id,
         memory=MemoryStore(),
         database=database,
-        trigger=task.trigger,
         clock=lambda: datetime.fromtimestamp(at, UTC),
-        tool_call_id=call,
-        task=task,
-        authorize=authorize,
-        authority_guard=guard,
-        permission_level=level,
-        auto_review=reviewer,
-        dispatched=dispatched,
+        run_state=RunContext(trigger=task.trigger, tool_call_id=call, task=task),
+        decision=DecisionContext(
+            authorize=authorize, authority_guard=guard, auto_review=reviewer, dispatched=dispatched
+        ),
+        action=ActionContext(permission_level=level),
     )
 
 
@@ -128,7 +131,7 @@ def _card(context: ToolContext, kind: str, payload: JsonObject, *, call: str | N
     return create_card(
         context.database,
         session_id=context.session_id,
-        tool_call_id=call or context.tool_call_id,
+        tool_call_id=call or context.run_state.tool_call_id,
         connection_id=None,
         account="maya@northwind.io",
         kind=kind,  # pyright: ignore[reportArgumentType] - the tests pass the Literal's values as plain strings
@@ -397,7 +400,7 @@ def test_an_email_drafted_on_an_account_with_drafts_off_goes_once_auto_review_al
     card = create_card(
         database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         connection_id=mailbox.id,
         account=mailbox.address,
         kind="email.send",
@@ -470,7 +473,8 @@ def test_atlas_own_work_edits_only_the_users_own_things_at_once(
 def test_an_edit_the_call_must_have_reviewed_waits_on_its_card(
     database: sqlite3.Connection,
 ) -> None:
-    context = replace(_context(database), review_required=True)
+    base = _context(database)
+    context = replace(base, action=replace(base.action, review_required=True))
 
     assert _at_once(_card(context, "tool.action", ISSUE), context) is None
 
@@ -637,8 +641,8 @@ def test_a_repeat_of_an_effect_that_has_a_receipt_is_refused_and_dismissed(
 ) -> None:
     context = _context(database, stacked=False)
     first = _card(context, "tool.action", APP_CHANGE, call="call-0")
-    assert context.task is not None
-    action_reviews.bind(database, first.id, context.task)
+    assert context.run_state.task is not None
+    action_reviews.bind(database, first.id, context.run_state.task)
     card = _card(context, "tool.action", APP_CHANGE)
 
     decision = _decide(card, context)
@@ -675,9 +679,11 @@ def _typed(database: sqlite3.Connection, reviewer: AutoReviewer) -> tuple[ToolCo
 
 
 def _typed_send_it(context: ToolContext, card: Card) -> Card:
-    assert context.task is not None
-    action_reviews.bind(context.database, card.id, context.task)
-    add_authority(context.database, context.task.id, "Send it", now=NOW + 60, input_kind="typed")
+    assert context.run_state.task is not None
+    action_reviews.bind(context.database, card.id, context.run_state.task)
+    add_authority(
+        context.database, context.run_state.task.id, "Send it", now=NOW + 60, input_kind="typed"
+    )
     return card
 
 

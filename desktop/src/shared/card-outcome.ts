@@ -56,8 +56,16 @@ export function notNowWords(now: number = Date.now(), zone?: string): string {
   return clockIn(now, zone).hour < 8 ? "Back at 8 am" : "Back tomorrow at 8 am";
 }
 
-export const setAside = (card: Pick<ApprovalCard, "set_aside_until">, now = Date.now()) =>
-  !!card.set_aside_until && card.set_aside_until * 1000 > now;
+export function setAsideUntilOf(card: Pick<ApprovalCard, "lifecycle">): number | null {
+  return card.lifecycle.status === "pending" || card.lifecycle.status === "failed"
+    ? (card.lifecycle.set_aside_until ?? null)
+    : null;
+}
+
+export const setAside = (card: Pick<ApprovalCard, "lifecycle">, now = Date.now()) => {
+  const until = setAsideUntilOf(card);
+  return !!until && until * 1000 > now;
+};
 
 /** The card's outcome: the engine's, or worked out here for releases predating
  * `ApprovalCard.outcome` (docs/specs/2026-10-10-desktop-updates-and-releases.md). */

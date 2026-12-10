@@ -32,21 +32,23 @@ const POST: ApprovalCard = {
   place: "approvals",
   summary: "Slack to #deals: Acme pilot update",
   yes_word: "Post",
-  email: null,
-  slack: {
-    workspace: "Esoteria",
-    workspace_address: "esoteria.slack.com",
-    destination: {
-      channel_id: "C0DEALS",
-      label: "#deals",
-      kind: "channel",
-      shared: false,
-      members: 6,
+  body: {
+    kind: "slack.send",
+    slack: {
+      workspace: "Esoteria",
+      workspace_address: "esoteria.slack.com",
+      destination: {
+        channel_id: "C0DEALS",
+        label: "#deals",
+        kind: "channel",
+        shared: false,
+        members: 6,
+      },
+      thread: null,
+      text: "Acme pilot update.",
+      markup: "Acme pilot update.",
+      warnings: [],
     },
-    thread: null,
-    text: "Acme pilot update.",
-    markup: "Acme pilot update.",
-    warnings: [],
   },
 };
 

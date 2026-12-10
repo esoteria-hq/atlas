@@ -18,7 +18,7 @@ export function ChoiceRow({
   says: ReactNode;
   ready?: boolean;
   open?: boolean;
-  onToggle?: () => void;
+  onToggle?: (() => void) | undefined;
   drawer?: ReactNode;
   children?: ReactNode;
 }) {

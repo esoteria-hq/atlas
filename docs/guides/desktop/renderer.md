@@ -166,25 +166,14 @@ its long list on the message the user was reading, found by its id. Its messages
 in the one log, each saying where it stands (`usePlace`). A long log isn't live
 (`aria-live="off"`); `Announcer` says Atlas's new words.
 
-- Data: every page reads through `api/` as TanStack Query hooks over `api/sources.ts`, one
-  function per read, its view model beside its hooks (`api/documents.ts`). Calendar and meetings
-  use `liveMeetingSources` in every build, with meeting creation, capture, transcripts and Page
-  ask; their reads refresh every 30 seconds and on bridge capture state. Who serves each read is
-  one map, `api/source-map.ts`: the reads fall into groups (the Rolodex, the connectors, meetings,
-  the account, files, routines, documents, reminders, ...), each with the servers it has (the
-  engine over the window's socket, the samples in `api/sample.ts` and its `sample-*.ts`, nothing
-  in `api/empty.ts`), and `SERVED` says which serves each group in a packaged build, under
-  `bun run dev` and in the tests' window; `sourcesFor` assembles the sources from it, and the type
-  allows only a server the group has. A packaged build reads the engine, or nothing where no
-  backend exists yet (the reminders), so a page shows its empty state and never invented people,
-  and `backs` hides the controls that could only fail there (proactivity's Documents and Remind
-  me). `bun run dev` reads the samples' account, files and reminders, so those pages work with no
-  engine, and the engine's everything else, its user and month line too: a sample name or total
-  beside real cards misleads. The preview is `dev` with the samples' meetings, routines and
-  documents (`preview/sources.ts`). Every member is in one group, which type checking holds
-  (`EveryMemberInOneGroup`) and `tests/renderer/source-map.test.tsx` checks of each server.
-  When a page's backend exists, its group gets an engine server and the map says so, and the
-  page doesn't change. Such a source
+- Data: every page reads through `api/` as TanStack Query hooks over domain APIs registered with
+  `defineEngineApi` (`api/engine-api.ts`), one module per domain (`api/engine-account.ts`,
+  `api/engine-routines.ts`, `api/engine-connectors.ts`, `api/documents.ts`, ...), with each hook
+  beside its view model. Calendar and meetings use `liveMeetingSources` (`useMeetingsApi`) in every
+  build, with meeting creation, capture, transcripts and Page ask; their reads refresh every 30
+  seconds and on bridge capture state. Production builds talk directly to the live engine over the
+  window's socket, while the browser preview (`preview/sources.ts`) and tests swap in fakes via
+  each domain API's `.override(engine, fake)`. Each domain API
   reads again on its profile event and whenever the connection opens (`readPeopleAgainOnChange`). A failed read isn't retried on a timer: the page says so with Try
   again, and every failed read reads again whenever Atlas answers (the first time too, since a
   read the engine serves fails while the socket is still opening).

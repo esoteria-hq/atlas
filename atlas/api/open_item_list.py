@@ -6,8 +6,7 @@ import json
 from typing import TYPE_CHECKING, cast
 
 from atlas.api.contracts.open_items import OpenItemListParams, OpenItemListResult, OpenItemView
-from atlas.api.contracts.registry_open_items import OPEN_ITEM_LIST
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.store import open_item_list
 from atlas.store.open_items import Owner
 
@@ -44,4 +43,15 @@ def _view(one: open_item_list.Listed) -> OpenItemView:
     )
 
 
-OPEN_ITEM_ANSWERS = (answered_by(OPEN_ITEM_LIST, list_open_items),)
+OPEN_ITEM_ANSWERS = (
+    rpc(
+        "open_item.list",
+        list_open_items,
+        (
+            "The open items, read-only: each one's heading, whose move it is, since when, its"
+            " deadline, its next check, its people, the work area of the task that started it"
+            " and the chat that task is for. The user's moves first, then the nearest deadline,"
+            " then the oldest; paged, and with an area, only that area's."
+        ),
+    ),
+)

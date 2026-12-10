@@ -58,7 +58,8 @@ export function ReasonPlace({ place, children }: { place: Place; children: React
     const part = parts.find((each) => each.card.id === cardId);
     const card = part?.card;
     if (need && part && decision === "dismiss" && card?.own_work && dismissable(card)) {
-      const alone: Need = { ...need, key: `why:${cardId}`, part, group: undefined };
+      const { group: _group, ...restNeed } = need;
+      const alone: Need = { ...restNeed, key: `why:${cardId}`, part };
       askWhy({
         card: "approval",
         ids: [cardId],
@@ -75,7 +76,9 @@ export function ReasonPlace({ place, children }: { place: Place; children: React
   );
 }
 
-const dismissable = (card: ApprovalCard) => card.status === "pending" || !!card.stuck;
+const dismissable = (card: ApprovalCard) =>
+  card.lifecycle.status === "pending" ||
+  (card.lifecycle.status === "failed" && !!card.lifecycle.stuck);
 
 function DismissReasons({ asked }: { asked: Asking }) {
   const engine = useEngine();

@@ -13,7 +13,7 @@ import type {
   ProductivityCategory,
   WorthEstimate,
 } from "../../../contract/generated";
-import { figure, type Worth, worthFrom, worthFromEstimate } from "../../api/worth";
+import { figure, type CardWorth, worthFrom, worthFromEstimate } from "../../api/worth";
 import { BOOK, type Book, BookMark } from "../../components/book-mark";
 import type { PillWorth } from "../../components/card-frame";
 import { cn } from "../../lib/utils";
@@ -44,18 +44,18 @@ export function shownCategory(work: WorkWorth): ProductivityCategory {
 
 export interface CategoryOf {
   /** A row's tag: only a figure shows; where the tag would say Answer, nothing. */
-  figureOnly?: boolean;
-  financial?: FinancialView | null;
+  figureOnly?: boolean | undefined;
+  financial?: FinancialView | null | undefined;
   /** The open deal the work reaches, or the user's own figure. */
-  worth?: Worth;
-  estimate?: WorthEstimate | null;
-  category?: ProductivityCategory;
+  worth?: CardWorth | undefined;
+  estimate?: WorthEstimate | null | undefined;
+  category?: ProductivityCategory | undefined;
 }
 
 interface Shown {
   book: Book;
   amount: string;
-  mark?: "Estimate" | "Est." | "Realized" | "You said";
+  mark?: "Estimate" | "Est." | "Realized" | "You said" | undefined;
 }
 
 export function CategoryTag(of: CategoryOf): ReactNode {
@@ -157,14 +157,21 @@ function shownFigure({ financial, worth, estimate, category }: CategoryOf): Show
   return {
     book: value.book,
     amount: figure(value),
-    mark: value.yours ? "You said" : value.estimate ? "Estimate" : undefined,
+    mark:
+      value.by?.kind === "user"
+        ? "You said"
+        : value.by?.kind === "estimate"
+          ? "Estimate"
+          : undefined,
   };
 }
 
 /** The figure a card's tag shows, as the value behind it: the researched one (its `assessment`
  * says how it was worked out), else the deal's, the user's own or Atlas's estimate (its `how` and
  * `source`); null for an Answer. What `FigureSource` reads under Details. */
-export function shownValue(of: CategoryOf): { financial: FinancialView } | { worth: Worth } | null {
+export function shownValue(
+  of: CategoryOf,
+): { financial: FinancialView } | { worth: CardWorth } | null {
   const { financial, worth, estimate, category } = of;
   if (financial && hasFigure(financial)) return { financial };
   if (financial && financialSettled(financial)) return null;

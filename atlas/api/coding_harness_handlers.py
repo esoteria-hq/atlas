@@ -17,14 +17,8 @@ from atlas.api.contracts.coding_harnesses import (
     CodingHarnessSaveParams,
     CodingHarnessSetDefaultParams,
 )
-from atlas.api.contracts.registry_coding_harnesses import (
-    CODING_HARNESS_READ,
-    CODING_HARNESS_REMOVE,
-    CODING_HARNESS_SAVE,
-    CODING_HARNESS_SET_DEFAULT,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.coding_agent_kinds import (
     ATLAS,
@@ -288,8 +282,34 @@ async def remove(
 
 
 CODING_HARNESS_ANSWERS = (
-    answered_by(CODING_HARNESS_READ, read),
-    answered_by(CODING_HARNESS_SET_DEFAULT, set_default),
-    answered_by(CODING_HARNESS_SAVE, save),
-    answered_by(CODING_HARNESS_REMOVE, remove),
+    rpc(
+        "coding_harness.read",
+        read,
+        (
+            "Read the user's coding harnesses (built-in OpenCode, Pi, any enabled closed-source"
+            " agents, and configured open-source ACP harnesses), the default harness and run"
+            " location, and quick-fill ACP presets."
+        ),
+    ),
+    rpc(
+        "coding_harness.set_default",
+        set_default,
+        (
+            "Set the default coding harness and optionally its remembered run location (mac or"
+            " cloud_computer)."
+        ),
+    ),
+    rpc(
+        "coding_harness.save",
+        save,
+        ("Validate and save (create or update) a user-configured open-source ACP coding harness."),
+    ),
+    rpc(
+        "coding_harness.remove",
+        remove,
+        (
+            "Remove a user-configured ACP coding harness and revert the default to Atlas's"
+            " coding agent if it was selected."
+        ),
+    ),
 )

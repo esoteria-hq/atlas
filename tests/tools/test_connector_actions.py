@@ -93,7 +93,10 @@ def test_a_send_that_makes_its_own_card_and_declares_no_drafts_fails_as_it_regis
 
 
 def test_only_the_send_rows_of_email_and_slack_make_drafts() -> None:
-    assert tools_where(lambda tool: tool.drafts is not None) == {"SendEmail", "SendSlackMessage"}
+    assert tools_where(lambda tool: tool.connector.drafts is not None) == {
+        "SendEmail",
+        "SendSlackMessage",
+    }
     with pytest.raises(ValueError, match="its row is no send"):
         register(
             "ChangeTestDeals",

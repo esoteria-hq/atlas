@@ -12,7 +12,7 @@ import type {
 } from "../../../../contract/generated";
 import type { Connector } from "../../../api/connectors";
 import type { DocSummary } from "../../../api/documents";
-import type { Meeting } from "../../../api/meetings";
+import type { CalendarMeeting } from "../../../api/meetings";
 import type { Need } from "../../../api/needs";
 import type { OpenItems } from "../../../api/open-items";
 import type { Routine } from "../../../api/routines";
@@ -103,7 +103,7 @@ export interface BoardReads {
   notConnected: readonly Connector[];
   money: AreaMoney | null;
   /** The day's meetings; null with the calendar off. */
-  meetings: readonly Meeting[] | null;
+  meetings: readonly CalendarMeeting[] | null;
   going: readonly Need[];
   /** Atlas's open items, its first page of them and how many in all (`open_item.list`); null
    * until it answers, and on every page but Operations'. */
@@ -142,7 +142,7 @@ export interface BoardShelves {
   channels: Connector[];
   money: Figure[];
   moneyApps: Connector[];
-  today: Meeting[];
+  today: CalendarMeeting[];
   open: OpenItemView[];
   vendors: RolodexPageEntry[];
   routines: Routine[];
@@ -248,7 +248,10 @@ function readsFor(reads: BoardReads): DocSummary[] {
 }
 
 /** Whether one on the meeting is a prospect or client on the Rolodex, by name or address. */
-export function withPipeline(m: Pick<Meeting, "attendees">, pages: readonly RolodexPageEntry[]) {
+export function withPipeline(
+  m: Pick<CalendarMeeting, "attendees">,
+  pages: readonly RolodexPageEntry[],
+) {
   const fold = (words: string) => words.trim().toLowerCase();
   const known = new Set(
     pages.flatMap((p) =>
@@ -276,7 +279,7 @@ export function routinesOf(
   }
   if (areaId) {
     for (const routine of routines) {
-      if (routine.area === areaId && !placed.includes(routine)) placed.push(routine);
+      if (routine.display?.area === areaId && !placed.includes(routine)) placed.push(routine);
     }
   }
   return placed;
@@ -286,7 +289,7 @@ export const ofCategory = (apps: readonly Connector[], category: string) =>
   apps.filter((app) => connectorCategory(app) === category);
 
 const whyFirst = (apps: readonly Connector[]) =>
-  [...apps].sort((a, b) => Number(!!b.why) - Number(!!a.why));
+  [...apps].sort((a, b) => Number(!!b.copy?.why) - Number(!!a.copy?.why));
 
 function channelsOf(reads: Pick<BoardReads, "connected" | "notConnected">): Connector[] {
   const on = ofCategory(reads.connected, "marketing");
@@ -298,7 +301,9 @@ export function boardShelves(reads: BoardReads): BoardShelves {
   const order: readonly ShelfKey[] = reads.area.id === "make" ? [] : SHELF_ORDER[reads.area.id];
   const holds = (key: ShelfKey) => order.includes(key);
   const placedReads = holds("reads") ? readsFor(reads) : [];
-  const readFiles = new Set(placedReads.flatMap((doc) => (doc.file ? [doc.file] : [])));
+  const readFiles = new Set(
+    placedReads.flatMap((doc) => (doc.attachment?.file ? [doc.attachment.file] : [])),
+  );
   const pieces = piecesOf(reads, readFiles);
   const lists = holds("lists") ? pieces.lists : [];
   const made = (holds("lists") ? pieces.made : [...pieces.made, ...pieces.lists]).sort(
@@ -319,7 +324,7 @@ export function boardShelves(reads: BoardReads): BoardShelves {
     deals: holds("deals") ? dealsOf(reads.pages, reads.now, reads.zone) : [],
     made: holds("made") ? made : [],
     goingOut: holds("goingOut") ? [...reads.going].sort((a, b) => a.at - b.at) : [],
-    reads: placedReads.filter((doc) => !doc.file || !shown.has(doc.file)),
+    reads: placedReads.filter((doc) => !doc.attachment?.file || !shown.has(doc.attachment.file)),
     channels: holds("channels") ? channelsOf(reads) : [],
     money: holds("money") ? [...picturesOf(reads.picture), ...figuresOf(reads.money)] : [],
     // With no money app connected, the not-connected ones lead the shelf as connect tiles (7).

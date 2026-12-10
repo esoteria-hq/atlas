@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { seedWorld } from "../../preview/world";
-import type { Served } from "../../src/renderer/api/source-map";
+import type { TestServed } from "./open-main-window";
 import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
 import {
@@ -42,12 +42,12 @@ const KINDS: Record<ApprovalCard["kind"], true> = {
   "lessons.offer": true,
 };
 
-async function openWorld(served?: Served) {
+async function openWorld(served?: TestServed) {
   const engine = new FakeEngine();
   const computer = new FakeComputer();
   computer.allowAll();
   seedWorld(engine, computer);
-  return openMainWindow({ engine, computer, served });
+  return openMainWindow({ engine, computer, ...(served !== undefined ? { served } : {}) });
 }
 
 describe("the preview's world", () => {
@@ -61,9 +61,13 @@ describe("the preview's world", () => {
     const { engine, user } = await openWorld();
     const waiting = [...engine.cards.values()].filter((card) => card.status === "pending");
     expect(new Set(waiting.map((card) => card.kind))).toEqual(new Set(Object.keys(KINDS)));
-    expect(new Set(waiting.map((card) => card.purchase?.provider).filter(Boolean))).toEqual(
-      new Set(["link", "ramp"]),
-    );
+    expect(
+      new Set(
+        waiting
+          .map((card) => (card.body.kind === "finance.buy" ? card.body.purchase.provider : null))
+          .filter(Boolean),
+      ),
+    ).toEqual(new Set(["link", "ramp"]));
 
     await railTo(user, /^Needs you/);
     for (const card of waiting) expect(await openCard(user, card.summary)).toBeInTheDocument();

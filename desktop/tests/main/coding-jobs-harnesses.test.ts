@@ -252,11 +252,12 @@ describe("open-source coding harness sandboxes and drivers", () => {
           env: { ...process.env, HOME: home, PATH: `${bin}:${process.env["PATH"] ?? ""}` },
           openCode: async () => "/nonexistent/opencode",
           offLimits: () => false,
-          skills: skillsSource,
-          temps: tempRoot,
-          openFolder: async (folder) => {
-            opened.push(folder);
-            return true;
+          paths: { skills: skillsSource, temps: tempRoot },
+          host: {
+            openFolder: async (folder) => {
+              opened.push(folder);
+              return true;
+            },
           },
           ended: () => resolveEnded(),
         });
@@ -327,11 +328,12 @@ describe("open-source coding harness sandboxes and drivers", () => {
           env: { ...process.env, HOME: home, PATH: `${bin}:${process.env["PATH"] ?? ""}` },
           openCode: async () => "/nonexistent/opencode",
           offLimits: () => false,
-          skills: skillsSource,
-          temps: tempRoot,
-          openFolder: async (folder) => {
-            opened.push(folder);
-            return true;
+          paths: { skills: skillsSource, temps: tempRoot },
+          host: {
+            openFolder: async (folder) => {
+              opened.push(folder);
+              return true;
+            },
           },
           ended: () => resolveEnded(),
         });

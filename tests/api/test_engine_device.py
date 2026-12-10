@@ -21,6 +21,7 @@ from atlas.store.db import connect
 from atlas.tools import coding_job_reads
 from atlas.tools.registry import ToolContext, definitions
 from atlas.tools.step_words import step_words
+from atlas.tools.tool_context import ServiceContext
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc, RpcError
 from tests.waits import until
@@ -372,7 +373,9 @@ def test_beside_a_linux_app_on_its_own_computer_only_the_app_takes_coding_jobs(
         "box-1", name="Framework", platform="linux", connectors=["mac_commands"], line=_MacApp()
     )
     EngineDevice(devices, platform="linux", home=home, name="Framework", kernel="6.8.0").tick(0)
-    context = ToolContext("linux-app", MemoryStore(), devices.database, devices=devices)
+    context = ToolContext(
+        "linux-app", MemoryStore(), devices.database, services=ServiceContext(devices=devices)
+    )
 
     places = json.loads(coding_job_reads.places({}, context))["places"]
 

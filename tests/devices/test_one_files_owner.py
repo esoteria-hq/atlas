@@ -13,6 +13,7 @@ from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, JsonObject, NotAnsw
 from atlas.store.db import connect
 from atlas.tools.on_the_mac import used_last
 from atlas.tools.registry import ToolContext, off_the_line
+from atlas.tools.tool_context import ServiceContext
 
 pytestmark = pytest.mark.anyio
 
@@ -169,7 +170,13 @@ def test_a_file_opened_or_changed_goes_to_the_mac_never_to_the_engines_own_devic
     )
     devices.active(engine)
 
-    assert used_last(cast(ToolContext, SimpleNamespace(devices=devices)), "mac_files") == "mac-1"
+    assert (
+        used_last(
+            cast(ToolContext, SimpleNamespace(services=ServiceContext(devices=devices))),
+            "mac_files",
+        )
+        == "mac-1"
+    )
 
 
 def test_while_the_mac_sleeps_its_own_file_tools_are_held_back_though_the_engine_reads_files(

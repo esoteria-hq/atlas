@@ -56,7 +56,7 @@ function NamedKey({
   caps,
   then,
 }: {
-  how?: "Hold" | "Tap";
+  how?: "Hold" | "Tap" | undefined;
   caps: readonly string[];
   then: string;
 }) {

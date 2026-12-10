@@ -180,14 +180,14 @@ function readHitTest(reply: Record<string, unknown>, atlasPid: number): ScreenHi
   const isAtlas = reply["is_atlas"] === true || (pid !== null && pid === atlasPid);
   const windowBounds = asRect(reply["window_bounds"]);
   return {
-    app: typeof reply["app"] === "string" ? reply["app"] : null,
+    is_atlas: isAtlas,
+    app: typeof reply["app"] === "string" ? reply["app"] : "",
+    title: typeof reply["title"] === "string" ? reply["title"] : "",
+    description: typeof reply["description"] === "string" ? reply["description"] : "",
+    ax_role: typeof reply["role"] === "string" ? reply["role"] : "",
     pid,
     bundle_id: typeof reply["bundle_id"] === "string" ? reply["bundle_id"] : null,
-    role: typeof reply["role"] === "string" ? reply["role"] : null,
     subrole: typeof reply["subrole"] === "string" ? reply["subrole"] : null,
-    title: typeof reply["title"] === "string" ? reply["title"] : null,
-    description: typeof reply["description"] === "string" ? reply["description"] : null,
-    is_atlas: isAtlas,
     window_bounds: windowBounds,
   };
 }

@@ -2,12 +2,20 @@
 
 import json
 
+from pydantic import BaseModel, Field
+
 from atlas import config
 from atlas.approvals import mailbox_renewals
 from atlas.approvals.sales_quotes import QuoteRefused
 from atlas.integrations.blitz import lookups_configured
 from atlas.integrations.instantly_orders import DOMAIN_YEAR, MAILBOX_MONTH
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 def atlas_mailbox_renewal(args: JsonObject, context: ToolContext) -> str:
@@ -15,7 +23,7 @@ def atlas_mailbox_renewal(args: JsonObject, context: ToolContext) -> str:
         made = mailbox_renewals.asked_for(
             context.database,
             session_id=context.session_id,
-            tool_call_id=context.tool_call_id,
+            tool_call_id=context.run_state.tool_call_id,
             months=args.get("months"),
             prices=config.price_list(),
             now=context.clock().timestamp(),
@@ -44,26 +52,23 @@ def mailboxes_priced() -> bool:
     )
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Propose renewing the user's Atlas mailboxes when the user asks to keep them: shows a"
-        " renewal Quote card for the months the user chooses, priced by Atlas, never by you. Use it"
-        " when no renewal quote is waiting for them, such as after the user dismissed one or its"
-        " Pay failed; nothing is charged before the user presses Pay and renew. Not for a new"
-        " campaign's mailboxes (ProposeSalesQuote). Returns the card's approval id, what it quotes"
-        " and the words to tell the user, or why it was refused."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "months": {
-                "type": "integer",
-                "description": "For how many more months, as the user said; leave it out when"
-                " they didn't, and they choose on the card.",
-            },
-        },
-    },
-}
+class ProposeMailboxRenewalParams(BaseModel):
+    months: int | None = Field(
+        default=None,
+        description="For how many more months, as the user said; leave it out when"
+        " they didn't, and they choose on the card.",
+    )
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Propose renewing the user's Atlas mailboxes when the user asks to keep them: shows a"
+    " renewal Quote card for the months the user chooses, priced by Atlas, never by you. Use it"
+    " when no renewal quote is waiting for them, such as after the user dismissed one or its"
+    " Pay failed; nothing is charged before the user presses Pay and renew. Not for a new"
+    " campaign's mailboxes (ProposeSalesQuote). Returns the card's approval id, what it quotes"
+    " and the words to tell the user, or why it was refused.",
+    ProposeMailboxRenewalParams,
+)
 
 register(
     "ProposeMailboxRenewal",

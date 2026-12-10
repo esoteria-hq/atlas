@@ -51,23 +51,9 @@ export class FakeMeetingEngine {
       account: this.accounts[0]?.address ?? "rep@example.com",
       summary: `Email to ${to.join(", ")}: ${subject}`,
       status: "pending",
+      lifecycle: { status: "pending" },
       edited: false,
-      problem: null,
-      link: null,
-      email: { to, cc: [], bcc: [], subject, body, thread_id: null },
-      calendar: null,
-      request: null,
-      slack: null,
-      crm: null,
-      note: null,
-      text_message: null,
-      spend: null,
-      app_action: null,
-      campaign: null,
-      app_launch: null,
-      browser: null,
-      finance: null,
-      purchase: null,
+      body: { kind: "email.send", email: { to, cc: [], bcc: [], subject, body, thread_id: null } },
       value: null,
       proposed_at: Date.now() / 1000,
       click_only: false,
@@ -100,7 +86,7 @@ export class FakeMeetingEngine {
     "calendar.list": ({ start, end }, { answer }) =>
       answer({
         calendar: this.accounts.length ? "connected" : "off",
-        connection_id: this.selected ?? this.accounts[0]?.id,
+        connection_id: this.selected ?? this.accounts[0]?.id ?? null,
         accounts: this.accounts,
         meetings: this.problem
           ? []
@@ -118,7 +104,7 @@ export class FakeMeetingEngine {
         .map((m) => ({ start: m.start, end: m.end }));
       const seen = !this.problem && this.accounts.length > 0;
       answer({
-        connection_id: connection_id ?? this.selected ?? this.accounts[0]?.id,
+        connection_id: connection_id ?? this.selected ?? this.accounts[0]?.id ?? null,
         mine: seen ? [...own, ...this.otherBusy].filter(within) : null,
         guests: Object.fromEntries(
           (attendees ?? []).map((a) => [a, this.guestBusy.get(a)?.filter(within) ?? null]),
@@ -162,16 +148,18 @@ export class FakeMeetingEngine {
           ...this.emailCard(attendees, params.title, ""),
           kind: "calendar.change",
           summary: `Invite ${attendees.join(", ")}: ${params.title}`,
-          email: null,
-          calendar: {
-            action: "create",
-            title: params.title,
-            start: params.start,
-            end: params.end,
-            attendees,
-            location: params.location ?? "",
-            description: params.agenda ?? "",
-            response: null,
+          body: {
+            kind: "calendar.change",
+            calendar: {
+              action: "create",
+              title: params.title,
+              start: params.start,
+              end: params.end,
+              attendees,
+              location: params.location ?? "",
+              description: params.agenda ?? "",
+              response: null,
+            },
           },
         };
         answer({ meeting: null, card });
@@ -192,8 +180,8 @@ export class FakeMeetingEngine {
     },
     "meeting.get": ({ meeting_id }, { answer }) =>
       answer({
-        meeting: this.meetings.find((m) => m.id === meeting_id),
-        recording: this.records.get(meeting_id),
+        meeting: this.meetings.find((m) => m.id === meeting_id) ?? null,
+        recording: this.records.get(meeting_id) ?? null,
       }),
     "meeting.ask": ({ meeting_id, text }, { answer }) => {
       if (this.startTask) {
@@ -214,7 +202,7 @@ export class FakeMeetingEngine {
     "meeting.history": ({ meeting_id }, { answer }) =>
       answer({
         asks: this.history.get(meeting_id) ?? [],
-        session_id: this.chatSessions.get(meeting_id),
+        session_id: this.chatSessions.get(meeting_id) ?? null,
       }),
     "recording.rename": ({ recording_id, title }, { answer, refuse }) => {
       const record = [...this.records.values()].find((r) => r.id === recording_id);

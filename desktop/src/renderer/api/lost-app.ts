@@ -1,24 +1,53 @@
 // Pure connection-matching helpers for failed approval cards, shared by api/ and app/.
 import { type ApprovalCard, KIND_FACTS, type McpConnectionView } from "../../contract/generated";
-import type { Connector } from "./connectors";
+import { type Connector, connectorId } from "./connectors";
 import { customLost } from "./custom-mcp";
 
-export const appOf = (card: ApprovalCard): string | undefined =>
-  card.tool_action?.app ??
-  card.crm?.crm ??
-  card.auto_review?.app ??
-  card.finance?.app ??
-  card.purchase?.app ??
-  card.spend?.app ??
-  card.app_action?.app ??
-  card.app_launch?.app;
+export function appOf(card: ApprovalCard): string | undefined {
+  const { body } = card;
+  switch (body.kind) {
+    case "tool.action":
+      return body.tool_action.app;
+    case "crm.change":
+      return body.crm.crm;
+    case "auto_review.action":
+      return body.auto_review.app;
+    case "finance.write":
+      return body.finance.app;
+    case "finance.buy":
+      return body.purchase.app;
+    case "credits.spend":
+      return body.spend.app;
+    case "credits.app_action":
+      return body.app_action.app;
+    case "app.launch":
+      return body.app_launch.app;
+    case "email.send":
+    case "calendar.change":
+    case "google.request":
+    case "microsoft.request":
+    case "slack.send":
+    case "notes.append":
+    case "imessage.send":
+    case "instantly.send":
+    case "browser.send":
+    case "sales.quote":
+    case "rule.change":
+    case "skill.save":
+    case "lessons.offer":
+    case "mac_app.use":
+    case "screen_control.lease":
+    case "tool.request":
+      return undefined;
+  }
+}
 
 function actsThrough(card: ApprovalCard, connector: Connector): boolean {
   const providers = KIND_FACTS[card.kind].accountProviders;
   if (providers.length > 0) {
-    const account = connector.account ?? "";
+    const account = connector.identity?.account ?? "";
     return (
-      providers.includes(connector.connector ?? connector.id) &&
+      providers.includes(connectorId(connector)) &&
       (account === card.account || account.startsWith(`${card.account} in `))
     );
   }
@@ -40,7 +69,7 @@ export interface LostConnection {
 
 const tileOf = (connector: Connector): LostConnection => ({
   id: connector.id,
-  connector: connector.connector ?? connector.id,
+  connector: connectorId(connector),
   name: connector.name,
 });
 
@@ -49,7 +78,7 @@ function goneApp(card: ApprovalCard, connectors: readonly Connector[]): Connecto
   const byProvider = providers.length > 0;
   const ofKind = (connector: Connector) =>
     byProvider
-      ? providers.includes(connector.connector ?? connector.id)
+      ? providers.includes(connectorId(connector))
       : connector.name.toLowerCase() === appOf(card)?.toLowerCase();
   if (!byProvider && !appOf(card)) return null;
   const mine = connectors.filter(ofKind);

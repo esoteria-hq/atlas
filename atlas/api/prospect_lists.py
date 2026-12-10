@@ -14,9 +14,8 @@ from atlas.api.contracts.prospect_lists import (
     ProspectRowView,
     ProspectSignalView,
 )
-from atlas.api.contracts.registry_prospect_lists import PROSPECT_LIST_LIST, PROSPECT_LIST_ROWS
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.routines import Connection
 from atlas.api.rpc_errors import RpcError
 from atlas.store import prospects
@@ -109,6 +108,21 @@ def _row(sheet_row: SheetRow) -> ProspectRowView:
 
 
 PROSPECT_LIST_ANSWERS = (
-    answered_by(PROSPECT_LIST_LIST, listing),
-    answered_by(PROSPECT_LIST_ROWS, rows),
+    rpc(
+        "prospect_list.list",
+        listing,
+        (
+            "Read every prospect list, newest first: each column's filled and total kept rows,"
+            " whether Atlas is filling it now, and the cards waiting on the user's yes to fill"
+            " one."
+        ),
+    ),
+    rpc(
+        "prospect_list.rows",
+        rows,
+        (
+            "Read a page of a prospect list's kept rows in list order, each with its signal and"
+            " its age."
+        ),
+    ),
 )

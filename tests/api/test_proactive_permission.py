@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.integrations.tavily import KEY_NAME
+from atlas.tools.tool_context import RunContext
 from tests.api.google_accounts import connect_google
 from tests.api.review_assertions import assert_prepared_reviews
 from tests.api.rpc import Json, Rpc, RpcError
@@ -211,9 +212,7 @@ def _save_draft_as(database: Any, task: Any, args: Json) -> Json:
         session_id=task.session_id,
         memory=MemoryStore(),
         database=database,
-        trigger=task.trigger,
-        tool_call_id="call-test",
-        task=task,
+        run_state=RunContext(trigger=task.trigger, tool_call_id="call-test", task=task),
     )
     return json.loads(asyncio.run(email_save_draft(args, context)))
 

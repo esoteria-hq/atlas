@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { MEMORY_KEY, type PointKind, type ShownLine, useMemoryMarkers } from "../../api/memory";
-import { useSources } from "../../api/sources";
+import { useMemoryApi } from "../../api/engine-memory";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -30,7 +30,7 @@ export function ForgetLine({
   line: ShownLine;
   disabled?: boolean;
 }) {
-  const sources = useSources();
+  const memoryApi = useMemoryApi();
   const queries = useQueryClient();
   const offline = useOffline();
   const [asking, setAsking] = useState(false);
@@ -42,7 +42,7 @@ export function ForgetLine({
       return;
     }
     setBusy(true);
-    const forgot = await attempt(sources.forgetEverywhere(text));
+    const forgot = await attempt(memoryApi.forgetEverywhere(text));
     if (forgot.ok) {
       const { marker, stillIn } = forgot.value;
       toast(
@@ -85,7 +85,7 @@ export function ForgetLine({
 }
 
 export function DontRelearn() {
-  const sources = useSources();
+  const memoryApi = useMemoryApi();
   const queries = useQueryClient();
   const offline = useOffline();
   const read = useMemoryMarkers();
@@ -95,7 +95,7 @@ export function DontRelearn() {
 
   const remove = async (id: number, topic: string) => {
     setBusy(id);
-    const removed = await attempt(sources.removeMarker(id));
+    const removed = await attempt(memoryApi.removeMarker(id));
     if (removed.ok) toast(`Removed. Atlas may learn about “${topic}” again.`);
     else toast("Atlas couldn't remove that just now. Try again in a moment.");
     await queries.invalidateQueries({ queryKey: MEMORY_KEY });

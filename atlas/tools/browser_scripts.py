@@ -5,6 +5,8 @@ the cloud computer and returns what it found or did
 import json
 from typing import Any
 
+from pydantic import BaseModel, Field
+
 from atlas.integrations.cloud_computer_config import browser_configured, where_atlas_browses
 from atlas.integrations.cloud_computer_types import Page
 from atlas.tools.action_cards import ActionCard, Line
@@ -17,6 +19,7 @@ from atlas.tools.registry import (
     JsonObject,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
 )
 
@@ -62,22 +65,19 @@ DESCRIPTION = (
     "failure already ran, so continue from the failed step instead of rerunning the script."
 )
 
-SCHEMA: JsonObject = {
-    "description": DESCRIPTION,
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "code": {
-                "type": "string",
-                "description": "A JavaScript function containing Playwright code to execute. It "
-                "will be invoked with a single argument, page, which you can use for any page "
-                "interaction. For example: `async (page) => { await page.getByRole('button', "
-                "{ name: 'Next' }).click(); return await page.title(); }`",
-            }
-        },
-        "required": ["code"],
-    },
-}
+
+class RunBrowserCodeParams(BaseModel):
+    code: str = Field(
+        description=(
+            "A JavaScript function containing Playwright code to execute. It "
+            "will be invoked with a single argument, page, which you can use for any page "
+            "interaction. For example: `async (page) => { await page.getByRole('button', "
+            "{ name: 'Next' }).click(); return await page.title(); }`"
+        ),
+    )
+
+
+SCHEMA: JsonObject = schema_from_model(DESCRIPTION, RunBrowserCodeParams)
 
 
 async def browser_run_code(args: JsonObject, context: ToolContext) -> str:

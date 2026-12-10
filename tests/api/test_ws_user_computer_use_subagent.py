@@ -444,7 +444,7 @@ def test_a_key_that_deletes_for_good_or_a_click_on_send_keeps_its_card_whatever_
 
     assert "approval_id" in _output(fake_openai, "input")
     [card] = _cards(rpc, 1)
-    assert (card["kind"], card["session_id"], card["auto_review"]["rule"]) == (
+    assert (card["kind"], card["session_id"], card["body"]["auto_review"]["rule"]) == (
         "auto_review.action",
         session,
         None,
@@ -486,7 +486,7 @@ def test_an_app_input_is_reviewed_and_allow_once_reaches_no_other(
         mac.answer(mac.next_ask(), STATE)
         [card] = _cards(rpc, 1)
         assert (card["kind"], card["session_id"]) == ("auto_review.action", session)
-        assert card["auto_review"]["reason"] == REASON
+        assert card["body"]["auto_review"]["reason"] == REASON
 
         rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
         clicked = mac.next_ask()

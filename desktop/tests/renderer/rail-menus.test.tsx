@@ -29,9 +29,11 @@ function stoppedInSales(engine: FakeEngine) {
     {
       title: "HubSpot stopped letting Atlas in",
       needs_you: true,
-      stuck_reason: "HubSpot no longer accepts Atlas's sign-in.",
-      stuck_fix: "connect",
-      stuck_connector: "hubspot",
+      stuck: {
+        fix: "connect",
+        reason: "HubSpot no longer accepts Atlas's sign-in.",
+        connector: "hubspot",
+      },
       area: "sales",
     },
     { status: "waiting", wait_reason: "connect" },
@@ -261,9 +263,11 @@ describe("the account row", () => {
       {
         title: "Custom MCP stopped letting Atlas in",
         origin: { kind: "connection", id: "conn-crm" },
-        stuck_reason: "Custom MCP no longer accepts Atlas's sign-in.",
-        stuck_fix: "connect",
-        stuck_connector: "custom_mcp",
+        stuck: {
+          fix: "connect",
+          reason: "Custom MCP no longer accepts Atlas's sign-in.",
+          connector: "custom_mcp",
+        },
       },
       { status: "waiting", wait_reason: "connect" },
     );

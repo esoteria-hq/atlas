@@ -41,7 +41,8 @@ export function useVaultWrite(onClose: () => void) {
         onClose();
       }),
     );
-    if (!written.ok) toast(notSaved(written.error, { otherwise: failed }));
+    if (!written.ok)
+      toast(notSaved(written.error, failed !== undefined ? { otherwise: failed } : undefined));
     setBusy(false);
   };
   return { busy, run };

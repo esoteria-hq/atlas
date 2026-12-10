@@ -8,9 +8,8 @@ from datetime import UTC
 from typing import TYPE_CHECKING
 
 from atlas import config
-from atlas.api.contracts.registry_worth import WORTH_TALLY
 from atlas.api.contracts.worth import MonthFigure, WorthTallyParams, WorthTallyResult
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.store import month_worth, routine_money
 
 if TYPE_CHECKING:
@@ -64,4 +63,14 @@ def _wire(figures: list[month_worth.Figure]) -> list[MonthFigure]:
     return [MonthFigure(**asdict(figure)) for figure in figures]
 
 
-WORTH_ANSWERS = (answered_by(WORTH_TALLY, tally),)
+WORTH_ANSWERS = (
+    rpc(
+        "worth.tally",
+        tally,
+        (
+            "What the cards that went out in the user's month are worth, in Grow and Save and"
+            " each currency on its own, each deal once; and how many times Atlas answered the"
+            " user."
+        ),
+    ),
+)

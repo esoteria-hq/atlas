@@ -1,7 +1,7 @@
 """An approval card as the user sees it on the wire (`ApprovalCard`)."""
 
 import sqlite3
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from typing import Any, cast
 
 from atlas.api import card_about, card_bodies, card_ends, card_groups, expired_cards, held_actions
@@ -9,11 +9,27 @@ from atlas.api.action_views import ActionView
 from atlas.api.auto_review_views import auto_review_title
 from atlas.api.card_connections import connection_of
 from atlas.api.card_scope import scope
-from atlas.api.contracts.approval_email import EmailDraft
+from atlas.api.contracts.approval_bodies import (
+    CardBody,
+    CrmCardBody,
+    EmailCardBody,
+    SlackCardBody,
+    TextCardBody,
+    ToolActionCardBody,
+)
+from atlas.api.contracts.approval_lifecycle import (
+    CardLifecycle,
+    CardRateLimited,
+    DismissedLifecycle,
+    FailedBefore,
+    FailedLifecycle,
+    PendingLifecycle,
+    SendingLifecycle,
+    SentLifecycle,
+    UnknownLifecycle,
+)
 from atlas.api.contracts.approvals import (
     ApprovalCard,
-    CardRateLimited,
-    FailedBefore,
     SpokenConfirm,
 )
 from atlas.api.contracts.financial import FinancialView
@@ -107,7 +123,6 @@ def card_view(card: Card, context: CardContext = _ALONE) -> ApprovalCard:
 
 def _parts(card: Card, context: CardContext, action: ActionView | None) -> ApprovalCard:
     reads = view_of(card.kind)
-    parts = reads.body(card, context, action)
     return ApprovalCard(
         id=card.id,
         session_id=card.session_id,
@@ -118,46 +133,47 @@ def _parts(card: Card, context: CardContext, action: ActionView | None) -> Appro
         summary=reads.summary(card),
         acts_from=context.acts_from,
         status=card.status,
+        lifecycle=_card_lifecycle(card),
         edited=card.edited and reads.shows_edits,
-        problem=_to_the_rep(card.problem),
-        link=card.result_link,
-        email=parts.get("email"),
-        calendar=parts.get("calendar"),
-        request=parts.get("request"),
-        slack=parts.get("slack"),
-        crm=parts.get("crm"),
-        note=parts.get("note"),
-        text_message=parts.get("text_message"),
-        spend=parts.get("spend"),
-        app_action=parts.get("app_action"),
-        campaign=parts.get("campaign"),
-        app_launch=parts.get("app_launch"),
-        browser=parts.get("browser"),
-        finance=parts.get("finance"),
-        purchase=parts.get("purchase"),
-        quote=parts.get("quote"),
-        rule=parts.get("rule"),
-        skill=parts.get("skill"),
-        offer=parts.get("offer"),
-        auto_review=parts.get("auto_review"),
-        mac_app=parts.get("mac_app"),
-        screen_control=parts.get("screen_control"),
+        body=reads.body(card, context, action),
         value=None if context.value is None else WireWorth(**asdict(context.value)),
         proposed_at=card.created_at,
-        decided_at=card.decided_at,
-        decided_by=card.decided_by,
         click_only=approvals.click_only(card.kind, card.payload),
         charge=card_bodies.charge(card.kind, card.payload),
         yes_word="",
-        result_id=card.result_id,
-        provider_accepted=card.outcome.get("provider_accepted")
-        if card.status == "sent" and card.outcome
-        else None,
-        email_before=parts.get("email_before"),
-        action_result=parts.get("action_result"),
-        action_said=parts.get("action_said"),
-        tool_action=parts.get("tool_action"),
     )
+
+
+def _card_lifecycle(card: Card) -> CardLifecycle:
+    problem = _to_the_rep(card.problem)
+    match card.status:
+        case "pending":
+            return PendingLifecycle(problem=problem)
+        case "sending":
+            return SendingLifecycle(
+                decided_at=card.decided_at, decided_by=card.decided_by, problem=problem
+            )
+        case "sent":
+            return SentLifecycle(
+                decided_at=card.decided_at,
+                decided_by=card.decided_by,
+                link=card.result_link,
+                result_id=card.result_id,
+                provider_accepted=card.outcome.get("provider_accepted") if card.outcome else None,
+                problem=problem,
+            )
+        case "failed":
+            return FailedLifecycle(
+                decided_at=card.decided_at, decided_by=card.decided_by, problem=problem
+            )
+        case "unknown":
+            return UnknownLifecycle(
+                decided_at=card.decided_at, decided_by=card.decided_by, problem=problem
+            )
+        case "dismissed":
+            return DismissedLifecycle(
+                decided_at=card.decided_at, decided_by=card.decided_by, problem=problem
+            )
 
 
 def cards_viewed(
@@ -199,23 +215,98 @@ def _apps(connected: list[Connection]) -> dict[str, str]:
 
 
 def _title_input(card: Card, view: ApprovalCard) -> TitleInput:
+    body = view.body
     message = (
-        view.slack.text
-        if view.slack
-        else view.email.body
-        if view.email
-        else view.text_message.text
-        if view.text_message
+        body.slack.text
+        if isinstance(body, SlackCardBody)
+        else body.email.body
+        if isinstance(body, EmailCardBody)
+        else body.text_message.text
+        if isinstance(body, TextCardBody)
         else None
     )
     return TitleInput(
         card.id,
         view.row_title,
         view.summary,
-        view.email.subject if view.email else None,
+        body.email.subject if isinstance(body, EmailCardBody) else None,
         message,
         card.created_at,
     )
+
+
+@dataclass(frozen=True)
+class _BatchLifecycle:
+    database: sqlite3.Connection
+    connected: list[Connection]
+    aside: dict[str, float]
+    stuck: set[str]
+    checking: set[str]
+    returned: dict[str, tuple[float, str]]
+
+
+def _lifecycle_for(
+    batch: _BatchLifecycle,
+    card: Card,
+    view: ApprovalCard,
+    heading: str | None,
+) -> CardLifecycle:
+    checking = card.id in batch.checking
+    problem = None if checking else _to_the_rep(card.problem)
+    match card.status:
+        case "pending":
+            mark = batch.returned.get(card.id)
+            return PendingLifecycle(
+                set_aside_until=batch.aside.get(card.id),
+                failed_before=FailedBefore(at=mark[0], connection_id=mark[1]) if mark else None,
+                problem=problem,
+            )
+        case "sending":
+            return SendingLifecycle(
+                decided_at=card.decided_at,
+                decided_by=card.decided_by,
+                checking=checking,
+                problem=problem,
+                always_allowed=held_actions.always_allowed(batch.database, card),
+            )
+        case "sent":
+            link_app = _link_app(card, view, batch.connected) if card.result_link else None
+            return SentLifecycle(
+                decided_at=card.decided_at,
+                decided_by=card.decided_by,
+                link=card.result_link,
+                link_app=link_app,
+                result_id=card.result_id,
+                provider_accepted=card.outcome.get("provider_accepted") if card.outcome else None,
+                problem=problem,
+                always_allowed=held_actions.always_allowed(batch.database, card),
+            )
+        case "failed":
+            is_stuck = card.id in batch.stuck
+            return FailedLifecycle(
+                decided_at=card.decided_at,
+                decided_by=card.decided_by,
+                problem=problem,
+                stopped_on=stopped_sentence(
+                    card.kind, card.status, connection_of(card, batch.connected), heading
+                ),
+                stuck=is_stuck,
+                set_aside_until=batch.aside.get(card.id) if is_stuck else None,
+            )
+        case "unknown":
+            return UnknownLifecycle(
+                decided_at=card.decided_at,
+                decided_by=card.decided_by,
+                checking=checking,
+                problem=problem,
+            )
+        case "dismissed":
+            return DismissedLifecycle(
+                decided_at=card.decided_at,
+                decided_by=card.decided_by,
+                problem=problem,
+                allow_next_time=expired_cards.allow_next_time(batch.database, card),
+            )
 
 
 def _session_meta(
@@ -261,6 +352,7 @@ def _cards_viewed(
     redrafted, returned = _pending_meta(database, cards)
     withdrawn = card_outcomes.endings(database, cards)
     spoken_counts = spoken_approvals.counts(database) if cards else {}
+    batch = _BatchLifecycle(database, connected, aside, stuck, checking, returned)
     viewed: list[ApprovalCard] = []
     for card in cards:
         execution_id = _execution_id(database, card)
@@ -284,13 +376,10 @@ def _cards_viewed(
         reads = view_of(card.kind)
         action = reads.action(card, apps) if reads.action else None
         heading = (action.heading if action else "") or reads.heading(view, named)
-        stopped = stopped_sentence(card.kind, card.status, connection_of(card, connected), heading)
+        lifecycle = _lifecycle_for(batch, card, view, heading)
         shown = view.model_copy(
             update={
-                "stopped_on": stopped,
-                "failed_before": FailedBefore(at=mark[0], connection_id=mark[1])
-                if (mark := returned.get(card.id))
-                else None,
+                "lifecycle": lifecycle,
                 "financial": FinancialView(**financial_value) if financial_value else None,
                 "execution_id": execution_id,
                 "own_work": _own_work(database, card),
@@ -300,8 +389,6 @@ def _cards_viewed(
                 "urgency": _card_urgency(database, owner, card, stuck, now),
                 "place": "chat" if card.session_id in in_chats else "approvals",
                 "area": (resolved_area := card.area or session_areas.get(card.session_id)),
-                "always_allowed": held_actions.always_allowed(database, card),
-                "allow_next_time": expired_cards.allow_next_time(database, card),
                 "review_problem": review_problem(database, card, now),
                 "category": financial_value["category"]
                 if financial_value and financial_value["category"]
@@ -310,20 +397,13 @@ def _cards_viewed(
                 if financial_value and financial_value["assessment"]
                 else reason,
                 "about": card_about.about(database, owner) if owner else None,
-                "set_aside_until": aside.get(card.id)
-                if card.status == "pending" or card.id in stuck
-                else None,
-                "stuck": card.id in stuck,
                 "changed_in_revision": _changed_in_revision(card, redrafted.get(card.id))
                 if card.status == "pending"
                 else [],
-                "checking": card.id in checking,
                 "spoken_confirm": SpokenConfirm(question=question(view))
                 if not view.click_only and spoken_counts.get(card.kind, 0) < 3
                 else None,
-                "problem": None if card.id in checking else view.problem,
-                "email": _email_with_mailbox(view, card, connected),
-                "link_app": _link_app(card, view, connected) if view.link else None,
+                "body": _body_with_mailbox(view, card, connected),
                 "group": card_groups.group_of(
                     database, card, area=resolved_area, source=session_sources.get(card.session_id)
                 ),
@@ -451,21 +531,21 @@ def _mailbox(card: Card, connected: list[Connection]) -> str | None:
     return email_draft_saves.mailbox_name(own.provider) if own else None
 
 
-def _email_with_mailbox(
-    view: ApprovalCard, card: Card, connected: list[Connection]
-) -> EmailDraft | None:
-    if view.email is None:
-        return None
-    return view.email.model_copy(update={"mailbox": _mailbox(card, connected)})
+def _body_with_mailbox(view: ApprovalCard, card: Card, connected: list[Connection]) -> CardBody:
+    if not isinstance(view.body, EmailCardBody):
+        return view.body
+    return view.body.model_copy(
+        update={"email": view.body.email.model_copy(update={"mailbox": _mailbox(card, connected)})}
+    )
 
 
 def _link_app(card: Card, view: ApprovalCard, connected: list[Connection]) -> str | None:
     if card.kind == "slack.send":
         return "Slack"
-    if view.crm is not None:
-        return view.crm.crm
-    if view.tool_action is not None:
-        return view.tool_action.app
+    if isinstance(view.body, CrmCardBody):
+        return view.body.crm.crm
+    if isinstance(view.body, ToolActionCardBody):
+        return view.body.tool_action.app
     if card.kind == "email.send":
         return _mailbox(card, connected)
     own = next((c for c in connected if c.id == card.connection_id), None)
@@ -479,7 +559,12 @@ def card_viewed(database: sqlite3.Connection, card: Card, *, now: float) -> Appr
 
 def waiting_out(view: ApprovalCard, card: Card, limited: CardRateLimited) -> ApprovalCard:
     """`card`'s `view` while its send waits out the provider's rate limit (`limited`)."""
-    shown = view.model_copy(update={"rate_limited": limited})
+    lifecycle = (
+        view.lifecycle.model_copy(update={"rate_limited": limited})
+        if isinstance(view.lifecycle, SendingLifecycle)
+        else view.lifecycle
+    )
+    shown = view.model_copy(update={"lifecycle": lifecycle})
     return shown.model_copy(update={"outcome": outcome_view(shown, card_outcome(card))})
 
 

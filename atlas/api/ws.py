@@ -12,7 +12,6 @@ from starlette.datastructures import URL
 
 from atlas import sign_in_return
 from atlas.api import (
-    card_attention,
     coding_job_cards,
     coding_job_stops,
     executions,
@@ -29,48 +28,8 @@ from atlas.api.area_handlers import AREA_ANSWERS
 from atlas.api.auth import accept_with_bearer
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.canvas_selections import as_selected
-from atlas.api.card_decisions import decide as _approval_decide
-from atlas.api.card_decisions import decide_all as _approval_decide_all
-from atlas.api.card_decisions import status as _approval_decision_status
-from atlas.api.card_lists import cards_waiting
-from atlas.api.contracts.approval_email import (
-    ApprovalOriginalParams,
-    ApprovalOriginalResult,
-    ApprovalThreadParams,
-    ApprovalThreadResult,
-    CardFileReadParams,
-    CardFileReadResult,
-)
-from atlas.api.contracts.approvals import (
-    ApprovalListParams,
-    ApprovalListResult,
-    ApprovalPictureParams,
-    ApprovalPictureResult,
-)
 from atlas.api.contracts.connection import PingParams, PingResult
-from atlas.api.contracts.registry import METHODS
-from atlas.api.contracts.registry_approvals import (
-    APPROVAL_CARD_FILE,
-    APPROVAL_DECIDE,
-    APPROVAL_DECIDE_ALL,
-    APPROVAL_DECISION_STATUS,
-    APPROVAL_LIST,
-    APPROVAL_ORIGINAL,
-    APPROVAL_PICTURE,
-    APPROVAL_THREAD,
-)
-from atlas.api.contracts.registry_chat import REPLY_RATE
-from atlas.api.contracts.registry_sessions import (
-    PING,
-    PROMPT_SUBMIT,
-    SESSION_DELETE,
-    SESSION_HISTORY,
-    SESSION_INTERRUPT,
-    SESSION_LIST,
-    SESSION_RENAME,
-    SESSION_SEARCH,
-    SESSION_SET_AREA,
-)
+from atlas.api.contracts.registry_types import by_name
 from atlas.api.contracts.rpc import (
     RpcErrorBody,
     RpcErrorCode,
@@ -110,7 +69,7 @@ from atlas.api.drive_reads import Views
 from atlas.api.event_buffers import Outbox
 from atlas.api.history import chat_grouping, history_comebacks
 from atlas.api.live_sessions import LiveSession, LiveSessions
-from atlas.api.method_answers import answered_by, answered_by_name, answering
+from atlas.api.method_answers import answered_by_name, answering, rpc
 from atlas.api.on_screen import as_heard
 from atlas.api.recordings import RecordingProcessor
 from atlas.api.rolodex_changes import RolodexFollowers
@@ -120,7 +79,6 @@ from atlas.api.sign_ins import SignIns
 from atlas.api.task_admission import take_in_message
 from atlas.api.task_cleanup import forget_session, revoke_stopped
 from atlas.api.teaching_processor import TeachingProcessor
-from atlas.approvals.approvals import CardRefused
 from atlas.bearer import named_device
 from atlas.compose.compose import Composer
 from atlas.connections.instant_sources import InstantSources
@@ -146,7 +104,6 @@ from atlas.store import (
     tasks,
 )
 from atlas.store import sessions as stored
-from atlas.store.approvals import card_picture
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 from atlas.your_voice.learn import YourVoice
@@ -470,61 +427,6 @@ async def _session_delete(
     return SessionDeleteResult()
 
 
-async def _approval_list(
-    connection: RpcConnection, params: ApprovalListParams
-) -> ApprovalListResult:
-    now = connection.accounts.clock().timestamp()
-    card_attention.wake(connection.database, now, connection.accounts.desk)
-    return ApprovalListResult(
-        cards=cards_waiting(
-            connection.database,
-            now=now,
-            set_aside=params.set_aside,
-            include_recent=params.include_recent,
-        )
-    )
-
-
-async def _approval_original(
-    connection: RpcConnection, params: ApprovalOriginalParams
-) -> ApprovalOriginalResult:
-    try:
-        return await connection.accounts.desk.reads.original(
-            params.approval_id, params.message_id, pictures=params.pictures, quoted=params.quoted
-        )
-    except CardRefused as error:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-
-
-async def _approval_thread(
-    connection: RpcConnection, params: ApprovalThreadParams
-) -> ApprovalThreadResult:
-    try:
-        return await connection.accounts.desk.reads.thread(params.approval_id)
-    except CardRefused as error:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-
-
-async def _approval_card_file(
-    connection: RpcConnection, params: CardFileReadParams
-) -> CardFileReadResult:
-    try:
-        return await connection.accounts.desk.reads.card_file(
-            params.approval_id, params.index, params.offset, params.name
-        )
-    except CardRefused as error:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-
-
-async def _approval_picture(
-    connection: RpcConnection, params: ApprovalPictureParams
-) -> ApprovalPictureResult:
-    picture = card_picture(connection.database, params.approval_id)
-    if picture is None:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, "This card has no picture.")
-    return ApprovalPictureResult(jpeg=picture)
-
-
 def _stored_chat_session(connection: RpcConnection, session_id: str) -> str:
     found = stored.find_session(connection.database, session_id)
     if found is None or found.source != "chat":
@@ -547,29 +449,90 @@ def _not_found(session_id: str) -> RpcError:
 
 
 _ANSWERS = (
-    answered_by(PING, _ping),
-    answered_by(PROMPT_SUBMIT, _prompt_submit),
-    answered_by(SESSION_INTERRUPT, _session_interrupt),
-    answered_by(SESSION_LIST, _session_list),
-    answered_by(SESSION_HISTORY, _session_history),
-    answered_by(SESSION_RENAME, _session_rename),
-    answered_by(SESSION_SET_AREA, _session_set_area),
-    answered_by(REPLY_RATE, _reply_rate),
-    answered_by(SESSION_SEARCH, _session_search),
-    answered_by(SESSION_DELETE, _session_delete),
-    answered_by(APPROVAL_LIST, _approval_list),
-    answered_by(APPROVAL_DECIDE, _approval_decide),
-    answered_by(APPROVAL_DECIDE_ALL, _approval_decide_all),
-    answered_by(APPROVAL_DECISION_STATUS, _approval_decision_status),
-    answered_by(APPROVAL_PICTURE, _approval_picture),
-    answered_by(APPROVAL_ORIGINAL, _approval_original),
-    answered_by(APPROVAL_THREAD, _approval_thread),
-    answered_by(APPROVAL_CARD_FILE, _approval_card_file),
+    rpc("ping", _ping, "Answered at once, even mid-run: the desktop's heartbeat."),
+    rpc(
+        "prompt.submit",
+        _prompt_submit,
+        (
+            "Send the user's message; the answer names its stored id, then the run's events"
+            " follow. Sent while a run is going, it is a correction the same run takes in"
+            " (redirected: the model call in flight was stuck without a word from the model and"
+            " was cut short for it; steered: it waited for the model call, compression or tool"
+            " going to finish), answered once stored, before its message.correction; refused"
+            " (session busy) when the run is stopping or ends first. Edit and regenerate name"
+            " the user message it replaces, which with every message after it leaves the"
+            " conversation; refused while a run is going (session busy), and when the message"
+            " named isn't one of the user's in the session (invalid params). Sent with a"
+            " client_message_id that already landed, nothing runs again and the answer is the"
+            " first one."
+        ),
+    ),
+    rpc(
+        "session.interrupt",
+        _session_interrupt,
+        (
+            "Stop the run going in the session: what Atlas wrote so far stays, marked"
+            " interrupted, and the run's message.complete (status interrupted) follows the"
+            " answer. A session with no run going answers not_running and nothing changes."
+        ),
+    ),
+    rpc(
+        "session.list",
+        _session_list,
+        (
+            "The user's chat sessions, most recently active first. A session is listed once its"
+            " first message is stored."
+        ),
+    ),
+    rpc(
+        "session.history",
+        _session_history,
+        "One stored session's conversation as the user sees it, in order.",
+    ),
+    rpc(
+        "session.rename",
+        _session_rename,
+        (
+            "Give a stored chat session the user's own title, which no automatic title"
+            " replaces. Every client gets session.title after the answer."
+        ),
+    ),
+    rpc(
+        "session.set_area",
+        _session_set_area,
+        "Move a stored chat session to a work area chosen by the user, or clear its area (null).",
+    ),
+    rpc(
+        "reply.rate",
+        _reply_rate,
+        (
+            "The user's thumbs up or down on the reply to their message in a stored chat"
+            " session, or none. Refused (-32602) for a message that isn't the user's there or"
+            " has no reply yet."
+        ),
+    ),
+    rpc(
+        "session.search",
+        _session_search,
+        (
+            "The user's chat sessions with a message holding every word of the query (each word"
+            " as a prefix), best match first, each with a snippet of its best match."
+        ),
+    ),
+    rpc(
+        "session.delete",
+        _session_delete,
+        (
+            "Delete a stored chat session with all its messages; its recorded usage stays."
+            " Refused with SESSION_BUSY while a run is going."
+        ),
+    ),
 )
 
-# Built at import: a method answered twice, unanswered or missing from its area's tuple stops the
-# engine starting, naming it.
-HANDLERS = answered_by_name(METHODS, (*AREA_ANSWERS, *FOLLOW_ANSWERS, *_ANSWERS))
+_ALL_ANSWERS = (*AREA_ANSWERS, *FOLLOW_ANSWERS, *_ANSWERS)
+# Built at import: every /ws method is declared once with `rpc(...)` right beside its handler.
+METHODS = by_name(*(each.method for each in _ALL_ANSWERS))
+HANDLERS = answered_by_name(METHODS, _ALL_ANSWERS)
 
 
 def websocket_router(

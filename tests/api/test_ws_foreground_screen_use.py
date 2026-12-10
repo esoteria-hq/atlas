@@ -23,7 +23,14 @@ from atlas.tools import declarations, screen_lease
 from atlas.tools.action_decision import before_a_call, levels
 from atlas.tools.action_decision.decision import Refused, RunsNow, WaitsOnCard
 from atlas.tools.declarations import OnTheMac
-from atlas.tools.registry import ToolContext, subagent_manifest
+from atlas.tools.registry import subagent_manifest
+from atlas.tools.tool_context import (
+    ActionContext,
+    DecisionContext,
+    RunContext,
+    ServiceContext,
+    ToolContext,
+)
 from atlas.tools.toolsets import DRIVES_THE_USERS_SCREEN, USERS_SCREEN_CONTROL
 from tests.api.fake_mac import FakeMac, mac_on_the_line
 from tests.api.rpc import Rpc
@@ -92,14 +99,11 @@ def _context(
         session_id=task.session_id,
         memory=MemoryStore(clock=clock),
         database=db,
-        trigger="chat",
-        tool_call_id="call-screen-1",
-        task=task,
-        devices=devices,
         clock=clock,
-        permission_level=permission_level,
-        look_at=look_at or default_look,
-        auto_review=ScriptedReviewer(otherwise=allow()),
+        services=ServiceContext(devices=devices, look_at=look_at or default_look),
+        run_state=RunContext(trigger="chat", tool_call_id="call-screen-1", task=task),
+        decision=DecisionContext(auto_review=ScriptedReviewer(otherwise=allow())),
+        action=ActionContext(permission_level=permission_level),
     )
 
 
@@ -276,7 +280,7 @@ def test_floor_hold_suspends_lease_and_allow_once_never_carries_over(
         def answer_send_hit() -> None:
             ask = mac.next_ask()
             assert ask["method"] == "screen.hit_test"
-            mac.answer(ask, {"app": "Mail", "pid": 512, "role": "AXButton", "title": "Send"})
+            mac.answer(ask, {"app": "Mail", "pid": 512, "ax_role": "AXButton", "title": "Send"})
 
         held = _run_on_portal(mac, lambda: decide_click(args, "always_allow"), answer_send_hit)
         assert isinstance(held, WaitsOnCard)

@@ -3,39 +3,41 @@
 import json
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
-from typing import Any, TypedDict, assert_never, cast
+from typing import Any, Literal, assert_never, cast
 
 from atlas.api import card_bodies, held_policies, plain_headings, yes_words
 from atlas.api.action_views import ActionView, action_view
 from atlas.api.auto_review_views import auto_review_block
-from atlas.api.contracts.approval_actions import (
-    ApiRequest,
-    BrowserSend,
-    CalendarChange,
-    CrmChange,
-    NoteAddition,
-    SlackMessage,
-    TextDraft,
-    ToolAction,
-)
-from atlas.api.contracts.approval_email import EmailDraft
-from atlas.api.contracts.approval_money import (
-    AppActionSpend,
-    AppLaunch,
-    CampaignSend,
-    CreditSpend,
-    FinanceChange,
-    FinancePurchase,
-)
-from atlas.api.contracts.approval_quotes import SalesQuote
-from atlas.api.contracts.approvals import (
-    ApprovalCard,
-    AutoReviewBlock,
+from atlas.api.contracts.approval_bodies import (
+    AppActionCardBody,
+    AppLaunchCardBody,
+    AutoReviewCardBody,
+    BrowserCardBody,
+    CalendarCardBody,
+    CampaignCardBody,
+    CardBody,
+    CreditSpendCardBody,
+    CrmCardBody,
+    EmailCardBody,
+    FinanceCardBody,
+    MacAppCardBody,
     MacAppUse,
-    RuleChange,
-    ScreenControlLease,
+    NoteCardBody,
+    OfferCardBody,
+    PurchaseCardBody,
+    QuoteCardBody,
+    RequestCardBody,
+    RuleCardBody,
+    ScreenControlCardBody,
+    SkillCardBody,
+    SlackCardBody,
+    TextCardBody,
+    ToolActionCardBody,
+    ToolRequestCardBody,
 )
+from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
+from atlas.api.contracts.screen_control import ScreenControlLease
 from atlas.api.held_policies import KindPolicy
 from atlas.api.plain_headings import Heading, NameOf, no_heading
 from atlas.api.quote_views import quote_of
@@ -70,40 +72,9 @@ class CardContext:
     apps: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
-class Parts(TypedDict, total=False):
-    """The parts of `ApprovalCard` one kind's card fills from its stored payload; every other is
-    None."""
-
-    email: EmailDraft
-    email_before: EmailDraft
-    calendar: CalendarChange
-    request: ApiRequest | None
-    slack: SlackMessage
-    crm: CrmChange
-    note: NoteAddition
-    text_message: TextDraft
-    spend: CreditSpend
-    app_action: AppActionSpend
-    campaign: CampaignSend
-    app_launch: AppLaunch
-    browser: BrowserSend
-    finance: FinanceChange
-    purchase: FinancePurchase
-    quote: SalesQuote
-    rule: RuleChange
-    skill: SkillSuggestion
-    offer: LessonsOffer
-    auto_review: AutoReviewBlock | None
-    mac_app: MacAppUse
-    screen_control: ScreenControlLease
-    tool_action: ToolAction | None
-    action_result: str
-    action_said: str | None
-
-
-# One kind's parts from its card, what the view reads besides it, and a tool's write as drawn
+# One kind's body from its card, what the view reads besides it, and a tool's write as drawn
 # from its call (`KindView.action`).
-type Body = Callable[[Card, CardContext, ActionView | None], Parts]
+type Body = Callable[[Card, CardContext, ActionView | None], CardBody]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -125,22 +96,29 @@ class KindView:
     run_by_tools: bool = False
 
 
-def _of_card(build: Callable[[Card], Parts]) -> Body:
+def _of_card(build: Callable[[Card], CardBody]) -> Body:
     return lambda card, _context, _action: build(card)
 
 
-def _email(card: Card) -> Parts:
+def _email(card: Card) -> EmailCardBody:
     before = card.proposed_payload
-    parts = Parts(email=card_bodies.email_of(card.payload, card.account))
-    if before is not None:
-        parts["email_before"] = card_bodies.email_of(before, card.account)
-    return parts
+    return EmailCardBody(
+        email=card_bodies.email_of(card.payload, card.account),
+        email_before=card_bodies.email_of(before, card.account) if before is not None else None,
+    )
 
 
-def _spend(card: Card) -> Parts:
+def _request_body(card: Card) -> RequestCardBody:
+    request = card_bodies.api_request(card)
+    assert request is not None
+    kind = cast(Literal["google.request", "microsoft.request"], card.kind)
+    return RequestCardBody(kind=kind, request=request)
+
+
+def _spend(card: Card) -> CreditSpendCardBody | AppActionCardBody:
     if card.payload["work"] == app_spends.WORK:
-        return Parts(app_action=card_bodies.app_action(card))
-    return Parts(spend=card_bodies.credit_spend(card))
+        return AppActionCardBody(app_action=card_bodies.app_action(card))
+    return CreditSpendCardBody(spend=card_bodies.credit_spend(card))
 
 
 def _action_said(card: Card) -> str | None:
@@ -155,18 +133,34 @@ def _action_said(card: Card) -> str | None:
     return shown_summary(str(message)) if message else None
 
 
-def _tool_action(card: Card, _context: CardContext, action: ActionView | None) -> Parts:
+def _tool_action(
+    card: Card, _context: CardContext, action: ActionView | None
+) -> ToolActionCardBody | ToolRequestCardBody:
     assert action is not None
-    parts = Parts(request=action.request, tool_action=action.action, action_said=_action_said(card))
-    if card.outcome and "answer" in card.outcome:
-        parts["action_result"] = str(card.outcome["answer"])
-    return parts
+    action_result = (
+        str(card.outcome["answer"]) if card.outcome and "answer" in card.outcome else None
+    )
+    action_said = _action_said(card)
+    if action.request is not None:
+        return ToolRequestCardBody(
+            request=action.request, action_result=action_result, action_said=action_said
+        )
+    assert action.action is not None
+    return ToolActionCardBody(
+        tool_action=action.action, action_result=action_result, action_said=action_said
+    )
 
 
-def _quote(card: Card, context: CardContext, _action: ActionView | None) -> Parts:
+def _quote(card: Card, context: CardContext, _action: ActionView | None) -> QuoteCardBody:
     if not context.paying:
-        return Parts()
-    return Parts(quote=quote_of(card, context.paying, context.mailboxes_ready))
+        return QuoteCardBody(quote=None)
+    return QuoteCardBody(quote=quote_of(card, context.paying, context.mailboxes_ready))
+
+
+def _auto_review_body(card: Card) -> AutoReviewCardBody:
+    block = auto_review_block(card)
+    assert block is not None
+    return AutoReviewCardBody(auto_review=block)
 
 
 def _lessons_offer(payload: JsonObject) -> LessonsOffer:
@@ -195,36 +189,36 @@ _EMAIL = KindView(
     key=yes_words.email_key,
 )
 _CALENDAR = KindView(
-    body=_of_card(lambda card: Parts(calendar=card_bodies.calendar_change(card))),
+    body=_of_card(lambda card: CalendarCardBody(calendar=card_bodies.calendar_change(card))),
     heading=plain_headings.calendar_heading,
     yes=yes_words.calendar_yes,
 )
 _REQUEST = KindView(
-    body=_of_card(lambda card: Parts(request=card_bodies.api_request(card))),
+    body=_of_card(_request_body),
     heading=plain_headings.request_heading,
     yes=says(yes_words.RUN),
     held=held_policies.REQUEST,
 )
 _SLACK = KindView(
-    body=_of_card(lambda card: Parts(slack=card_bodies.slack_message(card.payload))),
+    body=_of_card(lambda card: SlackCardBody(slack=card_bodies.slack_message(card.payload))),
     heading=plain_headings.slack_heading,
     yes=says(yes_words.SEND),
     key=yes_words.slack_key,
 )
 _CRM = KindView(
-    body=_of_card(lambda card: Parts(crm=card_bodies.crm_change(card.payload))),
+    body=_of_card(lambda card: CrmCardBody(crm=card_bodies.crm_change(card.payload))),
     heading=plain_headings.crm_heading,
     yes=says("Update"),
     held=held_policies.HELD,
 )
 _NOTE = KindView(
-    body=_of_card(lambda card: Parts(note=card_bodies.note_addition(card))),
+    body=_of_card(lambda card: NoteCardBody(note=card_bodies.note_addition(card))),
     heading=plain_headings.note_heading,
     yes=says("Add to note"),
     held=held_policies.HELD,
 )
 _TEXT = KindView(
-    body=_of_card(lambda card: Parts(text_message=card_bodies.text_draft(card))),
+    body=_of_card(lambda card: TextCardBody(text_message=card_bodies.text_draft(card))),
     heading=plain_headings.text_heading,
     yes=says(yes_words.SEND),
     key=yes_words.text_key,
@@ -234,26 +228,26 @@ _SPEND = KindView(
     body=_of_card(_spend), heading=plain_headings.spend_heading, yes=says("Spend credits")
 )
 _CAMPAIGN = KindView(
-    body=_of_card(lambda card: Parts(campaign=card_bodies.campaign_send(card))),
+    body=_of_card(lambda card: CampaignCardBody(campaign=card_bodies.campaign_send(card))),
     heading=plain_headings.campaign_heading,
     yes=says("Launch"),
     held=held_policies.HELD,
 )
 _WEBSITE = KindView(
-    body=_of_card(lambda card: Parts(browser=card_bodies.browser_send(card))),
+    body=_of_card(lambda card: BrowserCardBody(browser=card_bodies.browser_send(card))),
     yes=yes_words.browser_yes,
 )
 _LAUNCH = KindView(
-    body=_of_card(lambda card: Parts(app_launch=card_bodies.app_launch(card))),
+    body=_of_card(lambda card: AppLaunchCardBody(app_launch=card_bodies.app_launch(card))),
     yes=says("Launch"),
     held=held_policies.LAUNCH,
 )
 _MONEY_APP = KindView(
-    body=_of_card(lambda card: Parts(finance=card_bodies.finance_change(card))),
+    body=_of_card(lambda card: FinanceCardBody(finance=card_bodies.finance_change(card))),
     yes=yes_words.finance_yes,
 )
 _PURCHASE = KindView(
-    body=_of_card(lambda card: Parts(purchase=card_bodies.finance_purchase(card))),
+    body=_of_card(lambda card: PurchaseCardBody(purchase=card_bodies.finance_purchase(card))),
     heading=plain_headings.purchase_heading,
     yes=says(yes_words.BUY),
     key=yes_words.purchase_key,
@@ -268,23 +262,23 @@ _QUOTE = KindView(
     shows_edits=False,
 )
 _RULE = KindView(
-    body=_of_card(lambda card: Parts(rule=card_bodies.rule_change(card.payload))),
+    body=_of_card(lambda card: RuleCardBody(rule=card_bodies.rule_change(card.payload))),
     heading=plain_headings.rule_heading,
     yes=yes_words.rule_yes,
     held=held_policies.OFFER,
 )
 _AUTO_REVIEW = KindView(
-    body=_of_card(lambda card: Parts(auto_review=auto_review_block(card))),
+    body=_of_card(_auto_review_body),
     held=held_policies.AUTO_REVIEW,
     run_by_tools=True,
 )
 _MAC_APP = KindView(
-    body=_of_card(lambda card: Parts(mac_app=MacAppUse(app=str(card.payload["app"])))),
+    body=_of_card(lambda card: MacAppCardBody(mac_app=MacAppUse(app=str(card.payload["app"])))),
     held=held_policies.MAC_APP,
 )
 _SCREEN_CONTROL = KindView(
     body=_of_card(
-        lambda card: Parts(
+        lambda card: ScreenControlCardBody(
             screen_control=ScreenControlLease(
                 shortcut=str(card.payload.get("shortcut") or "Cmd+Shift+Escape"),
                 device_name=str(card.payload.get("device_name") or card.account),
@@ -294,12 +288,12 @@ _SCREEN_CONTROL = KindView(
     held=held_policies.SCREEN_CONTROL,
 )
 _OFFER = KindView(
-    body=_of_card(lambda card: Parts(offer=_lessons_offer(card.payload))),
+    body=_of_card(lambda card: OfferCardBody(offer=_lessons_offer(card.payload))),
     held=held_policies.OFFER,
     yes=yes_words.offer_yes,
 )
 _SKILL = KindView(
-    body=_of_card(lambda card: Parts(skill=_skill_suggestion(card.payload))),
+    body=_of_card(lambda card: SkillCardBody(skill=_skill_suggestion(card.payload))),
     held=held_policies.OFFER,
     yes=yes_words.skill_yes,
 )

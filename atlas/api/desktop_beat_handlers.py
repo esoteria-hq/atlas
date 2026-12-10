@@ -3,8 +3,7 @@
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.desktop_beats import DesktopBeatsParams, DesktopBeatsResult
-from atlas.api.contracts.registry_desktop import DESKTOP_BEATS
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.store import desktop_beats
 
 if TYPE_CHECKING:
@@ -22,4 +21,13 @@ async def beats(connection: "RpcConnection", params: DesktopBeatsParams) -> Desk
     return DesktopBeatsResult(kept=len(params.beats))
 
 
-DESKTOP_ANSWERS = (answered_by(DESKTOP_BEATS, beats),)
+DESKTOP_ANSWERS = (
+    rpc(
+        "desktop.beats",
+        beats,
+        (
+            "Keep the desktop's timings (a Compose press's key, capsule, send, answer, typing;"
+            " an error), to join the Trace of the run each belongs to."
+        ),
+    ),
+)

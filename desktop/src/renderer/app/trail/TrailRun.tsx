@@ -1,12 +1,12 @@
 // An inbox read's result, opened in its row: what it found, when it last ran and how it went.
-import type { TrailRecord } from "../../api/trail";
+import type { TrailEntry } from "../../api/trail";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 
 const STATUS = { success: "Completed", failed: "Failed", skipped: "Skipped" };
 
-export function TrailRun({ record, onClose }: { record: TrailRecord; onClose: () => void }) {
-  const result = record.inboxRun;
+export function TrailRun({ record, onClose }: { record: TrailEntry; onClose: () => void }) {
+  const result = record.attribution?.inboxRun;
   return (
     <section
       id={resultId(record)}
@@ -53,4 +53,4 @@ export function TrailRun({ record, onClose }: { record: TrailRecord; onClose: ()
   );
 }
 
-export const resultId = (record: TrailRecord) => `result-${record.id.replace(/[^\w-]/g, "-")}`;
+export const resultId = (record: TrailEntry) => `result-${record.id.replace(/[^\w-]/g, "-")}`;

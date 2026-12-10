@@ -32,6 +32,18 @@ class ActiveScreenLease:
         return bool(self.suspended_by)
 
 
+@dataclass(frozen=True)
+class StartScreenLease:
+    """Parameters for recording an approved foreground screen-control lease."""
+
+    lease_id: str
+    task_id: str
+    device_id: str
+    device_name: str
+    platform: str
+    ttl_seconds: int
+
+
 class ScreenLeases:
     """Tracks active, suspended, and aborted foreground screen-control leases."""
 
@@ -42,38 +54,29 @@ class ScreenLeases:
         self._aborted_tasks: dict[str, str] = {}
         self._abort_listeners: list[Callable[[ActiveScreenLease], None]] = []
 
-    def start(
-        self,
-        *,
-        lease_id: str,
-        task_id: str,
-        device_id: str,
-        device_name: str,
-        platform: str,
-        ttl_seconds: int,
-    ) -> ActiveScreenLease:
-        """Record an approved foreground lease started on `device_id` for `task_id`."""
+    def start(self, request: StartScreenLease) -> ActiveScreenLease:
+        """Record an approved foreground lease started on `request.device_id`."""
         now = self._clock().timestamp()
         self._expire_stale(now)
         for existing in self._by_id.values():
-            if existing.device_id == device_id and self._is_live(existing, now):
-                if existing.task_id != task_id:
+            if existing.device_id == request.device_id and self._is_live(existing, now):
+                if existing.task_id != request.task_id:
                     raise LeaseConflict(
-                        f"{device_name} already has an active full-screen control session."
+                        f"{request.device_name} already has an active full-screen control session."
                     )
                 existing.ended = True
         lease = ActiveScreenLease(
-            lease_id=lease_id,
-            task_id=task_id,
-            device_id=device_id,
-            device_name=device_name,
-            platform=platform,
+            lease_id=request.lease_id,
+            task_id=request.task_id,
+            device_id=request.device_id,
+            device_name=request.device_name,
+            platform=request.platform,
             started_at=now,
-            expires_at=now + ttl_seconds,
+            expires_at=now + request.ttl_seconds,
         )
-        self._aborted_tasks.pop(task_id, None)
-        self._by_id[lease_id] = lease
-        self._by_task[task_id] = lease
+        self._aborted_tasks.pop(request.task_id, None)
+        self._by_id[request.lease_id] = lease
+        self._by_task[request.task_id] = lease
         return lease
 
     def active_for_task(self, task_id: str) -> ActiveScreenLease | None:

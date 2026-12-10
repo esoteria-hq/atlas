@@ -125,7 +125,11 @@ describe("Connectors redesign", () => {
 
     cleanup();
 
-    const notionOn = { ...notionOff, status: "on" as const, account: "Esoteria HQ" };
+    const notionOn = {
+      ...notionOff,
+      status: "on" as const,
+      identity: { account: "Esoteria HQ" },
+    };
     const page2 = await openMainWindow({
       engine,
       sources: new FakeConnectors([notionOn]).sources,
