@@ -12,7 +12,7 @@ from atlas.harness.openai_transport import OpenAITransport
 from atlas.store import model_keys, run_kind, tasks
 
 
-def active_subagent_model(
+def _active_subagent_model(
     database: sqlite3.Connection,
     task: tasks.Task,
     *,
@@ -73,7 +73,7 @@ class TurnRouter:
     ) -> tuple[Effort, OpenAITransport]:
         is_background = task.trigger not in {"chat", "compose"}
         started_by_user = run_kind.started_by_the_user(self._database, task)
-        active_sub = active_subagent_model(
+        active_sub = _active_subagent_model(
             self._database,
             task,
             model=model,
