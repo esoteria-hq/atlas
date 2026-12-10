@@ -5,7 +5,7 @@ import sqlite3
 from collections.abc import Collection
 
 from atlas.harness.agent import Agent
-from atlas.proactive import event_choice_questions, event_dispatch, scheduler
+from atlas.proactive import event_choice_questions, event_dispatch, routine_dispatch
 from atlas.store import event_ownership, observations, routines, task_suspension, tasks
 from atlas.store.db import transaction
 
@@ -53,7 +53,7 @@ def answer(
     if observation is None:
         return False
     with transaction(database):
-        admission = scheduler.enqueue(
+        admission = routine_dispatch.enqueue(
             agent,
             database,
             routine,

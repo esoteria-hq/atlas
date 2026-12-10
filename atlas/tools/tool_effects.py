@@ -165,7 +165,15 @@ def parallel_safe(name: str, args: JsonObject) -> bool:
         return False
     if effects.auto_review is not None and not (
         isinstance(effects.auto_review, AsItRuns)
-        and effects.auto_review.could_carry_out is not None
+        and (
+            effects.auto_review.could_carry_out is not None
+            or (
+                effects.only_reads is not None
+                and effects.only_reads(args)
+                and effects.auto_review.only_looks is not None
+                and effects.auto_review.only_looks(args)
+            )
+        )
     ):
         return False
     if name in DRIVES_THE_USERS_COMPUTER or (

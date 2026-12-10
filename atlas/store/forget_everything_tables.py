@@ -357,6 +357,7 @@ TABLES: dict[str, Fate] = {
         _ROUTINES,
         "routines",
         "github_routine_ends",
+        "playbook_adoptions",
         "routine_automation",
         "routine_controls",
         "routine_folders",
