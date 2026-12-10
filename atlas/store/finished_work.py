@@ -200,6 +200,7 @@ GOES_WITH_IT = frozenset(
         "notepad_pages.session_id",
         "notepad_reads.task_id",
         "observation_owners.decision_task_id",
+        "open_item_attempts.task_id",
         "open_item_history.task_id",
         "open_item_reconciliations.task_id",
         "open_items_cleanup.task_id",

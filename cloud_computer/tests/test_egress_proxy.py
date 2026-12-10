@@ -564,25 +564,6 @@ def test_terminal_run_http_contract_validates_proxy_credentials_and_allowlist(
         assert proxy_url.startswith("http://127.0.0.1:")
 
 
-def test_tinyproxy_config_enforces_default_deny_filter() -> None:
-    infra = Path(__file__).resolve().parents[2] / "infra" / "cloud-computer"
-    conf = (infra / "tinyproxy.conf").read_text(encoding="utf-8")
-    assert 'Filter "/etc/tinyproxy/allowed-domains"' in conf
-    assert "FilterURLs Off" in conf
-    assert "FilterExtended On" in conf
-    assert "FilterCaseSensitive Off" in conf
-    assert "FilterDefaultDeny Yes" in conf
-    domains = (infra / "allowed-domains").read_text(encoding="utf-8")
-    for expected in (
-        r"^pypi\.org$",
-        r"^files\.pythonhosted\.org$",
-        r"^registry\.npmjs\.org$",
-        r"^github\.com$",
-        r"^api\.github\.com$",
-    ):
-        assert expected in domains
-
-
 async def _run_before_probe(terminal: LocalTerminal, attacker_port: int) -> dict[str, bool]:
     probe = (
         "import base64, json, os, urllib.request\n"

@@ -32,6 +32,7 @@ def guard_write(
             dups = open_item_search.find_near_duplicates(
                 database,
                 text=str(values.get("text", "")),
+                goal_key=goal_key,
                 done_when=str(values.get("done_when", "")),
                 people=cast(list[str], values.get("people") or []),
                 notes=str(values.get("notes", "")),

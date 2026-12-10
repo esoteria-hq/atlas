@@ -458,6 +458,7 @@ def _candidate_items(
 
 class _NearDuplicateOptions(TypedDict, total=False):
     text: Required[str]
+    goal_key: str
     done_when: str
     people: Sequence[str]
     notes: str
@@ -473,8 +474,10 @@ class _NearDuplicateOptions(TypedDict, total=False):
 @dataclass(frozen=True)
 class _DuplicateContext:
     text: str
+    goal_key_tokens: frozenset[str]
     new_sources: frozenset[tuple[str, str, str]]
     new_title_tokens: set[str]
+    new_done_tokens: set[str]
     new_full_tokens: set[str]
     vectors: dict[str, np.ndarray[Any, Any]]
     q_vec: np.ndarray[Any, Any] | None
@@ -502,11 +505,33 @@ def _duplicate_vectors(
     return vectors, q_vec
 
 
+def _conflicting_subjects(item: open_items.Item, ctx: _DuplicateContext) -> bool:
+    """Two items whose distinguishing title tokens also anchor their own `done_when` (e.g.
+    different accounts `acme` vs `globex` in the same PO template) are distinct tracked items."""
+    old_title = _canonical_tokens(item.text)
+    old_full = _canonical_tokens(_item_embed_text(item))
+    if ctx.goal_key_tokens and item.goal_key:
+        old_key = frozenset(_canonical_tokens(item.goal_key))
+        if (
+            old_key
+            and old_key.isdisjoint(ctx.goal_key_tokens)
+            and old_key <= old_title
+            and old_key.isdisjoint(ctx.new_full_tokens)
+            and ctx.goal_key_tokens <= ctx.new_title_tokens
+            and ctx.goal_key_tokens.isdisjoint(old_full)
+        ):
+            return True
+    old_done = _canonical_tokens(item.done_when)
+    old_subject = (old_title - ctx.new_full_tokens) & old_done
+    new_subject = (ctx.new_title_tokens - old_full) & ctx.new_done_tokens
+    return bool(old_subject and new_subject)
+
+
 def _score_duplicate(item: open_items.Item, ctx: _DuplicateContext) -> NearDuplicate | None:
     existing_sources = _source_keys(json.loads(item.sources_json or "[]"))
     if ctx.new_sources and existing_sources and ctx.new_sources.isdisjoint(existing_sources):
         return None
-    if _conflicting_ids(ctx.text, item.text):
+    if _conflicting_ids(ctx.text, item.text) or _conflicting_subjects(item, ctx):
         return None
     best_sim = 0.0
     reason: Literal["semantic", "lexical"] | None = None
@@ -534,6 +559,7 @@ def find_near_duplicates(
 ) -> list[NearDuplicate]:
     """Detect existing open items that are semantic or lexical near-duplicates of a new item."""
     text = options["text"]
+    goal_key = options.get("goal_key", "")
     done_when = options.get("done_when", "")
     people = options.get("people", ())
     notes = options.get("notes", "")
@@ -556,8 +582,10 @@ def find_near_duplicates(
     )
     ctx = _DuplicateContext(
         text=text,
+        goal_key_tokens=frozenset(_canonical_tokens(goal_key)),
         new_sources=_source_keys(source_refs),
         new_title_tokens=_canonical_tokens(text),
+        new_done_tokens=_canonical_tokens(done_when),
         new_full_tokens=_canonical_tokens(new_full),
         vectors=vectors,
         q_vec=q_vec,

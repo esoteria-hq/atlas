@@ -5048,6 +5048,16 @@ export interface McpCatalogResult {
 
 // atlas.api.contracts.decision: Wire contracts for Settings › Models › Decision over `/ws`.
 
+export type DedicatedDecisionProviderId =
+  | "openai"
+  | "anthropic"
+  | "perplexity"
+  | "openrouter"
+  | "gemini"
+  | "deepseek"
+  | "typesafe"
+  | "local";
+
 export type DecisionMode = "none" | "same_as_language" | "provider";
 
 export type DecisionProviderChoice =
@@ -5065,15 +5075,7 @@ export type DecisionProviderChoice =
 
 /** One dedicated Decision model provider, its selectable models, and credential status. */
 export interface DecisionProviderView {
-  id:
-    | "openai"
-    | "anthropic"
-    | "perplexity"
-    | "openrouter"
-    | "gemini"
-    | "deepseek"
-    | "typesafe"
-    | "local";
+  id: DedicatedDecisionProviderId;
   name: string;
   badge: string;
   models: string[];
@@ -5090,16 +5092,7 @@ export interface DecisionProviderView {
 export interface DecisionView {
   mode: DecisionMode;
   raw_provider: DecisionProviderChoice;
-  active_provider?:
-    | "openai"
-    | "anthropic"
-    | "perplexity"
-    | "openrouter"
-    | "gemini"
-    | "deepseek"
-    | "typesafe"
-    | "local"
-    | null;
+  active_provider?: DedicatedDecisionProviderId | null;
   active_model?: string | null;
   active_label: string;
   base_url?: string | null;
@@ -5120,15 +5113,7 @@ export interface DecisionChooseParams {
 /** Remove a saved Decision provider API key from the profile key file. */
 export interface DecisionRemoveKeyParams {
   request_key?: string | null;
-  provider:
-    | "openai"
-    | "anthropic"
-    | "perplexity"
-    | "openrouter"
-    | "gemini"
-    | "deepseek"
-    | "typesafe"
-    | "local";
+  provider: DedicatedDecisionProviderId;
 }
 
 // atlas.api.contracts.desktop_beats: The desktop's timings (`desktop.beats`): what happened on the

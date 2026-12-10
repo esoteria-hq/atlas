@@ -5,9 +5,18 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from atlas.api.contracts.request_keys import Keyed
-from atlas.decision_models import DedicatedProviderId as DedicatedDecisionProviderId
 from atlas.provider_keys import KeyFrom
 
+type DedicatedDecisionProviderId = Literal[
+    "openai",
+    "anthropic",
+    "perplexity",
+    "openrouter",
+    "gemini",
+    "deepseek",
+    "typesafe",
+    "local",
+]
 type DecisionMode = Literal["none", "same_as_language", "provider"]
 type DecisionProviderChoice = Literal[
     "auto",
