@@ -46,3 +46,27 @@ class OpenItemListResult(BaseModel):
     items: list[OpenItemView]
     total: int
     next_offset: int | None = Field(description="Null on the last page.")
+
+
+type OpenItemMatchKind = Literal["hybrid", "semantic", "lexical"]
+
+
+class OpenItemSearchParams(BaseModel):
+    """Find open items matching `query` by hybrid semantic and lexical relevance."""
+
+    model_config = ConfigDict(extra="forbid")
+    query: str = Field(min_length=1, max_length=200)
+    limit: int = Field(default=5, ge=1, le=50)
+    include_closed: bool = False
+
+
+class OpenItemSearchHit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item: OpenItemView
+    score: float = Field(description="Relevance score; higher is closer.")
+    matched_by: OpenItemMatchKind
+
+
+class OpenItemSearchResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    hits: list[OpenItemSearchHit]

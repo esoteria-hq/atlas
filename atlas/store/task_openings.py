@@ -13,6 +13,7 @@ POINTING = frozenset(
         ("closing_word_jobs", "message_id"),
         ("compaction_coverage", "message_id"),
         ("compaction_coverage", "summary_id"),
+        ("message_embeddings", "message_id"),
         ("message_files", "message_id"),
         ("message_notes", "message_id"),
         ("model_request_estimates", "message_id"),

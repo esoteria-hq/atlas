@@ -18,6 +18,7 @@ PLAN_LIMIT_FALLBACK_CLEAR = 30 * 60.0
 type ModelProblemKind = Literal[
     "no_model",
     "plan_limit",
+    "spend_limit",
     "subscription_auth",
     "key_refused",
     "allowance_used",
@@ -103,7 +104,7 @@ def raised(database: sqlite3.Connection, *, now: float | None = None) -> Problem
     found = Problem(row[0], row[1], row[2], row[3], row[4])
     if (
         now is not None
-        and found.kind == "plan_limit"
+        and found.kind in ("plan_limit", "spend_limit")
         and found.resets_at is not None
         and now >= found.resets_at
     ):
@@ -112,13 +113,15 @@ def raised(database: sqlite3.Connection, *, now: float | None = None) -> Problem
 
 
 def _clear_expired(database: sqlite3.Connection, *, now: float) -> bool:
-    """Clears a recorded `plan_limit` blocker once its reset time has passed."""
+    """Clears a recorded `plan_limit` or `spend_limit` blocker once its reset time has passed."""
     found = problem(database)
-    if found is None or found.kind != "plan_limit":
+    if found is None or found.kind not in ("plan_limit", "spend_limit"):
         return False
     if found.resets_at is not None and now >= found.resets_at:
         with transaction(database):
             database.execute("DELETE FROM model_problem")
+            if held(database):
+                _release(database, "", now)
         return True
     return False
 
@@ -171,7 +174,7 @@ def try_again(database: sqlite3.Connection, *, now: float) -> None:
         if held(database):
             _release(database, "", now)
         return
-    if found.kind == "subscription_auth":
+    if found.kind in ("subscription_auth", "spend_limit"):
         return
     if found.kind == "plan_limit":
         if (
@@ -182,6 +185,10 @@ def try_again(database: sqlite3.Connection, *, now: float) -> None:
             with transaction(database):
                 database.execute("DELETE FROM model_problem")
         return
+    _try_release_oldest(database, now=now)
+
+
+def _try_release_oldest(database: sqlite3.Connection, *, now: float) -> None:
     with transaction(database):
         tried = database.execute("SELECT tried_at FROM model_problem").fetchone()[0]
         if now - tried < TRY_EVERY:

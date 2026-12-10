@@ -54,6 +54,7 @@ from atlas.integrations.providers import Providers
 from atlas.store import (
     action_reviews,
     allowances,
+    attention_budget,
     campaigns,
     chat_question_answers,
     chat_questions,
@@ -555,7 +556,7 @@ async def _answer(connection: TaskConnection, params: TaskAnswerParams) -> TaskC
         if (
             accepted
             and current.question_id
-            and execution_cards.owning_card(connection.database, task.id)
+            and (owner := execution_cards.owning_card(connection.database, task.id))
         ):
             connection.database.execute(
                 "INSERT OR IGNORE INTO execution_answers VALUES(?,?,?,?,?)",
@@ -567,6 +568,7 @@ async def _answer(connection: TaskConnection, params: TaskAnswerParams) -> TaskC
                     now,
                 ),
             )
+            attention_budget.mark_acted(connection.database, owner, now=now)
     if accepted:
         after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
     return TaskContinueResult(accepted=accepted)

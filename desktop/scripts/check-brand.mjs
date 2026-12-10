@@ -163,6 +163,11 @@ const MEANING = {
     // Destructive menu items (Delete chat, Delete routine): warning red text and soft red hover
     // highlight in the developer's approved design.
     ["renderer/components/ui/dropdown-menu.tsx", 3],
+    // Emergency stop status pill, active ring, cap-breached meter bar, and validation error on
+    // Settings' Safety & spend in the approved design.
+    ["renderer/app/settings/SafetyTab.tsx", 5],
+    // Global emergency-stop banner across the app window while Atlas is halted.
+    ["renderer/app/shell/Banners.tsx", 4],
     // Interrupted chat reply card: subtle warning red icon badge on a failed turn.
     ["renderer/app/session/ReplyErrorCard.tsx", 2],
     // A send whose outcome is not known: app/approvals/card-outcome.ts gives "cant_tell" the

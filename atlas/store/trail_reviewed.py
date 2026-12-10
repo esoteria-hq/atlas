@@ -54,6 +54,7 @@ _DID: dict[str, tuple[str, str]] = {
     "SaveVaultEntry": ("Saved details to your Vault", "vault"),
     "EditVaultEntry": ("Updated an entry in your Vault", "vault"),
     "UpdateStandingChecks": ("Added a standing check", "standing_check"),
+    "ManagePlaybook": ("Updated a playbook", "routine_saved"),
 }
 _ANY_CALL = ("Worked on your ask", "reviewed")
 

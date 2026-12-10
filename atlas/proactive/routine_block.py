@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from atlas.harness.rep_time import on_rep_clock
 from atlas.store import (
     execution_cards,
+    playbooks,
     public_feeds,
     routine_automation,
     routines,
@@ -51,6 +52,8 @@ def text(
             "making a new one, and publish each run's result under the same name, so every "
             "version is kept and SearchPublishedFiles finds the newest."
         )
+    if adopted := playbooks.live_block(database, routine.id):
+        lines.extend(["", adopted])
     return "\n".join(lines)
 
 

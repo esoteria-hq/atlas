@@ -10,7 +10,14 @@ from typing import Annotated, Literal, cast
 from pydantic import BaseModel, Field
 
 from atlas.source_refs import read_sources
-from atlas.store import open_item_cards, open_item_sources, open_items_file, rounds, tasks
+from atlas.store import (
+    open_item_cards,
+    open_item_health,
+    open_item_sources,
+    open_items_file,
+    rounds,
+    tasks,
+)
 from atlas.store import open_items as document
 from atlas.tool_names import current_name
 from atlas.tools import chat_items
@@ -24,7 +31,13 @@ from atlas.tools.registry import (
     schema_from_model,
     tool_error,
 )
-from atlas.tools.second_items import found_first, made_meanwhile
+from atlas.tools.second_items import (
+    apply_progress,
+    found_first,
+    guard_write,
+    hybrid_read,
+    made_meanwhile,
+)
 from atlas.tools.second_items import key as _key
 from atlas.tools.second_items import shown as _shown
 from atlas.tools.untrusted import carries_a_secret
@@ -65,6 +78,9 @@ def as_store_operation(args: JsonObject, context: ToolContext) -> JsonObject | s
     now = context.clock().timestamp()
     if action == "read":
         identifier = str(args.get("id") or "").strip()
+        query = str(args.get("query") or "").strip()
+        if not identifier and query:
+            return hybrid_read(database, query, now, args)
         return _read_items(database, identifier, now, _reader(context), context.session_id)
     if action == "search_closed":
         return json.dumps({"closed": _closed_matching(database, str(args.get("query", "")), now)})
@@ -85,6 +101,9 @@ def as_store_operation(args: JsonObject, context: ToolContext) -> JsonObject | s
             "resolution": "dropped" if merged else _CLOSING[why],
             "evidence": args.get("evidence", ""),
             **({"inactive_reason": f"merged into {merged['id']}"} if merged else {}),
+            **(
+                {"user_confirmed": bool(args["user_confirmed"])} if "user_confirmed" in args else {}
+            ),
         }
     if action in _OLD_READS:
         return args
@@ -152,7 +171,7 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
             )
         text = edited
     elif item is not None and not text.strip():
-        if not args.get("remove_sources"):
+        if not args.get("remove_sources") and "steps" not in args and "attempt" not in args:
             return tool_error(
                 "Nothing was written: a write of an item gives its whole block, one change to it "
                 "(old_string and new_string), or only the sources to take off (remove_sources)."
@@ -174,6 +193,10 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
     if isinstance(sources, str):
         return tool_error(sources)
     evidence = args.get("evidence", "")
+    progress: JsonObject = {
+        **({"steps": args["steps"]} if "steps" in args else {}),
+        **({"attempt": args["attempt"]} if "attempt" in args else {}),
+    }
     if item is None:
         slug = re.sub(r"[^a-z0-9]+", "-", values["text"].lower()).strip("-")[:60]
         task = context.run_state.task
@@ -183,6 +206,7 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
             "action": "add",
             "goal_key": _identity(slug or "item", [*values.get("source_refs", []), *observed]),
             **values,
+            **progress,
             **({"separate_from": separate} if separate else {}),
             "evidence": evidence,
         }
@@ -193,6 +217,7 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
         "expected_revision": item.revision,
         **values,
         **sources,
+        **progress,
         "evidence": evidence,
     }
 
@@ -417,7 +442,44 @@ def _get(args: JsonObject, context: ToolContext) -> dict[str, object]:
             limit=int(args.get("history_limit", 50)),
         ),
         "history_is_bounded": True,
+        **(
+            {
+                "steps": [
+                    {"step_id": s.step_id, "title": s.title, "status": s.status, "note": s.note}
+                    for s in open_item_health.steps_of(context.database, item.id)
+                ],
+                "attempts": [
+                    {
+                        "id": a.id,
+                        "summary": a.summary,
+                        "outcome": a.outcome,
+                        "evidence": a.evidence,
+                        "created_at": a.created_at,
+                    }
+                    for a in open_item_health.attempts_of(context.database, item.id)
+                ],
+            }
+            if item
+            else {}
+        ),
     }
+
+
+_WRITE_META = frozenset(
+    {
+        "action",
+        "id",
+        "expected_revision",
+        "evidence",
+        "resolution",
+        "remove_sources",
+        "left_on",
+        "separate_from",
+        "steps",
+        "attempt",
+        "user_confirmed",
+    }
+)
 
 
 def _write(
@@ -430,26 +492,14 @@ def _write(
     stopped: list[str] | None,
 ) -> str:
     action = args.get("action")
-    values = {
-        key: value
-        for key, value in args.items()
-        if key
-        not in {
-            "action",
-            "id",
-            "expected_revision",
-            "evidence",
-            "resolution",
-            "remove_sources",
-            "left_on",
-            "separate_from",
-        }
-    }
+    values = {key: value for key, value in args.items() if key not in _WRITE_META}
     before = document.get(context.database, str(args.get("id", "")))
     taken_off = cast(list[list[str]], args.get("remove_sources") or [])
     sources = document.SourceChange(frozenset((s, c, r) for s, c, r in taken_off))
     if values.get("check_at") == open_items_file.DUE_NOW:
         values["check_at"] = now
+    if refused := guard_write(args, context, before, values, task_id, now, rep_directed):
+        return refused
     if action == "add":
         item = document.add(
             context.database,
@@ -460,22 +510,9 @@ def _write(
             atlas_started=not rep_directed,
             separate_from=frozenset(cast(list[str], args.get("separate_from") or [])),
         )
+        apply_progress(context.database, item.id, args, task_id=task_id, now=now)
         if item.monitoring != "active" and values.get("monitoring", "active") == "active":
-            return json.dumps(
-                {
-                    "item": document.view(item),
-                    "note": (
-                        "This outcome's monitoring is "
-                        + item.monitoring
-                        + " ("
-                        + item.inactive_reason
-                        + "). It stays pending and only the user resumes it; no new active "
-                        "entry was added. Record new evidence on it without resuming "
-                        "monitoring, or bring it to the user."
-                    ),
-                },
-                ensure_ascii=False,
-            )
+            return _inactive_note(item)
     elif action == "reopen":
         revision = args.get("expected_revision")
         if revision is not None and type(revision) is not int:
@@ -490,6 +527,7 @@ def _write(
             expected_revision=revision,
             sources=sources,
         )
+        apply_progress(context.database, item.id, args, task_id=task_id, now=now)
     elif action in {"edit", "advance", "resolve"}:
         revision = args.get("expected_revision")
         if type(revision) is not int:
@@ -506,6 +544,7 @@ def _write(
             stopped=stopped,
             sources=sources,
         )
+        apply_progress(context.database, item.id, args, task_id=task_id, now=now)
     else:
         return tool_error("Choose read/search, get, add, edit/advance or resolve.")
     told = _told(before, item, sources.pushed_out, cast(list[str], args.get("left_on") or []))
@@ -515,6 +554,24 @@ def _write(
             "version": item.revision,
             "block": open_items_file.block_of(context.database, item.id, now=now, reader=task_id),
             **({"note": told} if told else {}),
+        },
+        ensure_ascii=False,
+    )
+
+
+def _inactive_note(item: document.Item) -> str:
+    return json.dumps(
+        {
+            "item": document.view(item),
+            "note": (
+                "This outcome's monitoring is "
+                + item.monitoring
+                + " ("
+                + item.inactive_reason
+                + "). It stays pending and only the user resumes it; no new active "
+                "entry was added. Record new evidence on it without resuming "
+                "monitoring, or bring it to the user."
+            ),
         },
         ensure_ascii=False,
     )
@@ -629,6 +686,21 @@ class UpdateOpenItemsParams(BaseModel):
         description=(
             "For withdraw_card: why its ask is done or no longer applies, in the user's terms."
         ),
+    )
+    steps: list[dict[str, object]] | None = Field(
+        default=None,
+        max_length=30,
+        description=(
+            "For write: structured multi-step checklist, preserved across edits when omitted."
+        ),
+    )
+    attempt: dict[str, object] | None = Field(
+        default=None,
+        description="For write: record one check or progress attempt on this item.",
+    )
+    user_confirmed: bool | None = Field(
+        default=None,
+        description="For close as done: true when the user explicitly confirmed completion.",
     )
 
 
