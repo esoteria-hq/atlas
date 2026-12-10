@@ -44,6 +44,7 @@ from claude_agent_sdk.types import (
 from atlas import paths
 from atlas.config import Effort, execution_policy
 from atlas.harness import (
+    after_step,
     claude_subscription,
     conversation_notes,
     early_wake,
@@ -159,7 +160,7 @@ async def claude_turns(
         )
         for taken in await take_corrections(run, cut=None):
             yield taken
-        conversation_notes.write(run, False)
+        conversation_notes.write(run, grace=False)
         spent = (left := _steps_left(run)) <= 0
         if not spent:
             turn = _Turn(run, offered, total, claude, left)
@@ -218,6 +219,8 @@ class _Turn:
         self._asked: list[_Asked] = []
         self._words = ""
         self._model = "claude"
+        self._message_id: str | None = None
+        self._nudged_message_id: str | None = None
         self._usage: dict[str, Usage] = {}
         self._recorded: set[str] = set()
         self._error: str | None = None
@@ -225,10 +228,14 @@ class _Turn:
         self._sign_in: claude_subscription.ClaudeSignIn = claude_subscription.signed_in_with(
             run.connection
         )
-        chosen_sub = model_keys.subscription(run.connection)
-        self._chosen_model: str | None = (
-            chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
-        )
+        sub = model_keys.saved_subagent(run.connection) if run.tool_context.run.subagent else None
+        if sub is not None and sub.mode == "subscription" and sub.subscription == "claude":
+            self._chosen_model: str | None = sub.model
+        else:
+            chosen_sub = model_keys.subscription(run.connection)
+            self._chosen_model = (
+                chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
+            )
         self._resets_at: float | None = None
         self._ended = False
         self._redirected = False
@@ -339,7 +346,7 @@ class _Turn:
         taken = await take_corrections(self._run, cut=None)
         if not taken:
             return [], None
-        conversation_notes.write(self._run, False)
+        conversation_notes.write(self._run, grace=False)
         after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
         return taken, follow_up(after[before:])
 
@@ -471,6 +478,7 @@ class _Turn:
         # The plan answered: held work goes on, as after a call on a key (`model_holds.works`).
         model_holds.works(self._run.connection, now=self._run.now())
         self._model = message.model or self._model
+        self._message_id = message.message_id
         if message.message_id and message.usage:
             self._usage[message.message_id] = usage_of(message.usage)
         for block in message.content:
@@ -545,6 +553,13 @@ class _Turn:
                 "complete", before, usage=self.total, before_steps=bool(before.strip())
             )
             return [self._end(ended)]
+        started = done is not None and done.ok and done.name == "Task"
+        if started or self._message_id is None or self._message_id != self._nudged_message_id:
+            run.delegate_note = ""
+            after_step.nudge(run, [asked.call.name], started=started)
+            self._nudged_message_id = self._message_id
+        conversation_notes.write(run, grace=False)
+        run.delegate_note = ""
         asked.answer.set_result(self._result(asked.call))
         return []
 
@@ -656,6 +671,7 @@ class _Turn:
                     from_others=from_others(message.tool_name),
                     call_id=message.tool_call_id,
                     references=message.source_refs,
+                    news=tuple(note.news for note in message.notes if note.news),
                 )
         return _NOT_ANSWERED
 

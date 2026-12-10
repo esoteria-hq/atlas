@@ -28,6 +28,48 @@ from atlas.model_providers import (
 )
 from atlas.store.db import transaction
 from atlas.store.forgetting import Forgetting, Phase, Step
+from atlas.store.subagent_models import (
+    SubagentModel as SubagentModel,
+)
+from atlas.store.subagent_models import (
+    SubagentModelMode as SubagentModelMode,
+)
+from atlas.store.subagent_models import (
+    SubagentProvider as SubagentProvider,
+)
+from atlas.store.subagent_models import (
+    SubagentProviderSpec as SubagentProviderSpec,
+)
+from atlas.store.subagent_models import (
+    SubagentSubscription as SubagentSubscription,
+)
+from atlas.store.subagent_models import (
+    checked_effort as checked_effort,
+)
+from atlas.store.subagent_models import (
+    checked_subscription_model as checked_subscription_model,
+)
+from atlas.store.subagent_models import (
+    has_working_subagent_provider as has_working_subagent_provider,
+)
+from atlas.store.subagent_models import (
+    opened_subagent as opened_subagent,
+)
+from atlas.store.subagent_models import (
+    refused_subagent as refused_subagent,
+)
+from atlas.store.subagent_models import (
+    remove_subagent as remove_subagent,
+)
+from atlas.store.subagent_models import (
+    save_subagent_provider as save_subagent_provider,
+)
+from atlas.store.subagent_models import (
+    save_subagent_subscription as save_subagent_subscription,
+)
+from atlas.store.subagent_models import (
+    saved_subagent as saved_subagent,
+)
 from atlas.store.vault import sealing_key
 
 type PlanKey = RunsOn
@@ -160,6 +202,7 @@ def save(
     with transaction(database):
         if not keep_subscription:
             database.execute("DELETE FROM model_subscription")
+            database.execute("DELETE FROM subagent_model WHERE mode = 'subscription'")
         _upsert_key_row(database, "own_model_key", chosen.name, model, sealed, now, server)
     remember(plain)
     return OwnKey(chosen.name, model, now, server=server)
@@ -251,9 +294,16 @@ def has_working_background(database: sqlite3.Connection) -> bool:
     return bg is not None and bg.refused_at is None
 
 
-def prompt_size(database: sqlite3.Connection, *, background: bool = False) -> PromptSize:
-    """The active key's provider prompt size: for background runs, prefers a working background
-    model if configured, otherwise follows the primary model/subscription."""
+def prompt_size(
+    database: sqlite3.Connection, *, background: bool = False, subagent: bool = False
+) -> PromptSize:
+    """The active key's provider prompt size: for subagents or background runs, prefers their
+    dedicated working provider if configured, otherwise follows the primary model/subscription."""
+    if subagent:
+        sub = saved_subagent(database)
+        if sub is not None and sub.mode == "provider" and sub.refused_at is None and sub.provider:
+            chosen = provider(sub.provider)
+            return chosen.prompt if chosen else "full"
     if background:
         bg = saved_background(database)
         if bg is not None and bg.refused_at is None:
@@ -303,16 +353,31 @@ def kept(
     address: str | None,
     *,
     background: bool = False,
+    subagent: bool = False,
 ) -> SecretStr:
     """The same provider's key saved before, and for the user's own model server only at the
-    address it was saved for. Raises KeyRefused, in the user's words, for a provider this Atlas
-    doesn't take or when there is none to keep, and VaultUnavailable."""
+    address it was saved for. For background and subagent slots, also falls back to the primary
+    saved key when the provider matches so users can pick a cheaper model on the same key without
+    re-pasting it. Raises KeyRefused, in the user's words, for a provider this Atlas doesn't take
+    or when there is none to keep, and VaultUnavailable."""
     chosen = provider(provider_name)
     if chosen is not None and not takes(chosen):
         raise KeyRefused(RUN_IT_YOURSELF)
     shown = chosen.shown if chosen else provider_name
-    saved_key = opened_background(database) if background else opened(database)
-    if saved_key is None or saved_key.own.provider != provider_name:
+    candidates: list[OpenedKey | None] = []
+    if subagent:
+        candidates.append(opened_subagent(database))
+        candidates.append(opened(database))
+    elif background:
+        candidates.append(opened_background(database))
+        candidates.append(opened(database))
+    else:
+        candidates.append(opened(database))
+    saved_key = next(
+        (each for each in candidates if each is not None and each.own.provider == provider_name),
+        None,
+    )
+    if saved_key is None:
         raise KeyRefused(f"Paste your {shown} key.")
     server = saved_key.own.server
     if server is not None and not _same_server(server.address, address or ""):
@@ -427,6 +492,10 @@ def choose_subscription(
     atlas = 1 if sign_in == "atlas" else 0
     with transaction(database):
         database.execute(
+            "DELETE FROM subagent_model WHERE mode = 'subscription' AND subscription != ?",
+            (name,),
+        )
+        database.execute(
             "INSERT INTO model_subscription"
             " (id, name, chosen_at, token, version, atlas_sign_in, model)"
             " VALUES (1, ?, ?, ?, ?, ?, ?)"
@@ -520,6 +589,7 @@ def subscription_token(database: sqlite3.Connection) -> SecretStr | None:
 def leave_subscription(database: sqlite3.Connection) -> bool:
     """Forgets any token; whether the user was on a subscription."""
     with transaction(database):
+        database.execute("DELETE FROM subagent_model WHERE mode = 'subscription'")
         return database.execute("DELETE FROM model_subscription").rowcount > 0
 
 

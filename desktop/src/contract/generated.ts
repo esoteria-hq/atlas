@@ -9233,6 +9233,8 @@ export type ModelUse =
 
 export type SubscriptionName = "claude" | "chatgpt";
 
+export type SubagentModelMode = "subscription" | "provider";
+
 export type ReasoningEffort = "low" | "medium" | "high" | "max";
 
 export type ModelPlan = "atlas-key" | "own-key";
@@ -9306,6 +9308,38 @@ export interface BackgroundModelView {
   notes: string[];
 }
 
+/** Interactive subagents inherit the active primary model. */
+export interface SubagentInheritView {
+  mode: "inherit";
+}
+
+/** Interactive subagents run a dedicated model on the active Claude or ChatGPT subscription. */
+export interface SubagentSubscriptionView {
+  mode: "subscription";
+  subscription: SubscriptionName;
+  model: string;
+  saved_at: number;
+  effort: ReasoningEffort;
+}
+
+/**
+ * Interactive subagents run on a dedicated API provider or local model server. Never the
+ * key.
+ */
+export interface SubagentProviderView {
+  mode: "provider";
+  provider: ModelProviderName;
+  model: string;
+  saved_at: number;
+  refused?: string | null;
+  address?: string | null;
+  notes?: string[];
+  effort: ReasoningEffort;
+}
+
+export type SubagentModelView =
+  SubagentInheritView | SubagentSubscriptionView | SubagentProviderView;
+
 export type RecipientName =
   | "openai"
   | "anthropic"
@@ -9355,6 +9389,7 @@ export interface ModelKeyView {
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
   background?: BackgroundModelView | null;
+  subagent?: SubagentModelView;
   effort: ReasoningEffort;
   /**
    * Every company that can get what Atlas reads, the AI it runs on first; none runs Atlas while it
@@ -9395,6 +9430,23 @@ export interface ModelKeySaveParams {
   key?: string | null;
   address?: string | null;
   keep_subscription?: boolean;
+}
+
+/**
+ * Save a dedicated model for interactive subagents: on the active Claude or ChatGPT
+ * subscription (restricted to that subscription's own models) or on any API provider or local
+ * model server (reusing the saved primary or subagent key when `key` is null and the provider
+ * matches).
+ */
+export interface ModelKeySaveSubagentParams {
+  request_key?: string | null;
+  mode: SubagentModelMode;
+  subscription?: SubscriptionName | null;
+  provider?: ModelProviderName | null;
+  model: string;
+  key?: string | null;
+  address?: string | null;
+  effort?: ReasoningEffort | null;
 }
 
 /**
@@ -15007,6 +15059,8 @@ export interface RpcMethods {
   "model_key.remove": { params: ModelKeyRemoveParams; result: ModelKeyView };
   /** Forget the dedicated background model so background runs use the primary model again. */
   "model_key.remove_background": { params: ModelKeyRemoveParams; result: ModelKeyView };
+  /** Forget the dedicated subagent model so interactive subagents use the primary model again. */
+  "model_key.remove_subagent": { params: ModelKeyRemoveParams; result: ModelKeyView };
   /**
    * Check the user's key with its provider in one free read and try the model with one small call
    * that offers it a tool, then keep the key, sealed, for every later model call; a null key keeps
@@ -15021,6 +15075,12 @@ export interface RpcMethods {
    * upkeep) without changing the primary chat model or active subscription.
    */
   "model_key.save_background": { params: ModelKeySaveParams; result: ModelKeyView };
+  /**
+   * Check and save a dedicated model and effort for interactive subagents: either a model on the
+   * active Claude or ChatGPT subscription or any API provider or local model server, without
+   * changing the primary chat model or active subscription.
+   */
+  "model_key.save_subagent": { params: ModelKeySaveSubagentParams; result: ModelKeyView };
   /**
    * Set the reasoning effort used for interactive chats (Low, Medium, High, or Max) across
    * subscriptions, API keys, and local servers.

@@ -71,10 +71,17 @@ _TRACES = "A copy of each AI call, to trace Atlas's work"
 
 
 def _add_media_recipients(
+    database: sqlite3.Connection,
     add: Callable[[ProviderName | None, str], None],
     off_plan: Callable[[str], ProviderName | None],
     models: Mapping[str, str],
 ) -> None:
+    if (
+        (sub := model_keys.saved_subagent(database)) is not None
+        and sub.mode == "provider"
+        and sub.refused_at is None
+    ):
+        add(sub.provider, HELPERS)
     if video_models.chosen() is not None:
         if (video := video_models.in_use()) is not None and video.provider.id != "model-server":
             add(video.provider.id, VIDEOS)
@@ -126,7 +133,7 @@ def recipients(
         if kind in config.VIDEO_MODELS or (on and model == main):
             continue
         add(off_plan(_helper_model(model, main)), HELPERS)
-    _add_media_recipients(add, off_plan, models)
+    _add_media_recipients(database, add, off_plan, models)
     for name, shown, gets, live in _SERVICES:
         if live():
             _join(found, name, shown, gets)

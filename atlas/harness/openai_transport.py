@@ -165,6 +165,7 @@ class OpenAITransport:
         own: OwnKeyRoute | None = None,
         clock: Callable[[], datetime] = utc_now,
         background: bool = False,
+        subagent: bool = False,
     ) -> None:
         """Without a client (no key on the server) every call fails with a ModelError saying so.
         Raises ValueError for a model with no list price in `pricing.PRICES` or no API in
@@ -180,10 +181,17 @@ class OpenAITransport:
         self._budget = own.budget if own else None
         self._server = own.server if own else None
         self._background = background
+        self._subagent = subagent
         self._own = (
             None
             if own or database is None
-            else OwnModel(database, profile, clock, atlas_key=self.atlas_key, background=background)
+            else OwnModel(
+                database,
+                profile,
+                clock,
+                atlas_key=self.atlas_key,
+                slot="subagent" if subagent else ("background" if background else "primary"),
+            )
         )
         self._profile = profile
         self._summaries_refused = False
@@ -195,6 +203,14 @@ class OpenAITransport:
             self._background
             and self._database is not None
             and model_keys.has_working_background(self._database)
+        )
+
+    def uses_subagent_model(self) -> bool:
+        """Whether this transport routes calls to a dedicated working subagent provider."""
+        return (
+            self._subagent
+            and self._database is not None
+            and model_keys.has_working_subagent_provider(self._database)
         )
 
     @property
@@ -281,7 +297,7 @@ class OpenAITransport:
         )
 
     async def _subscription_reply(self, request: ModelRequest) -> ModelReply | None:
-        if self.uses_background_model():
+        if self.uses_background_model() or self.uses_subagent_model():
             return None
         if claude_subscription.serves(request, self._database):
             return await claude_subscription.once(

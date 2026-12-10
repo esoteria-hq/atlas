@@ -445,6 +445,7 @@ TABLES: dict[str, Fate] = {
         "cloud_secrets",
         "own_model_key",
         "passkeys",
+        "subagent_model",
         "vault_entries",
         "vault_key",
         "vault_new_passwords",

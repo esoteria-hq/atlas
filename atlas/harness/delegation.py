@@ -209,6 +209,8 @@ class Delegations:
             held += below
             outcome["stopped" if child.id in stopped else "not_stopped"].append(child.id)
             outcome["not_stopped"] += below
+        if outcome["stopped"]:
+            subagent_reports.mark_reported(self.database, outcome["stopped"])
         return json.dumps({**outcome, "message": _held_by_the_user(held)} if held else outcome)
 
     async def _start(
