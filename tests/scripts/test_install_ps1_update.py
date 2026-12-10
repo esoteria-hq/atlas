@@ -50,7 +50,11 @@ def _git(repo: Path, *args: str) -> str:
 def _init_git_source(pc: Computer) -> str:
     real_git = shutil.which("git")
     assert real_git is not None, "git must be installed on the Windows test runner"
-    shutil.copy(real_git, pc.git / "git.exe")
+    (pc.fakes / "git.py").write_text(
+        "import subprocess, sys\n"
+        f"sys.exit(subprocess.run([{real_git!r}, *sys.argv[1:]]).returncode)\n",
+        encoding="utf-8",
+    )
 
     (pc.source / "uv.lock").write_text("version = 1\n", encoding="utf-8")
     (pc.source / "cloud_computer" / "app.py").write_text("v = 1\n", encoding="utf-8")

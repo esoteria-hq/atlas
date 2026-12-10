@@ -279,6 +279,10 @@ function Install-Atlas {
   Get-Uv
   Get-Code
   Get-Packages
+  if ($script:NeedsGitSeed) {
+    $script:NeedsGitSeed = $false
+    Initialize-CodeGitHead $script:Code $script:Source $script:SeedRef
+  }
   Get-CanvasCompiler
   Install-Command
   Write-Settings

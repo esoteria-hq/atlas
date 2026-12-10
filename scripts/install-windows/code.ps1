@@ -218,7 +218,12 @@ function Get-Code {
   Remove-Folder $next
   if ($commit) { Say-Note "Atlas $($commit.Substring(0, 7))" }
   $script:SeedRef = if ($commit) { $commit } else { $ref }
-  Initialize-CodeGitHead $code $source $script:SeedRef
+  if (Get-BundledGit) {
+    $script:NeedsGitSeed = $false
+    Initialize-CodeGitHead $code $source $script:SeedRef
+  } else {
+    $script:NeedsGitSeed = $true
+  }
 }
 
 # GitHub writes the commit a zip holds as the zip's comment, its last 40 bytes.
