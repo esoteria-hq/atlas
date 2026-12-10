@@ -37,7 +37,7 @@ def resolve_turn_transport(
     transcriber: Transcriber | None,
 ) -> OpenAITransport:
     """Resolve a media-specific transport for video/audio subagents, else call `fallback`."""
-    return (
+    video = (
         video_transport_for(
             subagent_type,
             profile=context.profile,
@@ -45,6 +45,11 @@ def resolve_turn_transport(
             clock=context.clock,
             transcriber=transcriber,
         )
+        if context.database is not None
+        else None
+    )
+    return (
+        video
         or audio_transport_for(
             subagent_type,
             fallback,
