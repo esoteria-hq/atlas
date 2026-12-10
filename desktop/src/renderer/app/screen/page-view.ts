@@ -6,12 +6,14 @@
 // (website/src/components/cdp-screencast.tsx, https://github.com/remorses/playwriter, MIT License,
 // Copyright (c) 2026 Tommy D. Rossi), whose licence is in THIRD_PARTY_NOTICES.md.
 import { CLIPBOARD_TEXT_LIMIT } from "../../../shared/clipboard";
+import { oneTimer } from "../../lib/timers";
 import { decode, encode, type FromViewer, MAX_TEXT, type ToViewer } from "./page-frames";
 import { keyOf, mouseNavAction, onPicture, pointerOf, wheelOf } from "./page-input";
 import type {
   Clipped,
   DownloadItem,
   ScreenView,
+  ScreenViewOptions,
   ShownDialog,
   ShownFileChooser,
   ShownMedia,
@@ -21,8 +23,15 @@ import type {
 } from "./screen-view";
 
 const MAX_SIDE = 16_384;
+const MOVE_THROTTLE_MS = 50;
+const RESIZE_DEBOUNCE_MS = 100;
 
-export function openScreenView(target: HTMLElement, url: string, protocols: string[]): ScreenView {
+export function openScreenView(
+  target: HTMLElement,
+  url: string,
+  protocols: string[],
+  options?: ScreenViewOptions,
+): ScreenView {
   const platform = window.atlas.platform;
   const canvas = document.createElement("canvas");
   canvas.tabIndex = 0;
@@ -70,11 +79,13 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     const box = target.getBoundingClientRect();
     if (box.width <= 0 || box.height <= 0) return;
     const side = (length: number) => Math.min(MAX_SIDE, Math.max(1, Math.round(length)));
+    const dpr = Math.min(16, Math.max(0.5, window.devicePixelRatio || 1));
+    const scale = options?.maxScale !== undefined ? Math.min(dpr, options.maxScale) : dpr;
     const view: FromViewer = {
       type: "view",
       width: side(box.width),
       height: side(box.height),
-      scale: Math.min(16, Math.max(0.5, window.devicePixelRatio || 1)),
+      scale,
       keys: platform === "darwin" ? "mac" : "pc",
     };
     const said = JSON.stringify(view);
@@ -82,9 +93,42 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     lastView = said;
     send(view);
   };
-  const sizes = new ResizeObserver(sendView);
+  const resizeTimer = oneTimer();
+  const scheduleView = () => {
+    resizeTimer.start(RESIZE_DEBOUNCE_MS, sendView);
+  };
+  const sizes = new ResizeObserver(scheduleView);
   sizes.observe(target);
-  window.addEventListener("resize", sendView, { signal });
+  window.addEventListener("resize", scheduleView, { signal });
+
+  let lastMoveAt = -Infinity;
+  let pendingMove: FromViewer | null = null;
+  const moveTimer = oneTimer();
+  const clearPendingMove = () => {
+    pendingMove = null;
+    moveTimer.cancel();
+  };
+  const sendMove = (message: FromViewer) => {
+    const now = Date.now();
+    const wait = MOVE_THROTTLE_MS - (now - lastMoveAt);
+    if (wait <= 0) {
+      clearPendingMove();
+      lastMoveAt = now;
+      send(message);
+      return;
+    }
+    pendingMove = message;
+    if (!moveTimer.armed()) {
+      moveTimer.start(wait, () => {
+        const queued = pendingMove;
+        pendingMove = null;
+        if (queued && !viewOnly && !leaving) {
+          lastMoveAt = Date.now();
+          send(queued);
+        }
+      });
+    }
+  };
 
   let newest: { seq: number; bytes: Uint8Array; mime: "image/jpeg" | "image/png" } | null = null;
   let painting = false;
@@ -186,6 +230,8 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   });
   const leave = () => {
     leaving = true;
+    resizeTimer.cancel();
+    clearPendingMove();
     delete target.dataset.keysPass;
     listening.abort();
     sizes.disconnect();
@@ -234,6 +280,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
       }
       const point = aim(event);
       if (!point) return;
+      clearPendingMove();
       pressedButtons.add(event.button);
       send({ ...pointerOf(event, "down"), ...point });
     },
@@ -243,6 +290,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     "mouseup",
     (event) => {
       if (!pressedButtons.delete(event.button) || viewOnly) return;
+      clearPendingMove();
       const point = aim(event, true);
       if (point) send({ ...pointerOf(event, "up"), ...point });
     },
@@ -255,7 +303,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
       const dragging = pressedButtons.size > 0;
       if (!dragging && event.target !== canvas) return;
       const point = aim(event, dragging);
-      if (point) send({ ...pointerOf(event, "move"), ...point });
+      if (point) sendMove({ ...pointerOf(event, "move"), ...point });
     },
     { signal },
   );
@@ -263,6 +311,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     "wheel",
     (event) => {
       if (!holding(event)) return;
+      clearPendingMove();
       const point = aim(event);
       const box = canvas.getBoundingClientRect();
       if (point) send({ ...wheelOf(event, box.height, box.width), ...point });
@@ -329,6 +378,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     setViewOnly: (only) => {
       viewOnly = only;
       if (only) {
+        clearPendingMove();
         pressedButtons.clear();
         canvas.style.cursor = "";
         field.blur();

@@ -90,6 +90,8 @@ export interface EngineClientOptions {
   /** Where request keys are kept (`request-keys.ts`); in memory when left out. */
   keyStore?: KeyStore | null;
   random?: () => number;
+  /** Optional WebSocket factory; defaults to the global `WebSocket`. */
+  openSocket?: (url: string, protocols: string[]) => Socket;
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -138,6 +140,7 @@ const isProfileEventOf = <T extends ProfileEventType>(
 export class EngineClient {
   private readonly address: EngineClientOptions["address"];
   private readonly random: () => number;
+  private readonly socketOpener: (url: string, protocols: string[]) => Socket;
   private link: Link = { kind: "unstarted" };
   private current: ConnectionState = says(this.link);
   private nextId = 0;
@@ -161,9 +164,15 @@ export class EngineClient {
       this.follow(params.session_id, result.epoch, result.latest_seq),
   };
 
-  constructor({ address, keyStore = null, random = Math.random }: EngineClientOptions) {
+  constructor({
+    address,
+    keyStore = null,
+    random = Math.random,
+    openSocket = (url, protocols) => new WebSocket(url, protocols),
+  }: EngineClientOptions) {
     this.address = address;
     this.random = random;
+    this.socketOpener = openSocket;
     this.keys = new RequestKeys(keyStore);
   }
 
@@ -542,10 +551,10 @@ export class EngineClient {
       this.move({ kind: "not-set-up", reconnect, failures: failures + 1, retry });
       return;
     }
-    let socket: WebSocket;
+    let socket: Socket;
     try {
       // Browser-style sockets can't send headers, so the token rides as a subprotocol.
-      socket = new WebSocket(address.url, clientProtocols(address.token));
+      socket = this.socketOpener(address.url, clientProtocols(address.token));
     } catch {
       this.redial("failed", { reconnect, failures: failures + 1 });
       return;
@@ -558,7 +567,7 @@ export class EngineClient {
     socket.addEventListener("open", () => {
       if (this.link.kind === "dialling" && this.link.socket === socket) this.opened(socket);
     });
-    socket.addEventListener("message", (message: MessageEvent) => {
+    socket.addEventListener("message", (message) => {
       if (this.link.kind === "open" && this.link.socket === socket)
         this.receive(this.link, message.data);
     });
@@ -648,6 +657,7 @@ export class EngineClient {
       this.redial("failed", { reconnect: true, failures: 1 });
       return;
     }
+    if (now - link.heardAt < HEARTBEAT_INTERVAL_MS) return;
     link.pingedAt = now;
     this.request("ping", {}).catch(() => undefined);
   }

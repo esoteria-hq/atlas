@@ -21,7 +21,8 @@ import { projectFolders } from "../project-folders/find";
 import { answerer, CONNECTOR_OF, DeviceRefused } from "./asks";
 import { anywherePorts, localApps } from "./local-apps";
 import { localConnectors } from "./local-connectors";
-import { type LineSocket, openDeviceLine, type SocketEvents } from "./line";
+import { openDeviceLine } from "./line";
+import { openDeflatedLineSocket } from "../ws-socket";
 import { watchOnline } from "./online";
 import { boxShellOf, macShell, shellOf, stopTree } from "../mac-commands/shell";
 import { macJobBox } from "../coding-jobs/box";
@@ -225,7 +226,7 @@ export async function startDeviceLine({
   });
   const line = openDeviceLine({
     connection: readConnection,
-    open: webSocket,
+    open: openDeflatedLineSocket,
     hello: () =>
       helloOf(device, { name, platform, timezone: zone.current() }, (folder) =>
         folderOpensNow({ home, folder, mayOpen: foldersOpen }),
@@ -325,15 +326,4 @@ function untar(archive: string, into: string): Promise<void> {
       error ? reject(error) : resolve(),
     );
   });
-}
-
-function webSocket(url: string, protocols: string[], events: SocketEvents): LineSocket {
-  const socket = new WebSocket(url, protocols);
-  socket.onopen = () => events.open();
-  socket.onmessage = (message) => {
-    if (typeof message.data === "string") events.message(message.data);
-  };
-  // No `onerror`: a WebSocket's error is always followed by its close, which redials.
-  socket.onclose = () => events.closed();
-  return { send: (text) => socket.send(text), close: () => socket.close() };
 }

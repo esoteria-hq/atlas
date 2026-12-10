@@ -42,7 +42,11 @@ export function useScreenStream(
   of: { sessionId: string | null; taskId: string | null },
   target: RefObject<HTMLDivElement | null>,
   picture: Picture | null,
-  { shared, onView }: { shared: boolean; onView?: (view: ScreenView) => void },
+  {
+    shared,
+    onView,
+    maxScale,
+  }: { shared: boolean; onView?: (view: ScreenView) => void; maxScale?: number },
 ): { problem: string | null; view: RefObject<ScreenView | null> } {
   const view = useRef<ScreenView | null>(null);
   const notifyView = useEffectEvent((drawn: ScreenView) => {
@@ -69,7 +73,12 @@ export function useScreenStream(
           return;
         }
         drawn?.disconnect();
-        drawn = openScreenView(target.current, socket.url, socket.protocols);
+        drawn = openScreenView(
+          target.current,
+          socket.url,
+          socket.protocols,
+          maxScale !== undefined ? { maxScale } : undefined,
+        );
         drawn.onClosed(again);
         view.current = drawn;
         notifyView(drawn);
@@ -92,6 +101,6 @@ export function useScreenStream(
       view.current = null;
       if (screen.$drawing.get() === mine) screen.$drawing.set(null);
     };
-  }, [engine, screen, target, picture, sessionId, taskId, shared]);
+  }, [engine, screen, target, picture, sessionId, taskId, shared, maxScale]);
   return { problem, view };
 }

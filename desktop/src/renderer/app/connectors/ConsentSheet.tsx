@@ -14,6 +14,8 @@ import {
   signsInBuiltIn,
 } from "../../api/connectors";
 import { reason } from "../../api";
+import { clearAccountCache } from "../../api/engine-account";
+import { useEngine } from "../../api/engine-context";
 import { HEALTH_KEY } from "../../api/health";
 import { MAIL_ACCOUNT_KEY } from "../../api/mail";
 import { useAccountView } from "../../api/plan";
@@ -51,9 +53,11 @@ import { after } from "../../lib/timers";
 const SIGN_IN_WAIT_MS = 3 * 60_000;
 
 export function useLanded(onDone: () => void) {
+  const engine = useEngine();
   const queries = useQueryClient();
   return (said: string) => {
     toast(said);
+    clearAccountCache(engine);
     for (const queryKey of [CONNECTORS_KEY, MAIL_ACCOUNT_KEY, HEALTH_KEY])
       void queries.invalidateQueries({ queryKey });
     onDone();

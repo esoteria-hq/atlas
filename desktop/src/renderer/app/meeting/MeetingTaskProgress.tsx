@@ -14,7 +14,8 @@ export function MeetingTaskProgress({ meetingId }: { meetingId: string }) {
   const history = useQuery({
     queryKey: ["meeting-task", meetingId],
     queryFn: () => engine.request("meeting.history", { meeting_id: meetingId }),
-    refetchInterval: (query) => (query.state.status === "error" ? false : 1000),
+    refetchInterval: (query) =>
+      query.state.status === "error" || query.state.data?.session_id ? false : 5_000,
   });
   const sessionId = history.data?.session_id ?? null;
   useEffect(() => {

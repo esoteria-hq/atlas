@@ -8,26 +8,42 @@ import { kept } from "./page-copy";
 
 const KEY = ["first-discovery"];
 
+const TERMINAL_DISCOVERY = new Set<DiscoveryStatus["state"]>([
+  "excluded",
+  "empty",
+  "ready",
+  "partial",
+  "paused",
+]);
+
 /** How far the first discovery has got, kept so Home opens with its line (`discoveryWords`). */
 export const firstDiscoveryQuery = (engine: EngineClient) =>
   queryOptions({
     queryKey: KEY,
     queryFn: () => engine.request("discovery.status", {}),
     ...kept,
-    refetchInterval: (query) =>
-      ["excluded", "empty"].includes(query.state.data?.state ?? "") ? false : 2000,
+    refetchInterval: (query) => {
+      const state = query.state.data?.state;
+      if (!state || TERMINAL_DISCOVERY.has(state)) return false;
+      return state === "investigating" ? 2000 : 30_000;
+    },
   });
 
 export function useFirstDiscovery() {
   const engine = useEngine();
   const queries = useQueryClient();
-  useEffect(
-    () =>
-      engine.onState((state) => {
-        if (state === "open") void queries.invalidateQueries({ queryKey: KEY });
-      }),
-    [engine, queries],
-  );
+  useEffect(() => {
+    const offState = engine.onState((state) => {
+      if (state === "open") void queries.invalidateQueries({ queryKey: KEY });
+    });
+    const offConnections = engine.onProfileEvent("connections.changed", () => {
+      void queries.invalidateQueries({ queryKey: KEY });
+    });
+    return () => {
+      offState();
+      offConnections();
+    };
+  }, [engine, queries]);
   return useQuery(firstDiscoveryQuery(engine));
 }
 

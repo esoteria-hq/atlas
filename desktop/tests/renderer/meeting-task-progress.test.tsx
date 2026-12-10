@@ -68,4 +68,8 @@ it("a meeting's task progress that can't be read waits for Try again rather than
   await user.click(within(failed).getByRole("button", { name: "Try again" }));
   const progress = within(await screen.findByRole("region", { name: "Task progress" }));
   expect(progress.getByText("Paused at its spending limit")).toBeInTheDocument();
+
+  const settledReads = asked();
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(asked()).toBe(settledReads);
 });

@@ -27,6 +27,8 @@ const QUIET_EVERY_MS = 15_000;
 const isLive = (task: TaskView) =>
   LIVE.has(task.status) || (task.status === "waiting" && task.wait_reason === "children");
 
+const isWaiting = (task: TaskView) => task.status === "waiting";
+
 const tasksQuery = (
   engine: ReturnType<typeof useEngine>,
   sessionId: string | null,
@@ -58,7 +60,8 @@ export function useTasks({
     refetchInterval: (query) => {
       const tasks = query.state.data?.tasks ?? [];
       const goes = typeof running === "function" ? running(tasks) : running;
-      return goes || tasks.some(isLive) ? LIVE_EVERY_MS : QUIET_EVERY_MS;
+      if (goes || tasks.some(isLive)) return LIVE_EVERY_MS;
+      return tasks.some(isWaiting) ? QUIET_EVERY_MS : false;
     },
   });
   const { refetch } = read;
@@ -134,8 +137,11 @@ export function useHandOvers({
     queryKey: ["durable-tasks", sessionId, "hand-overs"],
     enabled: !!sessionId,
     queryFn: () => engine.request("task.list", { session_id: sessionId, hand_overs: true }),
-    refetchInterval: (query) =>
-      working || (query.state.data?.tasks ?? []).some(isLive) ? LIVE_EVERY_MS : QUIET_EVERY_MS,
+    refetchInterval: (query) => {
+      const tasks = query.state.data?.tasks ?? [];
+      if (working || tasks.some(isLive)) return LIVE_EVERY_MS;
+      return tasks.some(isWaiting) ? QUIET_EVERY_MS : false;
+    },
   });
   const queries = useQueryClient();
   useEachEnding(

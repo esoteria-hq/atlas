@@ -464,7 +464,6 @@ function startKeys({
   const tab = new GlobalKey("Tab", globalShortcut);
   const door = new GlobalKey("CommandOrControl+J", globalShortcut);
   borrowKeys(escape, tab, door);
-  const meetings = startMeetings(capsule, escape.port());
   const pasteKey = pasteKeyFor(process.platform);
   const presses = pressesTaught();
   const dictate = startDictate({
@@ -502,6 +501,7 @@ function startKeys({
     dictate: dictate.controller,
     signIn,
   });
+  const meetings = startMeetings(capsule, escape.port(), compose.engine);
   const { controller } = compose;
   const keysListeners = new Set<() => void>();
   const keysChanged = () => {

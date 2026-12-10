@@ -80,7 +80,7 @@ it("the Calendar takes a calendar connected elsewhere once the engine says conne
   expect(screen.queryByText(/Connect a calendar and Atlas sees your day/)).toBeNull();
 });
 
-it("a page opened after the connection changed never first shows the state from before", async () => {
+it("a page opened after the connection changed refetches on navigation rather than in the background", async () => {
   const engine = new FakeEngine();
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
@@ -90,15 +90,11 @@ it("a page opened after the connection changed never first shows the state from 
   engine.calendar.accounts = [{ id: "dana", address: "dana@example.com", provider: "google" }];
   const asked = engine.requests.filter((r) => r.method === "calendar.list").length;
   changed(engine, "connections");
-  await waitFor(() =>
-    expect(engine.requests.filter((r) => r.method === "calendar.list").length).toBeGreaterThan(
-      asked,
-    ),
-  );
   await settle();
-  await railTo(user, "Calendar");
+  expect(engine.requests.filter((r) => r.method === "calendar.list").length).toBe(asked);
 
-  expect(screen.getByRole("button", { name: "New meeting" })).toBeEnabled();
+  await railTo(user, "Calendar");
+  await waitFor(() => expect(screen.getByRole("button", { name: "New meeting" })).toBeEnabled());
   expect(screen.queryByText(/Connect a calendar and Atlas sees your day/)).toBeNull();
 });
 
@@ -119,7 +115,7 @@ const OWN_FIGURE: Worth = {
   by: "rep",
 };
 
-it("Home's realized line takes a new figure at once, whichever page it changed on", async () => {
+it("Home's realized line takes a new figure when opened again, without refetching while unmounted", async () => {
   const engine = new FakeEngine();
   engine.money.financial = realized(5_400_000);
   const { user } = await openMainWindow({ engine });
@@ -132,13 +128,11 @@ it("Home's realized line takes a new figure at once, whichever page it changed o
   const card = { ...structuredClone(PRICING_DRAFT), value: OWN_FIGURE };
   const asked = engine.requests.filter((r) => r.method === "financial.summary").length;
   await act(async () => engine.publish(card.session_id, "approval.update", { card }));
-  await waitFor(() =>
-    expect(engine.requests.filter((r) => r.method === "financial.summary").length).toBeGreaterThan(
-      asked,
-    ),
-  );
   await settle();
-  await railTo(user, "Home");
+  expect(engine.requests.filter((r) => r.method === "financial.summary").length).toBe(asked);
 
-  expect(screen.getByRole("group", { name: /^Realized this month · Grow \$44,000/ })).toBeVisible();
+  await railTo(user, "Home");
+  expect(
+    await screen.findByRole("group", { name: /^Realized this month · Grow \$44,000/ }),
+  ).toBeVisible();
 });

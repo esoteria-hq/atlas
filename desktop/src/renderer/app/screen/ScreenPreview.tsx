@@ -33,7 +33,7 @@ export function ScreenPreview({
     { sessionId, taskId },
     target,
     mirrored ? null : pictureOf(place),
-    { shared: false },
+    { shared: false, maxScale: 1 },
   );
   return (
     <div className="group relative aspect-[16/10] w-full overflow-hidden rounded-inset bg-[#15141a]">

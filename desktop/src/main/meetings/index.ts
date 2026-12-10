@@ -7,7 +7,7 @@ import { answer, tell } from "../answer";
 import { meetingsEdge } from "../../preload/edges/meetings";
 import type { Meeting, MeetingCaptureState } from "../../contract/generated";
 import type { CapsuleWindow } from "../capsule";
-import { composeConnection } from "../compose/engine";
+import type { EngineClient } from "../../shared/engine-client";
 import { readConnection, type Connection } from "../connection";
 import { recordingMicrophones, nativeMicrophones } from "../../shared/audio-preferences";
 import { readAudioPreferences, readDesktopState } from "../desktop-state";
@@ -30,8 +30,12 @@ import { atlasHome } from "../atlas-home";
 
 let running: MeetingRuntime | null = null;
 
-export function startMeetings(capsule: CapsuleWindow, escape: KeyPort): MeetingController {
-  running = new MeetingRuntime(capsule, escape);
+export function startMeetings(
+  capsule: CapsuleWindow,
+  escape: KeyPort,
+  engine: EngineClient,
+): MeetingController {
+  running = new MeetingRuntime(capsule, escape, engine);
   return running.controller;
 }
 
@@ -54,20 +58,14 @@ export async function forgetMeetings(): Promise<void> {
 
 class MeetingRuntime {
   readonly controller: MeetingController;
-  private dialed: Connection | null = null;
-  private readonly engine = composeConnection(() => {
-    this.dialed = readConnection();
-    return this.dialed;
-  });
+  private dialed: Connection | null = readConnection();
   private readonly decisions = new MeetingDecisions();
   private readonly outbox: MeetingOutbox;
   private readonly timer: ReturnType<typeof setInterval>;
+  private readonly stopCalendarEvents: () => void;
   private pending = 0;
   private uploadProblem: string | null = null;
-  private readonly calendar = new MeetingCalendar(
-    (params) => this.engine.request("calendar.list", params),
-    readConnection,
-  );
+  private readonly calendar: MeetingCalendar;
   private reading = false;
   private quitting = false;
   private readonly detector = new CallDetector(helperPath());
@@ -75,12 +73,28 @@ class MeetingRuntime {
   constructor(
     private readonly capsule: CapsuleWindow,
     private readonly escape: KeyPort,
+    private readonly engine: EngineClient,
   ) {
+    this.calendar = new MeetingCalendar(
+      (params) => this.engine.request("calendar.list", params),
+      readConnection,
+    );
+    const offPages = this.engine.onProfileEvent("pages.changed", ({ payload: { pages } }) => {
+      if (pages.includes("calendar")) this.calendar.invalidate();
+    });
+    const offConnections = this.engine.onProfileEvent("connections.changed", () => {
+      this.calendar.invalidate();
+    });
+    this.stopCalendarEvents = () => {
+      offPages();
+      offConnections();
+    };
     const infer = takeSpeakers(helperPath());
     this.outbox = new MeetingOutbox(
       join(atlasHome(), "meeting-outbox"),
       async (server, params) => {
         if (this.dialed?.token !== server.token || this.dialed.serverUrl !== server.serverUrl) {
+          this.dialed = server;
           this.engine.close();
           this.engine.start();
           throw new Error("Atlas is reconnecting.");
@@ -226,6 +240,7 @@ class MeetingRuntime {
       if (!(await readDesktopState()).onboarded) return;
       const server = readConnection();
       if (server?.token !== this.dialed?.token || server?.serverUrl !== this.dialed?.serverUrl) {
+        this.dialed = server;
         this.engine.close();
         this.engine.start();
       }
@@ -282,7 +297,7 @@ class MeetingRuntime {
     });
     app.on("will-quit", () => {
       clearInterval(this.timer);
-      this.engine.close();
+      this.stopCalendarEvents();
     });
   }
 }

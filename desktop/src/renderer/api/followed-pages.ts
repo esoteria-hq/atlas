@@ -48,7 +48,7 @@ export function followPages(engine: EngineClient, queries: QueryClient): () => v
   const reads = new Map<ChangedPage, () => void>();
   const filters = (page: ChangedPage) => ({
     predicate: (query: Query) => pagesOf(query).includes(page),
-    refetchType: "all" as const,
+    refetchType: "active" as const,
   });
   const readAgain = (page: ChangedPage): void => {
     let read = reads.get(page);

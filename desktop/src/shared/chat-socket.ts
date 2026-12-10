@@ -23,7 +23,13 @@ interface Tries {
   failures: number;
 }
 
-export type Socket = Pick<WebSocket, "send" | "close" | "addEventListener">;
+export interface Socket {
+  send(data: string): void;
+  close(): void;
+  addEventListener(type: "open", listener: () => void): void;
+  addEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
+  addEventListener(type: "close", listener: (event: { code?: number }) => void): void;
+}
 
 /**
  * Where the connection stands. `unstarted`: made to connect, before `start()` (it says
@@ -121,6 +127,6 @@ export const HEARTBEAT_INTERVAL_MS = 15_000;
 export const SILENT_MS = 60_000;
 export const CONNECT_TIMEOUT_MS = 15_000;
 
-export function closedByTheEngine(event: Event): boolean {
-  return "code" in event && typeof event.code === "number" && CLOSED_BY_THE_ENGINE.has(event.code);
+export function closedByTheEngine(event: { code?: number }): boolean {
+  return typeof event.code === "number" && CLOSED_BY_THE_ENGINE.has(event.code);
 }

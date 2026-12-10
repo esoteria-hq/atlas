@@ -19,7 +19,7 @@ export class KeptPages {
   /** Whether this read adds something to its page's last kept one; if so, it is remembered as
    * that page's last kept read. `now` in milliseconds. */
   adds(read: PageRead, now: number): boolean {
-    const page = JSON.stringify([read.app, read.title ?? "", read.url ?? ""]);
+    const page = JSON.stringify([read.app, normalizeTitle(read.title ?? ""), read.url ?? ""]);
     const words = wordsOf(read.text);
     const last = this.pages.get(page);
     if (last && (now - last.at < SAME_PAGE_MS || likeness(last.words, words) >= NEAR_COPY))
@@ -30,6 +30,16 @@ export class KeptPages {
     if (this.pages.size > MOST_PAGES && !oldest.done) this.pages.delete(oldest.value);
     return true;
   }
+}
+
+/** Strips dynamic unread/badge counts (e.g. "(3) Slack", "[12] Inbox") from a window title. */
+function normalizeTitle(title: string): string {
+  return title
+    .replace(/^(?:[•·*]\s*|\(\s*\d+\+?\s*\)\s*|\[\s*\d+\+?\s*\]\s*)+/, "")
+    .replace(/\s*\(\d+\+?\s*(?:unread|new|messages?)\)/gi, "")
+    .replace(/(\S)\s*\(\d+\+?\)\s*(?=[-—|·])/g, "$1 ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function wordsOf(text: string): ReadonlySet<string> {
