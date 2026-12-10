@@ -26,6 +26,7 @@ from atlas.harness.prompt_sentences import (
     READING_PDFS,
     REPLYING_IS_SENDING,
     REWRITE_SHORTHAND,
+    ROUTE_AUDIO_FIRST,
     SAY_THINGS_LITERALLY,
     SEPARATE_FILESYSTEMS,
     SHELL_ON_THEIR_COMPUTER,
@@ -267,11 +268,7 @@ WATCHING_VIDEOS = (
     "video_url; a cloud computer video must be in your home folder, /data/home, and from the "
     "user's computers only chat-attached videos are watchable. Never claim you watched one."
 )
-LISTENING_AUDIO = (
-    "\n- Route podcasts, interviews, lectures, calls, and voice notes (even on YouTube or web "
-    "media links) audio-first to a listenAudio Subagent via Task audio_url or file_attachments; "
-    "reserve visual video review for visual recordings."
-)
+LISTENING_AUDIO = f"\n{ROUTE_AUDIO_FIRST}"
 WHERE_YOU_WORK = (
     "## Where you work\n- Read, Shell, and AwaitShell act on your cloud computer unless you pass a"
     " machineId from ListMachines.\n- Actions with a machineId run on the user's own computer and"

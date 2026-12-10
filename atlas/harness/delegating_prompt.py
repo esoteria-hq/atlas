@@ -7,6 +7,7 @@ from collections.abc import Collection
 from atlas.audio_models import listens_to_audio
 from atlas.harness.prompt_sentences import (
     NO_VIDEOS,
+    ROUTE_AUDIO_FIRST,
 )
 from atlas.tools.registry import BROWSER_ASK_USER, RunKind
 from atlas.video_models import watches_videos
@@ -197,11 +198,7 @@ _VIDEOS = (
     "you made to videoReview through Task file_attachments or video_url: one sent in chat by its "
     "message_file_id, else its path. Never claim you watched one."
 )
-_AUDIO = (
-    "- Route podcasts, interviews, lectures, calls, and voice notes (even on YouTube or web "
-    "media links) audio-first to a listenAudio Subagent via Task audio_url or file_attachments; "
-    "reserve visual video review for visual recordings."
-)
+_AUDIO = ROUTE_AUDIO_FIRST
 _CHAT_PRIVATE = (
     "- Keep this machinery private. Never mention executors, todos, dispatching, Subagents, or "
     "internal IDs to the user; speak in first person about the work itself, such as “Starting "

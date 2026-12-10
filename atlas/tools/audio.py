@@ -199,7 +199,7 @@ async def listen_to_audio(args: JsonObject, context: ToolContext) -> str:
 _SCHEMA: JsonObject = {
     "description": (
         "Listen to or transcribe an audio file from any source: a chat upload (message_file_id),"
-        " cloud computer file (path), user's Mac/PC file (mac_path), Google Drive / OneDrive /"
+        " cloud computer file (path), user's computer file (mac_path), Google Drive / OneDrive /"
         " Slack / email attachment (file_id or message_id + attachment_id + account), or a public"
         " HTTPS audio or web media URL (url). Use mode='transcript' for fast speaker-diarized"
         " speech transcripts, mode='listen' with a question to hear music, tone, emotion,"
@@ -225,7 +225,7 @@ _SCHEMA: JsonObject = {
                     },
                     "mac_path": {
                         "type": "string",
-                        "description": "A local audio file path on the user's Mac/PC.",
+                        "description": "A local audio file path on the user's computer.",
                     },
                     "url": {
                         "type": "string",
