@@ -18,7 +18,7 @@ import { clockOf } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
 import { useShortWindow } from "../../lib/use-window-height";
 import { useToday } from "../home";
-import { useBoxHandles } from "./box-handle";
+import { useBoxHandles, useStarterHint } from "./box-handle";
 
 export interface Invite {
   icon: IconName;
@@ -51,6 +51,51 @@ export const OR_TRY: readonly CanDo[] = [
   { icon: "cal", words: "Find a time", starts: "Find a time with " },
   { icon: "people", words: "Build a list", starts: "Build a list of " },
 ];
+
+const ASK_OPENING =
+  /^(?:i|we|you|can|could|would|will|should|help|please|tell|show|what|which|when|where|who|why|how|find|research|draft|build|compare|summarize|review|send|write|make|give|list|check|plan|book|schedule|explain|open|search|add|update|delete|call|cancel|text|email|contact|invite|meet|stop|start)\b/iu;
+const REPLY_WORD = /^(?:yes|no|ok|okay|sure|maybe|thanks|hi|hello|hey)$/iu;
+const NAME_WORD = /^\p{Lu}[\p{L}\p{M}\p{N}'’-]+$/u;
+const ORGANIZATION_END = /^(?:Labs|Studio|Group|Systems|Inc|Ltd|LLC|Corp)$/u;
+const LIST_SUBJECT = /^(?:[1-9]\d*|local|nearby|top) (?:[\p{Ll}\p{M}-]+ ){0,3}[\p{Ll}\p{M}-]+s$/u;
+
+function fitsStarter(subject: string, opening: string): boolean {
+  const words = subject.split(/[ \t]+/u);
+  if (ASK_OPENING.test(subject) || REPLY_WORD.test(words[0] ?? "")) return false;
+  if (opening === "build a list of" && LIST_SUBJECT.test(subject)) return true;
+  if (!words.every((word) => NAME_WORD.test(word))) return false;
+  if (words.length === 1) return true;
+  if (words.length <= 4 && ORGANIZATION_END.test(words.at(-1) ?? "")) return true;
+  return words.length === 2 && (opening === "find a time with" || opening === "draft an email to");
+}
+
+function usesOpening(draft: string, opening: string): boolean {
+  return (
+    draft === opening || (draft.startsWith(opening) && /^\s/u.test(draft.slice(opening.length)))
+  );
+}
+
+function withStarter(draft: string, starter: CanDo, offered: readonly CanDo[]): string | null {
+  const fragment = draft.trim();
+  if (!fragment) return starter.starts;
+  if (/[\r\n\u2028\u2029]|[.!?…。！？]$/u.test(fragment)) return null;
+
+  const opening = starter.starts.trim().toLowerCase();
+  const lower = fragment.toLowerCase();
+  const already = usesOpening(lower, opening);
+  const another = [...offered, ...OR_TRY].some(({ starts }) => {
+    const other = starts.trim().toLowerCase();
+    return (
+      other !== opening && (!already || other.length > opening.length) && usesOpening(lower, other)
+    );
+  });
+  if (another) return null;
+  if (already) {
+    const subject = fragment.slice(starter.starts.trim().length).trimStart();
+    return !subject || fitsStarter(subject, opening) ? draft : null;
+  }
+  return fitsStarter(fragment, opening) ? `${starter.starts}${draft}` : null;
+}
 
 interface DayFacts {
   next: { title: string; time: string } | null;
@@ -111,6 +156,7 @@ export function NewChatInvite() {
   const headingId = useId();
   const dayId = useId();
   const tryId = useId();
+  const blocked = useStarterHint(box);
   const stops = items
     .filter((need) => need.when === "now" && !need.heldBy)
     .map((need) => ({ title: needWords(need).title }));
@@ -187,11 +233,9 @@ export function NewChatInvite() {
               <button
                 type="button"
                 data-raw="chip"
-                onClick={() => {
-                  const chip = written.get(one.starts);
-                  if (chip) pick(chip, "click", put);
-                  else put(one.starts);
-                }}
+                onClick={() =>
+                  box?.tryStarter(one.words, (draft) => withStarter(draft, one, toTry))
+                }
                 className="flex items-center gap-1.5 rounded-full border border-hair-2 bg-paper-2 px-3 py-1.5 text-meta text-ink-2 transition-colors hover:bg-paper"
               >
                 <Icon name={one.icon} size="xs" />
@@ -200,6 +244,11 @@ export function NewChatInvite() {
             </li>
           ))}
         </ul>
+        <p role="status" className={blocked ? "m-0 text-meta text-ink-3" : "sr-only"}>
+          {blocked?.because === "files"
+            ? `Remove the attached files to use ${blocked.chip}.`
+            : blocked && `${blocked.chip} needs an empty box.`}
+        </p>
       </div>
       {outOfDate && <OutOfDateNote />}
     </section>

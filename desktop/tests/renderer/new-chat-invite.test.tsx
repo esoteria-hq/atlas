@@ -147,4 +147,120 @@ describe("an empty new chat", () => {
     await user.click(within(invite).getByRole("button", { name: "Research a company" }));
     await waitFor(() => expect(box).toHaveValue("Research "));
   });
+
+  it("continues a fragment, returns the caret to the end, and leaves the same start in place", async () => {
+    const { user, invite, engine } = await openNewChat();
+    const box = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message Atlas" });
+    const research = within(invite).getByRole("button", { name: "Research a company" });
+
+    await user.type(box, "Northstar Labs ");
+    await user.click(research);
+    expect(box).toHaveValue("Research Northstar Labs ");
+    expect(box).toHaveFocus();
+    expect(box.selectionStart).toBe(box.value.length);
+    expect(box.selectionEnd).toBe(box.value.length);
+
+    box.setSelectionRange(0, 0);
+    research.focus();
+    await user.keyboard("{Enter}");
+    expect(box).toHaveValue("Research Northstar Labs ");
+    expect(box).toHaveFocus();
+    expect(box.selectionStart).toBe(box.value.length);
+    expect(box.selectionEnd).toBe(box.value.length);
+    expect(engine.requests.some(({ method }) => method === "prompt.submit")).toBe(false);
+  });
+
+  it.each([
+    "Research Northstar",
+    "Research Northstar and send me the findings.",
+    "Please compare the designs",
+    "Open Settings",
+    "not sure yet",
+    "Maybe",
+  ])("leaves %j alone and explains why the chip cannot use it", async (draft) => {
+    const { user, invite } = await openNewChat();
+    const box = screen.getByRole("textbox", { name: "Message Atlas" });
+    const find = within(invite).getByRole("button", { name: "Find a time" });
+
+    await user.type(box, draft);
+    find.focus();
+    await user.keyboard(" ");
+    expect(box).toHaveValue(draft);
+    expect(within(invite).getByRole("status")).toHaveTextContent("Find a time needs an empty box.");
+
+    await user.clear(box);
+    await user.type(box, "   ");
+    await user.click(find);
+    expect(box).toHaveValue("Find a time with ");
+    expect(within(invite).queryByText("Find a time needs an empty box.")).toBeNull();
+  });
+
+  it.each([
+    ["Call Maya", "Find a time"],
+    ["Hi Maya", "Research a company"],
+    ["Cancel My Subscription", "Draft an email"],
+    ["No Thanks", "Build a list"],
+    ["Research Northstar and send me the findings", "Research a company"],
+  ])("keeps %j untouched when pressing %s and shows a hint", async (draft, label) => {
+    const { user, invite } = await openNewChat();
+    const box = screen.getByRole("textbox", { name: "Message Atlas" });
+    await user.type(box, draft);
+    await user.click(within(invite).getByRole("button", { name: label }));
+    expect(box).toHaveValue(draft);
+    expect(within(invite).getByRole("status")).toHaveTextContent(`${label} needs an empty box.`);
+  });
+
+  it.each([
+    ["  Blue Heron Labs  ", "Research a company", "Research   Blue Heron Labs  "],
+    ["Dana", "Draft an email", "Draft an email to Dana"],
+    ["Inés Rivera", "Find a time", "Find a time with Inés Rivera"],
+    ["nearby repair shops", "Build a list", "Build a list of nearby repair shops"],
+  ])("continues %j when pressing %s and preserves its exact text", async (draft, label, next) => {
+    const { user, invite } = await openNewChat();
+    const box = screen.getByRole("textbox", { name: "Message Atlas" });
+    await user.type(box, draft);
+    await user.click(within(invite).getByRole("button", { name: label }));
+    expect(box).toHaveValue(next);
+    expect(box).toHaveFocus();
+  });
+
+  it("clears a refusal when the draft changes, without pressing another chip", async () => {
+    const { user, invite } = await openNewChat();
+    const box = screen.getByRole("textbox", { name: "Message Atlas" });
+    const find = within(invite).getByRole("button", { name: "Find a time" });
+    const notice = within(invite).getByRole("status");
+
+    await user.type(box, "Maybe");
+    await user.click(find);
+    expect(notice).toHaveTextContent("Find a time needs an empty box.");
+    await user.type(box, " later");
+    expect(notice).toBeEmptyDOMElement();
+
+    await user.click(find);
+    expect(notice).toHaveTextContent("Find a time needs an empty box.");
+    await user.clear(box);
+    expect(box).toHaveValue("");
+    expect(notice).toBeEmptyDOMElement();
+  });
+
+  it("explains when a file blocks a starter and leaves the file and draft in place", async () => {
+    const { user, invite, engine } = await openNewChat();
+    const box = screen.getByRole("textbox", { name: "Message Atlas" });
+    await user.upload(
+      screen.getByLabelText("Files to attach"),
+      new File(["Synthetic note"], "note.txt", { type: "text/plain" }),
+    );
+    const remove = screen.getByRole("button", { name: "Take note.txt off the message" });
+    await user.type(box, "Maybe");
+    await user.click(within(invite).getByRole("button", { name: "Find a time" }));
+    const notice = within(invite).getByRole("status");
+    expect(notice).toHaveTextContent("Remove the attached files to use Find a time.");
+    expect(box).toHaveValue("Maybe");
+    expect(remove).toBeVisible();
+    expect(engine.requests.some(({ method }) => method === "prompt.submit")).toBe(false);
+
+    await user.click(remove);
+    expect(notice).toBeEmptyDOMElement();
+    expect(box).toHaveValue("Maybe");
+  });
 });

@@ -74,16 +74,24 @@ export function Composer({
   useEffect(
     () =>
       handles?.attach({
+        draft: { sessionId, text, files: files.files },
         focus: () => field.current?.focus(),
-        put: (words, said) => {
-          if (text.trim() || files.files.length > 0 || !canSend) return false;
-          setText(words);
-          setFrom(said ?? null);
+        put: (offer) => {
+          if (files.files.length > 0) return "files";
+          if (!canSend) return "unavailable";
+          const isStarter = "edit" in offer;
+          const words = isStarter ? offer.edit(text) : !text.trim() ? offer.text : null;
+          if (words === null) return "draft";
+          if (!isStarter || words !== text) {
+            setText(words);
+            setFrom(isStarter ? null : (offer.from ?? null));
+          }
           field.current?.focus();
-          return true;
+          if (isStarter) field.current?.setSelectionRange(words.length, words.length);
+          return "placed";
         },
       }),
-    [handles, text, files.files.length, canSend, setText],
+    [handles, sessionId, text, files.files, canSend, setText],
   );
   useEffect(() => {
     const box = field.current;
