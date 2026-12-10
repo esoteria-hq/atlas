@@ -270,7 +270,7 @@ _DIALOG_KINDS: dict[str, DialogKind] = {
 class _PageScreen:
     _last: bytes | None = None
     _last_crisp: bytes | None = None
-    _last_frame_key: tuple[tuple[float, float], bytes] | None = None
+    _last_frame_key: tuple[int, tuple[float, float], bytes] | None = None
     _last_crisp_digest: bytes | None = None
 
     def __init__(
@@ -529,8 +529,6 @@ class _PageScreen:
             focused=held,
             picture=picture_box(self._view),
         )
-        if sight.tab != lens.tab or sight.fit != lens.fit:
-            self._last_frame_key = None
         if held or (sight.tab == lens.tab and sight.fit == lens.fit):
             await lens.aim(sight, layout=layout)
         else:
@@ -628,7 +626,8 @@ class _PageScreen:
                 viewer.say(encode(status))
 
     def _framed(self, jpeg: bytes, page: tuple[float, float]) -> None:
-        frame_key = (page, hashlib.blake2b(jpeg, digest_size=16).digest())
+        gen = self._lens.stream_gen if self._lens is not None else 0
+        frame_key = (gen, page, hashlib.blake2b(jpeg, digest_size=16).digest())
         if frame_key == self._last_frame_key:
             return
         self._last_frame_key = frame_key

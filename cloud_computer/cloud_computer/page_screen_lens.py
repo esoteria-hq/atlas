@@ -82,6 +82,7 @@ class PageLens:
         self._layout: tuple[int, int, float] | None = None
         self._acks: set[asyncio.Task[Any]] = set()
         self._ack_failed = False
+        self.stream_gen = 0
 
     @classmethod
     async def open(
@@ -228,6 +229,7 @@ class PageLens:
             # A running screencast may send nothing for an unchanging page's new layout.
             if needs_restart:
                 self._ack_failed = False
+                self.stream_gen += 1
                 width, height = sight.picture
                 await self._on_page(
                     "Page.startScreencast",

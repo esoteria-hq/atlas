@@ -67,6 +67,7 @@ def _blank_screen(viewer: _Viewer) -> _PageScreen:
     screen._shapes = OrderedDict()  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
     screen._capturing_crisp = True  # pyright: ignore[reportPrivateUsage] - avoids scheduling settle task in sync unit test
     screen._settle_task = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
+    screen._lens = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
     screen._nudged = asyncio.Event()  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
     screen._browsers = cast(Browsers, object())  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
     screen._status = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
@@ -127,6 +128,15 @@ def test_framed_skips_identical_jpeg_and_sends_when_content_or_page_changes() ->
     screen._framed(b"\xff\xd8\xffframe-b", (800.0, 600.0))  # pyright: ignore[reportPrivateUsage] - new image bytes must send
     assert viewer.frame is not None
     assert screen._seq == 3  # pyright: ignore[reportPrivateUsage] - new frame advances sequence
+
+    class _GenLens:
+        stream_gen = 2
+
+    screen._lens = cast(Any, _GenLens())  # pyright: ignore[reportPrivateUsage] - simulates screencast restart
+    viewer.frame = None
+    screen._framed(b"\xff\xd8\xffframe-b", (800.0, 600.0))  # pyright: ignore[reportPrivateUsage] - restarted screencast must send even identical bytes
+    assert viewer.frame is not None
+    assert screen._seq == 4  # pyright: ignore[reportPrivateUsage] - restarted screencast advances sequence
 
 
 def test_join_sends_only_crisp_when_up_to_date_and_only_jpeg_otherwise() -> None:
