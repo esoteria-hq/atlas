@@ -143,6 +143,8 @@ GOES_WITH_IT = frozenset(
     {
         "atlas_data_results.session_id",
         "approvals.proposed_run_id",
+        "attention_offers.task_id",
+        "attention_suppressed_topics.source_task_id",
         "routine_stuck.task_id",
         "watched_stuck_cards.task_id",
         "status_cards.task_id",

@@ -88,6 +88,7 @@ from atlas.config_briefs import brief_morning_time as brief_morning_time
 from atlas.config_briefs import brief_pre_lead as brief_pre_lead
 from atlas.config_file import load as _load
 from atlas.config_file import section as _section
+from atlas.config_proactivity import AttentionBudgetSettings as AttentionBudgetSettings
 from atlas.config_proactivity import ProactivitySettings as ProactivitySettings
 from atlas.config_proactivity import WritingFirst as WritingFirst
 from atlas.config_profile import link_name as link_name

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from atlas.store import (
     answered_requests,
+    attention_budget,
     card_dismissals,
     coordinator_reports,
     coordinator_runs,
@@ -80,6 +81,7 @@ DECLARED: tuple[Declaration, ...] = (
     *traces.FORGETTING,
     *memory_upkeep.FORGETTING,
     *answered_requests.FORGETTING,
+    *attention_budget.FORGETTING,
     *model_keys.FORGETTING,
 )
 
