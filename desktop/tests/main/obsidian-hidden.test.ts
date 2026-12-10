@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const powershell = vi.hoisted(() => ({
   prints: "",
-  last: null as { file: string; args: string[]; options: Record<string, unknown> } | null,
+  calls: [] as { file: string; args: string[]; options: Record<string, unknown> }[],
 }));
 
 vi.mock("node:child_process", () => ({
@@ -13,7 +13,7 @@ vi.mock("node:child_process", () => ({
     options: Record<string, unknown>,
     done: (error: Error | null, result: { stdout: string }) => void,
   ) => {
-    powershell.last = { file, args, options };
+    powershell.calls.push({ file, args, options });
     done(null, { stdout: powershell.prints });
   },
 }));
@@ -51,12 +51,13 @@ describe("a vault ask's Hidden check on Windows", () => {
 
   it("gives cold PowerShell at least 45 s and avoids utility cmdlets that trigger module autoloading", async () => {
     powershell.prints = JSON.stringify({ hidden: false, children: [] });
-    powershell.last = null;
+    powershell.calls.length = 0;
 
     await hiddenAttributes([VAULT, `${VAULT}/plan.md`]);
 
-    expect(powershell.last).not.toBeNull();
-    const { args, options } = powershell.last ?? { args: [], options: {} };
+    const call = powershell.calls.at(-1);
+    if (!call) throw new Error("expected PowerShell to be invoked");
+    const { args, options } = call;
     expect(options.windowsHide).toBe(true);
     expect(Number(options.timeout)).toBeGreaterThanOrEqual(45_000);
 
@@ -68,5 +69,9 @@ describe("a vault ask's Hidden check on Windows", () => {
     expect(script).not.toContain("ConvertTo-Json");
     expect(script).not.toContain("Where-Object");
     expect(script).not.toContain("ForEach-Object");
+    expect(script).not.toContain("Write-Output");
+    expect(script).toContain(String.raw`$sb.Append('\\')`);
+    expect(script).toContain(String.raw`$sb.Append('\"')`);
+    expect(script).toContain(String.raw`$sb.Append('\u' + $code.ToString('x4'))`);
   });
 });
