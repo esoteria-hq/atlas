@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, cast
 
 from atlas.config import execution_policy
 from atlas.harness import (
+    after_step,
     codex_program,
     codex_subscription,
     conversation_notes,
@@ -118,7 +119,7 @@ async def codex_turns(
         )
         for taken in await take_corrections(run, cut=None):
             yield taken
-        conversation_notes.write(run, False)
+        conversation_notes.write(run, grace=False)
         spent = _steps_left(run) <= 0
         if not spent:
             turn = _Turn(run, offered, total, codex)
@@ -163,10 +164,14 @@ class _Turn:
         self._thread = ""
         self._turn = ""
         self._words = ""
-        chosen_sub = model_keys.subscription(run.connection)
-        self._chosen_model: str | None = (
-            chosen_sub.model if chosen_sub and chosen_sub.name == "chatgpt" else None
-        )
+        sub = model_keys.saved_subagent(run.connection) if run.tool_context.run.subagent else None
+        if sub is not None and sub.mode == "subscription" and sub.subscription == "chatgpt":
+            self._chosen_model: str | None = sub.model
+        else:
+            chosen_sub = model_keys.subscription(run.connection)
+            self._chosen_model = (
+                chosen_sub.model if chosen_sub and chosen_sub.name == "chatgpt" else None
+            )
         self._model = codex_program.model(self._chosen_model)
         self._usage: list[Usage] = []
         self._error: str | None = None
@@ -281,7 +286,7 @@ class _Turn:
         taken = await take_corrections(self._run, cut=None)
         if not taken:
             return [], None
-        conversation_notes.write(self._run, False)
+        conversation_notes.write(self._run, grace=False)
         after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
         return taken, follow_up(after[before:])
 
@@ -542,6 +547,11 @@ class _Turn:
                 "complete", before, usage=self.total, before_steps=bool(before.strip())
             )
             return [self._end(ended)]
+        started = done is not None and done.ok and done.name == "Task"
+        run.delegate_note = ""
+        after_step.nudge(run, [call.name], started=started)
+        conversation_notes.write(run, grace=False)
+        run.delegate_note = ""
         return []
 
     def _finished(self, turn: JsonObject) -> list[RunEvent]:
@@ -644,6 +654,7 @@ class _Turn:
                     from_others=from_others(message.tool_name),
                     call_id=message.tool_call_id,
                     references=message.source_refs,
+                    news=tuple(note.news for note in message.notes if note.news),
                 )
         return "Not run: the turn ended."
 

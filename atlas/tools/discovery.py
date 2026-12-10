@@ -230,7 +230,21 @@ _ADDED: dict[str, frozenset[str]] = {
         {"PublishFirstDiscovery", "UpdateOpenItems", REPORT_ENVIRONMENT_PROBLEM}
     ),
     "sign_in": frozenset(SIGNING_IN),
-    "child": DRIVES_THE_USERS_COMPUTER,
+    "child": DRIVES_THE_USERS_COMPUTER
+    | frozenset(
+        {
+            "OpenUrl",
+            "ReadPageElements",
+            "ClickElement",
+            "TypeIntoElement",
+            "WaitForPage",
+            "Shell",
+            "SearchFiles",
+            "WriteFile",
+            "EditFile",
+            "PublishFile",
+        }
+    ),
 }
 DEFINED_ANYWHERE = CORE.union(*_ADDED.values(), CHAT_ALWAYS_SENT)
 

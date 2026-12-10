@@ -9,7 +9,8 @@ comes in only on the user's own save and never goes out; nothing here logs one."
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import SecretStr
 
@@ -27,15 +28,21 @@ from atlas.api.contracts.model_key import (
     ModelKeyProgramsView,
     ModelKeyRemoveParams,
     ModelKeySaveParams,
+    ModelKeySaveSubagentParams,
     ModelKeySetEffortParams,
     ModelKeyTestParams,
     ModelKeyTestView,
     ModelKeyUseSubscriptionParams,
     ModelKeyView,
     ModelListView,
+    ModelProviderName,
     ModelProviderView,
     ModelUse,
     PlanAccountView,
+    SubagentInheritView,
+    SubagentModelView,
+    SubagentProviderView,
+    SubagentSubscriptionView,
     SubscriptionProgramView,
     SubscriptionView,
 )
@@ -114,24 +121,60 @@ def _list_view(offered: model_lists.ModelList) -> ModelListView:
     )
 
 
-async def _validated_save(
-    connection: RpcConnection, params: ModelKeySaveParams, *, background: bool
-) -> tuple[Provider, str, SecretStr, ServerModel | None]:
+def _kept_or_keyless(
+    database: sqlite3.Connection,
+    provider_name: ModelProviderName,
+    address: str | None,
+    *,
+    slot: Literal["primary", "background", "subagent"],
+) -> SecretStr:
     try:
-        typed = params.key
+        return model_keys.kept(
+            database,
+            provider_name,
+            address,
+            background=slot == "background",
+            subagent=slot == "subagent",
+        )
+    except KeyRefused:
+        chosen = provider(provider_name) if slot == "subagent" else None
+        if chosen is not None and chosen.base_url is None and model_keys.takes(chosen):
+            sub, own = model_keys.saved_subagent(database), model_keys.saved(database)
+            saved_sub = sub is not None and sub.mode == "provider" and sub.provider == provider_name
+            if not saved_sub and not (own is not None and own.provider == provider_name):
+                return SecretStr("")
+        raise
+
+
+@dataclass(frozen=True)
+class _SaveTarget:
+    provider: ModelProviderName
+    model: str
+    typed: SecretStr | None
+    address: str | None
+
+
+async def _validated_save(
+    connection: RpcConnection,
+    target: _SaveTarget,
+    *,
+    slot: Literal["primary", "background", "subagent"] = "primary",
+) -> tuple[Provider, str, SecretStr, ServerModel | None]:
+    typed = target.typed
+    try:
         if typed is None:
-            typed = model_keys.kept(
-                connection.database, params.provider, params.address, background=background
+            typed = _kept_or_keyless(
+                connection.database, target.provider, target.address, slot=slot
             )
-        chosen, model, key = model_keys.checked(params.provider, params.model, typed)
+        chosen, model, key = model_keys.checked(target.provider, target.model, typed)
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     server: ServerModel | None = None
     if chosen.base_url is None:
-        server = await _checked_server(params.address or "", model, key)
-    elif params.address is not None:
+        server = await _checked_server(target.address or "", model, key)
+    elif target.address is not None:
         raise RpcError(
             RpcErrorCode.INVALID_PARAMS,
             f"{chosen.shown} takes no address: Atlas knows where it is.",
@@ -150,7 +193,11 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
     meanwhile is named as its run carries on (`Titler.chat_goes_on`), and a routine's description
     comes on its loop's next pass (`routine_descriptions`), as after a used-up Model allowance is
     lifted."""
-    chosen, model, key, server = await _validated_save(connection, params, background=False)
+    chosen, model, key, server = await _validated_save(
+        connection,
+        _SaveTarget(params.provider, params.model, params.key, params.address),
+        slot="primary",
+    )
     try:
         model_keys.save(
             connection.database,
@@ -172,7 +219,11 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
 async def save_background(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKeyView:
     """Check and save a dedicated model for background runs without changing the primary model
     or active subscription."""
-    chosen, model, key, server = await _validated_save(connection, params, background=True)
+    chosen, model, key, server = await _validated_save(
+        connection,
+        _SaveTarget(params.provider, params.model, params.key, params.address),
+        slot="background",
+    )
     try:
         model_keys.save_background(
             connection.database,
@@ -191,6 +242,63 @@ async def save_background(connection: RpcConnection, params: ModelKeySaveParams)
 
 async def remove_background(connection: RpcConnection, _: ModelKeyRemoveParams) -> ModelKeyView:
     model_keys.remove_background(connection.database)
+    return view(connection)
+
+
+async def save_subagent(
+    connection: RpcConnection, params: ModelKeySaveSubagentParams
+) -> ModelKeyView:
+    """Check and save a dedicated model for interactive subagents: either a model on the active
+    Claude or ChatGPT subscription, or an API provider or local model server."""
+    if params.mode == "subscription":
+        on = subscription_choice.chosen(connection.database)
+        if on is None:
+            raise RpcError(
+                RpcErrorCode.INVALID_PARAMS,
+                "Connect a Claude or ChatGPT subscription first, or choose an API provider for"
+                " subagents.",
+            )
+        if params.subscription is not None and params.subscription != on:
+            raise RpcError(
+                RpcErrorCode.INVALID_PARAMS,
+                f"Subagents can only use your active {on} subscription.",
+            )
+        try:
+            model_keys.save_subagent_subscription(
+                connection.database,
+                on,
+                params.model,
+                effort=params.effort,
+                now=connection.accounts.clock().timestamp(),
+            )
+        except KeyRefused as error:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+        return view(connection)
+
+    if params.provider is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Choose a provider for subagents.")
+    chosen, model, key, server = await _validated_save(
+        connection,
+        _SaveTarget(params.provider, params.model, params.key, params.address),
+        slot="subagent",
+    )
+    try:
+        model_keys.save_subagent_provider(
+            connection.database,
+            model_keys.SubagentProviderSpec(
+                chosen.name, model, key, effort=params.effort, server=server
+            ),
+            now=connection.accounts.clock().timestamp(),
+        )
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    return view(connection)
+
+
+async def remove_subagent(connection: RpcConnection, _: ModelKeyRemoveParams) -> ModelKeyView:
+    model_keys.remove_subagent(connection.database)
     return view(connection)
 
 
@@ -465,6 +573,7 @@ def view(connection: RpcConnection) -> ModelKeyView:
         ],
         subscription=_subscription(database),
         background=_background(database),
+        subagent=_subagent(database),
         effort=model_keys.effort(database) or model_keys.default_effort(),
         recipients=data_recipients.recipients(
             database, on=on, atlas_key=connection.agent.atlas_key
@@ -484,6 +593,29 @@ def _background(database: sqlite3.Connection) -> BackgroundModelView | None:
         refused=own_model.refused_words(chosen) if chosen and bg.refused_at else None,
         address=bg.server.address if bg.server else None,
         notes=model_server.notes(bg.model, bg.server) if bg.server else [],
+    )
+
+
+def _subagent(database: sqlite3.Connection) -> SubagentModelView:
+    sub = model_keys.saved_subagent(database)
+    if sub is None:
+        return SubagentInheritView()
+    if sub.mode == "subscription":
+        return SubagentSubscriptionView(
+            subscription=sub.subscription,
+            model=sub.model,
+            saved_at=sub.saved_at,
+            effort=sub.effort or "low",
+        )
+    chosen = provider(sub.provider)
+    return SubagentProviderView(
+        provider=sub.provider,
+        model=sub.model,
+        saved_at=sub.saved_at,
+        refused=own_model.refused_words(chosen) if chosen and sub.refused_at else None,
+        address=sub.server.address if sub.server else None,
+        notes=model_server.notes(sub.model, sub.server) if sub.server else [],
+        effort=sub.effort or "low",
     )
 
 
@@ -590,6 +722,23 @@ MODEL_KEY_ANSWERS = (
         "model_key.remove_background",
         remove_background,
         ("Forget the dedicated background model so background runs use the primary model again."),
+    ),
+    rpc(
+        "model_key.save_subagent",
+        save_subagent,
+        (
+            "Check and save a dedicated model and effort for interactive subagents: either a"
+            " model on the active Claude or ChatGPT subscription or any API provider or local"
+            " model server, without changing the primary chat model or active subscription."
+        ),
+    ),
+    rpc(
+        "model_key.remove_subagent",
+        remove_subagent,
+        (
+            "Forget the dedicated subagent model so interactive subagents use the primary model"
+            " again."
+        ),
     ),
     rpc(
         "model_key.use_subscription",
