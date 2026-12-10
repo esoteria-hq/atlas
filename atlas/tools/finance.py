@@ -265,6 +265,7 @@ def named(reaches: list[Reach], account: str | None) -> list[Reach]:
     def names(reach: Reach) -> set[str]:
         given = {
             reach.account,
+            reach.connection.id,
             reach.connection.name,
             account_name(reach),
             described_accounts([reach]),
