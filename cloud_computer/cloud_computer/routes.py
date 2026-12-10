@@ -302,6 +302,11 @@ _COMPUTER = (
         Route(path, c.RecordingStatusRequest, (c.CaptureResult,), lease="retained")
         for path in ("/computer/record/status", "/computer/record/stop")
     ),
+    Route("/computer/audio", c.AudioCaptureRequest, (c.CaptureResult,)),
+    *(
+        Route(path, c.RecordingStatusRequest, (c.CaptureResult,), lease="retained")
+        for path in ("/computer/audio/status", "/computer/audio/stop")
+    ),
 )
 
 _SCREEN = (

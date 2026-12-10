@@ -4,6 +4,8 @@ screen grab a teaching recording makes."""
 import subprocess
 from pathlib import Path
 
+from cloud_computer.audio_capture import active_audio_sink
+
 
 def valid_video(content: bytes) -> bool:
     if not content or len(content) > 50_000_000:
@@ -69,8 +71,17 @@ def encoder_arguments(descriptor: int) -> list[str]:
     ]
 
 
-def screen_recording_arguments(display: str, seconds: int, output: Path) -> list[str]:
-    """ffmpeg grabbing an X display; SIGINT stops it early with the file closed."""
+def screen_recording_arguments(
+    display: str, seconds: int, output: Path, *, audio_monitor: str | None = None
+) -> list[str]:
+    """ffmpeg grabbing an X display (plus virtual sink audio when available); SIGINT stops early."""
+    if audio_monitor is None:
+        sink = active_audio_sink()
+        monitor = sink.monitor if sink is not None else None
+    else:
+        monitor = audio_monitor or None
+    audio_in = ["-f", "pulse", "-i", monitor] if monitor else []
+    audio_out = ["-c:a", "aac", "-b:a", "96k"] if monitor else ["-an"]
     return [
         "/usr/bin/ffmpeg",
         "-y",
@@ -82,6 +93,7 @@ def screen_recording_arguments(display: str, seconds: int, output: Path) -> list
         "15",
         "-i",
         display,
+        *audio_in,
         "-t",
         str(seconds),
         "-c:v",
@@ -92,7 +104,7 @@ def screen_recording_arguments(display: str, seconds: int, output: Path) -> list
         "75",
         "-pix_fmt",
         "yuv420p",
-        "-an",
+        *audio_out,
         str(output),
     ]
 

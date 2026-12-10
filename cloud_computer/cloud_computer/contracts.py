@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, Field, SecretStr, field_validator
 
 from cloud_computer import command_secrets
+from cloud_computer.contracts_audio import AudioCaptureRequest as AudioCaptureRequest
 from cloud_computer.contracts_base import (
     Asker as Asker,
 )
