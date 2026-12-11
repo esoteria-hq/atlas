@@ -1,5 +1,5 @@
-"""`ShowInfoCards`: a product or place Atlas recommends, or a shipment's tracking page, shown as
-cards under its reply in a chat. Nothing to approve; each card opens the web page it came
+"""`ShowInfoCards`: a product, place, flight, hotel, reservation, or shipment tracking page, shown
+as cards under Atlas's reply in a chat. Nothing to approve; each card opens the web page it came
 from. The call records nothing of its own: a call that worked is its cards, read back from its
 arguments for the step's `tool.complete` and the stored reply (`api/history.py`), as `ask_user`'s
 questions are. A headline is no longer one of them: the tool that found the story gives its card
@@ -103,30 +103,79 @@ class Place(_Card):
     )
 
 
+class Flight(_Card):
+    kind: Literal["flight"]
+    route: _Words = Field(description="Origin and destination as shown: SFO to JFK.")
+    airline: _Words = Field(description="Airline and flight number if shown: Delta DL 402.")
+    departure: _Words = Field(description="Departure date and time as shown: Thu Dec 17, 8:15 AM.")
+    url: _Url
+    arrival: _Words | None = Field(default=None, description="Arrival time as shown: 4:45 PM.")
+    stops: _Words | None = Field(default=None, description="Nonstop, 1 stop in DEN.")
+    price: _Words | None = Field(default=None, description="Fare as shown: $389.")
+    confirmation: _Words | None = Field(
+        default=None, description="Booking confirmation code if booked: Conf #K8P4M2."
+    )
+
+
+class Hotel(_Card):
+    kind: Literal["hotel"]
+    name: _Words = Field(description="Hotel name as the page shows it: The Ludlow Hotel.")
+    location: _Words = Field(
+        description="Neighborhood or city as shown: Lower East Side, New York."
+    )
+    dates: _Words = Field(description="Check-in and check-out dates: Dec 17-19 (2 nights).")
+    url: _Url
+    price: _Words | None = Field(default=None, description="Nightly or total rate: $310/night.")
+    rating: float | None = Field(default=None, ge=0, le=5, description="Out of 5 stars.")
+    confirmation: _Words | None = Field(
+        default=None, description="Booking confirmation code if booked: Conf #HTL-9921."
+    )
+
+
+class Reservation(_Card):
+    kind: Literal["reservation"]
+    venue: _Words = Field(description="Restaurant, rental, or event name: Balthazar.")
+    when: _Words = Field(description="Date and time as shown: Fri Dec 18 at 7:30 PM.")
+    url: _Url
+    category: _Words | None = Field(
+        default=None, description="Kind of reservation: Dining, Car rental, Event."
+    )
+    party_size: _Words | None = Field(default=None, description="Party size if shown: Party of 4.")
+    location: _Words | None = Field(
+        default=None, description="Neighborhood or address as shown: SoHo, New York."
+    )
+    confirmation: _Words | None = Field(
+        default=None, description="Confirmation code if booked: Conf #RES-4410."
+    )
+
+
+type _LiveCard = Product | Shipment | Place | Flight | Hotel | Reservation
+
+
 class ShownCards(BaseModel):
     """What a call that worked showed, an older chat's headlines among them."""
 
     model_config = ConfigDict(extra="forbid")
 
-    cards: list[Annotated[Headline | Product | Shipment | Place, Field(discriminator="kind")]] = (
-        Field(min_length=1, max_length=_MOST_CARDS, description="The findings to show in the chat.")
+    cards: list[Annotated[Headline | _LiveCard, Field(discriminator="kind")]] = Field(
+        min_length=1, max_length=_MOST_CARDS, description="The findings to show in the chat."
     )
 
 
 class _Shown(BaseModel):
-    """What a call shows now: products, places and shipments."""
+    """What a call shows now: products, places, flights, hotels, reservations, and shipments."""
 
     model_config = ConfigDict(extra="forbid")
 
-    cards: list[Annotated[Product | Shipment | Place, Field(discriminator="kind")]] = Field(
+    cards: list[Annotated[_LiveCard, Field(discriminator="kind")]] = Field(
         min_length=1, max_length=_MOST_CARDS, description="The findings to show in the chat."
     )
 
 
 HEADLINES_BY_ID = (
     "A headline shows by its card id, not here: list the id the tool that found the story gave "
-    '(its item\'s "card") in SendToUser cards. ShowInfoCards is for products, places and '
-    "shipments. Nothing was shown."
+    '(its item\'s "card") in SendToUser cards. ShowInfoCards is for products, places, flights, '
+    "hotels, reservations, and shipments. Nothing was shown."
 )
 
 
@@ -171,11 +220,12 @@ def _schema() -> JsonObject:
 _DESCRIPTION = (
     "In chat, show what you found as cards under your reply, each opening the web page it came "
     "from: a product when recommending something to buy, a place such as a restaurant, cafe, "
-    "hotel, or venue, and a shipment when you read a tracking page. Take every field and the url "
-    "from what you actually read; never make one up. The cards carry the detail, so keep your "
-    "reply's words short: a sentence or two on what matters, without repeating each card. Not "
-    "for news: a story a tool found shows by the card id it gave, in SendToUser cards. Not for "
-    "actions the user needs to approve. Returns the number of cards shown."
+    "or venue, a flight, hotel, or reservation itinerary/option, and a shipment when you read a "
+    "tracking page. Take every field and the url from what you actually read; never make one up. "
+    "The cards carry the detail, so keep your reply's words short: a sentence or two on what "
+    "matters, without repeating each card. Not for news: a story a tool found shows by the card "
+    "id it gave, in SendToUser cards. Not for actions the user needs to approve. Returns the "
+    "number of cards shown."
 )
 
 register(

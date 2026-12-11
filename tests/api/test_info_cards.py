@@ -47,6 +47,37 @@ _PLACE = {
     "note": "Open until 5 PM",
     "url": "https://tartinebakery.com/san-francisco/bakery",
 }
+_FLIGHT = {
+    "kind": "flight",
+    "route": "SFO to JFK",
+    "airline": "Delta DL 402",
+    "departure": "Thu Dec 17, 8:15 AM",
+    "arrival": "4:45 PM",
+    "stops": "Nonstop",
+    "price": "$389",
+    "confirmation": "Conf #K8P4M2",
+    "url": "https://www.delta.com/us/en/flight-status",
+}
+_HOTEL = {
+    "kind": "hotel",
+    "name": "The Ludlow Hotel",
+    "location": "Lower East Side, New York",
+    "dates": "Dec 17-19 (2 nights)",
+    "price": "$310/night",
+    "rating": 4.6,
+    "confirmation": "Conf #HTL-9921",
+    "url": "https://ludlowhotel.com/",
+}
+_RESERVATION = {
+    "kind": "reservation",
+    "venue": "Balthazar",
+    "when": "Fri Dec 18 at 7:30 PM",
+    "category": "Dining",
+    "party_size": "Party of 4",
+    "location": "SoHo, New York",
+    "confirmation": "Conf #RES-4410",
+    "url": "https://balthazarny.com/",
+}
 
 
 @pytest.fixture
@@ -87,9 +118,9 @@ def _stored_step(rpc: Rpc, session: str) -> Json:
 def test_atlas_shows_a_product_and_a_shipment_under_its_reply(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    session, events = _shown(rpc, fake_openai, [_PRODUCT, _PLACE, _SHIPMENT])
+    shown = [_PRODUCT, _PLACE, _FLIGHT, _HOTEL, _RESERVATION, _SHIPMENT]
+    session, events = _shown(rpc, fake_openai, shown)
 
-    shown = [_PRODUCT, _PLACE, _SHIPMENT]
     live = _step(events)
     assert live["ok"]
     assert live["info_cards"] == shown

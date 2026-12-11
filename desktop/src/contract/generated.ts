@@ -7037,7 +7037,8 @@ export interface ImessageActivityResult {
 
 // atlas.api.contracts.info_cards: Info cards on the wire: what Atlas found, shown under its reply
 // in a chat by a message that listed their ids or a `ShowInfoCards` step that worked: a headline it
-// read, a product or place it recommends, a shipment whose tracking page it read.
+// read, a product, place, flight, hotel, or reservation it found, or a shipment whose tracking page
+// it read.
 
 /** News Atlas read: "Acme raises $40M Series C", from TechCrunch. */
 export interface HeadlineCard {
@@ -7095,7 +7096,62 @@ export interface PlaceCard {
   note: string | null;
 }
 
-export type InfoCard = HeadlineCard | ProductCard | ShipmentCard | PlaceCard;
+/** A flight option or itinerary Atlas found. */
+export interface FlightCard {
+  kind: "flight";
+  /** Origin and destination as shown: "SFO to JFK". */
+  route: string;
+  /** Airline and flight number if shown: "Delta DL 402". */
+  airline: string;
+  /** Departure date and time: "Thu Dec 17, 8:15 AM". */
+  departure: string;
+  url: string;
+  /** Arrival time as shown; null when none. */
+  arrival: string | null;
+  /** Stops summary ("Nonstop"); null when none. */
+  stops: string | null;
+  /** Fare as shown ("$389"); null when none. */
+  price: string | null;
+  /** Confirmation code if booked; null when none. */
+  confirmation: string | null;
+}
+
+/** A hotel option or stay Atlas found. */
+export interface HotelCard {
+  kind: "hotel";
+  name: string;
+  /** Neighborhood or city as the page shows it. */
+  location: string;
+  /** Check-in and check-out dates: "Dec 17-19 (2 nights)". */
+  dates: string;
+  url: string;
+  /** Nightly or total rate ("$310/night"); null when none. */
+  price: string | null;
+  /** Out of 5 stars; null when the page showed none. */
+  rating: number | null;
+  /** Confirmation code if booked; null when none. */
+  confirmation: string | null;
+}
+
+/** A dining, rental, or event reservation Atlas found. */
+export interface ReservationCard {
+  kind: "reservation";
+  venue: string;
+  /** Date and time as shown: "Fri Dec 18 at 7:30 PM". */
+  when: string;
+  url: string;
+  /** Kind of reservation ("Dining"); null when none. */
+  category: string | null;
+  /** Party size ("Party of 4"); null when none. */
+  party_size: string | null;
+  /** Neighborhood or address; null when none. */
+  location: string | null;
+  /** Confirmation code if booked; null when none. */
+  confirmation: string | null;
+}
+
+export type InfoCard =
+  HeadlineCard | ProductCard | ShipmentCard | PlaceCard | FlightCard | HotelCard | ReservationCard;
 
 /**
  * Cards a quiet chat showed, by a ShowInfoCards call or a message listing their ids.
