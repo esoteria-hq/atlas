@@ -33,7 +33,16 @@ import {
   PanelGroup,
   SignInProblemNote,
 } from "./connector-parts";
-import { allowed, ALWAYS_ASKS, CONNECTED, HELD_FOR, OPENS, statusOf } from "./connector-words";
+import {
+  allowed,
+  ALWAYS_ASKS,
+  blockedProductsLine,
+  CONNECTED,
+  HELD_FOR,
+  OPENS,
+  signOutLine,
+  statusOf,
+} from "./connector-words";
 import { AgreeKeys, noticeOf, NoticeWords, useRecipient } from "./data-notice";
 import { ConfirmDisconnect, ManagePanel } from "./manage-panel";
 import { OwnAppSaved } from "./OwnAppSetup";
@@ -75,6 +84,13 @@ export function ManageSheet({
   };
   const products = allowed(c);
   const lost = needsYou(c);
+  const signOutText = lost
+    ? signOutLine(c)
+      ? `${c.name} ${signOutLine(c)}`
+      : (c.issue?.problem ?? null)
+    : null;
+  const helpUrl = lost ? (c.issue?.signOut?.helpUrl ?? null) : null;
+  const blockedNote = blockedProductsLine(c);
   const now = useMinute();
   const account = c.identity?.account;
   const facts: Fact[] = [
@@ -166,6 +182,32 @@ export function ManageSheet({
         </Button>
       </div>
       {!changing && c.issue?.signInProblem && <SignInProblemNote problem={c.issue.signInProblem} />}
+      {!changing && signOutText && (
+        <div
+          role="alert"
+          className="flex flex-col gap-2 rounded-inset bg-paper-2 p-3 text-meta shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+        >
+          <p className="m-0 flex items-start gap-1.5 text-ink">
+            <Icon name="info" size="xs" className="mt-[3px] flex-none" /> {signOutText}
+          </p>
+          {helpUrl && (
+            <div>
+              <Button variant="ghost" size="sm" onClick={() => window.atlas.links.open(helpUrl)}>
+                Open Google Security Checkup
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {!changing && blockedNote && (
+        <div
+          role="status"
+          className="flex items-start gap-1.5 rounded-inset bg-paper-2 p-3 text-meta text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+        >
+          <Icon name="info" size="xs" className="mt-[3px] flex-none" />
+          <span>{blockedNote}</span>
+        </div>
+      )}
       {changing && c.connect && (
         <PanelGroup label={signIn ? "Add another account" : "Change how it connects"}>
           {signIn && (

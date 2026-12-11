@@ -2,11 +2,14 @@
 // Atlas apps/desktop/src/renderer/views/atlas/ConnectorsData.ts).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type {
+  ConnectionView,
   FeedListResult,
   MessagingSetupView,
   ObsidianConnectionState,
   ResearchSourceView,
 } from "../../contract/generated";
+
+export type SignOutReason = NonNullable<ConnectionView["sign_out_reason"]>;
 import type { MacConnectorState } from "../../preload/bridge";
 import type { IconName } from "../components/icon";
 import {
@@ -216,6 +219,12 @@ export interface ConnectorAccess {
   spine?: boolean;
 }
 
+/** Structured reason a provider signed Atlas out, with an optional help link. */
+interface ConnectorSignOut {
+  reason: SignOutReason;
+  helpUrl: string | null;
+}
+
 /** Tile status note, connection problem, and last sign-in problem. */
 export interface ConnectorIssue {
   /** Needs the user: what stopped. Unavailable: why it can't be connected here. On: what the user
@@ -223,6 +232,10 @@ export interface ConnectorIssue {
   note?: string | null;
   /** Needs the user: why it stopped, in the engine's words. */
   problem?: string | null;
+  /** Structured OAuth sign-out reason and recurring-issue help page, when lost. */
+  signOut?: ConnectorSignOut | null;
+  /** Products requested on the last sign-in that were not granted or were blocked. */
+  blockedProducts?: string[] | null;
   /** The last sign-in to this connector that didn't connect, until the next one starts: why, in
    * the provider's words, and the link to pass to the company's IT admin when they must approve
    * Atlas first (Microsoft's admin consent). */

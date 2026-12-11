@@ -129,6 +129,7 @@ function LostBanner({
 }) {
   const waits = offline && !worksOffline(c);
   const mac = c.local?.kind === "mac" ? c.local.app : null;
+  const helpUrl = !waits && !c.local ? (c.issue?.signOut?.helpUrl ?? null) : null;
   return (
     <Banner
       label={c.local ? `${c.name} needs you` : `${c.name} stopped working`}
@@ -138,14 +139,21 @@ function LostBanner({
         mac ? (
           <MacFix app={mac} lead={lead} label={c.name} opened={opened} onOpened={onOpened} />
         ) : (
-          <ReconnectKey
-            name={c.name}
-            label={fixLabel(c)}
-            lead={lead}
-            waits={waits}
-            disabled={!(c.connect || c.local)}
-            onReconnect={onReconnect}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            {helpUrl && (
+              <Button variant="ghost" size="sm" onClick={() => window.atlas.links.open(helpUrl)}>
+                Open Google Security Checkup
+              </Button>
+            )}
+            <ReconnectKey
+              name={c.name}
+              label={fixLabel(c)}
+              lead={lead}
+              waits={waits}
+              disabled={!(c.connect || c.local)}
+              onReconnect={onReconnect}
+            />
+          </div>
         )
       }
     >

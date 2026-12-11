@@ -4254,7 +4254,24 @@ export interface ConnectionView {
    */
   connected_by: string | null;
   /** Unix timestamp of the last connect or reconnect. */
-  connected_at?: number | null;
+  connected_at?: number;
+  /** Structured reason the provider signed Atlas out; omitted while connected. */
+  sign_out_reason?:
+    | "revoked"
+    | "expired"
+    | "organization_policy"
+    | "mfa_required"
+    | "admin_blocked"
+    | "account_disabled"
+    | "client_invalid"
+    | "account_restricted"
+    | "provider_unavailable"
+    | "provider_error"
+    | null;
+  /** Help page for recurring sign-out issues, such as Google Security Checkup. */
+  sign_out_help_url?: string | null;
+  /** Products requested on the last sign-in that were not granted or were blocked. */
+  blocked_products?: string[];
 }
 
 export type ConnectionListParams = Record<string, never>;
@@ -12704,6 +12721,19 @@ export interface SourceHealth {
   reason: string;
   last_observed_at?: number | null;
   pending?: number;
+  sign_out_reason?:
+    | "revoked"
+    | "expired"
+    | "organization_policy"
+    | "mfa_required"
+    | "admin_blocked"
+    | "account_disabled"
+    | "client_invalid"
+    | "account_restricted"
+    | "provider_unavailable"
+    | "provider_error"
+    | null;
+  blocked_products?: string[];
 }
 
 export type SourceListParams = Record<string, never>;

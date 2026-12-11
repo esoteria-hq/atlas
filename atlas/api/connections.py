@@ -25,6 +25,7 @@ from atlas.integrations.figma import AUTHORING_NOTICE
 from atlas.integrations.mcp_sign_in import forget_registrations
 from atlas.integrations.oauth import OAuthError
 from atlas.integrations.providers import Providers, products
+from atlas.integrations.sign_out_reasons import GOOGLE_SECURITY_CHECKUP_URL, SignOutReason
 from atlas.integrations.tokens import CredentialsShut, delete_tokens
 from atlas.store import connection_forget
 from atlas.store.connections import (
@@ -32,6 +33,7 @@ from atlas.store.connections import (
     delete_connection,
     find_connection,
     list_connections,
+    repeat_google_revocation_mode,
 )
 
 logger = logging.getLogger(__name__)
@@ -65,6 +67,14 @@ def connection_list(
 
 def connection_view(connection: Connection) -> ConnectionView:
     """A connection as the user sees it: no token, ever."""
+    reason = (
+        cast(SignOutReason | None, connection.sign_out_reason)
+        if connection.state == "needs_reconnect"
+        else None
+    )
+    help_url = (
+        GOOGLE_SECURITY_CHECKUP_URL if repeat_google_revocation_mode(connection) != "none" else None
+    )
     return ConnectionView(
         id=connection.id,
         provider=cast(Provider | KeyProvider, connection.provider),
@@ -87,6 +97,11 @@ def connection_view(connection: Connection) -> ConnectionView:
         notice=AUTHORING_NOTICE if connection.provider == "figma" else connection.notice,
         connected_by=connection.connected_by,
         connected_at=connection.connected_at,
+        sign_out_reason=reason,
+        sign_out_help_url=help_url,
+        blocked_products=products(
+            connection.provider, connection.blocked_scopes, connection.settings
+        ),
     )
 
 

@@ -4,11 +4,17 @@ import asyncio
 import logging
 import sqlite3
 import uuid
+from typing import cast
 
 from atlas.api import background_loops, quiet_sources, source_handlers
 from atlas.api.contracts.sources import SourceHealth
 from atlas.connections.reach import Using
 from atlas.harness.agent import Agent
+from atlas.integrations.sign_out_reasons import (
+    SignOutReason,
+    repeat_google_revocation_note,
+    user_summary,
+)
 from atlas.store import connections, tasks, unread_sources, watched_stuck_cards
 from atlas.store.db import transaction
 from atlas.store.stuck_cards import Fix
@@ -178,11 +184,21 @@ def _what_is_wrong(
 def _lost(account: connections.Connection) -> tuple[str, str]:
     name = account.app_name
     whose = "" if account.custom else f" for {account.described}"
-    return (
-        f"{name} stopped letting Atlas in",
-        f"{name} no longer accepts Atlas's sign-in{whose}, so Atlas can't read or act there. "
-        "Connect it again and Atlas carries on with the work it held.",
-    )
+    reason = cast(SignOutReason | None, account.sign_out_reason)
+    if reason is None:
+        return (
+            f"{name} stopped letting Atlas in",
+            f"{name} no longer accepts Atlas's sign-in{whose}, so Atlas can't read or act there. "
+            "Connect it again and Atlas carries on with the work it held.",
+        )
+    summary = user_summary(name, reason, provider=account.provider)
+    parts = [f"{summary} ({account.described})" if whose else summary]
+    if repeat_note := repeat_google_revocation_note(
+        connections.repeat_google_revocation_mode(account)
+    ):
+        parts.append(repeat_note)
+    parts.append("Connect it again and Atlas carries on with the work it held.")
+    return (f"{name} stopped letting Atlas in", " ".join(parts))
 
 
 def check_again_for_task(database: sqlite3.Connection, task_id: str, now: float) -> bool:

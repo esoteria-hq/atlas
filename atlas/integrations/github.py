@@ -88,7 +88,7 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
         return _tokens(response, now)
     except OAuthError as error:
         if error.error in {"bad_refresh_token", "invalid_grant", "expired_token"}:
-            raise SignedOut(error.error) from error
+            raise SignedOut(error.error, error.description) from error
         raise
 
 

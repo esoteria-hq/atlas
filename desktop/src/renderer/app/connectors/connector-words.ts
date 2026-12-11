@@ -3,7 +3,13 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsData.ts.
 import type { McpConnectionView } from "../../../contract/generated";
 import type { MacConnectorState } from "../../../preload/bridge";
-import { type Connector, type ShelfMeta, needsYou } from "../../api/connectors";
+import {
+  type Connector,
+  connectorId,
+  type ShelfMeta,
+  type SignOutReason,
+  needsYou,
+} from "../../api/connectors";
 import { customLost } from "../../api/custom-mcp";
 import { macAppState, type MacAppState } from "../../api/local-connectors";
 import { categoryName, connectorCategory } from "./connector-categories";
@@ -129,9 +135,47 @@ export const macStatus = (app: MacConnectorState) => MAC_STATUS[macAppState(app)
 
 const lostWords = (c: Connector) => (c.local ? "Needs you" : "Needs reconnecting");
 
+export function signOutLine(c: Connector): string | null {
+  const reason: SignOutReason | null | undefined = c.issue?.signOut?.reason;
+  if (!reason) return null;
+  const id = connectorId(c);
+  switch (reason) {
+    case "revoked":
+      return "revoked Atlas's sign-in. Reconnect to restore access.";
+    case "expired":
+      return id === "stripe"
+        ? "sign-in expired because Stripe refresh tokens have a fixed lifetime. Reconnect to restore access."
+        : "sign-in expired. Reconnect to restore access.";
+    case "organization_policy":
+      return "organization security policy requires a fresh sign-in. Reconnect to restore access.";
+    case "mfa_required":
+      return "requires multi-factor verification again. Reconnect and complete verification.";
+    case "admin_blocked":
+      return "access was blocked by an administrator. Ask your admin to allow Atlas, then reconnect.";
+    case "account_disabled":
+      return "account is disabled or suspended. Restore the account, then reconnect.";
+    case "client_invalid":
+      return "rejected Atlas's app credentials. Check the app configuration or reconnect.";
+    case "account_restricted":
+      return "restricted this account from using Atlas. Check your account status before trying again.";
+    case "provider_unavailable":
+      return "is temporarily unavailable. Wait a moment and try again or reconnect.";
+    case "provider_error":
+      return "no longer accepts Atlas's sign-in. Reconnect to restore access.";
+  }
+}
+
+export function blockedProductsLine(c: Connector): string | null {
+  const blocked = c.issue?.blockedProducts;
+  if (!blocked?.length) return null;
+  return `Not granted on last sign-in: ${blocked.join(", ")}. An admin policy or consent screen may be blocking them. Reconnect to ask again.`;
+}
+
 export function lostLine(c: Connector, settingsOpen: boolean): string {
   const after = settingsOpen ? AFTER_SETTINGS[c.id] : undefined;
   if (after) return `needs you. ${after}`;
+  const reasonLine = !c.local ? signOutLine(c) : null;
+  if (reasonLine) return reasonLine;
   const what = c.local ? (c.issue?.note ?? "stopped reading") : "stopped working";
   return `${what}. Atlas can't read ${c.reads} until ${untilYou(c)}.`;
 }

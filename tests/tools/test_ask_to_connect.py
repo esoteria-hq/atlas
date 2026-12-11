@@ -327,3 +327,81 @@ def test_a_card_older_than_half_an_hour_or_for_another_workspace_holds_nothing()
             "ask-2",
             "ask-3",
         ]
+
+
+def test_ask_to_connect_warns_instead_of_looping_on_account_restricted_or_admin_blocked() -> None:
+    from atlas.store.connections import mark_needs_reconnect
+
+    with closing(connect()) as database:
+        create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=1)
+        saved = save_connection(
+            database,
+            provider="google",
+            address="sasha@example.com",
+            name="Sasha",
+            scopes=(),
+            now=1,
+        )
+        mark_needs_reconnect(
+            database, saved, "Google restricted this account.", reason="account_restricted", now=2
+        )
+        app = OAuthApp("google", "Google", "id", "secret", "https://a", "https://t", ())
+        context = ToolContext(
+            "chat-1",
+            MemoryStore(),
+            database,
+            services=ServiceContext(providers=Providers(Provider(app, httpx.AsyncClient()))),
+            run_state=RunContext(trigger="chat", tool_call_id="ask-1"),
+            catalog=CatalogContext(offered=frozenset({"AskToConnect"})),
+        )
+        outcome = asyncio.run(
+            dispatch(
+                "AskToConnect",
+                json.dumps({"connector": "google", "why": "to read Gmail"}),
+                context,
+                offered=frozenset({"AskToConnect"}),
+            )
+        )
+
+        assert outcome.ok and not outcome.ends_run
+        said = json.loads(outcome.output)
+        assert said["connect_card"] is None
+        assert said["sign_out_reason"] == "account_restricted"
+        assert "don't keep retrying" in said["next"].lower()
+        assert connect_cards.of_session(database, "chat-1") == []
+
+
+def test_ask_to_connect_mentions_blocked_scopes_instead_of_raising_connect_card() -> None:
+    with closing(connect()) as database:
+        create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=1)
+        save_connection(
+            database,
+            provider="google",
+            address="sasha@example.com",
+            name="Sasha",
+            scopes=("https://www.googleapis.com/auth/gmail.modify",),
+            now=1,
+            blocked_scopes=("https://www.googleapis.com/auth/calendar",),
+        )
+        app = OAuthApp("google", "Google", "id", "secret", "https://a", "https://t", ())
+        context = ToolContext(
+            "chat-1",
+            MemoryStore(),
+            database,
+            services=ServiceContext(providers=Providers(Provider(app, httpx.AsyncClient()))),
+            run_state=RunContext(trigger="chat", tool_call_id="ask-1"),
+            catalog=CatalogContext(offered=frozenset({"AskToConnect"})),
+        )
+        outcome = asyncio.run(
+            dispatch(
+                "AskToConnect",
+                json.dumps({"connector": "google", "why": "to read Calendar"}),
+                context,
+                offered=frozenset({"AskToConnect"}),
+            )
+        )
+
+        assert not outcome.ok
+        assert "did not grant Calendar" in outcome.output
+        assert "Connectors settings" in outcome.output
+        assert connect_cards.of_session(database, "chat-1") == []

@@ -259,7 +259,7 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
         answer = _answer(response)
     except OAuthError as refused:
         if refused.error in _SIGNED_OUT:
-            raise SignedOut(refused.error) from refused
+            raise SignedOut(refused.error, refused.description) from refused
         raise
     return _tokens({**answer, **json_object(answer.get("authed_user"))}, now=now, before=tokens)
 

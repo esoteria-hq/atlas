@@ -8,6 +8,7 @@ import httpx
 from atlas.authority import AuthorityChanged as AuthorityChanged
 from atlas.authority import check_research
 from atlas.connection_problems import record_problem
+from atlas.integrations.sign_out_reasons import SignOutReason
 from atlas.text_security import redact, redact_log
 
 # `token_refused`: the provider refused the access token, which a refreshed one may cure;
@@ -83,6 +84,7 @@ class ProviderError(Exception):
         status: int | None = None,
         said: str = "",
         uncertain: bool = False,
+        sign_out_reason: SignOutReason | None = None,
     ) -> None:
         super().__init__(redact(message))
         self.kind: ProblemKind = kind
@@ -91,6 +93,7 @@ class ProviderError(Exception):
         self.status = status
         self.said = redact(said)
         self.uncertain = uncertain
+        self.sign_out_reason: SignOutReason | None = sign_out_reason
 
 
 class HeldForApproval(ProviderError):
@@ -159,7 +162,9 @@ def provider_error(provider: str, response: httpx.Response) -> ProviderError:
         "Authorization_RequestDenied",
         "AccessDenied",
     }:
-        return ProviderError("not_allowed", f"The user didn't allow Atlas this in {provider}.")
+        return ProviderError(
+            "not_allowed", f"The user didn't allow Atlas this in {provider}.", status=status
+        )
     # Drive's refusal of a file `drive.file` doesn't cover, which it hides as it does with a 404
     # (https://developers.google.com/workspace/drive/api/guides/handle-errors).
     if status == 404 or status == 403 and "appNotAuthorizedToFile" in given:

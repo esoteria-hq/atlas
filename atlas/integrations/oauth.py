@@ -45,6 +45,7 @@ class OAuthError(Exception):
     def __init__(self, error: str, description: str = "") -> None:
         super().__init__(f"{error}: {description}" if description else error)
         self.error = error
+        self.description = description
 
 
 class AccountRefused(OAuthError):
@@ -148,7 +149,7 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
         answer = _json(await http.post(app.token_url, data=form))
     except OAuthError as refused:
         if refused.error in _SIGNED_OUT:
-            raise SignedOut(refused.error) from refused
+            raise SignedOut(refused.error, refused.description) from refused
         raise
     refreshed = answer.get("refresh_token")
     scopes = str(answer.get("scope", "")).split()

@@ -481,3 +481,26 @@ def test_the_state_names_the_profile_the_gateway_knows(fake_openai: FakeOpenAI) 
 
     assert state.startswith("v1.rowan.")
     assert len(state) == len("v1.rowan.") + 64
+
+
+def test_partial_google_sign_in_exposes_blocked_products_and_clears_on_reconnect(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    from atlas.integrations.google import PRODUCTS
+
+    gmail_only = [scope for product, scope in PRODUCTS if product == "Gmail"]
+    fake_google.accept_code("code-partial", "priya@acme.com", scopes=["openid", *gmail_only])
+    query = consent_query(rpc)
+    browser.get("/oauth/callback", params={"code": "code-partial", "state": query["state"]})
+
+    [connection] = rpc.call("connection.list")["connections"]
+    assert connection["products"] == ["Gmail"]
+    assert connection["blocked_products"] == ["Calendar", "Drive"]
+
+    fake_google.accept_code("code-full", "priya@acme.com")
+    query2 = consent_query(rpc)
+    browser.get("/oauth/callback", params={"code": "code-full", "state": query2["state"]})
+
+    [after] = rpc.call("connection.list")["connections"]
+    assert after.get("blocked_products", []) == []
+    assert after["products"] == GOOGLE_PRODUCTS

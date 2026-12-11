@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.connections import KeyProvider, Provider
 from atlas.api.contracts.device import DeviceConnector
+from atlas.integrations.sign_out_reasons import SignOutReason
 
 type SourceProvider = Provider | KeyProvider | DeviceConnector
 type SourceTransport = Literal["push", "incremental", "scoped", "device", "none", "unavailable"]
@@ -50,6 +51,8 @@ class SourceHealth(BaseModel):
     reason: str
     last_observed_at: float | None = None
     pending: int = 0
+    sign_out_reason: SignOutReason | None = None
+    blocked_products: list[str] = Field(default_factory=list[str])
 
 
 class SourceListParams(BaseModel):

@@ -627,6 +627,8 @@ export function connectorsRead(
           signInProblem,
           note: connection.state === "connected" ? connection.notice : "needs reconnecting",
           problem: connection.problem,
+          signOut: signOutOf(connection),
+          blockedProducts: connection.blocked_products?.length ? connection.blocked_products : null,
         },
       }));
     }),
@@ -750,6 +752,8 @@ function owning(connectors: ConnectorView[], id: string): ConnectorView {
   return found;
 }
 
+const signOutOf = (c: ConnectionView) =>
+  c.sign_out_reason ? { reason: c.sign_out_reason, helpUrl: c.sign_out_help_url ?? null } : null;
 const same = (a: ConnectionView, b: ConnectionView) => JSON.stringify(a) === JSON.stringify(b);
 
 const MAIL: ReadonlySet<string> = new Set(["google", "microsoft"]);

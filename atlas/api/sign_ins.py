@@ -18,7 +18,7 @@ from atlas import client_description, sign_in_return
 from atlas.api.contracts.connections import ConnectionStartResult, DeviceCodeView
 from atlas.apps import ApiRoute, address_asked, app_named, switched_off
 from atlas.config import finance_switched_on, self_hosted
-from atlas.integrations import device_flow, microsoft, navan, oauth
+from atlas.integrations import device_flow, google, microsoft, navan, oauth
 from atlas.integrations.keys import KeyRefused
 from atlas.integrations.mcp_apps import AddressRefused, own_address
 from atlas.integrations.mcp_sign_in import forget_registrations
@@ -439,8 +439,13 @@ class SignIns:
                 ):
                     # Another sign-in from the same admin link connected first.
                     return sign_in_return.EXPIRED
+                blocked = _ungranted_scopes(flow.provider, provider.app.scopes, tokens.scopes)
                 connection = self._keep(
-                    flow.provider, signed_in, tokens, admin_link=flow.admin_link is not None
+                    flow.provider,
+                    signed_in,
+                    tokens,
+                    admin_link=flow.admin_link is not None,
+                    blocked_scopes=blocked,
                 )
         except CredentialsShut as shut:
             self.problem = SignInProblem(flow.provider, str(shut))
@@ -503,7 +508,13 @@ class SignIns:
         return connection
 
     def _keep(
-        self, provider_name: str, signed_in: Account, tokens: Tokens, *, admin_link: bool
+        self,
+        provider_name: str,
+        signed_in: Account,
+        tokens: Tokens,
+        *,
+        admin_link: bool,
+        blocked_scopes: tuple[str, ...] = (),
     ) -> Connection:
         connection = save_connection(
             self._database,
@@ -516,6 +527,7 @@ class SignIns:
             workspace=signed_in.workspace,
             crm=signed_in.crm,
             connected_by=(signed_in.address or signed_in.name) if admin_link else None,
+            blocked_scopes=blocked_scopes,
         )
         save_tokens(connection.id, tokens)
         return connection
@@ -549,6 +561,35 @@ class SignIns:
 
     def _now(self) -> float:
         return self._clock().timestamp()
+
+
+def _ungranted_scopes(
+    provider: str, asked: tuple[str, ...], granted: tuple[str, ...]
+) -> tuple[str, ...]:
+    """Scopes Atlas requested on sign-in that the provider did not grant (excluding held-back
+    Google scopes); empty when the provider omits scopes in its token answer."""
+    if not asked or not granted:
+        return ()
+    if provider == "microsoft":
+        held = {scope.removeprefix("https://graph.microsoft.com/").lower() for scope in granted}
+        return tuple(
+            scope
+            for scope in asked
+            if scope.removeprefix("https://graph.microsoft.com/").lower() not in held
+        )
+    held = set(granted)
+    if provider == "google":
+        return tuple(
+            scope
+            for scope in asked
+            if scope not in google.HELD_BACK
+            and scope not in held
+            and not (
+                scope == "https://www.googleapis.com/auth/drive.file"
+                and google.all_of_drive(granted)
+            )
+        )
+    return tuple(scope for scope in asked if scope not in held)
 
 
 def _asked_first(

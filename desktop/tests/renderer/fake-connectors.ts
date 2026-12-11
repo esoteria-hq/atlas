@@ -41,6 +41,8 @@ export const connector = ({
   spine,
   note,
   problem,
+  signOut,
+  blockedProducts,
   signInProblem,
   copy,
   identity,
@@ -75,6 +77,8 @@ export const connector = ({
     ...issue,
     ...(note !== undefined ? { note } : {}),
     ...(problem !== undefined ? { problem } : {}),
+    ...(signOut !== undefined ? { signOut } : {}),
+    ...(blockedProducts !== undefined ? { blockedProducts } : {}),
     ...(signInProblem !== undefined ? { signInProblem } : {}),
   };
   return {
