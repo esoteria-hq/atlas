@@ -5,6 +5,7 @@ HTML of its own. The user's own signature goes under the body, and an optional f
 
 import html
 import re
+from dataclasses import dataclass
 from html.parser import HTMLParser
 
 from atlas.integrations.mail_text import html_to_text
@@ -63,46 +64,48 @@ def to_html(body: str, signature: str = "", footer: str = "", forwarded: str = "
     )
 
 
-def forwarded_plain(
-    *, sender: str, date: str, subject: str, to: str, cc: str = "", text: str = ""
-) -> str:
+@dataclass(frozen=True)
+class ForwardedMessage:
+    """Fields of an original email formatted into a forwarded block."""
+
+    sender: str
+    date: str
+    subject: str
+    to: str
+    cc: str = ""
+    text: str = ""
+    html: str = ""
+
+
+def forwarded_plain(message: ForwardedMessage) -> str:
     """A forwarded email header and body as plain text."""
     header_lines = [
         "---------- Forwarded message ---------",
-        f"From: {sender}",
-        f"Date: {date}",
-        f"Subject: {subject}",
-        f"To: {to}",
-        *([f"Cc: {cc}"] if cc else []),
+        f"From: {message.sender}",
+        f"Date: {message.date}",
+        f"Subject: {message.subject}",
+        f"To: {message.to}",
+        *([f"Cc: {message.cc}"] if message.cc else []),
     ]
     header = "\n".join(header_lines)
-    return f"{header}\n\n{text.strip()}" if text.strip() else header
+    return f"{header}\n\n{message.text.strip()}" if message.text.strip() else header
 
 
-def forwarded_html(
-    *,
-    sender: str,
-    date: str,
-    subject: str,
-    to: str,
-    cc: str = "",
-    original_html: str = "",
-    original_text: str = "",
-) -> str:
+def forwarded_html(message: ForwardedMessage) -> str:
     """A forwarded email header and body as HTML, with any scripts stripped from original HTML."""
     header_lines = [
         "---------- Forwarded message ---------",
-        f"From: {html.escape(sender)}",
-        f"Date: {html.escape(date)}",
-        f"Subject: {html.escape(subject)}",
-        f"To: {html.escape(to)}",
-        *([f"Cc: {html.escape(cc)}"] if cc else []),
+        f"From: {html.escape(message.sender)}",
+        f"Date: {html.escape(message.date)}",
+        f"Subject: {html.escape(message.subject)}",
+        f"To: {html.escape(message.to)}",
+        *([f"Cc: {html.escape(message.cc)}"] if message.cc else []),
     ]
     header = '<p style="color: #6b6b6b; font-size: 13px;">' + "<br>".join(header_lines) + "</p>"
-    if original_html.strip():
-        body = _strip_scripts(original_html)
+    if message.html.strip():
+        body = _strip_scripts(message.html)
     else:
-        body = f'<div style="white-space: pre-wrap;">{html.escape(original_text.strip())}</div>'
+        body = f'<div style="white-space: pre-wrap;">{html.escape(message.text.strip())}</div>'
     return (
         '<div class="forwarded" style="margin-top: 16px; padding-left: 12px;'
         f' border-left: 2px solid #d4d4d8;">{header}{body}</div>'

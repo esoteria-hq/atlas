@@ -192,9 +192,11 @@ async def save(
         card,
         payload,
         now=now,
-        summary=card_summaries.following(card, payload),
-        connection_id=effective.connection_id if switched else None,
-        account=effective.account if switched else None,
+        target=email_draft_saves.ClaimTarget(
+            summary=card_summaries.following(card, payload),
+            connection_id=effective.connection_id if switched else None,
+            account=effective.account if switched else None,
+        ),
     )
     if claimed is None:
         raise already_decided(using.database, card.id)

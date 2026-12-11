@@ -877,9 +877,9 @@ export interface EmailEdits {
   to?: string[] | null;
   cc?: string[] | null;
   bcc?: string[] | null;
+  from_address?: string | null;
   subject?: string | null;
   body?: string | null;
-  from_address?: string | null;
   /**
    * The positions (from 0) of the card's files that stay, in the card's order: ✕ takes one off.
    * Never a new file, a reorder or a file twice; a file is added by asking Atlas again.

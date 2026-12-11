@@ -97,29 +97,17 @@ def forward_attachments(
 
 def forwarding_payload(orig: MailMessage, skipped: list[str]) -> JsonObject:
     shown_date = mail_times.date_shown(orig.date, config.rep_timezone())
-    fwd_plain = _bounded_utf8(
-        email_format.forwarded_plain(
-            sender=orig.sender,
-            date=shown_date,
-            subject=orig.subject,
-            to=orig.to,
-            cc=orig.cc,
-            text=orig.text,
-        ),
-        FORWARD_CAP,
+    msg = email_format.ForwardedMessage(
+        sender=orig.sender,
+        date=shown_date,
+        subject=orig.subject,
+        to=orig.to,
+        cc=orig.cc,
+        text=orig.text,
+        html=orig.html,
     )
-    fwd_html = _bounded_utf8(
-        email_format.forwarded_html(
-            sender=orig.sender,
-            date=shown_date,
-            subject=orig.subject,
-            to=orig.to,
-            cc=orig.cc,
-            original_html=orig.html,
-            original_text=orig.text,
-        ),
-        FORWARD_CAP,
-    )
+    fwd_plain = _bounded_utf8(email_format.forwarded_plain(msg), FORWARD_CAP)
+    fwd_html = _bounded_utf8(email_format.forwarded_html(msg), FORWARD_CAP)
     return {
         "message_id": orig.message_id,
         "sender": orig.sender,

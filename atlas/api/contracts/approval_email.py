@@ -159,17 +159,24 @@ class EmailDraft(BaseModel):
     )
 
 
-class EmailEdits(BaseModel):
-    """The user's changes to an email card; a field left out stays as Atlas wrote it."""
+class _EmailEnvelopeEdits(BaseModel):
+    """Recipient and sender fields the user may change on an email card."""
 
     model_config = ConfigDict(extra="forbid")
 
     to: list[str] | None = None
     cc: list[str] | None = None
     bcc: list[str] | None = None
+    from_address: str | None = None
+
+
+class EmailEdits(_EmailEnvelopeEdits):
+    """The user's changes to an email card; a field left out stays as Atlas wrote it."""
+
+    model_config = ConfigDict(extra="forbid")
+
     subject: str | None = None
     body: str | None = None
-    from_address: str | None = None
     files: list[int] | None = Field(
         default=None,
         description=(

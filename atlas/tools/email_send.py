@@ -273,78 +273,97 @@ async def _written(args: JsonObject, context: ToolContext) -> _Email:
     return await _described(args, context)
 
 
-async def _described(args: JsonObject, context: ToolContext) -> _Email:
-    thread_id = text(args, "thread_id")
-    forward_message_id = text(args, "forward_message_id")
-    body = text(args, "body")
-    reply_all = flag(args, "reply_all")
+@dataclass(frozen=True)
+class _DraftInputs:
+    reach: Reach
+    to: list[str]
+    cc: list[str]
+    bcc: list[str]
+    subject: str | None
+    body: str | None
+    attachments: tuple[JsonObject, ...]
+    signature: str
+    from_address: str
+    from_name: str
+    from_options: tuple[JsonObject, ...]
+
+
+def _check_mode(
+    thread_id: str | None, forward_message_id: str | None, body: str | None, *, reply_all: bool
+) -> None:
     if forward_message_id is not None and thread_id is not None:
         raise _Refused("Choose either thread_id (reply) or forward_message_id (forward), not both.")
     if forward_message_id is not None and reply_all:
         raise _Refused("reply_all cannot be used with forward_message_id.")
     if reply_all and thread_id is None:
         raise _Refused("reply_all requires thread_id: pass the thread to reply to.")
-    reach = _sender(
-        context,
-        text(args, "account"),
-        replying=thread_id is not None or forward_message_id is not None,
-    )
-    if not reach.allows("mail"):
-        raise _Refused(not_allowed([reach], "mail"))
     if forward_message_id is None and body is None:
         raise _Refused("body is required: the email's whole text.")
-    to, cc, bcc = recipients(args, "to"), recipients(args, "cc"), recipients(args, "bcc")
-    subject = text(args, "subject")
+
+
+async def _described(args: JsonObject, context: ToolContext) -> _Email:
+    thread_id = text(args, "thread_id")
+    forward_message_id = text(args, "forward_message_id")
+    body = text(args, "body")
+    reply_all = flag(args, "reply_all")
+    _check_mode(thread_id, forward_message_id, body, reply_all=reply_all)
+    is_new = thread_id is None and forward_message_id is None
+    reach = _sender(context, text(args, "account"), replying=not is_new)
+    if not reach.allows("mail"):
+        raise _Refused(not_allowed([reach], "mail"))
     requested_from = text(args, "from") or text(args, "from_address")
     attachments = await _attachments(context, reach, args.get("attachments"))
-    is_new = thread_id is None and forward_message_id is None
     try:
         chosen_from, from_options = await email_compose.resolve_from(
             context, reach, requested_from, include_other_accounts=is_new
         )
     except email_compose.ComposeRefused as refused:
         raise _Refused(str(refused)) from refused
-    signature = chosen_from.signature
-    from_address = chosen_from.email
-    from_name = chosen_from.display_name or reach.connection.name
+    draft = _DraftInputs(
+        reach=reach,
+        to=recipients(args, "to"),
+        cc=recipients(args, "cc"),
+        bcc=recipients(args, "bcc"),
+        subject=text(args, "subject"),
+        body=body,
+        attachments=attachments,
+        signature=chosen_from.signature,
+        from_address=chosen_from.email,
+        from_name=chosen_from.display_name or reach.connection.name,
+        from_options=from_options,
+    )
     if forward_message_id is not None:
-        if not to:
-            raise _Refused("Forwarding an email needs to: pass the recipient addresses.")
-        return await _forwarded(
-            context,
-            reach,
-            forward_message_id,
-            to,
-            cc,
-            bcc,
-            subject,
-            body or "",
-            attachments,
-            signature,
-            from_address=from_address,
-            from_name=from_name,
-            from_options=from_options,
-        )
+        return await _forwarded(context, forward_message_id, draft)
     if thread_id is None:
-        if not to or subject is None:
-            raise _Refused("A new email needs to and subject.")
-        assert body is not None
-        email = _Email(
-            reach,
-            to,
-            cc,
-            bcc,
-            subject,
-            body,
-            attachments=attachments,
-            signature=signature,
-            from_address=from_address,
-            from_name=from_name,
-            from_options=from_options,
-        )
-        return _to_whom_atlas_writes(context, email)
+        return _new_email(context, draft)
+    return await _reply_email(context, thread_id, draft, reply_all=reply_all)
+
+
+def _new_email(context: ToolContext, draft: _DraftInputs) -> _Email:
+    if not draft.to or draft.subject is None:
+        raise _Refused("A new email needs to and subject.")
+    assert draft.body is not None
+    email = _Email(
+        draft.reach,
+        draft.to,
+        draft.cc,
+        draft.bcc,
+        draft.subject,
+        draft.body,
+        attachments=draft.attachments,
+        signature=draft.signature,
+        from_address=draft.from_address,
+        from_name=draft.from_name,
+        from_options=draft.from_options,
+    )
+    return _to_whom_atlas_writes(context, email)
+
+
+async def _reply_email(
+    context: ToolContext, thread_id: str, draft: _DraftInputs, *, reply_all: bool
+) -> _Email:
     try:
-        reply = await mail.reply_to(reach, thread_id)
+        reply = await mail.reply_to(draft.reach, thread_id)
     except ProviderError as error:
         raise _Refused(str(error)) from error
     except httpx.HTTPError as error:
@@ -352,76 +371,67 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
     answering = [
         formataddr((name, address)) for name, address in getaddresses([reply.to]) if "@" in address
     ]
-    if not (to := to or answering):
+    to = draft.to or answering
+    if not to:
         raise _Refused(
             "Atlas couldn't tell who this reply goes to: the thread names nobody to answer."
             " Pass to with their address."
         )
-    if reply_all:
-        cc = email_compose.merge_reply_all_cc(context, reach, to, reply.cc, cc)
-    assert body is not None
+    cc = (
+        email_compose.merge_reply_all_cc(context, draft.reach, to, reply.cc, draft.cc)
+        if reply_all
+        else draft.cc
+    )
+    assert draft.body is not None
     email = _Email(
-        reach,
+        draft.reach,
         to,
         cc,
-        bcc,
-        subject or reply.subject,
-        body,
+        draft.bcc,
+        draft.subject or reply.subject,
+        draft.body,
         thread_id=thread_id,
         in_reply_to=reply.in_reply_to or None,
         references=reply.references or None,
-        attachments=attachments,
-        replying_to=await _answered(reach, thread_id),
-        signature=signature,
-        from_address=from_address,
-        from_name=from_name,
-        from_options=from_options,
+        attachments=draft.attachments,
+        replying_to=await _answered(draft.reach, thread_id),
+        signature=draft.signature,
+        from_address=draft.from_address,
+        from_name=draft.from_name,
+        from_options=draft.from_options,
     )
     return _to_whom_atlas_writes(context, email)
 
 
-async def _forwarded(
-    context: ToolContext,
-    reach: Reach,
-    message_id: str,
-    to: list[str],
-    cc: list[str],
-    bcc: list[str],
-    subject: str | None,
-    body: str,
-    explicit_attachments: tuple[JsonObject, ...],
-    signature: str,
-    *,
-    from_address: str = "",
-    from_name: str = "",
-    from_options: tuple[JsonObject, ...] = (),
-) -> _Email:
+async def _forwarded(context: ToolContext, message_id: str, draft: _DraftInputs) -> _Email:
+    if not draft.to:
+        raise _Refused("Forwarding an email needs to: pass the recipient addresses.")
     try:
-        orig = await mail.read_message(reach, message_id)
+        orig = await mail.read_message(draft.reach, message_id)
     except ProviderError as error:
         raise _Refused(str(error)) from error
     except httpx.HTTPError as error:
         raise _Refused("The mail service didn't answer. Try again in a moment.") from error
-    pinned, skipped = email_compose.forward_attachments(reach, orig, explicit_attachments)
-    all_attachments = (*explicit_attachments, *pinned)
+    pinned, skipped = email_compose.forward_attachments(draft.reach, orig, draft.attachments)
+    all_attachments = (*draft.attachments, *pinned)
     if (total := file_sources.total_over(all_attachments, MAX_ATTACHED)) is not None:
         raise _Refused(
             f"The attachments come to {total}, too big for one email"
             f" ({MAX_ATTACHED // file_sources.MB} MB at most in all)."
         )
     email = _Email(
-        reach,
-        to,
-        cc,
-        bcc,
-        email_compose.forward_subject(subject, orig.subject),
-        body,
+        draft.reach,
+        draft.to,
+        draft.cc,
+        draft.bcc,
+        email_compose.forward_subject(draft.subject, orig.subject),
+        draft.body or "",
         attachments=all_attachments,
         forwarding=email_compose.forwarding_payload(orig, skipped),
-        signature=signature,
-        from_address=from_address,
-        from_name=from_name,
-        from_options=from_options,
+        signature=draft.signature,
+        from_address=draft.from_address,
+        from_name=draft.from_name,
+        from_options=draft.from_options,
     )
     return _to_whom_atlas_writes(context, email)
 
