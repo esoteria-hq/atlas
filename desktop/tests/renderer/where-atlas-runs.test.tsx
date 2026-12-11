@@ -65,7 +65,7 @@ describe("Settings › Where Atlas runs", () => {
   it("on Esoteria's server, offers no code box, since switching would drop its sign-in", async () => {
     await openWhere({ on: "esoteria", address: "https://atlas.esoteria.ai" });
 
-    expect(section("Atlas runs on")).toHaveTextContent("Esoteria's server");
+    expect(section("Atlas runs on")).toHaveTextContent("esoteria's server");
     expect(screen.queryByRole("region", { name: "Connect to another computer" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Paste the connect code" })).toBeNull();
   });

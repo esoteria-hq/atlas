@@ -14,39 +14,33 @@ describe("the name Atlas greets the rep by", () => {
 });
 
 describe("Home's greeting", () => {
-  const at = (date: number, hour: number) => new Date(2026, 9, date, hour, 0);
+  const at = (date: number, hour: number, minute = 0) => new Date(2026, 9, date, hour, minute);
   const DANA = "Dana Whitfield";
 
-  it("says only what is true of the hour: morning before noon, afternoon until five, evening after", () => {
-    const morning = homeGreetings(at(13, 11), DANA);
-    expect(morning).toEqual(["Good morning, Dana.", "Happy Tuesday, Dana."]);
-    expect(homeGreetings(at(13, 12), DANA)).toContain("Good afternoon, Dana.");
-    expect(homeGreetings(at(13, 17), DANA)).toContain("Good evening, Dana.");
-    expect(homeGreetings(at(13, 22), DANA)).toContain("Good evening, Dana.");
+  it("formats a calm timestamped header with weekday, 12-hour clock, and first name", () => {
+    expect(homeGreetings(at(13, 6, 15), DANA)).toEqual(["Tuesday 6:15 AM · Ready, Dana"]);
+    expect(homeGreetings(at(13, 12, 0), DANA)).toEqual(["Tuesday 12:00 PM · Ready, Dana"]);
+    expect(homeGreetings(at(13, 17, 5), DANA)).toEqual(["Tuesday 5:05 PM · Ready, Dana"]);
+    expect(homeGreetings(at(13, 0, 30), DANA)).toEqual(["Tuesday 12:30 AM · Ready, Dana"]);
   });
 
-  it("never says good morning in the night, nor greets the new weekday before the user wakes", () => {
-    expect(homeGreetings(at(13, 1), DANA)).toEqual(["Good evening, Dana."]);
-    expect(homeGreetings(at(13, 9), DANA)).toContain("Happy Tuesday, Dana.");
-  });
-
-  it("only the hour or the weekday, said plainly; every hour of every weekday has a line", () => {
-    const BORROWED =
-      /Coffee|returns|Back at it|Hey there|how are you|What's new|on your mind|How was your day|night owl|Friday feeling|session|weekend|Greetings|How's it going|^Evening/;
+  it("never emits conversational salutations or borrowed chatter at any hour of any weekday", () => {
+    const BANNED =
+      /Good (morning|afternoon|evening)|Happy \w+day|Coffee|returns|Back at it|Hey there|how are you|What's new|on your mind|How was your day|night owl|Friday feeling|session|weekend|Greetings|How's it going|^Evening/;
     for (let date = 11; date <= 17; date++)
       for (let hour = 0; hour < 24; hour++)
         for (const name of [DANA, null]) {
           const lines = homeGreetings(at(date, hour), name);
           expect(lines.length).toBeGreaterThan(0);
           for (const line of lines) {
-            expect(line).not.toMatch(BORROWED);
-            expect(line).toMatch(/^(Good (morning|afternoon|evening)|Happy \w+day)(, Dana)?\.$/);
+            expect(line).not.toMatch(BANNED);
+            expect(line).toMatch(/^\w+day \d{1,2}:\d{2} (AM|PM) · Ready(, Dana)?$/);
           }
         }
   });
 
   it("greets a user Atlas can't name yet without a name", () => {
-    expect(homeGreetings(at(13, 9), null)).toEqual(["Good morning.", "Happy Tuesday."]);
+    expect(homeGreetings(at(13, 9), null)).toEqual(["Tuesday 9:00 AM · Ready"]);
   });
 
   it("welcomes a first visit as one, never as a return", () => {
@@ -57,9 +51,9 @@ describe("Home's greeting", () => {
     expect(homeGreeting(at(17, 10), DANA, 0.99, true)).toBe("Welcome to Atlas, Dana.");
   });
 
-  it("ends every line once, even when the name already ends a sentence", () => {
-    expect(homeGreetings(at(13, 9), "J. Avery")).toContain("Good morning, J.");
-    for (const line of homeGreetings(at(13, 9), DANA)) expect(line).toMatch(/[^.!?][.!?]$/);
+  it("keeps initials clean without adding a second period", () => {
+    expect(homeGreetings(at(13, 9), "J. Avery")).toEqual(["Tuesday 9:00 AM · Ready, J."]);
+    expect(homeGreetings(at(13, 9), "J. Avery", true)).toEqual(["Welcome to Atlas, J."]);
   });
 
   it("draws one of the moment's lines, the same for the same draw", () => {

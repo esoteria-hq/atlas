@@ -219,19 +219,21 @@ describe("the main window", () => {
     expect(homeGreetings(new Date(2026, 9, 12, 18, 5), null, true)).toContain(heading.textContent);
   });
 
-  it("greets the user anew when the part of the day turns while Home stays open", async () => {
+  it("greets the user anew when the clock minute turns while Home stays open", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(new Date(2026, 9, 12, 11, 59, 30));
     vi.spyOn(Math, "random").mockReturnValue(0);
     localStorage.setItem("atlas.home.greeted", "1");
     await openMainWindow({ sources: { rep: async () => DANA } });
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Good morning, Dana." }),
+      await screen.findByRole("heading", { level: 1, name: "Monday 11:59 AM · Ready, Dana" }),
     ).toBeInTheDocument();
 
     act(() => vi.advanceTimersByTime(60_000));
 
-    expect(screen.getByRole("heading", { level: 1, name: "Good afternoon, Dana." })).toBeVisible();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Monday 12:00 PM · Ready, Dana" }),
+    ).toBeVisible();
     vi.restoreAllMocks();
     vi.useRealTimers();
   });

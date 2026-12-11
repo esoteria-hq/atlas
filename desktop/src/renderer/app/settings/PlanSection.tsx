@@ -45,7 +45,7 @@ export function PlanSection({ onKeep }: { onKeep: () => void }) {
 
 function held(plan: PlanView): string {
   if (plan.kind === "paid") return plan.price ? `Atlas · ${plan.price}` : "Atlas, paid monthly";
-  return plan.kind === "free" ? "Free from Esoteria." : "No plan yet.";
+  return plan.kind === "free" ? "Free from esoteria." : "No plan yet.";
 }
 
 function when(plan: PlanView): string | null {

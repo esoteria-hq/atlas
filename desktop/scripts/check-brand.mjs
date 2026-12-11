@@ -61,8 +61,8 @@ export const BANNED = new Set(
 // Files that hold colours outside the palette today, each pinned to its count: a provider's
 // mark keeps its owner's colours; main-window.css holds the app's tokens. A new colour fails.
 const COLOUR_AS_IS = new Map([
-  // Google (4), Microsoft (4), and Claude (1) official brand mark colours.
-  ["renderer/components/provider-mark.tsx", 9],
+  // Google (4), Microsoft (4), Claude (1), and Gemini (4) official brand mark colours.
+  ["renderer/components/provider-mark.tsx", 13],
   ["renderer/components/orb/atlas-orb.js", 1],
   ["renderer/app/capsule/sheet.css", 1],
   ["renderer/app/files/pdf-preview.css", 1],

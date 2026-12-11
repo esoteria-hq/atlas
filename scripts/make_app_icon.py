@@ -149,7 +149,7 @@ LOGO_FILES: dict[str, Callable[[], bytes]] = {
     "resources/trayIconWin@2x.png": lambda: png(tile(32)),
     "src/renderer/assets/brand/mark-small-light.svg": mark_svg,
     "src/renderer/assets/brand/lockup-small-light.svg": lockup_svg,
-    "src/renderer/assets/brand/lockup-small-dark.svg": lambda: lockup_svg("#f3f2f4"),
+    "src/renderer/assets/brand/lockup-small-dark.svg": lambda: lockup_svg("#edebf0"),
 }
 
 
