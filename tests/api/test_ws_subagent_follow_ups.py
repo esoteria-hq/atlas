@@ -535,3 +535,43 @@ def test_resuming_a_subagent_does_not_burn_children_per_task_quota(
 
     assert "error" not in _output(fake_openai, "again")
     assert "child limit" in _output(fake_openai, "extra")["error"]
+
+
+def test_resuming_an_executor_with_verification_criteria_delivers_the_checks(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    fake_openai.reply(_start("Find Acme's renewal date.", "first"), when=_parent)
+    answered = Hold()
+    fake_openai.reply(answered, "Renewal: 1 March.", when=_child)
+    fake_openai.fallback_reply("Done.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "When does Acme renew?")
+    answered.release()
+    rpc.events_until_complete(session_id=session)
+    [first] = [task for task in _settled(rpc) if task["parent_id"]]
+
+    criteria = "Quote exact renewal clause\nReport contract filename"
+    fake_openai.reply(
+        _start(
+            "Verify the renewal date against the signed PDF.",
+            "again",
+            resume=first["id"],
+            verification_criteria=criteria,
+        ),
+        when=_parent,
+    )
+    fake_openai.reply("Verified: acme-2026.pdf clause 4 says 1 March.", when=_child)
+    rpc.submit(session, "Verify it in the signed PDF")
+    _settled(rpc)
+
+    resumed = [body for body in fake_openai.requests if _child(body)][-1]
+    user_turns = [item for item in conversation(resumed) if item.get("role") == "user"]
+    content = user_turns[-1]["content"]
+    last_turn = (
+        content
+        if isinstance(content, str)
+        else "\n".join(str(part.get("text", "")) for part in content)
+    )
+    assert f"<verification_criteria>\n{criteria}\n</verification_criteria>" in last_turn
+    assert "Before you finish, run every check above." in last_turn
+    assert "error" not in _output(fake_openai, "again")

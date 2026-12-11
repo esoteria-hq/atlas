@@ -559,6 +559,36 @@ def _child_sessions(children: list[tasks.Task]) -> int:
     return len({child.session_id for child in children})
 
 
+_INVALID_VERIFICATION_CRITERIA = (
+    "verification_criteria must be one string, with one check per line. Resend the call with the "
+    "checks joined into that string, or leave verification_criteria out."
+)
+
+_VERIFICATION_INSTRUCTIONS = (
+    "Before you finish, run every check above. In your final report, give concrete evidence for "
+    "each one: the actual output, counts, paths, or quoted values, never just that it was "
+    "verified. If a check fails or cannot be run, say so and show what you saw."
+)
+
+
+def _verification_criteria(value: object) -> str | None:
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        return None
+    return value.strip()
+
+
+def _with_verification_criteria(prompt: str, subagent_type: SubagentType, criteria: str) -> str:
+    if subagent_type != "executor" or not criteria:
+        return prompt
+    return (
+        f"{prompt}\n\n"
+        f"<verification_criteria>\n{criteria}\n</verification_criteria>\n"
+        f"{_VERIFICATION_INSTRUCTIONS}"
+    )
+
+
 def _started(
     args: JsonObject, offered: frozenset[str]
 ) -> tuple[SubagentType, str, str, bool] | str:
@@ -578,11 +608,15 @@ def _started(
     readonly = args.get("readonly", False)
     if not isinstance(readonly, bool):
         return "readonly must be true or false."
+    criteria = _verification_criteria(args.get("verification_criteria"))
+    if criteria is None:
+        return _INVALID_VERIFICATION_CRITERIA
     if handed := _hands_off_code(prompt, offered):
         return handed
     if readonly and subagent_type not in {"executor", "clone"}:
         return "Only an executor or clone is started readonly."
-    return subagent_type, description.strip(), prompt.strip(), readonly
+    full_prompt = _with_verification_criteria(prompt.strip(), subagent_type, criteria)
+    return subagent_type, description.strip(), full_prompt, readonly
 
 
 _TOOL_SHAPED = re.compile(r"^[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*$")
