@@ -377,6 +377,8 @@ def remembered(arguments: JsonObject) -> Words:
     match arguments.get("action"), arguments.get("fact"):
         case "write", str(fact):
             return ("remember", f"“{_quote(fact)}”{about}")
+        case "replace", str(fact):
+            return ("update", f"“{_quote(fact)}”{about}")
         case "forget", _:
             return ("forget", f"something{about}")
         case _:

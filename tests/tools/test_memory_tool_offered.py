@@ -56,7 +56,8 @@ async def _pinned(
 
 
 def _offers_forget(tool: dict[str, Any]) -> bool:
-    return "forget" in tool["parameters"]["properties"]["action"]["enum"]
+    actions = set(tool["parameters"]["properties"]["action"]["enum"])
+    return {"forget", "replace"} <= actions
 
 
 @pytest.mark.parametrize(
@@ -88,6 +89,8 @@ async def test_work_the_user_didnt_start_is_never_offered_forget(
 
     assert tool["parameters"]["properties"]["action"]["enum"] == ["write"]
     assert "forget" not in tool["description"]
+    assert "replace" not in tool["description"]
+    assert "old_fact" not in tool["parameters"]["properties"]
     assert "forget" not in str(tool["parameters"]["properties"]["fact"])
 
 
@@ -99,3 +102,4 @@ async def test_a_subagent_of_work_the_user_didnt_start_is_never_offered_forget(
 
     assert tool["parameters"]["properties"]["action"]["enum"] == ["write"]
     assert "forget" not in tool["description"]
+    assert "replace" not in tool["description"]
