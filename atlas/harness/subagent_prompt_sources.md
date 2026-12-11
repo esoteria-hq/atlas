@@ -136,7 +136,12 @@ The shared base, then "## Your report" (the Status line and each file's check,
 - Window-surfacing rule: if LookAtComputerApp or ReadComputerAppState reports no window on the
   current desktop (another desktop or Space, full-screen Atlas, minimized, or closed), call
   FocusComputerApp with that pid to bring the approved app into view and retry instead of asking
-  the user to switch desktops.
+  the user to switch desktops; after a card is approved in Atlas, refocus and retry if the approved
+  action hits `window_on_other_space`.
+- Element-first interaction rule: start with ReadComputerAppState and prefer named Accessibility
+  elements (`element` + `snapshot`) or non-destructive keyboard input (`TypeInComputerApp`,
+  `PressKeyInComputerApp`) over raw `(x, y)` coordinate clicks (which wait on a user approval card);
+  use LookAtComputerApp for visual state or apps with sparse Accessibility trees.
 - Background-first escalation rule: prefer background `app-*` tools whenever a single app suffices,
   and escalate to foreground screen tools only when system UI, system launchers, menu bar or panel
   extras, OS dialogs, cross-app drags, or full keyboard shortcuts require foreground control after
