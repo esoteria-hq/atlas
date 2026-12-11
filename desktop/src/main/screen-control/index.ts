@@ -7,8 +7,8 @@ import type { DeviceHandlers } from "../device/asks";
 import type { KeyPort } from "../global-key";
 import type { HelperRequest } from "../helper/client";
 import type { HelperReply } from "../helper/protocol";
-import { ABORT_CHORD, ScreenAbortWatcher, type PhysicalInputEvent } from "./abort";
-export { ABORT_CHORD };
+import { ABORT_CHORD, abortChordFor, ScreenAbortWatcher, type PhysicalInputEvent } from "./abort";
+export { ABORT_CHORD, abortChordFor };
 import { createScreenControlBorder, type ScreenControlBorder } from "./border";
 import {
   createScreenControlHandlers,
@@ -33,7 +33,9 @@ interface ScreenControlPorts {
 }
 
 function shortcutLabelFor(platform: string): string {
-  return platform === "darwin" ? "⌘⇧Esc" : "Ctrl+Shift+Esc";
+  if (platform === "darwin") return "⌘⇧Esc";
+  if (platform === "win32") return "Ctrl+Alt+Esc";
+  return "Ctrl+Shift+Esc";
 }
 
 export class ScreenControlController {
@@ -136,7 +138,15 @@ export function startScreenControl(ports: {
     border: createScreenControlBorder(),
     capsule: ports.capsule,
     abortWatcher,
-    cursorPoint: () => screen.getCursorScreenPoint(),
+    cursorPoint: () => {
+      const dip = screen.getCursorScreenPoint();
+      if (ports.platform === "darwin") return dip;
+      try {
+        return screen.dipToScreenPoint(dip);
+      } catch {
+        return dip;
+      }
+    },
     sendAborted: ports.sendAborted,
   });
   return controller;

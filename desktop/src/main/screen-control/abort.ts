@@ -4,7 +4,13 @@
 import type { KeyPort } from "../global-key";
 
 export const ABORT_CHORD = "CommandOrControl+Shift+Escape";
+const WINDOWS_ABORT_CHORD = "Control+Alt+Escape";
 export const PHYSICAL_MOVE_THRESHOLD_PX = 24;
+
+/** Global emergency-stop chord: Windows reserves Ctrl+Shift+Esc for Task Manager. */
+export function abortChordFor(platform: string): string {
+  return platform === "win32" ? WINDOWS_ABORT_CHORD : ABORT_CHORD;
+}
 
 export type PhysicalInputEvent =
   | { kind: "move"; x: number; y: number; synthetic?: boolean }

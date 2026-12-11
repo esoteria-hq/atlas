@@ -8,6 +8,7 @@ import { GlobalKey, type Shortcuts } from "../../src/main/global-key";
 import { ScreenControlController } from "../../src/main/screen-control";
 import {
   ABORT_CHORD,
+  abortChordFor,
   PHYSICAL_MOVE_THRESHOLD_PX,
   ScreenAbortWatcher,
 } from "../../src/main/screen-control/abort";
@@ -38,7 +39,7 @@ function fakeShortcuts(): Shortcuts & {
 
 function setup(platform = "darwin") {
   const shortcuts = fakeShortcuts();
-  const key = new GlobalKey(ABORT_CHORD, shortcuts);
+  const key = new GlobalKey(abortChordFor(platform), shortcuts);
   const windows: (BorderWindow & { shown: boolean; destroyed: boolean })[] = [];
   const border = new ScreenControlBorder({
     displays: () => [{ x: 0, y: 0, width: 1440, height: 900 }],
@@ -161,23 +162,41 @@ describe("foreground screen-control lease, border, Stop pill, and instant abort"
     expect(aborted).toEqual([{ leaseId: "lease-ttl", reason: "expired" }]);
   });
 
-  it("aborts immediately on global chord CommandOrControl+Shift+Escape (never bare Escape)", () => {
-    const { controller, shortcuts, border, restingHistory, aborted } = setup("win32");
+  it("aborts immediately on global chord CommandOrControl+Shift+Escape on Linux/macOS and Control+Alt+Escape on Windows (never bare Escape)", () => {
+    const linux = setup("linux");
 
-    controller.leases.start({ lease_id: "lease-key", task_id: "task-1", ttl_seconds: 60 });
-    expect(restingHistory.at(-1)).toEqual({
+    linux.controller.leases.start({ lease_id: "lease-key", task_id: "task-1", ttl_seconds: 60 });
+    expect(linux.restingHistory.at(-1)).toEqual({
       kind: "screen-control",
       shortcut: "Ctrl+Shift+Esc",
       suspended: false,
     });
-    expect(shortcuts.registered.has("Escape")).toBe(false);
+    expect(linux.shortcuts.registered.has("Escape")).toBe(false);
 
-    shortcuts.trigger("CommandOrControl+Shift+Escape");
+    linux.shortcuts.trigger("CommandOrControl+Shift+Escape");
 
-    expect(controller.leases.isActive()).toBe(false);
-    expect(border.shown).toBe(false);
-    expect(restingHistory.at(-1)).toBeNull();
-    expect(aborted).toEqual([{ leaseId: "lease-key", reason: "hotkey" }]);
+    expect(linux.controller.leases.isActive()).toBe(false);
+    expect(linux.border.shown).toBe(false);
+    expect(linux.restingHistory.at(-1)).toBeNull();
+    expect(linux.aborted).toEqual([{ leaseId: "lease-key", reason: "hotkey" }]);
+
+    const win = setup("win32");
+
+    win.controller.leases.start({ lease_id: "lease-win", task_id: "task-2", ttl_seconds: 60 });
+    expect(win.restingHistory.at(-1)).toEqual({
+      kind: "screen-control",
+      shortcut: "Ctrl+Alt+Esc",
+      suspended: false,
+    });
+    expect(win.shortcuts.registered.has("Escape")).toBe(false);
+    expect(win.shortcuts.registered.has("CommandOrControl+Shift+Escape")).toBe(false);
+
+    win.shortcuts.trigger("Control+Alt+Escape");
+
+    expect(win.controller.leases.isActive()).toBe(false);
+    expect(win.border.shown).toBe(false);
+    expect(win.restingHistory.at(-1)).toBeNull();
+    expect(win.aborted).toEqual([{ leaseId: "lease-win", reason: "hotkey" }]);
   });
 
   it("ignores pointer jitter below 24px and synthetic input, but aborts immediately at >=24px or physical key/click", () => {

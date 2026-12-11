@@ -122,7 +122,8 @@ export function startCompose(shared: {
     resetGesture: () => gesture.reset(),
     ...(shared.beadAtKeyDown && { beadAtKeyDown: shared.beadAtKeyDown }),
     ...(shared.teach && { teach: shared.teach }),
-    accessibilityOn: async () => (await grantsNow([]))?.accessibility === true,
+    accessibilityOn: async () =>
+      process.platform !== "darwin" || (await grantsNow([]))?.accessibility === true,
     openSettings: (page) => {
       void askGrant(grants, page === "screen-settings" ? "screen_recording" : "accessibility");
     },

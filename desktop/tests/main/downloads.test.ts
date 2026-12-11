@@ -48,6 +48,22 @@ describe("saving to Downloads", () => {
     expect([...readFileSync(join(downloads, "notes"))]).toEqual([7]);
   });
 
+  it("prefixes Windows reserved device names so saving never hits CON/NUL/COM1", async () => {
+    const downloads = folder();
+    expect(await saveToDownloads(downloads, "CON", new Uint8Array([1]))).toBe(
+      join(downloads, "_CON"),
+    );
+    expect(await saveToDownloads(downloads, "nul.txt", new Uint8Array([2]))).toBe(
+      join(downloads, "_nul.txt"),
+    );
+    expect(await saveToDownloads(downloads, "COM1.pdf", new Uint8Array([3]))).toBe(
+      join(downloads, "_COM1.pdf"),
+    );
+    expect(await saveToDownloads(downloads, "console.txt", new Uint8Array([4]))).toBe(
+      join(downloads, "console.txt"),
+    );
+  });
+
   it("says when it couldn't", async () => {
     expect(await saveToDownloads(join(folder(), "missing"), "a.txt", new Uint8Array([5]))).toBe(
       null,

@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
+import { showInFolderWord } from "../../lib/platform";
 import type { Reply } from "../../store/chat";
 import { ScreenContext, type ScreenState, useScreenStore } from "../../store/screen";
 import { type PaneFile, type PaneItem, sameItem, useSidePane } from "../../store/side-pane";
@@ -267,7 +268,7 @@ function MacFileKeys({ path, name }: { path: string; name: string }) {
         Open
       </Button>
       <Button size="sm" variant="ghost" onClick={() => void open("finder")}>
-        Show in Finder
+        {showInFolderWord()}
       </Button>
     </>
   );

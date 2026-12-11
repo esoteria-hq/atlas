@@ -1,6 +1,8 @@
 // Local connector switches and native vault selection, bound to main's IPC and this device.
 import { app, dialog, shell } from "electron";
 import { answer } from "../answer";
+import { reopenAppImage } from "../appimage";
+import { OPENED_AT_LOGIN } from "../open-at-login";
 import { macEdge } from "../../preload/edges/mac";
 import { obsidianEdge } from "../../preload/edges/obsidian";
 import type { FilesOpenParams } from "../../contract/generated";
@@ -68,7 +70,8 @@ export function localConnectors(
     folderAsked,
     openExternal: (url) => shell.openExternal(url),
     reopen: () => {
-      app.relaunch();
+      const args = process.argv.slice(1).filter((arg) => arg !== OPENED_AT_LOGIN);
+      if (!reopenAppImage(process.env, process.execPath, args, process.pid)) app.relaunch({ args });
       app.quit();
     },
   });
