@@ -1,4 +1,4 @@
-// Hovering the collapsed rail pops it out temporarily over the page without pinning it open.
+// Hovering the collapsed rail pops it out over the page without pinning it open.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -63,24 +63,25 @@ describe("hover-to-peek collapsed rail", () => {
   it("stays popped out while a rail menu is open, then collapses once the menu closes and pointer is away", async () => {
     localStorage.setItem("atlas.rail.folded", "1");
     const { user } = await openMainWindow({ engine: new FakeEngine() });
+    const nav = rail();
 
-    hoverEnter(rail());
-    await waitFor(() => expect(rail()).toHaveAttribute("data-rail-peeking"));
+    hoverEnter(nav);
+    await waitFor(() => expect(nav).toHaveAttribute("data-rail-peeking"));
 
-    await user.click(within(rail()).getByRole("button", { name: "Work" }));
+    await user.click(within(nav).getByRole("button", { name: "Work" }));
     const workMenu = await screen.findByRole("menu", { name: "Work" });
 
     // Moving the pointer off the rail onto the floating Work menu keeps the rail open.
-    hoverLeave(rail());
+    hoverLeave(nav);
     await new Promise((resolve) => setTimeout(resolve, 260));
-    expect(rail()).toHaveAttribute("data-rail-peeking");
+    expect(nav).toHaveAttribute("data-rail-peeking");
 
     await user.click(within(workMenu).getByRole("menuitem", { name: "Sales" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Sales" })).toBeVisible();
 
     // Pointer is now over the page outside the rail: it collapses back.
     fireEvent.pointerMove(window, { clientX: 500, clientY: 300, pointerType: "mouse" });
-    await waitFor(() => expect(rail()).not.toHaveAttribute("data-rail-peeking"));
+    await waitFor(() => expect(nav).not.toHaveAttribute("data-rail-peeking"));
   });
 
   it("clicking Expand sidebar while peeking pins the sidebar open permanently", async () => {
