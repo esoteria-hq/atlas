@@ -9,12 +9,12 @@ from typing import Literal
 # build.
 OLDEST_SUPPORTED = "0.1.10"
 
-type ReleaseChannel = Literal["stable", "canary"]
-CHANNELS: tuple[ReleaseChannel, ...] = ("stable", "canary")
+type ReleaseChannel = Literal["stable", "nightly"]
+CHANNELS: tuple[ReleaseChannel, ...] = ("stable", "nightly")
 
 _STABLE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
-_CANARY = re.compile(
-    r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-canary\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?"
+_NIGHTLY = re.compile(
+    r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-nightly\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?"
 )
 
 type VersionKey = tuple[int, int, int, int, tuple[int, ...]]
@@ -29,25 +29,25 @@ def stable_version(value: str) -> tuple[int, int, int]:
 
 
 def _version_key(value: str) -> VersionKey:
-    """Comparable SemVer key for stable (`0.1.12`) and canary (`0.1.13-canary.1`) versions."""
+    """Comparable SemVer key for stable (`0.1.12`) and nightly (`0.1.13-nightly.1`) versions."""
     stable = _STABLE.fullmatch(value)
     if stable is not None:
         return int(stable[1]), int(stable[2]), int(stable[3]), 1, ()
-    canary = _CANARY.fullmatch(value)
-    if canary is not None:
-        parts = (int(canary[4]), int(canary[5])) if canary[5] is not None else (int(canary[4]),)
-        return int(canary[1]), int(canary[2]), int(canary[3]), 0, parts
+    nightly = _NIGHTLY.fullmatch(value)
+    if nightly is not None:
+        parts = (int(nightly[4]), int(nightly[5])) if nightly[5] is not None else (int(nightly[4]),)
+        return int(nightly[1]), int(nightly[2]), int(nightly[3]), 0, parts
     raise ValueError(
-        "Atlas versions use three-part stable (0.1.10) or canary (0.1.11-canary.1) format"
+        "Atlas versions use three-part stable (0.1.10) or nightly (0.1.11-nightly.1) format"
     )
 
 
 def channel_version(value: str, channel: ReleaseChannel = "stable") -> VersionKey:
-    """Validate `value` against `channel`: stable rejects prereleases; canary accepts both."""
+    """Validate `value` against `channel`: stable rejects prereleases; nightly accepts both."""
     if channel == "stable":
         major, minor, patch = stable_version(value)
         return major, minor, patch, 1, ()
-    if channel == "canary":
+    if channel == "nightly":
         return _version_key(value)
     raise ValueError(f"unknown release channel: {channel}")
 

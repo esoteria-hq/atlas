@@ -51,6 +51,7 @@ class CommandDispatcher {
   Json handle_app_wait(const Json& req);
   Json handle_app_state(const Json& req);
   Json handle_app_screenshot(const Json& req);
+  Json handle_app_focus(const Json& req);
   Json handle_app_click(const Json& req);
   Json handle_app_drag(const Json& req);
   Json handle_app_move(const Json& req);

@@ -87,7 +87,7 @@ export function DocumentReader({
       block: "start",
     });
   return (
-    <article aria-labelledby={titleId} data-reading="">
+    <article aria-labelledby={titleId} data-reading="" className="pb-6">
       <div className="mb-5 flex flex-col gap-2 border-b border-hair-2 pb-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1 rounded-[10px] border border-hair-2 bg-paper-2 px-1 py-0.5 text-meta text-ink-2">
@@ -178,7 +178,7 @@ export function DocumentReader({
               </button>
             ))}
           </nav>
-          <div ref={body} data-reading-column className="flex max-w-[72ch] flex-col gap-[22px]">
+          <div ref={body} data-reading-column className="flex max-w-[720px] flex-col gap-[22px]">
             {sections.map((section) => (
               <SectionWords key={section.key} section={section} onOpenFile={onOpenFile} />
             ))}

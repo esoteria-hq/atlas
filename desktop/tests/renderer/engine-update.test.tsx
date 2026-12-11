@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, renderHook, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RPC_ERROR_CODES } from "../../src/contract/generated";
+import { type ApprovalCard, RPC_ERROR_CODES } from "../../src/contract/generated";
 import type { ServerConnection, UpdateState } from "../../src/preload/bridge";
 import {
   type SocketConnectionState,
@@ -459,5 +459,83 @@ describe("cache and reconnect sync after an engine update", () => {
     const served = vi.fn(() => Promise.resolve(["fresh"]));
     expect(await readServed("make.kinds", served)).toEqual(["fresh"]);
     expect(served).toHaveBeenCalledOnce();
+  });
+
+  it("holds the initial engine socket while a startup self-hosted update runs, then connects cleanly on updated", async () => {
+    const fake = new FakeSelfHosting();
+    fake.updates({ phase: "checking" });
+    const engine = new FakeEngine();
+    let approvalCalls = 0;
+    let executionCalls = 0;
+    const goodApprovals = engine.handlers["approval.list"];
+    const goodExecutions = engine.handlers["execution.list"];
+    engine.handlers["approval.list"] = (params, call) => {
+      approvalCalls += 1;
+      return goodApprovals?.(params, call);
+    };
+    engine.handlers["execution.list"] = (params, call) => {
+      executionCalls += 1;
+      return goodExecutions?.(params, call);
+    };
+
+    const { user } = await openOnThisMac({ fake, engine });
+    await tell(fake, { phase: "running", to: "0.1.14", step: "service" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(approvalCalls).toBe(0);
+    expect(executionCalls).toBe(0);
+
+    await tell(fake, { phase: "updated", to: "0.1.14" });
+    await railTo(user, /^Needs you/);
+    expect(await screen.findByText("Nothing is stopping Atlas.")).toBeInTheDocument();
+    expect(approvalCalls).toBeGreaterThan(0);
+    expect(executionCalls).toBeGreaterThan(0);
+  });
+
+  it("releases the initial engine socket if the startup self-hosted update fails", async () => {
+    const fake = new FakeSelfHosting();
+    fake.updates({ phase: "checking" });
+    const engine = new FakeEngine();
+
+    const { user } = await openOnThisMac({ fake, engine });
+    await tell(fake, { phase: "failed", to: "0.1.14", code: 6 });
+
+    await railTo(user, /^Needs you/);
+    expect(await screen.findByText("Nothing is stopping Atlas.")).toBeInTheDocument();
+  });
+
+  it("recovers Needs you after an older engine returned pre-lifecycle cards and then upgraded", async () => {
+    const engine = new FakeEngine();
+    const goodApprovals = engine.handlers["approval.list"];
+    let upgraded = false;
+    engine.handlers["approval.list"] = (params, call) => {
+      if (!upgraded) {
+        call.answer({
+          cards: [
+            {
+              id: "legacy-card-1",
+              kind: "email.send",
+              account: "dana@northwind.io",
+              place: "approvals",
+              summary: "Legacy draft",
+              heading: "Legacy draft",
+              status: "pending",
+              proposed_at: 1_700_000_000,
+            } as unknown as ApprovalCard,
+          ],
+        });
+        return;
+      }
+      goodApprovals?.(params, call);
+    };
+
+    const { fake, user } = await openOnThisMac({ engine });
+    await railTo(user, /^Needs you/);
+    const alert = await screen.findByRole("alert");
+    await eventually(() => expect(alert).toHaveTextContent("Atlas couldn't read its cards."));
+
+    upgraded = true;
+    await tell(fake, { phase: "updated", to: "0.1.14" });
+    expect(await screen.findByText("Nothing is stopping Atlas.")).toBeInTheDocument();
   });
 });

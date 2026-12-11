@@ -186,3 +186,29 @@ it("reads a Linux AppImage's feed only through the signed feed, with the app's o
     keys: RELEASE_KEYS,
   });
 });
+
+it("rewrites a nightly-packaged feed back to stable on the first check when stable is selected", async () => {
+  const resources = mkdtempSync(join(tmpdir(), "atlas-resources-"));
+  writeFileSync(
+    join(resources, "app-update.yml"),
+    "provider: generic\nurl: https://downloads.example/atlas/nightly/darwin/universal/\n",
+  );
+  const was = Object.getOwnPropertyDescriptor(process, "resourcesPath");
+  Object.defineProperty(process, "resourcesPath", { value: resources, configurable: true });
+  try {
+    const driver = nativeUpdateDriver(
+      "darwin",
+      () => undefined,
+      () => "stable",
+    );
+    await driver.check();
+  } finally {
+    if (was) Object.defineProperty(process, "resourcesPath", was);
+    else Reflect.deleteProperty(process, "resourcesPath");
+  }
+
+  expect(boundary.package.setFeedURL).toHaveBeenCalledWith({
+    provider: "generic",
+    url: "https://downloads.example/atlas/stable/darwin/universal/",
+  });
+});

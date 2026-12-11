@@ -181,6 +181,7 @@ class OpenAITransport:
         background: bool = False,
         subagent: bool = False,
         side_pool: "SideCallPool | None" = None,
+        side_slot: bool = False,
     ) -> None:
         """Without a client (no key on the server) every call fails with a ModelError saying so.
         Raises ValueError for a model with no list price in `pricing.PRICES` or no API in
@@ -206,7 +207,7 @@ class OpenAITransport:
                 profile,
                 clock,
                 atlas_key=self.atlas_key,
-                slot=own_slot(subagent=subagent, background=background, side_pool=side_pool),
+                slot=own_slot(subagent=subagent, background=background, side_slot=side_slot),
             )
         )
         self._profile = profile

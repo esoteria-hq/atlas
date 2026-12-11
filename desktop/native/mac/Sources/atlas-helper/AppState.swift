@@ -10,6 +10,7 @@ enum AppState {
     private static let walkTime: TimeInterval = 2.0
     private static let layout: Set<String> = [
         "AXGroup", "AXUnknown", "AXSplitGroup", "AXLayoutArea", "AXLayoutItem", "AXScrollArea",
+        "AXCell", "AXColumn", "AXList",
     ]
     private static let ambient: Set<String> = ["AXScrollToVisible", "AXShowMenu", "AXShowDefaultUI", "AXShowAlternateUI"]
     private static let attributes = [
@@ -27,9 +28,11 @@ enum AppState {
         // Electron builds its tree only when asked; Chromium and Cocoa ignore the attribute.
         AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
         let window = try AppWindow.resolve(pid: pid, id: id)
-        let roots = [window.element] + (menus ? [Accessibility.element(appElement, kAXMenuBarAttribute)].compactMap { $0 } : [])
+        let roots: [(element: AXUIElement, inMenu: Bool)] =
+            [(window.element, false)]
+            + (menus ? [Accessibility.element(appElement, kAXMenuBarAttribute)].compactMap { $0 }.map { ($0, true) } : [])
         var walk = Walk(window: window, deadline: Date().addingTimeInterval(walkTime))
-        for root in roots { walk.visit(root, parent: nil, depth: 0) }
+        for root in roots { walk.visit(root.element, parent: nil, depth: 0, inMenu: root.inMenu) }
         let snapshot = AppSnapshots.save(pid: pid, elements: walk.handles)
         var reply: [String: Any] = [
             "ok": true, "app": AppTarget.describe(app), "window": window.described,
@@ -52,17 +55,37 @@ enum AppState {
         var visited = 0
         var truncated = false
 
-        mutating func visit(_ element: AXUIElement, parent: Int?, depth: Int) {
+        mutating func visit(_ element: AXUIElement, parent: Int?, depth: Int, inMenu: Bool) {
             guard handles.count < maxElements, visited < maxVisited, Date() < deadline else {
                 truncated = true
                 return
             }
             visited += 1
             let values = Accessibility.values(element, attributes)
+            let frame = Accessibility.frame(of: values)
+            let role = values[kAXRoleAttribute] as? String ?? "AXUnknown"
+            let offscreen =
+                !inMenu
+                && frame.map {
+                    $0.width <= 0 || $0.height <= 0 || !$0.intersects(window.frame)
+                } == true
+            if offscreen, let frame, frame.width > 0, frame.height > 0,
+                role == kAXRowRole || role == kAXCellRole
+            {
+                return
+            }
             let actions = AppState.actions(element)
-            var fields = AppState.fields(values, actions: actions, element: element, window: window)
+            var fields = AppState.fields(
+                values, actions: actions, element: element, frame: frame, window: window)
+            let parentTitle = parent.flatMap { listed[$0]["title"] as? String }
+            let duplicateLabel =
+                role == kAXStaticTextRole
+                && fields["actions"] == nil
+                && fields["settable"] == nil
+                && parentTitle != nil
+                && (fields["value"] as? String) == parentTitle
             var childParent = parent
-            if AppState.worthListing(fields, actions: actions) {
+            if !offscreen && !duplicateLabel && AppState.worthListing(fields, actions: actions) {
                 if let parent { fields["parent"] = parent }
                 fields["id"] = handles.count
                 childParent = handles.count
@@ -71,7 +94,7 @@ enum AppState {
             }
             guard depth < maxDepth else { return }
             for child in (values[kAXChildrenAttribute] as? [AXUIElement]) ?? [] {
-                visit(child, parent: childParent, depth: depth + 1)
+                visit(child, parent: childParent, depth: depth + 1, inMenu: inMenu)
             }
         }
     }
@@ -83,7 +106,8 @@ enum AppState {
     }
 
     private static func fields(
-        _ values: [String: Any], actions: [String], element: AXUIElement, window: AppWindow
+        _ values: [String: Any], actions: [String], element: AXUIElement, frame: CGRect?,
+        window: AppWindow
     ) -> [String: Any] {
         var fields: [String: Any] = ["role": values[kAXRoleAttribute] as? String ?? "AXUnknown"]
         let subrole = values[kAXSubroleAttribute] as? String
@@ -93,6 +117,11 @@ enum AppState {
             ("placeholder", kAXPlaceholderValueAttribute),
         ] {
             if let text = values[attribute] as? String, !text.isEmpty { fields[key] = clip(text) }
+        }
+        if let title = fields["title"] as? String,
+            let description = fields["description"] as? String, description == title
+        {
+            fields.removeValue(forKey: "description")
         }
         // A password field's value is never read.
         if subrole != "AXSecureTextField", let value = values[kAXValueAttribute] {
@@ -105,8 +134,9 @@ enum AppState {
         if (values[kAXEnabledAttribute] as? Bool) == false { fields["enabled"] = false }
         if (values[kAXFocusedAttribute] as? Bool) == true { fields["focused"] = true }
         if (values[kAXSelectedAttribute] as? Bool) == true { fields["selected"] = true }
-        if let frame = Accessibility.frame(of: values) { fields["frame"] = window.canvasRect(frame) }
-        if !actions.isEmpty { fields["actions"] = actions }
+        if let frame { fields["frame"] = window.canvasRect(frame) }
+        let meaningful = actions.filter { !ambient.contains($0) }
+        if !meaningful.isEmpty { fields["actions"] = meaningful }
         return fields
     }
 

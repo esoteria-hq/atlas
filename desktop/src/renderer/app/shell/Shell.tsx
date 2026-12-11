@@ -106,13 +106,15 @@ export function Shell({ children }: { children: ReactNode }) {
         "grid-cols-[var(--rail-width)_minmax(0,1fr)]",
       )}
     >
-      <Rail
-        fold={fold}
-        lights={lights}
-        menuOpen={menuOpen}
-        onCloseMenu={closeMenu}
-        onSearch={() => setSearching(true)}
-      />
+      <div className="relative min-h-0 min-w-0 max-[760px]:contents">
+        <Rail
+          fold={fold}
+          lights={lights}
+          menuOpen={menuOpen}
+          onCloseMenu={closeMenu}
+          onSearch={() => setSearching(true)}
+        />
+      </div>
       <Palette
         open={searching}
         onClose={() => setSearching(false)}

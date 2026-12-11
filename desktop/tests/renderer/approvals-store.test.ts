@@ -15,7 +15,7 @@ function listening() {
     reads: 0,
     request: async () => {
       engine.reads += 1;
-      return { cards: [] };
+      return { cards: [] as ApprovalCard[] };
     },
     onState: () => () => undefined,
     onProfileEvent: () => () => undefined,
@@ -95,5 +95,83 @@ it("records a refresh that fails after the first read, from when it was first se
   approvals.refresh();
   await vi.advanceTimersByTimeAsync(0);
   expect(approvals.$approvals.get().refreshFailedAt).toBeNull();
+  stop();
+});
+
+it("recovers after an older engine returns cards without lifecycle, then reconnects to an upgraded engine", async () => {
+  vi.useFakeTimers();
+  let onState: ((state: string) => void) | null = null;
+  let upgraded = false;
+  const oldCard = {
+    id: PRICING_DRAFT.id,
+    kind: PRICING_DRAFT.kind,
+    account: PRICING_DRAFT.account,
+    place: "approvals",
+    summary: PRICING_DRAFT.summary,
+    heading: PRICING_DRAFT.heading,
+    status: "pending",
+    proposed_at: PRICING_DRAFT.proposed_at,
+  } as unknown as ApprovalCard;
+  const engine = {
+    state: "open",
+    request: async () => ({
+      cards: [upgraded ? structuredClone(PRICING_DRAFT) : oldCard],
+    }),
+    onState: (handler: (state: string) => void) => {
+      onState = handler;
+      return () => undefined;
+    },
+    onProfileEvent: () => () => undefined,
+    on: () => () => undefined,
+  };
+  const approvals = createApprovals(engine as unknown as EngineClient);
+  const stop = approvals.$approvals.listen(() => undefined);
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(approvals.$approvals.get()).toMatchObject({
+    loaded: false,
+    failed: true,
+    reading: false,
+  });
+
+  upgraded = true;
+  (onState as ((state: string) => void) | null)?.("reconnecting");
+  (onState as ((state: string) => void) | null)?.("open");
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(approvals.$approvals.get()).toMatchObject({
+    loaded: true,
+    failed: false,
+    reading: false,
+  });
+  expect(approvals.$approvals.get().parts.map((part) => part.card.id)).toEqual([PRICING_DRAFT.id]);
+  stop();
+});
+
+it("ignores malformed approval.update events from an older engine without poisoning refresh", async () => {
+  vi.useFakeTimers();
+  const { engine } = listening();
+  const heard = new Map<string, (event: { payload: { card: ApprovalCard } }) => void>();
+  engine.on = (event: string, handler: (event: { payload: { card: ApprovalCard } }) => void) => {
+    heard.set(event, handler);
+    return () => heard.delete(event);
+  };
+  engine.request = async () => ({ cards: [structuredClone(PRICING_DRAFT)] });
+  const approvals = createApprovals(engine as unknown as EngineClient);
+  const stop = approvals.$approvals.listen(() => undefined);
+  await vi.advanceTimersByTimeAsync(0);
+
+  const oldEventCard = {
+    id: PRICING_DRAFT.id,
+    status: "pending",
+    state_revision: 99,
+    proposed_at: PRICING_DRAFT.proposed_at,
+  } as unknown as ApprovalCard;
+  heard.get("approval.update")?.({ payload: { card: oldEventCard } });
+
+  approvals.refresh();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(approvals.$approvals.get()).toMatchObject({ loaded: true, failed: false });
+  expect(approvals.$approvals.get().parts.map((part) => part.card.id)).toEqual([PRICING_DRAFT.id]);
   stop();
 });

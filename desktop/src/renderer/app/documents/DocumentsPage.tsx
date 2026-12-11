@@ -93,7 +93,7 @@ function OneDocument({ id }: { id: string }) {
   }, [unread, id, markRead]);
 
   return (
-    <Page title="Documents" measure="read" ownTitle={!!open} docked={!!open}>
+    <Page title="Documents" measure="wide" ownTitle={!!open} docked={!!open}>
       {document.isError ? (
         <ReadFailed
           what="this document"

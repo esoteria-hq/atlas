@@ -81,7 +81,7 @@ describe("the update card", () => {
     expect(checks).toBe(1);
   });
 
-  it("ready, it says the version and its first New line, and restarts into it", async () => {
+  it("ready, clicking Update opens a blurred confirmation dialog before restarting", async () => {
     const updates = new FakeUpdates(READY);
     const { user } = await openMainWindow({ bridge: updates.bridge });
     const ready = await card("Atlas 0.5.0 is ready");
@@ -91,18 +91,33 @@ describe("the update card", () => {
       "What's new. Each new version of Atlas says what changed.",
     );
     expect(within(screen.getByRole("banner")).queryByText(/0\.5\.0/)).toBeNull();
-    await user.click(within(ready).getByRole("button", { name: "Restart to update" }));
+    expect(within(ready).queryByRole("button", { name: "Restart to update" })).toBeNull();
+
+    await user.click(within(ready).getByRole("button", { name: "Update" }));
+    expect(updates.installs).toBe(0);
+
+    const dialog = await screen.findByRole("dialog", { name: "Update to Atlas 0.5.0" });
+    expect(
+      within(dialog).getByText(/Your chats, drafts, and work stay right where they are\./),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Not now" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(updates.installs).toBe(0);
+
+    await user.click(within(ready).getByRole("button", { name: "Update" }));
+    const reopened = await screen.findByRole("dialog", { name: "Update to Atlas 0.5.0" });
+    await user.click(within(reopened).getByRole("button", { name: "Restart to update" }));
     expect(updates.installs).toBe(1);
-    expect(within(ready).getByRole("button", { name: "Updating…" })).toBeDisabled();
+    expect(within(reopened).getByRole("button", { name: "Updating…" })).toBeDisabled();
   });
 
-  it("See what's new opens the version's notes: New, Fixed and the smaller fixes", async () => {
+  it("the update confirmation dialog shows the version's notes: New, Fixed and the smaller fixes", async () => {
     const { user } = await openMainWindow({ bridge: new FakeUpdates(READY).bridge });
     await user.click(
-      within(await card("Atlas 0.5.0 is ready")).getByRole("button", { name: "See what's new" }),
+      within(await card("Atlas 0.5.0 is ready")).getByRole("button", { name: "Update" }),
     );
-    const notes = await screen.findByRole("dialog", { name: "What's new in Atlas 0.5.0" });
-    const added = within(notes).getByRole("region", { name: "New" });
+    const dialog = await screen.findByRole("dialog", { name: "Update to Atlas 0.5.0" });
+    const added = within(dialog).getByRole("region", { name: "New" });
     expect(
       within(added)
         .getAllByRole("listitem")
@@ -112,10 +127,10 @@ describe("the update card", () => {
       "Calendar holds. Atlas holds time on your calendar for a deal's next step.",
     ]);
     expect(within(added).getByText("What's new.").tagName).toBe("B");
-    const fixed = within(notes).getByRole("region", { name: "Fixed" });
+    const fixed = within(dialog).getByRole("region", { name: "Fixed" });
     expect(within(fixed).getByText(NOTES.fixed[0] ?? "")).toBeInTheDocument();
-    expect(within(notes).getByText("Plus 3 smaller fixes.")).toBeInTheDocument();
-    await user.click(within(notes).getByRole("button", { name: "Close" }));
+    expect(within(dialog).getByText("Plus 3 smaller fixes.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Not now" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -127,20 +142,24 @@ describe("the update card", () => {
       }).bridge,
     });
     const ready = await card("Atlas 0.5.0 is ready");
-    await user.click(within(ready).getByRole("button", { name: "See what's new" }));
-    const notes = await screen.findByRole("dialog", { name: "What's new in Atlas 0.5.0" });
-    expect(within(notes).queryByRole("region", { name: "New" })).toBeNull();
-    expect(within(notes).queryByRole("region", { name: "Fixed" })).toBeNull();
-    expect(within(notes).getByText("Plus 1 smaller fix.")).toBeInTheDocument();
+    await user.click(within(ready).getByRole("button", { name: "Update" }));
+    const dialog = await screen.findByRole("dialog", { name: "Update to Atlas 0.5.0" });
+    expect(within(dialog).queryByRole("region", { name: "New" })).toBeNull();
+    expect(within(dialog).queryByRole("region", { name: "Fixed" })).toBeNull();
+    expect(within(dialog).getByText("Plus 1 smaller fix.")).toBeInTheDocument();
   });
 
-  it("a feed without notes still offers the update, with no highlight and no See what's new", async () => {
+  it("a feed without notes still offers the update, with no highlight and no notes box", async () => {
     const updates = new FakeUpdates({ ...READY, latestNotes: null });
-    await openMainWindow({ bridge: updates.bridge });
+    const { user } = await openMainWindow({ bridge: updates.bridge });
     const ready = await card("Atlas 0.5.0 is ready");
     expect(within(ready).queryByRole("button", { name: "See what's new" })).toBeNull();
     expect(within(ready).queryByText(/Atlas says/)).toBeNull();
-    expect(within(ready).getByRole("button", { name: "Restart to update" })).toBeEnabled();
+    await user.click(within(ready).getByRole("button", { name: "Update" }));
+    const dialog = await screen.findByRole("dialog", { name: "Update to Atlas 0.5.0" });
+    expect(within(dialog).queryByRole("region", { name: "New" })).toBeNull();
+    expect(within(dialog).queryByRole("region", { name: "Fixed" })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Restart to update" })).toBeEnabled();
   });
 });
 

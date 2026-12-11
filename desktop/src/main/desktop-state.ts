@@ -376,6 +376,7 @@ export function writeGlancePausedUntil(
 
 export function readUpdateChannel(path = PATH): ReleaseChannel {
   const raw = knownFields(path)?.["update_channel"];
+  if (raw === "canary") return "nightly";
   return isReleaseChannel(raw) ? raw : "stable";
 }
 

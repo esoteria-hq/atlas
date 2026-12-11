@@ -114,8 +114,9 @@ The Settings page and its sections, the Vault's contact details and the Account'
   (`store/update.ts`, read through `app/shell/use-update.ts`): a newer build is a card above the
   account row (`app/shell/UpdateCard.tsx`, which card shows decided in `update-foot.ts`): Getting
   Atlas X with its progress in plum while it downloads, a failure with Retry, then Atlas X is ready
-  with its first New line, See what's new (a dialog of the version's notes), Restart to update and
-  Later. Later keeps it away for the rest of the user's day on this computer's clock, across
+  with its first New line, Update and Later. Update opens a centered confirmation dialog over a
+  blurred backdrop (`UpdateConfirm`) showing the version's notes (when present), Not now, and
+  Restart to update, so clicking Update never quits the app immediately. Later keeps it away for the rest of the user's day on this computer's clock, across
   restarts (`store/update-card.ts`, `atlas.update.card`, which main writes to disk as it quits,
   `main/stored-on-quit.ts`, so a quit right after Later keeps it), while Restart to update waits in the
   account menu and the account row wears the lost-connector dot; a folded rail has no card, only
@@ -125,7 +126,8 @@ The Settings page and its sections, the Vault's contact details and the Account'
   window's closed menu, or a newer update's card in its place leaves it to show later. Settings' Updates shows the running version's notes under its row. The
   notes are one typed model (`shared/release-notes.ts`) read at the edge: the feed's
   `releaseNotes` for a newer build, the package's stamp for this one; notes main can't read are
-  none, so the card offers the update without a highlight or See what's new. An app too old for
+  none, so the card offers the update without a highlight and the confirmation dialog omits the
+  notes box. An app too old for
   the server is a notice over the whole window until it updates. Main uses signed package updates (`main/updater.ts`, `update-driver.ts`,
   `update-runtime.ts`): background download, then Restart to update, an ordinary quit, or by
   itself while the user is away (screen locked, computer idle ten minutes; `update-while-away.ts`).

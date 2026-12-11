@@ -5335,6 +5335,7 @@ export type DeviceMethod =
   | "apps.type"
   | "apps.set_value"
   | "apps.action"
+  | "apps.focus"
   | "apps.wait"
   | "screen.lease_start"
   | "screen.lease_suspend"
@@ -5410,6 +5411,7 @@ export type DeviceParams =
   | AppsTypeParams
   | AppsSetValueParams
   | AppsActionParams
+  | AppsFocusParams
   | AppsWaitParams
   | ScreenDeviceParams;
 
@@ -5463,6 +5465,7 @@ export type DeviceResult =
   | AppsStateResult
   | AppsScreenshotResult
   | AppActed
+  | AppsFocusResult
   | AppsWaitResult
   | ScreenDeviceResult;
 
@@ -7381,6 +7384,22 @@ export interface AppsActionParams {
   element: number;
   snapshot: string;
   action: string;
+}
+
+/**
+ * Bring a running app and its window onto the current desktop: unhide, unminimize, switch
+ * Spaces if needed, or reopen its main window when none is open.
+ */
+export interface AppsFocusParams {
+  pid: Pid;
+  expected_bundle_id?: string | null;
+  window?: number | null;
+}
+
+export interface AppsFocusResult {
+  app: AppRunning;
+  window: AppWindow;
+  windows: AppWindow[];
 }
 
 /** A pause on the computer before the next ask. */
@@ -16337,6 +16356,11 @@ export interface DeviceMethods {
   "apps.click": { params: AppsClickParams; result: AppActed };
   /** Drag from one canvas point to another in the app. */
   "apps.drag": { params: AppsDragParams; result: AppActed };
+  /**
+   * Bring a running app and its window onto the current desktop: unhide, unminimize, switch Spaces,
+   * or reopen its main window.
+   */
+  "apps.focus": { params: AppsFocusParams; result: AppsFocusResult };
   /** Press a key, with modifiers, in the app. */
   "apps.key": { params: AppsKeyParams; result: AppActed };
   /** List the apps with a Dock icon running now. */

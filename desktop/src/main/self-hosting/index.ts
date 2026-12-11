@@ -156,11 +156,18 @@ export function answerSelfHosting(): SelfHosting {
   let updateDone: (() => void) | undefined;
   let prewarmEpoch = 0;
   let lastPrewarmCommit: string | null = null;
+  const updatedFor = updatedForFile(atlasHome());
+  const fastInstallDir = installDirOf(process.env, home, process.platform);
+  const initialChecking =
+    runsHere(process.platform) &&
+    installedHere({ clientFile: CLIENT_FILE, installDir: fastInstallDir }) &&
+    updatedFor.read() !== app.getVersion();
   const engine = engineUpdater({
     appVersion: app.getVersion(),
     installedHere: checkInstalledHere,
     engineVersion: async () => (await readCompatibility(readConnection()))?.version ?? null,
-    updatedFor: updatedForFile(atlasHome()),
+    updatedFor,
+    initialChecking,
     ready: () => updateReady?.() ?? Promise.resolve(),
     busy: () => othersBusy() || plans.busy(),
     overdue: () =>

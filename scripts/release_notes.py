@@ -248,8 +248,15 @@ def _run(*args: str) -> str:
     return subprocess.run(args, cwd=ROOT, check=True, capture_output=True, text=True).stdout
 
 
+_STABLE_TAG = re.compile(r"^desktop-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+
+
 def last_tag() -> str:
-    tags = _run("git", "tag", "--list", "desktop-v*", "--sort=-v:refname").split()
+    tags = [
+        tag
+        for tag in _run("git", "tag", "--list", "desktop-v*", "--sort=-v:refname").split()
+        if _STABLE_TAG.fullmatch(tag)
+    ]
     if not tags:
         sys.exit("No desktop-v* tag to start from; pass --since.")
     return tags[0]

@@ -6,15 +6,20 @@ import {
   CLIENT_VERSION_SUBPROTOCOL,
 } from "../contract/generated";
 
-export const DESKTOP_VERSION = version;
+declare const __ATLAS_DESKTOP_VERSION__: string | undefined;
+
+export const DESKTOP_VERSION =
+  typeof __ATLAS_DESKTOP_VERSION__ === "string" && __ATLAS_DESKTOP_VERSION__
+    ? __ATLAS_DESKTOP_VERSION__
+    : version;
 /** A build this many days old must update once a newer one is out, so no
  * computer runs an old Atlas for long after a release. */
 export const MAX_BUILD_AGE_DAYS = 14;
-export const RELEASE_CHANNELS = ["stable", "canary"] as const;
+export const RELEASE_CHANNELS = ["stable", "nightly"] as const;
 export type ReleaseChannel = (typeof RELEASE_CHANNELS)[number];
 
 export const isReleaseChannel = (value: unknown): value is ReleaseChannel =>
-  value === "stable" || value === "canary";
+  value === "stable" || value === "nightly";
 
 /** A socket's subprotocols: the key, then this version; the website's has no key, which rides its
  * cookie instead. */
@@ -29,11 +34,11 @@ export const clientHeaders = (token: string): Record<string, string> => ({
 });
 
 const STABLE_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-const CANARY_RE =
-  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-canary\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?$/;
+const NIGHTLY_RE =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-nightly\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?$/;
 
 export const isDesktopVersion = (value: string): boolean =>
-  STABLE_RE.test(value) || CANARY_RE.test(value);
+  STABLE_RE.test(value) || NIGHTLY_RE.test(value);
 
 interface ParsedVersion {
   core: readonly [bigint, bigint, bigint];
@@ -48,12 +53,12 @@ function parseVersion(value: string): ParsedVersion {
       prerelease: null,
     };
   }
-  const canary = CANARY_RE.exec(value);
-  if (canary) {
-    const first = BigInt(canary[4] ?? "0");
-    const prerelease = canary[5] ? [first, BigInt(canary[5])] : [first];
+  const nightly = NIGHTLY_RE.exec(value);
+  if (nightly) {
+    const first = BigInt(nightly[4] ?? "0");
+    const prerelease = nightly[5] ? [first, BigInt(nightly[5])] : [first];
     return {
-      core: [BigInt(canary[1] ?? "0"), BigInt(canary[2] ?? "0"), BigInt(canary[3] ?? "0")],
+      core: [BigInt(nightly[1] ?? "0"), BigInt(nightly[2] ?? "0"), BigInt(nightly[3] ?? "0")],
       prerelease,
     };
   }
@@ -64,7 +69,7 @@ function parseVersion(value: string): ParsedVersion {
   };
 }
 
-/** SemVer comparison for stable and canary desktop versions (-1, 0, or 1). */
+/** SemVer comparison for stable and nightly desktop versions (-1, 0, or 1). */
 export function compareVersions(left: string, right: string): -1 | 0 | 1 {
   const a = parseVersion(left);
   const b = parseVersion(right);

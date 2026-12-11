@@ -143,7 +143,64 @@ internal sealed record AppWindow(IntPtr Handle, Win32.RECT Frame, string? Title,
         var windows = All(pid);
         if (id is { } wanted)
             return windows.FirstOrDefault(window => window.Id == wanted) ?? throw new Refusal("window_not_found");
-        return Frontmost(windows) ?? throw new Refusal("no_window");
+        return Frontmost(windows) ?? throw new Refusal(AbsenceCode(pid));
+    }
+
+    /// Bring `pid` and its window onto this desktop: restore if minimized and bring forward.
+    public static JsonObject Focus(int pid, long? id, Deadline deadline)
+    {
+        using var app = AppTarget.App(pid);
+        var candidates = TopWindow.All().Where(top => top.Pid == pid && !top.IsToolWindow).ToList();
+        TopWindow chosen;
+        if (id is { } wanted)
+        {
+            chosen = candidates.FirstOrDefault(top => (long)top.Handle == wanted);
+        }
+        else
+        {
+            chosen = candidates.FirstOrDefault(top => top.OnTaskbar());
+            if (chosen.Handle == IntPtr.Zero)
+                chosen = candidates.FirstOrDefault(top => Win32.IsWindowVisible(top.Handle));
+        }
+        if (chosen.Handle == IntPtr.Zero)
+            throw new Refusal(id is not null ? "window_not_found" : "no_window");
+        if (Win32.IsIconic(chosen.Handle))
+            AppWin32.ShowWindow(chosen.Handle, AppWin32.SW_RESTORE);
+        AppWin32.BringWindowToTop(chosen.Handle);
+        AppWin32.SetForegroundWindow(chosen.Handle);
+        var waitUntil = Environment.TickCount64 + Math.Min(1500, Math.Max(200, deadline.Remaining));
+        while (true)
+        {
+            var windows = All(pid);
+            var matched = id is { } targetId
+                ? windows.FirstOrDefault(w => w.Id == targetId)
+                : Frontmost(windows);
+            if (matched is not null)
+            {
+                var list = new JsonArray();
+                foreach (var each in windows) list.Add(each.Described());
+                return new JsonObject
+                {
+                    ["ok"] = true,
+                    ["app"] = AppTarget.Describe(app),
+                    ["window"] = matched.Described(),
+                    ["windows"] = list,
+                };
+            }
+            if (Environment.TickCount64 >= waitUntil) break;
+            Thread.Sleep(50);
+        }
+        throw new Refusal(id is not null ? "window_not_found" : "no_window");
+    }
+
+    private static string AbsenceCode(int pid)
+    {
+        var candidates = TopWindow.All().Where(top => top.Pid == pid && !top.IsToolWindow).ToList();
+        if (candidates.Any(top => Win32.IsWindowVisible(top.Handle) && Win32.IsIconic(top.Handle)))
+            return "window_minimized";
+        if (candidates.Any(top => AppWin32.Cloaked(top.Handle) == AppWin32.DWM_CLOAKED_SHELL))
+            return "window_on_other_space";
+        return "no_window";
     }
 
     /// The app's frontmost standard window, else its frontmost one; null when it shows none.

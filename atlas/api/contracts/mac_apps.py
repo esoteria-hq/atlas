@@ -3,9 +3,11 @@ app driven in the background through the Helper's `app-*` commands (desktop/nati
 "Driving one app in the background"), each ask one command, its fields as the Helper takes them
 but a drag's (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md)."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from atlas.api.contracts.registry_types import MethodContract
 
 # The canvas every screenshot is drawn on, and every point is on.
 CANVAS_WIDTH, CANVAS_HEIGHT = 1280, 800
@@ -279,6 +281,21 @@ class AppsActionParams(AppTargetParams):
     action: Annotated[str, Field(min_length=1)]
 
 
+class AppsFocusParams(AppTargetParams):
+    """Bring a running app and its window onto the current desktop: unhide, unminimize, switch
+    Spaces if needed, or reopen its main window when none is open."""
+
+    window: int | None = None
+
+
+class AppsFocusResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    app: AppRunning
+    window: AppWindow
+    windows: list[AppWindow]
+
+
 class AppsWaitParams(BaseModel):
     """A pause on the computer before the next ask."""
 
@@ -289,3 +306,98 @@ class AppsWaitParams(BaseModel):
 
 class AppsWaitResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+APPS_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
+    MethodContract(
+        "apps.list",
+        AppsListParams,
+        AppsListResult,
+        "List the apps with a Dock icon running now.",
+    ),
+    MethodContract(
+        "apps.resolve",
+        AppsResolveParams,
+        AppsResolveResult,
+        "Find one app by its name or bundle id; with launch, open it when installed.",
+    ),
+    MethodContract(
+        "apps.permissions",
+        AppsPermissionsParams,
+        AppsPermissionsResult,
+        "Say whether Accessibility and Screen Recording let Atlas drive and see apps here.",
+    ),
+    MethodContract(
+        "apps.state",
+        AppsStateParams,
+        AppsStateResult,
+        "Read a window's accessibility tree as a new snapshot whose element ids aim actions.",
+    ),
+    MethodContract(
+        "apps.screenshot",
+        AppsScreenshotParams,
+        AppsScreenshotResult,
+        "Take a picture of one window of the app on the 1280×800 canvas.",
+    ),
+    MethodContract(
+        "apps.click",
+        AppsClickParams,
+        AppActed,
+        "Click an element or a canvas point in the app.",
+    ),
+    MethodContract(
+        "apps.drag",
+        AppsDragParams,
+        AppActed,
+        "Drag from one canvas point to another in the app.",
+    ),
+    MethodContract(
+        "apps.move",
+        AppsMoveParams,
+        AppActed,
+        "Move the app's pointer over an element or a point, to hover.",
+    ),
+    MethodContract(
+        "apps.scroll",
+        AppsScrollParams,
+        AppActed,
+        "Scroll the area at an element or a point of the app.",
+    ),
+    MethodContract(
+        "apps.key",
+        AppsKeyParams,
+        AppActed,
+        "Press a key, with modifiers, in the app.",
+    ),
+    MethodContract(
+        "apps.type",
+        AppsTypeParams,
+        AppActed,
+        "Insert words into a field of the app, and read them back.",
+    ),
+    MethodContract(
+        "apps.set_value",
+        AppsSetValueParams,
+        AppActed,
+        "Replace an element's whole value, and read it back.",
+    ),
+    MethodContract(
+        "apps.action",
+        AppsActionParams,
+        AppActed,
+        "Do one of the actions an element lists, such as AXPress.",
+    ),
+    MethodContract(
+        "apps.focus",
+        AppsFocusParams,
+        AppsFocusResult,
+        "Bring a running app and its window onto the current desktop: unhide, unminimize, switch"
+        " Spaces, or reopen its main window.",
+    ),
+    MethodContract(
+        "apps.wait",
+        AppsWaitParams,
+        AppsWaitResult,
+        "Pause up to three seconds before the next ask.",
+    ),
+)

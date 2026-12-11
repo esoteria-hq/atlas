@@ -124,3 +124,161 @@ def test_every_foreground_screen_tool_reaches_screen_floor_and_never_carries_ove
     for tool in DRIVES_THE_USERS_SCREEN:
         assert works_the_users_computer(tool)
         assert works_a_screen(tool)
+
+
+def _subagent_click_context(database: object, call_id: str) -> tuple[object, object, float]:
+    import sqlite3
+    import uuid
+    from datetime import UTC, datetime
+
+    from atlas.memory.store import MemoryStore
+    from atlas.store import sessions, tasks
+    from atlas.tools.registry import JsonObject, ToolContext
+    from atlas.tools.tool_context import ActionContext, DecisionContext, RunContext
+
+    assert isinstance(database, sqlite3.Connection)
+    now = 1791532800.0
+    session_id = uuid.uuid4().hex
+    sessions.create_session(database, session_id, source="chat", model="gpt-6-luna", now=now)
+    message_id = sessions.add_message(
+        database, session_id, sessions.Message("user", "Click AC"), now=now
+    )
+    root = tasks.begin(
+        database,
+        session_id=session_id,
+        message_id=message_id,
+        instruction="Click AC",
+        trigger="chat",
+        toolset="chat",
+        owner="runner",
+        now=now,
+    )
+    child_session = uuid.uuid4().hex
+    sessions.create_session(database, child_session, source="job", model="gpt-6-luna", now=now)
+    child_message = sessions.add_message(
+        database, child_session, sessions.Message("user", "Click AC in Calculator"), now=now
+    )
+    child = tasks.begin(
+        database,
+        session_id=child_session,
+        message_id=child_message,
+        instruction="Click AC in Calculator",
+        trigger="job",
+        toolset="child",
+        owner="runner",
+        parent_id=root.id,
+        subagent_type="userComputerUse",
+        now=now,
+    )
+
+    async def authorize(_name: str, _arguments: JsonObject, _context: ToolContext) -> None:
+        return None
+
+    context = ToolContext(
+        session_id=child_session,
+        memory=MemoryStore(),
+        database=database,
+        clock=lambda: datetime.fromtimestamp(now, UTC),
+        run_state=RunContext(trigger="chat", tool_call_id=call_id, task=child),
+        decision=DecisionContext(authorize=authorize, authority_guard=lambda: None),
+        action=ActionContext(permission_level="auto_review"),
+    )
+    return child, context, now
+
+
+def test_allowed_computer_click_restores_allowance_when_window_is_on_other_space(
+    database_in_memory: object,
+) -> None:
+    import asyncio
+    import json
+    import sqlite3
+
+    from atlas.store import action_reviews, approvals, auto_review_blocks, tasks
+    from atlas.store.reviewed_calls import LetGo
+    from atlas.tools import auto_review_gate
+    from atlas.tools.action_decision.decision import WaitsOnCard
+    from atlas.tools.registry import JsonObject, ToolContext
+    from atlas.tools.tool_outcome import tool_error
+
+    assert isinstance(database_in_memory, sqlite3.Connection)
+    call_id = "call-click-1"
+    child, context, now = _subagent_click_context(database_in_memory, call_id)
+    assert isinstance(child, tasks.Task)
+    assert isinstance(context, ToolContext)
+    args: JsonObject = {"pid": 72170, "x": 173, "y": 308}
+    database_in_memory.execute(
+        "INSERT INTO task_steps VALUES (?, ?, ?, ?, 'completed', ?)",
+        (child.id, call_id, "ClickInComputerApp", json.dumps(args), now),
+    )
+
+    held = asyncio.run(auto_review_gate.as_it_runs("ClickInComputerApp", args, context))
+    assert isinstance(held, WaitsOnCard) and held.card_id is not None
+    card = approvals.find_card(database_in_memory, held.card_id)
+    assert card is not None
+    approvals.start_sending(database_in_memory, held.card_id, card.payload, now=now)
+    approvals.finish(database_in_memory, held.card_id, "sent")
+    auto_review_blocks.decided(database_in_memory, held.card_id, "allowed_once", now=now)
+
+    # First retry consumes the allowance, then fails because the window is on another Space.
+    first = asyncio.run(auto_review_gate.as_it_runs("ClickInComputerApp", args, context))
+    assert isinstance(first, LetGo) and first == LetGo("yes")
+    restored = auto_review_gate.restore_allowance_if_unacted(
+        "ClickInComputerApp",
+        args,
+        tool_error("The app's window is on another desktop.", code="not_found"),
+        context,
+        first,
+    )
+    assert restored is True
+    assert (
+        action_reviews.repeat(database_in_memory, child, "ClickInComputerApp", json.dumps(args))
+        is None
+    )
+
+    # After FocusComputerApp, the second retry runs using the restored allowance and succeeds.
+    second = asyncio.run(auto_review_gate.as_it_runs("ClickInComputerApp", args, context))
+    assert isinstance(second, LetGo) and second == LetGo("yes")
+    assert not auto_review_gate.restore_allowance_if_unacted(
+        "ClickInComputerApp", args, json.dumps({"via": "events"}), context, second
+    )
+    assert (
+        action_reviews.repeat(database_in_memory, child, "ClickInComputerApp", json.dumps(args))
+        == "sent"
+    )
+
+
+def test_allowed_computer_click_does_not_restore_allowance_when_uncertain(
+    database_in_memory: object,
+) -> None:
+    import asyncio
+    import sqlite3
+
+    from atlas.store import approvals, auto_review_blocks
+    from atlas.store.reviewed_calls import LetGo
+    from atlas.tools import auto_review_gate
+    from atlas.tools.action_decision.decision import WaitsOnCard
+    from atlas.tools.registry import JsonObject, ToolContext
+    from atlas.tools.tool_outcome import tool_error
+
+    assert isinstance(database_in_memory, sqlite3.Connection)
+    _, context, now = _subagent_click_context(database_in_memory, "call-click-2")
+    assert isinstance(context, ToolContext)
+    args: JsonObject = {"pid": 72170, "x": 173, "y": 308}
+
+    held = asyncio.run(auto_review_gate.as_it_runs("ClickInComputerApp", args, context))
+    assert isinstance(held, WaitsOnCard) and held.card_id is not None
+    card = approvals.find_card(database_in_memory, held.card_id)
+    assert card is not None
+    approvals.start_sending(database_in_memory, held.card_id, card.payload, now=now)
+    approvals.finish(database_in_memory, held.card_id, "sent")
+    auto_review_blocks.decided(database_in_memory, held.card_id, "allowed_once", now=now)
+    first = asyncio.run(auto_review_gate.as_it_runs("ClickInComputerApp", args, context))
+    assert isinstance(first, LetGo) and first == LetGo("yes")
+
+    assert not auto_review_gate.restore_allowance_if_unacted(
+        "ClickInComputerApp",
+        args,
+        tool_error("Helper timed out", uncertain=True),
+        context,
+        first,
+    )

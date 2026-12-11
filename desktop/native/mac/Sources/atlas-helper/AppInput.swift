@@ -77,11 +77,41 @@ enum AppInput {
         }
         try refuseSecure(field)
         let reply = Typing.insert(text, into: field)
-        guard reply["ok"] as? Bool == true else { return reply }
-        return ["ok": true, "via": "ax"]
+        if reply["ok"] as? Bool == true {
+            return ["ok": true, "via": "ax"]
+        }
+        // Electron/CEF combo and search fields (e.g. Spotify) often ignore kAXSelectedTextAttribute
+        // while accepting kAXValueAttribute; fall back when the field is settable.
+        if AppState.settable(field, kAXValueAttribute),
+            let fallback = fallbackSetValue(field, appending: text)
+        {
+            return fallback
+        }
+        return reply
     }
 
-    /// Sets the element's value and reads it back.
+    private static func fallbackSetValue(_ field: AXUIElement, appending text: String) -> [String: Any]? {
+        let current = Accessibility.string(field, kAXValueAttribute) ?? ""
+        let placeholder = Accessibility.string(field, kAXPlaceholderValueAttribute) ?? ""
+        let next = (current.isEmpty || current == placeholder) ? text : (current + text)
+        guard
+            AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, next as CFTypeRef)
+                == .success
+        else { return nil }
+        let deadline = Date().addingTimeInterval(readbackTimeout)
+        while true {
+            if let now = Accessibility.value(field, kAXValueAttribute) as? String, now.contains(text) {
+                return ["ok": true, "via": "ax"]
+            }
+            if Date() >= deadline { return nil }
+            Thread.sleep(forTimeInterval: readbackPoll)
+        }
+    }
+
+    private static let readbackTimeout: TimeInterval = 0.2
+    private static let readbackPoll: TimeInterval = 0.025
+
+    /// Sets the element's value and reads it back, polling briefly for async React/CEF fields.
     static func setValue(pid: pid_t, aim: Aim, value: Any) throws -> [String: Any] {
         _ = try AppTarget.app(pid)
         guard let element = try element(pid: pid, aim: aim) else { throw Refusal("bad_request") }
@@ -91,15 +121,19 @@ enum AppInput {
             AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, value as CFTypeRef)
                 == .success
         else { throw Refusal("not_settable") }
-        let now = Accessibility.value(element, kAXValueAttribute)
-        let confirmed: Bool
-        if let text = value as? String {
-            confirmed = (now as? String) == text
-        } else {
-            confirmed = (now as? NSNumber)?.doubleValue == (value as? NSNumber)?.doubleValue
+        let deadline = Date().addingTimeInterval(readbackTimeout)
+        while true {
+            let now = Accessibility.value(element, kAXValueAttribute)
+            let confirmed: Bool
+            if let text = value as? String {
+                confirmed = (now as? String) == text
+            } else {
+                confirmed = (now as? NSNumber)?.doubleValue == (value as? NSNumber)?.doubleValue
+            }
+            if confirmed { return ["ok": true, "via": "ax"] }
+            if Date() >= deadline { throw Refusal("not_confirmed") }
+            Thread.sleep(forTimeInterval: readbackPoll)
         }
-        guard confirmed else { throw Refusal("not_confirmed") }
-        return ["ok": true, "via": "ax"]
     }
 
     /// One of the actions `app-state` listed for the element, such as `AXPress` or `AXIncrement`.

@@ -15,13 +15,14 @@ from release import ROOT
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 
-def test_the_desktop_release_builds_only_a_tag_on_main() -> None:
+def test_the_desktop_release_builds_only_a_validated_commit_on_main() -> None:
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
     jobs = release["jobs"]
     prep = jobs["builds"]
     source = next(step for step in prep["steps"] if step.get("id") == "source")
     assert source["with"]["ref"] == (
-        "${{ inputs.dry_run && github.sha || format('refs/tags/{0}', inputs.tag) }}"
+        "${{ (inputs.dry_run || github.event_name == 'schedule' || inputs.channel == 'nightly') "
+        "&& github.sha || format('refs/tags/{0}', inputs.tag) }}"
     )
     assert prep["outputs"]["commit"] == "${{ steps.source.outputs.commit }}"
     for name in ("build", "promote"):
@@ -35,7 +36,10 @@ def test_the_desktop_release_builds_only_a_tag_on_main() -> None:
         expected_ref = (
             source["with"]["ref"]
             if name == "build"
-            else "${{ format('refs/tags/{0}', inputs.tag) }}"
+            else (
+                "${{ (github.event_name == 'schedule' || inputs.channel == 'nightly') "
+                "&& github.sha || format('refs/tags/{0}', inputs.tag) }}"
+            )
         )
         assert checkout["with"]["ref"] == expected_ref
         assert job["steps"][job["steps"].index(checkout) + 1] == {
@@ -63,16 +67,91 @@ def test_windows_release_jobs_check_the_commit_before_running_checkout_code() ->
 
 
 @pytest.mark.parametrize(
-    ("dry", "tag", "engine", "on_main", "outcome"),
+    ("dry", "channel", "event", "tag", "engine", "on_main", "existing_nightly", "outcome"),
     [
-        (False, "desktop-v1.2.3", "1.2.3", True, "tag=desktop-v1.2.3"),
-        (False, "desktop-v1.2.3", "1.2.4", True, "must match desktop"),
-        (False, "desktop-v1.2.3", "1.2.3", False, "isn't on main"),
-        (True, "", "1.2.4", False, "tag=desktop-v1.2.3"),
+        (
+            False,
+            "stable",
+            "workflow_dispatch",
+            "desktop-v1.2.3",
+            "1.2.3",
+            True,
+            None,
+            "version=1.2.3",
+        ),
+        (
+            False,
+            "stable",
+            "workflow_dispatch",
+            "desktop-v1.2.3",
+            "1.2.4",
+            True,
+            None,
+            "must match desktop",
+        ),
+        (
+            False,
+            "stable",
+            "workflow_dispatch",
+            "desktop-v1.2.3",
+            "1.2.3",
+            False,
+            None,
+            "isn't on main",
+        ),
+        (True, "stable", "workflow_dispatch", "", "1.2.4", False, None, "version=1.2.3"),
+        (
+            True,
+            "nightly",
+            "workflow_dispatch",
+            "",
+            "1.2.4",
+            False,
+            None,
+            "version=1.2.4-nightly.20261211.42",
+        ),
+        (
+            False,
+            "nightly",
+            "workflow_dispatch",
+            "",
+            "1.2.4",
+            True,
+            None,
+            "version=1.2.4-nightly.20261211.42",
+        ),
+        (
+            False,
+            "nightly",
+            "workflow_dispatch",
+            "",
+            "1.2.3",
+            False,
+            None,
+            "isn't on main",
+        ),
+        (
+            False,
+            "nightly",
+            "schedule",
+            "",
+            "1.2.3",
+            True,
+            "nightly-v1.2.4-nightly.20261210.41",
+            "should_build=false",
+        ),
     ],
 )
 def test_release_source_is_checked_before_the_builds(
-    tmp_path: Path, dry: bool, tag: str, engine: str, on_main: bool, outcome: str
+    tmp_path: Path,
+    dry: bool,
+    channel: str,
+    event: str,
+    tag: str,
+    engine: str,
+    on_main: bool,
+    existing_nightly: str | None,
+    outcome: str,
 ) -> None:
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
     [validation] = [
@@ -94,6 +173,8 @@ def test_release_source_is_checked_before_the_builds(
         "main",
     )
     git("update-ref", "refs/remotes/origin/main", "HEAD")
+    if existing_nightly:
+        git("tag", existing_nightly)
     (tmp_path / "desktop").mkdir()
     (tmp_path / "desktop/package.json").write_text('{"version":"1.2.3"}')
     (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{engine}"\n')
@@ -115,16 +196,20 @@ def test_release_source_is_checked_before_the_builds(
         env={
             **os.environ,
             "DRY_RUN": str(dry).lower(),
+            "CHANNEL": channel,
+            "EVENT_NAME": event,
             "RELEASE_TAG": tag,
+            "RUN_NUMBER": "42",
+            "RUN_STARTED_AT": "2026-12-11T03:17:00Z",
             "GITHUB_OUTPUT": str(outputs),
         },
         capture_output=True,
         text=True,
         check=False,
     )
-    if outcome.startswith("tag="):
+    if "=" in outcome:
         assert checked.returncode == 0, checked.stdout + checked.stderr
-        assert outputs.read_text().strip() == outcome
+        assert outcome in outputs.read_text().splitlines()
     else:
         assert checked.returncode == 1
         assert outcome in checked.stdout
@@ -362,18 +447,44 @@ def test_a_dry_run_builds_its_own_commit_with_no_secret_and_publishes_nothing() 
 
     inputs = release[True]["workflow_dispatch"]["inputs"]  # YAML 1.1 reads the key `on` as true
     assert inputs["dry_run"]["default"] is False
+    assert inputs["channel"]["default"] == "stable"
+    assert inputs["channel"]["options"] == ["stable", "nightly"]
     assert build["environment"] == "${{ !inputs.dry_run && 'desktop-signing' || '' }}"
-    assert source["with"]["ref"].startswith("${{ inputs.dry_run && github.sha ||")
+    assert jobs["promote"]["environment"] == (
+        "${{ needs.builds.outputs.channel == 'nightly' && 'desktop-nightly-release' "
+        "|| 'desktop-release' }}"
+    )
+    assert source["with"]["ref"].startswith("${{ (inputs.dry_run ||")
     assert dry["if"] == "${{ inputs.dry_run }}"
     assert "secrets." not in yaml.safe_dump(dry)
     assert next(s for s in steps if s.get("name") == "Build signed packages")["if"] == (
         "${{ !inputs.dry_run }}"
     )
-    assert jobs["promote"]["if"] == "${{ !inputs.dry_run }}"
+    assert jobs["promote"]["if"] == (
+        "${{ !inputs.dry_run && needs.builds.outputs.should_build == 'true' }}"
+    )
     assert (
         release["concurrency"]["group"]
         == "${{ inputs.dry_run && format('desktop-release-dry-run-{0}', github.ref) "
-        "|| 'desktop-release' }}"
+        "|| (github.event_name == 'schedule' || inputs.channel == 'nightly') "
+        "&& 'desktop-release-nightly' || 'desktop-release' }}"
     )
-    assert release["concurrency"]["cancel-in-progress"] == "${{ inputs.dry_run }}"
+    assert release["concurrency"]["cancel-in-progress"] == "${{ inputs.dry_run == true }}"
     assert 'b["platform"] == "darwin"' in pick
+
+
+def test_nightly_release_publishes_to_nightly_channel_and_respects_pause_switch() -> None:
+    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
+    triggers = release[True]
+    assert "schedule" in triggers
+    assert "PAUSE_NIGHTLY" in release["jobs"]["builds"]["if"]
+    promote_steps = release["jobs"]["promote"]["steps"]
+    publish_runs = [
+        s["run"] for s in promote_steps if "publish_desktop.py" in str(s.get("run", ""))
+    ]
+    assert len(publish_runs) == 2
+    assert all('--channel "$RELEASE_CHANNEL"' in run for run in publish_runs)
+    gh_release = next(
+        s for s in promote_steps if s.get("name") == "Publish installers to GitHub Releases"
+    )
+    assert "--prerelease" in gh_release["run"]

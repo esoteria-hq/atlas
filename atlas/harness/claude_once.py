@@ -8,6 +8,7 @@ import json
 import logging
 import tempfile
 import uuid
+from collections.abc import AsyncIterable, AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -25,10 +26,11 @@ from atlas import config, paths
 from atlas.harness import claude_subscription, claude_turns
 from atlas.harness.claude_history import one_shot
 from atlas.harness.claude_subscription import ClaudeSignIn
-from atlas.harness.fast_side_calls import is_fast_side_call
+from atlas.harness.fast_side_calls import uses_warm_side_worker
 from atlas.harness.model_call_limits import Limits
 from atlas.harness.model_errors import ModelError, ModelTooSlow, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
+from atlas.pictures import Picture
 from atlas.store.sessions import JsonObject, ToolCall
 
 if TYPE_CHECKING:
@@ -84,7 +86,7 @@ async def reply_to(request: ModelRequest, body: dict[str, Any], target: ClaudeTa
     prompt_text = one_shot(cast(list[JsonObject], body["input"]))
     limits = Limits.of(config.execution_policy(), quiet_thinking=True)
 
-    if target.side_pool is not None and is_fast_side_call(request):
+    if target.side_pool is not None and uses_warm_side_worker(request):
         call = _PooledCall(
             request=request,
             instructions=instructions_text,
@@ -112,7 +114,9 @@ async def reply_to(request: ModelRequest, body: dict[str, Any], target: ClaudeTa
                 chosen_model=target.chosen_model,
             )
         ) as client:
-            model, error, result = await _run_query(client, prompt_text, limits)
+            model, error, result = await _run_query(
+                client, _prompt_input(prompt_text, request.picture), limits
+            )
     except TimeoutError as stalled:
         logger.warning("a call on Claude timed out waiting for output")
         raise ModelTooSlow() from stalled
@@ -161,7 +165,9 @@ async def _reply_pooled(side_pool: SideCallPool, call: _PooledCall) -> ModelRepl
 
     succeeded = False
     try:
-        model, error, result = await _run_query(client, call.prompt, call.limits)
+        model, error, result = await _run_query(
+            client, _prompt_input(call.prompt, call.request.picture), call.limits
+        )
         replied = _replied(call.request, result, error, model, call.answer, call.sign_in)
     except TimeoutError as stalled:
         logger.warning("a call on Claude timed out waiting for output")
@@ -184,13 +190,40 @@ async def _reply_pooled(side_pool: SideCallPool, call: _PooledCall) -> ModelRepl
         )
 
 
+def _prompt_input(prompt_text: str, picture: Picture | None) -> str | AsyncIterable[dict[str, Any]]:
+    if picture is None:
+        return prompt_text
+
+    async def stream() -> AsyncIterator[dict[str, Any]]:
+        yield {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt_text},
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": picture.media_type,
+                            "data": picture.data,
+                        },
+                    },
+                ],
+            },
+            "parent_tool_use_id": None,
+        }
+
+    return stream()
+
+
 async def _run_query(
     client: claude_turns.ClaudeClient,
-    prompt_text: str,
+    prompt: str | AsyncIterable[dict[str, Any]],
     limits: Limits,
 ) -> tuple[str, str | None, ResultMessage | None]:
     model, error, result = "claude", None, None
-    await client.query(prompt_text)
+    await client.query(prompt)
     stream = client.receive_response().__aiter__()
     wait = limits.first_token
     while True:

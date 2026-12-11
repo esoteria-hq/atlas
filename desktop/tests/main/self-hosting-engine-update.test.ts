@@ -631,3 +631,22 @@ describe("where the installer keeps Atlas's code on each computer", () => {
     ).toBe("D:\\atlas");
   });
 });
+
+describe("initial checking state before start() runs", () => {
+  it("reports checking immediately when initialChecking is true so the renderer holds its first socket", () => {
+    const { update } = world({});
+    expect(update.state()).toEqual({ phase: "none" });
+    const gated = engineUpdater({
+      appVersion: "0.1.14",
+      installedHere: async () => true,
+      engineVersion: async () => "0.1.13",
+      updatedFor: { read: () => null, write: () => undefined },
+      busy: () => false,
+      overdue: () => new Promise(() => undefined),
+      installer: new FakeInstaller().port,
+      log: () => undefined,
+      initialChecking: true,
+    });
+    expect(gated.state()).toEqual({ phase: "checking" });
+  });
+});

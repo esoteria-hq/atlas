@@ -2,6 +2,8 @@
 
 See docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md."""
 
+from __future__ import annotations
+
 import asyncio
 import json
 import sqlite3
@@ -11,9 +13,12 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from openai import AsyncOpenAI
+
+if TYPE_CHECKING:
+    from atlas.harness.side_workers import SideCallPool
 
 from atlas import config
 from atlas.config import Effort
@@ -119,11 +124,17 @@ def reviewer(
     database: sqlite3.Connection,
     *,
     clock: Callable[[], datetime] = utc_now,
+    side_pool: SideCallPool | None = None,
 ) -> Reviewer:
     """The reviewer models.yaml's `llm.reviewer` names, its calls held at `clock`'s time."""
     named = config.reviewer_model()
     transport = OpenAITransport(
-        openai, model=named.model, profile=config.profile_name(), database=database, clock=clock
+        openai,
+        model=named.model,
+        profile=config.profile_name(),
+        database=database,
+        clock=clock,
+        side_pool=side_pool,
     )
     return Reviewer(transport, named.effort, database)
 

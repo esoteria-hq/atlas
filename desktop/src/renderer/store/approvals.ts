@@ -4,6 +4,7 @@ import { hashKey, type QueryClient, queryOptions } from "@tanstack/react-query";
 import { atom, onMount, type ReadableAtom } from "nanostores";
 import { createContext, use } from "react";
 import type { ApprovalCard } from "../../contract/generated";
+import { isRecord } from "../../shared/narrow";
 import type { EngineClient } from "../api";
 import { keepNow, kept } from "../api/page-copy";
 import { oneReadAtATime, retryDelay } from "../api/read-again";
@@ -38,6 +39,17 @@ export interface Approvals {
   apply(cards: readonly ApprovalCard[]): void;
   /** Reads the list again: a result's Dismiss took the approval cards its work prepared. */
   refresh(): void;
+  /** Drops pre-upgrade in-memory observations and reads the list again once open. */
+  reset(): void;
+}
+
+function isApprovalCard(value: unknown): value is ApprovalCard {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    isRecord(value.lifecycle) &&
+    typeof value.lifecycle.status === "string"
+  );
 }
 
 // setTimeout's longest wait (about 24 days); a later morning is read on the next connect.
@@ -113,10 +125,15 @@ export function createApprovals(
   const refresh = oneReadAtATime(() => {
     update(() => ({ reading: true }));
     const beganAt = eventClock;
-    return engine.request("approval.list", { include_recent: true }).then(
-      ({ cards }) =>
+    return engine
+      .request("approval.list", { include_recent: true })
+      .then(({ cards }) => {
+        if (!Array.isArray(cards) || !cards.every(isApprovalCard)) {
+          throw new Error("Atlas returned unreadable approval cards.");
+        }
         update(({ parts }) => {
           const shown = new Map(parts.map((part) => [part.card.id, part]));
+          const nextObserved: [string, { card: ApprovalCard; at: number }][] = [];
           const current = new Map(
             cards.map((card) => {
               const event = observed.get(card.id);
@@ -139,7 +156,7 @@ export function createApprovals(
                       ...(event.card.outcome !== undefined ? { outcome: event.card.outcome } : {}),
                     }
                   : card;
-              observed.set(card.id, { card: latest, at: event?.at ?? 0 });
+              nextObserved.push([card.id, { card: latest, at: event?.at ?? 0 }]);
               return [card.id, latest];
             }),
           );
@@ -148,6 +165,7 @@ export function createApprovals(
           const waiting = [...current.values()]
             .filter((card) => !setAside(card))
             .map((card) => ({ ...(shown.get(card.id) ?? waitingPart(card)), card }));
+          for (const [id, entry] of nextObserved) observed.set(id, entry);
           tries = 0;
           retry.cancel();
           read = true;
@@ -159,16 +177,16 @@ export function createApprovals(
             refreshFailedAt: null,
             copiedAt: null,
           };
-        }),
-      () => {
+        });
+      })
+      .catch(() => {
         update(({ loaded, refreshFailedAt }) =>
           loaded
             ? { refreshFailedAt: refreshFailedAt ?? Date.now(), reading: false }
             : { failed: true, reading: false },
         );
         retryLater();
-      },
-    );
+      });
   });
 
   const wakes = keyedTimers<string>();
@@ -203,6 +221,7 @@ export function createApprovals(
     );
   };
   const changed = (card: ApprovalCard) => {
+    if (!isApprovalCard(card)) return;
     if (!remember(card)) return;
     if (setAside(card)) return setAsideHere(card);
     if (stuckCard(card)) return keep(card);
@@ -222,6 +241,8 @@ export function createApprovals(
       engine.onState((state) => {
         if (state === "open") refresh();
         else {
+          observed.clear();
+          eventClock = 0;
           retry.cancel();
           tries = 0;
         }
@@ -262,7 +283,15 @@ export function createApprovals(
     for (const card of cards) changed(card);
   };
 
-  return { $approvals, decide, apply, refresh };
+  const reset = () => {
+    observed.clear();
+    eventClock = 0;
+    tries = 0;
+    retry.cancel();
+    if (engine.state === "open") refresh();
+  };
+
+  return { $approvals, decide, apply, refresh, reset };
 }
 
 const waits = (card: ApprovalCard) => card.status === "pending" && !setAside(card);

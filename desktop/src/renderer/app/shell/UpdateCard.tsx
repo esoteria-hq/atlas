@@ -2,6 +2,7 @@
 // installed.
 import { useId, useState } from "react";
 import type { ReleaseNotes } from "../../../shared/release-notes";
+import appIcon from "../../assets/brand/app-icon.png";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
@@ -9,7 +10,13 @@ import { cn } from "../../lib/utils";
 import { useShownArrival, useUpdateStore } from "../../store/update";
 import type { UpdateCard as Card } from "./update-foot";
 import { RailIcon } from "./RailIcon";
-import { UPDATING, useInstallUpdate } from "./use-update";
+import { UPDATING, useInstallUpdate, useUpdateState } from "./use-update";
+
+type UpdateModal = { kind: "confirm" | "notes"; version: string } | null;
+
+function hasNotesContent(notes: ReleaseNotes | null): notes is ReleaseNotes {
+  return !!notes && (notes.new.length > 0 || notes.fixed.length > 0 || notes.moreFixes > 0);
+}
 
 export function smallerFixes(count: number): string {
   return `Plus ${count} smaller ${count === 1 ? "fix" : "fixes"}.`;
@@ -17,11 +24,17 @@ export function smallerFixes(count: number): string {
 
 export function UpdateCard({ card }: { card: Card }) {
   const store = useUpdateStore();
+  const state = useUpdateState();
   const { busy, failure, install, check } = useInstallUpdate();
-  const [reading, setReading] = useState(false);
+  const [modal, setModal] = useState<UpdateModal>(null);
   const title = useId();
   const notes = card.kind === "ready" || card.kind === "arrived" ? card.notes : null;
   const highlight = notes?.new[0] ?? null;
+  const installing = busy || (card.kind === "ready" && card.installing);
+  const confirming =
+    card.kind === "ready" && modal?.kind === "confirm" && modal.version === card.version;
+  const readingNotes =
+    !!notes && card.kind === "arrived" && modal?.kind === "notes" && modal.version === card.version;
   useShownArrival(card.kind === "arrived" ? card.version : null);
   const heading = {
     getting: { icon: "download", words: `Getting Atlas ${card.version}` },
@@ -46,13 +59,6 @@ export function UpdateCard({ card }: { card: Card }) {
         {card.kind === "getting" && (
           <span className="flex-none text-faint font-normal text-ink-3 tabular-nums">
             {card.progress}%
-          </span>
-        )}
-        {notes && card.kind === "ready" && (
-          <span className="flex-none text-faint">
-            <Button variant="link" aria-label="See what's new" onClick={() => setReading(true)}>
-              Notes
-            </Button>
           </span>
         )}
         {card.kind === "arrived" && (
@@ -97,31 +103,30 @@ export function UpdateCard({ card }: { card: Card }) {
           <b className="font-medium text-ink-2">{highlight.name}.</b> {highlight.sentence}
         </p>
       )}
-      {notes && card.kind !== "ready" && (
+      {notes && card.kind === "arrived" && (
         <p className="m-0 text-faint">
-          <Button variant="link" onClick={() => setReading(true)}>
+          <Button variant="link" onClick={() => setModal({ kind: "notes", version: card.version })}>
             See what's new
           </Button>
         </p>
       )}
       {card.kind === "ready" && (
         <>
-          {failure && <output className="text-faint text-ink">{failure}</output>}
+          {failure && !confirming && <output className="text-faint text-ink">{failure}</output>}
           <div className="flex gap-1.5 pt-0.5">
             <Button
               size="sm"
               variant="primary"
               className="flex-1"
-              aria-label={busy || card.installing ? UPDATING : "Restart to update"}
-              disabled={busy || card.installing}
-              onClick={() => void install()}
+              disabled={installing}
+              onClick={() => setModal({ kind: "confirm", version: card.version })}
             >
-              {busy || card.installing ? UPDATING : "Restart"}
+              {installing ? UPDATING : "Update"}
             </Button>
             <Button
               size="sm"
               variant="quiet"
-              disabled={busy || card.installing}
+              disabled={installing}
               onClick={() => store.later(card.version)}
             >
               Later
@@ -129,8 +134,21 @@ export function UpdateCard({ card }: { card: Card }) {
           </div>
         </>
       )}
-      {notes && reading && (
-        <WhatsNew version={card.version} notes={notes} onClose={() => setReading(false)} />
+      {confirming && (
+        <UpdateConfirm
+          version={card.version}
+          current={state?.current ?? null}
+          notes={notes}
+          installing={installing}
+          failure={failure}
+          onRestart={() => void install()}
+          onClose={() => {
+            if (!installing) setModal(null);
+          }}
+        />
+      )}
+      {readingNotes && notes && (
+        <WhatsNew version={card.version} notes={notes} onClose={() => setModal(null)} />
       )}
     </section>
   );
@@ -157,6 +175,68 @@ function UpdateProgressBar({ progress }: { progress?: number }) {
         style={determinate ? { width: `${progress}%` } : undefined}
       />
     </div>
+  );
+}
+
+function UpdateConfirm({
+  version,
+  current,
+  notes,
+  installing,
+  failure,
+  onRestart,
+  onClose,
+}: {
+  version: string;
+  current: string | null;
+  notes: ReleaseNotes | null;
+  installing: boolean;
+  failure: string | null;
+  onRestart: () => void;
+  onClose: () => void;
+}) {
+  const subtitle =
+    current && current !== version ? `Ready to install · You're on ${current}` : "Ready to install";
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        scrim="blur"
+        className="top-1/2 left-1/2 flex max-h-[80vh] w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-[18px] border border-hair-2 bg-paper-2 p-5 shadow-pop"
+      >
+        <div className="flex items-center gap-3">
+          <img src={appIcon} alt="" className="size-10 flex-none rounded-[10px]" />
+          <div className="min-w-0">
+            <DialogTitle className="m-0 font-display text-title text-ink">
+              Update to Atlas {version}
+            </DialogTitle>
+            <p className="m-0 text-faint text-ink-3">{subtitle}</p>
+          </div>
+        </div>
+        {hasNotesContent(notes) && (
+          <div className="rounded-[14px] bg-paper p-3.5">
+            <WhatsNewList notes={notes} />
+          </div>
+        )}
+        <p className="m-0 text-meta text-ink-3">
+          Atlas will quit and reopen in a few seconds. Your chats, drafts, and work stay right where
+          they are.
+        </p>
+        {failure && <output className="text-meta text-warn">{failure}</output>}
+        <div className="flex justify-end gap-2 border-t border-hair-2 pt-3">
+          <Button size="sm" variant="quiet" disabled={installing} onClick={onClose}>
+            Not now
+          </Button>
+          <Button size="sm" variant="primary" disabled={installing} onClick={onRestart}>
+            {installing ? UPDATING : "Restart to update"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

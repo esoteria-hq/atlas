@@ -212,23 +212,23 @@ def coding_needs_a_key(database: sqlite3.Connection | None) -> str | None:
 def unseen(
     database: sqlite3.Connection | None, own: "OwnModel | None", *, atlas_key: bool
 ) -> str | None:
-    """Why a call that shows a picture has nowhere to go, in the user's words: on their
-    subscription, which takes none (`plan_answers`), with no key of theirs (`own`'s) or Atlas's
-    to send it on. None while it can go somewhere."""
-    words = needs_a_key(database)
-    if words is None or atlas_key:
+    """Why a call that shows a picture has nowhere to go, in the user's words. Both Claude and
+    ChatGPT Codex subscriptions take inline images, so a subscription never blocks a look."""
+    on = chosen(database)
+    if on is None or on in {"claude", "chatgpt"} or atlas_key:
         return None
+    words = NEEDS_A_KEY[on]
     try:
         return words if own is None or own.transport() is None else None
     except YourKeyNeeded:
         return words
 
 
-def plan_answers(request: "ModelRequest") -> bool:
-    """Whether a subscription can make a call beside a run: not one that shows a picture, nor one
-    that offers tools to call (a run's own call, made in its turn there); a call answering with
-    one tool (Auto Review's) it can."""
-    if request.picture is not None:
+def plan_answers(request: "ModelRequest", *, allows_picture: bool = False) -> bool:
+    """Whether a subscription can make a call beside a run: not one that offers tools to call (a
+    run's own call, made in its turn there), and a picture only on a subscription that takes one;
+    a call answering with one tool (Auto Review's) it can."""
+    if request.picture is not None and not allows_picture:
         return False
     callable_tools = [tool for tool in request.tools if tool.get("type") == "function"]
     return not request.calls_allowed or len(callable_tools) <= 1

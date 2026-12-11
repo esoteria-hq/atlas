@@ -219,8 +219,8 @@ async def turns(
 
 def serves(request: "ModelRequest", database: sqlite3.Connection | None) -> bool:
     """Whether a call beside a run goes to Codex: on the ChatGPT subscription (`chosen(database)`,
-    read at each call), unless the plan can't make it (`subscription_choice.plan_answers`)."""
-    return chosen(database) and subscription_choice.plan_answers(request)
+    read at each call), including picture vision calls."""
+    return chosen(database) and subscription_choice.plan_answers(request, allows_picture=True)
 
 
 async def once(

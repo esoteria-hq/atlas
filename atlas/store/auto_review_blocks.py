@@ -219,6 +219,22 @@ def use_allowance(
     return used > 0
 
 
+def restore_allowance(
+    database: sqlite3.Connection, task_id: str, tool: str, arguments: JsonObject
+) -> bool:
+    """Return a consumed one-call allowance when the allowed call failed without acting."""
+    with transaction(database):
+        restored = database.execute(
+            "UPDATE auto_review_blocks SET allowance_used_at = NULL WHERE id = ("
+            f" SELECT b.id FROM auto_review_blocks b WHERE b.task_id = ? AND b.tool IN {_NAMED}"
+            " AND b.arguments = ? AND b.decision IN ('allowed_once', 'always_allowed')"
+            f" AND b.allowance_used_at IS NOT NULL AND {_RETRIED_IN_RUN}"
+            " ORDER BY b.allowance_used_at DESC LIMIT 1)",
+            (task_id, _names(tool), canonical(arguments)),
+        ).rowcount
+    return restored > 0
+
+
 _ALLOWED_THIS_TURN = (
     "b.decision IN ('allowed_once', 'always_allowed') AND b.effect IS NOT NULL"
     " AND EXISTS (SELECT 1 FROM approvals a WHERE a.id = b.card_id"

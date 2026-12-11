@@ -246,3 +246,81 @@ describe("on a followed cards page, keyed to main's reach", () => {
     expect(document.body.textContent).not.toContain("Atlas couldn't read its cards.");
   });
 });
+
+describe("Try again retries approval.list as well as execution.list", () => {
+  it("on Needs you, Try again immediately retries approval.list when approval.list failed first", async () => {
+    const engine = new FakeEngine();
+    engine.cards.set(POST.id, structuredClone(POST));
+    const good = engine.handlers["approval.list"];
+    let fail = true;
+    let reads = 0;
+    engine.handlers["approval.list"] = (params, call) => {
+      if (params.include_recent) reads += 1;
+      return fail
+        ? call.refuse({ code: -32603, message: "Temporary read failure." })
+        : good?.(params, call);
+    };
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, /^Needs you/);
+    const alert = await screen.findByRole("alert");
+    await eventually(() => expect(alert).toHaveTextContent("Atlas couldn't read its cards."));
+
+    fail = false;
+    const before = reads;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(reads).toBe(before + 1);
+    const list = screen.getByRole("region", { name: "What needs you" });
+    await eventually(() => expect(list).toHaveTextContent("Post in #deals"));
+    expect(document.querySelector("[data-read-failed]")).toBeNull();
+  });
+
+  it("on Work, Try again immediately retries approval.list when approval.list failed first", async () => {
+    const engine = new FakeEngine();
+    engine.cards.set(POST.id, structuredClone(POST));
+    const good = engine.handlers["approval.list"];
+    let fail = true;
+    let reads = 0;
+    engine.handlers["approval.list"] = (params, call) => {
+      if (params.include_recent) reads += 1;
+      return fail
+        ? call.refuse({ code: -32603, message: "Temporary read failure." })
+        : good?.(params, call);
+    };
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, "Work");
+    await screen.findByText(/Atlas couldn't read its work/);
+
+    fail = false;
+    const before = reads;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(reads).toBe(before + 1);
+    await eventually(() => expect(screen.queryByText(/Atlas couldn't read its work/)).toBeNull());
+  });
+
+  it("on Sales, Try again immediately retries approval.list when approval.list failed first", async () => {
+    const engine = new FakeEngine();
+    engine.cards.set(POST.id, structuredClone(POST));
+    const good = engine.handlers["approval.list"];
+    let fail = true;
+    let reads = 0;
+    engine.handlers["approval.list"] = (params, call) => {
+      if (params.include_recent) reads += 1;
+      return fail
+        ? call.refuse({ code: -32603, message: "Temporary read failure." })
+        : good?.(params, call);
+    };
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, "Sales");
+    await screen.findByText("Atlas couldn't read its sales work. Nothing was changed.");
+
+    fail = false;
+    const before = reads;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(reads).toBe(before + 1);
+    await eventually(() =>
+      expect(
+        screen.queryByText("Atlas couldn't read its sales work. Nothing was changed."),
+      ).toBeNull(),
+    );
+  });
+});

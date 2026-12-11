@@ -42,8 +42,10 @@ The user's own Claude Code and Codex on the Mac are theirs and update as they do
 
 Every version says what changed, as T3 Code's app does. A newer build shows as a card above the
 account row in the rail: Getting Atlas X with its progress while it downloads, then Atlas X is ready
-with the first New line, See what's new, Restart to update and Later. Later keeps the card away
-for the rest of the user's day, across restarts; Restart to update then waits in the account menu.
+with the first New line, Update and Later. Update opens a centered confirmation dialog over a
+blurred backdrop with the version's notes, Not now and Restart to update, so clicking Update in the
+rail never quits the app immediately. Later keeps the card away for the rest of the user's day,
+across restarts; Restart to update then waits in the account menu.
 The first launch of a version the updater installed shows You're on Atlas X once, and Settings ›
 Updates shows the running version's notes. A screen with no rail (Welcome, Signed out, the plan)
 shows a newer build as a note at its top right instead, Atlas X is available with Restart to
@@ -82,7 +84,7 @@ Settings and its first launch whichever way it was installed, and the feed's `la
 (`releaseNotes`, as JSON text, which electron-updater hands main in `UpdateInfo`), so an older
 Atlas shows them before it restarts: the repo is private and users can't open GitHub. Main reads
 both at the edge (`shared/release-notes.ts`); a feed without notes, or with notes it can't read,
-offers the update with no highlight and no See what's new, never an error.
+offers the update with no highlight and no notes box in the confirmation dialog, never an error.
 
 ## Independent server compatibility
 
@@ -121,28 +123,36 @@ Server deployment interrupts active runs, as before; schedule it when users are 
 
 ## Release setup
 
-No push or merge publishes a desktop. `.github/workflows/desktop-release.yml` is manually dispatched
-against a pushed `desktop-vX.Y.Z` tag on `main` (refused otherwise) matching `desktop/package.json`. It builds one universal Mac
+No push or merge publishes a stable desktop. `.github/workflows/desktop-release.yml` supports two
+channels, `stable` and `nightly`. A `stable` run is manually dispatched against a pushed
+`desktop-vX.Y.Z` tag on `main` (refused otherwise) matching `desktop/package.json` and
+`pyproject.toml`. A `nightly` run is dispatched manually (`-f channel=nightly`) or on a daily
+schedule on `main` (skipped when `PAUSE_NIGHTLY` is `true` or when no new commit landed on `main`
+since the newest `nightly-v*` tag), stamps the next patch prerelease version
+`X.Y.(Z+1)-nightly.<YYYYMMDD>.<run_number>` without mutating `desktop/package.json` on `main`, and
+skips release-notes checks. It builds one universal Mac
 app, Apple chip and Intel in one (`desktop/native/mac/build-universal.sh` joins the helper's two
 builds), a Linux AppImage on each Linux chip, x64 and arm64, and a Windows installer for each
 PC chip, x64 and arm64, each built on its own chip (an ARM PC's on GitHub's `windows-11-arm`), from
 that commit, signs packages (Windows once its signing settings are given, below), notarizes Mac
 packages, checks every release's fuses, launches each packaged process in isolation (refusing
 one that runs as Node) and runs native helper conformance. It checks the desktop's types but runs
-none of the tests: the tag is on `main`, whose merge queue already ran the desktop's suite on that commit on Linux, a Mac
+none of the tests: the commit is on `main`, whose merge queue already ran the desktop's suite on that commit on Linux, a Mac
 (`mac-desktop.yml`) and an x64 PC (`windows-desktop.yml`). On an x64 and an ARM PC it starts the
 engine and installs Atlas for real with `install.ps1` (`windows-engine.yml`, `install_only`); the
 engine's tests that hold on Windows run on an x64 PC for each PR that reaches them, and on both
 PCs each night on `main` and when that workflow is run by hand. `desktop-signing` supplies build secrets,
 to the one step that builds the signed packages alone, never the install or an outside
-action; `desktop-release` gates promotion. Configure required reviewers on that environment before
-use. Both environments deploy only from `main` (a run uses the workflow on its own ref, so one
-dispatched from a pushed branch or tag could otherwise bring its own steps to the secrets): dispatch
-the release from `main`, naming the tag (`gh workflow run desktop-release.yml -f
-tag=desktop-vX.Y.Z`). A dry run (`-f dry_run=true`, from any pushed branch: `--ref <branch>`)
-builds that branch's commit for Linux and Windows, unsigned, with no environment and so no secret,
-runs the same checks and keeps the packages as the run's artifacts; it publishes nothing. The Mac
-is left out, since it can't build without its signing secrets.
+action; `desktop-release` gates stable promotion (configure required reviewers on that environment
+before use), and `desktop-nightly-release` promotes nightly builds to `nightly/` without a manual
+reviewer gate. All three environments deploy only from `main` (a run uses the workflow on its own
+ref, so one dispatched from a pushed branch or tag could otherwise bring its own steps to the
+secrets): dispatch stable from `main` naming the tag (`gh workflow run desktop-release.yml -f
+channel=stable -f tag=desktop-vX.Y.Z`), or nightly from `main` (`gh workflow run
+desktop-release.yml -f channel=nightly`). A dry run (`-f dry_run=true`, from any pushed branch:
+`--ref <branch>`) builds that branch's commit for Linux and Windows, unsigned, with no environment
+and so no secret, runs the same checks and keeps the packages as the run's artifacts; it publishes
+nothing. The Mac is left out, since it can't build without its signing secrets.
 
 Repository/environment variables:
 
@@ -155,6 +165,7 @@ Repository/environment variables:
 | `AWS_REGION` | Release bucket region |
 | `DESKTOP_RELEASE_BUCKET` | Existing S3 bucket served by the HTTPS feed |
 | `DESKTOP_RELEASE_PREFIX` | Bucket key prefix corresponding to the feed base, such as `atlas` |
+| `PAUSE_NIGHTLY` | Set to `true` to pause scheduled nightly builds without affecting manual runs |
 
 Secrets: `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`,
 `APPLE_TEAM_ID`, for Windows either `WINDOWS_CSC_LINK` and `WINDOWS_CSC_KEY_PASSWORD` or
@@ -171,8 +182,10 @@ in the repo. The workflow creates no bucket, distribution, role or certificate:
 `scripts/setup-releases-and-payments.sh` walks an admin through making them, the GitHub
 environments and secrets, and Stripe.
 
-The base maps to `stable/darwin/universal`, `stable/linux/x64`, `stable/linux/arm64`,
-`stable/win32/x64` and `stable/win32/arm64`. Each gets `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`
+The base maps to `<channel>/darwin/universal`, `<channel>/linux/x64`, `<channel>/linux/arm64`,
+`<channel>/win32/x64` and `<channel>/win32/arm64`, where `<channel>` is `stable` or `nightly`.
+Users switch between Stable and Nightly in place under Settings › Updates (any legacy `canary`
+preference saved in `~/.atlas/desktop-state.json` maps to `nightly`). Each gets `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`
 or `latest.yml`. An update payload is named by version, platform and architecture alone
 (`Atlas-X.Y.Z-win32-x64.exe`, `scripts/release-artifacts.mjs`), and the Mac zip and the Windows
 installer each have a `.blockmap` beside them, so an update downloads only the blocks that changed.

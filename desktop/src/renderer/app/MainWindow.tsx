@@ -16,6 +16,7 @@ import { useGuardKeys } from "../components/fresh-press-guard";
 import { HEALTH_KEY, type HealthAlert } from "../api/health";
 import { useCheckOnWake } from "../api/wake-checks";
 import type { EngineClient } from "../../shared/engine-client";
+import type { EngineUpdate } from "../../shared/self-hosting";
 import { createChat } from "../store/chat";
 import { ConnectorsContext, createConnectorsStore } from "../store/connectors";
 import { createJoined, JoinedContext } from "../store/joined";
@@ -104,10 +105,37 @@ export function MainWindow({
   const [connectors] = useState(createConnectorsStore);
   const [update] = useState(() => createUpdateStore(window.atlas.updates));
   useEffect(() => {
-    engine.start();
-    const returned = () => engine.reachable();
+    const bridge = window.atlas.selfHosting;
+    let active = true;
+    let started = false;
+    let stopUpdate: (() => void) | null = null;
+    const startNow = () => {
+      if (!active || started) return;
+      started = true;
+      stopUpdate?.();
+      stopUpdate = null;
+      engine.start();
+    };
+    const returned = () => {
+      if (started) engine.reachable();
+    };
     window.addEventListener("online", returned);
+    if (!bridge) {
+      startNow();
+    } else {
+      stopUpdate = bridge.onEngineUpdate((state) => {
+        if (!holdsInitialSocket(state.phase)) startNow();
+      });
+      void bridge.engineUpdateNow().then(
+        (state) => {
+          if (!holdsInitialSocket(state.phase)) startNow();
+        },
+        () => startNow(),
+      );
+    }
     return () => {
+      active = false;
+      stopUpdate?.();
       window.removeEventListener("online", returned);
       engine.close();
     };
@@ -229,7 +257,7 @@ export function MainWindow({
   return (
     <CrashBoundary label="main window">
       <QueryClientProvider client={queries}>
-        <EngineUpgradeSync engine={engine} queries={queries} />
+        <EngineUpgradeSync engine={engine} queries={queries} onUpgrade={approvals.reset} />
         <NavigatorContext value={navigator}>
           <ReachContext value={reach}>
             <ChatContext value={chatStores}>
@@ -330,8 +358,20 @@ function useMainNavigation(
   }, [navigator, reach, launched]);
 }
 
-function EngineUpgradeSync({ engine, queries }: { engine: EngineClient; queries: QueryClient }) {
-  useEngineUpgradeSync(engine, queries);
+function holdsInitialSocket(phase: EngineUpdate["phase"]): boolean {
+  return phase === "checking" || phase === "waiting" || phase === "running";
+}
+
+function EngineUpgradeSync({
+  engine,
+  queries,
+  onUpgrade,
+}: {
+  engine: EngineClient;
+  queries: QueryClient;
+  onUpgrade?: () => void;
+}) {
+  useEngineUpgradeSync(engine, queries, onUpgrade);
   return null;
 }
 

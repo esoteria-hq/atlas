@@ -5,15 +5,20 @@ import { cn } from "@renderer/lib/utils";
 
 const SCRIM =
   'fixed inset-0 z-60 bg-[rgba(18,17,23,0.22)] [:root[data-theme="dark"]_&]:bg-[rgba(0,0,0,0.62)] backdrop-blur-[2px] animate-scrim-in motion-reduce:animate-none reduce-transparency:bg-[rgba(18,17,23,0.5)] [:root[data-theme="dark"]_&]:reduce-transparency:bg-[rgba(0,0,0,0.82)] reduce-transparency:backdrop-blur-none';
+const SCRIM_BLUR = "backdrop-blur-[8px]";
 
 const Dialog = Primitive.Root;
 const DialogTitle = Primitive.Title;
 
 /** A dialog's panel; its place and size are the caller's. */
-function DialogContent({ className, ...props }: React.ComponentProps<typeof Primitive.Content>) {
+function DialogContent({
+  className,
+  scrim = "default",
+  ...props
+}: React.ComponentProps<typeof Primitive.Content> & { scrim?: "default" | "blur" }) {
   return (
     <Primitive.Portal>
-      <Primitive.Overlay className={SCRIM} />
+      <Primitive.Overlay className={cn(SCRIM, scrim === "blur" && SCRIM_BLUR)} />
       <Primitive.Content
         aria-describedby={undefined}
         className={cn("fixed z-70 outline-none", className)}

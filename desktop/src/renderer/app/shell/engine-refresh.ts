@@ -5,6 +5,10 @@ import type { EngineClient } from "../../../shared/engine-client";
 import { useEngineUpgradeRefresh } from "../../store/self-hosting";
 import { forgetAbsent } from "../make/served";
 
-export function useEngineUpgradeSync(engine: EngineClient, queries: QueryClient): void {
-  useEngineUpgradeRefresh(engine, queries, forgetAbsent);
+export function useEngineUpgradeSync(
+  engine: EngineClient,
+  queries: QueryClient,
+  onUpgrade?: () => void,
+): void {
+  useEngineUpgradeRefresh(engine, queries, forgetAbsent, onUpgrade);
 }

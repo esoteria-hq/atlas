@@ -4,7 +4,6 @@
 // and `Routines`, `Done`), a full-width 3-column `Start something` grid with category tabs, and a
 // dedicated `Apps` strip below. A part with nothing is not drawn.
 import { useStore } from "@nanostores/react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { SessionListEntry } from "../../../contract/generated";
 import { connectorId, useConnectors } from "../../api/connectors";
@@ -81,7 +80,6 @@ export function WorkPage({ area: id }: { area: AreaId }) {
 
 function AreaPage({ area }: { area: Area }) {
   const navigator = useNavigator();
-  const queries = useQueryClient();
   const view = useArea(area.id);
   const needsRead = useNeeds();
   const connectors = useConnectors().data?.connectors ?? [];
@@ -200,10 +198,7 @@ function AreaPage({ area }: { area: Area }) {
   if (needsRead.failed)
     return (
       <Page title={area.label} measure="wide">
-        <ReadFailed
-          what={workOf(area)}
-          onRetry={() => void queries.invalidateQueries({ queryKey: ["executions"] })}
-        />
+        <ReadFailed what={workOf(area)} busy={needsRead.busy} onRetry={needsRead.retry} />
       </Page>
     );
   if (openList)
