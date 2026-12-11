@@ -136,6 +136,14 @@ def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
 
         log_lines.configure(profile="machines")
         asyncio.run(service.run(args.release))
+    elif args.command == "routes":
+        import asyncio
+
+        from atlas import log_lines
+        from atlas.routes import service as routes_service
+
+        log_lines.configure(profile="routes")
+        asyncio.run(routes_service.run())
     else:
         _profile_command(args, parser)
 
@@ -437,6 +445,7 @@ BUILTIN_COMMANDS = frozenset(
         "cloud-computer",
         "chrome",
         "machines",
+        "routes",
     }
 )
 
@@ -522,6 +531,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
     _add_cloud_computer_command(commands)
     machines = commands.add_parser("machines", help="run the server's machine broker (root)")
     machines.add_argument("--release", type=Path, default=paths.LIVE_RELEASE)
+    commands.add_parser("routes", help="run the server's route broker (root)")
     return parser
 
 

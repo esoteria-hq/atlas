@@ -232,8 +232,9 @@ layers = [
     # What those commands share: Reruns, Trace reads and setting up an app's events.
     """linear_event_setup : rerun : rerun_run : trace_listing : trace_misses : trace_proactive : \
     trace_profiles : trace_sets : trace_timeline : trace_why""",
-    # The programs that run as their own process: the profile's server (the desktop's API).
-    "api",
+    # The programs that run as their own process: the profile's server (the desktop's API) and
+    # the route broker.
+    "api | routes",
     # The gateway and the machine broker, each standalone; the builder and the route broker read
     # parts of them.
     "gateway | machines",
@@ -592,6 +593,26 @@ source_modules = [
     "atlas.config", "atlas.connections", "atlas.api",
 ]
 forbidden_modules = ["atlas.machines"]
+
+[[tool.importlinter.contracts]]
+name = "The route broker is standalone: it reaches the engine through nothing but paths and its socket"
+type = "forbidden"
+source_modules = ["atlas.routes"]
+forbidden_modules = [
+    "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice", "atlas.compose",
+    "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.memory", "atlas.connections",
+    "atlas.gateway", "atlas.config", "atlas.bearer", "atlas.api",
+]
+
+[[tool.importlinter.contracts]]
+name = "Profiles never load the route broker: they ask it over its socket"
+type = "forbidden"
+source_modules = [
+    "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice", "atlas.compose",
+    "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway", "atlas.memory",
+    "atlas.config", "atlas.connections", "atlas.api",
+]
+forbidden_modules = ["atlas.routes"]
 
 [[tool.importlinter.contracts]]
 name = "Skill packages are a local leaf; they never grant runtime authority"
