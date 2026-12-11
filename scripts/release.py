@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SHIPPED = [
     "atlas",
     "config",
+    "infra/server",
     "infra/cloud-computer",
     "cloud_computer",
     "skills",

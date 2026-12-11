@@ -1,0 +1,25 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InspectRecoveryPoints",
+      "Effect": "Allow",
+      "Action": ["ec2:DescribeVolumes", "ec2:DescribeSnapshots", "ec2:DescribeInstances"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "SnapshotTheDesignatedDataVolume",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSnapshot",
+      "Resource": "arn:aws:ec2:REGION:ACCOUNT_ID:volume/DATA_VOLUME_ID",
+      "Condition": {"StringEquals": {"ec2:ResourceTag/atlas:cloud-computer": "PROFILE"}}
+    },
+    {
+      "Sid": "ManageTheDesignatedRecoveryPoint",
+      "Effect": "Allow",
+      "Action": ["ec2:DeleteSnapshot", "ec2:RunInstances"],
+      "Resource": "arn:aws:ec2:REGION:ACCOUNT_ID:snapshot/RECOVERY_SNAPSHOT_ID",
+      "Condition": {"StringEquals": {"ec2:ResourceTag/atlas:cloud-computer": "PROFILE"}}
+    }
+  ]
+}

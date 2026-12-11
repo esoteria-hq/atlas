@@ -280,3 +280,41 @@ async def test_a_woken_machine_whose_sleep_snapshot_failed_is_snapshotted_soon(
     await minutes_pass(broker, clock, 1)
 
     assert fleet.snapshotted == [machine_id]
+
+
+async def test_snapshots_are_capped_at_snapshot_max_count_keeping_daily_and_newest(
+    fleet: PretendFleet, clock: Clock, tmp_path: Path
+) -> None:
+    broker = Broker(
+        fleet,
+        Records(tmp_path / "machines.json"),
+        fleet.probe,
+        idle=fleet,
+        clock=clock,
+        snapshot_max_count=8,
+    )
+    await awake(broker, fleet)
+    daily = [utc(9, 28, 12), utc(9, 29, 12), utc(9, 30, 6)]
+    same_day = [clock.now - (20 - i) * 600 for i in range(20)]
+    for at in sorted([*daily, *same_day]):
+        fleet.take_snapshot("alice", "i-old", at)
+
+    await minutes_pass(broker, clock, 15)
+
+    kept = [taken.taken_at for taken in fleet.snapshots]
+    assert len(kept) == 8
+    # Keeps all 3 prior-day daily snapshots, the newest snapshot, and the 4 next-newest recent.
+    assert kept == [*daily, *same_day[-4:], clock.now]
+
+
+async def test_default_snapshot_cap_stops_unbounded_same_day_growth(
+    broker: Broker, fleet: PretendFleet, clock: Clock
+) -> None:
+    await awake(broker, fleet)
+    for i in range(40):
+        fleet.take_snapshot("alice", "i-old", clock.now - (40 - i) * 300)
+
+    await minutes_pass(broker, clock, 15)
+
+    assert len(fleet.snapshots) == 12
+    assert fleet.snapshots[-1].taken_at == clock.now

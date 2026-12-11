@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 from atlas import paths
 from atlas.computer_lifecycle import ComputerLifecycle
-from atlas.machines.fleet import Fleet
+from atlas.machines.fleet import Fleet, Snapshot
 from atlas.machines.maintenance import maintain
 from atlas.machines.probe import SERVICE_PORT, Activity, IdleControl
 from atlas.machines.records import MachineRecord, Records
@@ -40,6 +40,9 @@ SNAPSHOT_EVERY = 15 * 60.0
 SNAPSHOT_KEEP = 7 * 24 * 3600.0
 # How long every snapshot is kept before only one a day is; thinning stays under EBS's quota.
 SNAPSHOT_KEEP_ALL = 24 * 3600.0
+# At most this many completed snapshots are kept per profile, so repeated wake/sleep cycles stay
+# bounded in both count and storage cost.
+SNAPSHOT_MAX_COUNT = 12
 
 _PROFILE_ONLY_WAKES = "A profile may only wake its own cloud computer."
 # The requests that wait for news as long as it takes, dropped when their asker hangs up.
@@ -105,10 +108,12 @@ class Broker:
         snapshot_every: float = SNAPSHOT_EVERY,
         snapshot_keep: float = SNAPSHOT_KEEP,
         snapshot_keep_all: float = SNAPSHOT_KEEP_ALL,
+        snapshot_max_count: int = SNAPSHOT_MAX_COUNT,
     ) -> None:
         self._snapshot_every = snapshot_every
         self._snapshot_keep = snapshot_keep
         self._snapshot_keep_all = snapshot_keep_all
+        self._snapshot_max_count = snapshot_max_count
         self._snapshot_refused: dict[str, float] = {}
         self._quiesce = quiesce
         self._idle = idle
@@ -346,23 +351,32 @@ class Broker:
         snapshots = sorted(
             await self._fleet.snapshots_of(profile), key=lambda each: each.taken_at, reverse=True
         )
-        newest = next((each.snapshot_id for each in snapshots if each.state == "completed"), None)
-        newest_of_day: dict[date, str] = {}
+        kept = self._kept_snapshot_ids(snapshots, now)
         for each in snapshots:
-            if each.state == "completed":
-                newest_of_day.setdefault(_utc_day(each.taken_at), each.snapshot_id)
-        for each in snapshots:
-            age = now - each.taken_at
-            kept = each.state == "completed" and (
-                each.snapshot_id == newest
-                or age <= self._snapshot_keep_all
-                or (
-                    age <= self._snapshot_keep
-                    and newest_of_day[_utc_day(each.taken_at)] == each.snapshot_id
-                )
-            )
-            if each.state in ("completed", "error") and not kept:
+            if each.state in ("completed", "error") and each.snapshot_id not in kept:
                 await self._fleet.delete_snapshot(each.snapshot_id)
+
+    def _kept_snapshot_ids(self, snapshots: list[Snapshot], now: float) -> set[str]:
+        completed = [each for each in snapshots if each.state == "completed"]
+        if not completed:
+            return set()
+        newest = completed[0].snapshot_id
+        newest_of_day: dict[date, str] = {}
+        for each in completed:
+            newest_of_day.setdefault(_utc_day(each.taken_at), each.snapshot_id)
+        daily: list[str] = []
+        recent: list[str] = []
+        for each in completed:
+            age = now - each.taken_at
+            is_daily = each.snapshot_id == newest or (
+                age <= self._snapshot_keep
+                and newest_of_day[_utc_day(each.taken_at)] == each.snapshot_id
+            )
+            if is_daily:
+                daily.append(each.snapshot_id)
+            elif age <= self._snapshot_keep_all:
+                recent.append(each.snapshot_id)
+        return set((daily + recent)[: self._snapshot_max_count])
 
     async def _stop(self, profile: str, record: MachineRecord) -> None:
         if self._fleet is None:

@@ -43,7 +43,7 @@ RUN node scripts/install-bun.mjs /usr/local/bin
 COPY desktop/bunfig.toml desktop/bun.lock desktop/package.json desktop/
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     cd desktop && bun install --frozen-lockfile --ignore-scripts
-COPY desktop/renderer-react.ts desktop/tsconfig*.json desktop/
+COPY desktop/brand-font.ts desktop/renderer-react.ts desktop/tsconfig*.json desktop/
 COPY desktop/scripts/react-compiler-worker.mjs desktop/scripts/
 COPY desktop/web desktop/web
 COPY desktop/src desktop/src

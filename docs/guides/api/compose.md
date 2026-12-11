@@ -2,7 +2,7 @@
 
 `compose.submit` and `compose.app_act`: a press in Compose, and a press made over Atlas's own window. Moved from `atlas/api/AGENTS.md`.
 
-- `compose.submit {instruction, screen}` is a Compose press (`atlas.compose.Composer`): it runs in
+- `compose.submit {instruction, screen}` is a Compose press (`atlas.compose.compose.Composer`): it runs in
   the user's Compose session, the latest one active in the last 3 hours or a new one, with trigger
   `compose` and toolset `compose`; the model reads the screen as data before the user's words, and
   the stored message is the words alone. `screen.image`, the front window's picture, goes to the

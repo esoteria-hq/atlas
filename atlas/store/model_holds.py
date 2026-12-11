@@ -12,8 +12,17 @@ MODEL: Final = "model"
 PLAN_LIMIT: Final = "plan-limit"
 ALLOWANCE_USED_UP: Final = "the free week's Model allowance is used up"
 TRY_EVERY = 60.0
+TRY_MAX = 3600.0
 # Fallback window to clear an un-dated plan limit when no tasks remain waiting on it.
 PLAN_LIMIT_FALLBACK_CLEAR = 30 * 60.0
+
+
+def retry_delay(elapsed: float) -> float:
+    """Seconds to wait before the next probe given how long the problem has already lasted:
+    starts at `TRY_EVERY` (60 s), widens exponentially as the outage persists, and caps at
+    `TRY_MAX` (1 h)."""
+    return min(TRY_MAX, max(TRY_EVERY, elapsed * 2.0))
+
 
 type ModelProblemKind = Literal[
     "no_model",
@@ -165,8 +174,8 @@ def works(database: sqlite3.Connection, *, now: float, release_plan_limit: bool 
 
 
 def try_again(database: sqlite3.Connection, *, now: float) -> None:
-    """Once `TRY_EVERY` has gone by since the model was last tried, the held run waiting longest
-    tries it again; with no held run left by then, the problem is let go."""
+    """Once the backoff delay (`retry_delay`) has gone by since the model was last tried, the held
+    run waiting longest tries it again; with no held run left by then, the problem is let go."""
     if _clear_expired(database, now=now):
         return
     found = problem(database)
@@ -190,8 +199,8 @@ def try_again(database: sqlite3.Connection, *, now: float) -> None:
 
 def _try_release_oldest(database: sqlite3.Connection, *, now: float) -> None:
     with transaction(database):
-        tried = database.execute("SELECT tried_at FROM model_problem").fetchone()[0]
-        if now - tried < TRY_EVERY:
+        since, tried = database.execute("SELECT since,tried_at FROM model_problem").fetchone()
+        if now - tried < retry_delay(tried - since):
             return
         oldest = database.execute(
             "SELECT id FROM tasks WHERE status='waiting' AND wait_reason=? AND stop_requested=0 "

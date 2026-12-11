@@ -34,7 +34,7 @@ function runsOn(place: Exclude<AtlasPlace, { on: "nowhere" }>): string {
     case "another-computer":
       return place.computer ?? "Another computer";
     case "esoteria":
-      return "esoteria's server";
+      return "Atlas Cloud";
     default: {
       const _exhaustive: never = place;
       return _exhaustive;
@@ -78,6 +78,7 @@ export function WhereAtlasRunsTab() {
               <p className={NOTE}>Switching never moves or deletes anything on either computer.</p>
             </Group>
           )}
+          {place.on !== "esoteria" && <AtlasCloudGroup />}
           {place.on !== "esoteria" && <SavedComputersGroup />}
           {place.on === "another-computer" && (
             <UseThisComputer computer={computer} setUpHere={place.thisComputerToo} />
@@ -140,6 +141,49 @@ function UseThisComputer({ computer, setUpHere }: { computer: string; setUpHere:
           {stuck === "reopen"
             ? "Atlas couldn't open again by itself. Quit Atlas and open it again."
             : "Atlas couldn't switch. Nothing changed."}
+        </p>
+      )}
+    </Group>
+  );
+}
+
+function AtlasCloudGroup() {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const signInToCloud = async () => {
+    setBusy(true);
+    setFailed(null);
+    const signed = await attempt(window.atlas.signIn.start());
+    if (!signed.ok || signed.value !== "signed-in") {
+      setFailed(
+        signed.ok && signed.value === "cancelled"
+          ? null
+          : "Atlas couldn't sign in to Atlas Cloud. Try again.",
+      );
+      setBusy(false);
+      return;
+    }
+    if (!(await attempt(window.atlas.signIn.reopen())).ok) {
+      setFailed("Atlas couldn't open again by itself. Quit Atlas and open it again.");
+      setBusy(false);
+    }
+  };
+  return (
+    <Group title="Atlas Cloud">
+      <ul className={ROWS}>
+        <Row
+          anchor="atlas-cloud"
+          title="Sign in to Atlas Cloud"
+          sub="Run Atlas 24/7 in the cloud with a cloud browser, even while this computer sleeps. Your local setup stays untouched."
+        >
+          <Button size="sm" disabled={busy} onClick={() => void signInToCloud()}>
+            {busy ? "Signing in…" : "Sign in to Atlas Cloud"}
+          </Button>
+        </Row>
+      </ul>
+      {failed && (
+        <p role="alert" className={NOTE}>
+          {failed}
         </p>
       )}
     </Group>

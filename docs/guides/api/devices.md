@@ -147,7 +147,7 @@
   from one stays in Memory and the Rolodex. `rep.forget` deletes every Glance
   (`glances.forget_all`, the index emptied) and keeps both jobs' read-to marks, as a `seq` is
   never used again.
-  `atlas.devices.Devices` holds the lines (`create_app` makes one and hands it to the
+  `atlas.devices.devices.Devices` holds the lines (`create_app` makes one and hands it to the
   agent's runs and, from there, to tools) and records each Device in the profile
   (`store.devices`); a line closing ends the asks waiting on it. `add_device_routes(app, devices,
 heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, which starts a new

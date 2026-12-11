@@ -8,6 +8,7 @@ import faulthandler
 import importlib
 import sys
 from collections.abc import Awaitable, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from atlas import credential_logging, paths
@@ -126,6 +127,35 @@ def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
             after_look=(run_metrics.publisher(),),
         )
         asyncio.run(_worker_watched(worker, providers, clock))
+    elif args.command == "gateway":
+        import uvicorn
+
+        from atlas import log_lines
+        from atlas.gateway.gateway import create_gateway
+
+        log_lines.configure(profile="gateway")
+        uvicorn.run(
+            create_gateway(args.registry, args.sockets, args.accounts),
+            uds=args.uds,
+            access_log=False,
+        )
+    elif args.command == "machines":
+        import asyncio
+
+        # Imported only here: boto3 is the broker's alone, kept out of every profile's process.
+        from atlas import log_lines
+        from atlas.machines import service
+
+        log_lines.configure(profile="machines")
+        asyncio.run(service.run(args.release))
+    elif args.command == "routes":
+        import asyncio
+
+        from atlas import log_lines
+        from atlas.routes import service as routes_service
+
+        log_lines.configure(profile="routes")
+        asyncio.run(routes_service.run())
     else:
         _profile_command(args, parser)
 
@@ -426,6 +456,9 @@ BUILTIN_COMMANDS = frozenset(
         "guest-week",
         "cloud-computer",
         "chrome",
+        "gateway",
+        "machines",
+        "routes",
     }
 )
 
@@ -509,6 +542,14 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         "check", help="prove what Atlas relies on in that Langfuse with a canary run"
     )
     _add_cloud_computer_command(commands)
+    gateway = commands.add_parser("gateway", help="run the server's public door")
+    gateway.add_argument("--registry", type=Path, default=paths.GATEWAY_REGISTRY)
+    gateway.add_argument("--sockets", type=Path, default=paths.PROFILE_SOCKETS)
+    gateway.add_argument("--accounts", type=Path, default=paths.GATEWAY_ACCOUNTS)
+    gateway.add_argument("--uds", default=str(paths.GATEWAY_SOCKET))
+    machines = commands.add_parser("machines", help="run the server's machine broker (root)")
+    machines.add_argument("--release", type=Path, default=paths.LIVE_RELEASE)
+    commands.add_parser("routes", help="run the server's route broker (root)")
     return parser
 
 

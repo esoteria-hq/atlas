@@ -177,7 +177,10 @@ export function SignedOut() {
   const signingOut = useStore($signingOut);
   const notForgotten = useStore($notForgotten);
   const [step, setStep] = useState<Step>(null);
+  const [cloudSignIn, setCloudSignIn] = useState(false);
   const [firstKey] = useState(focusOnShow);
+  const activeShown: Shown =
+    shown === "welcome-get-started" && cloudSignIn ? "welcome-sign-in" : shown;
 
   const signInHere = async () => {
     setStep("signing-in-here");
@@ -232,9 +235,13 @@ export function SignedOut() {
         </span>
       )}
       <h1 className="m-0 font-display text-page font-normal">
-        {never ? "Welcome to Atlas" : "This computer is signed out."}
+        {never
+          ? cloudSignIn && canRunHere
+            ? "Sign in to Atlas Cloud"
+            : "Welcome to Atlas"
+          : "This computer is signed out."}
       </h1>
-      <p className="m-0 max-w-[52ch] text-body text-ink-2">{leadOf(shown, elsewhere)}</p>
+      <p className="m-0 max-w-[52ch] text-body text-ink-2">{leadOf(activeShown, elsewhere)}</p>
       {notForgotten.length > 0 && <NotForgottenNote left={notForgotten} />}
       {step === "checking" || step === "signing-in-here" ? (
         <span className="chip chip-work">
@@ -253,7 +260,7 @@ export function SignedOut() {
             Cancel
           </Button>
         </div>
-      ) : shown === "welcome-get-started" ? (
+      ) : activeShown === "welcome-get-started" ? (
         <div className="flex w-full max-w-[340px] flex-col gap-2.5">
           <Button variant="primary" size="lg" ref={firstKey} onClick={runHere}>
             Get started
@@ -261,14 +268,22 @@ export function SignedOut() {
           <p className="m-0 text-faint text-ink-3">
             Free. Uses your Claude or ChatGPT plan, or an AI key.
           </p>
-          <p className="m-0 mt-6 text-faint text-ink-3">
-            Atlas already runs on another computer?{" "}
-            <Button variant="link" onClick={() => navigator.go("connectElsewhere")}>
-              Connect to it
-            </Button>
-          </p>
+          <div className="mt-5 flex flex-col gap-1.5">
+            <p className="m-0 text-faint text-ink-3">
+              Want Atlas 24/7 in the cloud?{" "}
+              <Button variant="link" onClick={() => setCloudSignIn(true)}>
+                Sign in to Atlas Cloud
+              </Button>
+            </p>
+            <p className="m-0 text-faint text-ink-3">
+              Atlas already runs on another computer?{" "}
+              <Button variant="link" onClick={() => navigator.go("connectElsewhere")}>
+                Connect to it
+              </Button>
+            </p>
+          </div>
         </div>
-      ) : shown === "welcome-sign-in" ? (
+      ) : activeShown === "welcome-sign-in" ? (
         <>
           <div className="flex w-full max-w-[340px] flex-col gap-2.5">
             {PROVIDERS.map(([provider, name], at) => {
@@ -297,8 +312,13 @@ export function SignedOut() {
             Use your work account. Signing in only tells Atlas who you are; nothing is connected
             yet.
           </p>
+          {canRunHere && (
+            <Button variant="quiet" onClick={() => setCloudSignIn(false)}>
+              Back
+            </Button>
+          )}
         </>
-      ) : shown === "signed-out-here" ? (
+      ) : activeShown === "signed-out-here" ? (
         <div className="flex gap-2">
           <Button
             variant="primary"
@@ -312,14 +332,14 @@ export function SignedOut() {
             Check again
           </Button>
         </div>
-      ) : shown === "signed-out-elsewhere" ? (
+      ) : activeShown === "signed-out-elsewhere" ? (
         <div className="flex w-full max-w-[460px] flex-col items-center gap-3">
           <ConnectByCode takesFocus className="w-full" />
           <Button variant="quiet" onClick={() => void check()}>
             Check again
           </Button>
         </div>
-      ) : shown === "signed-out-self-hosted" ? (
+      ) : activeShown === "signed-out-self-hosted" ? (
         <div className="flex flex-col items-center gap-3">
           <div className="flex flex-wrap justify-center gap-2">
             <Button variant="primary" ref={firstKey} onClick={() => void check()}>

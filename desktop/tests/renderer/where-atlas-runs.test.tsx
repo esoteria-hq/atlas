@@ -62,12 +62,28 @@ describe("Settings › Where Atlas runs", () => {
     expect(screen.queryByRole("button", { name: "Use this Mac" })).toBeNull();
   });
 
-  it("on Esoteria's server, offers no code box, since switching would drop its sign-in", async () => {
+  it("on Atlas Cloud, offers no code box or cloud switch, since it is already connected there", async () => {
     await openWhere({ on: "esoteria", address: "https://atlas.esoteria.ai" });
 
-    expect(section("Atlas runs on")).toHaveTextContent("esoteria's server");
+    expect(section("Atlas runs on")).toHaveTextContent("Atlas Cloud");
     expect(screen.queryByRole("region", { name: "Connect to another computer" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Atlas Cloud" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Paste the connect code" })).toBeNull();
+  });
+
+  it("on this computer, offers Sign in to Atlas Cloud and reopens after browser sign-in", async () => {
+    const { user, reopen } = await openWhere({
+      on: "this-computer",
+      address: "http://127.0.0.1:8700",
+    });
+    const start = vi.fn(async () => "signed-in" as const);
+    window.atlas.signIn = { ...window.atlas.signIn, start };
+
+    const cloud = section("Atlas Cloud");
+    await user.click(within(cloud).getByRole("button", { name: "Sign in to Atlas Cloud" }));
+
+    expect(start).toHaveBeenCalledTimes(1);
+    await eventually(() => expect(reopen).toHaveBeenCalledTimes(1));
   });
 
   it("says This computer on Linux", async () => {

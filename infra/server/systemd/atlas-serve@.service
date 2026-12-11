@@ -1,0 +1,67 @@
+# One profile's API (`atlas serve`), as that profile's Linux user, on its own Unix socket.
+# The sandbox shows the process only its own home and socket directory: other profiles' homes
+# and sockets aren't refused, they aren't there. Keys come from /etc/atlas/keys.env, which
+# systemd reads as root (the file is root-only and the directory is hidden from the profile).
+
+[Unit]
+Description=Atlas profile %i
+# After the machine broker, whose socket wakes the profile's cloud computer.
+After=network-online.target atlas-machines.service
+Wants=network-online.target
+
+[Service]
+User=atlas-%i
+Group=atlas-%i
+Slice=atlas-%i.slice
+Environment=ATLAS_HOME=/srv/atlas/profiles/%i/.atlas
+EnvironmentFile=/etc/atlas/keys.env
+WorkingDirectory=/srv/atlas/profiles/%i
+# /run/atlas/%i (tmpfiles.d, profilectl): setgid atlas-gateway, 2750; only it and the gateway.
+# --profile: the name the gateway routes a sign-in's return by (the state names it).
+ExecStart=/opt/atlas/current/.venv/bin/atlas serve --uds /run/atlas/%i/serve.sock --profile %i
+Restart=always
+RestartSec=2
+# Stopping waits up to a minute for its runs' steps (atlas/api/engine_stop.py), then shuts
+# the rest down; past this, systemd kills it and the runs left recover as after a crash.
+# SIGTERM to the engine alone: a step's own program (LibreOffice, a page render) finishes.
+KillMode=mixed
+TimeoutStopSec=120
+# The outbound watchdog (atlas/integrations/outbound_watchdog.py) pings while the engine can still
+# reach out; once it gives up, or the event loop stops answering, systemd aborts it (SIGABRT, every
+# thread's stack to the journal) and Restart= starts it again. Five minutes covers the start
+# (about 15 s) and the longest gap between checks (about two minutes) many times over.
+WatchdogSec=5min
+NotifyAccess=main
+# No core file: it would hold the user's mail and keys on disk. The journal has the stacks.
+LimitCORE=0
+UMask=0077
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+TemporaryFileSystem=/srv/atlas/profiles:ro /run/atlas:ro
+BindPaths=/srv/atlas/profiles/%i /run/atlas/%i
+ReadWritePaths=/srv/atlas/profiles/%i /run/atlas/%i
+InaccessiblePaths=/etc/atlas
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Not the EC2 metadata service (the instance role's credentials) or the tailnet (admins' machines),
+# nor any private address: the cloud computers live there. profilectl's drop-in
+# (atlas-serve@<name>.service.d/cloud-computer.conf) allows the profile's own machine, and an
+# allowed address wins over a denied range.
+IPAddressDeny=169.254.0.0/16 fd00:ec2::254/128 100.64.0.0/10 fd7a:115c:a1e0::/48 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+
+[Install]
+WantedBy=multi-user.target

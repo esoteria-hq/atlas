@@ -260,7 +260,7 @@ def test_held_work_reads_still_waiting_only_until_it_goes_on(
     for minute in range(3):
         tried = len(fake_openai.requests)
         fake_openai.fail(402, message="Insufficient Balance")
-        clock.now += timedelta(seconds=model_holds.TRY_EVERY + 1)
+        clock.now += timedelta(seconds=model_holds.TRY_MAX + 1)
         until(lambda tried=tried: len(fake_openai.requests) > tried, f"try {minute + 1}")
         held_count(rpc, 2)
 
@@ -272,7 +272,7 @@ def test_held_work_reads_still_waiting_only_until_it_goes_on(
 
     for _ in ISSUES[:2]:
         fake_openai.reply("Nothing to do on this issue.")
-    clock.now += timedelta(seconds=model_holds.TRY_EVERY + 1)
+    clock.now += timedelta(seconds=model_holds.TRY_MAX + 1)
     until(
         lambda: all(task["status"] == "completed" for task in rpc.call("task.list")["tasks"]),
         json.dumps(rpc.call("task.list")),

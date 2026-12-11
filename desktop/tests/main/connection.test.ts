@@ -3,7 +3,13 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { forgetToken, readConnection } from "../../src/main/connection";
+import {
+  DEFAULT_SERVER_URL,
+  forgetToken,
+  readConnection,
+  saveConnection,
+  signInServer,
+} from "../../src/main/connection";
 
 const clientFile = (contents: object) => {
   const path = join(mkdtempSync(join(tmpdir(), "atlas-client-")), "client.json");
@@ -70,5 +76,48 @@ describe("a client.json an older or broken app left", () => {
   it("a token that is not text is no token", () => {
     const path = clientFile({ server_url: "https://atlas.example/priya", token: 42 });
     expect(readConnection(path)).toEqual({ serverUrl: "https://atlas.example/priya", token: "" });
+  });
+});
+
+describe("Atlas Cloud sign-in target and switching", () => {
+  it("uses DEFAULT_SERVER_URL when not set up or currently self-hosted, and keeps a hosted server URL", () => {
+    const missing = join(mkdtempSync(join(tmpdir(), "atlas-client-")), "client.json");
+    expect(signInServer(missing)).toBe(DEFAULT_SERVER_URL);
+
+    const selfHosted = clientFile({
+      server_url: "http://127.0.0.1:8700",
+      token: "local-secret",
+      self_hosted: true,
+    });
+    expect(signInServer(selfHosted)).toBe(DEFAULT_SERVER_URL);
+
+    const hosted = clientFile({ server_url: "https://cloud.example.com", token: "" });
+    expect(signInServer(hosted)).toBe("https://cloud.example.com");
+  });
+
+  it("preserves this computer's self-hosted client.json in client-here.json when saving an Atlas Cloud sign-in", () => {
+    const dir = mkdtempSync(join(tmpdir(), "atlas-client-"));
+    const client = join(dir, "client.json");
+    const here = join(dir, "client-here.json");
+    writeFileSync(
+      client,
+      JSON.stringify({
+        server_url: "http://127.0.0.1:8700",
+        token: "local-secret",
+        self_hosted: true,
+      }),
+    );
+
+    saveConnection("https://atlas.esoteria.ai", "cloud-token", client, here);
+
+    expect(readConnection(client)).toEqual({
+      serverUrl: "https://atlas.esoteria.ai",
+      token: "cloud-token",
+    });
+    expect(readConnection(here)).toEqual({
+      serverUrl: "http://127.0.0.1:8700",
+      token: "local-secret",
+      selfHosted: true,
+    });
   });
 });

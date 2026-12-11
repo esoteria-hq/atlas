@@ -16,6 +16,7 @@
 !desktop/bunfig.toml
 !desktop/bun.lock
 !desktop/package.json
+!desktop/brand-font.ts
 !desktop/renderer-react.ts
 !desktop/scripts/react-compiler-worker.mjs
 !desktop/tsconfig*.json
