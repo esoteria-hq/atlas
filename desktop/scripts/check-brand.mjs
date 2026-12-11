@@ -182,9 +182,10 @@ const meaningUse = (token) =>
     "g",
   );
 
-// Blur belongs to what floats over the page: a dialog's scrim and the picture viewer's.
+// Blur belongs to what floats over the page: a dialog's scrim (default 2px, stronger 8px for
+// full-app restart confirmation, plus reduce-transparency reset) and the picture viewer's.
 const GLASS_AS_IS = new Map([
-  ["renderer/components/ui/dialog.tsx", 2],
+  ["renderer/components/ui/dialog.tsx", 3],
   ["renderer/app/files/PictureViewer.tsx", 1],
 ]);
 const GLASS = /(?<![\w-])(?:[a-z]+:)*backdrop-(?:blur|filter|\[)|backdrop-filter\s*:/g;

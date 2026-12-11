@@ -42,8 +42,10 @@ The user's own Claude Code and Codex on the Mac are theirs and update as they do
 
 Every version says what changed, as T3 Code's app does. A newer build shows as a card above the
 account row in the rail: Getting Atlas X with its progress while it downloads, then Atlas X is ready
-with the first New line, See what's new, Restart to update and Later. Later keeps the card away
-for the rest of the user's day, across restarts; Restart to update then waits in the account menu.
+with the first New line, Update and Later. Update opens a centered confirmation dialog over a
+blurred backdrop with the version's notes, Not now and Restart to update, so clicking Update in the
+rail never quits the app immediately. Later keeps the card away for the rest of the user's day,
+across restarts; Restart to update then waits in the account menu.
 The first launch of a version the updater installed shows You're on Atlas X once, and Settings ›
 Updates shows the running version's notes. A screen with no rail (Welcome, Signed out, the plan)
 shows a newer build as a note at its top right instead, Atlas X is available with Restart to
@@ -82,7 +84,7 @@ Settings and its first launch whichever way it was installed, and the feed's `la
 (`releaseNotes`, as JSON text, which electron-updater hands main in `UpdateInfo`), so an older
 Atlas shows them before it restarts: the repo is private and users can't open GitHub. Main reads
 both at the edge (`shared/release-notes.ts`); a feed without notes, or with notes it can't read,
-offers the update with no highlight and no See what's new, never an error.
+offers the update with no highlight and no notes box in the confirmation dialog, never an error.
 
 ## Independent server compatibility
 
