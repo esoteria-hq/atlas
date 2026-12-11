@@ -8,6 +8,7 @@ import faulthandler
 import importlib
 import sys
 from collections.abc import Awaitable, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from atlas import credential_logging, paths
@@ -126,6 +127,15 @@ def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
             after_look=(run_metrics.publisher(),),
         )
         asyncio.run(_worker_watched(worker, providers, clock))
+    elif args.command == "machines":
+        import asyncio
+
+        # Imported only here: boto3 is the broker's alone, kept out of every profile's process.
+        from atlas import log_lines
+        from atlas.machines import service
+
+        log_lines.configure(profile="machines")
+        asyncio.run(service.run(args.release))
     else:
         _profile_command(args, parser)
 
@@ -426,6 +436,7 @@ BUILTIN_COMMANDS = frozenset(
         "guest-week",
         "cloud-computer",
         "chrome",
+        "machines",
     }
 )
 
@@ -509,6 +520,8 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         "check", help="prove what Atlas relies on in that Langfuse with a canary run"
     )
     _add_cloud_computer_command(commands)
+    machines = commands.add_parser("machines", help="run the server's machine broker (root)")
+    machines.add_argument("--release", type=Path, default=paths.LIVE_RELEASE)
     return parser
 
 
