@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Ships the committed tree, once it is on origin/main, to the server: builds a release, copies it
+# over SSH and installs it with `provision-ec2.sh update`, which puts the previous release back if
+# anything fails. The update runs as a systemd unit of its own, so a dropped SSH session can't hang
+# it up halfway; its output follows here, and stays in the server's journal.
+#
+#   scripts/deploy <ssh-host>        e.g. scripts/deploy my-atlas-server (Tailscale)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+host=${1:?usage: scripts/deploy <ssh-host>}
+# Here, not in release.py: the server's CI builds releases of commits main doesn't hold yet.
+git fetch -q origin main
+if ! git merge-base --is-ancestor HEAD origin/main; then
+  echo "deploy: $(git rev-parse --short HEAD) isn't on origin/main; merge it there first" >&2
+  exit 1
+fi
+release=$(uv run --quiet python scripts/release.py) # refuses uncommitted changes
+name=$(basename "$release")
+unit="atlas-deploy-$(date -u +%Y%m%dT%H%M%SZ)"
+echo "==> copying $name to $host"
+scp -q "$release" "$host:/tmp/$name"
+echo "==> installing it as $unit (if the session drops: ssh $host journalctl -u $unit)"
+# The release's own provision script installs it, so changes to deploying ship with the release.
+# The unit removes what it was given when it ends; until it starts, the session does. Its output
+# goes to the journal, never this session's terminal, whose hangup would fail its writes.
+ssh -t "$host" "set -e
+  unpacked=\$(mktemp -d)
+  trap 'rm -rf \"\$unpacked\" /tmp/$name' EXIT
+  tar -xzf /tmp/$name -C \"\$unpacked\" --strip-components=1
+  sudo -n true 2>/dev/null || sudo -v
+  trap - EXIT
+  sudo journalctl -f -n 0 -o cat -u $unit &
+  follower=\$!
+  status=0
+  sudo systemd-run --unit=$unit --wait --collect --quiet \\
+    /bin/bash -c 'trap \"rm -rf \\\"\$0\\\" \\\"\$1\\\"\" EXIT; \"\$0/infra/server/provision-ec2.sh\" update \"\$1\"' \\
+    \"\$unpacked\" /tmp/$name || status=\$?
+  sleep 1
+  kill \$follower 2>/dev/null || true
+  exit \$status"
