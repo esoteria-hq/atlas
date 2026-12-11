@@ -33,10 +33,12 @@ language intact (its hedges are findings, not style).
 4. Keep it a conversation. Offer to go deeper or move on, and follow their lead. No quizzes, no
    announcing which part is important or tricky: just say it. Running with nobody live, deliver it
    cleanly and put the offer to go deeper at the end.
-5. Show, don't only tell. Open the diff or the code when that is the fastest way to land it. Draw
-   a mermaid diagram when a picture lands faster than words. For three or more moving parts, draw
-   a short series instead of one diagram: each redraws the last and adds one part, so the reader
-   watches the system assemble. A single simple point needs no figure.
+5. Show, don't only tell. Open the diff or the code when that is the fastest way to land it. Match
+   the medium to the idea: draw a mermaid diagram for a flow or structure where labels carry the
+   meaning, and use image generation for spatial ideas (layout, overlap, scroll position, before
+   and after) in marker-on-whiteboard style with short labels. For three or more moving parts,
+   draw a short series instead of one diagram: each redraws the last and adds one part, so the
+   reader watches the system assemble. A single simple point needs no figure.
 
 Write every response through the unslop skill (read `.claude/skills/unslop/SKILL.md` and follow it), in plain spoken words, the way you'd explain it
 to a colleague. Tight, not terse. State the concrete mechanism, not a metaphor or a preview of

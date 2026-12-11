@@ -10,7 +10,16 @@ configuration, and secrets from the engine's environment: the key file fills it,
 login Keychain gives it the Vault key. Keep every file in the profile's credentials folder sealed
 (`write_private`).
 
-## Verify the change
+## Build and verify
+
+Before editing code for any feature, bug fix, refactor, or perf change, read and follow
+[`.claude/skills/poteto-mode/SKILL.md`](.claude/skills/poteto-mode/SKILL.md): pick the matching
+playbook, run `scripts/check changed`, and prove the change in the real app with
+[`.claude/skills/verify-atlas/SKILL.md`](.claude/skills/verify-atlas/SKILL.md) (including before
+and after screenshots for UI changes). End your reply with what is done and what is left to do.
+
+For questions, investigations, or design previews, stay read-only until the developer asks to
+build or fix.
 
 Use the [README](README.md) to install the checkout's dependencies.
 

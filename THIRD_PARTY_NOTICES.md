@@ -313,6 +313,19 @@ skill, and a line of Atlas context in a few. Poteto-mode's one-line entries for
 `exhaust-the-design-space`, `guard-the-context-window` and `migrate-callers-then-delete-legacy-apis`
 keep what this repo had of those three skills.
 
+Synced from `pstack/skills/` at commit `aa9d1df`: added `.claude/skills/reframe/`, `no-prose/`,
+`figure-it-out/`, `reflect/`, `automate-me/`, `technical-writing/`, `ketchup-video/`, and the nine
+remaining `principle-*` skills (`encode-lessons-in-structure`, `exhaust-the-design-space`,
+`explain-the-number`, `guard-the-context-window`, `make-operations-idempotent`,
+`migrate-callers-then-delete-legacy-apis`, `model-the-domain`,
+`separate-before-serializing-shared-state`, `test-behavior-not-implementation`); added
+`.claude/skills/poteto-mode/playbooks/eval.md` and `visual-parity.md`; updated
+`.claude/skills/statechart/` (including `scripts/lean/`, `janitor.ts`, `kill.ts`, Windows line-ending
+handling, and `references/render.md`, keeping `scripts/test/` omitted and `scripts/formal.py` for
+Java and TLC); and updated `architect/`, `how/`, `why/`, `sharpen/`, `unslop/`,
+`benchmark-checklist/`, `teach/`, `poteto-mode/`, and the nine updated `principle-*` skills while
+preserving Atlas paths, `disable-model-invocation: true`, and `verify-atlas` rules.
+
 MIT License — Copyright (c) 2026 Lauren Tan
 
 ## t3dotgg/tstack
