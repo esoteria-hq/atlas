@@ -631,7 +631,7 @@ it("offers Copy link while waiting, nudges after 10 minutes without cancelling, 
     await act(() => vi.advanceTimersByTimeAsync(15 * 60_000));
     expect(waiting.getByText(/Still signing in\?/)).toBeVisible();
     await engineDoes(() => {
-      engine.connectApp("hubspot", "rep@acme.com", "Acme HubSpot");
+      engine.connectApp("hubspot", "user@acme.com", "Acme HubSpot");
       engine.fixes.recover();
     });
     expect(await screen.findByRole("region", { name: "HubSpot connected" })).toBeVisible();

@@ -6,15 +6,15 @@ import { connect as netConnect, isIP, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import tls, { type ConnectionOptions as TlsConnectionOptions } from "node:tls";
 
-export type MainFetch = (url: string, init?: RequestInit) => Promise<Response>;
-export type ResolveProxy = (url: string) => Promise<string>;
+type MainFetch = (url: string, init?: RequestInit) => Promise<Response>;
+type ResolveProxy = (url: string) => Promise<string>;
 
-export interface MainNetworkConfig {
+interface MainNetworkConfig {
   readonly fetch?: MainFetch;
   readonly resolveProxy?: ResolveProxy;
 }
 
-export type ProxyHop =
+type ProxyHop =
   | { readonly kind: "direct" }
   | { readonly kind: "http" | "https" | "socks5"; readonly host: string; readonly port: number };
 
@@ -57,7 +57,8 @@ export function installSystemRootCAs(): void {
   }
 }
 
-/** Wires main-process HTTP and WebSocket networking once Electron is ready; pass `null` to reset. */
+/** Wires main-process HTTP and WebSocket networking once Electron is ready; pass `null` to
+ * reset. */
 export function configureMainNetwork(config: MainNetworkConfig | null): void {
   configuredAgent?.destroy();
   configuredFetch = config?.fetch ?? null;
