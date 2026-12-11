@@ -70,7 +70,8 @@ def test_data_disk_snapshots_default_to_every_15_minutes_all_kept_a_day_and_dail
         settings.snapshot_every_minutes,
         settings.snapshot_keep_all_hours,
         settings.snapshot_keep_days,
-    ) == (15, 24, 7)
+        settings.snapshot_max_count,
+    ) == (15, 24, 7, 12)
 
 
 def test_an_admin_may_change_how_often_snapshots_are_taken_and_kept(tmp_path: Path) -> None:
@@ -90,6 +91,8 @@ def test_an_admin_may_change_how_often_snapshots_are_taken_and_kept(tmp_path: Pa
         {"snapshot_keep_days": 0},
         {"snapshot_keep_all_hours": 0},
         {"snapshot_keep_days": 1, "snapshot_keep_all_hours": 25},
+        {"snapshot_max_count": 0},
+        {"snapshot_max_count": 201},
     ],
 )
 def test_snapshots_that_never_come_or_never_stay_are_refused(

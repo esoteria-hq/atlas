@@ -17,6 +17,7 @@ from atlas.machines.broker import (
     SNAPSHOT_EVERY,
     SNAPSHOT_KEEP,
     SNAPSHOT_KEEP_ALL,
+    SNAPSHOT_MAX_COUNT,
     WATCH_EVERY,
     Broker,
 )
@@ -60,6 +61,7 @@ async def run(release_root: Path) -> None:
         snapshot_keep_all=(
             settings.snapshot_keep_all_hours * 3600 if settings else SNAPSHOT_KEEP_ALL
         ),
+        snapshot_max_count=settings.snapshot_max_count if settings else SNAPSHOT_MAX_COUNT,
     )
     server = await serve_broker(broker.answer, paths.MACHINE_BROKER_SOCKET, waits=FOLLOWS)
     running = [server.serve_forever(), _keep_watch(broker)]

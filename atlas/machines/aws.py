@@ -21,7 +21,7 @@ from botocore.exceptions import (  # pyright: ignore[reportMissingTypeStubs] - b
     ClientError,
 )
 
-from atlas.machines.broker import AWAKE_HOURS_A_MONTH
+from atlas.machines.broker import AWAKE_HOURS_A_MONTH, SNAPSHOT_MAX_COUNT
 from atlas.machines.fleet import MachineState, NewMachine, Snapshot
 
 # Every cloud computer carries this tag, its profile's name as the value; the IAM policy lets
@@ -76,6 +76,7 @@ class AwsSettings:
     snapshot_every_minutes: int = 15
     snapshot_keep_all_hours: int = 24
     snapshot_keep_days: int = 7
+    snapshot_max_count: int = SNAPSHOT_MAX_COUNT
 
     def __post_init__(self) -> None:
         if self.root_work_gb < 1 or self.root_disk_gb < 0:
@@ -92,6 +93,8 @@ class AwsSettings:
             raise ValueError("snapshot_keep_days must be between 1 and 365")
         if not 1 <= self.snapshot_keep_all_hours <= self.snapshot_keep_days * 24:
             raise ValueError("snapshot_keep_all_hours must be between 1 and the retention in hours")
+        if not 1 <= self.snapshot_max_count <= 200:
+            raise ValueError("snapshot_max_count must be between 1 and 200")
 
     @classmethod
     def load(cls, file: Path) -> "AwsSettings | None":
