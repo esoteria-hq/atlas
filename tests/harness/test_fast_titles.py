@@ -9,7 +9,7 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import closing
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx2
 import pytest
@@ -290,13 +290,13 @@ def test_codex_pool_reuses_warm_server_and_recovers_after_disconnect(
                 "mcp_servers": {"node_repl": {"enabled": False}}
             }
 
-            # Simulate the warm server dying (BrokenPipeError -> reconnects fresh).
-            assert pool._codex is not None  # pyright: ignore[reportPrivateUsage] - simulates process death
+            title_slot = pool._codex_slots["title"]  # pyright: ignore[reportPrivateUsage] - simulates process death
+            assert title_slot.warm is not None
 
             async def broken_send(_message: object) -> None:
                 raise BrokenPipeError("codex exited")
 
-            monkeypatch.setattr(pool._codex.server, "send", broken_send)  # pyright: ignore[reportPrivateUsage] - simulates process death
+            monkeypatch.setattr(title_slot.warm.server, "send", broken_send)
             req3 = title_request("Find my resume", "none")
             r3 = await codex_once.reply_to(req3, _body(req3), target)
             assert r3.text == '{"title": "Resume lookup"}'
@@ -333,7 +333,10 @@ class _ScriptedCodexServer:
     async def send(self, message: dict[str, Any]) -> None:
         method = message.get("method")
         asked = message.get("id")
-        params = message.get("params") or {}
+        raw_params = message.get("params")
+        params: dict[str, Any] = (
+            cast(dict[str, Any], raw_params) if isinstance(raw_params, dict) else {}
+        )
         if method == "initialize":
             self.emit({"jsonrpc": "2.0", "id": asked, "result": {"userAgent": "atlas/0.174.0"}})
         elif method == "initialized":
@@ -435,6 +438,51 @@ def _emit_turn_result(
     )
 
 
+def _status_then_title_handler(
+    status_started: asyncio.Event,
+    release_cancelled_status: asyncio.Event,
+) -> Any:
+    status_turn_count = 0
+
+    async def on_turn(
+        server: _ScriptedCodexServer, thread_id: str, turn_id: str, prompt: str
+    ) -> None:
+        nonlocal status_turn_count
+        if prompt.startswith("User request:"):
+            status_turn_count += 1
+            if status_turn_count == 1:
+                status_started.set()
+                await release_cancelled_status.wait()
+                _emit_turn_result(
+                    server,
+                    thread_id,
+                    turn_id,
+                    '{"status": "is opening Spotify"}',
+                    input_tokens=561,
+                    output_tokens=21,
+                )
+                return
+            _emit_turn_result(
+                server,
+                thread_id,
+                turn_id,
+                '{"status": "is checking playback"}',
+                input_tokens=580,
+                output_tokens=19,
+            )
+            return
+        _emit_turn_result(
+            server,
+            thread_id,
+            turn_id,
+            '{"title": "Play Kannada song on Spotify"}',
+            input_tokens=581,
+            output_tokens=14,
+        )
+
+    return on_turn
+
+
 def test_codex_pool_isolates_title_from_cancelled_status_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -446,43 +494,7 @@ def test_codex_pool_isolates_title_from_cancelled_status_line(
         release_cancelled_status = asyncio.Event()
         started_servers: list[_ScriptedCodexServer] = []
         closed_events: list[int] = []
-        status_turn_count = 0
-
-        async def on_turn(
-            server: _ScriptedCodexServer, thread_id: str, turn_id: str, prompt: str
-        ) -> None:
-            nonlocal status_turn_count
-            if prompt.startswith("User request:"):
-                status_turn_count += 1
-                if status_turn_count == 1:
-                    status_started.set()
-                    await release_cancelled_status.wait()
-                    _emit_turn_result(
-                        server,
-                        thread_id,
-                        turn_id,
-                        '{"status": "is opening Spotify"}',
-                        input_tokens=561,
-                        output_tokens=21,
-                    )
-                    return
-                _emit_turn_result(
-                    server,
-                    thread_id,
-                    turn_id,
-                    '{"status": "is checking playback"}',
-                    input_tokens=580,
-                    output_tokens=19,
-                )
-                return
-            _emit_turn_result(
-                server,
-                thread_id,
-                turn_id,
-                '{"title": "Play Kannada song on Spotify"}',
-                input_tokens=581,
-                output_tokens=14,
-            )
+        on_turn = _status_then_title_handler(status_started, release_cancelled_status)
 
         async def start_server(
             _argv: list[str], _env: dict[str, str], _cwd: Path
@@ -522,17 +534,15 @@ def test_codex_pool_isolates_title_from_cancelled_status_line(
 
             with pytest.raises(TimeoutError):
                 await status_task
+            assert 1 in closed_events
 
             release_cancelled_status.set()
-            await asyncio.sleep(0.02)
-
             next_status = await asyncio.wait_for(
                 codex_once.reply_to(status_req, _body(status_req), target),
                 timeout=HANG_GUARD,
             )
             assert next_status.text == '{"status": "is checking playback"}'
             assert next_status.usage.input_tokens == 580
-            assert 1 in closed_events
 
             await pool.aclose()
             await one_offs.aclose()
