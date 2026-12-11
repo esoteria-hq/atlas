@@ -7,6 +7,7 @@ import type { HelperReply } from "../helper/protocol";
 import {
   BadReply,
   readActed,
+  readFocus,
   readList,
   readPermissions,
   readResolved,
@@ -34,6 +35,7 @@ const COMMANDS: Record<AppsMethod, string> = {
   "apps.type": "app-type",
   "apps.set_value": "app-set-value",
   "apps.action": "app-action",
+  "apps.focus": "app-focus",
   "apps.wait": "app-wait",
 };
 
@@ -55,7 +57,15 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
   launch_failed: ["failed", "The app didn't open."],
   no_window: [
     "not_found",
-    "The app shows no window here: none is open, all are minimized, or they're on another desktop.",
+    "The app has no open window here. Call FocusComputerApp to reopen or bring its window forward.",
+  ],
+  window_minimized: [
+    "not_found",
+    "The app's windows are minimized. Call FocusComputerApp to restore one.",
+  ],
+  window_on_other_space: [
+    "not_found",
+    "The app's window is on another desktop (for example, while Atlas is in full-screen). Call FocusComputerApp to bring it into view.",
   ],
   window_not_found: ["not_found", "That window isn't one of the app's windows on the screen now."],
   snapshot_expired: [
@@ -162,6 +172,7 @@ export function macApps(helper: AppsHelper): Pick<DeviceHandlers, AppsMethod> {
     "apps.type": ask("apps.type", readActed),
     "apps.set_value": ask("apps.set_value", readActed),
     "apps.action": ask("apps.action", readActed),
+    "apps.focus": ask("apps.focus", readFocus),
     "apps.wait": ask("apps.wait", () => ({})),
   };
 }

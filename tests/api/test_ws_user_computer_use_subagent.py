@@ -295,6 +295,60 @@ def test_with_apps_switched_off_there_the_computer_refuses_and_the_subagent_repo
     assert child["result"].startswith("Status: blocked")
 
 
+def test_focus_computer_app_surfaces_an_off_space_window_with_expected_bundle_id(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply(_start("In Notes, read the Acme call note's heading."), when=_parent)
+    fake_openai.reply("Checking Notes.", when=_parent)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
+    fake_openai.reply(
+        ToolCall("LookAtComputerApp", {"pid": 412, "question": "What's open?"}, call_id="look1"),
+        when=_child,
+    )
+    fake_openai.reply(ToolCall("FocusComputerApp", {"pid": 412}, call_id="focus"), when=_child)
+    fake_openai.reply(
+        ToolCall("LookAtComputerApp", {"pid": 412, "question": "What's open?"}, call_id="look2"),
+        when=_child,
+    )
+    fake_openai.reply("Status: done\nThe heading is Acme call.", when=_child)
+    fake_openai.fallback_reply("The Acme note is open in Notes.", when=is_vision_call)
+    fake_openai.fallback_reply("The heading is Acme call.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps") as mac:
+        rpc.submit(session, "Read my Acme call note's heading in Notes")
+        _lists_notes(mac)
+        mac.refuse(
+            mac.next_ask(),
+            "not_found",
+            "The app's window is on another desktop (for example, while Atlas is in full-screen). "
+            "Call FocusComputerApp to bring it into view.",
+        )
+        focused = mac.next_ask()
+        mac.answer(
+            focused,
+            {
+                "app": {**NOTES, "active": True, "hidden": False},
+                "window": WINDOW,
+                "windows": [WINDOW],
+            },
+        )
+        mac.answer(
+            mac.next_ask(),
+            {"image": PICTURE, "width": 1280, "height": 800, "window": WINDOW, "scale": 1.4},
+        )
+        _settled(rpc)
+
+    assert focused["method"] == "apps.focus"
+    assert focused["params"] == {
+        "pid": 412,
+        "expected_bundle_id": "com.apple.Notes",
+        "window": None,
+    }
+    assert _output(fake_openai, "focus")["window"]["id"] == WINDOW["id"]
+    assert "Acme call" in _output(fake_openai, "focus")["message"]
+
+
 def test_a_missing_permission_is_named_in_what_the_subagent_reads(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

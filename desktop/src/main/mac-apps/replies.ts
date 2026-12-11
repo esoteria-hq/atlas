@@ -4,6 +4,7 @@ import type {
   AppActedVia,
   AppElement,
   AppRunning,
+  AppsFocusResult,
   AppsListResult,
   AppsPermissionsResult,
   AppsResolveResult,
@@ -45,6 +46,14 @@ export function readState(reply: Fields): AppsStateResult {
     elements: list(reply["elements"]).map(element),
     ...(focused === undefined ? {} : { focused: number(focused) }),
     truncated: flag(reply["truncated"]),
+  };
+}
+
+export function readFocus(reply: Fields): AppsFocusResult {
+  return {
+    app: app(reply["app"]),
+    window: window(reply["window"]),
+    windows: list(reply["windows"]).map(window),
   };
 }
 
