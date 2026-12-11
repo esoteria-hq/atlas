@@ -138,9 +138,29 @@ def _waited(
     _tell(database, owner, task_id, need, now)
 
 
+def _routine_muted(database: sqlite3.Connection, task_id: str) -> bool:
+    row = database.execute(
+        "SELECT r.muted FROM execution_cards c JOIN routines r ON r.id=c.routine_id "
+        "WHERE c.task_id=?",
+        (task_id,),
+    ).fetchone()
+    if row is None:
+        row = database.execute(
+            "SELECT r.muted FROM routine_runs rr JOIN routines r ON r.id=rr.routine_id "
+            "WHERE rr.task_id=?",
+            (task_id,),
+        ).fetchone()
+    return bool(row and row[0])
+
+
 def _finished(database: sqlite3.Connection, task_id: str, status: str, now: float) -> None:
     if status == "completed" and (
-        is_quiet(database, task_id) or _nothing_to_show(database, task_id)
+        is_quiet(database, task_id)
+        or _nothing_to_show(database, task_id)
+        or (
+            _routine_muted(database, task_id)
+            and not execution_cards.waits_on_rep(database, task_id)
+        )
     ):
         return
     if execution_cards.is_brief(database, task_id):

@@ -568,7 +568,9 @@ def deliver_due(database: sqlite3.Connection, now: float) -> None:
     from atlas.store.routine_automation import finish_one_off
 
     rows = database.execute(
-        "SELECT c.task_id FROM execution_cards c JOIN tasks t ON t.id=c.task_id "
+        "SELECT c.task_id, COALESCE(m.muted, 0) FROM execution_cards c "
+        "JOIN tasks t ON t.id=c.task_id "
+        "LEFT JOIN routines m ON m.id=c.routine_id "
         "LEFT JOIN routine_progress p ON p.task_id=t.id "
         "LEFT JOIN routine_automation a ON a.routine_id=c.routine_id "
         "LEFT JOIN coordinator_reports r ON r.task_id=c.task_id "
@@ -584,6 +586,8 @@ def deliver_due(database: sqlite3.Connection, now: float) -> None:
                 "UPDATE execution_cards SET delivery_paused=0,deliver_at=NULL WHERE task_id=?",
                 (row[0],),
             )
+            if row[1] and not waits_on_rep(database, row[0]):
+                continue
             if withdraw_if_moved_on(database, row[0], now):
                 continue
             record(database, row[0], now)

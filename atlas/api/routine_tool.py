@@ -10,7 +10,7 @@ from enum import StrEnum
 from typing import Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from atlas.api import one_watch, reminder_items, routine_scheduling
+from atlas.api import one_watch, reminder_items, routine_actions, routine_scheduling
 from atlas.api import routines as rpc_routines
 from atlas.api.contracts.routines import (
     RoutineActionParams,
@@ -54,6 +54,8 @@ class RoutineAction(StrEnum):
     UPDATE = "update"
     PAUSE = "pause"
     RESUME = "resume"
+    MUTE = "mute"
+    UNMUTE = "unmute"
     DELETE = "delete"
     RUN = "run"
 
@@ -68,6 +70,11 @@ _DONE = {
     RoutineAction.UPDATE: _SAVED,
     RoutineAction.PAUSE: "Paused; it runs again once resumed.",
     RoutineAction.RESUME: "Switched back on.",
+    RoutineAction.MUTE: (
+        "Muted; it keeps running and recording history without surfacing normal Home cards. "
+        "Errors and approvals still alert the user."
+    ),
+    RoutineAction.UNMUTE: "Unmuted; normal Home delivery is back on.",
     RoutineAction.DELETE: (
         "Deleted: the Routines page has no way to bring it back. If the user wants it again, set "
         "it up again. Don't say they can get it back or that it's still on Routines."
@@ -80,7 +87,14 @@ _MORNING_BRIEF_DELETED = (
 )
 _WRITTEN = frozenset({RoutineAction.CREATE, RoutineAction.UPDATE})
 _SWITCHES_AND_EDITS = frozenset(
-    {RoutineAction.UPDATE, RoutineAction.PAUSE, RoutineAction.RESUME, RoutineAction.DELETE}
+    {
+        RoutineAction.UPDATE,
+        RoutineAction.PAUSE,
+        RoutineAction.RESUME,
+        RoutineAction.MUTE,
+        RoutineAction.UNMUTE,
+        RoutineAction.DELETE,
+    }
 )
 _ENDING = frozenset({RoutineAction.PAUSE, RoutineAction.DELETE})
 _HELD_ACTIONS = frozenset(
@@ -89,6 +103,8 @@ _HELD_ACTIONS = frozenset(
         RoutineAction.UPDATE,
         RoutineAction.PAUSE,
         RoutineAction.RESUME,
+        RoutineAction.MUTE,
+        RoutineAction.UNMUTE,
         RoutineAction.DELETE,
     }
 )
@@ -100,6 +116,7 @@ _TRIGGER_FIELDS = (
     "github",
     "watches",
     "research_poll_seconds",
+    "check_script",
 )
 _GITHUB_FIELDS = {"userAllowlist": "user_allowlist", "ciBranch": "ci_branch"}
 _TIMING_FIELDS = ("timing", "earlyMinutes", "lateMinutes")
@@ -114,8 +131,11 @@ _ARGUMENTS = frozenset(
         "trigger",
         "at",
         "research_poll_seconds",
+        "check_script",
         "enabled",
         "ends_at",
+        "stop_reason",
+        "stop_note",
         "goal",
         "open_item_id",
         "next_run",
@@ -143,7 +163,7 @@ async def invoke(connection: RunConnection, args: JsonObject, context: ToolConte
     try:
         action = RoutineAction(args.get("action"))
     except ValueError:
-        return tool_error("Choose create, get, update, pause, resume, delete or run.")
+        return tool_error("Choose create, get, update, pause, resume, mute, unmute, delete or run.")
     if unknown := sorted(set(args) - _ARGUMENTS):
         return tool_error(f"{UPDATE_ROUTINE} takes no " + ", ".join(unknown) + ".")
     try:
@@ -486,14 +506,26 @@ def _switch(action: RoutineAction) -> _Handler:
     ) -> RoutineView:
         routine = _existing(connection, args.get("id"))
         keeping = _this_run(context)
-        params = RoutineActionParams(
-            routine_id=routine.id,
-            enabled=None if action is RoutineAction.DELETE else action is RoutineAction.RESUME,
+        params = RoutineActionParams.model_validate(
+            {
+                "routine_id": routine.id,
+                "enabled": None
+                if action is RoutineAction.DELETE
+                else action is RoutineAction.RESUME,
+                **(
+                    {
+                        "stop_reason": args.get("stop_reason"),
+                        "stop_note": args.get("stop_note"),
+                    }
+                    if action in _ENDING
+                    else {}
+                ),
+            }
         )
         done = (
             await rpc_routines.delete(connection, params, keeping=keeping)
             if action is RoutineAction.DELETE
-            else await rpc_routines.change(connection, params, keeping=keeping)
+            else await routine_actions.set_routine(connection, params, keeping=keeping)
         )
         if not done.accepted:
             raise ValueError("That routine changed meanwhile; read it again with get.")
@@ -502,11 +534,27 @@ def _switch(action: RoutineAction) -> _Handler:
     return switch
 
 
+def _mute(*, muted: bool) -> _Handler:
+
+    async def toggle(
+        connection: RunConnection, args: JsonObject, context: ToolContext
+    ) -> RoutineView:
+        _ = context
+        routine = _existing(connection, args.get("id"))
+        return await routine_actions.mute_routine(
+            connection, RoutineActionParams(routine_id=routine.id, muted=muted)
+        )
+
+    return toggle
+
+
 _HANDLERS: dict[RoutineAction, _Handler] = {
     RoutineAction.CREATE: _create,
     RoutineAction.UPDATE: _update,
     RoutineAction.PAUSE: _switch(RoutineAction.PAUSE),
     RoutineAction.RESUME: _switch(RoutineAction.RESUME),
+    RoutineAction.MUTE: _mute(muted=True),
+    RoutineAction.UNMUTE: _mute(muted=False),
     RoutineAction.DELETE: _switch(RoutineAction.DELETE),
     RoutineAction.RUN: _run,
 }
@@ -632,6 +680,11 @@ def _described(connection: RunConnection, view: RoutineView, *, runs: bool = Fal
         "ends_at": view.ends_at,
         "timezone": view.timezone,
         "state": _state(view),
+        "muted": view.muted,
+        "run_count": view.run_count,
+        "failure_count": view.failure_count,
+        **({"stop_reason": view.stop_reason} if view.stop_reason is not None else {}),
+        **({"stop_note": view.stop_note} if view.stop_note is not None else {}),
         "next_at": view.next_at,
         "next_run": _on_its_clock(view.next_at, view.timezone),
         "revision": view.revision,
@@ -661,7 +714,9 @@ def _state(view: RoutineView) -> str:
         return "deleted"
     if view.ended:
         return f"ended ({view.ended})"
-    return "on" if view.enabled else "paused"
+    if view.enabled:
+        return "on (muted)" if view.muted else "on"
+    return "paused"
 
 
 def _fields(args: JsonObject) -> JsonObject:

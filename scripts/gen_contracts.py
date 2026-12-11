@@ -585,11 +585,7 @@ def _field(name: str, annotation: Any) -> list[str]:
         return [f"  {name}: (", *(f"    | {member}" for member in ts[1:-3].split(" | ")), "  )[];"]
     if " | " in ts:
         parts = ts.split(" | ")
-        return [
-            f"  {name}:",
-            *(f"    | {member}" for member in parts[:-1]),
-            f"    | {parts[-1]};",
-        ]
+        return [f"  {name}:", *(f"    | {part}" for part in parts[:-1]), f"    | {parts[-1]};"]
     return [line]
 
 

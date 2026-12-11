@@ -11492,6 +11492,8 @@ export type RoutineWatch = PageWatch | FeedWatch | HackerNewsWatch | MailWatch |
  * named a place's time. With `watches`, a run whose watched pages, feeds, mailboxes and web
  * topics are all unchanged finishes quiet with no model call, and runs stay
  * `research_poll_seconds` apart (15 minutes unless the user explicitly asked for faster).
+ * With `check_script`, a shell script runs on the cloud computer before waking the model; empty
+ * stdout finishes quiet with no model call.
  */
 export interface ScheduleTrigger {
   kind: "schedule";
@@ -11499,6 +11501,11 @@ export interface ScheduleTrigger {
   timezone?: string | null;
   watches?: RoutineWatch[];
   research_poll_seconds?: number;
+  /**
+   * Optional shell script run on the cloud computer before waking the model. Empty stdout skips the
+   * model call quietly; non-empty stdout is passed to the model.
+   */
+  check_script?: string | null;
 }
 
 /** Runs once at `at` (Unix seconds), read in the user's time zone or the named `timezone`. */
@@ -11573,6 +11580,16 @@ export type RoutineCheckOutcome = "quiet" | "reported";
 export type RoutineLifecycle = "active" | "paused" | "stopped" | "completed" | "expired";
 
 export type RoutineEnd = "finished" | "ended";
+
+export type RoutineStopReason =
+  | "user_asked"
+  | "watch_finished"
+  | "deadline_passed"
+  | "recurring_auth_failure"
+  | "too_noisy"
+  | "not_useful"
+  | "replaced"
+  | "other";
 
 export interface RoutineCheck {
   task_id: string;
@@ -11734,6 +11751,11 @@ export interface RoutineView {
   /** The zone the routine's clock keeps now: the user's when the trigger names none. */
   timezone: string;
   enabled: boolean;
+  muted?: boolean;
+  stop_reason?: RoutineStopReason | null;
+  stop_note?: string | null;
+  run_count?: number;
+  failure_count?: number;
   /** Set while the routine is stuck: no run starts until the user fixes it. */
   stuck?: RoutineStuck | null;
   next_at: number | null;
@@ -11821,6 +11843,9 @@ export interface RoutineActionParams {
   routine_id: string;
   enabled?: boolean | null;
   dry_run?: boolean;
+  muted?: boolean | null;
+  stop_reason?: RoutineStopReason | null;
+  stop_note?: string | null;
 }
 
 export interface RoutineActionResult {
@@ -15870,6 +15895,8 @@ export interface RpcMethods {
   "routine.fix": { params: RoutineFixParams; result: RoutineFixResult };
   /** Read routines and actual runs. */
   "routine.list": { params: RoutineListParams; result: RoutineListResult };
+  /** Mute or unmute a routine's normal delivery without pausing it. */
+  "routine.mute": { params: RoutineActionParams; result: RoutineView };
   /** Read a routine sentence without scheduling it. */
   "routine.read": { params: RoutineReadParams; result: RoutineReadResult };
   /** Clear a routine's remembered progress and baseline. */

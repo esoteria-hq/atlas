@@ -2,7 +2,7 @@
 // runs.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/RoutinesModel.ts and
 // RoutinesSentence.ts.
-import type { RoutineTrigger } from "../../../contract/generated";
+import type { RoutineStopReason, RoutineTrigger } from "../../../contract/generated";
 import {
   type Routine,
   type RoutineReading,
@@ -94,6 +94,17 @@ export function runAt(iso: string, now: Date, zone?: string | null): string {
   return `${day}, ${clockIn(at, zone)}`;
 }
 
+function firstFailureLine(said?: string | null): string {
+  const trimmed = said?.trim();
+  if (!trimmed) return "";
+  const first =
+    trimmed
+      .split("\n")
+      .find((line) => line.trim())
+      ?.trim() ?? "";
+  return first.length <= 120 ? first : `${first.slice(0, 119).replace(/\s+\S*$/, "")}…`;
+}
+
 /** A run's short outcome, from what the run itself recorded; "" when it gave no heading. */
 export function runOutcome(run: Run): string {
   switch (run.status) {
@@ -105,8 +116,10 @@ export function runOutcome(run: Run): string {
       return run.output?.said?.trim() || "Waiting";
     case "stopped":
       return "Stopped";
-    case "failed":
-      return "Didn't finish";
+    case "failed": {
+      const reason = firstFailureLine(run.output?.said);
+      return reason ? `Failed: ${reason}` : "Didn't finish";
+    }
     case "skipped":
       return run.skip.reason === "waitsOnTool" && run.skip.tool
         ? `Waited on ${run.skip.tool}`
@@ -121,16 +134,58 @@ export function runOutcome(run: Run): string {
 
 const runsOwnOutcome = (run: Run) =>
   (run.status === "ran" && !run.output?.quiet && !!run.output?.heading?.trim()) ||
-  (run.status === "waiting" && !!run.output?.said?.trim());
+  (run.status === "waiting" && !!run.output?.said?.trim()) ||
+  (run.status === "failed" && !!run.output?.said?.trim());
 
 function runText(run: Run): string {
-  if (run.status === "failed") return "It tries again on its next run.";
+  if (run.status === "failed") {
+    return run.output?.said?.trim() || "It tries again on its next run.";
+  }
   if (run.status === "waiting") return "";
   if (run.status === "skipped") {
     if (run.skip.reason === "waitsOnTool") return "";
     return run.said || SKIP_WHY[run.skip.reason ?? "other"] || "";
   }
   return run.output?.said?.trim() ?? "";
+}
+
+/** Inline total run and failure counts for a routine; null when it has never run. */
+export function runCountWords(r: Pick<Routine, "runCount" | "failureCount">): string | null {
+  const runs = r.runCount ?? 0;
+  const failures = r.failureCount ?? 0;
+  if (runs <= 0) return null;
+  const total = `${runs} ${runs === 1 ? "run" : "runs"}`;
+  return failures > 0 ? `${total} · ${failures} failed` : total;
+}
+
+const STOP_REASON_LABELS: Record<RoutineStopReason, string> = {
+  user_asked: "Paused by request",
+  watch_finished: "Watch finished",
+  deadline_passed: "Deadline passed",
+  recurring_auth_failure: "Sign-in kept failing",
+  too_noisy: "Too noisy",
+  not_useful: "Not useful",
+  replaced: "Replaced",
+  other: "Other",
+};
+
+export const DELETE_REASONS: readonly { value: RoutineStopReason; label: string }[] = [
+  { value: "too_noisy", label: "Too noisy" },
+  { value: "not_useful", label: "Not useful" },
+  { value: "watch_finished", label: "Watch finished" },
+  { value: "replaced", label: "Replaced" },
+  { value: "other", label: "Other" },
+];
+
+/** Human-readable pause or delete reason, with optional note. */
+export function stopReasonLabel(
+  reason?: RoutineStopReason | null,
+  note?: string | null,
+): string | null {
+  const base = reason ? STOP_REASON_LABELS[reason] : null;
+  const cleaned = note?.trim() || null;
+  if (base && cleaned) return `${base}: ${cleaned}`;
+  return base ?? cleaned;
 }
 
 /** A card's last-run line; null when it hasn't run, or while it is stuck. */
@@ -158,6 +213,7 @@ export interface RunRow {
   cut?: boolean;
   found: boolean;
   skipped?: boolean;
+  failed?: boolean;
 }
 
 export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
@@ -172,8 +228,7 @@ export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
   }
   const rows: RunRow[] = groups.slice(0, RUN_ROWS).map(({ first, last, n }) => {
     const [from, to] = [runWhen(last.at, now, zone), runWhen(first.at, now, zone)];
-    const cut =
-      first.status === "failed" || first.status === "skipped" ? undefined : first.output?.cut;
+    const cut = first.status === "skipped" ? undefined : first.output?.cut;
     const taskId = first.refs?.taskId;
     const documentId = first.refs?.documentId;
     return {
@@ -193,6 +248,7 @@ export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
         !first.output?.quiet &&
         !!(first.output?.heading || first.output?.said),
       ...(first.status === "skipped" ? { skipped: true } : {}),
+      ...(first.status === "failed" ? { failed: true } : {}),
     };
   });
   const rest = groups.slice(RUN_ROWS);

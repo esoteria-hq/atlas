@@ -3,7 +3,7 @@
 import { Icon } from "../../components/icon";
 import { cn } from "../../lib/utils";
 
-export type RunState = "waiting" | "found" | "quiet" | "skipped";
+export type RunState = "waiting" | "found" | "quiet" | "skipped" | "failed";
 
 export function RunMark({ state }: { state: RunState }) {
   if (state === "waiting")
@@ -30,7 +30,11 @@ export function RunMark({ state }: { state: RunState }) {
       data-dot={state}
       className={cn(
         "mt-[7px] ml-[3.5px] size-[7px] rounded-full",
-        state === "quiet" ? "bg-ink-4" : "bg-ink",
+        state === "failed"
+          ? "border-[1.5px] border-ink bg-transparent"
+          : state === "quiet"
+            ? "bg-ink-4"
+            : "bg-ink",
       )}
     />
   );

@@ -480,6 +480,7 @@ describe("Routines", () => {
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Edit",
       "Run now",
+      "Mute",
       "Delete",
     ]);
     await user.click(screen.getByRole("menuitem", { name: "Run now" }));

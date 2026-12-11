@@ -1,0 +1,3 @@
+ALTER TABLE routines ADD COLUMN muted INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE routines ADD COLUMN stop_reason TEXT;
+ALTER TABLE routines ADD COLUMN stop_note TEXT;

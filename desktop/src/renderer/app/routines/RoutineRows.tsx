@@ -1,8 +1,10 @@
 // The pieces routine lists share (a paper list, a named row, a tag, the on/off switch) and a
 // routine's ⋯ and Delete.
 import type React from "react";
-import type { Routine } from "../../api/routines";
+import { useState } from "react";
+import type { Routine, RoutineStopReason, StopReasonInput } from "../../api/routines";
 import { type AreaId, areaById } from "../work";
+import { DELETE_REASONS } from "./routine-words";
 import { Icon } from "../../components/icon";
 import { Button, buttonVariants } from "../../components/ui/button";
 import {
@@ -66,11 +68,13 @@ export function RoutineMenu({
   r,
   onEdit,
   onRun,
+  onMute,
   onDelete,
 }: {
   r: Routine;
   onEdit: () => void;
   onRun: () => void;
+  onMute?: (() => void) | undefined;
   onDelete: () => void;
 }) {
   return (
@@ -93,6 +97,12 @@ export function RoutineMenu({
             Run now
           </DropdownMenuItem>
         )}
+        {r.on && onMute && (
+          <DropdownMenuItem onSelect={onMute}>
+            <Icon name="bell" size="s" />
+            {r.muted ? "Unmute" : "Mute"}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem variant="deny" onSelect={onDelete}>
           <Icon name="trash" size="s" />
           Delete
@@ -109,8 +119,14 @@ export function ConfirmDelete({
 }: {
   r: Routine;
   onKeep: () => void;
-  onDelete: () => void;
+  onDelete: (stop?: StopReasonInput) => void;
 }) {
+  const [reason, setReason] = useState<RoutineStopReason | null>(null);
+  const [note, setNote] = useState("");
+  const submit = () => {
+    const trimmed = note.trim();
+    onDelete(reason || trimmed ? { reason, note: trimmed || null } : undefined);
+  };
   return (
     <AlertDialog open onOpenChange={(open) => !open && onKeep()}>
       <AlertDialogContent>
@@ -118,11 +134,43 @@ export function ConfirmDelete({
         <AlertDialogDescription className="m-0 text-faint text-ink-3">
           “{r.name}” stops now. What it already made stays where it is.
         </AlertDialogDescription>
-        <div className="mt-1.5 flex justify-end gap-2">
+        <div className="mt-2 flex flex-col gap-2">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Reason for deleting">
+            {DELETE_REASONS.map((option) => {
+              const selected = reason === option.value;
+              return (
+                <button
+                  key={option.value}
+                  data-raw="chip"
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setReason(selected ? null : option.value)}
+                  className={cn(
+                    "rounded-[6px] px-2.5 py-1 text-faint font-medium transition-colors",
+                    selected ? "bg-ink text-paper" : "bg-paper-3 text-ink-2 hover:text-ink",
+                  )}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+          <input
+            data-raw="field"
+            type="text"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Optional note"
+            aria-label="Optional delete note"
+            maxLength={500}
+            className="w-full rounded-[6px] bg-paper-3 px-2.5 py-1.5 text-faint text-ink placeholder:text-ink-3"
+          />
+        </div>
+        <div className="mt-2 flex justify-end gap-2">
           <AlertDialogCancel asChild>
             <Button variant="quiet">Keep it</Button>
           </AlertDialogCancel>
-          <Button variant="sever" onClick={onDelete}>
+          <Button variant="sever" onClick={submit}>
             Delete routine
           </Button>
         </div>

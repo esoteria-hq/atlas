@@ -44,6 +44,8 @@ def from_written(written: JsonObject) -> RoutineTrigger | None:
         }
         if isinstance(written.get("research_poll_seconds"), int):
             trigger["research_poll_seconds"] = written["research_poll_seconds"]
+        if "check_script" in written:
+            trigger["check_script"] = written["check_script"]
         return TRIGGER.validate_python(trigger)
     if isinstance(event, dict):
         return TRIGGER.validate_python({**cast(dict[str, Any], event), "kind": "event"})
@@ -89,6 +91,7 @@ def updated_trigger(written: JsonObject, previous: RoutineTrigger) -> RoutineTri
         "watch_pages",
         "watch_web",
         "research_poll_seconds",
+        "check_script",
     }
     if not fields.intersection(written):
         return None

@@ -18,7 +18,6 @@ from atlas.api.contracts.routines import (
     EventIngestParams,
     RoutineActionParams,
     RoutineActionResult,
-    RoutineAutomation,
     RoutineCardsParams,
     RoutineCardsResult,
     RoutineCheck,
@@ -28,14 +27,12 @@ from atlas.api.contracts.routines import (
     RoutineListParams,
     RoutineListResult,
     RoutineMemoryView,
-    RoutineOrigin,
     RoutineReadParams,
     RoutineReadResult,
     RoutineRunResult,
     RoutineRunWordsShown,
     RoutineSaveParams,
     RoutineSaveResult,
-    RoutineStuck,
     RoutineView,
     SkippedOccurrence,
 )
@@ -134,10 +131,18 @@ def shown(
     run_results: bool = True,
     run_words: RoutineRunWordsShown = "whole",
     benefits: routine_money.RoutinesMoney | None = None,
+    counts: dict[str, tuple[int, int]] | None = None,
 ) -> RoutineView:
     """The routine as Routines shows it, with what its work put in play in the user's month at
     `now`; without `run_results`, each run's result is left empty. Reads only."""
+    from atlas.api.routine_actions import automation_view, stuck_view
+
     runs = routines.runs(connection, routine.id)
+    run_count, failure_count = (
+        counts.get(routine.id, (0, 0))
+        if counts is not None
+        else routines.run_counts_by_routine(connection, [routine.id]).get(routine.id, (0, 0))
+    )
     return RoutineView.model_validate(
         {
             "id": routine.id,
@@ -149,32 +154,17 @@ def shown(
             "ends_at": routine.ends_at,
             "timezone": routine.timezone,
             "enabled": routine.enabled,
-            "stuck": (
-                RoutineStuck(
-                    reason=stuck.reason,
-                    fix=stuck.fix,
-                    connector=stuck.connector,
-                    question=stuck.question,
-                )
-                if (stuck := routine_stuck.find(connection, routine.id))
-                else None
-            ),
+            "muted": bool(routine.muted),
+            "stop_reason": routine.stop_reason,
+            "stop_note": routine.stop_note,
+            "run_count": run_count,
+            "failure_count": failure_count,
+            "stuck": stuck_view(connection, routine.id),
             "next_at": routine.next_at,
             "deleted": routine.deleted,
             "revision": routine.revision,
             "max_delay_seconds": routine.max_delay_seconds,
-            "automation": (
-                RoutineAutomation.model_validate(automation).model_copy(
-                    update={
-                        "origins": [
-                            RoutineOrigin.model_validate(origin)
-                            for origin in routine_automation.origins(connection, routine.id)
-                        ]
-                    }
-                )
-                if (automation := routine_automation.find(connection, routine.id))
-                else None
-            ),
+            "automation": automation_view(connection, routine.id),
             "built_in": routine.id in {"brief:" + k for k in SKILLS},
             "ended": ended(routine, routine_automation.find(connection, routine.id), now),
             "cadence": built_in_cadence(connection, routine.id),
@@ -210,6 +200,8 @@ def routines_shown(connection: Connection, params: RoutineListParams) -> Routine
     """What routine.list answers once each listed routine's memory is started; reads only."""
     now = connection.accounts.clock().timestamp()
     benefits = month_benefits(connection.database, now)
+    listed = _listed(connection.database, params)
+    counts = routines.run_counts_by_routine(connection.database, [r.id for r in listed])
     return RoutineListResult(
         routines=[
             shown(
@@ -219,8 +211,9 @@ def routines_shown(connection: Connection, params: RoutineListParams) -> Routine
                 run_results=params.run_results,
                 run_words=params.run_words,
                 benefits=benefits,
+                counts=counts,
             )
-            for r in _listed(connection.database, params)
+            for r in listed
         ],
         worth=routines_worth(connection.database, now, benefits),
     )
@@ -610,9 +603,12 @@ async def delete(
 ) -> RoutineActionResult:
     """Hide the definition for Undo while canceling its occurrences and derived work, but the
     tasks in `keeping`: a run ending its own routine finishes."""
+    cleaned_note = params.stop_note.strip() if params.stop_note else None
     with transaction(connection.database):
         changed = connection.database.execute(
-            "UPDATE routines SET deleted=1,revision=revision+1 WHERE id=?", (params.routine_id,)
+            "UPDATE routines SET deleted=1,stop_reason=?,stop_note=?,revision=revision+1 "
+            "WHERE id=?",
+            (params.stop_reason, cleaned_note or None, params.routine_id),
         ).rowcount
         github_events.closes_ended(
             connection.database, params.routine_id, now=connection.accounts.clock().timestamp()
@@ -645,7 +641,9 @@ async def delete(
 async def restore(connection: Connection, params: RoutineActionParams) -> RoutineActionResult:
     with transaction(connection.database):
         changed = connection.database.execute(
-            "UPDATE routines SET deleted=0,revision=revision+1 WHERE id=?", (params.routine_id,)
+            "UPDATE routines SET deleted=0,stop_reason=NULL,stop_note=NULL,revision=revision+1 "
+            "WHERE id=?",
+            (params.routine_id,),
         ).rowcount
     return RoutineActionResult(accepted=bool(changed))
 

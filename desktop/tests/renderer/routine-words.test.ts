@@ -6,11 +6,13 @@ import {
   howOften,
   RUN_ROWS,
   runAt,
+  runCountWords,
   runRows,
   lastRunWords,
   nextWhen,
   runWhen,
   sentenceOf,
+  stopReasonLabel,
   waitsOn,
   whenSaid,
 } from "../../src/renderer/app/routines/routine-words";
@@ -22,6 +24,12 @@ const routine = (over: Partial<Routine>): Routine => ({
   cadence: "every morning",
   builtIn: true,
   on: true,
+  muted: false,
+  stopReason: null,
+  stopNote: null,
+  runCount: 0,
+  failureCount: 0,
+  checkScript: null,
   next: null,
   running: false,
   hasRuns: true,
@@ -127,6 +135,20 @@ describe("each routine's runs", () => {
       lastRunWords(routine({ runs: [run({ status: "failed", at: at(26, 7, 1) })] }), now),
     ).toBe("last run yesterday 7:01 am · didn't finish");
     expect(
+      lastRunWords(
+        routine({
+          runs: [
+            run({
+              status: "failed",
+              at: at(26, 7, 1),
+              said: "Pre-check script failed (exit 2): token missing",
+            }),
+          ],
+        }),
+        now,
+      ),
+    ).toBe("last run yesterday 7:01 am · Failed: Pre-check script failed (exit 2): token missing");
+    expect(
       lastRunWords(routine({ runs: [run({ status: "skipped", skipped: "budget" })] }), now),
     ).toBe("last run today 7:02 am · skipped");
     expect(lastRunWords(routine({ hasRuns: false, runs: [run({})] }), now)).toBeNull();
@@ -194,8 +216,39 @@ describe("each routine's runs", () => {
         outcome: "Didn't finish",
         text: "It tries again on its next run.",
         found: false,
+        failed: true,
       },
     ]);
+  });
+
+  it("shows the real failure reason on failed runs and formats run/failure counts", () => {
+    const rows = runRows(
+      routine({
+        runs: [
+          run({
+            taskId: "t-fail",
+            at: at(27, 9),
+            status: "failed",
+            said: "OAuth token expired\nReconnect Gmail in Settings.",
+          }),
+        ],
+      }),
+      now,
+    );
+    expect(rows[0]).toMatchObject({
+      taskId: "t-fail",
+      outcome: "Failed: OAuth token expired",
+      text: "OAuth token expired\nReconnect Gmail in Settings.",
+      failed: true,
+      found: false,
+    });
+    expect(runCountWords({ runCount: 0, failureCount: 0 })).toBeNull();
+    expect(runCountWords({ runCount: 1, failureCount: 0 })).toBe("1 run");
+    expect(runCountWords({ runCount: 12, failureCount: 2 })).toBe("12 runs · 2 failed");
+    expect(stopReasonLabel("too_noisy", "Sent 10 cards a day")).toBe(
+      "Too noisy: Sent 10 cards a day",
+    );
+    expect(stopReasonLabel("recurring_auth_failure", null)).toBe("Sign-in kept failing");
   });
 
   it("a routine's runs fold skips that said the same thing, newest first, then the rest of the week", () => {
