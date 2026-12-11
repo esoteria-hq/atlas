@@ -15,7 +15,7 @@ declare module "../bridge" {
       onState(listener: (state: UpdateState) => void): () => void;
       /** Installs the newer build and restarts Atlas: null once that is under way, else why not. */
       install(): Promise<string | null>;
-      /** Switches release channel ("stable" or "canary") and re-checks. */
+      /** Switches release channel ("stable" or "nightly") and re-checks. */
       setChannel?(channel: ReleaseChannel): Promise<UpdateState>;
     };
   }

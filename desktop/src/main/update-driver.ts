@@ -66,17 +66,17 @@ export function nativeUpdateDriver(
   updater.autoInstallOnAppQuit = false;
   updater.autoRunAppAfterInstall = true;
   updater.allowDowngrade = false;
-  updater.allowPrerelease = channel() === "canary";
+  updater.allowPrerelease = channel() === "nightly";
   updater.disableWebInstaller = true;
   updater.logger = console;
   updater.on("error", failed);
   let checked: DesktopTarget | null = null;
   let prepared: { version: string; commit: string } | null = null;
   let installAttempted = false;
-  let activeChannel: ReleaseChannel = "stable";
+  let activeChannel: ReleaseChannel | null = null;
   const applyChannel = () => {
     const next = channel();
-    updater.allowPrerelease = next === "canary";
+    updater.allowPrerelease = next === "nightly";
     if (next === activeChannel) return;
     activeChannel = next;
     const base = packagedFeed();

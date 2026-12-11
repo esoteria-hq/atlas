@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { desktopIdentity } from "./desktop-identity.mjs";
 import { esoteriaApps } from "./esoteria-apps.mjs";
-import { artifactNames, updateFeed } from "./release-artifacts.mjs";
+import { artifactNames, releaseBuildSpec, updateFeed } from "./release-artifacts.mjs";
 import { releaseFuses } from "./desktop-fuses.mjs";
 import { installerInclude, windowsSigning } from "./windows-release.mjs";
 
@@ -47,12 +47,17 @@ if (!made?.chips.includes(process.arch)) throw new Error("Build on a Mac, on an 
 const chip = process.argv.find((argument) => argument.startsWith("--arch="))?.slice("--arch=".length) ?? process.arch;
 if (chip !== process.arch && !(made.buildsOtherChips && made.chips.includes(chip))) throw new Error(`This computer builds ${platform} ${process.arch}'s release, not ${chip}'s.`);
 const arch = made.arch(chip);
-const version = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8")).version;
-if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw new Error("Use a stable three-part desktop version.");
+const packageVersion = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8")).version;
+const { channel, version, requireReleaseNotes } = releaseBuildSpec({
+  packageVersion,
+  versionOverride: process.env.ATLAS_DESKTOP_VERSION || "",
+  channel: process.env.ATLAS_DESKTOP_UPDATE_CHANNEL || "stable",
+  smoke,
+});
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 const commit = git("rev-parse", "HEAD");
 if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-desktop.mjs", "scripts/desktop-identity.mjs", "scripts/desktop-fuses.mjs", "scripts/esoteria-apps.mjs", "scripts/release-artifacts.mjs", "scripts/windows-release.mjs", "scripts/install.sh", "scripts/install.ps1", "scripts/install-unix", "scripts/install-windows")) throw new Error("Commit desktop changes before building a release.");
-const feed = updateFeed({ base: process.env.ATLAS_DESKTOP_UPDATE_URL, release: !smoke, platform, arch });
+const feed = updateFeed({ base: process.env.ATLAS_DESKTOP_UPDATE_URL, release: !smoke, platform, arch, channel });
 const signing = smoke ? { signed: false } : made.sign(process.env);
 made.helper?.make(chip);
 if (made.helper && !existsSync(made.helper.path)) throw new Error("Build the release native helper first.");
@@ -60,8 +65,8 @@ const output = join(desktop, "dist", `${platform}-${arch}`);
 if (existsSync(output) && readdirSync(output).length) throw new Error("Use a fresh desktop/dist directory for each release build.");
 const resources = join(desktop, "dist", "identity");
 mkdirSync(resources, { recursive: true });
-// The release notes scripts/release_notes.py writes: a release refuses to build without them.
-if (!smoke) execFileSync("bun", ["scripts/check-release-notes.ts", "--release"], { cwd: desktop, stdio: "inherit" });
+// The release notes scripts/release_notes.py writes: a stable release refuses to build without them.
+if (requireReleaseNotes) execFileSync("bun", ["scripts/check-release-notes.ts", "--release"], { cwd: desktop, stdio: "inherit" });
 const notesFile = join(desktop, "release-notes", `${version}.json`);
 const notes = existsSync(notesFile) ? JSON.parse(readFileSync(notesFile, "utf8")) : null;
 // builtAt: when this build was made, so it knows when it is past the most a build may age
@@ -81,7 +86,7 @@ writeFileSync(nsisInclude, installerInclude({ version, commit }));
 const names = artifactNames({ version, commit, platform, arch });
 const config = {
   ...identity,
-  extraMetadata: { desktopName: `${identity.appId}.desktop` },
+  extraMetadata: { version, desktopName: `${identity.appId}.desktop` },
   // pdfjs-dist's optional Node canvas is native and one chip's only; the window draws PDFs itself.
   // resources/: the menu bar's icon (main/tray.ts), without which its item draws empty.
   directories: { output }, asar: true, files: ["out/**/*", "resources/**/*", "package.json", "!**/node_modules/@napi-rs/**"],

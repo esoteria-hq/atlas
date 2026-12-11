@@ -3,9 +3,14 @@ import { defineConfig } from "electron-vite";
 import { fileURLToPath } from "node:url";
 import { rendererReact } from "./renderer-react";
 
+const desktopVersionDefine = {
+  __ATLAS_DESKTOP_VERSION__: JSON.stringify(process.env.ATLAS_DESKTOP_VERSION ?? ""),
+};
+
 export default defineConfig({
   // time-zone-probe: the utility process main forks to read the clock's zone (main/device/time-zone.ts).
   main: {
+    define: desktopVersionDefine,
     build: {
       rollupOptions: {
         input: {
@@ -15,8 +20,11 @@ export default defineConfig({
       },
     },
   },
-  preload: {},
+  preload: {
+    define: desktopVersionDefine,
+  },
   renderer: {
+    define: desktopVersionDefine,
     // shadcn/ui components import through @renderer (components.json).
     resolve: { alias: { "@renderer": fileURLToPath(new URL("./src/renderer", import.meta.url)) } },
     plugins: [rendererReact(), tailwindcss()],

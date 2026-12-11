@@ -1,9 +1,20 @@
 name: desktop release
 on:
+  schedule:
+    # Daily nightly build on main off minute zero when main has new commits.
+    - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
+      channel:
+        description: Release channel to build and promote (stable or nightly)
+        required: false
+        type: choice
+        default: stable
+        options:
+          - stable
+          - nightly
       tag:
-        description: Pushed desktop-vX.Y.Z tag to build and promote (none for a dry run)
+        description: Pushed desktop-vX.Y.Z tag to build and promote (stable only; ignored for nightly or dry run)
         required: false
         type: string
       # Builds this run's own commit, unsigned, and publishes nothing: the packages that need no
@@ -14,8 +25,8 @@ on:
         type: boolean
         default: false
 concurrency:
-  group: ${{ inputs.dry_run && format('desktop-release-dry-run-{0}', github.ref) || 'desktop-release' }}
-  cancel-in-progress: ${{ inputs.dry_run }}
+  group: ${{ inputs.dry_run && format('desktop-release-dry-run-{0}', github.ref) || (github.event_name == 'schedule' || inputs.channel == 'nightly') && 'desktop-release-nightly' || 'desktop-release' }}
+  cancel-in-progress: ${{ inputs.dry_run == true }}
 permissions:
   contents: read
 jobs:
@@ -23,35 +34,91 @@ jobs:
     # What this run builds: one Mac app for Apple chip and Intel alike, and an AppImage and an
     # installer for each Linux and Windows chip, each built on that chip, where its packaged app
     # runs in the checks below; a dry run leaves out the Mac, which must be signed and notarized.
+    if: ${{ github.event_name != 'schedule' || vars.PAUSE_NIGHTLY != 'true' }}
     runs-on: ubuntu-24.04
     outputs:
       include: ${{ steps.pick.outputs.include }}
       commit: ${{ steps.source.outputs.commit }}
       tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      channel: ${{ steps.version.outputs.channel }}
+      should_build: ${{ steps.version.outputs.should_build }}
     steps:
       - name: Require a desktop release tag
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && github.event_name != 'schedule' && inputs.channel != 'nightly' }}
         env:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           if [[ ! "$RELEASE_TAG" =~ ^desktop-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Name a pushed desktop-vX.Y.Z tag, or choose a dry run"
+            echo "::error::Name a pushed desktop-vX.Y.Z tag, or choose nightly or a dry run"
             exit 1
           fi
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         id: source
         with:
-          ref: ${{ inputs.dry_run && github.sha || format('refs/tags/{0}', inputs.tag) }}
+          ref: ${{ (inputs.dry_run || github.event_name == 'schedule' || inputs.channel == 'nightly') && github.sha || format('refs/tags/{0}', inputs.tag) }}
           fetch-depth: ${{ inputs.dry_run && 1 || 0 }}
       - name: Validate release source
         id: version
         env:
           DRY_RUN: ${{ inputs.dry_run }}
+          CHANNEL: ${{ (github.event_name == 'schedule' || inputs.channel == 'nightly') && 'nightly' || 'stable' }}
+          EVENT_NAME: ${{ github.event_name }}
           RELEASE_TAG: ${{ inputs.tag }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_STARTED_AT: ${{ github.run_started_at }}
         run: |
           desktop_version="$(python3 -c 'import json; print(json.load(open("desktop/package.json"))["version"])')"
-          tag="desktop-v$desktop_version"
-          if [[ "$DRY_RUN" != true ]]; then
+          next_nightly_version() {
+            python3 - "$desktop_version" "${RUN_STARTED_AT:-}" "${RUN_NUMBER:-1}" <<'PY'
+          import datetime, re, sys
+          major, minor, patch = sys.argv[1].split(".")
+          matched = re.match(r"(\d{4})-(\d{2})-(\d{2})", sys.argv[2])
+          date = "".join(matched.groups()) if matched else datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d")
+          print(f"{major}.{minor}.{int(patch) + 1}-nightly.{date}.{sys.argv[3]}")
+          PY
+          }
+          if [[ "$DRY_RUN" == true ]]; then
+            if [[ "$CHANNEL" == nightly ]]; then
+              version="$(next_nightly_version)"
+              tag="nightly-v$version"
+            else
+              version="$desktop_version"
+              tag="desktop-v$desktop_version"
+            fi
+            {
+              echo "channel=$CHANNEL"
+              echo "version=$version"
+              echo "tag=$tag"
+              echo "should_build=true"
+            } >> "$GITHUB_OUTPUT"
+          elif [[ "$CHANNEL" == nightly ]]; then
+            if ! git merge-base --is-ancestor HEAD origin/main; then
+              echo "::error::Nightly source commit isn't on main"
+              exit 1
+            fi
+            if [[ "$EVENT_NAME" == schedule ]]; then
+              last_nightly="$(git tag --list 'nightly-v*' --sort=-v:refname | head -n 1)"
+              if [[ -n "$last_nightly" ]] && git merge-base --is-ancestor HEAD "${last_nightly}^{commit}"; then
+                echo "No new commits on main since $last_nightly; skipping scheduled nightly."
+                {
+                  echo "channel=nightly"
+                  echo "version="
+                  echo "tag="
+                  echo "should_build=false"
+                } >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            fi
+            version="$(next_nightly_version)"
+            {
+              echo "channel=nightly"
+              echo "version=$version"
+              echo "tag=nightly-v$version"
+              echo "should_build=true"
+            } >> "$GITHUB_OUTPUT"
+          else
+            tag="desktop-v$desktop_version"
             engine_version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
             if [[ "$RELEASE_TAG" != "$tag" || "$RELEASE_TAG" != "desktop-v$engine_version" ]]; then
               echo "::error::$RELEASE_TAG must match desktop $desktop_version and engine $engine_version"
@@ -61,8 +128,13 @@ jobs:
               echo "::error::$RELEASE_TAG isn't on main"
               exit 1
             fi
+            {
+              echo "channel=stable"
+              echo "version=$desktop_version"
+              echo "tag=$tag"
+              echo "should_build=true"
+            } >> "$GITHUB_OUTPUT"
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - id: pick
         env:
           DRY_RUN: ${{ inputs.dry_run }}
@@ -76,6 +148,7 @@ jobs:
           python3 -c 'import json, os; dry = os.environ["DRY_RUN"] == "true"; print("include=" + json.dumps([b for b in json.loads(os.environ["BUILDS"]) if not (dry and b["platform"] == "darwin")]))' >> "$GITHUB_OUTPUT"
   build:
     needs: builds
+    if: ${{ needs.builds.outputs.should_build == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -88,11 +161,14 @@ jobs:
         shell: bash
     env:
       ATLAS_DESKTOP_UPDATE_URL: ${{ inputs.dry_run && 'https://dry-run.invalid/atlas' || vars.ATLAS_DESKTOP_UPDATE_URL }}
+      ATLAS_DESKTOP_UPDATE_CHANNEL: ${{ needs.builds.outputs.channel }}
+      ATLAS_DESKTOP_VERSION: ${{ needs.builds.outputs.channel == 'nightly' && needs.builds.outputs.version || '' }}
+      RELEASE_VERSION: ${{ needs.builds.outputs.version }}
       RELEASE_TAG: ${{ needs.builds.outputs.tag }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
-          ref: ${{ inputs.dry_run && github.sha || format('refs/tags/{0}', inputs.tag) }}
+          ref: ${{ (inputs.dry_run || github.event_name == 'schedule' || inputs.channel == 'nightly') && github.sha || format('refs/tags/{0}', inputs.tag) }}
       - &verify_source
         name: Verify the checked-out release commit
         env:
@@ -108,11 +184,12 @@ jobs:
       - uses: ./.github/actions/desktop-packages
         with:
           kept: false
-      # The version's notes, by the app's own rules, before anything builds: a release without
-      # them stops here, saying how to write them (desktop/scripts/check-release-notes.ts).
+      # The version's notes, by the app's own rules, before anything builds: a stable release
+      # without them stops here, saying how to write them (desktop/scripts/check-release-notes.ts).
       - name: Check the release notes
+        if: ${{ needs.builds.outputs.channel == 'stable' }}
         run: bun desktop/scripts/check-release-notes.ts --release
-      # Types alone: the tag is on main, whose merge queue ran the desktop's suite on this commit
+      # Types alone: the commit is on main, whose merge queue ran the desktop's suite on this commit
       # on Linux, a Mac and an x64 PC (ci.yml, mac-desktop.yml, windows-desktop.yml). The release
       # packages, signs and checks what it packaged, as the steps below do.
       - name: Check types
@@ -169,7 +246,7 @@ jobs:
           xcrun stapler validate "$dmg"
           spctl --assess --type open --context context:primary-signature "$dmg"
           node scripts/check-desktop-fuses.mjs "$app"
-          python3 scripts/verify-desktop-package.py "$app/Contents/MacOS/Atlas" --version "${RELEASE_TAG#desktop-v}" --commit "$(git rev-parse HEAD)"
+          python3 scripts/verify-desktop-package.py "$app/Contents/MacOS/Atlas" --version "$RELEASE_VERSION" --commit "$(git rev-parse HEAD)"
           python3 desktop/native/conformance/run.py "$app/Contents/Resources/atlas-helper"
       # Signatures only when the build is signed, as its stamp says; the release identity the
       # updater checks, the fuses a release sets, and the packaged process always. electron-builder
@@ -189,11 +266,11 @@ jobs:
             }
           }
           $identity = [Diagnostics.FileVersionInfo]::GetVersionInfo($package.FullName).Comments
-          $expectedIdentity = "Atlas:" + $env:RELEASE_TAG.Substring(9) + ":" + (git rev-parse HEAD)
+          $expectedIdentity = "Atlas:" + $env:RELEASE_VERSION + ":" + (git rev-parse HEAD)
           if ($identity -ne $expectedIdentity) { throw 'Installer release identity is invalid' }
           node scripts/check-desktop-fuses.mjs "$unpacked/Atlas.exe"
           if ($LASTEXITCODE) { throw 'The fuses are not as a release sets them' }
-          python scripts/verify-desktop-package.py "$unpacked/Atlas.exe" --version $env:RELEASE_TAG.Substring(9) --commit (git rev-parse HEAD)
+          python scripts/verify-desktop-package.py "$unpacked/Atlas.exe" --version $env:RELEASE_VERSION --commit (git rev-parse HEAD)
           if ($LASTEXITCODE) { throw 'The packaged app is not this release' }
           python desktop/native/conformance/run.py $helper
           if ($LASTEXITCODE) { throw 'The helper fails its conformance' }
@@ -208,7 +285,7 @@ jobs:
           unpacked="desktop/dist/linux-${{ matrix.arch }}/linux-${{ matrix.arch == 'x64' && 'unpacked' || format('{0}-unpacked', matrix.arch) }}"
           desktop/node_modules/.bin/asar list "$unpacked/resources/app.asar" | grep -qx /resources/trayIconWin@2x.png
           node scripts/check-desktop-fuses.mjs "$unpacked/Atlas"
-          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a python3 scripts/verify-desktop-package.py "$image" --version "${RELEASE_TAG#desktop-v}" --commit "$(git rev-parse HEAD)"
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a python3 scripts/verify-desktop-package.py "$image" --version "$RELEASE_VERSION" --commit "$(git rev-parse HEAD)"
           sudo apt-get update && sudo apt-get install -y --no-install-recommends at-spi2-core dbus-x11 openbox
           extracted="$(mktemp -d)"
           trap 'rm -rf "$extracted"' EXIT
@@ -230,25 +307,28 @@ jobs:
   # on an x64 PC for each PR that reached them, and on both PCs in windows-engine's nightly run.
   windows-engine:
     needs: builds
+    if: ${{ needs.builds.outputs.should_build == 'true' }}
     uses: ./.github/workflows/windows-engine.yml
     with:
-      ref: ${{ inputs.dry_run && github.sha || format('refs/tags/{0}', inputs.tag) }}
+      ref: ${{ (inputs.dry_run || github.event_name == 'schedule' || inputs.channel == 'nightly') && github.sha || format('refs/tags/{0}', inputs.tag) }}
       expected_commit: ${{ needs.builds.outputs.commit }}
       install_only: true
   promote:
     needs: [builds, build, windows-engine]
-    if: ${{ !inputs.dry_run }}
+    if: ${{ !inputs.dry_run && needs.builds.outputs.should_build == 'true' }}
     runs-on: ubuntu-latest
-    environment: desktop-release
+    environment: ${{ needs.builds.outputs.channel == 'nightly' && 'desktop-nightly-release' || 'desktop-release' }}
     env:
       TARGETS: darwin-universal,linux-x64,linux-arm64,win32-x64,win32-arm64
+      RELEASE_CHANNEL: ${{ needs.builds.outputs.channel }}
+      RELEASE_TAG: ${{ needs.builds.outputs.tag }}
     permissions:
       contents: write
       id-token: write
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
-          ref: ${{ format('refs/tags/{0}', inputs.tag) }}
+          ref: ${{ (github.event_name == 'schedule' || inputs.channel == 'nightly') && github.sha || format('refs/tags/{0}', inputs.tag) }}
       - *verify_source
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
       - uses: actions/download-artifact@v4
@@ -264,7 +344,7 @@ jobs:
         run: |
           for built in staged/desktop-*; do mv "$built" "staged/${built#staged/desktop-}"; done
           uv sync --locked
-          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS" --sign
+          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS" --channel "$RELEASE_CHANNEL" --sign
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.DESKTOP_PUBLISH_ROLE }}
@@ -275,11 +355,10 @@ jobs:
           RELEASE_PREFIX: ${{ vars.DESKTOP_RELEASE_PREFIX }}
         run: |
           test -n "$RELEASE_BUCKET"
-          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS" --bucket "$RELEASE_BUCKET" --prefix "$RELEASE_PREFIX"
+          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS" --channel "$RELEASE_CHANNEL" --bucket "$RELEASE_BUCKET" --prefix "$RELEASE_PREFIX"
       - name: Publish installers to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           assets=()
           for file in staged/*/*.dmg staged/*/*.AppImage staged/*/*.exe; do
@@ -288,6 +367,8 @@ jobs:
           test "${#assets[@]}" -gt 0
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          elif [[ "$RELEASE_CHANNEL" == nightly ]]; then
+            gh release create "$RELEASE_TAG" "${assets[@]}" --target "$(git rev-parse HEAD)" --title "$RELEASE_TAG" --prerelease --generate-notes
           else
             gh release create "$RELEASE_TAG" "${assets[@]}" --title "$RELEASE_TAG" --generate-notes
           fi
