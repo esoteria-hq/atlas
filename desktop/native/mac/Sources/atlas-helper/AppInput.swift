@@ -77,8 +77,35 @@ enum AppInput {
         }
         try refuseSecure(field)
         let reply = Typing.insert(text, into: field)
-        guard reply["ok"] as? Bool == true else { return reply }
-        return ["ok": true, "via": "ax"]
+        if reply["ok"] as? Bool == true {
+            return ["ok": true, "via": "ax"]
+        }
+        // Electron/CEF combo and search fields (e.g. Spotify) often ignore kAXSelectedTextAttribute
+        // while accepting kAXValueAttribute; fall back when the field is settable.
+        if AppState.settable(field, kAXValueAttribute),
+            let fallback = fallbackSetValue(field, appending: text)
+        {
+            return fallback
+        }
+        return reply
+    }
+
+    private static func fallbackSetValue(_ field: AXUIElement, appending text: String) -> [String: Any]? {
+        let current = Accessibility.string(field, kAXValueAttribute) ?? ""
+        let placeholder = Accessibility.string(field, kAXPlaceholderValueAttribute) ?? ""
+        let next = (current.isEmpty || current == placeholder) ? text : (current + text)
+        guard
+            AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, next as CFTypeRef)
+                == .success
+        else { return nil }
+        let deadline = Date().addingTimeInterval(readbackTimeout)
+        while true {
+            if let now = Accessibility.value(field, kAXValueAttribute) as? String, now.contains(text) {
+                return ["ok": true, "via": "ax"]
+            }
+            if Date() >= deadline { return nil }
+            Thread.sleep(forTimeInterval: readbackPoll)
+        }
     }
 
     private static let readbackTimeout: TimeInterval = 0.2
