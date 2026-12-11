@@ -123,7 +123,7 @@ export interface UpdateState {
   canUpdate: boolean;
   /** Where the update stands (`shared/update-phase.ts`); "idle" for a build that can't update. */
   phase: UpdatePhase;
-  /** Release channel this computer checks ("stable" or "canary"). */
+  /** Release channel this computer checks ("stable" or "nightly"). */
   channel: ReleaseChannel;
   progress: number | null;
   error: string | null;

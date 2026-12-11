@@ -62,10 +62,10 @@ export function feedBase(yml: string): string | null {
   return url ? `${url}/` : null;
 }
 
-/** Rewrites a packaged feed URL's channel segment (`/stable/` or `/canary/`) to `channel`. */
+/** Rewrites a packaged feed URL's channel segment (`/stable/`, `/nightly/`, or legacy `/canary/`) to `channel`. */
 export function channelFeedUrl(feedUrl: string, channel: ReleaseChannel): string {
   const parsed = new URL(feedUrl);
-  const replaced = parsed.pathname.replace(/\/(stable|canary)(\/|$)/, `/${channel}$2`);
+  const replaced = parsed.pathname.replace(/\/(stable|nightly|canary)(\/|$)/, `/${channel}$2`);
   parsed.pathname = replaced.endsWith("/") ? replaced : `${replaced}/`;
   return parsed.href;
 }

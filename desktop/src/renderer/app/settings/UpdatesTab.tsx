@@ -83,8 +83,8 @@ export function UpdatesTab() {
           <Row
             title="Release channel"
             sub={
-              channel === "canary"
-                ? "Receiving early canary builds before stable releases."
+              channel === "nightly"
+                ? "Receiving nightly builds from main before stable releases."
                 : "Receiving tested stable releases."
             }
           >
@@ -98,7 +98,7 @@ export function UpdatesTab() {
                   disabled={switchingDisabled}
                   onClick={() => void setChannel(option)}
                 >
-                  {option === "canary" ? "Canary" : "Stable"}
+                  {option === "nightly" ? "Nightly" : "Stable"}
                 </Button>
               ))}
             </div>
