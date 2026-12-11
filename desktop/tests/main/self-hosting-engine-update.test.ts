@@ -634,8 +634,8 @@ describe("where the installer keeps Atlas's code on each computer", () => {
 
 describe("initial checking state before start() runs", () => {
   it("reports checking immediately when initialChecking is true so the renderer holds its first socket", () => {
-    const { updater } = world({});
-    expect(updater.state()).toEqual({ phase: "none" });
+    const { update } = world({});
+    expect(update.state()).toEqual({ phase: "none" });
     const gated = engineUpdater({
       appVersion: "0.1.14",
       installedHere: async () => true,

@@ -47,7 +47,7 @@ export function ApprovalsPage() {
   useOpenedCard(openedCard, visit);
   const read = useExecutionCards();
   const works = read.data?.cards ?? [];
-  const { items, shown, bothListsRead, failed, failingSince } = useNeeds();
+  const { items, shown, bothListsRead, failed, failingSince, retry, busy } = useNeeds();
   const modelOff = useModelOff();
   // When the cards have never been read, the page says so, and what
   // it still holds is drawn under it. Once they have been read, a failed refresh prints nothing
@@ -133,9 +133,7 @@ export function ApprovalsPage() {
           <UnlistedWork id={selected} />
         </SeenWork>
       )}
-      {readFailed && (
-        <ReadFailed what="its cards" busy={read.isFetching} onRetry={() => void read.refetch()} />
-      )}
+      {readFailed && <ReadFailed what="its cards" busy={busy} onRetry={retry} />}
       {!bothListsRead && !readFailed && <Skeleton rows={4} />}
       {tab === "aside" ? (
         <SetAsideCards read={setAside} showEmpty />

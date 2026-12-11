@@ -15,7 +15,7 @@ function listening() {
     reads: 0,
     request: async () => {
       engine.reads += 1;
-      return { cards: [] };
+      return { cards: [] as ApprovalCard[] };
     },
     onState: () => () => undefined,
     onProfileEvent: () => () => undefined,

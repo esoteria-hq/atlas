@@ -47,6 +47,9 @@ export interface EngineUpdatePorts {
   readonly installer: Pick<Installer, "run" | "onChange" | "stopAll">;
   /** Called immediately after an update finishes and its version is recorded. */
   onUpdated?(): void;
+  /** Starts in `"checking"` before `start()` runs when a fast sync check sees a local engine
+   * installed here for an earlier version, so the window holds its first socket during the swap. */
+  readonly initialChecking?: boolean;
   log(line: string): void;
 }
 
@@ -63,7 +66,7 @@ export interface EngineUpdater {
 }
 
 export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
-  let state: EngineUpdate = { phase: "none" };
+  let state: EngineUpdate = ports.initialChecking ? { phase: "checking" } : { phase: "none" };
   const listeners = new Set<(state: EngineUpdate) => void>();
   const move = (next: EngineUpdate) => {
     state = next;
@@ -150,9 +153,13 @@ export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
       return () => listeners.delete(listener);
     },
     start: async () => {
-      if (!(await ports.installedHere())) return state;
+      if (!(await ports.installedHere())) {
+        if (state.phase !== "none") move({ phase: "none" });
+        return state;
+      }
       if (ports.updatedFor.read() === to) {
         ports.log(`[self-hosting] Atlas on this computer was already updated for ${to}`);
+        if (state.phase !== "none") move({ phase: "none" });
         return state;
       }
       move({ phase: "checking" });

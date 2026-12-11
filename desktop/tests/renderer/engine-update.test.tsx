@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, renderHook, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RPC_ERROR_CODES } from "../../src/contract/generated";
+import { type ApprovalCard, RPC_ERROR_CODES } from "../../src/contract/generated";
 import type { ServerConnection, UpdateState } from "../../src/preload/bridge";
 import {
   type SocketConnectionState,
@@ -510,7 +510,7 @@ describe("cache and reconnect sync after an engine update", () => {
     let upgraded = false;
     engine.handlers["approval.list"] = (params, call) => {
       if (!upgraded) {
-        return {
+        call.answer({
           cards: [
             {
               id: "legacy-card-1",
@@ -521,11 +521,12 @@ describe("cache and reconnect sync after an engine update", () => {
               heading: "Legacy draft",
               status: "pending",
               proposed_at: 1_700_000_000,
-            },
+            } as unknown as ApprovalCard,
           ],
-        };
+        });
+        return;
       }
-      return goodApprovals?.(params, call);
+      goodApprovals?.(params, call);
     };
 
     const { fake, user } = await openOnThisMac({ engine });

@@ -255,7 +255,7 @@ describe("Try again retries approval.list as well as execution.list", () => {
     let fail = true;
     let reads = 0;
     engine.handlers["approval.list"] = (params, call) => {
-      reads += 1;
+      if (params.include_recent) reads += 1;
       return fail
         ? call.refuse({ code: -32603, message: "Temporary read failure." })
         : good?.(params, call);
@@ -281,7 +281,7 @@ describe("Try again retries approval.list as well as execution.list", () => {
     let fail = true;
     let reads = 0;
     engine.handlers["approval.list"] = (params, call) => {
-      reads += 1;
+      if (params.include_recent) reads += 1;
       return fail
         ? call.refuse({ code: -32603, message: "Temporary read failure." })
         : good?.(params, call);
@@ -304,7 +304,7 @@ describe("Try again retries approval.list as well as execution.list", () => {
     let fail = true;
     let reads = 0;
     engine.handlers["approval.list"] = (params, call) => {
-      reads += 1;
+      if (params.include_recent) reads += 1;
       return fail
         ? call.refuse({ code: -32603, message: "Temporary read failure." })
         : good?.(params, call);
