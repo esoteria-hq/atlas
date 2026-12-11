@@ -95,6 +95,7 @@ async def _run_turn(
                 sign_in=target.sign_in,
                 model=target.chosen_model,
                 effort=request.effort,
+                scope=request.cache_scope,
             )
             return await target.side_pool.run_codex_turn(
                 key,
@@ -151,7 +152,8 @@ async def _turn(
     }
     if schema is not None:
         turn["outputSchema"] = _strict(schema)
-    await connection.request("turn/start", turn)
+    started = await connection.request("turn/start", turn)
+    turn_id = str(cast(JsonObject, started.get("turn") or {}).get("id") or "")
     limits = Limits.of(config.execution_policy(), quiet_thinking=True)
     wait = limits.first_token
     words, usage = "", Usage()
@@ -164,25 +166,52 @@ async def _turn(
         match message:
             case {"method": str() as method, "id": asked}:
                 await _decline(connection, method, asked)
-            case {"method": "item/completed", "params": {"item": {"type": "agentMessage", **item}}}:
+            case {
+                "method": "item/completed",
+                "params": {"item": {"type": "agentMessage", **item}, **params},
+            } if _matches_turn(cast(JsonObject, params), thread, turn_id):
                 words = str(item.get("text") or "")
             case {
                 "method": "item/started",
-                "params": {"item": {"type": str() as kind, **rest}},
-            } if kind not in codex_program.CODEX_MAY:
+                "params": {"item": {"type": str() as kind, **rest}, **params},
+            } if kind not in codex_program.CODEX_MAY and _matches_turn(
+                cast(JsonObject, params), thread, turn_id
+            ):
                 logger.warning(
                     "Codex started a tool of its own in a call: %s",
                     codex_program.own_tool_label({"type": kind, **rest}),
                 )
                 raise ModelError(NOT_FINISHED)
-            case {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {**reported}}}:
+            case {
+                "method": "thread/tokenUsage/updated",
+                "params": {"tokenUsage": {**reported}, **params},
+            } if _matches_turn(cast(JsonObject, params), thread, turn_id):
                 usage += usage_of(cast(JsonObject, reported.get("last") or {}))
-            case {"method": "turn/completed", "params": {"turn": {**ended}}}:
+            case {
+                "method": "turn/completed",
+                "params": {"turn": {**ended}, **params},
+            } if _matches_turn(
+                cast(JsonObject, params), thread, turn_id, ended_turn=cast(JsonObject, ended)
+            ):
                 _finished(request, cast(JsonObject, ended), sign_in)
                 return model, words, usage
             case _:
                 pass
     raise CodexBroke("Codex ended before its turn completed")
+
+
+def _matches_turn(
+    params: JsonObject,
+    thread: str,
+    turn_id: str,
+    *,
+    ended_turn: JsonObject | None = None,
+) -> bool:
+    msg_thread = params.get("threadId")
+    if isinstance(msg_thread, str) and msg_thread and thread and msg_thread != thread:
+        return False
+    msg_turn = ended_turn.get("id") if ended_turn is not None else params.get("turnId")
+    return not (isinstance(msg_turn, str) and msg_turn and turn_id and msg_turn != turn_id)
 
 
 async def _decline(connection: Connection, method: str, asked: object) -> None:

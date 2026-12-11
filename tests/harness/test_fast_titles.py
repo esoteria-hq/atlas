@@ -9,7 +9,7 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import closing
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx2
 import pytest
@@ -36,6 +36,7 @@ from atlas.harness.openai_transport import (
     OpenAITransport,
 )
 from atlas.harness.side_workers import SideCallPool
+from atlas.harness.status_line_text import status_line_request
 from atlas.harness.titles import TITLE_ANSWER_TOKENS, TITLE_PROMPT, title_request
 from atlas.one_off_tasks import OneOffTasks
 from atlas.store import model_keys, sessions
@@ -289,13 +290,13 @@ def test_codex_pool_reuses_warm_server_and_recovers_after_disconnect(
                 "mcp_servers": {"node_repl": {"enabled": False}}
             }
 
-            # Simulate the warm server dying (BrokenPipeError -> reconnects fresh).
-            assert pool._codex is not None  # pyright: ignore[reportPrivateUsage] - simulates process death
+            title_slot = pool._codex_slots["title"]  # pyright: ignore[reportPrivateUsage] - simulates process death
+            assert title_slot.warm is not None
 
             async def broken_send(_message: object) -> None:
                 raise BrokenPipeError("codex exited")
 
-            monkeypatch.setattr(pool._codex.server, "send", broken_send)  # pyright: ignore[reportPrivateUsage] - simulates process death
+            monkeypatch.setattr(title_slot.warm.server, "send", broken_send)
             req3 = title_request("Find my resume", "none")
             r3 = await codex_once.reply_to(req3, _body(req3), target)
             assert r3.text == '{"title": "Resume lookup"}'
@@ -307,6 +308,297 @@ def test_codex_pool_reuses_warm_server_and_recovers_after_disconnect(
         asyncio.run(scenario())
     finally:
         codex_app_server.use_server(None)
+
+
+class _ScriptedCodexServer:
+    def __init__(
+        self,
+        *,
+        on_turn: Any,
+        closed_events: list[int],
+        server_id: int,
+    ) -> None:
+        self._out: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+        self._on_turn = on_turn
+        self._closed_events = closed_events
+        self.server_id = server_id
+        self.closed = False
+        self._turn_seq = 0
+        self._thread_seq = 0
+        self._tasks: list[asyncio.Task[None]] = []
+
+    def emit(self, message: dict[str, Any]) -> None:
+        self._out.put_nowait(message)
+
+    async def send(self, message: dict[str, Any]) -> None:
+        method = message.get("method")
+        asked = message.get("id")
+        raw_params = message.get("params")
+        params: dict[str, Any] = (
+            cast(dict[str, Any], raw_params) if isinstance(raw_params, dict) else {}
+        )
+        if method == "initialize":
+            self.emit({"jsonrpc": "2.0", "id": asked, "result": {"userAgent": "atlas/0.174.0"}})
+        elif method == "initialized":
+            return
+        elif method == "account/read":
+            self.emit(
+                {
+                    "jsonrpc": "2.0",
+                    "id": asked,
+                    "result": {"account": {"type": "chatgpt", "planType": "pro"}},
+                }
+            )
+        elif method == "config/read":
+            self.emit({"jsonrpc": "2.0", "id": asked, "result": {"config": {}}})
+        elif method == "thread/start":
+            self._thread_seq += 1
+            thread_id = f"thread-{self.server_id}-{self._thread_seq}"
+            self.emit(
+                {
+                    "jsonrpc": "2.0",
+                    "id": asked,
+                    "result": {"thread": {"id": thread_id}, "model": "gpt-6.2-sol"},
+                }
+            )
+        elif method == "turn/start":
+            self._turn_seq += 1
+            thread_id = str(params["threadId"])
+            turn_id = f"turn-{self.server_id}-{self._turn_seq}"
+            prompt = str(params["input"][0]["text"])
+            self.emit(
+                {
+                    "jsonrpc": "2.0",
+                    "id": asked,
+                    "result": {"turn": {"id": turn_id, "status": "inProgress"}},
+                }
+            )
+            task = asyncio.get_running_loop().create_task(
+                self._on_turn(self, thread_id, turn_id, prompt)
+            )
+            self._tasks.append(task)
+
+    async def receive(self) -> dict[str, Any] | None:
+        return await self._out.get()
+
+    async def close(self) -> None:
+        self.closed = True
+        self._closed_events.append(self.server_id)
+        for task in self._tasks:
+            task.cancel()
+        self._out.put_nowait(None)
+
+
+def _emit_turn_result(
+    server: _ScriptedCodexServer,
+    thread_id: str,
+    turn_id: str,
+    text: str,
+    *,
+    input_tokens: int,
+    output_tokens: int,
+) -> None:
+    server.emit(
+        {
+            "jsonrpc": "2.0",
+            "method": "item/completed",
+            "params": {
+                "threadId": thread_id,
+                "turnId": turn_id,
+                "item": {"type": "agentMessage", "id": f"msg-{turn_id}", "text": text},
+            },
+        }
+    )
+    server.emit(
+        {
+            "jsonrpc": "2.0",
+            "method": "thread/tokenUsage/updated",
+            "params": {
+                "threadId": thread_id,
+                "turnId": turn_id,
+                "tokenUsage": {
+                    "last": {
+                        "inputTokens": input_tokens,
+                        "cachedInputTokens": 0,
+                        "outputTokens": output_tokens,
+                    }
+                },
+            },
+        }
+    )
+    server.emit(
+        {
+            "jsonrpc": "2.0",
+            "method": "turn/completed",
+            "params": {
+                "threadId": thread_id,
+                "turn": {"id": turn_id, "status": "completed", "error": None, "items": []},
+            },
+        }
+    )
+
+
+def _status_then_title_handler(
+    status_started: asyncio.Event,
+    release_cancelled_status: asyncio.Event,
+) -> Any:
+    status_turn_count = 0
+
+    async def on_turn(
+        server: _ScriptedCodexServer, thread_id: str, turn_id: str, prompt: str
+    ) -> None:
+        nonlocal status_turn_count
+        if prompt.startswith("User request:"):
+            status_turn_count += 1
+            if status_turn_count == 1:
+                status_started.set()
+                await release_cancelled_status.wait()
+                _emit_turn_result(
+                    server,
+                    thread_id,
+                    turn_id,
+                    '{"status": "is opening Spotify"}',
+                    input_tokens=561,
+                    output_tokens=21,
+                )
+                return
+            _emit_turn_result(
+                server,
+                thread_id,
+                turn_id,
+                '{"status": "is checking playback"}',
+                input_tokens=580,
+                output_tokens=19,
+            )
+            return
+        _emit_turn_result(
+            server,
+            thread_id,
+            turn_id,
+            '{"title": "Play Kannada song on Spotify"}',
+            input_tokens=581,
+            output_tokens=14,
+        )
+
+    return on_turn
+
+
+def test_codex_pool_isolates_title_from_cancelled_status_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    codex = codex_program(tmp_path)
+    monkeypatch.setattr("atlas.harness.codex_subscription.users_codex", lambda: codex)
+
+    async def scenario() -> None:
+        status_started = asyncio.Event()
+        release_cancelled_status = asyncio.Event()
+        started_servers: list[_ScriptedCodexServer] = []
+        closed_events: list[int] = []
+        on_turn = _status_then_title_handler(status_started, release_cancelled_status)
+
+        async def start_server(
+            _argv: list[str], _env: dict[str, str], _cwd: Path
+        ) -> _ScriptedCodexServer:
+            server = _ScriptedCodexServer(
+                on_turn=on_turn,
+                closed_events=closed_events,
+                server_id=len(started_servers) + 1,
+            )
+            started_servers.append(server)
+            return server
+
+        codex_app_server.use_server(start_server)
+        try:
+            one_offs = OneOffTasks()
+            pool = SideCallPool(one_offs=one_offs)
+            target = codex_once.CodexTarget(codex, "program", side_pool=pool)
+
+            status_req = status_line_request(
+                "User request: play a kannada song in spotify\nPhase: working on reply", "none"
+            )
+            title_req = title_request("play a kannada song in spotify", "none")
+
+            status_task = asyncio.create_task(
+                codex_once.reply_to(status_req, _body(status_req), target)
+            )
+            await asyncio.wait_for(status_started.wait(), timeout=HANG_GUARD)
+
+            title_reply = await asyncio.wait_for(
+                codex_once.reply_to(title_req, _body(title_req), target),
+                timeout=HANG_GUARD,
+            )
+            assert title_reply.text == '{"title": "Play Kannada song on Spotify"}'
+            assert title_reply.usage.input_tokens == 581
+
+            status_task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await status_task
+            assert 1 in closed_events
+
+            release_cancelled_status.set()
+            next_status = await asyncio.wait_for(
+                codex_once.reply_to(status_req, _body(status_req), target),
+                timeout=HANG_GUARD,
+            )
+            assert next_status.text == '{"status": "is checking playback"}'
+            assert next_status.usage.input_tokens == 580
+
+            await pool.aclose()
+            await one_offs.aclose()
+        finally:
+            codex_app_server.use_server(None)
+
+    asyncio.run(scenario())
+
+
+def test_codex_once_ignores_stale_notifications_from_prior_turn(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    codex = codex_program(tmp_path)
+    monkeypatch.setattr("atlas.harness.codex_subscription.users_codex", lambda: codex)
+
+    async def scenario() -> None:
+        closed_events: list[int] = []
+
+        async def on_turn(
+            server: _ScriptedCodexServer, thread_id: str, turn_id: str, _prompt: str
+        ) -> None:
+            _emit_turn_result(
+                server,
+                "thread-stale",
+                "turn-stale",
+                '{"status": "is opening Spotify"}',
+                input_tokens=561,
+                output_tokens=21,
+            )
+            _emit_turn_result(
+                server,
+                thread_id,
+                turn_id,
+                '{"title": "Play Kannada song on Spotify"}',
+                input_tokens=581,
+                output_tokens=14,
+            )
+
+        async def start_server(
+            _argv: list[str], _env: dict[str, str], _cwd: Path
+        ) -> _ScriptedCodexServer:
+            return _ScriptedCodexServer(on_turn=on_turn, closed_events=closed_events, server_id=1)
+
+        codex_app_server.use_server(start_server)
+        try:
+            req = title_request("play a kannada song in spotify", "none")
+            reply = await asyncio.wait_for(
+                codex_once.reply_to(req, _body(req), codex_once.CodexTarget(codex, "program")),
+                timeout=HANG_GUARD,
+            )
+            assert reply.text == '{"title": "Play Kannada song on Spotify"}'
+            assert reply.usage.input_tokens == 581
+            assert reply.usage.output_tokens == 14
+        finally:
+            codex_app_server.use_server(None)
+
+    asyncio.run(scenario())
 
 
 def test_byo_anthropic_routes_title_to_fast_sibling_and_falls_back_on_404(
