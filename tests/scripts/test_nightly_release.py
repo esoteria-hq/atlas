@@ -123,6 +123,54 @@ def test_release_artifacts_update_feed_supports_nightly_channel() -> None:
     }
 
 
+def test_release_artifacts_computes_nightly_version_and_validates_build_spec() -> None:
+    script = (
+        'import { nightlyVersion, releaseBuildSpec } from "./scripts/release-artifacts.mjs";'
+        'const v = nightlyVersion({ baseVersion: "0.1.14", date: "20261211", runNumber: 42 });'
+        'const nightly = releaseBuildSpec({ packageVersion: "0.1.14", versionOverride: v, '
+        'channel: "nightly", smoke: false });'
+        'const stable = releaseBuildSpec({ packageVersion: "0.1.14", versionOverride: "", '
+        'channel: "stable", smoke: false });'
+        'const smoke = releaseBuildSpec({ packageVersion: "0.1.14", versionOverride: "", '
+        'channel: "stable", smoke: true });'
+        'let badStable = "";'
+        "try { releaseBuildSpec({ packageVersion: '0.1.14', versionOverride: v, "
+        "channel: 'stable', smoke: false }); }"
+        "catch (e) { badStable = e.message; }"
+        'let badNightly = "";'
+        "try { releaseBuildSpec({ packageVersion: '0.1.14', versionOverride: '0.1.14', "
+        "channel: 'nightly', smoke: false }); }"
+        "catch (e) { badNightly = e.message; }"
+        "console.log(JSON.stringify({ v, nightly, stable, smoke, badStable, badNightly }));"
+    )
+    out = subprocess.run(
+        ["node", "-e", script],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    data = json.loads(out)
+    assert data["v"] == "0.1.15-nightly.20261211.42"
+    assert data["nightly"] == {
+        "channel": "nightly",
+        "version": "0.1.15-nightly.20261211.42",
+        "requireReleaseNotes": False,
+    }
+    assert data["stable"] == {
+        "channel": "stable",
+        "version": "0.1.14",
+        "requireReleaseNotes": True,
+    }
+    assert data["smoke"] == {
+        "channel": "stable",
+        "version": "0.1.14",
+        "requireReleaseNotes": False,
+    }
+    assert "stable" in data["badStable"].lower()
+    assert "nightly" in data["badNightly"].lower()
+
+
 def test_desktop_long_frame_beat_contract_accepts_summary() -> None:
     beat = DesktopBeat(
         kind="desktop.long_frame",

@@ -6,7 +6,12 @@ import {
   CLIENT_VERSION_SUBPROTOCOL,
 } from "../contract/generated";
 
-export const DESKTOP_VERSION = version;
+declare const __ATLAS_DESKTOP_VERSION__: string | undefined;
+
+export const DESKTOP_VERSION =
+  typeof __ATLAS_DESKTOP_VERSION__ === "string" && __ATLAS_DESKTOP_VERSION__
+    ? __ATLAS_DESKTOP_VERSION__
+    : version;
 /** A build this many days old must update once a newer one is out, so no
  * computer runs an old Atlas for long after a release. */
 export const MAX_BUILD_AGE_DAYS = 14;
