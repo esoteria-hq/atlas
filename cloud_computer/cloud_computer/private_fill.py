@@ -87,6 +87,12 @@ UNMARK = called("unmark", *_IN_PAGE)
 FOCUS = called("focusMarked", *_IN_PAGE)
 _TYPE = called("typeInMarked", *_IN_PAGE)
 _HOLDS = called("holdsValue", *_IN_PAGE)
+_MARKED_SPLIT = called("markedSplit", *_IN_PAGE)
+_PREPARE_SPLIT = called("prepareSplit", *_IN_PAGE)
+_FOCUS_SPLIT = called("focusSplitBox", *_IN_PAGE)
+_KEY_SPLIT = called("keySplitChar", *_IN_PAGE)
+_HOLDS_SPLIT = called("holdsSplit", *_IN_PAGE)
+_SPLIT_STEP_DELAY = 0.05
 
 _MAX_FRAMES = 64
 _SAME_ORIGIN = (
@@ -197,10 +203,15 @@ class UnloggedPage:
                 params["text"] = "\r"
             await self._send.Input.dispatchKeyEvent(params=params, session_id=self._session_id)
 
-    async def backend_node(self, key: str) -> int | None:
-        """Chrome's backend node of the field marked `key`, which no page script can move."""
+    async def backend_node(self, key: str, *, split_index: int | None = None) -> int | None:
+        """Chrome's backend node of the field marked `key` (or its split box `split_index`),
+        which no page script can move."""
         send, on = self._send, self._session_id
-        expression = f"({_MARKED})({json.dumps(key)})"
+        expression = (
+            f"({_MARKED})({json.dumps(key)})"
+            if split_index is None
+            else f"({_MARKED_SPLIT})({json.dumps(key)}, {json.dumps(str(split_index))})"
+        )
         if self._site:
             if self._is_child():
                 await self._verify_top_site()
@@ -431,29 +442,29 @@ async def fill(
         receipts: list[FieldReceipt] = []
         kinds: list[str] = []
         first_frame: UnloggedPage = chrome
+        first_split = 0
         submitted = False
         async with chrome.child_frames() as frames:
             session = _FillSession(chrome, frames, mark_element, [chrome], held, target_id)
             try:
                 for field in asked.fields:
-                    receipt, kind, frame = await _fill_field(field, session)
+                    receipt, kind, frame, split_count = await _fill_field(field, session)
                     if not receipts:
                         first_frame = frame
+                        first_split = split_count
                     receipts.append(receipt)
                     kinds.append(kind)
                     if receipt.status == "filled":
-                        held.filled(
-                            target_id,
-                            await frame.backend_node(field.id),
-                            field.value,
-                            secret=field.kind in SECRET_KINDS,
-                            element_target=frame.target_id,
-                        )
+                        await _record_filled(held, target_id, frame, field, split_count)
                 landed = receipts[0].status == "filled" and kinds[0] == "input"
                 submitted = (
                     asked.submit_after_fill
                     and landed
-                    and await _submit(first_frame, receipts[0].id)
+                    and (
+                        await _submit_split(first_frame, receipts[0].id, first_split - 1)
+                        if first_split > 0
+                        else await _submit(first_frame, receipts[0].id)
+                    )
                 )
             except LeftSite:
                 receipts += [_refused(each, "left_site") for each in asked.fields[len(receipts) :]]
@@ -563,34 +574,105 @@ async def _located(
 
 async def _fill_field(
     field: PrivateField, session: _FillSession
-) -> tuple[FieldReceipt, str, UnloggedPage]:
+) -> tuple[FieldReceipt, str, UnloggedPage, int]:
     reason, kind, frame = await _located(field.id, field.target, field.kind, session)
     session.note_touched(frame)
     if reason == "missing":
-        return FieldReceipt(id=field.id, status="missing", detail=_MISSING), "", frame
+        return FieldReceipt(id=field.id, status="missing", detail=_MISSING), "", frame, 0
     if reason is not None:
-        return _refused(field, reason), "", frame
+        return _refused(field, reason), "", frame, 0
     value = field.value.get_secret_value()
     if kind == "input" and ("\n" in value or "\r" in value):
-        return _refused(field, "one_line"), kind, frame
+        return _refused(field, "one_line"), kind, frame, 0
     await frame.evaluate(_PROTECT, field.id)
     await frame.evaluate(_BEFORE)
     assert session.held is not None
     held = session.held
     try:
-        taken = await type_in(
+        taken, split_count = await _type_field(
             frame,
-            _typing(field.id, value, field.kind),
+            field,
+            value,
             may_type=lambda: held.filled(
                 session.target_id, None, field.value, secret=field.kind in SECRET_KINDS
             ),
         )
     except Unfit as unfit:
-        return _refused(field, unfit.reason), kind, frame
+        return _refused(field, unfit.reason), kind, frame, 0
     if not taken:
         await frame.evaluate(_UNDO, field.id)
-        return _refused(field, "not_taken"), kind, frame
-    return FieldReceipt(id=field.id, status="filled"), kind, frame
+        return _refused(field, "not_taken"), kind, frame, 0
+    return FieldReceipt(id=field.id, status="filled"), kind, frame, split_count
+
+
+async def _type_field(
+    frame: UnloggedPage,
+    field: PrivateField,
+    value: str,
+    *,
+    may_type: Callable[[], None],
+) -> tuple[bool, int]:
+    if field.kind == "otp":
+        chars = _split_chars(value)
+        if len(chars) >= 2:
+            prepared = int(await frame.evaluate(_PREPARE_SPLIT, field.id, str(len(chars))) or 0)
+            if prepared == len(chars):
+                return await _type_split(
+                    frame, field.id, chars, field.kind, may_type=may_type
+                ), prepared
+    return await type_in(frame, _typing(field.id, value, field.kind), may_type=may_type), 0
+
+
+async def _type_split(
+    chrome: UnloggedPage,
+    key: str,
+    chars: str,
+    kind: FieldKind,
+    *,
+    may_type: Callable[[], None],
+) -> bool:
+    for index, char in enumerate(chars):
+        focused = await chrome.evaluate(_FOCUS_SPLIT, key, str(index), kind)
+        if focused in _UNFIT:
+            raise Unfit(cast(FillReason, focused))
+        if index == 0:
+            may_type()
+        if focused != "yes":
+            return False
+        await asyncio.sleep(_SPLIT_STEP_DELAY)
+        typed = await chrome.evaluate(_KEY_SPLIT, key, str(index), char, kind)
+        if typed in _UNFIT:
+            raise Unfit(cast(FillReason, typed))
+        if typed != "yes":
+            return False
+    return await chrome.evaluate(_HOLDS_SPLIT, key, str(len(chars)), chars) == "yes"
+
+
+async def _record_filled(
+    held: HeldFills,
+    target_id: str,
+    frame: UnloggedPage,
+    field: PrivateField,
+    split_count: int,
+) -> None:
+    secret = field.kind in SECRET_KINDS
+    if split_count > 0:
+        for index in range(split_count):
+            held.filled(
+                target_id,
+                await frame.backend_node(field.id, split_index=index),
+                field.value,
+                secret=secret,
+                element_target=frame.target_id,
+            )
+        return
+    held.filled(
+        target_id,
+        await frame.backend_node(field.id),
+        field.value,
+        secret=secret,
+        element_target=frame.target_id,
+    )
 
 
 async def _submit(chrome: UnloggedPage, key: str) -> bool:
@@ -598,6 +680,19 @@ async def _submit(chrome: UnloggedPage, key: str) -> bool:
         return False
     await chrome.press_enter()
     return True
+
+
+async def _submit_split(chrome: UnloggedPage, key: str, last_index: int) -> bool:
+    if await chrome.evaluate(_FOCUS_SPLIT, key, str(last_index), "") == "yes":
+        await chrome.press_enter()
+        return True
+    return await _submit(chrome, key)
+
+
+def _split_chars(value: str) -> str:
+    if re.fullmatch(r"[\d\s-]*\d[\d\s-]*", value):
+        return re.sub(r"\D", "", value)
+    return value
 
 
 def _typing(key: str, value: str, kind: FieldKind) -> Typing:

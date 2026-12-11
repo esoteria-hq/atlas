@@ -365,3 +365,47 @@ def test_a_code_spread_over_a_box_per_digit_is_taken_out_of_every_box(
     ]
     assert title(service) == "No digits"
     assert page.status_code == 200, page.json()
+
+
+@pytest.mark.parametrize("query", ["", "?advance=1"])
+def test_split_one_char_otp_boxes_are_filled_one_digit_per_box_and_submitted(
+    service: TestClient, pages: str, query: str
+) -> None:
+    opened(service, f"{pages}/private-code-split.html{query}")
+
+    receipt = fill(
+        service,
+        pages,
+        {"id": "code", "kind": "otp", "target": {"label": "Verification code"}, "value": CODE},
+        submit=True,
+    )
+    after = service.post("/browser/snapshot", json=OWNER)
+
+    assert receipt == {
+        "fields": [{"id": "code", "status": "filled", "reason": None, "detail": ""}],
+        "submitted": True,
+    }
+    assert after.status_code == 200, after.json()
+    assert "Code accepted" in after.json()["snapshot"]
+    assert CODE not in after.text
+
+
+def test_split_otp_boxes_that_reject_input_are_undone_and_refused(
+    service: TestClient, pages: str
+) -> None:
+    opened(service, f"{pages}/private-code-split.html?reject=1")
+
+    receipt = fill(
+        service,
+        pages,
+        {"id": "code", "kind": "otp", "target": {"label": "Verification code"}, "value": CODE},
+        submit=True,
+    )
+    page = service.post("/browser/snapshot", json=OWNER)
+
+    assert receipt["submitted"] is False
+    assert [(each["status"], each["reason"]) for each in receipt["fields"]] == [
+        ("refused", "not_taken")
+    ]
+    assert title(service) == "Enter your split code"
+    assert page.status_code == 200, page.json()
