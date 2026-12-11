@@ -8,7 +8,14 @@ import logging
 import tempfile
 import uuid
 from collections import defaultdict, deque
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import (
+    AsyncGenerator,
+    AsyncIterable,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Sequence,
+)
 from contextlib import aclosing, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -115,7 +122,7 @@ class ClaudeClient(Protocol):
         exc_tb: TracebackType | None,
     ) -> bool | None: ...
 
-    async def query(self, prompt: str) -> None: ...
+    async def query(self, prompt: str | AsyncIterable[dict[str, Any]]) -> None: ...
 
     async def interrupt(self) -> None: ...
 

@@ -23,7 +23,7 @@ from atlas.harness.codex_turns import (
     refused_words,
     usage_of,
 )
-from atlas.harness.fast_side_calls import is_fast_side_call
+from atlas.harness.fast_side_calls import uses_warm_codex
 from atlas.harness.model_call_limits import Limits
 from atlas.harness.model_errors import ModelError, ModelTooSlow, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
@@ -87,7 +87,7 @@ async def _run_turn(
     target: CodexTarget,
 ) -> tuple[str, str, Usage]:
     try:
-        if target.side_pool is not None and is_fast_side_call(request):
+        if target.side_pool is not None and uses_warm_codex(request):
             from atlas.harness.side_workers import CodexSlotKey
 
             key = CodexSlotKey(
@@ -140,15 +140,23 @@ async def _turn(
     thread, model = await codex_program.start_thread(
         opened, [], str(body["instructions"]), disabled=disabled
     )
+    inputs: list[JsonObject] = [
+        {
+            "type": "text",
+            "text": one_shot(cast(list[JsonObject], body["input"])),
+            "text_elements": [],
+        }
+    ]
+    if request.picture is not None:
+        inputs.append(
+            {
+                "type": "image",
+                "url": f"data:{request.picture.media_type};base64,{request.picture.data}",
+            }
+        )
     turn: JsonObject = {
         "threadId": thread,
-        "input": [
-            {
-                "type": "text",
-                "text": one_shot(cast(list[JsonObject], body["input"])),
-                "text_elements": [],
-            }
-        ],
+        "input": inputs,
     }
     if schema is not None:
         turn["outputSchema"] = _strict(schema)

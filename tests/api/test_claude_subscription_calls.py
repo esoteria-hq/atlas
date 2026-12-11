@@ -160,7 +160,8 @@ def test_a_call_on_claude_signed_out_is_the_users_to_fix_and_names_the_subscript
     assert str(failed.value).endswith("or choose another in Settings › Language.")
 
 
-def test_a_look_at_a_picture_still_needs_an_api_key(fake_claude: FakeClaude) -> None:
+def test_a_look_at_a_picture_runs_on_claude_with_the_image_block(fake_claude: FakeClaude) -> None:
+    fake_claude.answer("A green Play button at (797, 175).")
     request = ModelRequest(
         "Describe the picture.",
         [Message("user", "What is this?")],
@@ -171,10 +172,30 @@ def test_a_look_at_a_picture_still_needs_an_api_key(fake_claude: FakeClaude) -> 
         runs_own=False,
     )
 
-    with pytest.raises(ModelNotSetUp, match="this still needs an AI key"):
-        _reply(request)
+    reply = _reply(request)
 
-    assert fake_claude.calls == []
+    assert reply.text == "A green Play button at (797, 175)."
+    assert len(fake_claude.calls) == 1
+    assert fake_claude.calls[0].messages == [
+        {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "What is this?\n(a picture)"},
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": "image/png",
+                            "data": "iVBORw0KGgo=",
+                        },
+                    },
+                ],
+            },
+            "parent_tool_use_id": None,
+        }
+    ]
     assert NEEDS_A_KEY.endswith("Settings › Language.")
 
 

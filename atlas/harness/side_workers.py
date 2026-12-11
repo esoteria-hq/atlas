@@ -55,7 +55,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 IDLE_TTL_SECONDS = 300.0
-_MAX_CLAUDE_SLOTS = 2
+_MAX_CLAUDE_SLOTS = 4
 
 
 @dataclass(frozen=True)
@@ -160,6 +160,7 @@ class SideCallPool:
         model: str,
         profile: str,
         database: sqlite3.Connection,
+        side_slot: bool = True,
     ) -> OpenAITransport:
         from atlas.harness.openai_transport import OpenAITransport
 
@@ -170,6 +171,7 @@ class SideCallPool:
             database=database,
             clock=self._clock,
             side_pool=self,
+            side_slot=side_slot,
         )
 
     async def acquire_claude(

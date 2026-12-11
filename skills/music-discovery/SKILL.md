@@ -29,9 +29,9 @@ description: "When the user asks you to play a song, find a track or album, reco
 
 ## Start playback
 
-- Play it in the music app the user uses (Spotify or Music) on their Mac, through a userComputerUse Subagent started with `Task`: name the app, the exact track, album or playlist, and ask it to report what is now playing. Their own app plays on their own speakers.
+- Play it in the music app the user uses (Spotify or Music) on the user's computer, through a userComputerUse Subagent started with `Task`: name the app, the exact track, album or playlist, and ask it to report what is now playing. Their own app plays on their own speakers, and `userComputerUse` can call `FocusComputerApp` to bring the app's window into view if it is minimized or on another desktop.
 
-- With no Mac connected, say plainly that playing it needs Atlas on their Mac, and give a playable link instead (SearchYouTube finds an official upload; the service's own web link otherwise).
+- If Apps is switched off or the desktop music app is unavailable, and Atlas has a local browser running on the user's own computer, open and play it on the service's web player through a `computerUse` Subagent (handing over with `RequestTakeOver` if sign-in is needed). Only when Atlas has neither Apps nor a local browser on the user's computer, say plainly that playing it needs Atlas on the user's computer and give a playable link instead (SearchYouTube finds an official upload; the service's own web link otherwise).
 
 - Confirm the track from what the Subagent reports is now playing. Do not ask it to play again to verify the first.
 

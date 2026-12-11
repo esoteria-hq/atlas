@@ -199,7 +199,8 @@ def test_a_call_on_codex_signed_out_says_run_codex_login(fake_codex: FakeCodex) 
     assert str(failed.value).startswith("Atlas can't use your ChatGPT subscription: ")
 
 
-def test_a_look_at_a_picture_still_needs_an_api_key(fake_codex: FakeCodex) -> None:
+def test_a_look_at_a_picture_runs_on_codex_with_the_image_input(fake_codex: FakeCodex) -> None:
+    fake_codex.answer("A green Play button.")
     request = ModelRequest(
         "Describe the picture.",
         [Message("user", "What is this?")],
@@ -210,10 +211,14 @@ def test_a_look_at_a_picture_still_needs_an_api_key(fake_codex: FakeCodex) -> No
         runs_own=False,
     )
 
-    with pytest.raises(ModelNotSetUp, match="this still needs an AI key"):
-        _reply(request)
+    reply = _reply(request)
 
-    assert fake_codex.started == []
+    assert reply.text == "A green Play button."
+    assert len(fake_codex.calls) == 1
+    assert fake_codex.calls[0].inputs[1] == {
+        "type": "image",
+        "url": "data:image/png;base64,iVBORw0KGgo=",
+    }
     assert NEEDS_A_KEY.startswith("On your ChatGPT subscription")
 
 

@@ -31,6 +31,7 @@ USES_AN_APP = frozenset(
         "TypeInComputerApp",
         "SetComputerAppValue",
         "PerformComputerAppAction",
+        "FocusComputerApp",
     }
 )
 _COMPUTER = {"macos": "Mac", "windows": "PC", "linux": "computer"}

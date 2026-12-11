@@ -3,7 +3,7 @@ import Foundation
 
 enum AppCommands {
     static let names: Set<String> = [
-        "app-list", "app-resolve", "app-state", "app-screenshot", "app-click", "app-drag",
+        "app-list", "app-resolve", "app-state", "app-screenshot", "app-focus", "app-click", "app-drag",
         "app-move", "app-scroll", "app-key", "app-type", "app-set-value", "app-action", "app-wait",
     ]
     static let longestWait = 3000
@@ -55,6 +55,7 @@ enum AppCommands {
         case "app-state":
             return try AppState.read(pid: pid, window: window, menus: try fields.flag("menus"))
         case "app-screenshot": return try AppScreenshot.take(pid: pid, window: window)
+        case "app-focus": return try AppWindow.focus(pid: pid, id: window)
         case "app-click":
             let clicks = try fields.optionalInt("clicks") ?? 1
             guard (1...3).contains(clicks) else { throw Refusal("bad_request") }

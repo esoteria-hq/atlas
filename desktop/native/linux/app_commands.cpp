@@ -317,7 +317,7 @@ std::optional<CommandDispatcher::ResolvedTarget> CommandDispatcher::resolve_pid_
     }
   } else if (require_window) {
     if (visible.empty()) {
-      out_error = "no_window";
+      out_error = app_opt->windows.empty() ? "no_window" : "window_minimized";
       return std::nullopt;
     }
     chosen = visible.front();
@@ -347,6 +347,7 @@ Json CommandDispatcher::handle(const Json& req) {
   if (c == "app-wait") return handle_app_wait(req);
   if (c == "app-state") return handle_app_state(req);
   if (c == "app-screenshot") return handle_app_screenshot(req);
+  if (c == "app-focus") return handle_app_focus(req);
   if (c == "app-click") return handle_app_click(req);
   if (c == "app-drag") return handle_app_drag(req);
   if (c == "app-move") return handle_app_move(req);
@@ -598,6 +599,66 @@ Json CommandDispatcher::handle_app_state(const Json& req) {
               if (focused_ref) mem.focused_element = focused_ref;
             }};
   });
+}
+
+Json CommandDispatcher::handle_app_focus(const Json& req) {
+  int pid = 0;
+  if (!parse_pid(req, pid)) return error_reply("bad_request");
+  std::optional<uint64_t> win_id;
+  if (!parse_optional_window(req, win_id)) return error_reply("bad_request");
+  std::optional<std::string> expected_bid;
+  if (!parse_optional_expected_bundle_id(req, expected_bid)) return error_reply("bad_request");
+
+  std::string err;
+  auto target = resolve_pid_target(pid, std::nullopt, expected_bid, false, err);
+  if (!target) return error_reply(err);
+
+  uint64_t candidate = 0;
+  if (win_id.has_value()) {
+    for (const auto& w : target->app.windows) {
+      if (w.id == *win_id) {
+        candidate = w.id;
+        break;
+      }
+    }
+    if (candidate == 0) return error_reply("window_not_found");
+  } else if (!target->app.windows.empty()) {
+    candidate = target->app.windows.front().id;
+  } else {
+    return error_reply("no_window");
+  }
+
+  x11_.activate_window(candidate);
+  auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
+  while (true) {
+    auto app_now = x11_.app_by_pid(pid);
+    if (app_now) {
+      std::vector<X11WindowInfo> visible;
+      for (const auto& w : app_now->windows) {
+        if (!w.hidden) visible.push_back(w);
+      }
+      const X11WindowInfo* matched = nullptr;
+      for (const auto& w : visible) {
+        if (w.id == candidate) {
+          matched = &w;
+          break;
+        }
+      }
+      if (!matched && !win_id.has_value() && !visible.empty()) matched = &visible.front();
+      if (matched) {
+        std::vector<Json> wins_json;
+        for (const auto& w : visible) wins_json.push_back(window_to_json(w));
+        return ok_reply({
+            {"app", app_to_json(*app_now)},
+            {"window", window_to_json(*matched)},
+            {"windows", Json::make_array(std::move(wins_json))},
+        });
+      }
+    }
+    if (std::chrono::steady_clock::now() >= deadline) break;
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  return error_reply(win_id.has_value() ? "window_not_found" : "no_window");
 }
 
 Json CommandDispatcher::handle_app_screenshot(const Json& req) {

@@ -294,6 +294,74 @@ describe("Apps on this computer", () => {
     for (const refused of [wayland, atspi, display])
       expect(refused.message).not.toContain("System Settings");
   });
+
+  it("surfaces a running app through app-focus and refuses Atlas's own window", async () => {
+    const window = { id: 9, title: "Spotify Free", x: 73, y: 46, width: 1313, height: 765 };
+    const focused = {
+      app: {
+        name: "Spotify",
+        pid: 86848,
+        bundle_id: "com.spotify.client",
+        checks_bundle_id: true,
+        active: true,
+        hidden: false,
+      },
+      window,
+      windows: [window],
+    };
+    const { helper, asked } = aHelper(() => ({ ok: true, ...focused }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+
+    const result = await answer({
+      type: "ask",
+      id: "10",
+      method: "apps.focus",
+      params: { pid: 86848, expected_bundle_id: "com.spotify.client", window: null },
+    });
+    const own = await refusedWith(
+      answer({
+        type: "ask",
+        id: "11",
+        method: "apps.focus",
+        params: { pid: process.pid, expected_bundle_id: null, window: null },
+      }),
+    );
+
+    expect(result).toEqual(focused);
+    expect(asked).toEqual([
+      { cmd: "app-focus", pid: 86848, expected_bundle_id: "com.spotify.client" },
+    ]);
+    expect(own.code).toBe("off_limits");
+  });
+
+  it("distinguishes minimized windows, windows on another desktop, and no open window", async () => {
+    let failure = "window_on_other_space";
+    const { helper } = aHelper(() => ({ ok: false, error: failure }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+    const look: DeviceAsk = {
+      type: "ask",
+      id: "12",
+      method: "apps.screenshot",
+      params: { pid: 86848, window: null },
+    };
+
+    const otherSpace = await refusedWith(answer(look));
+    failure = "window_minimized";
+    const minimized = await refusedWith(answer(look));
+    failure = "no_window";
+    const closed = await refusedWith(answer(look));
+
+    expect([otherSpace.code, minimized.code, closed.code]).toEqual([
+      "not_found",
+      "not_found",
+      "not_found",
+    ]);
+    expect(otherSpace.message).toContain("another desktop");
+    expect(otherSpace.message).toContain("FocusComputerApp");
+    expect(minimized.message).toContain("minimized");
+    expect(minimized.message).toContain("FocusComputerApp");
+    expect(closed.message).toContain("FocusComputerApp");
+  });
 });
 
 function appCommandErrors(): string[] {
