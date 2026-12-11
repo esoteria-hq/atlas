@@ -13,8 +13,8 @@ export function artifactNames({ version, commit, platform, arch }) {
  * builds update from (`ATLAS_DESKTOP_UPDATE_URL`), which a release must have. A smoke build has one
  * only when given: verify-atlas drives its update through the debugging port a release refuses. */
 export function updateFeed({ base, release, platform, arch, channel = "stable" }) {
-  if (channel !== "stable" && channel !== "canary")
-    throw new Error(`ATLAS_DESKTOP_UPDATE_CHANNEL must be "stable" or "canary", got "${channel}".`);
+  if (channel !== "stable" && channel !== "nightly")
+    throw new Error(`ATLAS_DESKTOP_UPDATE_CHANNEL must be "stable" or "nightly", got "${channel}".`);
   if (!release && !base) return null;
   const url = base ? new URL(base) : null;
   if (!url || url.protocol !== "https:" || url.username || url.password || url.search || url.hash)

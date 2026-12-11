@@ -1,4 +1,4 @@
-"""Tests for canary desktop releases (`atlas/versions.py`, `scripts/publish_desktop.py`,
+"""Tests for nightly desktop releases (`atlas/versions.py`, `scripts/publish_desktop.py`,
 `scripts/release-artifacts.mjs`) and `desktop.long_frame` beats contract."""
 
 from __future__ import annotations
@@ -51,48 +51,57 @@ def _write_win_target(root: Path, version: str, commit: str, body: bytes = b"ins
     )
 
 
-def test_versions_compare_canary_and_stable_properly() -> None:
-    assert channel_version("0.1.12", "stable") < channel_version("0.1.13-canary.1", "canary")
-    assert channel_version("0.1.13-canary.1", "canary") < channel_version(
-        "0.1.13-canary.2", "canary"
+def test_versions_compare_nightly_and_stable_properly() -> None:
+    assert channel_version("0.1.12", "stable") < channel_version(
+        "0.1.13-nightly.20261211.1", "nightly"
     )
-    assert channel_version("0.1.13-canary.2", "canary") < channel_version("0.1.13", "canary")
+    assert channel_version("0.1.13-nightly.20261211.1", "nightly") < channel_version(
+        "0.1.13-nightly.20261211.2", "nightly"
+    )
+    assert channel_version("0.1.13-nightly.20261211.2", "nightly") < channel_version(
+        "0.1.13", "nightly"
+    )
+    assert channel_version("0.1.13-nightly.1", "nightly") < channel_version(
+        "0.1.13-nightly.2", "nightly"
+    )
     with pytest.raises(ValueError):
-        stable_version("0.1.13-canary.1")
+        stable_version("0.1.13-nightly.1")
     with pytest.raises(ValueError):
-        channel_version("0.1.13-canary.1", "stable")
+        channel_version("0.1.13-nightly.1", "stable")
+    with pytest.raises(ValueError):
+        channel_version("0.1.13-canary.1", "nightly")
 
-    assert older_than("0.1.10-canary.1", "0.1.10") is True
-    assert older_than("0.1.11-canary.1", "0.1.10") is False
+    assert older_than("0.1.10-nightly.1", "0.1.10") is True
+    assert older_than("0.1.11-nightly.1", "0.1.10") is False
     assert older_than("0.1.11-beta.1", "0.1.10") is True
 
 
-def test_publish_desktop_promotes_canary_channel_and_blocks_downgrade(tmp_path: Path) -> None:
+def test_publish_desktop_promotes_nightly_channel_and_blocks_downgrade(tmp_path: Path) -> None:
     stage1 = tmp_path / "stage1"
     stage2 = tmp_path / "stage2"
     feed = tmp_path / "feed"
     target = (TARGETS["win32-x64"],)
 
-    _write_win_target(stage1, "0.1.13-canary.1", COMMIT_A, b"v1")
+    _write_win_target(stage1, "0.1.13-nightly.20261211.1", COMMIT_A, b"v1")
     with pytest.raises(ValueError):
         plan_release(stage1, COMMIT_A, target, channel="stable")
 
-    plan1 = plan_release(stage1, COMMIT_A, target, channel="canary")
-    assert plan1.channel == "canary"
-    assert plan1.manifests[0].key == "canary/win32/x64/latest.yml"
+    plan1 = plan_release(stage1, COMMIT_A, target, channel="nightly")
+    assert plan1.channel == "nightly"
+    assert plan1.manifests[0].key == "nightly/win32/x64/latest.yml"
     publish_to_folder(plan1, feed)
-    assert (feed / "canary/win32/x64/latest.yml").is_file()
-    assert (feed / "canary/win32/x64/Atlas-latest.exe").is_file()
+    assert (feed / "nightly/win32/x64/latest.yml").is_file()
+    assert (feed / "nightly/win32/x64/Atlas-latest.exe").is_file()
 
-    _write_win_target(stage2, "0.1.13-canary.2", COMMIT_B, b"v2")
-    plan2 = plan_release(stage2, COMMIT_B, target, channel="canary")
+    _write_win_target(stage2, "0.1.13-nightly.20261211.2", COMMIT_B, b"v2")
+    plan2 = plan_release(stage2, COMMIT_B, target, channel="nightly")
     publish_to_folder(plan2, feed)
 
-    with pytest.raises(ValueError, match="canary promotion cannot downgrade"):
+    with pytest.raises(ValueError, match="nightly promotion cannot downgrade"):
         publish_to_folder(plan1, feed)
 
 
-def test_release_artifacts_update_feed_supports_canary_channel() -> None:
+def test_release_artifacts_update_feed_supports_nightly_channel() -> None:
     out = subprocess.run(
         [
             "node",
@@ -100,7 +109,7 @@ def test_release_artifacts_update_feed_supports_canary_channel() -> None:
             (
                 'import { updateFeed } from "./scripts/release-artifacts.mjs";'
                 'console.log(JSON.stringify(updateFeed({ base: "https://updates.example.com", '
-                'release: true, platform: "darwin", arch: "universal", channel: "canary" })));'
+                'release: true, platform: "darwin", arch: "universal", channel: "nightly" })));'
             ),
         ],
         cwd=REPO,
@@ -110,7 +119,7 @@ def test_release_artifacts_update_feed_supports_canary_channel() -> None:
     ).stdout.strip()
     assert json.loads(out) == {
         "provider": "generic",
-        "url": "https://updates.example.com/canary/darwin/universal/",
+        "url": "https://updates.example.com/nightly/darwin/universal/",
     }
 
 
