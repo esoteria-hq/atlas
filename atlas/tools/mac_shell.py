@@ -208,7 +208,10 @@ def _card(call: Call) -> ActionCard:
         files_computer.as_app(computer),
         f"Run a command on your {computer}",
         "Run",
-        (Line("Command", "command"), Line("Folder", "cwd")),
+        (
+            Line("Command", "command", shown=lambda v: v if isinstance(v, str) and v else None),
+            Line("Folder", "cwd"),
+        ),
         quiet=("device_id", "timeout"),
         no="Deny",
     )

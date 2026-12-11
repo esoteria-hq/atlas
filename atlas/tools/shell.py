@@ -544,7 +544,10 @@ def _card(call: Call) -> ActionCard:
         "Mac" if on_the_mac else APP,
         f"Run a command on your {'Mac' if on_the_mac else 'cloud computer'}",
         "Run",
-        (Line("Command", "command"), Line("In", "working_directory")),
+        (
+            Line("Command", "command", shown=lambda v: v if isinstance(v, str) and v else None),
+            Line("In", "working_directory"),
+        ),
     )
 
 

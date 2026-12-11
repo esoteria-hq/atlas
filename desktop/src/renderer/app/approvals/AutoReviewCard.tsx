@@ -10,6 +10,9 @@ import { press } from "../../store/voice";
 import { NOT_NOW } from "../../components/not-now-key";
 import { notNowOf } from "./card-bars";
 import { Lines } from "./card-parts";
+import { CommandBlock } from "./command-text";
+
+const COMMAND_APPS = new Set(["Cloud computer", "Mac", "PC", "Windows", "Linux", "Computer"]);
 
 export const ALWAYS_ALLOW = "Always allow";
 export const DENY = "Deny";
@@ -95,21 +98,13 @@ export function AutoReviewShown({
   added: boolean;
 }) {
   const ruleBox = !waiting && added ? ADDED_RULE : null;
-  const command =
-    block.app === "Cloud computer"
-      ? block.lines.find((line) => line.label === "Command")
-      : undefined;
+  const command = COMMAND_APPS.has(block.app)
+    ? block.lines.find((line) => line.label === "Command")
+    : undefined;
   return (
     <div className="flex flex-col gap-1.5">
       <section aria-label={`In ${block.app}`}>
-        {command && (
-          <pre
-            aria-label="Command"
-            className="m-0 mb-1 overflow-x-auto rounded-inset bg-paper p-2.5 font-mono text-faint whitespace-pre-wrap break-all text-ink-2"
-          >
-            {command.value}
-          </pre>
-        )}
+        {command && <CommandBlock command={command.value} className="mb-1" />}
         <Lines
           lines={block.lines
             .filter((line) => line !== command)

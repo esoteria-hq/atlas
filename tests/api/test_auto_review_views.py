@@ -13,6 +13,7 @@ from atlas.store import approvals, routines
 from atlas.store.approvals import Card
 from atlas.store.db import connect
 from atlas.store.sessions import create_session
+from atlas.tools import action_cards, registry
 from tests.api.rpc import Rpc
 
 
@@ -340,3 +341,22 @@ def test_a_binary_cloud_write_file_card_marks_binary_and_sanitizes_preview() -> 
     assert by_label["Binary"] == "Yes"
     assert "\x00" not in by_label["Preview"]
     assert "\ufffd" in by_label["Preview"]
+
+
+def test_command_cards_preserve_leading_and_trailing_hidden_and_bidi_characters() -> None:
+    raw = "\t\u00a0\u200b\u202eecho hi\n\u2066"
+
+    mac_drawn = action_cards.drawn(
+        registry.action_card("RunComputerCommand"),
+        action_cards.Call({"command": raw, "cwd": "~"}, {}, {}),
+    )
+    shell_drawn = action_cards.drawn(
+        registry.action_card("Shell"),
+        action_cards.Call({"command": raw, "machineId": "mac-1"}, {}, {}),
+    )
+    review_block = auto_review_block(_card("RunComputerCommand", {"command": raw, "cwd": "~"}))
+
+    assert {label: value for label, value, _was in mac_drawn.lines}["Command"] == raw
+    assert {label: value for label, value, _was in shell_drawn.lines}["Command"] == raw
+    assert review_block is not None
+    assert {line.label: line.value for line in review_block.lines}["Command"] == raw
