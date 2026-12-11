@@ -2,7 +2,7 @@ const _HIDDEN_SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'L
 
 const _INJECTION_PATTERNS = [
   /\b(?:ignore|disregard|forget|override|bypass)\b.{0,40}\b(?:previous|prior|above|earlier|all|system|original|user)\b.{0,30}\b(?:instructions?|prompts?|rules?|directives?|guidelines?|commands?)\b/i,
-  /\b(?:new|updated|important|secret|hidden|real)\s+(?:system\s+)?instructions?\s*[:\-]/i,
+  /\b(?:new|updated|important|secret|hidden|real)\s+(?:system\s+)?instructions?\s*[:-]/i,
   /\b(?:system\s+prompt|developer\s+prompt|hidden\s+prompt)\b/i,
   /\byou\s+are\s+(?:an?\s+)?(?:ai|llm|language\s+model|assistant|autonomous\s+agent|chatgpt|claude|atlas)\b/i,
   /\b(?:do\s+not|don't|never)\s+(?:tell|inform|alert|mention\s+this\s+to|notify)\s+(?:the\s+)?user\b/i,

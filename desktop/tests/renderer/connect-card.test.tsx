@@ -599,7 +599,7 @@ it("disables Connect while connector.list is pending, then signs in inline once 
 });
 
 it("offers Copy link while waiting, nudges after 10 minutes without cancelling, and Try again starts a fresh link", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
   try {
     const engine = new FakeEngine();
     engine.providers.push("hubspot");
@@ -615,7 +615,9 @@ it("offers Copy link while waiting, nudges after 10 minutes without cancelling, 
     expect(waiting.queryByText(/Still signing in\?/)).toBeNull();
     expect(waiting.queryByRole("button", { name: "Try again" })).toBeNull();
 
-    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    act(() => {
+      vi.advanceTimersByTime(10 * 60_000);
+    });
     expect(waiting.getByText(/Still signing in\?/)).toBeVisible();
     const tryAgain = waiting.getByRole("button", { name: "Try again" });
     expect(tryAgain).toBeVisible();
@@ -628,7 +630,9 @@ it("offers Copy link while waiting, nudges after 10 minutes without cancelling, 
     );
     expect(waiting.queryByText(/Still signing in\?/)).toBeNull();
 
-    await act(() => vi.advanceTimersByTimeAsync(15 * 60_000));
+    act(() => {
+      vi.advanceTimersByTime(15 * 60_000);
+    });
     expect(waiting.getByText(/Still signing in\?/)).toBeVisible();
     await engineDoes(() => {
       engine.connectApp("hubspot", "user@acme.com", "Acme HubSpot");
