@@ -95,6 +95,12 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     # The machine broker's socket: a request's answer and the read that hears its asker hang up.
     ("atlas/machines/socket.py", "serve_broker.<locals>.serve"): (1, _AWAITED),
     ("atlas/machines/socket.py", "_answered_first"): (1, _AWAITED),
+    # The gateway runs as its own process, with no Forget everything
+    # (docs/adr/2026-10-17-the-gateway-checks-plans-and-a-builder-makes-profiles.md).
+    ("atlas/gateway/billing.py", "ShownPrice.__call__"): (1, "the gateway's process"),
+    # WebSocket relay pumps for the standalone gateway process
+    # (docs/adr/2026-10-17-the-gateway-checks-plans-and-a-builder-makes-profiles.md).
+    ("atlas/gateway/socket_relay.py", "_pump"): (3, "the gateway's process"),
 }
 
 FIX = (

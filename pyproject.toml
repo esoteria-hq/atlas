@@ -439,7 +439,8 @@ name = "Only atlas.pictures opens a picture"
 type = "forbidden"
 source_modules = ["atlas"]
 forbidden_modules = ["PIL", "pillow_heif"]
-ignore_imports = ["atlas.pictures -> PIL", "atlas.pictures -> pillow_heif"]
+# docs/adr/2026-10-15-pictures-are-prepared-for-the-model-on-the-server.md: brand.py draws only the static Atlas mark.
+ignore_imports = ["atlas.pictures -> PIL", "atlas.pictures -> pillow_heif", "atlas.gateway.brand -> PIL"]
 allow_indirect_imports = true
 broken_contract_guidance = """\
 Fix: prepare the picture with atlas.pictures (`for_model`, or `prepared` off the event loop), \
