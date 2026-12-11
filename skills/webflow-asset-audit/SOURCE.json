@@ -1,0 +1,18 @@
+{
+  "name": "webflow-asset-audit",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "asset-audit",
+      "folder": "1090-webflow/skills/asset-audit/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-skills/skills/asset-audit",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "44e053e910378433eb031bfb00baadf90ed6a5a949850fca0fd907b5efa83fd8"
+      }
+    }
+  ]
+}

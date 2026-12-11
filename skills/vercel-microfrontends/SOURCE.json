@@ -1,0 +1,32 @@
+{
+  "name": "vercel-microfrontends",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "microfrontends",
+      "folder": "649-vercel/skills/microfrontends/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/microfrontends",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "references/configuration.md",
+        "references/local-development.md",
+        "references/managing-microfrontends.md",
+        "references/path-routing.md",
+        "references/security.md",
+        "references/troubleshooting.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "906dfc8fabaf2710296472113e3d685208e5f07abd4b0b42de6cae3854f5333a",
+        "SKILL.md": "9dbe1a3db8bfa3441b1412b019f518e3b6af341564a3e84a7b1d0073af8eba05",
+        "references/configuration.md": "4cf0bed8c766825f226ae7e1189277b87fb56ba3a81dd79a1d819c7aba12ccd2",
+        "references/local-development.md": "a3eedaa76060afa7c0b8d8fb4904127582631d881e3366e122ed5257316aaf3c",
+        "references/managing-microfrontends.md": "80b4ab860a63d5e6769fb8c36617bc55b0111ff19ae2ea66898d9f9d69b91118",
+        "references/path-routing.md": "f9b8f897e6ba0c24090012970de9aa6a638214caafddbeffc0fe91d0f27e643b",
+        "references/security.md": "3015864dfc565acbbe14867e0b8ec4dd90ba1296ba38b9ddb108000589702f63",
+        "references/troubleshooting.md": "88a972602f070a860e2017e067eef2220cd88cc57b14bc830bb0d18648895f17"
+      }
+    }
+  ]
+}

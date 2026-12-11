@@ -1,0 +1,18 @@
+{
+  "name": "posthog-triaging-visual-review-runs",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "triaging-visual-review-runs",
+      "folder": "730-posthog/skills/triaging-visual-review-runs/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/triaging-visual-review-runs",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c4b011a3d376e6cf2b159ec5e170a2e2b06607f5d64d321c50b91d0ab6fef013"
+      }
+    }
+  ]
+}

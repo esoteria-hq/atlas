@@ -1,0 +1,20 @@
+{
+  "name": "postman-api-simulation",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "api-simulation",
+      "folder": "2050-postman/skills/api-simulation/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/api-simulation",
+      "files": [
+        "SKILL.md",
+        "reference/sim_yaml_schema.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4ea08f459fec5472e1a59e46b33004c5204de235e869ebb6dbfb4bbb309477bd",
+        "reference/sim_yaml_schema.md": "f4b3c6961b8b1ef1178e4b959f74f4f63d8461492815cda0cc7adaf984f738c1"
+      }
+    }
+  ]
+}

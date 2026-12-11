@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-add-analytics-instrumentation",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "add-analytics-instrumentation",
+      "folder": "786-amplitude/skills/add-analytics-instrumentation/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/add-analytics-instrumentation",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "95015ecb2edb7d908092e2bd504c33d02ad140b050674181f2cd13c71ef01a28"
+      }
+    }
+  ]
+}

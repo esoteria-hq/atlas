@@ -1,0 +1,22 @@
+{
+  "name": "render-keyvalue",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-keyvalue",
+      "folder": "1295-render/skills/render-keyvalue/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-keyvalue",
+      "files": [
+        "SKILL.md",
+        "references/connection-examples.md",
+        "references/troubleshooting.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c9e72f9fbbaa7c0e004774ac09ecf91a7d9e85d0b282574bbfc60c578cbab856",
+        "references/connection-examples.md": "d569bf0c06d0ec4a548537a869a63fb794ebca5ae18d222ed3735ab9fbf8c70a",
+        "references/troubleshooting.md": "7a22bdd8d6256bebf2fa5df02aa192389e8f676a5aae13a6ec8ebd2d686e5cb4"
+      }
+    }
+  ]
+}

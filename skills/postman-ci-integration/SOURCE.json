@@ -1,0 +1,18 @@
+{
+  "name": "postman-ci-integration",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "ci-integration",
+      "folder": "2050-postman/skills/ci-integration/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/ci-integration",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c22abeade1610582cf13f27a7a720203443b8d532e883abf11c2a99a0beb59c2"
+      }
+    }
+  ]
+}

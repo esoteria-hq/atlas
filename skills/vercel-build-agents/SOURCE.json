@@ -1,0 +1,20 @@
+{
+  "name": "vercel-build-agents",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "build-agents",
+      "folder": "649-vercel/skills/build-agents/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/build-agents",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "5b9b9dde244c3569c5996fdcc897e23113b2dbcb9fe90b1e870657791a6a19eb",
+        "SKILL.md": "334a5f42b57d7536fae1971191dce34ad47487a17f21cab1cc6709d4119203fb"
+      }
+    }
+  ]
+}

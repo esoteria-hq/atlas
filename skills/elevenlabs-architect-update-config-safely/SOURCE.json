@@ -1,0 +1,18 @@
+{
+  "name": "elevenlabs-architect-update-config-safely",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "architect-update-config-safely",
+      "folder": "56235003-elevenlabs/skills/architect-update-config-safely/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/architect/skills/architect-update-config-safely",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f80b1fcaef015c508ac67b961c75af20368411a59a4c4f658ad1ae4d255289b7"
+      }
+    }
+  ]
+}

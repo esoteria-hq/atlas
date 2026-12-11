@@ -1,0 +1,20 @@
+{
+  "name": "postman-api-discovery",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "api-discovery",
+      "folder": "2050-postman/skills/api-discovery/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/api-discovery",
+      "files": [
+        "SKILL.md",
+        "reference/orbit.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a2a553a3b49035cd7fa9bc55b2f9da8aa17ec14f461654deee54ee82688fc48f",
+        "reference/orbit.md": "ebb7cf021880a28c771f7579e808c9d63951f3cfc83bf12eda31b948b401bf8d"
+      }
+    }
+  ]
+}

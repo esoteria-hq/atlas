@@ -1,0 +1,20 @@
+{
+  "name": "vercel-custom-metrics",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "custom-metrics",
+      "folder": "649-vercel/skills/custom-metrics/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/custom-metrics",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "0641bb9102660a013a4c437419b72e9e7ed751c4f625b58542053a8aa5e571d4",
+        "SKILL.md": "dda9871df28f58001367e6ee923912c3b41d3ed77a4ef665ce0552227760d4f1"
+      }
+    }
+  ]
+}

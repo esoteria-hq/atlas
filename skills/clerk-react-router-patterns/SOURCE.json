@@ -1,0 +1,18 @@
+{
+  "name": "clerk-react-router-patterns",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-react-router-patterns",
+      "folder": "710-clerk/skills/clerk-react-router-patterns/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-react-router-patterns",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9ba0d537fe06b62a18b2951af4cf4dd72f552461fa2980890d91d59e42357773"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "clerk-setup",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-setup",
+      "folder": "710-clerk/skills/clerk-setup/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-setup",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "aaa86180b13d40546e3a36ddf6840f10abaef49ba2aa7682dbb6a22eae49679b"
+      }
+    }
+  ]
+}

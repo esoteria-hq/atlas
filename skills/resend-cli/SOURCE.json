@@ -1,0 +1,50 @@
+{
+  "name": "resend-cli",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "5188-resend",
+      "skill": "resend-cli",
+      "folder": "5188-resend/skills/resend-cli/",
+      "upstream": "https://github.com/resend/resend-skills/tree/4b1558df96241f0a7eb416a1ce262650f2a5f471/skills/resend-cli",
+      "files": [
+        "SKILL.md",
+        "references/api-keys.md",
+        "references/auth.md",
+        "references/automations.md",
+        "references/broadcasts.md",
+        "references/contact-properties.md",
+        "references/contacts.md",
+        "references/domains.md",
+        "references/emails.md",
+        "references/error-codes.md",
+        "references/logs.md",
+        "references/segments.md",
+        "references/suppressions.md",
+        "references/templates.md",
+        "references/topics.md",
+        "references/webhooks.md",
+        "references/workflows.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0709fc786c5a4b979c7dac7060218c8267848f803dd0d44673690ed557f836b0",
+        "references/api-keys.md": "0fda7d5d0eb0c981e92728001c370009cac0a98362d056b97bd8d8a8d7de5e53",
+        "references/auth.md": "f0ee7a6cd62b7c526c90a3971410d696e2ee6f10f502c4b9bbcdbfa0d5e8ccce",
+        "references/automations.md": "74e49a36c845399850f4e767e02589e74c1a373e0ce578ae2d02b527f72dac26",
+        "references/broadcasts.md": "7367a9c779ec252f0c803ee8316d01c128b7b8202a371fcab6eeff08f645981f",
+        "references/contact-properties.md": "d9d02841bd6fdb9bfa692d7f639d2104d44c5772bce9d2ac23bf18c594b56e03",
+        "references/contacts.md": "6c652421f472aa34a4f4e7f25ca4a38c62dac7e52ffdceb5cee5d0004b4527b4",
+        "references/domains.md": "d1b56370d27de7653d6136aed517fde00a78a742949d4469a771b8372c48f11c",
+        "references/emails.md": "66dd3a0ab5a6730462fad632bcd0bf5c6049119cf87fa1ed6193d4df4573b0ce",
+        "references/error-codes.md": "c2ab3f8e410d547089c694bc62e619ab5b2bcf502339683ff2079eb3b143a772",
+        "references/logs.md": "fba424a558add99405743f5d2d00ecea8dec412917644365da22d792de52912a",
+        "references/segments.md": "ba8fa26b5dce12468d0648cfacc8f29d37c86e70ba632de65ba6eb05ea8ebcb4",
+        "references/suppressions.md": "4367e7c1083097b29d020d51be70b24ef303e2afc774b62514416a5a3ee314c8",
+        "references/templates.md": "42f0f6d73b25f14a3ccd676e7a31b6634480ced7e5f4f6771dd85c4551136337",
+        "references/topics.md": "de560e30be6b1fe755b97764717cf915906e20b3a607c556a4fb80155d0bf81f",
+        "references/webhooks.md": "0393af9ab2d9571b871943641d36fb33b4cc22848ee20b241cee100db9582b34",
+        "references/workflows.md": "f09727096268368641ec4be46b61e8c1edbb6611c9eceabfbb0d2db96df8400d"
+      }
+    }
+  ]
+}

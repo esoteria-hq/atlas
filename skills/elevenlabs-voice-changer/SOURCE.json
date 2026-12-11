@@ -1,0 +1,20 @@
+{
+  "name": "elevenlabs-voice-changer",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "voice-changer",
+      "folder": "56235003-elevenlabs/skills/voice-changer/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/skills/general/voice-changer",
+      "files": [
+        "SKILL.md",
+        "references/installation.md"
+      ],
+      "sha256": {
+        "SKILL.md": "75e5773d63b74e052e928c5529c56c535eba12786f358a20cf9e8c5821a18c69",
+        "references/installation.md": "4ab667ad050507a0cbc5506e4c8e3b32880782d83d844611bd563645521eb774"
+      }
+    }
+  ]
+}

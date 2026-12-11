@@ -1,0 +1,50 @@
+{
+  "name": "posthog-instrument-logs",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "instrument-logs",
+      "folder": "730-posthog/skills/instrument-logs/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/instrument-logs",
+      "files": [
+        "SKILL.md",
+        "references/android.md",
+        "references/best-practices.md",
+        "references/datadog.md",
+        "references/debug-logs-mcp.md",
+        "references/go.md",
+        "references/ios.md",
+        "references/java.md",
+        "references/link-session-replay.md",
+        "references/nextjs.md",
+        "references/nodejs.md",
+        "references/other.md",
+        "references/python.md",
+        "references/react-native.md",
+        "references/search.md",
+        "references/start-here.md",
+        "references/troubleshooting.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e456e06e0f69239c769c7ad25b0582faff691843cfc77fe06b95ba79d52a68d8",
+        "references/android.md": "be2f113b05234dde2ea1306fb3717926444fc17e556b36135f66166ec29df14c",
+        "references/best-practices.md": "58d290ea5966bdb675aa8e01e16a2a313ce2bbc586a8d9094b62bd6caecc11ca",
+        "references/datadog.md": "5293526f3be40c68f4fc98ec56c824abe51b381a802ae70dde9e1a7aa9c0f922",
+        "references/debug-logs-mcp.md": "a381209250177f9399d1f345db4c7544d7e0dcf0fb020474a56621d06784ea78",
+        "references/go.md": "0358d747aa27e32046a0cf5e161ee9e3ba58e0c75c5898d710755298c8244f78",
+        "references/ios.md": "174994641d2952de95f2d41aa2f381d876331906a2ebf3b7762cd63cc06ecba8",
+        "references/java.md": "39d039deec2ed69a92a60f1d532a6b26ca4c1f32ce78e16f60d14592b320510d",
+        "references/link-session-replay.md": "2e3840db573aa4b01351b73363804be4b67b04f8e1d926a3966053e894e96bac",
+        "references/nextjs.md": "8c2fcad68c58a33899a97f14afbb8bf0c52c976d379e2d448e2bbf32f7cd7fba",
+        "references/nodejs.md": "87442fcab62f6af7b4a4f003235346f0b917f5eb75f9118a16e0b3bbe2cdd8a3",
+        "references/other.md": "4ba3d0eb6573a8ea7d2bee5da1ae5c744fa97287dbaa5c7088b8f80cb9925a07",
+        "references/python.md": "b08759e7ac7885356bc6ce0afb9c0f445f563ffc9caa60306f211bf09bb8bcdf",
+        "references/react-native.md": "d4bbef371244766b5c556b88b3e7f11f7946bf0c075eed477c8758cf72cd3e9a",
+        "references/search.md": "2d23d8cdee122c28fa1744440a081dfbfc615c67d5ec44d2c830cf36b2a00570",
+        "references/start-here.md": "fe7e0c74c19532fdc5f5d309ec8f7717c65693318cf48dad38da714b68bee33b",
+        "references/troubleshooting.md": "735867072741228cf4d267d3ce18543ea99f2a4ad4649701ca16ebab91f1e707"
+      }
+    }
+  ]
+}

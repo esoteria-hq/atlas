@@ -1,0 +1,18 @@
+{
+  "name": "posthog-diagnosing-endpoint-performance",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "diagnosing-endpoint-performance",
+      "folder": "730-posthog/skills/diagnosing-endpoint-performance/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/diagnosing-endpoint-performance",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ec122157740ea619210eae69581dce99c723b682702d73f9bab268c2c1c577c8"
+      }
+    }
+  ]
+}

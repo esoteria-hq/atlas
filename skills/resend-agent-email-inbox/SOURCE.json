@@ -1,0 +1,24 @@
+{
+  "name": "resend-agent-email-inbox",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "5188-resend",
+      "skill": "agent-email-inbox",
+      "folder": "5188-resend/skills/agent-email-inbox/",
+      "upstream": "https://github.com/resend/resend-skills/tree/4b1558df96241f0a7eb416a1ce262650f2a5f471/skills/agent-email-inbox",
+      "files": [
+        "SKILL.md",
+        "references/advanced-patterns.md",
+        "references/security-levels.md",
+        "references/webhook-setup.md"
+      ],
+      "sha256": {
+        "SKILL.md": "50df0c77dc316499dbee48a503f67ee476435d75225908fbbbc8535c7b3a9885",
+        "references/advanced-patterns.md": "0a9f121c0aafa0eb5e56147df5d123ee41c122519950c136d70fe927772bf91e",
+        "references/security-levels.md": "0eca36c22dd82ff42af17ab9a58a10293365629267226e1c7d761950056e6943",
+        "references/webhook-setup.md": "4d47b3f7227b59136d9fd85b381805f6f25129ba4270cd19c3887fb2e26ed34a"
+      }
+    }
+  ]
+}

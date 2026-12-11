@@ -1,0 +1,18 @@
+{
+  "name": "clerk-nextjs-patterns",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-nextjs-patterns",
+      "folder": "710-clerk/skills/clerk-nextjs-patterns/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-nextjs-patterns",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "51a833e5f5edab03b5632b1da1a7587fe1d812fc149e3acc69f59cccd39369e3"
+      }
+    }
+  ]
+}

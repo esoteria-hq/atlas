@@ -1,0 +1,18 @@
+{
+  "name": "posthog-signals",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "signals",
+      "folder": "730-posthog/skills/signals/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/signals",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a338bf67dbb251ce3e3bf0188f61be215b00e1bf7dbb888858247b5f0a2a191e"
+      }
+    }
+  ]
+}

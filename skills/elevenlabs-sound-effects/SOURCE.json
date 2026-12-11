@@ -1,0 +1,20 @@
+{
+  "name": "elevenlabs-sound-effects",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "sound-effects",
+      "folder": "56235003-elevenlabs/skills/sound-effects/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/skills/general/sound-effects",
+      "files": [
+        "SKILL.md",
+        "references/installation.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e4b87f43220ef2992cc30a16b8f12500e2dbc613a0de814ca58dff946c25e966",
+        "references/installation.md": "58724eebca1477e889a13d8a5cb9956b95f6b0269b3ecb16e5a74b1a57034522"
+      }
+    }
+  ]
+}

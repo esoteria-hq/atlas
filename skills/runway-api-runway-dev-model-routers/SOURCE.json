@@ -1,0 +1,18 @@
+{
+  "name": "runway-api-runway-dev-model-routers",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78556856-runway-api",
+      "skill": "runway-dev-model-routers",
+      "folder": "78556856-runway-api/skills/runway-dev-model-routers/",
+      "upstream": "https://github.com/runwayml/skills/tree/3dcbb5b6cdc652e3bb651d6e6c5765e0afc515de/skills/runway-dev-model-routers",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5b1231d796340f7cfc33f19417fc3c9e316468b57775c412e1220e6a566ead6e"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "clickhouse-clickhousectl-local-dev",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "729-clickhouse-cursor-plugin",
+      "skill": "clickhousectl-local-dev",
+      "folder": "729-clickhouse-cursor-plugin/skills/clickhousectl-local-dev/",
+      "upstream": "https://github.com/ClickHouse/clickhouse-cursor-plugin/releases/tag/v1.0.6#file=skills/clickhousectl-local-dev",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7edb7f4a3f20f60cbf3e9ebd9d9179b3658375e385e3fcf2f570006028200fc1"
+      }
+    }
+  ]
+}

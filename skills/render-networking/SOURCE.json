@@ -1,0 +1,22 @@
+{
+  "name": "render-networking",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-networking",
+      "folder": "1295-render/skills/render-networking/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-networking",
+      "files": [
+        "SKILL.md",
+        "references/communication-patterns.md",
+        "references/troubleshooting.md"
+      ],
+      "sha256": {
+        "SKILL.md": "abf617735c016c444e183b4edfcaacbcc2263c5a744de291e3baa6ff27865e0e",
+        "references/communication-patterns.md": "1f1f32c3c5f3a24bd6d572638a869c9ae198aa25030068fd357bd79d0a7b7cb2",
+        "references/troubleshooting.md": "522c8d45c53fb0b0e4b0ad6603cf8b87a5a66578ad475d8e5b573f6d9f834dfa"
+      }
+    }
+  ]
+}

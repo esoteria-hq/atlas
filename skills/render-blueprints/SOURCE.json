@@ -1,0 +1,26 @@
+{
+  "name": "render-blueprints",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-blueprints",
+      "folder": "1295-render/skills/render-blueprints/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-blueprints",
+      "files": [
+        "SKILL.md",
+        "references/common-mistakes.md",
+        "references/field-reference.md",
+        "references/preview-environments.md",
+        "references/wiring-patterns.md"
+      ],
+      "sha256": {
+        "SKILL.md": "70ce7fae4f13ddd53402ab42dc30d66dafa8f8e75060a0976e8879d361febc79",
+        "references/common-mistakes.md": "0a3107c8451f0c84f52f315e15192f93073709fcf83cfd993cc1a63587a64445",
+        "references/field-reference.md": "809e6ee5af86d396626e33c969691ba2a49c1d306c2fea8a3626e3355b05794a",
+        "references/preview-environments.md": "a42e2e1db3897fa0bbe6e5da2bc549361c130d3faa88485e907e8672d095820d",
+        "references/wiring-patterns.md": "fa950b248129a7256c3ee4bcfc4c07a145ff103c327905c43c9caf03103de718"
+      }
+    }
+  ]
+}

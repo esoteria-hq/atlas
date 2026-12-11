@@ -1,0 +1,20 @@
+{
+  "name": "planetscale-neki",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "neki",
+      "folder": "741-planetscale/skills/neki/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=database-skills/skills/neki",
+      "files": [
+        "SKILL.md",
+        "references/sharding-readiness.md"
+      ],
+      "sha256": {
+        "SKILL.md": "36864a46f8f15948369608dabc62311c548bb5d2a9dbc66809c4df68316c2ae9",
+        "references/sharding-readiness.md": "93cc5d5037520f71201a5a6eab97eede9c4ca33aa8dbb75fe1f0d06f072ea2a2"
+      }
+    }
+  ]
+}

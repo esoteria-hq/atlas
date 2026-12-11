@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-build-list",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "build-list",
+      "folder": "32610026-zoominfo/skills/build-list/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/build-list",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5d0bea6a335b7a407910b5c460be54d732f3a2b7936b235ab4ffd47001b32585"
+      }
+    }
+  ]
+}

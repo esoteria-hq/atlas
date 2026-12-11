@@ -1,0 +1,45 @@
+{
+  "name": "posthog-investigate-metric",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "investigate-metric",
+      "folder": "730-posthog/skills/investigate-metric/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/investigate-metric",
+      "files": [
+        "SKILL.md",
+        "references/box-plot-playbook.md",
+        "references/common-causes.md",
+        "references/funnel-playbook.md",
+        "references/lifecycle-playbook.md",
+        "references/paths-playbook.md",
+        "references/retention-playbook.md",
+        "references/shared-patterns.md",
+        "references/stickiness-playbook.md",
+        "references/trend-playbook.md",
+        "scripts/compare_to_prior_periods.py"
+      ],
+      "sha256": {
+        "SKILL.md": "9350775ac9c2b7b4760173a0d7ffd5f17fc182333eb1b71dd6559deb8f85eb26",
+        "references/box-plot-playbook.md": "663d5d55f0302eb65fbd016018b9fd6b4304384596953541095146515634e7da",
+        "references/common-causes.md": "040f38547521c6c195760332ef88df2c455a2dd57a9cb263298caf396056bea9",
+        "references/funnel-playbook.md": "1b83ceaa0ce0e3e8865051d161ad4526ad48bcf697b9ad9a3816a0b97dcf27ff",
+        "references/lifecycle-playbook.md": "b1bcefb898e062184d53f01995f8308189764d30d6db27221add717c15ca99e8",
+        "references/paths-playbook.md": "bf33f2a0d36e0637e7eef970f661ee3dc430c3c218eeeac18eb18700b272d79b",
+        "references/retention-playbook.md": "33e6291ccf66a88259f4d7b9971b45e796226479660cbab0cf2c3a8c90cbf34d",
+        "references/shared-patterns.md": "8f22bd2ebaf309b4267807f71b16ad9b1f5e563f07baaf31c3a3afd1b3645c4f",
+        "references/stickiness-playbook.md": "19359b3256770947763dba0e4b0f4ab040db32914002eaa5668da02708e4dbc0",
+        "references/trend-playbook.md": "dc7bdbf38adf2325f93d5ea42400001f66b7359e494ffb273725593328c61758",
+        "scripts/compare_to_prior_periods.py": "0c14f410131585584f84b43eb15ec1374077c76f68c531fce12d14d9dc9de111"
+      },
+      "not_copied": {
+        "scripts/breakdown_attribution.py": {
+          "sha256": "a027ac8af6448907ed49b70b10194e8385b587202c7f6942a6c575b02f26e1f4",
+          "bytes": 5970,
+          "why": "Its main() function is 105 lines, which exceeds Atlas's 100-line Python function limit for added files (scripts/check_changes.py) while plugin helper scripts must stay byte-identical to upstream."
+        }
+      }
+    }
+  ]
+}

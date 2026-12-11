@@ -1,0 +1,18 @@
+{
+  "name": "runway-api-runway-dev-workflows",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78556856-runway-api",
+      "skill": "runway-dev-workflows",
+      "folder": "78556856-runway-api/skills/runway-dev-workflows/",
+      "upstream": "https://github.com/runwayml/skills/tree/3dcbb5b6cdc652e3bb651d6e6c5765e0afc515de/skills/runway-dev-workflows",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ca2e6285ad579312a06023863ea2e351aac969eb413b84cf3dffccec71ecc6d1"
+      }
+    }
+  ]
+}

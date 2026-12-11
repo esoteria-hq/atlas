@@ -1,0 +1,30 @@
+{
+  "name": "neon-postgres-neon",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "669-neon-postgres",
+      "skill": "neon",
+      "folder": "669-neon-postgres/skills/neon/",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/9e4a5705922fddb540c396111a7979e0dca79cc2/plugins/neon-postgres/skills/neon",
+      "files": [
+        "SKILL.md",
+        "references/auth.md",
+        "references/claimable-neon.md",
+        "references/function-triggers.md",
+        "references/logs-loki.md",
+        "references/parse-env.md",
+        "references/sdk.md"
+      ],
+      "sha256": {
+        "SKILL.md": "97bd6316e34ea48909e08b6585e5320639a697f59ad42d16a9da56ff022204fc",
+        "references/auth.md": "c2c609f25d6936c8df52989889ffff738f55b5100259e9193173ed07891f49f0",
+        "references/claimable-neon.md": "1f510be025b1841231b8ee40f69f8b38a348336b258be43b943cc94f2d88bcf8",
+        "references/function-triggers.md": "a72aadc3e63464db7f618abb6daa7f119eb76cf213f27a88c84f7aa92b4dd254",
+        "references/logs-loki.md": "fb338ad4d75e3d6c594945bd24d64a4134860fc2f554cd3273c27dd79769c889",
+        "references/parse-env.md": "f43eb0d40570b06437ea3a93662ab528bad4d5c44c9c28c45f993aaa269e10bd",
+        "references/sdk.md": "b9376b5bb1658d9d926a560a7be632a0aaa4fd12e60f38c3ba5050bd35989da0"
+      }
+    }
+  ]
+}

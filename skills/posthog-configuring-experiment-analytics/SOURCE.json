@@ -1,0 +1,22 @@
+{
+  "name": "posthog-configuring-experiment-analytics",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "configuring-experiment-analytics",
+      "folder": "730-posthog/skills/configuring-experiment-analytics/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/configuring-experiment-analytics",
+      "files": [
+        "SKILL.md",
+        "references/interpreting-results.md",
+        "references/metric-configuration.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d61ed4ebe6aee98ab774c95b84fe21b9f4413494a8b5230952f16e502c8e7b99",
+        "references/interpreting-results.md": "13101592e7167e99226d7102bc71e0dc545929c5a74a15808770f79ca7fd8c71",
+        "references/metric-configuration.md": "d1ada4288ab68020dfce44cf47fdec3cf56f5141fa17a40815f2b93ef580ec7a"
+      }
+    }
+  ]
+}

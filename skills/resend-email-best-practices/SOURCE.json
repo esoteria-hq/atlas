@@ -1,0 +1,40 @@
+{
+  "name": "resend-email-best-practices",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "5188-resend",
+      "skill": "email-best-practices",
+      "folder": "5188-resend/skills/email-best-practices/",
+      "upstream": "https://github.com/resend/resend-skills/tree/4b1558df96241f0a7eb416a1ce262650f2a5f471/skills/email-best-practices",
+      "files": [
+        "SKILL.md",
+        "references/accessibility.md",
+        "references/compliance.md",
+        "references/deliverability.md",
+        "references/email-capture.md",
+        "references/email-types.md",
+        "references/list-management.md",
+        "references/marketing-emails.md",
+        "references/sending-reliability.md",
+        "references/transactional-email-catalog.md",
+        "references/transactional-emails.md",
+        "references/webhooks-events.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f1b957138619784e2c22f7ae689bde6e903a8134ee52d626d8846809382ef0c8",
+        "references/accessibility.md": "bda4563062562f60acaddae95d422e533f894b453eb2d41c5ce370e202e3bc47",
+        "references/compliance.md": "8e4e695118713593c0ddbf4ebeeebae1f5c1362d98e7884ea03930749f17ff42",
+        "references/deliverability.md": "f98bc3072c780deccf15fd128dcbd134663811264a3cec5c9fbb9c7d7ab7e503",
+        "references/email-capture.md": "231644ab8e24464aae1455a934b77ecfdffeaad2a17ef4ee1c84b80f118eb9f0",
+        "references/email-types.md": "f73a80274bfab6f356de35703c23e946941bf97f8d261a13f1bf3e2c3e71f3fc",
+        "references/list-management.md": "2578129410450a562e9f0ec3f26e69da24e8eb75255f63737b3c251ca58bd77b",
+        "references/marketing-emails.md": "6b05077c614f419b51e792638303ecd184c8c2ec7411b5c0667c3e7234869a05",
+        "references/sending-reliability.md": "e4b3c84ddb9aef8aa6117c421aa2f1f09d738191287855cc609da99939c0a315",
+        "references/transactional-email-catalog.md": "31e8f776dadf2f0cf4a915752fd168b6d7be36b5d1cdc16f2d0efae74e21f9ee",
+        "references/transactional-emails.md": "c9b94a17aac6e11ad4d9209228f911e294abe65906ef35f409ffba5727ee7a47",
+        "references/webhooks-events.md": "fb135c1801dd3fd1b5a13c193ff54b0d4bc147226e3e70cddee779c17ed8086d"
+      }
+    }
+  ]
+}

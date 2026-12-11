@@ -1,0 +1,18 @@
+{
+  "name": "upstash-box-py",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-box-py",
+      "folder": "74858484-upstash/skills/upstash-box-py/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-box-py",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bb91a12b855bda9e67998bf1a70bb44b90159a5dc118b14f661c20be2da046f6"
+      }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "name": "vercel-chat-sdk",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "chat-sdk",
+      "folder": "649-vercel/skills/chat-sdk/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/chat-sdk",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "overlay.yaml"
+      ],
+      "sha256": {
+        ".vercel.approvers": "fe7d2df0582726e8855dbdb20e46f780b05df42a86f55969b91e174f807ccead",
+        "SKILL.md": "65b932858227ff89784636bbdf42e3573397175405397644c37310700ee169b1",
+        "overlay.yaml": "b8187b63db381f3a4c3a7fbaa1dcb47329008d08e92e77d3422e7937a94d4aec"
+      },
+      "not_copied": {
+        "upstream/SKILL.md": {
+          "sha256": "6e896ea626060baf607f2f87191c3967a20deae16155b9571a345f7fed91e50f",
+          "bytes": 7302,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        }
+      }
+    }
+  ]
+}

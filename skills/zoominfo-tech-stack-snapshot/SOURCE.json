@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-tech-stack-snapshot",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "tech-stack-snapshot",
+      "folder": "32610026-zoominfo/skills/tech-stack-snapshot/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/tech-stack-snapshot",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "717fb757f7eb05448ca9e9a67daaf9b3ee99651e46542117af3379647c6098d1"
+      }
+    }
+  ]
+}

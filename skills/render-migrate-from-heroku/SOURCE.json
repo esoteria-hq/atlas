@@ -1,0 +1,30 @@
+{
+  "name": "render-migrate-from-heroku",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-migrate-from-heroku",
+      "folder": "1295-render/skills/render-migrate-from-heroku/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-migrate-from-heroku",
+      "files": [
+        "SKILL.md",
+        "references/blueprint-example.md",
+        "references/buildpack-mapping.md",
+        "references/data-migration.md",
+        "references/mcp-setup.md",
+        "references/preflight-checklist.md",
+        "references/service-mapping.md"
+      ],
+      "sha256": {
+        "SKILL.md": "03634b5a7ad35d98b9eab63b293a422e81cd406a314ae573c32f11e07dd2c0c5",
+        "references/blueprint-example.md": "03952bb581ccf98b6dda59736103ad24f7ebf36feb4f26134327cbc673e289bc",
+        "references/buildpack-mapping.md": "70efd55e8059bb130c4487acef860028758d5aeebb68f8c0e187feb3975e95a6",
+        "references/data-migration.md": "7fbb0a09b7f2884f9c22ce1568ef7fbff3394d6992e4db23fbac638a7206c190",
+        "references/mcp-setup.md": "c0336d1c9761be36662dc5b605273852b63da9559fdc7186b9c0d72cf03855d0",
+        "references/preflight-checklist.md": "8c11c40cc8289bdf2bac9c8570e58b88975bf362b7ef1cf479d1efc886064447",
+        "references/service-mapping.md": "c1ff1e178b2ac43f97756d9d22f70a502ac79a6e396d6c4ef49a1997a97a1b5c"
+      }
+    }
+  ]
+}

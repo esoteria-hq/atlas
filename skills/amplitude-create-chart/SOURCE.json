@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-create-chart",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "create-chart",
+      "folder": "786-amplitude/skills/create-chart/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/create-chart",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "098e03f1b876cccc2613cbe3c2cbc0a9a8ad9627e0e5486ac89035efad418a1b"
+      }
+    }
+  ]
+}

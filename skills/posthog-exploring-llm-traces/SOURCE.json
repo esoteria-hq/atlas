@@ -1,0 +1,36 @@
+{
+  "name": "posthog-exploring-llm-traces",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "exploring-llm-traces",
+      "folder": "730-posthog/skills/exploring-llm-traces/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/exploring-llm-traces",
+      "files": [
+        "SKILL.md",
+        "references/events-and-properties.md",
+        "references/example-llm-trace.md",
+        "references/example-llm-traces-list.md",
+        "scripts/extract_conversation.py",
+        "scripts/extract_span.py",
+        "scripts/print_summary.py",
+        "scripts/print_timeline.py",
+        "scripts/search_traces.py",
+        "scripts/show_structure.py"
+      ],
+      "sha256": {
+        "SKILL.md": "1beda1a7fbc219477c683d3bc6a8deca1ac001b78c1c3714270fecfd4396fdbc",
+        "references/events-and-properties.md": "0ce6e993cbb07e5dd777dfc73c227155e09fd180591285f8d8b437e3f9ad78ff",
+        "references/example-llm-trace.md": "5956c74f9fd5aee5317ebbd458b819077df374f9eea9c9510570ed9e24ac52c8",
+        "references/example-llm-traces-list.md": "3f08a0be5de1419ca5057892c5fd828d16007400ef6b81adf49625fef2889b0e",
+        "scripts/extract_conversation.py": "e3db8ce9bdcd01a7cf051b3a35e0fb8babe1352624bcab84849265dfd7fb5309",
+        "scripts/extract_span.py": "7a7354dac203d67dffc339e20554575d42a64fc92583dae148cc4a69369466fb",
+        "scripts/print_summary.py": "c9e273726f942109e4728101970ae5a9b648ad170fad1dbdfc9c8bb69c997d5d",
+        "scripts/print_timeline.py": "5edce260c888d3769e20c2d913fb8c35578b66582c5f0c4cbdb5107a2a6ae80a",
+        "scripts/search_traces.py": "db24d7eaed3cd8c3419d432edf33639829cea642ba12864b4f33ee53d1b173db",
+        "scripts/show_structure.py": "6b2c3f3090e8df122def04f87b7e90a4629d2847157a3d710a1f4030de5855e6"
+      }
+    }
+  ]
+}

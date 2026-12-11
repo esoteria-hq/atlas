@@ -1,0 +1,20 @@
+{
+  "name": "vercel-firewall",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "vercel-firewall",
+      "folder": "649-vercel/skills/vercel-firewall/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/vercel-firewall",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "f9f372f9a767e2b66c978590fb4b8a63be7d26f2bb789f83cb636626f21a5b70",
+        "SKILL.md": "cc490dddcced6d2db0bdaa59aeebd3f38e9108b97ca8e9baae17afee685b3f7d"
+      }
+    }
+  ]
+}

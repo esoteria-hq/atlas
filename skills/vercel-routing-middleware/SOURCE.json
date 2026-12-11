@@ -1,0 +1,20 @@
+{
+  "name": "vercel-routing-middleware",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "routing-middleware",
+      "folder": "649-vercel/skills/routing-middleware/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/routing-middleware",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "ef34773e5c0d5b933c5840fb734fff6fcc33dce12c5ff76993031d78e922a0d6",
+        "SKILL.md": "521821d60f7af332239ffcf896151e9eb625334c14202430ff60a91af3248165"
+      }
+    }
+  ]
+}

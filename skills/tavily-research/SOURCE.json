@@ -1,0 +1,18 @@
+{
+  "name": "tavily-research",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "3165-tavily",
+      "skill": "tavily-research",
+      "folder": "3165-tavily/skills/tavily-research/",
+      "upstream": "https://github.com/tavily-ai/tavily-cursor-plugin/tree/79c8c7356fcb9f5da450dd60c6727881cc4434fd/skills/tavily-research",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "167717d230d4a50e68a91afc77966bb4b344a075ddedbcc0ac6649519a61e559"
+      }
+    }
+  ]
+}

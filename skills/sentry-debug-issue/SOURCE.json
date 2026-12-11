@@ -1,0 +1,50 @@
+{
+  "name": "sentry-debug-issue",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "579-sentry",
+      "skill": "sentry-debug-issue",
+      "folder": "579-sentry/skills/sentry-debug-issue/",
+      "upstream": "https://github.com/getsentry/plugin-cursor/tree/135513f89f293c587fbffb852afdf00a256df32a/skills/sentry-debug-issue",
+      "files": [
+        "SKILL.md",
+        "references/concepts/ai-monitoring.md",
+        "references/concepts/choosing-a-signal.md",
+        "references/concepts/crons.md",
+        "references/concepts/data-scrubbing.md",
+        "references/concepts/errors.md",
+        "references/concepts/logging.md",
+        "references/concepts/metrics.md",
+        "references/concepts/monitors.md",
+        "references/concepts/profiling.md",
+        "references/concepts/reduce-volume.md",
+        "references/concepts/releases.md",
+        "references/concepts/session-replay.md",
+        "references/concepts/tracing.md",
+        "references/concepts/uptime.md",
+        "references/concepts/user-feedback.md",
+        "references/search-query-language.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7fd7a690060fa09178ae92daabe96a61b6957d66ab40e21e93ddf8c906f3ec78",
+        "references/concepts/ai-monitoring.md": "b288557b80bbb040c5b07a757e72ecfcbb95b94746958b450e6c1f9e57e51212",
+        "references/concepts/choosing-a-signal.md": "ae6f568afa88a1908ae00c3321df2b20aa3904c86284a1bffc1163a22682bb12",
+        "references/concepts/crons.md": "29d86dc843280f2f84601ccc6e8187f6d9c86daf9389e57744f838e8e3313db8",
+        "references/concepts/data-scrubbing.md": "04a6b929db78862843baa6dbf6f7fa19ab22841881b7345e02e5968db14ed349",
+        "references/concepts/errors.md": "1a74885db07b19ce5f0bd173cfa431522eeb25234a49180c7d3fdfb450f2a7a1",
+        "references/concepts/logging.md": "cbddb3adabdfedfddb39c0671e8e777e9c05e07457e6e7dc12ed82c6cafac67f",
+        "references/concepts/metrics.md": "7888ad1a59edad7f63f0d39d8c4d13a9419daa86d1dc26eeb126d849872f8763",
+        "references/concepts/monitors.md": "3c5d3a32d26307bb331dcfa539f801f82a0187d59f8cd45a26dc83d7d3800c04",
+        "references/concepts/profiling.md": "b6033b25779c4b536206e8dc4bd4d340d481b5f931fac6325e2fbdd4f353557e",
+        "references/concepts/reduce-volume.md": "239652b48cd9e2f69c4ecfd909f683684c3e372c4e76958b80749a3c7b84d079",
+        "references/concepts/releases.md": "a0113c10d2ebff3ed012f269cc2a699315af5d58b03ebd316efa0953e1a3a55b",
+        "references/concepts/session-replay.md": "2efede55f45e41b0e9a00efe276e2456653e7b13df2892da3a1e4a45f8ca7430",
+        "references/concepts/tracing.md": "310b7b5dc7f02044076ade0a0d2d28e6fe12a3b8c5b936d552eee2ce498be967",
+        "references/concepts/uptime.md": "6c3a316477cce221819d524c890e97e24ac09c66102470e49e2704a68351396a",
+        "references/concepts/user-feedback.md": "fb72ff8a609ac8d4ef9e20f9f1f1e502969e26d24802d072620e903390228a13",
+        "references/search-query-language.md": "4b8fc77d1c636a2c3a1ac75c14643763f982e2def396a22b567fb9fb2cc3fd86"
+      }
+    }
+  ]
+}

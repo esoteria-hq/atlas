@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-daily-brief",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "daily-brief",
+      "folder": "786-amplitude/skills/daily-brief/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/daily-brief",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bbeb3a70a2582e3f69c19b51ab5a0eaff05ef8bfac2cd1ae9e65f47e37ef2abe"
+      }
+    }
+  ]
+}

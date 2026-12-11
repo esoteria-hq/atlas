@@ -1,0 +1,18 @@
+{
+  "name": "postman-ai-readiness",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "ai-readiness",
+      "folder": "2050-postman/skills/ai-readiness/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/ai-readiness",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b6a398918babc3dbfe35c1107c25d8de80644c599566ce2da40123c54560b1f3"
+      }
+    }
+  ]
+}

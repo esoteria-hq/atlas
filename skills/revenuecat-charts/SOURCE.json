@@ -1,0 +1,18 @@
+{
+  "name": "revenuecat-charts",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "revenuecat-charts",
+      "folder": "26087976-revenuecat/skills/revenuecat-charts/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/revenuecat-charts",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "26d2d58ff74387dd760bc8c823029fa1f9d7e4c55756bc08ea3d77dd2f3ab054"
+      }
+    }
+  ]
+}

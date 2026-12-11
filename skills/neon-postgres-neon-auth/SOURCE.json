@@ -1,0 +1,22 @@
+{
+  "name": "neon-postgres-neon-auth",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "669-neon-postgres",
+      "skill": "neon-auth",
+      "folder": "669-neon-postgres/skills/neon-auth/",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/9e4a5705922fddb540c396111a7979e0dca79cc2/plugins/neon-postgres/skills/neon-auth",
+      "files": [
+        "SKILL.md",
+        "references/managed-auth.md",
+        "references/self-managed.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5f91f328235382f3e9afef449729e304a531848a90c02b40c4fd1192709e0319",
+        "references/managed-auth.md": "382c00feeb2f3cc12dbe9b881a43339eef25741d4bc4b70d43c63d2311587dd9",
+        "references/self-managed.md": "2c53afcd667a9d3e9df9d7bf3eef2aec94ae4a0ec01c7f65852a965267bc127a"
+      }
+    }
+  ]
+}

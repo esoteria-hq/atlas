@@ -1,0 +1,18 @@
+{
+  "name": "elevenlabs-architect-agent-memory",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "architect-agent-memory",
+      "folder": "56235003-elevenlabs/skills/architect-agent-memory/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/architect/skills/architect-agent-memory",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9b5e37beea2621e30423a14e3bcea01250c9ae0b92f29dab58f6339841545aee"
+      }
+    }
+  ]
+}

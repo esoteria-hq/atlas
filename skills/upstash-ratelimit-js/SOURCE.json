@@ -1,0 +1,28 @@
+{
+  "name": "upstash-ratelimit-js",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-ratelimit-js",
+      "folder": "74858484-upstash/skills/upstash-ratelimit-js/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-ratelimit-js",
+      "files": [
+        "SKILL.md",
+        "algorithms.md",
+        "features.md",
+        "methods-getting-started.md",
+        "pricing-cost.md",
+        "traffic-protection.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2bce4da07ec6038ae303711b5c1dbb4323d23e1cf378ef09bcb6a4ab5d231404",
+        "algorithms.md": "1628f8ef5692d1e80921a2e88693dd07be2ebc7c4cf54de580ef9cd6092f37bd",
+        "features.md": "b9c544b1cc0d4751e8b0adebf22b04db335badc3464355d205f149964d5b195f",
+        "methods-getting-started.md": "1767e2afc484b175803e20a2a88bf3e4ec3811a9888e6981e7199ad950f31167",
+        "pricing-cost.md": "5e5d27b6a3a9420483599f1a33a03f3d641ceda9306f4ba4b428f96cba792555",
+        "traffic-protection.md": "4b3111cb192a7a34225443aa9c8a496241f3d9612b96f81ef6911e3d0b05673c"
+      }
+    }
+  ]
+}

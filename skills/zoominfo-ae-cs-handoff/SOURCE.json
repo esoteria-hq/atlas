@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-ae-cs-handoff",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "ae-cs-handoff",
+      "folder": "32610026-zoominfo/skills/ae-cs-handoff/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/ae-cs-handoff",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a5dbc967efb34b60decc634c69d965cf12d20108fadc466cf6f6f4207a77a74d"
+      }
+    }
+  ]
+}

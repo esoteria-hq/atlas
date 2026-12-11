@@ -1,0 +1,18 @@
+{
+  "name": "fal-ai-storytelling",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78546892-fal-ai",
+      "skill": "storytelling",
+      "folder": "78546892-fal-ai/skills/storytelling/",
+      "upstream": "https://github.com/fal-ai-community/fal-grok-plugin/tree/24d134744e5c0c889c0b6e07b485861cab337975/skills/storytelling",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3b7556c78459e63ddd18606ce61422fc43adcdda8f586e9e9f31f588c311d0e1"
+      }
+    }
+  ]
+}

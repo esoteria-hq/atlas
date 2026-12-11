@@ -1,0 +1,22 @@
+{
+  "name": "render-static-sites",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-static-sites",
+      "folder": "1295-render/skills/render-static-sites/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-static-sites",
+      "files": [
+        "SKILL.md",
+        "references/framework-configs.md",
+        "references/routing-and-headers.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5d927eb5a89770aabd19034771925d643272d4b42aa4368035072a453b7a6a69",
+        "references/framework-configs.md": "69e686b2505599fbda0e9ab7149703cc64834352570a2c0e0d946303cfcc75fa",
+        "references/routing-and-headers.md": "309af4b48a91f6fc7b92599eb4a23817040fe1b48807b1328bcd376d356f4940"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "planetscale-traffic-control-recommendations",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "planetscale-traffic-control-recommendations",
+      "folder": "741-planetscale/skills/planetscale-traffic-control-recommendations/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=skills/planetscale-traffic-control-recommendations",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "45dcc41f4d50cbf8f291ea9019029be60eaf6ea8b0f6b55198db1871f9c71fb4"
+      }
+    }
+  ]
+}

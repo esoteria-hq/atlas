@@ -1,0 +1,18 @@
+{
+  "name": "runway-api-runway-dev-recipes",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78556856-runway-api",
+      "skill": "runway-dev-recipes",
+      "folder": "78556856-runway-api/skills/runway-dev-recipes/",
+      "upstream": "https://github.com/runwayml/skills/tree/3dcbb5b6cdc652e3bb651d6e6c5765e0afc515de/skills/runway-dev-recipes",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5158e88b8d6a2197f8f45ed6bb26752d5fd5f6b7d62df121450ca9231d0485b7"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "granola-prep",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "5609-granola",
+      "skill": "granola-prep",
+      "folder": "5609-granola/skills/granola-prep/",
+      "upstream": "https://github.com/granola-inc/granola-cursor-plugin/tree/56583da6e4db7f311808543f18ac905b8de1ff85/skills/granola-prep",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c6fcf17edb50eeaa12bf1a00f39af343959a61dabe8a74ff0129d448cfda72ed"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-diff-intake",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "diff-intake",
+      "folder": "786-amplitude/skills/diff-intake/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/diff-intake",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8b1ebb161e846465acee7617aaf05e0dc77c020f6f2f591da6068d6d2b50554c"
+      }
+    }
+  ]
+}

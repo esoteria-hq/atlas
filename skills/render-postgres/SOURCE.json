@@ -1,0 +1,24 @@
+{
+  "name": "render-postgres",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-postgres",
+      "folder": "1295-render/skills/render-postgres/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-postgres",
+      "files": [
+        "SKILL.md",
+        "references/backup-and-recovery.md",
+        "references/connection-guide.md",
+        "references/performance-tuning.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bf12cea2449e74870841ae28c540bee97ac1a979125b51160ff547a8a72b5609",
+        "references/backup-and-recovery.md": "c53c61ec76b3a4c2385b6c713fac6284a778178c06b14b0b31b16bf61f87bc00",
+        "references/connection-guide.md": "1fbcb0cc9fc9c7d7a07b05c1393839ef9dd489b409d1c09dd2b03c1144688f39",
+        "references/performance-tuning.md": "0b215c4fa702e54a988d2b2e95fc1404f198b099fac890577e64f8dd160ac051"
+      }
+    }
+  ]
+}

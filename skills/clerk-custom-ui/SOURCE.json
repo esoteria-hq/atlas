@@ -1,0 +1,18 @@
+{
+  "name": "clerk-custom-ui",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-custom-ui",
+      "folder": "710-clerk/skills/clerk-custom-ui/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-custom-ui",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "16398a39c8241e51f05cf6465deceb6d551996e1e0164ded597d43de9be42038"
+      }
+    }
+  ]
+}

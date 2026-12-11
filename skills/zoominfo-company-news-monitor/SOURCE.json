@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-company-news-monitor",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "company-news-monitor",
+      "folder": "32610026-zoominfo/skills/company-news-monitor/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/company-news-monitor",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4f63f311d76eec151f458118fa87c2582a8c499162eb3495e7847409da6685db"
+      }
+    }
+  ]
+}

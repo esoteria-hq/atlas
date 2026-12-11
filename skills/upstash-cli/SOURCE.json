@@ -1,0 +1,18 @@
+{
+  "name": "upstash-cli",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-cli",
+      "folder": "74858484-upstash/skills/upstash-cli/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-cli",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fda6428509683a513e5c86ba079b7c028ef673ab82e516bde8530f6b404b6315"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "webflow-cms-collection-setup",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "cms-collection-setup",
+      "folder": "1090-webflow/skills/cms-collection-setup/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-skills/skills/cms-collection-setup",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "515d8a7cb323397c752ae72accf0a092831e877282fe3ab954868dfb5e4cae16"
+      }
+    }
+  ]
+}

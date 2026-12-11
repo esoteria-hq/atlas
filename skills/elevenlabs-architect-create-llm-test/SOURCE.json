@@ -1,0 +1,18 @@
+{
+  "name": "elevenlabs-architect-create-llm-test",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "architect-create-llm-test",
+      "folder": "56235003-elevenlabs/skills/architect-create-llm-test/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/architect/skills/architect-create-llm-test",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9b70a9f692f8625557a011f4f6777a1e566e7cd313c05dcc2ed6e83fc4338bb4"
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "elevenlabs-architect-migrate-from-competitor",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "architect-migrate-from-competitor",
+      "folder": "56235003-elevenlabs/skills/architect-migrate-from-competitor/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/architect/skills/architect-migrate-from-competitor",
+      "files": [
+        "SKILL.md",
+        "reference/bland.md",
+        "reference/expressions.md",
+        "reference/retell.md",
+        "reference/traps.md",
+        "reference/vapi.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a203b2ba27730b201ad9598db622a48e0c198d48d8d3a29396fb93ebc6971895",
+        "reference/bland.md": "d8f27c135e4c97f8fee4c9726013832d08ac1569bca3a8ce9421396ab7e279f8",
+        "reference/expressions.md": "3740a3e63feaabc24997af657e6cfc746c6a068d9901841ce4dfb5cacdc52e35",
+        "reference/retell.md": "c2f47bc460c941426cdcf05e8028d34067f74a5928eef2649e336ddc9ba5ac2d",
+        "reference/traps.md": "98390cdfe841abf5ee5f88ad1499f1d4954207cc6b50c8763bad16feed9138cf",
+        "reference/vapi.md": "23cb428ad3fd6dea29373ad1cb5371f4c5fb908e44d76026522bb0d4ce033a5a"
+      }
+    }
+  ]
+}

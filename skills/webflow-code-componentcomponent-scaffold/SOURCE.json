@@ -1,0 +1,18 @@
+{
+  "name": "webflow-code-componentcomponent-scaffold",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "webflow-code-componentcomponent-scaffold",
+      "folder": "1090-webflow/skills/webflow-code-componentcomponent-scaffold/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-code-component-skills/skills/component-scaffold",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c838df34c283bf9f179ed0a0a673c5567e8bc9645b250d4018088117f78131e9"
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "cloudflare-email-service",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "407-cloudflare",
+      "skill": "cloudflare-email-service",
+      "folder": "407-cloudflare/skills/cloudflare-email-service/",
+      "upstream": "https://github.com/cloudflare/skills/tree/41e0d19858946d18af9ee2c2feebbe2e11d829ff/skills/cloudflare-email-service",
+      "files": [
+        "SKILL.md",
+        "references/cli-and-mcp.md",
+        "references/deliverability.md",
+        "references/rest-api.md",
+        "references/routing.md",
+        "references/sending.md"
+      ],
+      "sha256": {
+        "SKILL.md": "846013394fd263cf637b4ea8fb319ccce8ca23a8e5c5aa2ee920a813cf13781a",
+        "references/cli-and-mcp.md": "a7b4115514ca685fd664afaa54fe27240e87ce268b854beaf9aa26a16d41e65f",
+        "references/deliverability.md": "08f6d06c6da71a7f0eaa4d7a355fd2043ab5666fcca2cdf257898a3a778e1978",
+        "references/rest-api.md": "b3c512d0e76a30dd51c6f131488c438cd3975aa0f14f42bad00ef2d442721083",
+        "references/routing.md": "22e42f3b60a4c256e79c865c2c8fb0512e656e95b2b9ee206d5e7f18d9de92ec",
+        "references/sending.md": "313e75e8ec59eb428b443d284ee6e74631e8c2e0b585ee64f2e4a1c7612e4207"
+      }
+    }
+  ]
+}

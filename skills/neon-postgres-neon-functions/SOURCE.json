@@ -1,0 +1,34 @@
+{
+  "name": "neon-postgres-neon-functions",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "669-neon-postgres",
+      "skill": "neon-functions",
+      "folder": "669-neon-postgres/skills/neon-functions/",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/9e4a5705922fddb540c396111a7979e0dca79cc2/plugins/neon-postgres/skills/neon-functions",
+      "files": [
+        "SKILL.md",
+        "references/ai-sdk.md",
+        "references/function-triggers.md",
+        "references/mastra-studio.md",
+        "references/mcp.md",
+        "references/native-binaries.md",
+        "references/production-hardening.md",
+        "references/sentry.md",
+        "references/sse.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ef17cab6c81fba6e5545037205889dcb1b2dcd9748d5fbbf50465ee0a8a88d8d",
+        "references/ai-sdk.md": "3bca13c980a6634ce3dd53533145c9b93f5b3f87f777b62b66ed5f582dce3370",
+        "references/function-triggers.md": "a54ed9599ebdcd340141f6a6f3b9770ef1d8406a936515c929444fc6a9c695eb",
+        "references/mastra-studio.md": "01b7d421a36e64a704854b9fafe99ddc3d262d6d1da4af6eb44b12968064a0b0",
+        "references/mcp.md": "45c7a48c22b4cdb2deaecae40a17cd9d55755c36ae288d2ddad0dfcf111f03e9",
+        "references/native-binaries.md": "04d39d8dc2e822e6e2189752ae01fdff5d85f175059b6209df1c77e105941ae0",
+        "references/production-hardening.md": "1b3f0eb3e13aae1d1bdea3e32b476b6e1135276da6b8b51d4db30df0326b71c8",
+        "references/sentry.md": "be93790a9b62e0a78a575cebbc094ee7d93af57dbb1cdd88fe011595407b9e58",
+        "references/sse.md": "a032699cfa2e361f8f7a9dc6e0b5e66e284f39fa0de455d5506b3e3686fa0b56"
+      }
+    }
+  ]
+}

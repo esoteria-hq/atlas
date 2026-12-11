@@ -1,0 +1,20 @@
+{
+  "name": "planetscale-safe-orchestrator",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "planetscale-safe-orchestrator",
+      "folder": "741-planetscale/skills/planetscale-safe-orchestrator/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=skills/planetscale-safe-orchestrator",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml"
+      ],
+      "sha256": {
+        "SKILL.md": "49be282280f56af854e183673b5798e72b9b4a9c019b11336a4544e69bb47b75",
+        "agents/openai.yaml": "d031e1aad8ecacfa2951329e994276c8df5da7519976bc531c6715c645cefa86"
+      }
+    }
+  ]
+}

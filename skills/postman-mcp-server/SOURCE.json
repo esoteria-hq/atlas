@@ -1,0 +1,36 @@
+{
+  "name": "postman-mcp-server",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "postman-mcp-server",
+      "folder": "2050-postman/skills/postman-mcp-server/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/postman-mcp-server",
+      "files": [
+        "SKILL.md",
+        "references/docs.md",
+        "references/learn.md",
+        "references/mcp-limitations.md",
+        "references/mock.md",
+        "references/search.md",
+        "references/security.md",
+        "references/setup.md",
+        "references/sync.md",
+        "references/test.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4d6b927a342d86ded6185a5a4321ebdefdb0ac0d341cfb2d916da76f8c573793",
+        "references/docs.md": "4418f4a024c71d1da0e57d28e5261d0fd634218b1c42f7499468d9e8db5824d3",
+        "references/learn.md": "79639072d0848d8244004e22bd51f099985b54467acc254e1caed7ea9c2642a5",
+        "references/mcp-limitations.md": "953620dd3367af85616d3b4daa46dbfaec27cfec360e58268d1af0617ab3212a",
+        "references/mock.md": "8d169839f6f550105fbbcc9dc449fd6bf509c3e41604179d157626c69eac05e4",
+        "references/search.md": "676607eed6ae8ad44706d24fd8b9ed8a7aebf432eee9c2107df11dec8296b36c",
+        "references/security.md": "2bbcfad1eaf36f62e30df087518387d54bd01b247e680cae45a043d2c736fd74",
+        "references/setup.md": "09f6e705eecdaf7e8d94846b64457eb478cb377ea6cc48069553a31aea188a6e",
+        "references/sync.md": "9abbd773ff6726eeb38ce133570237a89f72d93e3dc2b168d036ef0afb7dddb1",
+        "references/test.md": "8a255aba5e6d06625c65c463ee7fe87249d4a77687c59cee59e0a6a72e59ad69"
+      }
+    }
+  ]
+}

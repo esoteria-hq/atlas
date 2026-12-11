@@ -1,0 +1,18 @@
+{
+  "name": "planetscale-schema-recommendations-agent-loop",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "planetscale-schema-recommendations-agent-loop",
+      "folder": "741-planetscale/skills/planetscale-schema-recommendations-agent-loop/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=skills/planetscale-schema-recommendations-agent-loop",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d94bfcc4e5116665fed1d25608cb80b3b39dfc9f81683c1b3aa3d54373375885"
+      }
+    }
+  ]
+}

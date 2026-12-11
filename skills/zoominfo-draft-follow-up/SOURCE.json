@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-draft-follow-up",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "draft-follow-up",
+      "folder": "32610026-zoominfo/skills/draft-follow-up/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/draft-follow-up",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "af9a756dc40dfb8d1ac6c731e116a159a71bc5177f8c0a827beb7d3c7fbfad6a"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "render-cron-jobs",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-cron-jobs",
+      "folder": "1295-render/skills/render-cron-jobs/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-cron-jobs",
+      "files": [
+        "SKILL.md",
+        "references/cron-patterns.md",
+        "references/migration-from-scheduler.md"
+      ],
+      "sha256": {
+        "SKILL.md": "19c2e2986049b2ae11799e3d2a8e746095ed0ac3ee313ea4b8ac1126bf86a195",
+        "references/cron-patterns.md": "d0af830f2c04285957e326253b5b2b29ac26f7586608ea62a68d609e8c6a0dbf",
+        "references/migration-from-scheduler.md": "2e5256e3ce4cb9a550fb7c852e4298d5a98913d750cec7358cb013f94158df31"
+      }
+    }
+  ]
+}

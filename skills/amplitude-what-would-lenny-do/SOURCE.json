@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-what-would-lenny-do",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "what-would-lenny-do",
+      "folder": "786-amplitude/skills/what-would-lenny-do/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/what-would-lenny-do",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4de3e9410322d9e1a5f573af76f3784c9522477253b49ac00834fbc7f468e115"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "clickhouse-chdb-datastore",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "729-clickhouse-cursor-plugin",
+      "skill": "chdb-datastore",
+      "folder": "729-clickhouse-cursor-plugin/skills/chdb-datastore/",
+      "upstream": "https://github.com/ClickHouse/clickhouse-cursor-plugin/releases/tag/v1.0.6#file=skills/chdb-datastore",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e980ac9d2d41e5d6b249b879124cd0a81731b9d1c5f64419841e277420e7a89d"
+      }
+    }
+  ]
+}

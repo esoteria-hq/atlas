@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-analyze-experiments",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "analyze-experiments",
+      "folder": "786-amplitude/skills/analyze-experiments/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/analyze-experiment",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4f853516f8660e4f3ea70a6676eac67b2b1093c1524d6b2404f57b6cea01da08"
+      }
+    }
+  ]
+}

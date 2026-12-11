@@ -1,0 +1,22 @@
+{
+  "name": "posthog-diagnosing-stacktrace-symbolication",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "diagnosing-stacktrace-symbolication",
+      "folder": "730-posthog/skills/diagnosing-stacktrace-symbolication/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/diagnosing-stacktrace-symbolication",
+      "files": [
+        "SKILL.md",
+        "references/javascript.md",
+        "scripts/inspect_sourcemaps.py"
+      ],
+      "sha256": {
+        "SKILL.md": "3872ba5b00fdfeeba4491180bfc1906a4b7a2ca9a9a17799becd6e858394297f",
+        "references/javascript.md": "e645f6d300a0e3aa7a0567532f8a987c34a1718e59c3ebb49977c9c956de499d",
+        "scripts/inspect_sourcemaps.py": "5a49fa5e01e63d01817295bad40dd4dde085f05de2be0758f306ba55c840d1c7"
+      }
+    }
+  ]
+}

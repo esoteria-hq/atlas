@@ -1,0 +1,29 @@
+{
+  "name": "vercel-sandbox",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "vercel-sandbox",
+      "folder": "649-vercel/skills/vercel-sandbox/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/vercel-sandbox",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "overlay.yaml"
+      ],
+      "sha256": {
+        ".vercel.approvers": "d6d06da1fab3616fbdaba3da5dee3077610c4bcb7d61e1d435100655d830f0c1",
+        "SKILL.md": "db68a13177ba78c3eeabbe61256829c9b801d4332a05c8692e0c728124041d20",
+        "overlay.yaml": "1c53bb552197fabb8ccdaace5340de08e86d8aba2e39dedd5433e5558a6454fb"
+      },
+      "not_copied": {
+        "upstream/SKILL.md": {
+          "sha256": "3c52b94dba36803c085c081a8da7ef1aa04112fdf78770a93b69427d6b9b0684",
+          "bytes": 21565,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        }
+      }
+    }
+  ]
+}

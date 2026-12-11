@@ -1,0 +1,18 @@
+{
+  "name": "neon-postgres-branches",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "669-neon-postgres",
+      "skill": "neon-postgres-branches",
+      "folder": "669-neon-postgres/skills/neon-postgres-branches/",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/9e4a5705922fddb540c396111a7979e0dca79cc2/plugins/neon-postgres/skills/neon-postgres-branches",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9f47d5a49553a465837c1e8b2d90a90aac72a5313a996c081027290f259a8d71"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "vercel-cdn-caching",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "cdn-caching",
+      "folder": "649-vercel/skills/cdn-caching/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/cdn-caching",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "0c4101c3b608881cc731c218f5c3708caeecf0f20240cb409768216f4303ecd8",
+        "SKILL.md": "10f91d3abe3378046cffeb214871a9bceab3c3a1128015244f99e76fae283a3e"
+      }
+    }
+  ]
+}

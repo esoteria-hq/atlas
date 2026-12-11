@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-account-research",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "account-research",
+      "folder": "32610026-zoominfo/skills/account-research/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/account-research",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2d2cad145fa01f7033938663c9cdbc5d5a3bd1e25f245d679651b62778bedec7"
+      }
+    }
+  ]
+}

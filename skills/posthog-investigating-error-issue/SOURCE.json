@@ -1,0 +1,18 @@
+{
+  "name": "posthog-investigating-error-issue",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "investigating-error-issue",
+      "folder": "730-posthog/skills/investigating-error-issue/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/investigating-error-issue",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "006e44ddcfedf254728971e6131a0dea2940cc311ad832643ff7bd5593a0221f"
+      }
+    }
+  ]
+}

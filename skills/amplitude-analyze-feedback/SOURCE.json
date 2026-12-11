@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-analyze-feedback",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "analyze-feedback",
+      "folder": "786-amplitude/skills/analyze-feedback/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/analyze-feedback",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4cf594ef119eaa0b1521416c8ecd276e2cc968f74231cfad7140a2ac241b147b"
+      }
+    }
+  ]
+}

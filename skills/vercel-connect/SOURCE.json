@@ -1,0 +1,20 @@
+{
+  "name": "vercel-connect",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "vercel-connect",
+      "folder": "649-vercel/skills/vercel-connect/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/vercel-connect",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "ee79991896f72a8d8512ad7599cb2f7183c15b22a2cfa8f8c52489ad47f798ac",
+        "SKILL.md": "07ad7f7cfe4ebd68cebf66c120086de49900381ba0f42a3a822adb13d922c49c"
+      }
+    }
+  ]
+}

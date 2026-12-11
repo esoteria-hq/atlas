@@ -1,0 +1,18 @@
+{
+  "name": "upstash-blob-js",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-blob-js",
+      "folder": "74858484-upstash/skills/upstash-blob-js/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-blob-js",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4892e861085fd0d3e38d8c2ecc434c3d79dcb8dbf52102e5dc92276c39319b37"
+      }
+    }
+  ]
+}

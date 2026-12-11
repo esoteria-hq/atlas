@@ -1,0 +1,26 @@
+{
+  "name": "posthog-authoring-signals-scouts",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "authoring-signals-scouts",
+      "folder": "730-posthog/skills/authoring-signals-scouts/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/authoring-signals-scouts",
+      "files": [
+        "SKILL.md",
+        "references/dedupe-and-memory.md",
+        "references/emit-contract.md",
+        "references/lifecycle-and-testing.md",
+        "references/scout-anatomy.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bad0a0945e6d378cb6512d87817ae9b43affae2e45655ae621bf196c7b07c7da",
+        "references/dedupe-and-memory.md": "1e68f644bac54a82ba0049684ed7ef527b77db41b8eccdbab86ca9757aae8967",
+        "references/emit-contract.md": "62223efc4a4decc68fadc94c7b6ca973dd8583ca89aa8cf4a49c7f16521ac1e4",
+        "references/lifecycle-and-testing.md": "f3fb717e997642bee00aac664ca1d27eae5ddc94cd4714301d6d0e4507f0ad77",
+        "references/scout-anatomy.md": "336cac1691d93efc84ed81edbaeb1930e208d060697149ce71fa474924b7d118"
+      }
+    }
+  ]
+}

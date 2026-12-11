@@ -1,0 +1,18 @@
+{
+  "name": "clerk-android",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-android",
+      "folder": "710-clerk/skills/clerk-android/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-android",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6513585b205a2fc95ad70a967c2d56f8127f57de6247c001e89bef45c96ab7f0"
+      }
+    }
+  ]
+}

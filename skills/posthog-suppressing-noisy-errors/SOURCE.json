@@ -1,0 +1,18 @@
+{
+  "name": "posthog-suppressing-noisy-errors",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "suppressing-noisy-errors",
+      "folder": "730-posthog/skills/suppressing-noisy-errors/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/suppressing-noisy-errors",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4b9d0c79700f053fb61fef0aa96bf49946635020d80e0de23b3df29af6856a78"
+      }
+    }
+  ]
+}

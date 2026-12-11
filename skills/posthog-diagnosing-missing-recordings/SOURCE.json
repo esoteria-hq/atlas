@@ -1,0 +1,24 @@
+{
+  "name": "posthog-diagnosing-missing-recordings",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "diagnosing-missing-recordings",
+      "folder": "730-posthog/skills/diagnosing-missing-recordings/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/diagnosing-missing-recordings",
+      "files": [
+        "SKILL.md",
+        "references/diagnosis-logic.md",
+        "references/diagnostic-signals.md",
+        "references/examples.md"
+      ],
+      "sha256": {
+        "SKILL.md": "babfdfea3fd32ee061c6a15590ff5215b41822d381e6b4192322826656fe231b",
+        "references/diagnosis-logic.md": "072de9a2a24edc2bf16f65807b4fc540ed0967e567cbb9c5a008f10a2ed607d0",
+        "references/diagnostic-signals.md": "7c5ccb6ad8b4960410aff266a091e63e196c676b959a1079adbaa05ee3bd9d08",
+        "references/examples.md": "afb551e0f27e9bf5ddfa277eb5624f130fd9f62e22b514e252ed6a51e1a1da88"
+      }
+    }
+  ]
+}

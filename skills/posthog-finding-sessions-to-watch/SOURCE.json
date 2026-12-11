@@ -1,0 +1,18 @@
+{
+  "name": "posthog-finding-sessions-to-watch",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "finding-sessions-to-watch",
+      "folder": "730-posthog/skills/finding-sessions-to-watch/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/finding-sessions-to-watch",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c313d0b48e5a6ce82e98ed1ed43d4c1c3bc92b3b3f0b397b4695a58d43a85df2"
+      }
+    }
+  ]
+}

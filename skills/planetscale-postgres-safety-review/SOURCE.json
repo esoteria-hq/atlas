@@ -1,0 +1,18 @@
+{
+  "name": "planetscale-postgres-safety-review",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "planetscale-postgres-safety-review",
+      "folder": "741-planetscale/skills/planetscale-postgres-safety-review/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=skills/planetscale-postgres-safety-review",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c0ade3da178c2a8d34e1b4c84e43ba56ffade3116eb020a63a8b1e7e74aeba7c"
+      }
+    }
+  ]
+}

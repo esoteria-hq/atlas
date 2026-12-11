@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-replay-ux-audit",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "replay-ux-audit",
+      "folder": "786-amplitude/skills/replay-ux-audit/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/replay-ux-audit",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bb84383f849c3395e30b30e20b39248241b84cb4ef2622027cd79de1ee385846"
+      }
+    }
+  ]
+}

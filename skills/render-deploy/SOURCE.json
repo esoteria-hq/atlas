@@ -1,0 +1,50 @@
+{
+  "name": "render-deploy",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-deploy",
+      "folder": "1295-render/skills/render-deploy/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-deploy",
+      "files": [
+        "SKILL.md",
+        "assets/docker.yaml",
+        "assets/go-api.yaml",
+        "assets/nextjs-postgres.yaml",
+        "assets/node-express.yaml",
+        "assets/python-django.yaml",
+        "assets/static-site.yaml",
+        "references/blueprint-spec.md",
+        "references/codebase-analysis.md",
+        "references/configuration-guide.md",
+        "references/deployment-details.md",
+        "references/direct-creation.md",
+        "references/error-patterns.md",
+        "references/post-deploy-checks.md",
+        "references/runtimes.md",
+        "references/service-types.md",
+        "references/troubleshooting-basics.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e5104c536096f19f8ba1d0a46a277fc0e87fde76fd39fa4a45ced044e42935f8",
+        "assets/docker.yaml": "3fd98d72fc490df5c2a57ee5ddb3997347d31ea72ac68035f6442e787a19e091",
+        "assets/go-api.yaml": "fed7f5f2f59dc98cfc505533177d7b35dd3a993e6a93d0a6be1fae59a676af0b",
+        "assets/nextjs-postgres.yaml": "0c3d482632b88c0e5f3dc620d32b06216b356205b1fd988f69b6fc69ee41d2d3",
+        "assets/node-express.yaml": "1785a380074f7439e983f0cd50381559fd804a76c56f8d2da7d988a30ac8b519",
+        "assets/python-django.yaml": "ce9e540e8cff7171557223044f61a83a058f0012831d07f99750cac70a4e236c",
+        "assets/static-site.yaml": "d0a7df7c7a987049ec3609c28f1fdeef8e2e01f534c64372c6079746df286ac1",
+        "references/blueprint-spec.md": "52cdb41c930c22ec5578c2e56cef33ffbba910ef6c72de57965908be7ec54139",
+        "references/codebase-analysis.md": "54c4fe84ae50a4b358f7c9048dfcd68f9eddd88ddfbe24c50b4be7949dc9f6a7",
+        "references/configuration-guide.md": "41070d43ab849759b09f0c2bf463bacabf7ae3044343e7c78f3e33b7ff38a886",
+        "references/deployment-details.md": "fa6aa90a707494fcc9438b65829ef4891b9ed03c1cf69d6323fbd997b1f6782a",
+        "references/direct-creation.md": "3b148def3c12061582229599616b680f57972c86a8782e22a765cf261ec80adc",
+        "references/error-patterns.md": "b5556cdd3ba832e8f33602cf207cd80872df9c89ed17fe92129a56903176675b",
+        "references/post-deploy-checks.md": "bd1e3e24abe6c9eb63164ac8ada9b285ceaffbd1722f58bbc1d3d94af4c59911",
+        "references/runtimes.md": "285b66f9fbb7b20195be80d3bc91bdfc82944c779debbffad85f08ba338b414f",
+        "references/service-types.md": "2e95dab603df7f692d1e403431985dba88303d490507623165369c0c7b4c2b22",
+        "references/troubleshooting-basics.md": "f999b13fc56ff62ccf6eec593d0e4cee94e52dec27a815e40d68532bf558a4ca"
+      }
+    }
+  ]
+}

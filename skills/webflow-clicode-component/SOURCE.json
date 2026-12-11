@@ -1,0 +1,18 @@
+{
+  "name": "webflow-clicode-component",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "webflow-clicode-component",
+      "folder": "1090-webflow/skills/webflow-clicode-component/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-cli-skills/skills/code-component-command",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "768e9b7d088036a0e437d6dc9fa0c6e2e519d612b38b5e3d7e8dc92925be55dd"
+      }
+    }
+  ]
+}

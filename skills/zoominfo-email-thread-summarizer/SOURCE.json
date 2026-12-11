@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-email-thread-summarizer",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "email-thread-summarizer",
+      "folder": "32610026-zoominfo/skills/email-thread-summarizer/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/email-thread-summarizer",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8deea0e409f88d0fd894bb94a734baebcd9ac5496033416be33353f24dce9b8a"
+      }
+    }
+  ]
+}

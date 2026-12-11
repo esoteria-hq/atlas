@@ -1,0 +1,28 @@
+{
+  "name": "render-workflows",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-workflows",
+      "folder": "1295-render/skills/render-workflows/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-workflows",
+      "files": [
+        "SKILL.md",
+        "references/local-development.md",
+        "references/manual-scaffolding.md",
+        "references/quick-reference.md",
+        "references/task-patterns.md",
+        "references/troubleshooting.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b682cba179c244ae4c64a6f7b2f45fa50ecad8836f423a39d020a50cf94de773",
+        "references/local-development.md": "54bcaa96eefffdabb45ed60a6e10d860c23232fdfae253dfb134b05b83e22e1e",
+        "references/manual-scaffolding.md": "a0fff3a2704da17e6559de41622b399f0f747dc79f0c6e24c187662b81adb66e",
+        "references/quick-reference.md": "e160a91db989d27560194a7ebebabecfce5b863f3be10399d17619b9f0080044",
+        "references/task-patterns.md": "456acdf32d1bed89e933f81f5458d8b0bbf2eb81c1985cce3671cacfee7cab61",
+        "references/troubleshooting.md": "acd0b028c533f7ac242215005a6f33e65ba7c8141af2de7474047d1259a2e56e"
+      }
+    }
+  ]
+}

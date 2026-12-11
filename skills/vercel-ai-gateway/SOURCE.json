@@ -1,0 +1,32 @@
+{
+  "name": "vercel-ai-gateway",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "ai-gateway",
+      "folder": "649-vercel/skills/ai-gateway/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/ai-gateway",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "references/coding-agents.md",
+        "references/evaluation.md",
+        "references/routing.md",
+        "references/setup.md",
+        "references/spend-observability.md",
+        "references/virtual-models.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "5f0925dd4263cae10812d2a5627fcc894217c1bb8894b786751cd1c73f74a283",
+        "SKILL.md": "f3e5ad702d8eaafb07fb02db81b24d75added47dad1321c90b0f4996cccb41b6",
+        "references/coding-agents.md": "14f1d65e71606a3ce7de9443a8c08bf307f84e8373faede375177fcdba592420",
+        "references/evaluation.md": "1d6997e8cab5e8ea19554efdce563ebf95d7aa9ddc5a5ed6c070b593ea22db26",
+        "references/routing.md": "853ea5f940918a99108ea5b1f254de8f3716aba7016529a50b6d8c9d29557f7e",
+        "references/setup.md": "c9df597cc14cd473f5b85f1c9a83b793da2a7d58da33ce675ba2e05a3b09389e",
+        "references/spend-observability.md": "0d8731aebb77983cc6e328060e2abb8fbcbe2bf66c53ce62db58fd55a0299a02",
+        "references/virtual-models.md": "4d478e51f39ed701d4543c0ae805cdc22d308690e543c94ef1aaf8ed7e48c2e0"
+      }
+    }
+  ]
+}

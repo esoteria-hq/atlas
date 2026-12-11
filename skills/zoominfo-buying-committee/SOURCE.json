@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-buying-committee",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "buying-committee",
+      "folder": "32610026-zoominfo/skills/buying-committee/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/buying-committee",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "65d85b05528b9fdb77040019441be3a0a94df7e2fea1686c5a44f0ac629e0937"
+      }
+    }
+  ]
+}

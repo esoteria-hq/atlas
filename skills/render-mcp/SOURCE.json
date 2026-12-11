@@ -1,0 +1,20 @@
+{
+  "name": "render-mcp",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-mcp",
+      "folder": "1295-render/skills/render-mcp/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-mcp",
+      "files": [
+        "SKILL.md",
+        "references/troubleshooting.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0034cbba6e97c895efd5cf3400947a628f064949383a8e003a52241449d6a8bd",
+        "references/troubleshooting.md": "3210fb908bb22ceffef9fc3fe0999314724eb9bbe07e1e80f68725757099c507"
+      }
+    }
+  ]
+}

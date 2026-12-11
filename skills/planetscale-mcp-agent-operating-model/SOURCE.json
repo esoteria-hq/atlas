@@ -1,0 +1,18 @@
+{
+  "name": "planetscale-mcp-agent-operating-model",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "planetscale-mcp-agent-operating-model",
+      "folder": "741-planetscale/skills/planetscale-mcp-agent-operating-model/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=skills/planetscale-mcp-agent-operating-model",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "aa2ee859da86f2f609bdcb545f6cd8567729c38c566939ae338e95b52b69a50e"
+      }
+    }
+  ]
+}

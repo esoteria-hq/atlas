@@ -1,0 +1,18 @@
+{
+  "name": "elevenlabs-architect-edit-existing-tool",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "architect-edit-existing-tool",
+      "folder": "56235003-elevenlabs/skills/architect-edit-existing-tool/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/architect/skills/architect-edit-existing-tool",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9f885f13ef688189953cff2d34b7886ae49974baaf290cda46cfb8344f1d1e8d"
+      }
+    }
+  ]
+}

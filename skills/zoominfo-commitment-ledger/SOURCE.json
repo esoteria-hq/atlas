@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-commitment-ledger",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "commitment-ledger",
+      "folder": "32610026-zoominfo/skills/commitment-ledger/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/commitment-ledger",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bf9567a02bf3b89c21da759572e37370638db724f33015e35aa76381b46b3f07"
+      }
+    }
+  ]
+}

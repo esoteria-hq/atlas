@@ -1,0 +1,18 @@
+{
+  "name": "posthog-skills-store",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "skills-store",
+      "folder": "730-posthog/skills/skills-store/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/skills-store",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6e548a19c7470b3bb9f85b4f5c920e0453ede21cb6fd53a2c124e4a8ac782233"
+      }
+    }
+  ]
+}

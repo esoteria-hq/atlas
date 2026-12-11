@@ -1,0 +1,28 @@
+{
+  "name": "revenuecat-identify-user",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "revenuecat-identify-user",
+      "folder": "26087976-revenuecat/skills/revenuecat-identify-user/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/revenuecat-identify-user",
+      "files": [
+        "SKILL.md",
+        "platforms/android.md",
+        "platforms/flutter.md",
+        "platforms/ios.md",
+        "platforms/kmp.md",
+        "platforms/react-native.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7edd61e51569aa4b19f70e1bf027fe179391fb163260bd140709038b5d1c0b5b",
+        "platforms/android.md": "d1044b29467cb0409e52fe535239e6d7ee1b8b4234d1e979b4364decd50d3015",
+        "platforms/flutter.md": "f76ed20a35abb184fb7bc01d13133bdc202a59e91aa70b8795d9f860201cac35",
+        "platforms/ios.md": "a147fd3c1c0677e69fbb459e48498bcf05d81e86c6c93efadb1b9a4ae1b61fc5",
+        "platforms/kmp.md": "f7cf42377a8129e9cc20011b2271ffa4f04f697c6fb9e1fee7b2c50382f49f02",
+        "platforms/react-native.md": "f3b212d797b40449b0ea0cbc26a33a6c87ad161a91990cb6f4403f7fdea3c369"
+      }
+    }
+  ]
+}

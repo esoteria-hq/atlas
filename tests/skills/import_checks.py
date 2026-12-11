@@ -162,9 +162,10 @@ def problems(folder: Path, skills: set[str]) -> list[str]:
     marked = {capability for _, capability in markers(folder)}
     found += _helper_problems(folder, marked)
     found += _marker_problems(folder)
+    members_cache: dict[Path, set[str]] = {}
     for name, text in texts.items():
         found += _name_problems(name, text, marked)
-        found += _link_problems(folder, name, text, skills)
+        found += _link_problems(folder, name, text, skills, members_cache)
         found += _sibling_problems(folder, name, text)
     return found
 
@@ -267,7 +268,7 @@ def plugin_problems(folder: Path, files: list[str]) -> list[str]:
             elif member in copied and copied[member] != hashes[member]:
                 found.append(f"{member} isn't byte-identical to its source")
         if connector and (skill := entry.get("skill")):
-            app = connector.replace("_", "-")
+            app = connector.removesuffix("-cursor-plugin").replace("_", "-")
             expected = skill if skill == app or skill.startswith(app + "-") else f"{app}-{skill}"
             if name != expected:
                 found.append(
@@ -359,8 +360,15 @@ def _name_pattern(name: str) -> re.Pattern[str]:
     return re.compile(start + re.escape(name) + end)
 
 
-def _link_problems(folder: Path, name: str, text: str, skills: set[str]) -> list[str]:
+def _link_problems(
+    folder: Path,
+    name: str,
+    text: str,
+    skills: set[str],
+    members_cache: dict[Path, set[str]] | None = None,
+) -> list[str]:
     missing = rules()["missing_link"]
+    cache_map = members_cache if members_cache is not None else {}
     found: list[str] = []
     for line in text.splitlines():
         for link in _SKILL_LINK.finditer(line):
@@ -371,23 +379,41 @@ def _link_problems(folder: Path, name: str, text: str, skills: set[str]) -> list
             if link.group(1) and line.count("`", 0, link.start()) % 2:
                 continue
             target = link.group(1) or link.group(2)
-            exists = _file_exists(folder, name, target, line)
+            exists = _file_exists(folder, name, target, line, cache_map)
             found += _resolves(name, f"file {target}", exists, line, link.end(), missing)
     return found
 
 
-def _file_exists(folder: Path, name: str, target: str, line: str) -> bool:
+def _cached_members(folder: Path, members_cache: dict[Path, set[str]]) -> set[str]:
+    found = members_cache.get(folder)
+    if found is None:
+        found = set(catalog.members(folder))
+        members_cache[folder] = found
+    return found
+
+
+def _file_exists(
+    folder: Path,
+    name: str,
+    target: str,
+    line: str,
+    members_cache: dict[Path, set[str]],
+) -> bool:
     path = target.rstrip("/")
     beside = posixpath.normpath(posixpath.join(posixpath.dirname(name), path))
     inside = not path.startswith("../")
-    if {path, beside} & set(catalog.members(folder)) or (inside and (folder / path).is_dir()):
+    if {path, beside} & _cached_members(folder, members_cache) or (
+        inside and (folder / path).is_dir()
+    ):
         return True
     candidates = [(other, path) for other in _SKILL_LINK.findall(line) if other != folder.name]
     if beside.startswith("../"):
         other, _, member = beside.removeprefix("../").partition("/")
-        candidates.append((other, member))
+        if other not in ("", ".", ".."):
+            candidates.append((other, member))
     return any(
-        (folder.parent / other).is_dir() and member in catalog.members(folder.parent / other)
+        (folder.parent / other).is_dir()
+        and member in _cached_members(folder.parent / other, members_cache)
         for other, member in candidates
     )
 

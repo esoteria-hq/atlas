@@ -1,0 +1,18 @@
+{
+  "name": "fal-ai-cinematography",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78546892-fal-ai",
+      "skill": "cinematography",
+      "folder": "78546892-fal-ai/skills/cinematography/",
+      "upstream": "https://github.com/fal-ai-community/fal-grok-plugin/tree/24d134744e5c0c889c0b6e07b485861cab337975/skills/cinematography",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "593da1228f548b61338cca965dc6b87706933136200df2c374e82f24e0a2f292"
+      }
+    }
+  ]
+}

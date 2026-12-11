@@ -1,0 +1,58 @@
+{
+  "name": "resend",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "5188-resend",
+      "skill": "resend",
+      "folder": "5188-resend/skills/resend/",
+      "upstream": "https://github.com/resend/resend-skills/tree/4b1558df96241f0a7eb416a1ce262650f2a5f471/skills/resend",
+      "files": [
+        "SKILL.md",
+        "references/api-keys.md",
+        "references/automations.md",
+        "references/broadcasts.md",
+        "references/contact-properties.md",
+        "references/contacts.md",
+        "references/domains.md",
+        "references/events.md",
+        "references/fetch-all-templates.mjs",
+        "references/installation.md",
+        "references/logs.md",
+        "references/receiving.md",
+        "references/segments.md",
+        "references/sending/batch-email-examples.md",
+        "references/sending/best-practices.md",
+        "references/sending/email-management.md",
+        "references/sending/overview.md",
+        "references/sending/single-email-examples.md",
+        "references/templates.md",
+        "references/topics.md",
+        "references/webhooks.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e91882e2162f0f253c95ce29b98daed5dddd7682494d87e6217586b4430bfbb2",
+        "references/api-keys.md": "46cb746bac7c9d2a0a9821970610b1e817c317a1859a870ab658db30ac8282d7",
+        "references/automations.md": "6243510b408b7237de389963a5407541b52a81af3441156f976e4859f09dec18",
+        "references/broadcasts.md": "9d255762f0ce85cde1e6e2577ab2cc37dc7c49116abffe56591b97f6af3ee3b4",
+        "references/contact-properties.md": "0d2afba241e98530e023f4f49f038f79d333af591ac6099178a10ef6d8f1e156",
+        "references/contacts.md": "4a68b67dad36e33e6efcaa94c5d778656fd7321e42b5ba94f43ea08664688052",
+        "references/domains.md": "63abc2aedc8c0e37067e76520d70b4f5754ed1dc5748f87b0ff7a3b7e5dace0f",
+        "references/events.md": "021bfe29a446087d706802b0819c6ac9611dd3df2283f7bfeed082aee8acfb2a",
+        "references/fetch-all-templates.mjs": "6f98543145b4f8e1825c2cd609728f8696f8878b33323af235a241e8c8c2ae2e",
+        "references/installation.md": "8a65d19ee474ea75eabad3f897616956eaede6439b0c3ff28aba07114863dac3",
+        "references/logs.md": "46d6c9d74a8c0f0c46bc84b01a88782f497bbb5ac0cd44cea402f029769856fb",
+        "references/receiving.md": "ccd99376bddcc9505977e048095c83f45631eb629ef39cd3d9ca2c565350f5f5",
+        "references/segments.md": "f8896b9a29669eaabe96b7a49362e332d5d1ddc9fa94f0ca1db486310eb4cb4f",
+        "references/sending/batch-email-examples.md": "6d9bc7ceed7ecf656a4eb8e19b3878e15793ede7e57bcb7b9505b1ee095ac250",
+        "references/sending/best-practices.md": "bf582d919306fc1ca2f0c69956549fb68068dcfb5e4c65b2e4cbff49f80c54e4",
+        "references/sending/email-management.md": "681319fb33a34c648a3217a0fe87ed694a1df2a4a59b0edaf0488b19a485ca75",
+        "references/sending/overview.md": "2191c5008d1456f7a076e62419bed93c45a5f48bf3ac23d746a19264d1dd5a5b",
+        "references/sending/single-email-examples.md": "ebf09010f2a9a1a3236159295c7807c08d7c9ef961b7454d6ccecdb2147a556f",
+        "references/templates.md": "dfea43049abcf2ef19d0b8b3d95dc892ad65c2b4a09852035f0b7e9153935e29",
+        "references/topics.md": "5c08577275a82432a5bc695c383664a5ec200de099ffc1f206df48bff2bb1e80",
+        "references/webhooks.md": "5dc9c1f19c2beeb50e77b4db0d05161a2072cc684e307aa47f874970ac528b64"
+      }
+    }
+  ]
+}

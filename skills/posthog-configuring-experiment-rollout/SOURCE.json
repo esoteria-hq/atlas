@@ -1,0 +1,20 @@
+{
+  "name": "posthog-configuring-experiment-rollout",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "configuring-experiment-rollout",
+      "folder": "730-posthog/skills/configuring-experiment-rollout/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/configuring-experiment-rollout",
+      "files": [
+        "SKILL.md",
+        "references/changing-distribution-after-launch.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f67ab5386589abd14b36c0f6658a2b9f39103030b89a3031a9c41387e790e86a",
+        "references/changing-distribution-after-launch.md": "013981e0f47830d421852d968f83542e688a76bbaf11f60588e974b44bed25bf"
+      }
+    }
+  ]
+}

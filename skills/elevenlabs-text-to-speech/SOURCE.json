@@ -1,0 +1,24 @@
+{
+  "name": "elevenlabs-text-to-speech",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "text-to-speech",
+      "folder": "56235003-elevenlabs/skills/text-to-speech/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/skills/general/text-to-speech",
+      "files": [
+        "SKILL.md",
+        "references/installation.md",
+        "references/streaming.md",
+        "references/voice-settings.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bb00c6e0cb2819af09e02a448e3d1cdfeee206eec1a9ba5c99097c53f5d23b16",
+        "references/installation.md": "052ada238eb61412db885a38079dc508a8b77c5a96fc2f3e80236f74fe4a9350",
+        "references/streaming.md": "62340c36b14dd4788a31a07c76aab954e5a2da6b54b752e11041cb0d3f30708b",
+        "references/voice-settings.md": "06f006e0e890244b39e5fbc101073bc1362d0c075b6282edea1866567226b5b3"
+      }
+    }
+  ]
+}

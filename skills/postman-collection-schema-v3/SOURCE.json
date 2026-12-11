@@ -1,0 +1,22 @@
+{
+  "name": "postman-collection-schema-v3",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "collection-schema-v3",
+      "folder": "2050-postman/skills/collection-schema-v3/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/collection-schema-v3",
+      "files": [
+        "SKILL.md",
+        "reference/environment.md",
+        "reference/other_protocols.md"
+      ],
+      "sha256": {
+        "SKILL.md": "11ce8aab1a3b2f4f30cc842c7868cd741f2d7cbcb3967d1fd6440e29268c8eb0",
+        "reference/environment.md": "9b9fc2fe582596a9d2873476be63190a89042de2da30609cabb2c8ad0473f693",
+        "reference/other_protocols.md": "c27c63240d8608016c1c54a9200e63ca6bac9d77acc71712c9697189e2f62d6a"
+      }
+    }
+  ]
+}

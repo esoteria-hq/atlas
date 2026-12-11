@@ -1,0 +1,20 @@
+{
+  "name": "vercel-functions",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "vercel-functions",
+      "folder": "649-vercel/skills/vercel-functions/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/vercel-functions",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "ef34773e5c0d5b933c5840fb734fff6fcc33dce12c5ff76993031d78e922a0d6",
+        "SKILL.md": "ac162ecba80415929a1c40f65beea13cb25f09baf3bfa87ce6d6e404962040c6"
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "elevenlabs-code-tools",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "code-tools",
+      "folder": "56235003-elevenlabs/skills/code-tools/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/architect/skills/code-tools",
+      "files": [
+        "README.md",
+        "SKILL.md",
+        "ctx.example.json",
+        "examples.md",
+        "local-executor.mjs"
+      ],
+      "sha256": {
+        "README.md": "50d411a92445731b24a61866ac067bfcfc34628598c55dc0b5ebedb60a047070",
+        "SKILL.md": "c270aaacb66c00c3728044cd7db62bf2ad90d02f18b06d78a414b4cef8c82faf",
+        "ctx.example.json": "f8088aabcc21cdcc153b759e0a66d7acd72e4748b155362284f59cd4f65aee2d",
+        "examples.md": "d9edf4d9e588381c037dcb5a3c667d32db54f8e3e0fe293ca25a99941101f4ea",
+        "local-executor.mjs": "0db0dd23793b2a99e7e6622dbf1bdb8bd204aa51a4eb787276a74787c6ef0b55"
+      }
+    }
+  ]
+}

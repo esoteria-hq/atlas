@@ -1,0 +1,20 @@
+{
+  "name": "vercel-domains",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "domains",
+      "folder": "649-vercel/skills/domains/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/domains",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "cb2ccdbf5bd8765196e5e558c8c54104531b345a6e6f28f7ff77d259dc764310",
+        "SKILL.md": "48d2b24366dae02b0e8bfe989b30127263f99105308687ab541518e96b613e49"
+      }
+    }
+  ]
+}

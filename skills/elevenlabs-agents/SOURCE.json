@@ -1,0 +1,32 @@
+{
+  "name": "elevenlabs-agents",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "agents",
+      "folder": "56235003-elevenlabs/skills/agents/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/skills/general/agents",
+      "files": [
+        "SKILL.md",
+        "references/agent-configuration.md",
+        "references/client-tools.md",
+        "references/installation.md",
+        "references/outbound-calls.md",
+        "references/using-procedure-api.md",
+        "references/widget-embedding.md",
+        "references/writing-procedures.md"
+      ],
+      "sha256": {
+        "SKILL.md": "21f56fa9c39be93d619746a7881983980e1eb42046d1016868d859224f88e0b1",
+        "references/agent-configuration.md": "7e3461c4108348e255e62ed7c6897ce013fe5f510c1f6593b1f59a9afaa227c4",
+        "references/client-tools.md": "ac9b4afd7e0f880586d0f547b3dbea203a875bb1f5480c3c7a84f1af3c808e09",
+        "references/installation.md": "10f5985d4af60b7d10b2402fd988580ab8746ccd10234b8483189976480c1f1f",
+        "references/outbound-calls.md": "23750cfe41d4af38239a2cacc2fb305a9b7b757c5fcba68c52db51aa8e43c756",
+        "references/using-procedure-api.md": "055da43acc775c996bba14360a0c84f6797e818e041248a8a83b77c7c038642a",
+        "references/widget-embedding.md": "c10efa83e0e81f5dd83345fa2f3491435e164e3828d67867dc52385f7a09b0ea",
+        "references/writing-procedures.md": "b560339b112f2884c61b5e513d03878ab5f2f851d929e6db42f6be698eaf93ad"
+      }
+    }
+  ]
+}

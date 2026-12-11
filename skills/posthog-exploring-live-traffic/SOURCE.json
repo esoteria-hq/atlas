@@ -1,0 +1,18 @@
+{
+  "name": "posthog-exploring-live-traffic",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "exploring-live-traffic",
+      "folder": "730-posthog/skills/exploring-live-traffic/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/exploring-live-traffic",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "eb0bdf24fdf75155aab5caef4bc5f400842f3253eed7927a3fc8770ca83f4034"
+      }
+    }
+  ]
+}

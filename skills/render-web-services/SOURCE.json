@@ -1,0 +1,24 @@
+{
+  "name": "render-web-services",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-web-services",
+      "folder": "1295-render/skills/render-web-services/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-web-services",
+      "files": [
+        "SKILL.md",
+        "references/custom-domains.md",
+        "references/deploy-lifecycle.md",
+        "references/health-check-patterns.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4ce0323558f56635994018f5f80824b7d2be98cee52df0ec8a10f89b79f85186",
+        "references/custom-domains.md": "ddeca625a4545d4d58f70505f1f1390903377ee74fa185ff233ac812cfd8cc37",
+        "references/deploy-lifecycle.md": "f798b49c5b80b908151e833b8649f0f966af4c933dd2dcd30e1bee3598195256",
+        "references/health-check-patterns.md": "dcd9e317aa262b2debcacef1990cb1472c27d2833415f964ce1d5e19087043e9"
+      }
+    }
+  ]
+}

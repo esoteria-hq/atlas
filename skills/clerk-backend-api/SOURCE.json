@@ -1,0 +1,18 @@
+{
+  "name": "clerk-backend-api",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-backend-api",
+      "folder": "710-clerk/skills/clerk-backend-api/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-backend-api",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a96917330774f7d67e505bf975ce3650f23c7c34871a67063265c014595f9e60"
+      }
+    }
+  ]
+}

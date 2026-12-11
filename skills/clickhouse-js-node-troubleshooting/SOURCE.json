@@ -1,0 +1,18 @@
+{
+  "name": "clickhouse-js-node-troubleshooting",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "729-clickhouse-cursor-plugin",
+      "skill": "clickhouse-js-node-troubleshooting",
+      "folder": "729-clickhouse-cursor-plugin/skills/clickhouse-js-node-troubleshooting/",
+      "upstream": "https://github.com/ClickHouse/clickhouse-cursor-plugin/releases/tag/v1.0.6#file=skills/clickhouse-js-node-troubleshooting",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5def8ba13f61486d77d93b8f56a30c9660b5598109630fb576c59ff035bc1909"
+      }
+    }
+  ]
+}

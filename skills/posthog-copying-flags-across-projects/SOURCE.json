@@ -1,0 +1,18 @@
+{
+  "name": "posthog-copying-flags-across-projects",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "copying-flags-across-projects",
+      "folder": "730-posthog/skills/copying-flags-across-projects/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/copying-flags-across-projects",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "74ff6d383991813e83544d8d53e3bc7c6db143a9825ab327885504c94d1f691c"
+      }
+    }
+  ]
+}

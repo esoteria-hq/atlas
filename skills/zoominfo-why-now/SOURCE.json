@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-why-now",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "why-now",
+      "folder": "32610026-zoominfo/skills/why-now/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/why-now",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "64b8b0e51503a22a81b3f2cc65daa9f462483cb7ac91f154bf5a8d50ec63f36a"
+      }
+    }
+  ]
+}

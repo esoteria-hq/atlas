@@ -1,0 +1,22 @@
+{
+  "name": "render-env-vars",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-env-vars",
+      "folder": "1295-render/skills/render-env-vars/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-env-vars",
+      "files": [
+        "SKILL.md",
+        "references/platform-variables.md",
+        "references/wiring-reference.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ed9182eb9983aa07d3b19aca9c85da7b1d743280077b7363aec576e8c9c3a249",
+        "references/platform-variables.md": "1aa9dee6543cbe2415a592dd243fb8875484df32f8b9b4b6d8aad99c1520f96e",
+        "references/wiring-reference.md": "d9142f8f94edff7226231194a3637f1f25f91579314ae6b625dedbd70daad9cb"
+      }
+    }
+  ]
+}

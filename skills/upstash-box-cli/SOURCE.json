@@ -1,0 +1,18 @@
+{
+  "name": "upstash-box-cli",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-box-cli",
+      "folder": "74858484-upstash/skills/upstash-box-cli/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-box-cli",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bd5e1c1029b409bb20cacc4fdf1536b7a5650eae7cbbe81f43bc307aceba5ac4"
+      }
+    }
+  ]
+}

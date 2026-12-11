@@ -1,0 +1,24 @@
+{
+  "name": "cloudflare-durable-objects",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "407-cloudflare",
+      "skill": "durable-objects",
+      "folder": "407-cloudflare/skills/durable-objects/",
+      "upstream": "https://github.com/cloudflare/skills/tree/41e0d19858946d18af9ee2c2feebbe2e11d829ff/skills/durable-objects",
+      "files": [
+        "SKILL.md",
+        "references/rules.md",
+        "references/testing.md",
+        "references/workers.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2468c1795f439f494f076eb13a2202a3c4e579e71e6e2ed98b4d1f5ce62fef1b",
+        "references/rules.md": "8ec51f1270d6014763139236c3fb9f3a21a3bed4054c99b101f392eb5cb363bf",
+        "references/testing.md": "1a99e6a2e1bd7f2fa34573b07ad036e3c2ddcf97df6a42926d737eb2d87b3168",
+        "references/workers.md": "3149c3ee371b5dbf3a84dac7d5bb42c4c6553762480741f6d2808e4ca20fd932"
+      }
+    }
+  ]
+}

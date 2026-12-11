@@ -1,0 +1,18 @@
+{
+  "name": "clerk-billing",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-billing",
+      "folder": "710-clerk/skills/clerk-billing/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-billing",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c2f5e81b787de4bfce72e982cbc03a89b8fce0f928c574d2176470622d7f33cd"
+      }
+    }
+  ]
+}

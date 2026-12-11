@@ -1,0 +1,24 @@
+{
+  "name": "cloudflare-workers-best-practices",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "407-cloudflare",
+      "skill": "workers-best-practices",
+      "folder": "407-cloudflare/skills/workers-best-practices/",
+      "upstream": "https://github.com/cloudflare/skills/tree/41e0d19858946d18af9ee2c2feebbe2e11d829ff/skills/workers-best-practices",
+      "files": [
+        "SKILL.md",
+        "references/configuration.md",
+        "references/platform-apis.md",
+        "references/runtime-patterns.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8ae8c6e7359171ba6a1688503850fa05ce47199c4e288343bf55b5e277351bae",
+        "references/configuration.md": "cdb5c9cd5168231373523332c0e7a5cf8811dc244c48298823e3ccc5eb7157c1",
+        "references/platform-apis.md": "9ca9f5a7a82f92de45d310f5e2ee05aa464ddb7a63a737529caa17fff3660f28",
+        "references/runtime-patterns.md": "704ce8d4ff62c7655eb1d15f804ad566ed2012d11c2086e0d94bd3addb4d2c07"
+      }
+    }
+  ]
+}

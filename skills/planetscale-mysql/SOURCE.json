@@ -1,0 +1,54 @@
+{
+  "name": "planetscale-mysql",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "mysql",
+      "folder": "741-planetscale/skills/mysql/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=database-skills/skills/mysql",
+      "files": [
+        "SKILL.md",
+        "references/character-sets.md",
+        "references/composite-indexes.md",
+        "references/connection-management.md",
+        "references/covering-indexes.md",
+        "references/data-types.md",
+        "references/deadlocks.md",
+        "references/explain-analysis.md",
+        "references/fulltext-indexes.md",
+        "references/index-maintenance.md",
+        "references/isolation-levels.md",
+        "references/json-column-patterns.md",
+        "references/n-plus-one.md",
+        "references/online-ddl.md",
+        "references/partitioning.md",
+        "references/primary-keys.md",
+        "references/query-optimization-pitfalls.md",
+        "references/replication-lag.md",
+        "references/row-locking-gotchas.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e4ea38add289809904805cc9e078a9b84a8fd8184da277466717aee8c51dc110",
+        "references/character-sets.md": "b70988fc8178ab397ff483405b84abf508696905d25ec29a7091973a7ba46249",
+        "references/composite-indexes.md": "7fe7a078620cdbf6a9ea37fde7dd72b9696549dd9892c0cd661bc972bdb3e6b4",
+        "references/connection-management.md": "7d1ae65f30e7273e6527207c44160a30239600a7535f042801dc7023a59ae20c",
+        "references/covering-indexes.md": "a0e228d797def5e9a5dd573e64c9ee1e73456dac7cfda2a8974204c011f9e0c6",
+        "references/data-types.md": "a2f1979eaacc1b7c9e988db36c0c400a132ccb73e5d12d67564bdab25cdd1a86",
+        "references/deadlocks.md": "93889236cf5f5c8adf82f71e6761f106d17d690d32221e28d29de2827a92df25",
+        "references/explain-analysis.md": "c19881c0fc49eb717fe4c9c27d97131f644463748a1119176c9181055ff3c0cf",
+        "references/fulltext-indexes.md": "562ed3ff620381bf79f3db5bcf26e6fe11427caf88bac05352fe85664b2fd50b",
+        "references/index-maintenance.md": "15b18fbae4dbed69b63769673be75b9c01bd4fda79b3cf17414c8ea3bfee4e59",
+        "references/isolation-levels.md": "f6ecc50d16cf801934bea281f9c33e9ddd8b886902025714caf0bbbcc1ed7f43",
+        "references/json-column-patterns.md": "22367dfff76fb00436e922f99a75b6793315b953f9a2a0986b48bcab7f492595",
+        "references/n-plus-one.md": "b7291bfe39dc01320c8198db4b8540c0a4b4df70363505e7a1bc58b8677aa7ef",
+        "references/online-ddl.md": "3323025f273458c2163770eb803906c320dbcecdb50382bef13e48a99da7e187",
+        "references/partitioning.md": "0661f59c3d3505033396e45e5d589e3a01e580f956e00c94b32b22daea54ffdd",
+        "references/primary-keys.md": "f5f57d8c77f317abbade87ea9fa64d2393c315271f3f44c66cfb8686df546c0e",
+        "references/query-optimization-pitfalls.md": "71582f0ec1ba30684f43f1351578213242d5310cc4e0150494cca31ff5e61c44",
+        "references/replication-lag.md": "3e47cab20a2142d3b39a5b798c1b3203e8ea985d8bcb97387b90ef6798b33c80",
+        "references/row-locking-gotchas.md": "62a6157522c1f8d800f34a33bcde0be220c43a0d978f725b7b32bac10e4da873"
+      }
+    }
+  ]
+}

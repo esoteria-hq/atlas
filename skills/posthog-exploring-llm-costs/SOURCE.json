@@ -1,0 +1,30 @@
+{
+  "name": "posthog-exploring-llm-costs",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "exploring-llm-costs",
+      "folder": "730-posthog/skills/exploring-llm-costs/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/exploring-llm-costs",
+      "files": [
+        "SKILL.md",
+        "references/breakdown-patterns.md",
+        "references/cache-accounting.md",
+        "references/cost-properties.md",
+        "references/cost-sources.md",
+        "references/materializing.md",
+        "references/regression-debugging.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6a301434004e2a64433e6c86c8d0ad7c56077e3381e6e1eef9f21904d53c35b5",
+        "references/breakdown-patterns.md": "ba6f3f42f4a89dee4d2db5c6688678594d24c11caa036e82d398845dcadf34f5",
+        "references/cache-accounting.md": "356f97832a90c80c0d2b9c311f91b6c3c887f6684679a217a09b610a2796e913",
+        "references/cost-properties.md": "a09808eda7210c6b46eadf3beb6a16af022d9548f80bdc4bc9d8126f5cb626f5",
+        "references/cost-sources.md": "9e02e1f069d22af165e3762cf84d005ccb0775db91e83bed2d02f3b86a507904",
+        "references/materializing.md": "8e53e954ab3de4826019a1e96d7f4715032bcde0c68da10e49b0ecb990da8f4d",
+        "references/regression-debugging.md": "d2510e375483dab887dace5654c773a5832fce4434ed13eb6facad0534e6b9d7"
+      }
+    }
+  ]
+}

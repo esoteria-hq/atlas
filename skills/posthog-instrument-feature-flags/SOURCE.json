@@ -1,0 +1,71 @@
+{
+  "name": "posthog-instrument-feature-flags",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "instrument-feature-flags",
+      "folder": "730-posthog/skills/instrument-feature-flags/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/instrument-feature-flags",
+      "files": [
+        "SKILL.md",
+        "references/android.md",
+        "references/api.md",
+        "references/best-practices.md",
+        "references/django.md",
+        "references/dotnet.md",
+        "references/elixir.md",
+        "references/flask.md",
+        "references/flutter.md",
+        "references/go.md",
+        "references/ios.md",
+        "references/java.md",
+        "references/laravel.md",
+        "references/next-js.md",
+        "references/nodejs.md",
+        "references/php.md",
+        "references/python.md",
+        "references/react-native.md",
+        "references/react.md",
+        "references/ruby-on-rails.md",
+        "references/ruby.md",
+        "references/rust.md",
+        "references/usage.md",
+        "references/web.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ad8d35866946a57f9204b889e3d87edd150a57d686e091f5ae7b63b5d77e048d",
+        "references/android.md": "49edd962368a8ddd8ded5940a0d7e32e00cc63a71f5b4e5a13f5f145e8a2a8b5",
+        "references/api.md": "ab3464435a37ce55de170ee9908714940ac9614538035a517b2976892091af03",
+        "references/best-practices.md": "a97e9d4eb01d5e5dfb745fa7f89bf881e5efa32f11d62f26ccbb4bc923f36424",
+        "references/django.md": "bab282bacd52d05d01c22adf9aa94cc475518a5fcf3f850c2fca671edf9e318f",
+        "references/dotnet.md": "250a0b1c3b61026eaefca2a574537606071a9a8645a898e014b5b613bc88bf04",
+        "references/elixir.md": "c0b550343df54ecdc6e1eb0d3c76fea3581d6c7f453cfa64fc1fde6977d0bbe3",
+        "references/flask.md": "e562f281464e0492ef348eaefd91a47fb8a9ea0b736874c55df2404bc290a3a5",
+        "references/flutter.md": "5fb0413bad4db78a78435c3540b1ae3f0d46b20a3bc532de0104e0e594b7e865",
+        "references/go.md": "0736b295546fbbbf6f27f2f8c3c98b357f6be176ebccefbcf9a4135164deed41",
+        "references/ios.md": "342c8646206e0f1571db5194f4be3dbf66727321d911aff59b524c96c0519bf2",
+        "references/java.md": "673c1b6bf1ffc6866bc018e3744db4d7f919a05186ecb4187b7a3bd18f395899",
+        "references/laravel.md": "7cb670977ce313944541b39a10c1f4d19d6c25856fff56a478f45c01a4bd74cb",
+        "references/next-js.md": "85d9609e44b35dfa19b915bd7f69a2a33a8080c70d2bdc379bd43505f6feb9f1",
+        "references/nodejs.md": "2d16c6e392b33145990bc0546b8b2c0f0cb20a9006302f17642706879a860e32",
+        "references/php.md": "d4df802405e45ce054b94284a397ec48b45f3719a9209645d6543a9b03ac6502",
+        "references/python.md": "1505f5b2deef65ac69c08b17f4b971af6507935cd8a6d8c856c5de5cb19cc873",
+        "references/react-native.md": "e3135bbe35f9ac9c4f89df81a1d726eb912978cba23e7e21efdeb905f191595e",
+        "references/react.md": "65b1700f21cc2b7ec7b5ab59ce619b00bdd82342becc0cff7fcd5f42314a25ef",
+        "references/ruby-on-rails.md": "f1dbfad5bcfc5f9c444d6a687aa6bcdfe106224c0c02d12372e017c5b5ce8fe7",
+        "references/ruby.md": "c959ce69e5deefbea3f10fa9e5f1f849328bb81cabb80a00ac32ad88a850a064",
+        "references/rust.md": "4f3a6e199f1beb30967c98466283514a31b40b9ea83320a1a734808543287611",
+        "references/usage.md": "46be3b40d207394405edd831303269be6cde1048df82ca35b9d2a3ec5277be20",
+        "references/web.md": "828badf5d856f2767159276e53baba26aa3182955fc86b229ec15b73045e100a"
+      },
+      "not_copied": {
+        "references/adding-feature-flag-code.md": {
+          "sha256": "164aab905cd92c4bf18fe0debdfe60852f05ff4bde34bd765f8b00f35a199f32",
+          "bytes": 114008,
+          "why": "Atlas's skill security scan refuses any instruction or helper file over 65,536 characters (atlas/memory/threats.py, MAX_SCAN_CHARS; atlas/skills/security.py), which would block the whole package, so it stays out and its links are marked (missing)."
+        }
+      }
+    }
+  ]
+}

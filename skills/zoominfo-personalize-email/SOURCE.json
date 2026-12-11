@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-personalize-email",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "personalize-email",
+      "folder": "32610026-zoominfo/skills/personalize-email/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/personalize-email",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b68af3994adff1b4f87a99bced980f45410e273c83385dea24f7aa7a6d938b53"
+      }
+    }
+  ]
+}

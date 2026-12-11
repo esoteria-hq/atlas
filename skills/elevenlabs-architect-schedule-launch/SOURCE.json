@@ -1,0 +1,18 @@
+{
+  "name": "elevenlabs-architect-schedule-launch",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "architect-schedule-launch",
+      "folder": "56235003-elevenlabs/skills/architect-schedule-launch/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/architect/skills/architect-schedule-launch",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "15688d6045218fa55667306c24ff914eeb1aaaef259a67b5de9b38068db2e758"
+      }
+    }
+  ]
+}
