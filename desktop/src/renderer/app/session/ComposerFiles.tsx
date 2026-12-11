@@ -242,7 +242,7 @@ export function FileDrop({
   return createPortal(
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-90 flex flex-col items-center justify-center gap-2.5 bg-[rgba(244,242,236,0.88)] text-center [:root[data-theme='dark']_&]:bg-[rgba(9,9,13,0.86)]"
+      className="pointer-events-none fixed inset-0 z-90 flex flex-col items-center justify-center gap-2.5 bg-[rgba(243,242,244,0.88)] text-center [:root[data-theme='dark']_&]:bg-[rgba(9,9,13,0.86)]"
     >
       <span className="grid size-12 place-items-center rounded-[14px] bg-paper-3 text-ink-2">
         <Icon name="upload" />

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Holds the desktop to the esoteria brand (v5): the brand audit's rules as checks a run can fail.
+// Holds the desktop to the esoteria brand (v6.6): the brand audit's rules as checks a run can fail.
 // Two modes.
 //
 // Source (default): reads desktop/src and the brand files the app ships.
@@ -45,36 +45,31 @@ const flag = (name) => {
 const src = flag("--src") ?? join(desktop, "src");
 const renderer = join(src, "renderer");
 
-/** Brand v5 colours, status pill tokens, Dark/Obsidian neutrals, and black for shadows. */
+/** Brand v6.6 colours (Light-Paper, Obsidian Void, Ruling 26 Ice/Ember, Obsidian variant,
+ * and black for shadows). */
 export const BRAND = new Set(
-  "121117 f3f2f4 09090d ffffff 6e6b76 e2e0e6 edebf0 8e8b97 24232c 5b2a63 2440ff 5a1f22 e23d28 a970b6 6c85ff d06b73 ff5a44 131319 000000 15803d 4ade80 b45309 d97706 fbbf24 0e0e13 1b1a22 c4c1cc 9693a1 31303d 08080a 0d0d0f 151518 1e1e21 2a2a2e f4f4f5 bebec4 909096 68686d".split(
+  "121117 f3f2f4 09090d ffffff 3f3d46 65626d e2e0e6 edebf0 8f8b99 a4a1ad c9c6d0 181720 272531 5b2a63 a970b6 68c4ff ff8a3d e23d28 ff5a44 b4361f 000000 0e0e13 8e8b97 66636e 08080a 0d0d0f 151518 1e1e21 2a2a2e f4f4f5 bebec4 909096 68686d".split(
     " ",
   ),
 );
 
+/** Brand v6.6 explicitly retired/banned hex tokens (never emit in code or design). */
+export const BANNED = new Set(
+  "2d8fe0 e8a838 b87514 38b6ff 6e56cf 0d1117 f4efea 2440ff 5a1f22 15803d 4ade80".split(" "),
+);
+
 // Files that hold colours outside the palette today, each pinned to its count: a provider's
-// mark keeps its owner's colours; the capsule and answer visuals are their own glass and chart
-// sets; main-window.css holds the app's tokens. A new colour anywhere fails.
+// mark keeps its owner's colours; main-window.css holds the app's tokens. A new colour fails.
 const COLOUR_AS_IS = new Map([
   // Google (4), Microsoft (4), and Claude (1) official brand mark colours.
   ["renderer/components/provider-mark.tsx", 9],
-  ["renderer/app/main-window.css", 7],
-  ["renderer/components/answer-visual/answer-visual.css", 3],
-  ["renderer/components/orb/atlas-orb.js", 3],
-  ["renderer/app/capsule/capsule-tokens.css", 1],
-  ["renderer/app/capsule/capsule-v5.css", 2],
-  ["renderer/app/capsule/meeting.css", 1],
-  ["renderer/app/capsule/sheet.css", 2],
+  ["renderer/components/orb/atlas-orb.js", 1],
+  ["renderer/app/capsule/sheet.css", 1],
   ["renderer/app/files/pdf-preview.css", 1],
-  ["renderer/app/screen/ScreenPreview.tsx", 1],
-  ["renderer/components/voice-keys.tsx", 1],
-  // The drop overlay's warm paper (rgba 244, 242, 236): listed for Fable.
-  ["renderer/app/session/ComposerFiles.tsx", 1],
 ]);
 
-// A Canvas's own theme names success and warning hues the brand retired (green, amber, teal), held
-// as is until ruled.
-const RETIRED_AS_IS = new Set(["canvas/kit/theme.tsx"]);
+// Retired hues are banned everywhere, including Canvas themes.
+const RETIRED_AS_IS = new Set();
 
 // No string holds an emoji or a typed star (a rating says "Rated 4.6"; Fable 2026-11-13).
 const WORDS_AS_IS = new Map();
@@ -166,8 +161,14 @@ const MEANING = {
     // Emergency stop status pill, active ring, cap-breached meter bar, and validation error on
     // Settings' Safety & spend in the approved design.
     ["renderer/app/settings/SafetyTab.tsx", 5],
-    // Global emergency-stop banner across the app window while Atlas is halted.
-    ["renderer/app/shell/Banners.tsx", 4],
+    // Global emergency-stop banner and failure banners across the app window.
+    ["renderer/app/shell/Banners.tsx", 5],
+    // Payment failed alert and unpaid invoice status on Settings › Billing.
+    ["renderer/app/settings/BillingTab.tsx", 3],
+    // Card save refusal message on Settings › Billing card sheet.
+    ["renderer/app/settings/CardSheet.tsx", 1],
+    // Payment failed status dot on Settings › Billing plan summary.
+    ["renderer/app/settings/PlanSection.tsx", 1],
     // Interrupted chat reply card: subtle warning red icon badge on a failed turn.
     ["renderer/app/session/ReplyErrorCard.tsx", 2],
     // A send whose outcome is not known: app/approvals/card-outcome.ts gives "cant_tell" the
@@ -199,7 +200,7 @@ const EMOJI =
   /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{2B50}\u{2705}\u{274C}\u{2728}]/u;
 const FAMILY = /font-family\s*:\s*([^;}]+)/g;
 const FACES =
-  /^(?:"?Hanken Grotesk"?|var\(--font(?:-[a-z]+)?\)|ui-monospace|SFMono-Regular|Menlo|Monaco|Consolas|"Liberation Mono"|"Courier New"|monospace|ui-sans-serif|system-ui|-apple-system|sans-serif|inherit)$/;
+  /^(?:"?(?:Satoshi|Hanken Grotesk)"?|var\(--font(?:-[a-z]+)?\)|ui-monospace|SFMono-Regular|Menlo|Monaco|Consolas|"Liberation Mono"|"Courier New"|monospace|ui-sans-serif|system-ui|-apple-system|sans-serif|inherit)$/;
 
 const hexOf = (text) => {
   let hex = text.toLowerCase();
@@ -269,6 +270,8 @@ function checkSource() {
         ...[...line.matchAll(RGB)].map((m) => rgbHex(m[1], m[2], m[3])),
       ];
       for (const hex of colours) {
+        if (BANNED.has(hex) && !COLOUR_AS_IS.has(file))
+          fail("retired", at, `#${hex} is a banned brand token`);
         if (retired(hex) && !COLOUR_AS_IS.has(file) && !RETIRED_AS_IS.has(file))
           fail("retired", at, `#${hex} is a retired hue`);
         if (inRenderer && !BRAND.has(hex)) bump(counts.colour, file, at);
@@ -576,7 +579,7 @@ function liveRules(tokens) {
   const name = (el) =>
     `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""} "${(el.textContent ?? "").trim().slice(0, 40)}"`;
   const PLUM = "5b2a63";
-  const MONEY = new Set(["2440ff", "5a1f22"]);
+  const MONEY = new Set(["68c4ff", "ff8a3d"]);
   for (const el of document.body.querySelectorAll("*")) {
     const style = getComputedStyle(el);
     if (style.display === "none" || style.visibility === "hidden") continue;
@@ -586,7 +589,7 @@ function liveRules(tokens) {
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     if (own) {
       const face = style.fontFamily.split(",")[0].replace(/["']/g, "").trim();
-      if (face !== "Hanken Grotesk" && !el.closest("code, pre, [data-code]"))
+      if (face !== "Hanken Grotesk" && face !== "Satoshi" && !el.closest("code, pre, [data-code]"))
         say("type", `${face} on ${name(el)}`);
       const text = [...el.childNodes]
         .filter((n) => n.nodeType === 3)
@@ -600,10 +603,10 @@ function liveRules(tokens) {
       if (colour === PLUM && !el.closest("[data-working], .dotlight-working"))
         say("meaning", `plum text at rest on ${name(el)}`);
       if (colour && MONEY.has(colour)) {
-        if (!el.closest("[data-book], [data-money], [data-figure-display]"))
+        if (/[$€£]\s?\d/.test(text))
+          say("meaning", `a coloured dollar figure on ${name(el)} (Hard Dollar Ink Rule)`);
+        else if (!el.closest("[data-book], [data-money]"))
           say("meaning", `a money colour on ${name(el)}, which is not money`);
-        else if (/[$€£]\s?\d/.test(text) && !el.closest("[data-figure-display]"))
-          say("meaning", `a coloured figure in a line, not at display size: ${name(el)} (V-R16)`);
       }
     }
     const fill = hex(style.backgroundColor);

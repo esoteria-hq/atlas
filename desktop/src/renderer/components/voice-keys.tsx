@@ -50,11 +50,7 @@ export function DictateKey({
       disabled={disabled || (busy && !listening)}
       onClick={() => void press()}
     >
-      <Icon
-        name="mic"
-        size="s"
-        className={listening ? "text-[var(--color-vermilion,#d9452b)]" : undefined}
-      />
+      <Icon name="mic" size="s" className={listening ? "text-rec" : undefined} />
     </Button>
   );
 }

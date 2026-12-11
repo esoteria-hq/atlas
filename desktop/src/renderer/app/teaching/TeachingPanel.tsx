@@ -31,7 +31,7 @@ export function TeachingButton({
           className="inline-flex items-center gap-2 text-meta font-medium text-ink tabular-nums"
         >
           {recording && (
-            <span aria-hidden="true" className="size-2 flex-none rounded-full bg-save" />
+            <span aria-hidden="true" className="size-2 flex-none rounded-full bg-rec" />
           )}
           {recording
             ? `Recording · ${clock(remaining)}`

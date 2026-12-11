@@ -684,7 +684,7 @@ function OptionRow({
       onClick={onClick}
       className={cn(
         "flex w-full cursor-pointer items-center gap-2.5 rounded-inset px-2 py-1 text-left outline-offset-2 hover:bg-paper disabled:cursor-default disabled:opacity-60",
-        picked && "bg-grow-soft",
+        picked && "bg-paper-3",
         quiet ? "text-ink-3" : "text-ink",
       )}
     >
@@ -708,7 +708,7 @@ export function OptionLetter({
       aria-hidden="true"
       className={cn(
         "flex size-[22px] flex-none items-center justify-center rounded-[6px] text-faint font-medium",
-        picked ? "bg-grow text-paper-2" : "bg-paper text-ink-2",
+        picked ? "bg-ink text-paper-2" : "bg-paper text-ink-2",
       )}
     >
       {letter}

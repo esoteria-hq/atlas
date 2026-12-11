@@ -1,4 +1,4 @@
-/* The main window's styles: Tailwind and brand v5 as the theme. Keep CSS comments ASCII: Tailwind
+/* The main window's styles: Tailwind and brand v6.6 as the theme. Keep CSS comments ASCII: Tailwind
    v4 has dropped every rule after a non-ASCII comment before. */
 @import "tailwindcss";
 @import "../components/ui/paper.css";
@@ -43,25 +43,25 @@
   --color-graphite: #8e8b97;
   --color-hair: rgba(18, 17, 23, 0.12);
   --color-hair-2: rgba(18, 17, 23, 0.07);
-  --color-grow: #2440ff;
-  --color-grow-soft: rgba(36, 64, 255, 0.07);
-  --color-grow-line: rgba(36, 64, 255, 0.26);
-  --color-save: #5a1f22;
-  --color-save-soft: rgba(90, 31, 34, 0.07);
-  --color-save-line: rgba(90, 31, 34, 0.26);
+  --color-grow: #68c4ff;
+  --color-grow-soft: rgba(104, 196, 255, 0.08);
+  --color-grow-line: rgba(104, 196, 255, 0.28);
+  --color-save: #ff8a3d;
+  --color-save-soft: rgba(255, 138, 61, 0.08);
+  --color-save-line: rgba(255, 138, 61, 0.28);
   --color-work: #5b2a63;
   --color-work-soft: rgba(91, 42, 99, 0.08);
   --color-rec: #e23d28;
-  --color-answer: #6e6b76;
+  --color-answer: #121117;
   --color-warn: #b4361f;
   --color-warn-soft: rgba(180, 54, 31, 0.08);
-  /* Done is ink on chalk everywhere; card-state settled/answered pills use --color-settled. */
+  /* Done and settled are ink on chalk everywhere (zero green checkmarks); paused is neutral ink. */
   --color-done: var(--color-ink);
   --color-done-soft: var(--color-paper);
-  --color-settled: #15803d;
-  --color-settled-soft: rgba(21, 128, 61, 0.1);
-  --color-paused: #b45309;
-  --color-paused-soft: rgba(217, 119, 6, 0.11);
+  --color-settled: var(--color-done);
+  --color-settled-soft: var(--color-done-soft);
+  --color-paused: var(--color-ink-2);
+  --color-paused-soft: var(--color-paper-3);
   --color-deny: #121117;
   --color-deny-soft: rgba(18, 17, 23, 0.06);
   --color-bubble-user: #121117;
@@ -216,46 +216,46 @@
   }
 }
 
-/* Brand v5 dark tokens (ASCII comments only). */
+/* Brand v6.6 dark tokens (Obsidian Void; ASCII comments only). */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --color-paper: #09090d;
-  --color-paper-2: #131319;
-  --color-paper-3: #24232c;
+  --color-paper-2: #121117;
+  --color-paper-3: #272531;
   --color-well: #0e0e13;
-  --color-ink: #f3f2f4;
-  --color-ink-2: #c4c1cc;
-  --color-ink-3: #9693a1;
-  --color-ink-4: #6e6b76;
-  --color-graphite: #9693a1;
-  --color-hair: rgba(243, 242, 244, 0.14);
-  --color-hair-2: rgba(243, 242, 244, 0.08);
-  --color-grow: #6c85ff;
-  --color-grow-soft: rgba(108, 133, 255, 0.14);
-  --color-grow-line: rgba(108, 133, 255, 0.34);
-  --color-save: #d06b73;
-  --color-save-soft: rgba(208, 107, 115, 0.14);
-  --color-save-line: rgba(208, 107, 115, 0.34);
+  --color-ink: #edebf0;
+  --color-ink-2: #c9c6d0;
+  --color-ink-3: #a4a1ad;
+  --color-ink-4: #8f8b99;
+  --color-graphite: #a4a1ad;
+  --color-hair: rgba(237, 235, 240, 0.14);
+  --color-hair-2: rgba(237, 235, 240, 0.08);
+  --color-grow: #68c4ff;
+  --color-grow-soft: rgba(104, 196, 255, 0.12);
+  --color-grow-line: rgba(104, 196, 255, 0.32);
+  --color-save: #ff8a3d;
+  --color-save-soft: rgba(255, 138, 61, 0.12);
+  --color-save-line: rgba(255, 138, 61, 0.32);
   --color-work: #a970b6;
   --color-work-soft: rgba(169, 112, 182, 0.16);
   --color-rec: #ff5a44;
-  --color-answer: #9693a1;
+  --color-answer: #edebf0;
   --color-warn: #ff5a44;
   --color-warn-soft: rgba(255, 90, 68, 0.16);
   --color-done: var(--color-ink);
   --color-done-soft: var(--color-paper);
-  --color-settled: #4ade80;
-  --color-settled-soft: rgba(74, 222, 128, 0.14);
-  --color-paused: #fbbf24;
-  --color-paused-soft: rgba(251, 191, 36, 0.15);
-  --color-deny: #f3f2f4;
-  --color-deny-soft: rgba(243, 242, 244, 0.1);
-  --color-bubble-user: #31303d;
-  --color-bubble-user-ink: #f3f2f4;
-  --color-bubble-user-edge: rgba(243, 242, 244, 0.18);
-  --color-bubble-atlas: #1b1a22;
-  --color-bubble-atlas-edge: rgba(243, 242, 244, 0.08);
-  --surface-elevated: #1b1a22;
+  --color-settled: var(--color-done);
+  --color-settled-soft: var(--color-paper-3);
+  --color-paused: var(--color-ink-2);
+  --color-paused-soft: var(--color-paper-3);
+  --color-deny: #edebf0;
+  --color-deny-soft: rgba(237, 235, 240, 0.1);
+  --color-bubble-user: #272531;
+  --color-bubble-user-ink: #edebf0;
+  --color-bubble-user-edge: rgba(237, 235, 240, 0.18);
+  --color-bubble-atlas: #181720;
+  --color-bubble-atlas-edge: rgba(237, 235, 240, 0.08);
+  --surface-elevated: #181720;
   --shadow-lift:
     0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(243, 242, 244, 0.06),
     0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 28px -20px rgba(0, 0, 0, 0.65);

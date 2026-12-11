@@ -134,9 +134,7 @@ export function ModelsOverview({
       className="overflow-hidden rounded-sheet bg-paper-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
     >
       <div className="flex items-center justify-between gap-2 border-b border-hair-2 px-4 py-2.5">
-        <span className="text-[11px] font-bold tracking-[0.03em] text-ink-3 uppercase">
-          What&apos;s unlocked
-        </span>
+        <span className="text-faint font-medium text-ink-3">What&apos;s unlocked</span>
         <span className="text-faint text-ink-3 tabular-nums">
           {readyCount} of {items.length} configured
         </span>

@@ -89,7 +89,7 @@ export function BillingTab() {
       {plan?.kind === "paid" && plan.payment_failed && (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-paper-2 bg-save-soft px-4 py-3 text-meta text-save"
+          className="flex flex-wrap items-center gap-3 rounded-paper-2 bg-warn-soft px-4 py-3 text-meta text-warn"
         >
           <span className="min-w-[200px] flex-1">
             Your last payment didn&apos;t go through. Atlas keeps working{" "}
@@ -206,7 +206,7 @@ function Invoices({ invoices }: { invoices: readonly BillingInvoice[] }) {
               <tr key={invoice.id} className="border-t border-hair-2">
                 <td className="px-5 py-2.5">{dayOf(invoice.at)}</td>
                 <td className="px-5 py-2.5">{invoice.amount}</td>
-                <td className={`px-5 py-2.5 ${invoice.paid ? "" : "text-save"}`}>
+                <td className={`px-5 py-2.5 ${invoice.paid ? "" : "text-warn"}`}>
                   {invoice.paid ? "Paid" : "Due"}
                 </td>
                 <td className="px-5 py-2.5 text-right">

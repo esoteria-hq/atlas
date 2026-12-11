@@ -63,7 +63,7 @@ const APPEARANCE = {
   variables: {
     colorPrimary: "#121117",
     colorText: "#121117",
-    colorDanger: "#5a1f22",
+    colorDanger: "#b4361f",
     borderRadius: "10px",
     fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif",
   },

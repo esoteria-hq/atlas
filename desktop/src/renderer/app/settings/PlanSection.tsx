@@ -58,9 +58,9 @@ function when(plan: PlanView): string | null {
 
 function StatePill({ plan }: { plan: PlanView }) {
   const [words, dot] = plan.payment_failed
-    ? ["Payment failed", "bg-save"]
+    ? ["Payment failed", "bg-warn"]
     : plan.renews
-      ? ["Active", "bg-grow"]
+      ? ["Active", "bg-ink"]
       : ["Cancelled", "bg-ink-4"];
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-meta text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]">

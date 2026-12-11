@@ -172,9 +172,7 @@ function ActiveLanguageBar({ shown }: { shown: ModelKeyView }) {
     <div className="overflow-hidden rounded-sheet bg-paper shadow-[inset_0_0_0_1px_var(--color-hair)]">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-[11px] font-bold tracking-[0.03em] text-ink-3 uppercase">
-            Active model
-          </span>
+          <span className="text-faint font-medium text-ink-3">Active model</span>
           <span className="truncate text-body font-medium text-ink">{heading}</span>
           {detail && <span className="text-faint text-ink-3">{detail}</span>}
         </div>

@@ -517,7 +517,7 @@ export function CardRuleBox({
 export function CardYourMove({ children }: { children: ReactNode }) {
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-2 text-body text-ink">
-      <span className="shrink-0 rounded-full bg-paper-3 px-2 py-px text-label font-medium uppercase tracking-[0.06em] text-ink-2">
+      <span className="shrink-0 rounded-full bg-paper-3 px-2 py-px text-faint font-medium text-ink-2">
         Your move
       </span>
       <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{children}</span>
