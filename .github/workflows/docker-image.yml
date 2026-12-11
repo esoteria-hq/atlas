@@ -12,10 +12,20 @@ on:
       - scripts/docker/**
       - scripts/install.sh
       - scripts/install-unix/**
+      - scripts/install_canvas_compiler.py
+      - scripts/install-bun.mjs
+      - desktop/brand-font.ts
+      - desktop/renderer-react.ts
+      - desktop/bun.lock
+      - desktop/package.json
+      - desktop/canvas/**
+      - desktop/web/**
+      - desktop/src/**
       - pyproject.toml
       - uv.lock
       - cloud_computer/pyproject.toml
       - cloud_computer/uv.lock
+      - cloud_computer/run_code/package-lock.json
       - .github/workflows/docker-image.yml
       - .github/workflows/docker-release.yml
 

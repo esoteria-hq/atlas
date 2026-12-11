@@ -501,7 +501,7 @@ function Get-CanvasCompiler {
   if (-not (Test-Path -LiteralPath $helper) -or -not (Test-Path -LiteralPath $lock)) { return }
   $python = "$($script:Code)\.venv\Scripts\python.exe"
   if (-not (Test-Path -LiteralPath $python)) { return }
-  $ran = Invoke-Program $python @("-I", $helper, "--code", $script:Code) -Environment @{ PYTHONUTF8 = "1" }
+  $ran = Invoke-Program $python @("-I", $helper, "--code", $script:Code, "--with-playwright") -Environment @{ PYTHONUTF8 = "1" }
   if ($ran.Code -ne 0) {
     Say-Note "Atlas couldn't download its Canvas compiler packages, so it can't make a Canvas yet. Run this again to try once more."
   }

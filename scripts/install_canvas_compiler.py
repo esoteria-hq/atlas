@@ -18,6 +18,7 @@ import tarfile
 import tempfile
 import urllib.request
 from pathlib import Path
+from typing import cast
 
 PACKAGES = ("typescript", "@types/react", "csstype")
 DEFAULT_REGISTRY = "https://registry.npmjs.org"
@@ -71,6 +72,43 @@ def _extract_stripped(raw: bytes, destination: Path) -> None:
                     target.write_bytes(extracted.read())
 
 
+def _install_one(
+    name: str,
+    version: str,
+    expected_integrity: str,
+    destination: Path,
+    *,
+    registry: str = DEFAULT_REGISTRY,
+) -> bool:
+    if _installed_version(destination) == version:
+        return False
+    leaf = name.rsplit("/", 1)[-1]
+    url = f"{registry.rstrip('/')}/{name}/-/{leaf}-{version}.tgz"
+    if not url.startswith(("https://", "http://127.0.0.1:", "http://localhost:")):
+        raise ValueError(f"refusing non-HTTPS registry URL: {url}")
+    with urllib.request.urlopen(url, timeout=60) as response:
+        raw = response.read()
+    actual = _integrity(raw)
+    if actual != expected_integrity:
+        raise ValueError(
+            f"integrity mismatch for {name}@{version}: expected {expected_integrity}, got {actual}"
+        )
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    scratch = Path(tempfile.mkdtemp(prefix="atlas-npm-", dir=destination.parent))
+    try:
+        _extract_stripped(raw, scratch)
+        if os.name != "nt":
+            # mkdtemp creates 0o700; Docker runs as non-root uid 1000 and must read the package.
+            os.chmod(scratch, 0o755)
+        if destination.exists():
+            shutil.rmtree(destination)
+        os.replace(scratch, destination)
+    except BaseException:
+        shutil.rmtree(scratch, ignore_errors=True)
+        raise
+    return True
+
+
 def install_packages(
     code_root: Path,
     *,
@@ -92,35 +130,39 @@ def install_packages(
             raise ValueError(f"{name} is not pinned in {lock_file}")
         version, expected_integrity = pinned
         destination = node_modules.joinpath(*name.split("/"))
-        if _installed_version(destination) == version:
-            continue
-        leaf = name.rsplit("/", 1)[-1]
-        url = f"{registry.rstrip('/')}/{name}/-/{leaf}-{version}.tgz"
-        if not url.startswith(("https://", "http://127.0.0.1:", "http://localhost:")):
-            raise ValueError(f"refusing non-HTTPS registry URL: {url}")
-        with urllib.request.urlopen(url, timeout=60) as response:
-            raw = response.read()
-        actual = _integrity(raw)
-        if actual != expected_integrity:
-            raise ValueError(
-                f"integrity mismatch for {name}@{version}: "
-                f"expected {expected_integrity}, got {actual}"
-            )
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        scratch = Path(tempfile.mkdtemp(prefix="atlas-npm-", dir=destination.parent))
-        try:
-            _extract_stripped(raw, scratch)
-            if os.name != "nt":
-                # mkdtemp creates 0o700; Docker runs as non-root uid 1000 and must read the package.
-                os.chmod(scratch, 0o755)
-            if destination.exists():
-                shutil.rmtree(destination)
-            os.replace(scratch, destination)
-        except BaseException:
-            shutil.rmtree(scratch, ignore_errors=True)
-            raise
-        installed.append(name)
+        if _install_one(name, version, expected_integrity, destination, registry=registry):
+            installed.append(name)
     return installed
+
+
+def install_browser_script_runtime(
+    code_root: Path,
+    *,
+    registry: str = DEFAULT_REGISTRY,
+) -> bool:
+    """Install pinned `playwright-core` from `cloud_computer/run_code/package-lock.json` into
+    `cloud_computer/run_code/node_modules/playwright-core`. Returns True if newly installed."""
+    lock_file = code_root / "cloud_computer" / "run_code" / "package-lock.json"
+    if not lock_file.is_file():
+        raise FileNotFoundError(f"missing {lock_file}")
+    raw_data: object = json.loads(lock_file.read_text(encoding="utf-8"))
+    packages = (
+        cast(dict[str, object], raw_data).get("packages") if isinstance(raw_data, dict) else None
+    )
+    held = (
+        cast(dict[str, object], packages).get("node_modules/playwright-core")
+        if isinstance(packages, dict)
+        else None
+    )
+    if not isinstance(held, dict):
+        raise ValueError(f"playwright-core is not pinned in {lock_file}")
+    held_fields = cast(dict[str, object], held)
+    version = held_fields.get("version")
+    integrity = held_fields.get("integrity")
+    if not isinstance(version, str) or not isinstance(integrity, str):
+        raise ValueError(f"invalid playwright-core pin in {lock_file}")
+    destination = code_root / "cloud_computer" / "run_code" / "node_modules" / "playwright-core"
+    return _install_one("playwright-core", version, integrity, destination, registry=registry)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -134,9 +176,16 @@ def main(argv: list[str] | None = None) -> int:
         help="Atlas checkout root containing desktop/bun.lock",
     )
     parser.add_argument("--registry", default=DEFAULT_REGISTRY)
+    parser.add_argument(
+        "--with-playwright",
+        action="store_true",
+        help="Also install pinned playwright-core for browser scripts.",
+    )
     args = parser.parse_args(argv)
     try:
         install_packages(args.code, registry=args.registry)
+        if args.with_playwright:
+            install_browser_script_runtime(args.code, registry=args.registry)
     except (OSError, ValueError, tarfile.TarError) as error:
         sys.stderr.write(f"install_canvas_compiler: {error}\n")
         return 1

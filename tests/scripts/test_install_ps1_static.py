@@ -84,6 +84,72 @@ def test_install_canvas_compiler_verifies_sha512_and_extracts_packages(tmp_path:
         server.server_close()
 
 
+def test_install_browser_script_runtime_verifies_sha512_and_extracts(tmp_path: Path) -> None:
+    import base64
+    import hashlib
+    import io
+    import json
+    import tarfile
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from scripts import install_canvas_compiler
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as archive:
+        payload = b'{"name":"playwright-core","version":"1.58.2"}\n'
+        info = tarfile.TarInfo("package/package.json")
+        info.size = len(payload)
+        archive.addfile(info, io.BytesIO(payload))
+    tgz = buf.getvalue()
+    digest = "sha512-" + base64.b64encode(hashlib.sha512(tgz).digest()).decode("ascii")
+
+    code = tmp_path / "repo"
+    (code / "cloud_computer" / "run_code").mkdir(parents=True)
+    (code / "cloud_computer" / "run_code" / "package-lock.json").write_text(
+        json.dumps(
+            {
+                "packages": {
+                    "node_modules/playwright-core": {"version": "1.58.2", "integrity": digest}
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(tgz)
+
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        registry = f"http://127.0.0.1:{port}"
+        assert install_canvas_compiler.install_browser_script_runtime(code, registry=registry)
+        pkg_dir = code / "cloud_computer" / "run_code" / "node_modules" / "playwright-core"
+        assert (pkg_dir / "package.json").is_file()
+        assert not install_canvas_compiler.install_browser_script_runtime(code, registry=registry)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_dockerfile_ships_brand_font_canvas_runtime_playwright_and_port_healthcheck() -> None:
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "desktop/brand-font.ts" in dockerfile
+    assert "bun run canvas:build" in dockerfile
+    assert "/opt/atlas/desktop/out/canvas/runtime.js" in dockerfile
+    assert "--with-playwright" in dockerfile
+    assert "${ENGINE_PORT:-8700}" in dockerfile
+
+
 def test_windows_installer_files_are_strictly_ascii() -> None:
     for path in [INSTALL_PS1, *sorted(PARTS_DIR.glob("*.ps1"))]:
         raw = path.read_bytes()
