@@ -174,9 +174,10 @@ select = [
 
 [tool.pyright]
 include = [
-    "atlas", "tests", "scripts", "evals", "infra/cloud-computer", "desktop/native/conformance",
+    "atlas", "tests", "scripts", "evals", "infra/server", "infra/cloud-computer",
+    "desktop/native/conformance",
 ]
-extraPaths = ["scripts"]
+extraPaths = ["scripts", "infra/server"]
 # The cloud computer's conformance runs on that machine, the Mac route's suite with the service's
 # own environment, so it may import the service's package.
 executionEnvironments = [
@@ -199,8 +200,9 @@ addopts = "--import-mode=importlib -p no:hypothesispytest"
 tmp_path_retention_policy = "failed"
 # A test stuck past this fails with its stack printed instead of holding the run for hours.
 timeout = 300
-# "." makes the shared test fakes importable as tests.fakes.
-pythonpath = ["scripts", "."]
+# "." makes the shared test fakes importable as tests.fakes; infra/server, its scripts' siblings
+# as the server imports them.
+pythonpath = ["scripts", ".", "infra/server"]
 markers = [
     "no_database: the test's ATLAS_HOME starts empty instead of holding the migrated database",
 ]

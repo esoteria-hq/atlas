@@ -1,0 +1,62 @@
+{
+  "agent": {
+    "metrics_collection_interval": 60,
+    "run_as_user": "root"
+  },
+  "metrics": {
+    "namespace": "Esoteria/Atlas",
+    "append_dimensions": {
+      "InstanceId": "${aws:InstanceId}"
+    },
+    "aggregation_dimensions": [
+      [
+        "InstanceId"
+      ]
+    ],
+    "metrics_collected": {
+      "mem": {
+        "measurement": [
+          {
+            "name": "mem_used_percent",
+            "unit": "Percent"
+          },
+          {
+            "name": "mem_available",
+            "unit": "Bytes"
+          }
+        ]
+      },
+      "swap": {
+        "measurement": [
+          {
+            "name": "swap_used_percent",
+            "unit": "Percent"
+          }
+        ]
+      },
+      "disk": {
+        "resources": [
+          "/"
+        ],
+        "measurement": [
+          {
+            "name": "used_percent",
+            "unit": "Percent"
+          }
+        ],
+        "drop_device": true,
+        "ignore_file_system_types": [
+          "tmpfs",
+          "devtmpfs",
+          "overlay",
+          "squashfs"
+        ]
+      },
+      "statsd": {
+        "service_address": "127.0.0.1:8125",
+        "metrics_collection_interval": 60,
+        "metrics_aggregation_interval": 60
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+# The route broker (`atlas routes`, root): writes into the gateway registry each profile's own
+# notice routes and, behind the shared Gmail, Slack and Linear doors, the accounts a vendor
+# confirmed are that profile's, asking the vendor with the profile's own sign-in
+# (docs/adr/2026-10-17-the-route-broker-routes-notices-by-verified-accounts.md).
+
+[Unit]
+Description=Atlas route broker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/atlas/current/.venv/bin/atlas routes
+Restart=always
+RestartSec=2
+# /run/atlas-routes/broker.sock (open to every local user; the broker checks who).
+RuntimeDirectory=atlas-routes
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+UMask=0077
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+# The gateway registry, its staged copy and the lock profilectl shares.
+ReadWritePaths=/etc/atlas
+ProtectHome=yes
+InaccessiblePaths=/srv/atlas
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+# The vendors it asks (Google, Slack, Linear); never the EC2 metadata service.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=169.254.169.254
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

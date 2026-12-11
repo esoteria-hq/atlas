@@ -1,0 +1,10 @@
+# Every profile together: each profile's atlas-<name>.slice nests here (systemd's dash naming).
+# provision-ec2.sh writes the ceiling into atlas.slice.d/memory.conf from the machine's memory,
+# so a resize can't carry stale numbers (old Atlas ADR-1177: no fleet ceiling wedged the server).
+
+[Unit]
+Description=Atlas profiles, together
+Before=slices.target
+
+[Slice]
+MemoryAccounting=yes

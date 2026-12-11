@@ -1,0 +1,51 @@
+# The server's one public door, behind Caddy: a Device's key -> that profile's Unix socket.
+# Listens on a socket only Caddy can open; never sees Profile homes or the profiles' key file.
+# Optional gateway-secrets.env holds provider callback verification secrets and the Google and
+# Microsoft client keys the website's sign-in uses; set-key writes those there too.
+# (docs/adr/2026-10-09-profiles-listen-on-unix-sockets.md)
+
+[Unit]
+Description=Atlas gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=atlas-gateway
+Group=atlas-gateway
+EnvironmentFile=-/etc/atlas/gateway-secrets.env
+# /run/atlas-gateway (tmpfiles.d): setgid caddy, 2750, so only Caddy reaches the socket.
+ExecStart=/opt/atlas/current/.venv/bin/atlas gateway
+Restart=always
+RestartSec=2
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/run/atlas-gateway /var/lib/atlas-gateway
+# The Accounts store's files stay writable by root's profilectl, in their setgid directory.
+UMask=0007
+ProtectHome=yes
+InaccessiblePaths=/srv/atlas
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+# The Internet only to sign reps in with Google and Microsoft, never this machine's own ports,
+# the EC2 metadata service, the tailnet or the private network (the cloud computers)
+# (docs/adr/2026-10-17-accounts-and-a-key-per-device.md). systemd-resolved's stub, 127.0.0.53, is
+# the one local address left open: every name the gateway looks up goes through it.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressAllow=127.0.0.53
+IPAddressDeny=127.0.0.0/8 ::1/128 169.254.0.0/16 fd00:ec2::254/128 100.64.0.0/10 fd7a:115c:a1e0::/48 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

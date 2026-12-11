@@ -1,0 +1,14 @@
+[Unit]
+Description=Daily backups of every Atlas profile (infra/server/profile_backup.py)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/profile-backup daily
+TimeoutStartSec=3h
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
