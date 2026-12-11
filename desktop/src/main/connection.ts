@@ -6,6 +6,7 @@ import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "n
 import { dirname, join } from "node:path";
 import type { ServerConnection } from "../preload/bridge";
 import { isRecord, readJson } from "../shared/narrow";
+import { onThisComputer } from "../shared/where-atlas-runs";
 import { atlasHome } from "./atlas-home";
 import { connectionEdge } from "../preload/edges/connection";
 import { answer } from "./answer";
@@ -40,17 +41,29 @@ export const CLIENT_FILE = join(atlasHome(), "client.json");
 
 export const DEFAULT_SERVER_URL = "https://atlas.esoteria.ai";
 
-/** The server this computer signs in to: the one client.json names, signed out or not, else
- * Esoteria's. */
+/** The Atlas Cloud server this computer signs in to: the hosted server client.json names when
+ * already on Atlas Cloud (signed out or not), else DEFAULT_SERVER_URL. */
 export function signInServer(path = CLIENT_FILE): string {
-  return readConnection(path)?.serverUrl ?? DEFAULT_SERVER_URL;
+  const current = readConnection(path);
+  return current && !current.selfHosted ? current.serverUrl : DEFAULT_SERVER_URL;
 }
 
-/** Keeps the server and this computer's key, readable by this user alone. */
-export function saveConnection(serverUrl: string, token: string, path = CLIENT_FILE): void {
+/** Keeps the server and this computer's key, readable by this user alone. When replacing this
+ * computer's own self-hosted client.json, sets it aside in `herePath` so local setup isn't lost. */
+export function saveConnection(
+  serverUrl: string,
+  token: string,
+  path = CLIENT_FILE,
+  herePath = CLIENT_HERE_FILE,
+): void {
   mkdirSync(dirname(path), { recursive: true });
+  const current = readConnection(path);
   const text = JSON.stringify({ server_url: serverUrl, token }, null, 2);
   writeFileSync(path + ".next", text, { mode: 0o600 });
+  if (current?.selfHosted && onThisComputer(current.serverUrl) && !readConnection(herePath)) {
+    chmodSync(path, 0o600);
+    renameSync(path, herePath);
+  }
   renameSync(path + ".next", path);
 }
 
