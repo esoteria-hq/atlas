@@ -29,6 +29,7 @@ from atlas.integrations.mail_types import (
     answering,
     reply_all_cc,
 )
+from atlas.integrations.mail_unwrap import unwrap_hard_wrapped
 from atlas.integrations.microsoft import GRAPH
 from atlas.integrations.outlook_reading import received_seconds
 from atlas.integrations.url_parts import segment
@@ -369,7 +370,7 @@ async def _message(http: httpx.AsyncClient, access_token: str, message: Json) ->
     body: Json = message.get("body", {})
     content = str(body.get("content", ""))
     marked = str(body.get("contentType", "")).lower() == "html"
-    text = html_to_text(content, link_addresses=True) if marked else content
+    text = html_to_text(content, link_addresses=True) if marked else unwrap_hard_wrapped(content)
     html = content if marked else ""
     shown = shown_inside(html)
     attachments: list[Attachment] = []

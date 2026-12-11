@@ -18,6 +18,7 @@ from atlas.connections.reach import NO_EMAIL, NotConnected, Reach, not_allowed
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.mail_quoted import preview
 from atlas.integrations.mail_types import DraftChanged, DraftInMail, Outgoing
+from atlas.integrations.mail_unwrap import unwrap_hard_wrapped
 from atlas.store import approvals as cards
 from atlas.store import saved_drafts
 from atlas.store.left_out import left_out_among, refusal
@@ -305,6 +306,8 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
     thread_id = text(args, "thread_id")
     forward_message_id = text(args, "forward_message_id")
     body = text(args, "body")
+    if body is not None:
+        body = unwrap_hard_wrapped(body)
     reply_all = flag(args, "reply_all")
     _check_mode(thread_id, forward_message_id, body, reply_all=reply_all)
     is_new = thread_id is None and forward_message_id is None

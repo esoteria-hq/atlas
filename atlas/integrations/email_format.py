@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 
 from atlas.integrations.mail_text import html_to_text
+from atlas.integrations.mail_unwrap import unwrap_hard_wrapped
 
 _LINK = re.compile(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)")
 _BARE = re.compile(r"(?<![(\w\"'=])(https?://[^\s<>()\[\]]+[^\s<>()\[\].,;:!?'\"])")
@@ -25,6 +26,7 @@ _ITALIC = re.compile(
 def to_plain(body: str, signature: str = "", footer: str = "", forwarded: str = "") -> str:
     """The body for a mail app without HTML: its marks left out, a link with words as the words
     and then the link; then the signature's words; then any forwarded block; then the footer."""
+    body = unwrap_hard_wrapped(body)
     text = _LINK.sub(lambda m: f"{m.group(1)} ({m.group(2)})", _HEADING.sub(r"\1", body))
     text = _ITALIC.sub(lambda m: m.group(1) or m.group(2), _BOLD.sub(lambda m: m.group(1), text))
     words = html_to_text(signature) if signature else ""
@@ -43,6 +45,7 @@ def to_plain(body: str, signature: str = "", footer: str = "", forwarded: str = 
 def to_html(body: str, signature: str = "", footer: str = "", forwarded: str = "") -> str:
     """The body as HTML: each paragraph, list and line as the user sees it on the card; then the
     signature as their mail service keeps it; then any forwarded block; then the footer's lines."""
+    body = unwrap_hard_wrapped(body)
     blocks = (
         [
             block

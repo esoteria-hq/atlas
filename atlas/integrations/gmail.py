@@ -35,6 +35,7 @@ from atlas.integrations.mail_types import (
     reply_all_cc,
     service_reason,
 )
+from atlas.integrations.mail_unwrap import unwrap_hard_wrapped
 from atlas.integrations.url_parts import segment
 
 type Json = dict[str, Any]
@@ -673,7 +674,11 @@ def _message(message: Json) -> MailMessage:
             )
         else:
             attachments.append(found)
-    text = "\n".join(plain).strip() if plain else html_to_text(marked, link_addresses=True)
+    text = (
+        unwrap_hard_wrapped("\n".join(plain).strip())
+        if plain
+        else html_to_text(marked, link_addresses=True)
+    )
     return MailMessage(
         message_id=str(message["id"]),
         sender=headers.get("from", ""),
