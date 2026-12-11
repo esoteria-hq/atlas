@@ -290,12 +290,12 @@ def test_codex_pool_reuses_warm_server_and_recovers_after_disconnect(
             }
 
             # Simulate the warm server dying (BrokenPipeError -> reconnects fresh).
-            assert pool._codex is not None  # pyright: ignore[reportPrivateUsage] - simulates process death
+            warm = next(iter(pool._codex_slots.values()))  # pyright: ignore[reportPrivateUsage] - simulates process death
 
             async def broken_send(_message: object) -> None:
                 raise BrokenPipeError("codex exited")
 
-            monkeypatch.setattr(pool._codex.server, "send", broken_send)  # pyright: ignore[reportPrivateUsage] - simulates process death
+            monkeypatch.setattr(warm.server, "send", broken_send)
             req3 = title_request("Find my resume", "none")
             r3 = await codex_once.reply_to(req3, _body(req3), target)
             assert r3.text == '{"title": "Resume lookup"}'
@@ -433,3 +433,72 @@ def test_subscription_with_background_key_routes_titles_over_http(
         asyncio.run(scenario())
     finally:
         claude_turns.use_client(None)
+
+
+def test_codex_side_pool_reuses_warm_servers_for_auto_review_and_vision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas.pictures import Picture
+
+    codex = codex_program(tmp_path)
+    monkeypatch.setattr("atlas.harness.codex_subscription.users_codex", lambda: codex)
+    fake = FakeCodex()
+    fake.answer("ALLOW 1")
+    fake.answer("ALLOW 2")
+    fake.answer("Play button at (797, 175)")
+    fake.answer("ALLOW 3")
+    codex_app_server.use_server(fake.start)
+    try:
+
+        async def scenario() -> None:
+            one_offs = OneOffTasks()
+            pool = SideCallPool(one_offs=one_offs)
+            try:
+                with closing(connect()) as database:
+                    model_keys.choose_subscription(
+                        database, "chatgpt", sign_in="program", now=time.time()
+                    )
+                    transport = pool.transport(
+                        None,
+                        model=config.language_model().model,
+                        profile="dana",
+                        database=database,
+                        side_slot=False,
+                    )
+                    review_req = ModelRequest(
+                        "Review this call.",
+                        [Message("user", "Click Play")],
+                        "low",
+                        200,
+                        cache_scope="auto_review",
+                        runs_own=False,
+                    )
+                    vision_req = ModelRequest(
+                        "Describe this window.",
+                        [Message("user", "Where is Play?")],
+                        "medium",
+                        200,
+                        picture=Picture("image/png", "iVBORw0KGgo="),
+                        cache_scope="vision",
+                        runs_own=False,
+                    )
+                    r1 = await transport.reply(review_req)
+                    r2 = await transport.reply(review_req)
+                    v1 = await transport.reply(vision_req)
+                    r3 = await transport.reply(review_req)
+                    assert (r1.text, r2.text, v1.text, r3.text) == (
+                        "ALLOW 1",
+                        "ALLOW 2",
+                        "Play button at (797, 175)",
+                        "ALLOW 3",
+                    )
+                    # Two distinct efforts ("low" and "medium") keep two warm servers without
+                    # thrashing: 4 calls total spawn only 2 codex app-server processes.
+                    assert len(fake.started) == 2
+            finally:
+                await pool.aclose()
+                await one_offs.aclose()
+
+        asyncio.run(scenario())
+    finally:
+        codex_app_server.use_server(None)

@@ -23,7 +23,7 @@ from atlas.harness.codex_turns import (
     refused_words,
     usage_of,
 )
-from atlas.harness.fast_side_calls import is_fast_side_call
+from atlas.harness.fast_side_calls import uses_warm_codex
 from atlas.harness.model_call_limits import Limits
 from atlas.harness.model_errors import ModelError, ModelTooSlow, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
@@ -87,7 +87,7 @@ async def _run_turn(
     target: CodexTarget,
 ) -> tuple[str, str, Usage]:
     try:
-        if target.side_pool is not None and is_fast_side_call(request):
+        if target.side_pool is not None and uses_warm_codex(request):
             from atlas.harness.side_workers import CodexSlotKey
 
             key = CodexSlotKey(
