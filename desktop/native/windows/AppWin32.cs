@@ -51,6 +51,7 @@ internal static class AppWin32
     public const uint SEE_MASK_NOASYNC = 0x00000100;
     public const uint SEE_MASK_FLAG_NO_UI = 0x00000400;
     public const int SW_SHOWNOACTIVATE = 4;
+    public const int SW_RESTORE = 9;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct GUITHREADINFO
@@ -168,6 +169,15 @@ internal static class AppWin32
 
     [DllImport("user32.dll")]
     public static extern bool LockSetForegroundWindow(uint uLockCode);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool BringWindowToTop(IntPtr hWnd);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "SearchPathW")]
     public static extern uint SearchPath(

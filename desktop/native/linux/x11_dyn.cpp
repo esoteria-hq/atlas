@@ -48,6 +48,10 @@ constexpr int kKeyRelease = 3;
 constexpr int kButtonPress = 4;
 constexpr int kButtonRelease = 5;
 constexpr int kMotionNotify = 6;
+constexpr int kClientMessage = 33;
+
+constexpr long kSubstructureRedirectMask = 1L << 20;
+constexpr long kSubstructureNotifyMask = 1L << 19;
 
 constexpr long kKeyPressMask = 1L << 0;
 constexpr long kKeyReleaseMask = 1L << 1;
@@ -167,11 +171,27 @@ struct XErrorEvent {
   unsigned char minor_code;
 };
 
+struct XClientMessageEvent {
+  int type;
+  unsigned long serial;
+  XBool send_event;
+  XDisplay* display;
+  XWindow window;
+  XAtom message_type;
+  int format;
+  union {
+    char b[20];
+    short s[10];
+    long l[5];
+  } data;
+};
+
 union XEvent {
   int type;
   XKeyEvent xkey;
   XButtonEvent xbutton;
   XMotionEvent xmotion;
+  XClientMessageEvent xclient;
   long pad[24];
 };
 
@@ -990,6 +1010,26 @@ std::optional<X11CaptureImage> X11Client::capture_window(uint64_t window_id) {
   }
   img->f.destroy_image(img);
   return out;
+}
+
+bool X11Client::activate_window(uint64_t window_id) {
+  std::lock_guard<std::mutex> lk(mu_);
+  if (!connect_locked().empty()) return false;
+  if (!impl_->net_active_window) return false;
+  XEvent ev{};
+  ev.xclient.type = kClientMessage;
+  ev.xclient.send_event = 1;
+  ev.xclient.display = impl_->dpy;
+  ev.xclient.window = static_cast<XWindow>(window_id);
+  ev.xclient.message_type = impl_->net_active_window;
+  ev.xclient.format = 32;
+  ev.xclient.data.l[0] = 2;  // pager / tool source indication
+  ev.xclient.data.l[1] = 0;
+  ev.xclient.data.l[2] = 0;
+  bool sent = impl_->XSendEvent(impl_->dpy, impl_->root, 0,
+                                kSubstructureRedirectMask | kSubstructureNotifyMask, &ev) != 0;
+  impl_->XFlush(impl_->dpy);
+  return sent;
 }
 
 bool X11Client::send_click(uint64_t window_id, int local_x, int local_y, int root_x, int root_y,
