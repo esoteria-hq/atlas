@@ -212,7 +212,7 @@ def test_a_return_whose_code_exchange_failed_cannot_be_used_again(
     assert len([r for r in fake_google.requests if r.url.path == "/token"]) == 1
 
 
-def test_a_link_from_before_the_engine_restarted_says_to_start_again(
+def test_a_link_from_before_the_engine_restarted_still_connects(
     fake_openai: FakeOpenAI, fake_google: FakeGoogle, clock: MovableClock
 ) -> None:
     def engine() -> TestClient:
@@ -227,18 +227,18 @@ def test_a_link_from_before_the_engine_restarted_says_to_start_again(
         page = browser.get("/oauth/callback", params={"code": "code-1", "state": state})
         connections = Rpc(socket).call("connection.list")["connections"]
 
-    assert page.status_code == 400
-    assert "This link expired or was already used. Start again from Atlas." in page.text
-    assert connections == []
-    assert [r for r in fake_google.requests if r.url.path == "/token"] == []
+    assert page.status_code == 200
+    assert "Connected" in page.text and "priya@acme.com" in page.text
+    assert len(connections) == 1
+    assert len([r for r in fake_google.requests if r.url.path == "/token"]) == 1
 
 
-def test_a_link_just_short_of_ten_minutes_old_still_connects(
+def test_a_link_just_short_of_an_hour_old_still_connects(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, clock: MovableClock
 ) -> None:
     fake_google.accept_code("code-1", "priya@acme.com")
     state = consent_query(rpc)["state"]
-    clock.now += timedelta(minutes=10, seconds=-1)
+    clock.now += timedelta(minutes=60, seconds=-1)
 
     page = browser.get("/oauth/callback", params={"code": "code-1", "state": state})
 
@@ -263,12 +263,12 @@ def test_a_return_atlas_never_started_connects_nothing(
     assert fake_google.requests == []
 
 
-def test_a_link_older_than_ten_minutes_has_expired(
+def test_a_link_older_than_an_hour_has_expired(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, clock: MovableClock
 ) -> None:
     fake_google.accept_code("code-1", "priya@acme.com")
     state = consent_query(rpc)["state"]
-    clock.now += timedelta(minutes=10, seconds=1)
+    clock.now += timedelta(minutes=60, seconds=1)
 
     page = browser.get("/oauth/callback", params={"code": "code-1", "state": state})
 

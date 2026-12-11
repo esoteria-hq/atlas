@@ -5,7 +5,7 @@ once any connection exists (`atlas.api.rolodex_reading`)."""
 import logging
 import sqlite3
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
 from urllib.parse import urlencode, urlsplit
@@ -50,6 +50,12 @@ from atlas.store.connections import (
     save_settings,
 )
 from atlas.store.db import transaction
+from atlas.store.sign_in_flows import (
+    SignInFlow,
+    consume_flow,
+    prune_expired_flows,
+    save_flow,
+)
 
 # The providers whose consent page takes the account to sign in as (`login_hint`).
 _HINTED = frozenset({"google", "microsoft"})
@@ -57,7 +63,7 @@ _HINTED = frozenset({"google", "microsoft"})
 logger = logging.getLogger(__name__)
 
 CALLBACK_PATH = sign_in_return.PATH
-_SIGN_IN_LINK_SECONDS = 600.0
+_SIGN_IN_LINK_SECONDS = 3600.0
 # What Google answers when a Workspace admin hasn't allowed Atlas, and where they allow it.
 _WORKSPACE_BLOCKS = frozenset({"admin_policy_enforced", "org_internal", "disallowed_useragent"})
 _WORKSPACE_ADMIN = "https://admin.google.com/ac/owl/list?tab=configuredApps"
@@ -184,21 +190,8 @@ class Returned:
     company: str = ""
 
 
-@dataclass(frozen=True)
-class _Flow:
-    provider: str
-    verifier: str
-    redirect_uri: str
-    started_at: float
-    # The user's own address, for an app at it, and the settings the connection keeps.
-    at: str | None = None
-    settings: dict[str, str] = field(default_factory=dict[str, str])
-    # The SHA-256 of the admin link that started it; None for the user's own sign-in.
-    admin_link: str | None = None
-
-
 class SignIns:
-    """The sign-ins this process has started and not yet seen come back."""
+    """The sign-ins started and not yet seen come back."""
 
     def __init__(
         self,
@@ -217,7 +210,6 @@ class SignIns:
         self._providers = providers
         self._profile = profile
         self._clock = clock
-        self._flows: dict[str, _Flow] = {}
         self.custom_finish: Callable[[Returned], Awaitable[Page | None]] | None = None
         self.problem: SignInProblem | None = None
 
@@ -282,14 +274,20 @@ class SignIns:
             url = f"{url}&{urlencode({'login_hint': login_hint})}"
         entry = app_named(provider_name)
         host = _page_host(name, url) if entry and address_asked(entry) is not None else None
-        self._flows[state] = _Flow(
-            provider_name,
-            challenge.verifier,
-            redirect_uri,
-            self._now(),
-            at,
-            kept,
-            admin_link,
+        now = self._now()
+        save_flow(
+            self._database,
+            state,
+            SignInFlow(
+                provider=provider_name,
+                verifier=challenge.verifier,
+                redirect_uri=redirect_uri,
+                started_at=now,
+                expires_at=now + _SIGN_IN_LINK_SECONDS,
+                at=at,
+                settings=kept,
+                admin_link=admin_link,
+            ),
         )
         return Started(url, host)
 
@@ -398,7 +396,7 @@ class SignIns:
             # Microsoft's refusal comes back with admin_consent=True too, beside its error.
             return sign_in_return.NOT_APPROVED if returned.error else sign_in_return.APPROVED
         self._forget_expired()
-        flow = self._flows.pop(returned.state, None)
+        flow = consume_flow(self._database, returned.state, now=self._now())
         provider = self._providers.get(flow.provider) if flow is not None else None
         if flow is None or provider is None:
             return sign_in_return.EXPIRED
@@ -528,7 +526,7 @@ class SignIns:
         logger.info("connected a %s account%s", provider_name, where)
         self._on_connected(connection_id)
 
-    def _refused(self, flow: _Flow, provider: Provider, returned: Returned) -> Page:
+    def _refused(self, flow: SignInFlow, provider: Provider, returned: Returned) -> Page:
         name = PROVIDER_NAMES.get(flow.provider, flow.provider)
         gate = _ADMIN_GATES.get(flow.provider)
         if gate is not None and gate.refuses(returned.error, returned.error_description):
@@ -547,9 +545,7 @@ class SignIns:
         return Page(200, "Not connected", text)
 
     def _forget_expired(self) -> None:
-        oldest = self._now() - _SIGN_IN_LINK_SECONDS
-        for state in [state for state, flow in self._flows.items() if flow.started_at < oldest]:
-            del self._flows[state]
+        prune_expired_flows(self._database, now=self._now())
 
     def _now(self) -> float:
         return self._clock().timestamp()

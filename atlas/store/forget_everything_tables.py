@@ -527,6 +527,7 @@ TABLES: dict[str, Fate] = {
         "routine_fixed",
         "routine_schedule_dispatches",
         "session_projects",
+        "sign_in_flows",
         "source_account_reviews",
         "source_bootstraps",
         "source_observation_clock",
