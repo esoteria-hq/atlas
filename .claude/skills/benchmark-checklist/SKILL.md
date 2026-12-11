@@ -36,3 +36,8 @@ For an eval or a model trial, ask the same of the trials: did every run do the t
 - Keep a PR body to one primary number. Put the runs, range, and limiter evidence in a linked artifact or notes file, so the evidence stays with the number.
 
 You skipped this checklist when the evidence behind a number has no run count, no spread, or no named limiter, or when the time saved is larger than the time the changed piece took.
+
+## Other perf material
+
+- Vet the **Perf issue** playbook's baseline before the playbook plans from it, and every number after that.
+- Vet the **Hillclimb** playbook's harness before it is frozen. The frozen harness then prints error and work counts, so each keep-or-revert checks questions 4 and 7 for free.

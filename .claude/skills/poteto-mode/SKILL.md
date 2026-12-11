@@ -52,6 +52,8 @@ Each is a file in `playbooks/`.
 - **Autonomous run** (`autonomous-run.md`): drive one task to a checkable end with nobody
   watching ("run until done", "loop until X").
 - **Authoring a skill** (`authoring-a-skill.md`): write or change a skill or an `AGENTS.md`.
+- **Eval** (`eval.md`): test a skill, prompt, or doc change blind against a baseline.
+- **Visual parity** (`visual-parity.md`): pixel-exact UI migration verified against a baseline harness.
 - **Worktree cleanup** (`worktree-cleanup.md`): free disk by removing worktrees the developer
   approves, path by path.
 
@@ -61,6 +63,11 @@ A large or cross-cutting change with no clear fit (a migration across many call 
 ## Triggers
 
 - Non-trivial change, or "are we sure?": the **how** skill over the area first.
+- Naming a vague problem or learning the expert words for a design: the **reframe** skill.
+- No playbook fits a large migration or multi-part work: the **figure-it-out** skill.
+- Auditing bloated agent-facing docs or skills: the **no-prose** skill.
+- Mining this session for durable skill edits: the **reflect** skill.
+- Writing developer documentation: the **technical-writing** skill.
 - About to ask the developer "which approach" or "what should this do": if a run could answer it
   (behaviour, timing, layout, output, speed), it isn't theirs to answer. Settle it with the
   Prototype playbook and let the result decide. Ask only a product or preference call no
@@ -106,40 +113,38 @@ names another home or says its line is the principle.
   convenience.
 - **exhaust-the-design-space**: a new interaction or architecture with no precedent, or a choice
   that rests on feel. Two or three throwaway prototypes side by side behind one switcher (the
-  Prototype playbook), compared before you commit. No file of its own: this line is the principle.
+  Prototype playbook), compared before you commit.
 - **build-the-lever**: any non-trivial work. Build the script or tool that does or proves it.
 
 **Architecture**
 
-- **Model the domain in data**: stateful or branchy code.
+- **model-the-domain**: stateful or branchy code.
 - **boundary-discipline**: validation, error handling, adapters. Guards at the edges, trust types
   inside.
 - **type-system-discipline**: designing types or signatures. Illegal states unrepresentable.
-- **Running twice ends the same as running once**: steps that retry or restart.
+- **make-operations-idempotent**: steps that retry or restart.
 - **migrate-callers-then-delete-legacy-apis**: a new internal API with old callers. Move them and
-  delete the old one in the same change, with tests moved to the new contract. No file of its
-  own: this line is the principle.
-- **Separate shared state before locking it**: two workers might write one thing.
+  delete the old one in the same change, with tests moved to the new contract.
+- **separate-before-serializing-shared-state**: two workers might write one thing.
 
 **Verification**
 
 - **prove-it-works**: before calling anything done. The real app, not a proxy.
-- **Fix the first wrong step, not where it showed**: debugging.
+- **fix-root-causes**: debugging. Fix the first wrong step, not where it showed.
 - **sequence-verifiable-units**: multi-step work and commit order. Small units, each checked
   before the next; the failing test before the fix.
-- **Tests check what callers can see**: writing or keeping a test.
-- **Explain the number**: a measurement (the **benchmark-checklist** skill).
+- **test-behavior-not-implementation**: writing or keeping a test. Tests check what callers can see.
+- **explain-the-number**: a measurement (paired with the **benchmark-checklist** skill).
 
 **Delegation**
 
-- **guard-the-context-window**: context filling up. Bulk work to subagents, summaries back. No
-  file of its own: this line is the principle.
+- **guard-the-context-window**: context filling up. Bulk work to subagents, summaries back.
 - **never-block-on-the-human**: tempted to ask "should I?" on reversible work. Do it, then show it.
 
 **Lessons**
 
-- **Encode lessons in structure**: the same instruction written a second time. The **correct**
-  skill.
+- **encode-lessons-in-structure**: the same instruction written a second time (paired with the
+  **correct** skill).
 
 ## Proof in Atlas
 
