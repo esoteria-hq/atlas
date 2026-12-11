@@ -173,6 +173,11 @@ export function appMenuTemplate(
       role: "help",
       submenu: [
         {
+          id: "help-send-feedback",
+          label: "Send Feedback…",
+          click: () => ports.command("feedback"),
+        },
+        {
           id: "help-debug-report",
           label: "Save a debug report…",
           click: () => ports.debugReport(),

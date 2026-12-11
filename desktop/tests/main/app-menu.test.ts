@@ -70,13 +70,16 @@ describe("the menu bar", () => {
     expect(shown(bar().menus)).toEqual(["appMenu", "Edit", "View", "Voice", "windowMenu", "help"]);
   });
 
-  it("saves a debug report from Help", () => {
+  it("sends feedback and saves a debug report from Help", () => {
     const { menu, item, click, ports } = bar();
-    expect(shown(menu("help"))).toEqual(["Save a debug report…"]);
+    expect(shown(menu("help"))).toEqual(["Send Feedback…", "Save a debug report…"]);
+    expect(item("help", "Send Feedback…").id).toBe("help-send-feedback");
     expect(item("help", "Save a debug report…").id).toBe("help-debug-report");
 
-    click("help", "Save a debug report…");
+    click("help", "Send Feedback…");
+    expect(ports.command).toHaveBeenCalledWith("feedback");
 
+    click("help", "Save a debug report…");
     expect(ports.debugReport).toHaveBeenCalledTimes(1);
   });
 

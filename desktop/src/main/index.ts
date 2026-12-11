@@ -69,6 +69,7 @@ import { pasteKeyFor } from "./dictate/deliver";
 import type { MeetingController } from "./meetings/controller";
 import { forgetMeetings, sendMeetingsBeforeSignOut, startMeetings } from "./meetings";
 import { answerFiles } from "./downloads";
+import { answerFeedback } from "./feedback";
 import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
 import { ABORT_CHORD, type ScreenControlController, startScreenControl } from "./screen-control";
@@ -208,6 +209,7 @@ function startAtlas(): void {
     followWindowSocket(signIn);
     const downloads = () => app.getPath("downloads");
     answerFiles(downloads);
+    answerFeedback();
     let linkOpened = () => {};
     answerLinks((url) => {
       linkOpened();
