@@ -46,7 +46,7 @@ def link(public_url: str, code: str) -> str:
     return f"{public_url}/invite/{code}"
 
 
-def join_path(code: str) -> str:
+def _join_path(code: str) -> str:
     return f"/invite/{code}/join"
 
 
@@ -126,7 +126,7 @@ class InvitePages:
         if account is None:
             return self._welcome(invite, signed_in=False)
         if not found[2]:
-            return RedirectResponse(join_path(invite.code), status_code=303)
+            return RedirectResponse(_join_path(invite.code), status_code=303)
         return self._join(invite, account, request.headers.get("user-agent", ""), public_url)
 
     def _signed_in(self, scope: Scope) -> Account | None:
@@ -149,7 +149,7 @@ class InvitePages:
                 f"<h1>Every place on {who}'s invite is taken</h1>"
                 f"<p>Ask them for another, or start Atlas yourself.</p>{onward}",
             )
-        buttons = sign_in.buttons(self._providers(), join_path(invite.code))
+        buttons = sign_in.buttons(self._providers(), _join_path(invite.code))
         return pages.page(
             "You're invited",
             "<div class='centered'>"

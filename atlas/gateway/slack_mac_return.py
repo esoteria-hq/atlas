@@ -30,7 +30,7 @@ def handles(scope: Scope) -> bool:
     return scope["type"] == "http" and scope["path"] == PATH
 
 
-def port_of(state: str) -> int | None:
+def _port_of(state: str) -> int | None:
     """The Mac engine's port a well-formed state ends in, or None."""
     if state.count(".") != 3:
         return None
@@ -43,7 +43,7 @@ def port_of(state: str) -> int | None:
 async def answer(scope: Scope, receive: Receive, send: Send) -> int:
     """303 to the Mac's engine for a GET whose state is well formed; else the expired-link page."""
     query = parse_qs(scope.get("query_string", b"").decode("latin-1"))
-    port = port_of(query.get("state", [""])[0]) if scope["method"] == "GET" else None
+    port = _port_of(query.get("state", [""])[0]) if scope["method"] == "GET" else None
     if port is None:
         page = sign_in_return.EXPIRED
         await HTMLResponse(page.html(), page.status, _UNCACHED)(scope, receive, send)

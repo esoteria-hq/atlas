@@ -13,5 +13,7 @@ ignores:
   - atlas/rerun_run.py
   - atlas/trace_profiles.py
   - atlas/vault_key_needed.py
+  # The gateway's standalone Accounts store configures WAL, foreign_keys and its own migrations.
+  - atlas/gateway/accounts.py
 rule:
   pattern: sqlite3.connect($$$)
