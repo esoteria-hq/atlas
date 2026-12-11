@@ -1,5 +1,5 @@
 // The user's invite form, written to the selected account's primary calendar.
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMeetingsApi } from "../../api/live-meetings";
 import { OpenLayer } from "../../components/open-layer";
@@ -119,6 +119,8 @@ function zoneName(): string {
 export function NewMeetingForm(props: NewMeetingProps) {
   const { account, onClose } = props;
   const { start, end, setStart, setEnd, problem, busy, clashes, submit } = useNewMeeting(props);
+  const [titleMissing, setTitleMissing] = useState(false);
+  const titleProblemId = useId();
   const input = "rounded-paper border border-hair-2 bg-paper px-3 py-2 text-ink";
   return (
     <OpenLayer onClose={onClose}>
@@ -132,9 +134,21 @@ export function NewMeetingForm(props: NewMeetingProps) {
             ? `Create on ${account.address}'s calendar. Times are in ${zoneName()}.`
             : "Connect a calendar to create a meeting."}
         </p>
+        <p id={titleProblemId} role="alert" className={titleMissing ? "m-0 text-ink" : "sr-only"}>
+          {titleMissing ? "Enter a meeting title." : null}
+        </p>
         <label className="flex flex-col gap-1">
           Title
-          <input name="title" required maxLength={300} className={input} />
+          <input
+            name="title"
+            required
+            maxLength={300}
+            className={input}
+            aria-invalid={titleMissing || undefined}
+            aria-describedby={titleMissing ? titleProblemId : undefined}
+            onInvalid={() => setTitleMissing(true)}
+            onChange={() => setTitleMissing(false)}
+          />
         </label>
         <div className="flex flex-wrap gap-3">
           <label className="flex flex-col gap-1">
