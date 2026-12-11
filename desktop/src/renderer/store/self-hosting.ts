@@ -108,6 +108,7 @@ export function useEngineUpgradeRefresh(
   engine: EngineClient,
   queries: QueryClient,
   onForgetAbsent: () => void,
+  onUpgrade?: () => void,
 ): void {
   const engineUpdate = useEngineUpdate();
   const lastUpdatedTo = useRef<string | null>(null);
@@ -123,6 +124,7 @@ export function useEngineUpgradeRefresh(
           pendingVersion.current = null;
           queries.setQueryData(ENGINE_UPDATE_SETTLED_KEY, settled);
           onForgetAbsent();
+          onUpgrade?.();
           invalidateAfterUpgrade(queries);
         } else if (everOpen && !wasOpen) {
           onForgetAbsent();
@@ -134,7 +136,7 @@ export function useEngineUpgradeRefresh(
         wasOpen = false;
       }
     });
-  }, [engine, queries, onForgetAbsent]);
+  }, [engine, queries, onForgetAbsent, onUpgrade]);
 
   useEffect(() => {
     if (engineUpdate.phase !== "updated") return;
@@ -145,9 +147,10 @@ export function useEngineUpgradeRefresh(
     if (engine.state === "open") {
       pendingVersion.current = null;
       queries.setQueryData(ENGINE_UPDATE_SETTLED_KEY, engineUpdate.to);
+      onUpgrade?.();
       invalidateAfterUpgrade(queries);
     } else {
       pendingVersion.current = engineUpdate.to;
     }
-  }, [engineUpdate, engine, queries, onForgetAbsent]);
+  }, [engineUpdate, engine, queries, onForgetAbsent, onUpgrade]);
 }

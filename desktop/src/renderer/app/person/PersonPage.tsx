@@ -52,7 +52,7 @@ function Missing({ named }: { named: boolean }) {
   return (
     <Page
       title="Not in your Rolodex"
-      measure="read"
+      measure="wide"
       line={
         <AtlasLine
           text={text}
@@ -142,7 +142,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
   return (
     <Page
       docked={!!page}
-      measure="read"
+      measure="wide"
       head={
         <PageHead page={page} now={now} onOpen={open}>
           <HeadKeys
@@ -382,7 +382,12 @@ function Body({
   const detailSections = page.sections.filter((section) => !isHistorySection(section.heading));
   const overviewFallback = detailSections.length > 0 ? detailSections : historySections;
   return (
-    <div ref={ref} onKeyDown={onKeyDown} onFocus={onFocus} className="flex min-w-0 flex-col gap-6">
+    <div
+      ref={ref}
+      onKeyDown={onKeyDown}
+      onFocus={onFocus}
+      className="flex min-w-0 flex-col gap-6 pb-6"
+    >
       <div
         role="tablist"
         aria-label="Profile sections"
@@ -412,7 +417,11 @@ function Body({
       </div>
 
       {tab === "overview" && (
-        <div role="tabpanel" aria-label="Overview" className="flex min-w-0 flex-col gap-6">
+        <div
+          role="tabpanel"
+          aria-label="Overview"
+          className="flex min-w-0 max-w-[720px] flex-col gap-6"
+        >
           {page.overview ? (
             <AtGlance overview={page.overview} />
           ) : (
@@ -429,7 +438,11 @@ function Body({
       )}
 
       {tab === "history" && (
-        <div role="tabpanel" aria-label="History & touches" className="flex min-w-0 flex-col gap-6">
+        <div
+          role="tabpanel"
+          aria-label="History & touches"
+          className="flex min-w-0 max-w-[720px] flex-col gap-6"
+        >
           {historySections.length > 0 ? (
             <OpenSections page={page} sections={historySections} follow={follow} />
           ) : (
@@ -439,7 +452,11 @@ function Body({
       )}
 
       {tab === "details" && (
-        <div role="tabpanel" aria-label="Details & notes" className="flex min-w-0 flex-col gap-6">
+        <div
+          role="tabpanel"
+          aria-label="Details & notes"
+          className="flex min-w-0 max-w-[720px] flex-col gap-6"
+        >
           <PageDetails page={page} now={now} onOpen={onOpen} />
           {detailSections.length > 0 && (
             <div className="border-t border-hair-2 pt-6">

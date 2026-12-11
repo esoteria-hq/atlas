@@ -17,7 +17,7 @@ import sqlite3
 import tempfile
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -56,7 +56,6 @@ logger = logging.getLogger(__name__)
 
 IDLE_TTL_SECONDS = 300.0
 _MAX_CLAUDE_SLOTS = 4
-_MAX_CODEX_SLOTS = 2
 
 
 @dataclass(frozen=True)
@@ -75,6 +74,7 @@ class CodexSlotKey:
     sign_in: SignInFolder
     model: str | None
     effort: Effort
+    scope: str = "title"
 
 
 @dataclass
@@ -93,6 +93,12 @@ class _WarmCodex:
     disabled: JsonObject
     folder: tempfile.TemporaryDirectory[str]
     used_at: float
+
+
+@dataclass
+class _CodexSlot:
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    warm: _WarmCodex | None = None
 
 
 def _sign_in_key(sign_in: ClaudeSignIn) -> str:
@@ -145,8 +151,7 @@ class SideCallPool:
         self._closed = False
         self._claude_idle: dict[ClaudeSlotKey, _WarmClaude] = {}
         self._claude_warming: dict[ClaudeSlotKey, asyncio.Future[_WarmClaude | None]] = {}
-        self._codex_slots: dict[CodexSlotKey, _WarmCodex] = {}
-        self._codex_locks: dict[CodexSlotKey, asyncio.Lock] = {}
+        self._codex_slots: dict[str, _CodexSlot] = {}
 
     def transport(
         self,
@@ -300,39 +305,48 @@ class SideCallPool:
         *,
         runner: CodexTurnRunner,
     ) -> tuple[str, str, Usage]:
-        """Run one ephemeral turn on a persistent warm `codex app-server`, retrying once if a
-        reused server died."""
-        lock = self._codex_locks.setdefault(key, asyncio.Lock())
-        async with lock:
-            warm, reused = await self._ensure_codex(key)
+        """Run one ephemeral turn on a scope-isolated persistent warm `codex app-server`, retrying
+        once if a reused server died and detaching the server if the call is cancelled mid-turn."""
+        slot = self._codex_slot(key.scope)
+        async with slot.lock:
+            warm, reused = await self._ensure_codex(slot, key)
             try:
                 result = await runner(warm.opened, warm.disabled)
             except TimeoutError:
-                await self._close_codex(key)
+                await self._close_codex(slot)
                 raise
             except (CodexBroke, OSError):
-                await self._close_codex(key)
+                await self._close_codex(slot)
                 if not reused:
                     raise
-                warm, _ = await self._ensure_codex(key)
+                warm, _ = await self._ensure_codex(slot, key)
                 try:
                     result = await runner(warm.opened, warm.disabled)
                 except BaseException:
-                    await self._close_codex(key)
+                    await self._close_codex(slot)
                     raise
+            except BaseException:
+                await self._close_codex(slot)
+                raise
             warm.used_at = self._clock().timestamp()
             return result
 
-    async def _ensure_codex(self, key: CodexSlotKey) -> tuple[_WarmCodex, bool]:
-        now = self._clock().timestamp()
-        existing = self._codex_slots.get(key)
-        if existing is not None:
-            fresh = now - existing.used_at <= self._idle_ttl
-            if fresh and not self._closed:
-                return existing, True
-            await self._close_codex(key)
+    def _codex_slot(self, scope: str) -> _CodexSlot:
+        slot = self._codex_slots.get(scope)
+        if slot is None:
+            slot = _CodexSlot()
+            self._codex_slots[scope] = slot
+        return slot
 
-        self._evict_oldest_codex_if_full(excluding=key)
+    async def _ensure_codex(self, slot: _CodexSlot, key: CodexSlotKey) -> tuple[_WarmCodex, bool]:
+        now = self._clock().timestamp()
+        if slot.warm is not None:
+            same = slot.warm.key == key
+            fresh = now - slot.warm.used_at <= self._idle_ttl
+            if same and fresh and not self._closed:
+                return slot.warm, True
+            await self._close_codex(slot)
+
         folder = codex_subscription.work_folder()
         work = Path(folder.name) / "work"
         work.mkdir(exist_ok=True)
@@ -362,39 +376,21 @@ class SideCallPool:
                 await connection.request("config/read", {})
             )
         except BaseException:
-            if server is not None:
-                with suppress(OSError):
-                    await server.close()
-            folder.cleanup()
+            await _close_codex_parts_now(server, folder)
             raise
 
         warm = _WarmCodex(key, server, opened, disabled, folder, now)
         if self._closed:
-            with suppress(OSError):
-                await server.close()
-            folder.cleanup()
+            await _close_codex_parts_now(server, folder)
             raise CodexBroke("side worker pool closed")
-        self._codex_slots[key] = warm
+        slot.warm = warm
         return warm, False
 
-    def _evict_oldest_codex_if_full(self, *, excluding: CodexSlotKey) -> None:
-        while len(self._codex_slots) >= _MAX_CODEX_SLOTS:
-            candidates = [
-                slot
-                for slot_key, slot in self._codex_slots.items()
-                if slot_key != excluding
-                and not self._codex_locks.get(slot_key, asyncio.Lock()).locked()
-            ]
-            if not candidates:
-                return
-            oldest = min(candidates, key=lambda item: item.used_at)
-            del self._codex_slots[oldest.key]
-            self._one_offs.spawn("side_worker", _close_codex_now(oldest))
-
-    async def _close_codex(self, key: CodexSlotKey) -> None:
-        warm = self._codex_slots.pop(key, None)
-        if warm is not None:
-            await _close_codex_now(warm)
+    async def _close_codex(self, slot: _CodexSlot) -> None:
+        warm, slot.warm = slot.warm, None
+        if warm is None:
+            return
+        await _close_codex_parts_now(warm.server, warm.folder)
 
     def warm_for(self, database: sqlite3.Connection) -> None:
         """Proactively warm the active subscription's side worker on engine start."""
@@ -440,15 +436,21 @@ class SideCallPool:
             chosen_sub = model_keys.subscription(database)
             chosen_model = chosen_sub.model if chosen_sub and chosen_sub.name == "chatgpt" else None
             effort = config.language_model().effort.title
-            key = CodexSlotKey(codex=codex, sign_in=sign_in, model=chosen_model, effort=effort)
+            key = CodexSlotKey(
+                codex=codex,
+                sign_in=sign_in,
+                model=chosen_model,
+                effort=effort,
+                scope="title",
+            )
             self._one_offs.spawn("side_worker", self._warm_codex(key))
 
     async def _warm_codex(self, key: CodexSlotKey) -> None:
+        slot = self._codex_slot(key.scope)
         try:
-            lock = self._codex_locks.setdefault(key, asyncio.Lock())
-            async with lock:
+            async with slot.lock:
                 if not self._closed:
-                    await self._ensure_codex(key)
+                    await self._ensure_codex(slot, key)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -461,18 +463,21 @@ class SideCallPool:
         self._claude_idle.clear()
         for slot in idle:
             await _close_claude_now(slot.client, slot.folder)
-        for key in list(self._codex_slots):
-            lock = self._codex_locks.setdefault(key, asyncio.Lock())
-            async with lock:
-                await self._close_codex(key)
+        for codex_slot in list(self._codex_slots.values()):
+            async with codex_slot.lock:
+                await self._close_codex(codex_slot)
 
 
-async def _close_codex_now(warm: _WarmCodex) -> None:
+async def _close_codex_parts_now(
+    server: AppServer | None, folder: tempfile.TemporaryDirectory[str]
+) -> None:
     try:
-        with suppress(OSError):
-            await warm.server.close()
+        if server is not None:
+            with suppress(OSError):
+                await server.close()
     finally:
-        warm.folder.cleanup()
+        with suppress(OSError):
+            folder.cleanup()
 
 
 async def _close_claude_now(client: ClaudeClient, folder: tempfile.TemporaryDirectory[str]) -> None:

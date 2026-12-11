@@ -189,7 +189,14 @@ describe("the Rolodex on its pages", () => {
   });
 
   it("sits in the wide workspace column, aligned with Routines and Calendar", async () => {
-    await openRolodex(engineWith(PRIYA, RAJ));
+    const { user } = await openRolodex(engineWith(PRIYA, RAJ));
+    expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
+      "data-page-column",
+      "wide",
+    );
+
+    await user.click(await within(panel()).findByRole("button", { name: /Priya Shah/ }));
+    await screen.findByRole("heading", { level: 1, name: "Priya Shah" });
     expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
       "data-page-column",
       "wide",
