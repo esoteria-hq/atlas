@@ -1,12 +1,15 @@
-"""Dismissing a chat card never wakes Atlas: it is told once, at the start of its next turn."""
+"""A draft Atlas sets aside itself wakes nothing: it is told once, at the start of the next turn.
+When the user clicks Discard, Atlas wakes in the chat (`test_chat_card_wakes.py`)."""
 
 import json
 import time
+from contextlib import closing
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.store import approvals, db
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
 from tests.fakes.fake_google import FakeGoogle
@@ -15,7 +18,7 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 type Json = dict[str, Any]
 
 ACCOUNT = "sam@acmecloud.com"
-REFUSED = "they refused it. Don't do it yourself another way"
+SET_ASIDE = "set aside"
 
 
 @pytest.fixture(autouse=True)
@@ -23,7 +26,7 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
     return connect_google(rpc, browser, fake_google, ACCOUNT, name="Sam Patel")
 
 
-def test_a_dismissed_chat_draft_wakes_nothing_and_is_told_once_on_the_next_turn(
+def test_a_draft_set_aside_by_atlas_wakes_nothing_and_is_told_once_on_the_next_turn(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
     fake_openai.reply(
@@ -38,7 +41,8 @@ def test_a_dismissed_chat_draft_wakes_nothing_and_is_told_once_on_the_next_turn(
     events = rpc.submit(session, "Draft a reply to Priya.")
     card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
 
-    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "dismiss"})
+    with closing(db.connect()) as database:
+        approvals.dismiss(database, card["id"], now=time.time(), by=None, problem="Superseded.")
     time.sleep(0.5)
     assert [t for t in rpc.call("task.list", {"session_id": session})["tasks"]][1:] == []
 
@@ -53,7 +57,7 @@ def test_a_dismissed_chat_draft_wakes_nothing_and_is_told_once_on_the_next_turn(
         item
         for request in fake_openai.requests[asked:]
         for item in conversation(request)
-        if REFUSED in json.dumps(item)
+        if "withdrawn by Atlas: Superseded." in json.dumps(item)
     ]
-    assert REFUSED in told[0]
+    assert "withdrawn by Atlas: Superseded." in told[0]
     assert len({json.dumps(note) for note in notes}) == 1

@@ -148,6 +148,11 @@ NO_FINANCE = (
     " Finance, signing in with the user's own account."
 )
 _RECONNECT = "Ask the user to press Reconnect on the Connectors page."
+UNVERIFIED_AFTER_SIGN_OUT = (
+    "This call read nothing from this connection. Tell the user you couldn't check it, and if you"
+    " mention anything about it that didn't come from a successful call this turn, mark it"
+    " unverified."
+)
 _WAITS = (2.0, 10.0, 30.0, 65.0)
 _LONGEST_WAIT = 120.0
 
@@ -452,7 +457,10 @@ class Reach:
 
     def _needs_reconnect(self, why: str | None) -> str:
         because = (why or "").removesuffix(" Press Reconnect.")
-        return f"{self.connection.described} needs reconnecting: {because} {_RECONNECT}"
+        return (
+            f"{self.connection.described} needs reconnecting: {because} {_RECONNECT}"
+            f" {UNVERIFIED_AFTER_SIGN_OUT}"
+        )
 
 
 def _try_again(wait: float | None, *, waited: bool) -> str:

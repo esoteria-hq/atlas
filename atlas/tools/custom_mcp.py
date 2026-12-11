@@ -13,6 +13,7 @@ from atlas import config
 from atlas import hosted_mcp_catalog as hosted
 from atlas.authority import AuthorityChanged, guarded
 from atlas.connections import custom_mcp as live
+from atlas.connections.reach import UNVERIFIED_AFTER_SIGN_OUT
 from atlas.integrations import mcp, mcp_stdio
 from atlas.integrations.custom_mcp import endpoint
 from atlas.integrations.errors import ProviderError
@@ -287,9 +288,15 @@ async def call(args: JsonObject, context: ToolContext) -> str:
             except (ProviderError, httpx.HTTPError):
                 return tool_error(
                     "Authorization could not be refreshed. Try again from Connectors."
+                    f" {UNVERIFIED_AFTER_SIGN_OUT}"
                 )
-            return tool_error(repair)
-        return tool_error(str(error), uncertain=sent and mutates and error.kind == "failed")
+            return tool_error(f"{repair} {UNVERIFIED_AFTER_SIGN_OUT}")
+        message = (
+            f"{error} {UNVERIFIED_AFTER_SIGN_OUT}"
+            if error.kind == "needs_reconnect"
+            else str(error)
+        )
+        return tool_error(message, uncertain=sent and mutates and error.kind == "failed")
     except httpx.HTTPError:
         return tool_error(
             "The custom MCP server did not answer. Try again later.", uncertain=sent and mutates

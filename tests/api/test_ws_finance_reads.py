@@ -214,6 +214,7 @@ def test_a_sign_in_brex_no_longer_honours_asks_the_rep_to_reconnect(
 
     [problem] = result["problems"]
     assert problem["problem"].startswith("priya@acme.com needs reconnecting:")
+    assert "mark it unverified" in problem["problem"]
     [connection] = rpc.call("connection.list")["connections"]
     assert connection["state"] == "needs_reconnect"
 
@@ -245,3 +246,15 @@ def test_a_compose_press_reads_money_too(fake_openai: FakeOpenAI, rpc: Rpc) -> N
     assert {"ListFinanceActions", "RunFinanceRead"} <= describe_tools(
         fake_openai, rpc, "ListFinanceActions", "RunFinanceRead"
     ).keys()
+
+
+def test_finance_read_carries_share_only_with_user_privacy_note(
+    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_brex: FakeBrex
+) -> None:
+    connect_brex(rpc, browser, fake_brex, PRIYA)
+    fake_brex.answer("list_expenses", {"items": [DINNER]})
+
+    result, _ = read_expenses(fake_openai, rpc)
+
+    assert "private financial information" in result["privacy_note"]
+    assert "Share it only with the user" in result["privacy_note"]

@@ -167,19 +167,18 @@ def test_a_block_by_the_users_ask_first_rule_makes_its_card_at_once(
     assert "end your turn now" in json.loads(waits.output)["next"]
 
 
-def test_a_failed_review_makes_the_auto_review_card_saying_what_failed(
+def test_a_failed_review_on_a_non_connector_tool_refuses_without_making_a_card(
     database: sqlite3.Connection,
 ) -> None:
     context = _context(database, ScriptedReviewer(otherwise=fail("model_busy")))
 
-    waits = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
+    refused = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
 
-    assert isinstance(waits, WaitsOnCard)
-    card = _auto_review_card(waits.output, database)
-    assert card.payload["tool"] == "UpdateRoutine"
-    assert card.payload["review_failed"] is True
-    assert card.payload["reason"] == REVIEW_FAILED
-    assert card.payload["failure"] == "model_busy"
+    assert isinstance(refused, Refused)
+    said = json.loads(refused.output)
+    assert said["category"] == "auto_review_error"
+    assert REVIEW_FAILED in said["error"]
+    assert _blocks(database, context) == [(True, None)]
 
 
 def test_no_reviewer_in_a_run_is_a_failed_review_never_an_unchecked_call(
@@ -196,10 +195,10 @@ def test_no_reviewer_in_a_run_is_a_failed_review_never_an_unchecked_call(
     assert card.payload["failure"] == "no_reviewer"
 
 
-def test_a_failed_review_retried_with_request_approval_makes_a_card_saying_what_failed(
+def test_a_failed_review_retried_with_request_approval_makes_a_card_when_review_still_fails(
     database: sqlite3.Connection,
 ) -> None:
-    reviewer = ScriptedReviewer(otherwise=allow())
+    reviewer = ScriptedReviewer(otherwise=fail("model_busy"))
     context = _context(
         database,
         reviewer,
@@ -228,7 +227,7 @@ def test_a_failed_review_retried_with_request_approval_makes_a_card_saying_what_
     waits = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
 
     assert isinstance(waits, WaitsOnCard)
-    assert reviewer.asked == []
+    assert len(reviewer.asked) == 1
     card = _auto_review_card(waits.output, database)
     assert card.payload["review_failed"] is True
     assert card.payload["failure"] == "model_busy"

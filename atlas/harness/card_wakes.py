@@ -130,8 +130,14 @@ def sent_yourself_too(cards: Sequence[Card]) -> str:
 
 
 def after_send(card: Card, *, provider: str) -> str:
-    """The wake once the chat draft the user pressed Send on has gone or failed: how it went, what
-    went (their edits in it), and the reply reminder."""
+    """The wake once the chat draft the user pressed Send or Discard on has settled: how it went,
+    what went (their edits in it), and the reply reminder."""
+    if card.status == "dismissed":
+        return (
+            f"[The user discarded your {_draft_name(card)} card ({card.summary}), so nothing went"
+            " out. Don't send it another way or draft the same message again unless they ask.]\n\n"
+            + REPLY_REMINDER
+        )
     how = "after editing it" if card.edited else "as you wrote it"
     pressed = f"The user {_decided(card)} your {_draft_name(card)} card {how}."
     if card.status != "sent":

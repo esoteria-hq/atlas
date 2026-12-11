@@ -186,7 +186,10 @@ _STYLE_AFTER_BEATS = (
     '"they". Call people by the name a source gave you; if all you have is an email address or '
     "handle, use the handle as written rather than turning it into a first name.\n"
     "- Prefer a URL from tool outputs. Use tool-returned URLs verbatim, do not strip extensions, "
-    "remove query parameters, alter the encoding, or normalize paths."
+    "remove query parameters, alter the encoding, or normalize paths.\n"
+    "- Before sending links you gathered in a final reply, check each link with WebFetch (or curl"
+    " on your cloud computer) when web tools are available, and drop or replace any that return"
+    " 404. Keep a link that returns 403, a bot-check page, or a timeout."
 )
 USER_COMMUNICATION_STYLE = _STYLE_BEFORE_BEATS + _SEPARATE_BEATS + _STYLE_AFTER_BEATS
 ONE_RESULT_STYLE = _STYLE_BEFORE_BEATS + _STYLE_AFTER_BEATS
