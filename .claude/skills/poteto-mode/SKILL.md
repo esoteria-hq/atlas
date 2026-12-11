@@ -169,8 +169,8 @@ before any cleanup deletes the run (verify-atlas, Evidence).
 
 The last step of every playbook that changes code:
 
-- **Under full-send or full-stop:** return to that skill's next step (the verdict from agents that
-  didn't write the change). Its grant, PR, CI and merge rules take over.
+- **Under full-send or full-stop:** return to that skill's next step (opening the PR and watching
+  CI to green). Its grant, PR, CI and merge rules take over.
 - **On its own:** commit what's left on the branch and stop. A PR waits for the developer: "full
   stop" takes the branch to a PR ready to merge, "full send" to a merged one.
 
@@ -222,8 +222,9 @@ holds for every file you produce, a subagent's diff included.
   its uncommitted changes, a process it still runs.
 - **You own their work.** Read the diff and the evidence yourself and write your own summary; a
   subagent's "done" is a claim, not a proof.
-- **Run them on Opus** (`model: "opus"`): investigation, building, review and verification all
-  go to subagents on Opus, and you plan, brief, check and commit.
+- **Use the session's full model** (`inherit` by default, `model: "opus"` in Claude Code):
+  investigation, building, review and verification go to full-capability subagents, and you plan,
+  brief, check and commit.
 - A subagent that writes code gets `isolation: "worktree"` and the branch or commit to start
   from. A read-only one is `subagent_type: "Explore"`, told not to edit files; check `git status`
   after.
