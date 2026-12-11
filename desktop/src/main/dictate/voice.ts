@@ -1,4 +1,5 @@
 // One take's voice socket (atlas/api/voice_ws.py): frames out, transcript events in.
+import WsWebSocket, { type RawData } from "ws";
 import { clientProtocols } from "../../shared/client-version";
 import {
   type DictateFrame,
@@ -9,7 +10,58 @@ import {
 } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 import { type Connection, socketUrl } from "../connection";
+import { mainWebSocketAgent } from "../network";
 import type { OpenVoice, VoiceHandlers, VoiceTake } from "./take";
+
+interface VoiceSocket {
+  readonly readyState: number;
+  send(frame: string | ArrayBuffer): void;
+  close(): void;
+}
+
+function textOf(data: RawData): string {
+  if (typeof data === "string") return data;
+  if (Buffer.isBuffer(data)) return data.toString("utf8");
+  if (Array.isArray(data)) return Buffer.concat(data).toString("utf8");
+  return Buffer.from(data).toString("utf8");
+}
+
+function openVoiceSocket(
+  url: string,
+  protocols: string[],
+  handlers: { onOpen(): void; onText(text: string): void; onLost(): void },
+): VoiceSocket {
+  const agent = mainWebSocketAgent();
+  if (agent) {
+    const ws = new WsWebSocket(url, protocols, { agent });
+    ws.binaryType = "arraybuffer";
+    ws.on("open", handlers.onOpen);
+    ws.on("message", (data, isBinary) => {
+      if (!isBinary) handlers.onText(textOf(data));
+    });
+    ws.on("close", handlers.onLost);
+    ws.on("error", handlers.onLost);
+    return {
+      get readyState() {
+        return ws.readyState;
+      },
+      send: (frame) => ws.send(frame),
+      close: () => {
+        if (ws.readyState === WsWebSocket.CONNECTING) ws.terminate();
+        else if (ws.readyState === WsWebSocket.OPEN) ws.close();
+      },
+    };
+  }
+  const socket = new WebSocket(url, protocols);
+  socket.binaryType = "arraybuffer";
+  socket.onopen = handlers.onOpen;
+  socket.onmessage = (message) => {
+    if (typeof message.data === "string") handlers.onText(message.data);
+  };
+  socket.onclose = handlers.onLost;
+  socket.onerror = handlers.onLost;
+  return socket;
+}
 
 type VoiceEvent =
   TranscriptPartial | Pick<TranscriptFinal, "type" | "text"> | { type: "failure"; code: string };
@@ -26,7 +78,7 @@ export function voiceOpener(
 }
 
 class SocketVoiceTake implements VoiceTake {
-  private readonly socket: WebSocket;
+  private readonly socket: VoiceSocket;
   private readonly queued: (string | ArrayBuffer)[] = [];
   private awaitingFinal:
     { resolve: (text: string) => void; reject: (error: Error) => void } | undefined;
@@ -42,18 +94,16 @@ class SocketVoiceTake implements VoiceTake {
     private readonly handlers: VoiceHandlers,
   ) {
     // Browser-style sockets can't send headers, so the token rides as a subprotocol.
-    this.socket = new WebSocket(socketUrl(server, path), clientProtocols(server.token));
-    this.socket.binaryType = "arraybuffer";
-    this.socket.onopen = () => {
-      for (const frame of this.queued.splice(0)) this.socket.send(frame);
-    };
-    this.socket.onmessage = (message) => {
-      if (typeof message.data !== "string") return;
-      const event = voiceEventOf(message.data);
-      if (event) this.event(event);
-    };
-    this.socket.onclose = () => this.lost();
-    this.socket.onerror = () => this.lost();
+    this.socket = openVoiceSocket(socketUrl(server, path), clientProtocols(server.token), {
+      onOpen: () => {
+        for (const frame of this.queued.splice(0)) this.socket.send(frame);
+      },
+      onText: (text) => {
+        const event = voiceEventOf(text);
+        if (event) this.event(event);
+      },
+      onLost: () => this.lost(),
+    });
     this.frame({ type: "start", take_id: start.takeId, app: start.app });
   }
 
@@ -125,8 +175,8 @@ class SocketVoiceTake implements VoiceTake {
   }
 
   private send(frame: string | ArrayBuffer): void {
-    if (this.socket.readyState === WebSocket.OPEN) this.socket.send(frame);
-    else if (this.socket.readyState === WebSocket.CONNECTING) this.queued.push(frame);
+    if (this.socket.readyState === WsWebSocket.OPEN) this.socket.send(frame);
+    else if (this.socket.readyState === WsWebSocket.CONNECTING) this.queued.push(frame);
   }
 }
 

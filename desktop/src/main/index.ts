@@ -10,6 +10,7 @@ import {
   crashReporter,
   globalShortcut,
   Menu,
+  net,
   powerMonitor,
   protocol,
   session,
@@ -24,6 +25,7 @@ import { atlasHome } from "./atlas-home";
 import { answerClipboard } from "./clipboard-text";
 import { clearLogFile, logWindow, startLogFile } from "./log-file";
 import { described, keepMainAlive } from "./main-faults";
+import { configureMainNetwork, installSystemRootCAs } from "./network";
 import { reloadOnNetworkRestart } from "./network-restart";
 import { announcer, spokenNotification } from "./announcer";
 import { CapsuleWindow } from "./capsule";
@@ -139,12 +141,14 @@ if (!refuseDebugging() && !packageSmoke()) {
 }
 
 function startAtlas(): void {
+  installSystemRootCAs();
   // Windows names Atlas's notifications, groups its windows on the taskbar and names open at
   // login's value by this id, the one the installer gives its Start-menu shortcut. Unpackaged,
   // Atlas keeps Electron's, and Windows says "Electron".
   const appId = process.platform === "win32" ? installedStamp()?.appId : null;
   if (appId) app.setAppUserModelId(appId);
-  keepCrashDumps();
+  app.setPath("crashDumps", join(atlasHome(), "logs", "crash-dumps"));
+  crashReporter.start({ uploadToServer: false });
   unpackHelperAt(helperUnpacksTo(process.platform, app.isPackaged, process.resourcesPath));
   // Before ready: a standard scheme, so each sealed page is an origin of its own.
   protocol.registerSchemesAsPrivileged([{ scheme: SEALED_SCHEME, privileges: { standard: true } }]);
@@ -161,6 +165,10 @@ function startAtlas(): void {
 
   const startup = guardStartup();
   const starting = app.whenReady().then(() => {
+    configureMainNetwork({
+      fetch: (url, init) => net.fetch(url, init),
+      resolveProxy: (url) => session.defaultSession.resolveProxy(url),
+    });
     writeStoredOnQuit({
       beforeQuit: (listener) => app.on("before-quit", listener),
       willQuit: (listener) => app.on("will-quit", listener),
@@ -214,9 +222,8 @@ function startAtlas(): void {
       installed: app.isPackaged && !process.env["ATLAS_HOME"],
       argv: process.argv,
     });
-    void login.setDefaultOnce().catch(() => {
-      // Said in the log; the next start sets it.
-    });
+    // Said in the log; the next start sets it.
+    void login.setDefaultOnce().catch(() => undefined);
     answerOpenAtLogin(login);
     const mainWindow = createMainWindow({ shown: !login.openedAtLogin() });
     startup.watch(mainWindow);
@@ -392,11 +399,6 @@ function startAtlas(): void {
   });
 }
 
-function keepCrashDumps(): void {
-  app.setPath("crashDumps", join(atlasHome(), "logs", "crash-dumps"));
-  crashReporter.start({ uploadToServer: false });
-}
-
 function whenAProcessDies(listener: () => void): () => void {
   const on = (reason: string) => {
     if (reason !== "clean-exit") listener();
@@ -480,11 +482,12 @@ function startKeys({
   onScreenInput = (event) => screenControl.handlePhysicalInput(event);
   const pasteKey = pasteKeyFor(process.platform);
   const presses = pressesTaught();
+  const teaching = (key: Teaching["key"]): Teaching => ({ ...presses, key });
   const dictate = startDictate({
     helper,
     capsule,
     beadAtKeyDown: () => beadAtKeyDown(keyOf(keyChoices.choices, "dictate")),
-    teach: teaching(presses, () =>
+    teach: teaching(() =>
       keyHintOf(
         dictateKeysNow(keyChoices.choices, keyWatch.now, process.platform) ?? keyChoices.choices,
         "dictate",
@@ -507,7 +510,7 @@ function startKeys({
     helper,
     capsule,
     beadAtKeyDown: () => beadAtKeyDown(keyOf(keyChoices.choices, "compose")),
-    teach: teaching(presses, () => keyHintOf(keyChoices.choices, "compose", process.platform)),
+    teach: teaching(() => keyHintOf(keyChoices.choices, "compose", process.platform)),
     escape: escape.port(),
     tab: tab.port(),
     door: door.port(),
@@ -786,11 +789,4 @@ function finishKeySetup(
     })
     .catch((error: unknown) => console.error(`[keys] the keys weren't armed: ${described(error)}`));
   return onboarded;
-}
-
-function teaching(
-  presses: ReturnType<typeof pressesTaught>,
-  key: () => { how: "Hold" | "Tap"; caps: string[] },
-): Teaching {
-  return { taught: presses.taught, count: presses.count, key };
 }

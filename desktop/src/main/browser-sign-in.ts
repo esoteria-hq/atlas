@@ -5,6 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { BrowserSignIn, SignInProvider } from "../preload/bridge";
 import { isRecord } from "../shared/narrow";
+import { mainFetch } from "./network";
 
 export interface BrowserSignInPorts {
   /** Opens the user's own browser at a page of the user's server. */
@@ -40,7 +41,7 @@ export async function signInThroughBrowser(
     await ports.open(`${serverUrl}/desktop/authorize?${query.toString()}`);
     const code = await loopback.code(state, ports.waitMs ?? WAIT_MS, ports.signal);
     if (code === null) return "cancelled";
-    const traded = await fetch(`${serverUrl}/desktop/token`, {
+    const traded = await mainFetch(`${serverUrl}/desktop/token`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ code, verifier, return: back }).toString(),

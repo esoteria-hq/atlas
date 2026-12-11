@@ -26,6 +26,7 @@ import { COULDNT_CHANGE_PLAN, COULDNT_OPEN_STRIPE, isStripePortal } from "../sha
 import { type Connection, readConnection } from "./connection";
 import { accountEdge } from "../preload/edges/account";
 import { answer } from "./answer";
+import { mainFetch } from "./network";
 
 const TIMEOUT_MS = 10_000;
 
@@ -33,7 +34,7 @@ const TIMEOUT_MS = 10_000;
  * 404). A gateway out of reach, or any other answer, rejects. */
 export async function readAccount(server: Connection | null): Promise<AccountView | null> {
   if (!server) return null;
-  const response = await fetch(`${server.serverUrl}/account`, {
+  const response = await mainFetch(`${server.serverUrl}/account`, {
     headers: clientHeaders(server.token),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -45,7 +46,7 @@ export async function readAccount(server: Connection | null): Promise<AccountVie
 export async function readPlan(server: Connection | null): Promise<PlanView | null> {
   if (!server) return null;
   try {
-    const response = await fetch(`${server.serverUrl}/account/plan`, {
+    const response = await mainFetch(`${server.serverUrl}/account/plan`, {
       headers: clientHeaders(server.token),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -60,7 +61,7 @@ export async function readPlan(server: Connection | null): Promise<PlanView | nu
  * Settings offers Try again rather than saying the server has no invites. */
 export async function readInvite(server: Connection | null): Promise<InviteView | null> {
   if (!server) return null;
-  const response = await fetch(`${server.serverUrl}/account/invite`, {
+  const response = await mainFetch(`${server.serverUrl}/account/invite`, {
     headers: clientHeaders(server.token),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -72,7 +73,7 @@ export async function readInvite(server: Connection | null): Promise<InviteView 
 export async function emailInvite(server: Connection | null): Promise<string | null> {
   if (!server) return "Atlas isn't set up on this computer.";
   try {
-    const response = await fetch(`${server.serverUrl}/account/invite/email`, {
+    const response = await mainFetch(`${server.serverUrl}/account/invite/email`, {
       method: "POST",
       headers: clientHeaders(server.token),
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -103,7 +104,7 @@ export async function startPlan(
 export async function readBilling(server: Connection | null): Promise<BillingView | null> {
   if (!server) return null;
   try {
-    const response = await fetch(`${server.serverUrl}/account/billing`, {
+    const response = await mainFetch(`${server.serverUrl}/account/billing`, {
       headers: clientHeaders(server.token),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -127,7 +128,7 @@ export async function openBilling(
     return null;
   }
   try {
-    const response = await fetch(`${server.serverUrl}/account/billing/stripe`, {
+    const response = await mainFetch(`${server.serverUrl}/account/billing/stripe`, {
       method: "POST",
       headers: { ...clientHeaders(server.token), "Content-Type": "application/json" },
       body: JSON.stringify({ to }),
@@ -153,7 +154,7 @@ export async function setRenewing(
 ): Promise<string | null> {
   if (!server) return "Atlas isn't set up on this computer.";
   try {
-    const response = await fetch(
+    const response = await mainFetch(
       `${server.serverUrl}/account/billing/${renews ? "keep" : "cancel"}`,
       {
         method: "POST",
@@ -179,7 +180,7 @@ export function signOutDevice(server: Connection | null, deviceId: string): Prom
  * does one with no sign-out to answer (404). A key the server no longer takes (401) resolves. */
 export async function signOutHere(server: Connection | null): Promise<void> {
   if (!server) return;
-  const response = await fetch(`${server.serverUrl}/account/sign-out`, {
+  const response = await mainFetch(`${server.serverUrl}/account/sign-out`, {
     method: "POST",
     headers: clientHeaders(server.token),
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -190,7 +191,7 @@ export async function signOutHere(server: Connection | null): Promise<void> {
 
 async function post(server: Connection | null, path: string): Promise<number> {
   if (!server) throw new Error("Atlas isn't set up on this computer.");
-  const response = await fetch(server.serverUrl + path, {
+  const response = await mainFetch(server.serverUrl + path, {
     method: "POST",
     headers: clientHeaders(server.token),
     signal: AbortSignal.timeout(TIMEOUT_MS),

@@ -26,6 +26,7 @@ import { setQuitting, showMainWindow } from "./windows";
 import { atlasHome } from "./atlas-home";
 import { startups } from "./startups";
 import { ownAppImage } from "./appimage";
+import { mainFetch } from "./network";
 
 const CHECK_EVERY_MS = 15 * 60_000;
 const HOME = atlasHome();
@@ -178,7 +179,7 @@ export async function readCompatibility(
 ): Promise<(Pick<Compatibility, "min_version"> & { version: string | null }) | null> {
   if (!server) return null;
   try {
-    const response = await fetch(server.serverUrl + "/client/compatibility", {
+    const response = await mainFetch(server.serverUrl + "/client/compatibility", {
       headers: clientHeaders(server.token),
       signal: AbortSignal.timeout(5_000),
     });

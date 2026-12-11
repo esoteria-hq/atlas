@@ -10,6 +10,7 @@ import { basename, join, win32 } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { PlanName } from "../../shared/self-hosting";
+import { mainFetch } from "../network";
 
 export interface Build {
   readonly url: string;
@@ -167,7 +168,7 @@ async function installCodex(archive: string, scratch: string, ports: InstallPort
 /** Downloads `url` into `file`, hashing it on the way: a build is hundreds of megabytes, so it is
  * never held whole in memory. */
 export async function download(url: string, file: string): Promise<string> {
-  const response = await fetch(url, { redirect: "follow" });
+  const response = await mainFetch(url, { redirect: "follow" });
   if (!response.ok || !response.body) throw new Error(`${url} answered ${response.status}`);
   const hash = createHash("sha256");
   const hashing = new Transform({

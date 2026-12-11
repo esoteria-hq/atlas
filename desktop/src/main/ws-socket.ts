@@ -2,6 +2,7 @@
 import WsWebSocket, { type RawData } from "ws";
 import type { Socket } from "../shared/chat-socket";
 import type { LineSocket, SocketEvents } from "./device/line";
+import { mainWebSocketAgent } from "./network";
 
 function textOf(data: RawData): string {
   if (typeof data === "string") return data;
@@ -20,7 +21,11 @@ class DeflatedSocket implements Socket {
   private readonly ws: WsWebSocket;
 
   constructor(url: string, protocols: string[]) {
-    this.ws = new WsWebSocket(url, protocols, { perMessageDeflate: true });
+    const agent = mainWebSocketAgent();
+    this.ws = new WsWebSocket(url, protocols, {
+      perMessageDeflate: true,
+      ...(agent ? { agent } : {}),
+    });
     // Suppress EventEmitter uncaught errors; `ws` always emits "close" after "error".
     this.ws.on("error", () => undefined);
   }
@@ -64,7 +69,11 @@ export function openDeflatedLineSocket(
   protocols: string[],
   events: SocketEvents,
 ): LineSocket {
-  const ws = new WsWebSocket(url, protocols, { perMessageDeflate: true });
+  const agent = mainWebSocketAgent();
+  const ws = new WsWebSocket(url, protocols, {
+    perMessageDeflate: true,
+    ...(agent ? { agent } : {}),
+  });
   ws.on("open", () => events.open());
   ws.on("message", (data, isBinary) => {
     if (!isBinary) events.message(textOf(data));
