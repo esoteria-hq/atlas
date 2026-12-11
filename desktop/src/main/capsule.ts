@@ -71,6 +71,8 @@ export const PRESS_LINGER_MS = 10_000;
 
 const pressable = (view: CapsuleView): boolean =>
   (view.kind === "notice" && view.act !== undefined) ||
+  (view.kind === "listening" && view.canPoint === true && !view.bead) ||
+  view.kind === "point-ask" ||
   view.kind === "answer" ||
   view.kind === "questions" ||
   view.kind === "meeting-offer" ||
@@ -81,6 +83,7 @@ const withSheet = (view: CapsuleView): boolean =>
   view.kind === "meeting-offer" ||
   view.kind === "answer" ||
   view.kind === "questions" ||
+  view.kind === "point-ask" ||
   (view.kind === "listening" && Boolean(view.under));
 
 /**
@@ -313,6 +316,7 @@ export class CapsuleWindow implements ComposeCapsule {
     const wasShown = was.kind !== "hidden";
     this.view = view;
     if (!wasShown) this.overGlass = true;
+    this.syncFocusable(view.kind === "point-ask");
     this.mouse();
     if (view.kind === "hidden") {
       this.revealing = false;
@@ -375,7 +379,12 @@ export class CapsuleWindow implements ComposeCapsule {
   }
 
   private withRoom(view: CapsuleView, stay: boolean): CapsuleView {
-    if (view.kind !== "answer" && view.kind !== "questions" && view.kind !== "listening")
+    if (
+      view.kind !== "answer" &&
+      view.kind !== "questions" &&
+      view.kind !== "point-ask" &&
+      view.kind !== "listening"
+    )
       return view;
     return { ...view, ...sheetRoom(this.area(stay)) };
   }
@@ -525,10 +534,21 @@ export class CapsuleWindow implements ComposeCapsule {
     else this.waiting.push(told);
   }
 
+  private syncFocusable(on: boolean): void {
+    const window = this.made;
+    if (!window) return;
+    const maybe = window as BrowserWindow & { setFocusable?: (focusable: boolean) => void };
+    maybe.setFocusable?.(on);
+  }
+
   private appear(): void {
     const window = this.open();
     if (parksBy(this.platform) === "hidden" && !window.isVisible()) window.showInactive();
     window.setOpacity(1);
+    if (this.view.kind === "point-ask") {
+      const maybe = window as BrowserWindow & { focus?: () => void };
+      maybe.focus?.();
+    }
   }
 
   private park(): void {

@@ -4,12 +4,24 @@ import type { CapsuleDecision, PressOutcome } from "../../preload/bridge";
 import { plainText } from "../../shared/plain-text";
 import { seenRow } from "./seen";
 import { type CapsuleView, type NoticeAct, noticeView } from "../listening";
-import { ASK_MORE_ANSWERS, ASK_MORE_SEEN_MS, CARD_MS, SETTLED_MS, TAB_MS } from "./capsule-words";
+import {
+  ASK_MORE_ANSWERS,
+  ASK_MORE_SEEN_MS,
+  CARD_MS,
+  neverLooksAt,
+  SETTLED_MS,
+  TAB_MS,
+} from "./capsule-words";
+import type { Capture } from "./context";
+import { isNeverLookCapture, onlyTheName } from "./never-look";
+import type { PointPickerPort } from "./point-picker";
 import type { ComposePorts } from "./ports";
 import {
   type Answer,
   answerView,
   type Phase,
+  type PointAsk,
+  pointAskView,
   questionsView,
   type Shown,
   type Working,
@@ -19,6 +31,8 @@ import { ReadingClock } from "./reading-clock";
 
 /** An answer that comes back after a wordless follow-up stands at least this long. */
 export const RETURNED_MS = 20_000;
+/** How long a picked screen target waits in the capsule before closing if unused. */
+const POINT_ASK_MS = 120_000;
 
 export abstract class ComposeBase {
   protected phase: Phase = { kind: "idle" };
@@ -56,6 +70,13 @@ export abstract class ComposeBase {
       if (!this.reading) stood.timer.resume();
       this.syncKeys();
       this.showQuestions();
+      return;
+    }
+    if (stood.kind === "point-ask") {
+      this.phase = stood;
+      if (!this.reading) stood.timer.resume();
+      this.syncKeys();
+      this.showPointAsk();
       return;
     }
     const left = stood.timer.remaining;
@@ -120,10 +141,15 @@ export abstract class ComposeBase {
   protected showShown(): void {
     if (this.phase.kind === "answer") this.showAnswer();
     else if (this.phase.kind === "questions") this.showQuestions();
+    else if (this.phase.kind === "point-ask") this.showPointAsk();
   }
 
   protected showQuestions(): void {
     if (this.phase.kind === "questions") this.ports.capsule.show(questionsView(this.phase));
+  }
+
+  protected showPointAsk(): void {
+    if (this.phase.kind === "point-ask") this.ports.capsule.show(pointAskView(this.phase));
   }
 
   protected armTab(): void {
@@ -147,12 +173,15 @@ export abstract class ComposeBase {
     else shown?.timer.resume();
   }
 
-  protected shown(): Answer | Extract<Phase, { kind: "questions" }> | undefined {
+  protected shown(): Answer | Extract<Phase, { kind: "questions" }> | PointAsk | undefined {
     const phase = this.phase;
-    return phase.kind === "answer" || phase.kind === "questions" ? phase : undefined;
+    return phase.kind === "answer" || phase.kind === "questions" || phase.kind === "point-ask"
+      ? phase
+      : undefined;
   }
 
   protected endWith(view: CapsuleView): void {
+    if (this.phase.kind === "picking") this.pointPicker?.cancel();
     if (this.phase.kind === "working") {
       clearTimeout(this.phase.timers.still);
       clearTimeout(this.phase.timers.heard);
@@ -171,13 +200,20 @@ export abstract class ComposeBase {
     const phase = this.phase;
     const holds =
       phase.kind === "questions" ||
-      (phase.kind === "listening" && phase.stood?.kind === "questions");
+      phase.kind === "point-ask" ||
+      (phase.kind === "listening" &&
+        (phase.stood?.kind === "questions" || phase.stood?.kind === "point-ask"));
     if (holds !== this.holdsTold) {
       this.holdsTold = holds;
       this.ports.atlasWindow.capsuleHolds?.(holds);
     }
     const settled = phase.kind === "answer" && phase.settled;
-    if (this.listeningEscape || phase.kind === "working" || (this.shown() && !settled))
+    if (
+      this.listeningEscape ||
+      phase.kind === "working" ||
+      phase.kind === "picking" ||
+      (this.shown() && !settled)
+    )
       this.ports.escape.arm(() => this.escapePressed());
     else this.ports.escape.disarm();
     if (phase.kind === "answer" && phase.insertable) this.ports.tab.arm(() => void this.insert());
@@ -213,13 +249,92 @@ export abstract class ComposeBase {
   }
 
   protected showListening(view: CapsuleView): void {
+    if (view.kind !== "listening") {
+      this.ports.capsule.show(view);
+      return;
+    }
     const under = this.phase.kind === "listening" ? this.phase.under : undefined;
-    this.ports.capsule.show(view.kind === "listening" && under ? { ...view, under } : view);
+    const canPoint = !view.bead && this.pointPicker !== undefined;
+    this.ports.capsule.show({
+      ...view,
+      ...(under && { under }),
+      ...(canPoint && { canPoint: true as const }),
+    });
+  }
+
+  /** Point button on the capsule or Point and Chat menu item: hides the capsule, lets the user
+   * click or drag a region on screen, then pins that crop in the prompt sheet above the capsule. */
+  async pointStartPressed(): Promise<void> {
+    const picker = this.pointPicker;
+    if (!picker || this.phase.kind === "picking" || this.phase.kind === "working") return;
+    this.cancelListening();
+    this.ports.resetGesture();
+    this.leaveShown();
+    const refusal = this.ports.refusal();
+    if (refusal) {
+      this.ports.capsule.pressOpen?.();
+      this.failWith(refusal.text, refusal.act);
+      return;
+    }
+    const picking: Phase = { kind: "picking" };
+    this.phase = picking;
+    this.syncKeys();
+    this.ports.capsule.show({ kind: "hidden", closing: "fast" });
+    const picked = await picker.pick().catch(() => null);
+    if (this.phase !== picking) return;
+    if (!picked) {
+      this.close("fast");
+      return;
+    }
+    const raw: Capture = {
+      app: picked.app ?? "Selected area",
+      page: { title: picked.label },
+      picture: { kind: "image", image: picked.image, bounds: picked.bounds },
+    };
+    const safe = onlyTheName(raw);
+    if (isNeverLookCapture(safe)) {
+      this.ports.capsule.pressOpen?.();
+      this.failWith(neverLooksAt(safe.app ?? "this window"));
+      return;
+    }
+    this.ports.ring.show(picked.bounds);
+    this.ports.capsule.pressOpen?.();
+    this.phase = {
+      kind: "point-ask",
+      app: picked.app,
+      label: picked.label,
+      thumbnail: picked.thumbnail,
+      width: picked.bounds.width,
+      height: picked.bounds.height,
+      timer: this.clock(POINT_ASK_MS),
+      context: Promise.resolve(safe),
+    };
+    this.syncKeys();
+    this.showPointAsk();
+  }
+
+  /** The user typed a prompt in the point-ask sheet and pressed Enter or Ask. */
+  pointSubmitted(text: string): void {
+    if (this.phase.kind !== "point-ask") return;
+    const words = text.trim();
+    if (!words) return;
+    const { app, context } = this.phase;
+    this.leave(this.phase);
+    this.submitPoint(words, app, context);
+  }
+
+  /** The user answered the questions in the capsule: the answer is their next press. */
+  answered(answers: string[]): void {
+    if (this.phase.kind !== "questions") return;
+    const { app, context } = this.phase;
+    this.leave(this.phase);
+    this.submitPoint(answers.join("\n"), app, context);
   }
 
   /** The user pressed ✕ or Copy in the capsule. */
   closePressed(): void {
-    if (this.shown()) this.close();
+    if (this.phase.kind === "picking") this.close("fast");
+    else if (this.shown()) this.close();
   }
 
   /** Copy what the user selected in the answer, or the whole answer as plain words. */
@@ -296,8 +411,13 @@ export abstract class ComposeBase {
       if (this.phase === phase) teach.count();
     }, ASK_MORE_SEEN_MS);
   }
-  constructor(protected readonly ports: ComposePorts) {}
+  constructor(
+    protected readonly ports: ComposePorts,
+    protected readonly pointPicker?: PointPickerPort,
+  ) {}
 
   protected abstract escapePressed(): void;
   protected abstract insert(): Promise<void>;
+  protected abstract cancelListening(): void;
+  protected abstract submitPoint(text: string, app: string | null, context: Promise<Capture>): void;
 }

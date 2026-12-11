@@ -338,6 +338,7 @@ function startAtlas(): void {
       open: (page) => (page ? showMainPage(page) : showMainWindow()),
       dictate: keys.dictate,
       compose: keys.compose,
+      pointAndChat: keys.pointAndChat,
       record: () =>
         keys.meetings.state.state === "recording"
           ? keys.meetings.stop()
@@ -437,6 +438,7 @@ interface VoiceRuntime {
   onKeysChange(listener: () => void): () => void;
   dictate(): void;
   compose(): void;
+  pointAndChat(): void;
   notice(text: string): void;
   openCapsule(): void;
   helper: Helper;
@@ -630,6 +632,10 @@ function startKeys({
       onUse();
       if (controller.state === "listening") compose.gesture.finishFromMenu();
       else compose.gesture.startFromMenu();
+    },
+    pointAndChat: () => {
+      onUse();
+      void controller.pointStartPressed();
     },
     notice: (text) => {
       capsule.pressOpen();
