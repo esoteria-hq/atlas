@@ -226,6 +226,9 @@ def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_sig
         "SLACK_DESKTOP_CLIENT_ID",
         "LINEAR_DESKTOP_CLIENT_ID",
         "ATLAS_GITHUB_DESKTOP_CLIENT_ID",
+        "SATOSHI_400_WOFF2_B64",
+        "SATOSHI_500_WOFF2_B64",
+        "SATOSHI_700_WOFF2_B64",
     }
 
 
@@ -270,8 +273,17 @@ def test_no_signing_secret_reaches_a_linux_build() -> None:
         if "secrets." in expression and _value_on(expression, "linux").startswith("secret:")
     ]
 
+    # Only the non-signing Satoshi brand font binaries reach Linux; zero signing or OAuth secrets.
+    satoshi_fonts = {
+        (
+            "Build signed packages",
+            f"SATOSHI_{weight}_WOFF2_B64",
+            f"secret:SATOSHI_{weight}_WOFF2_B64",
+        )
+        for weight in ("400", "500", "700")
+    }
     assert "linux" in platforms
-    assert reaching == []
+    assert set(reaching) == satoshi_fonts
     signs = next(s for s in build["steps"] if s.get("name") == "Build signed packages")
     assert _value_on(signs["env"]["APPLE_ID"], "darwin") == "secret:APPLE_ID"
     assert _value_on(signs["env"]["CSC_LINK"], "darwin") == "secret:MAC_CSC_LINK"
