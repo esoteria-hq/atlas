@@ -518,11 +518,9 @@ def test_codex_pool_isolates_title_from_cancelled_status_line(
             )
             title_req = title_request("play a kannada song in spotify", "none")
 
-            async def timed_status() -> None:
-                async with asyncio.timeout(0.05):
-                    await codex_once.reply_to(status_req, _body(status_req), target)
-
-            status_task = asyncio.create_task(timed_status())
+            status_task = asyncio.create_task(
+                codex_once.reply_to(status_req, _body(status_req), target)
+            )
             await asyncio.wait_for(status_started.wait(), timeout=HANG_GUARD)
 
             title_reply = await asyncio.wait_for(
@@ -532,7 +530,8 @@ def test_codex_pool_isolates_title_from_cancelled_status_line(
             assert title_reply.text == '{"title": "Play Kannada song on Spotify"}'
             assert title_reply.usage.input_tokens == 581
 
-            with pytest.raises(TimeoutError):
+            status_task.cancel()
+            with pytest.raises(asyncio.CancelledError):
                 await status_task
             assert 1 in closed_events
 
