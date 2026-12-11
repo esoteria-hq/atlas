@@ -91,3 +91,21 @@ def test_an_unknown_profiles_challenge_counts_are_refused(server: Server) -> Non
     with pytest.raises(profiles.ProfileError, match="no profile lee"):
         profiles.read_challenges(profiles.Profile("lee"))
     assert server.as_profile == []
+
+
+def test_stop_disables_both_serve_and_worker_and_sleeps_cloud_computer_idempotently(
+    server: Server,
+) -> None:
+    server.broker_answer = {"asleep": True}
+
+    profiles.stop(SAM)
+    profiles.stop(SAM)
+
+    assert server.ran == [
+        ("systemctl", "disable", "--now", "atlas-serve@sam.service", "atlas-worker@sam.service"),
+        ("systemctl", "disable", "--now", "atlas-serve@sam.service", "atlas-worker@sam.service"),
+    ]
+    assert server.asked == [
+        {"op": "sleep", "profile": "sam"},
+        {"op": "sleep", "profile": "sam"},
+    ]

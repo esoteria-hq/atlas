@@ -397,30 +397,9 @@ class Builder:
 
     def _change(self, job: Job, account: Account) -> None:
         """A lock, unlock or delete, retried at the last wait until it works."""
-        jobs, profile = self.accounts.jobs, account.profile
+        jobs = self.accounts.jobs
         try:
-            if profile is not None and job.kind == "lock":
-                plan = self.accounts.plans.of(account.id)
-                if plan is not None and plan.kind == "paid" and plan.status in _CHARGEABLE:
-                    # Its grace ran out unpaid: Stripe charges it no more, nor alongside a restart.
-                    self.payments.cancel(plan)
-                self.hands.stop(profile)
-                self.accounts.lock(account.id, ended_at(plan, self.now()) + KEPT_FOR)
-                self._slack(f"{_who(account)}'s plan ended: their Atlas is locked.")
-            elif profile is not None and job.kind == "unlock":
-                self.hands.start(profile)
-                self.accounts.unlock(account.id)
-                self._slack(f"{_who(account)} is back: their Atlas is unlocked.")
-            elif profile is not None and job.kind == "delete":
-                self.hands.unmake(profile)
-                self.accounts.forget_profile(profile)
-                self._slack(f"{_who(account)}'s Atlas and its data are deleted.")
-            elif job.kind == "forget":
-                if profile is not None:
-                    self.hands.unmake(profile)
-                    self.accounts.forget_profile(profile)
-                self.accounts.forget(account.id)
-                self._slack(f"{_who(account)} deleted their account; it and its data are gone.")
+            if self._apply_change(job.kind, account):
                 return  # the job went with the Account
         except Exception as failed:  # tried again until it works
             log.exception("%s of %s failed", job.kind, account.id)
@@ -429,6 +408,41 @@ class Builder:
             jobs.retry(job, RETRY_AFTER[min(job.attempts, ATTEMPTS - 1)], str(failed))
             return
         jobs.finish(job)
+
+    def _apply_change(self, kind: str, account: Account) -> bool:
+        """Run one lifecycle change if still needed; return True when the Account itself is gone."""
+        profile = account.profile
+        if kind == "forget":
+            if profile is not None:
+                self.hands.unmake(profile)
+                self.accounts.forget_profile(profile)
+            self.accounts.forget(account.id)
+            self._slack(f"{_who(account)} deleted their account; it and its data are gone.")
+            return True
+        if profile is None:
+            return False
+        plan, now = self.accounts.plans.of(account.id), self.now()
+        if kind == "lock":
+            self._lock(account, profile, plan, now)
+        elif kind == "unlock" and account.locked_at is not None and good(plan, now):
+            self.hands.start(profile)
+            self.accounts.unlock(account.id)
+            self._slack(f"{_who(account)} is back: their Atlas is unlocked.")
+        elif kind == "delete" and account.locked_at is not None and not good(plan, now):
+            self.hands.unmake(profile)
+            self.accounts.forget_profile(profile)
+            self._slack(f"{_who(account)}'s Atlas and its data are deleted.")
+        return False
+
+    def _lock(self, account: Account, profile: str, plan: Plan | None, now: float) -> None:
+        if account.locked_at is not None or good(plan, now):
+            return
+        if plan is not None and plan.kind == "paid" and plan.status in _CHARGEABLE:
+            # Its grace ran out unpaid: Stripe charges it no more, nor alongside a restart.
+            self.payments.cancel(plan)
+        self.hands.stop(profile)
+        self.accounts.lock(account.id, ended_at(plan, now) + KEPT_FOR)
+        self._slack(f"{_who(account)}'s plan ended: their Atlas is locked.")
 
     def _mark_room(self) -> None:
         """Esoteria's Slack hears once each time the server crosses nearly full, and full; a

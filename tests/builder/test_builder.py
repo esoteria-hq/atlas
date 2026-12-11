@@ -507,3 +507,66 @@ def test_a_plan_stripe_cancelled_isnt_cancelled_again_as_it_locks(world: World) 
 
     assert world.hands.stopped == {"priya"}
     assert world.payments.cancelled == []
+
+
+def test_a_queued_lock_does_not_cancel_or_stop_an_account_that_paid_in_time(world: World) -> None:
+    account = world.paid("priya@acme.com", subscription="sub_old", days=10)
+    world.run()
+    world.clock[0] += 12 * DAY
+    world.builder.sweep()  # queues a lock job
+
+    # User renews before the lock job executes.
+    world.accounts.plans.set_paid(
+        account,
+        PaidPlan(
+            customer="cus_1",
+            subscription="sub_new",
+            status="active",
+            until=world.clock[0] + 30 * DAY,
+            payment_failed_at=None,
+            runs_on="atlas-key",
+        ),
+    )
+    while world.builder.run_due():
+        pass
+
+    kept = world.accounts.account(account)
+    assert kept is not None and kept.locked_at is None
+    assert world.hands.stopped == set()
+    assert world.payments.cancelled == []
+    assert not any("locked" in line for line in world.tell.slack_said)
+
+
+def test_a_queued_lock_on_an_already_locked_account_is_an_idempotent_noop(world: World) -> None:
+    account = world.paid("priya@acme.com", days=10)
+    world.run()
+    world.later(12 * DAY)
+    stops_after_first = world.hands.calls.count("stop priya")
+    alerts_after_first = sum("locked" in line for line in world.tell.slack_said)
+
+    # Repeated sweeps and even a duplicate queued lock job do nothing.
+    world.run()
+    world.accounts.jobs.queue(account, "lock")
+    while world.builder.run_due():
+        pass
+
+    assert world.hands.calls.count("stop priya") == stops_after_first == 1
+    assert sum("locked" in line for line in world.tell.slack_said) == alerts_after_first == 1
+
+
+def test_a_queued_unlock_does_not_start_an_account_whose_plan_ended_again(world: World) -> None:
+    account = world.free("priya@acme.com", until=world.clock[0] + DAY)
+    world.run()
+    world.later(2 * DAY)
+    assert world.hands.stopped == {"priya"}
+
+    world.accounts.plans.give_free(account, world.clock[0] + DAY)
+    world.builder.sweep()  # queues an unlock job
+    world.accounts.plans.end_free(account)
+    while world.builder.run_due():
+        pass
+
+    kept = world.accounts.account(account)
+    assert kept is not None and kept.locked_at is not None
+    assert world.hands.stopped == {"priya"}
+    assert "start priya" not in world.hands.calls
