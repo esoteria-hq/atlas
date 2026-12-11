@@ -12205,12 +12205,16 @@ export type SecureFormFieldKind =
   | "other_secret"
   | "plain";
 
-/** One field the user types: its id, label, kind, and whether it is shown hidden. */
+/**
+ * One field the user types: its id, label, kind, whether it is shown hidden, and any
+ * optional pre-filled value for a non-secret field.
+ */
 export interface SecureFormField {
   id: string;
   label: string;
   kind: SecureFormFieldKind;
   secret: boolean;
+  default_value?: string | null;
 }
 
 /** How one field's fill went, in the cloud computer's words; never its value. */

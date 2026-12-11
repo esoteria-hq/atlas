@@ -85,6 +85,14 @@ class FormField(BaseModel):
         ),
     ] = False
     target: FormTarget
+    default_value: Annotated[
+        str | None,
+        Field(
+            max_length=1000,
+            description="Optional initial value for a non-secret field (such as username or "
+            "plain) when you already know it; never allowed on secret fields.",
+        ),
+    ] = None
 
     @model_validator(mode="after")
     def _shown_hidden_is_secret(self) -> Self:
@@ -94,6 +102,8 @@ class FormField(BaseModel):
             self.secret = True
         elif self.secret:
             self.kind = "other_secret"
+        if self.secret and self.default_value:
+            raise ValueError("Only non-secret fields may carry a default_value.")
         return self
 
 

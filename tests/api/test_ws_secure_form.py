@@ -782,3 +782,17 @@ def test_a_submission_claim_survives_its_connection_closing(
             {"form_id": asked["id"], "values": {"username": USERNAME, "password": PASSWORD}},
         )
     assert not _fills(fake_cloud_computer)
+
+
+def test_non_secret_field_default_value_travels_on_the_card(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    prefilled = {
+        **LOGIN_FORM,
+        "fields": [{**LOGIN_FORM["fields"][0], "default_value": USERNAME}, LOGIN_FORM["fields"][1]],
+    }
+    session, asked = _asked(fake_openai, rpc, prefilled)
+
+    assert asked["fields"][0]["default_value"] == USERNAME
+    assert asked["fields"][1]["default_value"] is None
+    assert rpc.call("secure_form.list", {"session_id": session})["forms"] == [asked]

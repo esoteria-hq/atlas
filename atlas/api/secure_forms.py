@@ -56,7 +56,13 @@ def view(form: secure_forms.SecureForm) -> SecureForm:
         origin=form.origin,
         reason=form.reason,
         fields=[
-            SecureFormField(id=each.id, label=each.label, kind=each.kind, secret=each.secret)
+            SecureFormField(
+                id=each.id,
+                label=each.label,
+                kind=each.kind,
+                secret=each.secret,
+                default_value=each.default_value,
+            )
             for each in form.fields
         ],
         login=form.login,

@@ -36,13 +36,15 @@ type SecureFormFieldKind = Literal[
 
 
 class SecureFormField(BaseModel):
-    """One field the user types: its id, label, kind, and whether it is shown hidden."""
+    """One field the user types: its id, label, kind, whether it is shown hidden, and any
+    optional pre-filled value for a non-secret field."""
 
     model_config = ConfigDict(extra="forbid")
     id: str
     label: str
     kind: SecureFormFieldKind
     secret: bool
+    default_value: str | None = None
 
 
 class SecureFormOutcome(BaseModel):
