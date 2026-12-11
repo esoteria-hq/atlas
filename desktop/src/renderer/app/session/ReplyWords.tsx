@@ -1,5 +1,6 @@
 // An answer's words with its file cards where its MEDIA: lines name files.
 import { use } from "react";
+import { extractPrivateLinkUrls, useLinkTitles } from "../../api/link-titles";
 import { type Follow, Markdown } from "../../components/markdown";
 import { repairStreaming } from "../../components/markdown-repair";
 import { splitMedia } from "../../components/media-lines";
@@ -35,8 +36,28 @@ function openerOf(navigator: Navigator | null): Follow {
   return follow;
 }
 
+const titleLookups = new WeakMap<
+  ReadonlyMap<string, string>,
+  (href: string) => string | undefined
+>();
+
+function titleLookupOf(
+  titles: ReadonlyMap<string, string>,
+): ((href: string) => string | undefined) | undefined {
+  if (titles.size === 0) return undefined;
+  let lookup = titleLookups.get(titles);
+  if (!lookup) {
+    lookup = (href: string) => titles.get(href);
+    titleLookups.set(titles, lookup);
+  }
+  return lookup;
+}
+
 export function ReplyWords({ text, streaming }: { text: string; streaming: boolean }) {
   const follow = openerOf(use(NavigatorContext));
+  const candidates = streaming ? [] : extractPrivateLinkUrls(text);
+  const titles = useLinkTitles(candidates, !streaming);
+  const linkTitle = titleLookupOf(titles);
   const segments = splitMedia(text, streaming);
   return segments.map((segment, index) => {
     if (segment.kind === "files") return <FileCards key={index} paths={segment.paths} />;
@@ -46,6 +67,7 @@ export function ReplyWords({ text, streaming }: { text: string; streaming: boole
         key={index}
         text={writing ? repairStreaming(segment.text) : segment.text}
         follow={follow}
+        linkTitle={linkTitle}
       />
     );
   });

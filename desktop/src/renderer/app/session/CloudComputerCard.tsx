@@ -100,6 +100,7 @@ const ENDED: Record<HandBackEnding, Pick<SettledLine, "outcome" | "tone">> = {
   done: { outcome: "Done", tone: "success" },
   skipped: { outcome: "Skipped", tone: "quiet" },
   closed: { outcome: "Closed", tone: "quiet" },
+  expired: { outcome: "Expired", tone: "quiet" },
 };
 
 function AskCard({

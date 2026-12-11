@@ -12,16 +12,44 @@ const PLUGINS = [remarkGfm];
 export const PLACE_LINK = "#atlas/";
 
 const LEAVES = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
+const SCHEME = /^https?:\/\//i;
 
-function Outside({ href, children }: { href?: string | undefined; children?: ReactNode }) {
-  return href?.startsWith(PLACE_LINK) || (href && !LEAVES.test(href)) ? (
-    <>{children}</>
-  ) : href ? (
-    <a href={href} target="_blank" rel="noreferrer">
-      {children}
+function isBareUrlLabel(href: string, children: ReactNode): boolean {
+  const label =
+    typeof children === "string"
+      ? children
+      : Array.isArray(children) && children.every((child) => typeof child === "string")
+        ? children.join("")
+        : null;
+  if (label === null) return false;
+  const trimmed = label.trim();
+  if (!trimmed) return false;
+  const bare = href.replace(SCHEME, "");
+  const normalized = trimmed.replace(SCHEME, "");
+  return (
+    trimmed === href ||
+    normalized === bare ||
+    `${normalized}/` === bare ||
+    normalized === `${bare}/`
+  );
+}
+
+function Outside({
+  href,
+  children,
+  linkTitle,
+}: {
+  href?: string | undefined;
+  children?: ReactNode;
+  linkTitle?: ((href: string) => string | undefined) | undefined;
+}) {
+  if (href?.startsWith(PLACE_LINK) || (href && !LEAVES.test(href))) return <>{children}</>;
+  if (!href) return <>{children} (link unavailable)</>;
+  const resolved = linkTitle && isBareUrlLabel(href, children) ? linkTitle(href) : undefined;
+  return (
+    <a href={href} title={resolved ? href : undefined} target="_blank" rel="noreferrer">
+      {resolved ?? children}
     </a>
-  ) : (
-    <>{children} (link unavailable)</>
   );
 }
 
@@ -94,6 +122,7 @@ export const Markdown = memo(function Markdown({
   text,
   variant = "answer",
   follow,
+  linkTitle,
   inner = false,
 }: {
   text: string;
@@ -106,28 +135,37 @@ export const Markdown = memo(function Markdown({
   variant?: "answer" | "document" | undefined;
   /** Links that lead inside the app, opened there instead of in the browser. */
   follow?: Follow | undefined;
+  /** Resolved title for a bare external URL, leaving explicit markdown labels untouched. */
+  linkTitle?: ((href: string) => string | undefined) | undefined;
 }) {
   const base = inner ? { ...COMPONENTS, ...STEPPED } : COMPONENTS;
-  const components: Components = follow
-    ? {
-        ...base,
-        a: ({ href, children }) => {
-          const go = href ? follow(href) : null;
-          if (!go) return <Outside href={href}>{children}</Outside>;
-          return (
-            <a
-              href={href}
-              onClick={(event) => {
-                event.preventDefault();
-                go();
-              }}
-            >
-              {children}
-            </a>
-          );
-        },
-      }
-    : base;
+  const components: Components =
+    follow || linkTitle
+      ? {
+          ...base,
+          a: ({ href, children }) => {
+            const go = href && follow ? follow(href) : null;
+            if (!go) {
+              return (
+                <Outside href={href} linkTitle={linkTitle}>
+                  {children}
+                </Outside>
+              );
+            }
+            return (
+              <a
+                href={href}
+                onClick={(event) => {
+                  event.preventDefault();
+                  go();
+                }}
+              >
+                {children}
+              </a>
+            );
+          },
+        }
+      : base;
   return (
     <div className={variant === "document" ? "markdown markdown-document" : "markdown"}>
       <ReactMarkdown remarkPlugins={PLUGINS} components={components} skipHtml>

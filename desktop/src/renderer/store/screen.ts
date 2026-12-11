@@ -12,6 +12,7 @@ import {
   type HeldBy,
   SCREEN_STEPS,
   type ScreenStateResult,
+  type ScreenStepEnding,
 } from "../../contract/generated";
 import { type EngineClient, type EventOf, reason } from "../api";
 import { type Cancel, every } from "../lib/timers";
@@ -145,8 +146,8 @@ export interface ScreenDrawing {
   canvas: HTMLCanvasElement | null;
 }
 
-/** How the user gave the cloud computer back: one of three endings. */
-export type HandBackEnding = "done" | "skipped" | "closed";
+/** How an asked cloud-computer step ended. */
+export type HandBackEnding = ScreenStepEnding;
 
 /** A step Atlas asked the user for on the cloud computer, as its card knows it: `key` names it
  * (a chat's `RequestTakeOver` call, a helper job's task id, or a website card the user chose to
@@ -232,6 +233,12 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
     readState(core, sessionId);
     readEndings(sessionId);
   };
+  let lastTurnState: string | null = null;
+  const readIfOpenAsk = (sessionId: string) => {
+    const now = $screen.get();
+    if (sessionId === now.sessionId && now.ask !== null && !(now.ask in $endings.get()))
+      readEndings(sessionId);
+  };
   const listen = () => [
     pane.$pane.listen(onPane),
     place.$place.listen((browser) => {
@@ -251,6 +258,20 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
       const givenBackToAtlas = before.holder === "user" && $screen.get().holder === "atlas";
       if (givenBackToAtlas) readEndings(event.session_id);
     }),
+    engine.onProfileEvent?.("turn.state", ({ payload }) => {
+      const now = $screen.get();
+      if (payload.session_id !== now.sessionId) return;
+      const turnState = payload.turn.state;
+      const leftWaiting = lastTurnState === "waiting" && turnState !== "waiting";
+      lastTurnState = turnState;
+      if (
+        turnState !== "waiting" &&
+        (leftWaiting || (now.ask !== null && !(now.ask in $endings.get())))
+      )
+        readEndings(payload.session_id);
+    }) ?? (() => undefined),
+    engine.on("message.sent", (event) => readIfOpenAsk(event.session_id)),
+    engine.on("message.complete", (event) => readIfOpenAsk(event.session_id)),
     engine.on("screen.requested", ({ session_id, payload }) => {
       const now = $screen.get();
       if (session_id === now.sessionId)

@@ -3820,7 +3820,7 @@ export interface ScreenShowParams {
   task_id?: string | null;
 }
 
-export type ScreenStepEnding = "done" | "skipped" | "closed";
+export type ScreenStepEnding = "done" | "skipped" | "closed" | "expired";
 
 /** Explicit Hand back resumes the session's selected waiting human-step task when requested. */
 export interface ScreenHandBackParams {
@@ -3829,8 +3829,9 @@ export interface ScreenHandBackParams {
   task_id?: string | null;
   continue_session?: boolean;
   /**
-   * How the user gave it back: `done` (I'm done), `skipped` (they didn't do the step) or `closed`
-   * (they closed the screen without handing back).
+   * How the user gave it back: `done` (I'm done), `skipped` (they didn't do the step), `closed`
+   * (they closed the screen without handing back) or `expired` (24 hours passed without handing
+   * back).
    */
   ending?: ScreenStepEnding;
   /**
@@ -7142,6 +7143,28 @@ export interface LinearRevokedEvent {
 export interface LinearEventReceipt {
   accepted: boolean;
   duplicate: boolean;
+}
+
+// atlas.api.contracts.link_titles: Payloads for resolving private link titles in chat (Notion,
+// GitHub, Slack).
+
+export type LinkTitleSource = "notion" | "github" | "slack";
+
+/** Candidate private URLs from a chat message whose titles should be resolved. */
+export interface LinkTitlesParams {
+  urls: string[];
+}
+
+/** One resolved title for a private URL. */
+export interface LinkTitle {
+  url: string;
+  title: string;
+  source: LinkTitleSource;
+}
+
+/** Resolved titles for the private URLs Atlas could read. */
+export interface LinkTitlesResult {
+  titles: LinkTitle[];
 }
 
 // atlas.api.contracts.mac_app_grants: Settings › Auto-review › Apps on your Mac (or PC): the apps
@@ -15329,6 +15352,11 @@ export interface RpcMethods {
    * makes, and say in a sentence whether it works. Keeps and changes nothing.
    */
   "image.test_key": { params: ImageTestKeyParams; result: ImageKeyCheckView };
+  /**
+   * Resolve titles for private Notion, GitHub, and Slack links using the user's connected accounts.
+   * Non-matching, unconnected, or unreachable URLs are omitted.
+   */
+  "links.titles": { params: LinkTitlesParams; result: LinkTitlesResult };
   /**
    * The apps on the user's Mac they pressed Always allow for, by name: Atlas uses each without
    * asking.
