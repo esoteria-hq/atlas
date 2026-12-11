@@ -3,7 +3,14 @@ import type { UpdateState } from "../../../preload/bridge";
 import { RELEASE_CHANNELS, type ReleaseChannel } from "../../../shared/client-version";
 import { readyToInstall, type UpdatePhase } from "../../../shared/update-phase";
 import { Button } from "../../components/ui/button";
-import { reinstall, UPDATING, useInstallUpdate, useUpdateState } from "../shell/use-update";
+import {
+  MOVE_TO_APPLICATIONS_COPY,
+  reinstall,
+  UPDATING,
+  useInstallUpdate,
+  useUpdateState,
+  WAITING_COPY,
+} from "../shell/use-update";
 import { useSelfHosted } from "../../api/self-hosted";
 import { WhatsNewList } from "../shell/UpdateCard";
 import { SettingsFrame } from "./SettingsFrame";
@@ -21,6 +28,7 @@ const NEWER: Record<
   idle: () => "Ready to install. Restart Atlas or quit normally to finish.",
   downloading: (latest, state) => `Downloading Atlas ${latest}: ${state.progress ?? 0}%.`,
   ready: () => "Ready to install. Restart Atlas or quit normally to finish.",
+  waiting: () => WAITING_COPY,
   verifying: () => "Saving your drafts and preparing the update.",
   installing: () => "Saving your drafts and preparing the update.",
 };
@@ -38,9 +46,11 @@ export function updateWords(
     };
   if (phase === "checking") return { title: `Atlas ${current}`, sub: "Checking for updates." };
   if (state.available && latest) {
-    const sub = !state.canUpdate
-      ? `This build can't update itself. ${reinstall(selfHosted)}.`
-      : NEWER[phase](latest, state);
+    const sub = state.moveRequired
+      ? MOVE_TO_APPLICATIONS_COPY
+      : !state.canUpdate
+        ? `This build can't update itself. ${reinstall(selfHosted)}.`
+        : NEWER[phase](latest, state);
     return { title: `Atlas ${latest} is available`, sub };
   }
   if (latest) return { title: `Atlas ${current}`, sub: "Up to date" };
@@ -54,21 +64,60 @@ export function updateWords(
 
 export function UpdatesTab() {
   const state = useUpdateState();
-  const { busy, failure, install, check, setChannel } = useInstallUpdate();
+  const {
+    busy,
+    stopping,
+    moving,
+    failure,
+    install,
+    stopAndInstall,
+    moveToApplications,
+    check,
+    setChannel,
+  } = useInstallUpdate();
   const said = updateWords(state, { selfHosted: useSelfHosted() });
+  const moveRequired = !!state?.available && state.moveRequired;
+  const waiting =
+    !!state?.available && state.canUpdate && !state.moveRequired && state.phase === "waiting";
   const installable = readyToInstall(state);
   const channel: ReleaseChannel = state?.channel ?? "stable";
-  const switchingDisabled = busy || state?.phase === "checking" || state?.phase === "downloading";
+  const switchingDisabled =
+    busy ||
+    stopping ||
+    moving ||
+    waiting ||
+    state?.phase === "checking" ||
+    state?.phase === "downloading";
   return (
     <SettingsFrame tab="updates">
       <ul className={ROWS}>
         <Row title={said.title} sub={failure ?? state?.error ?? said.sub}>
+          {moveRequired && (
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={moving}
+              onClick={() => void moveToApplications()}
+            >
+              Move to Applications
+            </Button>
+          )}
+          {waiting && (
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={stopping}
+              onClick={() => void stopAndInstall()}
+            >
+              {stopping ? UPDATING : "Stop and update"}
+            </Button>
+          )}
           {installable && (
             <Button size="sm" variant="primary" disabled={busy} onClick={() => void install()}>
               {busy ? UPDATING : failure ? "Try again" : "Restart to update"}
             </Button>
           )}
-          {state?.checks && !busy && (
+          {state?.checks && !busy && !waiting && !moving && (
             <Button
               size="sm"
               data-ui-anchor="check"

@@ -7,7 +7,11 @@ function setup({
   heldBack = false,
   phase = "ready",
   installable = phase === "ready",
-}: { heldBack?: boolean; phase?: "ready" | "idle"; installable?: boolean } = {}) {
+}: {
+  heldBack?: boolean;
+  phase?: "ready" | "idle" | "waiting";
+  installable?: boolean;
+} = {}) {
   const install = vi.fn(async () => null as string | null);
   const save = vi.fn(async () => undefined);
   const quit = vi.fn();
@@ -129,6 +133,13 @@ describe("Quit Atlas", () => {
     const event = { preventDefault: vi.fn() };
     await gate.beforeQuit(event);
 
+    expect(save).toHaveBeenCalledOnce();
+    expect(quit).toHaveBeenCalledOnce();
+  });
+  it("saves drafts and quits without installing while an explicit update is waiting on active work", async () => {
+    const { gate, install, save, quit } = setup({ phase: "waiting", installable: false });
+    await gate.beforeQuit({ preventDefault: () => undefined });
+    expect(install).not.toHaveBeenCalled();
     expect(save).toHaveBeenCalledOnce();
     expect(quit).toHaveBeenCalledOnce();
   });

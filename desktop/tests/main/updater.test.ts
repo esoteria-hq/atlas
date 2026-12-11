@@ -1,14 +1,17 @@
 // Desktop update behavior through the same state/install interface the bridge exposes.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CANT_GET_UPDATE,
   createUpdater,
+  MOVE_REQUIRED_ERROR,
+  SHUTDOWN_ERROR,
+  WAIT_TIMED_OUT,
   withoutUpdater,
   type UpdateDriver,
   type UpdateReceipt,
 } from "../../src/main/updater";
 import { coordinateQuit } from "../../src/main/update-quit";
-import { readyToInstall } from "../../src/shared/update-phase";
+import { canMove, readyToInstall } from "../../src/shared/update-phase";
 
 const COMMIT = "a".repeat(40);
 const DAY = 24 * 3600_000;
@@ -18,14 +21,28 @@ function setup({
   builtAt = NOW,
   latest = "0.5.0",
   couldNotStart = null,
-}: { builtAt?: number | null; latest?: string; couldNotStart?: string | null } = {}) {
+  waitMs,
+  pollMs,
+  moveRequired = false,
+}: {
+  builtAt?: number | null;
+  latest?: string;
+  couldNotStart?: string | null;
+  waitMs?: number;
+  pollMs?: number;
+  moveRequired?: boolean;
+} = {}) {
   const installs: boolean[] = [];
+  const phases: string[] = [];
   let receipt: UpdateReceipt | null = null;
   let failDownload = false;
   let busy = false;
+  let shutdown = false;
+  let moveNeeded = moveRequired;
   let failPrepare = false;
   let failCheck = false;
   let saveFailure = false;
+  let stoppedWork = 0;
   const driver: UpdateDriver = {
     check: async () => {
       if (failCheck) throw new Error("The release feed is offline.");
@@ -49,7 +66,15 @@ function setup({
     now: () => NOW,
     driver,
     compatibility: async () => ({ min_version: "0.0.0", version: "0.1.0", build: null }),
+    shutdown: () => shutdown,
     busy: () => busy,
+    stopWork: async () => {
+      stoppedWork += 1;
+      busy = false;
+    },
+    moveRequired: () => moveNeeded,
+    ...(waitMs !== undefined && { waitMs }),
+    ...(pollMs !== undefined && { pollMs }),
     couldNotStart,
     prepare: async () => {
       if (saveFailure) throw new Error("Drafts could not be saved.");
@@ -60,16 +85,26 @@ function setup({
         receipt = value;
       },
     },
-    publish: () => undefined,
+    publish: (state) => {
+      phases.push(state.phase);
+    },
   });
   return {
     updater,
     installs,
+    phases,
+    stoppedWork: () => stoppedWork,
     failDownload: () => {
       failDownload = true;
     },
-    busy: () => {
-      busy = true;
+    busy: (value = true) => {
+      busy = value;
+    },
+    shutdown: (value = true) => {
+      shutdown = value;
+    },
+    setMoveRequired: (value: boolean) => {
+      moveNeeded = value;
     },
     failPrepare: () => {
       failPrepare = true;
@@ -190,12 +225,14 @@ describe("desktop updates", () => {
       expect(setupResult.installs).toEqual([]);
     },
   );
-  it("does not restart during Dictate or Compose", async () => {
-    const { updater, busy, installs } = setup();
+  it("does not restart on its own during Dictate or Compose", async () => {
+    const { updater, busy, installs, stoppedWork } = setup();
     await updater.check();
     busy();
-    expect(await updater.install()).toContain("Dictate and Compose");
+    expect(await updater.installOnItsOwn(true)).toContain("Dictate and Compose");
     expect(installs).toEqual([]);
+    expect(stoppedWork()).toBe(0);
+    expect(updater.state().phase).toBe("ready");
   });
   it("ordinary quit installs without reopening the app", async () => {
     const { updater, installs } = setup();
@@ -238,9 +275,131 @@ describe("the could-not-start window's Update", () => {
     const { updater, busy, installs } = setup();
     await updater.check();
     busy();
-    expect(await updater.install()).toContain("Dictate and Compose");
+    expect(await updater.installOnItsOwn(true)).toContain("Dictate and Compose");
     expect(await updater.installAtFailedStart()).toBeNull();
     expect(installs).toEqual([true]);
+  });
+});
+
+describe("smooth update wait and Stop and update", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("declares clean waiting phase transitions", () => {
+    expect(canMove("ready", "waiting")).toBe(true);
+    expect(canMove("waiting", "verifying")).toBe(true);
+    expect(canMove("waiting", "ready")).toBe(true);
+    expect(canMove("waiting", "failed")).toBe(true);
+    expect(canMove("waiting", "downloading")).toBe(false);
+  });
+
+  it("waits in waiting phase while busy and installs as soon as active work finishes", async () => {
+    vi.useFakeTimers();
+    const { updater, busy, installs, phases, stoppedWork } = setup();
+    await updater.check();
+    phases.length = 0;
+    busy(true);
+
+    const pending = updater.install();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(updater.state().phase).toBe("waiting");
+    expect(installs).toEqual([]);
+
+    busy(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await pending).toBeNull();
+    expect(installs).toEqual([true]);
+    expect(stoppedWork()).toBe(0);
+    expect(phases).toEqual(["waiting", "verifying", "installing"]);
+  });
+
+  it("returns to ready with a Stop and update message after waiting 2 minutes", async () => {
+    vi.useFakeTimers();
+    const { updater, busy, installs, stoppedWork } = setup();
+    await updater.check();
+    busy(true);
+
+    const pending = updater.install();
+    await vi.advanceTimersByTimeAsync(119_500);
+    expect(updater.state().phase).toBe("waiting");
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await pending).toBe(WAIT_TIMED_OUT);
+    expect(updater.state().phase).toBe("ready");
+    expect(installs).toEqual([]);
+    expect(stoppedWork()).toBe(0);
+  });
+
+  it("stopAndInstall interrupts an active wait loop, calls stopWork, and installs immediately", async () => {
+    vi.useFakeTimers();
+    const { updater, busy, installs, phases, stoppedWork } = setup();
+    await updater.check();
+    phases.length = 0;
+    busy(true);
+
+    const waiting = updater.install();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(updater.state().phase).toBe("waiting");
+
+    const forced = await updater.stopAndInstall();
+    expect(forced).toBeNull();
+    expect(await waiting).toBeNull();
+    expect(stoppedWork()).toBe(1);
+    expect(installs).toEqual([true]);
+    expect(phases).toEqual(["waiting", "verifying", "installing"]);
+  });
+
+  it("stopAndInstall from ready while busy calls stopWork and installs immediately", async () => {
+    const { updater, busy, installs, stoppedWork } = setup();
+    await updater.check();
+    busy(true);
+
+    expect(await updater.stopAndInstall()).toBeNull();
+    expect(stoppedWork()).toBe(1);
+    expect(installs).toEqual([true]);
+  });
+
+  it("never bypasses OS shutdown during wait or stopAndInstall", async () => {
+    vi.useFakeTimers();
+    const { updater, busy, shutdown, installs, stoppedWork } = setup();
+    await updater.check();
+    busy(true);
+
+    const waiting = updater.install();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(updater.state().phase).toBe("waiting");
+
+    shutdown(true);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await waiting).toBe(SHUTDOWN_ERROR);
+    expect(updater.state().phase).toBe("ready");
+    expect(await updater.stopAndInstall()).toBe(SHUTDOWN_ERROR);
+    expect(installs).toEqual([]);
+    expect(stoppedWork()).toBe(0);
+  });
+
+  it("installOnItsOwn never waits and never calls stopWork when busy", async () => {
+    vi.useFakeTimers();
+    const { updater, busy, installs, stoppedWork } = setup();
+    await updater.check();
+    busy(true);
+
+    const refusal = await updater.installOnItsOwn(false);
+    expect(refusal).toContain("Dictate and Compose");
+    expect(updater.state().phase).toBe("ready");
+    expect(stoppedWork()).toBe(0);
+    expect(installs).toEqual([]);
+  });
+
+  it("blocks install, stopAndInstall, and installable when moveRequired is true", async () => {
+    const { updater, installs } = setup({ moveRequired: true });
+    await updater.check();
+    expect(updater.state().moveRequired).toBe(true);
+    expect(readyToInstall(updater.state())).toBe(false);
+    expect(updater.installable()).toBe(false);
+    expect(await updater.install()).toBe(MOVE_REQUIRED_ERROR);
+    expect(await updater.stopAndInstall()).toBe(MOVE_REQUIRED_ERROR);
+    expect(await updater.installOnItsOwn(true)).toBe(MOVE_REQUIRED_ERROR);
+    expect(installs).toEqual([]);
   });
 });
 

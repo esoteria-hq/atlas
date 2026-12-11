@@ -238,5 +238,5 @@ function deferVoice(
 }
 
 function updating(state: TrayState): boolean {
-  return ["verifying", "installing"].includes(state.update.phase ?? "idle");
+  return ["waiting", "verifying", "installing"].includes(state.update.phase ?? "idle");
 }

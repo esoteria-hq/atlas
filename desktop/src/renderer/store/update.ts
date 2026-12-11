@@ -9,9 +9,13 @@ import { keepUpdateCard, readUpdateCard, type UpdateCardKept } from "./update-ca
 
 export interface Install {
   busy: boolean;
+  stopping: boolean;
+  moving: boolean;
   /** Why the last press didn't start, in main's words. */
   failure: string | null;
 }
+
+const IDLE_INSTALL: Install = { busy: false, stopping: false, moving: false, failure: null };
 
 /** What the rail's update card was told: what is kept, as this window opened on it (so the
  * "You're on Atlas" card it shows stays until closed, though it is kept as shown at once), and
@@ -26,6 +30,8 @@ export interface UpdateStore {
   /** Asks main once and follows its pushes; returns the stop. */
   start(): () => void;
   install(): Promise<void>;
+  stopAndInstall(): Promise<void>;
+  moveToApplications(): Promise<void>;
   check(): Promise<void>;
   setChannel(channel: ReleaseChannel): Promise<void>;
   /** Later on the ready card: away until tomorrow, on this computer's clock. */
@@ -37,7 +43,7 @@ export interface UpdateStore {
 
 export function createUpdateStore(updates: AtlasBridge["updates"]): UpdateStore {
   const $state = atom<UpdateState | null>(null);
-  const $install = atom<Install>({ busy: false, failure: null });
+  const $install = atom<Install>(IDLE_INSTALL);
   const $card = atom<CardTold>({ ...readUpdateCard(), arrivalClosed: false });
   return {
     $state,
@@ -47,11 +53,21 @@ export function createUpdateStore(updates: AtlasBridge["updates"]): UpdateStore 
       let pushed = false;
       const off = updates.onState((state) => {
         pushed = true;
-        $state.set(keepLanded($state.get(), state));
+        const was = $state.get();
+        $state.set(keepLanded(was, state));
         if (state.phase === "failed")
-          $install.set({ busy: false, failure: state.error ?? "The update could not finish." });
-        else if (state.phase === "ready" && !state.error && $install.get().failure !== null)
-          $install.set({ busy: false, failure: null });
+          $install.set({
+            ...IDLE_INSTALL,
+            failure: state.error ?? "The update could not finish.",
+          });
+        else if (state.phase === "waiting") $install.set(IDLE_INSTALL);
+        else if (
+          state.phase === "ready" &&
+          !state.error &&
+          was?.phase === "failed" &&
+          $install.get().failure !== null
+        )
+          $install.set(IDLE_INSTALL);
       });
       updates
         .state()
@@ -72,25 +88,52 @@ export function createUpdateStore(updates: AtlasBridge["updates"]): UpdateStore 
     },
     closeArrival: () => $card.set({ ...$card.get(), arrivalClosed: true }),
     check: async () => {
-      $install.set({ busy: false, failure: null });
+      $install.set(IDLE_INSTALL);
       await updates.check();
     },
     setChannel: async (channel) => {
       if (!updates.setChannel) return;
-      $install.set({ busy: false, failure: null });
+      $install.set(IDLE_INSTALL);
       const next = await updates.setChannel(channel);
       $state.set(next);
     },
     install: async () => {
-      if ($install.get().busy) return;
-      $install.set({ busy: true, failure: null });
+      const current = $install.get();
+      if (current.busy || current.stopping || current.moving) return;
+      $install.set({ ...IDLE_INSTALL, busy: true });
       let refused: string | null;
       try {
         refused = await updates.install();
       } catch (error) {
         refused = error instanceof Error ? error.message : "The update could not start.";
       }
-      if (refused !== null) $install.set({ busy: false, failure: refused });
+      if (refused !== null) $install.set({ ...IDLE_INSTALL, failure: refused });
+    },
+    stopAndInstall: async () => {
+      const current = $install.get();
+      if (current.stopping || current.moving || !updates.stopAndInstall) return;
+      $install.set({ ...IDLE_INSTALL, busy: true, stopping: true });
+      let refused: string | null;
+      try {
+        refused = await updates.stopAndInstall();
+      } catch (error) {
+        refused = error instanceof Error ? error.message : "The update could not start.";
+      }
+      if (refused !== null) $install.set({ ...IDLE_INSTALL, failure: refused });
+    },
+    moveToApplications: async () => {
+      if ($install.get().moving || !updates.moveToApplications) return;
+      $install.set({ ...IDLE_INSTALL, busy: true, moving: true });
+      let refused: string | null;
+      try {
+        refused = await updates.moveToApplications();
+      } catch (error) {
+        refused =
+          error instanceof Error
+            ? error.message
+            : "Move Atlas to the Applications folder manually, then reopen Atlas.";
+      }
+      if (refused !== null) $install.set({ ...IDLE_INSTALL, failure: refused });
     },
   };
 }

@@ -1,6 +1,7 @@
 // A downloaded update installs by itself only while the user is away.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installWhileAway } from "../../src/main/update-while-away";
+import { createUpdater } from "../../src/main/updater";
 
 const MINUTE = 60_000;
 
@@ -55,5 +56,49 @@ describe("installing an update while the user is away", () => {
     stop();
     await vi.advanceTimersByTimeAsync(5 * MINUTE);
     expect(install).not.toHaveBeenCalled();
+  });
+
+  it("never enters waiting or stops active work when paired with installOnItsOwn", async () => {
+    let busy = true;
+    let stoppedWork = 0;
+    const installs: boolean[] = [];
+    const updater = createUpdater({
+      current: "0.4.2",
+      build: "b".repeat(40),
+      builtAt: null,
+      compatibility: async () => null,
+      busy: () => busy,
+      stopWork: async () => {
+        stoppedWork += 1;
+        busy = false;
+      },
+      prepare: async () => undefined,
+      driver: {
+        check: async () => ({ version: "0.5.0", commit: "a".repeat(40), available: true }),
+        download: async () => undefined,
+        prepare: async () => undefined,
+        install: (relaunch) => {
+          installs.push(relaunch);
+        },
+      },
+      receipt: { read: () => null, write: () => undefined },
+      publish: () => undefined,
+    });
+    await updater.check();
+    const stop = installWhileAway({
+      ready: () => updater.state().phase === "ready" && !updater.heldBack(),
+      away: () => ({ locked: true, idleSeconds: 600 }),
+      install: () => updater.installOnItsOwn(true),
+    });
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(updater.state().phase).toBe("ready");
+    expect(stoppedWork).toBe(0);
+    expect(installs).toEqual([]);
+
+    busy = false;
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(installs).toEqual([true]);
+    expect(stoppedWork).toBe(0);
+    stop();
   });
 });

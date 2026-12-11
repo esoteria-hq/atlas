@@ -137,6 +137,8 @@ export interface UpdateState {
   currentNotes: ReleaseNotes | null;
   /** This launch is the first of a build the updater installed. */
   justUpdated: boolean;
+  /** Packaged macOS Atlas must move to /Applications before installing updates. */
+  moveRequired: boolean;
 }
 
 const NOT_MAC_APPS = ["obsidian", "mac_glances"] as const;

@@ -94,6 +94,7 @@ import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
 import { pressesTaught, readKeyChoices, readSounds, writeKeyChoices } from "./desktop-state";
 import type { Teaching } from "./listening";
 import { packageSmoke } from "./package-smoke";
+import { promptMoveToApplicationsIfNeeded } from "./move-to-applications";
 import { refuseDebugging } from "./release-debugging";
 import { installedStamp, startUpdates } from "./update-runtime";
 import { writeStoredOnQuit } from "./stored-on-quit";
@@ -164,7 +165,8 @@ function startAtlas(): void {
   );
 
   const startup = guardStartup();
-  const starting = app.whenReady().then(() => {
+  const starting = app.whenReady().then(async () => {
+    if (await promptMoveToApplicationsIfNeeded()) return;
     configureMainNetwork({
       fetch: (url, init) => net.fetch(url, init),
       resolveProxy: (url) => session.defaultSession.resolveProxy(url),
@@ -248,8 +250,17 @@ function startAtlas(): void {
       deviceBusy = line.busy;
     });
     let keysBusy = () => true;
+    let stopKeysWork: () => Promise<void> = async () => undefined;
     const appBusy = () => keysBusy() || deviceBusy();
-    const updates = startUpdates(mainWindow, () => appBusy() || selfHosting.busy());
+    const updates = startUpdates(
+      mainWindow,
+      () => appBusy() || selfHosting.busy(),
+      async () => {
+        selfHosting.stopAll();
+        (await deviceLine).stopWork();
+        await stopKeysWork();
+      },
+    );
     startup.useUpdates(updates);
     const keys = startKeys({
       signIn,
@@ -286,6 +297,7 @@ function startAtlas(): void {
       },
     });
     keysBusy = keys.busy;
+    stopKeysWork = keys.stopWork;
     selfHosting.startEngineUpdates(appBusy, deviceLine, keys.engine, signIn, updates);
     linkOpened = () => keys.front?.leaving();
     mainWindow.once("ready-to-show", () => setImmediate(keys.openCapsule));
@@ -415,6 +427,7 @@ function whenAProcessDies(listener: () => void): () => void {
 
 interface VoiceRuntime {
   stop(): void;
+  stopWork(): Promise<void>;
   busy(): boolean;
   pressing(): boolean;
   meetings: MeetingController;
@@ -540,10 +553,20 @@ function startKeys({
     dictate.gesture.interrupt();
     compose.gesture.interrupt();
   };
-  const handleKey = keyEventHandler({ onUse, keyChoices, dictate, compose, helper });
   onKey = (event) => {
     if (event.event === "click") moved({ event: "click" });
-    handleKey(event);
+    onUse();
+    if (keyChoices.capturing) return;
+    routeKeyEvent(
+      event,
+      {
+        dictate: dictate.gesture,
+        compose: compose.gesture,
+        click: (x, y) => compose.controller.click(x, y),
+      },
+      helper.points,
+      helper,
+    );
   };
 
   const front =
@@ -617,40 +640,17 @@ function startKeys({
       controller.active ||
       ["starting", "recording", "saving"].includes(meetings.state.state),
     pressing: () => dictate.controller.busy || controller.active,
+    stopWork: async () => {
+      dictate.controller.cancel();
+      controller.cancel();
+      screenControl.abort("disconnect");
+      await meetings.stop("quit");
+    },
     stop: () => {
       screenControl.abort("disconnect");
       compose.stop();
       client.stop();
     },
-  };
-}
-
-function keyEventHandler({
-  onUse,
-  keyChoices,
-  dictate,
-  compose,
-  helper,
-}: {
-  onUse(): void;
-  keyChoices: KeyChoicesRunner;
-  dictate: Dictate;
-  compose: Compose;
-  helper: Helper;
-}): (event: KeyEvent) => void {
-  return (event) => {
-    onUse();
-    if (keyChoices.capturing) return;
-    routeKeyEvent(
-      event,
-      {
-        dictate: dictate.gesture,
-        compose: compose.gesture,
-        click: (x, y) => compose.controller.click(x, y),
-      },
-      helper.points,
-      helper,
-    );
   };
 }
 

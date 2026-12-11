@@ -7,12 +7,21 @@ import { MAX_BUILD_AGE_DAYS } from "../../../shared/client-version";
 import { readyToInstall } from "../../../shared/update-phase";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
-import { reinstall, UPDATING, useInstallUpdate, useUpdateState } from "./use-update";
+import {
+  MOVE_TO_APPLICATIONS_COPY,
+  reinstall,
+  RESTARTING_WHEN_IDLE_COPY,
+  UPDATING,
+  useInstallUpdate,
+  useUpdateState,
+  WAITING_COPY,
+} from "./use-update";
 import { useSelfHosted } from "../../api/self-hosted";
 
 export function UpdateNote() {
   const state = useUpdateState();
-  const { busy, failure, install, check } = useInstallUpdate();
+  const { busy, stopping, moving, failure, install, stopAndInstall, moveToApplications, check } =
+    useInstallUpdate();
   const version = state?.latest;
   if (!state || state.tooOld) return null;
   if ((!version || !state.available) && state.error && state.checks)
@@ -25,9 +34,37 @@ export function UpdateNote() {
       </span>
     );
   if (!version || !state.available) return null;
+  const error = failure ?? state.error;
+  if (state.moveRequired)
+    return (
+      <span className="relative inline-flex flex-none items-center gap-2">
+        <span className="text-meta whitespace-nowrap text-ink-3">{MOVE_TO_APPLICATIONS_COPY}</span>
+        <Button size="sm" disabled={moving} onClick={() => void moveToApplications()}>
+          Move to Applications
+        </Button>
+        {error && (
+          <output className="absolute top-[calc(100%+6px)] right-0 z-5 w-max max-w-[280px] rounded-[6px] border border-hair-2 bg-paper px-2.5 py-1.5 text-meta text-ink shadow-pop">
+            {error}
+          </output>
+        )}
+      </span>
+    );
+  if (state.phase === "waiting")
+    return (
+      <span className="relative inline-flex flex-none items-center gap-2">
+        <span className="text-meta whitespace-nowrap text-ink-3">{WAITING_COPY}</span>
+        <Button size="sm" disabled={stopping} onClick={() => void stopAndInstall()}>
+          {stopping ? UPDATING : "Stop and update"}
+        </Button>
+        {error && (
+          <output className="absolute top-[calc(100%+6px)] right-0 z-5 w-max max-w-[280px] rounded-[6px] border border-hair-2 bg-paper px-2.5 py-1.5 text-meta text-ink shadow-pop">
+            {error}
+          </output>
+        )}
+      </span>
+    );
   const retry = state.phase === "failed";
   const downloading = state.phase === "downloading" || state.phase === "checking";
-  const error = failure ?? state.error;
   const label = `Update Atlas to ${version}. Atlas restarts; your work stays where it is.`;
   return (
     <span className="relative inline-flex flex-none items-center gap-2">
@@ -83,6 +120,16 @@ export function UpdateRequired({
 
 function noticeWords(state: NonNullable<ReturnType<typeof useUpdateState>>) {
   const version = state.latest ?? "the new version";
+  if (state.moveRequired)
+    return {
+      title: "Move Atlas to Applications",
+      line: MOVE_TO_APPLICATIONS_COPY,
+    };
+  if (state.phase === "waiting")
+    return {
+      title: "Waiting for active work",
+      line: RESTARTING_WHEN_IDLE_COPY,
+    };
   if (readyToInstall(state))
     return {
       title: "Update ready",
@@ -97,7 +144,8 @@ function noticeWords(state: NonNullable<ReturnType<typeof useUpdateState>>) {
 }
 
 function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState>> }) {
-  const { busy, failure, install, check } = useInstallUpdate();
+  const { busy, stopping, moving, failure, install, stopAndInstall, moveToApplications, check } =
+    useInstallUpdate();
   const box = useRef<HTMLDivElement>(null);
   const download = useDownloadPage();
   const selfHosted = useSelfHosted();
@@ -114,10 +162,12 @@ function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState
     window.addEventListener("keydown", hold, true);
     return () => window.removeEventListener("keydown", hold, true);
   }, []);
+  const moveRequired = state.moveRequired;
+  const waiting = state.canUpdate && !moveRequired && state.phase === "waiting";
   const ready = readyToInstall(state);
-  const fetching = state.phase === "downloading" || state.phase === "checking";
+  const fetching = !moveRequired && (state.phase === "downloading" || state.phase === "checking");
   const words = noticeWords(state);
-  const progress = ready ? 100 : fetching ? (state.progress ?? 0) : 0;
+  const progress = ready || waiting ? 100 : fetching ? (state.progress ?? 0) : 0;
   const fill = fetching ? "bg-work" : state.phase === "failed" ? "bg-warn" : "bg-ink";
   return (
     <div
@@ -173,7 +223,7 @@ function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState
             </>
           )}
         </p>
-        {!state.canUpdate && (
+        {!state.canUpdate && !moveRequired && (
           <output className="mt-3 text-meta">{reinstall(selfHosted)} to update this build.</output>
         )}
         {state.error && <output className="mt-3 text-meta">{state.error}</output>}
@@ -181,7 +231,15 @@ function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState
           <output className="mt-3 text-meta">{failure}</output>
         )}
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          {ready || !state.canUpdate ? (
+          {moveRequired ? (
+            <Button variant="primary" disabled={moving} onClick={() => void moveToApplications()}>
+              Move to Applications
+            </Button>
+          ) : waiting ? (
+            <Button variant="primary" disabled={stopping} onClick={() => void stopAndInstall()}>
+              {stopping ? UPDATING : "Stop and update"}
+            </Button>
+          ) : ready || !state.canUpdate ? (
             <Button variant="primary" disabled={busy || !ready} onClick={() => void install()}>
               {busy ? UPDATING : "Restart to update"}
             </Button>

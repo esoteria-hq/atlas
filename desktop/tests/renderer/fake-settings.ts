@@ -80,13 +80,18 @@ export const NO_UPDATER: UpdateState = {
   latestNotes: null,
   currentNotes: null,
   justUpdated: false,
+  moveRequired: false,
 };
 
 /** Main's update state behind the bridge, and the installs asked for. */
 export class FakeUpdates {
   installs = 0;
+  stopAndInstalls = 0;
+  moves = 0;
   /** What an install answers: null once it is under way, else why not. */
   refusal: string | null = null;
+  /** What moveToApplications answers: null once moving, else why not. */
+  moveRefusal: string | null = null;
   private listeners = new Set<(state: UpdateState) => void>();
 
   constructor(public state: UpdateState = NO_UPDATER) {}
@@ -111,6 +116,14 @@ export class FakeUpdates {
         install: async () => {
           this.installs += 1;
           return this.refusal;
+        },
+        stopAndInstall: async () => {
+          this.stopAndInstalls += 1;
+          return this.refusal;
+        },
+        moveToApplications: async () => {
+          this.moves += 1;
+          return this.moveRefusal;
         },
       },
     };

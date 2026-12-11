@@ -9,6 +9,9 @@ import { useUpdateStore } from "../../store/update";
 import { type UpdateFoot, updateFoot } from "./update-foot";
 
 export const UPDATING = "Updating…";
+export const MOVE_TO_APPLICATIONS_COPY = "Move Atlas to Applications to update";
+export const WAITING_COPY = "Waiting for active work to finish…";
+export const RESTARTING_WHEN_IDLE_COPY = "Restarting once current work finishes…";
 export const SHOW_ENGINE_UPDATING_AFTER_MS = 2_000;
 
 export const reinstall = (selfHosted: boolean): string =>
@@ -22,11 +25,15 @@ export function useUpdateState() {
 
 export function useInstallUpdate() {
   const store = useUpdateStore();
-  const { busy, failure } = useStore(store.$install);
+  const { busy, stopping, moving, failure } = useStore(store.$install);
   return {
     busy,
+    stopping,
+    moving,
     failure,
     install: store.install,
+    stopAndInstall: store.stopAndInstall,
+    moveToApplications: store.moveToApplications,
     check: store.check,
     setChannel: store.setChannel,
   };

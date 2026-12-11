@@ -161,6 +161,38 @@ describe("the update card", () => {
     expect(within(dialog).queryByRole("region", { name: "Fixed" })).toBeNull();
     expect(within(dialog).getByRole("button", { name: "Restart to update" })).toBeEnabled();
   });
+
+  it("when moveRequired is true, shows Move to Applications and calls moveToApplications", async () => {
+    const updates = new FakeUpdates({ ...READY, moveRequired: true });
+    const { user } = await openMainWindow({ bridge: updates.bridge });
+    const moveCard = await card("Atlas 0.5.0 is available");
+    expect(within(moveCard).getByText("Move Atlas to Applications to update")).toBeInTheDocument();
+    await user.click(within(moveCard).getByRole("button", { name: "Move to Applications" }));
+    expect(updates.moves).toBe(1);
+  });
+
+  it("when waiting for active work, shows waiting copy and Stop and update on the card and open dialog", async () => {
+    const updates = new FakeUpdates(READY);
+    const { user } = await openMainWindow({ bridge: updates.bridge });
+    await user.click(
+      within(await card("Atlas 0.5.0 is ready")).getByRole("button", { name: "Update" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Update to Atlas 0.5.0" });
+    await act(async () => {
+      updates.push({ ...READY, phase: "waiting" });
+    });
+    expect(within(dialog).getByText("Restarting once current work finishes…")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Stop and update" }));
+    expect(updates.stopAndInstalls).toBe(1);
+
+    cleanup();
+    const waitingUpdates = new FakeUpdates({ ...READY, phase: "waiting" });
+    const second = await openMainWindow({ bridge: waitingUpdates.bridge });
+    const waitingCard = await card("Updating to Atlas 0.5.0");
+    expect(within(waitingCard).getByText("Waiting for active work to finish…")).toBeInTheDocument();
+    await second.user.click(within(waitingCard).getByRole("button", { name: "Stop and update" }));
+    expect(waitingUpdates.stopAndInstalls).toBe(1);
+  });
 });
 
 describe("Later", () => {
@@ -348,6 +380,21 @@ describe("a screen with no rail", () => {
         "This build cannot start an update from here. Reinstall Atlas to update it.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("Welcome shows Move to Applications when moveRequired and Stop and update while waiting", async () => {
+    const moveUpdates = new FakeUpdates({ ...READY, moveRequired: true });
+    const first = await openMainWindow({ server: null, bridge: moveUpdates.bridge });
+    expect(await screen.findByText("Move Atlas to Applications to update")).toBeVisible();
+    await first.user.click(screen.getByRole("button", { name: "Move to Applications" }));
+    expect(moveUpdates.moves).toBe(1);
+
+    cleanup();
+    const waitingUpdates = new FakeUpdates({ ...READY, phase: "waiting" });
+    const second = await openMainWindow({ server: null, bridge: waitingUpdates.bridge });
+    expect(await screen.findByText("Waiting for active work to finish…")).toBeVisible();
+    await second.user.click(screen.getByRole("button", { name: "Stop and update" }));
+    expect(waitingUpdates.stopAndInstalls).toBe(1);
   });
 });
 

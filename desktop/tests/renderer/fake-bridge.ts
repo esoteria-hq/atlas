@@ -44,6 +44,7 @@ export const CURRENT: UpdateState = {
   latestNotes: null,
   currentNotes: null,
   justUpdated: false,
+  moveRequired: false,
 };
 
 type Hears = Parameters<AtlasBridge["compose"]["onHeard"]>[0];
@@ -318,6 +319,8 @@ export function fakeBridge(options: FakeBridgeOptions): AtlasBridge {
       state: async () => options.update ?? CURRENT,
       onState: () => () => undefined,
       install: async () => null,
+      stopAndInstall: async () => null,
+      moveToApplications: async () => null,
       setChannel: async (channel) => ({ ...(options.update ?? CURRENT), channel }),
     },
     files: computer.bridge.files,
