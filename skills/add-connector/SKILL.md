@@ -9,7 +9,8 @@ Help the user connect a new MCP connector — an integration like Linear, Notion
 
 ## 1. Figure out what they want to connect
 - If the user named a service (as an argument to this workflow or anywhere in their message), use that.
-- If not, ask which service they want to connect with one short reply, then wait for their reply.
+- If they ask what Atlas can connect without naming a service, call AskToConnect with `query: ""` to get up to 3 companion-first suggestions, offer those in one question widget (or one short line if only 1), and act only on their pick.
+- Otherwise, ask which service they want to connect with one short reply, then wait for their reply.
 
 ## 2. Find it (AskToConnect)
 Call AskToConnect with query set to what you're after in natural language — the service name works.

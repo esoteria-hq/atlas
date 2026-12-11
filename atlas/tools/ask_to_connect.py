@@ -46,7 +46,8 @@ class AskToConnectParams(BaseModel):
     query: str | None = Field(
         default=None,
         description="Words to find an app by instead of connector, such as notion or "
-        "error tracking.",
+        "error tracking. Pass an empty string to get up to 3 companion-first suggestions "
+        "when the user asks what Atlas can connect without naming an app.",
     )
     connector: str | None = Field(
         default=None,
@@ -89,7 +90,9 @@ SCHEMA: JsonObject = schema_from_model(
     "already support (a draft from what the user said, an account summary from public "
     "research); finish that work. If the requested work needs private account data, "
     "explain that dependency and ask for the relevant access.\n"
-    "To find an app, pass query (the service's name or what it does) and no connector: it "
+    "To find an app, pass query (the service's name or what it does, or empty string for up "
+    "to 3 companion-first suggestions when the user asks what Atlas can connect without naming "
+    "an app) and no connector: it "
     "returns the best matches among the apps Atlas can connect, each with its id, "
     "whether the user has it connected (yes or no) and whether it is available in this "
     "build; this shows no card and the run carries on. Then ask for one by its id. When the "
@@ -128,8 +131,11 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
     if connect_search.is_search(args):
         if connector is not None:
             return tool_error("Pass query to find an app, or connector to ask for one, not both.")
-        if not isinstance(query, str) or not query.strip():
-            return tool_error("Say in a few words which app or service to find.")
+        if not isinstance(query, str):
+            return tool_error(
+                "Say in a few words which app or service to find, or pass empty text for "
+                "suggestions."
+            )
         return json.dumps(connectable_apps.search(context, query))
     if context.run_state.trigger != "chat":
         return tool_error(
