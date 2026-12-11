@@ -37,12 +37,13 @@ class ManagerFillRequest(BrowserRequest):
 
 
 class ManagerFill(_Contract):
-    """Whether, after the manager's fill, the form's username field and its password field hold a
-    value: never what they hold."""
+    """Whether, after the manager's fill, the form's username, password, or one-time code fields
+    hold a value: never what they hold."""
 
     manager: ManagerName
     username: bool
     password: bool
+    otp: bool = False
 
 
 class ManagerConnectRequest(BrowserRequest):

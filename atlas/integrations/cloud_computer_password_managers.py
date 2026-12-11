@@ -32,11 +32,13 @@ class ManagerStatus:
 
 @dataclass(frozen=True)
 class ManagerFill:
-    """Whether the form's username and password fields hold a value after the manager's fill."""
+    """Whether the form's username, password, or one-time code fields hold a value after the
+    manager's fill."""
 
     manager: ManagerName
     username: bool
     password: bool
+    otp: bool = False
 
 
 type Post = Callable[[str, Asker, dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -71,6 +73,7 @@ class PasswordManagers:
             manager=manager,
             username=answer.get("username") is True,
             password=answer.get("password") is True,
+            otp=answer.get("otp") is True,
         )
 
 

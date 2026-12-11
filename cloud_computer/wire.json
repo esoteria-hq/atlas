@@ -4949,10 +4949,15 @@
     },
     "ManagerFill": {
       "additionalProperties": false,
-      "description": "Whether, after the manager's fill, the form's username field and its password field hold a\nvalue: never what they hold.",
+      "description": "Whether, after the manager's fill, the form's username, password, or one-time code fields\nhold a value: never what they hold.",
       "properties": {
         "manager": {
           "$ref": "#/$defs/ManagerName"
+        },
+        "otp": {
+          "default": false,
+          "title": "Otp",
+          "type": "boolean"
         },
         "password": {
           "title": "Password",

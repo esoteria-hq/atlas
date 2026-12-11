@@ -156,7 +156,12 @@ def test_a_manager_the_user_never_connected_is_not_loaded(
         "/browser/password-managers/fill",
         json={**_as("first"), "manager": "bitwarden", "ref": ref_of(page, "textbox", "Email")},
     )
-    assert filled.json() == {"manager": "bitwarden", "username": False, "password": False}
+    assert filled.json() == {
+        "manager": "bitwarden",
+        "username": False,
+        "password": False,
+        "otp": False,
+    }
 
 
 def test_a_manager_connected_but_not_signed_in_to_reads_as_not_connected(
@@ -215,7 +220,12 @@ def test_the_manager_fills_the_sign_in_and_atlas_reads_only_which_fields_it_fill
     )
 
     assert filled.status_code == 200, filled.text
-    assert filled.json() == {"manager": "bitwarden", "username": True, "password": True}
+    assert filled.json() == {
+        "manager": "bitwarden",
+        "username": True,
+        "password": True,
+        "otp": False,
+    }
     assert "keeper-secret" not in filled.text
     read = keeper_service.post("/browser/snapshot", json=_as("first"))
     assert read.status_code == 200, read.text
@@ -232,4 +242,9 @@ def test_a_locked_manager_fills_nothing(keeper_service: TestClient, pages: str) 
     )
 
     assert filled.status_code == 200, filled.text
-    assert filled.json() == {"manager": "bitwarden", "username": False, "password": False}
+    assert filled.json() == {
+        "manager": "bitwarden",
+        "username": False,
+        "password": False,
+        "otp": False,
+    }

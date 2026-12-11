@@ -47,7 +47,7 @@ async def fill(
     tab = UnloggedPage(send, session_id)
     found = json.loads(await mark_element(ref, _KEY) or "{}")
     if "kind" not in found:
-        return ManagerFill(manager=manager, username=False, password=False)
+        return ManagerFill(manager=manager, username=False, password=False, otp=False)
     with held.typing(target_id):
         try:
             if await tab.evaluate(FOCUS, _KEY, "keep") == "yes":
@@ -55,12 +55,13 @@ async def fill(
                 await asyncio.sleep(_MENU_SECONDS)
                 await _press(send, session_id, _ENTER)
             filled = await _landed(tab)
-            if filled.get("password"):
-                for at in range(int(filled.get("passwords", 0))):
-                    key = f"{_KEY}-password-{at}"
-                    value = SecretStr(await tab.evaluate(_VALUE, key))
-                    held.filled(target_id, await tab.backend_node(key), value)
-            elif not filled.get("username"):
+            for kind, count_key in (("password", "passwords"), ("otp", "otps")):
+                if filled.get(kind):
+                    for at in range(int(filled.get(count_key, 0))):
+                        key = f"{_KEY}-{kind}-{at}"
+                        value = SecretStr(await tab.evaluate(_VALUE, key))
+                        held.filled(target_id, await tab.backend_node(key), value)
+            if not (filled.get("password") or filled.get("otp") or filled.get("username")):
                 await _press(send, session_id, _ESCAPE)
         finally:
             await tab.evaluate(UNMARK)
@@ -68,6 +69,7 @@ async def fill(
         manager=manager,
         username=bool(filled.get("username")),
         password=bool(filled.get("password")),
+        otp=bool(filled.get("otp")),
     )
 
 
@@ -76,7 +78,7 @@ async def _landed(tab: UnloggedPage) -> dict[str, int | bool]:
     deadline = loop.time() + _FILL_SECONDS
     while True:
         filled: dict[str, int | bool] = json.loads(await tab.evaluate(_FILLED, _KEY) or "{}")
-        if filled.get("password") or loop.time() >= deadline:
+        if filled.get("password") or filled.get("otp") or loop.time() >= deadline:
             return filled
         await asyncio.sleep(0.1)
 
