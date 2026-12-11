@@ -169,7 +169,7 @@ export function SettingsPage() {
                   {showGroup && (
                     <span
                       aria-hidden="true"
-                      className="px-2.5 pt-2.5 pb-1 text-[10.5px] font-bold tracking-[0.04em] text-ink-3 uppercase first:pt-0 max-[760px]:hidden"
+                      className="px-2.5 pt-2.5 pb-1 text-faint font-medium text-ink-3 first:pt-0 max-[760px]:hidden"
                     >
                       {group}
                     </span>

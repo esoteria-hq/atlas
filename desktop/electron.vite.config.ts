@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "electron-vite";
 import { fileURLToPath } from "node:url";
+import { brandFontPlugin } from "./brand-font";
 import { rendererReact } from "./renderer-react";
 
 const desktopVersionDefine = {
@@ -27,6 +28,6 @@ export default defineConfig({
     define: desktopVersionDefine,
     // shadcn/ui components import through @renderer (components.json).
     resolve: { alias: { "@renderer": fileURLToPath(new URL("./src/renderer", import.meta.url)) } },
-    plugins: [rendererReact(), tailwindcss()],
+    plugins: [brandFontPlugin(), rendererReact(), tailwindcss()],
   },
 });

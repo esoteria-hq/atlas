@@ -245,7 +245,7 @@ describe("Settings' Billing", () => {
       }),
     );
 
-    expect(await within(billing).findByText("Free from Esoteria.")).toBeVisible();
+    expect(await within(billing).findByText("Free from esoteria.")).toBeVisible();
     expect(within(billing).queryByRole("button")).toBeNull();
   });
 

@@ -267,7 +267,7 @@ function OpeningChip({
       className={cn(
         className,
         "cursor-pointer hover:text-ink",
-        open && "shadow-[inset_0_0_0_1px_var(--color-grow-line)]",
+        open && "shadow-[inset_0_0_0_1px_var(--color-ink)]",
       )}
     >
       {children}

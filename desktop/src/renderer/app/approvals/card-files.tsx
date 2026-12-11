@@ -185,7 +185,7 @@ function FileTile({
     <span
       className={cn(
         "flex max-w-[320px] min-w-0 items-center rounded-inset bg-paper-2 shadow-[inset_0_0_0_1px_var(--color-hair)]",
-        inPane && "shadow-[inset_0_0_0_1px_var(--color-grow-line)]",
+        inPane && "shadow-[inset_0_0_0_1px_var(--color-ink)]",
       )}
     >
       {opens ? (

@@ -280,8 +280,8 @@ function FinancialLines() {
 }
 
 const momentOf = (at: Date, zone: string | undefined) => {
-  const { part, day } = momentIn(at, zone);
-  return `${part} ${day}`;
+  const { weekday, clock } = momentIn(at, zone);
+  return `${weekday} ${clock}`;
 };
 
 const CLOCK_MS = 60_000;

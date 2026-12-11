@@ -15,7 +15,7 @@ export function Orb({
   level?: "full" | "small" | undefined;
 }) {
   const { resolved } = useTheme();
-  const ground: "paper" | "ink" = resolved === "dark" ? "ink" : "paper";
+  const ground: "paper" | "void" = resolved === "dark" ? "void" : "paper";
   const canvas = useRef<HTMLCanvasElement>(null);
   const orb = useRef<AtlasOrb | null>(null);
   const shown = useRef(state);

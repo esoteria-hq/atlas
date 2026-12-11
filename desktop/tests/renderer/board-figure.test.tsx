@@ -1,7 +1,7 @@
-// Figure tiles: Grow in cobalt, Save in oxblood, each with its book's dot and word; two currencies
-// are two tiles, never added. Finance's money picture (`finance.picture`) in ink: four quiet
-// placeholders while the apps are read, then each figure in each currency, read when and from which
-// apps, and an app that didn't answer named.
+// Figure tiles: Grow and Save figures render in Ink with each book's dot and word (Hard Dollar
+// Ink Rule); two currencies are two tiles, never added. Finance's money picture (`finance.picture`)
+// in ink: four quiet placeholders while the apps are read, then each figure in each currency, read
+// when and from which apps, and an app that didn't answer named.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { boardShelves, BoardView } from "../../src/renderer/app/work/board";
@@ -55,7 +55,7 @@ describe("figure tiles", () => {
     expect(figuresOf(MONEY).map((f) => f.id)).toEqual(["grow:EUR", "grow:USD", "save:USD"]);
   });
 
-  it("draw Grow cobalt and Save oxblood, each with its dot and word", () => {
+  it("draws Grow and Save figures in Ink, each with its book dot and word", () => {
     const [growEur, grow, save] = figuresOf(MONEY);
     const { container } = draw(
       <>
@@ -65,9 +65,11 @@ describe("figure tiles", () => {
       </>,
     );
     const figures = [...container.querySelectorAll("[data-figure]")];
-    expect(figures[0]).toHaveClass("text-grow");
+    expect(figures[0]).toHaveClass("text-ink");
+    expect(figures[0]).not.toHaveClass("text-grow");
     expect(figures[0]).toHaveTextContent("$84,000");
-    expect(figures[1]).toHaveClass("text-save");
+    expect(figures[1]).toHaveClass("text-ink");
+    expect(figures[1]).not.toHaveClass("text-save");
     expect(figures[2]).toHaveTextContent("€1,200");
     expect(container.querySelectorAll(".bg-grow")).toHaveLength(2);
     expect(container.querySelectorAll(".bg-save")).toHaveLength(1);

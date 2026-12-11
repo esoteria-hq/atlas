@@ -18,7 +18,7 @@
     system-ui,
     -apple-system,
     sans-serif;
-  color: #66636e;
+  color: #65626d;
 }
 
 .answer-visual-value {
@@ -64,7 +64,7 @@
     system-ui,
     -apple-system,
     sans-serif;
-  color: #66636e;
+  color: #65626d;
   text-align: left;
 }
 
@@ -128,7 +128,7 @@
     system-ui,
     -apple-system,
     sans-serif;
-  color: #66636e;
+  color: #65626d;
 }
 
 .answer-visual-ends span:nth-child(2) {
@@ -142,31 +142,31 @@
 
 :root[data-theme="dark"] .answer-visual,
 :root[data-theme="dark"] .answer-visual-last {
-  color: #f3f2f4;
+  color: #edebf0;
 }
 
 :root[data-theme="dark"] .answer-visual-label,
 :root[data-theme="dark"] .answer-visual th,
 :root[data-theme="dark"] .answer-visual-ends {
-  color: #8e8b97;
+  color: #a4a1ad;
 }
 
 :root[data-theme="dark"] .answer-visual td {
-  border-top-color: rgba(243, 242, 244, 0.1);
+  border-top-color: rgba(237, 235, 240, 0.1);
 }
 
 :root[data-theme="dark"] .answer-visual-base {
-  stroke: rgba(243, 242, 244, 0.16);
+  stroke: rgba(237, 235, 240, 0.16);
 }
 
 :root[data-theme="dark"] .answer-visual-line {
-  stroke: #f3f2f4;
+  stroke: #edebf0;
 }
 
 :root[data-theme="dark"] .answer-visual-dot {
-  fill: #f3f2f4;
+  fill: #edebf0;
 }
 
 :root[data-theme="dark"] .answer-visual-bar {
-  fill: rgba(243, 242, 244, 0.86);
+  fill: rgba(237, 235, 240, 0.86);
 }

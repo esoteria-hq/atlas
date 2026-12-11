@@ -222,7 +222,38 @@ jobs:
           SLACK_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.SLACK_DESKTOP_CLIENT_ID || '' }}
           LINEAR_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.LINEAR_DESKTOP_CLIENT_ID || '' }}
           ATLAS_GITHUB_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.ATLAS_GITHUB_DESKTOP_CLIENT_ID || '' }}
-        run: bun run --cwd desktop package
+          SATOSHI_400_WOFF2_B64: ${{ secrets.SATOSHI_400_WOFF2_B64 }}
+          SATOSHI_500_WOFF2_B64: ${{ secrets.SATOSHI_500_WOFF2_B64 }}
+          SATOSHI_700_WOFF2_B64: ${{ secrets.SATOSHI_700_WOFF2_B64 }}
+        run: |
+          satoshi_dir="$(node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const entries = [
+              ["400", process.env.SATOSHI_400_WOFF2_B64],
+              ["500", process.env.SATOSHI_500_WOFF2_B64],
+              ["700", process.env.SATOSHI_700_WOFF2_B64],
+            ];
+            const present = entries.filter(([, value]) => Boolean(value && value.trim()));
+            if (present.length === 0) process.exit(0);
+            if (present.length !== entries.length) {
+              throw new Error("All three SATOSHI_{400,500,700}_WOFF2_B64 secrets must be set together.");
+            }
+            const dir = path.join(process.env.RUNNER_TEMP, "atlas-satoshi-fonts");
+            fs.mkdirSync(dir, { recursive: true });
+            for (const [weight, b64] of entries) {
+              fs.writeFileSync(
+                path.join(dir, `satoshi-${weight}.woff2`),
+                Buffer.from(b64.trim(), "base64"),
+              );
+            }
+            process.stdout.write(dir);
+          ')"
+          unset SATOSHI_400_WOFF2_B64 SATOSHI_500_WOFF2_B64 SATOSHI_700_WOFF2_B64
+          if [ -n "$satoshi_dir" ]; then
+            export ATLAS_SATOSHI_FONTS_DIR="$satoshi_dir"
+          fi
+          bun run --cwd desktop package
       - name: Build unsigned packages (dry run)
         if: ${{ inputs.dry_run }}
         run: bun run --cwd desktop package

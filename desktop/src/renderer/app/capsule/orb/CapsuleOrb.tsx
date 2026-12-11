@@ -47,7 +47,7 @@ export function CapsuleOrb({
     const drawn = createAtlasOrb(node, {
       size: ORB_PX,
       state: ENGINE_STATE[first.current],
-      ground: "ink",
+      ground: "void",
     });
     orb.current = drawn;
     return () => {

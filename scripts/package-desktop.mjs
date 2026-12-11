@@ -100,7 +100,9 @@ const config = {
   // (scripts/esoteria-apps.mjs), none in a build without them.
   extraResources: [
     ...["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"].map(name => ({ from: join(root, name), to: name })),
-    { from: join(desktop, "src/renderer/assets/fonts/HankenGrotesk-OFL.txt"), to: "HankenGrotesk-OFL.txt" },
+    ...(!process.env.ATLAS_SATOSHI_FONTS_DIR?.trim()
+      ? [{ from: join(desktop, "src/renderer/assets/fonts/HankenGrotesk-OFL.txt"), to: "HankenGrotesk-OFL.txt" }]
+      : []),
     // The helper from its folder, filtered to it: electron-builder signs a Windows extra resource only
     // when it copies a folder, never one named file (fileMatcher.copyFiles).
     ...(made.helper ? [{ from: dirname(made.helper.path), to: ".", filter: [made.helper.to] }] : []), { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, ...made.installer.map((name) => ({ from: join(root, "scripts", name), to: name })), { from: join(resources, "esoteria-apps.json"), to: "esoteria-apps.json" }],

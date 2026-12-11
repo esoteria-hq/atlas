@@ -66,7 +66,7 @@ export function CardSheet({
         </p>
         <div ref={setHost} className="min-h-[44px]" />
         {said && (
-          <p role="alert" className="m-0 text-meta text-save">
+          <p role="alert" className="m-0 text-meta text-warn">
             {said}
           </p>
         )}

@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { brandFontPlugin } from "../brand-font";
 import { rendererReact } from "../renderer-react";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -19,6 +20,7 @@ export default defineConfig({
   cacheDir: `${here}.vite`,
   resolve: { alias: { "@renderer": `${desktop}src/renderer` } },
   plugins: [
+    brandFontPlugin(),
     rendererReact(),
     tailwindcss(),
     {
