@@ -382,7 +382,12 @@ function Body({
   const detailSections = page.sections.filter((section) => !isHistorySection(section.heading));
   const overviewFallback = detailSections.length > 0 ? detailSections : historySections;
   return (
-    <div ref={ref} onKeyDown={onKeyDown} onFocus={onFocus} className="flex min-w-0 flex-col gap-6">
+    <div
+      ref={ref}
+      onKeyDown={onKeyDown}
+      onFocus={onFocus}
+      className="flex min-w-0 flex-col gap-6 pb-6"
+    >
       <div
         role="tablist"
         aria-label="Profile sections"
