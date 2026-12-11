@@ -27,6 +27,7 @@ from atlas.integrations.mail_types import (
     SearchFields,
     ThreadSummary,
     answering,
+    reply_all_cc,
 )
 from atlas.integrations.microsoft import GRAPH
 from atlas.integrations.outlook_reading import received_seconds
@@ -39,7 +40,7 @@ _READ = (
     "id,internetMessageId,conversationId,subject,from,toRecipients,ccRecipients,"
     "receivedDateTime,body,hasAttachments,isDraft,internetMessageHeaders"
 )
-_REPLY = "id,subject,from,toRecipients,replyTo,receivedDateTime,isDraft"
+_REPLY = "id,subject,from,toRecipients,ccRecipients,replyTo,receivedDateTime,isDraft"
 # Graph takes attachments of up to 3 MB in one request; larger ones go up through an upload
 # session, in pieces of under 4 MB each.
 _SIMPLE_ATTACHMENT = 3 * 1024 * 1024
@@ -167,23 +168,24 @@ async def reply_to(
         raise ProviderError("not_found", "Microsoft has no such conversation.")
     written = [m for m in messages if not m.get("isDraft")] or messages
     last = written[-1]
-    to = answering(
-        [
-            (
-                _person(each.get("from")),
-                ", ".join(_person(r) for r in each.get("replyTo", [])),
-                ", ".join(_person(r) for r in each.get("toRecipients", [])),
-            )
-            for each in written
-        ],
-        account,
-    )
+    written_all = [
+        (
+            _person(each.get("from")),
+            ", ".join(_person(r) for r in each.get("replyTo", [])),
+            ", ".join(_person(r) for r in each.get("toRecipients", [])),
+            ", ".join(_person(r) for r in each.get("ccRecipients", [])),
+        )
+        for each in written
+    ]
+    to = answering([(s, r, t) for s, r, t, _ in written_all], account)
+    cc = reply_all_cc(written_all, account, to=to)
     subject = str(messages[0].get("subject", ""))
     return ReplyTo(
         to=to,
         subject=subject if subject.lower().startswith(("re:", "re ")) else f"Re: {subject}",
         in_reply_to=str(last["id"]),
         references="",
+        cc=cc,
     )
 
 

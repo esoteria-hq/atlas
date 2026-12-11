@@ -4,7 +4,7 @@ any files in the file shape, pinned through file sources before any card."""
 
 import json
 from dataclasses import dataclass
-from email.utils import formataddr, getaddresses
+from email.utils import formataddr, getaddresses, parseaddr
 from typing import cast
 
 import httpx
@@ -19,11 +19,11 @@ from atlas.integrations.errors import ProviderError
 from atlas.integrations.mail_quoted import preview
 from atlas.integrations.mail_types import DraftChanged, DraftInMail, Outgoing
 from atlas.store import approvals as cards
-from atlas.store import saved_drafts
+from atlas.store import own_addresses, saved_drafts
 from atlas.store.left_out import left_out_among, refusal
 from atlas.tools import file_shape, step_words, typed_yes
 from atlas.tools.action_words import SENT_DIRECTLY
-from atlas.tools.arguments import recipients, text
+from atlas.tools.arguments import flag, recipients, text
 from atlas.tools.call_targets import NamedAccount
 from atlas.tools.chat_drafts import woken_on_send
 from atlas.tools.connected import acting, reach_from, reachable_from, using
@@ -259,6 +259,9 @@ async def _written(args: JsonObject, context: ToolContext) -> _Email:
 
 async def _described(args: JsonObject, context: ToolContext) -> _Email:
     thread_id, body = text(args, "thread_id"), text(args, "body")
+    reply_all = flag(args, "reply_all")
+    if reply_all and thread_id is None:
+        raise _Refused("reply_all requires thread_id: pass the thread to reply to.")
     reach = _sender(context, text(args, "account"), replying=thread_id is not None)
     if not reach.allows("mail"):
         raise _Refused(not_allowed([reach], "mail"))
@@ -289,6 +292,8 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
             "Atlas couldn't tell who this reply goes to: the thread names nobody to answer."
             " Pass to with their address."
         )
+    if reply_all:
+        cc = _merge_reply_all_cc(context, reach, to, reply.cc, cc)
     email = _Email(
         reach,
         to,
@@ -304,6 +309,34 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
         signature=signature,
     )
     return _to_whom_atlas_writes(context, email)
+
+
+def _merge_reply_all_cc(
+    context: ToolContext, reach: Reach, to: list[str], reply_cc: str, explicit_cc: list[str]
+) -> list[str]:
+    own = own_addresses.of_the_user(context.database) | {reach.account.strip().lower()}
+    own_base = {own_addresses.untagged(address) for address in own}
+    to_addrs = {parseaddr(entry)[1].strip().lower() for entry in to}
+    merged: list[str] = []
+    seen: set[str] = set()
+    for name, address in getaddresses([reply_cc]):
+        low = address.strip().lower()
+        if (
+            "@" not in low
+            or low in to_addrs
+            or low in own
+            or own_addresses.untagged(low) in own_base
+        ):
+            continue
+        if low not in seen:
+            seen.add(low)
+            merged.append(formataddr((name, address)))
+    for entry in explicit_cc:
+        low = parseaddr(entry)[1].strip().lower() or entry.strip().lower()
+        if low and low not in seen:
+            seen.add(low)
+            merged.append(entry)
+    return merged
 
 
 async def _signature(reach: Reach) -> str:
@@ -425,6 +458,11 @@ class EmailParams(BaseModel):
     thread_id: str | None = Field(
         default=None,
         description="Reply in this thread (from SearchEmailThreads). Without it, a new email.",
+    )
+    reply_all: bool | None = Field(
+        default=None,
+        description="When replying in a thread (thread_id), copy the other recipients from the"
+        " answered email's To and Cc (excluding To and the user's own addresses).",
     )
     to: list[str] | None = Field(
         default=None,

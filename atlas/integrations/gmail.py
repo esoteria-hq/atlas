@@ -31,6 +31,7 @@ from atlas.integrations.mail_types import (
     SearchFields,
     ThreadSummary,
     answering,
+    reply_all_cc,
     service_reason,
 )
 from atlas.integrations.url_parts import segment
@@ -161,7 +162,7 @@ async def reply_to(
 ) -> ReplyTo:
     """How `account` answers the thread's newest message received (not a draft, spam or trash):
     to whom as `answering` says, by each message's Reply-To. Raises ProviderError."""
-    headers = ["From", "To", "Reply-To", "Subject", "Message-ID", "References"]
+    headers = ["From", "To", "Cc", "Reply-To", "Subject", "Message-ID", "References"]
     thread = await _get(
         http,
         access_token,
@@ -174,11 +175,12 @@ async def reply_to(
     )
     messages = _received(thread)
     first, last = _headers(messages[0]), _headers(messages[-1])
-    written = [
-        (each.get("from", ""), each.get("reply-to", ""), each.get("to", ""))
+    written_all = [
+        (each.get("from", ""), each.get("reply-to", ""), each.get("to", ""), each.get("cc", ""))
         for each in map(_headers, messages)
     ]
-    to = answering(written, account)
+    to = answering([(s, r, t) for s, r, t, _ in written_all], account)
+    cc = reply_all_cc(written_all, account, to=to)
     subject = first.get("subject", "")
     message_id = last.get("message-id", "")
     return ReplyTo(
@@ -186,6 +188,7 @@ async def reply_to(
         subject=subject if subject.lower().startswith("re:") else f"Re: {subject}",
         in_reply_to=message_id,
         references=f"{last.get('references', '')} {message_id}".strip(),
+        cc=cc,
     )
 
 
