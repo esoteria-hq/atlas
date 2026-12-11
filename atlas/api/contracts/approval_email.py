@@ -50,6 +50,23 @@ class EmailReplyingTo(BaseModel):
     )
 
 
+class EmailForwarding(BaseModel):
+    """The email a forward carries below the user's note, as its card shows it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sender: str
+    to: str = ""
+    cc: str = ""
+    date: str = ""
+    subject: str = ""
+    preview: str = ""
+    skipped_attachments: list[str] = Field(
+        default_factory=list[str],
+        description="Names of original attachments skipped because they exceeded the 2 MB cap.",
+    )
+
+
 def _no_drive(value: DriveState | None) -> bool:
     return value is None
 
@@ -99,6 +116,10 @@ class EmailDraft(BaseModel):
         description=(
             "The email a reply answers; null for a new email, or when it couldn't be read."
         ),
+    )
+    forwarding: EmailForwarding | None = Field(
+        default=None,
+        description="The email being forwarded; null unless this email forwards a message.",
     )
     signature: str = Field(
         default="",

@@ -47,6 +47,7 @@ from atlas.integrations.mail_types import (
     DraftInMail,
     MailChanges,
     MailHeaders,
+    MailMessage,
     MailPage,
     MailThread,
     Outgoing,
@@ -92,6 +93,12 @@ class _Gmail:
         http = line.http
         return await _paced(
             line, gmail.THREAD_UNITS, lambda token: gmail.read_thread(http, token, thread_id)
+        )
+
+    async def read_message(self, line: Line, message_id: str) -> MailMessage:
+        http = line.http
+        return await _paced(
+            line, gmail.MESSAGE_UNITS, lambda token: gmail.read_message(http, token, message_id)
         )
 
     async def reply_to(self, line: Line, thread_id: str) -> ReplyTo:
@@ -671,6 +678,8 @@ def _mime(email: Outgoing) -> bytes:
         signature=email.signature,
         footer=email.footer,
         stamp=email.stamp,
+        forwarded_plain=email.forwarded_plain,
+        forwarded_html=email.forwarded_html,
     )
 
 

@@ -245,6 +245,9 @@ async def outgoing(card: Card, reach: Reach) -> Outgoing:
         " send the link instead.",
         nothing="Nothing was sent.",
     )
+    forwarding = payload.get("forwarding")
+    fwd_plain = str(forwarding.get("plain") or "") if isinstance(forwarding, dict) else ""
+    fwd_html = str(forwarding.get("html") or "") if isinstance(forwarding, dict) else ""
     return Outgoing(
         sender_name=reach.connection.name,
         sender=reach.account,
@@ -260,6 +263,8 @@ async def outgoing(card: Card, reach: Reach) -> Outgoing:
         signature=payload.get("signature") or "",
         footer=payload.get("footer") or "",
         stamp=card.id,
+        forwarded_plain=fwd_plain,
+        forwarded_html=fwd_html,
     )
 
 

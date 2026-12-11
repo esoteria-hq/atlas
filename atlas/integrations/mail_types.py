@@ -209,6 +209,10 @@ class Outgoing:
     # The approval card's id it carries, so Atlas can find it in Sent when it can't tell whether
     # it went (`atlas.approvals.checked_sends`); None for a draft or an email no card sends.
     stamp: str | None = None
+    # A forwarded message's formatted block (plain text and HTML), rendered under the body and
+    # signature; "" for an email that isn't a forward.
+    forwarded_plain: str = ""
+    forwarded_html: str = ""
 
 
 @dataclass(frozen=True)

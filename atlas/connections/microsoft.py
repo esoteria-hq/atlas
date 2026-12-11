@@ -38,6 +38,7 @@ from atlas.integrations.mail_types import (
     DraftInMail,
     MailChanges,
     MailHeaders,
+    MailMessage,
     MailPage,
     MailThread,
     Outgoing,
@@ -71,6 +72,10 @@ class _Outlook:
     async def read_thread(self, line: Line, thread_id: str) -> MailThread:
         http = line.http
         return await line.call(lambda token: outlook.read_thread(http, token, thread_id))
+
+    async def read_message(self, line: Line, message_id: str) -> MailMessage:
+        http = line.http
+        return await line.call(lambda token: outlook.read_message(http, token, message_id))
 
     async def reply_to(self, line: Line, thread_id: str) -> ReplyTo:
         http, account = line.http, line.account

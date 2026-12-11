@@ -35,6 +35,8 @@ def email_bytes(
     signature: str = "",
     footer: str = "",
     stamp: str | None = None,
+    forwarded_plain: str = "",
+    forwarded_html: str = "",
 ) -> bytes:
     """The RFC 5322 message, with each attachment as (name, MIME type, bytes), the user's
     signature (HTML) under the body and a campaign footer after it. Bcc is in it for the API to
@@ -57,8 +59,8 @@ def email_bytes(
         message["References"] = references or in_reply_to
     # As the card shows it: HTML where its marks show, and the plain words beside for a mail app
     # that shows no HTML.
-    message.set_content(to_plain(body, signature, footer))
-    message.add_alternative(to_html(body, signature, footer), subtype="html")
+    message.set_content(to_plain(body, signature, footer, forwarded_plain))
+    message.add_alternative(to_html(body, signature, footer, forwarded_html), subtype="html")
     for name, mime_type, content in attachments:
         main, _, sub = mime_type.partition("/")
         message.add_attachment(

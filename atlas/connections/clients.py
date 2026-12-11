@@ -36,6 +36,7 @@ from atlas.integrations.mail_types import (
     DraftInMail,
     MailChanges,
     MailHeaders,
+    MailMessage,
     MailPage,
     MailThread,
     Outgoing,
@@ -64,6 +65,8 @@ class Mail(Protocol):
     ) -> list[ThreadSummary]: ...
 
     async def read_thread(self, line: Line, thread_id: str) -> MailThread: ...
+
+    async def read_message(self, line: Line, message_id: str) -> MailMessage: ...
 
     async def reply_to(self, line: Line, thread_id: str) -> ReplyTo: ...
 

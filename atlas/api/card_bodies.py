@@ -26,6 +26,7 @@ from atlas.api.contracts.approval_actions import (
 from atlas.api.contracts.approval_email import (
     CardFile,
     EmailDraft,
+    EmailForwarding,
     EmailReplyingTo,
 )
 from atlas.api.contracts.approval_money import (
@@ -79,8 +80,9 @@ def _card_files(entries: list[dict[str, Any]]) -> list[CardFile]:
 
 
 def email_of(payload: JsonObject, account: str) -> EmailDraft:
-    """The email a card sends from `account`, and the email it answers, if any."""
+    """The email a card sends from `account`, and the email it answers or forwards, if any."""
     answered = cast(dict[str, Any] | None, payload.get("replying_to"))
+    forwarded = cast(dict[str, Any] | None, payload.get("forwarding"))
     attachments = card_files.carried("email.send", payload)
     return EmailDraft(
         to=list(payload["to"]),
@@ -99,6 +101,17 @@ def email_of(payload: JsonObject, account: str) -> EmailDraft:
             mine=sent_by(str(answered.get("sender", "")), account),
         )
         if isinstance(answered, dict)
+        else None,
+        forwarding=EmailForwarding(
+            sender=str(forwarded.get("sender", "")),
+            to=str(forwarded.get("to", "")),
+            cc=str(forwarded.get("cc", "")),
+            date=str(forwarded.get("date", "")),
+            subject=str(forwarded.get("subject", "")),
+            preview=str(forwarded.get("preview", "")),
+            skipped_attachments=[str(n) for n in forwarded.get("skipped_attachments") or []],
+        )
+        if isinstance(forwarded, dict)
         else None,
         signature=html_to_text(str(payload.get("signature") or "")),
         footer=str(payload.get("footer") or ""),

@@ -153,6 +153,14 @@ async def read_thread(
     return MailThread(conversation_id, read[0].subject, read)
 
 
+async def read_message(http: httpx.AsyncClient, access_token: str, message_id: str) -> MailMessage:
+    """One message in full: its HTML, words and attachments. Raises ProviderError."""
+    found = await _get(
+        http, access_token, f"/me/messages/{segment(message_id)}", {"$select": _READ}
+    )
+    return await _message(http, access_token, found)
+
+
 async def reply_to(
     http: httpx.AsyncClient, access_token: str, conversation_id: str, *, account: str
 ) -> ReplyTo:
@@ -277,7 +285,7 @@ async def create_draft(http: httpx.AsyncClient, access_token: str, email: Outgoi
         # Its marks as HTML, as the card shows them (atlas/integrations/email_format.py).
         "body": {
             "contentType": "HTML",
-            "content": to_html(email.body, email.signature, email.footer),
+            "content": to_html(email.body, email.signature, email.footer, email.forwarded_html),
         },
         "toRecipients": _recipients(email.to),
         "ccRecipients": _recipients(email.cc),

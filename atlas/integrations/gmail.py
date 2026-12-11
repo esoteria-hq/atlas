@@ -157,6 +157,12 @@ async def read_thread(http: httpx.AsyncClient, access_token: str, thread_id: str
     return MailThread(thread_id, messages[0].subject if messages else "", messages)
 
 
+async def read_message(http: httpx.AsyncClient, access_token: str, message_id: str) -> MailMessage:
+    """One message in full: its text, HTML and attachments. Raises ProviderError."""
+    found = await _get(http, access_token, f"/messages/{segment(message_id)}", {"format": "full"})
+    return _message(found)
+
+
 async def reply_to(
     http: httpx.AsyncClient, access_token: str, thread_id: str, *, account: str
 ) -> ReplyTo:

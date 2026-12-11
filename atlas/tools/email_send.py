@@ -15,9 +15,10 @@ from atlas.approvals import approvals, email_original, new_emails
 from atlas.approvals.approvals import MAX_ATTACHED
 from atlas.connections import drive_attachments, file_sources, mail
 from atlas.connections.reach import NO_EMAIL, NotConnected, Reach, not_allowed
+from atlas.integrations import email_format
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.mail_quoted import preview
-from atlas.integrations.mail_types import DraftChanged, DraftInMail, Outgoing
+from atlas.integrations.mail_types import DraftChanged, DraftInMail, MailMessage, Outgoing
 from atlas.store import approvals as cards
 from atlas.store import own_addresses, saved_drafts
 from atlas.store.left_out import left_out_among, refusal
@@ -60,6 +61,7 @@ class _Email:
     references: str | None = None
     attachments: tuple[JsonObject, ...] = ()
     replying_to: JsonObject | None = None
+    forwarding: JsonObject | None = None
     signature: str = ""
     footer: str = ""
 
@@ -75,11 +77,14 @@ class _Email:
             "references": self.references,
             "attachments": list(self.attachments),
             "replying_to": self.replying_to,
+            **({"forwarding": self.forwarding} if self.forwarding is not None else {}),
             "signature": self.signature,
             **({"footer": self.footer} if self.footer else {}),
         }
 
     def outgoing(self, attachments: list[tuple[str, str, bytes]]) -> Outgoing:
+        fwd_plain = str(self.forwarding.get("plain") or "") if self.forwarding else ""
+        fwd_html = str(self.forwarding.get("html") or "") if self.forwarding else ""
         return Outgoing(
             sender_name=self.reach.connection.name,
             sender=self.reach.account,
@@ -94,6 +99,8 @@ class _Email:
             attachments=attachments,
             signature=self.signature,
             footer=self.footer,
+            forwarded_plain=fwd_plain,
+            forwarded_html=fwd_html,
         )
 
 
@@ -137,7 +144,7 @@ async def propose_email(args: JsonObject, context: ToolContext) -> str:
     )
     message = (
         f"Proposed: the email to {', '.join(email.to)} is waiting for the user's approval in"
-        f" Atlas. It has not been sent.{_as_atlas_made(email)}"
+        f" Atlas. It has not been sent.{_as_atlas_made(email)}{_skipped_note(email)}"
     )
     message += woken_on_send(context)
     return proposes(
@@ -249,7 +256,10 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
         if earlier is not None and earlier.draft_id == saved.draft_id
         else "Saved to the drafts of"
     )
-    message = f"{where} {email.reach.account}. Nothing was sent.{_as_atlas_made(email)}"
+    message = (
+        f"{where} {email.reach.account}. Nothing was sent."
+        f"{_as_atlas_made(email)}{_skipped_note(email)}"
+    )
     return json.dumps({"message": message}, ensure_ascii=False)
 
 
@@ -258,22 +268,48 @@ async def _written(args: JsonObject, context: ToolContext) -> _Email:
 
 
 async def _described(args: JsonObject, context: ToolContext) -> _Email:
-    thread_id, body = text(args, "thread_id"), text(args, "body")
+    thread_id = text(args, "thread_id")
+    forward_message_id = text(args, "forward_message_id")
+    body = text(args, "body")
     reply_all = flag(args, "reply_all")
+    if forward_message_id is not None and thread_id is not None:
+        raise _Refused("Choose either thread_id (reply) or forward_message_id (forward), not both.")
+    if forward_message_id is not None and reply_all:
+        raise _Refused("reply_all cannot be used with forward_message_id.")
     if reply_all and thread_id is None:
         raise _Refused("reply_all requires thread_id: pass the thread to reply to.")
-    reach = _sender(context, text(args, "account"), replying=thread_id is not None)
+    reach = _sender(
+        context,
+        text(args, "account"),
+        replying=thread_id is not None or forward_message_id is not None,
+    )
     if not reach.allows("mail"):
         raise _Refused(not_allowed([reach], "mail"))
-    if body is None:
+    if forward_message_id is None and body is None:
         raise _Refused("body is required: the email's whole text.")
     to, cc, bcc = recipients(args, "to"), recipients(args, "cc"), recipients(args, "bcc")
     subject = text(args, "subject")
     attachments = await _attachments(context, reach, args.get("attachments"))
     signature = await _signature(reach)
+    if forward_message_id is not None:
+        if not to:
+            raise _Refused("Forwarding an email needs to: pass the recipient addresses.")
+        return await _forwarded(
+            context,
+            reach,
+            forward_message_id,
+            to,
+            cc,
+            bcc,
+            subject,
+            body or "",
+            attachments,
+            signature,
+        )
     if thread_id is None:
         if not to or subject is None:
             raise _Refused("A new email needs to and subject.")
+        assert body is not None
         email = _Email(
             reach, to, cc, bcc, subject, body, attachments=attachments, signature=signature
         )
@@ -294,6 +330,7 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
         )
     if reply_all:
         cc = _merge_reply_all_cc(context, reach, to, reply.cc, cc)
+    assert body is not None
     email = _Email(
         reach,
         to,
@@ -309,6 +346,140 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
         signature=signature,
     )
     return _to_whom_atlas_writes(context, email)
+
+
+_FORWARD_CAP = 2 * 1024 * 1024
+
+
+async def _forwarded(
+    context: ToolContext,
+    reach: Reach,
+    message_id: str,
+    to: list[str],
+    cc: list[str],
+    bcc: list[str],
+    subject: str | None,
+    body: str,
+    explicit_attachments: tuple[JsonObject, ...],
+    signature: str,
+) -> _Email:
+    try:
+        orig = await mail.read_message(reach, message_id)
+    except ProviderError as error:
+        raise _Refused(str(error)) from error
+    except httpx.HTTPError as error:
+        raise _Refused("The mail service didn't answer. Try again in a moment.") from error
+    orig_subject = orig.subject.strip()
+    if subject is None:
+        if orig_subject.lower().startswith(("fwd:", "fw:")):
+            subject = orig_subject
+        else:
+            subject = f"Fwd: {orig_subject}" if orig_subject else "Fwd:"
+    pinned, skipped = _forward_attachments(reach, orig, explicit_attachments)
+    all_attachments = (*explicit_attachments, *pinned)
+    if (total := file_sources.total_over(all_attachments, MAX_ATTACHED)) is not None:
+        raise _Refused(
+            f"The attachments come to {total}, too big for one email"
+            f" ({MAX_ATTACHED // file_sources.MB} MB at most in all)."
+        )
+    shown_date = mail_times.date_shown(orig.date, config.rep_timezone())
+    fwd_plain = _bounded_utf8(
+        email_format.forwarded_plain(
+            sender=orig.sender,
+            date=shown_date,
+            subject=orig.subject,
+            to=orig.to,
+            cc=orig.cc,
+            text=orig.text,
+        ),
+        _FORWARD_CAP,
+    )
+    fwd_html = _bounded_utf8(
+        email_format.forwarded_html(
+            sender=orig.sender,
+            date=shown_date,
+            subject=orig.subject,
+            to=orig.to,
+            cc=orig.cc,
+            original_html=orig.html,
+            original_text=orig.text,
+        ),
+        _FORWARD_CAP,
+    )
+    forwarding: JsonObject = {
+        "message_id": orig.message_id,
+        "sender": orig.sender,
+        "to": orig.to,
+        "cc": orig.cc,
+        "date": shown_date,
+        "subject": orig.subject,
+        "preview": preview(orig, _PREVIEW_CHARS),
+        "skipped_attachments": skipped,
+        "plain": fwd_plain,
+        "html": fwd_html,
+    }
+    email = _Email(
+        reach,
+        to,
+        cc,
+        bcc,
+        subject,
+        body,
+        attachments=all_attachments,
+        forwarding=forwarding,
+        signature=signature,
+    )
+    return _to_whom_atlas_writes(context, email)
+
+
+def _forward_attachments(
+    reach: Reach, orig: MailMessage, existing: tuple[JsonObject, ...]
+) -> tuple[list[JsonObject], list[str]]:
+    pinned: list[JsonObject] = []
+    skipped: list[str] = []
+    existing_keys = {
+        (entry.get("message_id"), entry.get("attachment_id"))
+        for entry in existing
+        if entry.get("source") == "email"
+    }
+    used = 0
+    for att in orig.attachments:
+        if not att.attachment_id:
+            continue
+        if (orig.message_id, att.attachment_id) in existing_keys:
+            continue
+        if used + att.size > _FORWARD_CAP:
+            skipped.append(att.name)
+            continue
+        used += att.size
+        pinned.append(
+            {
+                "source": "email",
+                "connection_id": reach.connection.id,
+                "account": reach.account,
+                "message_id": orig.message_id,
+                "attachment_id": att.attachment_id,
+                "name": att.name,
+                "size": att.size,
+                "media_type": att.mime_type or file_sources.guessed(att.name),
+            }
+        )
+    return pinned, skipped
+
+
+def _bounded_utf8(value: str, limit: int) -> str:
+    encoded = value.encode("utf-8")
+    if len(encoded) <= limit:
+        return value
+    return encoded[:limit].decode("utf-8", errors="ignore")
+
+
+def _skipped_note(email: _Email) -> str:
+    skipped = email.forwarding.get("skipped_attachments") if email.forwarding else None
+    if not isinstance(skipped, list) or not skipped:
+        return ""
+    names = ", ".join(str(name) for name in skipped)
+    return f" Skipped forwarding attachments over {_FORWARD_CAP // file_sources.MB} MB: {names}."
 
 
 def _merge_reply_all_cc(
@@ -459,6 +630,12 @@ class EmailParams(BaseModel):
         default=None,
         description="Reply in this thread (from SearchEmailThreads). Without it, a new email.",
     )
+    forward_message_id: str | None = Field(
+        default=None,
+        description="Forward this message (from ReadEmailThread). Mutually exclusive with"
+        " thread_id and reply_all. Defaults subject to Fwd: the message's subject and attaches"
+        " its files up to 2 MB.",
+    )
     reply_all: bool | None = Field(
         default=None,
         description="When replying in a thread (thread_id), copy the other recipients from the"
@@ -466,20 +643,23 @@ class EmailParams(BaseModel):
     )
     to: list[str] | None = Field(
         default=None,
-        description="Recipients. Required for a new email; a reply defaults to whoever wrote last.",
+        description="Recipients. Required for a new email or forward; a reply defaults to whoever"
+        " wrote last.",
     )
     cc: list[str] | None = Field(default=None, description="Copied recipients.")
     bcc: list[str] | None = Field(default=None, description="Blind-copied recipients.")
     subject: str | None = Field(
         default=None,
         description="The subject line. Required for a new email; a reply defaults to Re: the"
-        " thread's subject.",
+        " thread's subject; a forward defaults to Fwd: the message's subject.",
     )
-    body: str = Field(
-        description="Required. The email's whole text, in the user's voice, ending with a"
-        ' sign-off ("Best, Dana"): the user\'s own email signature, when they have one, goes under'
-        " it by itself, so never write a signature block. Plain words; the only marks it may use"
-        ' are **bold**, lines starting "- " or "1. ", and [words](https://link). No headings,'
+    body: str | None = Field(
+        default=None,
+        description="Required for a new email or reply; optional note above the forwarded message"
+        " when forwarding. The email's whole text, in the user's voice, ending with a sign-off"
+        ' ("Best, Dana"): the user\'s own email signature, when they have one, goes under it by'
+        " itself, so never write a signature block. Plain words; the only marks it may use are"
+        ' **bold**, lines starting "- " or "1. ", and [words](https://link). No headings,'
         " italics, tables or other markdown: they would reach the recipient as symbols.",
     )
     attachments: list[EmailFileParams] | None = Field(
@@ -536,7 +716,12 @@ register(
         in_thread=replies_in,
     ),
     row=("Send email", "sends"),
-    target=NamedAccount(lambda args: bool(text(args, "account")) or not text(args, "thread_id")),
+    target=NamedAccount(
+        lambda args: (
+            bool(text(args, "account"))
+            or (not text(args, "thread_id") and not text(args, "forward_message_id"))
+        )
+    ),
     drafts=Drafts(card="email.send", called="email"),
     hands_on=("attachments",),
 )

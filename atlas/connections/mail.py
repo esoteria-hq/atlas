@@ -8,6 +8,7 @@ from atlas.connections.reach import Reach
 from atlas.integrations.mail_types import (
     Attachment,
     DraftInMail,
+    MailMessage,
     MailThread,
     Outgoing,
     ReplyTo,
@@ -23,6 +24,10 @@ async def search(reach: Reach, fields: SearchFields, *, limit: int) -> list[Thre
 
 async def read_thread(reach: Reach, thread_id: str) -> MailThread:
     return await _mail(reach).read_thread(reach, thread_id)
+
+
+async def read_message(reach: Reach, message_id: str) -> MailMessage:
+    return await _mail(reach).read_message(reach, message_id)
 
 
 async def reply_to(reach: Reach, thread_id: str) -> ReplyTo:
