@@ -19,10 +19,11 @@ PageChange = Literal["navigated", "changed", "none", "loading"]
 
 class Challenge(_Contract):
     """What stands in the way on a page: Cloudflare's check (`detail` its title), a CAPTCHA
-    (`detail` which one), or the page refused (`detail` its HTTP status); `route` is where
-    it was read."""
+    (`detail` which one), the page refused (`detail` its HTTP status), an automated-browsing
+    block (`bot_wall`), or a standalone sign-in gate (`login_wall`); `route` is where it was
+    read."""
 
-    kind: Literal["cloudflare", "captcha", "refused"]
+    kind: Literal["cloudflare", "captcha", "refused", "bot_wall", "login_wall"]
     detail: str
     route: BrowsingRoute = "cloud"
 

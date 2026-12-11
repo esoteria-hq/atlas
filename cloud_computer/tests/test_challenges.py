@@ -91,3 +91,41 @@ def test_challenges_counted_before_routes_were_met_on_the_cloud_route(tmp_path: 
         counts = service.get("/challenges").json()
 
     assert counts == {"days": met, "routes": {"cloud": met}, "outcomes": {}}
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [
+        ("akamai", {"kind": "bot_wall", "detail": "Akamai"}),
+        ("aws_waf", {"kind": "bot_wall", "detail": "AWS WAF"}),
+        ("datadome", {"kind": "bot_wall", "detail": "DataDome"}),
+        ("fastly", {"kind": "bot_wall", "detail": "Fastly"}),
+        ("f5_asm", {"kind": "bot_wall", "detail": "F5-ASM"}),
+        ("siteground", {"kind": "bot_wall", "detail": "SiteGround"}),
+        ("generic_access_denied", {"kind": "bot_wall", "detail": "Access Denied"}),
+        ("login_gate", {"kind": "login_wall", "detail": "Sign in to Acme"}),
+    ],
+)
+def test_bot_wall_and_login_wall_gates_are_detected_passively(
+    service: TestClient, pages: str, kind: str, expected: dict[str, str]
+) -> None:
+    page = open_page(service, f"{pages}/block-wall.html?kind={kind}")
+    assert page["challenge"] == {**expected, "route": "cloud"}
+
+
+def test_normal_article_with_sign_in_nav_and_block_words_is_not_flagged(
+    service: TestClient, pages: str
+) -> None:
+    page = open_page(service, f"{pages}/block-wall.html?kind=normal_article")
+    assert page["challenge"] is None
+
+
+def test_read_page_text_surfaces_challenge_on_a_blocked_page(
+    service: TestClient, pages: str
+) -> None:
+    open_page(service, f"{pages}/block-wall.html?kind=akamai")
+
+    read = service.post("/browser/read", json=ASKER)
+
+    assert read.status_code == 200, read.text
+    assert read.json()["challenge"] == {"kind": "bot_wall", "detail": "Akamai", "route": "cloud"}

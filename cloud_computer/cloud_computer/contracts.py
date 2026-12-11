@@ -244,6 +244,7 @@ class PageText(_Contract):
     chunk: int = 1
     chunks: int = 1
     next_start: int | None = None
+    challenge: Challenge | None = None
     hidden_instructions: HiddenInstructions | None = None
 
 

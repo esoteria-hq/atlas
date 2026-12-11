@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 from cloud_computer.browser_errors import BrowserRefusal
 from cloud_computer.contracts import Challenge, ChallengeCounts, ChallengeOutcome, DayCounts
+from cloud_computer.page_scripts import called
 
 # Input that could get past a challenge: a click, hold or drag ("pointer"), or typing ("keys").
 type Attempt = Literal["pointer", "keys"] | None
@@ -26,64 +27,7 @@ class TriedEnough(BrowserRefusal):
 
 
 # Runs in the page and its frames; Cloudflare's check often answers 403, so it comes first.
-DETECT = """() => {
-  const title = document.title || "";
-  const documents = [document];
-  for (let i = 0; i < documents.length && documents.length < 64; i++) {
-    for (const frame of documents[i].querySelectorAll("iframe")) {
-      try { if (frame.contentDocument) documents.push(frame.contentDocument); } catch (_) {}
-    }
-  }
-  const all = (selector) => documents.flatMap((inside) => [...inside.querySelectorAll(selector)]);
-  const frames = all("iframe");
-  const invisible = (element) => /invisible/i.test(element.getAttribute("data-size") || "")
-    || !!element.closest(".grecaptcha-badge");
-  const visible = (element) => {
-    const options = {opacityProperty: true, visibilityProperty: true};
-    if (!element.checkVisibility(options)) return false;
-    let view = element.ownerDocument.defaultView;
-    while (view && view !== view.parent) {
-      try {
-        const frame = view.frameElement;
-        if (!frame || !frame.checkVisibility(options) || invisible(frame)) return false;
-        view = frame.ownerDocument.defaultView;
-      } catch (_) { return false; }
-    }
-    return true;
-  };
-  const shown = (element) => {
-    const view = element.ownerDocument.defaultView;
-    const box = element.getBoundingClientRect();
-    return visible(element) && box.width >= 20 && box.height >= 20
-      && box.bottom + view.scrollY > 0
-      && box.right + view.scrollX > 0 && !invisible(element);
-  };
-  const cloudflare = /just a moment|attention required/i.test(title)
-    || all("#challenge-form, #cf-challenge-running, .cf-browser-verification").length > 0
-    || frames.some((frame) =>
-      (frame.src || "").includes("challenges.cloudflare.com/cdn-cgi/challenge-platform"));
-  const widgets = [
-    ["reCAPTCHA", ".g-recaptcha", "recaptcha"],
-    ["hCaptcha", ".h-captcha", "hcaptcha"],
-    ["Turnstile", ".cf-turnstile", "turnstile"],
-    ["HUMAN", "#px-captcha", "px-captcha"],
-  ];
-  const widget = widgets.find(([, selector, source]) =>
-    all(selector).some((element) => visible(element) && !invisible(element))
-    || frames.some((frame) => (frame.src || "").includes(source)
-      && !/[?&]size=invisible/.test(frame.src) && shown(frame)));
-  const navigation = performance.getEntriesByType("navigation")[0];
-  const status = (navigation && navigation.responseStatus) || 0;
-  const host = (location && location.hostname || "").toLowerCase();
-  const bodyText = (document.body && document.body.innerText) || "";
-  const ddgAnomaly = (host === "duckduckgo.com" || host.endsWith(".duckduckgo.com")) && (
-    status === 202
-    || all(".anomaly-modal, #anomaly-modal, .anomaly-modal__puzzle").length > 0
-    || /bots use duckduckgo|select all squares containing a duck/i.test(bodyText)
-  );
-  const captcha = widget ? widget[0] : (ddgAnomaly ? "DuckDuckGo" : "");
-  return JSON.stringify({ title, cloudflare, captcha, status });
-}"""
+DETECT = called("detectBlockSignals", "block_signals.js")
 
 
 def challenge_in(found: str) -> Challenge | None:
@@ -94,6 +38,10 @@ def challenge_in(found: str) -> Challenge | None:
         return Challenge(kind="captcha", detail=str(seen["captcha"]))
     if seen.get("status") in (403, 429):
         return Challenge(kind="refused", detail=f"HTTP {seen['status']}")
+    if seen.get("bot_wall"):
+        return Challenge(kind="bot_wall", detail=str(seen["bot_wall"]))
+    if seen.get("login_wall"):
+        return Challenge(kind="login_wall", detail=str(seen["login_wall"]))
     return None
 
 
@@ -157,7 +105,7 @@ class ChallengeLog:
             )
             raise TriedEnough(
                 f"{what} still stands after {met.tries} tries, so Atlas won't try it again: hand "
-                "the user the Screen with browser_ask_user (purpose sign-in) and say what it is."
+                'the user the Screen with RequestTakeOver (reason "captcha") and say what it is.'
             )
 
     def handed_over(self) -> None:

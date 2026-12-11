@@ -99,6 +99,10 @@ The shared base, then "## Your report" (the Status line and each file's check,
     page again with ReadPageElements first." (no Playwright locators).
   - "fails with a network error (ERR_*)"; "read the page"; "fresh read of the page, a look at it or
     a screenshot"; "another element".
+  - Bot-wall and WAF block bullet: stop immediately instead of reloading in a loop or trying to
+    bypass a WAF, Access Denied, rate-limit, or bot-wall block, and report `Status: blocked` with
+    the exact URL, HTTP status, and visible block signal so the parent can tell the user or hand
+    over with RequestTakeOver.
   - The human-step bullet: it can't talk to the user or hand them the screen, so it stops and says
     so clearly in its final report so the parent can take the next step. The chat hands the user
     the screen with RequestTakeOver and resumes the Subagent after the Hand back

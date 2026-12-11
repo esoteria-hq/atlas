@@ -5,7 +5,7 @@ import contextlib
 import json
 import random
 from collections.abc import Awaitable, Callable, Sequence
-from typing import Literal
+from typing import Literal, cast
 
 from browser_use.actor.page import Page as TargetPage
 from browser_use.browser.events import ScrollEvent, ScrollToTextEvent
@@ -19,6 +19,7 @@ from cloud_computer.browser_startup import ReadySession
 from cloud_computer.credentials import SENSITIVE_ELEMENT, refuse_filled_credentials
 from cloud_computer.human_input import resting_on
 from cloud_computer.page_calls import call_on, evaluate
+from cloud_computer.page_scripts import method
 from cloud_computer.pointer_events import MOST_REAIMS, Pointer, click_sequence
 
 # Coordinates belong only to an uncovered endpoint in the main page and every shadow root.
@@ -118,8 +119,64 @@ async def drag(
 # its centre was covered, framed or off screen before it).
 Reach = Literal["reached", "lost", "unreachable"]
 COVERED = "The pointer target moved or became covered; observe it again."
+_COVERING_OVERLAY = method("coveringOverlay", "overlay.js")
 # Sites open a hover menu 100-300 ms after the pointer arrives; resting this long shows it.
 REST_BEFORE_PRESS = (0.2, 0.3)
+
+
+def _parse_overlay_info(raw: str) -> dict[str, object] | None:
+    if not raw:
+        return None
+    try:
+        info = json.loads(raw)
+    except ValueError:
+        return None
+    return cast(dict[str, object], info) if isinstance(info, dict) else None
+
+
+def _format_overlay_reason(raw: str, fallback: str) -> str:
+    data = _parse_overlay_info(raw)
+    if data is None:
+        return fallback
+    kind = str(data.get("kind") or "")
+    role = str(data.get("role") or "").strip()
+    label = str(data.get("label") or "").strip()
+    raw_controls = data.get("controls")
+    controls = (
+        [str(item).strip() for item in cast(list[object], raw_controls) if str(item).strip()][:4]
+        if isinstance(raw_controls, list)
+        else []
+    )
+    controls_part = f" (controls: {', '.join(repr(item) for item in controls)})" if controls else ""
+    named = f" ({label!r})" if label else ""
+    if kind == "dialog":
+        return (
+            f"Blocked: an open dialog{named} covers the target{controls_part}. "
+            "Dismiss it and try again."
+        )
+    if kind == "overlay":
+        return (
+            f"Blocked: an overlay{named} covers the target{controls_part}. "
+            "Dismiss it and try again."
+        )
+    if kind == "element" and (role or label):
+        desc = f"{role} ({label!r})" if role and label else (label or role)
+        return (
+            f"Blocked: the pointer target moved or became covered by {desc}{controls_part}. "
+            "Dismiss it or observe again."
+        )
+    return fallback
+
+
+async def blocked_click_reason(
+    session: ReadySession, node: EnhancedDOMTreeNode, *, fallback: str = COVERED
+) -> str:
+    """Identify an obstructing dialog or overlay covering `node`, falling back to `fallback`."""
+    try:
+        raw = await call_on(session, node.backend_node_id, _COVERING_OVERLAY)
+    except Exception:  # noqa: BLE001 - the target may have disappeared while identifying the cover
+        return fallback
+    return _format_overlay_reason(raw, fallback)
 
 
 async def _glide_to_centre(
@@ -222,14 +279,20 @@ async def pointer(
         raise RepTookOver("Credential fields require Take over and explicit Hand back.")
     point = await call_on(session, node.backend_node_id, CENTRE, "scroll")
     if not point:
-        raise NotAllowed("That target is covered, off screen or in an unsupported frame/root.")
+        raise NotAllowed(
+            await blocked_click_reason(
+                session,
+                node,
+                fallback="That target is covered, off screen or in an unsupported frame/root.",
+            )
+        )
     x, y = json.loads(point)
     cdp = await session.cdp_client_for_node(node)
     pointer = Pointer(cdp.cdp_client, cdp.session_id, x, y, modifiers)
 
     async def before(count: int) -> None:
         if await call_on(session, node.backend_node_id, CENTRE, "") != point:
-            raise NotAllowed(COVERED)
+            raise NotAllowed(await blocked_click_reason(session, node))
         await refuse_filled_credentials(page)
         await check()
 

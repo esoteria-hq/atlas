@@ -32,7 +32,7 @@ from cloud_computer.browser_pixels import STATE, VERIFIED, Frame
 from cloud_computer.browser_references import References
 from cloud_computer.browser_startup import ReadySession as BrowserSession
 from cloud_computer.challenges import DETECT, challenge_in
-from cloud_computer.contracts import HiddenInstructions, Page, PageText, Picture
+from cloud_computer.contracts import Challenge, HiddenInstructions, Page, PageText, Picture
 from cloud_computer.credential_fields import HOLDS
 from cloud_computer.credentials import refuse_filled_credentials, within
 from cloud_computer.page_calls import evaluate, visible_formatting
@@ -50,6 +50,13 @@ async def _hidden_instructions_count(page: TargetPage) -> int:
     except Exception:  # noqa: BLE001 - a blank or navigating page may have no scannable DOM
         return 0
     return count if count > 0 else 0
+
+
+async def _challenge_on(page: TargetPage) -> Challenge | None:
+    try:
+        return challenge_in(await evaluate(page, DETECT))
+    except Exception:  # noqa: BLE001 - a blank or navigating page may have no scannable DOM
+        return None
 
 
 def _hidden_instructions(url: str, count: int) -> HiddenInstructions | None:
@@ -265,6 +272,7 @@ class Reading:
                     browser_session=session, extract_links=True
                 )
                 hidden_count = await _hidden_instructions_count(page)
+                challenge = await _challenge_on(page)
                 await refuse_filled_credentials(
                     page, give_up_after=self._give_up_after, admit_own_fills=True
                 )
@@ -275,7 +283,13 @@ class Reading:
                 markdown, max_chunk_chars=_READ_CHARS, start_from_char=start
             )
             if not chunks:
-                return PageText(url=url, title=title, markdown="", hidden_instructions=hidden)
+                return PageText(
+                    url=url,
+                    title=title,
+                    markdown="",
+                    challenge=challenge,
+                    hidden_instructions=hidden,
+                )
             chunk = chunks[0]
             return PageText(
                 url=url,
@@ -285,6 +299,7 @@ class Reading:
                 chunk=chunk.chunk_index + 1,
                 chunks=chunk.total_chunks,
                 next_start=chunk.char_offset_end if chunk.has_more else None,
+                challenge=challenge,
                 hidden_instructions=hidden,
             )
         except TimeoutError:

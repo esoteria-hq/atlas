@@ -519,8 +519,15 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
         )
 
     def _read_page_answer(self) -> httpx.Response:
+        challenge = self._current.challenge
         hidden = self._current.hidden_instructions
         payload: Json = {"url": "https://acme.test/", "title": "Acme", "markdown": "# Acme\n$40"}
+        if challenge is not None:
+            payload["challenge"] = {
+                "kind": challenge.kind,
+                "detail": challenge.detail,
+                "route": challenge.route,
+            }
         if hidden is not None:
             payload["hidden_instructions"] = {"site": hidden.site, "count": hidden.count}
         payload |= self.action_results.get("/browser/read", {})
