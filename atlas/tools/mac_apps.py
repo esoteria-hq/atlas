@@ -580,8 +580,9 @@ _SPECS = (
         "Bring a running app and its window onto the current desktop: unhide it, restore a "
         "minimized window, switch to its desktop/Space (for example when Atlas is in full-screen), "
         "or reopen its main window when none is open. Use this after LookAtComputerApp or "
-        "ReadComputerAppState reports no window on the current desktop. Returns the app and the "
-        "window now in view.",
+        "ReadComputerAppState reports no window on the current desktop. Not for launching an app "
+        "that isn't running (FindComputerApp with launch) or when a window is already reachable "
+        "in the background. Returns the app and the window now in view.",
         FocusComputerAppParams,
         {"pid": _PID, "window": _WINDOW},
         ("pid",),

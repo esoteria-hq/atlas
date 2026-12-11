@@ -151,10 +151,17 @@ internal sealed record AppWindow(IntPtr Handle, Win32.RECT Frame, string? Title,
     {
         using var app = AppTarget.App(pid);
         var candidates = TopWindow.All().Where(top => top.Pid == pid && !top.IsToolWindow).ToList();
-        var chosen = id is { } wanted
-            ? candidates.FirstOrDefault(top => (long)top.Handle == wanted)
-            : candidates.FirstOrDefault(top => top.OnTaskbar())
-                ?? candidates.FirstOrDefault(top => Win32.IsWindowVisible(top.Handle));
+        TopWindow chosen;
+        if (id is { } wanted)
+        {
+            chosen = candidates.FirstOrDefault(top => (long)top.Handle == wanted);
+        }
+        else
+        {
+            chosen = candidates.FirstOrDefault(top => top.OnTaskbar());
+            if (chosen.Handle == IntPtr.Zero)
+                chosen = candidates.FirstOrDefault(top => Win32.IsWindowVisible(top.Handle));
+        }
         if (chosen.Handle == IntPtr.Zero)
             throw new Refusal(id is not null ? "window_not_found" : "no_window");
         if (Win32.IsIconic(chosen.Handle))
