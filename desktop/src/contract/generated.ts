@@ -808,6 +808,25 @@ export interface EmailReplyingTo {
   mine?: boolean;
 }
 
+/** One verified sender address or connected mailbox the user can send this email from. */
+export interface EmailSenderOption {
+  address: string;
+  connection_id: string;
+  label: string;
+}
+
+/** The email a forward carries below the user's note, as its card shows it. */
+export interface EmailForwarding {
+  sender: string;
+  to?: string;
+  cc?: string;
+  date?: string;
+  subject?: string;
+  preview?: string;
+  /** Names of original attachments skipped because they exceeded the 2 MB cap. */
+  skipped_attachments?: string[];
+}
+
 /** A file an email, Slack or text card sends, as the card shows it. */
 export interface CardFile {
   name: string;
@@ -836,6 +855,8 @@ export interface EmailDraft {
   attached?: CardFile[];
   /** The email a reply answers; null for a new email, or when it couldn't be read. */
   replying_to?: EmailReplyingTo | null;
+  /** The email being forwarded; null unless this email forwards a message. */
+  forwarding?: EmailForwarding | null;
   /** The words of the user's own signature, which goes under the body; "" for none. */
   signature?: string;
   /**
@@ -845,6 +866,10 @@ export interface EmailDraft {
   footer?: string;
   /** The mailbox the card sends from ("Gmail", "Outlook"); null when unknown. */
   mailbox?: string | null;
+  /** The verified sender address the email sends from; empty on legacy cards. */
+  from_address?: string;
+  /** Verified aliases and (for new emails) connected mailboxes the user can pick. */
+  from_options?: EmailSenderOption[];
 }
 
 /** The user's changes to an email card; a field left out stays as Atlas wrote it. */
@@ -854,6 +879,7 @@ export interface EmailEdits {
   bcc?: string[] | null;
   subject?: string | null;
   body?: string | null;
+  from_address?: string | null;
   /**
    * The positions (from 0) of the card's files that stay, in the card's order: ✕ takes one off.
    * Never a new file, a reorder or a file twice; a file is added by asking Atlas again.

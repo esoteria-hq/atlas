@@ -83,6 +83,7 @@ export function Changed({ children, block = false }: { children: ReactNode; bloc
 }
 
 const FIELD_LABELS: Record<string, string> = {
+  from_address: "From",
   to: "To",
   cc: "Cc",
   bcc: "Bcc",

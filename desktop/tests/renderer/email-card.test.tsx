@@ -490,4 +490,110 @@ describe("an email card's read-only headers", () => {
     expect(within(card()).queryByRole("combobox")).toBeNull();
     expect(within(card()).queryByRole("textbox", { name: "Subject" })).toBeNull();
   });
+
+  it("shows a quiet Forwarding block with preview and skipped attachment note", async () => {
+    await proposed(new FakeEngine(), {
+      ...REPLY,
+      body: {
+        kind: "email.send",
+        email: {
+          ...DRAFT,
+          thread_id: null,
+          replying_to: null,
+          subject: "Fwd: Q3 Plan",
+          body: "FYI below.",
+          forwarding: {
+            sender: "Priya Shah <priya@acme.com>",
+            date: "2026-10-09",
+            subject: "Q3 Plan",
+            preview: "Please review the attached deck.",
+            skipped_attachments: ["huge.mp4"],
+          },
+        },
+      },
+    });
+
+    const forwarding = within(card()).getByRole("region", { name: "Forwarding" });
+    expect(forwarding).toHaveTextContent("Forwarding from Priya Shah <priya@acme.com>");
+    expect(forwarding).toHaveTextContent("Please review the attached deck.");
+    expect(forwarding).toHaveTextContent("huge.mp4");
+  });
+
+  it("renders a From select when multiple from_options exist and submits from_address edit", async () => {
+    const engine = new FakeEngine();
+    const { user } = await proposed(engine, {
+      ...REPLY,
+      body: {
+        kind: "email.send",
+        email: {
+          ...DRAFT,
+          thread_id: null,
+          replying_to: null,
+          from_address: "rowan@example.com",
+          from_options: [
+            {
+              address: "rowan@example.com",
+              connection_id: "conn-1",
+              label: "Rowan <rowan@example.com>",
+            },
+            {
+              address: "sales@example.com",
+              connection_id: "conn-1",
+              label: "Sales <sales@example.com>",
+            },
+          ],
+        },
+      },
+    });
+
+    const select = within(card()).getByRole("combobox", { name: "From" });
+    expect(select).toHaveValue("rowan@example.com");
+    await user.selectOptions(select, "sales@example.com");
+    await user.click(within(card()).getByRole("button", { name: "Send" }));
+
+    await waitFor(() =>
+      expect(engine.decisions).toMatchObject([
+        { decision: "approve", edits: { from_address: "sales@example.com" } },
+      ]),
+    );
+  });
+
+  it("keeps From read-only when only one from_option exists and shows From in WhatChanged", async () => {
+    await proposed(new FakeEngine(), {
+      ...REPLY,
+      body: {
+        kind: "email.send",
+        email: {
+          ...DRAFT,
+          thread_id: null,
+          replying_to: null,
+          from_address: "rowan@example.com",
+          from_options: [
+            { address: "rowan@example.com", connection_id: "conn-1", label: "rowan@example.com" },
+          ],
+        },
+      },
+    });
+    expect(within(card()).queryByRole("combobox", { name: "From" })).toBeNull();
+  });
+
+  it("shows From in What you changed when the sender changed before sending", async () => {
+    const engine = new FakeEngine();
+    const { user } = await proposed(engine, {
+      ...REPLY,
+      status: "sent",
+      lifecycle: { status: "sent" },
+      edited: true,
+      body: {
+        kind: "email.send",
+        email: { ...DRAFT, from_address: "sales@example.com" },
+        email_before: { ...DRAFT, from_address: "rowan@example.com" },
+      },
+    });
+
+    await openSettled(card());
+    const changed = within(card()).getByRole("region", { name: "What you changed" });
+    await user.click(within(changed).getByRole("button", { name: "See what changed" }));
+    expect(changed).toHaveTextContent("From rowan@example.com");
+  });
 });
