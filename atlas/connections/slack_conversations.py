@@ -102,14 +102,16 @@ async def read(
     return Read(directory.place(channel), messages, page.more, page.cursor)
 
 
-async def one_message(reach: Reach, channel_id: str, ts: str) -> tuple[str, ReadMessage | None]:
+async def one_message(
+    reach: Reach, channel_id: str, ts: str, *, thread_ts: str | None = None
+) -> tuple[str, ReadMessage | None]:
     """A reply as well as a thread's first message; None when Slack gives no such message.
     Raises ProviderError."""
     channel = await reach.slack().channel(reach, channel_id)
     at = moment(ts)
     page = await read(
         reach,
-        Place(channel, ts),
+        Place(channel, thread_ts or ts),
         after=at - timedelta(microseconds=1),
         before=at + timedelta(microseconds=1),
         cursor="",

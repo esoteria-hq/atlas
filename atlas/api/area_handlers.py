@@ -40,6 +40,7 @@ from atlas.api.finance_picture import FINANCE_PICTURE_ANSWERS
 from atlas.api.financial import FINANCIAL_ANSWERS
 from atlas.api.github import GITHUB_ANSWERS
 from atlas.api.image_handlers import IMAGE_ANSWERS
+from atlas.api.link_titles import LINK_TITLE_ANSWERS
 from atlas.api.mac_app_grant_handlers import MAC_APP_GRANT_ANSWERS
 from atlas.api.mac_execution_handlers import MAC_EXECUTION_ANSWERS
 from atlas.api.mac_file_reads import MAC_FILE_READ_ANSWERS
@@ -132,6 +133,7 @@ AREA_ANSWERS = (
     *FINANCE_PICTURE_ANSWERS,
     *FINANCIAL_ANSWERS,
     *GITHUB_ANSWERS,
+    *LINK_TITLE_ANSWERS,
     *MAC_APP_GRANT_ANSWERS,
     *MAC_EXECUTION_ANSWERS,
     *MAC_FILE_READ_ANSWERS,
