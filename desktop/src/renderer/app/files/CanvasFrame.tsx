@@ -129,13 +129,22 @@ function Framed({
     [frames, drawing, tell],
   );
   const [picking, setPicking] = useState(false);
+  const [pendingLink, setPendingLink] = useState<string | null>(null);
   const pickingNow = useRef(false);
   const lastReply = useRef(-Infinity);
   useEffect(() => {
     const heard = (event: MessageEvent<unknown>) => {
       if (event.source === null || event.source !== drawing.frame.contentWindow) return;
       const said = frameSaid(event.data);
-      if (said === null || host === null) return;
+      if (said === null) return;
+      if (said.kind === "open_link") {
+        const clicked =
+          navigator.userActivation?.isActive === true && document.activeElement === drawing.frame;
+        if (!clicked) return;
+        setPendingLink(said.url);
+        return;
+      }
+      if (host === null) return;
       if (said.kind === "reply") {
         const clicked =
           navigator.userActivation?.isActive === true && document.activeElement === drawing.frame;
@@ -166,7 +175,23 @@ function Framed({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {live.hasSources && (
-        <LiveBar live={live.live} reading={live.reading} refresh={live.refresh} />
+        <LiveBar
+          live={live.live}
+          consent={live.consent}
+          reading={live.reading}
+          refresh={live.refresh}
+          allowLive={live.allowLive}
+        />
+      )}
+      {pendingLink !== null && (
+        <LinkGuard
+          url={pendingLink}
+          onCancel={() => setPendingLink(null)}
+          onOpen={() => {
+            window.atlas.links.open(pendingLink);
+            setPendingLink(null);
+          }}
+        />
       )}
       {host?.pick &&
         (tools ? (
@@ -184,6 +209,41 @@ function Framed({
         className={cn("relative flex min-h-0 flex-1 flex-col", !loaded && "[&_iframe]:opacity-0")}
       >
         {!loaded && <Outline over />}
+      </div>
+    </div>
+  );
+}
+
+function LinkGuard({
+  url,
+  onCancel,
+  onOpen,
+}: {
+  url: string;
+  onCancel: () => void;
+  onOpen: () => void;
+}) {
+  return (
+    <div
+      role="alertdialog"
+      aria-label="This page wants to open a link"
+      className="flex flex-col gap-2 rounded-paper bg-paper-2 p-3.5 shadow-line"
+    >
+      <p className="m-0 text-body font-medium text-ink">This page wants to open a link</p>
+      <p className="m-0 text-meta text-ink-2">
+        A link can carry what the page shows. Open it only if you expected this page to send you
+        there.
+      </p>
+      <code className="break-all rounded-inset bg-paper px-2.5 py-1.5 font-mono text-faint text-ink">
+        {url}
+      </code>
+      <div className="flex items-center justify-end gap-2">
+        <Button variant="quiet" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button variant="primary" size="sm" onClick={onOpen}>
+          Open link
+        </Button>
       </div>
     </div>
   );

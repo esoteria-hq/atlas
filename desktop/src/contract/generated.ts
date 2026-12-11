@@ -2871,6 +2871,8 @@ export interface CanListResult {
 
 export type CanvasSourceKind = "connector" | "routine";
 
+export type CanvasLiveConsent = "none" | "needed" | "changed" | "allowed";
+
 /**
  * A live source's value as the Canvas draws it: the last read or set, else its snapshot
  * (`as_of` null); `error` says why its last read failed, its value kept.
@@ -2881,6 +2883,7 @@ export interface CanvasSourceView {
   value: JsonValue;
   as_of: number | null;
   error?: string | null;
+  connector?: string | null;
 }
 
 /** A picture the Canvas holds, shown as `asset:<name>`; `digest` changes when it is replaced. */
@@ -2891,6 +2894,12 @@ export interface CanvasImageView {
 }
 
 export interface CanvasParams {
+  /** A Canvas's published file: any of its versions' card names the Canvas. */
+  file_id: string;
+}
+
+export interface CanvasAllowLiveParams {
+  request_key?: string | null;
   /** A Canvas's published file: any of its versions' card names the Canvas. */
   file_id: string;
 }
@@ -2908,6 +2917,7 @@ export interface CanvasView {
   updated_at: number;
   sources?: CanvasSourceView[];
   images?: CanvasImageView[];
+  live_consent: CanvasLiveConsent;
 }
 
 export interface CanvasImageParams {
@@ -14969,6 +14979,8 @@ export interface RpcMethods {
   "can.pin": { params: CanPinParams; result: CanListResult };
   /** Unpin a start from its area's page; one not pinned changes nothing. */
   "can.unpin": { params: CanPinParams; result: CanListResult };
+  /** Record consent for the Canvas's live connector sources and read them immediately. */
+  "canvas.allow_live": { params: CanvasAllowLiveParams; result: CanvasRefreshResult };
   /** The Canvas a file card names, at its newest version, with its live sources' values. */
   "canvas.get": { params: CanvasParams; result: CanvasGetResult };
   /** One picture the Canvas holds, as base64. */

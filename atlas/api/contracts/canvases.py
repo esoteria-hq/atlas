@@ -6,8 +6,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.events import JsonValue
+from atlas.api.contracts.request_keys import Keyed
 
 type CanvasSourceKind = Literal["connector", "routine"]
+type CanvasLiveConsent = Literal["none", "needed", "changed", "allowed"]
 
 
 def _none(value: object) -> bool:
@@ -24,6 +26,7 @@ class CanvasSourceView(BaseModel):
     value: JsonValue
     as_of: float | None
     error: str | None = Field(default=None, exclude_if=_none)
+    connector: str | None = Field(default=None, exclude_if=_none)
 
 
 class CanvasImageView(BaseModel):
@@ -36,6 +39,15 @@ class CanvasImageView(BaseModel):
 
 
 class CanvasParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    file_id: str = Field(
+        min_length=1,
+        max_length=100,
+        description="A Canvas's published file: any of its versions' card names the Canvas.",
+    )
+
+
+class CanvasAllowLiveParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     file_id: str = Field(
         min_length=1,
@@ -57,6 +69,7 @@ class CanvasView(BaseModel):
     updated_at: float
     sources: list[CanvasSourceView] = Field(default_factory=list[CanvasSourceView])
     images: list[CanvasImageView] = Field(default_factory=list[CanvasImageView])
+    live_consent: CanvasLiveConsent = "none"
 
 
 class CanvasImageParams(BaseModel):

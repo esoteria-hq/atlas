@@ -231,3 +231,49 @@ it("shows a kept picture once the window hands it, its words until then, and no 
     "data:image/png;base64,iVBORw0KGgo=",
   );
 });
+
+it("intercepts external links, allows in-frame anchors, and blocks unsafe schemes", async () => {
+  document.body.innerHTML = '<div id="canvas"></div>';
+  const told: unknown[] = [];
+  const heard = (event: MessageEvent<unknown>) => told.push(event.data);
+  window.addEventListener("message", heard);
+  const withLinks: CanvasModule = (_require, exports) => {
+    exports.default = () =>
+      jsxs(kit.Page, {
+        title: "Links",
+        children: [
+          jsx("a", { href: "https://example.com/deal?id=1", children: "Deal" }),
+          jsx("a", { href: "mailto:sam@example.com", children: "Mail" }),
+          jsx("a", { href: "#details", children: "Details" }),
+          jsx("a", { href: "javascript:alert(1)", children: "Script" }),
+          jsx("a", { href: "data:text/html,hi", children: "Data" }),
+        ],
+      });
+  };
+  try {
+    await act(async () => mount(withLinks, { theme: "light" }));
+
+    const click = (name: string) => {
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+      act(() => {
+        screen.getByRole("link", { name }).dispatchEvent(event);
+      });
+      return event;
+    };
+
+    expect(click("Deal").defaultPrevented).toBe(true);
+    expect(click("Mail").defaultPrevented).toBe(true);
+    expect(click("Details").defaultPrevented).toBe(false);
+    expect(click("Script").defaultPrevented).toBe(true);
+    expect(click("Data").defaultPrevented).toBe(true);
+
+    await waitFor(() =>
+      expect(told.filter((said) => JSON.stringify(said).includes('"open_link"'))).toEqual([
+        { atlasCanvas: { kind: "open_link", url: "https://example.com/deal?id=1" } },
+        { atlasCanvas: { kind: "open_link", url: "mailto:sam@example.com" } },
+      ]),
+    );
+  } finally {
+    window.removeEventListener("message", heard);
+  }
+});

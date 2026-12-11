@@ -177,6 +177,7 @@ const API_FOR_KEY: Record<Exclude<keyof TestSources, "backs">, AnyDomainApi> = {
   fileBytes: FILES,
   canvas: FILES,
   refreshCanvas: FILES,
+  allowCanvasLive: FILES,
   canvasImage: FILES,
   doc: FILES,
   saveDoc: FILES,

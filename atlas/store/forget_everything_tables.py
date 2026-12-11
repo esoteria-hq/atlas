@@ -389,6 +389,7 @@ TABLES: dict[str, Fate] = {
         "doc_versions",
         "canvases",
         "canvas_images",
+        "canvas_live_consents",
         "canvas_refreshes",
         "canvas_source_values",
         "canvas_versions",

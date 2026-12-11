@@ -68,26 +68,95 @@ def crm() -> Iterator[list[JsonObject]]:
     registry.unregister(_DEALS)
 
 
-def _written(fake_openai: FakeOpenAI, rpc: Rpc, sources: object) -> JsonObject:
-    return run_tool(fake_openai, rpc, "canvas_write", {"contents": live_module(sources)}).result
+def _written(
+    fake_openai: FakeOpenAI, rpc: Rpc, sources: object, *, canvas_id: str | None = None
+) -> JsonObject:
+    args: JsonObject = {"contents": live_module(sources)}
+    if canvas_id is not None:
+        args["canvas_id"] = canvas_id
+    return run_tool(fake_openai, rpc, "canvas_write", args).result
 
 
-def test_a_canvas_opens_with_its_snapshot_then_refresh_reads_its_connector(
+def test_a_canvas_opens_with_its_snapshot_and_needs_consent_before_reading(
     fake_openai: FakeOpenAI, rpc: Rpc, crm: list[JsonObject]
 ) -> None:
     file_id = _written(fake_openai, rpc, _LIVE)["file"]["id"]
 
-    [shown] = rpc.call("canvas.get", {"file_id": file_id})["canvas"]["sources"]
-    assert shown == {"id": "deals", "kind": "connector", "value": {"open": 0}, "as_of": None}
+    canvas = rpc.call("canvas.get", {"file_id": file_id})["canvas"]
+    assert canvas["live_consent"] == "needed"
+    [shown] = canvas["sources"]
+    assert shown == {
+        "id": "deals",
+        "kind": "connector",
+        "value": {"open": 0},
+        "as_of": None,
+        "connector": "CRM",
+    }
     assert crm == []
 
-    refreshed = rpc.call("canvas.refresh", {"file_id": file_id})
+    skipped = rpc.call("canvas.refresh", {"file_id": file_id})
+    assert skipped["refreshed_at"] is None
+    assert skipped["sources"][0]["value"] == {"open": 0}
+    assert crm == []
 
-    [live] = refreshed["sources"]
+    allowed = rpc.call("canvas.allow_live", {"file_id": file_id})
+    [live] = allowed["sources"]
     assert live["value"] == {"open": 41} and live["as_of"] is not None
     assert crm == [{"stage": "Negotiation"}]
-    [kept] = rpc.call("canvas.get", {"file_id": file_id})["canvas"]["sources"]
-    assert kept["value"] == {"open": 41}
+    after = rpc.call("canvas.get", {"file_id": file_id})["canvas"]
+    assert after["live_consent"] == "allowed"
+    assert after["sources"][0]["value"] == {"open": 41}
+
+
+def test_snapshot_only_changes_keep_consent_while_source_changes_ask_again(
+    fake_openai: FakeOpenAI, rpc: Rpc, crm: list[JsonObject]
+) -> None:
+    made = _written(fake_openai, rpc, _LIVE)
+    canvas_id, file_id = made["canvas_id"], made["file"]["id"]
+    rpc.call("canvas.allow_live", {"file_id": file_id})
+    assert len(crm) == 1
+
+    snapshot_updated = {
+        "deals": {
+            "kind": "connector",
+            "tool": _DEALS,
+            "arguments": {"stage": "Negotiation"},
+            "snapshot": {"open": 99},
+        }
+    }
+    v2_file = _written(fake_openai, rpc, snapshot_updated, canvas_id=canvas_id)["file"]["id"]
+    assert rpc.call("canvas.get", {"file_id": v2_file})["canvas"]["live_consent"] == "allowed"
+
+    args_changed = {
+        "deals": {
+            "kind": "connector",
+            "tool": _DEALS,
+            "arguments": {"stage": "Closed Won"},
+            "snapshot": {"open": 0},
+        }
+    }
+    v3_file = _written(fake_openai, rpc, args_changed, canvas_id=canvas_id)["file"]["id"]
+    assert rpc.call("canvas.get", {"file_id": v3_file})["canvas"]["live_consent"] == "changed"
+    assert rpc.call("canvas.refresh", {"file_id": v3_file})["refreshed_at"] is None
+    assert len(crm) == 1
+
+    reapproved = rpc.call("canvas.allow_live", {"file_id": v3_file})
+    assert reapproved["refreshed_at"] is not None
+    assert len(crm) == 2
+    assert crm[-1] == {"stage": "Closed Won"}
+    assert rpc.call("canvas.get", {"file_id": v3_file})["canvas"]["live_consent"] == "allowed"
+
+
+def test_routine_only_canvas_needs_no_live_consent(
+    fake_openai: FakeOpenAI, rpc: Rpc, crm: list[JsonObject]
+) -> None:
+    file_id = _written(fake_openai, rpc, {"deals": {"kind": "routine", "snapshot": {"open": 5}}})[
+        "file"
+    ]["id"]
+
+    canvas = rpc.call("canvas.get", {"file_id": file_id})["canvas"]
+    assert canvas["live_consent"] == "none"
+    assert "connector" not in canvas["sources"][0]
 
 
 def test_refresh_reads_at_most_every_two_seconds(
@@ -95,7 +164,7 @@ def test_refresh_reads_at_most_every_two_seconds(
 ) -> None:
     file_id = _written(fake_openai, rpc, _LIVE)["file"]["id"]
 
-    first = rpc.call("canvas.refresh", {"file_id": file_id})
+    first = rpc.call("canvas.allow_live", {"file_id": file_id})
     again = rpc.call("canvas.refresh", {"file_id": file_id})
 
     assert len(crm) == 1
@@ -106,7 +175,7 @@ def test_a_source_that_fails_keeps_its_last_value_and_says_why(
     fake_openai: FakeOpenAI, rpc: Rpc, crm: list[JsonObject], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     file_id = _written(fake_openai, rpc, _LIVE)["file"]["id"]
-    rpc.call("canvas.refresh", {"file_id": file_id})
+    rpc.call("canvas.allow_live", {"file_id": file_id})
     registry.unregister(_DEALS)
     registry.register(
         _DEALS,
@@ -182,7 +251,7 @@ def test_a_shared_or_website_page_carries_the_kept_values_and_reads_nothing(
     runtime.write_text("window.AtlasCanvas = { mount() {} };")
     monkeypatch.setattr(paths, "canvas_runtime", lambda: runtime)
     file_id = _written(fake_openai, rpc, _LIVE)["file"]["id"]
-    rpc.call("canvas.refresh", {"file_id": file_id})
+    rpc.call("canvas.allow_live", {"file_id": file_id})
 
     drawn = client.get(f"/canvases/{file_id}")
 

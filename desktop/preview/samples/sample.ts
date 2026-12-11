@@ -100,6 +100,7 @@ export const SAMPLES: {
     fileBytes: sampleFileBytes,
     canvas: async () => null,
     refreshCanvas: async () => ({ sources: [], refreshed_at: null }),
+    allowCanvasLive: async () => ({ sources: [], refreshed_at: null }),
     canvasImage: async () => ({ media_type: null, data: null }),
     doc: async () => null,
     saveDoc: async () => ({ doc: null, refused: "Docs need Atlas." }),

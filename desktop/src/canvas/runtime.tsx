@@ -115,6 +115,17 @@ function wordsOf(element: Element): string {
   return pieces.join(" ");
 }
 
+const ALLOWED_LINK_SCHEMES = new Set(["http:", "https:", "mailto:"]);
+
+function externalLinkOf(href: string): string | null {
+  try {
+    const parsed = new URL(href);
+    return ALLOWED_LINK_SCHEMES.has(parsed.protocol) ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 let listening = false;
 
 function listen(): void {
@@ -128,17 +139,28 @@ function listen(): void {
     if (isRecord(asked) && asked["kind"] === "pictures")
       feedPictures(picturesIn(asked["pictures"]));
   });
-  // Capturing, so a picked control doesn't act as well.
+  // Capturing, so a picked control doesn't act and external links always go through the host guard.
   document.addEventListener(
     "click",
     (event) => {
-      if (document.body.dataset["canvasPicking"] !== "true") return;
-      const picked = pickedAt(event.target);
-      if (picked === null) return;
+      if (document.body.dataset["canvasPicking"] === "true") {
+        const picked = pickedAt(event.target);
+        if (picked === null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        picking(false);
+        tell({ kind: "selection", ...picked });
+        return;
+      }
+      if (!(event.target instanceof Element)) return;
+      const anchor = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (anchor === null) return;
+      const raw = anchor.getAttribute("href")?.trim() ?? "";
+      if (!raw || raw.startsWith("#")) return;
       event.preventDefault();
       event.stopPropagation();
-      picking(false);
-      tell({ kind: "selection", ...picked });
+      const url = externalLinkOf(raw);
+      if (url !== null) tell({ kind: "open_link", url });
     },
     true,
   );

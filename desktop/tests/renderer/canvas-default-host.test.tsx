@@ -33,6 +33,7 @@ it("opens the Canvas's own chat with a reply's words in the box, unsent, and off
       module: MODULE,
       file_id: "canvas-v1",
       updated_at: 1791696600,
+      live_consent: "none",
     },
   ];
   engine.stored.store("chat", "rep", "Build me the Q4 pipeline");

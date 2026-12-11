@@ -72,3 +72,22 @@ def mark_refreshed(database: sqlite3.Connection, canvas_id: str, now: float) -> 
         "ON CONFLICT(canvas_id) DO UPDATE SET at=excluded.at",
         (canvas_id, now),
     )
+
+
+def approved_digest(database: sqlite3.Connection, canvas_id: str) -> str | None:
+    """The digest of live connector sources the user last approved for `canvas_id`."""
+    row = database.execute(
+        "SELECT sources_digest FROM canvas_live_consents WHERE canvas_id=?",
+        (canvas_id,),
+    ).fetchone()
+    return str(row[0]) if row else None
+
+
+def record_consent(database: sqlite3.Connection, canvas_id: str, digest: str, now: float) -> None:
+    """Record the user's consent for `canvas_id` to read live sources matching `digest`."""
+    database.execute(
+        "INSERT INTO canvas_live_consents(canvas_id,sources_digest,approved_at) VALUES(?,?,?) "
+        "ON CONFLICT(canvas_id) DO UPDATE SET "
+        "sources_digest=excluded.sources_digest,approved_at=excluded.approved_at",
+        (canvas_id, digest, now),
+    )
