@@ -33,7 +33,15 @@ def test_the_desktop_release_builds_only_a_validated_commit_on_main() -> None:
             if str(step.get("uses", "")).startswith("actions/checkout@")
         )
         assert "builds" in job["needs"]
-        assert checkout["with"]["ref"] == "${{ needs.builds.outputs.commit }}"
+        expected_ref = (
+            source["with"]["ref"]
+            if name == "build"
+            else (
+                "${{ (github.event_name == 'schedule' || inputs.channel == 'nightly') "
+                "&& github.sha || format('refs/tags/{0}', inputs.tag) }}"
+            )
+        )
+        assert checkout["with"]["ref"] == expected_ref
         assert job["steps"][job["steps"].index(checkout) + 1] == {
             "name": "Verify the checked-out release commit",
             "env": {"EXPECTED_COMMIT": "${{ needs.builds.outputs.commit }}"},
@@ -41,7 +49,7 @@ def test_the_desktop_release_builds_only_a_validated_commit_on_main() -> None:
         }
     assert jobs["windows-engine"]["needs"] == "builds"
     assert jobs["windows-engine"]["with"] == {
-        "ref": "${{ needs.builds.outputs.commit }}",
+        "ref": source["with"]["ref"],
         "expected_commit": "${{ needs.builds.outputs.commit }}",
         "install_only": True,
     }

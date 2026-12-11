@@ -168,7 +168,7 @@ jobs:
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
-          ref: ${{ needs.builds.outputs.commit }}
+          ref: ${{ (inputs.dry_run || github.event_name == 'schedule' || inputs.channel == 'nightly') && github.sha || format('refs/tags/{0}', inputs.tag) }}
       - &verify_source
         name: Verify the checked-out release commit
         env:
@@ -310,7 +310,7 @@ jobs:
     if: ${{ needs.builds.outputs.should_build == 'true' }}
     uses: ./.github/workflows/windows-engine.yml
     with:
-      ref: ${{ needs.builds.outputs.commit }}
+      ref: ${{ (inputs.dry_run || github.event_name == 'schedule' || inputs.channel == 'nightly') && github.sha || format('refs/tags/{0}', inputs.tag) }}
       expected_commit: ${{ needs.builds.outputs.commit }}
       install_only: true
   promote:
@@ -328,7 +328,7 @@ jobs:
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
-          ref: ${{ needs.builds.outputs.commit }}
+          ref: ${{ (github.event_name == 'schedule' || inputs.channel == 'nightly') && github.sha || format('refs/tags/{0}', inputs.tag) }}
       - *verify_source
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
       - uses: actions/download-artifact@v4
