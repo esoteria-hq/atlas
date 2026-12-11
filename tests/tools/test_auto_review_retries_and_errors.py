@@ -10,7 +10,8 @@ from atlas.store import auto_review_blocks
 from atlas.store.reviewed_calls import LetGo
 from atlas.tools import auto_review_gate
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
-from atlas.tools.tool_context import DispatchedCall
+from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import DispatchedCall, ReviewAnswer, ReviewedCall
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow, block, fail
 from tests.tools.test_auto_review_gate import ROUTINE, _auto_review_card, _context
 
@@ -22,11 +23,11 @@ def test_retry_asking_approval_re_reviews_and_lets_go_when_second_review_allows(
     calls: list[str] = []
     answers = iter([block("Need clearer user intent."), allow()])
 
-    async def reviewer(call: object, _context: object) -> object:
-        calls.append(getattr(call, "tool", ""))
+    async def reviewer(call: ReviewedCall, _context: ToolContext) -> ReviewAnswer:
+        calls.append(call.tool)
         return next(answers)
 
-    context = _context(database, reviewer)  # type: ignore[arg-type]
+    context = _context(database, reviewer)
 
     first = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
     assert isinstance(first, Refused)
@@ -143,9 +144,6 @@ def test_failed_review_retried_with_request_approval_still_makes_card_when_revie
     card = _auto_review_card(waits.output, database)
     assert card.payload["review_failed"] is True
     assert card.payload["failure"] == "model_busy"
-    assert (
-        auto_review_blocks.awaiting_retry(
-            database, context.run_state.task.id, "UpdateRoutine", ROUTINE
-        )
-        is None
-    )  # type: ignore[union-attr]
+    task = context.run_state.task
+    assert task is not None
+    assert auto_review_blocks.awaiting_retry(database, task.id, "UpdateRoutine", ROUTINE) is None

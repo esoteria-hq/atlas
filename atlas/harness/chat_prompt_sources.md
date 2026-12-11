@@ -78,6 +78,9 @@ artifact.
   (even on YouTube or web media links) go audio-first via the `listenAudio` Subagent (`audio_url`
   or `file_attachments`), reserving `watchVideo` / `videoReview` for visual videos. Reflowed
   `WHERE_YOU_WORK` to keep `chat_sections.py` within its baseline line count.
+- User communication style (`chat_sections.py`, `prompt_sentences.py`): added `CHECK_LINKS` so
+  Atlas checks gathered URLs with `WebFetch` (or `curl` on the cloud computer) before sending a
+  final reply, dropping 404s while keeping 403s, bot-check pages, and timeouts.
 - Security: no bullet of Atlas's own on password boxes. Its "Name a password or card box by its
   label, never as empty or filled." went once the page view showed a box truthfully: empty with no
   value, filled as `value="<redacted>"`, so "empty" is said only when true.

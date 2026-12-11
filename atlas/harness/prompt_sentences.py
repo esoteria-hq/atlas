@@ -40,6 +40,11 @@ URL_AS_MARKDOWN = (
     "- Always use markdown format whenever you write a URL, with a short descriptive label as the "
     "link text, like `[Go tour](https://go.dev/tour/)`."
 )
+CHECK_LINKS = (
+    "- Before sending links you gathered in a final reply, check each link with WebFetch (or curl"
+    " on your cloud computer) when web tools are available, and drop or replace any that return"
+    " 404. Keep a link that returns 403, a bot-check page, or a timeout."
+)
 BRIEF_MEANS_FEWER_IDEAS = (
     "- Brief means fewer ideas, not clipped ones. Write complete sentences, never headline "
     'fragments, "label: value" lines, or arrows and symbols in prose.'
