@@ -3,6 +3,7 @@
 import base64
 import json
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
@@ -73,3 +74,46 @@ def test_doctor_fails_when_vault_key_is_malformed_or_cannot_open_sealed_credenti
     by_name_wrong = {item.name: item for item in doctor_command.collect_checks()}
     assert by_name_wrong["vault_key"].status == "fail"
     assert "speech-keys.json" in by_name_wrong["vault_key"].detail
+
+
+def test_doctor_checks_typescript_atlas_chrome_client_here_and_darwin_sealed_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import secrets
+    import sys
+
+    from atlas import browsing_place, doctor_command, key_file, paths
+    from atlas.integrations import tokens
+
+    # Canvas compiler check looks for typescript (not esbuild).
+    fake_checkout = tmp_path / "checkout"
+    (fake_checkout / "desktop" / "node_modules" / "typescript").mkdir(parents=True)
+    monkeypatch.setattr(paths, "checkout", lambda: fake_checkout)
+    checks = {item.name: item for item in doctor_command.collect_checks()}
+    assert checks["canvas_compiler"].status == "ok"
+
+    # Browser check accepts configured Atlas's Chrome and rejects snap Chromium on Linux.
+    monkeypatch.setattr(browsing_place, "atlas_chrome_address", lambda: "http://127.0.0.1:8791")
+    checks = {item.name: item for item in doctor_command.collect_checks()}
+    assert checks["browser"].status == "ok"
+    assert "8791" in checks["browser"].detail
+
+    monkeypatch.setattr(browsing_place, "atlas_chrome_address", lambda: None)
+
+    def fake_which(name: str) -> str | None:
+        return "/snap/bin/chromium" if name == "chromium" else None
+
+    monkeypatch.setattr("shutil.which", fake_which)
+    if sys.platform == "linux":
+        checks = {item.name: item for item in doctor_command.collect_checks()}
+        assert checks["browser"].status == "warn"
+
+    # Sealed profile with no Vault key fails even on darwin.
+    good_key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+    monkeypatch.setenv("ATLAS_VAULT_KEY", good_key)
+    tokens.write_private(paths.credentials_dir() / "speech-keys.json", {"deepgram": "dg-secret"})
+    monkeypatch.delenv("ATLAS_VAULT_KEY", raising=False)
+    monkeypatch.setattr(key_file, "os_keychain_vault_key", lambda: None)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    checks = {item.name: item for item in doctor_command.collect_checks()}
+    assert checks["vault_key"].status == "fail"

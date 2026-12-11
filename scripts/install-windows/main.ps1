@@ -115,7 +115,8 @@ function Say-FirewallRemoval {
 function Show-ConnectCode {
   if (-not $script:Listen) { return }
   $port = $script:Port
-  $reached = "http://$($script:Listen):$port"
+  $hostPart = if ($script:Listen.Contains(":")) { "[$($script:Listen)]" } else { $script:Listen }
+  $reached = "http://$($hostPart):$port"
   $how = "& $(Get-Quoted $script:Atlas) connect --address $reached"
   if ($script:AtlasHome -ne "$env:USERPROFILE\.atlas") { $how = "`$env:ATLAS_HOME=$(Get-Quoted $script:AtlasHome); $how" }
   if ($script:Machine) {
@@ -279,10 +280,7 @@ function Install-Atlas {
   Get-Uv
   Get-Code
   Get-Packages
-  if ($script:NeedsGitSeed) {
-    $script:NeedsGitSeed = $false
-    Initialize-CodeGitHead $script:Code $script:Source $script:SeedRef
-  }
+  $script:NeedsGitSeed = $false
   Get-CanvasCompiler
   Install-Command
   Write-Settings
@@ -402,10 +400,12 @@ function Read-Flags([object[]]$Arguments) {
       }
     }
   }
-  if ($script:PortFlag -and $script:PortFlag -notmatch '^[1-9][0-9]{0,4}$') {
-    [Console]::Error.WriteLine("Atlas install: -Port takes a number."); Stop-Install 2
+  if ($script:PortFlag -and ($script:PortFlag -notmatch '^[1-9][0-9]{0,4}$' -or [int]$script:PortFlag -gt 65535)) {
+    [Console]::Error.WriteLine("Atlas install: -Port takes a number between 1 and 65535."); Stop-Install 2
   }
-  if ($script:ListenGiven -eq "yes" -and $script:ListenFlag -cnotmatch '^[A-Za-z0-9][A-Za-z0-9.-]*\z') {
+  if ($script:ListenGiven -eq "yes" -and
+      $script:ListenFlag -cnotmatch '^[A-Za-z0-9][A-Za-z0-9.-]*\z' -and
+      $script:ListenFlag -cnotmatch '^[0-9A-Fa-f:]*:[0-9A-Fa-f]*:[0-9A-Fa-f:]*\z') {
     [Console]::Error.WriteLine("Atlas install: -Listen takes this PC's address on your network or Tailscale, such as 192.168.1.20 or a host name, with no http:// or port.")
     Stop-Install 2
   }

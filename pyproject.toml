@@ -230,7 +230,7 @@ layers = [
     """attention_command | cache_report | challenges_command | cloud_computer_docker | connect_command | cost_report | \
     doctor_command | graph_event_setup | langfuse_check | log_lines | \
     model_balance | model_command | playbooks_command | prompt_command | relay_command | rerun_command | \
-    slack_event_setup | trace_command""",
+    service_command | slack_event_setup | trace_command""",
     # What those commands share: Reruns, Trace reads and setting up an app's events.
     """linear_event_setup : rerun : rerun_run : trace_listing : trace_misses : trace_proactive : \
     trace_profiles : trace_sets : trace_timeline : trace_why""",

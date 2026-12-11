@@ -124,7 +124,10 @@ next_steps() {
 # --machine lines is given the command instead.
 show_connect_code() {
   [ -n "$listen" ] || return 0
-  reached="http://$listen:$port"
+  case "$listen" in
+    *:*) reached="http://[$listen]:$port" ;;
+    *) reached="http://$listen:$port" ;;
+  esac
   how="atlas connect --address $reached"
   own_command_link || how="$atlas connect --address $reached"
   [ "$atlas_home" = "$HOME/.atlas" ] || how="ATLAS_HOME=$atlas_home $how"
@@ -140,9 +143,10 @@ show_connect_code() {
   fi
 }
 
-# A headless Linux computer serving other computers (--listen with no display) skips the GUI app.
+# A headless Linux server (SSH or --listen with no display) skips the GUI app.
 headless_linux() {
-  [ "$os" = linux ] && [ -n "$listen" ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]
+  [ "$os" = linux ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ] &&
+    { [ -n "$listen" ] || [ -n "${SSH_CONNECTION:-}" ] || [ -n "${SSH_TTY:-}" ]; }
 }
 
 install() {
@@ -208,9 +212,14 @@ install() {
     say_note "The engine answers on 127.0.0.1:$port."
   fi
   unfile_moved_vault_key
-  if [ "$supervisor" = systemd ] && [ -n "$listen" ] && [ ! -e "$system_root/var/lib/systemd/linger/$(id -un)" ] &&
-    command -v loginctl >/dev/null 2>&1; then
-    quietly loginctl enable-linger "$(id -un)" || true
+  if [ "$supervisor" = systemd ] && { [ -n "$listen" ] || headless_linux; } &&
+    [ ! -e "$system_root/var/lib/systemd/linger/$(id -un)" ]; then
+    if command -v loginctl >/dev/null 2>&1; then
+      quietly loginctl enable-linger "$(id -un)" || true
+    fi
+    if [ ! -e "$system_root/var/lib/systemd/linger/$(id -un)" ]; then
+      say_note "To keep Atlas running after you log out, run: sudo loginctl enable-linger $(id -un)"
+    fi
   fi
   if [ "$os" = macos ]; then
     get_mac_app
@@ -448,11 +457,24 @@ main() {
   case "$port_flag" in "" | [1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-9][0-9][0-9][0-9][0-9]) ;;
     *) printf 'Atlas install: --port takes a number.\n' >&2; exit 2 ;;
   esac
+  if [ -n "$port_flag" ] && [ "$port_flag" -gt 65535 ]; then
+    printf 'Atlas install: --port takes a number between 1 and 65535.\n' >&2
+    exit 2
+  fi
   if [ "$listen_given" = yes ]; then
-    case "$listen_flag" in "" | [.-]* | *[!A-Za-z0-9.-]*)
-      printf "Atlas install: --listen takes this computer's address on your network or Tailscale, such as 192.168.1.20 or a host name, with no http:// or port.\n" >&2
-      exit 2 ;;
+    valid_listen=no
+    case "$listen_flag" in
+      "" | [.-]*) ;;
+      *:*:*)
+        case "$listen_flag" in *[!0-9A-Fa-f:]*) ;; *) valid_listen=yes ;; esac
+        ;;
+      *[!A-Za-z0-9.-]*) ;;
+      *) valid_listen=yes ;;
     esac
+    if [ "$valid_listen" != yes ]; then
+      printf "Atlas install: --listen takes this computer's address on your network or Tailscale, such as 192.168.1.20 or a host name, with no http:// or port.\n" >&2
+      exit 2
+    fi
   fi
   case "$cloud_computer" in "" | docker) ;;
     *) printf 'Atlas install: --cloud-computer takes docker.\n' >&2; exit 2 ;;

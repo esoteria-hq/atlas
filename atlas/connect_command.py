@@ -11,10 +11,12 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import os
 import shutil
 import socket
 import subprocess
 import sys
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from atlas import paths, profile_tokens
@@ -120,6 +122,33 @@ def _port_of(server_url: str) -> int:
     return port or 8700
 
 
+def _installed_listen_address() -> str | None:
+    """Return the installer's saved `listen=` value when a native install settings file exists,
+    or None if unknown (e.g. Docker or a custom checkout)."""
+    if os.environ.get("ATLAS_IN_DOCKER") == "1":
+        return None
+    if configured := os.environ.get("ATLAS_INSTALL_DIR", "").strip():
+        settings = Path(configured) / "settings"
+    elif sys.platform == "win32":
+        local = os.environ.get("LOCALAPPDATA", "").strip()
+        settings = (
+            Path(local) / "atlas" / "settings"
+            if local
+            else Path.home() / "AppData" / "Local" / "atlas" / "settings"
+        )
+    else:
+        xdg = os.environ.get("XDG_DATA_HOME", "").strip()
+        base = Path(xdg) if xdg else Path.home() / ".local" / "share"
+        settings = base / "atlas" / "settings"
+    try:
+        for line in settings.read_text(encoding="utf-8").splitlines():
+            if line.startswith("listen="):
+                return line.removeprefix("listen=").strip()
+    except OSError:
+        return None
+    return None
+
+
 def run_command(
     address: str | None,
     parser: argparse.ArgumentParser,
@@ -132,6 +161,8 @@ def run_command(
     """Prints the code with how the app reaches this engine: `address`, `--tailscale`, `--ssh`,
     else the address the app on this computer uses. With `--new`, mints a per-device token stored
     only as a hash in `tokens.json`."""
+    if sum(bool(flag) for flag in (address is not None, tailscale, ssh)) > 1:
+        parser.exit(2, "atlas connect: use at most one of --address, --tailscale, or --ssh.\n")
     reached = web_address(address) if address is not None else None
     if address is not None and reached is None:
         parser.exit(
@@ -207,3 +238,10 @@ def run_command(
         )
     else:
         out.write(f"The app must reach {server_url}.\n")
+    if not on_this_computer(server_url) and _installed_listen_address() == "":
+        listen_flag = "-Listen" if sys.platform == "win32" else "--listen"
+        out.write(
+            f"Note: this computer's Atlas service is currently bound to 127.0.0.1 only. "
+            f"Re-run the installer with {listen_flag} <address> to accept network connections, "
+            "put a local reverse proxy in front of 127.0.0.1, or use `atlas connect --ssh`.\n"
+        )

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Literal, cast
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-from atlas import config, key_file, paths, profile_tokens, speech_models
+from atlas import browsing_place, config, key_file, paths, profile_tokens, speech_models
 from atlas.harness import claude_subscription, codex_subscription, subscription_choice
 from atlas.integrations import tokens
 from atlas.model_providers import provider
@@ -87,15 +87,6 @@ def _find_vault_key() -> tuple[str | None, str | None]:
 def _check_vault_key() -> Check:
     raw, source = _find_vault_key()
     if not raw or source is None:
-        if sys.platform == "darwin":
-            return Check(
-                name="vault_key",
-                status="warn",
-                detail="Not in environment, keys.env, or unlocked macOS login Keychain.",
-                fix=(
-                    "Run `security unlock-keychain ~/Library/Keychains/login.keychain-db` over SSH."
-                ),
-            )
         sealed = False
         if paths.database().is_file():
             try:
@@ -104,6 +95,16 @@ def _check_vault_key() -> Check:
             except (OSError, sqlite3.Error):
                 sealed = False
         sealed = sealed or bool(tokens.sealed_files())
+        if sys.platform == "darwin":
+            return Check(
+                name="vault_key",
+                status="fail" if sealed else "warn",
+                detail="Not in environment, keys.env, or unlocked macOS login Keychain.",
+                fix=(
+                    "Run `security unlock-keychain ~/Library/Keychains/login.keychain-db` over SSH "
+                    f"or set ATLAS_VAULT_KEY in {paths.key_file()}."
+                ),
+            )
         return Check(
             name="vault_key",
             status="fail" if sealed else "warn",
@@ -230,15 +231,17 @@ def _check_speech() -> Check:
 
 def _check_canvas_compiler() -> Check:
     checkout = paths.checkout()
-    node_modules = checkout / "desktop" / "node_modules" / "esbuild"
-    if node_modules.is_dir():
+    typescript_pkg = checkout / "desktop" / "node_modules" / "typescript"
+    if typescript_pkg.is_dir():
         return Check(
-            name="canvas_compiler", status="ok", detail="esbuild compiler packages present."
+            name="canvas_compiler",
+            status="ok",
+            detail="Canvas compiler packages (typescript) present.",
         )
     return Check(
         name="canvas_compiler",
         status="warn",
-        detail="Canvas compiler packages (esbuild) not found in desktop/node_modules.",
+        detail="Canvas compiler packages (typescript) not found in desktop/node_modules.",
         fix="Run `uv run python scripts/install_canvas_compiler.py` or `bun install` in desktop/.",
     )
 
@@ -262,35 +265,95 @@ def _check_web_ui() -> Check:
     )
 
 
+def _is_snap_binary(found: str) -> bool:
+    if sys.platform != "linux":
+        return False
+    if found.startswith("/snap/"):
+        return True
+    try:
+        return str(Path(found).resolve()).startswith("/snap/")
+    except OSError:
+        return False
+
+
+def _platform_chrome_candidates() -> list[Path]:
+    if sys.platform == "darwin":
+        return [
+            Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+            Path.home()
+            / "Applications"
+            / "Google Chrome.app"
+            / "Contents"
+            / "MacOS"
+            / "Google Chrome",
+        ]
+    if sys.platform == "win32":
+        roots = [
+            os.environ.get("PROGRAMFILES", ""),
+            os.environ.get("PROGRAMFILES(X86)", ""),
+            os.environ.get("LOCALAPPDATA", ""),
+        ]
+        found = [
+            Path(root) / "Google" / "Chrome" / "Application" / "chrome.exe"
+            for root in roots
+            if root
+        ]
+        if local := os.environ.get("LOCALAPPDATA", ""):
+            found.append(Path(local) / "atlas" / "chrome" / "chrome.exe")
+        return found
+    return []
+
+
 def _check_browser() -> Check:
     if config.secret("CLOUD_COMPUTER_URL"):
         return Check(name="browser", status="ok", detail="Cloud computer URL configured.")
+    if atlas_chrome := browsing_place.atlas_chrome_address():
+        return Check(
+            name="browser",
+            status="ok",
+            detail=f"Atlas's Chrome configured at {atlas_chrome}.",
+        )
+    for candidate in _platform_chrome_candidates():
+        if candidate.is_file():
+            return Check(
+                name="browser", status="ok", detail=f"Found browser binary at {candidate}."
+            )
     for binary in ("google-chrome", "chromium", "chromium-browser", "chrome"):
-        if found := shutil.which(binary):
+        if (found := shutil.which(binary)) and not _is_snap_binary(found):
             return Check(name="browser", status="ok", detail=f"Found browser binary at {found}.")
+    machine = platform.machine().lower()
+    if sys.platform == "linux" and machine in ("aarch64", "arm64"):
+        fix = (
+            "Install system Chromium (not a snap), e.g. `sudo apt install chromium`, "
+            "or configure CLOUD_COMPUTER_URL."
+        )
+    else:
+        fix = "Install Google Chrome or run the Atlas installer to set up Atlas's Chrome."
     return Check(
         name="browser",
         status="warn",
-        detail="No system Chrome/Chromium binary found on PATH.",
-        fix="Install Chrome for Testing via the installer or configure CLOUD_COMPUTER_URL.",
+        detail="No usable Chrome/Chromium browser found.",
+        fix=fix,
     )
 
 
 def _check_engine() -> Check:
     server_url = "http://127.0.0.1:8700"
     token = ""
-    try:
-        raw_fields: object = json.loads(paths.client_file().read_text(encoding="utf-8"))
+    for candidate in (paths.client_here_file(), paths.client_file()):
+        try:
+            raw_fields: object = json.loads(candidate.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
         if isinstance(raw_fields, dict):
             fields = cast(dict[str, object], raw_fields)
             raw_url = fields.get("server_url")
             if isinstance(raw_url, str) and raw_url.strip():
                 server_url = raw_url.strip().rstrip("/")
             raw_token = fields.get("token")
-            if isinstance(raw_token, str):
+            if isinstance(raw_token, str) and raw_token:
                 token = raw_token
-    except (OSError, ValueError):
-        pass
+                break
     if not token:
         return Check(
             name="engine",
