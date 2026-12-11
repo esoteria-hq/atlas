@@ -1,5 +1,5 @@
 {
-  "sync": "18f37f47820828d704d25c7faaafa83213421229",
+  "sync": "2e1038f03b40599937864421221e940f51b48164",
   "skill": "formal-chat-cards",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -18,7 +18,7 @@
     },
     "atlas/api/chat_wakes.py": {
       "wake": "b31fe93cffda8a0f",
-      "_wakes": "73c251e4f480deac",
+      "_wakes": "b6356efec9f88b3e",
       "_admit": "d636f4006fa24cc7",
       "after_did_it_go": "dc83e3c181ba0c0f"
     },
