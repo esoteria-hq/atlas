@@ -232,9 +232,9 @@ layers = [
     # What those commands share: Reruns, Trace reads and setting up an app's events.
     """linear_event_setup : rerun : rerun_run : trace_listing : trace_misses : trace_proactive : \
     trace_profiles : trace_sets : trace_timeline : trace_why""",
-    # The programs that run as their own process: the profile's server (the desktop's API) and
-    # the route broker.
-    "api | routes",
+    # The programs that run as their own process: the profile's server (the desktop's API), the
+    # builder and the route broker.
+    "api | builder | routes",
     # The gateway and the machine broker, each standalone; the builder and the route broker read
     # parts of them.
     "gateway | machines",
@@ -332,7 +332,7 @@ source_modules = [
     "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice", "atlas.compose",
     "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway", "atlas.memory",
     "atlas.machines", "atlas.config", "atlas.paths", "atlas.bearer", "atlas.connections",
-    "atlas.devices", "atlas.your_voice",
+    "atlas.devices", "atlas.your_voice", "atlas.builder",
 ]
 forbidden_modules = ["atlas.api"]
 broken_contract_guidance = """\
@@ -456,7 +456,7 @@ forbidden_modules = [
     "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
     "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
     "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
-    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.your_voice", "atlas.machines", "atlas.skills", "atlas.builder",
     "atlas.cli", "atlas.pictures", "atlas.file_kinds",
 ]
 
@@ -480,7 +480,7 @@ forbidden_modules = [
     "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
     "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
     "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
-    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.your_voice", "atlas.machines", "atlas.skills", "atlas.builder",
     "atlas.cli", "atlas.pictures", "atlas.file_kinds",
 ]
 
@@ -492,7 +492,7 @@ forbidden_modules = [
     "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
     "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
     "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
-    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.your_voice", "atlas.machines", "atlas.skills", "atlas.builder",
     "atlas.cli", "atlas.pictures", "atlas.file_kinds", "atlas.tool_names",
 ]
 
@@ -504,7 +504,7 @@ forbidden_modules = [
     "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
     "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
     "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
-    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.your_voice", "atlas.machines", "atlas.skills", "atlas.builder",
     "atlas.cli", "atlas.pictures", "atlas.file_kinds",
 ]
 
@@ -516,7 +516,7 @@ forbidden_modules = [
     "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
     "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
     "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
-    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.your_voice", "atlas.machines", "atlas.skills", "atlas.builder",
     "atlas.cli", "atlas.pictures", "atlas.file_kinds", "atlas.tool_names", "atlas.card_kinds",
     "atlas.connector_lines", "atlas.apps",
 ]
