@@ -22,10 +22,30 @@ compile with and the Playwright the scripts run with.
 
 Where Linux has no systemd user session, such as a Docker container or WSL
 without systemd, the installer starts Atlas itself. After a restart, start it
-again with `~/.local/share/atlas/atlas-service start`. In Docker, Atlas's browser
-needs the container started with `--cap-add=SYS_ADMIN`. On arm64 Linux, Atlas's
-browser uses your own Google Chrome or Chromium, not a snap; the installer says
-how to get one. To run Atlas in Docker, use its image instead (below).
+again with `atlas service start` (or `~/.local/share/atlas/atlas-service start`).
+When you install over SSH on a headless Linux server with no display, the
+installer skips the desktop app and enables systemd user lingering when
+permitted so Atlas keeps running after you disconnect; if your server requires
+root for that, run `sudo loginctl enable-linger "$USER"` once. In Docker,
+Atlas's browser needs the container started with `--cap-add=SYS_ADMIN`. On arm64
+Linux, Atlas's browser uses your own Google Chrome or Chromium, not a snap; the
+installer says how to get one. To run Atlas in Docker, use its image instead
+(below).
+
+### Manage and check the service
+
+Once installed, `atlas service` controls the background engine across macOS
+(`launchctl`), Linux (`systemctl --user` or `atlas-service`), and Windows
+(Scheduled Tasks):
+
+```sh
+atlas service status
+atlas service restart
+atlas service logs -n 100
+```
+
+Run `atlas doctor` to check the engine, Vault key, browser, Canvas compiler,
+and disk space (`atlas doctor --json` for scripts).
 
 ### On Windows
 
@@ -102,10 +122,31 @@ the same without setting Atlas up there. The app checks that the code reaches a
 working Atlas before it changes anything, then opens again on that Atlas. A
 wrong code, or one whose computer it can't reach, says why and changes nothing.
 
-**Use this Mac** in the same place switches back to the Atlas on your laptop, or
-sets one up there if there is none. Switching never moves or deletes anything on
-either computer. While the app uses another computer, the laptop's own
-connection waits in `~/.atlas/client-here.json`.
+**Use this Mac** (or **Use this PC** / **Use this computer** on Windows and
+Linux) in the same place switches back to the Atlas on your laptop, or sets one
+up there if there is none. Switching never moves or deletes anything on either
+computer. While the app uses another computer, the laptop's own connection waits
+in `~/.atlas/client-here.json`.
+
+### Use Atlas in a browser and behind a reverse proxy
+
+The Docker image (and any checkout with `bun run --cwd desktop web:build` built)
+also serves the Atlas web app from the engine itself. Open `http://<host>:8700/`
+(or your `https://` address) in a browser: `/` redirects to `/app`, and signing
+in at `/sign-in` accepts either a connect code from `atlas connect` or the
+engine token.
+
+If you put a reverse proxy (Caddy, nginx, Traefik, Tailscale Serve, or
+Cloudflare Tunnel) in front of the engine:
+
+- Forward WebSocket upgrades (`Upgrade` and `Connection`) so `/ws`, `/screen`,
+  and `/voice/*` stay connected.
+- Forward `Host` and `X-Forwarded-Proto: https`, or set
+  `ATLAS_PUBLIC_URL=https://atlas.example.com` in the engine environment, so
+  OAuth sign-in returns and secure session cookies match your public URL.
+- Use `https://` (or `localhost` / Tailscale Serve) if you use voice,
+  microphone, or clipboard features in a browser: browsers restrict those APIs
+  on plain remote `http://` origins.
 
 What stays on the computer Atlas runs on: your Claude or ChatGPT plan needs
 Claude Code or Codex there, and Google, Microsoft and Slack connect through an
