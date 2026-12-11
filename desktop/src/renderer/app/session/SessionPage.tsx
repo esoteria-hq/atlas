@@ -24,7 +24,6 @@ import { cloudComputerUse } from "../screen";
 import { CloudComputerEntry } from "./CloudComputerEntry";
 import { Composer } from "./Composer";
 import { Announcer, SessionMessages } from "./SessionMessages";
-import { SessionAreaPicker } from "./SessionAreaPicker";
 import { ChatTaskCards, ChatTaskPlan } from "./ChatTaskProgress";
 import { AtlasAsks, SettledAsks, type ShownReply } from "./AtlasAsks";
 import { useChatJob, useHandOvers } from "./use-tasks";
@@ -59,9 +58,7 @@ export function SessionPage() {
   }, [named, state.sessionId, navigator]);
   const list = useStore(sessions.$sessions);
   const known = [...list.sessions, ...(list.found ?? [])];
-  const entry = list.sessions.find((s) => s.id === state.sessionId) ?? null;
-  const title =
-    entry?.title ?? known.find((s) => s.id === state.sessionId)?.title ?? nav.view?.title ?? "";
+  const title = known.find((s) => s.id === state.sessionId)?.title ?? nav.view?.title ?? "";
   useScreenMeta({ crumbs: [["Chats"], [title || NEW_CHAT]] });
   const started = state.messages.some((message) => message.role === "rep");
   const shownReach = useShownReach();
@@ -202,7 +199,7 @@ export function SessionPage() {
               paneShowing && "max-[900px]:hidden",
             )}
           >
-            <header className={cn(READ_COLUMN, "flex flex-col gap-1 pt-2 pb-5")}>
+            <header className={cn(READ_COLUMN, "flex flex-col gap-0.5 pt-2 pb-5")}>
               <div className="flex min-w-0 items-start gap-3">
                 <ChatHeading key={state.sessionId ?? ""} title={title} />
                 <CloudComputerEntry
@@ -212,7 +209,6 @@ export function SessionPage() {
                   used={usedComputer}
                 />
               </div>
-              {entry && <SessionAreaPicker sessionId={entry.id} area={entry.area} />}
               {started && <span className="sr-only">You asked Atlas</span>}
             </header>
             {/* The out-of-date words, quiet, and never beside the top bar's offline line (a loss is said

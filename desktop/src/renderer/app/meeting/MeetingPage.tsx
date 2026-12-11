@@ -85,12 +85,12 @@ export function MeetingPage() {
   const back = { label: "Back to Calendar", run: () => navigator.go("calendar") };
   if (read.isPending) {
     return (
-      <Page title="Meeting" measure="read" line={<AtlasLine text="Reading your calendar." />} />
+      <Page title="Meeting" measure="wide" line={<AtlasLine text="Reading your calendar." />} />
     );
   }
   if (read.isError && !view) {
     return (
-      <Page title="Meeting" measure="read">
+      <Page title="Meeting" measure="wide">
         <ReadFailed
           what="this meeting"
           busy={read.isFetching}
@@ -103,7 +103,7 @@ export function MeetingPage() {
     return (
       <Page
         title="Not on your calendar"
-        measure="read"
+        measure="wide"
         line={<AtlasLine text="Atlas can't find this meeting on the calendars it reads." />}
       >
         <div className="flex">
@@ -241,13 +241,13 @@ function Meeting({
   return (
     <Page
       title={<span data-content="">{nameOf(view)}</span>}
-      measure="read"
+      measure="wide"
       docked
       stats={stats(dayName(at, now), when)}
       right={headRight}
       line={line ? <Line line={line} onPick={moves.pick} /> : undefined}
     >
-      <div className="flex flex-col gap-[18px]">
+      <div className="flex flex-col gap-[18px] pb-6">
         {stale && <ReadFailed refresh what="this meeting" busy={retrying} onRetry={onChanged} />}
         <KeptRecordingIdentity view={view} onChanged={onChanged} />
         {phase === "during" && (
@@ -292,7 +292,7 @@ function Meeting({
             <div
               id={`meeting-${activeRow.key}`}
               role="tabpanel"
-              className="flex scroll-mt-4 flex-col gap-3"
+              className="flex max-w-[720px] scroll-mt-4 flex-col gap-3"
             >
               <h2 className="sr-only">{SHORT[activeRow.key]}</h2>
               {activeRow.key === "transcript" &&
@@ -337,7 +337,7 @@ function Meeting({
           ref={setChat}
           id="meeting-chat"
           aria-label="What you asked about this meeting"
-          className="flex flex-col gap-2.5 empty:hidden"
+          className="flex max-w-[720px] flex-col gap-2.5 empty:hidden"
         />
       </div>
       {(m.flags?.transcriptOnly || m.flags?.retainedChat) && (
