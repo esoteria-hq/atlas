@@ -139,15 +139,23 @@ async def _turn(
     thread, model = await codex_program.start_thread(
         opened, [], str(body["instructions"]), disabled=disabled
     )
+    inputs: list[JsonObject] = [
+        {
+            "type": "text",
+            "text": one_shot(cast(list[JsonObject], body["input"])),
+            "text_elements": [],
+        }
+    ]
+    if request.picture is not None:
+        inputs.append(
+            {
+                "type": "image",
+                "url": f"data:{request.picture.media_type};base64,{request.picture.data}",
+            }
+        )
     turn: JsonObject = {
         "threadId": thread,
-        "input": [
-            {
-                "type": "text",
-                "text": one_shot(cast(list[JsonObject], body["input"])),
-                "text_elements": [],
-            }
-        ],
+        "input": inputs,
     }
     if schema is not None:
         turn["outputSchema"] = _strict(schema)
