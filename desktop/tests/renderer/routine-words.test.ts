@@ -198,7 +198,7 @@ describe("each routine's runs", () => {
     ]);
   });
 
-  it("a routine's runs fold skips that said the same thing, newest first, then the rest of the week", () => {
+  it("a routine's runs fold skips that said the same thing, newest first", () => {
     const skipped = Array.from({ length: 9 }, (_, i) =>
       run({ at: at(27, 13, 31 - i * 10), status: "skipped", skipped: "budget" }),
     );
@@ -216,12 +216,19 @@ describe("each routine's runs", () => {
       "over this month's budget",
     ]);
     expect(rows[0]?.at).toMatch(/ to 1:31 pm, 3 runs$/);
-    const many = routine({
-      runs: Array.from({ length: RUN_ROWS + 4 }, (_, i) => run({ said: `Brief ${i}` })),
-    });
-    const folded = runRows(many, now);
-    expect(folded).toHaveLength(RUN_ROWS + 1);
-    expect(folded.at(-1)?.outcome).toBe("4 earlier runs this week");
+  });
+
+  it.each([
+    [1, "1 earlier run"],
+    [4, "4 earlier runs"],
+  ])("counts %i overflow runs without calling them this week's runs", (overflow, outcome) => {
+    const runs = Array.from({ length: RUN_ROWS + overflow }, (_, i) =>
+      run({ at: at(i < RUN_ROWS ? 27 : 10, 7), said: `Brief ${i}` }),
+    );
+    const visible = runRows(routine({ runs: runs.slice(0, RUN_ROWS) }), now);
+    const rows = runRows(routine({ runs }), now);
+    expect(visible).toHaveLength(RUN_ROWS);
+    expect(rows).toEqual([...visible, { at: "Back to Sep 10", outcome, text: "", found: false }]);
   });
 
   it("runs in the same minute are one time in its runs, never '2:27 pm to 2:27 pm'", () => {
