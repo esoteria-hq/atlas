@@ -35,7 +35,7 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   padding: 12px 0 8px;
   font-size: max(10px, 0.625rem);
-  letter-spacing: 0.14em;
+  letter-spacing: 0;
   color: var(--color-ink-3);
   text-align: center;
 }
@@ -191,7 +191,7 @@
   display: flex;
   flex-direction: column;
   font-size: max(10px, 0.625rem);
-  letter-spacing: 0.14em;
+  letter-spacing: 0;
   color: var(--color-ink-3);
 }
 .cal-grid .chosen-away {
