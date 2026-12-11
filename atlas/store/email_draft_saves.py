@@ -22,6 +22,8 @@ def claim(
     *,
     now: float,
     summary: str | None = None,
+    connection_id: str | None = None,
+    account: str | None = None,
 ) -> Card | None:
     """Claim exactly the reviewed pending version before any mailbox work, named by `summary`
     when given; None if it changed."""
@@ -34,6 +36,8 @@ def claim(
             by="pressed",
             expected_revision=card.content_revision,
             summary=summary,
+            connection_id=connection_id,
+            account=account,
         )
         if claimed is None:
             return None

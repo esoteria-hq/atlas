@@ -28,6 +28,7 @@ from atlas.api.contracts.approval_email import (
     EmailDraft,
     EmailForwarding,
     EmailReplyingTo,
+    EmailSenderOption,
 )
 from atlas.api.contracts.approval_money import (
     ActionArgument,
@@ -115,6 +116,16 @@ def email_of(payload: JsonObject, account: str) -> EmailDraft:
         else None,
         signature=html_to_text(str(payload.get("signature") or "")),
         footer=str(payload.get("footer") or ""),
+        from_address=str(payload.get("from_address") or ""),
+        from_options=[
+            EmailSenderOption(
+                address=str(opt["address"]),
+                connection_id=str(opt["connection_id"]),
+                label=str(opt.get("label") or opt["address"]),
+            )
+            for opt in cast(list[dict[str, Any]], payload.get("from_options") or [])
+            if isinstance(opt, dict) and opt.get("address") and opt.get("connection_id")
+        ],
     )
 
 

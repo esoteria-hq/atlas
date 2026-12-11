@@ -175,6 +175,16 @@ def reply_all_cc(
 
 
 @dataclass(frozen=True)
+class SendAs:
+    """One verified address a mailbox can send from, with its display name and signature."""
+
+    email: str
+    display_name: str = ""
+    is_primary: bool = False
+    signature: str = ""
+
+
+@dataclass(frozen=True)
 class ReplyTo:
     """How to answer a thread: to whom, under what subject, and the headers that thread it."""
 

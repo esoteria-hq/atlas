@@ -44,6 +44,7 @@ from atlas.integrations.mail_types import (
     Outgoing,
     ReplyTo,
     SearchFields,
+    SendAs,
     ThreadSummary,
 )
 from atlas.integrations.office_outline import Outline
@@ -135,6 +136,9 @@ class _Outlook:
     async def signature(self, line: Line) -> str:
         # Outlook keeps signatures in the user's mail app, where Microsoft Graph can't read them.
         return ""
+
+    async def send_as_options(self, line: Line) -> list[SendAs]:
+        return [SendAs(email=line.account, is_primary=True)]
 
 
 class _OutlookReading:

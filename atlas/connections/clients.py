@@ -42,6 +42,7 @@ from atlas.integrations.mail_types import (
     Outgoing,
     ReplyTo,
     SearchFields,
+    SendAs,
     ThreadSummary,
 )
 from atlas.integrations.office_outline import Office, Outline
@@ -93,6 +94,10 @@ class Mail(Protocol):
 
     async def signature(self, line: Line) -> str:
         """HTML; "" when the user has none or the service doesn't say."""
+        ...
+
+    async def send_as_options(self, line: Line) -> list[SendAs]:
+        """Verified addresses the account can send from, primary first."""
         ...
 
 

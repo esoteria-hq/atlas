@@ -13,6 +13,7 @@ from atlas.integrations.mail_types import (
     Outgoing,
     ReplyTo,
     SearchFields,
+    SendAs,
     ThreadSummary,
 )
 
@@ -74,6 +75,11 @@ async def attachment(reach: Reach, message_id: str, attachment_id: str) -> bytes
 async def signature(reach: Reach) -> str:
     """HTML; "" for none. Raises ProviderError."""
     return await _mail(reach).signature(reach)
+
+
+async def send_as_options(reach: Reach) -> list[SendAs]:
+    """Verified addresses the account can send from, primary first. Raises ProviderError."""
+    return await _mail(reach).send_as_options(reach)
 
 
 def _mail(reach: Reach) -> Mail:

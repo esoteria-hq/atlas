@@ -29,6 +29,7 @@ from atlas.integrations.mail_types import (
     MailThread,
     ReplyTo,
     SearchFields,
+    SendAs,
     ThreadSummary,
     answering,
     reply_all_cc,
@@ -507,6 +508,35 @@ async def send_as_addresses(http: httpx.AsyncClient, access_token: str) -> list[
     """Every address the account sends as, its own included. Raises ProviderError."""
     found = await _get(http, access_token, "/settings/sendAs", {"fields": "sendAs(sendAsEmail)"})
     return [str(entry["sendAsEmail"]) for entry in found.get("sendAs", [])]
+
+
+async def send_as_options(http: httpx.AsyncClient, access_token: str) -> list[SendAs]:
+    """Every verified address the account can send from, primary first. Raises ProviderError."""
+    found = await _get(
+        http,
+        access_token,
+        "/settings/sendAs",
+        {"fields": "sendAs(sendAsEmail,displayName,isPrimary,verificationStatus,signature)"},
+    )
+    options: list[SendAs] = []
+    for entry in found.get("sendAs", []):
+        address = str(entry.get("sendAsEmail") or "").strip()
+        if not address:
+            continue
+        is_primary = bool(entry.get("isPrimary"))
+        status = str(entry.get("verificationStatus") or "").strip().lower()
+        if not is_primary and status != "accepted":
+            continue
+        options.append(
+            SendAs(
+                email=address,
+                display_name=str(entry.get("displayName") or "").strip(),
+                is_primary=is_primary,
+                signature=str(entry.get("signature") or "").strip(),
+            )
+        )
+    options.sort(key=lambda option: not option.is_primary)
+    return options
 
 
 async def signature(http: httpx.AsyncClient, access_token: str, account: str) -> str:

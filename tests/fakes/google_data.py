@@ -106,6 +106,8 @@ class Mailbox:
         self.drafts: list[Draft] = []
         self.label_names_by_id: dict[str, str] = {}
         self.send_as: list[str] = []
+        self.send_as_display_names: dict[str, str] = {}
+        self.send_as_statuses: dict[str, str] = {}
         # The signature Gmail adds to mail from each address (HTML), when it has one.
         self.signatures: dict[str, str] = {}
         self.history_id = "4410923"
@@ -405,6 +407,25 @@ def label_ids(mail: Mail) -> list[str]:
 
 def encoded(text: str) -> str:
     return base64.urlsafe_b64encode(text.encode()).decode()
+
+
+def send_as_json(address: str, mailbox: Mailbox) -> Json:
+    addresses = [address, *mailbox.send_as]
+    entries = [
+        {
+            "sendAsEmail": a,
+            "isPrimary": a == address,
+            "verificationStatus": mailbox.send_as_statuses.get(a, "accepted"),
+            **(
+                {"displayName": mailbox.send_as_display_names[a]}
+                if a in mailbox.send_as_display_names
+                else {}
+            ),
+            **({"signature": mailbox.signatures[a]} if a in mailbox.signatures else {}),
+        }
+        for a in addresses
+    ]
+    return {"sendAs": entries}
 
 
 def history_record(mailbox: Mailbox, history_id: int, message_id: str) -> Json:

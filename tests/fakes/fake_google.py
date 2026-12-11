@@ -119,6 +119,7 @@ from tests.fakes.google_data import (
     file_json,
     message_json,
     parsed_sent,
+    send_as_json,
 )
 from tests.fakes.google_drafts import draft_answer, reword
 from tests.fakes.google_drive_writes import DriveWrites
@@ -565,16 +566,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         if path == "/history":
             return history_page(mailbox, request.url.params)
         if path == "/settings/sendAs":
-            addresses = [address, *mailbox.send_as]
-            send_as = [
-                {
-                    "sendAsEmail": a,
-                    "isPrimary": a == address,
-                    **({"signature": mailbox.signatures[a]} if a in mailbox.signatures else {}),
-                }
-                for a in addresses
-            ]
-            return httpx.Response(200, json={"sendAs": send_as})
+            return httpx.Response(200, json=send_as_json(address, mailbox))
         if path == "/profile":
             return httpx.Response(
                 200, json={"emailAddress": address, "historyId": mailbox.history_id}

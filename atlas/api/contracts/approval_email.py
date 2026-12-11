@@ -50,6 +50,16 @@ class EmailReplyingTo(BaseModel):
     )
 
 
+class EmailSenderOption(BaseModel):
+    """One verified sender address or connected mailbox the user can send this email from."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    address: str
+    connection_id: str
+    label: str
+
+
 class EmailForwarding(BaseModel):
     """The email a forward carries below the user's note, as its card shows it."""
 
@@ -139,6 +149,14 @@ class EmailDraft(BaseModel):
         default=None,
         description='The mailbox the card sends from ("Gmail", "Outlook"); null when unknown.',
     )
+    from_address: str = Field(
+        default="",
+        description="The verified sender address the email sends from; empty on legacy cards.",
+    )
+    from_options: list[EmailSenderOption] = Field(
+        default_factory=list[EmailSenderOption],
+        description="Verified aliases and (for new emails) connected mailboxes the user can pick.",
+    )
 
 
 class EmailEdits(BaseModel):
@@ -151,6 +169,7 @@ class EmailEdits(BaseModel):
     bcc: list[str] | None = None
     subject: str | None = None
     body: str | None = None
+    from_address: str | None = None
     files: list[int] | None = Field(
         default=None,
         description=(

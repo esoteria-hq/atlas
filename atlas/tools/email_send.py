@@ -4,7 +4,7 @@ any files in the file shape, pinned through file sources before any card."""
 
 import json
 from dataclasses import dataclass
-from email.utils import formataddr, getaddresses, parseaddr
+from email.utils import formataddr, getaddresses
 from typing import cast
 
 import httpx
@@ -15,14 +15,13 @@ from atlas.approvals import approvals, email_original, new_emails
 from atlas.approvals.approvals import MAX_ATTACHED
 from atlas.connections import drive_attachments, file_sources, mail
 from atlas.connections.reach import NO_EMAIL, NotConnected, Reach, not_allowed
-from atlas.integrations import email_format
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.mail_quoted import preview
-from atlas.integrations.mail_types import DraftChanged, DraftInMail, MailMessage, Outgoing
+from atlas.integrations.mail_types import DraftChanged, DraftInMail, Outgoing
 from atlas.store import approvals as cards
-from atlas.store import own_addresses, saved_drafts
+from atlas.store import saved_drafts
 from atlas.store.left_out import left_out_among, refusal
-from atlas.tools import file_shape, step_words, typed_yes
+from atlas.tools import email_compose, file_shape, step_words, typed_yes
 from atlas.tools.action_words import SENT_DIRECTLY
 from atlas.tools.arguments import flag, recipients, text
 from atlas.tools.call_targets import NamedAccount
@@ -64,6 +63,9 @@ class _Email:
     forwarding: JsonObject | None = None
     signature: str = ""
     footer: str = ""
+    from_address: str = ""
+    from_name: str = ""
+    from_options: tuple[JsonObject, ...] = ()
 
     def payload(self) -> JsonObject:
         return {
@@ -80,14 +82,17 @@ class _Email:
             **({"forwarding": self.forwarding} if self.forwarding is not None else {}),
             "signature": self.signature,
             **({"footer": self.footer} if self.footer else {}),
+            **({"from_address": self.from_address} if self.from_address else {}),
+            **({"from_name": self.from_name} if self.from_name else {}),
+            **({"from_options": list(self.from_options)} if self.from_options else {}),
         }
 
     def outgoing(self, attachments: list[tuple[str, str, bytes]]) -> Outgoing:
         fwd_plain = str(self.forwarding.get("plain") or "") if self.forwarding else ""
         fwd_html = str(self.forwarding.get("html") or "") if self.forwarding else ""
         return Outgoing(
-            sender_name=self.reach.connection.name,
-            sender=self.reach.account,
+            sender_name=self.from_name or self.reach.connection.name,
+            sender=self.from_address or self.reach.account,
             to=self.to,
             cc=self.cc,
             bcc=self.bcc,
@@ -144,7 +149,8 @@ async def propose_email(args: JsonObject, context: ToolContext) -> str:
     )
     message = (
         f"Proposed: the email to {', '.join(email.to)} is waiting for the user's approval in"
-        f" Atlas. It has not been sent.{_as_atlas_made(email)}{_skipped_note(email)}"
+        f" Atlas. It has not been sent.{_as_atlas_made(email)}"
+        f"{email_compose.skipped_note(email.forwarding)}"
     )
     message += woken_on_send(context)
     return proposes(
@@ -258,7 +264,7 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
     )
     message = (
         f"{where} {email.reach.account}. Nothing was sent."
-        f"{_as_atlas_made(email)}{_skipped_note(email)}"
+        f"{_as_atlas_made(email)}{email_compose.skipped_note(email.forwarding)}"
     )
     return json.dumps({"message": message}, ensure_ascii=False)
 
@@ -289,8 +295,18 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
         raise _Refused("body is required: the email's whole text.")
     to, cc, bcc = recipients(args, "to"), recipients(args, "cc"), recipients(args, "bcc")
     subject = text(args, "subject")
+    requested_from = text(args, "from") or text(args, "from_address")
     attachments = await _attachments(context, reach, args.get("attachments"))
-    signature = await _signature(reach)
+    is_new = thread_id is None and forward_message_id is None
+    try:
+        chosen_from, from_options = await email_compose.resolve_from(
+            context, reach, requested_from, include_other_accounts=is_new
+        )
+    except email_compose.ComposeRefused as refused:
+        raise _Refused(str(refused)) from refused
+    signature = chosen_from.signature
+    from_address = chosen_from.email
+    from_name = chosen_from.display_name or reach.connection.name
     if forward_message_id is not None:
         if not to:
             raise _Refused("Forwarding an email needs to: pass the recipient addresses.")
@@ -305,13 +321,26 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
             body or "",
             attachments,
             signature,
+            from_address=from_address,
+            from_name=from_name,
+            from_options=from_options,
         )
     if thread_id is None:
         if not to or subject is None:
             raise _Refused("A new email needs to and subject.")
         assert body is not None
         email = _Email(
-            reach, to, cc, bcc, subject, body, attachments=attachments, signature=signature
+            reach,
+            to,
+            cc,
+            bcc,
+            subject,
+            body,
+            attachments=attachments,
+            signature=signature,
+            from_address=from_address,
+            from_name=from_name,
+            from_options=from_options,
         )
         return _to_whom_atlas_writes(context, email)
     try:
@@ -329,7 +358,7 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
             " Pass to with their address."
         )
     if reply_all:
-        cc = _merge_reply_all_cc(context, reach, to, reply.cc, cc)
+        cc = email_compose.merge_reply_all_cc(context, reach, to, reply.cc, cc)
     assert body is not None
     email = _Email(
         reach,
@@ -344,11 +373,11 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
         attachments=attachments,
         replying_to=await _answered(reach, thread_id),
         signature=signature,
+        from_address=from_address,
+        from_name=from_name,
+        from_options=from_options,
     )
     return _to_whom_atlas_writes(context, email)
-
-
-_FORWARD_CAP = 2 * 1024 * 1024
 
 
 async def _forwarded(
@@ -362,6 +391,10 @@ async def _forwarded(
     body: str,
     explicit_attachments: tuple[JsonObject, ...],
     signature: str,
+    *,
+    from_address: str = "",
+    from_name: str = "",
+    from_options: tuple[JsonObject, ...] = (),
 ) -> _Email:
     try:
         orig = await mail.read_message(reach, message_id)
@@ -369,155 +402,31 @@ async def _forwarded(
         raise _Refused(str(error)) from error
     except httpx.HTTPError as error:
         raise _Refused("The mail service didn't answer. Try again in a moment.") from error
-    orig_subject = orig.subject.strip()
-    if subject is None:
-        if orig_subject.lower().startswith(("fwd:", "fw:")):
-            subject = orig_subject
-        else:
-            subject = f"Fwd: {orig_subject}" if orig_subject else "Fwd:"
-    pinned, skipped = _forward_attachments(reach, orig, explicit_attachments)
+    pinned, skipped = email_compose.forward_attachments(reach, orig, explicit_attachments)
     all_attachments = (*explicit_attachments, *pinned)
     if (total := file_sources.total_over(all_attachments, MAX_ATTACHED)) is not None:
         raise _Refused(
             f"The attachments come to {total}, too big for one email"
             f" ({MAX_ATTACHED // file_sources.MB} MB at most in all)."
         )
-    shown_date = mail_times.date_shown(orig.date, config.rep_timezone())
-    fwd_plain = _bounded_utf8(
-        email_format.forwarded_plain(
-            sender=orig.sender,
-            date=shown_date,
-            subject=orig.subject,
-            to=orig.to,
-            cc=orig.cc,
-            text=orig.text,
-        ),
-        _FORWARD_CAP,
-    )
-    fwd_html = _bounded_utf8(
-        email_format.forwarded_html(
-            sender=orig.sender,
-            date=shown_date,
-            subject=orig.subject,
-            to=orig.to,
-            cc=orig.cc,
-            original_html=orig.html,
-            original_text=orig.text,
-        ),
-        _FORWARD_CAP,
-    )
-    forwarding: JsonObject = {
-        "message_id": orig.message_id,
-        "sender": orig.sender,
-        "to": orig.to,
-        "cc": orig.cc,
-        "date": shown_date,
-        "subject": orig.subject,
-        "preview": preview(orig, _PREVIEW_CHARS),
-        "skipped_attachments": skipped,
-        "plain": fwd_plain,
-        "html": fwd_html,
-    }
     email = _Email(
         reach,
         to,
         cc,
         bcc,
-        subject,
+        email_compose.forward_subject(subject, orig.subject),
         body,
         attachments=all_attachments,
-        forwarding=forwarding,
+        forwarding=email_compose.forwarding_payload(orig, skipped),
         signature=signature,
+        from_address=from_address,
+        from_name=from_name,
+        from_options=from_options,
     )
     return _to_whom_atlas_writes(context, email)
 
 
-def _forward_attachments(
-    reach: Reach, orig: MailMessage, existing: tuple[JsonObject, ...]
-) -> tuple[list[JsonObject], list[str]]:
-    pinned: list[JsonObject] = []
-    skipped: list[str] = []
-    existing_keys = {
-        (entry.get("message_id"), entry.get("attachment_id"))
-        for entry in existing
-        if entry.get("source") == "email"
-    }
-    used = 0
-    for att in orig.attachments:
-        if not att.attachment_id:
-            continue
-        if (orig.message_id, att.attachment_id) in existing_keys:
-            continue
-        if used + att.size > _FORWARD_CAP:
-            skipped.append(att.name)
-            continue
-        used += att.size
-        pinned.append(
-            {
-                "source": "email",
-                "connection_id": reach.connection.id,
-                "account": reach.account,
-                "message_id": orig.message_id,
-                "attachment_id": att.attachment_id,
-                "name": att.name,
-                "size": att.size,
-                "media_type": att.mime_type or file_sources.guessed(att.name),
-            }
-        )
-    return pinned, skipped
-
-
-def _bounded_utf8(value: str, limit: int) -> str:
-    encoded = value.encode("utf-8")
-    if len(encoded) <= limit:
-        return value
-    return encoded[:limit].decode("utf-8", errors="ignore")
-
-
-def _skipped_note(email: _Email) -> str:
-    skipped = email.forwarding.get("skipped_attachments") if email.forwarding else None
-    if not isinstance(skipped, list) or not skipped:
-        return ""
-    names = ", ".join(str(name) for name in skipped)
-    return f" Skipped forwarding attachments over {_FORWARD_CAP // file_sources.MB} MB: {names}."
-
-
-def _merge_reply_all_cc(
-    context: ToolContext, reach: Reach, to: list[str], reply_cc: str, explicit_cc: list[str]
-) -> list[str]:
-    own = own_addresses.of_the_user(context.database) | {reach.account.strip().lower()}
-    own_base = {own_addresses.untagged(address) for address in own}
-    to_addrs = {parseaddr(entry)[1].strip().lower() for entry in to}
-    merged: list[str] = []
-    seen: set[str] = set()
-    for name, address in getaddresses([reply_cc]):
-        low = address.strip().lower()
-        if (
-            "@" not in low
-            or low in to_addrs
-            or low in own
-            or own_addresses.untagged(low) in own_base
-        ):
-            continue
-        if low not in seen:
-            seen.add(low)
-            merged.append(formataddr((name, address)))
-    for entry in explicit_cc:
-        low = parseaddr(entry)[1].strip().lower() or entry.strip().lower()
-        if low and low not in seen:
-            seen.add(low)
-            merged.append(entry)
-    return merged
-
-
-async def _signature(reach: Reach) -> str:
-    try:
-        return await mail.signature(reach)
-    except (ProviderError, httpx.HTTPError):
-        return ""
-
-
-_PREVIEW_CHARS = 280
+_PREVIEW_CHARS = email_compose.PREVIEW_CHARS
 
 
 async def _answered(reach: Reach, thread_id: str) -> JsonObject | None:
@@ -622,9 +531,15 @@ class EmailFileParams(BaseModel):
 class EmailParams(BaseModel):
     account: str | None = Field(
         default=None,
-        description="The account to write from. For a reply, the account the thread is in"
-        " (as SearchEmailThreads labels it), required when more than one is connected; for a new"
-        " email, defaults to the user's first account.",
+        description="The account to write from. For a reply or forward, the account the thread or"
+        " message is in (as SearchEmailThreads labels it), required when more than one is"
+        " connected; for a new email, defaults to the user's first account.",
+    )
+    from_address: str | None = Field(
+        default=None,
+        alias="from",
+        description="Send from this verified Gmail send-as alias address on the chosen account;"
+        " defaults to the account's primary address.",
     )
     thread_id: str | None = Field(
         default=None,
