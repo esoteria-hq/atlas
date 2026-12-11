@@ -3,11 +3,13 @@
 // main reads (src/main/canvas-frames.ts) and the packaged app carries under out/.
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { brandFontPlugin } from "../brand-font";
 
 const desktop = fileURLToPath(new URL("..", import.meta.url));
 
 export default defineConfig({
   root: desktop,
+  plugins: [brandFontPlugin()],
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
   build: {
     outDir: `${desktop}out/canvas`,
