@@ -251,8 +251,8 @@ async def _on_screen(connection: RpcConnection, params: SecureFormParams) -> Sec
             raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     except CloudComputerError as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
-    screen_hand_overs.taken(connection.database, form.session_id, task.id)
     now = connection.accounts.clock().timestamp()
+    screen_hand_overs.taken(connection.database, form.session_id, task.id, now=now)
     settled = _settled(connection, form, "on_screen", now)
     with transaction(connection.database):
         tasks.pause(connection.database, task, "sign-in")

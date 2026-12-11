@@ -60,7 +60,7 @@ class SentYourself:
     chat's hand-over still holds it, then how their Hand back ended it; `unknown` for a card set
     aside before either was kept."""
 
-    stage: Literal["holding", "done", "skipped", "closed", "unknown"]
+    stage: Literal["holding", "done", "skipped", "closed", "expired", "unknown"]
 
 
 _SENT_YOURSELF: dict[str, OutcomeState] = {
@@ -68,6 +68,7 @@ _SENT_YOURSELF: dict[str, OutcomeState] = {
     "done": "handed_back",
     "skipped": "dismissed",
     "closed": "dismissed",
+    "expired": "expired",
     "unknown": "dismissed",
 }
 

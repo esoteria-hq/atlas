@@ -4,10 +4,12 @@ import json
 import time
 from collections.abc import Generator
 from contextlib import closing, contextmanager
+from datetime import timedelta
 from typing import Any
 
 import pytest
 
+from atlas.api import screen_control
 from atlas.api.app import create_app
 from atlas.approvals.site_sends import set_aside_for_rep
 from atlas.integrations.cloud_computer_types import Parked, ParkedField
@@ -471,3 +473,51 @@ def test_one_hand_back_after_sending_two_cards_yourself_wakes_atlas_once_to_chec
     engine_acted(fake_openai)
     assert again["continuation"] == "not_waiting"
     assert wakes_since(fake_openai, asked) == 0, "the second hand-back woke Atlas again"
+
+
+@pytest.fixture
+def fast_expiry(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(screen_control, "EXPIRE_LOOK_SECONDS", 0.05)
+
+
+def test_send_it_myself_hand_over_expires_after_24_hours(
+    fast_expiry: None,
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
+) -> None:
+    card = sent_it_myself(fake_openai, rpc, fake_cloud_computer)
+    rpc.received()
+    asked = len(fake_openai.requests)
+
+    clock.now += timedelta(hours=24, minutes=2)
+    until(
+        lambda: (
+            (card["id"], "expired")
+            in {
+                (e["ask"], e["ending"])
+                for e in rpc.call("screen.endings", {"session_id": card["session_id"]})["endings"]
+            }
+        )
+    )
+    until(lambda: wakes_since(fake_openai, asked) == 1)
+
+    state = rpc.call("screen.state", {"session_id": card["session_id"]})
+    assert (state["holder"], state["ask"]) == ("atlas", None)
+    updates = [
+        e["payload"]["card"]
+        for e in rpc.received()
+        if e["type"] == "approval.update" and e["payload"]["card"]["id"] == card["id"]
+    ]
+    assert updates, "expiring a Send it myself hand-over did not restate its card"
+    updated = updates[-1]
+    assert updated["outcome"]["state"] == "expired"
+    assert updated["outcome"]["word"] == "Expired"
+    told = [
+        json.dumps(r["input"])
+        for r in fake_openai.requests[asked:]
+        if woken_by_the_hand_back(conversation(r)[-1])
+    ]
+    assert len(told) == 1
+    assert "24 hours" in told[0]

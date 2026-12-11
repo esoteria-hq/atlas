@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -48,6 +49,8 @@ if TYPE_CHECKING:
     from atlas.api.approval_cards import ApprovalDesk
     from atlas.api.ws import RpcConnection
     from atlas.harness.agent import Agent, Clock
+
+logger = logging.getLogger(__name__)
 
 
 def selected_task(
@@ -130,6 +133,13 @@ HANDED_BACK = {
         f"finished the step you asked for. {_LOOK_AGAIN} If the step is clearly done, continue "
         "the task. If you can't tell, ask the user whether they finished."
     ),
+    "expired": (
+        "The user never handed the screen back within 24 hours, so control returned "
+        f"automatically. {_LOOK_AGAIN} Do not assume the step happened, and do not immediately "
+        "request the screen again for the same step. Continue the task without it if you can. "
+        "If the task cannot proceed without it, send the user a brief message saying the "
+        "request expired and what is still needed, then stop and wait for their reply."
+    ),
 }
 # A Skip once the user had taken the screen, worded so it never reads as a dismissed request.
 SKIPPED_AFTER_TAKING_IT = (
@@ -165,7 +175,9 @@ async def take_over(connection: RpcConnection, params: ScreenTakeOverParams) -> 
     except CloudComputerError as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     if heard_in is not None:
-        screen_hand_overs.taken(connection.database, heard_in, task.id if task else None)
+        screen_hand_overs.taken(
+            connection.database, heard_in, task.id if task else None, now=connection.now()
+        )
     return ScreenControlResult(holder="rep", task_id=task.id if task else None)
 
 
@@ -272,6 +284,85 @@ def _handed_back(
 
 
 CLOSED_WINDOW_LOOK_SECONDS = 1.0
+HAND_OVER_EXPIRES_AFTER = screen_hand_overs.EXPIRES_AFTER
+EXPIRE_LOOK_SECONDS = 60.0
+
+
+async def expire_hand_overs(
+    using: HandBackUsing, computer: CloudComputer | None, clock: Clock
+) -> int:
+    """Return control after 24 hours for both open hand-overs and unclaimed sign-in asks."""
+    database = using.database
+    now = clock().timestamp()
+    active_computer = resolve_cloud_computer(computer)
+    expired_count = 0
+    for session_id, handed in screen_hand_overs.expired(
+        database, now=now, after=HAND_OVER_EXPIRES_AFTER
+    ):
+        task = (
+            tasks.find(database, handed.task_id)
+            if handed.task_id
+            else tasks.current(database, session_id)
+        )
+        if handed.holding and active_computer is not None:
+            screen = tasks.browser_owner(database, task).id if task else None
+            try:
+                await active_computer.hand_back(session_id, screen, declined=True)
+            except CloudComputerError as error:
+                logger.warning("couldn't release expired screen for %s: %s", session_id, error)
+            current_held = screen_hand_overs.of_session(database, session_id)
+            if (
+                current_held is None
+                or current_held.opened_at <= 0
+                or current_held.opened_at > now - HAND_OVER_EXPIRES_AFTER
+            ):
+                continue
+        ask_task = _handed_back_to(database, task) if task else None
+        ask = _open_ask(database, ask_task)
+        _handed_back(
+            using,
+            ScreenHandBackParams(
+                session_id=task.session_id if task else session_id,
+                task_id=task.id if task else None,
+                continue_session=True,
+                ending="expired",
+                ask=ask,
+            ),
+            task,
+            session_id,
+            took_it=handed.holding,
+            now=now,
+        )
+        expired_count += 1
+    for waiting in tasks.expired_sign_in_waits(database, now=now, after=HAND_OVER_EXPIRES_AFTER):
+        fresh = tasks.find(database, waiting.id)
+        if (
+            fresh is None
+            or fresh.status != "waiting"
+            or fresh.wait_reason != "sign-in"
+            or fresh.stop_requested
+        ):
+            continue
+        heard_in = tasks.browser_owner(database, fresh).session_id
+        if screen_hand_overs.of_session(database, heard_in) is not None:
+            continue
+        ask = _open_ask(database, fresh)
+        _handed_back(
+            using,
+            ScreenHandBackParams(
+                session_id=fresh.session_id,
+                task_id=fresh.id,
+                continue_session=True,
+                ending="expired",
+                ask=ask,
+            ),
+            fresh,
+            heard_in,
+            took_it=False,
+            now=now,
+        )
+        expired_count += 1
+    return expired_count
 
 
 async def hand_back_closed_windows(

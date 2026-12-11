@@ -773,3 +773,13 @@ def resource_wait(database: sqlite3.Connection, session_id: str, waiting: bool) 
             "AND (wait_reason IS NULL OR wait_reason='capacity')",
             ("capacity" if waiting else None, session_id),
         )
+
+
+def expired_sign_in_waits(database: sqlite3.Connection, *, now: float, after: float) -> list[Task]:
+    """Tasks still waiting on a screen sign-in past `after` seconds, oldest first."""
+    rows = database.execute(
+        f"SELECT {_COLUMNS} FROM tasks WHERE status='waiting' AND wait_reason='sign-in' "
+        "AND stop_requested=0 AND updated_at<=? ORDER BY updated_at,id",
+        (now - after,),
+    )
+    return [Task(*row) for row in rows]

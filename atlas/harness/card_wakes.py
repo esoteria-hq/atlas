@@ -91,6 +91,9 @@ _GAVE_IT_BACK = {
     "done": "said they're done",
     "skipped": "skipped it, so they may not have sent it",
     "closed": "closed the screen without saying, so they may or may not have sent it",
+    "expired": (
+        "never handed the screen back within 24 hours, so they may or may not have sent it"
+    ),
 }
 
 
