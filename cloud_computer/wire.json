@@ -4536,6 +4536,28 @@
       "title": "HandBack",
       "type": "object"
     },
+    "HiddenInstructions": {
+      "additionalProperties": false,
+      "description": "Visually hidden instructions aimed at an AI found on a page: only the site and how many,\nnever the hidden words themselves.",
+      "properties": {
+        "count": {
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "site": {
+          "maxLength": 255,
+          "title": "Site",
+          "type": "string"
+        }
+      },
+      "required": [
+        "site",
+        "count"
+      ],
+      "title": "HiddenInstructions",
+      "type": "object"
+    },
     "HistoryRequest": {
       "additionalProperties": false,
       "properties": {
@@ -5404,6 +5426,17 @@
           "title": "Download Updates",
           "type": "array"
         },
+        "hidden_instructions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HiddenInstructions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "input": {
           "anyOf": [
             {
@@ -5561,6 +5594,17 @@
           "default": 1,
           "title": "Chunks",
           "type": "integer"
+        },
+        "hidden_instructions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HiddenInstructions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "markdown": {
           "title": "Markdown",
@@ -9222,6 +9266,10 @@
               "size": 2048
             }
           ],
+          "hidden_instructions": {
+            "count": 2,
+            "site": "acme.test"
+          },
           "input": {
             "autocomplete": true,
             "matches": true,
@@ -9309,6 +9357,10 @@
             "size": 2048
           }
         ],
+        "hidden_instructions": {
+          "count": 2,
+          "site": "acme.test"
+        },
         "input": {
           "autocomplete": true,
           "matches": true,
@@ -9438,6 +9490,10 @@
               "size": 2048
             }
           ],
+          "hidden_instructions": {
+            "count": 2,
+            "site": "acme.test"
+          },
           "input": {
             "autocomplete": true,
             "matches": true,

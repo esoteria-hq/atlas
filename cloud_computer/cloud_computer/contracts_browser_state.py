@@ -27,6 +27,14 @@ class Challenge(_Contract):
     route: BrowsingRoute = "cloud"
 
 
+class HiddenInstructions(_Contract):
+    """Visually hidden instructions aimed at an AI found on a page: only the site and how many,
+    never the hidden words themselves."""
+
+    site: str = Field(max_length=255)
+    count: int = Field(ge=1)
+
+
 class ParkedField(_Contract):
     label: str
     value: str
@@ -130,27 +138,38 @@ class DialogOutcome(_Contract):
     state: Literal["pending", "accepted", "cancelled", "unknown"]
 
 
-class Page(_Contract):
+class _PageObservation(_Contract):
+    """The document in front: its address, title, snapshot, safety signals and clock."""
+
     url: str
     title: str
     snapshot: str
     # Something Atlas should know that happened on the way, such as a crashed tab opened again.
     notice: str | None = None
+    challenge: Challenge | None = None
+    hidden_instructions: HiddenInstructions | None = None
+    # The time zone the page's Chrome keeps (not always the user's); None: the machine's own, UTC.
+    time_zone: str | None = None
+
+
+class _PageBrowserState(_PageObservation):
+    """Browser-level state attached to a page observation: dialogs, new tabs and downloads."""
+
     dialog: DialogOutcome | None = None
     new_tabs: list[Tab] = Field(default_factory=list[Tab], max_length=10)
     tab_notice: str | None = Field(default=None, max_length=300)
-    challenge: Challenge | None = None
     download_status: list[DownloadStatus] = Field(
         default_factory=list[DownloadStatus], max_length=50
     )
-    wait: WaitOutcome | None = None
-    input: InputOutcome | None = None
-    control: ControlOutcome | None = None
     download_updates: list[DownloadOutcome] = Field(
         default_factory=list[DownloadOutcome], max_length=20
     )
-    # The time zone the page's Chrome keeps (not always the user's); None: the machine's own, UTC.
-    time_zone: str | None = None
+
+
+class Page(_PageBrowserState):
+    wait: WaitOutcome | None = None
+    input: InputOutcome | None = None
+    control: ControlOutcome | None = None
     # What the action did to the page; None for a read, or when the probe couldn't tell.
     change: PageChange | None = None
 

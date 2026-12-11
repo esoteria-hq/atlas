@@ -5,6 +5,7 @@ import base64
 import json
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import cast
+from urllib.parse import urlsplit
 
 from browser_use.actor.page import Page as TargetPage
 from browser_use.browser.events import GetDropdownOptionsEvent
@@ -31,7 +32,7 @@ from cloud_computer.browser_pixels import STATE, VERIFIED, Frame
 from cloud_computer.browser_references import References
 from cloud_computer.browser_startup import ReadySession as BrowserSession
 from cloud_computer.challenges import DETECT, challenge_in
-from cloud_computer.contracts import Page, PageText, Picture
+from cloud_computer.contracts import HiddenInstructions, Page, PageText, Picture
 from cloud_computer.credential_fields import HOLDS
 from cloud_computer.credentials import refuse_filled_credentials, within
 from cloud_computer.page_calls import evaluate, visible_formatting
@@ -40,6 +41,22 @@ from cloud_computer.visual_target import VisualTarget
 
 _READ_CHARS = 30000
 _SELECTOR_PARSES = called("selectorParses", "reading.js")
+_HIDDEN_INSTRUCTIONS = called("detectHiddenInstructions", "hidden_instructions.js")
+
+
+async def _hidden_instructions_count(page: TargetPage) -> int:
+    try:
+        count = int(await evaluate(page, _HIDDEN_INSTRUCTIONS))
+    except Exception:  # noqa: BLE001 - a blank or navigating page may have no scannable DOM
+        return 0
+    return count if count > 0 else 0
+
+
+def _hidden_instructions(url: str, count: int) -> HiddenInstructions | None:
+    if count <= 0:
+        return None
+    site = (urlsplit(url).hostname or url).lower()[:255]
+    return HiddenInstructions(site=site, count=count)
 
 
 def _find_script(selector: str, attributes: list[str] | None, most: int) -> str:
@@ -210,8 +227,10 @@ class Reading:
         if scroll := page_scroll(state.page_info):
             text = f"{scroll}\n{text}"
         outcome = await edit.observed(session) if edit else Feedback()
+        hidden_count = 0
         if current is not None:
             text += await visible_formatting(current)
+            hidden_count = await _hidden_instructions_count(current)
             await refuse_filled_credentials(
                 current, give_up_after=self._give_up_after, admit_own_fills=True
             )
@@ -225,6 +244,7 @@ class Reading:
             title=title,
             snapshot=text,
             challenge=challenge,
+            hidden_instructions=_hidden_instructions(url, hidden_count),
             input=outcome.input,
             control=outcome.control,
         )
@@ -244,16 +264,18 @@ class Reading:
                 markdown, _ = await extract_clean_markdown(
                     browser_session=session, extract_links=True
                 )
+                hidden_count = await _hidden_instructions_count(page)
                 await refuse_filled_credentials(
                     page, give_up_after=self._give_up_after, admit_own_fills=True
                 )
                 url, title = await page.get_url(), await page.get_title()
+            hidden = _hidden_instructions(url, hidden_count)
             # browser-use's own chunker, as its extract action reads a long page.
             chunks = chunk_markdown_by_structure(
                 markdown, max_chunk_chars=_READ_CHARS, start_from_char=start
             )
             if not chunks:
-                return PageText(url=url, title=title, markdown="")
+                return PageText(url=url, title=title, markdown="", hidden_instructions=hidden)
             chunk = chunks[0]
             return PageText(
                 url=url,
@@ -263,6 +285,7 @@ class Reading:
                 chunk=chunk.chunk_index + 1,
                 chunks=chunk.total_chunks,
                 next_start=chunk.char_offset_end if chunk.has_more else None,
+                hidden_instructions=hidden,
             )
         except TimeoutError:
             raise PageStuck("The page didn't finish being read in time.") from None

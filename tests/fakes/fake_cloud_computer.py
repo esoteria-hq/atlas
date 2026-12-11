@@ -107,6 +107,7 @@ from atlas.integrations.cloud_computer import (
 )
 from atlas.integrations.cloud_computer_checkout import CheckoutResult
 from atlas.integrations.cloud_computer_private_fill import FieldCheck, PrivateFillReceipt
+from atlas.integrations.cloud_computer_types import HiddenInstructions
 from atlas.integrations.cloud_computer_wire import wire
 from tests.fakes import fake_cloud_computer_wire as held
 from tests.fakes.fake_cloud_computer_captures import CAPTURE_PATHS, capture_response
@@ -224,11 +225,19 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
         title: str,
         snapshot: str,
         challenge: Challenge | None = None,
+        hidden_instructions: HiddenInstructions | None = None,
         time_zone: str | None = None,
     ) -> None:
         """A page Chrome can open at `url`, and what the service reads of it; `time_zone` the
         clock its Chrome keeps."""
-        self._pages[url] = Page(url, title, snapshot, challenge=challenge, time_zone=time_zone)
+        self._pages[url] = Page(
+            url,
+            title,
+            snapshot,
+            challenge=challenge,
+            hidden_instructions=hidden_instructions,
+            time_zone=time_zone,
+        )
 
     def showing(self, url: str, *, title: str, snapshot: str = "") -> None:
         """Put Chrome on `url` right now so read-only screen tools see its title and content."""
@@ -400,9 +409,7 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
         if path == "/downloads/status":
             return answer(200, self.action_results.get(path, {"downloads": [], "omitted": 0}))
         if path == "/browser/read":
-            return answer(
-                200, {"url": "https://acme.test/", "title": "Acme", "markdown": "# Acme\n$40"}
-            )
+            return self._read_page_answer()
         if path.startswith(("/browser/", "/parked/")) and path != "/browser/release":
             return self._browseranswer(path, body)
         if (answered := self._file_route(path, body) or self._coding_route(path, body)) is not None:
@@ -487,6 +494,14 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                 return self._terminal("/terminal/start", {**body, "command": CODEX_SIGN_IN})
             case _:
                 return answer(404, {"detail": "Not Found"})
+
+    def _read_page_answer(self) -> httpx.Response:
+        hidden = self._current.hidden_instructions
+        payload: Json = {"url": "https://acme.test/", "title": "Acme", "markdown": "# Acme\n$40"}
+        if hidden is not None:
+            payload["hidden_instructions"] = {"site": hidden.site, "count": hidden.count}
+        payload |= self.action_results.get("/browser/read", {})
+        return answer(200, payload)
 
     def _teaching_deleted(self, body: Json) -> httpx.Response:
         demo = self.demonstrations.pop(body["id"], None)
@@ -727,11 +742,20 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
             if page.challenge
             else None
         )
+        hidden = (
+            {
+                "site": page.hidden_instructions.site,
+                "count": page.hidden_instructions.count,
+            }
+            if page.hidden_instructions
+            else None
+        )
         return {
             "url": page.url,
             "title": page.title,
             "snapshot": page.snapshot,
             "notice": notice,
             "challenge": challenge,
+            "hidden_instructions": hidden,
             "time_zone": page.time_zone,
         }

@@ -105,6 +105,9 @@ from cloud_computer.contracts_browser_state import (
     DownloadStatus as DownloadStatus,
 )
 from cloud_computer.contracts_browser_state import (
+    HiddenInstructions as HiddenInstructions,
+)
+from cloud_computer.contracts_browser_state import (
     InputOutcome as InputOutcome,
 )
 from cloud_computer.contracts_browser_state import (
@@ -241,6 +244,7 @@ class PageText(_Contract):
     chunk: int = 1
     chunks: int = 1
     next_start: int | None = None
+    hidden_instructions: HiddenInstructions | None = None
 
 
 class PictureRequest(BrowserRequest):

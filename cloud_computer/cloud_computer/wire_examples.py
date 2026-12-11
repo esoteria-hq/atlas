@@ -22,6 +22,7 @@ PAGE = c.Page(
     new_tabs=[_TAB],
     tab_notice="Clicking opened a new tab.",
     challenge=state.Challenge(kind="captcha", detail="hCaptcha", route="mac"),
+    hidden_instructions=state.HiddenInstructions(site="acme.test", count=2),
     download_status=[
         state.DownloadStatus(
             id="download-1",
