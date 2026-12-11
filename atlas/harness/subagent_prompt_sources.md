@@ -128,11 +128,15 @@ The shared base, then "## Your report" (the Status line and each file's check,
   Windows PC, or a Linux computer, through Atlas running there, not your cloud computer."
   (dropping ", not your cloud computer" on a profile with no cloud computer). Its background app
   tools: ListComputerApps,
-  FindComputerApp, LookAtComputerApp, ReadComputerAppState, WaitForComputerApp, SetComputerAppValue, TypeInComputerApp,
+  FindComputerApp, FocusComputerApp, LookAtComputerApp, ReadComputerAppState, WaitForComputerApp, SetComputerAppValue, TypeInComputerApp,
   PerformComputerAppAction, PressKeyInComputerApp and CheckComputerAppPermissions. Its optional
   foreground full-desktop tools (offered only when `mac_screen_control` is on): LookAtComputerScreen,
   ClickComputerScreen, DragComputerScreen, MoveComputerScreen, ScrollComputerScreen,
   PressKeyOnComputerScreen, and TypeOnComputerScreen.
+- Window-surfacing rule: if LookAtComputerApp or ReadComputerAppState reports no window on the
+  current desktop (another desktop or Space, full-screen Atlas, minimized, or closed), call
+  FocusComputerApp with that pid to bring the approved app into view and retry instead of asking
+  the user to switch desktops.
 - Background-first escalation rule: prefer background `app-*` tools whenever a single app suffices,
   and escalate to foreground screen tools only when system UI, system launchers, menu bar or panel
   extras, OS dialogs, cross-app drags, or full keyboard shortcuts require foreground control after

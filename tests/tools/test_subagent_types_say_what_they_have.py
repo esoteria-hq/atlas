@@ -103,7 +103,7 @@ def test_without_a_cloud_computer_usercomputeruse_never_points_to_one(
 
     prompt = subagent_prompt.build(
         "userComputerUse",
-        tool_names={"ListComputerApps"},
+        tool_names={"ListComputerApps", "FocusComputerApp"},
         assignment="Your assignment: check Notes.",
         started_at=datetime(2026, 12, 9, 12, 0, tzinfo=UTC),
         zone=None,
@@ -111,3 +111,6 @@ def test_without_a_cloud_computer_usercomputeruse_never_points_to_one(
         cloud_computer=False,
     )
     assert "cloud computer" not in prompt
+    assert "FocusComputerApp" in prompt
+    assert "fall back to computerUse" in with_chrome
+    assert "FocusComputerApp" in with_chrome
