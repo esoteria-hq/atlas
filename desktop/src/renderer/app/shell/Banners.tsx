@@ -220,7 +220,7 @@ function Banner({
       {quiet ? (
         <Icon name={icon} size="s" className="flex-none text-ink-3" />
       ) : (
-        <span aria-hidden="true" className="size-2 flex-none rounded-full bg-save" />
+        <span aria-hidden="true" className="size-2 flex-none rounded-full bg-warn" />
       )}
       <span className="min-w-0 flex-1">{children}</span>
       {act}

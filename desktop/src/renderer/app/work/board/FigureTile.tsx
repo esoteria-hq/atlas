@@ -1,5 +1,5 @@
 // Money shown as itself: one figure a tile, at the page title's size, medium and tabular. A figure
-// Atlas found (Grow or Save) wears its book's dot and word and its book's colour, one tile a book
+// Atlas found (Grow or Save) wears its book's dot and word with Ink numerals, one tile a book
 // and a currency, never added across currencies; its foot says `in play` or `realized this month`,
 // as the account does, and it opens What Atlas did. Finance's money picture (`finance.picture`:
 // cash, owed to you, overdue, spent this month) is ink, one tile a figure and a currency, its foot
@@ -100,7 +100,7 @@ export function FigureTile({ figure, onOpen }: { figure: Figure; onOpen?: () => 
       </span>
     );
     foot = figure.realized ? FIGURE.realized : FIGURE.inPlay;
-    tone = figure.book === "grow" ? "text-grow" : "text-save";
+    tone = "text-ink";
   } else {
     const { seen } = figure;
     said = PICTURE[figure.picture];

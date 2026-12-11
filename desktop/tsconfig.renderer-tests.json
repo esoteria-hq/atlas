@@ -15,6 +15,7 @@
     "web/**/*",
     "src/canvas/**/*",
     "renderer-react.ts",
+    "brand-font.ts",
     "src/preload/capsule.ts",
     "src/preload/drafts.ts",
     "src/preload/edge.ts",

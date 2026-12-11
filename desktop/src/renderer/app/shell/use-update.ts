@@ -14,7 +14,7 @@ export const SHOW_ENGINE_UPDATING_AFTER_MS = 2_000;
 export const reinstall = (selfHosted: boolean): string =>
   selfHosted
     ? "Run Atlas's install command again"
-    : "Reinstall Atlas from the setup link Esoteria sent you";
+    : "Reinstall Atlas from the setup link esoteria sent you";
 
 export function useUpdateState() {
   return useStore(useUpdateStore().$state);

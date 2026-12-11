@@ -72,4 +72,4 @@ It doesn't remove the Atlas app itself: drag Atlas from Applications to the Bin 
 
 ## Questions
 
-Esoteria's [privacy policy](https://esoteria.ai/privacy) says how Esoteria handles your data.
+The esoteria [privacy policy](https://esoteria.ai/privacy) says how esoteria handles your data.

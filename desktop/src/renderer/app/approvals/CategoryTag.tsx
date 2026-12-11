@@ -20,8 +20,8 @@ import { cn } from "../../lib/utils";
 import { financialAmount, hasFigure } from "./FinancialLine";
 
 export const CATEGORY: Record<ProductivityCategory, { word: string; dot: string; tone: string }> = {
-  grow: { word: "Grow", dot: "bg-grow", tone: "text-grow" },
-  save: { word: "Save", dot: "bg-save", tone: "text-save" },
+  grow: { word: "Grow", dot: "bg-grow", tone: "text-ink" },
+  save: { word: "Save", dot: "bg-save", tone: "text-ink" },
   answer: { word: "Answer", dot: "bg-answer", tone: "text-answer" },
 };
 
@@ -81,7 +81,9 @@ export function CategoryTag(of: CategoryOf): ReactNode {
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-faint tabular-nums",
-        book === "grow" ? "bg-grow-soft" : "bg-save-soft",
+        book === "grow"
+          ? "bg-grow-soft shadow-[inset_0_0_0_1px_var(--color-grow-line)]"
+          : "bg-save-soft shadow-[inset_0_0_0_1px_var(--color-save-line)]",
       )}
     >
       <BookMark book={book} /> <span className="font-bold text-ink">{amount}</span>{" "}

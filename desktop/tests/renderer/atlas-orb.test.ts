@@ -296,4 +296,47 @@ describe("detail level and alerting rotation", () => {
     orb.setGround("paper");
     expect(drawn.frames.at(-1)?.some((dot) => dot.includes("rgba(18,17,23,"))).toBe(true);
   });
+
+  it("uses Ruling 26 Ice and Ember for Grow and Save alerting on Light-Paper", () => {
+    const grow = fakeCanvas(72);
+    const save = fakeCanvas(72);
+    engine.createAtlasOrb(grow.canvas, {
+      size: 72,
+      state: "alerting",
+      ground: "paper",
+      book: "grow",
+      still: true,
+    });
+    engine.createAtlasOrb(save.canvas, {
+      size: 72,
+      state: "alerting",
+      ground: "paper",
+      book: "save",
+      still: true,
+    });
+    screen.frames(1);
+    expect(grow.frames.at(-1)?.some((dot) => dot.includes("rgba(104,196,255,"))).toBe(true);
+    expect(save.frames.at(-1)?.some((dot) => dot.includes("rgba(255,138,61,"))).toBe(true);
+  });
+
+  it("keeps void-ground orbs strictly monochrome (sat <= 20) across active states", () => {
+    for (const state of ["idle", "listening", "thinking", "working", "alerting"] as const) {
+      const drawn = fakeCanvas(22);
+      engine.createAtlasOrb(drawn.canvas, {
+        size: 22,
+        state,
+        ground: "void",
+        book: "grow",
+      });
+      screen.frames(5);
+      const dots = drawn.frames.at(-1) ?? [];
+      expect(dots.length, state).toBeGreaterThan(0);
+      for (const dot of dots) {
+        const match = /rgba\((\d+),(\d+),(\d+),/.exec(dot);
+        expect(match, `${state}: ${dot}`).not.toBeNull();
+        const rgb = [Number(match?.[1]), Number(match?.[2]), Number(match?.[3])];
+        expect(Math.max(...rgb) - Math.min(...rgb), `${state}: ${dot}`).toBeLessThanOrEqual(20);
+      }
+    }
+  });
 });

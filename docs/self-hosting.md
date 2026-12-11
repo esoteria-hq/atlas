@@ -276,7 +276,7 @@ python3 scripts/desktop_packages.py
 bun run --cwd desktop dev
 ```
 
-Only Esoteria can build the signed Mac download, which connects Google and Microsoft in one
+Only esoteria can build the signed Mac download, which connects Google and Microsoft in one
 click. A build from source connects them through an app you register with each, and
 **Connectors** shows you how.
 

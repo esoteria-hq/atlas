@@ -36,7 +36,7 @@ export function ScreenPreview({
     { shared: false, maxScale: 1 },
   );
   return (
-    <div className="group relative aspect-[16/10] w-full overflow-hidden rounded-inset bg-[#15141a]">
+    <div className="group relative aspect-[16/10] w-full overflow-hidden rounded-inset bg-[#121117]">
       {mirrored ? (
         <Mirror canvas={drawing.canvas} />
       ) : (

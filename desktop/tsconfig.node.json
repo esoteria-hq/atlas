@@ -21,6 +21,7 @@
     "canvas/vite.config.ts",
     "tests/lab/vite.lab.config.ts",
     "renderer-react.ts",
+    "brand-font.ts",
     "scripts/check-release-notes.ts",
     "scripts/check-unused.ts",
     "src/main/**/*",

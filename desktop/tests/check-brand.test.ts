@@ -64,6 +64,16 @@ it("still fails an off-brand colour in code with a comment after it", () => {
   expect(said).toContain("#228855 is a retired hue");
 });
 
+it("fails on banned v6.6 hex tokens like warm ivory and legacy cobalt", () => {
+  for (const hex of ["#f4efea", "#2440ff", "#e8a838", "#15803d"]) {
+    const { passed, said } = checkBrand({
+      "app/Planted.tsx": `export const fill = "${hex}";\n`,
+    });
+    expect(passed, hex).toBe(false);
+    expect(said, hex).toContain(`${hex} is a banned brand token`);
+  }
+});
+
 it("fails the warning colour read through its variable in a file the allow list doesn't name", () => {
   const { passed, said } = checkBrand({
     "app/planted.css": ".planted { color: var(--color-warn); }\n",

@@ -195,7 +195,7 @@ describe("the Account's Plan", () => {
     await settingsTo(opened.user, "Billing");
 
     const section = await screen.findByRole("region", { name: "Your plan" });
-    expect(section).toHaveTextContent("Free from Esoteria.");
+    expect(section).toHaveTextContent("Free from esoteria.");
     expect(within(section).queryByRole("button")).not.toBeInTheDocument();
   });
 });

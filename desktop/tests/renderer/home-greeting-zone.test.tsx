@@ -18,5 +18,5 @@ it("greets the user's Sunday evening, not this computer's Monday morning", async
   engine.seed("acme", [["rep", "Draft the renewal"]], "Acme");
   await openMainWindow({ engine, sources: { timeZone: HONOLULU } });
   const greeting = await screen.findByRole("heading", { level: 1, name: /\S/ });
-  expect(greeting.textContent).toMatch(/^(Good evening|Happy Sunday)\b/);
+  expect(greeting.textContent).toBe("Sunday 8:00 PM · Ready");
 });

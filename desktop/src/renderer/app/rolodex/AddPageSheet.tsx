@@ -111,7 +111,7 @@ export function AddPageSheet({
             required
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder={kind === "person" ? "Priya Shah" : "Northwind Logistics"}
+            placeholder={kind === "person" ? "Hannah Kowalski" : "Northwind Logistics"}
             className={FIELD}
           />
         </label>
@@ -123,7 +123,7 @@ export function AddPageSheet({
               <input
                 value={contact}
                 onChange={(event) => setContact(event.target.value)}
-                placeholder="priya@northwind.io"
+                placeholder="hannah@northwind.io"
                 className={FIELD}
               />
             </label>

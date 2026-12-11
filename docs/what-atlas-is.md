@@ -9,7 +9,7 @@ something a user can do changes this page in the same PR.
 
 Atlas is a proactive AI agent for one user. A Python engine runs on your computer, a home server,
 or Docker, one profile per user, and the user works in a desktop app for Mac, Linux and Windows (or
-in a browser on Esoteria's hosted service).
+in a browser on esoteria's hosted service).
 Atlas reads the user's mail, calendar, Slack and the other apps they connect, keeps a page on
 every person and company they deal with, and works for them in two ways: it answers when asked,
 and it picks up work nobody asked for. It leans to action: it does what it is allowed to and
@@ -59,7 +59,7 @@ Each line names the recipe that drives it in the real app
 | Inviting | Hosted only: passes Atlas on from Settings › Invite with a link or QR code | `website` |
 | Your own AI key | Runs Atlas on your Claude or ChatGPT plan, an API key (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi, Gemini), or a local model server | `settings` |
 | The website | Hosted only: the same Atlas in a browser, signed in with Google or Microsoft | `website` |
-| Tell us and a guest's week | Hosted only: Tell us in Settings sends Esoteria feedback, and invited guests get a free week | `website`, `chat` |
+| Tell us and a guest's week | Hosted only: Tell us in Settings sends esoteria feedback, and invited guests get a free week | `website`, `chat` |
 
 Atlas also runs coding jobs (a pull request opens when the job ends) and pays for purchases the
 user approves with a passkey; both are described in `AGENTS.md`.

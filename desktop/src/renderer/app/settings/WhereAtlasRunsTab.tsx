@@ -34,7 +34,7 @@ function runsOn(place: Exclude<AtlasPlace, { on: "nowhere" }>): string {
     case "another-computer":
       return place.computer ?? "Another computer";
     case "esoteria":
-      return "Esoteria's server";
+      return "esoteria's server";
     default: {
       const _exhaustive: never = place;
       return _exhaustive;

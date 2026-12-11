@@ -46,7 +46,7 @@ export function PaneDivider({ pane }: { pane: RefObject<HTMLElement | null> }) {
     >
       <span
         aria-hidden="true"
-        className="mx-auto block h-full w-px bg-transparent group-hover:bg-grow-line group-focus-visible:bg-grow"
+        className="mx-auto block h-full w-px bg-transparent group-hover:bg-hair group-focus-visible:bg-ink"
       />
     </div>
   );
