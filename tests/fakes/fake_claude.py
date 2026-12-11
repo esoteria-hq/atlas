@@ -38,12 +38,12 @@ import itertools
 import json
 import os
 from collections import deque
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterable, AsyncIterator, Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Self
+from typing import Any, Self, cast
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -95,6 +95,7 @@ class Session:
     instructions: str = ""
     prompt: str = ""
     prompts: list[str] = field(default_factory=list[str])
+    messages: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     # Each tool use's answer as Claude read it, by tool use id.
     answers: dict[str, str] = field(default_factory=dict[str, str])
     refused: list[str] = field(default_factory=list[str])
@@ -253,11 +254,12 @@ class _Call:
         self._session.closed = True
         return None
 
-    async def query(self, prompt: str) -> None:
+    async def query(self, prompt: str | AsyncIterable[dict[str, Any]]) -> None:
         if self._session not in self._fake.calls:
             self._fake.calls.append(self._session)
-        self._session.prompt = prompt
-        self._session.prompts.append(prompt)
+        text = await _record_prompt(self._session, prompt)
+        self._session.prompt = text
+        self._session.prompts.append(text)
 
     async def interrupt(self) -> None:
         self._session.interrupted = True
@@ -322,10 +324,11 @@ class _Client:
             await self._tools.__aexit__(None, None, None)
         return None
 
-    async def query(self, prompt: str) -> None:
+    async def query(self, prompt: str | AsyncIterable[dict[str, Any]]) -> None:
         self._interrupted.clear()
-        self._session.prompt = prompt
-        self._session.prompts.append(prompt)
+        text = await _record_prompt(self._session, prompt)
+        self._session.prompt = text
+        self._session.prompts.append(text)
 
     async def interrupt(self) -> None:
         self._session.interrupted = True
@@ -432,3 +435,24 @@ class _Client:
         assert self._tools is not None
         result = await self._tools.call_tool(use.name.removeprefix("mcp__atlas__"), use.input)
         return "".join(getattr(part, "text", "") for part in result.content)
+
+
+async def _record_prompt(session: Session, prompt: str | AsyncIterable[dict[str, Any]]) -> str:
+    if isinstance(prompt, str):
+        return prompt
+    parts: list[str] = []
+    async for item in prompt:
+        session.messages.append(item)
+        message: object = item.get("message")
+        content: object = (
+            cast(dict[str, object], message).get("content") if isinstance(message, dict) else None
+        )
+        if isinstance(content, str):
+            parts.append(content)
+        elif isinstance(content, list):
+            for block in cast(list[object], content):
+                if isinstance(block, dict):
+                    named = cast(dict[str, object], block)
+                    if named.get("type") == "text":
+                        parts.append(str(named.get("text") or ""))
+    return "\n".join(parts)

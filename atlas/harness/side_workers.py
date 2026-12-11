@@ -55,7 +55,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 IDLE_TTL_SECONDS = 300.0
-_MAX_CLAUDE_SLOTS = 2
+_MAX_CLAUDE_SLOTS = 4
 _MAX_CODEX_SLOTS = 2
 
 

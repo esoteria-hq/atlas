@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from atlas.harness.openai_transport import ModelRequest
 
 FAST_SIDE_SCOPES: frozenset[str] = frozenset({"title", "status_line"})
-WARM_CODEX_SCOPES: frozenset[str] = frozenset({"title", "status_line", "auto_review", "vision"})
+WARM_SIDE_SCOPES: frozenset[str] = frozenset({"title", "status_line", "auto_review", "vision"})
 CLAUDE_FAST_MODEL = "haiku"
 type Slot = Literal["primary", "background", "subagent", "side"]
 
@@ -23,10 +23,15 @@ def is_fast_side_call(request: ModelRequest) -> bool:
     return request.cache_scope in FAST_SIDE_SCOPES
 
 
+def uses_warm_side_worker(request: ModelRequest) -> bool:
+    """Whether a subscription side call should reuse a warm CLI worker from `SideCallPool`
+    (titles, status lines, Auto Review, and vision)."""
+    return request.cache_scope in WARM_SIDE_SCOPES
+
+
 def uses_warm_codex(request: ModelRequest) -> bool:
-    """Whether a Codex subscription side call should reuse a warm `codex app-server` worker from
-    `SideCallPool` (titles, status lines, Auto Review, and vision)."""
-    return request.cache_scope in WARM_CODEX_SCOPES
+    """Alias for `uses_warm_side_worker` for Codex subscription side calls."""
+    return uses_warm_side_worker(request)
 
 
 def own_slot(*, subagent: bool, background: bool, side_slot: bool) -> Slot:
