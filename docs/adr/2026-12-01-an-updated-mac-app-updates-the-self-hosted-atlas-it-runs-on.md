@@ -20,3 +20,11 @@ the running engine. On the next launch, the app runs a non-blocking two-phase
 `--update` that keeps the existing engine serving until the brief checkout and
 restart swap, showing only a quiet rail card if the update lasts past two
 seconds and an inline banner on failure.
+
+Amended 2026-12-11: while a startup self-hosted engine update is checking, waiting, or running on
+this computer, the main window holds its first WebSocket connection so the new desktop build does
+not query the outgoing engine before the swap; cached pages remain visible immediately and the
+socket opens once the update finishes, fails, or is skipped. On any reconnect or completed engine
+upgrade, in-memory stores such as `approvals` discard prior engine observations before reading
+again, and wire-contract changes for hosted or remote engines follow expand-migrate-contract (one
+release of backward-compatible reading, deploying the engine before the desktop release).

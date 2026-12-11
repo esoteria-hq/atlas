@@ -16,6 +16,7 @@ import { APP_LOCKUP, AtlasMark, Lockup } from "../../components/brand";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { onPcKeyboard } from "../../lib/platform";
+import { useHoverPeek } from "../../lib/use-hover-peek";
 import { cn } from "../../lib/utils";
 import { blockedConnections, needCounts, useNeeds } from "../../api/needs";
 import { useNavigator } from "../../store/nav";
@@ -24,7 +25,7 @@ import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
 import { ACCOUNT_MENU, type Destination, DAY, RECORDS, WORK, WORK_PAGE } from "./nav";
 import { Keycap } from "../../components/ui/keycap";
-import type { RailFold } from "../../store/rail-fold";
+import { RAIL_WIDTH, type RailFold } from "../../store/rail-fold";
 import { AccountMenu } from "./RailMenus";
 import { RailWork } from "./RailWork";
 import { RailIcon } from "./RailIcon";
@@ -71,11 +72,17 @@ export function Rail({
       : { tone: "grey", said: `${waiting}` },
   };
   const readAhead = useReadPageAhead();
+  const navRef = useRef<HTMLElement>(null);
+  const { peeking, closePeek, onPointerEnter, onPointerLeave, onPointerDown } = useHoverPeek(
+    navRef,
+    fold.folded && !fold.menu,
+  );
+  const shownFolded = fold.folded && !peeking;
   const middleRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const here = middleRef.current?.querySelector<HTMLElement>(LIT_ROW);
     here?.scrollIntoView?.({ block: "nearest" });
-  }, [lit, fold.folded]);
+  }, [lit, shownFolded]);
   const [foldPressShield, setFoldPressShield] = useState<DOMRect | null>(null);
   const [foldSeen, setFoldSeen] = useState({ folded: fold.folded, held: false });
   if (foldSeen.folded !== fold.folded)
@@ -94,11 +101,12 @@ export function Rail({
       data-rail-fold-key=""
       variant="ghost"
       size="icon-sm"
-      className={cn(fold.folded ? "self-center" : "ml-auto")}
+      className={cn(shownFolded ? "self-center" : "ml-auto")}
       aria-label={fold.folded ? "Expand sidebar" : "Collapse sidebar"}
       title={fold.folded ? "Expand sidebar" : "Collapse sidebar"}
       onClick={(event) => {
         if (event.detail > 0) setFoldPressShield(event.currentTarget.getBoundingClientRect());
+        closePeek();
         fold.toggle();
       }}
     >
@@ -110,7 +118,7 @@ export function Rail({
       key={destination.section}
       label={destination.label}
       here={lit === destination.section}
-      folded={fold.folded}
+      folded={shownFolded}
       needs={needs[destination.section]}
       badge={badges[destination.section]}
       onClick={() => navigator.go(destination.section)}
@@ -122,7 +130,7 @@ export function Rail({
 
   // The pages are one even column, the day, the Work row and its areas, and the records. A screen
   // reader still hears the day, the work areas and the records as groups.
-  const rows = cn("flex flex-col gap-0.5", SHORT_OPEN_ROWS, fold.folded && SHORT_FOLDED_ROWS_GAP);
+  const rows = cn("flex flex-col gap-0.5", SHORT_OPEN_ROWS, shownFolded && SHORT_FOLDED_ROWS_GAP);
   const pages = (
     <div data-rail-pages="" className={cn("flex-none", rows)}>
       <div role="group" aria-label="Today" className={rows}>
@@ -130,7 +138,7 @@ export function Rail({
       </div>
       <RailWork
         here={lit === WORK_PAGE.section || WORK.some(({ section }) => section === lit)}
-        folded={fold.folded}
+        folded={shownFolded}
       />
       <div role="group" aria-label="Records" className={rows}>
         {RECORDS.map(page)}
@@ -139,32 +147,48 @@ export function Rail({
   );
   return (
     <nav
+      ref={navRef}
       aria-label="Atlas"
+      data-rail-peeking={peeking ? "" : undefined}
       inert={fold.menu && !menuOpen}
+      style={peeking ? { width: RAIL_WIDTH } : undefined}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      onPointerDown={onPointerDown}
       className={cn(
-        "relative flex min-w-0 flex-col gap-px overflow-hidden bg-paper px-2.5 pb-3",
+        "relative flex h-full min-w-0 flex-col gap-px overflow-hidden bg-paper px-2.5 pb-3",
+        peeking && "absolute inset-y-0 left-0 z-40 border-r border-hair-2 shadow-pop",
         "max-[760px]:fixed max-[760px]:inset-y-0 max-[760px]:left-0 max-[760px]:z-60 max-[760px]:w-[280px] max-[760px]:shadow-pop max-[760px]:transition-transform",
         !menuOpen && "max-[760px]:-translate-x-full",
       )}
     >
-      <RailHead fold={fold} lights={lights} onCloseMenu={onCloseMenu} foldKey={foldKey} />
+      <RailHead
+        folded={shownFolded}
+        menu={fold.menu}
+        lights={lights}
+        onCloseMenu={onCloseMenu}
+        foldKey={foldKey}
+      />
       <RailButton
         label="Search or ask"
         here={false}
-        folded={fold.folded}
-        onClick={onSearch}
+        folded={shownFolded}
+        onClick={() => {
+          closePeek();
+          onSearch();
+        }}
         end={<Keycap>{onPcKeyboard() ? "Ctrl K" : "⌘K"}</Keycap>}
       >
         <RailIcon name="search" />
       </RailButton>
-      {!fold.folded && (
+      {!shownFolded && (
         <div
           aria-hidden="true"
           data-rail-search-rule=""
           className="mx-1.5 my-2.5 h-px flex-none bg-hair-2 [@media(max-height:760px)]:my-1"
         />
       )}
-      {fold.folded ? (
+      {shownFolded ? (
         <div
           data-rail-middle=""
           className="-mx-2.5 flex min-h-0 flex-1 scroll-pt-1 flex-col overflow-y-auto px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -192,13 +216,13 @@ export function Rail({
         className={cn(
           "mt-auto flex flex-none flex-col gap-0.5 pt-2.5",
           SHORT_OPEN_ROWS,
-          fold.folded && cn("[@media(max-height:674px)]:pt-1.5", SHORT_FOLDED_ROWS_GAP),
+          shownFolded && cn("[@media(max-height:674px)]:pt-1.5", SHORT_FOLDED_ROWS_GAP),
         )}
       >
-        {fold.folded && !fold.menu && foldKey}
-        <RailUpdate folded={fold.folded} offScreen={fold.menu && !menuOpen} />
+        {shownFolded && !fold.menu && foldKey}
+        <RailUpdate folded={shownFolded} offScreen={fold.menu && !menuOpen} />
         <AccountMenu
-          folded={fold.folded}
+          folded={shownFolded}
           here={onAccount || ACCOUNT_MENU.some(({ section }) => section === lit)}
           lost={lost.length}
           connectors={lost.length - lostOnNeeds}
@@ -255,18 +279,19 @@ function RailUpdate({ folded, offScreen }: { folded: boolean; offScreen: boolean
 export const RAIL_LOCKUP = APP_LOCKUP;
 
 function RailHead({
-  fold,
+  folded,
+  menu,
   lights,
   onCloseMenu,
   foldKey,
 }: {
-  fold: RailFold;
+  folded: boolean;
+  menu: boolean;
   lights: boolean;
   onCloseMenu: () => void;
   foldKey: ReactNode;
 }) {
   const navigator = useNavigator();
-  const { folded } = fold;
   return (
     <>
       {lights && (
@@ -300,7 +325,7 @@ function RailHead({
           >
             {folded ? <AtlasMark size={20} /> : <Lockup size={RAIL_LOCKUP} />}
           </button>
-          {fold.menu ? (
+          {menu ? (
             <Button
               variant="ghost"
               size="icon-sm"

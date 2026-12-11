@@ -7,7 +7,7 @@
 // dot light: no need opens in place. States as an area page's: only a failed read of what needs the
 // user errors the page, the first run asks for email, out of reach the box and the starts wait.
 import { useStore } from "@nanostores/react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { useChatExtras } from "../../api/chat-extras";
 import { type Connector, connectorId } from "../../api/connectors";
@@ -70,7 +70,6 @@ const IDS = BUSINESS.map((area) => area.id);
 
 export function WorkOverview() {
   useScreenMeta({ crumbs: [[WORK.title]] });
-  const queries = useQueryClient();
   const needsRead = useNeeds();
   const { views, counted } = useAreas(IDS);
   const firstRun = useConnectFirstRun();
@@ -82,10 +81,7 @@ export function WorkOverview() {
   if (needsRead.failed)
     return (
       <Page title={WORK.title} measure="wide">
-        <ReadFailed
-          what={WORK.failed}
-          onRetry={() => void queries.invalidateQueries({ queryKey: ["executions"] })}
-        />
+        <ReadFailed what={WORK.failed} busy={needsRead.busy} onRetry={needsRead.retry} />
       </Page>
     );
   // Each area's needs, in Needs you's own order.
