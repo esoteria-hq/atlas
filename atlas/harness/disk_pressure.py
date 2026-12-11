@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 from weakref import WeakKeyDictionary
 
+from atlas.browsing_place import where_atlas_browses
+
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
@@ -57,7 +59,12 @@ class DiskPressureReminder:
 async def check(run: RunContext) -> DiskPressureReminder | None:
     """Poll the cloud computer's disk status (throttled, non-waking) and return a reminder note
     if the machine is under an unreminded low-disk episode."""
-    if not run.speaks or run.tool_context.run.subagent or run.tool_answers is not None:
+    if (
+        not run.speaks
+        or run.tool_context.run.subagent
+        or run.tool_answers is not None
+        or where_atlas_browses() == "atlas_chrome"
+    ):
         return None
     computer = run.tool_context.services.cloud_computer
     if not isinstance(computer, _HasStorageStatus):
