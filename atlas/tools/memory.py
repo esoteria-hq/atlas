@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from atlas.memory import heard, learnings, lessons, stated_name
 from atlas.memory.how_much import only_how_much
-from atlas.memory.layout import SECTIONS
+from atlas.memory.layout import SECTIONS, SectionRule
 from atlas.memory.store import NOT_THEIRS, Result, Target
 from atlas.store import rolodex_forgotten, vault
 from atlas.store import rolodex_pages as pages
@@ -225,6 +225,32 @@ RECALL_SCHEMA: JsonObject = schema_from_model(
 
 async def update_memory(args: JsonObject, context: ToolContext) -> str:
     """Write, atomically replace, or forget one fact in its section's file."""
+    parsed = _parse_update(args)
+    if isinstance(parsed, str):
+        return parsed
+    action, fact, rule, old_fact = parsed
+    target, section = rule.target, rule.title
+    if action == "forget":
+        if context.memory_writes == "heard":
+            return _NOT_THEIRS
+        return _json(await asyncio.to_thread(context.memory.remove, target, fact))
+    if action == "replace" and context.memory_writes != "full":
+        return _NOT_THEIRS
+    checked = _check_write_guards(args, context, rule.key, fact)
+    if isinstance(checked, str):
+        return checked
+    marks = checked
+    if context.memory_writes == "heard":
+        return await _heard(context, target, fact, section, _text(args.get("words")))
+    result = (
+        await asyncio.to_thread(context.memory.replace, target, old_fact, fact, section)
+        if action == "replace"
+        else await asyncio.to_thread(context.memory.add, target, fact, section)
+    )
+    return _json(_with_lessons(rule.key, _lifting(context, marks, result), context.clock().date()))
+
+
+def _parse_update(args: JsonObject) -> tuple[str, str, SectionRule, str] | str:
     action = args.get("action")
     if action in _OLD_ACTIONS or "operations" in args or "target" in args:
         return tool_error(_OLD_SHAPE, success=False)
@@ -237,30 +263,10 @@ async def update_memory(args: JsonObject, context: ToolContext) -> str:
     rule = _BY_NAME.get(_text(args.get("section")).strip().replace("_", " ").casefold())
     if rule is None:
         return tool_error(f"'section' must be one of: {', '.join(_SECTIONS)}.", success=False)
-    target, section = rule.target, rule.title
-    if action == "forget":
-        if context.memory_writes == "heard":
-            return _NOT_THEIRS
-        return _json(await asyncio.to_thread(context.memory.remove, target, fact))
-    if action == "replace":
-        if context.memory_writes != "full":
-            return _NOT_THEIRS
-        old_fact = _text(args.get("old_fact")).strip()
-        if not old_fact:
-            return tool_error("'old_fact' is required for 'replace'.", success=False)
-    else:
-        old_fact = ""
-    checked = _check_write_guards(args, context, rule.key, fact)
-    if isinstance(checked, str):
-        return checked
-    marks = checked
-    if context.memory_writes == "heard":
-        return await _heard(context, target, fact, section, _text(args.get("words")))
-    if action == "replace":
-        result = await asyncio.to_thread(context.memory.replace, target, old_fact, fact, section)
-    else:
-        result = await asyncio.to_thread(context.memory.add, target, fact, section)
-    return _json(_with_lessons(rule.key, _lifting(context, marks, result), context.clock().date()))
+    old_fact = _text(args.get("old_fact")).strip() if action == "replace" else ""
+    if action == "replace" and not old_fact:
+        return tool_error("'old_fact' is required for 'replace'.", success=False)
+    return action, fact, rule, old_fact
 
 
 def _check_write_guards(
