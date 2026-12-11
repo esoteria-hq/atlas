@@ -17,7 +17,7 @@ from atlas.api.contracts.screen_control import DeviceScreenAborted
 from atlas.devices.devices import Devices
 from atlas.memory.store import MemoryStore
 from atlas.pictures import Picture
-from atlas.store import sessions, tasks
+from atlas.store import approvals, sessions, tasks
 from atlas.store.db import connect
 from atlas.tools import declarations, screen_lease
 from atlas.tools.action_decision import before_a_call, levels
@@ -307,6 +307,15 @@ def test_floor_hold_suspends_lease_and_allow_once_never_carries_over(
         assert click_ask["params"]["lease_id"] == lease_id
         assert click_ask["params"]["observation_id"] == "obs-1"
         mac.answer(click_ask, {"via": "events"})
+
+        card_id = held.card_id
+
+        def card_settled() -> bool:
+            with closing(connect()) as db:
+                card = approvals.find_card(db, card_id)
+                return card is not None and card.status == "sent"
+
+        until(card_settled)
 
         # A subsequent screen click does NOT inherit Allow once from the earlier screen action.
         second_args = {"observation_id": "obs-1", "x": 710, "y": 510}
