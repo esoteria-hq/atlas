@@ -155,13 +155,13 @@ function VoiceAndLanguageSection({
   return (
     <Group title="Voice and language" anchor="voice-and-language">
       <div className={BOX}>
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex items-center justify-between gap-4 px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <label htmlFor="speech-language-select" className="text-body font-medium text-ink">
               Speech language
             </label>
             <span className="text-faint text-ink-3">
-              Auto-detect listens across languages automatically on Deepgram and cloud speech.
+              Auto-detect listens across languages on Deepgram and cloud speech.
             </span>
           </div>
           <select
@@ -183,8 +183,8 @@ function VoiceAndLanguageSection({
             ))}
           </select>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex items-center justify-between gap-4 px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <label htmlFor="speech-voice-select" className="text-body font-medium text-ink">
               Voice memo voice
             </label>
@@ -206,7 +206,7 @@ function VoiceAndLanguageSection({
           >
             {(view.voices ?? []).map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name} ({item.note})
+                {item.name} · {item.note.split(" · ")[0]}
               </option>
             ))}
           </select>
