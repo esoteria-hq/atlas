@@ -116,19 +116,43 @@ def test_card_fields_inside_a_same_origin_frame_are_filled(service: TestClient, 
     assert "card ending 4242 (16 digits), expiring 4/2031; security code matched" in snapshot
 
 
-def test_card_fields_in_a_cross_origin_frame_are_left_to_the_rep(
+def test_card_fields_in_a_cross_origin_frame_are_filled_and_paid(
     service: TestClient, pages: str
 ) -> None:
-    opened = service.post(
-        "/browser/navigate", json={**OWNER, "url": f"{pages}/checkout-cross-origin.html"}
-    )
-    assert opened.status_code == 200
+    page = open_checkout(service, f"{pages}/checkout-cross-origin.html")
+    pay = ref_of(page, "Pay $20.00")
 
-    pay = ref_of(opened.json(), "Pay $20.00")
     paid = fill_and_pay(service, pay, recorded(service, pay))
 
-    assert paid == {"outcome": "take_over", "detail": NO_FIELDS, "page": None, "picture": None}
-    assert "Not paid" in service.post("/browser/snapshot", json=OWNER).json()["snapshot"]
+    assert paid["outcome"] == "confirmed", paid
+    snapshot = str(paid["page"]["snapshot"])
+    assert "card ending 4242 (16 digits), expiring 4/2031; security code matched" in snapshot
+
+
+def test_card_fields_across_split_cross_origin_iframes_are_filled_and_cleared_on_decline(
+    service: TestClient, pages: str
+) -> None:
+    page = open_checkout(service, f"{pages}/checkout-split-frames.html")
+    pay = ref_of(page, "Pay $20.00")
+
+    declined = fill_and_pay(service, pay, recorded(service, pay), DECLINED)
+
+    assert declined["outcome"] == "declined", declined
+    assert declined["detail"] == "Your card was declined."
+    after = service.post("/browser/snapshot", json=OWNER)
+    assert after.status_code == 200, after.json()
+    assert "4000000000000002" not in after.text
+
+    page = open_checkout(service, f"{pages}/checkout-split-frames.html")
+    pay = ref_of(page, "Pay $20.00")
+    paid = fill_and_pay(service, pay, recorded(service, pay))
+
+    assert paid["outcome"] == "confirmed", paid
+    snapshot = str(paid["page"]["snapshot"])
+    assert (
+        "card ending 4242 (16 digits), expiring 04/31, for Priya Rao; security code matched"
+        in snapshot
+    )
 
 
 def test_a_not_yet_loaded_cross_origin_card_frame_cannot_receive_payment(
@@ -299,6 +323,9 @@ def _pay_at_every_checkout(service: TestClient, pages: str) -> list[str]:
         ("checkout.html", CARD),
         ("checkout.html", DECLINED),
         ("checkout-frame.html", CARD),
+        ("checkout-cross-origin.html", CARD),
+        ("checkout-split-frames.html", CARD),
+        ("checkout-split-frames.html", DECLINED),
         ("checkout-no-card.html", CARD),
     ]:
         page = open_checkout(service, f"{pages}/{url}")

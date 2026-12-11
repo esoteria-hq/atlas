@@ -53,9 +53,6 @@ function mark(field, key, kind) {
     if (root.mode === 'closed') return {refused: 'closed_shadow_root'};
     node = root.host;
   }
-  // A frame's script reaches the top document only when the two are from the same site.
-  try { if (!window.top.document) return {refused: 'other_site_frame'}; }
-  catch (_) { return {refused: 'other_site_frame'}; }
   const skip = /^(hidden|submit|button|checkbox|radio|image|reset|file|range|color)$/i;
   const element = field.tagName === 'TEXTAREA' ? 'textarea'
     : field.tagName === 'INPUT' && !skip.test(field.type) ? 'input' : '';

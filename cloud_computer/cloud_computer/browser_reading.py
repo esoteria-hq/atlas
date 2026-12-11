@@ -3,7 +3,7 @@
 import asyncio
 import base64
 import json
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import cast
 
 from browser_use.actor.page import Page as TargetPage
@@ -61,18 +61,15 @@ def _find_script(selector: str, attributes: list[str] | None, most: int) -> str:
 
 def _without_values(
     nodes: dict[int, EnhancedDOMTreeNode],
-    target_id: str,
-    typed_in: frozenset[int],
+    typed_in: Mapping[str, frozenset[int]],
     held: set[str],
 ) -> None:
     """browser-use shows an input's value unless its type or autocomplete says it is private."""
     for node in nodes.values():
-        if node.target_id != target_id:
-            continue
         name = node.ax_node.name if node.ax_node else None
         if name and node.ax_node and any(value and value in name for value in held):
             node.ax_node.name = None
-        if node.backend_node_id not in typed_in:
+        if node.backend_node_id not in typed_in.get(str(node.target_id), frozenset()):
             continue
         if node.attributes:
             node.attributes.pop("value", None)
@@ -199,7 +196,7 @@ class Reading:
         if current is not None and state.dom_state and (held := held_fills.of(current)):
             target_id = str(getattr(current, "_target_id", ""))
             _without_values(
-                state.dom_state.selector_map, target_id, held.typed_in(target_id), held.values()
+                state.dom_state.selector_map, held.typed_in_by_target(target_id), held.values()
             )
         text = (
             self._references.view(

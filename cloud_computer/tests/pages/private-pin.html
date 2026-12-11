@@ -3,5 +3,11 @@
 <head><meta charset="utf-8"><title>PIN entry</title></head>
 <body>
   <label>PIN <input id="pin" name="pin"></label>
+  <script>
+    const pin = document.getElementById("pin");
+    pin.addEventListener("input", () => {
+      window.parent.postMessage({pinRight: pin.value === "4417"}, "*");
+    });
+  </script>
 </body>
 </html>

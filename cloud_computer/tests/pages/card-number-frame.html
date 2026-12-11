@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Card number</title></head>
+<body>
+  <input autocomplete="cc-number" name="cardnumber" aria-label="Card number" placeholder="1234 1234 1234 1234">
+  <script>
+    window.addEventListener("message", (event) => {
+      if (!event.data || !event.data.checkField) return;
+      const digits = document.querySelector("input").value.replace(/\D/g, "");
+      event.source.postMessage({
+        field: "number",
+        last4: digits.slice(-4),
+        digits: digits.length,
+        declined: digits.startsWith("4000"),
+      }, "*");
+    });
+  </script>
+</body>
+</html>

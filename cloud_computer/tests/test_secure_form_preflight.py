@@ -35,7 +35,7 @@ def test_fields_the_form_cant_reach_are_refused_before_anything_is_asked(
 
     assert [(each["id"], each["status"], each["reason"]) for each in checked["fields"]] == [
         ("answer", "refused", "closed_shadow_root"),
-        ("pin", "refused", "other_site_frame"),
+        ("pin", "reachable", None),
         ("memorable", "missing", None),
         ("nickname", "reachable", None),
     ]
@@ -43,7 +43,6 @@ def test_fields_the_form_cant_reach_are_refused_before_anything_is_asked(
         "The field is in a part of the page closed to Atlas (a closed shadow root), so nothing "
         "was typed in it: take over to fill it."
     )
-    assert "frame from another site" in checked["fields"][1]["detail"]
 
 
 def test_a_checked_login_says_which_fields_take_one_line_and_types_nothing(

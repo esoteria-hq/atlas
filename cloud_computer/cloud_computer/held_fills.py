@@ -18,8 +18,8 @@ _PROTOCOL_LOGGERS = ("websockets.client", "cdp_use.client")
 
 @dataclass
 class _FilledPage:
-    elements: set[int] = field(default_factory=set[int])
-    typed_in: set[int] = field(default_factory=set[int])
+    elements: dict[str, set[int]] = field(default_factory=dict[str, set[int]])
+    typed_in: dict[str, set[int]] = field(default_factory=dict[str, set[int]])
     values: list[SecretStr] = field(default_factory=list[SecretStr])
     secrets: list[SecretStr] = field(default_factory=list[SecretStr])
 
@@ -54,15 +54,23 @@ class HeldFills:
             self._hush()
 
     def filled(
-        self, target_id: str, element: int | None, value: SecretStr, *, secret: bool = True
+        self,
+        target_id: str,
+        element: int | None,
+        value: SecretStr,
+        *,
+        secret: bool = True,
+        element_target: str | None = None,
     ) -> None:
         """A fill typed `value` into the page in `target_id`, in the element whose backend node
-        is `element` (None when Chrome couldn't name it: then only hidden, never admitted). A
-        `secret` value keeps the record while the page may show it anywhere."""
+        is `element` on `element_target` (or `target_id` when in the top document; None when Chrome
+        couldn't name it: then only hidden, never admitted). A `secret` value keeps the record while
+        the page may show it anywhere."""
         page = self._pages.setdefault(target_id, _FilledPage())
         if element is not None:
-            page.elements.add(element)
-            page.typed_in.add(element)
+            owner = element_target or target_id
+            page.elements.setdefault(owner, set()).add(element)
+            page.typed_in.setdefault(owner, set()).add(element)
         if value not in page.values:
             page.values.append(value)
         if secret and value not in page.secrets:
@@ -70,15 +78,34 @@ class HeldFills:
         self._hush()
 
     def owned(self, target_id: str) -> frozenset[int]:
-        """The elements of the page in `target_id` a fill typed in and still owns."""
+        """The top-document elements of the page in `target_id` a fill typed in and still owns."""
         page = self._pages.get(target_id)
-        return frozenset(page.elements) if page else frozenset()
+        return frozenset(page.elements.get(target_id, ())) if page else frozenset()
+
+    def owned_by_target(self, target_id: str) -> dict[str, frozenset[int]]:
+        """Each target's elements (the top page or an OOPIF inside it) owned by `target_id`'s
+        fills."""
+        page = self._pages.get(target_id)
+        if not page:
+            return {}
+        return {owner: frozenset(nodes) for owner, nodes in page.elements.items() if nodes}
 
     def typed_in(self, target_id: str) -> frozenset[int]:
-        """Every element of the page in `target_id` a fill typed in, owned or not: whatever they
-        hold is left out of a page's snapshot, however short."""
+        """Every element on `target_id` (whether a top page or an OOPIF inside one) a fill typed
+        in, owned or not: whatever they hold is left out of a page's snapshot, however short."""
+        nodes: set[int] = set()
+        for page in self._pages.values():
+            if found := page.typed_in.get(target_id):
+                nodes.update(found)
+        return frozenset(nodes)
+
+    def typed_in_by_target(self, target_id: str) -> dict[str, frozenset[int]]:
+        """Each target's elements (the top page or an OOPIF inside it) typed in under
+        `target_id`."""
         page = self._pages.get(target_id)
-        return frozenset(page.typed_in) if page else frozenset()
+        if not page:
+            return {}
+        return {owner: frozenset(nodes) for owner, nodes in page.typed_in.items() if nodes}
 
     def secrets(self, target_id: str) -> list[str]:
         """The secret values the page in `target_id` may still hold, to look for in it."""

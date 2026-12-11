@@ -250,12 +250,43 @@ def test_fields_atlas_cant_reach_are_refused_with_their_reason(
 
     assert [(each["id"], each["status"], each["reason"]) for each in receipt["fields"]] == [
         ("answer", "refused", "closed_shadow_root"),
-        ("pin", "refused", "other_site_frame"),
+        ("pin", "filled", None),
         ("memorable", "missing", None),
         ("nickname", "filled", None),
     ]
     assert "closed shadow root" in receipt["fields"][0]["detail"]
-    assert "frame from another site" in receipt["fields"][1]["detail"]
+    assert title(service) == "pin right"
+
+
+def test_a_cross_origin_iframe_fill_is_admitted_on_reads_and_leaks_no_secret(
+    logged: TestClient, pages: str, data_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    service = logged
+    secret_pin = "894417"
+    opened(service, f"{pages}/private-unreachable.html")
+
+    receipt = fill(
+        service,
+        pages,
+        {"id": "pin", "kind": "other_secret", "target": {"label": "PIN"}, "value": secret_pin},
+    )
+    reads = [
+        service.post(path, json=OWNER)
+        for path in ("/browser/snapshot", "/browser/picture", "/browser/read")
+    ]
+
+    assert receipt["fields"] == [{"id": "pin", "status": "filled", "reason": None, "detail": ""}]
+    assert [read.status_code for read in reads] == [200, 409, 200]
+    lines = [
+        f"{record.name} {record.getMessage()} {record.exc_text or ''}" for record in caplog.records
+    ]
+    files = [
+        path.read_bytes().decode(errors="replace")
+        for path in data_dir.rglob("*")
+        if path.is_file() and "browser-profile" not in path.parts
+    ]
+    for text in [*(read.text for read in reads), *lines, *files]:
+        assert secret_pin not in text, text[:500]
 
 
 def test_a_page_on_another_site_than_the_fill_names_gets_nothing_typed(
