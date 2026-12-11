@@ -14,13 +14,14 @@ type ReviewedBy = Literal["auto_review", "rule", "yes", "allowed_once"]
 
 COMMAND_TOOLS = frozenset({"Shell", "RunSkillHelper"})
 DELETE_TOOL = "DeleteFile"
+CLOUD_FILE_TOOLS = frozenset({DELETE_TOOL, "WriteFile"})
 
 
 def on_the_cloud_computer(tool: str) -> bool:
     """Whether calls of `tool` act on the cloud computer; an old tool name reads as the tool's
     name now."""
     tool = current_name(tool)
-    return tool in cloud_computer_tools() or tool in COMMAND_TOOLS or tool == DELETE_TOOL
+    return tool in cloud_computer_tools() or tool in COMMAND_TOOLS or tool in CLOUD_FILE_TOOLS
 
 
 @dataclass(frozen=True)

@@ -309,3 +309,34 @@ def test_unified_routine_controls_name_the_saved_routine(action: str, title: str
     assert auto_review_title(card, "Monday read") == title
     block = auto_review_block(card)
     assert block is not None and block.app == "Routines"
+
+
+def test_a_cloud_write_file_card_shows_path_size_binary_and_bounded_preview() -> None:
+    large = "H" * 600 + "m" * 70_000 + "T" * 600
+    card = _card("WriteFile", {"path": "~/scripts/deploy.sh", "content": large})
+
+    block = auto_review_block(card)
+
+    assert auto_review_title(card) == "Allow Atlas to write a file on its cloud computer?"
+    assert block is not None and block.app == "Cloud computer"
+    by_label = {line.label: line.value for line in block.lines}
+    assert by_label["File"] == "~/scripts/deploy.sh"
+    assert "71,200 bytes" in by_label["Size"]
+    assert "Binary" not in by_label
+    assert len(by_label["Preview"]) < 2_000
+    assert by_label["Preview"].startswith("H" * 500)
+    assert by_label["Preview"].endswith("T" * 500)
+
+
+def test_a_binary_cloud_write_file_card_marks_binary_and_sanitizes_preview() -> None:
+    card = _card("WriteFile", {"path": "~/blob.bin", "content": "abc\x00def"})
+
+    block = auto_review_block(card)
+
+    assert block is not None and block.app == "Cloud computer"
+    by_label = {line.label: line.value for line in block.lines}
+    assert by_label["File"] == "~/blob.bin"
+    assert by_label["Size"] == "7 bytes"
+    assert by_label["Binary"] == "Yes"
+    assert "\x00" not in by_label["Preview"]
+    assert "\ufffd" in by_label["Preview"]
