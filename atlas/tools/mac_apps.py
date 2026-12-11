@@ -272,7 +272,8 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
         if spec.name == "LookAtComputerApp":
             return await _looked(args, result, reply, context)
         said = spec.said(result, reply.device_name) if spec.said else result
-        return json.dumps({**on_mac(reply), **said}, ensure_ascii=False)
+        separators = (",", ":") if spec.name == "ReadComputerAppState" else None
+        return json.dumps({**on_mac(reply), **said}, ensure_ascii=False, separators=separators)
 
     return invoke
 

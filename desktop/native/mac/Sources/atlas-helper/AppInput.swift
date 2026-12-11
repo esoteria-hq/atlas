@@ -81,7 +81,10 @@ enum AppInput {
         return ["ok": true, "via": "ax"]
     }
 
-    /// Sets the element's value and reads it back.
+    private static let readbackTimeout: TimeInterval = 0.2
+    private static let readbackPoll: TimeInterval = 0.025
+
+    /// Sets the element's value and reads it back, polling briefly for async React/CEF fields.
     static func setValue(pid: pid_t, aim: Aim, value: Any) throws -> [String: Any] {
         _ = try AppTarget.app(pid)
         guard let element = try element(pid: pid, aim: aim) else { throw Refusal("bad_request") }
@@ -91,15 +94,19 @@ enum AppInput {
             AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, value as CFTypeRef)
                 == .success
         else { throw Refusal("not_settable") }
-        let now = Accessibility.value(element, kAXValueAttribute)
-        let confirmed: Bool
-        if let text = value as? String {
-            confirmed = (now as? String) == text
-        } else {
-            confirmed = (now as? NSNumber)?.doubleValue == (value as? NSNumber)?.doubleValue
+        let deadline = Date().addingTimeInterval(readbackTimeout)
+        while true {
+            let now = Accessibility.value(element, kAXValueAttribute)
+            let confirmed: Bool
+            if let text = value as? String {
+                confirmed = (now as? String) == text
+            } else {
+                confirmed = (now as? NSNumber)?.doubleValue == (value as? NSNumber)?.doubleValue
+            }
+            if confirmed { return ["ok": true, "via": "ax"] }
+            if Date() >= deadline { throw Refusal("not_confirmed") }
+            Thread.sleep(forTimeInterval: readbackPoll)
         }
-        guard confirmed else { throw Refusal("not_confirmed") }
-        return ["ok": true, "via": "ax"]
     }
 
     /// One of the actions `app-state` listed for the element, such as `AXPress` or `AXIncrement`.
