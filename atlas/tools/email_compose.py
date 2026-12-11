@@ -2,6 +2,7 @@
 attachment pinning (2 MB cap), and verified sender / alias option resolution."""
 
 from email.utils import formataddr, getaddresses, parseaddr
+from typing import cast
 
 import httpx
 
@@ -137,7 +138,7 @@ def skipped_note(forwarding: JsonObject | None) -> str:
     skipped = forwarding.get("skipped_attachments") if forwarding else None
     if not isinstance(skipped, list) or not skipped:
         return ""
-    names = ", ".join(str(name) for name in skipped)
+    names = ", ".join(str(name) for name in cast(list[object], skipped))
     return f" Skipped forwarding attachments over {FORWARD_CAP // file_sources.MB} MB: {names}."
 
 

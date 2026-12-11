@@ -245,9 +245,10 @@ async def outgoing(card: Card, reach: Reach) -> Outgoing:
         " send the link instead.",
         nothing="Nothing was sent.",
     )
-    forwarding = payload.get("forwarding")
-    fwd_plain = str(forwarding.get("plain") or "") if isinstance(forwarding, dict) else ""
-    fwd_html = str(forwarding.get("html") or "") if isinstance(forwarding, dict) else ""
+    raw_forwarding = payload.get("forwarding")
+    forwarding = cast(JsonObject, raw_forwarding) if isinstance(raw_forwarding, dict) else None
+    fwd_plain = str(forwarding.get("plain") or "") if forwarding is not None else ""
+    fwd_html = str(forwarding.get("html") or "") if forwarding is not None else ""
     return Outgoing(
         sender_name=str(payload.get("from_name") or reach.connection.name),
         sender=str(payload.get("from_address") or reach.account),
@@ -406,8 +407,10 @@ def _email_from_edit(
     card: Card, before: JsonObject, payload: JsonObject, requested: str
 ) -> JsonObject:
     wanted = requested.strip().lower()
-    options = [
-        opt for opt in cast(list[object], before.get("from_options") or []) if isinstance(opt, dict)
+    options: list[JsonObject] = [
+        cast(JsonObject, opt)
+        for opt in cast(list[object], before.get("from_options") or [])
+        if isinstance(opt, dict)
     ]
     matched = next(
         (

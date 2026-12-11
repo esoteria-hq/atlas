@@ -21,9 +21,10 @@ def same_email(left: Card, connection_id: str | None, payload: JsonObject) -> bo
 
     def forwarded_id(raw: JsonObject) -> str | None:
         fwd = raw.get("forwarding")
-        return (
-            str(fwd.get("message_id")) if isinstance(fwd, dict) and fwd.get("message_id") else None
-        )
+        if not isinstance(fwd, dict):
+            return None
+        message_id = cast(JsonObject, fwd).get("message_id")
+        return str(message_id) if message_id else None
 
     return (
         left.kind == "email.send"

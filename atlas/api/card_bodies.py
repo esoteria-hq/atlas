@@ -110,7 +110,9 @@ def email_of(payload: JsonObject, account: str) -> EmailDraft:
             date=str(forwarded.get("date", "")),
             subject=str(forwarded.get("subject", "")),
             preview=str(forwarded.get("preview", "")),
-            skipped_attachments=[str(n) for n in forwarded.get("skipped_attachments") or []],
+            skipped_attachments=[
+                str(n) for n in cast(list[object], forwarded.get("skipped_attachments") or [])
+            ],
         )
         if isinstance(forwarded, dict)
         else None,
@@ -119,12 +121,14 @@ def email_of(payload: JsonObject, account: str) -> EmailDraft:
         from_address=str(payload.get("from_address") or ""),
         from_options=[
             EmailSenderOption(
-                address=str(opt["address"]),
-                connection_id=str(opt["connection_id"]),
-                label=str(opt.get("label") or opt["address"]),
+                address=str(entry["address"]),
+                connection_id=str(entry["connection_id"]),
+                label=str(entry.get("label") or entry["address"]),
             )
-            for opt in cast(list[dict[str, Any]], payload.get("from_options") or [])
-            if isinstance(opt, dict) and opt.get("address") and opt.get("connection_id")
+            for raw in cast(list[object], payload.get("from_options") or [])
+            if isinstance(raw, dict)
+            and (entry := cast(dict[str, Any], raw)).get("address")
+            and entry.get("connection_id")
         ],
     )
 
