@@ -1,6 +1,6 @@
 """Info cards on the wire: what Atlas found, shown under its reply in a chat
 by a message that listed their ids or a `ShowInfoCards` step that worked: a headline it read, a
-product it recommends, a shipment whose tracking page it read."""
+product or place it recommends, a shipment whose tracking page it read."""
 
 from typing import Literal
 
@@ -57,7 +57,26 @@ class ShipmentCard(BaseModel):
     )
 
 
-type InfoCard = HeadlineCard | ProductCard | ShipmentCard
+class PlaceCard(BaseModel):
+    """A place Atlas recommends, such as a restaurant, cafe, hotel, or venue."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["place"]
+    name: str
+    category: str = Field(description='What kind of place it is: "Restaurant", "Hotel".')
+    location: str = Field(description="Neighborhood, city, or street address as the page shows it.")
+    url: str
+    rating: float | None = Field(description="Out of 5 stars; null when the page showed none.")
+    price_level: str | None = Field(
+        description='Price range as the page shows it: "$$"; null when the page showed none.'
+    )
+    note: str | None = Field(
+        description="Short useful detail from what Atlas read; null when none."
+    )
+
+
+type InfoCard = HeadlineCard | ProductCard | ShipmentCard | PlaceCard
 
 
 class InfoCardsShownPayload(BaseModel):

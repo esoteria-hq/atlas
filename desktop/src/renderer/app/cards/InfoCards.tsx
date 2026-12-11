@@ -1,12 +1,15 @@
-// Info cards under Atlas's reply in a chat: what its `show_info_cards`
-// steps showed, in the order Atlas gave them, each top line ending in when Atlas showed it. A
-// headline ("Headlines", the title, "{source} · {when} · {why}", Open), a product ("Product", a
-// picture tile, the name, "{price} · {seller} · Rated {rating} · {availability}", Open) and a shipment
-// ("Shipment", the item, "{carrier} · {status} · arrives {arrival}", Track package). Only what the engine said: a missing part is left out, and a
+// Info cards under Atlas's reply in a chat: what its `show_info_cards` steps showed, in the
+// order Atlas gave them. A headline ("Headlines"), a product ("Product"), a place (its category),
+// and a shipment ("Shipment"). Only what the engine said: a missing part is left out, and a
 // headline's pipeline worth is in the engine's `why`. Nothing to approve; Open goes to the page
-// the card came from, which main sends to the user's browser (`main/window-guards.ts`). The
-// product's tile is an icon: the renderer never loads a picture from the web.
-import type { HeadlineCard, ProductCard, ShipmentCard } from "../../../contract/generated";
+// the card came from, which main sends to the user's browser (`main/window-guards.ts`). Each tile
+// is an icon: the renderer never loads a picture from the web.
+import type {
+  HeadlineCard,
+  PlaceCard,
+  ProductCard,
+  ShipmentCard,
+} from "../../../contract/generated";
 import { CardFrame, CardHeading, CardSub } from "../../components/card-frame";
 import { Icon, type IconName } from "../../components/icon";
 import { buttonVariants } from "../../components/ui/button";
@@ -21,6 +24,8 @@ export function InfoCards({ cards }: { cards: readonly ShownInfoCard[] }) {
         return <Headline key={index} card={card} />;
       case "product":
         return <Product key={index} card={card} />;
+      case "place":
+        return <Place key={index} card={card} />;
       case "shipment":
         return <Shipment key={index} card={card} />;
     }
@@ -50,6 +55,20 @@ function Product({ card }: { card: ProductCard }) {
       kind="Product"
       title={card.name}
       sub={said(card.price, card.seller, rating, card.availability)}
+      url={card.url}
+      action="Open"
+    />
+  );
+}
+
+function Place({ card }: { card: PlaceCard }) {
+  const rating = card.rating === null ? null : `Rated ${card.rating}`;
+  return (
+    <InfoRow
+      icon="pin"
+      kind={card.category}
+      title={card.name}
+      sub={said(card.location, rating, card.price_level, card.note)}
       url={card.url}
       action="Open"
     />

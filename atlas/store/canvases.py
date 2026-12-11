@@ -4,9 +4,11 @@ import json
 import sqlite3
 import uuid
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from atlas.store.db import transaction
+
+type CanvasFeedback = Literal["good", "bad"]
 
 
 @dataclass(frozen=True)
@@ -20,6 +22,13 @@ class Version:
 
 
 @dataclass(frozen=True)
+class Feedback:
+    rating: CanvasFeedback
+    version: int | None
+    at: float | None
+
+
+@dataclass(frozen=True)
 class Canvas:
     id: str
     title: str
@@ -28,6 +37,7 @@ class Canvas:
     draft: str | None
     draft_errors: list[dict[str, Any]] | None
     current: Version | None
+    feedback: Feedback | None = None
 
 
 def new(database: sqlite3.Connection, title: str, now: float) -> str:
@@ -41,13 +51,26 @@ def new(database: sqlite3.Connection, title: str, now: float) -> str:
 
 def find(database: sqlite3.Connection, canvas_id: str) -> Canvas | None:
     row = database.execute(
-        "SELECT id,title,created_at,updated_at,draft,draft_errors FROM canvases WHERE id=?",
+        "SELECT id,title,created_at,updated_at,draft,draft_errors,"
+        "feedback,feedback_version,feedback_at FROM canvases WHERE id=?",
         (canvas_id,),
     ).fetchone()
     if row is None:
         return None
     errors = json.loads(row[5]) if row[5] else None
-    return Canvas(row[0], row[1], row[2], row[3], row[4], errors, newest(database, canvas_id))
+    saved_feedback = (
+        Feedback(rating=row[6], version=row[7], at=row[8]) if row[6] in ("good", "bad") else None
+    )
+    return Canvas(
+        row[0],
+        row[1],
+        row[2],
+        row[3],
+        row[4],
+        errors,
+        newest(database, canvas_id),
+        feedback=saved_feedback,
+    )
 
 
 def newest(database: sqlite3.Connection, canvas_id: str) -> Version | None:
@@ -115,6 +138,27 @@ def keep_draft(
     database.execute(
         "UPDATE canvases SET draft=?,draft_errors=?,updated_at=? WHERE id=?",
         (source, json.dumps(errors), now, canvas_id),
+    )
+
+
+def set_feedback(
+    database: sqlite3.Connection,
+    canvas_id: str,
+    *,
+    rating: CanvasFeedback | None,
+    version: int | None,
+    now: float,
+) -> None:
+    """Record or clear the user's Good/Bad page rating on the given Canvas version."""
+    if rating is None:
+        database.execute(
+            "UPDATE canvases SET feedback=NULL,feedback_version=NULL,feedback_at=NULL WHERE id=?",
+            (canvas_id,),
+        )
+        return
+    database.execute(
+        "UPDATE canvases SET feedback=?,feedback_version=?,feedback_at=? WHERE id=?",
+        (rating, version, now, canvas_id),
     )
 
 

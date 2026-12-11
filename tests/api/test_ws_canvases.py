@@ -360,3 +360,36 @@ def test_the_website_frames_a_canvas_version_sealed_behind_the_user_s_sign_in(
     assert nonce_alone(again.text, again.headers["content-security-policy"]) not in (None, nonce)
     assert browser.get(f"/canvases/{file_id}").status_code == 401
     assert client.get("/canvases/nothing").status_code == 404
+
+
+def test_canvas_feedback_records_clears_and_resets_for_new_version(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    made = run_tool(fake_openai, rpc, "WriteCanvas", {"contents": PIPELINE}).result
+    file_id = made["file"]["id"]
+
+    assert rpc.call("canvas.get", {"file_id": file_id})["canvas"]["feedback"] is None
+
+    saved = rpc.call("canvas.feedback", {"file_id": file_id, "rating": "good"})
+    assert saved == {"feedback": "good"}
+    assert rpc.call("canvas.get", {"file_id": file_id})["canvas"]["feedback"] == "good"
+
+    changed = rpc.call("canvas.feedback", {"file_id": file_id, "rating": "bad"})
+    assert changed == {"feedback": "bad"}
+    assert rpc.call("canvas.get", {"file_id": file_id})["canvas"]["feedback"] == "bad"
+
+    cleared = rpc.call("canvas.feedback", {"file_id": file_id, "rating": None})
+    assert cleared == {"feedback": None}
+    assert rpc.call("canvas.get", {"file_id": file_id})["canvas"]["feedback"] is None
+
+    rpc.call("canvas.feedback", {"file_id": file_id, "rating": "good"})
+    run_tool(
+        fake_openai,
+        rpc,
+        "EditCanvas",
+        {
+            "canvas_id": made["canvas_id"],
+            "edits": [{"old_string": '"$168,000"', "new_string": '"$212,000"'}],
+        },
+    )
+    assert rpc.call("canvas.get", {"file_id": file_id})["canvas"]["feedback"] is None

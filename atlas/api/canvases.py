@@ -10,6 +10,8 @@ from typing import Protocol
 from atlas.api import canvas_live
 from atlas.api.contracts.canvases import (
     CanvasAllowLiveParams,
+    CanvasFeedbackParams,
+    CanvasFeedbackResult,
     CanvasGetResult,
     CanvasImageParams,
     CanvasImageResult,
@@ -80,6 +82,11 @@ async def get(connection: Connection, params: CanvasParams) -> CanvasGetResult:
                 for each in canvas_images.listed(connection.database, found.id)
             ],
             live_consent=canvas_live.consent_state(connection.database, found.id, declared),
+            feedback=(
+                found.feedback.rating
+                if found.feedback is not None and found.feedback.version == newest.version
+                else None
+            ),
         )
     )
 
@@ -142,6 +149,20 @@ async def allow_live(connection: Reading, params: CanvasAllowLiveParams) -> Canv
     )
 
 
+async def feedback(connection: Reading, params: CanvasFeedbackParams) -> CanvasFeedbackResult:
+    found = _shown(connection.database, params.file_id)
+    if found is None or found.current is None:
+        return CanvasFeedbackResult(feedback=None)
+    canvases.set_feedback(
+        connection.database,
+        found.id,
+        rating=params.rating,
+        version=found.current.version,
+        now=connection.accounts.clock().timestamp(),
+    )
+    return CanvasFeedbackResult(feedback=params.rating)
+
+
 CANVAS_ANSWERS = (
     rpc(
         "canvas.get",
@@ -157,6 +178,11 @@ CANVAS_ANSWERS = (
         "canvas.allow_live",
         allow_live,
         ("Record consent for the Canvas's live connector sources and read them immediately."),
+    ),
+    rpc(
+        "canvas.feedback",
+        feedback,
+        ("Record or clear Good/Bad page feedback for the Canvas's current version."),
     ),
     rpc("canvas.image", image, "One picture the Canvas holds, as base64."),
 )

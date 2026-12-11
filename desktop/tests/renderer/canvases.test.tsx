@@ -605,3 +605,34 @@ it("confirms before opening an external link clicked inside a Canvas and ignores
   expect(computer.linksOpened).toEqual(["https://example.com/report?deal=42"]);
   expect(screen.queryByRole("alertdialog", { name: "This page wants to open a link" })).toBeNull();
 });
+
+it("records and toggles Good page / Bad page feedback on an open Canvas", async () => {
+  const { user, engine } = await canvasBesideAcme();
+  const feedback = await screen.findByRole("region", { name: "Page feedback" });
+  expect(within(feedback).getByText("How was this page?")).toBeInTheDocument();
+  const good = within(feedback).getByRole("button", { name: "Good page" });
+  const bad = within(feedback).getByRole("button", { name: "Bad page" });
+  expect(good).toHaveAttribute("aria-pressed", "false");
+  expect(bad).toHaveAttribute("aria-pressed", "false");
+
+  await user.click(good);
+  await waitFor(() => expect(good).toHaveAttribute("aria-pressed", "true"));
+  expect(bad).toHaveAttribute("aria-pressed", "false");
+  expect(
+    engine.requests.filter((r) => r.method === "canvas.feedback").map((r) => r.params),
+  ).toEqual([{ file_id: "canvas-v1", rating: "good" }]);
+
+  await user.click(bad);
+  await waitFor(() => expect(bad).toHaveAttribute("aria-pressed", "true"));
+  expect(good).toHaveAttribute("aria-pressed", "false");
+
+  await user.click(bad);
+  await waitFor(() => expect(bad).toHaveAttribute("aria-pressed", "false"));
+  expect(
+    engine.requests.filter((r) => r.method === "canvas.feedback").map((r) => r.params),
+  ).toEqual([
+    { file_id: "canvas-v1", rating: "good" },
+    { file_id: "canvas-v1", rating: "bad" },
+    { file_id: "canvas-v1", rating: null },
+  ]);
+});

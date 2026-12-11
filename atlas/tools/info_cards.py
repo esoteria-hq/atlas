@@ -1,5 +1,5 @@
-"""`ShowInfoCards`: a product Atlas recommends or a shipment's tracking page, shown as cards under
-its reply in a chat. Nothing to approve; each card opens the web page it came
+"""`ShowInfoCards`: a product or place Atlas recommends, or a shipment's tracking page, shown as
+cards under its reply in a chat. Nothing to approve; each card opens the web page it came
 from. The call records nothing of its own: a call that worked is its cards, read back from its
 arguments for the step's `tool.complete` and the stored reply (`api/history.py`), as `ask_user`'s
 questions are. A headline is no longer one of them: the tool that found the story gives its card
@@ -81,30 +81,52 @@ class Shipment(_Card):
     )
 
 
+class Place(_Card):
+    kind: Literal["place"]
+    name: _Words = Field(description="Name of the place as the page shows it: Tartine Bakery.")
+    category: _Words = Field(
+        description="What kind of place it is: Restaurant, Cafe, Hotel, Museum."
+    )
+    location: _Words = Field(
+        description="Neighborhood, city, or street address as the page shows it: Mission District, "
+        "San Francisco."
+    )
+    url: _Url
+    rating: float | None = Field(default=None, ge=0, le=5, description="Out of 5 stars.")
+    price_level: _Words | None = Field(
+        default=None, description="Price range as the page shows it: $$, $30-$50."
+    )
+    note: _Words | None = Field(
+        default=None,
+        description="Short useful detail from what you read: Open until 10 PM, reservations "
+        "recommended.",
+    )
+
+
 class ShownCards(BaseModel):
     """What a call that worked showed, an older chat's headlines among them."""
 
     model_config = ConfigDict(extra="forbid")
 
-    cards: list[Annotated[Headline | Product | Shipment, Field(discriminator="kind")]] = Field(
-        min_length=1, max_length=_MOST_CARDS, description="The findings to show in the chat."
+    cards: list[Annotated[Headline | Product | Shipment | Place, Field(discriminator="kind")]] = (
+        Field(min_length=1, max_length=_MOST_CARDS, description="The findings to show in the chat.")
     )
 
 
 class _Shown(BaseModel):
-    """What a call shows now: products and shipments."""
+    """What a call shows now: products, places and shipments."""
 
     model_config = ConfigDict(extra="forbid")
 
-    cards: list[Annotated[Product | Shipment, Field(discriminator="kind")]] = Field(
+    cards: list[Annotated[Product | Shipment | Place, Field(discriminator="kind")]] = Field(
         min_length=1, max_length=_MOST_CARDS, description="The findings to show in the chat."
     )
 
 
 HEADLINES_BY_ID = (
     "A headline shows by its card id, not here: list the id the tool that found the story gave "
-    '(its item\'s "card") in SendToUser cards. ShowInfoCards is for products and shipments. '
-    "Nothing was shown."
+    '(its item\'s "card") in SendToUser cards. ShowInfoCards is for products, places and '
+    "shipments. Nothing was shown."
 )
 
 
@@ -148,12 +170,12 @@ def _schema() -> JsonObject:
 
 _DESCRIPTION = (
     "In chat, show what you found as cards under your reply, each opening the web page it came "
-    "from: a product when recommending something to buy, and a shipment when you read a "
-    "tracking page. Take every field and the url from what you actually read; never make one "
-    "up. The cards carry the detail, so keep your reply's words short: a sentence or two on what "
-    "matters, without repeating each card. Not for news: a story a tool found shows by the card "
-    "id it gave, in SendToUser cards. Not for actions the user needs to approve. Returns the "
-    "number of cards shown."
+    "from: a product when recommending something to buy, a place such as a restaurant, cafe, "
+    "hotel, or venue, and a shipment when you read a tracking page. Take every field and the url "
+    "from what you actually read; never make one up. The cards carry the detail, so keep your "
+    "reply's words short: a sentence or two on what matters, without repeating each card. Not "
+    "for news: a story a tool found shows by the card id it gave, in SendToUser cards. Not for "
+    "actions the user needs to approve. Returns the number of cards shown."
 )
 
 register(

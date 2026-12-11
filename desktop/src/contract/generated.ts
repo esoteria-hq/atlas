@@ -2873,6 +2873,8 @@ export type CanvasSourceKind = "connector" | "routine";
 
 export type CanvasLiveConsent = "none" | "needed" | "changed" | "allowed";
 
+export type CanvasFeedbackRating = "good" | "bad";
+
 /**
  * A live source's value as the Canvas draws it: the last read or set, else its snapshot
  * (`as_of` null); `error` says why its last read failed, its value kept.
@@ -2904,6 +2906,19 @@ export interface CanvasAllowLiveParams {
   file_id: string;
 }
 
+export interface CanvasFeedbackParams {
+  request_key?: string | null;
+  /** A Canvas's published file: any of its versions' card names the Canvas. */
+  file_id: string;
+  /** User rating for the Canvas ("good" or "bad"), or null to clear it. */
+  rating: CanvasFeedbackRating | null;
+}
+
+/** The saved Good/Bad page rating for the Canvas's current version, or null when cleared. */
+export interface CanvasFeedbackResult {
+  feedback: CanvasFeedbackRating | null;
+}
+
 /**
  * A Canvas's newest version that compiled: its `module`, compiled for the sealed frame (the
  * kit's `require` and React's JSX runtime), and the published file that version is.
@@ -2918,6 +2933,7 @@ export interface CanvasView {
   sources?: CanvasSourceView[];
   images?: CanvasImageView[];
   live_consent: CanvasLiveConsent;
+  feedback?: CanvasFeedbackRating | null;
 }
 
 export interface CanvasImageParams {
@@ -7021,7 +7037,7 @@ export interface ImessageActivityResult {
 
 // atlas.api.contracts.info_cards: Info cards on the wire: what Atlas found, shown under its reply
 // in a chat by a message that listed their ids or a `ShowInfoCards` step that worked: a headline it
-// read, a product it recommends, a shipment whose tracking page it read.
+// read, a product or place it recommends, a shipment whose tracking page it read.
 
 /** News Atlas read: "Acme raises $40M Series C", from TechCrunch. */
 export interface HeadlineCard {
@@ -7062,7 +7078,24 @@ export interface ShipmentCard {
   arrival: string | null;
 }
 
-export type InfoCard = HeadlineCard | ProductCard | ShipmentCard;
+/** A place Atlas recommends, such as a restaurant, cafe, hotel, or venue. */
+export interface PlaceCard {
+  kind: "place";
+  name: string;
+  /** What kind of place it is: "Restaurant", "Hotel". */
+  category: string;
+  /** Neighborhood, city, or street address as the page shows it. */
+  location: string;
+  url: string;
+  /** Out of 5 stars; null when the page showed none. */
+  rating: number | null;
+  /** Price range as the page shows it: "$$"; null when the page showed none. */
+  price_level: string | null;
+  /** Short useful detail from what Atlas read; null when none. */
+  note: string | null;
+}
+
+export type InfoCard = HeadlineCard | ProductCard | ShipmentCard | PlaceCard;
 
 /**
  * Cards a quiet chat showed, by a ShowInfoCards call or a message listing their ids.
@@ -15122,6 +15155,8 @@ export interface RpcMethods {
   "can.unpin": { params: CanPinParams; result: CanListResult };
   /** Record consent for the Canvas's live connector sources and read them immediately. */
   "canvas.allow_live": { params: CanvasAllowLiveParams; result: CanvasRefreshResult };
+  /** Record or clear Good/Bad page feedback for the Canvas's current version. */
+  "canvas.feedback": { params: CanvasFeedbackParams; result: CanvasFeedbackResult };
   /** The Canvas a file card names, at its newest version, with its live sources' values. */
   "canvas.get": { params: CanvasParams; result: CanvasGetResult };
   /** One picture the Canvas holds, as base64. */

@@ -10,6 +10,7 @@ from atlas.api.contracts.request_keys import Keyed
 
 type CanvasSourceKind = Literal["connector", "routine"]
 type CanvasLiveConsent = Literal["none", "needed", "changed", "allowed"]
+type CanvasFeedbackRating = Literal["good", "bad"]
 
 
 def _none(value: object) -> bool:
@@ -56,6 +57,25 @@ class CanvasAllowLiveParams(Keyed):
     )
 
 
+class CanvasFeedbackParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+    file_id: str = Field(
+        min_length=1,
+        max_length=100,
+        description="A Canvas's published file: any of its versions' card names the Canvas.",
+    )
+    rating: CanvasFeedbackRating | None = Field(
+        description='User rating for the Canvas ("good" or "bad"), or null to clear it.'
+    )
+
+
+class CanvasFeedbackResult(BaseModel):
+    """The saved Good/Bad page rating for the Canvas's current version, or null when cleared."""
+
+    model_config = ConfigDict(extra="forbid")
+    feedback: CanvasFeedbackRating | None
+
+
 class CanvasView(BaseModel):
     """A Canvas's newest version that compiled: its `module`, compiled for the sealed frame (the
     kit's `require` and React's JSX runtime), and the published file that version is."""
@@ -70,6 +90,7 @@ class CanvasView(BaseModel):
     sources: list[CanvasSourceView] = Field(default_factory=list[CanvasSourceView])
     images: list[CanvasImageView] = Field(default_factory=list[CanvasImageView])
     live_consent: CanvasLiveConsent = "none"
+    feedback: CanvasFeedbackRating | None = None
 
 
 class CanvasImageParams(BaseModel):

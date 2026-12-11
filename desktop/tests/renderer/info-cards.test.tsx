@@ -5,12 +5,18 @@
 // the stored reply.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { HeadlineCard, ProductCard, ShipmentCard } from "../../src/contract/generated";
+import type {
+  HeadlineCard,
+  PlaceCard,
+  ProductCard,
+  ShipmentCard,
+} from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-session";
 
 const NEWS_PAGE = "https://techcrunch.com/2026/11/03/acme-series-c/";
 const PRODUCT_PAGE = "https://www.amazon.com/dp/B07Z8WBQXZ";
+const PLACE_PAGE = "https://tartinebakery.com/san-francisco/bakery";
 const TRACKING_PAGE = "https://www.ups.com/track?tracknum=1Z999AA10123456784";
 
 const headline = (publishedAt: number | null): HeadlineCard => ({
@@ -29,6 +35,16 @@ const PRODUCT: ProductCard = {
   url: PRODUCT_PAGE,
   rating: 4.6,
   availability: "in stock",
+};
+const PLACE: PlaceCard = {
+  kind: "place",
+  name: "Tartine Bakery",
+  category: "Cafe",
+  location: "Mission District, San Francisco",
+  url: PLACE_PAGE,
+  rating: 4.7,
+  price_level: "$$",
+  note: "Open until 5 PM",
 };
 const SHIPMENT: ShipmentCard = {
   kind: "shipment",
@@ -56,7 +72,7 @@ describe("info cards", () => {
     await user.type(messageBox(), "Any news on Acme, and where's Dana's demo kit?{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {
-      run.showInfoCards("show", [headline(twoAndAHalfHoursAgo()), PRODUCT, SHIPMENT], {
+      run.showInfoCards("show", [headline(twoAndAHalfHoursAgo()), PRODUCT, PLACE, SHIPMENT], {
         quiet: true,
       });
       run.complete(ANSWER);
@@ -73,20 +89,27 @@ describe("info cards", () => {
     expect(product).toHaveTextContent("$219.00 · Amazon · Rated 4.6 · in stock");
     opensInBrowser(within(product).getByRole("link", { name: "Open" }), PRODUCT_PAGE);
 
+    const place = card("Tartine Bakery");
+    expect(place).toHaveTextContent(/^Cafe/);
+    expect(within(place).getByRole("heading")).toHaveTextContent("Tartine Bakery");
+    expect(place).toHaveTextContent(
+      "Mission District, San Francisco · Rated 4.7 · $$ · Open until 5 PM",
+    );
+    opensInBrowser(within(place).getByRole("link", { name: "Open" }), PLACE_PAGE);
+
     const shipment = card("Demo kit to Dana at Acme");
     expect(shipment).toHaveTextContent(/^Shipment/);
     expect(within(shipment).getByRole("heading")).toHaveTextContent("Demo kit to Dana at Acme");
     expect(shipment).toHaveTextContent("UPS · Out for delivery · arrives today by 7 PM");
     opensInBrowser(within(shipment).getByRole("link", { name: "Track package" }), TRACKING_PAGE);
 
-    for (const each of [news, product, shipment])
+    for (const each of [news, product, place, shipment])
       expect(within(each).queryByRole("button")).not.toBeInTheDocument();
     const words = within(sessionLog()).getByText(ANSWER);
     expect(words.compareDocumentPosition(news) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(news.compareDocumentPosition(product) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(
-      product.compareDocumentPosition(shipment) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(product.compareDocumentPosition(place) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(place.compareDocumentPosition(shipment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("says only what Atlas read: no time, reason, rating or stock it didn't give", async () => {
@@ -98,6 +121,7 @@ describe("info cards", () => {
       run.showInfoCards("show", [
         { ...headline(null), why: null },
         { ...PRODUCT, rating: null, availability: null },
+        { ...PLACE, rating: null, price_level: null, note: null },
         { ...SHIPMENT, arrival: null },
       ]);
       run.complete("Here's what I found.");
@@ -105,6 +129,7 @@ describe("info cards", () => {
 
     expect(card("Acme raises $40M Series C")).toHaveTextContent(/TechCrunchOpen$/);
     expect(card("Jabra Evolve2 65 headset")).toHaveTextContent(/\$219\.00 · AmazonOpen$/);
+    expect(card("Tartine Bakery")).toHaveTextContent(/Mission District, San FranciscoOpen$/);
     expect(card("Demo kit to Dana at Acme")).toHaveTextContent(
       /UPS · Out for deliveryTrack package$/,
     );

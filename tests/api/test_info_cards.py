@@ -37,6 +37,16 @@ _SHIPMENT = {
     "arrival": "today by 7 PM",
     "url": "https://www.ups.com/track?tracknum=1Z999AA10123456784",
 }
+_PLACE = {
+    "kind": "place",
+    "name": "Tartine Bakery",
+    "category": "Cafe",
+    "location": "Mission District, San Francisco",
+    "rating": 4.7,
+    "price_level": "$$",
+    "note": "Open until 5 PM",
+    "url": "https://tartinebakery.com/san-francisco/bakery",
+}
 
 
 @pytest.fixture
@@ -77,9 +87,9 @@ def _stored_step(rpc: Rpc, session: str) -> Json:
 def test_atlas_shows_a_product_and_a_shipment_under_its_reply(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    session, events = _shown(rpc, fake_openai, [_PRODUCT, _SHIPMENT])
+    session, events = _shown(rpc, fake_openai, [_PRODUCT, _PLACE, _SHIPMENT])
 
-    shown = [_PRODUCT, _SHIPMENT]
+    shown = [_PRODUCT, _PLACE, _SHIPMENT]
     live = _step(events)
     assert live["ok"]
     assert live["info_cards"] == shown
