@@ -203,3 +203,12 @@ def test_a_count_the_app_refuses_is_named() -> None:
     assert word_problems({"new": [], "fixed": [], "more_fixes": 999}) == []
     problems = word_problems({"new": [], "fixed": [], "more_fixes": 1000})
     assert any("over 999 smaller fixes" in problem for problem in problems)
+
+
+def test_last_tag_ignores_prerelease_tags(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        release_notes,
+        "_run",
+        lambda *_args: "desktop-v0.1.15-nightly.20261211.1\ndesktop-v0.1.14\ndesktop-v0.1.13\n",
+    )
+    assert release_notes.last_tag() == "desktop-v0.1.14"
