@@ -510,6 +510,7 @@ TABLES: dict[str, Fate] = {
         "device_action_receipts",
         "device_source_bootstraps",
         "device_source_watches",
+        "disk_pressure_reminders",
         "event_numbers",
         "gaps",
         "google_calendar_wakes",

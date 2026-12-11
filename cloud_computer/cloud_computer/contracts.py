@@ -673,10 +673,24 @@ class StoragePolicyRequest(_Contract):
     free_bytes: int = Field(ge=1)
 
 
+type DiskPressure = Literal["ok", "soft", "hard"]
+
+
+class StorageEntry(_Contract):
+    path: str
+    bytes: int
+    kind: Literal["file", "folder"] = "file"
+
+
 class StorageStatus(_Contract):
     used_bytes: int
     limit_bytes: int
     warning: bool
+    free_bytes: int | None = None
+    total_bytes: int | None = None
+    pressure: DiskPressure = "ok"
+    episode_id: str | None = None
+    largest: list[StorageEntry] = Field(default_factory=list[StorageEntry])
 
 
 def _folder_name(name: str) -> str:

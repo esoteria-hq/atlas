@@ -20,6 +20,7 @@ from atlas.harness import (
     closing_words,
     codex_subscription,
     conversation_notes,
+    disk_pressure,
     early_wake,
     frozen_prompt,
     guide_reminders,
@@ -144,6 +145,7 @@ class RunContext:
     delegate_note: str = ""
     reminder: str = ""
     guide_reminders: list[str] = field(default_factory=list[str])
+    disk_pressure_reminder: disk_pressure.DiskPressureReminder | None = None
     owes_send: str = ""
     guard: LoopGuard = field(init=False)
     closing: Closing = "checkpoint"
@@ -169,6 +171,8 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
     """Run one quantum, ending with an answer, blocker, Stop or private checkpoint yield."""
     offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
     run.speaks = SEND_TO_USER in offered and not run.tool_context.run.subagent
+    if run.speaks and run.tool_answers is None:
+        run.disk_pressure_reminder = await disk_pressure.check(run)
     if run.speaks and (stored := active_history(run.connection, run.session_id)):
         run.began_after = stored[-1].id
     match on_subscription(run):

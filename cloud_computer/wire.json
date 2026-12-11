@@ -2775,6 +2775,14 @@
       "title": "DialogRequest",
       "type": "object"
     },
+    "DiskPressure": {
+      "enum": [
+        "ok",
+        "soft",
+        "hard"
+      ],
+      "type": "string"
+    },
     "DownloadOutcome": {
       "additionalProperties": false,
       "properties": {
@@ -8304,6 +8312,34 @@
       "title": "SnapshotRequest",
       "type": "object"
     },
+    "StorageEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "kind": {
+          "default": "file",
+          "enum": [
+            "file",
+            "folder"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "bytes"
+      ],
+      "title": "StorageEntry",
+      "type": "object"
+    },
     "StoragePolicyRequest": {
       "additionalProperties": false,
       "properties": {
@@ -8329,9 +8365,56 @@
     "StorageStatus": {
       "additionalProperties": false,
       "properties": {
+        "episode_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Episode Id"
+        },
+        "free_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Free Bytes"
+        },
+        "largest": {
+          "items": {
+            "$ref": "#/$defs/StorageEntry"
+          },
+          "title": "Largest",
+          "type": "array"
+        },
         "limit_bytes": {
           "title": "Limit Bytes",
           "type": "integer"
+        },
+        "pressure": {
+          "$ref": "#/$defs/DiskPressure",
+          "default": "ok"
+        },
+        "total_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Bytes"
         },
         "used_bytes": {
           "title": "Used Bytes",
@@ -9440,6 +9523,25 @@
       "example": {
         "detail": "The message no longer said what the card showed.",
         "outcome": "changed"
+      }
+    },
+    "StorageStatus": {
+      "answer": "#/$defs/StorageStatus",
+      "example": {
+        "episode_id": "ep-disk-1",
+        "free_bytes": 1073741824,
+        "largest": [
+          {
+            "bytes": 4294967296,
+            "kind": "folder",
+            "path": "downloads"
+          }
+        ],
+        "limit_bytes": 10737418240,
+        "pressure": "soft",
+        "total_bytes": 10737418240,
+        "used_bytes": 512000,
+        "warning": true
       }
     },
     "Tabs": {

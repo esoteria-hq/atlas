@@ -217,6 +217,7 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
         self.manager_fill: Json = {"username": True, "password": True}
         # A service on the release before the home folder, which refuses a task folder unread.
         self.before_the_home_folder = False
+        self.storage_status: Json | None = None
 
     def page(
         self,
@@ -331,7 +332,13 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
             request
             for request in self.requests
             if request.path
-            not in {"/browser/release", "/browser/evidence", "/storage/configure", "/home/move-in"}
+            not in {
+                "/browser/release",
+                "/browser/evidence",
+                "/storage",
+                "/storage/configure",
+                "/home/move-in",
+            }
             and not request.path.startswith("/tasks/")
         ]
 
@@ -473,7 +480,7 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                     control=self._control,
                 )
             case "/storage":
-                return answer(200, {"used_bytes": 0, "limit_bytes": 10737418240, "warning": False})
+                return self._storage_answer()
             case "/storage/configure":
                 return answer(200, {})
             case "/tasks/stop" | "/tasks/delete":
@@ -494,6 +501,22 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                 return self._terminal("/terminal/start", {**body, "command": CODEX_SIGN_IN})
             case _:
                 return answer(404, {"detail": "Not Found"})
+
+    def _storage_answer(self) -> httpx.Response:
+        return answer(
+            200,
+            self.storage_status
+            or {
+                "used_bytes": 0,
+                "limit_bytes": 10737418240,
+                "warning": False,
+                "free_bytes": 8589934592,
+                "total_bytes": 10737418240,
+                "pressure": "ok",
+                "episode_id": None,
+                "largest": [],
+            },
+        )
 
     def _read_page_answer(self) -> httpx.Response:
         hidden = self._current.hidden_instructions

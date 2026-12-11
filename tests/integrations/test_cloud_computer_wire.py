@@ -27,6 +27,11 @@ from atlas.integrations.cloud_computer_private_fill import (
     preflight_answer,
     private_fill_receipt,
 )
+from atlas.integrations.cloud_computer_storage import (
+    CloudStorageStatus,
+    StorageEntry,
+    storage_status_from_response,
+)
 from atlas.integrations.cloud_computer_types import (
     Challenge,
     ControlOutcome,
@@ -118,6 +123,19 @@ READS: dict[str, tuple[Callable[[dict[str, Any]], object], object]] = {
         _status,
         ManagerStatus(
             name="bitwarden", installed=True, connected=True, unlocked=False, stays_unlocked=True
+        ),
+    ),
+    "StorageStatus": (
+        storage_status_from_response,
+        CloudStorageStatus(
+            used_bytes=512_000,
+            limit_bytes=10_737_418_240,
+            warning=True,
+            free_bytes=1_073_741_824,
+            total_bytes=10_737_418_240,
+            pressure="soft",
+            episode_id="ep-disk-1",
+            largest=(StorageEntry(path="downloads", bytes=4_294_967_296, kind="folder"),),
         ),
     ),
 }
