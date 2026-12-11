@@ -31,8 +31,9 @@ export function useSignInHere(connector: string, name: string) {
   const queries = useQueryClient();
   const connectors = useConnectors();
   const account = useAccountView().data;
-  const { stage, waiting, wait } = useSignInWait();
+  const { stage, waiting, stillWaiting, wait } = useSignInWait();
   const [asking, setAsking] = useState(false);
+  const [url, setUrl] = useState<string | null>(null);
   const [signInProblem, setSignInProblem] = useState<ConnectorSignInProblem | null>(null);
   const [keyFallback, setKeyFallback] = useState<{ message: string; keys: PastedKeys } | null>(
     null,
@@ -57,11 +58,15 @@ export function useSignInHere(connector: string, name: string) {
   };
   const notice = tile && noticeOf(tile) ? tile : null;
   const go = (to: Connector) => {
+    setUrl(null);
     setSignInProblem(null);
     setKeyFallback(null);
     const as = needsYou(to) ? undefined : loginHint({ connector, account });
     wait(
-      (signal, shown) => connectorsApi.signInTo(to.id, signal, undefined, as, shown),
+      (signal, shown) =>
+        connectorsApi.signInTo(to.id, signal, undefined, as, shown, (startedUrl) =>
+          setUrl(startedUrl),
+        ),
       reread,
       (gaveUp, error) => {
         reread();
@@ -86,9 +91,17 @@ export function useSignInHere(connector: string, name: string) {
   const reopen = () => {
     if (tile && plain) go(tile);
   };
+  const activeUrl = waiting && stage.kind !== "code" ? url : null;
+  const copyLink = activeUrl
+    ? () => {
+        void navigator.clipboard?.writeText(activeUrl);
+      }
+    : null;
   return {
     start,
     reopen,
+    copyLink,
+    url: activeUrl,
     here: !!tile && plain,
     loading: connectors.isPending,
     asking: asking ? notice : null,
@@ -98,6 +111,7 @@ export function useSignInHere(connector: string, name: string) {
     },
     back: () => setAsking(false),
     waiting,
+    stillWaiting,
     code: stage.kind === "code" ? stage.code : null,
     problem: waiting ? null : (tile?.issue?.signInProblem ?? signInProblem),
     keyFallback,

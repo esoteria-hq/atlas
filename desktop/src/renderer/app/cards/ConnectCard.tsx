@@ -79,6 +79,7 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
   const [line, under] = said(card);
   const another = !!(card.target_account || card.target_workspace);
   const [setup, setSetup] = useState<McpSetupTarget | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const catalog = useMcpCatalog();
   const custom = useCustomMcp();
   const signIn = useSignInHere(card.connector, card.name);
@@ -130,13 +131,16 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
       />
     );
   const signingIn = card.state === "waiting" && signIn.waiting;
+  const copied = !!signIn.url && copiedUrl === signIn.url;
   const label = signingIn ? `Waiting for ${card.name}` : line;
   const asking = card.state === "waiting" && !card.missed_account && !another;
   const name = asking ? card.name : label;
   const words = signingIn
     ? signIn.code
       ? `Type the code below on ${card.name}.`
-      : [`Sign in to ${card.name} in your browser.`, signIn.hint].filter(Boolean).join(" ")
+      : signIn.stillWaiting
+        ? `Still signing in? Finish in your browser, copy the link, or try again.`
+        : [`Sign in to ${card.name} in your browser.`, signIn.hint].filter(Boolean).join(" ")
     : asking
       ? signIn.about
       : under;
@@ -177,9 +181,28 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
             <>
               <CardStatePill state={{ word: "Waiting", tone: "working" }} />
               {!signIn.code && (
-                <Button size="sm" variant="quiet" onClick={signIn.reopen}>
-                  Reopen
-                </Button>
+                <>
+                  <Button size="sm" variant="quiet" onClick={signIn.reopen}>
+                    Reopen
+                  </Button>
+                  {signIn.copyLink && (
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      onClick={() => {
+                        signIn.copyLink?.();
+                        setCopiedUrl(signIn.url);
+                      }}
+                    >
+                      {copied ? "Copied" : "Copy link"}
+                    </Button>
+                  )}
+                  {signIn.stillWaiting && (
+                    <Button size="sm" variant="quiet" onClick={signIn.reopen}>
+                      Try again
+                    </Button>
+                  )}
+                </>
               )}
             </>
           )}

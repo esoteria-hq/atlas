@@ -356,6 +356,7 @@ export interface ConnectorsApi {
     answers?: Record<string, string>,
     as?: string,
     shown?: (code: SignInCode) => void,
+    onUrl?: (url: string) => void,
   ): Promise<string | null>;
   /** Connects one with the key the user pasted (`values.key`, beside what else its drawer asks),
    * once Atlas has checked it: the connection, or the connector's own words for why not. */

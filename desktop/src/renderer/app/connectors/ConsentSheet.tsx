@@ -51,7 +51,8 @@ import { TypedField } from "./TypedField";
 import { type LandedKey, usePastedKeys } from "./usePastedKeys";
 import { after } from "../../lib/timers";
 
-const SIGN_IN_WAIT_MS = 3 * 60_000;
+const SIGN_IN_WAIT_MS = 60 * 60_000;
+const STILL_WAITING_MS = 10 * 60_000;
 
 export function useLanded(onDone: () => void) {
   const engine = useEngine();
@@ -72,6 +73,7 @@ const IDLE: SignInStage = { kind: "idle" };
 
 export function useSignInWait() {
   const [stage, setStage] = useState<SignInStage>(IDLE);
+  const [stillWaiting, setStillWaiting] = useState(false);
   const stop = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -90,11 +92,17 @@ export function useSignInWait() {
     const before = stop.current;
     stop.current = controller;
     before?.abort();
+    setStillWaiting(false);
     let giveUp = after(SIGN_IN_WAIT_MS, () => controller.abort());
+    const nudge = after(STILL_WAITING_MS, () => {
+      if (stop.current === controller) setStillWaiting(true);
+    });
     const shown = (code: SignInCode) => {
       if (stop.current !== controller) return;
+      nudge();
       giveUp();
       giveUp = after(code.expiresAt - Date.now(), () => controller.abort());
+      setStillWaiting(false);
       setStage({ kind: "code", code });
     };
     setStage({ kind: "inBrowser" });
@@ -103,11 +111,15 @@ export function useSignInWait() {
         if (stop.current === controller) failed(controller.signal.aborted, error);
       })
       .finally(() => {
+        nudge();
         giveUp();
-        if (stop.current === controller) setStage(IDLE);
+        if (stop.current === controller) {
+          setStillWaiting(false);
+          setStage(IDLE);
+        }
       });
   };
-  return { stage, waiting: stage.kind !== "idle", wait };
+  return { stage, waiting: stage.kind !== "idle", stillWaiting, wait };
 }
 
 export function ConsentSheet({
@@ -269,7 +281,7 @@ function SignInWords({
 }
 
 /** Sign in in the rep's browser: they sign in there, never here, and the drawer closes itself when
- * the connection lands. After three minutes Atlas stops waiting and says so. What the sign-in asks
+ * the connection lands. After an hour Atlas stops waiting and says so. What the sign-in asks
  * first (an app at the rep's own address: that address, the connection's own filled in on
  * Reconnect) is typed here before the button does anything; Atlas refusing to start is said here,
  * with what was typed still there to fix. A connector with a notice (`data-notice.tsx`) says it

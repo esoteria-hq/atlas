@@ -13,7 +13,7 @@ import { onThisComputer } from "../shared/where-atlas-runs";
 import type { Connection } from "./connection";
 
 /** As long as the engine keeps a sign-in's link (`atlas.api.sign_ins`). */
-const LINK_MS = 10 * 60_000;
+const LINK_MS = 60 * 60_000;
 /** The engine exchanges the code with the vendor before it answers. */
 const HAND_ON_TIMEOUT_MS = 60_000;
 
@@ -72,7 +72,7 @@ export interface SignInRelay {
    * server, whose sign-ins come back to it themselves. */
   port(): Promise<number | null>;
   /** Hand on the return of the sign-in whose consent page is `url` (by its state), once, within
-   * the link's 10 minutes, to the Atlas the app connects to now. Nothing while the relay isn't
+   * the link's hour, to the Atlas the app connects to now. Nothing while the relay isn't
    * listening. */
   expect(url: string): void;
   stop(): void;

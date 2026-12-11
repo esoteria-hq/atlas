@@ -176,11 +176,23 @@ describe("the sign-in relay", () => {
     const unknown = await browser(port, `/?code=c-1&state=v1.dana.${"b".repeat(64)}`);
     const elsewhere = await browser(port, `/oauth/callback?code=c-1&state=${STATE}`);
     relay.expect(CONSENT);
-    clock.now += 10 * 60_000 + 1;
+    clock.now += 60 * 60_000 + 1;
     const late = await browser(port, `/?code=c-1&state=${STATE}`);
 
     expect([unknown.status, elsewhere.status, late.status]).toEqual([400, 400, 400]);
     expect(handedOn).toEqual([]);
+  });
+
+  it("still hands on a sign-in just short of an hour old", async () => {
+    const { relay, handedOn, clock, browser } = world();
+    const port = await listening(relay);
+    relay.expect(CONSENT);
+    clock.now += 60 * 60_000 - 1;
+
+    const ok = await browser(port, `/?code=c-1&state=${STATE}`);
+
+    expect(ok).toEqual({ status: 200, text: "<h1>Connected</h1>" });
+    expect(handedOn).toHaveLength(1);
   });
 
   it("leaves the sign-in waiting through another path, method or host with its state", async () => {
@@ -318,7 +330,7 @@ describe("the sign-in relay", () => {
     relay.expect(MICROSOFT);
     await browser(port, `/?error=access_denied&error_description=AADSTS90094&state=${STATE}`);
     const noCompany = await browser(port, `/?admin_consent=True&state=${ADMIN}`);
-    clock.now += 10 * 60_000 + 1;
+    clock.now += 60 * 60_000 + 1;
     const late = await browser(port, approved);
 
     for (const page of [noSignIn, afterGoogle, noCompany, late]) {
