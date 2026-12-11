@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from cloud_computer.contracts_password_managers import ManagerName
+from cloud_computer.file_flags import NOFOLLOW, sync_folder
 from cloud_computer.sign_ins import STORE_FILE, STORE_FOLDER, keep_mode
 
 # The managers Chrome runs, by their Chrome Web Store IDs (infra/cloud-computer/extensions.py).
@@ -185,7 +186,7 @@ def _flush(root: Path) -> None:
         if found.is_dir():
             _flush_folder(found)
         else:
-            descriptor = os.open(found, os.O_RDONLY | os.O_NOFOLLOW)
+            descriptor = os.open(found, os.O_RDONLY | NOFOLLOW)
             try:
                 os.fsync(descriptor)
             finally:
@@ -194,16 +195,12 @@ def _flush(root: Path) -> None:
 
 
 def _flush_folder(folder: Path) -> None:
-    descriptor = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
+    sync_folder(folder)
 
 
 def _current(folder: Path) -> int:
     with contextlib.suppress(OSError, ValueError):
-        return int((folder / "current").read_text())
+        return int((folder / "current").read_text(encoding="utf-8"))
     return 0
 
 

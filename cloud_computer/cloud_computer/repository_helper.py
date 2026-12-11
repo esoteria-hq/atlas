@@ -18,7 +18,7 @@ SHA = re.compile(r"^[a-f0-9]{40}$")
 
 def git(root: Path, *arguments: str) -> bytes:
     environment = {
-        "PATH": "/usr/bin:/bin:/opt/homebrew/bin",
+        "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
         "HOME": str(root),
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": "/dev/null",

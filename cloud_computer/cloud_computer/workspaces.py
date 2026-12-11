@@ -162,7 +162,9 @@ class Workspaces:
             with suppress(FileNotFoundError):
                 os.unlink(partial, dir_fd=root)
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | NOFOLLOW
-            with os.fdopen(os.open(partial, flags, 0o660, dir_fd=root), "w") as file:
+            with os.fdopen(
+                os.open(partial, flags, 0o660, dir_fd=root), "w", encoding="utf-8"
+            ) as file:
                 file.write(task_folder)
             os.replace(partial, ASKED_IN_FILE, src_dir_fd=root, dst_dir_fd=root)
 
@@ -171,7 +173,7 @@ class Workspaces:
         if task_id not in self._asked_in:
             try:
                 fd = os.open(self.task_root(task_id) / ASKED_IN_FILE, os.O_RDONLY | NOFOLLOW)
-                with os.fdopen(fd) as file:
+                with os.fdopen(fd, encoding="utf-8") as file:
                     kept = _TASK_FOLDER.validate_python(file.read(256))
             except (OSError, ValidationError):
                 return None
