@@ -382,6 +382,11 @@ def desktop_logs_dir() -> Path:
     return atlas_home() / "desktop-logs"
 
 
+def feedback_diagnostics_dir() -> Path:
+    """Opt-in masked diagnostic snapshots attached to feedback notes (0700, newest kept)."""
+    return atlas_home() / "feedback-diagnostics"
+
+
 def service_logs_dir(platform: str = sys.platform, code: Path | None = None) -> Path | None:
     """Where a Self-hosted Atlas's engine (`engine.log`) and Chrome (`chrome.log`) write logs:
     `~/Library/Logs/Atlas` on a Mac, `<install_dir>/logs` on Windows (or

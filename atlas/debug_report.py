@@ -381,6 +381,21 @@ def _key_file_values(path: Path) -> tuple[str, ...]:
     return tuple(sorted(values, key=len, reverse=True))
 
 
+def mask_text(text: str, key_file: Path) -> str:
+    """`text` with the profile's key-file values, home path and credential shapes masked."""
+    return _masked(text, _key_file_values(key_file)).decode()
+
+
+def engine_log_tail(folder: Path | None) -> str | None:
+    """The end of `engine.log` in `folder`, or None when unavailable."""
+    if folder is None:
+        return None
+    part = _tail(
+        "engine.log", "the end of the engine's log", folder / "engine.log", ENGINE_LOG_TAIL
+    )
+    return part.data if isinstance(part, Included) and isinstance(part.data, str) else None
+
+
 def _masked(text: str, secrets: tuple[str, ...]) -> bytes:
     for secret in secrets:
         text = text.replace(secret, "[REDACTED]")
