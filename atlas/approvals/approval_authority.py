@@ -9,7 +9,7 @@ from atlas.approvals.spend_approval import PasskeyAssertion
 from atlas.authority import AuthorityChanged
 from atlas.card_kinds import CardKind, facts
 from atlas.memory.addressing import as_you
-from atlas.store import action_permissions, returned_cards
+from atlas.store import action_permissions, campaign_bounces, returned_cards
 from atlas.store import approvals as cards
 from atlas.store.approvals import Card, DecidedBy, JsonObject
 from atlas.store.card_recipients import recipients
@@ -117,6 +117,12 @@ def check_approval(
         held := left_out_among(recipients(card.kind, payload, effective.account))
     ):
         raise CardRefused(refusal_to_user(*held[0]))
+    if card.kind == "email.send" and (
+        bounced := campaign_bounces.bounced_among(
+            database, recipients(card.kind, payload, effective.account)
+        )
+    ):
+        raise CardRefused(campaign_bounces.refusal(bounced))
     if by in ("spoken", "typed") and click_only(card.kind, payload):
         raise NeedsAClick()
     spend_approval.check(database, card, payload, passkey, by=by, now=now)

@@ -43,7 +43,7 @@ from atlas.devices.devices import Devices, NotAnswered, Refused
 from atlas.integrations import api_call, provider_catalogues
 from atlas.integrations.errors import AuthorityChanged, ProviderError, may_have_done
 from atlas.integrations.mail_types import Outgoing
-from atlas.store import campaign_cards
+from atlas.store import campaign_bounces, campaign_cards
 from atlas.store.approvals import Card, JsonObject
 from atlas.store.card_recipients import one_address, recipients
 from atlas.store.left_out import left_out_among, refusal
@@ -122,6 +122,12 @@ def _through_connection(
             held := left_out_among(recipients(card.kind, card.payload, card.account))
         ):
             return finish(card, using, "failed", problem=refusal(*held[0]))
+        if card.kind == "email.send" and (
+            bounced := campaign_bounces.bounced_among(
+                using.database, recipients(card.kind, card.payload, card.account)
+            )
+        ):
+            return finish(card, using, "failed", problem=campaign_bounces.refusal(bounced))
         if first is not None and (problem := await first(card, using)):
             return finish(card, using, "failed", problem=problem)
         reach = reach_by_id(using, card.connection_id) if card.connection_id else None

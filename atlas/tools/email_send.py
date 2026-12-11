@@ -20,7 +20,7 @@ from atlas.integrations.mail_quoted import preview
 from atlas.integrations.mail_types import DraftChanged, DraftInMail, Outgoing
 from atlas.integrations.mail_unwrap import unwrap_hard_wrapped
 from atlas.store import approvals as cards
-from atlas.store import saved_drafts
+from atlas.store import campaign_bounces, saved_drafts
 from atlas.store.left_out import left_out_among, refusal
 from atlas.tools import email_compose, file_shape, step_words, typed_yes
 from atlas.tools.action_words import SENT_DIRECTLY
@@ -461,8 +461,11 @@ async def _answered(reach: Reach, thread_id: str) -> JsonObject | None:
 
 
 def _to_whom_atlas_writes(context: ToolContext, email: _Email) -> _Email:
-    for address, held in left_out_among([*email.to, *email.cc, *email.bcc]):
+    all_recipients = [*email.to, *email.cc, *email.bcc]
+    for address, held in left_out_among(all_recipients):
         raise _Refused(refusal(address, held))
+    if bounced := campaign_bounces.bounced_among(context.database, all_recipients):
+        raise _Refused(campaign_bounces.refusal(bounced))
     return email
 
 
