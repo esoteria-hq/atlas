@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 import subprocess
+import sys
 from collections.abc import Collection, Generator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
@@ -755,13 +756,16 @@ def git(folder: Path, *args: str) -> str:
 
 
 def git_bytes(folder: Path, *args: str, given: bytes | None = None) -> bytes:
+    win_env = {name: os.environ[name] for name in paths.windows_own() if name in os.environ}
+    flags = int(getattr(subprocess, "CREATE_NO_WINDOW", 0)) if sys.platform == "win32" else 0
     result = subprocess.run(
         # Git for Windows refuses a path past 260 characters without core.longpaths.
         [paths.program("git"), "-c", "core.longpaths=true", "-C", str(folder), *args],
         input=given,
         capture_output=True,
         check=True,
-        env={"PATH": paths.PROGRAMS, **_GIT_ENV},
+        env={"PATH": paths.PROGRAMS, **win_env, **_GIT_ENV},
+        creationflags=flags,
     )
     return result.stdout
 

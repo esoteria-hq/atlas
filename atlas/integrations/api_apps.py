@@ -133,7 +133,7 @@ def _bound_schema(schema: Json | None, route: ApiRoute) -> Json | None:
 
 @functools.cache
 def _catalogue(app_id: str) -> tuple[Json, ...]:
-    catalogue: Json = json.loads((CATALOGUES / f"{app_id}.json").read_text())
+    catalogue: Json = json.loads((CATALOGUES / f"{app_id}.json").read_text(encoding="utf-8"))
     return tuple(cast(list[Json], catalogue["operations"]))
 
 

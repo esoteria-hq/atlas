@@ -49,7 +49,7 @@ def _in_script(code: str) -> str:
 def runtime() -> str | None:
     """The kit's runtime as the build wrote it; None where it isn't built."""
     try:
-        return paths.canvas_runtime().read_text()
+        return paths.canvas_runtime().read_text(encoding="utf-8")
     except OSError:
         return None
 

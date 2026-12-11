@@ -141,7 +141,7 @@ NOTES = {
 
 @functools.cache
 def methods() -> dict[str, Method]:
-    catalogue: Json = json.loads(_CATALOGUE.read_text())
+    catalogue: Json = json.loads(_CATALOGUE.read_text(encoding="utf-8"))
     apis: Json = catalogue["apis"]
     schemas: Json = catalogue["schemas"]
     found: dict[str, Method] = {}

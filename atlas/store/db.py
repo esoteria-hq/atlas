@@ -175,7 +175,7 @@ def _apply(connection: sqlite3.Connection, migrations: list[Path]) -> None:
         # One executescript keeps a batch atomic; further calls would commit it implicitly.
         # It takes the write lock first: SQLite can't turn a read into a write after another writer.
         script = "\n".join(
-            f"{migration.read_text()}\n"
+            f"{migration.read_text(encoding='utf-8')}\n"
             f"INSERT INTO applied_migrations VALUES ('{migration.name}', '{now}');"
             for migration in migrations
         )

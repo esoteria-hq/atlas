@@ -55,6 +55,9 @@ class SetupError(RuntimeError):
 def docker_cli(argv: Sequence[str], stdin: bytes | None = None) -> str:
     """Runs `docker <argv>`; its output, or SetupError with what it printed."""
     where = {name: value for name in DOCKER_SEES if (value := os.environ.get(name))}
+    env = {**paths.program_environment(), "HOME": str(Path.home()), **where}
+    if caller_path := os.environ.get("PATH"):
+        env["PATH"] = f"{caller_path}{os.pathsep}{env['PATH']}"
     try:
         done = subprocess.run(
             ["docker", *argv],
@@ -62,7 +65,7 @@ def docker_cli(argv: Sequence[str], stdin: bytes | None = None) -> str:
             capture_output=True,
             check=False,
             timeout=DOCKER_STEP_TIMEOUT_S,
-            env={**paths.program_environment(), "HOME": str(Path.home()), **where},
+            env=env,
         )
     except FileNotFoundError as missing:
         raise SetupError("Docker isn't installed, or `docker` isn't on PATH.") from missing
@@ -286,9 +289,20 @@ def source_digest(checkout: Path) -> str:
     return digest.hexdigest()
 
 
+def _tar_permissions(info: tarfile.TarInfo) -> tarfile.TarInfo:
+    if info.name.endswith(".sh"):
+        info.mode = 0o755
+    return info
+
+
 def _source(checkout: Path) -> bytes:
     archive = io.BytesIO()
     with tarfile.open(fileobj=archive, mode="w") as tar:
         for path in _source_files(checkout):
-            tar.add(path, arcname=path.relative_to(checkout).as_posix(), recursive=False)
+            tar.add(
+                path,
+                arcname=path.relative_to(checkout).as_posix(),
+                recursive=False,
+                filter=_tar_permissions,
+            )
     return archive.getvalue()

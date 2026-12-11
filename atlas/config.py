@@ -495,7 +495,7 @@ def calendar_connection() -> str | None:
 
 def save_calendar_connection(connection_id: str) -> None:
     path = paths.config_file()
-    text = path.read_text() if path.is_file() else ""
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
     # Connection identifiers are engine-issued hexadecimal UUIDs.
     if not re.fullmatch(r"[a-f0-9-]{32,36}", connection_id):
         raise ValueError("Invalid calendar connection.")

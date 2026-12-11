@@ -105,6 +105,23 @@ class WindowsCredential(ctypes.Structure):
     ]
 
 
+_SECRET_TOOL_ENV = (
+    "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_RUNTIME_DIR",
+    "HOME",
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+)
+
+
+def _secret_tool_env() -> dict[str, str]:
+    env = paths.program_environment()
+    for name in _SECRET_TOOL_ENV:
+        if value := os.environ.get(name):
+            env[name] = value
+    return env
+
+
 def linux_secret_service_vault_key(account: str | None = None) -> str | None:
     """Read ATLAS_VAULT_KEY from the Linux Secret Service (`secret-tool`), or None if absent."""
     if not sys.platform.startswith("linux") or not shutil.which("secret-tool"):
@@ -124,7 +141,7 @@ def linux_secret_service_vault_key(account: str | None = None) -> str | None:
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,
-            env=paths.program_environment(),
+            env=_secret_tool_env(),
             timeout=3.0,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
@@ -152,7 +169,7 @@ def save_linux_secret_service_vault_key(value: str, account: str | None = None) 
             check=True,
             capture_output=True,
             text=True,
-            env=paths.program_environment(),
+            env=_secret_tool_env(),
             timeout=5.0,
         )
     except (OSError, subprocess.SubprocessError):

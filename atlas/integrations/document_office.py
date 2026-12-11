@@ -24,10 +24,23 @@ _SETTINGS = (
 _USER = "" if sys.platform == "win32" else f"{os.getuid()}-"
 
 
+_MAC_SOFFICE = Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")
+
+
+def _find_office(office: str | None) -> str | None:
+    if office:
+        return office
+    if found := shutil.which("libreoffice") or shutil.which("soffice"):
+        return found
+    if sys.platform == "darwin" and _MAC_SOFFICE.is_file():
+        return str(_MAC_SOFFICE)
+    return None
+
+
 def convert(source: Path, suffix: str, root: Path, *, office: str | None = None) -> Path:
     """`source` converted to `suffix` in `root` by `office`, the LibreOffice program; by default
     the one on this process's PATH, which in a worker is the engine's program path."""
-    executable = office or shutil.which("libreoffice") or shutil.which("soffice")
+    executable = _find_office(office)
     if not executable:
         raise ValueError("LibreOffice is unavailable for conversion or recalculation.")
     destination = Path(tempfile.mkdtemp(prefix="converted-" + suffix, dir=root))
@@ -37,7 +50,7 @@ def convert(source: Path, suffix: str, root: Path, *, office: str | None = None)
         shutil.copytree(started, profile, symlinks=True)
     else:
         (profile / "user").mkdir(parents=True)
-    (profile / "user" / "registrymodifications.xcu").write_text(_SETTINGS)
+    (profile / "user" / "registrymodifications.xcu").write_text(_SETTINGS, encoding="utf-8")
     if not _run(executable, profile, source, suffix, destination):
         raise ValueError("Office conversion did not produce the requested file.")
     return destination / (source.stem + "." + suffix)

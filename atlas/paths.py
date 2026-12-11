@@ -21,7 +21,16 @@ from atlas import install_git
 
 # Windows's own folders, without which a program on a PC can't load the system's libraries or
 # find the user's home, temporary folder and settings.
-WINDOWS_OWN = ("SYSTEMROOT", "TEMP", "TMP", "PATHEXT", "USERPROFILE", "LOCALAPPDATA", "APPDATA")
+WINDOWS_OWN = (
+    "SYSTEMROOT",
+    "COMSPEC",
+    "TEMP",
+    "TMP",
+    "PATHEXT",
+    "USERPROFILE",
+    "LOCALAPPDATA",
+    "APPDATA",
+)
 
 
 def windows_own() -> tuple[str, ...]:

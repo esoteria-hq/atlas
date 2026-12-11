@@ -141,7 +141,7 @@ def drop(reading: str) -> None:
         if there.exists() and _made():
             with suppress(subprocess.CalledProcessError):
                 git(real, "worktree", "remove", "--force", str(there))
-        shutil.rmtree(there, ignore_errors=True)
+        delete_folder(there)
         if _made():
             git(real, "worktree", "prune")
             with suppress(subprocess.CalledProcessError):

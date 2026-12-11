@@ -52,7 +52,7 @@ def _end(node: Node) -> int:
 
 def write_setting(path: Path, name: str, value: str) -> None:
     """Atomically replace `name:` in `path`, keeping other settings and comments untouched."""
-    text = path.read_text() if path.is_file() else ""
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
     try:
         updated = replace_setting(text, name, value)
     except yaml.YAMLError as error:
@@ -63,6 +63,8 @@ def write_setting(path: Path, name: str, value: str) -> None:
 
 def replace_file(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as temporary:
+    with tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", dir=path.parent, delete=False
+    ) as temporary:
         temporary.write(text)
     Path(temporary.name).replace(path)
