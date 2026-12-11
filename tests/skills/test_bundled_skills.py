@@ -108,8 +108,9 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # using-monid guides Monid's first-class REST API connector and supersedes hosted MCP reference;
 # Stackless retired the four atlas-own-service using-* guides; using-blitz guides Blitz's user
 # API-key connector; using-treg guides Treg's first-class Research MCP connector and supersedes
-# hosted MCP reference).
-GUIDE_VERSIONS = "e8539ab4780673b1567babf633a9570752803eb7134440c057a49c28aff47280"
+# hosted MCP reference; using-microsoft adds Teams Graph admin-consent and separate-grant guidance
+# and removes stray bridge wording).
+GUIDE_VERSIONS = "9558e71f5fdee5ae90bb420ac71b928cb86c683dc23f6c0153a47dc9979a5c11"
 
 
 def test_no_connector_guide_package_changed() -> None:
