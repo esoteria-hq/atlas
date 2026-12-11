@@ -146,6 +146,7 @@ class RunContext:
     reminder: str = ""
     guide_reminders: list[str] = field(default_factory=list[str])
     disk_pressure_reminder: disk_pressure.DiskPressureReminder | None = None
+    prefix_refreshed: bool = False
     owes_send: str = ""
     guard: LoopGuard = field(init=False)
     closing: Closing = "checkpoint"
