@@ -73,29 +73,7 @@ from atlas.api.contracts.events import (
 )
 from atlas.api.contracts.financial import FinancialChangedPayload
 from atlas.api.contracts.info_cards import InfoCardsShownPayload
-from atlas.api.contracts.mac_apps import (
-    AppActed,
-    AppsActionParams,
-    AppsClickParams,
-    AppsDragParams,
-    AppsKeyParams,
-    AppsListParams,
-    AppsListResult,
-    AppsMoveParams,
-    AppsPermissionsParams,
-    AppsPermissionsResult,
-    AppsResolveParams,
-    AppsResolveResult,
-    AppsScreenshotParams,
-    AppsScreenshotResult,
-    AppsScrollParams,
-    AppsSetValueParams,
-    AppsStateParams,
-    AppsStateResult,
-    AppsTypeParams,
-    AppsWaitParams,
-    AppsWaitResult,
-)
+from atlas.api.contracts.mac_apps import APPS_DEVICE_METHODS
 from atlas.api.contracts.mac_coding_jobs import (
     CodingCheckParams,
     CodingCheckResult,
@@ -658,90 +636,7 @@ DEVICE_METHODS = by_name(
         CodingOpenFolderResult,
         "Open a local coding job's repository folder in the user's file manager.",
     ),
-    MethodContract(
-        "apps.list",
-        AppsListParams,
-        AppsListResult,
-        "List the apps with a Dock icon running now.",
-    ),
-    MethodContract(
-        "apps.resolve",
-        AppsResolveParams,
-        AppsResolveResult,
-        "Find one app by its name or bundle id; with launch, open it when installed.",
-    ),
-    MethodContract(
-        "apps.permissions",
-        AppsPermissionsParams,
-        AppsPermissionsResult,
-        "Say whether Accessibility and Screen Recording let Atlas drive and see apps here.",
-    ),
-    MethodContract(
-        "apps.state",
-        AppsStateParams,
-        AppsStateResult,
-        "Read a window's accessibility tree as a new snapshot whose element ids aim actions.",
-    ),
-    MethodContract(
-        "apps.screenshot",
-        AppsScreenshotParams,
-        AppsScreenshotResult,
-        "Take a picture of one window of the app on the 1280×800 canvas.",
-    ),
-    MethodContract(
-        "apps.click",
-        AppsClickParams,
-        AppActed,
-        "Click an element or a canvas point in the app.",
-    ),
-    MethodContract(
-        "apps.drag",
-        AppsDragParams,
-        AppActed,
-        "Drag from one canvas point to another in the app.",
-    ),
-    MethodContract(
-        "apps.move",
-        AppsMoveParams,
-        AppActed,
-        "Move the app's pointer over an element or a point, to hover.",
-    ),
-    MethodContract(
-        "apps.scroll",
-        AppsScrollParams,
-        AppActed,
-        "Scroll the area at an element or a point of the app.",
-    ),
-    MethodContract(
-        "apps.key",
-        AppsKeyParams,
-        AppActed,
-        "Press a key, with modifiers, in the app.",
-    ),
-    MethodContract(
-        "apps.type",
-        AppsTypeParams,
-        AppActed,
-        "Insert words into a field of the app, and read them back.",
-    ),
-    MethodContract(
-        "apps.set_value",
-        AppsSetValueParams,
-        AppActed,
-        "Replace an element's whole value, and read it back.",
-    ),
-    MethodContract(
-        "apps.action",
-        AppsActionParams,
-        AppActed,
-        "Do one of the actions an element lists, such as AXPress.",
-    ),
-    MethodContract(
-        "apps.wait",
-        AppsWaitParams,
-        AppsWaitResult,
-        "Pause up to three seconds before the next ask.",
-    ),
+    *APPS_DEVICE_METHODS,
     *SCREEN_DEVICE_METHODS,
 )
 
