@@ -15,6 +15,7 @@ from starlette.websockets import WebSocket
 
 from atlas import client_description, config, profile_tokens
 from atlas.api.contracts.account import AccountSignOutResult
+from atlas.api.contracts.compatibility import CLIENT_VERSION_SUBPROTOCOL
 from atlas.api.sign_ins import CALLBACK_PATH
 from atlas.bearer import (
     AUTH_COOKIE,
@@ -273,11 +274,15 @@ def _is_admin_link(scope: Scope) -> bool:
 
 
 async def accept_with_bearer(socket: WebSocket) -> None:
-    """Accept a WebSocket, echoing the `atlas-bearer.<token>` subprotocol the client offered.
+    """Accept a WebSocket, echoing the `atlas-bearer.<token>` or `atlas-client.<version>`
+    subprotocol the client offered.
 
-    A browser-style client can't set an Authorization header, so its token rides as a subprotocol,
-    and it drops a connection whose server echoes none."""
+    Per RFC 6455, browsers abort a WebSocket handshake if they send `Sec-WebSocket-Protocol`
+    (such as `atlas-client.<version>` on cookie-authenticated web UI sockets) and the server
+    omits it in the 101 reply."""
     offered: list[str] = socket.scope.get("subprotocols", [])
-    await socket.accept(
-        subprotocol=next((p for p in offered if p.startswith(BEARER_SUBPROTOCOL)), None)
+    chosen = next(
+        (p for p in offered if p.startswith(BEARER_SUBPROTOCOL)),
+        next((p for p in offered if p.startswith(CLIENT_VERSION_SUBPROTOCOL)), None),
     )
+    await socket.accept(subprotocol=chosen)
