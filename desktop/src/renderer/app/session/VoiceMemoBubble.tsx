@@ -8,6 +8,8 @@ import { useEngine } from "../../api/engine-context";
 import { cn } from "../../lib/utils";
 
 type Playing = "idle" | "preparing" | "playing" | "paused";
+const SPEEDS = [1, 1.5, 2] as const;
+type PlaybackSpeed = (typeof SPEEDS)[number];
 
 const decoded = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 
@@ -45,6 +47,7 @@ export function VoiceMemoBubble({
   const stretches = useRef<Promise<VoiceMemoSegmentsResult> | null>(null);
   const speeches = useRef(new Map<number, Promise<string>>());
   const [playing, setPlaying] = useState<Playing>("idle");
+  const [speed, setSpeed] = useState<PlaybackSpeed>(1);
   const [read, setRead] = useState<VoiceMemoSegmentsResult | null>(null);
   const [at, setAt] = useState({ segment: 0, fraction: 0 });
   const [problem, setProblem] = useState<string | null>(null);
@@ -100,6 +103,7 @@ export function VoiceMemoBubble({
         await measured(element);
         element.currentTime = fraction * element.duration;
       }
+      element.playbackRate = speed;
       await element.play();
       setPlaying("playing");
       if (segment + 1 < segments.length) speechOf(segment + 1).catch(() => undefined);
@@ -116,8 +120,15 @@ export function VoiceMemoBubble({
       element.pause();
       setPlaying("paused");
     } else if (playing === "paused") {
+      element.playbackRate = speed;
       void element.play().then(() => setPlaying("playing"));
     } else void playFrom(0, 0);
+  };
+
+  const cycleSpeed = () => {
+    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
+    setSpeed(next);
+    if (audio.current) audio.current.playbackRate = next;
   };
 
   const ended = () => {
@@ -190,6 +201,15 @@ export function VoiceMemoBubble({
           disabled={!read}
           className="min-w-0 flex-1 accent-ink"
         />
+        <Button
+          variant="quiet"
+          size="sm"
+          onClick={cycleSpeed}
+          aria-label={`Playback speed ${speed}x`}
+          className="min-w-[3rem] flex-none"
+        >
+          <span className="tabular-nums">{speed}x</span>
+        </Button>
       </div>
       <p className="m-0 text-ink-2">
         {words.map((placed, index) => (

@@ -129,4 +129,28 @@ describe("a voice memo", () => {
     expect(await within(memo()).findByRole("alert")).toHaveTextContent("Atlas's voice is busy");
     expect(played).toEqual([]);
   });
+
+  it("cycles playback speed 1x -> 1.5x -> 2x -> 1x and keeps it across stretches", async () => {
+    const engine = new FakeEngine();
+    const { user } = await memoSent(engine);
+    await user.click(within(memo()).getByRole("button", { name: "Play voice memo" }));
+    await waitFor(() => expect(played).toEqual([FIRST]));
+    expect(audio().playbackRate).toBe(1);
+
+    await user.click(within(memo()).getByRole("button", { name: "Playback speed 1x" }));
+    expect(within(memo()).getByRole("button", { name: "Playback speed 1.5x" })).toBeVisible();
+    expect(audio().playbackRate).toBe(1.5);
+
+    fireEvent.ended(audio());
+    await waitFor(() => expect(played).toEqual([FIRST, SECOND]));
+    expect(audio().playbackRate).toBe(1.5);
+
+    await user.click(within(memo()).getByRole("button", { name: "Playback speed 1.5x" }));
+    expect(within(memo()).getByRole("button", { name: "Playback speed 2x" })).toBeVisible();
+    expect(audio().playbackRate).toBe(2);
+
+    await user.click(within(memo()).getByRole("button", { name: "Playback speed 2x" }));
+    expect(within(memo()).getByRole("button", { name: "Playback speed 1x" })).toBeVisible();
+    expect(audio().playbackRate).toBe(1);
+  });
 });

@@ -67,4 +67,21 @@ describe("Settings › Models › Speech", () => {
     await user.click(within(cloud).getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(engine.speech.chosen).toBe("groq:whisper-large-v3"));
   });
+
+  it("saves speech language and voice memo voice preferences", async () => {
+    const { user, engine, section } = await openSpeech();
+    const prefs = await section.findByRole("region", { name: "Voice and language" });
+
+    const language = within(prefs).getByLabelText("Speech language");
+    expect(language).toHaveValue("auto");
+    await user.selectOptions(language, "es");
+    await waitFor(() => expect(engine.speech.language).toBe("es"));
+    expect(language).toHaveValue("es");
+
+    const voice = within(prefs).getByLabelText("Voice memo voice");
+    expect(voice).toHaveValue("aura-2-thalia-en");
+    await user.selectOptions(voice, "aura-2-apollo-en");
+    await waitFor(() => expect(engine.speech.voice).toBe("aura-2-apollo-en"));
+    expect(voice).toHaveValue("aura-2-apollo-en");
+  });
 });

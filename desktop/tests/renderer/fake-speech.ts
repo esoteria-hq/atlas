@@ -42,6 +42,17 @@ const cloud = (id: string, name: string, provider: SpeechProviderId, title: stri
 
 export class FakeSpeech {
   chosen = "parakeet-tdt-0.6b-v3";
+  language = "auto";
+  voice = "aura-2-thalia-en";
+  readonly languages = [
+    { code: "auto", name: "Auto-detect (multilingual)" },
+    { code: "en", name: "English" },
+    { code: "es", name: "Spanish" },
+  ];
+  readonly voices = [
+    { id: "aura-2-thalia-en", name: "Thalia", note: "Clear, warm · English" },
+    { id: "aura-2-apollo-en", name: "Apollo", note: "Confident, casual · English" },
+  ];
   readonly local: LocalSpeechModelView[] = [
     local("parakeet-tdt-0.6b-v2", "Parakeet v2", "english", "missing"),
     local("parakeet-tdt-0.6b-v3", "Parakeet v3", "multilingual", "installed"),
@@ -61,6 +72,7 @@ export class FakeSpeech {
     | "speech.save_key"
     | "speech.test_key"
     | "speech.remove_key"
+    | "speech.set_preferences"
   > = {
     "speech.get": (_params, { answer }) => answer(this.view()),
     "speech.choose": ({ model }, { answer, refuse }) => {
@@ -114,6 +126,11 @@ export class FakeSpeech {
         this.chosen = "parakeet-tdt-0.6b-v3";
       answer(this.view());
     },
+    "speech.set_preferences": ({ language, voice }, { answer }) => {
+      if (language) this.language = language;
+      if (voice) this.voice = voice;
+      answer(this.view());
+    },
   };
 
   /** A download moves on: `received` bytes of its total are here; at the total it is installed. */
@@ -145,6 +162,14 @@ export class FakeSpeech {
   }
 
   private view(): SpeechView {
-    return structuredClone({ chosen: this.chosen, local: this.local, cloud: this.cloud });
+    return structuredClone({
+      chosen: this.chosen,
+      local: this.local,
+      cloud: this.cloud,
+      language: this.language,
+      voice: this.voice,
+      languages: this.languages,
+      voices: this.voices,
+    });
   }
 }

@@ -65,8 +65,36 @@ class CloudSpeechModelView(BaseModel):
     models: list[str] = Field(default_factory=list)
 
 
+class SpeechLanguageOption(BaseModel):
+    """One selectable speech recognition language (or `auto` for multilingual auto-detection)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str
+    name: str
+
+
+class SpeechVoiceOption(BaseModel):
+    """One selectable Deepgram Aura-2 voice for Atlas's voice memos."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    note: str
+
+
+def _no_languages() -> list[SpeechLanguageOption]:
+    return []
+
+
+def _no_voices() -> list[SpeechVoiceOption]:
+    return []
+
+
 class SpeechView(BaseModel):
-    """Every model Atlas can hear the user with, in Settings' order, and the one chosen.
+    """Every model Atlas can hear the user with, in Settings' order, the one chosen, and the
+    user's speech language and voice-memo voice preferences.
 
     The chosen one hears Dictate, Compose, recordings and videos sent in chat, and meetings.
     """
@@ -76,6 +104,18 @@ class SpeechView(BaseModel):
     chosen: str
     local: list[LocalSpeechModelView]
     cloud: list[CloudSpeechModelView]
+    language: str = "auto"
+    voice: str = "aura-2-thalia-en"
+    languages: list[SpeechLanguageOption] = Field(default_factory=_no_languages)
+    voices: list[SpeechVoiceOption] = Field(default_factory=_no_voices)
+
+
+class SpeechPreferencesParams(Keyed):
+    """Update the user's speech language (`auto` for multilingual auto-detect, or an ISO code)
+    and/or Deepgram Aura-2 voice-memo voice."""
+
+    language: Annotated[str, Field(min_length=1, max_length=32)] | None = None
+    voice: Annotated[str, Field(min_length=1, max_length=100)] | None = None
 
 
 class SpeechGetParams(BaseModel):

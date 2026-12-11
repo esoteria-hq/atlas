@@ -86,6 +86,7 @@ from atlas.config_supplies import research_rate as research_rate
 from atlas.config_supplies import youtube_quota as youtube_quota
 from atlas.config_text import one_line, replace_file, write_setting
 from atlas.config_voice import SpeechToTextConfig as SpeechToTextConfig
+from atlas.config_voice import configured_tts_voice as configured_tts_voice
 from atlas.config_voice import speech_to_text as speech_to_text
 from atlas.config_voice import voice_keyterms as voice_keyterms
 from atlas.file_limits import FileReadingSettings
@@ -455,6 +456,23 @@ def save_speech_model(model_id: str) -> None:
     save_line("voice", json.dumps({**kept, "speech_model": model_id}))
 
 
+def save_voice_preferences(*, language: str | None = None, voice: str | None = None) -> None:
+    """Save the user's speech language (`auto` clears to multilingual auto-detect) and/or voice
+    memo Aura-2 voice under `voice:` in config.yaml, preserving all other voice settings."""
+    current = dict(_section(_load(paths.config_file()), "voice"))
+    if language is not None:
+        cleaned = language.strip().lower()
+        if not cleaned or cleaned in ("auto", "multi"):
+            current.pop("language", None)
+        else:
+            current["language"] = cleaned
+    if voice is not None:
+        cleaned_voice = voice.strip()
+        if cleaned_voice:
+            current["tts_voice"] = cleaned_voice
+    save_line("voice", json.dumps(current))
+
+
 def save_model_allowance(*, used_up: bool) -> None:
     """The builder's word on this profile's Model allowance (`model_allowance_used_up`), written
     as the profile's user (`atlas model-allowance`)."""
@@ -651,7 +669,10 @@ DEFAULT_SPEECH_VOICE = "aura-2-thalia-en"
 
 
 def speech_voice() -> str:
-    """The Deepgram voice voice memos are spoken in, models.yaml's `tts.voice`."""
+    """The Deepgram voice voice memos are spoken in: the user's `voice.tts_voice` in config.yaml,
+    else models.yaml's `tts.voice`, else `DEFAULT_SPEECH_VOICE`."""
+    if chosen := configured_tts_voice():
+        return chosen
     voice = _section(_load(paths.models_file()), "tts").get("voice")
     return voice if isinstance(voice, str) and voice else DEFAULT_SPEECH_VOICE
 

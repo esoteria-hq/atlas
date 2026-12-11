@@ -12994,8 +12994,22 @@ export interface CloudSpeechModelView {
   models?: string[];
 }
 
+/** One selectable speech recognition language (or `auto` for multilingual auto-detection). */
+export interface SpeechLanguageOption {
+  code: string;
+  name: string;
+}
+
+/** One selectable Deepgram Aura-2 voice for Atlas's voice memos. */
+export interface SpeechVoiceOption {
+  id: string;
+  name: string;
+  note: string;
+}
+
 /**
- * Every model Atlas can hear the user with, in Settings' order, and the one chosen.
+ * Every model Atlas can hear the user with, in Settings' order, the one chosen, and the
+ * user's speech language and voice-memo voice preferences.
  *
  * The chosen one hears Dictate, Compose, recordings and videos sent in chat, and meetings.
  */
@@ -13003,6 +13017,20 @@ export interface SpeechView {
   chosen: string;
   local: LocalSpeechModelView[];
   cloud: CloudSpeechModelView[];
+  language?: string;
+  voice?: string;
+  languages?: SpeechLanguageOption[];
+  voices?: SpeechVoiceOption[];
+}
+
+/**
+ * Update the user's speech language (`auto` for multilingual auto-detect, or an ISO code)
+ * and/or Deepgram Aura-2 voice-memo voice.
+ */
+export interface SpeechPreferencesParams {
+  request_key?: string | null;
+  language?: string | null;
+  voice?: string | null;
 }
 
 export type SpeechGetParams = Record<string, never>;
@@ -16232,6 +16260,11 @@ export interface RpcMethods {
    * nothing is kept unless it works.
    */
   "speech.save_key": { params: SpeechSaveKeyParams; result: SpeechKeyResult };
+  /**
+   * Save the user's speech recognition language (`auto` for multilingual auto-detect) and/or
+   * Deepgram Aura-2 voice-memo voice. Holds from the next take or memo on.
+   */
+  "speech.set_preferences": { params: SpeechPreferencesParams; result: SpeechView };
   /**
    * Try the provider's saved key on Atlas's short built-in clip and say plainly whether it works.
    * Keeps nothing.

@@ -13,6 +13,33 @@ from atlas.speech_models import SpeechModel
 
 logger = logging.getLogger(__name__)
 
+AUTO_LANGUAGE = "auto"
+DEEPGRAM_MULTILINGUAL = "multi"
+
+SPEECH_LANGUAGE_OPTIONS: tuple[tuple[str, str], ...] = (
+    ("auto", "Auto-detect (multilingual)"),
+    ("en", "English"),
+    ("es", "Spanish"),
+    ("fr", "French"),
+    ("de", "German"),
+    ("hi", "Hindi"),
+    ("it", "Italian"),
+    ("pt", "Portuguese"),
+    ("nl", "Dutch"),
+    ("ja", "Japanese"),
+    ("ko", "Korean"),
+    ("zh", "Chinese"),
+)
+
+SPEECH_VOICE_OPTIONS: tuple[tuple[str, str, str], ...] = (
+    ("aura-2-thalia-en", "Thalia", "Clear, warm · English"),
+    ("aura-2-andromeda-en", "Andromeda", "Expressive, casual · English"),
+    ("aura-2-helena-en", "Helena", "Calm, professional · English"),
+    ("aura-2-apollo-en", "Apollo", "Confident, casual · English"),
+    ("aura-2-arcas-en", "Arcas", "Natural, smooth · English"),
+    ("aura-2-orion-en", "Orion", "Approachable, calm · English"),
+)
+
 
 @dataclass(frozen=True)
 class SpeechToTextConfig:
@@ -22,11 +49,12 @@ class SpeechToTextConfig:
 
 
 def speech_to_text() -> SpeechToTextConfig:
-    """The STT model from models.yaml, with the user's `voice:` language and keyterms."""
+    """The STT model from models.yaml, with the user's `voice:` language (defaulting to Deepgram's
+    multilingual auto-detect `multi`) and keyterms."""
     stt = section(load(paths.models_file()), "stt")
     return SpeechToTextConfig(
         model=str(stt["model"]),
-        language=str(_voice().get("language", "en")),
+        language=voice_language() or DEEPGRAM_MULTILINGUAL,
         keyterms=voice_keyterms(),
     )
 
@@ -39,9 +67,25 @@ def voice_keyterms() -> tuple[str, ...]:
 
 def voice_language() -> str | None:
     """The language the user set under `voice: language:` (an ISO 639-1 code), for a cloud
-    service to listen for; None, which lets the service tell, when they set none."""
+    service to listen for; None, which lets the service auto-detect, when unset or `auto`."""
     language = _voice().get("language")
-    return language if isinstance(language, str) and language else None
+    if not isinstance(language, str):
+        return None
+    cleaned = language.strip().lower()
+    if not cleaned or cleaned in (AUTO_LANGUAGE, DEEPGRAM_MULTILINGUAL):
+        return None
+    return cleaned
+
+
+def configured_voice_language() -> str:
+    """The user's chosen speech language code, or `auto` when multilingual auto-detect is active."""
+    return voice_language() or AUTO_LANGUAGE
+
+
+def configured_tts_voice() -> str | None:
+    """The user's chosen Deepgram Aura-2 voice under `voice: tts_voice:`, or None when unset."""
+    voice = _voice().get("tts_voice")
+    return voice.strip() if isinstance(voice, str) and voice.strip() else None
 
 
 def explicit_speech_model() -> SpeechModel | None:

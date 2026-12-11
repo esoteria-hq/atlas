@@ -2,6 +2,7 @@ import asyncio
 import logging
 import threading
 import time
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -386,3 +387,22 @@ async def test_a_take_with_no_key_leaves_one_warning_saying_so(
     assert line.levelno == logging.WARNING
     assert "take-11 failed" in line.getMessage()
     assert "closed There is no Deepgram key" in line.getMessage()
+
+
+async def test_defaults_to_multilingual_auto_detect_when_no_language_is_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ATLAS_HOME", str(tmp_path))
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "dg-key")
+    async with running(FakeDeepgram()) as fake:
+        stt = deepgram_stt.from_config()
+        stt = DeepgramStt(
+            api_key="dg-key",
+            model=stt._model,  # pyright: ignore[reportPrivateUsage] - checks from_config defaults
+            language=stt._language,  # pyright: ignore[reportPrivateUsage] - checks from_config defaults
+            url=fake.url,
+        )
+        stream = await stt.open()
+        await stream.finish()
+
+    assert parse_qs(urlsplit(fake.paths[0]).query)["language"] == ["multi"]
