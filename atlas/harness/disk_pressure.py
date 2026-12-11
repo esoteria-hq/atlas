@@ -3,18 +3,48 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 from weakref import WeakKeyDictionary
-
-from atlas.integrations.cloud_computer import CloudComputer
-from atlas.integrations.cloud_computer_storage import CloudStorageStatus, DiskPressure
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
+type DiskPressure = Literal["ok", "soft", "hard"]
+
 POLL_INTERVAL_SECONDS = 60.0
-_LAST_CHECKED: WeakKeyDictionary[CloudComputer, float] = WeakKeyDictionary()
+_LAST_CHECKED: WeakKeyDictionary[object, float] = WeakKeyDictionary()
+
+
+class _StorageEntry(Protocol):
+    @property
+    def path(self) -> str: ...
+
+    @property
+    def bytes(self) -> int: ...
+
+
+class _StorageStatus(Protocol):
+    @property
+    def free_bytes(self) -> int | None: ...
+
+    @property
+    def total_bytes(self) -> int | None: ...
+
+    @property
+    def pressure(self) -> DiskPressure: ...
+
+    @property
+    def episode_id(self) -> str | None: ...
+
+    @property
+    def largest(self) -> Sequence[_StorageEntry]: ...
+
+
+@runtime_checkable
+class _HasStorageStatus(Protocol):
+    async def storage_status(self) -> _StorageStatus | None: ...
 
 
 @dataclass(frozen=True)
@@ -30,7 +60,7 @@ async def check(run: RunContext) -> DiskPressureReminder | None:
     if not run.speaks or run.tool_context.run.subagent or run.tool_answers is not None:
         return None
     computer = run.tool_context.services.cloud_computer
-    if not isinstance(computer, CloudComputer):
+    if not isinstance(computer, _HasStorageStatus):
         return None
     now = run.now()
     last = _LAST_CHECKED.get(computer)
@@ -66,7 +96,7 @@ def claim(connection: sqlite3.Connection, episode_id: str, pressure: str, *, now
     return cursor.rowcount > 0
 
 
-def _format_note(status: CloudStorageStatus) -> str:
+def _format_note(status: _StorageStatus) -> str:
     level = "critically low" if status.pressure == "hard" else "low"
     space = _space_words(status.free_bytes, status.total_bytes)
     largest = _largest_words(status)
@@ -88,7 +118,7 @@ def _space_words(free_bytes: int | None, total_bytes: int | None) -> str:
     return f" ({_human_bytes(free_bytes)} free of {_human_bytes(total_bytes)})"
 
 
-def _largest_words(status: CloudStorageStatus) -> str:
+def _largest_words(status: _StorageStatus) -> str:
     return ", ".join(f"~/{entry.path} ({_human_bytes(entry.bytes)})" for entry in status.largest)
 
 
