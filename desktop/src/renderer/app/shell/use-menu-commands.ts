@@ -1,18 +1,20 @@
 // The application menu's commands in the main window, and what the Edit menu's Undo would take
 // back.
 import { useEffect, useRef } from "react";
+import type { MenuCommand } from "../../../preload/bridge";
 import { onMac } from "../../lib/platform";
 import { $undo, runUndo, topUndo, undoMenuLabel } from "../../store/undo";
 import type { Navigator } from "../../store/nav";
 import { comeBackByKey } from "./keep-place";
 import { GO_MENU } from "./nav";
 
-export type MenuCommand = "back" | "forward" | "search" | "fold" | "undo" | "redo";
+export type { MenuCommand };
 
 export interface MenuShell {
   navigator: Navigator;
   search: () => void;
   fold: () => void;
+  feedback?: () => void;
   enabled: boolean;
 }
 
@@ -44,6 +46,7 @@ export function runMenuCommand(cmd: MenuCommand, shell: MenuShell): void {
   if (cmd === "back") comeBackByKey(shell.navigator.swipeBack);
   else if (cmd === "forward") comeBackByKey(shell.navigator.swipeForward);
   else if (cmd === "search") shell.search();
+  else if (cmd === "feedback") shell.feedback?.();
   else shell.fold();
 }
 

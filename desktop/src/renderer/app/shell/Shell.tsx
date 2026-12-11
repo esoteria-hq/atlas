@@ -13,6 +13,7 @@ import {
 } from "react";
 import { Banners, useReachChanges } from "./Banners";
 import { Palette } from "./Palette";
+import { SendFeedbackDialog } from "../settings/SendFeedbackDialog";
 import { CrashBoundary } from "../../components/crash";
 import { ToastHost } from "../../components/toast";
 import { cn } from "../../lib/utils";
@@ -56,6 +57,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const menuOpen = menuVisit === nav.visit;
   const closeMenu = () => setMenuVisit(null);
   const [searching, setSearching] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const meta = useShellMeta();
   useBackGestures(!takeover, meta?.crumbs);
   const mainRef = useRef<HTMLElement | null>(null);
@@ -73,6 +75,7 @@ export function Shell({ children }: { children: ReactNode }) {
     navigator,
     search: () => setSearching((was) => !was),
     fold: fold.toggle,
+    feedback: () => setFeedbackOpen(true),
     enabled: !takeover,
   });
 
@@ -120,6 +123,7 @@ export function Shell({ children }: { children: ReactNode }) {
         onClose={() => setSearching(false)}
         railWidth={fold.menu ? 0 : railWidth}
       />
+      <SendFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       {menuOpen && (
         <div
           aria-hidden="true"
