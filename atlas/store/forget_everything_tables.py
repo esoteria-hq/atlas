@@ -565,4 +565,5 @@ TABLES: dict[str, Fate] = {
     "skill_embeddings": Kept("cached skill description vectors, rebuilt on demand"),
     "message_embeddings": Forgotten("search embeddings"),
     "rolodex_embeddings": Forgotten("search embeddings"),
+    "user_references": Forgotten("references"),
 }

@@ -9,7 +9,12 @@ from zoneinfo import ZoneInfo
 
 from atlas.harness import chat_sections as text
 from atlas.harness import session_context
-from atlas.harness.chat_instructions import ChatFacts, task_note_terms, tool_catalog
+from atlas.harness.chat_instructions import (
+    ChatFacts,
+    references_block,
+    task_note_terms,
+    tool_catalog,
+)
 from atlas.harness.prompt_sentences import (
     A_BRIEFS_LASTING_CHANGE,
     MISHEARD,
@@ -219,6 +224,7 @@ def build(
     context = [
         f"{conversation_started(started_at, zone)}.",
         text.connector_instructions(list(facts.connector_notes)),
+        references_block(facts.reference_topics),
         text.memory_context(memory),
         rolodex_index,
     ]

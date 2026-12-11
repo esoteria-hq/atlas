@@ -342,6 +342,7 @@ _PROSPECT_CHANGES = frozenset({"FindApolloProspects", "SaveAppProspects", "EditP
 _KEEPS_ATLAS = frozenset(
     {
         "UpdateMemory",
+        "UpdateReference",
         "SetConnectorInstructions",
         "UpdateRoutine",
         "ManagePlaybook",
@@ -434,7 +435,8 @@ _WORK = frozenset(
         *("ReadFeed", "ReadFigmaFile", "ReadGlance", "ReadHackerNewsItem", "ReadLinearIssue"),
         *("ReadLinearProject", "ReadLinkedInCompany", "ReadLinkedInProfile"),
         *("ReadMeetingTranscript", "ReadMessageFile", "ReadNotionPage", "ReadPolymarketItem"),
-        *("ReadPolymarketOrderBook", "ReadProspectList", "ReadRedditPost", "ReadRetainedSource"),
+        *("ReadPolymarketOrderBook", "ReadProspectList", "ReadRedditPost", "ReadReferences"),
+        *("ReadRetainedSource",),
         *("ReadRolodexFile", "ReadRolodexIndex", "ReadSlackConversation", "ReadTikTokProfile"),
         *("ReadTikTokTranscript", "ReadTikTokVideo", "ReadTrail", "ReadTranscript", "ReadUiMap"),
         *("ReadXPost", "ReadXThread", "ReadXquikPost", "ReadXquikThread", "ReadYouTubeItem"),

@@ -260,6 +260,11 @@ artifact.
   cleared since reaches each call in its Task note (`chat_instructions.connector_notes_now`), as
   changed memory does. A Compose press and a routine run carry the same section: a routine runs
   unattended over the same connectors, so the user's notes on them hold there too.
+- Saved references add a single `<references>` topic index line inside session context
+  (`chat_instructions.references_block`, `store.references.prompt_topics`) only when the user has
+  saved at least one link, file, or text reference, emitting zero bytes when empty. Mid-session
+  additions or removals reach each turn through the Task note (`chat_instructions.references_now`),
+  pointing to `ReadReferences` for full contents.
 
 ## Code changes (coding agents)
 

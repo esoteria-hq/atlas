@@ -10419,6 +10419,69 @@ export interface ProspectListRowsResult {
   total: number;
 }
 
+// atlas.api.contracts.references: Durable user-managed references (links, uploaded files, and
+// pasted text) under What Atlas knows.
+
+export type ReferenceKind = "link" | "file" | "text";
+
+/** One saved reference as What Atlas knows displays it. */
+export interface ReferenceView {
+  id: string;
+  kind: ReferenceKind;
+  title: string;
+  url: string | null;
+  note: string;
+  topics: string[];
+  file_name: string | null;
+  bytes: number;
+  created_at: number;
+  updated_at: number;
+  preview?: string | null;
+}
+
+export type ReferenceListParams = Record<string, never>;
+
+export interface ReferenceListResult {
+  references: ReferenceView[];
+}
+
+/** Add one link, pasted text, or uploaded file. */
+export interface ReferenceAddParams {
+  request_key?: string | null;
+  kind: ReferenceKind;
+  title: string;
+  url?: string | null;
+  text?: string | null;
+  file_name?: string | null;
+  file_base64?: string | null;
+  note?: string;
+  topics?: string[];
+}
+
+export interface ReferenceAddResult {
+  reference: ReferenceView;
+}
+
+/** Remove one saved reference by id. */
+export interface ReferenceRemoveParams {
+  request_key?: string | null;
+  id: string;
+}
+
+export interface ReferenceRemoveResult {
+  removed: boolean;
+}
+
+export interface ReferenceReadParams {
+  id: string;
+}
+
+export interface ReferenceReadResult {
+  reference: ReferenceView;
+  content?: string | null;
+  is_binary?: boolean;
+}
+
 // atlas.api.contracts.rep: The user's own methods: the user as Account shows them (`rep.get`,
 // `rep.rename`, `rep.forget_device`), and Privacy's two doors: every session the user had with
 // Atlas and its memory of them, exported (`rep.export`) or forgotten (`rep.forget`).
@@ -15695,6 +15758,14 @@ export interface RpcMethods {
   "recording.rename": { params: RecordingRenameParams; result: MeetingGetResult };
   /** Retry failed transcription from retained audio, without recording the call again. */
   "recording.retry": { params: RecordingChangeParams; result: RecordingRegisterResult };
+  /** Save a link, uploaded file, or pasted text reference. */
+  "references.add": { params: ReferenceAddParams; result: ReferenceAddResult };
+  /** Every saved reference under What Atlas knows, newest first. */
+  "references.list": { params: ReferenceListParams; result: ReferenceListResult };
+  /** Read a saved reference's full content or file metadata. */
+  "references.read": { params: ReferenceReadParams; result: ReferenceReadResult };
+  /** Remove a saved reference and any stored file. */
+  "references.remove": { params: ReferenceRemoveParams; result: ReferenceRemoveResult };
   /**
    * The zone the website's browser clock is in; the user's time zone moves to it when that
    * browser's own zone changed, as a computer's does on the device line. The website's alone (the

@@ -4,6 +4,7 @@
 import { FakeApprovalCardsEngine } from "./fake-approval-cards-engine";
 import { FakeFeedback } from "./fake-feedback";
 import { FakeFilesReach } from "./fake-files-reach";
+import { FakeReferences } from "./fake-references";
 import { FakeSkills } from "./fake-skills";
 import { FakeStarts } from "./fake-starts";
 import { FakeWebSearch } from "./fake-web-search";
@@ -12,6 +13,8 @@ export abstract class FakeWorkEngine extends FakeApprovalCardsEngine {
   /** The notes the user sent Esoteria with Tell us (fake-feedback.ts). */
   readonly feedback = new FakeFeedback();
   readonly filesReach = new FakeFilesReach();
+  /** Saved user references under What Atlas knows (`references.*`). */
+  readonly references = new FakeReferences();
   readonly skills = new FakeSkills();
   /** Each work area's starts and the pins (can.list, can.pin, can.unpin). */
   readonly starts = new FakeStarts();
@@ -20,6 +23,7 @@ export abstract class FakeWorkEngine extends FakeApprovalCardsEngine {
   protected readonly ownHandlers = {
     ...this.connectionHandlers,
     ...this.feedback.handlers,
+    ...this.references.handlers,
   };
 
   protected readonly workHandlers = {

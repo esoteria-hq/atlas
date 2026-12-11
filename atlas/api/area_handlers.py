@@ -65,6 +65,7 @@ from atlas.api.passkey_handlers import PASSKEY_ANSWERS
 from atlas.api.permission_level_handlers import PERMISSION_LEVEL_ANSWERS
 from atlas.api.playbooks import PLAYBOOK_ANSWERS
 from atlas.api.prospect_lists import PROSPECT_LIST_ANSWERS
+from atlas.api.references_handlers import REFERENCE_ANSWERS
 from atlas.api.rep_handlers import REP_ANSWERS
 from atlas.api.request_keys import REQUEST_KEY_ANSWERS
 from atlas.api.research import RESEARCH_ANSWERS
@@ -159,6 +160,7 @@ AREA_ANSWERS = (
     *PERMISSION_LEVEL_ANSWERS,
     *PLAYBOOK_ANSWERS,
     *PROSPECT_LIST_ANSWERS,
+    *REFERENCE_ANSWERS,
     *REP_ANSWERS,
     *REQUEST_KEY_ANSWERS,
     *RESEARCH_ANSWERS,

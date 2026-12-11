@@ -326,6 +326,11 @@ def saved_dir(home: Path | None = None) -> Path:
     return (home or atlas_home()) / "saved"
 
 
+def references_dir(home: Path | None = None) -> Path:
+    """references/: files the user saved as durable references (`atlas.store.references`)."""
+    return (home or atlas_home()) / "references"
+
+
 # The held copy of the Rolodex a reading's or its check's code works in (`store.rolodex_held`):
 # its folder and its index; None outside one.
 ROLODEX_HELD: ContextVar[tuple[Path, Path] | None] = ContextVar("rolodex_held", default=None)

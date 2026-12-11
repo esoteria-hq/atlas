@@ -127,6 +127,8 @@ _CHAT = (
     "StopSubagent",
     "UpdateMemory",
     "RecallMemory",
+    "ReadReferences",
+    "UpdateReference",
     "SearchPastChats",
     "ReadTranscript",
     "ReadTrail",
@@ -493,6 +495,7 @@ _TOOLSETS["routine"] = (
             SHOW_INFO_CARDS,
             "UpdateStandingChecks",
             "UpdateLessons",
+            "UpdateReference",
             WRITING_FIRST,
             *ROLODEX_CHANGES,
             READS_CODING_TOOL_SETUP,
@@ -506,6 +509,7 @@ _TOOLSETS["routine"] = (
 # Read-only preview toolset for routine dry runs: no sends, drafts, writes, or state mutations.
 _TOOLSETS["routine_dry_run"] = (
     "RecallMemory",
+    "ReadReferences",
     "SearchPastChats",
     "ReadTranscript",
     "ReadTrail",
