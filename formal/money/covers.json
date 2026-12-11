@@ -1,5 +1,5 @@
 {
-  "sync": "c70f4e13e535b636de6b65a52eb325121af30e7c",
+  "sync": "3bcf6b3bd5f73c27ba822eb3c0934a6696f05bd5",
   "skill": "formal-money",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -20,7 +20,7 @@
       "settle_interrupted": "f591911fe6b8ab5c"
     },
     "atlas/approvals/approval_authority.py": {
-      "check_approval": "e1fcf28f63072092"
+      "check_approval": "cdb6fad59ffe1957"
     },
     "atlas/approvals/spend_approval.py": {
       "check": "f859f8a4b3ace0f4"
