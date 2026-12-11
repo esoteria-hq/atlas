@@ -301,7 +301,7 @@ export function needWorth(need: Need): CardWorth | undefined {
 }
 
 /** Numeric dollar magnitude used to sort Needs you items highest-value first within each bucket. */
-export function needDollars(need: Need): number {
+function needDollars(need: Need): number {
   const worth = needWorth(need);
   if (!worth) return 0;
   if (worth.other) return worth.other.amount;

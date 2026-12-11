@@ -15,10 +15,14 @@ const GROW_SOW: ApprovalCard = {
   proposed_at: NOW - 3600,
   category: "grow",
   value: {
+    deal_id: "deal-redwood",
     amount_cents: 4_800_000,
     currency: "USD",
     book: "grow",
     basis: "Redwood pilot SOW",
+    how: "$48,000 pilot proposal",
+    source: "HubSpot",
+    by: "atlas",
   },
 };
 
@@ -30,10 +34,14 @@ const SAVE_CREDIT: ApprovalCard = {
   proposed_at: NOW - 1200,
   category: "save",
   value: {
+    deal_id: null,
     amount_cents: 2_450_000,
     currency: "USD",
     book: "save",
     basis: "Ramp #8814 vs QuickBooks INV-4092",
+    how: "Duplicate freight billing",
+    source: "Ramp",
+    by: "atlas",
   },
 };
 

@@ -1,4 +1,5 @@
-// Click-to-Send 5s Undo default, live countdown across single/group/batch sends, and Sent on your yes receipt.
+// Click-to-Send 5s Undo default, live countdown across single/group/batch sends, and Sent on your
+// yes receipt.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

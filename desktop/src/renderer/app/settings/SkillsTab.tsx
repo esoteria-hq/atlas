@@ -247,7 +247,7 @@ function SkillListRow({
               <span className="line-clamp-2 text-faint text-ink-3">{skill.description}</span>
             )}
             {skill.problem && (
-              <span className="text-faint font-medium text-warn">{skill.problem}</span>
+              <span className="text-faint font-medium text-ink">{skill.problem}</span>
             )}
           </span>
         </button>
@@ -345,7 +345,7 @@ function ImportSkillDrawer({
             type="file"
             accept=".md,text/markdown,text/plain"
             onChange={(event) => void onFile(event)}
-            className="text-faint text-ink-3 file:mr-3 file:rounded-[8px] file:border-0 file:bg-paper-3 file:px-3 file:py-1.5 file:text-meta file:font-medium file:text-ink"
+            className="text-faint text-ink-3 file:mr-3 file:rounded-[6px] file:border-0 file:bg-paper-3 file:px-3 file:py-1.5 file:text-meta file:font-medium file:text-ink"
           />
         </label>
         <div className="flex flex-col gap-1.5 text-meta text-ink-2">
@@ -366,7 +366,7 @@ function ImportSkillDrawer({
           />
         </div>
         {error && (
-          <p role="alert" className="m-0 text-meta font-medium text-warn">
+          <p role="alert" className="m-0 text-meta font-medium text-ink">
             {error}
           </p>
         )}

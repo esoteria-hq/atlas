@@ -50,18 +50,26 @@ describe("the one list", () => {
     const urgentOld = draft("urgent-old", 30, { urgency: "now" });
     const richOlder = draft("rich-older", 3, {
       value: {
+        deal_id: "deal-1",
         amount_cents: 5_000_000,
         currency: "USD",
         book: "grow",
         basis: "Renewal",
+        how: "$50,000 renewal deal",
+        source: "HubSpot",
+        by: "atlas",
       },
     });
     const midSave = draft("mid-save", 2, {
       value: {
+        deal_id: null,
         amount_cents: 2_450_000,
         currency: "USD",
         book: "save",
         basis: "Duplicate freight credit",
+        how: "Duplicate charge on card",
+        source: "Ramp",
+        by: "atlas",
       },
     });
     const recentNoMoney = draft("recent-no-money", 1);

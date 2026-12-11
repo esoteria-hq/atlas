@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTimer } from "../lib/timers";
 import { dropUndo, pushUndo } from "./undo";
 
-export interface UndoWait {
+interface UndoWait {
   count: number;
   at: number;
   waitMs: number;

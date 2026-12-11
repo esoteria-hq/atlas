@@ -1,4 +1,4 @@
-// Floating bottom approval bar on Needs you: shows the active card's Grow/Save impact, primary
+// Floating bottom approval bar on Needs you: shows the live card's Grow/Save impact, primary
 // shortcut, and live 5s Undo countdown while sending.
 import { useStore } from "@nanostores/react";
 import { type Need, needWorth } from "../../api/needs";
@@ -27,7 +27,7 @@ export function NeedsReadyBar({ need }: { need: Need | undefined }) {
 
   const worth = needWorth(need);
   const yesLabel = card.yes_word || "Send";
-  const keyHint = onPcKeyboard() ? "Ctrl ↩" : "⌘↩";
+  const keyHint = onPcKeyboard() ? "Ctrl+Enter" : "⌘ return";
 
   const triggerMainKey = () => {
     const button = document.querySelector<HTMLButtonElement>(
@@ -68,7 +68,7 @@ export function NeedsReadyBar({ need }: { need: Need | undefined }) {
                   aria-hidden="true"
                   className={cn("inline-block size-1.5 rounded-full", BOOK[worth.book].dot)}
                 />
-                <span className="font-semibold">{figure(worth)}</span>
+                <span className="font-medium">{figure(worth)}</span>
                 <span className="opacity-80">{BOOK[worth.book].word}</span>
               </span>
             )}

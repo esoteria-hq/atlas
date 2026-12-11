@@ -346,10 +346,11 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
         },
       });
       const row = await updateRow(card);
+      const outcome = kind.done === "Sent" ? "Sent on your yes" : kind.done;
       expect(pillOf(row)).toMatchObject({
-        words: `${kind.done} · $22,500 Grow`,
+        words: `${outcome} · $22,500 Grow`,
         tone: "success",
-        icon: undefined,
+        icon: "check",
       });
       expect(row).toHaveTextContent(card.heading ?? "");
     });
