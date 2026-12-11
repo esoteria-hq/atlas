@@ -1,5 +1,5 @@
-// Work area options shared by the chat rail menu and the open chat header picker, derived from the
-// canonical rail table (`shell/nav.ts` -> `work/areas.ts`) so area labels live in one place.
+// Work area options for the chat rail menu, derived from the canonical rail table
+// (`shell/nav.ts` -> `work/areas.ts`) so area labels live in one place.
 import type { SessionSetAreaParams } from "../../../contract/generated";
 import type { IconName } from "../../components/icon";
 import { WORK } from "../shell/nav";
@@ -23,8 +23,3 @@ interface WorkAreaOption {
 export const WORK_AREA_OPTIONS: readonly WorkAreaOption[] = WORK.flatMap((place) =>
   isWorkArea(place.section) ? [{ id: place.section, label: place.label, icon: place.icon }] : [],
 );
-
-export function workAreaOption(id: WorkAreaId | null): WorkAreaOption | null {
-  if (!id) return null;
-  return WORK_AREA_OPTIONS.find((option) => option.id === id) ?? null;
-}
