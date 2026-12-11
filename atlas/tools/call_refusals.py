@@ -28,6 +28,8 @@ def subagent_manifest(
     of the rest (`subagent_types`). A `readonly` one also lacks every tool that changes something
     (`changes_something`) or leaves something behind outside its own notes."""
     manifest = manifests(registered_names())[subagent_type]
+    if subagent_type == "proactiveResearcher":
+        return readonly_manifest(manifest, changes_something, allow_shell=False)
     return readonly_manifest(manifest, changes_something) if readonly else manifest
 
 

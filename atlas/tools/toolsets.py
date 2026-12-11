@@ -596,6 +596,10 @@ _TOOLSETS["discussion"] = (
     WRITING_FIRST,
 )
 _TOOLSETS["brief_discussion"] = _TOOLSETS["discussion"]
+# Proactive checks and wake-ups may dispatch up to 3 bounded read-only proactiveResearcher helpers.
+_PROACTIVE_DELEGATION = ("Task", "CheckSubagent", "StopSubagent")
+_TOOLSETS["proactive"] = (*_TOOLSETS["proactive"], *_PROACTIVE_DELEGATION)
+_TOOLSETS["wake_up"] = (*_TOOLSETS["wake_up"], *_PROACTIVE_DELEGATION)
 
 
 # A built-in brief gets a routine's tools

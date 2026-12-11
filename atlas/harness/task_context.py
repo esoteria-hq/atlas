@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 from atlas import work_areas
 from atlas.config import rep_timezone
-from atlas.harness import task_authority
+from atlas.harness import proactive_research, task_authority
 from atlas.harness.approval_outcomes import WORDS_FIELDS, what_went
 from atlas.harness.prompt_text import TASK_NOTE_TERMS
 from atlas.harness.rep_time import connected_now, on_rep_clock, stamp
@@ -471,13 +471,21 @@ def _children(
         references = task_sources.references(database, child)
         told = child.id in reported
         with capture_sources(initial=references):
-            shown = (
-                saving.line(f"Report of {child.id}", result)
-                if told
-                else task_sources.report(
-                    database, current, "child result " + child.id, result, now=current.updated_at
+            if proactive_research.is_proactive_researcher(child):
+                wrapped = proactive_research.wrap_research_report(result)
+                shown = saving.line(f"Report of {child.id}", wrapped) if told else wrapped
+            else:
+                shown = (
+                    saving.line(f"Report of {child.id}", result)
+                    if told
+                    else task_sources.report(
+                        database,
+                        current,
+                        "child result " + child.id,
+                        result,
+                        now=current.updated_at,
+                    )
                 )
-            )
         outcomes.append(
             {
                 "subagent_id": child.id,

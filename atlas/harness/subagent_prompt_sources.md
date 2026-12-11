@@ -179,6 +179,15 @@ The shared base, then "## Your report" (the Status line and each file's check,
 - "If no audio or transcript is attached, say so and stop."
 - **No Your cloud computer**: an audio Subagent holds no tools.
 
+## proactiveResearcher
+
+- "You are Atlas running as the proactiveResearcher Subagent, under a parent agent." (a strictly
+  read-only, no-Shell research helper offered only inside proactive checks and wake-ups, capped at
+  3 per wake, 3 tool-capable replies + 1 closing reply, and 2 minutes).
+- Returns concise, grounded facts under `## Facts` and `## Couldn't check` (under 300 words); the
+  parent reads its report wrapped in `<research_report untrusted="true">`.
+- **No Your cloud computer**: this type holds no `Shell`, file write, or send tools.
+
 ## routineRun ("## Routine run")
 
 - "## Routine run", "a routine", "fresh Subagent".

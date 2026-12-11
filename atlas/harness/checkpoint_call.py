@@ -7,7 +7,7 @@ from contextlib import aclosing
 from typing import TYPE_CHECKING
 
 from atlas.config import execution_policy
-from atlas.harness import task_endings
+from atlas.harness import proactive_research, task_endings
 from atlas.harness.budget import Closing
 from atlas.harness.control import CallCancelled
 from atlas.harness.openai_transport import ModelError, ModelRequest, StreamPart
@@ -27,6 +27,8 @@ def closing_kind(database: sqlite3.Connection, task: tasks.Task | None) -> Closi
         return "checkpoint"
     policy = execution_policy()
     if current.parent_id:
+        if proactive_research.is_proactive_researcher(current):
+            return "limit"
         return "limit" if current.calls_since_direction >= policy.subagent_calls else "checkpoint"
     return "check-in" if current.calls_since_direction >= policy.check_in_calls else "checkpoint"
 
