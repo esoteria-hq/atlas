@@ -272,7 +272,9 @@ export function DoneTodayList() {
                   </span>
                   <span className="inline-flex flex-none items-center gap-1 rounded-full bg-done-soft px-2 py-0.5 text-faint font-medium text-done">
                     <Icon name="check" size="xs" />
-                    Done
+                    {record.flags?.out && !record.flags?.wentWithoutCard
+                      ? "Sent on your yes"
+                      : "Done"}
                   </span>
                   {time && (
                     <span className="flex-none text-meta text-ink-3 tabular-nums">{time}</span>

@@ -275,7 +275,11 @@ function SkillInstructions({ id }: { id: string }) {
         <p className="m-0 text-faint text-ink-3">Could not load this skill.</p>
       ) : (
         <div className="max-h-64 overflow-auto">
-          <Markdown text={read.data.content} />
+          <Markdown
+            text={
+              read.data.content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, "") || read.data.content
+            }
+          />
         </div>
       )}
     </div>
