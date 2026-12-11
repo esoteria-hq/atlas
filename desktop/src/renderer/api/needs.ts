@@ -280,7 +280,11 @@ export function needsOf({
   }
   const order = (need: Need) => WHENS.indexOf(need.when) * 10 + (need.kind === "yes" ? 1 : 0);
   const sorted = items.sort(
-    (a, b) => order(a) - order(b) || b.at - a.at || a.key.localeCompare(b.key),
+    (a, b) =>
+      order(a) - order(b) ||
+      needDollars(b) - needDollars(a) ||
+      b.at - a.at ||
+      a.key.localeCompare(b.key),
   );
   const held = sorted.filter((need) => need.heldBy);
   if (!held.length) return sorted;
@@ -294,6 +298,14 @@ export function needsOf({
 export function needWorth(need: Need): CardWorth | undefined {
   if (need.from !== "approval") return undefined;
   return need.group ? groupWorth(need.group.map((part) => part.card)) : worthOf(need.part.card);
+}
+
+/** Numeric dollar magnitude used to sort Needs you items highest-value first within each bucket. */
+export function needDollars(need: Need): number {
+  const worth = needWorth(need);
+  if (!worth) return 0;
+  if (worth.other) return worth.other.amount;
+  return worth.inPlay === undefined ? worth.usd : (worth.inPlay ?? worth.usd);
 }
 
 /** The figures a need puts in play, for the page's line: each card of a group, else its own. */
