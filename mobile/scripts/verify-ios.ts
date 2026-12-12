@@ -2,7 +2,17 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { fixtureAddress, target } from "./driver";
+import { deepStrictEqual } from "node:assert";
+import type { RpcMethods } from "../../desktop/src/contract/generated";
+import {
+  answerText,
+  completed,
+  fixtureAddress,
+  promptText,
+  registered,
+  tabs,
+  target,
+} from "./driver";
 
 const [udid, run] = process.argv.slice(2);
 const orca = process.env.ORCA_CLI_COMMAND || "orca";
@@ -49,10 +59,32 @@ async function control(label: string, tap = false) {
   } while (Date.now() < deadline);
   throw new Error("Could not find " + label + " on this simulator.");
 }
+const bundle = "ai.esoteria.atlas";
+const atlas = resolve("../.claude/skills/verify-atlas/atlas-verify.mjs");
+function fixture(...args: string[]) {
+  return command(process.execPath, [atlas, ...args, "--run", run]);
+}
+
+function read<M extends "session.list" | "session.history" | "approval.list">(
+  method: M,
+  params: RpcMethods[M]["params"],
+): RpcMethods[M]["result"] {
+  return JSON.parse(fixture("rpc", method, JSON.stringify(params)));
+}
+const sessions = () =>
+  read("session.list", { limit: 200 }).sessions.map((s) => s.id);
+const relaunch = () => {
+  command("xcrun", ["simctl", "terminate", udid, bundle]);
+  command("xcrun", ["simctl", "launch", udid, bundle]);
+};
+
 async function verify() {
   if (process.platform !== "darwin")
     throw new Error("A Mac with Xcode and an iOS Simulator is required.");
-  if (!/^[a-f0-9-]{36}$/i.test(udid) || !/^\d+(?:-\d+)+$/.test(run))
+  if (
+    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(udid) ||
+    !/^\d+(?:-\d+)+$/.test(run)
+  )
     throw new Error(
       "Use npm run verify:ios -- <simulator UDID> <verify run ID>.",
     );
@@ -86,23 +118,38 @@ async function verify() {
   const devices = async () =>
     (await api("devices")).devices.map((d: { id: string }) => d.id) as string[];
   const before = await devices();
+  const waiting = read("approval.list", {}).cards;
+  const asideCount = read("approval.list", { set_aside: true }).cards.length;
+  if (!waiting.length || waiting[0].kind !== "email.send")
+    throw new Error(
+      "Seed the throwaway fixture before starting the phone drive.",
+    );
+  const original = sessions();
+  fixture("fixture", "cards");
   mkdirSync(output, { recursive: true });
   simulator("attach", udid);
   try {
     command("xcrun", ["simctl", "bootstatus", udid, "-b"]);
     if (
-      spawnSync(
-        "xcrun",
-        ["simctl", "get_app_container", udid, "ai.esoteria.atlas"],
-        { stdio: "ignore" },
-      ).status === 0
+      spawnSync("xcrun", ["simctl", "get_app_container", udid, bundle], {
+        stdio: "ignore",
+      }).status === 0
     )
       throw new Error(
         "Use a fresh dedicated simulator without an existing Atlas installation.",
       );
     command(
       "npm",
-      ["run", "ios", "--", "--device", udid, "--configuration", "Release"],
+      [
+        "run",
+        "ios",
+        "--",
+        "--device",
+        udid,
+        "--configuration",
+        "Release",
+        "--no-bundler",
+      ],
       true,
     );
     await control("Connect your own Atlas");
@@ -115,21 +162,66 @@ async function verify() {
     await control("Continue", true);
     await control("Connect", true);
     await control("Your Atlas");
-    const added = (await devices()).filter((id) => !before.includes(id));
-    if (added.length !== 1) throw new Error("Expected one new paired device.");
+    const connected = await devices();
+    registered(before, connected);
     snap("home");
-    for (const tab of ["Needs you", "Work", "Chats", "More", "Home"]) {
+    for (const [tab, marker] of tabs) {
       await control(tab, true);
+      await control(marker);
       snap(tab.toLowerCase().replace(" ", "-") + "-tab");
+      if (tab === "Needs you") {
+        await control("Review email", true);
+        await control("Edit");
+        snap("review");
+        await control("Back", true);
+        await control("Not now", true);
+        await control("Set aside", true);
+        await control("Set aside · " + (asideCount + 1));
+        const aside = read("approval.list", { set_aside: true }).cards;
+        if (
+          !aside.some((c) => c.id === waiting[0].id) ||
+          read("approval.list", {}).cards.some((c) => c.id === waiting[0].id)
+        )
+          throw new Error("The reviewed card did not move to Set aside.");
+        snap("set-aside");
+      }
     }
+    await control("Message Atlas", true);
+    simulator("type", promptText);
+    await control("Send");
+    relaunch();
+    await control("Search Atlas");
+    await control("Send");
+    deepStrictEqual((await devices()).sort(), connected.sort());
+    deepStrictEqual(sessions(), original);
+    snap("restored-draft");
+    await control("Send", true);
+    await control("Current");
+    snap("question");
+    await control("Current", true);
+    await control(answerText);
+    const created = sessions().filter((id) => !original.includes(id));
+    if (
+      created.length !== 1 ||
+      !completed(read("session.history", { session_id: created[0] }).messages)
+    )
+      throw new Error(
+        "Expected the restored draft and one reply in the new chat.",
+      );
+    snap("answered");
+    await control("Back", true);
     await control("Your Atlas", true);
     await control("Sign out", true);
     await control("Sign out this iPhone", true);
     await control("Connect your own Atlas");
-    if ((await devices()).includes(added[0]))
-      throw new Error("Device survived sign-out.");
+    relaunch();
+    await control("Connect your own Atlas");
+    deepStrictEqual((await devices()).sort(), before.sort());
     snap("signed-out");
-    console.log("Pairing and sign-out verified. Screenshots in", output);
+    console.log(
+      "Verified pairing, tabs, approval, draft recovery, chat and sign-out. Screenshots in",
+      output,
+    );
   } finally {
     simulator("kill");
   }

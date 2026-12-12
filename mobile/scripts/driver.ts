@@ -20,6 +20,7 @@ function record(value: unknown): value is Record<string, unknown> {
 
 export function target(tree: unknown, label: string): [number, number] | null {
   if (!record(tree) || tree.hidden || tree.isHidden) return null;
+  if (tree.enabled === false || tree.disabled === true) return null;
   const name =
     tree.label ?? tree.accessibilityLabel ?? tree.AXLabel ?? tree.title;
   const frame = tree.frame ?? tree.AXFrame;
@@ -50,3 +51,38 @@ export function target(tree: unknown, label: string): [number, number] | null {
   }
   return null;
 }
+
+export function registered(before: string[], after: string[]) {
+  const added = after.filter((id) => !before.includes(id));
+  if (
+    added.length !== 1 ||
+    after.length !== before.length + 1 ||
+    !before.every((id) => after.includes(id))
+  )
+    throw new Error("Expected just one new paired device.");
+  return added[0];
+}
+
+export const promptText = "Draft the Acme renewal";
+export const answerText = "Thanks: the renewal follows that.";
+
+export function completed(messages: { role: string; text: string }[]) {
+  return (
+    messages.length === 4 &&
+    messages[0].role === "rep" &&
+    messages[0].text === promptText &&
+    messages[1].role === "atlas" &&
+    messages[2].role === "rep" &&
+    messages[2].text === "Current" &&
+    messages[3].role === "atlas" &&
+    messages[3].text === answerText
+  );
+}
+
+export const tabs = [
+  ["Needs you", "Waiting"],
+  ["Work", "Areas"],
+  ["Chats", "Start a new chat"],
+  ["More", "Calendar"],
+  ["Home", "Search Atlas"],
+] as const;

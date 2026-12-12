@@ -114,10 +114,14 @@ after testing, including after a failed drive.
 "$V" down
 ```
 
-The driver checks for an existing installation, builds for the selected
-simulator, uses Orca accessibility frames to pair and visit the five tabs,
-and checks the engine's device list around sign-out. Captures go under
-`.verify/<run>/evidence/iphone-native/`. Use synthetic accounts only. This
+The driver checks for an existing installation and builds a standalone Release
+app. Orca controls Apple's Simulator through the accessibility tree. The drive
+checks each tab for its own content, sets aside a seeded approval and checks
+the card ID on the server. It restarts Atlas with an unsent draft, sends it,
+answers the follow-up and compares the stored conversation with the screen.
+After signing out it restarts Atlas again and checks the original device list.
+Use a fresh seeded fixture for each run. Captures go under
+`.verify/<run>/evidence/iphone-native/`. Use synthetic accounts only. The
 driver still needs its first Xcode run.
 
 On hardware also check browser callback and cancellation, QR focus, reconnect
