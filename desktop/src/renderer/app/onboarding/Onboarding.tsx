@@ -14,6 +14,7 @@ import { Icon } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { toast } from "../../components/toast";
+import { Button } from "../../components/ui/button";
 import { composeKeyOf } from "../../lib/compose-key";
 import { asksOnlyTheMic, onLinux, onTheWeb } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
@@ -141,6 +142,10 @@ function LetAtlasIn({
   const needed = rows.filter((row) => !row.optional);
   const later = rows.filter((row) => row.optional);
   const ready = readyToGoOn(rows, checklist.states);
+  const pendingNeeded = needed
+    .map((row) => row.key)
+    .filter((key) => checklist.states?.[key] !== "granted");
+  const showSetupAll = !windows && checklist.states !== null && pendingNeeded.length > 1;
   return (
     <TakeoverFrame
       foot={
@@ -152,15 +157,27 @@ function LetAtlasIn({
         />
       }
     >
-      <div className="flex flex-col gap-2">
-        <h1 tabIndex={-1} className="m-0 font-display text-page font-normal">
-          {windows ? "Let Atlas in." : "Let Atlas in on this Mac."}
-        </h1>
-        <p className="m-0 text-body text-ink-2">
-          {windows
-            ? "One permission, so Atlas can hear you. You can change it later."
-            : "Allow what you want now so Atlas works in every app. You can skip and change any of these later."}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <h1 tabIndex={-1} className="m-0 font-display text-page font-normal">
+            {windows ? "Let Atlas in." : "Let Atlas in on this Mac."}
+          </h1>
+          <p className="m-0 text-body text-ink-2">
+            {windows
+              ? "One permission, so Atlas can hear you. You can change it later."
+              : "Allow what you want now so Atlas works in every app. You can skip and change any of these later."}
+          </p>
+        </div>
+        {showSetupAll && (
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={checklist.asking !== null}
+            onClick={() => void checklist.guideAll(pendingNeeded)}
+          >
+            Set up all permissions
+          </Button>
+        )}
       </div>
       <GrantRows rows={needed} checklist={checklist} />
       {later.length > 0 && (

@@ -29,6 +29,7 @@
     "src/shared/**/*",
     "src/preload/capsule.ts",
     "src/preload/drafts.ts",
-    "src/preload/edge.ts"
+    "src/preload/edge.ts",
+    "src/preload/permission-coach.ts"
   ]
 }

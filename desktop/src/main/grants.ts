@@ -1,6 +1,7 @@
 // The permissions Atlas asks for (old Atlas apps/desktop/src/main/permissions.ts and
 // grant-lapse.ts).
 import { GRANT_KEYS, type GrantKey, type GrantState, type GrantStates } from "../preload/bridge";
+import type { CoachGrantKey } from "../preload/permission-coach";
 import type { GrantName, Grants, HelperAccess } from "./helper";
 import { TAB_READ_BROWSERS } from "./meetings/detection-apps";
 
@@ -49,6 +50,10 @@ export interface GrantPorts {
   readOff: Set<HelperSwitch>;
   /** Whether macOS trusts Atlas.app itself for Accessibility (cross-checks child helper reads). */
   accessibilityTrusted?: () => boolean;
+  /** Opens System Settings for a single list permission with the floating drag-to-allow coach. */
+  coach?: (key: CoachGrantKey) => Promise<void>;
+  /** Walks through list permissions in sequence with the floating drag-to-allow coach. */
+  guide?: (keys: readonly GrantKey[]) => Promise<void>;
 }
 
 /** The switches the running helper itself uses: its key tap, typing and window reads. */
@@ -265,6 +270,10 @@ export async function askGrant(ports: GrantPorts, key: GrantKey): Promise<GrantS
         return "unknown";
       }
       await clearStale(ports, key, was);
+      if (was !== "granted" && ports.coach) {
+        await ports.coach(key);
+        return was;
+      }
       const asked = ports.helper.grants(key).catch(() => null);
       if (was !== "granted") {
         // macOS's prompt can hold the helper until it's answered, so the ask is never awaited.
@@ -299,7 +308,10 @@ export async function askGrant(ports: GrantPorts, key: GrantKey): Promise<GrantS
     case "full_disk_access": {
       // macOS has no prompt for it: the user switches Atlas on in System Settings.
       await clearStale(ports, key, ports.fullDiskAccess());
-      if (ports.fullDiskAccess() !== "granted") await openGrantSettings(ports, key);
+      if (ports.fullDiskAccess() !== "granted") {
+        if (ports.coach) await ports.coach(key);
+        else await openGrantSettings(ports, key);
+      }
       return ports.fullDiskAccess();
     }
     default: {

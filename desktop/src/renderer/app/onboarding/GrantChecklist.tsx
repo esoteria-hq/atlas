@@ -1,6 +1,7 @@
 // The permission checklist: one row each, its own key asking for it, ticked once allowed.
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 import { GRANT_KEYS, type GrantKey, type GrantStates } from "../../../preload/bridge";
+import { isCoachGrantKey } from "../../../preload/permission-coach";
 import { Icon } from "../../components/icon";
 import { Mark } from "../../components/mark";
 import { Chip } from "../../components/ui/chip";
@@ -83,6 +84,24 @@ export function useGrantChecklist() {
       const keys = rowKeys(row);
       const readable = keys.filter((key) => states?.[key] !== "unknown");
       return askEach(readable.length ? readable : keys);
+    },
+    guideAll: async (keys: readonly GrantKey[]) => {
+      const pending = keys.filter((key) => states?.[key] !== "granted");
+      if (pending.length === 0) return;
+      const prompts = pending.filter((key) => !isCoachGrantKey(key));
+      const switches = pending.filter(isCoachGrantKey);
+      if (prompts.length > 0) await askEach(prompts);
+      if (switches.length > 0) {
+        setAsking(switches[0] ?? null);
+        if (window.atlas.grants.guide) {
+          await attempt(window.atlas.grants.guide(switches));
+        } else {
+          await askEach(switches);
+        }
+        setAsking(null);
+        setAsked((was) => new Set([...was, ...switches]));
+        readInto(setStates, setAnswered);
+      }
     },
   };
 }

@@ -15,6 +15,9 @@ declare module "../bridge" {
       ask(key: GrantKey): Promise<GrantState>;
       /** Opens the System Settings page it is turned on in. */
       openSettings(key: GrantKey): Promise<void>;
+      /** Guides the user through one or more System Settings list permissions with the floating
+       * drag-to-allow coach on macOS. */
+      guide?(keys: readonly GrantKey[]): Promise<void>;
       /** Quits and opens Atlas again, so a switch macOS takes in only on a restart (Full Disk
        * Access) takes hold; a ready update installs on the way. */
       reopen(): Promise<void>;
@@ -32,6 +35,7 @@ export const grantsEdge = edge("grants", {
   read: invoke("atlas:grants", 1),
   ask: invoke("atlas:grant-ask", 1),
   openSettings: invoke("atlas:grant-settings", 1),
+  guide: invoke("atlas:grant-guide", 1),
   reopen: custom((pipe) => () => pipe.invoke(reopen)),
   lost: invoke("atlas:grants-lost"),
   letLostGo: invoke("atlas:grants-lost-let-go"),
