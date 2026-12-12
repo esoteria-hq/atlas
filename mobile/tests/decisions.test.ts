@@ -5,7 +5,7 @@ import { choices, decide, receipt, pendingKey } from "../src/decisions/actions";
 import type { EngineClient } from "../src/engine";
 import { createStorage } from "../src/cache";
 import { EngineError } from "../../desktop/src/shared/engine-answers";
-import { partition, changed } from "../src/decisions/queue";
+import { partition, changed, draftPreview } from "../src/decisions/queue";
 import type {
   ApprovalCard,
   CardBody,
@@ -26,6 +26,16 @@ const reply: CardBody = {
     ],
   },
 };
+
+test("the queue fits a spaced draft into a preview and review keeps each paragraph", () => {
+  const text = "Hi Priya,\r\n\r\nThursday at 2 works.\n\nBest,\nDana";
+  const draft: CardBody = {
+    ...reply,
+    email: { ...reply.email, body: text },
+  };
+  assert.equal(draftPreview(text), "Hi Priya, Thursday at 2 works. Best, Dana");
+  assert.equal(review(draft).lines.find((l) => l.key === "body")?.value, text);
+});
 
 test("a reply keeps its thread subject, Bcc, and untouched attachments", () => {
   const view = review(reply);
