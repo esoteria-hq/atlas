@@ -1,5 +1,5 @@
 // Model capability discovery across Chat (ModelSetupCard), Make (MakeModelStrip), Settings › Models
-// (ModelsOverview + tab status dots), and Home (HomeModelNudge for background & decision models).
+// (tab status dots), and Home (HomeModelNudge for background & decision models).
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ModelSetupCard } from "../../src/contract/generated";
@@ -119,7 +119,7 @@ it("shows the pre-submit setup strip in Make only when Picture is selected witho
   expect(within(strip).getByRole("button", { name: "Set up image model" })).toBeVisible();
 });
 
-it("shows the capability overview map in Settings › Models", async () => {
+it("opens Settings › Models directly on the category tabs without a capabilities overview card", async () => {
   const engine = new FakeEngine();
   engine.image.chosen = null;
   const { user } = await openMainWindow({ engine });
@@ -130,11 +130,10 @@ it("shows the capability overview map in Settings › Models", async () => {
     }),
   );
 
-  const overview = await screen.findByRole("region", { name: "Model capabilities overview" });
-  expect(within(overview).getByText("Language & chat")).toBeVisible();
-  expect(within(overview).getByText("Image generation")).toBeVisible();
-  expect(within(overview).getByText("Background tasks")).toBeVisible();
-  expect(within(overview).getByText("Event filter (Decision)")).toBeVisible();
+  const tabs = await screen.findByRole("radiogroup", { name: "Model category" });
+  expect(within(tabs).getByRole("radio", { name: "Language" })).toBeVisible();
+  expect(within(tabs).getByRole("radio", { name: "Image" })).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Model capabilities overview" })).toBeNull();
 });
 
 it("shows the background model nudge on Home when routines run on a subscription and hides after Not now", async () => {

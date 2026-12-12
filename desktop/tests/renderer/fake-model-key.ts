@@ -18,6 +18,7 @@
 // engine's try refuses one the provider doesn't have.
 import {
   type LocalModelServerView,
+  type ModelChoiceView,
   type ModelKeyView,
   type ModelListView,
   type ModelPlan,
@@ -166,6 +167,14 @@ export class FakeModelKey {
   serverNotes: string[] = [];
   /** Each provider's own list of the models its keys can run. */
   readonly lists = new Map<ModelProviderName, ModelListView>();
+  /** Public model catalogs returned without a key (e.g. OpenRouter). */
+  readonly publicLists = new Map<ModelProviderName, ModelListView>();
+  /** Live model choices returned for Claude and ChatGPT subscriptions. */
+  claudeChoices: ModelChoiceView[] | null = null;
+  codexChoices: ModelChoiceView[] | null = null;
+  /** Recorded `refresh` flags from `model_key.programs` and `model_key.models`. */
+  readonly programsRefreshes: boolean[] = [];
+  readonly modelsRefreshes: { provider: ModelProviderName; refresh: boolean }[] = [];
   /** Models no provider has: Save's try refuses them. */
   readonly missing = new Set<string>();
   effort: ReasoningEffort = "high";
@@ -207,7 +216,8 @@ export class FakeModelKey {
 
   readonly handlers: Pick<Handlers, Method> = {
     "model_key.get": (_params, { answer }) => answer(structuredClone(this.view)),
-    "model_key.models": ({ provider, key, address }, { answer }) => {
+    "model_key.models": ({ provider, key, address, refresh }, { answer }) => {
+      this.modelsRefreshes.push({ provider, refresh: Boolean(refresh) });
       const chosen = PROVIDERS.find((each) => each.name === provider);
       const suggested: ModelListView = {
         models: (chosen?.models ?? []).map((name, index) => ({
@@ -235,7 +245,11 @@ export class FakeModelKey {
       const usable = key
         ? this.takes.has(key)
         : this.saved !== null && this.view.provider === provider;
-      answer(structuredClone((usable && this.lists.get(provider)) || suggested));
+      answer(
+        structuredClone(
+          (usable && this.lists.get(provider)) || this.publicLists.get(provider) || suggested,
+        ),
+      );
     },
     "model_key.save": (
       { provider, model, key = "", address, keep_subscription = false },
@@ -564,7 +578,26 @@ export class FakeModelKey {
       };
       answer(structuredClone(this.view));
     },
-    "model_key.programs": (_params, { answer }) =>
+    "model_key.programs": (params, { answer }) => {
+      this.programsRefreshes.push(Boolean(params?.refresh));
+      const claudeFallback = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"];
+      const codexFallback = ["gpt-6.2-sol", "gpt-6-luna", "gpt-5.6-luna"];
+      const claudeChoices: ModelChoiceView[] =
+        this.claudeChoices ??
+        claudeFallback.map((name, index) => ({
+          name,
+          shown: null,
+          recommended: index === 0,
+          efforts: null,
+        }));
+      const codexChoices: ModelChoiceView[] =
+        this.codexChoices ??
+        codexFallback.map((name, index) => ({
+          name,
+          shown: null,
+          recommended: index === 0,
+          efforts: null,
+        }));
       answer({
         claude: {
           state: this.claude,
@@ -577,7 +610,9 @@ export class FakeModelKey {
           atlas: this.claudeForAtlas,
           install: "curl -fsSL https://claude.ai/install.sh | bash",
           sign_in: "claude setup-token",
-          models: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
+          models: claudeChoices.map((choice) => choice.name),
+          model_choices: structuredClone(claudeChoices),
+          models_listed: this.claudeChoices !== null,
         },
         chatgpt: {
           state: this.codex === "api-key" ? "signed-out" : this.codex,
@@ -585,9 +620,12 @@ export class FakeModelKey {
           atlas: this.codexForAtlas,
           install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release 0.172.0",
           sign_in: "codex login --device-auth",
-          models: ["gpt-6.2-sol", "gpt-6-luna", "gpt-5.6-luna"],
+          models: codexChoices.map((choice) => choice.name),
+          model_choices: structuredClone(codexChoices),
+          models_listed: this.codexChoices !== null,
         },
-      }),
+      });
+    },
     "model_key.local_servers": (_, { answer }) =>
       answer({ servers: structuredClone(this.localServers) }),
     "model_key.set_effort": ({ effort }, { answer }) => {

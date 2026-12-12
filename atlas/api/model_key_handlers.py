@@ -8,17 +8,15 @@ comes in only on the user's own save and never goes out; nothing here logs one."
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import SecretStr
 
-from atlas.api import data_recipients
+from atlas.api import data_recipients, subscription_programs
 from atlas.api.contracts.model_key import (
     BackgroundModelView,
     LocalModelServerView,
-    ModelChoiceView,
     ModelKeyGetParams,
     ModelKeyLeaveSubscriptionParams,
     ModelKeyLocalServersParams,
@@ -38,12 +36,10 @@ from atlas.api.contracts.model_key import (
     ModelProviderName,
     ModelProviderView,
     ModelUse,
-    PlanAccountView,
     SubagentInheritView,
     SubagentModelView,
     SubagentProviderView,
     SubagentSubscriptionView,
-    SubscriptionProgramView,
     SubscriptionView,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
@@ -57,12 +53,10 @@ from atlas.harness import (
     model_server,
     model_tries,
     own_model,
-    plan_installs,
     subscription_choice,
 )
 from atlas.harness.model_server import ServerUnfit, ServerUnreached
 from atlas.harness.model_tries import ModelCantRun, ModelUnfit, ModelUnreached
-from atlas.harness.subscription_choice import Found, PlanAccount
 from atlas.model_providers import (
     PROVIDERS,
     AddressRefused,
@@ -108,15 +102,14 @@ async def models(connection: RpcConnection, params: ModelKeyModelsParams) -> Mod
         except AddressRefused:
             return _list_view(model_lists.suggested(chosen))
     tried = tried_models.outcomes(connection.database, chosen.name)
-    return _list_view(await model_lists.offered(chosen, key, address, tried))
+    return _list_view(
+        await model_lists.offered(chosen, key, address, tried, refresh=params.refresh)
+    )
 
 
 def _list_view(offered: model_lists.ModelList) -> ModelListView:
     return ModelListView(
-        models=[
-            ModelChoiceView(name=each.name, shown=each.shown, recommended=each.recommended)
-            for each in offered.models
-        ],
+        models=[subscription_programs.choice_view(each) for each in offered.models],
         listed=offered.listed,
     )
 
@@ -504,45 +497,12 @@ async def leave_subscription(
     return view(connection)
 
 
-async def programs(connection: RpcConnection, _: ModelKeyProgramsParams) -> ModelKeyProgramsView:
-    """Claude Code and Codex on the engine's computer, each as it says itself, from its own
-    sign-in (Claude Code's with the token the user pasted, when the subscription signs in with
-    one) and from the one it keeps for Atlas alone, and as whom; and the commands that install and
-    sign in each there, in its own shell (`plan_installs`,
-    docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md,
-    docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md)."""
-    own = claude_subscription.signed_in_with(connection.database)
-    claude, claude_atlas, chatgpt, chatgpt_atlas = await asyncio.gather(
-        claude_subscription.program("program" if own == "atlas" else own),
-        claude_subscription.program("atlas"),
-        codex_subscription.program("program"),
-        codex_subscription.program("atlas"),
-    )
-    on = plan_installs.computer()
-    return ModelKeyProgramsView(
-        claude=SubscriptionProgramView(
-            state=subscription_choice.state(claude),
-            account=_account(claude),
-            atlas=_account(claude_atlas),
-            install=plan_installs.install("claude", on),
-            sign_in=plan_installs.sign_in("claude", claude_subscription.users_claude(), on),
-            models=list(PROVIDERS["anthropic"].models),
-        ),
-        chatgpt=SubscriptionProgramView(
-            state=subscription_choice.state(chatgpt),
-            account=_account(chatgpt),
-            atlas=_account(chatgpt_atlas),
-            install=plan_installs.install("chatgpt", on),
-            sign_in=plan_installs.sign_in("chatgpt", codex_subscription.users_codex(), on),
-            models=list(dict.fromkeys([codex_program.model(), *PROVIDERS["openai"].models])),
-        ),
-    )
-
-
-def _account(found: Found) -> PlanAccountView | None:
-    if not isinstance(found, PlanAccount):
-        return None
-    return PlanAccountView(email=found.email, plan=found.plan)
+async def programs(
+    connection: RpcConnection, params: ModelKeyProgramsParams
+) -> ModelKeyProgramsView:
+    """Claude Code and Codex on the engine's computer, each as it says itself, with live model
+    discovery when signed in."""
+    return await subscription_programs.read(connection.database, refresh=params.refresh)
 
 
 def view(connection: RpcConnection) -> ModelKeyView:

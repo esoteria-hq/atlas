@@ -83,6 +83,8 @@ class Provider:
     prompt: PromptSize = "full"
     # Where the provider lists the models the key may call, under `base_url`; None: `check_path`.
     models_path: str | None = None
+    # Public unauthenticated model list path under `base_url` when the provider exposes one.
+    public_models_path: str | None = None
     list_shape: ModelListShape = "openai"
     # Words in the names of listed models that aren't chat models calling tools, lowercase.
     not_chat: tuple[str, ...] = ()
@@ -167,6 +169,7 @@ PROVIDERS: dict[ProviderName, Provider] = {
         # preferences), read 2026-12-05: the models this key may reach under its own settings,
         # each naming the request parameters it takes.
         models_path="/v1/models/user",
+        public_models_path="/v1/models",
         list_shape="openrouter",
     ),
     # DeepSeek's GET /models answers 401 for a key it doesn't take; both models take its Responses
