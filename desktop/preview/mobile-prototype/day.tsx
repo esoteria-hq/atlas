@@ -126,7 +126,7 @@ export function Review({ pending = false, pilot = false }: { pending?: boolean; 
   const { to, subject, mail } = useStore(pilot ? ben : claire);
   return (
     <>
-      <Pair withOrb status={pending ? "Queued in Gmail" : "Ready for your yes"}>
+      <Pair status={pending ? "Queued in Gmail" : "Ready for your yes"}>
         <Source
           icon="mail"
           name="Gmail"

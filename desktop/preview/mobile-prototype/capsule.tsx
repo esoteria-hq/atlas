@@ -20,7 +20,6 @@ type PairProps = {
   placement?: Placement;
   folded?: boolean;
   wave?: boolean;
-  withOrb?: boolean;
   controls?: Content;
 };
 
@@ -31,7 +30,6 @@ export function Pair({
   placement = "Above",
   folded = false,
   wave,
-  withOrb = false,
   controls,
 }: PairProps) {
   const [open, setOpen] = useState(!folded);
@@ -39,7 +37,7 @@ export function Pair({
   const bar = (
     <div className="capsule pairBar">
       <button aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        {withOrb && <Bead />}
+        <Bead />
         <span>{status}</span>
         {wave && (
           <span className="sound" aria-hidden="true">

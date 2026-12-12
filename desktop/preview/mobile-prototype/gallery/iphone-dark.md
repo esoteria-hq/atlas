@@ -15,7 +15,7 @@ Each board shows three phone screens. A second image shows the lower part of lon
 
 Calendar, Home and an email awaiting approval
 
-![iPhone · Calendar, Home and an email awaiting approval](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-cover.png)
+![iPhone · Calendar, Home and an email awaiting approval](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-cover.png)
 
 ## Main screens
 
@@ -23,9 +23,9 @@ Calendar, Home and an email awaiting approval
 
 Home · Needs you · More
 
-![iPhone · Home · Needs you · More](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-001.png)
+![iPhone · Home · Needs you · More](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-001.png)
 
-![iPhone · Your day continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-001-end.png)
+![iPhone · Your day continued](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-001-end.png)
 
 ### 002 · Review a draft
 
@@ -39,15 +39,15 @@ Home · Needs you · More
 
 Not now · Question · 2 of 2 emails
 
-![iPhone · Not now · Question · 2 of 2 emails](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-003.png)
+![iPhone · Not now · Question · 2 of 2 emails](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-003.png)
 
 ### 004 · Conversations
 
 Chats · Q4 territory research · Task
 
-![iPhone · Chats · Q4 territory research · Task](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-004.png)
+![iPhone · Chats · Q4 territory research · Task](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-004.png)
 
-![iPhone · Conversations continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-004-end.png)
+![iPhone · Conversations continued](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-004-end.png)
 
 ### 005 · Ask Atlas
 
@@ -105,7 +105,7 @@ Recording · Write-up · Transcript
 
 New meeting · Review invite · Search or ask
 
-![iPhone · New meeting · Review invite · Search or ask](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-012.png)
+![iPhone · New meeting · Review invite · Search or ask](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-012.png)
 
 ### 013 · Rolodex
 
@@ -263,9 +263,9 @@ Muted · Try again · Microphone access
 
 Overnight · Needs attention · In progress
 
-![iPhone · Overnight · Needs attention · In progress](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-034.png)
+![iPhone · Overnight · Needs attention · In progress](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-034.png)
 
-![iPhone · Quiet hours and alerts continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-034-end.png)
+![iPhone · Quiet hours and alerts continued](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-034-end.png)
 
 ### 035 · Meeting notices
 
@@ -291,7 +291,7 @@ Which one? · Review required · Two questions
 
 Stopping Atlas · Questions · Approvals
 
-![iPhone · Stopping Atlas · Questions · Approvals](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-038.png)
+![iPhone · Stopping Atlas · Questions · Approvals](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-038.png)
 
 ### 039 · Working with a group
 
@@ -1327,17 +1327,17 @@ Operations · People to sell to · Money apps
 
 Above · Inside · Below
 
-![iPhone · Above · Inside · Below](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-201.png)
+![iPhone · Above · Inside · Below](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-201.png)
 
-![iPhone · Capsule placement continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-201-end.png)
+![iPhone · Capsule placement continued](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-201-end.png)
 
 ### 202 · Card controls and reminders
 
 Card controls · Reminder · Decision
 
-![iPhone · Card controls · Reminder · Decision](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-202.png)
+![iPhone · Card controls · Reminder · Decision](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-202.png)
 
-![iPhone · Card controls and reminders continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-202-end.png)
+![iPhone · Card controls and reminders continued](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-202-end.png)
 
 ### 203 · Second draft
 
@@ -1349,19 +1349,19 @@ Edit pilot dates · Sending · Sent
 
 Q4 territory research · Confirm answer · Connection lost
 
-![iPhone · Q4 territory research · Confirm answer · Connection lost](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-204.png)
+![iPhone · Q4 territory research · Confirm answer · Connection lost](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-204.png)
 
 ### 205 · Research in progress
 
 Northeast · Both regions · Minimized task
 
-![iPhone · Northeast · Both regions · Minimized task](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-205.png)
+![iPhone · Northeast · Both regions · Minimized task](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-205.png)
 
 ### 206 · Working across apps
 
 One region · Screen control · Private details
 
-![iPhone · One region · Screen control · Private details](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-206.png)
+![iPhone · One region · Screen control · Private details](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-206.png)
 
 ### 207 · Meeting in progress
 
@@ -1375,4 +1375,4 @@ Meeting starting · Taking notes · Paused meeting
 
 Tabs, Menu and Focus
 
-![iPhone · Tabs, Menu and Focus](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-dark-layouts.png)
+![iPhone · Tabs, Menu and Focus](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/iphone-dark-layouts.png)

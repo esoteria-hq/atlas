@@ -302,7 +302,7 @@ detail(
   <>
     {label("Tuesday, October 13", "calendar", "Calendar")}
     {slot("9:30 am", "Team check-in", "Finished · 15 minutes", "calendar")}
-    <Pair withOrb status="Starts in 2 minutes">
+    <Pair status="Starts in 2 minutes">
       <Source icon="cal" name="Google Meet" end={pill("30 min", "clock")} />
       <h3>Bennett renewal</h3>
       {row(avatar("CB"), "Claire Bennett and you", "10:30 to 11:00 am", "meeting")}
@@ -325,7 +325,7 @@ function MeetingCapture({ paused }: { paused: boolean }) {
   const time = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
   return (
     <>
-      <Pair withOrb status={(held ? "Paused · " : "Recording · ") + time} wave={!held}>
+      <Pair status={(held ? "Paused · " : "Recording · ") + time} wave={!held}>
         <Source
           icon="computer"
           name="Hannah’s MacBook"

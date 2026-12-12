@@ -15,7 +15,7 @@ Each board shows three phone screens. A second image shows the lower part of lon
 
 Calendar, Home and an email awaiting approval
 
-![Android · Calendar, Home and an email awaiting approval](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-cover.png)
+![Android · Calendar, Home and an email awaiting approval](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-cover.png)
 
 ## Main screens
 
@@ -23,9 +23,9 @@ Calendar, Home and an email awaiting approval
 
 Home · Needs you · More
 
-![Android · Home · Needs you · More](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-001.png)
+![Android · Home · Needs you · More](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-001.png)
 
-![Android · Your day continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-001-end.png)
+![Android · Your day continued](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-001-end.png)
 
 ### 002 · Review a draft
 
@@ -39,15 +39,15 @@ Home · Needs you · More
 
 Not now · Question · 2 of 2 emails
 
-![Android · Not now · Question · 2 of 2 emails](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-003.png)
+![Android · Not now · Question · 2 of 2 emails](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-003.png)
 
 ### 004 · Conversations
 
 Chats · Q4 territory research · Task
 
-![Android · Chats · Q4 territory research · Task](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-004.png)
+![Android · Chats · Q4 territory research · Task](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-004.png)
 
-![Android · Conversations continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-004-end.png)
+![Android · Conversations continued](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-004-end.png)
 
 ### 005 · Ask Atlas
 
@@ -101,7 +101,7 @@ Recording · Write-up · Transcript
 
 New meeting · Review invite · Search or ask
 
-![Android · New meeting · Review invite · Search or ask](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-012.png)
+![Android · New meeting · Review invite · Search or ask](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-012.png)
 
 ### 013 · Rolodex
 
@@ -253,7 +253,7 @@ Muted · Try again · Microphone access
 
 Overnight · Needs attention · In progress
 
-![Android · Overnight · Needs attention · In progress](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-034.png)
+![Android · Overnight · Needs attention · In progress](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-034.png)
 
 ### 035 · Meeting notices
 
@@ -279,7 +279,7 @@ Which one? · Review required · Two questions
 
 Stopping Atlas · Questions · Approvals
 
-![Android · Stopping Atlas · Questions · Approvals](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-038.png)
+![Android · Stopping Atlas · Questions · Approvals](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-038.png)
 
 ### 039 · Working with a group
 
@@ -1309,15 +1309,15 @@ Operations · People to sell to · Money apps
 
 Above · Inside · Below
 
-![Android · Above · Inside · Below](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-201.png)
+![Android · Above · Inside · Below](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-201.png)
 
-![Android · Capsule placement continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-201-end.png)
+![Android · Capsule placement continued](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-201-end.png)
 
 ### 202 · Card controls and reminders
 
 Card controls · Reminder · Decision
 
-![Android · Card controls · Reminder · Decision](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-202.png)
+![Android · Card controls · Reminder · Decision](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-202.png)
 
 ### 203 · Second draft
 
@@ -1329,19 +1329,19 @@ Edit pilot dates · Sending · Sent
 
 Q4 territory research · Confirm answer · Connection lost
 
-![Android · Q4 territory research · Confirm answer · Connection lost](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-204.png)
+![Android · Q4 territory research · Confirm answer · Connection lost](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-204.png)
 
 ### 205 · Research in progress
 
 Northeast · Both regions · Minimized task
 
-![Android · Northeast · Both regions · Minimized task](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-205.png)
+![Android · Northeast · Both regions · Minimized task](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-205.png)
 
 ### 206 · Working across apps
 
 One region · Screen control · Private details
 
-![Android · One region · Screen control · Private details](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-206.png)
+![Android · One region · Screen control · Private details](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-206.png)
 
 ### 207 · Meeting in progress
 
@@ -1355,4 +1355,4 @@ Meeting starting · Taking notes · Paused meeting
 
 Tabs, Menu and Focus
 
-![Android · Tabs, Menu and Focus](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-obsidian-layouts.png)
+![Android · Tabs, Menu and Focus](https://github.com/esoteria-hq/atlas/raw/0388740213bfdc8bad011ac8402b54afc2c9b114/2026-12-12-09-23-55-35/orb/android-obsidian-layouts.png)

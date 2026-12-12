@@ -2,7 +2,7 @@ import { Button } from "../../src/renderer/components/ui/button";
 import { atom } from "nanostores";
 import { useStore } from "@nanostores/react";
 import { useRef } from "react";
-import { Pair, Source } from "./capsule";
+import { Bead, Pair, Source } from "./capsule";
 import { type Content, reminder, I, actions, btn, go, info, label, list, row } from "./parts";
 import type { IconName } from "../../src/renderer/components/icon";
 
@@ -247,6 +247,7 @@ export function DecisionResult() {
 export function Cue({ text, target }: { text: string; target: string }) {
   return (
     <button className="capsule" onClick={() => go(target)}>
+      <Bead />
       {text}
       <I n="chev" />
     </button>

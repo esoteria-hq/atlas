@@ -225,15 +225,6 @@ main[data-screen="chat"] .pair {
     transform: scaleY(1);
   }
 }
-.pairBar > button:first-child:not(:has(canvas)) {
-  padding-inline: 19px 13px;
-}
-.pairBar > button:first-child:not(:has(canvas)) span {
-  letter-spacing: -0.01em;
-}
-.phone .capsule:not(:has(canvas)) {
-  font-weight: 500;
-}
 main:is([data-screen="region-ne"], [data-screen="region-all"]) {
   padding-bottom: 8px;
 }

@@ -37,7 +37,7 @@ the card. Below moves the controls as you switch between short and long requests
   Not now opens a reminder. Pick a time, open Set aside and undo the reminder.
 - In Chats, open Q4 territory research. Choose a region or tap the mic to try the
   sample spoken answer. Pause, minimize, switch to Work and reopen the same task.
-  Chat and task status capsules use text and controls without an orb.
+  Chat and task status capsules show the Atlas orb beside the status text.
 - From the Needs you menu, try the deal comparison or the meeting timer.
   Pausing freezes the sample timer. Stop remains available when the card is folded.
 - Search for `spend` to change the credit estimate or `buy` to inspect the payment

@@ -105,7 +105,7 @@ and [orb engine](orb.tsx). The light screens use neutral paper, ink numerals and
 7 px Grow or Save dots. Each color pill uses an 8% fill and a 28% outline.
 The angled cover uses the 2 to 1 Seam. The darker palettes use light numerals.
 Small orbs below 64 px hold still. The phone uses the engine’s 110-dot geometry
-at both sizes. Chat and task status capsules omit the orb. Orbs on dark surfaces use the monochrome idle state
+at both sizes. Chat and task status capsules show the orb beside the label. Orbs on dark surfaces use the monochrome idle state
 without a book color. Text and controls continue to show the current state.
 
 | Orb state on paper | Example             |
