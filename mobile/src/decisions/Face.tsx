@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { ActivityIndicator, Image, View } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Reply, Attachment } from "./ReviewDetails";
 import { type ApprovalCard } from "../../../desktop/src/contract/generated";
@@ -61,6 +66,12 @@ export function Face({
   edit?: (draft: Draft) => void;
 }) {
   const c = useColors();
+  const { fontScale } = useWindowDimensions();
+  const lineHeight = 22;
+  const bodyStyle = {
+    lineHeight,
+    minHeight: 7 * Math.ceil(lineHeight * fontScale) + 2 * (12 + 1),
+  };
   const { lines, files, warnings } = review(card.body);
   const outcome = outcomeOf(card);
   const until = setAsideUntilOf(card);
@@ -200,7 +211,7 @@ export function Face({
                 autoCapitalize={input === "long" ? "sentences" : "none"}
                 multiline={input === "long" || input === "addresses"}
                 textAlignVertical="top"
-                style={input === "long" ? { minHeight: 136 } : undefined}
+                style={input === "long" ? bodyStyle : undefined}
                 onChangeText={(value) =>
                   edit({ ...draft, values: { ...draft.values, [key]: value } })
                 }
