@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DESKTOP_VERSION } from "../../src/shared/client-version";
 import { whereAtlasRuns } from "../../src/main/where-atlas-runs";
+import { phonePairing } from "../../src/main/phone-pairing";
 
 const MAC_MINI_CODE =
   "atlas1_eyJzZXJ2ZXJfdXJsIjoiaHR0cDovLzEwMC42NC4wLjk6ODcwMCIsInRva2VuIjoidG9rLTEyMyJ9";
@@ -332,5 +333,110 @@ describe("where Atlas runs now", () => {
     expect(at.runs.saved()).toEqual([
       { serverUrl: "http://100.64.0.9:8700", computer: "Mac mini", active: true },
     ]);
+  });
+});
+
+describe("connecting a phone", () => {
+  it("only sends the desktop key to our Atlas, even when the phone reaches it at another address", async () => {
+    const { clientFile } = world({ client: THIS_COMPUTER });
+    const requested: string[] = [];
+    const phone = phonePairing({
+      clientFile,
+      fetch: async (url, init) => {
+        requested.push(url);
+        expect(new Headers(init.headers).get("authorization")).toBe("Bearer mine");
+        expect(init.redirect).toBe("error");
+        expect(init.method).toBe("POST");
+        expect(init.body).toBe(JSON.stringify({ server_url: "https://mini.example/atlas" }));
+        return Response.json({ code: "atlas_pair1_abc", expires_in: 300, token: "secret" });
+      },
+    });
+    const before = Date.now();
+    const result = await phone.issue(" https://mini.example/atlas/ ");
+    expect(requested).toEqual(["http://127.0.0.1:8700/pairing/tickets"]);
+    expect(result).toEqual({ code: "atlas_pair1_abc", expiresAt: expect.any(Number) });
+    expect(result.expiresAt).toBeGreaterThanOrEqual(before + 300_000);
+    expect(result.expiresAt).toBeLessThanOrEqual(Date.now() + 300_000);
+  });
+
+  it("keeps an existing code valid when the address is unusable on the phone", async () => {
+    const { clientFile } = world({ client: THIS_COMPUTER });
+    const requested: string[] = [];
+    const phone = phonePairing({
+      clientFile,
+      fetch: async (url) => {
+        requested.push(url);
+        return new Response(null, { status: 400 });
+      },
+    });
+    for (const address of [
+      "https://127.1:8700",
+      "https://localhost.",
+      "https://test.localhost",
+      "https://[::1]",
+      "https://[::ffff:127.0.0.1]",
+      "https://0.0.0.0",
+      "https://[::]",
+      "http://mini.local:8700",
+      "https://host:0",
+      "https://someone@mini.example",
+      "https://mini.example/?token=key",
+      "https://mini.example/#key",
+      "https://example.com/my address",
+      "atlas1_nope",
+    ]) {
+      await expect(phone.issue(address)).rejects.toThrow();
+    }
+    expect(requested).toEqual([]);
+  });
+
+  it("only exposes device details to the owner, and restricts revocation to one device ID", async () => {
+    const { clientFile } = world({ client: THIS_COMPUTER });
+    const requested: string[] = [];
+    let owner = false;
+    const phone = phonePairing({
+      clientFile,
+      fetch: async (url, init) => {
+        requested.push(init.method + " " + url);
+        expect(new Headers(init.headers).get("authorization")).toBe("Bearer mine");
+        return init.method === "DELETE"
+          ? new Response(null, { status: 204 })
+          : Response.json({
+              devices: [{ id: "abcdef012345", name: "iPhone", created_at: "", token: "secret" }],
+              can_manage: owner,
+            });
+      },
+    });
+    expect(await phone.list()).toEqual({ canManage: false });
+    owner = true;
+    expect(await phone.list()).toEqual({
+      canManage: true,
+      devices: [{ id: "abcdef012345", name: "iPhone", createdAt: "" }],
+    });
+    await expect(phone.revoke("../other")).rejects.toThrow();
+    await phone.revoke("abcdef012345");
+    expect(requested).toEqual([
+      "GET http://127.0.0.1:8700/pairing/devices",
+      "GET http://127.0.0.1:8700/pairing/devices",
+      "DELETE http://127.0.0.1:8700/pairing/devices/abcdef012345",
+    ]);
+  });
+
+  it("never tries self-hosted device management with a Cloud credential", async () => {
+    const { clientFile } = world({
+      client: { server_url: "https://atlas.esoteria.ai", token: "cloud" },
+    });
+    const requested: string[] = [];
+    const phone = phonePairing({
+      clientFile,
+      fetch: async (url) => {
+        requested.push(url);
+        return new Response(null, { status: 404 });
+      },
+    });
+    await expect(phone.list()).rejects.toThrow();
+    await expect(phone.issue("https://mini.example")).rejects.toThrow();
+    await expect(phone.revoke("abcdef012345")).rejects.toThrow();
+    expect(requested).toEqual([]);
   });
 });

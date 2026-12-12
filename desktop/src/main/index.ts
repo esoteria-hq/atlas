@@ -87,6 +87,7 @@ import { answerCanvases } from "./canvas-pdf";
 import { answerPages, SEALED_SCHEME, SealedPages } from "./sealed-pages";
 import { answerSignIn, answerSignOut, SignInState } from "./sign-in";
 import { answerSelfHosting, offerEsoteriaAppsOver } from "./self-hosting";
+import { answerPhonePairing } from "./phone-pairing";
 import { answerWhereAtlasRuns } from "./where-atlas-runs";
 import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
 import { pressesTaught, readKeyChoices, readSounds, writeKeyChoices } from "./desktop-state";
@@ -192,6 +193,7 @@ function startAtlas(): void {
     );
     answerConnection();
     answerWhereAtlasRuns();
+    answerPhonePairing();
     answerPageCopy();
     answerSignIn(signIn);
     const selfHosting = answerSelfHosting();
