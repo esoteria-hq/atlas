@@ -15,7 +15,7 @@ from atlas.api import calendar, meeting_notes, stuck_connections
 from atlas.api.background_loops import passed
 from atlas.api.brief_execution import admit, ensure, reject
 from atlas.api.contracts.meetings import CalendarListParams, Meeting
-from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, for_database
+from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, WakeSnapshot, for_database
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.connections.reach import Reach, Using
 from atlas.harness.agent import Agent, Clock
@@ -101,7 +101,7 @@ async def recover(
 
     while True:
         wake = for_database(database)
-        signals = wake.thread_signals if wake is not None else 0
+        snap = wake.snapshot() if wake is not None else (0, 0)
         now = clock()
         each("slots", partial(ensure, database, now.timestamp()))
         each("morning", partial(morning, agent, database, now))
@@ -128,22 +128,20 @@ async def recover(
         if write_ups:
             each("write-ups", write_ups.wake)
         passed()
-        await _pause_after_pass(database, clock, meetings_now, signals, has_failures=bool(failures))
+        await _pause_after_pass(database, clock, meetings_now, snap, has_failures=bool(failures))
 
 
 async def _pause_after_pass(
     database: sqlite3.Connection,
     clock: Clock,
     meetings_now: "_Meetings",
-    signals: int,
+    snap: WakeSnapshot,
     *,
     has_failures: bool,
 ) -> None:
     wake = for_database(database)
     if wake is not None and PASS_EVERY >= _DEFAULT_PASS_EVERY and not has_failures:
-        await wake.pace(
-            signals, seconds=meetings_now.next_wait(clock().timestamp()), on_tick=passed
-        )
+        await wake.pace(snap, seconds=meetings_now.next_wait(clock().timestamp()), on_tick=passed)
         return
     await asyncio.sleep(PASS_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 

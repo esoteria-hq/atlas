@@ -135,6 +135,60 @@ async def test_zero_row_transaction_does_not_wake_and_external_process_write_is_
                 external.commit()
             assert wake.poll_external()
             assert not wake.poll_external()
+
+            paths.credentials_dir().mkdir(parents=True, exist_ok=True)
+            (paths.credentials_dir() / "graph-event-probe.json").write_text("{}")
+            assert wake.poll_external()
+            assert not wake.poll_external()
+        finally:
+            wake.close()
+
+
+async def test_sibling_coroutine_wakes_without_self_waking_and_coalesce_holds_across_burst() -> (
+    None
+):
+    clock = MovableClock(datetime(2026, 12, 12, 9, 0, tzinfo=UTC))
+    with closing(db.connect()) as database:
+        wake = WakeQueue(database, clock)
+        wake.bind(asyncio.get_running_loop())
+        try:
+            snap = wake.snapshot()
+            wake.signal()
+            assert not wake.has_external_change(snap), "own task commit must not self-wake"
+
+            async def sibling() -> None:
+                wake.signal()
+
+            await asyncio.create_task(sibling())
+            assert wake.has_external_change(snap), "sibling task commit must wake this loop"
+
+            forced = wake.forced
+            t0 = time.monotonic()
+
+            async def burst() -> None:
+                await asyncio.sleep(0.01)
+                wake.signal()
+                await asyncio.sleep(0.01)
+                wake.signal()
+
+            burst_task = asyncio.create_task(burst())
+            await wake.coalesce_pass(forced, 0.08)
+            elapsed = time.monotonic() - t0
+            await burst_task
+            assert elapsed >= 0.06, f"DB commits must not cut coalesce_pass short ({elapsed:.3f}s)"
+
+            forced = wake.forced
+            t1 = time.monotonic()
+
+            async def force_soon() -> None:
+                await asyncio.sleep(0.01)
+                wake.force_pass()
+
+            force_task = asyncio.create_task(force_soon())
+            await wake.coalesce_pass(forced, 0.5)
+            elapsed_forced = time.monotonic() - t1
+            await force_task
+            assert elapsed_forced < 0.15, "force_pass must cut coalesce_pass short"
         finally:
             wake.close()
 

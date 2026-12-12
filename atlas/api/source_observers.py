@@ -130,7 +130,7 @@ async def _produce(using: Using, devices: Devices | None, discover_mail: bool = 
     slots = asyncio.Semaphore(4)
     while True:
         wake = for_database(using.database)
-        signals = wake.thread_signals if wake is not None else 0
+        snap = wake.snapshot() if wake is not None else (0, 0)
         try:
             if not config.proactivity_settings().enabled:
                 quiet_sources.not_reading(using.database)
@@ -147,7 +147,9 @@ async def _produce(using: Using, devices: Devices | None, discover_mail: bool = 
         background_loops.passed()
         if wake is not None and LOOK_EVERY >= _DEFAULT_LOOK_EVERY:
             timeout = _next_produce_wait(using.database, using.clock().timestamp())
-            await wake.pace(signals, seconds=timeout, on_tick=background_loops.passed)
+            await wake.pace(
+                snap, seconds=timeout, on_tick=background_loops.passed, coalesce=LOOK_EVERY
+            )
         else:
             await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
@@ -272,7 +274,7 @@ async def _admit(
     forget_at = 0.0
     while True:
         wake = for_database(using.database)
-        signals = wake.thread_signals if wake is not None else 0
+        snap = wake.snapshot() if wake is not None else (0, 0)
         try:
             if not config.proactivity_settings().enabled:
                 observations.waiting_on(
@@ -302,7 +304,7 @@ async def _admit(
             logger.exception("Source admission failed; retained observations will retry")
         background_loops.passed()
         if wake is not None and LOOK_EVERY >= _DEFAULT_LOOK_EVERY:
-            await wake.pace(signals, seconds=IDLE_HEARTBEAT_EVERY, on_tick=background_loops.passed)
+            await wake.pace(snap, seconds=IDLE_HEARTBEAT_EVERY, on_tick=background_loops.passed)
         else:
             await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 

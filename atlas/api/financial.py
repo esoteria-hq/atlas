@@ -65,7 +65,7 @@ async def recover(
     try:
         while True:
             wake = for_database(database)
-            signals = wake.thread_signals if wake is not None else 0
+            snap = wake.snapshot() if wake is not None else (0, 0)
             now = clock().timestamp()
             state = financial_recovery.maintain(database, owned_sessions, now)
             if state.revision != delivered:
@@ -91,7 +91,7 @@ async def recover(
             passed()
             if wake is not None and not active and not owned_sessions:
                 timeout = _idle_wait(database, clock().timestamp())
-                await wake.pace(signals, seconds=timeout, on_tick=passed)
+                await wake.pace(snap, seconds=timeout, on_tick=passed)
             else:
                 await asyncio.sleep(0.25)  # noqa: TID251 - a fixed-interval poll; tests count its passes
     finally:

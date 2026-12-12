@@ -42,14 +42,14 @@ async def follow(using: Using) -> None:
     reader = EnvelopeReader(using)
     while True:
         wake = for_database(using.database)
-        signals = wake.thread_signals if wake is not None else 0
+        snap = wake.snapshot() if wake is not None else (0, 0)
         try:
             await reader.look()
         except Exception:
             logger.exception("reading envelopes for the Rolodex failed; the next pass retries")
         passed()
         if wake is not None and _IDLE >= _DEFAULT_IDLE:
-            await wake.pace(signals, seconds=IDLE_HEARTBEAT_EVERY, on_tick=passed)
+            await wake.pace(snap, seconds=IDLE_HEARTBEAT_EVERY, on_tick=passed)
         else:
             await asyncio.sleep(_IDLE)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 

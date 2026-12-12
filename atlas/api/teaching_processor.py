@@ -246,13 +246,13 @@ class TeachingProcessor:
             self._recovered = True
         while True:
             wake = for_database(self.database)
-            signals = wake.thread_signals if wake is not None else 0
+            snap = wake.snapshot() if wake is not None else (0, 0)
             pending = demonstrations.pending(self.database)
             for row in pending:
                 await self.refresh(row["id"])
             passed()
             if wake is not None and not pending:
-                await wake.pace(signals, seconds=IDLE_HEARTBEAT_EVERY, on_tick=passed)
+                await wake.pace(snap, seconds=IDLE_HEARTBEAT_EVERY, on_tick=passed)
             else:
                 await asyncio.sleep(2)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 

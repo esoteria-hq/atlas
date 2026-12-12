@@ -231,7 +231,10 @@ async def _wait_for_wake(wake: WakeQueue, clock: Clock, state: _PassWait) -> Non
     check_every = PASS_EVERY if state.has_failures or fast_mode else EXTERNAL_CHECK_EVERY
     sweep_every = PASS_EVERY * 4 if fast_mode else IDLE_SWEEP_EVERY
     while True:
-        if wake.forced != state.seen_forced or wake.version != state.seen_version:
+        if wake.forced != state.seen_forced:
+            return
+        if wake.version != state.seen_version:
+            await wake.coalesce_pass(state.seen_forced, PASS_EVERY)
             return
         now = clock().timestamp()
         if state.due_at is not None and now >= state.due_at:
@@ -244,7 +247,9 @@ async def _wait_for_wake(wake: WakeQueue, clock: Clock, state: _PassWait) -> Non
             timeout = min(timeout, max(0.0, state.due_at - now))
         timeout = max(timeout, 0.001)
         before = time.monotonic()  # real clock: measured event-loop lag
-        woken = await wake.wait_for_pass(state.seen_version, state.seen_forced, seconds=timeout)
+        woken = await wake.wait_for_pass(
+            state.seen_version, state.seen_forced, seconds=timeout, coalesce=PASS_EVERY
+        )
         if not woken:
             lag = time.monotonic() - before - timeout  # real clock: measured event-loop lag
             host_load.record_loop_lag(lag)
@@ -262,7 +267,7 @@ async def run_passes(
     for database writes, clock moves, deadlines, or external changes instead of polling every
     `PASS_EVERY` seconds. A step that breaks is logged once and retried on the next pass."""
     failures: dict[str, str] = {}
-    if wake is None:
+    if wake is None or PASS_EVERY < _DEFAULT_PASS_EVERY:
         while True:
             await _run_one_pass(steps, clock, failures)
             before = time.monotonic()  # real clock: measured event-loop lag
@@ -271,7 +276,7 @@ async def run_passes(
             host_load.record_loop_lag(lag)
     burst = 0
     while True:
-        thread_before = wake.thread_signals
+        snap = wake.snapshot()
         seen_forced = wake.forced
         database = wake.database
         changes_before = database.total_changes if database is not None else 0
@@ -281,11 +286,13 @@ async def run_passes(
             burst = 0
             await asyncio.sleep(0)  # noqa: TID251 - yield event loop between forced passes
             continue
-        if (changes_after != changes_before or wake.thread_signals != thread_before) and (
-            burst < _MAX_SETTLE_BURST
-        ):
+        if wake.has_external_change(snap):
+            burst = 0
+            await wake.coalesce_pass(seen_forced, PASS_EVERY)
+            continue
+        if changes_after != changes_before and burst < _MAX_SETTLE_BURST:
             burst += 1
-            await asyncio.sleep(0)  # noqa: TID251 - yield event loop between settle passes
+            await wake.coalesce_pass(seen_forced, PASS_EVERY)
             continue
         burst = 0
         seen_version = wake.version
@@ -301,7 +308,7 @@ async def run_passes(
 
 async def _every(every: Every, wake: WakeQueue | None = None) -> None:
     while True:
-        signals = wake.thread_signals if wake is not None else 0
+        snap = wake.snapshot() if wake is not None else (0, 0)
         try:
             await every.run()
         except Exception:
@@ -309,7 +316,7 @@ async def _every(every: Every, wake: WakeQueue | None = None) -> None:
         passed()
         wait_for = every.seconds()
         if every.wake_on_event and wake is not None:
-            await wake.pace(signals, seconds=wait_for, on_tick=passed)
+            await wake.pace(snap, seconds=wait_for, on_tick=passed)
         else:
             await asyncio.sleep(wait_for)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 

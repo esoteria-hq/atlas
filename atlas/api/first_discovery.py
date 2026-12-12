@@ -59,7 +59,7 @@ def initialize(using: Using) -> None:
 async def watch(agent: Agent, using: Using) -> None:
     while True:
         wake = for_database(using.database)
-        signals = wake.thread_signals if wake is not None else 0
+        snap = wake.snapshot() if wake is not None else (0, 0)
         try:
             if config.proactivity_settings().enabled:
                 await collect(agent, using)
@@ -69,7 +69,7 @@ async def watch(agent: Agent, using: Using) -> None:
             )
         background_loops.passed()
         if wake is not None and LOOK_EVERY >= _DEFAULT_LOOK_EVERY:
-            await wake.pace(signals, seconds=IDLE_HEARTBEAT_EVERY, on_tick=background_loops.passed)
+            await wake.pace(snap, seconds=IDLE_HEARTBEAT_EVERY, on_tick=background_loops.passed)
         else:
             await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 

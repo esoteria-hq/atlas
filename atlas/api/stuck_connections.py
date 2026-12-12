@@ -35,14 +35,14 @@ async def watch(agent: Agent, using: Using) -> None:
     watched_stuck_cards.count_again_from(using.database, _KEY, using.clock().timestamp())
     while True:
         wake = for_database(using.database)
-        signals = wake.thread_signals if wake is not None else 0
+        snap = wake.snapshot() if wake is not None else (0, 0)
         try:
             sync(agent, using.database, using.clock().timestamp())
         except Exception:
             logger.exception("Checking for stuck connections failed; the next pass retries")
         background_loops.passed()
         if wake is not None and PASS_EVERY >= _DEFAULT_PASS_EVERY:
-            await wake.pace(signals, seconds=IDLE_HEARTBEAT_EVERY, on_tick=background_loops.passed)
+            await wake.pace(snap, seconds=IDLE_HEARTBEAT_EVERY, on_tick=background_loops.passed)
         else:
             await asyncio.sleep(PASS_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
