@@ -159,6 +159,32 @@ describe("a resize after arrival", () => {
     expect(within(held).getAllByRole("button", { name: /^Email to sam/ })).toHaveLength(3);
   });
 
+  it.each([
+    ["returns to the rows when a card opened on a short window closes after it grows", 720, 900],
+    ["returns to the rows when a card opened on a tall window closes after it shrinks", 900, 720],
+  ])("%s", async (_, from, to) => {
+    const window = windowOf(from);
+    const engine = new FakeEngine();
+    stuckCards(engine);
+    const { user } = await openMainWindow({ engine });
+    const held = within(await screen.findByRole("region", { name: "Stopping Atlas" }));
+    const firstCard = { name: /^Email to sam0@globex.com/ };
+    const secondRow = { name: /^Email to sam1@globex.com/ };
+    if (from > to) expect(await held.findByRole("region", firstCard)).toBeVisible();
+    await user.click(await held.findByRole("button", secondRow));
+    const card = await held.findByRole("region", secondRow);
+
+    act(() => window.resize(to));
+    expect(held.getByRole("region", secondRow)).toBe(card);
+    await user.keyboard("{Escape}");
+
+    const row = await held.findByRole("button", secondRow);
+    expect(held.queryByRole("region", firstCard)).toBeNull();
+    expect(held.getAllByRole("button", { name: /^Email to sam/ })).toHaveLength(3);
+    expect(held.getByRole("button", { name: "All 3" })).toBeVisible();
+    expect(row).toHaveFocus();
+  });
+
   it("draws three in all beside a card that arrived open, at any height", async () => {
     const window = windowOf(900);
     const engine = new FakeEngine();

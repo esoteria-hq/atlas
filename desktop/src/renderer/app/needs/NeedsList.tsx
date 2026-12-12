@@ -186,6 +186,7 @@ export function NeedsList({
     moved: UserMove;
   } | null>(null);
   const [movedAtStart] = useState(() => usersOwn($inView.get()));
+  const [shutAtStart] = useState(startShut);
   const [atRest, setAtRest] = useState<UserMove>(movedAtStart);
   const ours = mine && mine.under === pickedFromOutside ? mine : null;
   const picked = ours ? ours.key : pickedFromOutside;
@@ -200,7 +201,7 @@ export function NeedsList({
     return now?.by === "window" ? movedNow.current : now;
   };
   const [shut, setShut] = useState<{ moved: UserMove; picked: string | null } | null>(() =>
-    startShut ? { moved: movedAtStart, picked: pickedFromOutside } : null,
+    shutAtStart ? { moved: movedAtStart, picked: pickedFromOutside } : null,
   );
   const reopened = !!shut && moved !== shut.moved && !!moved && !!ownCard(items, moved);
   const shutNow = !!shut && shut.picked === pickedFromOutside && !reopened;
@@ -330,7 +331,7 @@ export function NeedsList({
     const wasAt = card?.getBoundingClientRect().top ?? null;
     const press = closedBy.current ?? notePress();
     closedBy.current = null;
-    const stays = startShut || need.key === restsOn?.key;
+    const stays = startShut || shutAtStart || need.key === restsOn?.key;
     const movedTo = document.activeElement !== press.held ? rowWithFocus() : undefined;
     if (!movedTo) watchFocus({ key: need.key, to: "row", wasAt }, press);
     else
