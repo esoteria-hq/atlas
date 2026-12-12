@@ -108,6 +108,7 @@ export function useFiles() {
           >
             <Label strong>Add an attachment</Label>
             <IconButton
+              variant="secondary"
               icon={X}
               label="Close attachment menu"
               onPress={() => show(false)}
@@ -148,6 +149,7 @@ export function useFiles() {
                 </Label>
               )}
               <IconButton
+                variant="secondary"
                 icon={X}
                 disabled={busy}
                 label={"Remove " + asset.name}
@@ -318,7 +320,7 @@ export function Composer({
             {busy ? (
               <ActivityIndicator color={c.bg} />
             ) : (
-              <ArrowUp color={c.bg} size={22} />
+              <ArrowUp color={c.bg} size={20} />
             )}
           </Pressable>
         ) : visible ? (

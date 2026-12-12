@@ -22,6 +22,7 @@ import {
   Page,
   Problem,
   Row,
+  usePageInset,
 } from "../src/ui";
 import { Composer, useChats } from "../src/chat";
 import { useConversation } from "../src/chat/conversation";
@@ -92,6 +93,7 @@ function NewChat({ text }: { text?: string }) {
 
 function Conversation({ id }: { id: string }) {
   const { online, engine } = useAtlas();
+  const inset = usePageInset();
   const queries = useQueryClient();
   const { tasks, history, reply, issue, retry } = useConversation(id);
   const chat = useChats().data?.find((s) => s.id === id);
@@ -179,7 +181,10 @@ function Conversation({ id }: { id: string }) {
       {options ? (
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 18 }}
+          contentContainerStyle={{
+            paddingHorizontal: inset,
+            paddingVertical: 14,
+          }}
         >
           <Options
             id={id}
@@ -199,7 +204,7 @@ function Conversation({ id }: { id: string }) {
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                marginHorizontal: 18,
+                marginHorizontal: inset,
               }}
             >
               <Field
@@ -211,6 +216,7 @@ function Conversation({ id }: { id: string }) {
                 style={{ flex: 1 }}
               />
               <IconButton
+                variant="secondary"
                 icon={X}
                 label="Close search"
                 onPress={() => {
@@ -240,7 +246,11 @@ function Conversation({ id }: { id: string }) {
             onLayout={({ nativeEvent: { layout } }) =>
               updateScroll({ viewportHeight: layout.height })
             }
-            contentContainerStyle={{ padding: 18, gap: 18 }}
+            contentContainerStyle={{
+              paddingHorizontal: inset,
+              paddingVertical: 14,
+              gap: 14,
+            }}
           >
             <Problem error={issue} retry={retry} />
             <Problem
@@ -279,7 +289,12 @@ function Conversation({ id }: { id: string }) {
                   <>
                     <Parts id={id} parts={reply.parts} />
                     {Object.entries(reply.streaming).map(([key, text]) => (
-                      <Label key={key} selectable size={17}>
+                      <Label
+                        key={key}
+                        selectable
+                        size={17}
+                        style={{ lineHeight: 25 }}
+                      >
                         {text}
                       </Label>
                     ))}

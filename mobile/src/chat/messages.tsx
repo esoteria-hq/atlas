@@ -124,6 +124,11 @@ function Source({ data }: { data: InfoCard }) {
   );
 }
 
+// Let the touch area extend into the page gutter while keeping the glyph
+// aligned with the message text.
+const actionInset = (44 - 16) / 2;
+const messageInsets = { marginStart: -actionInset, paddingStart: actionInset };
+
 function Mine({
   text,
   reaction,
@@ -135,28 +140,47 @@ function Mine({
 }) {
   const c = useColors();
   return (
-    <View style={{ alignItems: "flex-end", gap: 3 }}>
-      {!!text && (
-        <Pressable
-          disabled={!edit}
-          accessibilityHint={edit ? "Hold to edit" : undefined}
-          onLongPress={edit}
-          style={{
-            paddingHorizontal: 15,
-            paddingVertical: 12,
-            borderRadius: 18,
-            borderBottomRightRadius: 6,
-            maxWidth: "89%",
-            backgroundColor: c.ink,
-          }}
-        >
-          <Label selectable style={{ color: c.bg }}>
-            {text}
-          </Label>
-        </Pressable>
+    <>
+      <View
+        style={{
+          flexDirection: "row-reverse",
+          alignItems: "flex-end",
+          marginStart: edit ? -actionInset : 0,
+        }}
+      >
+        {!!text && (
+          <Pressable
+            disabled={!edit}
+            accessibilityHint={edit ? "Hold to edit" : undefined}
+            onLongPress={edit}
+            style={{
+              paddingHorizontal: 15,
+              paddingVertical: 11,
+              flexShrink: 1,
+              borderRadius: 18,
+              borderBottomRightRadius: 6,
+              maxWidth: "89%",
+              backgroundColor: c.ink,
+            }}
+          >
+            <Label selectable style={{ color: c.bg }}>
+              {text}
+            </Label>
+          </Pressable>
+        )}
+        {edit && (
+          <IconButton
+            variant="edit"
+            icon={Pencil}
+            label="Edit message"
+            onPress={edit}
+          />
+        )}
+      </View>
+      {!!reaction && (
+        <Label style={{ alignSelf: "flex-end" }}>{reaction}</Label>
       )}
-      {!!reaction && <Label>{reaction}</Label>}
-    </View>
+    </>
   );
 }
 
@@ -175,7 +199,7 @@ export function Parts({
         switch (p.kind) {
           case "text":
             return p.text ? (
-              <Label key={i} selectable>
+              <Label key={i} selectable size={17} style={{ lineHeight: 25 }}>
                 {p.text}
               </Label>
             ) : null;
@@ -294,7 +318,7 @@ export function ChatMessage({
   const canEdit = online && !running && !m.compacted && !m.card;
   if (m.role === "rep")
     return (
-      <View style={{ gap: 6 }}>
+      <View style={{ ...messageInsets, gap: 6 }}>
         {m.files?.map((f) => (
           <FileCard key={f.id} id={id} file={f} />
         ))}
@@ -338,22 +362,11 @@ export function ChatMessage({
             </View>
           </Card>
         ) : (
-          <>
-            <Mine
-              text={m.text}
-              reaction={m.reaction}
-              edit={canEdit ? () => set(true) : undefined}
-            />
-            {canEdit && (
-              <View style={{ alignSelf: "flex-end", marginVertical: -9 }}>
-                <IconButton
-                  icon={Pencil}
-                  label="Edit message"
-                  onPress={() => set(true)}
-                />
-              </View>
-            )}
-          </>
+          <Mine
+            text={m.text}
+            reaction={m.reaction}
+            edit={canEdit ? () => set(true) : undefined}
+          />
         )}
       </View>
     );
@@ -361,11 +374,13 @@ export function ChatMessage({
     (p) => p.kind === "text" || p.kind === "message",
   );
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ ...messageInsets, gap: 8 }}>
       {readable && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Orb size={26} />
-          <Label strong>Atlas</Label>
+          <Orb size={22} />
+          <Label strong size={15}>
+            Atlas
+          </Label>
         </View>
       )}
       <Parts id={id} parts={m.parts} reply={m.id} />
@@ -375,23 +390,28 @@ export function ChatMessage({
           style={{
             flexDirection: "row",
             alignItems: "center",
-            marginVertical: -5,
+            marginStart: -actionInset,
+            marginTop: -8,
           }}
         >
           <IconButton
+            variant="feedback"
+            selected={m.rating === "up"}
             icon={ThumbsUp}
             label="Helpful"
             disabled={!online || rate.isPending}
             onPress={() => rate.mutate("up")}
           />
           <IconButton
+            variant="feedback"
+            selected={m.rating === "down"}
             icon={ThumbsDown}
             label="Not helpful"
             disabled={!online || rate.isPending}
             onPress={() => rate.mutate("down")}
           />
           {m.rating && (
-            <Label tone="muted" size={14}>
+            <Label tone="muted" size={13} style={{ flexShrink: 1 }}>
               {m.rating === "up" ? "Helpful" : "Not helpful"}
             </Label>
           )}
