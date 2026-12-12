@@ -249,7 +249,8 @@ def test_guests_and_plans_from_before_the_not_new_record_count_as_not_new(
     migrations = accounts_store._MIGRATIONS  # pyright: ignore[reportPrivateUsage] - an old store
     before = next(at for at, made in enumerate(migrations) if "CREATE TABLE not_new" in made)
     with sqlite3.connect(path) as db:
-        # Newest first: runs_on, feedback, the reward columns, invite_emails, then not_new itself.
+        # Undo each later migration in reverse order.
+        db.execute("ALTER TABLE devices DROP COLUMN platform")
         db.execute("ALTER TABLE plans DROP COLUMN runs_on")
         db.execute("DROP TABLE feedback")
         for column in ("rewarded_at", "reward", "reward_until", "reward_refusals"):
