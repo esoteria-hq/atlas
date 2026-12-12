@@ -1,3 +1,4 @@
+// window.atlas.phonePairing. Main answers in main/phone-pairing.ts.
 import type { DeviceList, PhoneCode } from "../../shared/phone-pairing";
 import { edge, invoke } from "../edge";
 
