@@ -9,6 +9,7 @@ import { isRecord, readJson } from "../../desktop/src/shared/narrow";
 import {
   verdictOf,
   PLAN_WORDS,
+  type PlanVerdict,
 } from "../../desktop/src/shared/sign-in-verdict";
 import { serverAddress } from "./server-address";
 
@@ -141,6 +142,30 @@ async function credential(
 
 export class Revoked extends Error {}
 
+class PlanRequired extends Error {
+  constructor(readonly plan: PlanVerdict) {
+    super(PLAN_WORDS[plan].tray);
+  }
+}
+
+export async function checkConnection(
+  credentials: Pick<Profile, "kind" | "serverUrl" | "token">,
+  api = fetch,
+): Promise<{ plan: PlanVerdict } | { name: string }> {
+  try {
+    const computer = await verifyServer(credentials, api);
+    return { name: credentials.kind === "cloud" ? "Atlas Cloud" : computer };
+  } catch (error) {
+    if (
+      error instanceof PlanRequired &&
+      credentials.kind === "cloud" &&
+      credentials.serverUrl === cloud
+    )
+      return { plan: error.plan };
+    throw error;
+  }
+}
+
 export async function verifyServer(
   { serverUrl, token }: Credentials,
   api = fetch,
@@ -160,7 +185,7 @@ export async function verifyServer(
     verdict === "not-set-up"
   )
     throw new Error("Can't verify your connection. Try again shortly.");
-  if (verdict !== "signed-in") throw new Error(PLAN_WORDS[verdict].tray);
+  if (verdict !== "signed-in") throw new PlanRequired(verdict);
   const data: unknown = await response.json().catch(() => null);
   if (!isRecord(data) || typeof data.version !== "string")
     throw new Error("Check the Atlas server address.");

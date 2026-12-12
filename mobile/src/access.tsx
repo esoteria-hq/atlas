@@ -1,6 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
+  Linking,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,16 +18,26 @@ import {
   type Invite,
   readInvite,
   exchange,
-  verifyServer,
+  checkConnection,
+  cloud,
+  signOut,
 } from "./connection";
 import { Lockup, Orb } from "./brand";
 import { Button, Card, Field, Label, IconButton, Problem, Row } from "./ui";
 import { useColors } from "./theme";
+import {
+  type PlanVerdict,
+  PLAN_WORDS,
+} from "../../desktop/src/shared/sign-in-verdict";
 
 type Step =
   | { page: "welcome" | "connect" | "scan" }
   | { page: "confirm"; invite: Invite }
-  | { page: "verify"; credentials: Awaited<ReturnType<typeof exchange>> };
+  | {
+      page: "verify";
+      credentials: Awaited<ReturnType<typeof exchange>>;
+      plan?: PlanVerdict;
+    };
 export function Access({
   onConnect,
   cancel,
@@ -48,7 +60,12 @@ export function Access({
   }
   function goBack() {
     type("");
-    if (step.page === "welcome") cancel?.();
+    if (step.page === "verify") {
+      void attempt(async () => {
+        await signOut(step.credentials);
+        jump({ page: "welcome" });
+      });
+    } else if (step.page === "welcome") cancel?.();
     else
       jump({
         page:
@@ -72,14 +89,35 @@ export function Access({
     }
   }
   async function verify(credentials: Awaited<ReturnType<typeof exchange>>) {
-    jump({ page: "verify", credentials });
-    const computer = await verifyServer(credentials);
+    if (step.page !== "verify") jump({ page: "verify", credentials });
+    const result = await checkConnection(credentials);
+    if ("plan" in result) {
+      jump({ page: "verify", credentials, plan: result.plan });
+      return;
+    }
     onConnect({
       ...credentials,
       id: randomUUID(),
-      name: credentials.kind === "cloud" ? "Atlas Cloud" : computer,
+      name: result.name,
     });
   }
+  useEffect(() => {
+    if (step.page !== "verify" || !step.plan || busy || issue) return;
+    const retry = () => void attempt(() => verify(step.credentials));
+    const app = AppState.addEventListener("change", (state) => {
+      if (state === "active") retry();
+    });
+    const timer =
+      step.plan === "setting-up"
+        ? setTimeout(() => {
+            if (AppState.currentState === "active") retry();
+          }, 5000)
+        : undefined;
+    return () => {
+      app.remove();
+      clearTimeout(timer);
+    };
+  }, [step, busy, issue]);
   function review(text: string) {
     try {
       jump({ page: "confirm", invite: readInvite(text) });
@@ -278,7 +316,54 @@ export function Access({
               <Button title="Cancel" disabled={busy} onPress={goBack} />
             </>
           )}
-          {step.page === "verify" && (
+          {step.page === "verify" && step.plan && (
+            <>
+              <View style={{ alignItems: "center", paddingVertical: 16 }}>
+                <Orb
+                  state={step.plan === "setting-up" ? "verifying" : "idle"}
+                  size={94}
+                />
+              </View>
+              <Label strong size={25}>
+                {PLAN_WORDS[step.plan].tray}
+              </Label>
+              <Label tone="secondary">
+                {
+                  {
+                    "no-plan":
+                      "You’re signed in to Atlas Cloud. Choose a plan in your browser, then return here to continue.",
+                    locked:
+                      "Your Atlas Cloud plan has ended. Review your options in the browser, then return here to continue.",
+                    full: "Atlas Cloud is at capacity. We’ll email you when a place opens up.",
+                    "setting-up":
+                      "Atlas is getting your account ready. This usually takes about a minute. We’ll check again automatically.",
+                  }[step.plan]
+                }
+              </Label>
+              <View style={{ flex: 1 }} />
+              <Problem error={issue} />
+              {PLAN_WORDS[step.plan].opensAtlas && (
+                <Button
+                  title="View plan options"
+                  primary
+                  disabled={busy}
+                  onPress={() =>
+                    attempt(async () => {
+                      await Linking.openURL(cloud + "/plan");
+                    })
+                  }
+                />
+              )}
+              <Button
+                title="Check again"
+                primary={!PLAN_WORDS[step.plan].opensAtlas}
+                busy={busy}
+                onPress={() => attempt(() => verify(step.credentials))}
+              />
+              <Button title="Sign out" disabled={busy} onPress={goBack} />
+            </>
+          )}
+          {step.page === "verify" && !step.plan && (
             <View
               style={{
                 flex: 1,
