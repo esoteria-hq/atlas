@@ -1,0 +1,155 @@
+{
+  "source": "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api",
+  "operations": [
+    {
+      "id": "get_me",
+      "method": "GET",
+      "path": "/v2/userinfo",
+      "about": "Read the signed-in LinkedIn member's OpenID profile (sub, name, email) to build author URN urn:li:person:<sub>.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_organizations",
+      "method": "GET",
+      "path": "/rest/organizationAcls",
+      "about": "List LinkedIn organization pages where the signed-in member has an approved posting role.",
+      "reads": true,
+      "parameters": {
+        "q": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Finder name; defaults to roleAssignee."
+        },
+        "state": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ACL state filter, such as APPROVED."
+        }
+      },
+      "query_defaults": {
+        "q": "roleAssignee",
+        "state": "APPROVED"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "enum": ["roleAssignee"]
+          },
+          "state": {
+            "type": "string",
+            "enum": ["APPROVED"]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "initialize_document_upload",
+      "method": "POST",
+      "path": "/rest/documents",
+      "about": "Initialize a LinkedIn PDF document upload (used for multi-slide carousels) to get an uploadUrl and document URN.",
+      "reads": false,
+      "parameters": {
+        "action": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Action name; fixed to initializeUpload."
+        }
+      },
+      "query_defaults": {
+        "action": "initializeUpload"
+      },
+      "body": {
+        "initializeUploadRequest": "object: { owner: 'urn:li:person:...' or 'urn:li:organization:...' }"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "initializeUploadRequest": {
+            "type": "object",
+            "properties": {
+              "owner": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": ["owner"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["initializeUploadRequest"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_post",
+      "method": "POST",
+      "path": "/rest/posts",
+      "about": "Publish a LinkedIn post (text, article, image, or PDF document carousel) on behalf of the approved member or organization.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "author": "string: Author URN (urn:li:person:<sub from get_me> or urn:li:organization:<id>).",
+        "commentary": "string: Post body text shown on LinkedIn.",
+        "visibility": "string: PUBLIC or CONNECTIONS.",
+        "distribution": "object: Feed distribution settings (default MAIN_FEED).",
+        "lifecycleState": "string: PUBLISHED or DRAFT.",
+        "content": "object: Optional attached media, article, or document URN from initialize_document_upload."
+      },
+      "sends": {
+        "isReshareDisabledByAuthor": false
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "author": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "commentary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["PUBLIC", "CONNECTIONS"]
+          },
+          "distribution": {
+            "type": "object",
+            "properties": {
+              "feedDistribution": {
+                "type": "string",
+                "enum": ["MAIN_FEED", "NONE"]
+              }
+            },
+            "required": ["feedDistribution"],
+            "additionalProperties": true
+          },
+          "lifecycleState": {
+            "type": "string",
+            "enum": ["PUBLISHED", "DRAFT"]
+          },
+          "content": {
+            "type": "object"
+          }
+        },
+        "required": ["author", "commentary", "visibility", "distribution", "lifecycleState"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,293 @@
+{
+  "source": "https://developer.okta.com/docs/api/openapi/okta-management/management/tag/User/",
+  "operations": [
+    {
+      "id": "get_current_user",
+      "method": "GET",
+      "path": "/users/me",
+      "about": "Read the Okta account that owns the connected API token.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_users",
+      "method": "GET",
+      "path": "/users",
+      "about": "List Okta users including status, profile email, and lastLogin timestamp for seat audits.",
+      "reads": true,
+      "parameters": {
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum users to return per page (up to 200)."
+        },
+        "after": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination cursor from the previous response."
+        },
+        "search": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Okta SCIM search expression, such as status eq \"ACTIVE\"."
+        },
+        "filter": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Okta filter expression."
+        },
+        "q": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Prefix match against firstName, lastName, or email."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "search": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "filter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_user",
+      "method": "GET",
+      "path": "/users/{userId}",
+      "about": "Read a single Okta user by user ID or login email, including status and lastLogin.",
+      "reads": true,
+      "parameters": {
+        "userId": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Okta user ID or login."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": ["userId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_apps",
+      "method": "GET",
+      "path": "/apps",
+      "about": "List SaaS applications configured in Okta to match against vendor spend and seat audits.",
+      "reads": true,
+      "parameters": {
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum applications to return per page (up to 200)."
+        },
+        "after": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination cursor from the previous response."
+        },
+        "q": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Prefix match against application label or name."
+        },
+        "filter": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter such as status eq \"ACTIVE\"."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "filter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_app_users",
+      "method": "GET",
+      "path": "/apps/{appId}/users",
+      "about": "List users assigned to a specific Okta application so idle seats can be identified.",
+      "reads": true,
+      "parameters": {
+        "appId": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Okta application ID from list_apps."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum assigned users to return per page (up to 200)."
+        },
+        "after": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination cursor from the previous response."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["appId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_logs",
+      "method": "GET",
+      "path": "/logs",
+      "about": "Query Okta System Log events such as SSO sign-ins to verify app activity over a date range.",
+      "reads": true,
+      "parameters": {
+        "since": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ISO-8601 lower bound timestamp for events."
+        },
+        "until": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ISO-8601 upper bound timestamp for events."
+        },
+        "filter": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "System Log filter, such as eventType eq \"user.authentication.sso\"."
+        },
+        "q": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Keyword search across log entries."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum events to return per page (up to 100)."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "until": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "filter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

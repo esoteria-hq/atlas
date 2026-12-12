@@ -671,14 +671,10 @@ def providers_from_config() -> Providers:
             if definition.secrets is None:
                 set_up.append(Provider(definition.app("", ""), _http(public_only=at_own_address)))
                 continue
-            if len(definition.secrets) == 1:
-                client_id = config.secret(definition.secrets[0])
-                if client_id:
-                    set_up.append(Provider(definition.app(client_id, ""), _http()))
-                continue
-            client_id, client_secret = (config.secret(name) for name in definition.secrets)
-            if client_id and client_secret:
-                set_up.append(Provider(definition.app(client_id, client_secret), _http()))
+            values = [config.secret(name) for name in definition.secrets]
+            if all(values):
+                secret = values[1] if len(values) > 1 else ""
+                set_up.append(Provider(definition.app(values[0], secret), _http()))
     return Providers(*set_up, web_monitors=web_monitors_from_config())
 
 

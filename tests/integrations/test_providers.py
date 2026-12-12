@@ -74,6 +74,7 @@ def test_a_server_whose_key_file_holds_every_client_offers_every_builtin_provide
         "monid",
         "treg",
         "n8n",
+        "gusto",
         *("calendly", "dropbox", "gamma", "canva", "miro", "atlassian", "asana", "monday"),
         *("clickup", "todoist", "airtable"),
         "dataverse",
@@ -89,6 +90,9 @@ def test_a_server_whose_key_file_holds_every_client_offers_every_builtin_provide
         "link",
         "quickbooks",
         "xero",
+        "docusign",
+        "x",
+        "linkedin_publish",
     }
     wire = tuple(p for p in get_args(Provider.__value__) if p != "custom_mcp")
     assert providers == {provider for provider in wire if apps.switched_off(provider) is None}
@@ -122,6 +126,7 @@ def test_a_provider_whose_client_secret_is_missing_is_not_offered(
         "monid",
         "treg",
         "n8n",
+        "gusto",
         *("calendly", "gamma", "miro", "atlassian", "monday", "clickup", "todoist", "airtable"),
         "brex",
         "mercury",

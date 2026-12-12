@@ -20,6 +20,10 @@ CLIENT_SECRETS = {
     "dropbox": ("ATLAS_DROPBOX_CLIENT_ID", "ATLAS_DROPBOX_CLIENT_SECRET"),
     # The app Esoteria registers in Canva's Developer Portal (the apps table's `McpRoute.client`).
     "canva": ("ATLAS_CANVA_CLIENT_ID", "ATLAS_CANVA_CLIENT_SECRET"),
+    # DocuSign MCP, X public PKCE MCP, and LinkedIn Publish OAuth apps.
+    "docusign": ("ATLAS_DOCUSIGN_CLIENT_ID", "ATLAS_DOCUSIGN_CLIENT_SECRET"),
+    "x": ("ATLAS_X_CLIENT_ID",),
+    "linkedin_publish": ("ATLAS_LINKEDIN_CLIENT_ID", "ATLAS_LINKEDIN_CLIENT_SECRET"),
 }
 
 

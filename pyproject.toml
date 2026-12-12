@@ -267,7 +267,8 @@ layers = [
     # native connector entries, the memory store, credential, instruction and text checks, sales
     # rules, source evidence.
     """apps_automation : apps_books : apps_crm : apps_dataverse : apps_docs : apps_find_people : \
-    apps_find_people_api : apps_mail_and_calendar : apps_mail_knowledge_apis : apps_outreach : \
+    apps_find_people_api : apps_launch_connectors : apps_mail_and_calendar : \
+    apps_mail_knowledge_apis : apps_outreach : \
     apps_projects : apps_research : apps_research_apis : apps_twilio : apps_web_apis : \
     apps_whatsapp : apps_zoho : campaign_types : client_description : config_coding_agents : \
     config_decision : config_embeddings : config_supplies : config_voice : \
