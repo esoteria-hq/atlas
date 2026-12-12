@@ -40,9 +40,19 @@ export function restorePages(
 ) {
   if (!value) return;
   try {
-    const items = JSON.parse(value);
+    const stored = JSON.parse(value);
+    const legacy = !Array.isArray(stored);
+    const items = legacy ? stored?.state?.queries : stored;
     if (!Array.isArray(items)) return;
-    for (const item of items.slice(0, 30)) {
+    for (const entry of items.slice(0, 30)) {
+      if (legacy && entry?.meta?.cache !== true) continue;
+      const item = legacy
+        ? {
+            queryKey: entry.queryKey,
+            data: entry.state?.data,
+            at: entry.state?.dataUpdatedAt,
+          }
+        : entry;
       if (
         !Array.isArray(item?.queryKey) ||
         typeof item.queryKey[0] !== "string" ||

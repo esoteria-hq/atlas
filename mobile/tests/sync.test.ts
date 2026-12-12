@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { dehydrate, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { createStorage, namespace } from "../src/cache";
 import { restorePages, snapshot } from "../src/sync/pages";
 import { pageUpdates } from "../src/sync/events";
@@ -75,4 +75,19 @@ test("a burst of connection events during the initial calendar read triggers one
   unsubscribe();
   updates.close();
   q.clear();
+});
+test("an upgrade keeps recent opt-in data from the previous profile snapshot", () => {
+  const source = new QueryClient();
+  keep(source, "documents", "offline");
+  keep(source, "expired", "stale", now - 9 * day);
+  source.setQueryData(["no-cache"], "private");
+  const next = new QueryClient();
+  restorePages(
+    next,
+    JSON.stringify({ at: now, state: dehydrate(source) }),
+    now,
+  );
+  assert.equal(next.getQueryData(["documents"]), "offline");
+  assert.equal(next.getQueryData(["expired"]), undefined);
+  assert.equal(next.getQueryData(["no-cache"]), undefined);
 });
