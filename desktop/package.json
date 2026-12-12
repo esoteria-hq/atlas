@@ -15,6 +15,7 @@
     "checks": "node scripts/checks.mjs",
     "builds": "node scripts/checks.mjs builds",
     "test": "node scripts/test.mjs",
+    "test:tear": "tear test tests/shared/*.tear.ts",
     "package": "bun run build && node ../scripts/package-desktop.mjs",
     "preview": "vite --config preview/vite.config.ts",
     "preview:build": "vite build --config preview/vite.config.ts --logLevel warn",
@@ -45,6 +46,7 @@
     "ws": "^8.23.2"
   },
   "devDependencies": {
+    "@anomaly/tear": "0.3.1",
     "@antithesishq/bombadil": "0.7.10",
     "@babel/core": "^7.29.7",
     "@tailwindcss/vite": "^4.3.3",
