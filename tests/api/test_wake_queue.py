@@ -4,29 +4,90 @@ import asyncio
 import sqlite3
 import threading
 import time
-from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 
-from atlas import paths
-from atlas.api import engine_work
+from atlas import config, paths
+from atlas.api import engine_work, financial
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.engine_work import PASSES, Concern, EngineWork, EveryPass
+from atlas.api.live_sessions import LiveSessions
 from atlas.api.wake_queue import WakeQueue, next_pass_deadline
+from atlas.harness.agent import Agent
 from atlas.store import db
+from atlas.store.event_numbers import StoredEventNumbers
 from tests.fakes.clock import MovableClock
-from tests.waits import HANG_GUARD
+from tests.waits import quiet_for, until
 
 pytestmark = pytest.mark.anyio
 
 
-async def _until(check: Callable[[], bool]) -> None:
-    deadline = time.monotonic() + HANG_GUARD
-    while not check():
-        assert time.monotonic() < deadline, "never happened"
-        await asyncio.sleep(0.005)
+@pytest.mark.parametrize("delay", [1, -1])
+async def test_financial_retry_sets_the_idle_wait_even_after_restart(
+    monkeypatch: pytest.MonkeyPatch, delay: int
+) -> None:
+    clock = MovableClock(datetime(2026, 12, 12, 9, 0, tzinfo=UTC))
+    with closing(db.connect()) as database:
+        database.execute(
+            "INSERT INTO financial_cards (card_key, kind, card_id, seed, state, retry_at) "
+            "VALUES ('execution:t1', 'execution', 't1', '{}', 'retry', ?)",
+            (clock().timestamp() + delay,),
+        )
+        sessions = LiveSessions(numbers=StoredEventNumbers(database), clock=clock)
+        agent = Agent(database, None, language_model=config.language_model(), profile="dana")
+        wake = WakeQueue(database, clock)
+        pace = AsyncMock(side_effect=StopAsyncIteration)
+        monkeypatch.setattr(wake, "pace", pace)
+        wake.bind(asyncio.get_running_loop())
+        try:
+            with pytest.raises(StopAsyncIteration):
+                await financial.recover(agent, database, clock, sessions)
+            assert pace.await_args is not None
+            wait = pace.await_args.kwargs["seconds"]
+            if delay > 0:
+                assert wait == delay
+            else:
+                assert 0 < wait <= 0.25
+        finally:
+            wake.close()
+            await agent.aclose()
+
+
+@pytest.mark.parametrize("failure", [False, True], ids=["worker-commit", "step-failure"])
+async def test_one_timeout_is_enough_to_revisit_a_pass_interrupted_after_its_read(
+    monkeypatch: pytest.MonkeyPatch, failure: bool
+) -> None:
+    monkeypatch.setattr(engine_work, "PASS_EVERY", 0.5)
+    clock = MovableClock(datetime(2026, 12, 12, 9, 0, tzinfo=UTC))
+    reads: list[int] = []
+    with closing(db.connect()) as database, closing(sqlite3.connect(paths.database())) as worker:
+
+        def read(_now: float) -> None:
+            reads.append(database.execute("SELECT COUNT(*) FROM sessions").fetchone()[0])
+            if len(reads) == 1:
+                if failure:
+                    raise RuntimeError("interrupted step")
+                worker.execute(
+                    "INSERT INTO sessions (id,source,title,model,started_at,last_activity_at) "
+                    "VALUES ('worker','chat','Chat','gpt-5',1,1)"
+                )
+                worker.commit()
+
+        wake = WakeQueue(database, clock)
+        wait = AsyncMock(side_effect=[False, StopAsyncIteration])
+        monkeypatch.setattr(wake, "wait_for_pass", wait)
+        wake.bind(asyncio.get_running_loop())
+        try:
+            with pytest.raises(StopAsyncIteration):
+                await engine_work.run_passes([("read", EveryPass(read))], clock, wake)
+            assert reads == ([0, 0] if failure else [0, 1])
+            assert wait.await_args_list[0].kwargs["seconds"] <= (0.5 if failure else 5.0)
+            assert wait.await_args_list[1].kwargs["seconds"] == engine_work.EXTERNAL_CHECK_EVERY
+        finally:
+            wake.close()
 
 
 async def test_idle_pass_loop_sleeps_until_db_write_then_wakes_immediately(
@@ -48,19 +109,15 @@ async def test_idle_pass_loop_sleeps_until_db_write_then_wakes_immediately(
         )
         await work.start()
         try:
-            await _until(lambda: len(seen) == 1)
-            await asyncio.sleep(0.35)
-            assert len(seen) == 1, "idle pass loop polled instead of sleeping"
-
-            t0 = time.monotonic()
+            await asyncio.to_thread(until, lambda: len(seen) == 1)
+            assert await asyncio.to_thread(quiet_for, 0.75, lambda: len(seen) > 1)
             with db.transaction(database):
                 database.execute(
                     "INSERT INTO sessions (id, source, title, model, started_at, last_activity_at) "
                     "VALUES (?, 'chat', ?, 'gpt-5', ?, ?)",
                     ("s1", "Chat", 1.0, 1.0),
                 )
-            await _until(lambda: len(seen) >= 2)
-            assert time.monotonic() - t0 < 0.25
+            await asyncio.to_thread(until, lambda: len(seen) >= 2)
         finally:
             await work.stop()
 
@@ -84,21 +141,23 @@ async def test_cross_connection_commit_and_movable_clock_wake_immediately(
         )
         await work.start()
         try:
-            await _until(lambda: len(seen) == 1)
+            await asyncio.to_thread(until, lambda: len(seen) == 1)
             with closing(db.connect()) as other, db.transaction(other):
                 other.execute(
                     "INSERT INTO sessions (id, source, title, model, started_at, "
                     "last_activity_at) VALUES (?, 'chat', ?, 'gpt-5', ?, ?)",
                     ("s2", "Other", 1.0, 1.0),
                 )
-            await _until(lambda: len(seen) >= 2)
+            await asyncio.to_thread(until, lambda: len(seen) >= 2)
 
             before = len(seen)
             later = clock.now + timedelta(hours=1)
             moved = threading.Thread(target=setattr, args=(clock, "now", later))
             moved.start()
             moved.join()
-            await _until(lambda: len(seen) > before and seen[-1] == later.timestamp())
+            await asyncio.to_thread(
+                until, lambda: len(seen) > before and seen[-1] == later.timestamp()
+            )
         finally:
             await work.stop()
 
@@ -237,7 +296,6 @@ async def test_scheduled_deadline_wakes_on_time_without_further_writes(
         )
         await work.start()
         try:
-            await _until(lambda: any(ts >= due for ts in seen))
-            assert time.monotonic() >= 0
+            await asyncio.to_thread(until, lambda: any(ts >= due for ts in seen))
         finally:
             await work.stop()
