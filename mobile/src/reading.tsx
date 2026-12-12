@@ -23,7 +23,7 @@ function inline(tokens: Token[]): React.ReactNode {
         return "\n";
       case "strong":
         return (
-          <Text key={i} style={{ fontWeight: "700" }}>
+          <Text key={i} style={{ fontFamily: "AtlasBold" }}>
             {body}
           </Text>
         );
@@ -35,7 +35,7 @@ function inline(tokens: Token[]): React.ReactNode {
         );
       case "codespan":
         return (
-          <Text key={i} style={{ fontFamily: "Menlo" }}>
+          <Text key={i} style={{ fontFamily: "AtlasMedium" }}>
             {body}
           </Text>
         );
@@ -98,7 +98,7 @@ function Blocks({ tokens }: { tokens: Token[] }) {
                 <Label
                   selectable
                   size={14}
-                  style={{ fontFamily: "Menlo", padding: 12 }}
+                  style={{ fontFamily: "AtlasMedium", padding: 12 }}
                 >
                   {t.text}
                 </Label>

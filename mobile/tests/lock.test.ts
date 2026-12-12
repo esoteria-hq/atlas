@@ -21,3 +21,14 @@ test("only a foreground authentication for the current lock can reveal a session
   lock.background();
   assert.ok(lock.locked());
 });
+test("a cold lock delays startup but a later lock preserves work behind the shield", async () => {
+  const lock = guard(true);
+  assert.equal(lock.started(), false);
+  await lock.authorize(async () => false);
+  assert.equal(lock.started(), false);
+  await lock.authorize(async () => true);
+  lock.background();
+  assert.ok(lock.started());
+  assert.ok(lock.locked());
+  assert.ok(guard(false).started());
+});

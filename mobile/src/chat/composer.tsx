@@ -238,6 +238,7 @@ export function Composer({
             minHeight: 44,
             paddingVertical: 11,
             paddingHorizontal: 3,
+            fontFamily: "AtlasRegular",
             fontSize: 16,
             lineHeight: 22,
             color: c.ink,

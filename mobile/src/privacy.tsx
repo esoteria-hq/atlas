@@ -6,7 +6,7 @@ import {
   createContext,
   type ReactNode,
 } from "react";
-import { AppState, Platform, StyleSheet, View } from "react-native";
+import { AppState, Keyboard, Platform, StyleSheet, View } from "react-native";
 import { authenticateAsync } from "expo-local-authentication";
 import { LockKeyhole } from "lucide-react-native";
 import type { Storage } from "./cache";
@@ -56,7 +56,9 @@ export function PrivacyScreen({
     guard(Platform.OS === "ios" && storage.get("appLock") === "on"),
   );
   const [locked, set] = useState(lock.locked);
-  const [covered, cover] = useState(false);
+  const [covered, cover] = useState(
+    Platform.OS === "ios" && AppState.currentState !== "active",
+  );
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const checking = useRef(false);
@@ -65,6 +67,7 @@ export function PrivacyScreen({
     const listener = AppState.addEventListener("change", (state) => {
       cover(state !== "active");
       if (state === "background") {
+        Keyboard.dismiss();
         lock.background();
         set(lock.locked());
         fail("");
@@ -110,10 +113,20 @@ export function PrivacyScreen({
         toggle: () => void unlock(!lock.enabled()),
       }}
     >
-      {locked ? (
+      {lock.started() && (
         <View
+          style={{ flex: 1 }}
+          pointerEvents={locked || covered ? "none" : "auto"}
+          accessibilityElementsHidden={locked || covered}
+        >
+          {children}
+        </View>
+      )}
+      {locked && (
+        <View
+          accessibilityViewIsModal
           style={{
-            flex: 1,
+            ...StyleSheet.absoluteFill,
             padding: 28,
             gap: 20,
             alignItems: "center",
@@ -131,8 +144,6 @@ export function PrivacyScreen({
           />
           {!!error && <Label tone="muted">{error}</Label>}
         </View>
-      ) : (
-        children
       )}
       {covered && (
         <View

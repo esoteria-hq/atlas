@@ -62,7 +62,8 @@ export function Recorder({ id }: { id?: string }) {
     : name.trim();
   useEffect(() => {
     const app = AppState.addEventListener("change", (state) => {
-      if (state === "background" && mic.isRecording) mic.pause();
+      // Explicit pause also cancels Expo's automatic resume after a system pause.
+      if (state !== "active") mic.pause();
     });
     return () => {
       app.remove();
@@ -83,6 +84,8 @@ export function Recorder({ id }: { id?: string }) {
           playsInSilentMode: true,
         });
         await mic.prepareToRecordAsync();
+        if (AppState.currentState !== "active")
+          throw new Error("Return to Atlas before recording.");
         mic.record();
         begin(new Date().toISOString());
       } else if (action === "pause") {

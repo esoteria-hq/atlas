@@ -1,3 +1,4 @@
+import { setupFor } from "../src/settings/preferences";
 import { useEffect, useState } from "react";
 import { Pressable, View, ActivityIndicator } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -5,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   House,
+  Cpu,
   LayoutGrid,
   Users,
   Search,
@@ -40,7 +42,15 @@ import {
 } from "../src/ui";
 
 function Home() {
-  const { engine, online } = useAtlas();
+  const { engine, online, cache } = useAtlas();
+  const [dismissed, dismiss] = useState(
+    () => cache.get("setup.skipped") === "yes",
+  );
+  const model = useQuery({
+    queryKey: ["model", "language"],
+    enabled: online,
+    queryFn: () => engine.request("model_key.get", {}),
+  });
   const c = useColors();
   const active = useWork().tasks.find(
     (t) => t.status === "running" || t.status === "ready",
@@ -75,6 +85,15 @@ function Home() {
     meta: { cache: true },
     queryFn: () => engine.request("session.list", { limit: 5 }),
   });
+  const setup =
+    online && model.data
+      ? setupFor(
+          model.data.use,
+          chats.data?.sessions.length === 0 && updates.data?.length === 0,
+          today.data?.calendar !== "off",
+          dismissed,
+        )
+      : null;
   const refresh = () => void queries.invalidateQueries();
   return (
     <Page
@@ -104,6 +123,25 @@ function Home() {
             router.push({ pathname: "/task", params: { id: active.id } })
           }
         />
+      )}
+      {setup === "provider" && (
+        <Card>
+          <Row
+            icon={Cpu}
+            title={
+              model.data?.use === "key-refused"
+                ? "Update your model key"
+                : "Choose a model"
+            }
+            detail="Connect a provider so Atlas can respond."
+            onPress={() =>
+              router.push({
+                pathname: "/models",
+                params: { section: "language" },
+              })
+            }
+          />
+        </Card>
       )}
       <Problem error={today.error || chats.error} retry={refresh} />
       {today.isLoading && <ActivityIndicator color={c.muted} />}
@@ -169,6 +207,41 @@ function Home() {
         </Section>
       )}
       <DecisionQueue />
+      {setup === "apps" && (
+        <Section title="Get started">
+          <Card style={{ paddingVertical: 4, gap: 0 }}>
+            <Row
+              icon={Blocks}
+              title="Connect an app"
+              detail="Bring your calendar and inbox into Atlas."
+              onPress={() => router.push("/connectors")}
+            />
+            <Row
+              icon={CircleUserRound}
+              title="Your profile"
+              detail="Choose what Atlas calls you."
+              onPress={() =>
+                router.push({
+                  pathname: "/settings",
+                  params: { tab: "account" },
+                })
+              }
+            />
+            <Row
+              icon={MessagesSquare}
+              title="Start a conversation"
+              onPress={() => router.push("/chat")}
+            />
+            <Row
+              title="Dismiss"
+              onPress={() => {
+                cache.set("setup.skipped", "yes");
+                dismiss(true);
+              }}
+            />
+          </Card>
+        </Section>
+      )}
       {!!updates.data?.length && (
         <Section title="Updates">
           <View>

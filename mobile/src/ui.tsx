@@ -41,8 +41,13 @@ export function Label({
         {
           color: c[tone],
           fontSize: size,
-          letterSpacing: -0.16,
-          fontWeight: strong ? "600" : "400",
+          letterSpacing: size >= 20 ? -0.02 * size : -0.16,
+          fontVariant: ["tabular-nums"],
+          fontFamily: strong
+            ? size >= 20
+              ? "AtlasMedium"
+              : "AtlasBold"
+            : "AtlasRegular",
           lineHeight: Math.ceil(size * 1.35),
         },
         style,
@@ -152,6 +157,7 @@ export function Field({ style, ...props }: TextInputProps) {
           minHeight: 48,
           paddingHorizontal: 14,
           paddingVertical: 12,
+          fontFamily: "AtlasRegular",
           fontSize: 16,
           color: c.ink,
           borderWidth: 1,

@@ -1,3 +1,4 @@
+import { useFonts } from "expo-font";
 import { PrivacyScreen } from "../src/privacy";
 import { useState } from "react";
 import { Stack } from "expo-router";
@@ -27,6 +28,12 @@ function Screens() {
 }
 export default function Root() {
   const [storage, set] = useState(unlock);
+  const [ready, error] = useFonts({
+    AtlasRegular: require("../../desktop/src/renderer/assets/fonts/hanken-grotesk-400.woff2"),
+    AtlasMedium: require("../../desktop/src/renderer/assets/fonts/hanken-grotesk-500.woff2"),
+    AtlasBold: require("../../desktop/src/renderer/assets/fonts/hanken-grotesk-700.woff2"),
+  });
+  if (!ready && !error) return null;
   const saved = storage?.get("appearance");
   return (
     <SafeAreaProvider>

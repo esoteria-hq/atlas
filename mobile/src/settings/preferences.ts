@@ -24,3 +24,13 @@ export function writing(start: string, end: string, limit: string) {
     notifications_a_day: limit ? Number(limit) : null,
   };
 }
+
+export function setupFor(
+  use: import("../../../desktop/src/contract/generated").ModelUse,
+  empty: boolean,
+  hasCalendar: boolean,
+  dismissed: boolean,
+) {
+  if (use === "needs-key" || use === "key-refused") return "provider";
+  return empty && !hasCalendar && !dismissed ? "apps" : null;
+}

@@ -228,8 +228,17 @@ export function Parts({
           case "screen_request":
             return (
               <Card key={i}>
-                <Label strong>Take over on your computer</Label>
+                <Label strong>Atlas needs your help</Label>
                 <Label>{p.reason}</Label>
+                <Button
+                  title="Open screen"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/screen",
+                      params: { session: id },
+                    })
+                  }
+                />
               </Card>
             );
         }

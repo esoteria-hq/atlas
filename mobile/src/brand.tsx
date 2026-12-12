@@ -60,7 +60,10 @@ export const Orb = memo(function Orb({
       if (!mounted) return;
       animation.stop();
       pulse.setValue(0);
-      if (!reduce) animation.start();
+      if (!reduce) {
+        animation.reset();
+        animation.start();
+      }
     };
     void AccessibilityInfo.isReduceMotionEnabled().then(motion);
     const listener = AccessibilityInfo.addEventListener(

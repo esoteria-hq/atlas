@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import {
@@ -13,6 +14,8 @@ import {
   Server,
   Cpu,
   Vault,
+  Code,
+  Globe,
 } from "lucide-react-native";
 import { Identity, Safety, Feedback, Privacy } from "../src/settings/general";
 import { Rules, Bringing } from "../src/settings/review";
@@ -89,14 +92,24 @@ export default function Settings() {
         <Row title="Vault" icon={Vault} onPress={() => router.push("/vault")} />
         <Row title="Models" icon={Cpu} onPress={() => router.push("/models")} />
         <Row
+          title="Coding"
+          icon={Code}
+          onPress={() => router.push("/coding")}
+        />
+        <Row
+          title="Web search"
+          icon={Globe}
+          onPress={() => router.push("/web-search")}
+        />
+        <Row
           icon={Server}
           title="Where Atlas runs"
-          detail="Switch, connect or sign out"
+          detail="Accounts, devices and sign-out"
           onPress={() => router.push("/account")}
         />
       </Card>
       <Label size={14} tone="muted" style={{ textAlign: "center" }}>
-        Atlas for iPhone
+        Atlas for iPhone · {Constants.expoConfig?.version}
       </Label>
     </Page>
   );

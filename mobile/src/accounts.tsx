@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import {
   createContext,
   useContext,
@@ -16,7 +17,15 @@ import {
 import type { Storage } from "./cache";
 import { SessionProvider } from "./runtime";
 import { Page, Label, Button, Card, Problem, Row } from "./ui";
-import { Check, Plus, Cloud, Server } from "lucide-react-native";
+import {
+  Check,
+  Plus,
+  Cloud,
+  Server,
+  Smartphone,
+  UserPlus,
+  CreditCard,
+} from "lucide-react-native";
 import { useColors } from "./theme";
 import { signOut } from "./connection";
 
@@ -152,6 +161,29 @@ export function AccountPage() {
           onPress={busy ? undefined : add}
         />
       </Card>
+      {!confirm && (
+        <Card style={{ gap: 0, paddingVertical: 4 }}>
+          <Row
+            title="Devices"
+            icon={Smartphone}
+            onPress={() => router.push("/devices")}
+          />
+          {active.kind === "cloud" && (
+            <>
+              <Row
+                title="Plan and billing"
+                icon={CreditCard}
+                onPress={() => router.push("/plan")}
+              />
+              <Row
+                title="Invite someone"
+                icon={UserPlus}
+                onPress={() => router.push("/invite")}
+              />
+            </>
+          )}
+        </Card>
+      )}
       {confirm ? (
         <Card>
           <Label strong>Sign out of {active.name}?</Label>

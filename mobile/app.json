@@ -27,7 +27,10 @@
       ],
       [
         "expo-audio",
-        { "microphonePermission": "Talk to Atlas and dictate messages." }
+        {
+          "microphonePermission": "Dictate messages and record meetings with everyone’s permission.",
+          "enableBackgroundPlayback": false
+        }
       ],
       [
         "expo-local-authentication",

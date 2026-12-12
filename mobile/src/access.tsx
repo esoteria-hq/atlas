@@ -214,13 +214,7 @@ export function Access({
                   Run this on the computer hosting Atlas. Replace the example
                   with the HTTPS address this phone can reach.
                 </Label>
-                <Label
-                  selectable
-                  size={14}
-                  style={{
-                    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
-                  }}
-                >
+                <Label selectable size={14}>
                   atlas connect --pair --address https://atlas.example.com
                 </Label>
               </Card>
