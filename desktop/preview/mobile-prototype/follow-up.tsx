@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Bead } from "./capsule";
 import { Review } from "./day";
 import { Orb } from "./orb";
 import {
@@ -16,25 +17,32 @@ import {
   tile,
 } from "./parts";
 
-function Undo() {
+export function Undo({
+  back = "review",
+  receipt = "receipt",
+}: {
+  back?: string;
+  receipt?: string;
+}) {
   const [seconds, setSeconds] = useState(5);
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     if (params.has("board") || params.has("gallery")) return;
     if (!seconds) {
-      go("receipt");
+      go(receipt);
       return;
     }
     const timer = setTimeout(() => setSeconds(seconds - 1), 1000);
     return () => clearTimeout(timer);
-  }, [seconds]);
+  }, [seconds, receipt]);
   return (
-    <div className="undoBar">
+    <div className="capsule countdown">
+      <Bead />
       <div className="grow">
-        <b>Sending in {seconds}s</b>
+        <b role="status">Sending in {seconds}s</b>
         <progress aria-label="Time to undo" max={5} value={seconds} />
       </div>
-      {btn("Undo", "review", true, "undo")}
+      {btn("Undo", back, false, "undo")}
     </div>
   );
 }

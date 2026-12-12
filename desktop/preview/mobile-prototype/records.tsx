@@ -1,3 +1,5 @@
+import { NotNow } from "./decision-controls";
+import { Pair, Source } from "./capsule";
 import { Orb } from "./orb";
 import {
   type Content,
@@ -130,7 +132,7 @@ detail(
       </div>
       <div className="metric">
         <i className="recording" />
-        12:48
+        18:42
       </div>
       <small>Recording on Hannah’s MacBook</small>
     </div>
@@ -138,7 +140,7 @@ detail(
     {label("In this meeting")}
     {guests}
   </>,
-  actions(btn("Stop recording", "rec-processing", true, "stop")),
+  actions(btn("Pause", "capsule-paused"), btn("Stop recording", "rec-processing", true, "stop")),
 );
 detail(
   "writeup",
@@ -218,10 +220,12 @@ detail(
   "Review invite",
   "newmeeting",
   <>
-    {pill("Needs approval")}
-    {intro("Bennett pricing follow-up", "Wednesday, October 14 · 9:00 to 9:30 am")}
-    {label("Going to")}
-    {person}
+    <Pair status="Invitation ready">
+      <Source icon="cal" name="Google Calendar" />
+      <h3>Bennett pricing follow-up</h3>
+      <small>Wednesday, October 14 · 9:00 to 9:30 am</small>
+      <div className="rule">{person}</div>
+    </Pair>
     {label("Details")}
     {list(
       row("cal", "Sales team", "hannah@sales.example", "rec-account"),
@@ -672,7 +676,10 @@ detail(
       <small>Reconnect with the same account. You can review the post in Needs you.</small>
     </p>
   </>,
-  actions(btn("Not now", "later"), btn("Reconnect", null, true, "out")),
+  actions(
+    <NotNow title="Post the Bennett renewal update" returnTo="slack" />,
+    btn("Reconnect", "post", true, "out"),
+  ),
 );
 detail(
   "tools",

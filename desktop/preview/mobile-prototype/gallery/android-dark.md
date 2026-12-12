@@ -9,13 +9,13 @@
 
 Each board shows three phone screens. A second image shows the lower part of longer pages or the remaining filters. Select an image to enlarge it.
 
-[Main screens](#main-screens) · [Home and voice](#home-and-voice) · [Needs you](#needs-you) · [Status and app views](#status-and-app-views) · [Meetings and scheduling](#meetings-and-scheduling) · [Rolodex](#rolodex) · [Documents and activity](#documents-and-activity) · [Memory](#memory) · [Routines](#routines) · [Connectors](#connectors) · [Loading and recovery](#loading-and-recovery) · [Setup](#setup) · [Models](#models) · [Account and tools](#account-and-tools) · [Rules and privacy](#rules-and-privacy) · [Vault](#vault) · [Make](#make) · [Chats and tasks](#chats-and-tasks) · [Files and computers](#files-and-computers) · [Work areas](#work-areas)
+[Main screens](#main-screens) · [Home and voice](#home-and-voice) · [Needs you](#needs-you) · [Status and app views](#status-and-app-views) · [Meetings and scheduling](#meetings-and-scheduling) · [Rolodex](#rolodex) · [Documents and activity](#documents-and-activity) · [Memory](#memory) · [Routines](#routines) · [Connectors](#connectors) · [Loading and recovery](#loading-and-recovery) · [Setup](#setup) · [Models](#models) · [Account and tools](#account-and-tools) · [Rules and privacy](#rules-and-privacy) · [Vault](#vault) · [Make](#make) · [Chats and tasks](#chats-and-tasks) · [Files and computers](#files-and-computers) · [Work areas](#work-areas) · [Capsules and cards](#capsules-and-cards)
 
 ## Overview
 
 Calendar, Home and an email awaiting approval
 
-![Android · Calendar, Home and an email awaiting approval](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-cover.png)
+![Android · Calendar, Home and an email awaiting approval](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-cover.png)
 
 ## Main screens
 
@@ -23,31 +23,31 @@ Calendar, Home and an email awaiting approval
 
 Home · Needs you · More
 
-![Android · Home · Needs you · More](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-001.png)
+![Android · Home · Needs you · More](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-001.png)
 
-![Android · Your day continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-001-end.png)
+![Android · Your day continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-001-end.png)
 
 ### 002 · Review a draft
 
 1 of 2 emails · Edit draft · Sent
 
-![Android · 1 of 2 emails · Edit draft · Sent](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-002.png)
+![Android · 1 of 2 emails · Edit draft · Sent](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-002.png)
 
-![Android · Review a draft continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-002-end.png)
+![Android · Review a draft continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-002-end.png)
 
 ### 003 · Decisions
 
 Not now · Question · 2 of 2 emails
 
-![Android · Not now · Question · 2 of 2 emails](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-003.png)
+![Android · Not now · Question · 2 of 2 emails](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-003.png)
 
 ### 004 · Conversations
 
 Chats · Q4 territory research · Task
 
-![Android · Chats · Q4 territory research · Task](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-004.png)
+![Android · Chats · Q4 territory research · Task](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-004.png)
 
-![Android · Conversations continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-004-end.png)
+![Android · Conversations continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-004-end.png)
 
 ### 005 · Ask Atlas
 
@@ -95,13 +95,13 @@ Calendar · Meeting · Find time
 
 Recording · Write-up · Transcript
 
-![Android · Recording · Write-up · Transcript](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-011.png)
+![Android · Recording · Write-up · Transcript](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-011.png)
 
 ### 012 · Scheduling and search
 
 New meeting · Review invite · Search or ask
 
-![Android · New meeting · Review invite · Search or ask](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-012.png)
+![Android · New meeting · Review invite · Search or ask](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-012.png)
 
 ### 013 · Rolodex
 
@@ -145,9 +145,9 @@ Activity · What Atlas knows · Memory
 
 Connectors · Slack · Manage tools
 
-![Android · Connectors · Slack · Manage tools](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-018.png)
+![Android · Connectors · Slack · Manage tools](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-018.png)
 
-![Android · Connectors continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-018-end.png)
+![Android · Connectors continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-018-end.png)
 
 ### 019 · Settings
 
@@ -221,7 +221,7 @@ Set aside · Done · All caught up
 
 Sending · Task in progress · Connectors
 
-![Android · Sending · Task in progress · Connectors](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-029.png)
+![Android · Sending · Task in progress · Connectors](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-029.png)
 
 ## Home and voice
 
@@ -253,13 +253,13 @@ Muted · Try again · Microphone access
 
 Overnight · Needs attention · In progress
 
-![Android · Overnight · Needs attention · In progress](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-034.png)
+![Android · Overnight · Needs attention · In progress](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-034.png)
 
 ### 035 · Meeting notices
 
 Meeting starting · Taking notes · Still meeting?
 
-![Android · Meeting starting · Taking notes · Still meeting?](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-035.png)
+![Android · Meeting starting · Taking notes · Still meeting?](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-035.png)
 
 ### 036 · After a decision
 
@@ -279,7 +279,7 @@ Which one? · Review required · Two questions
 
 Stopping Atlas · Questions · Approvals
 
-![Android · Stopping Atlas · Questions · Approvals](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-038.png)
+![Android · Stopping Atlas · Questions · Approvals](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-038.png)
 
 ### 039 · Working with a group
 
@@ -303,7 +303,7 @@ Attachments · Why this draft? · Dismissed
 
 Post to Slack · Append a note · Send a text
 
-![Android · Post to Slack · Append a note · Send a text](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-042.png)
+![Android · Post to Slack · Append a note · Send a text](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-042.png)
 
 ### 043 · In-place editing
 
@@ -315,43 +315,43 @@ Edit post · Edit note · Edit text
 
 Submit a form · Update a deal · Paused by a rule
 
-![Android · Submit a form · Update a deal · Paused by a rule](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-044.png)
+![Android · Submit a form · Update a deal · Paused by a rule](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-044.png)
 
 ### 045 · Connected accounts
 
 Google request · Microsoft request · Tool request
 
-![Android · Google request · Microsoft request · Tool request](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-045.png)
+![Android · Google request · Microsoft request · Tool request](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-045.png)
 
 ### 046 · Computer approvals
 
 Tool action · Use a Mac app · Screen control
 
-![Android · Tool action · Use a Mac app · Screen control](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-046.png)
+![Android · Tool action · Use a Mac app · Screen control](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-046.png)
 
 ### 047 · Learning from decisions
 
 Add a rule · Save a skill · What Atlas brings
 
-![Android · Add a rule · Save a skill · What Atlas brings](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-047.png)
+![Android · Add a rule · Save a skill · What Atlas brings](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-047.png)
 
 ### 048 · Credits and campaigns
 
 Use credits · App credits · Launch campaign
 
-![Android · Use credits · App credits · Launch campaign](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-048.png)
+![Android · Use credits · App credits · Launch campaign](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-048.png)
 
 ### 049 · Launch and payment
 
 Start outreach · Update invoice · Confirm purchase
 
-![Android · Start outreach · Update invoice · Confirm purchase](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-049.png)
+![Android · Start outreach · Update invoice · Confirm purchase](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-049.png)
 
 ### 050 · Wallet and limits
 
 Payment method · Wallet payment · Not enough credits
 
-![Android · Payment method · Wallet payment · Not enough credits](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-050.png)
+![Android · Payment method · Wallet payment · Not enough credits](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-050.png)
 
 ### 051 · Other decisions
 
@@ -1303,10 +1303,56 @@ Operations · People to sell to · Money apps
 
 ![Android · Starting a request continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-200-end.png)
 
+## Capsules and cards
+
+### 201 · Capsule placement
+
+Above · Inside · Below
+
+![Android · Above · Inside · Below](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-201.png)
+
+![Android · Capsule placement continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-201-end.png)
+
+### 202 · Card controls and reminders
+
+Card controls · Reminder · Decision
+
+![Android · Card controls · Reminder · Decision](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-202.png)
+
+### 203 · Second draft
+
+Edit pilot dates · Sending · Sent
+
+![Android · Edit pilot dates · Sending · Sent](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-203.png)
+
+### 204 · Answer in the conversation
+
+Q4 territory research · Confirm answer · Connection lost
+
+![Android · Q4 territory research · Confirm answer · Connection lost](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-204.png)
+
+### 205 · Research in progress
+
+Northeast · Both regions · Minimized task
+
+![Android · Northeast · Both regions · Minimized task](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-205.png)
+
+### 206 · Working across apps
+
+One region · Screen control · Private details
+
+![Android · One region · Screen control · Private details](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-206.png)
+
+### 207 · Meeting in progress
+
+Meeting starting · Taking notes · Paused meeting
+
+![Android · Meeting starting · Taking notes · Paused meeting](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-207.png)
+
 ## Layout studies
 
 ### Home layout studies
 
 Tabs, Menu and Focus
 
-![Android · Tabs, Menu and Focus](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/android-dark-layouts.png)
+![Android · Tabs, Menu and Focus](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/android-dark-layouts.png)

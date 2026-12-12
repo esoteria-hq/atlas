@@ -1,6 +1,6 @@
 # Atlas on a phone
 
-This portrait prototype covers 600 screens and states in 200 groups. It uses Atlas’s font, orb,
+This portrait prototype covers 621 screens and states in 207 groups. It uses Atlas’s font, orb,
 icons and buttons with sample data. It runs separately from the desktop and web apps.
 
 ## Browse the designs
@@ -24,6 +24,24 @@ On a narrow viewport the preview uses the whole window. Browser Back retraces yo
 Use the magnifying glass **below the phone** to search designs by name, group
 or screen ID. On a narrow display open [review mode](http://127.0.0.1:5180/preview/mobile-prototype/index.html?review)
 for that control. The search inside Atlas is part of the design.
+
+## Capsules and cards
+
+Start with [the placement study](gallery/iphone-light.md#capsules-and-cards).
+Choose Above, Inside or Below in the layout selector on Home or Needs you. To open
+one directly, use `?variant=Above#needs`. The prototype defaults to Above. It keeps
+the status before the card and the decision below it. Inside adds another row to
+the card. Below moves the controls as you switch between short and long requests.
+
+- Tap the capsule to fold or reopen its card. The arrows move through the six requests.
+  Not now opens a reminder. Pick a time, open Set aside and undo the reminder.
+- In Chats, open Q4 territory research. Choose a region or tap the mic to try the
+  sample spoken answer. Pause, minimize, switch to Work and reopen the same task.
+  Chat and task status capsules use text and controls without an orb.
+- From the Needs you menu, try the deal comparison or the meeting timer.
+  Pausing freezes the sample timer. Stop remains available when the card is folded.
+- Search for `spend` to change the credit estimate or `buy` to inspect the payment
+  confirmation. These are sample interactions. They do not use real services.
 
 ## Try it
 

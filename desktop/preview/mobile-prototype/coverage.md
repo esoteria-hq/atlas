@@ -1,7 +1,7 @@
 # Atlas phone coverage
 
 [Open the six galleries or the searchable prototype](README.md). Each platform has
-600 screen examples across 200 boards. A board number is the same in every gallery.
+621 screen examples across 207 boards. A board number is the same in every gallery.
 The numbers exclude the angled cover, Home studies and additional scroll positions.
 
 ## Page registry
@@ -80,6 +80,24 @@ Review groups and exceptions via #batch, #partial, #revised, #delivery, #stale,
 #private-form, #fill-unknown and #stuck. The live five-second timer belongs to
 #undo in single-screen mode. Boards freeze the queue for inspection.
 
+## Capsule examples
+
+| Board | Try it                                                                           |
+| ----- | -------------------------------------------------------------------------------- |
+| 201   | Compare Above, Inside and Below with the same queue and draft.                   |
+| 202   | Review the live card, defer a request, and inspect a sample decision.            |
+| 203   | Edit the second email independently. Check the recipient, Undo and receipt.      |
+| 204   | Answer a chat question by voice, check the text and retry after an interruption. |
+| 205   | Choose a region. Pause, minimize and return from a different tab.                |
+| 206   | Review computer control or open a private form from a task.                      |
+| 207   | Review a meeting offer and pause or resume the timer.                            |
+
+The phone draws on the desktop [queue controls](../../src/renderer/app/needs/NeedsToolbar.tsx),
+[approval bar](../../src/renderer/app/needs/NeedsReadyBar.tsx) and [capsule sheet](../../src/renderer/app/capsule/ComposeViews.tsx).
+The queue control sits above the live card. The arrows change cards independently of
+the fold button. Folding an email hides Send. During the countdown, Undo stays in
+the bottom dock. Payment requires a separate confirmation.
+
 ## Presence and brand
 
 The preview uses the existing Seam lockups, Atlas icons, Satoshi release font switch
@@ -87,7 +105,7 @@ and [orb engine](orb.tsx). The light screens use neutral paper, ink numerals and
 7 px Grow or Save dots. Each color pill uses an 8% fill and a 28% outline.
 The angled cover uses the 2 to 1 Seam. The darker palettes use light numerals.
 Small orbs below 64 px hold still. The phone uses the engine’s 110-dot geometry
-at both sizes. All dark surfaces and dark capsules use the monochrome idle orb
+at both sizes. Chat and task status capsules omit the orb. Orbs on dark surfaces use the monochrome idle state
 without a book color. Text and controls continue to show the current state.
 
 | Orb state on paper | Example             |

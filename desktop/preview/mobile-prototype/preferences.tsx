@@ -1,3 +1,4 @@
+import { RecentReminders } from "./decision-controls";
 import type { IconName } from "../../src/renderer/components/icon";
 import { Orb } from "./orb";
 import { AppearancePicker, Lockup } from "./appearance";
@@ -580,6 +581,7 @@ detail(
   "needs",
   <>
     {intro("Set aside")}
+    <RecentReminders />
     {label("Later today")}
     {list(row("clock", "Post in #deals", "Today at 2 pm · Slack", "slack"))}
     {label("Tomorrow")}

@@ -1,4 +1,5 @@
 import type { AtlasOrbState } from "../../src/renderer/components/orb/atlas-orb.js";
+import { Cue } from "./decision-controls";
 import { Orb, VoidGround } from "./orb";
 import {
   type Content,
@@ -306,7 +307,7 @@ home(
   "background",
   "In progress",
   <>
-    {capsule("Researching 34 accounts", "running")}
+    <Cue text="Researching 34 accounts" target="running" />
     {intro("Tuesday 9:41 AM · Ready, Hannah", "I’m checking the last 6 accounts.")}
     {ask()}
     {updates}
@@ -340,7 +341,7 @@ detail(
       "Bennett renewal",
       "You can leave this screen while Atlas takes notes.",
     )}
-    {capsule("Return to recording", "record")}
+    {capsule("Return to recording", "capsule-record")}
     {label("Latest transcript")}
     {row(
       "wave",
@@ -349,7 +350,7 @@ detail(
       "transcript",
     )}
   </>,
-  actions(btn("Pause", "record"), btn("Stop", "rec-processing", true, "stop")),
+  actions(btn("Pause", "capsule-paused"), btn("Stop", "rec-processing", true, "stop")),
 );
 detail(
   "check-in",

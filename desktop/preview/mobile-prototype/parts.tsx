@@ -1,3 +1,4 @@
+import { atom } from "nanostores";
 import { Button } from "../../src/renderer/components/ui/button";
 import React from "react";
 import { Icon, type IconName } from "../../src/renderer/components/icon";
@@ -7,7 +8,13 @@ type Target = string | null;
 type Options = { back?: string; right?: Content; dock?: Content; plain?: boolean };
 export type Design = Options & { id: string; title: string; tab: Target; body: Content };
 export const I = ({ n }: { n: IconName }) => <Icon name={n} />;
+export const reminder = atom({ title: "Pricing for today’s review", returnTo: "review", when: "" });
 export const go = (id?: Target) => {
+  if (id === "later") {
+    const current = pages[location.hash.slice(1)];
+    if (current && current.id !== "deferred")
+      reminder.set({ title: current.title, returnTo: current.id, when: "" });
+  }
   if (id) location.hash = id;
 };
 export const key = (n: IconName, id: Target, label = id ?? n) => (
@@ -107,20 +114,6 @@ export const profile = (
   <button className="icon" onClick={() => go("settings")}>
     {avatar("HK")}
   </button>
-);
-export const blocker = (
-  <div className="card">
-    <div className="spread">
-      <small className="flex">
-        <I n="slack" />
-        Slack · #deals
-      </small>
-      {pill("Didn’t send", "alert", true)}
-    </div>
-    <h3>Post the Bennett renewal update</h3>
-    <small>Slack needs you to reconnect. Nothing was posted.</small>
-    {actions(btn("Not now", "later"), btn("Connect Slack", "slack", true))}
-  </div>
 );
 export const sections: Record<string, string[]> = {};
 export const pages: Record<string, Design> = {};

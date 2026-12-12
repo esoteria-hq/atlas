@@ -9,13 +9,13 @@
 
 Each board shows three phone screens. A second image shows the lower part of longer pages or the remaining filters. Select an image to enlarge it.
 
-[Main screens](#main-screens) · [Home and voice](#home-and-voice) · [Needs you](#needs-you) · [Status and app views](#status-and-app-views) · [Meetings and scheduling](#meetings-and-scheduling) · [Rolodex](#rolodex) · [Documents and activity](#documents-and-activity) · [Memory](#memory) · [Routines](#routines) · [Connectors](#connectors) · [Loading and recovery](#loading-and-recovery) · [Setup](#setup) · [Models](#models) · [Account and tools](#account-and-tools) · [Rules and privacy](#rules-and-privacy) · [Vault](#vault) · [Make](#make) · [Chats and tasks](#chats-and-tasks) · [Files and computers](#files-and-computers) · [Work areas](#work-areas)
+[Main screens](#main-screens) · [Home and voice](#home-and-voice) · [Needs you](#needs-you) · [Status and app views](#status-and-app-views) · [Meetings and scheduling](#meetings-and-scheduling) · [Rolodex](#rolodex) · [Documents and activity](#documents-and-activity) · [Memory](#memory) · [Routines](#routines) · [Connectors](#connectors) · [Loading and recovery](#loading-and-recovery) · [Setup](#setup) · [Models](#models) · [Account and tools](#account-and-tools) · [Rules and privacy](#rules-and-privacy) · [Vault](#vault) · [Make](#make) · [Chats and tasks](#chats-and-tasks) · [Files and computers](#files-and-computers) · [Work areas](#work-areas) · [Capsules and cards](#capsules-and-cards)
 
 ## Overview
 
 Calendar, Home and an email awaiting approval
 
-![iPhone · Calendar, Home and an email awaiting approval](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-cover.png)
+![iPhone · Calendar, Home and an email awaiting approval](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-cover.png)
 
 ## Main screens
 
@@ -23,31 +23,31 @@ Calendar, Home and an email awaiting approval
 
 Home · Needs you · More
 
-![iPhone · Home · Needs you · More](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-001.png)
+![iPhone · Home · Needs you · More](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-001.png)
 
-![iPhone · Your day continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-001-end.png)
+![iPhone · Your day continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-001-end.png)
 
 ### 002 · Review a draft
 
 1 of 2 emails · Edit draft · Sent
 
-![iPhone · 1 of 2 emails · Edit draft · Sent](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-002.png)
+![iPhone · 1 of 2 emails · Edit draft · Sent](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-002.png)
 
-![iPhone · Review a draft continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-002-end.png)
+![iPhone · Review a draft continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-002-end.png)
 
 ### 003 · Decisions
 
 Not now · Question · 2 of 2 emails
 
-![iPhone · Not now · Question · 2 of 2 emails](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-003.png)
+![iPhone · Not now · Question · 2 of 2 emails](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-003.png)
 
 ### 004 · Conversations
 
 Chats · Q4 territory research · Task
 
-![iPhone · Chats · Q4 territory research · Task](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-004.png)
+![iPhone · Chats · Q4 territory research · Task](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-004.png)
 
-![iPhone · Conversations continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-004-end.png)
+![iPhone · Conversations continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-004-end.png)
 
 ### 005 · Ask Atlas
 
@@ -97,15 +97,15 @@ Calendar · Meeting · Find time
 
 Recording · Write-up · Transcript
 
-![iPhone · Recording · Write-up · Transcript](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-011.png)
+![iPhone · Recording · Write-up · Transcript](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-011.png)
 
-![iPhone · Meeting notes continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-011-end.png)
+![iPhone · Meeting notes continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-011-end.png)
 
 ### 012 · Scheduling and search
 
 New meeting · Review invite · Search or ask
 
-![iPhone · New meeting · Review invite · Search or ask](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-012.png)
+![iPhone · New meeting · Review invite · Search or ask](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-012.png)
 
 ### 013 · Rolodex
 
@@ -151,9 +151,9 @@ Activity · What Atlas knows · Memory
 
 Connectors · Slack · Manage tools
 
-![iPhone · Connectors · Slack · Manage tools](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-018.png)
+![iPhone · Connectors · Slack · Manage tools](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-018.png)
 
-![iPhone · Connectors continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-018-end.png)
+![iPhone · Connectors continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-018-end.png)
 
 ### 019 · Settings
 
@@ -227,9 +227,9 @@ Set aside · Done · All caught up
 
 Sending · Task in progress · Connectors
 
-![iPhone · Sending · Task in progress · Connectors](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-029.png)
+![iPhone · Sending · Task in progress · Connectors](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-029.png)
 
-![iPhone · Resume work continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-029-end.png)
+![iPhone · Resume work continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-029-end.png)
 
 ## Home and voice
 
@@ -263,15 +263,15 @@ Muted · Try again · Microphone access
 
 Overnight · Needs attention · In progress
 
-![iPhone · Overnight · Needs attention · In progress](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-034.png)
+![iPhone · Overnight · Needs attention · In progress](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-034.png)
 
-![iPhone · Quiet hours and alerts continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-034-end.png)
+![iPhone · Quiet hours and alerts continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-034-end.png)
 
 ### 035 · Meeting notices
 
 Meeting starting · Taking notes · Still meeting?
 
-![iPhone · Meeting starting · Taking notes · Still meeting?](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-035.png)
+![iPhone · Meeting starting · Taking notes · Still meeting?](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-035.png)
 
 ### 036 · After a decision
 
@@ -291,7 +291,7 @@ Which one? · Review required · Two questions
 
 Stopping Atlas · Questions · Approvals
 
-![iPhone · Stopping Atlas · Questions · Approvals](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-038.png)
+![iPhone · Stopping Atlas · Questions · Approvals](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-038.png)
 
 ### 039 · Working with a group
 
@@ -315,7 +315,7 @@ Attachments · Why this draft? · Dismissed
 
 Post to Slack · Append a note · Send a text
 
-![iPhone · Post to Slack · Append a note · Send a text](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-042.png)
+![iPhone · Post to Slack · Append a note · Send a text](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-042.png)
 
 ### 043 · In-place editing
 
@@ -327,43 +327,43 @@ Edit post · Edit note · Edit text
 
 Submit a form · Update a deal · Paused by a rule
 
-![iPhone · Submit a form · Update a deal · Paused by a rule](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-044.png)
+![iPhone · Submit a form · Update a deal · Paused by a rule](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-044.png)
 
 ### 045 · Connected accounts
 
 Google request · Microsoft request · Tool request
 
-![iPhone · Google request · Microsoft request · Tool request](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-045.png)
+![iPhone · Google request · Microsoft request · Tool request](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-045.png)
 
 ### 046 · Computer approvals
 
 Tool action · Use a Mac app · Screen control
 
-![iPhone · Tool action · Use a Mac app · Screen control](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-046.png)
+![iPhone · Tool action · Use a Mac app · Screen control](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-046.png)
 
 ### 047 · Learning from decisions
 
 Add a rule · Save a skill · What Atlas brings
 
-![iPhone · Add a rule · Save a skill · What Atlas brings](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-047.png)
+![iPhone · Add a rule · Save a skill · What Atlas brings](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-047.png)
 
 ### 048 · Credits and campaigns
 
 Use credits · App credits · Launch campaign
 
-![iPhone · Use credits · App credits · Launch campaign](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-048.png)
+![iPhone · Use credits · App credits · Launch campaign](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-048.png)
 
 ### 049 · Launch and payment
 
 Start outreach · Update invoice · Confirm purchase
 
-![iPhone · Start outreach · Update invoice · Confirm purchase](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-049.png)
+![iPhone · Start outreach · Update invoice · Confirm purchase](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-049.png)
 
 ### 050 · Wallet and limits
 
 Payment method · Wallet payment · Not enough credits
 
-![iPhone · Payment method · Wallet payment · Not enough credits](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-050.png)
+![iPhone · Payment method · Wallet payment · Not enough credits](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-050.png)
 
 ### 051 · Other decisions
 
@@ -1321,10 +1321,58 @@ Operations · People to sell to · Money apps
 
 ![iPhone · Starting a request continued](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-200-end.png)
 
+## Capsules and cards
+
+### 201 · Capsule placement
+
+Above · Inside · Below
+
+![iPhone · Above · Inside · Below](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-201.png)
+
+![iPhone · Capsule placement continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-201-end.png)
+
+### 202 · Card controls and reminders
+
+Card controls · Reminder · Decision
+
+![iPhone · Card controls · Reminder · Decision](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-202.png)
+
+![iPhone · Card controls and reminders continued](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-202-end.png)
+
+### 203 · Second draft
+
+Edit pilot dates · Sending · Sent
+
+![iPhone · Edit pilot dates · Sending · Sent](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-203.png)
+
+### 204 · Answer in the conversation
+
+Q4 territory research · Confirm answer · Connection lost
+
+![iPhone · Q4 territory research · Confirm answer · Connection lost](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-204.png)
+
+### 205 · Research in progress
+
+Northeast · Both regions · Minimized task
+
+![iPhone · Northeast · Both regions · Minimized task](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-205.png)
+
+### 206 · Working across apps
+
+One region · Screen control · Private details
+
+![iPhone · One region · Screen control · Private details](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-206.png)
+
+### 207 · Meeting in progress
+
+Meeting starting · Taking notes · Paused meeting
+
+![iPhone · Meeting starting · Taking notes · Paused meeting](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-207.png)
+
 ## Layout studies
 
 ### Home layout studies
 
 Tabs, Menu and Focus
 
-![iPhone · Tabs, Menu and Focus](https://github.com/esoteria-hq/atlas/raw/e02c29c7886ff0cd7ba0ee1976e88facf5086255/2026-12-12-09-23-55-35/pass2/iphone-obsidian-layouts.png)
+![iPhone · Tabs, Menu and Focus](https://github.com/esoteria-hq/atlas/raw/06cc8709a0d057199a042ab2f59ddfa6a5613145/2026-12-12-09-23-55-35/capsules/iphone-obsidian-layouts.png)

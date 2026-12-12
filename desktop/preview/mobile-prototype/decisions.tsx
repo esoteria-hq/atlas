@@ -1,10 +1,12 @@
+import { Queue } from "./queue";
+import { Count, DecisionControls } from "./decision-controls";
+import { Approval } from "./capsule";
 import type { IconName } from "../../src/renderer/components/icon";
 import {
   type Content,
   I,
   actions,
   avatar,
-  blocker,
   btn,
   detail,
   field,
@@ -30,7 +32,7 @@ detail(
   <>
     {queue("Stopping 1")}
     {label("Waiting since 9:20 am")}
-    {blocker}
+    <Queue single />
     {label("Affected work")}
     {list(
       row("crm", "Bennett renewal", "Negotiation · $48,000", "deal"),
@@ -260,18 +262,14 @@ function approval(
     id,
     title,
     "approvals",
-    <div className="approval">
-      <div className="spread">
-        <small className="flex">
-          <I n={icon} />
-          {source}
-        </small>
-        {pill("Needs approval")}
-      </div>
-      {intro(heading)}
+    <Approval id={id} source={source} icon={icon} heading={heading}>
       {body}
-    </div>,
-    actions(btn("Not now", "later"), secondary, btn(action, next, true)),
+    </Approval>,
+    <DecisionControls
+      item={{ id, heading, icon, source, action }}
+      secondary={secondary}
+      next={next}
+    />,
     key("more", "decision-options", "Decision options"),
   );
 }
@@ -635,14 +633,7 @@ approval(
   <>
     {row("list", "Northeast pilots", "24 people · 4 already have emails", "job-fill")}
     {label("How many?")}
-    <div className="spread">
-      {key("minus", null, "Fewer")}
-      <h2>20 of 20</h2>
-      {key("plus", null, "More")}
-    </div>
-    {inset(
-      info(["Cost", "About 20 credits"], ["Balance", "36 credits"], ["After", "About 16 credits"]),
-    )}
+    <Count />
   </>,
   "Use 20 credits",
 );

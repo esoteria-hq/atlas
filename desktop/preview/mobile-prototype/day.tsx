@@ -2,6 +2,10 @@ import { useState } from "react";
 import { Button } from "../../src/renderer/components/ui/button";
 import { atom } from "nanostores";
 import { useStore } from "@nanostores/react";
+import { Queue } from "./queue";
+import { ben, claire, DraftActions } from "./drafts";
+import { Reminder, ReturnToCard } from "./decision-controls";
+import { Pair, Source } from "./capsule";
 import { Orb } from "./orb";
 import {
   I,
@@ -19,7 +23,6 @@ import {
   search,
   worth,
   profile,
-  blocker,
   section,
   page,
   updates,
@@ -58,8 +61,7 @@ page(
   <>
     {greeting}
     {prompt}
-    {label("Stopping Atlas", "needs", "All 6")}
-    {blocker}
+    <Queue />
     {updates}
     {label("Meetings · 2", "calendar", "Calendar")}
     {row("cal", "Bennett renewal", "10:30 am · 30 min", "meeting")}
@@ -79,8 +81,7 @@ page(
       ["Set aside", "aside"],
       ["Done", "done"],
     )}
-    {label("Stopping Atlas")}
-    {blocker}
+    <Queue />
     {label("Today", "approvals", "Approvals")}
     {list(
       row("mail", "2 emails to send", "Claire Bennett and Ben Alvarez", "review"),
@@ -89,7 +90,14 @@ page(
       row("crm", "Update the Bennett deal", "HubSpot · $48,000", "crm-update"),
     )}
   </>,
-  { right: key("layers", "activity") },
+  {
+    right: (
+      <>
+        {key("layers", "activity")}
+        {key("more", "capsules", "Card controls")}
+      </>
+    ),
+  },
 );
 page(
   "more",
@@ -114,46 +122,49 @@ page(
   </>,
   { right: profile },
 );
-const mail =
-  "Hi Claire,\n\nCan we use the first ten minutes today to confirm the seat count? I’ll bring both pricing options so you have the numbers for the board.\n\nHannah";
-const subject = "Pricing for today’s review";
-const draft = atom({ to: "claire@bennett.example", subject, mail });
-export function Review({ pending = false }: { pending?: boolean }) {
-  const { to, subject, mail } = useStore(draft);
+export function Review({ pending = false, pilot = false }: { pending?: boolean; pilot?: boolean }) {
+  const { to, subject, mail } = useStore(pilot ? ben : claire);
   return (
     <>
-      <div className="spread">
-        <small className="flex">
-          <I n="mail" />
-          Gmail
-        </small>
-        {pill(pending ? "Queued" : "Needs approval")}
-      </div>
-      {intro(subject)}
-      {info(["From", "hannah@sales.example"], ["To", to])}
-      <div className="card" style={{ whiteSpace: "pre-line", lineHeight: 1.55 }}>
-        {mail}
-      </div>
-      {label("Behind this draft", "person", "History")}
-      {row("mail", "Claire asked for both options", "Today at 8:42 am", "person")}
-      {row("cal", "Bennett renewal", "10:30 am · Google Calendar", "meeting")}
+      <Pair withOrb status={pending ? "Queued in Gmail" : "Ready for your yes"}>
+        <Source
+          icon="mail"
+          name="Gmail"
+          end={pending ? pill("Queued", "clock") : pill("Draft", "pen")}
+        />
+        <h2 className="mailSubject">{subject}</h2>
+        {info(["To", to], ["From", "hannah@sales.example"])}
+        <div className="mailBody">{mail}</div>
+      </Pair>
+      {pilot ? (
+        <>
+          {label("Behind this draft")}
+          {row("mail", "Pilot timeline", "Yesterday · Gmail")}
+        </>
+      ) : (
+        <>
+          {label("Behind this draft", "person", "History")}
+          {row("mail", "Claire asked for both options", "Today at 8:42 am", "person")}
+          {row("cal", "Bennett renewal", "10:30 am · Google Calendar", "meeting")}
+        </>
+      )}
     </>
   );
 }
-function Edit() {
-  const { to, subject, mail } = useStore(draft);
+export function Edit({ pilot = false }: { pilot?: boolean }) {
+  const { to, subject, mail } = useStore(pilot ? ben : claire);
   return (
     <form
       id="draft"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        draft.set({
+        (pilot ? ben : claire).set({
           to: String(data.get("To")),
           subject: String(data.get("Subject")),
           mail: String(data.get("Message")),
         });
-        go("review");
+        go(pilot ? "second" : "review");
       }}
     >
       {field("To", to)}
@@ -163,8 +174,8 @@ function Edit() {
     </form>
   );
 }
-function Receipt() {
-  const { to, subject, mail } = useStore(draft);
+export function Receipt({ pilot = false }: { pilot?: boolean }) {
+  const { to, subject, mail } = useStore(pilot ? ben : claire);
   return (
     <>
       {success("check", "Email sent", "Today at 9:41 am · Gmail")}
@@ -173,9 +184,15 @@ function Receipt() {
         {info(["To", to], ["From", "hannah@sales.example"], ["Status", "Sent with your approval"])}
         <small className="rule">{mail.slice(0, 82)}…</small>
       </div>
-      {label("Related")}
-      {person}
-      {renewal}
+      {pilot ? (
+        row("mail", "Pilot timeline", "Ben Alvarez · Yesterday")
+      ) : (
+        <>
+          {label("Related")}
+          {person}
+          {renewal}
+        </>
+      )}
     </>
   );
 }
@@ -185,7 +202,7 @@ detail(
   "1 of 2 emails",
   "needs",
   <Review />,
-  actions(btn("Not now", "later"), btn("Edit", "edit", false, "pen"), btn("Send", "undo", true)),
+  <DraftActions />,
   key("more", "options", "Draft options"),
 );
 detail(
@@ -208,68 +225,30 @@ detail(
   actions(btn("Activity", "activity"), btn("Next email", "second", true)),
 );
 section("Decisions");
-detail(
-  "later",
-  "Not now",
-  "needs",
-  <>
-    {intro(
-      "When should this come back?",
-      "Set this card aside. Atlas will wait for your decision.",
-    )}
-    {label("Remind me")}
-    {list(
-      row("clock", "Later today", "At 2:00 pm", "aside"),
-      row("sun", "Tomorrow", "Wednesday at 9:00 am", "needs"),
-      row("cal", "Next week", "Monday at 9:00 am", "needs"),
-    )}
-    {label("Or")}
-    {list(row("inbox", "Set aside", "Keep it in Needs you", "needs"))}
-  </>,
-  actions(btn("Cancel", "needs")),
-);
+detail("later", "Not now", "needs", <Reminder />, <ReturnToCard />);
 detail(
   "question",
   "Question",
   "needs",
   <>
-    {intro("Which region should I use?", "Q4 territory research")}
-    <div className="note">
-      Your sales plan covers the Northeast, but the account list also includes the Midwest.
-    </div>
+    <Pair status="One question">
+      <Source icon="chat" name="Q4 territory research" />
+      <h3>Which region should I use?</h3>
+      <small>
+        Your sales plan covers the Northeast, but the account list also includes the Midwest.
+      </small>
+    </Pair>
     {label("Choose a region")}
     {list(
-      row("target", "Northeast only", "18 accounts", "running"),
-      row("globe", "Both regions", "34 accounts", "running"),
+      row("target", "Northeast only", "18 accounts", "region-ne"),
+      row("globe", "Both regions", "34 accounts", "region-all"),
     )}
     {label("Source")}
     {row("doc", "Q4 sales plan", "Updated Monday", "documents")}
   </>,
-  ask("Give another answer"),
+  ask("Give another answer", "capsule-listen"),
 );
-detail(
-  "second",
-  "2 of 2 emails",
-  "needs",
-  <>
-    {pill("Needs approval")}
-    {intro("Alvarez pilot dates")}
-    {info(["From", "hannah@sales.example"], ["To", "Ben Alvarez · ben@alvarez.example"])}
-    <div className="card">
-      Hi Ben,
-      <br />
-      <br />
-      Would either Tuesday or Thursday work for a pilot kickoff? I can bring our implementation lead
-      to walk through the first week.
-      <br />
-      <br />
-      Hannah
-    </div>
-    {label("Behind this draft")}
-    {row("mail", "Pilot timeline", "Yesterday · Gmail")}
-  </>,
-  actions(btn("Not now", "later"), btn("Edit"), btn("Send", null, true)),
-);
+detail("second", "2 of 2 emails", "needs", <Review pilot />, <DraftActions pilot />);
 section("Conversations");
 page(
   "chats",
@@ -282,7 +261,7 @@ page(
       row("chat", "Q4 territory research", "Which region should I use?", "chat", pill("Needs you")),
       row("browser", "Supplier portal", "Waiting for sign-in", "screen", pill("Paused")),
     )}
-    {label("Today", "approvals", "Approvals")}
+    {label("Today")}
     {row("chat", "Bennett renewal prep", "Both options are ready.", "chat", <small>9:12</small>)}
     {row("chat", "Park renewal terms", "The terms changed on Monday.", "chat", <small>8:35</small>)}
     {label("Yesterday")}
@@ -313,15 +292,11 @@ detail(
     <div className="sources">
       {row(tile("grid"), "Q4 sales plan", "Spreadsheet · 34 rows", "documents")}
     </div>
-    <div className="card">
-      <small className="flex">
-        <I n="chat" />
-        Question for you
-      </small>
+    <Pair status="One question">
       <h3>Which region should I use?</h3>
       <small>The plan covers the Northeast. The account list includes the Midwest too.</small>
-      {actions(btn("Northeast", "running"), btn("Both regions", "running", true))}
-    </div>
+      {actions(btn("Northeast", "region-ne"), btn("Both regions", "region-all", true))}
+    </Pair>
   </>,
   <Composer reply />,
   <div className="chatKeys">
@@ -367,7 +342,7 @@ function Composer({
   const ready = !!text.trim();
   const send = () => {
     if (!ready) {
-      go("voice");
+      go(reply ? "capsule-listen" : "voice");
       return;
     }
     if (reply) response.set(text);

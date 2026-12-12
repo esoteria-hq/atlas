@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 import nightLogo from "../../src/renderer/assets/brand/lockup-small-dark.svg";
 import logo from "../../src/renderer/assets/brand/lockup-small-light.svg";
 import "./phone.css";
+import { Layout } from "./capsule";
+import { Queue } from "./queue";
 import { Directory } from "./directory";
 import { Appearance, useAppearance, usePalette, themes, type Theme } from "./appearance";
 import "./day";
@@ -18,20 +20,9 @@ import "./context";
 import "./records-more";
 import "./setup-more";
 import "./work-more";
+import { CurrentTask } from "./capsule-pages";
 import { VoidGround } from "./orb";
-import {
-  type Design,
-  I,
-  go,
-  key,
-  label,
-  ask,
-  profile,
-  blocker,
-  sections,
-  pages,
-  updates,
-} from "./parts";
+import { type Design, I, go, key, ask, profile, sections, pages, updates } from "./parts";
 const links: [IconName, string, string][] = [
   ["home", "Home", "home"],
   ["yes", "Needs you", "needs"],
@@ -161,17 +152,19 @@ function Phone({
             </div>
           </header>
         )}
-        <main key={id} data-screen={id}>
-          {focus ? (
-            <>
-              {label("Stopping Atlas", "needs", "All 6")}
-              {blocker}
-              {updates}
-            </>
-          ) : (
-            body
-          )}
-        </main>
+        <Layout.Provider value={variant === "Below" || variant === "Inside" ? variant : "Above"}>
+          <main key={id} data-screen={id}>
+            {["home", "needs", "work", "chats", "more"].includes(id) && <CurrentTask />}
+            {focus ? (
+              <>
+                <Queue />
+                {updates}
+              </>
+            ) : (
+              body
+            )}
+          </main>
+        </Layout.Provider>
         {(dock || focus) && (
           <div key={"dock-" + id} className="dock">
             {focus ? ask() : dock}
@@ -258,6 +251,9 @@ function App({ route }: { route: string }) {
             <option>Tabs</option>
             <option>Menu</option>
             <option>Focus</option>
+            <option>Above</option>
+            <option>Inside</option>
+            <option>Below</option>
           </select>
           <button aria-label="Previous" onClick={() => step(-1)}>
             <I n="chevl" />
