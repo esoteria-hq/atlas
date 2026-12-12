@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Check, Folder, Pencil, Search, Trash } from "lucide-react-native";
 import type { SessionSetAreaParams } from "../../../desktop/src/contract/generated";
+import { forgetChat } from "./removal";
 import { useAtlas } from "../runtime";
 import { Button, Card, Field, Label, Problem, Row } from "../ui";
 
@@ -51,10 +52,9 @@ export function Options({
           break;
         case "Delete":
           await engine.once("session.delete", params);
-          cache.set("chat.draft." + id, null);
+          forgetChat(queries, cache, id);
           if (router.canGoBack()) router.back();
           else router.replace("/");
-          queries.removeQueries({ queryKey: ["chats", id] });
           break;
       }
       void queries.invalidateQueries({ queryKey: ["chats", "list"] });

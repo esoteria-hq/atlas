@@ -95,7 +95,8 @@ function Conversation({ id }: { id: string }) {
   const { online, engine } = useAtlas();
   const inset = usePageInset();
   const queries = useQueryClient();
-  const { tasks, history, reply, issue, retry } = useConversation(id);
+  const { unavailable, tasks, history, reply, issue, retry } =
+    useConversation(id);
   const chat = useChats().data?.find((s) => s.id === id);
   const title = chat?.title || "Chat";
   const [options, show] = useState(false);
@@ -143,6 +144,12 @@ function Conversation({ id }: { id: string }) {
       await queries.invalidateQueries({ queryKey: ["chats"] });
     },
   });
+  if (unavailable)
+    return (
+      <Page back title="Chat">
+        <Label tone="secondary">This chat is no longer available.</Label>
+      </Page>
+    );
   const waiting = tasks.data?.filter(
     (t) =>
       !t.stop_requested &&

@@ -6,15 +6,17 @@ import {
 } from "@tanstack/react-query";
 import type { SessionEvent } from "../../../desktop/src/contract/generated";
 import { useAtlas } from "../runtime";
+import { forgetChat, sessionMissing } from "./removal";
 import { liveReply, resumeReply } from "./live";
 
 export function useConversation(session_id: string) {
-  const { engine, online } = useAtlas();
+  const { engine, online, cache } = useAtlas();
   const queries = useQueryClient();
   const [reply, set] = useState<ReturnType<typeof resumeReply>>();
   const [issue, setIssue] = useState<unknown>();
   const [retry, reload] = useState(0);
-  const enabled = online && !!session_id;
+  const [removed, markRemoved] = useState(false);
+  const enabled = online && !!session_id && !removed;
   useEffect(() => {
     if (!enabled) return;
     let active = true;
@@ -78,5 +80,18 @@ export function useConversation(session_id: string) {
         await engine.request("task.list", { session_id, latest: true })
       ).tasks.filter((t) => !t.parent_id && !t.superseded),
   });
-  return { history, tasks, reply, issue, retry: () => reload((n) => n + 1) };
+  const missing = sessionMissing(issue) || sessionMissing(history.error);
+  useEffect(() => {
+    if (!missing || removed) return;
+    markRemoved(true);
+    forgetChat(queries, cache, session_id);
+  }, [missing, removed, queries, cache, session_id]);
+  return {
+    unavailable: missing || removed,
+    history,
+    tasks,
+    reply,
+    issue,
+    retry: () => reload((n) => n + 1),
+  };
 }
