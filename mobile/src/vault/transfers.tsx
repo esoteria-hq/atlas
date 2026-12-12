@@ -1,9 +1,7 @@
 import { useState } from "react";
 import { Platform, Switch } from "react-native";
 import { getDocumentAsync } from "expo-document-picker";
-import { randomUUID } from "expo-crypto";
-import { Directory, File, Paths } from "expo-file-system";
-import { shareAsync } from "expo-sharing";
+import { File } from "expo-file-system";
 import { FileUp } from "lucide-react-native";
 import type { VaultEntry } from "../../../desktop/src/contract/generated";
 import {
@@ -11,6 +9,7 @@ import {
   MAX_CSV_BYTES,
   type CsvImportPreview,
 } from "../../../desktop/src/renderer/app/settings/vault-csv";
+import { shareJson } from "../export-file";
 import { Button, Card, Label, Row } from "../ui";
 import { EditPage, Input, useCommand, type Controls } from "./controls";
 import { isBackup, validBackup } from "./model";
@@ -29,30 +28,6 @@ async function choose(type: string, max: number) {
     return await file.text();
   } finally {
     if (Platform.OS === "web") URL.revokeObjectURL(asset.uri);
-  }
-}
-
-async function shareBackup(text: string) {
-  if (!isBackup(text)) throw new Error();
-  const name = "atlas-vault-backup.json";
-  const type = "application/json";
-  if (Platform.OS === "web") {
-    const link = document.createElement("a");
-    link.download = name;
-    link.href = URL.createObjectURL(new Blob([text], { type }));
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-    return;
-  }
-  const temp = new Directory(Paths.cache, randomUUID());
-  temp.create();
-  try {
-    const file = new File(temp, name);
-    file.create();
-    file.write(text);
-    await shareAsync(file.uri, { mimeType: type, UTI: "public.json" });
-  } finally {
-    temp.delete();
   }
 }
 
@@ -93,7 +68,8 @@ export function Backup({
           const result = await engine.request("vault.export_backup", {
             passphrase: phrase,
           });
-          await shareBackup(result.bundle);
+          if (!isBackup(result.bundle)) throw new Error();
+          await shareJson("atlas-vault-backup.json", result.bundle);
           done(
             `Prepared an encrypted backup with ${result.entry_count} entries.`,
           );

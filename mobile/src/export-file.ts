@@ -65,3 +65,28 @@ export async function exportFile(engine: EngineClient, file: ArtifactView) {
     directory.delete();
   }
 }
+
+export async function shareJson(
+  name: "atlas-vault-backup.json" | "Atlas.json",
+  text: string,
+) {
+  const type = "application/json";
+  if (Platform.OS === "web") {
+    const link = document.createElement("a");
+    link.download = name;
+    link.href = URL.createObjectURL(new Blob([text], { type }));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    return;
+  }
+  const temp = new Directory(Paths.cache, randomUUID());
+  temp.create();
+  try {
+    const file = new File(temp, name);
+    file.create();
+    file.write(text);
+    await shareAsync(file.uri, { mimeType: type, UTI: "public.json" });
+  } finally {
+    temp.delete();
+  }
+}
