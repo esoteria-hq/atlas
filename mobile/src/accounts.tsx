@@ -51,12 +51,12 @@ export function AccountsProvider({
   const id = active?.id;
   const signingOut = useRef<string | null>(null);
   const revoked = useCallback(() => {
-    if (id) {
-      const next = revokeProfile(storage, id);
-      if (next) set(next);
-      if (signingOut.current !== id)
-        tell("This iPhone no longer has access. Connect again.");
-    }
+    if (!id) return;
+    const next = revokeProfile(storage, id);
+    if (!next) return;
+    set(next);
+    if (!next.active && signingOut.current !== id)
+      tell("This iPhone no longer has access. Connect again.");
   }, [storage, id]);
   if (!active || adding)
     return (
@@ -85,8 +85,13 @@ export function AccountsProvider({
           if (signingOut.current) return;
           signingOut.current = active.id;
           try {
-            const next = await signOutProfile(storage, active);
-            if (next) set(next);
+            await signOutProfile(storage, active);
+            const next = profiles(storage);
+            set((current) =>
+              current.active?.id === next.active?.id
+                ? { ...current, saved: next.saved }
+                : next,
+            );
           } finally {
             signingOut.current = null;
           }

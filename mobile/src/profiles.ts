@@ -21,17 +21,16 @@ export function chooseProfile(db: Storage, id: string) {
     throw new Error("Connect to that Atlas again.");
   db.set("current", id);
 }
-export function forgetProfile(db: Storage, id: string) {
+function forgetProfile(db: Storage, id: string) {
   const { saved, active } = profiles(db);
-  if (active?.id === id) db.set("current", null);
+  const remaining = saved.filter((p) => p.id !== id);
+  if (active?.id === id) db.set("current", remaining[0]?.id ?? null);
   db.removeProfile(id);
-  db.set("profiles", JSON.stringify(saved.filter((p) => p.id !== id)));
+  db.set("profiles", JSON.stringify(remaining));
 }
 export function revokeProfile(db: Storage, id: string) {
   if (profiles(db).active?.id !== id) return;
   forgetProfile(db, id);
-  const next = profiles(db).saved[0];
-  if (next) chooseProfile(db, next.id);
   return profiles(db);
 }
 export async function signOutProfile(
@@ -40,5 +39,5 @@ export async function signOutProfile(
   api = fetch,
 ) {
   await signOut(profile, api);
-  return revokeProfile(db, profile.id);
+  forgetProfile(db, profile.id);
 }
