@@ -178,10 +178,7 @@ export function Create() {
                 }
               />
             ))}
-          <Row
-            title="Model settings"
-            onPress={() => router.push("/settings")}
-          />
+          <Row title="Model settings" onPress={() => router.push("/models")} />
         </Section>
       )}
     </Page>
