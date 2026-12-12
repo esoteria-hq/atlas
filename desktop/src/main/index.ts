@@ -85,6 +85,7 @@ import { answerLinks } from "./links";
 import { startOnboarding } from "./onboarding";
 import { answerOpenAtLogin, openAtLogin } from "./open-at-login";
 import { type GrantPorts, noteHelperSwitchOff, readGrants } from "./grants";
+import { startPermissionCoach } from "./permission-coach/window";
 import { readGlobeKey, setGlobeKeyToDoNothing, systemGrantPorts } from "./permissions";
 import { answerCanvases } from "./canvas-pdf";
 import { answerPages, SEALED_SCHEME, SealedPages } from "./sealed-pages";
@@ -552,6 +553,9 @@ function startKeys({
     keysChanged,
   );
   const grantPorts = systemGrantPorts(helper);
+  const permissionCoach = startPermissionCoach(grantPorts);
+  grantPorts.coach = (key) => permissionCoach.start([key]);
+  grantPorts.guide = (keys) => permissionCoach.start(keys);
   const keyWatch = startKeyWatch(helper, grantPorts, dictate, keyChoices, keysChanged);
   interruptKeys = () => {
     dictate.gesture.interrupt();

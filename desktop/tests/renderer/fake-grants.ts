@@ -31,6 +31,8 @@ export class FakeComputer {
   readonly asked: GrantKey[] = [];
   /** Every permission whose settings were opened, in order. */
   readonly opened: GrantKey[] = [];
+  /** Every guided coach sequence started, in order. */
+  readonly guided: GrantKey[][] = [];
   /** The user turns on what they open in System Settings (the preview's onboarding walks on). */
   turnsOnInSettings = false;
   /** While true, a read that names calls in the browser never answers, as one held by the
@@ -245,6 +247,14 @@ export class FakeComputer {
         openSettings: async (key) => {
           this.opened.push(key);
           if (this.turnsOnInSettings) this.states = { ...this.states, [key]: "granted" };
+        },
+        guide: async (keys) => {
+          this.guided.push([...keys]);
+          if (this.turnsOnInSettings) {
+            const patch: Partial<GrantStates> = {};
+            for (const key of keys) patch[key] = "granted";
+            this.states = { ...this.states, ...patch };
+          }
         },
         reopen: async () => {
           this.grantsReopened += 1;

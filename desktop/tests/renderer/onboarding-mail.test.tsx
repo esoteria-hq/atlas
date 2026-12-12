@@ -59,10 +59,15 @@ describe("Connect your mail and calendar", () => {
     engine.modelKey.noKeyFile();
     const { user } = await onboarding({ engine });
     await heading("Choose your AI");
+    expect(await screen.findByText("Step 1 of 3")).toBeVisible();
 
     await user.click(await within(rowOf("Claude")).findByRole("button", { name: "Continue" }));
+    await user.click(
+      within(rowOf("Claude")).getByRole("button", { name: "I understand, use Claude" }),
+    );
 
     expect(await heading("Connect your mail and calendar")).toBeVisible();
+    expect(screen.getByText("Step 2 of 3")).toBeVisible();
     expect(
       screen.getByText("Atlas reads them to find the emails and meetings that need you."),
     ).toBeVisible();
@@ -77,6 +82,10 @@ describe("Connect your mail and calendar", () => {
       within(rowOf("Microsoft")).getByRole("button", { name: "Connect Microsoft" }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Skip for now" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Skip for now" }));
+    expect(await heading("Let Atlas in on this Mac.")).toBeVisible();
+    expect(screen.getByText("Step 3 of 3")).toBeVisible();
   });
 
   it("Connect starts the provider's own sign-in in the browser, and the row says Connected once it lands", async () => {

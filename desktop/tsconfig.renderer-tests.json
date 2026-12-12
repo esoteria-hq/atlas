@@ -19,6 +19,7 @@
     "src/preload/capsule.ts",
     "src/preload/drafts.ts",
     "src/preload/edge.ts",
+    "src/preload/permission-coach.ts",
     "tests/main/take-harness.ts",
     "src/main/connection.ts",
     "src/main/answer.ts",

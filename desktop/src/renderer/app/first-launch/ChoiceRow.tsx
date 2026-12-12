@@ -6,7 +6,9 @@ import { cn } from "../../lib/utils";
 export function ChoiceRow({
   mark,
   title,
+  badge,
   says,
+  note,
   ready = false,
   open,
   onToggle,
@@ -15,7 +17,9 @@ export function ChoiceRow({
 }: {
   mark: ReactNode;
   title: string;
+  badge?: ReactNode;
   says: ReactNode;
+  note?: ReactNode;
   ready?: boolean;
   open?: boolean;
   onToggle?: (() => void) | undefined;
@@ -31,8 +35,12 @@ export function ChoiceRow({
         {mark}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body font-medium text-ink">{title}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-body font-medium text-ink">{title}</span>
+          {badge}
+        </span>
         <span className={cn("text-meta", ready ? "text-done" : "text-ink-3")}>{says}</span>
+        {note}
       </span>
     </>
   );

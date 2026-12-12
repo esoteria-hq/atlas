@@ -39,7 +39,7 @@ describe("Onboarding redesign", () => {
     await user.selectOptions(within(claude).getByLabelText("Claude model"), "__custom__");
     await user.type(within(claude).getByLabelText("Claude custom model"), "claude-opus-4-6");
     await user.click(within(claude).getByRole("radio", { name: "Low" }));
-    await user.click(within(claude).getByRole("button", { name: "Continue" }));
+    await user.click(within(claude).getByRole("button", { name: "I understand, use Claude" }));
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Let Atlas in on this Mac." }),
@@ -56,6 +56,41 @@ describe("Onboarding redesign", () => {
     expect(engine.requests.find((r) => r.method === "model_key.set_effort")?.params).toEqual({
       effort: "low",
     });
+  });
+
+  it("warns about Claude subscription risk, confirms before connecting, and offers Use API key instead", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    const computer = new FakeComputer({ onboarded: false });
+    const { user } = await openMainWindow({
+      server: SELF_HOSTED,
+      engine,
+      computer,
+      platform: "darwin",
+      bridge: { selfHosting: new FakeSelfHosting().bridge },
+    });
+
+    await screen.findByRole("heading", { level: 1, name: "Choose your AI" });
+    const items = within(screen.getByRole("list", { name: "Which AI" })).getAllByRole("listitem");
+    expect(items[0]?.getAttribute("aria-label")).toBe("ChatGPT");
+    expect(items[1]?.getAttribute("aria-label")).toBe("Claude");
+
+    const claude = screen.getByRole("listitem", { name: "Claude" });
+    expect(within(claude).getByText("Use at your own risk")).toBeVisible();
+
+    await user.click(await within(claude).findByRole("button", { name: "Continue" }));
+    expect(within(claude).getByRole("note", { name: "Claude subscription risk" })).toBeVisible();
+    expect(engine.modelKey.view.use).toBe("needs-key");
+
+    await user.click(within(claude).getByRole("button", { name: "Use API key instead" }));
+    expect(screen.getByRole("listitem", { name: "API key" })).toHaveTextContent(/key/i);
+
+    await user.click(within(claude).getByRole("button", { name: "Continue" }));
+    await user.click(within(claude).getByRole("button", { name: "I understand, use Claude" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Let Atlas in on this Mac." }),
+    ).toBeVisible();
+    expect(engine.modelKey.view.use).toBe("claude-subscription");
   });
 
   it("persists reasoning effort alongside an API key saved in onboarding", async () => {
@@ -94,7 +129,9 @@ describe("Onboarding redesign", () => {
     });
 
     await screen.findByRole("heading", { level: 1, name: "Let Atlas in on this Mac." });
-    await screen.findByText("0 of 4 allowed");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Allow: Microphone" })).toBeEnabled(),
+    );
     // Initial mount makes two batched reads (core grants + browser_calls), never an infinite loop.
     expect(readSpy.mock.calls.length).toBeLessThanOrEqual(4);
 

@@ -4,6 +4,7 @@ import { answer } from "./answer";
 import { onboardingEdge } from "../preload/edges/onboarding";
 import { grantsEdge } from "../preload/edges/grants";
 import { GRANT_KEYS, type GrantKey } from "../preload/bridge";
+import { isCoachGrantKey } from "../preload/permission-coach";
 import { type DesktopState, readDesktopState, writeDesktopState } from "./desktop-state";
 import {
   askGrant,
@@ -132,7 +133,23 @@ export function createOnboarding(ports: OnboardingPorts) {
       return snapshot.states;
     },
     ask: (key: GrantKey) => askGrant(ports.grants, key),
-    openSettings: (key: GrantKey) => openGrantSettings(ports.grants, key),
+    async openSettings(key: GrantKey) {
+      if (isCoachGrantKey(key) && ports.grants.coach) {
+        const snapshot = await read([key]);
+        if (snapshot.states[key] !== "granted") {
+          await ports.grants.coach(key);
+          return;
+        }
+      }
+      await openGrantSettings(ports.grants, key);
+    },
+    async guide(keys: readonly GrantKey[]) {
+      if (ports.grants.guide) {
+        await ports.grants.guide(keys);
+        return;
+      }
+      for (const key of keys) await askGrant(ports.grants, key);
+    },
     lost: () => lost,
     isFinished: () => state.onboarded,
     /** Remembers onboarding finished and starts Dictate; once only. */
@@ -237,6 +254,8 @@ export function startOnboarding(
       ),
     ask: async (_event, key: GrantKey) => (await ready).ask(key),
     openSettings: async (_event, key: GrantKey) => (await ready).openSettings(key),
+    guide: async (_event, keys: readonly GrantKey[]) =>
+      (await ready).guide(Array.isArray(keys) ? GRANT_KEYS.filter((k) => keys.includes(k)) : []),
     lost: async () => (await ready).lost(),
     letLostGo: async () => (await ready).letLostGo(),
   });
