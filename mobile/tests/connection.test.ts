@@ -98,3 +98,69 @@ test("sign out only forgets a device when the server confirms the key is gone", 
       ),
     );
 });
+
+test("first sign-in preserves Cloud plan states without opening the engine or sending a device key to a browser", async () => {
+  const { cloud, checkConnection } = await import("../src/connection");
+  const credentials = {
+    kind: "cloud" as const,
+    serverUrl: cloud,
+    token: "test-device",
+    deviceId: "device",
+  };
+  for (const verdict of ["no-plan", "locked", "full", "setting-up"]) {
+    const paths: string[] = [];
+    const api: typeof fetch = async (url) => {
+      paths.push(String(url));
+      return Response.json(
+        { plan: verdict, manage: "https://other.invalid/?redirect=1" },
+        { status: 402 },
+      );
+    };
+    assert.deepEqual(await checkConnection(credentials, api), {
+      plan: verdict,
+    });
+    assert.deepEqual(paths, [cloud + "/health"]);
+    await assert.rejects(
+      checkConnection({ ...credentials, kind: "paired", serverUrl }, api),
+    );
+  }
+  await assert.rejects(
+    checkConnection(credentials, async () =>
+      Response.json({ plan: "unknown" }, { status: 402 }),
+    ),
+  );
+});
+
+test("checking the same provisional device again can finish setup after a plan becomes ready", async () => {
+  const { cloud, checkConnection } = await import("../src/connection");
+  const credentials = {
+    kind: "cloud" as const,
+    serverUrl: cloud,
+    token: "phone-key",
+    deviceId: "phone",
+  };
+  const paths: string[] = [];
+  const api: typeof fetch = async (url, options) => {
+    assert.equal(
+      new Headers(options?.headers).get("authorization"),
+      "Bearer phone-key",
+    );
+    paths.push(String(url));
+    if (paths.length === 1)
+      return Response.json({ plan: "setting-up" }, { status: 402 });
+    return Response.json(
+      paths.length === 2 ? { version: "1.0.0" } : { min_version: "0.0.1" },
+    );
+  };
+  assert.deepEqual(await checkConnection(credentials, api), {
+    plan: "setting-up",
+  });
+  assert.deepEqual(await checkConnection(credentials, api), {
+    name: "Atlas Cloud",
+  });
+  assert.deepEqual(paths, [
+    cloud + "/health",
+    cloud + "/health",
+    cloud + "/client/compatibility",
+  ]);
+});
