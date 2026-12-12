@@ -1,3 +1,4 @@
+import { stopMemo } from "../chat/memo-player";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Platform, Switch } from "react-native";
 import { Stack, router } from "expo-router";
@@ -78,6 +79,7 @@ export function Recorder({ id }: { id?: string }) {
       if (action === "start") {
         if (!consent || !title)
           throw new Error("Check that everyone agrees before recording.");
+        stopMemo();
         if (!(await requestRecordingPermissionsAsync()).granted)
           throw new Error("Allow microphone access in Settings to record.");
         await setAudioModeAsync({

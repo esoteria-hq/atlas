@@ -1,3 +1,4 @@
+import { stopMemo } from "./chat/memo-player";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -66,6 +67,7 @@ export function Dictate({ onText }: { onText: (text: string) => void }) {
       );
       return;
     }
+    stopMemo();
     const current = ++generation.current;
     show("opening");
     function fail(reason: string) {
