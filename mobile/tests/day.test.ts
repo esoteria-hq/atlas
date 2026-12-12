@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   dayKey,
+  monthLabel,
   onDay,
   wallTime,
   windowFor,
@@ -9,6 +10,14 @@ import {
   invitation,
   parseGuests,
 } from "../src/day/time.ts";
+
+test("narrow calendars abbreviate the month and keep the year", () => {
+  const d = new Date(2026, 11, 12);
+  const local = (month: "short" | "long") =>
+    new Intl.DateTimeFormat(undefined, { month, year: "numeric" }).format(d);
+  assert.equal(monthLabel(d, 320), local("short"));
+  assert.equal(monthLabel(d, 375), local("long"));
+});
 
 test("the day is local, with all-day end dates exclusive and an overnight event shown twice", () => {
   const d = new Date(2026, 11, 31, 18);
