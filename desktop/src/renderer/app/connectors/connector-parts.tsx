@@ -97,9 +97,11 @@ export function AppTile({
 
 export function StatusWords({
   status,
+  wrap,
   className,
 }: {
   status: ConnectionStatus;
+  wrap?: boolean;
   className?: string;
 }) {
   const lost = status.health === "lost";
@@ -117,7 +119,7 @@ export function StatusWords({
           className={cn("size-1.5 flex-none rounded-full", lost ? "bg-warn" : "bg-ink")}
         />
       )}
-      <span title={status.title ?? status.words} className="truncate">
+      <span title={status.title ?? status.words} className={wrap ? "wrap-anywhere" : "truncate"}>
         {status.words}
       </span>
     </span>
