@@ -73,6 +73,7 @@ const LONG_DOINGS: readonly (readonly [string, string, string])[] = [
   ["Running …", "Running Weekly pipeline review now", "Running it."],
   ["Turning … …", "Turning off Weekly pipeline review", "Turning it off."],
   ["Turning … the …", "Turning on the morning brief", "Turning it on."],
+  ["Sending …", "Sending 3", "Sending 3."],
 ];
 
 function renderedDoings(): string[] {

@@ -93,6 +93,11 @@ function ReceiptRow({ card }: { card: ApprovalCard }) {
         <span role="status" className="flex flex-none">
           {moving ? (
             <CardStatePill state={state} worth={worth} />
+          ) : state.tone === "success" ? (
+            <CardStatePill
+              state={state.word === "Sent" ? { ...state, word: "Sent on your yes" } : state}
+              worth={worth}
+            />
           ) : (
             <SettledWord state={state} worth={worth} />
           )}

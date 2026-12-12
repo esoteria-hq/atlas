@@ -108,8 +108,9 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # using-monid guides Monid's first-class REST API connector and supersedes hosted MCP reference;
 # Stackless retired the four atlas-own-service using-* guides; using-blitz guides Blitz's user
 # API-key connector; using-treg guides Treg's first-class Research MCP connector and supersedes
-# hosted MCP reference).
-GUIDE_VERSIONS = "e8539ab4780673b1567babf633a9570752803eb7134440c057a49c28aff47280"
+# hosted MCP reference; using-okta, using-gusto, using-docusign, using-x, and
+# using-linkedin-publish guide the five launch demo connectors).
+GUIDE_VERSIONS = "10fcf7cecdbf886de1d2d533e7fbd5c197e0aed6f2de29bc51f6594eab971457"
 
 
 def test_no_connector_guide_package_changed() -> None:

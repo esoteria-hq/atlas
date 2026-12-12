@@ -31,6 +31,7 @@ from atlas.apps_entry import SettingAsked as SettingAsked
 from atlas.apps_entry import SettingKind as SettingKind
 from atlas.apps_entry import WhoSignedIn as WhoSignedIn
 from atlas.apps_find_people import FIND_PEOPLE_APPS
+from atlas.apps_launch_connectors import LAUNCH_CONNECTOR_APPS
 from atlas.apps_mail_and_calendar import MAIL_AND_CALENDAR_APPS
 from atlas.apps_mail_knowledge_apis import MAIL_KNOWLEDGE_API_APPS
 from atlas.apps_outreach import OUTREACH_APPS
@@ -60,6 +61,7 @@ APPS: tuple[App, ...] = (
     *TWILIO_APPS,
     *WHATSAPP_APPS,
     *ZOHO_APPS,
+    *LAUNCH_CONNECTOR_APPS,
 )
 
 

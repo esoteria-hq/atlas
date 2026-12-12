@@ -243,6 +243,11 @@ APP_CATEGORIES: dict[str, AppCategory] = {
     "twilio": "communication",
     "whatsapp_business": "communication",
     "agentmail": "communication",
+    "okta": "operations",
+    "gusto": "hr",
+    "docusign": "operations",
+    "x": "marketing",
+    "linkedin_publish": "marketing",
 }
 
 # A hosted app's category (`hosted_mcp_catalog.json`): its own, by its preset's or service's id,

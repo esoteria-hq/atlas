@@ -204,6 +204,10 @@ const SIGN_IN_HOSTS: Record<Provider, readonly string[] | "own_address"> = {
   clickup: ["mcp.clickup.com"],
   todoist: ["todoist.com"],
   airtable: ["airtable.com"],
+  gusto: ["mcp.api.gusto.com"],
+  docusign: ["account.docusign.com"],
+  x: ["x.com"],
+  linkedin_publish: ["www.linkedin.com"],
 };
 const HOSTS = new Set(
   Object.values(SIGN_IN_HOSTS).flatMap((hosts) => (hosts === "own_address" ? [] : hosts)),

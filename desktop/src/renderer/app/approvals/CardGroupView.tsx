@@ -20,20 +20,19 @@ import {
 import { Button } from "../../components/ui/button";
 import { Icon } from "../../components/icon";
 import type { ApprovalCard } from "../../../contract/generated";
-import { useTimer } from "../../lib/timers";
+import { useUndoWait } from "../../store/use-undo-wait";
 import { ApprovalsContext } from "../../store/approvals";
 import { draftSubmission } from "../../store/card-drafts";
 import { askWhy } from "../../store/dismiss-reasons";
 import { ReasonPlaceContext } from "../cards/DismissReasons";
 import type { CardPart } from "../../store/chat";
-import { aim, lightGroup, pressUndoMs } from "../../store/voice";
+import { aim, lightGroup, pressUndoMs, UNDO_SEND_KINDS } from "../../store/voice";
+import { UndoBar } from "../../components/say";
 import { ApprovalCardView } from "./ApprovalCardView";
 import { useCardState } from "./CardActionState";
 import { CategoryTag, type CategoryOf, pillWorth, sameChip } from "./CategoryTag";
 import { ICON, sourceOf } from "./card-view-parts";
 import { FoldLayer } from "../../components/open-layer";
-
-const UNDO_SEND_KINDS = new Set(["email.send", "slack.send", "imessage.send", "browser.send"]);
 
 const said = (part: CardPart) => part.card.heading || part.card.summary;
 
@@ -56,8 +55,7 @@ export function CardGroupView({
   const place = use(ReasonPlaceContext);
   const [open, setOpen] = useState<string | null>(null);
   const [pressing, setPressing] = useState(false);
-  const [pendingUndo, setPendingUndo] = useState<number | null>(null);
-  const undoTimer = useTimer();
+  const undoWait = useUndoWait();
   const [problem, setProblem] = useState<string | null>(null);
   const shines = lit && open === null && parts.length > 0;
   useEffect(() => (shines ? lightGroup() : undefined), [shines]);
@@ -77,10 +75,6 @@ export function CardGroupView({
   const headMoney: CategoryOf = {
     worth: groupWorth(parts.map((part) => part.card)),
     category: lead.category,
-  };
-  const cancelUndo = () => {
-    undoTimer.cancel();
-    setPendingUndo(null);
   };
   const commitDecideAll = (decision: "approve" | "dismiss", target: readonly CardPart[]) => {
     setPressing(true);
@@ -115,16 +109,13 @@ export function CardGroupView({
     setProblem(held);
     if (held) return;
     const waitMs = decision === "approve" && UNDO_SEND_KINDS.has(lead.kind) ? pressUndoMs() : 0;
-    if (waitMs > 0) {
-      const snapshot = [...pressed];
-      setPendingUndo(snapshot.length);
-      undoTimer.start(waitMs, () => {
-        setPendingUndo(null);
-        commitDecideAll(decision, snapshot);
-      });
-      return;
-    }
-    commitDecideAll(decision, pressed);
+    const snapshot = [...pressed];
+    undoWait.start({
+      count: snapshot.length,
+      label: keys.yes,
+      waitMs,
+      commit: () => commitDecideAll(decision, snapshot),
+    });
   };
   const toggle = (id: string) => {
     setOpen(open === id ? null : id);
@@ -160,15 +151,14 @@ export function CardGroupView({
           ))}
         </ul>
         {problem && <CardProblem>{problem}</CardProblem>}
-        {pendingUndo !== null ? (
-          <CardFoot>
-            <span role="status" className="mr-auto text-meta text-ink-2">
-              Sending {pendingUndo}…
-            </span>
-            <Button size="sm" variant="ghost" onClick={cancelUndo}>
-              Undo
-            </Button>
-          </CardFoot>
+        {undoWait.pending !== null ? (
+          <UndoBar
+            said={null}
+            doing={`Sending ${undoWait.pending.count}`}
+            at={undoWait.pending.at}
+            wait={undoWait.pending.waitMs}
+            onUndo={undoWait.cancel}
+          />
         ) : (
           pressed.length > 1 && (
             <CardFoot>
