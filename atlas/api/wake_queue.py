@@ -311,11 +311,11 @@ class WakeQueue:
         return db_changed or config_changed or cred_changed
 
     def record_settled(self) -> None:
-        """Snapshot the database stamp and config/credentials mtimes after a pass settles."""
-        self._last_config_mtime = _config_mtime()
-        self._last_credentials_mtime = _credentials_mtime()
-        if self._database is not None:
-            self._last_stamp = db.change_stamp(self._database)
+        """Acknowledge this connection's writes only. A worker can commit after its pass step
+        has already read, so only poll_external may advance the external version and mtimes."""
+        if self._database is not None and self._last_stamp is not None:
+            _, external_version = self._last_stamp
+            self._last_stamp = self._database.total_changes, external_version
 
     async def coalesce_pass(self, forced: int, max_wait: float) -> None:
         """Coalesce rapid non-forced wake signals; only `force_pass()` cuts the wait short."""

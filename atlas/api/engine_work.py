@@ -227,9 +227,7 @@ class _PassWait:
 
 
 async def _wait_for_wake(wake: WakeQueue, clock: Clock, state: _PassWait) -> None:
-    fast_mode = PASS_EVERY < _DEFAULT_PASS_EVERY
-    check_every = PASS_EVERY if state.has_failures or fast_mode else EXTERNAL_CHECK_EVERY
-    sweep_every = PASS_EVERY * 4 if fast_mode else IDLE_SWEEP_EVERY
+    check_every = PASS_EVERY if state.has_failures else EXTERNAL_CHECK_EVERY
     while True:
         if wake.forced != state.seen_forced:
             return
@@ -240,9 +238,9 @@ async def _wait_for_wake(wake: WakeQueue, clock: Clock, state: _PassWait) -> Non
         if state.due_at is not None and now >= state.due_at:
             return
         mono = time.monotonic()  # real clock: idle safety-sweep interval
-        if mono - state.last_sweep >= sweep_every:
+        if mono - state.last_sweep >= IDLE_SWEEP_EVERY:
             return
-        timeout = min(check_every, max(0.0, sweep_every - (mono - state.last_sweep)))
+        timeout = min(check_every, max(0.0, IDLE_SWEEP_EVERY - (mono - state.last_sweep)))
         if state.due_at is not None:
             timeout = min(timeout, max(0.0, state.due_at - now))
         timeout = max(timeout, 0.001)
@@ -254,7 +252,7 @@ async def _wait_for_wake(wake: WakeQueue, clock: Clock, state: _PassWait) -> Non
             lag = time.monotonic() - before - timeout  # real clock: measured event-loop lag
             host_load.record_loop_lag(lag)
         passed()
-        if woken or wake.poll_external():
+        if woken or wake.poll_external() or state.has_failures:
             return
 
 

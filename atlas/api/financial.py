@@ -28,6 +28,7 @@ from atlas.store.db import transaction
 from atlas.store.financial_brief import brief
 from atlas.store.financial_evidence import origin_task, readable
 from atlas.store.lifecycles import TASKS
+from atlas.store.money_lifecycles import FINANCIAL_CARDS
 from atlas.store.month_worth import Month
 from atlas.text_security import redact
 from atlas.work_areas import WorkArea
@@ -109,11 +110,12 @@ def _idle_wait(database: sqlite3.Connection, now: float) -> float:
     ):
         return 0.25
     row = database.execute(
-        "SELECT MIN(retry_at) FROM financial_cards "
-        "WHERE state = 'retrying' AND retry_at IS NOT NULL"
+        f"SELECT MIN(retry_at) FROM financial_cards WHERE state IN {FINANCIAL_CARDS.sql('due')}"
     ).fetchone()
     if row is not None and row[0] is not None:
-        return max(0.0, min(float(row[0]) - now, IDLE_HEARTBEAT_EVERY))
+        # A due card can still be held for preparation or have valuation disabled.
+        remaining = float(row[0]) - now
+        return min(remaining, IDLE_HEARTBEAT_EVERY) if remaining > 0 else 0.25
     return IDLE_HEARTBEAT_EVERY
 
 
