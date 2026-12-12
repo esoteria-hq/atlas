@@ -9,7 +9,7 @@ import { type EngineClient, EngineError, NeverReceived, NotSentError } from "../
 /** The message hasn't reached Atlas, so the user can send it again: under the same id when it
  * goes through `engine.command`, since the first may still arrive. */
 export class NotSent extends NeverReceived {
-  constructor() {
+  constructor(readonly clientId: string) {
     super("The message didn't reach Atlas.");
     this.name = "NotSent";
   }
@@ -82,7 +82,7 @@ function landed(
       .catch((error: unknown) => {
         throw isConnectionFailure(error) ? error : new Unconfirmed(error);
       });
-    if (!status.received || status.message_id === null) throw new NotSent();
+    if (!status.received || status.message_id === null) throw new NotSent(clientId);
     return status.message_id;
   };
   return answered(engine, ask, stillAsking);
