@@ -12,3 +12,16 @@ test("Jump to latest disappears when answering a question shortens the chat with
   assert.ok(closed);
   assert.equal(readingPosition(closed, { contentHeight: 689 }), null);
 });
+
+test("reading older messages survives new replies until the viewport reaches the latest", () => {
+  const reading = readingPosition(null, {
+    contentHeight: 1100,
+    viewportHeight: 600,
+    offset: 300,
+  });
+  const reply = readingPosition(reading, { contentHeight: 1200 });
+  assert.ok(readingPosition(reply, { viewportHeight: 779 }));
+  const following = readingPosition(reply, { viewportHeight: 780 });
+  assert.equal(following, null);
+  assert.equal(readingPosition(following, { contentHeight: 1500 }), null);
+});
