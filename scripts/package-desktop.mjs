@@ -87,6 +87,8 @@ const names = artifactNames({ version, commit, platform, arch });
 const config = {
   ...identity,
   extraMetadata: { version, desktopName: `${identity.appId}.desktop` },
+  // Channels live in separate feed folders (/stable/ vs /nightly/), so keep latest-*.yml names.
+  detectUpdateChannel: false,
   // pdfjs-dist's optional Node canvas is native and one chip's only; the window draws PDFs itself.
   // resources/: the menu bar's icon (main/tray.ts), without which its item draws empty.
   directories: { output }, asar: true, files: ["out/**/*", "resources/**/*", "package.json", "!**/node_modules/@napi-rs/**"],
