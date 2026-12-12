@@ -971,3 +971,4 @@ hashes in [mobile/package-lock.json](mobile/package-lock.json). Each installed p
 its license in its own directory. Expo, React, React Native, React Native Web, React Native SVG,
 React Native Screens, Safe Area Context, NetInfo, TanStack Query and base64-js use the MIT
 license. The [Lucide icons license](mobile/licenses/lucide.txt) includes the Feather attribution.
+The Markdown reader uses [Marked](mobile/licenses/marked.txt) under the MIT license.

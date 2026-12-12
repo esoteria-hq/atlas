@@ -5,6 +5,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   House,
+  LayoutGrid,
+  Users,
+  Search,
+  Activity,
+  FolderOpen,
+  FileText,
   Menu,
   CircleUserRound,
   Check,
@@ -13,12 +19,15 @@ import {
   SunMoon,
 } from "lucide-react-native";
 import { Needs, DecisionQueue, useApprovals } from "../src/decisions";
+import { useUpdates, Entry } from "../src/collections";
+import { Work, useWork } from "../src/work";
 import { Chats, Composer } from "../src/chat";
 import { Lockup } from "../src/brand";
 import { useColors, useTheme, type Appearance } from "../src/theme";
 import { useAtlas } from "../src/runtime";
 import {
   IconButton,
+  Capsule,
   Row,
   Card,
   Page,
@@ -30,6 +39,10 @@ import {
 function Home() {
   const { engine, online } = useAtlas();
   const c = useColors();
+  const active = useWork().tasks.find(
+    (t) => t.status === "running" || t.status === "ready",
+  );
+  const updates = useUpdates();
   const queries = useQueryClient();
   const [now, tick] = useState(Date.now);
   useEffect(() => {
@@ -65,21 +78,47 @@ function Home() {
       footer={<Composer />}
       title={<Lockup width={85} />}
       right={
-        <IconButton
-          label="Your Atlas"
-          icon={CircleUserRound}
-          onPress={() => router.push("/account")}
-        />
+        <View style={{ flexDirection: "row" }}>
+          <IconButton
+            label="Search Atlas"
+            icon={Search}
+            onPress={() => router.push("/search")}
+          />
+          <IconButton
+            label="Your Atlas"
+            icon={CircleUserRound}
+            onPress={() => router.push("/account")}
+          />
+        </View>
       }
       refresh={online ? refresh : undefined}
       refreshing={today.isRefetching || chats.isRefetching}
     >
+      {active && (
+        <Capsule
+          title={active.status_line || "Working on your request"}
+          onPress={() =>
+            router.push({ pathname: "/task", params: { id: active.id } })
+          }
+        />
+      )}
       <Problem error={today.error || chats.error} retry={refresh} />
       {today.isLoading && <ActivityIndicator color={c.muted} />}
       {today.data?.calendar === "connected" && (
         <Section title="Today">
           {next ? (
-            <View
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({
+                  pathname: "/meeting",
+                  params: {
+                    id: next.id,
+                    start: next.start,
+                    connection: next.connection_id || "",
+                  },
+                })
+              }
               style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
             >
               <Label size={15} tone="muted">
@@ -112,9 +151,10 @@ function Home() {
                   {next.brief_id ? " · Brief ready" : ""}
                 </Label>
               </View>
-            </View>
+            </Pressable>
           ) : (
             <Row
+              onPress={() => router.push("/calendar")}
               icon={CalendarDays}
               title={
                 today.data.incomplete
@@ -126,6 +166,31 @@ function Home() {
         </Section>
       )}
       <DecisionQueue />
+      {!!updates.data?.length && (
+        <Section title="Updates">
+          <View>
+            {updates.data.slice(0, 3).map((item) => (
+              <Entry
+                key={item.id}
+                title={item.text}
+                detail={item.detail || undefined}
+                icon={Activity}
+                onPress={() =>
+                  item.link?.to === "document"
+                    ? router.push({
+                        pathname: "/document",
+                        params: { id: item.link.id },
+                      })
+                    : router.push({
+                        pathname: "/activity",
+                        params: { id: item.id },
+                      })
+                }
+              />
+            ))}
+          </View>
+        </Section>
+      )}
       {!!chats.data?.sessions.length && (
         <Section title="Recent chats">
           <Card style={{ paddingVertical: 4, gap: 0 }}>
@@ -169,6 +234,33 @@ function More() {
           onPress={() => router.push("/account")}
         />
       </Card>
+      <Card style={{ paddingVertical: 6, gap: 1 }}>
+        <Row
+          title="Calendar"
+          icon={CalendarDays}
+          onPress={() => router.push("/calendar")}
+        />
+        <Row
+          title="People"
+          icon={Users}
+          onPress={() => router.push("/people")}
+        />
+        <Row
+          title="Documents"
+          icon={FileText}
+          onPress={() => router.push("/documents")}
+        />
+        <Row
+          title="Files"
+          icon={FolderOpen}
+          onPress={() => router.push("/files")}
+        />
+        <Row
+          title="Activity"
+          icon={Activity}
+          onPress={() => router.push("/activity")}
+        />
+      </Card>
       <Section title="Appearance">
         <Card style={{ gap: 0, paddingVertical: 4 }}>
           {(Object.keys(themes) as Appearance[]).map((id) => (
@@ -194,6 +286,7 @@ function More() {
 const tabs = [
   { id: "home", title: "Home", icon: House, page: Home },
   { id: "needs", title: "Needs you", icon: Check, page: Needs },
+  { id: "work", title: "Work", icon: LayoutGrid, page: Work },
   { id: "chats", title: "Chats", icon: MessagesSquare, page: Chats },
   { id: "more", title: "More", icon: Menu, page: More },
 ];

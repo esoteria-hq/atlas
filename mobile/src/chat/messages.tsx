@@ -1,3 +1,4 @@
+import { Reading } from "../reading";
 import { useState } from "react";
 import { Linking, View, Image, Pressable } from "react-native";
 import { router } from "expo-router";
@@ -180,11 +181,7 @@ export function Parts({
           case "message":
             return (
               <View key={i} style={{ gap: 8 }}>
-                {!!p.content && (
-                  <Label selectable size={17}>
-                    {p.content}
-                  </Label>
-                )}
+                {!!p.content && <Reading text={p.content} />}
                 {[...p.images, ...(p.attachment ? [p.attachment] : [])].map(
                   (file, j) => (
                     <FileCard key={j} file={file} id={id} reply={reply} />
