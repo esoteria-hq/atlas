@@ -4,6 +4,7 @@ Run with `uv run python scripts/build_sales_catalogues.py`. HubSpot's public dis
 selects the latest release of each API. All downloads finish before any catalogue is replaced.
 """
 
+import gzip
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -78,8 +79,9 @@ def main() -> None:
         catalogues.setdefault(provider, []).append(compact(document, url, prefix))
     OUT.mkdir(parents=True, exist_ok=True)
     for provider, documents in catalogues.items():
-        path = OUT / f"{provider}.json"
-        path.write_text(json.dumps({"documents": documents}, separators=(",", ":")) + "\n")
+        path = OUT / f"{provider}.json.gz"
+        raw = (json.dumps({"documents": documents}, separators=(",", ":")) + "\n").encode("utf-8")
+        path.write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
         print(provider, sum(len(d["operations"]) for d in documents), path)
     write_reads()
 

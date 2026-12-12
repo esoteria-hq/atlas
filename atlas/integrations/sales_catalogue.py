@@ -1,6 +1,7 @@
 """Complete pinned sales API operations, with their nested schemas and bounded route filling."""
 
 import functools
+import gzip
 import json
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -92,7 +93,11 @@ def operations(provider: str) -> dict[str, Operation]:
         from atlas.integrations.salesforce_catalogue import operations as salesforce_operations
 
         return salesforce_operations()
-    catalogue: Json = json.loads((_ROOT / f"{provider}.json").read_text(encoding="utf-8"))
+    gz_path = _ROOT / f"{provider}.json.gz"
+    if gz_path.is_file():
+        catalogue: Json = json.loads(gzip.decompress(gz_path.read_bytes()))
+    else:
+        catalogue = json.loads((_ROOT / f"{provider}.json").read_text(encoding="utf-8"))
     found: dict[str, Operation] = {}
     for document in catalogue["documents"]:
         for entry in document["operations"]:

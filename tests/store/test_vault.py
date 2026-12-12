@@ -321,3 +321,12 @@ def test_a_self_hosted_vault_its_key_cant_open_says_so_never_to_wait_on_esoteria
 
     assert "isn't the one your details were saved" in str(refused.value)
     assert "Esoteria" not in str(refused.value)
+
+
+def test_vault_available_probe_logs_nothing_when_key_is_missing(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+    with caplog.at_level("WARNING", logger="atlas.store.vault"):
+        assert vault.available() is False
+    assert caplog.records == []

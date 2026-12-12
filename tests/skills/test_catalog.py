@@ -2,7 +2,8 @@
 something in it has changed, and a change is never missed."""
 
 import os
-from pathlib import Path
+import sys
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
@@ -15,6 +16,17 @@ def _package(home: Path, name: str, body: str = "Procedure.") -> Path:
     (root / "SKILL.md").write_text(f"---\nname: {name}\ndescription: A process\n---\n{body}")
     (root / "references" / "notes.md").write_text("Notes.")
     return root
+
+
+def test_a_windows_drive_path_is_rejected_as_an_absolute_skill_member(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _package(tmp_path, "templates")
+    assert catalog.read_member(root, "references/notes.md") == b"Notes."
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(catalog, "Path", PureWindowsPath)
+    with pytest.raises(ValueError, match="Choose a relative file inside this skill"):
+        catalog.read_member(root, "C:/references/notes.md")
 
 
 def _personal(name: str) -> catalog.Skill:

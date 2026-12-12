@@ -45,10 +45,10 @@ def version(files: dict[str, bytes]) -> str:
     return digest.hexdigest()
 
 
-def problem(files: dict[str, bytes], *, origin: str) -> str | None:
+def problem(files: dict[str, bytes], *, origin: str, digest: str | None = None) -> str | None:
     """Opaque assets are data; every instruction/helper byte must be completely scannable."""
     global _scanned_bundled
-    key = (origin, version(files), POLICY_VERSION)
+    key = (origin, digest or version(files), POLICY_VERSION)
     if key in _admitted:
         refused = _admitted[key]
     elif origin == "bundled" and key[1] in (kept := _kept_results()):

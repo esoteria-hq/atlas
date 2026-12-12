@@ -108,11 +108,10 @@ class UnreadableEntry:
 
 
 def available() -> bool:
-    """Whether the Vault can be offered. Only reads, so it never waits for the write lock the
-    engine holds while it freezes a prompt."""
-    try:
-        server_key = _server_key()
-    except VaultUnavailable:
+    """Whether the Vault can be offered. Only reads and logs nothing, so it never waits for the
+    write lock the engine holds while it freezes a prompt."""
+    server_key = _try_server_key()
+    if server_key is None:
         return False
     if not paths.database().is_file():
         return True
@@ -492,6 +491,17 @@ def holds_sealed(database: sqlite3.Connection) -> bool:
         for table, sealed in _SEALED_IN
         if table in tables
     )
+
+
+def _try_server_key() -> bytes | None:
+    text = config.secret(KEY_NAME)
+    if not text:
+        return None
+    try:
+        key = base64.urlsafe_b64decode(text.strip())
+    except (binascii.Error, ValueError):
+        return None
+    return key if len(key) == 32 else None
 
 
 def _server_key() -> bytes:
