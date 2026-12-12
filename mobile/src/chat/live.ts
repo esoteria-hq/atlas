@@ -69,6 +69,7 @@ export function liveReply(previous: Reply, event: SessionEvent): Reply {
       return {
         ...state,
         running: false,
+        parts: [],
         streaming: {},
         line: null,
         error:
