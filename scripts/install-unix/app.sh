@@ -17,6 +17,12 @@ LINUX_UPDATE_KEYS='# The Ed25519 public keys a Linux update feed must be signed 
 -----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAcU5F/Czzjf3VhR5EK/E/UGXYbvGXJ+5mVPN6k5J8im8=
 -----END PUBLIC KEY-----
+#
+# The nightly release key of Esoteria, added 2026-12-12. Its private half is the secret
+# LINUX_UPDATE_SIGNING_KEY of the desktop-nightly-release environment.
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEApMBlC/Dk+GBzK5d1FZUdealwN2JnFbKrPHv686Xh7/s=
+-----END PUBLIC KEY-----
 '
 
 get_mac_app() {
