@@ -130,11 +130,15 @@ in `~/.atlas/client-here.json`.
 
 ### Use Atlas in a browser and behind a reverse proxy
 
-The Docker image (and any checkout with `bun run --cwd desktop web:build` built)
-also serves the Atlas web app from the engine itself. Open `http://<host>:8700/`
-(or your `https://` address) in a browser: `/` redirects to `/app`, and signing
-in at `/sign-in` accepts either a connect code from `atlas connect` or the
-engine token.
+The Docker image, bare-metal installs (`install.sh` and `install.ps1`), and any
+checkout with `bun run --cwd desktop web:build` built also serve the Atlas web
+app from the engine itself. Bare-metal installers download the signed web and
+Canvas runtime bundle automatically when published, copy pre-built assets from a
+local `--from` checkout, or build them locally when passed `--web` (`-Web` on
+Windows); pass `--no-web` (`-NoWeb`) to skip it. Open `http://<host>:8700/` (or
+your `https://` address) in a browser: `/` redirects to `/app`, and signing in
+at `/sign-in` accepts either a connect code from `atlas connect` or the engine
+token.
 
 If you put a reverse proxy (Caddy, nginx, Traefik, Tailscale Serve, or
 Cloudflare Tunnel) in front of the engine:
@@ -147,6 +151,33 @@ Cloudflare Tunnel) in front of the engine:
 - Use `https://` (or `localhost` / Tailscale Serve) if you use voice,
   microphone, or clipboard features in a browser: browsers restrict those APIs
   on plain remote `http://` origins.
+
+### Back up or move Atlas to another computer
+
+To back up your profile or move Atlas between a laptop, Mac mini, Linux server,
+Windows PC, or Docker container:
+
+```sh
+atlas export ~/atlas-backup.tar.gz
+```
+
+`atlas export` takes a consistent online SQLite backup (safe while the engine is
+running), packs your chats, memories, Rolodex, configuration, and sealed
+credentials into a `0600` archive, skips transient locks and re-downloadable
+speech models, and copies `ATLAS_VAULT_KEY` from your OS keychain into the
+archive's `keys.env` so it opens on another operating system. Keep the archive
+private, or pass `--no-vault-key` to store the Vault key separately.
+
+On the new computer, restore the archive and restart the service:
+
+```sh
+atlas import ~/atlas-backup.tar.gz
+atlas service restart
+```
+
+`atlas import` checks the archive and SQLite integrity before writing, seals
+permissions (`0700` on the profile and `credentials/`, `0600` on secrets), and
+refuses to overwrite an existing profile unless `--force` is passed.
 
 What stays on the computer Atlas runs on: your Claude or ChatGPT plan needs
 Claude Code or Codex there, and Google, Microsoft and Slack connect through an
