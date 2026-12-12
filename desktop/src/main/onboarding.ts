@@ -21,7 +21,7 @@ import {
   withAllowed,
   withGrantedAutomation,
 } from "./grants";
-import { startPermissionCoach } from "./permission-coach/window";
+import { startPermissionCoach } from "./permission-coach/coach-window";
 import { showLostGrants } from "./windows";
 import type { Helper, ScreenRecordingObservation } from "./helper/commands";
 

@@ -54,7 +54,7 @@ export function ModelPicker({
         <span className="flex items-center justify-between gap-2 text-faint font-medium text-ink-3">
           <span>
             Model
-            {listedNote ? <span className="font-normal text-ink-4"> · {listedNote}</span> : null}
+            {listedNote ? <span className="font-normal text-ink-3"> · {listedNote}</span> : null}
           </span>
           {onRefresh && (
             <button

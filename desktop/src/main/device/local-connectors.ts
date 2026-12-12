@@ -25,7 +25,7 @@ import { folderAsked, foldersOpen } from "../full-disk-access";
 import { vaultConnection } from "../obsidian/connection";
 import { discoverVaults, obsidianConfigPath } from "../obsidian/discover";
 import { osascript } from "../osascript";
-import { openCoachForSettingsUrl } from "../permission-coach/window";
+import { openCoachForSettingsUrl } from "../permission-coach/coach-window";
 import { createMacConnectors } from "./mac-connectors";
 import type { ThisDevice } from "./this-device";
 

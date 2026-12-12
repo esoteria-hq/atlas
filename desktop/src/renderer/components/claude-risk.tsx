@@ -26,7 +26,7 @@ export function ClaudeRiskNotice({ children }: { children?: ReactNode }) {
       className="flex flex-col gap-2.5 rounded-paper border border-warn/40 bg-warn-soft px-3 py-2.5 text-faint text-warn"
     >
       <p className="m-0 leading-relaxed">
-        <strong className="font-semibold">Use your Claude subscription at your own risk.</strong>{" "}
+        <strong className="font-bold">Use your Claude subscription at your own risk.</strong>{" "}
         {CLAUDE_RISK_DETAIL}
       </p>
       {children}

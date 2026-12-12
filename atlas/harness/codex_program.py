@@ -285,7 +285,7 @@ def _models_cache_entries(sign_in: SignInFolder) -> list[JsonObject]:
     ]
 
 
-def cached_catalog_entry(slug: str, sign_in: SignInFolder = "program") -> JsonObject | None:
+def _cached_catalog_entry(slug: str, sign_in: SignInFolder = "program") -> JsonObject | None:
     """Codex's own cached catalog entry for `slug` when present in `models_cache.json`."""
     for entry in _models_cache_entries(sign_in):
         if entry.get("slug") == slug:
@@ -315,7 +315,7 @@ def cached_models(sign_in: SignInFolder = "program") -> tuple[model_lists.ModelC
     return tuple(choices)
 
 
-def parse_model_list(response: object) -> tuple[model_lists.ModelChoice, ...]:
+def _parse_model_list(response: object) -> tuple[model_lists.ModelChoice, ...]:
     """Parse Codex app-server's `model/list` answer into visible ModelChoice entries."""
     items = cast(dict[str, object], response).get("data") if isinstance(response, dict) else None
     if not isinstance(items, list):
@@ -350,7 +350,7 @@ def write_models(
     and overlays only safe capability metadata from Codex's `models_cache.json` when present."""
     models = folder / "models.json"
     slug = model(chosen_model)
-    cached = cached_catalog_entry(slug, sign_in) or {}
+    cached = _cached_catalog_entry(slug, sign_in) or {}
     metadata: JsonObject = {key: cached[key] for key in _SAFE_CATALOG_FIELDS if key in cached}
     entry: JsonObject = {
         **MODEL_ENTRY,
@@ -459,7 +459,7 @@ async def _open_session(
         listed: tuple[model_lists.ModelChoice, ...] = ()
         if list_models and account == "chatgpt":
             with suppress(CodexBroke):
-                listed = parse_model_list(await connection.request("model/list", {}))
+                listed = _parse_model_list(await connection.request("model/list", {}))
         yield Opened(connection, work, account, plan, email, version, listed)
     finally:
         with suppress(OSError):

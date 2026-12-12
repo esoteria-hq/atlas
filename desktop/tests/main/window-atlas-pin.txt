@@ -88,6 +88,8 @@ files.showDownload(0 arguments): invoke atlas:show-download [null] -> "answer on
 files.showDownload(3 arguments): invoke atlas:show-download ["a"] -> "answer on atlas:show-download"
 grants.ask(0 arguments): invoke atlas:grant-ask [null] -> "answer on atlas:grant-ask"
 grants.ask(3 arguments): invoke atlas:grant-ask ["a"] -> "answer on atlas:grant-ask"
+grants.guide(0 arguments): invoke atlas:grant-guide [null] -> "answer on atlas:grant-guide"
+grants.guide(3 arguments): invoke atlas:grant-guide ["a"] -> "answer on atlas:grant-guide"
 grants.letLostGo(0 arguments): invoke atlas:grants-lost-let-go [] -> "answer on atlas:grants-lost-let-go"
 grants.letLostGo(3 arguments): invoke atlas:grants-lost-let-go [] -> "answer on atlas:grants-lost-let-go"
 grants.lost(0 arguments): invoke atlas:grants-lost [] -> "answer on atlas:grants-lost"
@@ -213,6 +215,13 @@ passkey.create(0 arguments): invoke atlas:passkey-create [] -> "answer on atlas:
 passkey.create(3 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
 passkey.sign(0 arguments): invoke atlas:passkey-sign [null] -> "answer on atlas:passkey-sign"
 passkey.sign(3 arguments): invoke atlas:passkey-sign ["a"] -> "answer on atlas:passkey-sign"
+permissionCoach.act(0 arguments): send permission-coach:action [null] -> undefined
+permissionCoach.act(3 arguments): send permission-coach:action ["a"] -> undefined
+permissionCoach.onView(listener): on permission-coach:view; main telling it: nothing, heard [["told on permission-coach:view"]]; unsubscribing: off permission-coach:view
+permissionCoach.ready(0 arguments): send permission-coach:ready [] -> undefined
+permissionCoach.ready(3 arguments): send permission-coach:ready [] -> undefined
+permissionCoach.startDrag(0 arguments): send permission-coach:start-drag [null] -> undefined
+permissionCoach.startDrag(3 arguments): send permission-coach:start-drag ["a"] -> undefined
 platform is "darwin"
 power.onWake(listener): on atlas:wake; main telling it: nothing, heard [["told on atlas:wake"]]; unsubscribing: off atlas:wake
 reach.cantStart(0 arguments): invoke atlas:engine-cant-start [] -> "answer on atlas:engine-cant-start"
@@ -397,6 +406,8 @@ files.showDownload(0 arguments): invoke atlas:show-download [null] -> "answer on
 files.showDownload(3 arguments): invoke atlas:show-download ["a"] -> "answer on atlas:show-download"
 grants.ask(0 arguments): invoke atlas:grant-ask [null] -> "answer on atlas:grant-ask"
 grants.ask(3 arguments): invoke atlas:grant-ask ["a"] -> "answer on atlas:grant-ask"
+grants.guide(0 arguments): invoke atlas:grant-guide [null] -> "answer on atlas:grant-guide"
+grants.guide(3 arguments): invoke atlas:grant-guide ["a"] -> "answer on atlas:grant-guide"
 grants.letLostGo(0 arguments): invoke atlas:grants-lost-let-go [] -> "answer on atlas:grants-lost-let-go"
 grants.letLostGo(3 arguments): invoke atlas:grants-lost-let-go [] -> "answer on atlas:grants-lost-let-go"
 grants.lost(0 arguments): invoke atlas:grants-lost [] -> "answer on atlas:grants-lost"
@@ -522,6 +533,13 @@ passkey.create(0 arguments): invoke atlas:passkey-create [] -> "answer on atlas:
 passkey.create(3 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
 passkey.sign(0 arguments): invoke atlas:passkey-sign [null] -> "answer on atlas:passkey-sign"
 passkey.sign(3 arguments): invoke atlas:passkey-sign ["a"] -> "answer on atlas:passkey-sign"
+permissionCoach.act(0 arguments): send permission-coach:action [null] -> undefined
+permissionCoach.act(3 arguments): send permission-coach:action ["a"] -> undefined
+permissionCoach.onView(listener): on permission-coach:view; main telling it: nothing, heard [["told on permission-coach:view"]]; unsubscribing: off permission-coach:view
+permissionCoach.ready(0 arguments): send permission-coach:ready [] -> undefined
+permissionCoach.ready(3 arguments): send permission-coach:ready [] -> undefined
+permissionCoach.startDrag(0 arguments): send permission-coach:start-drag [null] -> undefined
+permissionCoach.startDrag(3 arguments): send permission-coach:start-drag ["a"] -> undefined
 platform is "darwin"
 power.onWake(listener): on atlas:wake; main telling it: nothing, heard [["told on atlas:wake"]]; unsubscribing: off atlas:wake
 reach.cantStart(0 arguments): invoke atlas:engine-cant-start [] -> "answer on atlas:engine-cant-start"

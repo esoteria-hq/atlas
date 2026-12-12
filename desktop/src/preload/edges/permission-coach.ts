@@ -1,5 +1,5 @@
 // window.atlas.permissionCoach: the floating macOS drag-to-allow permission coach window. Main
-// answers in main/permission-coach/window.ts.
+// answers in main/permission-coach/coach-window.ts.
 import { edge, event, send } from "../edge";
 import type { CoachAction, CoachView } from "../permission-coach";
 

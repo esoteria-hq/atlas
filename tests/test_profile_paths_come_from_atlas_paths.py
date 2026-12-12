@@ -22,6 +22,7 @@ READS_A_HOME = {
         "the home folder whose Desktop, Documents and Downloads Files reads on Linux and Windows"
     ),
     "atlas/harness/claude_subscription.py": "asks the user's own Claude Code in their home folder",
+    "atlas/harness/codex_program.py": "reads Codex's own model cache in the user's home folder",
     "atlas/integrations/mcp_stdio.py": (
         "strips ATLAS_HOME from child stdio MCP process environments"
     ),
