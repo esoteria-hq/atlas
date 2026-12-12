@@ -11,8 +11,12 @@ them (`GUEST_ASKS`), and the guest's answer is thanked (`THANKED`)."""
 
 import json
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
+import yaml
+
+from atlas import paths
 from atlas.proactive.guest_asks import ASKING
 from atlas.store.guest_feedback import AskDay
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, task_note
@@ -37,7 +41,22 @@ GUEST_ASKS: dict[AskDay, str] = {
 THANKED = "Thanks, that helps. I've passed it to the team."
 
 
+def use_scripted_openai_models(run_folder: Path) -> None:
+    """Point a scripted fixture's models.yaml at gpt-6-luna (FakeOpenAI), matching the test suite
+    (`tests/suite_fixtures.py`), so Connect Google isn't blocked by the shipped DeepSeek default."""
+    settings = yaml.safe_load(paths.models_file().read_text())
+    settings["llm"]["model"] = "gpt-6-luna"
+    if isinstance(settings["llm"].get("reviewer"), dict):
+        settings["llm"]["reviewer"]["model"] = "gpt-6-luna"
+    target = run_folder / "models.yaml"
+    target.write_text(yaml.safe_dump(settings))
+    paths.models_file = lambda: target
+
+
 def scripted_model() -> FakeOpenAI:
+    home = paths.atlas_home().resolve()
+    if home.name == "home":
+        use_scripted_openai_models(home.parent)
     model = FakeOpenAI(
         side_calls=is_side_call, isolated_calls=is_financial_call, reserved=is_auto_review_call
     )

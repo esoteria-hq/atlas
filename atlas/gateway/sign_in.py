@@ -225,6 +225,6 @@ _BODY = """<div class='centered'>
 <h1>Sign in to Atlas</h1>
 <p>Use your work account. New here? This sets you up.</p>
 {notice}{buttons}
-<p class='small'>By continuing you agree to the <a href='https://esoteria.ai/terms.html'>Terms</a>
-and the <a href='https://esoteria.ai/privacy.html'>Privacy policy</a>.</p>
+<p class='small'>By continuing you agree to the <a href='https://esoteria.ai/terms'>Terms</a>
+and the <a href='https://esoteria.ai/privacy'>Privacy policy</a>.</p>
 </div>"""

@@ -48,6 +48,7 @@ from atlas.harness.responses_errors import (
     next_effort_mode,
     refuses_effort,
 )
+from atlas.model_providers import OPENROUTER_NO_TRAINING_PROVIDER
 from atlas.store import allowances, traces
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
@@ -87,6 +88,7 @@ def messages_request(
     effort: Effort | None,
     summaries: bool,
     failed_calls: Collection[str] = (),
+    openrouter: bool = False,
 ) -> dict[str, Any]:
     """The Messages API request saying what the Responses API body `body` says: its instructions
     as the system prompt, its input as alternating turns (developer notes as the user's, each
@@ -128,6 +130,8 @@ def messages_request(
         )
     if isinstance(user := body.get("user"), str):
         request["metadata"] = {"user_id": user}
+    if openrouter:
+        request["provider"] = dict(OPENROUTER_NO_TRAINING_PROVIDER)
     return request
 
 
@@ -239,6 +243,7 @@ class MessagesTransport:
         database: sqlite3.Connection | None,
         name: str,
         clock: Callable[[], datetime],
+        openrouter: bool = False,
     ) -> None:
         """`shape` is a Responses API transport of the same model, which writes the body this
         one says again; `name` is the provider as the logs name it; `clock` stamps what a call
@@ -251,6 +256,7 @@ class MessagesTransport:
         self._database = database
         self._name = name
         self._clock = clock
+        self._openrouter = openrouter
         self._effort_mode: EffortMode = "full"
 
     def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
@@ -328,7 +334,13 @@ class MessagesTransport:
             if traced is not None:
                 yield CallTraced(traced.id)
             open_calls: dict[int, str] = {}
-            async with self._client.messages.stream(**sent) as events:
+            extra_body = (
+                {"provider": dict(OPENROUTER_NO_TRAINING_PROVIDER)} if self._openrouter else None
+            )
+            stream_kwargs: dict[str, Any] = (
+                {**sent, "extra_body": extra_body} if extra_body is not None else sent
+            )
+            async with self._client.messages.stream(**stream_kwargs) as events:
                 async for event in _watched(events, limits, heard):
                     if first_token is None:
                         first_token = time.time()  # noqa: TID251 - measures how long a real call took

@@ -4,7 +4,7 @@ profile without a user token.
 
 The state is `v1.<profile>.<64 hex random>`, followed by `.<port>` for a sign-in coming back
 through Esoteria's https page: the gateway reads the profile from it to forward the return, and
-that profile accepts it only if it handed out this exact state, once, in the last 10 minutes
+that profile accepts it only if it handed out this exact state, once, in the last hour
 (docs/adr/2026-10-09-the-gateway-forwards-sign-in-returns.md). An admin link is
 `/connect/<profile>.<64 hex random>`, forwarded the same way.
 """

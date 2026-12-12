@@ -453,6 +453,7 @@ def transport_for(
         database=context.database,
         name=chosen.shown,
         clock=context.clock,
+        openrouter=chosen.name == "openrouter",
     )
 
 
@@ -499,7 +500,12 @@ def sent(
         case "responses":
             return {key: value for key, value in body.items() if not isinstance(value, openai.Omit)}
         case "messages":
-            return messages_request(body, effort=effort, summaries=summaries)
+            return messages_request(
+                body,
+                effort=effort,
+                summaries=summaries,
+                openrouter=chosen.name == "openrouter",
+            )
         case "generate-content":
             return contents_request(body, effort=effort, summaries=summaries)
 

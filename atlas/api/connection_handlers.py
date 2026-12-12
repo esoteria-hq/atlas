@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlas import sign_in_return
+from atlas.api import data_recipients
 from atlas.api.connection_keys import SettingRefused, add_key, update_settings
 from atlas.api.connections import (
     NoSuchConnection,
@@ -30,6 +31,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.sign_ins import CantStart, NotSetUp, Refused, return_address
+from atlas.harness import subscription_choice
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -38,6 +40,14 @@ if TYPE_CHECKING:
 async def _connection_start(
     connection: RpcConnection, params: ConnectionStartParams
 ) -> ConnectionStartResult:
+    if params.provider == "google":
+        blocked = data_recipients.google_blocked_reason(
+            connection.database,
+            on=subscription_choice.chosen(connection.database),
+            atlas_key=connection.agent.atlas_key,
+        )
+        if blocked is not None:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, blocked)
     providers, sign_ins = connection.accounts.providers, connection.accounts.sign_ins
     try:
         back = return_address(providers, params.provider, connection.public_url, params.relay_port)
@@ -109,8 +119,8 @@ CONNECTION_ANSWERS = (
         _connection_start,
         (
             "Start connecting one of the user's accounts: the provider's consent page, asking"
-            " for every product, to open in the user's browser. The link works once, for 10"
-            " minutes. Refused (invalid params) when this server has no OAuth client for the"
+            " for every product, to open in the user's browser. The link works once, for 1"
+            " hour. Refused (invalid params) when this server has no OAuth client for the"
             " provider."
         ),
     ),

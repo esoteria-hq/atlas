@@ -537,6 +537,15 @@ def _kept_in(session: str) -> list[str]:
         ]
 
 
+def _connect_google_for_video(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Connect Google without GEMINI_API_KEY active; direct Gemini API is blocked at connect."""
+    with monkeypatch.context() as without_gemini:
+        without_gemini.delenv("GEMINI_API_KEY", raising=False)
+        connect_google(rpc, browser, fake_google, _ACCOUNT)
+
+
 def test_a_video_in_drive_is_watched_and_a_second_question_resumes_the_same_subagent(
     fake_openai: FakeOpenAI,
     rpc: Rpc,
@@ -544,8 +553,9 @@ def test_a_video_in_drive_is_watched_and_a_second_question_resumes_the_same_suba
     fake_google: FakeGoogle,
     transcriber: FakeTranscriber,
     gemini: list[httpx.Request],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    connect_google(rpc, browser, fake_google, _ACCOUNT)
+    _connect_google_for_video(rpc, browser, fake_google, monkeypatch)
     fake_google.drive(_ACCOUNT).add(DriveFile("demo", "demo.mp4", "video/mp4", content=VIDEO))
     session = rpc.call("session.create")["session_id"]
     shape = {"file_id": "demo"}
@@ -568,8 +578,9 @@ def test_a_video_in_drive_bigger_than_one_chunk_is_kept_whole_and_watched(
     fake_google: FakeGoogle,
     transcriber: FakeTranscriber,
     gemini: list[httpx.Request],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    connect_google(rpc, browser, fake_google, _ACCOUNT)
+    _connect_google_for_video(rpc, browser, fake_google, monkeypatch)
     big = VIDEO + bytes(range(256)) * 10_240
     fake_google.drive(_ACCOUNT).add(DriveFile("demo", "demo.mp4", "video/mp4", content=big))
     session = rpc.call("session.create")["session_id"]
@@ -589,8 +600,9 @@ def test_a_video_attached_to_an_email_is_watched(
     fake_google: FakeGoogle,
     transcriber: FakeTranscriber,
     gemini: list[httpx.Request],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    connect_google(rpc, browser, fake_google, _ACCOUNT)
+    _connect_google_for_video(rpc, browser, fake_google, monkeypatch)
     fake_google.mailbox(_ACCOUNT).add(
         Mail(
             "t1",

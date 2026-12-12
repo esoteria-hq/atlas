@@ -9454,6 +9454,7 @@ export type RecipientName =
   | "deepseek"
   | "kimi"
   | "gemini"
+  | "mistral"
   | "xai"
   | "bfl"
   | "model-server"
@@ -9462,6 +9463,8 @@ export type RecipientName =
   | "tavily"
   | "perplexity"
   | "langfuse";
+
+export type GoogleDataRule = "allowed" | "confirm_opt_out" | "blocked";
 
 /**
  * A company that can get some of what Atlas reads from a connected app under the settings
@@ -9474,6 +9477,10 @@ export interface DataRecipient {
   gets: string;
   /** The AI Atlas runs on, which gets everything it reads. */
   runs_atlas: boolean;
+  /** Whether Google Workspace data can go to this company under current settings. */
+  google_data: GoogleDataRule;
+  /** Privacy settings page where a subscription user turns off model training. */
+  opt_out_url?: string | null;
 }
 
 /**
@@ -15410,7 +15417,7 @@ export interface RpcMethods {
   "connection.remove": { params: ConnectionRemoveParams; result: ConnectionRemoveResult };
   /**
    * Start connecting one of the user's accounts: the provider's consent page, asking for every
-   * product, to open in the user's browser. The link works once, for 10 minutes. Refused (invalid
+   * product, to open in the user's browser. The link works once, for 1 hour. Refused (invalid
    * params) when this server has no OAuth client for the provider.
    */
   "connection.start": { params: ConnectionStartParams; result: ConnectionStartResult };

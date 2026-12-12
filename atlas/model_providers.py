@@ -31,6 +31,18 @@ type ModelListShape = Literal["openai", "anthropic", "openrouter", "gemini"]
 # (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md).
 type PromptSize = Literal["full", "slim"]
 
+# Direct API providers that cannot receive Google Workspace data under Google's Limited Use policy:
+# DeepSeek's standard API trains on inputs with no self-serve ZDR, Gemini's free tier trains and
+# cannot be told apart from a paid key by Atlas, and Kimi's ZDR is enterprise-only.
+GOOGLE_DATA_BLOCKED: frozenset[str] = frozenset({"deepseek", "gemini", "kimi"})
+# Where users on consumer subscriptions turn off model training before connecting Google.
+SUBSCRIPTION_OPT_OUT_URLS: dict[str, str] = {
+    "claude": "https://claude.ai/settings/data-privacy-controls",
+    "chatgpt": "https://chatgpt.com/#settings/DataControls",
+}
+# OpenRouter provider routing preference that refuses upstream hosts logging or training on inputs.
+OPENROUTER_NO_TRAINING_PROVIDER: dict[str, str] = {"data_collection": "deny"}
+
 
 # The models Settings offers for the user's own server, by Ollama's names, the first its default,
 # each with the window it was trained for (its GGUF header); each calls tools and fits a laptop.

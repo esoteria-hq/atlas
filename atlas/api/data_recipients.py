@@ -8,32 +8,56 @@ import sqlite3
 from collections.abc import Callable, Mapping
 from urllib.parse import urlsplit
 
-from atlas import audio_models, config, image_models, video_models
-from atlas.api.contracts.model_key import DataRecipient, RecipientName, SubscriptionName
+from atlas import (
+    audio_models,
+    config,
+    config_decision,
+    config_embeddings,
+    decision_models,
+    image_models,
+    video_models,
+)
+from atlas.api.contracts.model_key import (
+    DataRecipient,
+    GoogleDataRule,
+    RecipientName,
+    SubscriptionName,
+)
+from atlas.embedding_models import CloudEmbeddingModel
 from atlas.harness.model_apis import GEMINI, api_of
 from atlas.integrations import perplexity_monitors, tavily, typesafe
 from atlas.langfuse_config import langfuse_settings
-from atlas.model_providers import PROVIDERS, ProviderName
+from atlas.model_providers import (
+    GOOGLE_DATA_BLOCKED,
+    PROVIDERS,
+    SUBSCRIPTION_OPT_OUT_URLS,
+    ProviderName,
+)
 from atlas.store import model_keys
 from atlas.voice import speech_keys
 
 EVERYTHING = "Everything Atlas reads, to do the work"
 PICTURES = "Pictures, such as scanned PDF pages"
 REVIEW = "The chat, to check an action before it runs"
+BACKGROUND = "Background work and quick lookups"
 HELPERS = "The work it hands to helpers"
 VIDEOS = "Videos from your mail and Drive"
+DECISION = "Each new email and calendar or Drive change, to decide whether it needs you"
+EMBEDDINGS = "Past chats and Rolodex pages, to search and match skills"
 
 _SUBSCRIPTIONS: dict[SubscriptionName, ProviderName] = {"claude": "anthropic", "chatgpt": "openai"}
+_DECISION_RECIPIENTS: dict[str, tuple[RecipientName, str]] = {
+    "openai": ("openai", "OpenAI"),
+    "anthropic": ("anthropic", "Anthropic"),
+    "perplexity": ("perplexity", "Perplexity"),
+    "openrouter": ("openrouter", "OpenRouter"),
+    "gemini": ("gemini", "Gemini"),
+    "deepseek": ("deepseek", "DeepSeek"),
+}
 
 # Each service a call takes some of what Atlas read to, while the engine holds what it needs. A
 # service with two entries gets each one's share while it is live.
 _SERVICES: tuple[tuple[RecipientName, str, str, Callable[[], bool]], ...] = (
-    (
-        "typesafe",
-        "TypeSafe",
-        "Each new email and calendar or Drive change, to decide whether it needs you",
-        lambda: config.secret(typesafe.KEY_NAME) is not None,
-    ),
     (
         "deepgram",
         "Deepgram",
@@ -69,12 +93,41 @@ _PICTURES_MADE = (
 _TRACES = "A copy of each AI call, to trace Atlas's work"
 
 
+def _add_decision_recipient(
+    database: sqlite3.Connection,
+    found: dict[RecipientName, DataRecipient],
+) -> None:
+    dm = config_decision.decision_model()
+    if dm.provider == "off" or dm.provider == "llm" or dm.provider == "local":
+        return
+    if dm.provider in ("auto", "typesafe"):
+        if config.secret(typesafe.KEY_NAME) is not None:
+            _join(found, "typesafe", "TypeSafe", DECISION)
+        return
+    spec = decision_models.spec_of(dm.provider)
+    named = _DECISION_RECIPIENTS.get(dm.provider)
+    if spec is None or named is None:
+        return
+    own = model_keys.saved(database)
+    reuses_own = (
+        spec.language_provider_id is not None
+        and own is not None
+        and own.provider == spec.language_provider_id
+        and own.refused_at is None
+    )
+    if decision_models.key_for(spec) or reuses_own:
+        _join(found, named[0], named[1], DECISION)
+
+
 def _add_media_recipients(
     database: sqlite3.Connection,
     add: Callable[[ProviderName | None, str], None],
+    found: dict[RecipientName, DataRecipient],
     off_plan: Callable[[str], ProviderName | None],
     models: Mapping[str, str],
 ) -> None:
+    if (bg := model_keys.saved_background(database)) is not None and bg.refused_at is None:
+        add(bg.provider, BACKGROUND)
     if (
         (sub := model_keys.saved_subagent(database)) is not None
         and sub.mode == "provider"
@@ -91,9 +144,21 @@ def _add_media_recipients(
         audio_models.chosen() is not None
         and (audio := audio_models.in_use()) is not None
         and audio.provider.id != "model-server"
-        and audio.provider.id in PROVIDERS
     ):
-        add(audio.provider.id, "Audio files it listens to")
+        _join(found, audio.provider.id, audio.provider.name, "Audio files it listens to")
+    emb = config_embeddings.active_embedding_model()
+    if isinstance(emb, CloudEmbeddingModel):
+        _join(found, emb.provider.id, emb.provider.name, EMBEDDINGS)
+
+
+def _google_data_policy(
+    recipient: DataRecipient, *, on: SubscriptionName | None
+) -> tuple[GoogleDataRule, str | None]:
+    if recipient.name in GOOGLE_DATA_BLOCKED:
+        return "blocked", None
+    if recipient.runs_atlas and on is not None and on in SUBSCRIPTION_OPT_OUT_URLS:
+        return "confirm_opt_out", SUBSCRIPTION_OPT_OUT_URLS[on]
+    return "allowed", None
 
 
 def recipients(
@@ -132,7 +197,8 @@ def recipients(
         if kind in config.VIDEO_MODELS or (on and model == main):
             continue
         add(off_plan(_helper_model(model, main)), HELPERS)
-    _add_media_recipients(database, add, off_plan, models)
+    _add_media_recipients(database, add, found, off_plan, models)
+    _add_decision_recipient(database, found)
     for name, shown, gets, live in _SERVICES:
         if live():
             _join(found, name, shown, gets)
@@ -140,7 +206,32 @@ def recipients(
         _join(found, image.provider.id, image.provider.name, _PICTURES_MADE)
     if traces := langfuse_settings():
         _join(found, "langfuse", f"Langfuse at {urlsplit(traces.address).hostname}", _TRACES)
-    return list(found.values())
+    return [
+        each.model_copy(update={"google_data": rule, "opt_out_url": url})
+        for each in found.values()
+        for rule, url in (_google_data_policy(each, on=on),)
+    ]
+
+
+def google_blocked_reason(
+    database: sqlite3.Connection, *, on: SubscriptionName | None, atlas_key: bool
+) -> str | None:
+    """Why Connect Google cannot start under the active AI providers, or None when allowed."""
+    blocked = [
+        each.shown
+        for each in recipients(database, on=on, atlas_key=atlas_key)
+        if each.google_data == "blocked"
+    ]
+    if not blocked:
+        return None
+    names = ", ".join(blocked)
+    return (
+        f"Google's user data policy doesn't allow sending Google data to {names}, whose standard"
+        " API doesn't guarantee no model training. Switch to"
+        " OpenAI, Anthropic, OpenRouter"  # allow-word: internals
+        " (no-training routing), a local model server, or a Claude or ChatGPT subscription in"
+        " Settings › Models › Language."
+    )
 
 
 def _provider(api: str) -> ProviderName | None:

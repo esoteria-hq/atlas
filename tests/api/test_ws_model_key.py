@@ -102,6 +102,8 @@ def test_what_atlas_reads_goes_to_the_company_behind_atlass_own_model_until_a_ke
             "shown": "Anthropic",
             "gets": "Everything Atlas reads, to do the work",
             "runs_atlas": True,
+            "google_data": "allowed",
+            "opt_out_url": None,
         }
     ]
     assert removed == on_atlas
