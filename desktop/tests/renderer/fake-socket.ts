@@ -1,6 +1,7 @@
 // One stand-in WebSocket the desktop opens to the fake engine: it opens, carries frames and closes
 // a microtask later.
 import type { ProfileEvent, RpcRequest, ServerFrame } from "../../src/contract/generated";
+import type { Socket } from "../../src/shared/chat-socket";
 
 /** What a socket tells the engine it belongs to: each request, and that it is gone; whether the
  * engine turns new sockets away, as a server that's down or refuses the token does; and what it
@@ -19,6 +20,7 @@ export interface SocketPeer {
  * engine sends arrive on the next microtask too, so a test lets them land inside `act`.
  */
 export class FakeSocket extends EventTarget {
+  declare addEventListener: EventTarget["addEventListener"] & Socket["addEventListener"];
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
   static readonly CLOSING = 2;
