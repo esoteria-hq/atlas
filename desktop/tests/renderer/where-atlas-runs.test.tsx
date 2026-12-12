@@ -395,6 +395,19 @@ describe("Connect a phone", () => {
     await waitFor(() => expect(disconnect).not.toBeInTheDocument());
   });
 
+  it("removes a phone that signs itself out while Settings stays open", async () => {
+    const phone = phoneBridge();
+    phone.list.mockResolvedValue({
+      canManage: true,
+      devices: [{ id: "abcdef012345", name: "Rin’s iPhone", createdAt: "2026-01-03T00:01:00Z" }],
+    });
+    await openWhere(local, undefined, "darwin", phone);
+    const disconnect = await screen.findByRole("button", { name: "Disconnect Rin’s iPhone" });
+    phone.list.mockResolvedValue({ canManage: true, devices: [] });
+    await waitFor(() => expect(disconnect).not.toBeInTheDocument(), { timeout: 4000 });
+    expect(phone.revoke).not.toHaveBeenCalled();
+  });
+
   it("hides expired codes and allows a new request with the same address", async () => {
     const phone = phoneBridge();
     phone.issue.mockResolvedValueOnce({ code: "atlas_pair1_abc", expiresAt: Date.now() - 1 });
