@@ -963,3 +963,11 @@ Intercom and Typeform alongside the rest of the catalog.
 connectable service's own published site icon so the Connectors page identifies third-party
 services uniformly without network requests. All product names, logos, and brand marks remain the
 property of their respective owners and are included solely for nominative identification.
+
+## Atlas on iPhone
+
+The Expo application resolves dependencies through the npm registry at versions and integrity
+hashes in [mobile/package-lock.json](mobile/package-lock.json). Each installed package keeps
+its license in its own directory. Expo, React, React Native, React Native Web, React Native SVG,
+React Native Screens, Safe Area Context, NetInfo, TanStack Query and base64-js use the MIT
+license. The [Lucide icons license](mobile/licenses/lucide.txt) includes the Feather attribution.
