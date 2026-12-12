@@ -32,6 +32,8 @@ export function target(
   const frame = tree.frame ?? tree.AXFrame;
   if (
     (name === label ||
+      (label === "Message Atlas" &&
+        name === "Message Atlas Talk to Atlas, or type") ||
       (label === "Needs you" &&
         typeof name === "string" &&
         /^Needs you, \d+$/.test(name))) &&
