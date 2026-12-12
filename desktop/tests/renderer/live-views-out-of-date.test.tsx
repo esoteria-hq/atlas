@@ -201,7 +201,7 @@ it("Settings' Your plan says it may be out of date once its reads keep failing",
   expect(note()).not.toBeInTheDocument();
   await pass(2 * 60_000);
   await eventually(() => expect(note()).toBeInTheDocument());
-  expect(section).toHaveTextContent("Free from Esoteria.");
+  expect(section).toHaveTextContent("Free from esoteria.");
   account.planFails = false;
   await pass(5 * 60_000 + 1_000);
   await eventually(() => expect(note()).not.toBeInTheDocument());

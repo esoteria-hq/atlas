@@ -185,6 +185,11 @@ class WaitForComputerAppParams(BaseModel):
     ms: int = Field(description="1 to 3000 milliseconds. Required.")
 
 
+class FocusComputerAppParams(BaseModel):
+    pid: int = Field(description=_PID_DESC)
+    window: int | None = Field(default=None, description=_WINDOW_DESC)
+
+
 @dataclass(frozen=True)
 class _Spec:
     """One tool. Its `own` arguments are read by the tool and never sent in the ask."""
@@ -267,7 +272,8 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
         if spec.name == "LookAtComputerApp":
             return await _looked(args, result, reply, context)
         said = spec.said(result, reply.device_name) if spec.said else result
-        return json.dumps({**on_mac(reply), **said}, ensure_ascii=False)
+        separators = (",", ":") if spec.name == "ReadComputerAppState" else None
+        return json.dumps({**on_mac(reply), **said}, ensure_ascii=False, separators=separators)
 
     return invoke
 
@@ -358,6 +364,12 @@ def _acted(done: str) -> Callable[[JsonObject, str], JsonObject]:
         return {**result, "message": f"{done} on {mac} {how}.{_LOOK_AGAIN}"}
 
     return said
+
+
+def _focused(result: JsonObject, mac: str) -> JsonObject:
+    title = result["window"].get("title")
+    shown = f"{title!r} of {result['app']['name']}" if title else result["app"]["name"]
+    return {**result, "message": f"Brought {shown} into view on {mac}."}
 
 
 def _waited(result: JsonObject, mac: str) -> JsonObject:
@@ -561,6 +573,21 @@ _SPECS = (
         changes=True,
         said=_acted("Did the action"),
         step=("work", "in an app on your Mac"),
+    ),
+    _Spec(
+        "FocusComputerApp",
+        "apps.focus",
+        "Bring a running app and its window onto the current desktop: unhide it, restore a "
+        "minimized window, switch to its desktop/Space (for example when Atlas is in full-screen), "
+        "or reopen its main window when none is open. Use this after LookAtComputerApp or "
+        "ReadComputerAppState reports no window on the current desktop. Not for launching an app "
+        "that isn't running (FindComputerApp with launch) or when a window is already reachable "
+        "in the background. Returns the app and the window now in view.",
+        FocusComputerAppParams,
+        {"pid": _PID, "window": _WINDOW},
+        ("pid",),
+        said=_focused,
+        step=("open", "an app on your Mac"),
     ),
     _Spec(
         "WaitForComputerApp",

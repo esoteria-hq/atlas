@@ -37,6 +37,8 @@ from atlas.api.contracts.mac_apps import (
     AppsActionParams,
     AppsClickParams,
     AppsDragParams,
+    AppsFocusParams,
+    AppsFocusResult,
     AppsKeyParams,
     AppsListParams,
     AppsListResult,
@@ -548,6 +550,7 @@ type DeviceMethod = Literal[
     "apps.type",
     "apps.set_value",
     "apps.action",
+    "apps.focus",
     "apps.wait",
     "screen.lease_start",
     "screen.lease_suspend",
@@ -623,6 +626,7 @@ type DeviceParams = (
     | AppsTypeParams
     | AppsSetValueParams
     | AppsActionParams
+    | AppsFocusParams
     | AppsWaitParams
     | ScreenDeviceParams
 )
@@ -676,6 +680,7 @@ type DeviceResult = (
     | AppsStateResult
     | AppsScreenshotResult
     | AppActed
+    | AppsFocusResult
     | AppsWaitResult
     | ScreenDeviceResult
 )

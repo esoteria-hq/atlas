@@ -4,12 +4,12 @@ html.capsule-shell {
   --chalk: #f3f2f4;
   --ink: #121117;
   --ink-on-void: #edebf0;
-  --muted: #66636e;
-  --line-on-void: #24232c;
+  --muted: #65626d;
+  --line-on-void: #272531;
   --plum: #a970b6;
   --plum-ink: #5b2a63;
-  --cobalt: #6c85ff;
-  --oxblood: #d06b73;
+  --grow: #68c4ff;
+  --save: #ff8a3d;
   --vermilion: #ff5a44;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.5, 0, 0.75, 0);

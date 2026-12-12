@@ -33,4 +33,22 @@ CASES: list[tuple[str, str, Check, tuple[str, ...]]] = [
         lambda r: r == {"ok": False, "error": "unknown_command"},
         ("windows",),
     ),
+    (
+        "app-focus needs a pid",
+        '{"cmd": "app-focus"}',
+        lambda r: r == BAD_REQUEST,
+        ("macos", "windows", "linux"),
+    ),
+    (
+        "app-focus's pid is a number",
+        '{"cmd": "app-focus", "pid": "1"}',
+        lambda r: r == BAD_REQUEST,
+        ("macos", "windows", "linux"),
+    ),
+    (
+        "app-focus names an app that isn't running",
+        '{"cmd": "app-focus", "pid": 2147483646}',
+        lambda r: r == {"ok": False, "error": "app_not_running"},
+        ("macos", "windows", "linux"),
+    ),
 ]

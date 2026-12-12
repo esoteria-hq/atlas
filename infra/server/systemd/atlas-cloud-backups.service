@@ -1,0 +1,13 @@
+[Unit]
+Description=Independent encrypted cloud-computer recovery points
+After=network-online.target atlas-machines.service
+Wants=network-online.target
+ConditionPathExists=/etc/atlas/cloud-data.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/machine-data backup-all
+TimeoutStartSec=6h
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes

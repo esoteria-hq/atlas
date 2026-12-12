@@ -20,7 +20,7 @@ internal static class AppCommands
 {
     public static readonly HashSet<string> Names =
     [
-        "app-list", "app-resolve", "app-state", "app-screenshot", "app-click", "app-drag",
+        "app-list", "app-resolve", "app-state", "app-screenshot", "app-focus", "app-click", "app-drag",
         "app-move", "app-scroll", "app-key", "app-type", "app-set-value", "app-action", "app-wait",
     ];
     private static readonly Dictionary<(int Pid, DateTime? Started), Thread> Abandoned = new();
@@ -127,6 +127,7 @@ internal static class AppCommands
                 return () => AppState.Read(pid, window, menus, deadline);
             }
             case "app-screenshot": return () => AppScreenshot.Take(pid, window);
+            case "app-focus": return () => AppWindow.Focus(pid, window, deadline);
             case "app-click":
             {
                 var clicks = fields.OptionalLong("clicks") ?? 1;

@@ -92,6 +92,7 @@ class X11Client {
   std::optional<X11CaptureImage> capture_window(uint64_t window_id);
 
   // Synthesizes X11 events directly to target window via XSendEvent (preserving background focus).
+  bool activate_window(uint64_t window_id);
   bool send_click(uint64_t window_id, int local_x, int local_y, int root_x, int root_y,
                   int button, int clicks);
   bool send_move(uint64_t window_id, int local_x, int local_y, int root_x, int root_y);

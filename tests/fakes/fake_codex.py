@@ -103,6 +103,7 @@ class Started:
     # The turn's first message, as Codex read it, and the schema its answer was held to.
     prompt: str = ""
     prompts: list[str] = field(default_factory=list[str])
+    inputs: list[Json] = field(default_factory=list[Json])
     output_schema: Json | None = None
     # What Atlas answered each call, by call id, and each request of Codex's own, by method.
     answers: dict[str, Json] = field(default_factory=dict[str, Json])
@@ -278,6 +279,7 @@ class _Server:
                 self._turn_active = True
                 self._started.prompt = params["input"][0]["text"]
                 self._started.prompts.append(self._started.prompt)
+                self._started.inputs = list(params["input"])
                 self._started.output_schema = params.get("outputSchema")
                 self._reply(asked, {"turn": {"id": self._turn_id, "status": "inProgress"}})
                 if self._fake.signed_out_mid_turn:

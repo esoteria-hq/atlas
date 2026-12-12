@@ -108,6 +108,7 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "apps.type": "mac_apps",
   "apps.set_value": "mac_apps",
   "apps.action": "mac_apps",
+  "apps.focus": "mac_apps",
   "apps.wait": "mac_apps",
   "screen.lease_start": "mac_screen_control",
   "screen.lease_suspend": "mac_screen_control",

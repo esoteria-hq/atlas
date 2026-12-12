@@ -285,20 +285,42 @@ article + .sheet-card {
 
 .sheet-figure {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font: 500 12px/18px var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 999px;
 }
 
+.sheet-figure[data-book]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: none;
+}
+
 .sheet-figure[data-book="grow"] {
-  color: #2440ff;
-  background: rgba(36, 64, 255, 0.08);
+  color: var(--ink);
+  background: rgba(104, 196, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(104, 196, 255, 0.28);
+}
+
+.sheet-figure[data-book="grow"]::before {
+  background: var(--grow);
 }
 
 .sheet-figure[data-book="save"] {
-  color: #5a1f22;
-  background: rgba(90, 31, 34, 0.08);
+  color: var(--ink);
+  background: rgba(255, 138, 61, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 138, 61, 0.28);
+}
+
+.sheet-figure[data-book="save"]::before {
+  background: var(--save);
 }
 
 .sheet-foot-card {

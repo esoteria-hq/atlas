@@ -83,6 +83,7 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
     expect(screen.getByText("Free. Uses your Claude or ChatGPT plan, or an AI key.")).toBeVisible();
     expect(screen.getAllByRole("button").map((key) => key.textContent)).toEqual([
       "Get started",
+      "Sign in to Atlas Cloud",
       "Connect to it",
     ]);
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
@@ -93,6 +94,25 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
     expect(await heading("Setting up Atlas on this Mac")).toBeVisible();
     expect(fake.runs).toBe(1);
     expect(reopen).not.toHaveBeenCalled();
+  });
+
+  it("offers Sign in to Atlas Cloud with Google and Microsoft sign-in and a Back button", async () => {
+    const { user, reopen } = await welcome();
+    const start = vi.fn(async () => "signed-in" as const);
+    window.atlas.signIn = { ...window.atlas.signIn, start };
+
+    await user.click(screen.getByRole("button", { name: "Sign in to Atlas Cloud" }));
+    expect(await heading("Sign in to Atlas Cloud")).toBeVisible();
+    expect(screen.getByRole("button", { name: /Continue with Google/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Continue with Microsoft/ })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(await heading("Welcome to Atlas")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Sign in to Atlas Cloud" }));
+    await user.click(screen.getByRole("button", { name: /Continue with Google/ }));
+    expect(start).toHaveBeenCalledWith("google");
+    await eventually(() => expect(reopen).toHaveBeenCalledTimes(1));
   });
 
   it("on Windows, says it runs on your PC, and Get started sets Atlas up on this PC", async () => {

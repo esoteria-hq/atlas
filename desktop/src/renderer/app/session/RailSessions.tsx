@@ -367,7 +367,7 @@ function SessionRow({
             title={name}
           >
             {pinned && (
-              <span aria-hidden="true" className="mr-1 text-grow">
+              <span aria-hidden="true" className="mr-1 text-ink-3">
                 •
               </span>
             )}

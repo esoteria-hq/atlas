@@ -124,7 +124,7 @@ function PaletteBox({ onClose, railWidth }: { onClose: () => void; railWidth: nu
               {showGroup && (
                 <div
                   aria-hidden="true"
-                  className="px-3 pt-2 pb-1 text-[11px] font-medium tracking-[0.04em] text-ink-3 uppercase first:pt-1"
+                  className="px-3 pt-2 pb-1 text-faint font-medium text-ink-3 first:pt-1"
                 >
                   {groupHeading(row.group, !!asking)}
                 </div>

@@ -76,6 +76,10 @@ describe("Home's Today's output", () => {
 
     await user.click(brief);
     expect(await reader("Your Friday brief")).toBeInTheDocument();
+    expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
+      "data-page-column",
+      "wide",
+    );
     expect(within(breadcrumb()).getByRole("button", { name: "Home" })).toBeInTheDocument();
     expect(within(breadcrumb()).queryByRole("button", { name: "Documents" })).toBeNull();
     expect(

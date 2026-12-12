@@ -8,6 +8,7 @@ from release import build, canvas_compiler
 TREE = {
     "atlas/__init__.py": "",
     "config/models.yaml": "llm: {}\n",
+    "infra/server/provision-ec2.sh": "#!/bin/sh\n",
     "infra/cloud-computer/provision.sh": "#!/bin/sh\n",
     "cloud_computer/pyproject.toml": "[project]\n",
     "cloud_computer/cloud_computer/app.py": "\n",
@@ -48,6 +49,7 @@ def test_a_release_holds_what_the_server_runs_stamped_with_its_commit(tmp_path: 
     shipped = {
         "atlas/__init__.py",
         "config/models.yaml",
+        "infra/server/provision-ec2.sh",
         "infra/cloud-computer/provision.sh",
         "cloud_computer/pyproject.toml",
         "cloud_computer/cloud_computer/app.py",

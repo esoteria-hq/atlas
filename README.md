@@ -12,7 +12,7 @@
 
 <p align="center">
   Atlas reads your mail, calendar and apps, notices what needs doing, does the work, and brings
-  you only what needs your yes. Free, open source, and running on your own computer — no Esoteria
+  you only what needs your yes. Free, open source, and running on your own computer - no esoteria
   account required.
 </p>
 
@@ -210,10 +210,10 @@ turn a workflow into a reusable skill.
 
 ## Private and safe by design
 
-- **Runs on your computer.** Your chats, Rolodex and settings live in `~/.atlas`. No Esoteria
+- **Runs on your computer.** Your chats, Rolodex and settings live in `~/.atlas`. No esoteria
   account, server or subscription is required; your AI provider sees what it answers, and each app
   sees what Atlas does in it.
-- **No telemetry.** Atlas sends nothing about you or your usage to Esoteria.
+- **No telemetry.** Atlas sends nothing about you or your usage to esoteria.
 - **A Vault for secrets.** Passwords and keys are sealed with a key only you hold.
 - **Limits no setting can lift.** Payments need your Approve and your passkey. Deletes, access
   changes, and messages to many people or with attachments always wait for your yes.
@@ -236,11 +236,11 @@ paid twice, and a paused routine can't run.
 
 ## Documentation
 
-- [What Atlas is](docs/what-atlas-is.md) — deeper overview of how Atlas works
-- [Running Atlas yourself](docs/self-hosting.md) — installer flags, remote servers, Docker, updates and backups
-- [Delete your data](docs/delete-your-data.md) — disconnecting apps, wiping data, and uninstalling
-- [Contributing](CONTRIBUTING.md) — building from source, running checks, and opening pull requests
-- [Security policy](SECURITY.md) — private vulnerability reporting
+- [What Atlas is](docs/what-atlas-is.md) - deeper overview of how Atlas works
+- [Running Atlas yourself](docs/self-hosting.md) - installer flags, remote servers, Docker, updates and backups
+- [Delete your data](docs/delete-your-data.md) - disconnecting apps, wiping data, and uninstalling
+- [Contributing](CONTRIBUTING.md) - building from source, running checks, and opening pull requests
+- [Security policy](SECURITY.md) - private vulnerability reporting
 - [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## Feedback and contributing
@@ -254,12 +254,12 @@ paid twice, and a paused routine can't run.
   passing check and an Atlas of your own. Run `scripts/check changed` before you open a pull
   request, and say in it what you tried in the running app.
 
-Building from source works on Mac, Linux and Windows. Only Esoteria can build the signed Mac
+Building from source works on Mac, Linux and Windows. Only esoteria can build the signed Mac
 download, which is what connects Google, Microsoft and Slack in one click. A build of your own
 connects them through an app you register with each provider, and **Connectors** shows you how.
 
 ## License
 
-Esoteria licenses its own Atlas code and documentation under the [Apache License, Version 2.0](LICENSE).
+Esoteria Inc. licenses its own Atlas code and documentation under the [Apache License, Version 2.0](LICENSE).
 Third-party material retains its own terms. See [third-party notices](THIRD_PARTY_NOTICES.md)
 and the notices accompanying individual files. See [NOTICE](NOTICE) for Atlas trademarks.

@@ -386,7 +386,7 @@ describe("Settings", () => {
     let drawer = screen.getByRole("dialog", { name: "Sign out of Atlas?" });
     expect(
       within(drawer).getByText(
-        "Atlas stops working on this computer until Esoteria signs it back in. Your other computers stay signed in, and your data stays.",
+        "Atlas stops working on this computer until esoteria signs it back in. Your other computers stay signed in, and your data stays.",
       ),
     ).toBeInTheDocument();
     await user.click(within(drawer).getByRole("button", { name: "Stay signed in" }));
@@ -421,7 +421,7 @@ describe("Settings", () => {
     await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
     const drawer = screen.getByRole("dialog", { name: "Sign out of Atlas?" });
     expect(drawer).toHaveTextContent(
-      "Atlas stops working on this computer until Esoteria signs it back in. Your other computers stay signed in, and your data stays.",
+      "Atlas stops working on this computer until esoteria signs it back in. Your other computers stay signed in, and your data stays.",
     );
   });
 

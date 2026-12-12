@@ -179,9 +179,10 @@ select = [
 
 [tool.pyright]
 include = [
-    "atlas", "tests", "scripts", "evals", "infra/cloud-computer", "desktop/native/conformance",
+    "atlas", "tests", "scripts", "evals", "infra/server", "infra/cloud-computer",
+    "desktop/native/conformance",
 ]
-extraPaths = ["scripts"]
+extraPaths = ["scripts", "infra/server"]
 # The cloud computer's conformance runs on that machine, the Mac route's suite with the service's
 # own environment, so it may import the service's package.
 executionEnvironments = [
@@ -204,8 +205,9 @@ addopts = "--import-mode=importlib -p no:hypothesispytest"
 tmp_path_retention_policy = "failed"
 # A test stuck past this fails with its stack printed instead of holding the run for hours.
 timeout = 300
-# "." makes the shared test fakes importable as tests.fakes.
-pythonpath = ["scripts", "."]
+# "." makes the shared test fakes importable as tests.fakes; infra/server, its scripts' siblings
+# as the server imports them.
+pythonpath = ["scripts", ".", "infra/server"]
 markers = [
     "no_database: the test's ATLAS_HOME starts empty instead of holding the migrated database",
 ]
@@ -237,8 +239,9 @@ layers = [
     # What those commands share: Reruns, Trace reads and setting up an app's events.
     """linear_event_setup : rerun : rerun_run : trace_listing : trace_misses : trace_proactive : \
     trace_profiles : trace_sets : trace_timeline : trace_why""",
-    # The programs that run as their own process: the profile's server (the desktop's API).
-    "api",
+    # The programs that run as their own process: the profile's server (the desktop's API), the
+    # builder and the route broker.
+    "api | builder | routes",
     # The gateway and the machine broker, each standalone; the builder and the route broker read
     # parts of them.
     "gateway | machines",
@@ -336,7 +339,7 @@ source_modules = [
     "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice", "atlas.compose",
     "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway", "atlas.memory",
     "atlas.machines", "atlas.config", "atlas.paths", "atlas.bearer", "atlas.connections",
-    "atlas.devices", "atlas.your_voice",
+    "atlas.devices", "atlas.your_voice", "atlas.builder",
 ]
 forbidden_modules = ["atlas.api"]
 broken_contract_guidance = """\
@@ -443,7 +446,8 @@ name = "Only atlas.pictures opens a picture"
 type = "forbidden"
 source_modules = ["atlas"]
 forbidden_modules = ["PIL", "pillow_heif"]
-ignore_imports = ["atlas.pictures -> PIL", "atlas.pictures -> pillow_heif"]
+# docs/adr/2026-10-15-pictures-are-prepared-for-the-model-on-the-server.md: brand.py draws only the static Atlas mark.
+ignore_imports = ["atlas.pictures -> PIL", "atlas.pictures -> pillow_heif", "atlas.gateway.brand -> PIL"]
 allow_indirect_imports = true
 broken_contract_guidance = """\
 Fix: prepare the picture with atlas.pictures (`for_model`, or `prepared` off the event loop), \
@@ -459,7 +463,7 @@ forbidden_modules = [
     "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
     "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
     "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
-    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.your_voice", "atlas.machines", "atlas.skills", "atlas.builder",
     "atlas.cli", "atlas.pictures", "atlas.file_kinds",
 ]
 
@@ -483,7 +487,7 @@ forbidden_modules = [
     "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
     "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
     "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
-    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.your_voice", "atlas.machines", "atlas.skills", "atlas.builder",
     "atlas.cli", "atlas.pictures", "atlas.file_kinds",
 ]
 
@@ -495,7 +499,7 @@ forbidden_modules = [
     "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
     "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
     "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
-    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.your_voice", "atlas.machines", "atlas.skills", "atlas.builder",
     "atlas.cli", "atlas.pictures", "atlas.file_kinds", "atlas.tool_names",
 ]
 
@@ -507,7 +511,7 @@ forbidden_modules = [
     "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
     "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
     "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
-    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.your_voice", "atlas.machines", "atlas.skills", "atlas.builder",
     "atlas.cli", "atlas.pictures", "atlas.file_kinds",
 ]
 
@@ -519,7 +523,7 @@ forbidden_modules = [
     "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
     "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
     "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
-    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.your_voice", "atlas.machines", "atlas.skills", "atlas.builder",
     "atlas.cli", "atlas.pictures", "atlas.file_kinds", "atlas.tool_names", "atlas.card_kinds",
     "atlas.connector_lines", "atlas.apps",
 ]
@@ -597,6 +601,26 @@ source_modules = [
     "atlas.config", "atlas.connections", "atlas.api",
 ]
 forbidden_modules = ["atlas.machines"]
+
+[[tool.importlinter.contracts]]
+name = "The route broker is standalone: it reaches the engine through nothing but paths and its socket"
+type = "forbidden"
+source_modules = ["atlas.routes"]
+forbidden_modules = [
+    "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice", "atlas.compose",
+    "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.memory", "atlas.connections",
+    "atlas.gateway", "atlas.config", "atlas.bearer", "atlas.api",
+]
+
+[[tool.importlinter.contracts]]
+name = "Profiles never load the route broker: they ask it over its socket"
+type = "forbidden"
+source_modules = [
+    "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice", "atlas.compose",
+    "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway", "atlas.memory",
+    "atlas.config", "atlas.connections", "atlas.api",
+]
+forbidden_modules = ["atlas.routes"]
 
 [[tool.importlinter.contracts]]
 name = "Skill packages are a local leaf; they never grant runtime authority"

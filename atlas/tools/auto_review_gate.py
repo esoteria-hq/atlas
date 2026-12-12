@@ -289,6 +289,30 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     return _checked_outcome(checked, context)
 
 
+def restore_allowance_if_unacted(
+    name: str, parsed: JsonObject, output: str, context: ToolContext, let_go: LetGo
+) -> bool:
+    """When a user-allowed computer action fails definitely before acting (for example, the window
+    was on another desktop after the user clicked Allow in Atlas), return its one-call allowance so
+    the run can focus the app and retry the exact approved call instead of hitting 'Already done'.
+    """
+    if let_go.by != "yes" or not works_the_users_computer(name):
+        return False
+    task = context.run_state.task
+    if task is None:
+        return False
+    try:
+        result: object = json.loads(output)
+    except (json.JSONDecodeError, RecursionError):
+        return False
+    if not isinstance(result, dict):
+        return False
+    parsed_result = cast(JsonObject, result)
+    if "error" not in parsed_result or parsed_result.get("uncertain") is True:
+        return False
+    return auto_review_blocks.restore_allowance(context.database, task.id, name, parsed)
+
+
 async def _app_floor(name: str, parsed: JsonObject, context: ToolContext) -> str | Refused | None:
     if not works_the_users_computer(name):
         return None

@@ -57,6 +57,10 @@ describe("a meeting's page", () => {
     const { user } = await openMainWindow({ sources: sources() });
     await openFromSearch(user, "Globex renewal call", "Meeting");
     await heading("Globex renewal call");
+    expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
+      "data-page-column",
+      "wide",
+    );
 
     const when = within(screen.getByRole("list", { name: "At a glance" })).getAllByRole(
       "listitem",
@@ -565,6 +569,10 @@ describe("a meeting's page", () => {
     const { user } = await openMainWindow({ sources: sources() });
     await openFromSearch(user, "Globex renewal call", "Meeting");
     await heading("Globex renewal call");
+    expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
+      "data-page-column",
+      "wide",
+    );
     await user.click(screen.getByRole("button", { name: "Join" }));
     await railTo(user, "Calendar");
     const day = screen.getByRole("complementary", { name: "The day" });
@@ -576,6 +584,10 @@ describe("a meeting's page", () => {
     const { user } = await openMainWindow({ sources: sources(meetings) });
     await openFromSearch(user, "Globex renewal call", "Meeting");
     await heading("Globex renewal call");
+    expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
+      "data-page-column",
+      "wide",
+    );
     expect(screen.getByText("Atlas is writing the brief.")).toBeInTheDocument();
     expect(screen.queryByText(/brief for Globex/)).toBeNull();
   });
@@ -586,6 +598,10 @@ describe("a meeting's page", () => {
     const { user } = await openMainWindow({ sources: sources(meetings) });
     await openFromSearch(user, "Globex renewal call", "Meeting");
     await heading("Globex renewal call");
+    expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
+      "data-page-column",
+      "wide",
+    );
     const guests = screen.getByRole("group", { name: "Guests" });
     const rows = () => within(guests).getAllByRole("listitem");
     expect(rows()).toHaveLength(4);
@@ -604,6 +620,10 @@ describe("a meeting's page", () => {
     const { user } = await openMainWindow({ sources: sources(meetings, { rep }) });
     await openFromSearch(user, "Globex renewal call", "Meeting");
     await heading("Globex renewal call");
+    expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
+      "data-page-column",
+      "wide",
+    );
     expect(screen.getByText("Jordan (you)")).toBeInTheDocument();
   });
 

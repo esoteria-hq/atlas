@@ -192,11 +192,13 @@ artifact.
   (`chat_prompt.REPORT`) adds the revival words: lead with what finished, not "That", and
   stay silent on a stale or duplicate result.
 - userComputerUse's type line, offered only with a registered computer, adds: their computer is a
-  second one computerUse and Screenshot cannot see; use it when the request points at that computer,
-  else the cloud computer; Mail sends go through DraftExternalMessage; tell the user when it stops
-  because a browser would come to the front; and start it only on a turn the user began. That last
-  is an instruction here: Atlas refuses userComputerUse outside the user's chat, not on a wake in
-  it.
+  second one computerUse and Screenshot cannot see; it can call FocusComputerApp when an approved
+  app's window is on another desktop, minimized, or closed; when Atlas's browser runs on the user's
+  computer and Apps is off or the desktop app isn't installed, fall back to computerUse in Atlas's
+  browser instead of stopping at a text link; Mail sends go through DraftExternalMessage; tell the
+  user when it stops because a browser would come to the front; and start it only on a turn the
+  user began. That last is an instruction here: Atlas refuses userComputerUse outside the user's
+  chat, not on a wake in it.
 - People and companies adds three bullets after "Look there first" (`OPEN_THEIR_PAGE`,
   `WHAT_A_PAGE_HOLDS`, `HOW_IT_IS_KEPT`): read the person's page whenever the
   turn is about them however they're named, after loading the skill that fits the task (the

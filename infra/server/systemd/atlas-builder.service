@@ -1,0 +1,23 @@
+# The builder (`profilectl work`, root): builds each Account's profile and cloud computer once its
+# Plan starts, locks and unlocks it as its Plan ends and starts again, and deletes it 90 days after
+# it ends; emails the rep (SES, the instance role) and tells Esoteria's Slack. The gateway, which
+# can do none of this, only queues its jobs in the Accounts store
+# (docs/adr/2026-10-17-the-gateway-checks-plans-and-a-builder-makes-profiles.md).
+# gateway-secrets.env holds the Accounts Slack webhook and the billing Stripe key, for refunds.
+
+[Unit]
+Description=Atlas builder
+After=network-online.target atlas-machines.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=-/etc/atlas/gateway-secrets.env
+ExecStart=/opt/atlas/current/.venv/bin/python /opt/atlas/current/infra/server/profilectl.py work
+Restart=always
+RestartSec=5
+# A job cut short is taken apart and made again at the next start.
+KillMode=mixed
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

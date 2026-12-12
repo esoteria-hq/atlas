@@ -177,7 +177,7 @@ function AskDock({
   return (
     <div
       ref={dock}
-      className="sticky bottom-0 z-[4] -mx-2 mt-auto flex w-[calc(100%+1rem)] flex-col gap-2 bg-paper-2 px-2 pt-3 pb-[18px]"
+      className="sticky bottom-0 z-[4] -mx-2 mt-auto flex w-[calc(100%+1rem)] flex-col gap-2 border-t border-hair-2 bg-paper-2 px-2 pt-3.5 pb-[18px]"
     >
       {page.openFailed && (
         <p role="alert" className={`${KEEP} m-0 flex items-center gap-2 text-faint text-ink-2`}>

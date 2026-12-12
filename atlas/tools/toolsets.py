@@ -371,6 +371,7 @@ _DRIVES_THE_USERS_COMPUTER = (
     "TypeInComputerApp",
     "SetComputerAppValue",
     "PerformComputerAppAction",
+    "FocusComputerApp",
     "WaitForComputerApp",
     *_DRIVES_THE_USERS_SCREEN,
 )

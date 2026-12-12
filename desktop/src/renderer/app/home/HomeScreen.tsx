@@ -111,8 +111,13 @@ export function HomeScreen() {
       >
         {firstRun && <Orb size={72} state={orbState} />}
         <div className="flex w-full flex-col gap-1.5">
-          <div data-home-head="" className="flex items-center justify-center gap-3.5">
-            {!firstRun && <Orb size={tight ? 36 : 48} state={orbState} level="full" />}
+          <div data-home-head="" className="flex items-center justify-center gap-0.5">
+            {/* Full-level orb draws at 0.36 radius, leaving 14% transparent canvas margin around the sphere. */}
+            {!firstRun && (
+              <span className={cn("flex-none", tight ? "-my-1" : "-my-1.5 -mr-px")}>
+                <Orb size={tight ? 36 : 48} state={orbState} level="full" />
+              </span>
+            )}
             <h1 className="m-0 min-h-[33px] min-w-0 font-display text-page" tabIndex={-1}>
               {greeting}
             </h1>
@@ -275,8 +280,8 @@ function FinancialLines() {
 }
 
 const momentOf = (at: Date, zone: string | undefined) => {
-  const { part, day } = momentIn(at, zone);
-  return `${part} ${day}`;
+  const { weekday, clock } = momentIn(at, zone);
+  return `${weekday} ${clock}`;
 };
 
 const CLOCK_MS = 60_000;

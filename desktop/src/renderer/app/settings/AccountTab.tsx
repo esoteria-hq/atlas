@@ -425,7 +425,7 @@ function SignOut() {
                 ? "This browser will be signed out. You can sign in again with your work account. Your other devices stay signed in, and your data stays."
                 : everyComputer
                   ? `This signs out every computer that uses this Atlas, this one too. To sign back in, run atlas setup on ${computer}. Your chats, what Atlas knows and your connections stay.`
-                  : "Atlas stops working on this computer until Esoteria signs it back in. Your other computers stay signed in, and your data stays."}
+                  : "Atlas stops working on this computer until esoteria signs it back in. Your other computers stay signed in, and your data stays."}
             </p>
           )}
           {offline && <OffNote waits="Signing out waits" />}

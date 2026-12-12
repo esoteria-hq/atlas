@@ -556,8 +556,11 @@ async def _run_now(
         if inspect.isawaitable(output):
             output = await output
     if decision.let_go is not None:
-        from atlas.tools import reviewed_receipts
+        from atlas.tools import auto_review_gate, reviewed_receipts
 
+        auto_review_gate.restore_allowance_if_unacted(
+            name, parsed, output, context, decision.let_go
+        )
         reviewed_receipts.record(name, parsed, output, context, decision.let_go)
     give_heading(context, heading)
     if via_bridge and problems and (result := parse_arguments(output)) is not None:

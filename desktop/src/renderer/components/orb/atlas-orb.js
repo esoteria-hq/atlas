@@ -1,5 +1,5 @@
 /* global matchMedia, document, performance, devicePixelRatio, requestAnimationFrame, cancelAnimationFrame */
-/* The Atlas orb (brand v5): one dot engine for the logo mark, the app orb and the website. */
+/* The Atlas orb (brand v6.6): one dot engine for the logo mark, the app orb and the website. */
 
 const TAU = Math.PI * 2,
   GOLD = Math.PI * (3 - Math.sqrt(5)),
@@ -64,7 +64,7 @@ export const ORB = {
   base: { full: 0.012 * 2.9, small: 0.034 * 2.9 },
 };
 const FIND3 = [ORB.find[0], ORB.find[1], Math.sqrt(1 - ORB.find[0] ** 2 - ORB.find[1] ** 2)];
-/** 0..1 across the find, for the spectrum ramp (plum > cobalt > oxblood). */
+/** 0..1 across the find, for the spectrum ramp (plum > grow ice > save ember). */
 export function findU(x, y, fr = 0.4) {
   return clamp(0.5 + ((x - ORB.find[0]) / (2 * fr)) * 1.6 - ((y - ORB.find[1]) / (2 * fr)) * 0.6);
 }
@@ -139,8 +139,8 @@ export const ORB_PALETTES = {
     i: "#121117",
     hi: "#121117",
     plum: "#5B2A63",
-    cobalt: "#2440FF",
-    ox: "#5A1F22",
+    grow: "#68C4FF",
+    save: "#FF8A3D",
     rec: "#E23D28",
   },
   ink: {
@@ -148,8 +148,8 @@ export const ORB_PALETTES = {
     i: "#EDEBF0",
     hi: "#FFFFFF",
     plum: "#A970B6",
-    cobalt: "#6C85FF",
-    ox: "#D06B73",
+    grow: "#68C4FF",
+    save: "#FF8A3D",
     rec: "#FF5A44",
   },
   white: {
@@ -157,13 +157,14 @@ export const ORB_PALETTES = {
     i: "#FFFFFF",
     hi: "#FFFFFF",
     plum: "#C99AD4",
-    cobalt: "#8EA2FF",
-    ox: "#E08C93",
+    grow: "#68C4FF",
+    save: "#FF8A3D",
     rec: "#FF5A44",
   },
 };
+ORB_PALETTES.void = ORB_PALETTES.ink;
 function specAt(P, u) {
-  const c = [hex(P.plum), hex(P.cobalt), hex(P.ox)],
+  const c = [hex(P.plum), hex(P.grow), hex(P.save)],
     q = clamp(u) * 2,
     j = Math.min(1, Math.floor(q));
   return mix(c[j], c[j + 1], q - j);
@@ -568,7 +569,8 @@ export function createAtlasOrb(canvas, opts = {}) {
     if (W < 4) return;
     ctx.clearRect(0, 0, W, H);
     const P = ORB_PALETTES[ground] || ORB_PALETTES.paper,
-      ink = hex(P.i);
+      ink = hex(P.i),
+      mono = Boolean(opts.monochrome) || ground === "void";
     if (opts.still) {
       st = 3;
       pst = 3;
@@ -640,19 +642,14 @@ export function createAtlasOrb(canvas, opts = {}) {
         const rInk = sh < 0.02 ? 0 : baseU * (0.45 + 0.55 * dep) * (0.6 + 0.4 * sh),
           rFind = baseU * (0.8 + 0.6 * (1 - d / ORB.reach));
         r = rInk + (rFind - rInk) * fw;
-        const fc =
-          book === "grow"
-            ? hex(P.cobalt)
-            : book === "save"
-              ? hex(P.ox)
-              : specAt(P, findU(vg[0], vg[1], 0.4));
+        const fc = mono ? ink : book ? hex(P[book]) : specAt(P, findU(vg[0], vg[1], 0.4));
         col = mix(ink, fc, fw);
         a = 1;
       } else {
         if (sh < 0.02 && !small) continue;
         r = baseU * (0.45 + 0.55 * dep) * (0.6 + 0.4 * sh);
         if (small) r = Math.max(r, baseU * 0.4);
-        col = colKey ? mix(ink, hex(P[colKey]), w) : ink;
+        col = !mono && colKey ? mix(ink, hex(P[colKey]), w) : ink;
         a = small ? clamp(v) : clamp(0.35 + 0.65 * v);
       }
       r *= sz;
@@ -674,8 +671,8 @@ export function createAtlasOrb(canvas, opts = {}) {
         K = T.length,
         step = order.length / K,
         used = new Set(),
-        bc = fig.book === "save" ? hex(P.ox) : hex(P.cobalt),
-        edge = hex(P.plum);
+        bc = mono ? ink : fig.book === "save" ? hex(P.save) : hex(P.grow),
+        edge = mono ? ink : hex(P.plum);
       for (let k = 0; k < K; k++) {
         const p = order[Math.min(order.length - 1, Math.floor(k * step))];
         used.add(p);

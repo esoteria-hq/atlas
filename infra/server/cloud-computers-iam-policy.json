@@ -1,0 +1,82 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SeeTheMachines",
+      "Effect": "Allow",
+      "Action": ["ec2:DescribeInstances", "ec2:DescribeImages", "ec2:DescribeInstanceTypes", "ec2:DescribeSnapshots"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "MakeOnlyTaggedCloudComputers",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": ["arn:aws:ec2:*:*:instance/*", "arn:aws:ec2:*:*:volume/*"],
+      "Condition": { "StringLike": { "aws:RequestTag/atlas:cloud-computer": "*" } }
+    },
+    {
+      "Sid": "MakeThemFromAnImageInTheNetwork",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": [
+        "arn:aws:ec2:*::image/*",
+        "arn:aws:ec2:*:*:subnet/*",
+        "arn:aws:ec2:*:*:security-group/*",
+        "arn:aws:ec2:*:*:network-interface/*"
+      ]
+    },
+    {
+      "Sid": "TagThemAsTheyAreMade",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": ["arn:aws:ec2:*:*:instance/*", "arn:aws:ec2:*:*:volume/*"],
+      "Condition": { "StringEquals": { "ec2:CreateAction": "RunInstances" } }
+    },
+    {
+      "Sid": "WakeSleepAndDeleteOnlyCloudComputers",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:StartInstances",
+        "ec2:StopInstances",
+        "ec2:RebootInstances",
+        "ec2:TerminateInstances"
+      ],
+      "Resource": "arn:aws:ec2:*:*:instance/*",
+      "Condition": { "StringLike": { "aws:ResourceTag/atlas:cloud-computer": "*" } }
+    },
+    {
+      "Sid": "SnapshotOnlyCloudComputersDisks",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSnapshot",
+      "Resource": "arn:aws:ec2:*:*:volume/*",
+      "Condition": { "StringLike": { "aws:ResourceTag/atlas:cloud-computer": "*" } }
+    },
+    {
+      "Sid": "MakeOnlyTaggedIntervalSnapshots",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSnapshot",
+      "Resource": "arn:aws:ec2:*::snapshot/*",
+      "Condition": {
+        "StringLike": { "aws:RequestTag/atlas:cloud-computer": "*" },
+        "StringEquals": { "aws:RequestTag/atlas:backup-kind": "interval" }
+      }
+    },
+    {
+      "Sid": "TagSnapshotsAsTheyAreMade",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": "arn:aws:ec2:*::snapshot/*",
+      "Condition": { "StringEquals": { "ec2:CreateAction": "CreateSnapshot" } }
+    },
+    {
+      "Sid": "DeleteOnlyItsOwnIntervalSnapshots",
+      "Effect": "Allow",
+      "Action": "ec2:DeleteSnapshot",
+      "Resource": "arn:aws:ec2:*::snapshot/*",
+      "Condition": {
+        "StringLike": { "aws:ResourceTag/atlas:cloud-computer": "*" },
+        "StringEquals": { "aws:ResourceTag/atlas:backup-kind": "interval" }
+      }
+    }
+  ]
+}

@@ -45,7 +45,7 @@ export interface UpdateReceipt {
 
 /** Release channel selection and persistence for the updater. */
 interface UpdateChannelPort {
-  /** Release channel this computer checks ("stable" or "canary"). */
+  /** Release channel this computer checks ("stable" or "nightly"). */
   current: ReleaseChannel;
   /** Persists a newly selected channel before the updater re-checks. */
   onChange(channel: ReleaseChannel): void;
@@ -500,7 +500,7 @@ function cantGetUpdate(error: unknown): never {
   throw new Error(CANT_GET_UPDATE, { cause: error });
 }
 
-/** Desktop releases compare by SemVer (`0.1.13-canary.1 < 0.1.13-canary.2 < 0.1.13`). */
+/** Desktop releases compare by SemVer (`0.1.13-nightly.1 < 0.1.13-nightly.2 < 0.1.13`). */
 export function versionLess(current: string, minimum: string): boolean {
   return compareVersions(current, minimum) < 0;
 }

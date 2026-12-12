@@ -26,6 +26,9 @@ enum Typing {
         return insert(text, into: focused)
     }
 
+    private static let readbackTimeout: TimeInterval = 0.2
+    private static let readbackPoll: TimeInterval = 0.025
+
     static func insert(_ text: String, into focused: AXUIElement) -> [String: Any] {
         AXUIElementSetMessagingTimeout(focused, 1.0)
         var settable = DarwinBoolean(false)
@@ -36,13 +39,25 @@ enum Typing {
             AXUIElementSetAttributeValue(
                 focused, kAXSelectedTextAttribute as CFString, text as CFTypeRef) == .success
         else { return failure("not_insertable") }
-        var valueRef: CFTypeRef?
-        if AXUIElementCopyAttributeValue(focused, kAXValueAttribute as CFString, &valueRef)
-            == .success, let value = valueRef as? String, !value.contains(text)
-        {
+        guard readbackConfirmed(focused, contains: text) else {
             return failure("not_confirmed")
         }
         return ["ok": true]
+    }
+
+    /// Wait briefly for async UI frameworks (React/Electron/CEF) to flush `kAXValueAttribute`.
+    private static func readbackConfirmed(_ focused: AXUIElement, contains text: String) -> Bool {
+        let deadline = Date().addingTimeInterval(readbackTimeout)
+        while true {
+            var valueRef: CFTypeRef?
+            let status = AXUIElementCopyAttributeValue(
+                focused, kAXValueAttribute as CFString, &valueRef)
+            if status != .success { return true }
+            guard let value = valueRef as? String else { return true }
+            if value.contains(text) { return true }
+            if Date() >= deadline { return false }
+            Thread.sleep(forTimeInterval: readbackPoll)
+        }
     }
 
     static func paste(target: String? = nil) -> [String: Any] {

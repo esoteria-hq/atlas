@@ -185,7 +185,11 @@ OFFERED_TYPES: dict[SubagentType, str] = {
     "userComputerUse": (
         "Delegate a self-contained step in one app on the user's own computer to a background "
         "Subagent that drives that app through Atlas there, without taking the user's screen or "
-        "cursor: Notes, Finder, Calendar, Mail, Keynote, any app with a Dock icon. When the user "
+        "cursor when a window is already on the current desktop: Notes, Finder, Calendar, Mail, "
+        "Keynote, any app with a Dock icon. If an approved app's window is on another desktop "
+        "(including when Atlas is in full-screen), minimized, or closed, it can call "
+        "FocusComputerApp to bring that app into view and continue (never forbid focusing when "
+        "asking for a read-only check). When the user "
         "has also enabled Full-screen control and the task needs system UI (system launchers, "
         "menu bar or panel extras, OS dialogs, cross-app drags, or full keyboard shortcuts), it "
         "can escalate to foreground full-screen control after the user approves a per-task "
@@ -246,7 +250,9 @@ def _user_computer_use(*, cloud_computer: bool, browser: bool) -> str:
         "The user's apps are outside Atlas's browser: computerUse cannot see them. Use it when "
         "the request points at apps on the user's computer, such as their screen, anything they "
         "have open, apps installed there, or sound and video they should see or hear; websites "
-        "go to computerUse."
+        "go to computerUse. When Apps is switched off, the desktop app isn't installed, or the "
+        "web version is faster, fall back to computerUse in Atlas's browser (handing over to the "
+        "user if sign-in is needed) instead of stopping at a text link."
         if browser
         else "Use it when the request points at apps on the user's computer, such as their "
         "screen, anything they have open, apps installed there, or sound and video they should "

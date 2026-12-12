@@ -188,27 +188,33 @@ def test_a_compose_press_on_claude_says_its_kind_and_never_shows_its_tag_line(
     assert "reply saying Thursday works" in press.prompt
 
 
-def test_a_picture_read_on_the_plan_with_no_key_tries_no_key_and_says_why(
+def test_a_picture_read_on_the_plan_with_no_key_looks_through_claude(
     fake_claude: FakeClaude, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # On the user's Claude plan with no key, each look at a picture (a deck's slides, a page, a
-    # photo) went to models.yaml's model and failed on its missing key: 35 times in 21 runs of
-    # 2026-12-07's engine log.
+    fake_claude.answer(
+        "A business card for Dana Park at Acme.", when=lambda call: bool(call.messages)
+    )
     with keyless_engine(monkeypatch) as rpc:
         session = rpc.call("session.create")["session_id"]
         card = upload(rpc, session, "card.png", PIXEL, "image/png")
         read = {"namespace": "atlas", "toolName": "ReadMessageFile", "arguments": {"file_id": card}}
         fake_claude.turn(
             Step(_atlas("CallDynamicTool", read, "toolu_read")),
-            Step(_said("I can't see it on your plan yet.")),
+            Step(_said("It's Dana Park's card.")),
         )
 
         send(rpc, session, "What does this card say?", [card])
 
     [chat] = fake_claude.sessions
-    assert NEEDS_A_KEY in chat.answers["toolu_read"]
+    assert "Dana Park" in chat.answers["toolu_read"]
+    assert NEEDS_A_KEY not in chat.answers["toolu_read"]
+    assert any(
+        msg["message"]["content"][1]["type"] == "image"
+        for call in fake_claude.calls
+        for msg in call.messages
+    )
     tried = [r.getMessage() for r in caplog.records if "no model key" in r.getMessage()]
-    assert tried == [], "a look nothing here can make tries no key"
+    assert tried == [], "vision on the Claude plan tries no missing API key"
 
 
 def test_a_turn_that_works_on_the_plan_lets_work_held_for_the_model_go_on(

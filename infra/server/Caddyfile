@@ -1,0 +1,49 @@
+# The public door: TLS for the server's domain, everything else to the gateway's Unix socket.
+# provision-ec2.sh installs it with __ATLAS_DOMAIN__ filled in; never copy it by hand.
+{
+	# An unauthenticated local admin API would let any process rewrite the config (old Atlas).
+	admin off
+
+	# The error log records request headers and URIs: the voice token rides
+	# Sec-WebSocket-Protocol, a sign-in's return carries its one-time code in the query, and an
+	# admin link is itself the path after /connect/. One filter per field, so one regexp blanks
+	# both: /connect/- and code=-.
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			request>headers>Sec-Websocket-Protocol delete
+			request>headers>Authorization delete
+			request>uri regexp "^(/connect/)[^?]*|([?&]code=)[^&]*" "$1$2-"
+		}
+	}
+
+	servers {
+		timeouts {
+			read_header 10s
+			# Long audio and later uploads stream slowly (old Atlas #217).
+			read_body 1800s
+			idle 300s
+		}
+	}
+}
+
+__ATLAS_DOMAIN__ {
+	# No access log here (it records headers), and no `tailscale serve` on :443 (old Atlas #408).
+	# A browser that has been here once never tries plain http again for a year (HSTS), so no one
+	# on the network can catch its first unencrypted request.
+	header Strict-Transport-Security "max-age=31536000"
+	@meeting_audio path /recordings/*/audio
+	handle @meeting_audio {
+		request_body {
+			max_size 419430400
+		}
+		reverse_proxy unix//run/atlas-gateway/gateway.sock
+	}
+	handle {
+		request_body {
+			max_size 64MB
+		}
+		reverse_proxy unix//run/atlas-gateway/gateway.sock
+	}
+}

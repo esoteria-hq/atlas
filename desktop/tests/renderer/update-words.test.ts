@@ -52,7 +52,7 @@ describe("Settings › Updates on a build that can't update itself", () => {
 
   it("keeps the hosted user's setup link", () => {
     expect(updateWords(stuck).sub).toBe(
-      "This build can't update itself. Reinstall Atlas from the setup link Esoteria sent you.",
+      "This build can't update itself. Reinstall Atlas from the setup link esoteria sent you.",
     );
   });
 

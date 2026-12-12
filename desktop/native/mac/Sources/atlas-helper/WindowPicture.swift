@@ -30,6 +30,27 @@ enum WindowPicture {
         return nil
     }
 
+    /// Whether the window server holds a normal titled window for `pid` outside the current Space
+    /// (for example, while Atlas is in full-screen or the app lives on another desktop).
+    static func hasOffscreenWindow(pid: pid_t) -> Bool {
+        let options: CGWindowListOption = [.optionAll, .excludeDesktopElements]
+        let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
+        for info in list where (info[kCGWindowOwnerPID as String] as? Int) == Int(pid) {
+            guard
+                (info[kCGWindowLayer as String] as? Int) == 0,
+                (info[kCGWindowAlpha as String] as? Double ?? 0) > 0,
+                (info[kCGWindowIsOnscreen as String] as? Bool) != true,
+                let name = info[kCGWindowName as String] as? String, !name.isEmpty,
+                let bounds = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({
+                    CGRect(dictionaryRepresentation: $0 as CFDictionary)
+                }),
+                bounds.width >= 50, bounds.height >= 50
+            else { continue }
+            return true
+        }
+        return false
+    }
+
     /// JPEG bytes, or nil when screencapture fails or hangs. Needs Screen Recording.
     static func take(_ window: CGWindowID) -> Data? {
         png(of: window, then: jpeg(from:))

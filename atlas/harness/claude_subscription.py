@@ -212,9 +212,9 @@ async def turns(
 
 def serves(request: "ModelRequest", database: sqlite3.Connection | None) -> bool:
     """Whether a call beside a run goes to Claude: on the subscription (`chosen(database)`, read
-    at each call), unless it shows a picture or offers tools to call (a run's own call, made in its
-    turn on Claude); a call answering with one tool (Auto Review's) goes."""
-    return chosen(database) and subscription_choice.plan_answers(request)
+    at each call), including inline-image vision calls and one-tool Auto Review calls, unless it
+    offers multiple tools to call (a run's own call, made in its turn on Claude)."""
+    return chosen(database) and subscription_choice.plan_answers(request, allows_picture=True)
 
 
 async def once(

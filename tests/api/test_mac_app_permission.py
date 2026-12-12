@@ -387,3 +387,24 @@ def test_settings_names_the_computer_whose_apps_are_always_allowed_and_none_off_
     )
 
     assert rpc.call("mac_app_grants.list")["computer"] == computer
+
+
+def test_focusing_an_unapproved_app_asks_on_its_card_before_sending_apps_focus(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply(_start("Bring Notes forward."), when=_parent)
+    fake_openai.reply("On it.", when=_parent)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
+    fake_openai.reply(ToolCall("FocusComputerApp", {"pid": 412}, call_id="focus"), when=_child)
+    fake_openai.reply("Status: blocked\nWaiting for the user.", when=_child)
+    fake_openai.fallback_reply("Waiting for you.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps") as mac:
+        rpc.submit(session, "Focus Notes")
+        mac.answer(mac.next_ask(), {"apps": [{**NOTES, "hidden": False}]})
+        card = _card(rpc)
+        _settled(rpc)
+
+    assert card["heading"] == "Let Atlas use Notes on your Mac?"
+    assert _card_now(card["id"]).payload["tool"] == "FocusComputerApp"

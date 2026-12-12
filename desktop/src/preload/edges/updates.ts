@@ -19,7 +19,7 @@ declare module "../bridge" {
       stopAndInstall?(): Promise<string | null>;
       /** Moves packaged macOS Atlas into /Applications: null once moving, else why not. */
       moveToApplications?(): Promise<string | null>;
-      /** Switches release channel ("stable" or "canary") and re-checks. */
+      /** Switches release channel ("stable" or "nightly") and re-checks. */
       setChannel?(channel: ReleaseChannel): Promise<UpdateState>;
     };
   }

@@ -14,10 +14,14 @@ it("selects text in ink, not cobalt", () => {
 const token = (name: string) =>
   new RegExp(`--color-${name}:\\s*([^;]+);`).exec(css)?.[1]?.trim().toLowerCase();
 
-it("draws the quiet fills and Answer in the brand's own neutrals", () => {
+it("draws the quiet fills, Answer, and Ruling 26 book colours from brand v6.6", () => {
   expect(token("paper-3")).toBe("#edebf0");
   expect(token("well")).toBe("#e2e0e6");
-  expect(token("answer")).toBe("#6e6b76");
+  expect(token("answer")).toBe("#121117");
+  expect(token("grow")).toBe("#68c4ff");
+  expect(token("save")).toBe("#ff8a3d");
+  expect(token("settled")).toBe("var(--color-done)");
+  expect(token("paused")).toBe("var(--color-ink-2)");
 });
 
 it("keeps no unused off-palette money shades", () => {

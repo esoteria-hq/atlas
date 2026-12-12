@@ -1,0 +1,48 @@
+# The machine broker (`atlas machines`, root): creates, wakes, puts to sleep and deletes each
+# profile's cloud computer, for that profile only (on its socket the kernel says who is asking),
+# with the server's instance role; and the release endpoint on the server's private address, where
+# a booting machine takes its key's hash and its release
+# (docs/adr/2026-10-10-a-cloud-computer-takes-its-release-from-the-server.md).
+
+[Unit]
+Description=Atlas machine broker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# gateway-secrets.env holds Atlas's Web Bot Auth key, which the release endpoint hands to each
+# booting machine while machines.json switches signing on
+# (docs/adr/2026-10-29-the-cloud-browser-signs-its-requests-with-atlass-key.md).
+EnvironmentFile=-/etc/atlas/gateway-secrets.env
+ExecStart=/opt/atlas/current/.venv/bin/atlas machines
+Restart=always
+RestartSec=2
+# /run/atlas-machines/broker.sock (open to every local user; the broker checks who), and its
+# records in /var/lib/atlas-machines, root's alone.
+RuntimeDirectory=atlas-machines
+RuntimeDirectoryMode=0755
+# Kept while the broker restarts: a profile that starts meanwhile still knows it has a broker.
+RuntimeDirectoryPreserve=yes
+StateDirectory=atlas-machines
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=/srv/atlas
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

@@ -8,7 +8,7 @@ const PATHS = {
   yes: '<path d="M4 12.5 9 17.5 20 6.5"/>',
   inbox: '<path d="M4 13h4.5l1.5 2.5h4l1.5-2.5H20"/><path d="M5.5 6h13L20 13v5.5H4V13z"/>',
   play: '<circle cx="12" cy="12" r="8.5"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/>',
-  cal: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+  cal: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><circle cx="8.5" cy="14" r="0.95" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="0.95" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14" r="0.95" fill="currentColor" stroke="none"/><circle cx="8.5" cy="17" r="0.95" fill="currentColor" stroke="none"/><circle cx="12" cy="17" r="0.95" fill="currentColor" stroke="none"/>',
   repeat:
     '<path d="M17 4.5 19.5 7 17 9.5"/><path d="M5 12V10a3 3 0 0 1 3-3h11.5"/><path d="M7 19.5 4.5 17 7 14.5"/><path d="M19 12v2a3 3 0 0 1-3 3H4.5"/>',
   reload: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
@@ -43,7 +43,7 @@ const PATHS = {
     '<path d="M12 4v16M6 20h12M4 8h16"/><path d="M6.5 8 4 14a2.8 2.8 0 0 0 5 0zM17.5 8 15 14a2.8 2.8 0 0 0 5 0z"/>',
   research: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5M8 10.5h5M10.5 8v5"/>',
   ops: '<path d="M4 8 12 4l8 4v8.5L12 20.5 4 16.5z"/><path d="m4 8 8 4 8-4M12 12v8.5"/>',
-  work: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17"/>',
+  work: '<rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/>',
   eng: '<path d="m9 7-5 5 5 5M15 7l5 5-5 5"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
   chat: '<path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4.5 3.5V16.5h-1z"/>',

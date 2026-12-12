@@ -87,8 +87,87 @@ struct AppWindow {
         guard
             let window = windows.first(where: { $0.subrole == kAXStandardWindowSubrole })
                 ?? windows.first
-        else { throw Refusal("no_window") }
+        else { throw Refusal(absenceCode(pid: pid)) }
         return window
+    }
+
+    /// Bring `pid` and its window onto the current Space: unhide, unminimize, activate, and reopen
+    /// its main window via Launch Services (switching Spaces if needed) until a window is visible.
+    static func focus(pid: pid_t, id: Int?) throws -> [String: Any] {
+        let app = try AppTarget.app(pid)
+        if app.isHidden { _ = app.unhide() }
+        unminimizeWindows(pid: pid)
+        _ = app.activate(options: [])
+        if let window = waitForWindow(pid: pid, id: id, timeout: 0.45) {
+            return focusedReply(app: app, window: window)
+        }
+        if let url = app.bundleURL {
+            reopen(url)
+        }
+        unminimizeWindows(pid: pid)
+        if let window = waitForWindow(pid: pid, id: id, timeout: 2.0) {
+            return focusedReply(app: app, window: window)
+        }
+        if id != nil { throw Refusal("window_not_found") }
+        throw Refusal("no_window")
+    }
+
+    private static func absenceCode(pid: pid_t) -> String {
+        let app = Accessibility.application(pid)
+        let axWindows = Accessibility.elements(app, kAXWindowsAttribute)
+        if !axWindows.isEmpty && axWindows.allSatisfy({ Accessibility.flag($0, kAXMinimizedAttribute) }) {
+            return "window_minimized"
+        }
+        if WindowPicture.hasOffscreenWindow(pid: pid) {
+            return "window_on_other_space"
+        }
+        return "no_window"
+    }
+
+    private static func unminimizeWindows(pid: pid_t) {
+        let appElement = Accessibility.application(pid)
+        for axWindow in Accessibility.elements(appElement, kAXWindowsAttribute) {
+            if Accessibility.flag(axWindow, kAXMinimizedAttribute) {
+                AXUIElementSetAttributeValue(axWindow, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+            }
+        }
+    }
+
+    private static func reopen(_ url: URL) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        configuration.addsToRecentItems = false
+        let done = DispatchSemaphore(value: 0)
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, _ in
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + .seconds(2))
+    }
+
+    private static func waitForWindow(pid: pid_t, id: Int?, timeout: TimeInterval) -> AppWindow? {
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            let windows = all(pid: pid)
+            if let id {
+                if let match = windows.first(where: { Int($0.number) == id }) { return match }
+            } else if let chosen = windows.first(where: { $0.subrole == kAXStandardWindowSubrole })
+                ?? windows.first
+            {
+                return chosen
+            }
+            if Date() >= deadline { return nil }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+    }
+
+    private static func focusedReply(app: NSRunningApplication, window: AppWindow) -> [String: Any] {
+        AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
+        return [
+            "ok": true,
+            "app": AppTarget.describe(app),
+            "window": window.described,
+            "windows": all(pid: app.processIdentifier).map(\.described),
+        ]
     }
 }
 
