@@ -73,3 +73,41 @@ test("an earlier session, an unsent draft or a duplicate turn cannot pass as a c
   );
   assert.equal(completed([{ role: "atlas", text: answerText }]), false);
 });
+
+test("repeat actions target the newest visible chat turn regardless of tree order", () => {
+  const button = (y: number) => ({
+    label: "Helpful",
+    frame: { x: 0.1, y, width: 0.1, height: 0.1 },
+  });
+  const first = button(0.2);
+  const latest = button(0.7);
+  for (const order of [
+    [first, latest],
+    [latest, first],
+  ]) {
+    const tree = [...order, button(1), { ...button(0.8), hidden: true }];
+    assert.deepEqual(
+      target(tree, "Helpful", "latest"),
+      target(latest, "Helpful"),
+    );
+  }
+});
+
+test("feedback must belong to the final Atlas reply with no change to the earlier turn", () => {
+  const messages = [
+    { role: "rep", text: promptText },
+    { role: "atlas", text: "First reply" },
+    { role: "rep", text: "Current" },
+    { role: "atlas", text: answerText, rating: "up" as const },
+  ];
+  assert.equal(completed(messages, "up"), true);
+  assert.equal(completed(messages, "down"), false);
+  assert.equal(completed(messages), false);
+  assert.equal(
+    completed(
+      messages.map((m, i) => (i === 1 ? { ...m, rating: "up" as const } : m)),
+      "up",
+    ),
+    false,
+  );
+});
