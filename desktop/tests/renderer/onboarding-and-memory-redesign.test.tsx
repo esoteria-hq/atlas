@@ -94,7 +94,9 @@ describe("Onboarding redesign", () => {
     });
 
     await screen.findByRole("heading", { level: 1, name: "Let Atlas in on this Mac." });
-    await screen.findByText("0 of 4 allowed");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Allow: Microphone" })).toBeEnabled(),
+    );
     // Initial mount makes two batched reads (core grants + browser_calls), never an infinite loop.
     expect(readSpy.mock.calls.length).toBeLessThanOrEqual(4);
 

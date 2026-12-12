@@ -10,7 +10,6 @@ import { connectorsQuery } from "../../api/connectors";
 import { modelKeyQuery } from "../../api/model-key";
 import { selfHostedQuery } from "../../api/self-hosted";
 import { ChooseAi } from "../first-launch";
-import { Icon } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { toast } from "../../components/toast";
@@ -23,8 +22,9 @@ import { isPlanVerdict } from "../../../shared/sign-in-verdict";
 import { useScreenMeta } from "../shell/screen-meta";
 import { ConnectMailAndCalendar } from "./ConnectMailAndCalendar";
 import { GrantRows, useGrantChecklist } from "./GrantChecklist";
-import { type GrantRow, neededProgress, onboardingRows, readyToGoOn } from "./grant-rows";
-import { onboardingStep } from "./steps";
+import { onboardingRows, readyToGoOn } from "./grant-rows";
+import { OnboardingProgress } from "./OnboardingProgress";
+import { hasMailOffers, onboardingPageProgress, onboardingStep, type PageProgress } from "./steps";
 import { after } from "../../lib/timers";
 
 const TOAST_AFTER_HOME_DRAWS_MS = 400;
@@ -72,17 +72,22 @@ export function Onboarding() {
   return <OnThisComputer onFinish={finish} finishing={finishing} unfinished={unfinished} />;
 }
 
-function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
+function OnThisComputer(props: Omit<Parameters<typeof LetAtlasIn>[0], "progress">) {
   const engine = useEngine();
   const connectorsSource = useConnectorsApi();
   const [pastMail, setPastMail] = useState(false);
+  const [seenPages, setSeenPages] = useState<{ chooseAi: boolean; mail: boolean }>({
+    chooseAi: false,
+    mail: false,
+  });
   const selfHosted = useQuery(selfHostedQuery());
-  const model = useQuery({ ...modelKeyQuery(engine), enabled: selfHosted.data === true });
+  const isSelfHosted = selfHosted.data === true;
+  const model = useQuery({ ...modelKeyQuery(engine), enabled: isSelfHosted });
   const hasAi = !!model.data && model.data.use !== "needs-key";
   const asksMail = hasAi && !pastMail;
-  const connectors = useQuery({ ...connectorsQuery(connectorsSource), enabled: asksMail });
+  const connectors = useQuery({ ...connectorsQuery(connectorsSource), enabled: isSelfHosted });
   const step = onboardingStep({
-    selfHosted: selfHosted.isPending ? undefined : selfHosted.data === true,
+    selfHosted: selfHosted.isPending ? undefined : isSelfHosted,
     model: model.isPending ? undefined : (model.data ?? null),
     // A query never started stays pending, so one onboarding doesn't need reads as failed.
     connectors: !asksMail
@@ -92,17 +97,48 @@ function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
         : (connectors.data?.connectors ?? null),
     pastMail,
   });
+
+  if (step.kind === "choose-ai" && !seenPages.chooseAi) {
+    setSeenPages((prev) => ({ ...prev, chooseAi: true }));
+  } else if (step.kind === "connect-mail" && !seenPages.mail) {
+    setSeenPages((prev) => ({ ...prev, mail: true }));
+  }
+
+  const progress =
+    step.kind === "reading"
+      ? undefined
+      : onboardingPageProgress({
+          current: step.kind,
+          sawChooseAi: seenPages.chooseAi,
+          sawMail: seenPages.mail,
+          hasMail: hasMailOffers(connectors.data?.connectors),
+          hasPermissions: !onLinux(),
+        });
+
   switch (step.kind) {
     case "reading":
       return <TakeoverFrame center>{null}</TakeoverFrame>;
     case "choose-ai":
-      return <ChooseAi model={step.model} />;
+      return (
+        <ChooseAi
+          model={step.model}
+          foot={
+            progress && progress.total > 1 ? <OnboardingProgress progress={progress} /> : undefined
+          }
+        />
+      );
     case "connect-mail":
-      return <ConnectMailAndCalendar offers={step.offers} onNext={() => setPastMail(true)} />;
+      return (
+        <ConnectMailAndCalendar
+          offers={step.offers}
+          progress={progress}
+          onNext={() => setPastMail(true)}
+        />
+      );
     case "permissions":
       if (onLinux())
         return <NothingToAsk onFinish={props.onFinish} unfinished={props.unfinished} />;
-      return <LetAtlasIn {...props} />;
+      return <LetAtlasIn {...props} progress={progress} />;
     default: {
       const _exhaustive: never = step;
       return _exhaustive;
@@ -131,10 +167,12 @@ function LetAtlasIn({
   onFinish,
   finishing,
   unfinished,
+  progress,
 }: {
   onFinish: (grantsReady?: boolean) => void;
   finishing: boolean;
   unfinished: boolean;
+  progress?: PageProgress | undefined;
 }) {
   const windows = asksOnlyTheMic();
   const checklist = useGrantChecklist();
@@ -150,7 +188,7 @@ function LetAtlasIn({
     <TakeoverFrame
       foot={
         <TakeoverFoot
-          left={<WhereTheyAre rows={rows} checklist={checklist} />}
+          left={<WhereTheyAre progress={progress} />}
           next={() => onFinish(ready)}
           canGoOn={!finishing}
           nextLabel={finishing ? "Opening Atlas" : ready ? "Open Atlas" : "Skip for now"}
@@ -181,17 +219,13 @@ function LetAtlasIn({
       </div>
       <GrantRows rows={needed} checklist={checklist} />
       {later.length > 0 && (
-        <details className="group flex flex-col gap-2">
-          <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-0.5 text-meta text-ink-3 select-none hover:text-ink [&::-webkit-details-marker]:hidden">
-            <span>
-              {LATER} ({later.length})
-            </span>
-            <Icon name="down" size="xs" className="transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="mt-2">
-            <GrantRows rows={later} checklist={checklist} label={LATER} />
+        <section aria-label={LATER} className="flex flex-col gap-2">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-meta font-medium text-ink-2">{LATER}</span>
+            <span className="text-faint text-ink-3">Optional</span>
           </div>
-        </details>
+          <GrantRows rows={later} checklist={checklist} label={LATER} />
+        </section>
       )}
       {unfinished && (
         <p role="alert" className="m-0 text-meta text-ink-2">
@@ -204,30 +238,11 @@ function LetAtlasIn({
 
 const LATER = "Add now or later";
 
-function WhereTheyAre({
-  rows,
-  checklist,
-}: {
-  rows: readonly GrantRow[];
-  checklist: ReturnType<typeof useGrantChecklist>;
-}) {
+function WhereTheyAre({ progress }: { progress?: PageProgress | undefined }) {
   const settingUp = useStore(useReach().$reach) === "setting-up";
-  const { allowed, of } = neededProgress(rows, checklist.states);
   return (
     <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-ink-3">
-      {checklist.states && (
-        <output className="flex items-center gap-2">
-          <span aria-hidden="true" className="flex gap-1">
-            {Array.from({ length: of }, (_, at) => (
-              <span
-                key={at}
-                className={`h-1 w-5 rounded-full ${at < allowed ? "bg-done" : "bg-hair"}`}
-              />
-            ))}
-          </span>
-          {allowed} of {of} allowed
-        </output>
-      )}
+      <OnboardingProgress progress={progress} />
       {settingUp && (
         <span role="status" className="flex items-center gap-2 text-ink-2">
           <Orb size={18} state="working" />

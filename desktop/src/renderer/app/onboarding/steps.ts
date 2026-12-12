@@ -20,6 +20,39 @@ export type OnboardingStep =
   | { readonly kind: "connect-mail"; readonly offers: readonly [MailOffer, ...MailOffer[]] }
   | { readonly kind: "permissions" };
 
+type OnboardingPageKind = Exclude<OnboardingStep["kind"], "reading">;
+
+export interface PageProgress {
+  readonly step: number;
+  readonly total: number;
+}
+
+/** Computes which onboarding page the user is on and how many pages belong to this session. */
+export function onboardingPageProgress({
+  current,
+  sawChooseAi,
+  sawMail,
+  hasMail,
+  hasPermissions,
+}: {
+  current: OnboardingPageKind;
+  sawChooseAi: boolean;
+  sawMail: boolean;
+  hasMail: boolean;
+  hasPermissions: boolean;
+}): PageProgress {
+  const pages: OnboardingPageKind[] = [];
+  if (sawChooseAi || current === "choose-ai") pages.push("choose-ai");
+  if (sawMail || hasMail || current === "connect-mail") pages.push("connect-mail");
+  if (hasPermissions || current === "permissions") pages.push("permissions");
+  const idx = pages.indexOf(current);
+  return { step: idx >= 0 ? idx + 1 : 1, total: Math.max(pages.length, 1) };
+}
+
+export function hasMailOffers(connectors: readonly Connector[] | null | undefined): boolean {
+  return connectors ? mailOffers(connectors).length > 0 : false;
+}
+
 /** What onboarding has read: each is undefined while it is coming, and null when it failed. */
 export interface OnboardingReads {
   readonly selfHosted: boolean | undefined;

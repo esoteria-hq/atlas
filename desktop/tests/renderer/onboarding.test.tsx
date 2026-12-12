@@ -74,17 +74,18 @@ describe("onboarding", () => {
       "Screen Recording",
     ]);
     expect(titles(later())).toEqual(["Your calls", "Your files"]);
+    expect(later()).toBeVisible();
+    expect(later().closest("details")).toBeNull();
     expect(
       screen.getByText(
         "Allow what you want now so Atlas works in every app. You can skip and change any of these later.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Skip for now" })).toBeEnabled();
-    expect(await screen.findByText("0 of 4 allowed")).toBeInTheDocument();
+    expect(screen.queryByText(/of 4 allowed/)).toBeNull();
 
     await user.click(within(row("Microphone")).getByRole("button", { name: "Allow: Microphone" }));
     expect(await within(row("Microphone")).findByText("Allowed")).toBeInTheDocument();
-    expect(screen.getByText("1 of 4 allowed")).toBeInTheDocument();
 
     // macOS lets the user turn this switch on only in System Settings.
     computer.answers.accessibility = "prompt";
@@ -105,7 +106,6 @@ describe("onboarding", () => {
       "input_monitoring",
       "screen_recording",
     ]);
-    expect(await screen.findByText("4 of 4 allowed")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Open Atlas" }));
     expect(await screen.findByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
     expect(computer.onboarded).toBe(true);
@@ -274,7 +274,7 @@ describe("onboarding", () => {
     );
     expect(computer.asked).toEqual(["screen_recording"]);
     expect(await screen.findByRole("button", { name: "Skip for now" })).toBeEnabled();
-    expect(screen.getByText("3 of 4 allowed")).toBeInTheDocument();
+    expect(screen.queryByText(/of 4 allowed/)).toBeNull();
 
     computer.states.screen_recording = "granted";
     await act(async () => window.dispatchEvent(new Event("focus")));

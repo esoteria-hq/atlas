@@ -14,7 +14,7 @@
 // user's terminal stays signed in as it was
 // (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type {
   ModelKeyProgramsView,
   ModelKeyView,
@@ -55,7 +55,7 @@ const CUSTOM_MODEL = "__custom__";
 
 type OpenRow = PlanName | "key" | "model-server";
 
-export function ChooseAi({ model }: { model: ModelKeyView }) {
+export function ChooseAi({ model, foot }: { model: ModelKeyView; foot?: ReactNode }) {
   const engine = useEngine();
   const computer = useEngineComputer();
   const queries = useQueryClient();
@@ -216,7 +216,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
   );
 
   return (
-    <TakeoverFrame center>
+    <TakeoverFrame center foot={foot}>
       <div className="flex flex-col items-center gap-2">
         <h1 className="m-0 font-display text-page font-normal">Choose your AI</h1>
         <p className="m-0 max-w-[52ch] text-body text-ink-2">
