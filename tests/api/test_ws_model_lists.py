@@ -118,7 +118,7 @@ def test_with_no_key_typed_the_saved_key_for_that_provider_lists_them(
     assert _listed(rpc, "openai")["listed"] is False, "another provider's key isn't sent"
 
 
-@pytest.mark.parametrize("provider", ["openai", "anthropic", "openrouter", "gemini"])
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "gemini"])
 def test_with_no_key_atlass_suggestions_are_offered(
     rpc: Rpc, providers: FakeProviders, provider: str
 ) -> None:

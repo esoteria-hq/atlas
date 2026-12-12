@@ -86,6 +86,17 @@ CLAUDE_LIVE_MODELS: list[dict[str, Any]] = [
 ]
 
 
+@pytest.fixture(autouse=True)
+def _reset_caches() -> Iterator[None]:
+    model_lists.clear_cache()
+    codex_subscription.clear_models_cache()
+    claude_subscription.clear_models_cache()
+    yield
+    model_lists.clear_cache()
+    codex_subscription.clear_models_cache()
+    claude_subscription.clear_models_cache()
+
+
 @pytest.fixture
 def bin_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     folder = tmp_path / "bin"
@@ -121,7 +132,7 @@ def test_codex_live_models_come_from_codex_model_list_and_refresh_picks_up_new_r
     rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex
 ) -> None:
     _codex_installed(bin_folder)
-    fake_codex.models_list = list(CODEX_LIVE_MODELS)  # type: ignore[attr-defined]
+    fake_codex.models_list = list(CODEX_LIVE_MODELS)
 
     first = rpc.call("model_key.programs", {})["chatgpt"]
     assert first["models_listed"] is True
@@ -132,7 +143,7 @@ def test_codex_live_models_come_from_codex_model_list_and_refresh_picks_up_new_r
     ]
     assert first["model_choices"][1]["efforts"] == ["low", "medium", "high", "max"]
 
-    fake_codex.models_list = [  # type: ignore[attr-defined]
+    fake_codex.models_list = [
         {
             "id": "gpt-6.3-astra",
             "model": "gpt-6.3-astra",

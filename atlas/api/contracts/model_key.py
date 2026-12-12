@@ -59,13 +59,15 @@ class ModelProviderView(BaseModel):
 
 class ModelChoiceView(BaseModel):
     """A model the user can choose: its name as the provider takes it, the provider's own name for
-    it when it gives one, and whether it is the one Atlas recommends."""
+    it when it gives one, whether it is the one Atlas recommends, and the reasoning effort levels
+    it supports when the provider or subscription declares them."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str
     shown: str | None
     recommended: bool
+    efforts: list[ReasoningEffort] | None = None
 
 
 class ModelListView(BaseModel):
@@ -227,6 +229,7 @@ class ModelKeyModelsParams(BaseModel):
     provider: ModelProviderName
     key: Annotated[SecretStr, Field(max_length=8192)] | None = None
     address: Annotated[str, Field(max_length=2048)] | None = None
+    refresh: bool = False
 
 
 class ModelKeySaveParams(Keyed):
@@ -325,6 +328,8 @@ class ModelKeySetEffortParams(Keyed):
 class ModelKeyProgramsParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    refresh: bool = False
+
 
 class PlanAccountView(BaseModel):
     """Who a plan's program says it is signed in as: the account's email and the plan, in the
@@ -352,6 +357,8 @@ class SubscriptionProgramView(BaseModel):
     install: str
     sign_in: str
     models: list[str] = Field(default_factory=list)
+    model_choices: list[ModelChoiceView] = Field(default_factory=list)
+    models_listed: bool = False
 
 
 class ModelKeyProgramsView(BaseModel):

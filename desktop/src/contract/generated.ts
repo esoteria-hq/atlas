@@ -9196,12 +9196,14 @@ export interface ModelProviderView {
 
 /**
  * A model the user can choose: its name as the provider takes it, the provider's own name for
- * it when it gives one, and whether it is the one Atlas recommends.
+ * it when it gives one, whether it is the one Atlas recommends, and the reasoning effort levels
+ * it supports when the provider or subscription declares them.
  */
 export interface ModelChoiceView {
   name: string;
   shown: string | null;
   recommended: boolean;
+  efforts?: ReasoningEffort[] | null;
 }
 
 /**
@@ -9343,6 +9345,7 @@ export interface ModelKeyModelsParams {
   provider: ModelProviderName;
   key?: string | null;
   address?: string | null;
+  refresh?: boolean;
 }
 
 /**
@@ -9436,7 +9439,9 @@ export interface ModelKeySetEffortParams {
   effort: ReasoningEffort;
 }
 
-export type ModelKeyProgramsParams = Record<string, never>;
+export interface ModelKeyProgramsParams {
+  refresh?: boolean;
+}
 
 /**
  * Who a plan's program says it is signed in as: the account's email and the plan, in the
@@ -9462,6 +9467,8 @@ export interface SubscriptionProgramView {
   install: string;
   sign_in: string;
   models?: string[];
+  model_choices?: ModelChoiceView[];
+  models_listed?: boolean;
 }
 
 /** Claude Code, for the Claude subscription, and Codex, for ChatGPT's. */

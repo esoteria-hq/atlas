@@ -10,6 +10,7 @@ import asyncio
 import logging
 import sqlite3
 import tempfile
+import time
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from atlas import paths
-from atlas.harness import codex_program, subscription_choice
+from atlas.harness import codex_program, model_lists, subscription_choice
 from atlas.harness.codex_app_server import CodexBroke
 from atlas.harness.events import MessageComplete, RunEvent
 from atlas.harness.model_errors import YourKeyNeeded
@@ -89,16 +90,23 @@ INSTALL_PLACES = (
     "/usr/local/bin/codex",
 )
 _WAIT_SECONDS = 30.0
+_MODELS_TTL_SECONDS = 600.0
+_models_cache: dict[SignInFolder, tuple[float, tuple[model_lists.ModelChoice, ...]]] = {}
+
+
+def clear_models_cache() -> None:
+    _models_cache.clear()
 
 
 @dataclass(frozen=True)
 class Checked:
-    """What the check found, the version of the Codex it found, when it said, and once signed in
-    the account and plan it names."""
+    """What the check found, the version of the Codex it found, when it said, once signed in
+    the account and plan it names, and the live models Codex listed for that sign-in."""
 
     found: SignIn
     version: str | None = None
     account: PlanAccount | None = None
+    models: tuple[model_lists.ModelChoice, ...] = ()
 
 
 def chosen(database: sqlite3.Connection | None) -> bool:
@@ -149,10 +157,11 @@ async def check(sign_in: SignInFolder) -> Checked:
     try:
         async with (
             asyncio.timeout(_WAIT_SECONDS),
-            codex_program.opened(codex, Path(folder.name), sign_in) as opened,
+            codex_program.opened(codex, Path(folder.name), sign_in, catalog=False) as opened,
         ):
             account, plan, version = opened.account, opened.plan, opened.version
             email = opened.email
+            listed = opened.models
     except OSError:
         return Checked("atlas-not-installed" if sign_in == "atlas" else "not-installed")
     except (CodexBroke, TimeoutError) as broke:
@@ -166,7 +175,13 @@ async def check(sign_in: SignInFolder) -> Checked:
     match account:
         case "chatgpt":
             named = PlanAccount(email, codex_program.plan_words(plan))
-            return Checked("signed-in", version, named)
+            chosen_models = listed or codex_program.cached_models(sign_in)
+            if chosen_models:
+                _models_cache[sign_in] = (
+                    time.monotonic(),  # real clock: cache expiry for Codex model list
+                    chosen_models,
+                )
+            return Checked("signed-in", version, named, chosen_models)
         case "api-key" if sign_in == "atlas":
             return Checked("atlas-api-account", version)
         case "api-key":
@@ -191,6 +206,27 @@ async def program(sign_in: SignInFolder) -> Found:
     doesn't answer, is not. Atlas's own folder not made yet is signed out, with nothing
     started."""
     checked = await check(sign_in)
+    return _found_of(checked)
+
+
+async def program_and_models(
+    sign_in: SignInFolder, *, refresh: bool = False
+) -> tuple[Found, tuple[model_lists.ModelChoice, ...]]:
+    """Sign-in state and live models from a single Codex check; uses the cached list when valid
+    unless `refresh` is True."""
+    checked = await check(sign_in)
+    found = _found_of(checked)
+    if checked.models:
+        return found, checked.models
+    if not refresh:
+        cached = _models_cache.get(sign_in)
+        now = time.monotonic()  # real clock: cache expiry for Codex model list
+        if cached is not None and now - cached[0] < _MODELS_TTL_SECONDS:
+            return found, cached[1]
+    return found, codex_program.cached_models(sign_in) if isinstance(found, PlanAccount) else ()
+
+
+def _found_of(checked: Checked) -> Found:
     match checked.found:
         case "signed-in" if checked.account is not None:
             return checked.account

@@ -5,8 +5,10 @@ each provider's list reads is its row's `list_shape` (`model_providers`); the us
 server lists what it has (`model_server.listed`). The key is used for this one read and never kept
 (docs/adr/2026-12-05-the-model-choice-lists-what-the-users-key-can-run.md)."""
 
+import hashlib
 import logging
 import re
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -17,20 +19,54 @@ from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 from atlas.harness import model_server, own_model
 from atlas.harness.model_server import ServerUnfit, ServerUnreached
 from atlas.model_providers import ModelListShape, Provider, ServerAddress
+from atlas.store.model_keys import ReasoningEffort
 
 logger = logging.getLogger(__name__)
 
 _ASK_SECONDS = 15.0
+_CACHE_SECONDS = 600.0
+_cache: dict[tuple[str, str, str, int], tuple[float, list["_Listed"]]] = {}
+
+
+def clear_cache() -> None:
+    _cache.clear()
+
+
+def map_efforts(levels: object) -> tuple[ReasoningEffort, ...] | None:
+    """Map provider/CLI effort level names into Atlas's ordered ReasoningEffort tuple."""
+    if not isinstance(levels, list | tuple):
+        return None
+    mapped: list[ReasoningEffort] = []
+    for raw in levels:
+        token = raw.get("reasoningEffort") or raw.get("effort") if isinstance(raw, dict) else raw
+        if not isinstance(token, str):
+            continue
+        lowered = token.strip().lower()
+        effort: ReasoningEffort | None = (
+            "low"
+            if lowered in ("none", "minimal", "low")
+            else "medium"
+            if lowered == "medium"
+            else "high"
+            if lowered == "high"
+            else "max"
+            if lowered in ("xhigh", "max", "ultra")
+            else None
+        )
+        if effort is not None and effort not in mapped:
+            mapped.append(effort)
+    return tuple(mapped) if mapped else None
 
 
 @dataclass(frozen=True)
 class ModelChoice:
     """A model the user can choose: its name as the provider takes it, the provider's own name for
-    it when it gives one, and whether Atlas recommends it."""
+    it when it gives one, whether Atlas recommends it, and supported reasoning efforts if known."""
 
     name: str
     shown: str | None
     recommended: bool
+    efforts: tuple[ReasoningEffort, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -111,19 +147,36 @@ async def offered(
     key: SecretStr | None,
     address: ServerAddress | None,
     tried: Mapping[str, bool],
+    *,
+    refresh: bool = False,
 ) -> ModelList:
     """The models to offer for `chosen` on `key`: its list's tool-calling chat models, newest
-    first, or Atlas's suggestions when there is no key (none needed on a model server, which
-    needs its `address` instead), the provider can't be asked or its list has none Atlas runs.
-    A model Save has tried (`tried`: whether it ran) is offered by that try, before the list's own
-    rule: the name rules of OpenAI's and Gemini's lists are only a guess."""
+    first, or Atlas's suggestions when there is no key (unless `chosen.public_models_path` serves
+    a public catalog, or a model server at `address`), the provider can't be asked, or its list has
+    none Atlas runs. A model Save has tried (`tried`: whether it ran) is offered by that try,
+    before the list's own rule."""
+    secret = key.get_secret_value() if key is not None else ""
+    cache_key = (
+        chosen.name,
+        hashlib.sha256(secret.encode()).hexdigest() if secret else "",
+        str(address) if address is not None else "",
+        id(own_model.http()),
+    )
+    now = time.monotonic()  # real clock: cache expiry for provider model lists
+    cached = None if refresh else _cache.get(cache_key)
     listed: list[_Listed] | None
-    if chosen.base_url is None:
+    if cached is not None and now - cached[0] < _CACHE_SECONDS:
+        listed = cached[1]
+    elif chosen.base_url is None:
         listed = await _on_server(address, key or SecretStr(""))
-    elif key is None or not key.get_secret_value():
-        listed = None
-    else:
+    elif secret:
         listed = await _from_provider(chosen, key)
+    elif chosen.public_models_path is not None:
+        listed = await _from_provider(chosen, None)
+    else:
+        listed = None
+    if listed is not None and (cached is None or refresh or now - cached[0] >= _CACHE_SECONDS):
+        _cache[cache_key] = (now, listed)
     runnable = [each for each in listed or () if tried.get(each.name, each.runs)]
     if not runnable:
         return suggested(chosen)
@@ -145,10 +198,16 @@ def suggested(chosen: Provider) -> ModelList:
     )
 
 
-async def _from_provider(chosen: Provider, key: SecretStr) -> list[_Listed] | None:
+async def _from_provider(chosen: Provider, key: SecretStr | None) -> list[_Listed] | None:
     assert chosen.base_url is not None
-    headers = own_model.key_headers(chosen, key.get_secret_value())
-    url = chosen.base_url + (chosen.models_path or chosen.check_path)
+    secret = key.get_secret_value() if key is not None else ""
+    headers = own_model.key_headers(chosen, secret) if secret else {}
+    path = (
+        chosen.models_path or chosen.check_path
+        if secret
+        else chosen.public_models_path or chosen.check_path
+    )
+    url = chosen.base_url + path
     try:
         async with httpx2.AsyncClient(transport=own_model.http(), timeout=_ASK_SECONDS) as client:
             answer = await client.get(url, headers=headers)

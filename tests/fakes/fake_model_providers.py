@@ -191,8 +191,11 @@ class FakeProviders(httpx2.AsyncBaseTransport):
             self.checks.append(f"{request.url.host}{path}")
             if request.url.host in self.unreachable:
                 raise httpx2.ConnectError("scripted: unreachable", request=request)
+            endpoint = f"{request.url.host}{path}"
+            if endpoint == "openrouter.ai/api/v1/models":
+                return httpx2.Response(200, json=self.lists.get(endpoint, {}))
             if _key(request.headers) in self.keys | self.busy:
-                return httpx2.Response(200, json=self.lists.get(f"{request.url.host}{path}", {}))
+                return httpx2.Response(200, json=self.lists.get(endpoint, {}))
             if request.url.host == GOOGLE:
                 return _google_error(400, "INVALID_ARGUMENT", KEY_NOT_VALID, "API_KEY_INVALID")
             return httpx2.Response(401, json={})

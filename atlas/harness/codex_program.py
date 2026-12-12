@@ -13,8 +13,8 @@ from typing import Literal, cast
 
 from atlas import config, paths
 from atlas.config import Effort
-from atlas.harness import codex_app_server
-from atlas.harness.codex_app_server import Connection
+from atlas.harness import codex_app_server, model_lists
+from atlas.harness.codex_app_server import CodexBroke, Connection
 from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject
 
@@ -163,6 +163,7 @@ class Opened:
     plan: str | None
     email: str | None
     version: str | None
+    models: tuple[model_lists.ModelChoice, ...] = ()
 
 
 def environment(sign_in: SignInFolder = "program") -> dict[str, str]:
@@ -221,33 +222,128 @@ def reasoning_effort(effort: Effort | None) -> Literal["low", "medium", "high", 
 
 def arguments(
     codex: Path,
-    models: Path,
+    models: Path | None,
     chosen_model: str | None = None,
     effort: Effort | None = None,
 ) -> list[str]:
-    """`codex app-server` with Codex's own tools off, reading the model entry at `models`."""
+    """`codex app-server` with Codex's own tools off, reading the model entry at `models` when
+    provided."""
     argv = [str(codex), "app-server"]
     for feature in SWITCHED_OFF:
         argv += ["--disable", feature]
     settings = {
         **_SETTINGS,
-        "model_catalog_json": json.dumps(str(models)),
         "model": json.dumps(model(chosen_model)),
         "model_reasoning_effort": json.dumps(reasoning_effort(effort)),
     }
+    if models is not None:
+        settings["model_catalog_json"] = json.dumps(str(models))
     for name, value in settings.items():
         argv += ["-c", f"{name}={value}"]
     return argv
 
 
+_ATLAS_ISOLATION: JsonObject = {
+    "shell_type": "disabled",
+    "visibility": "list",
+    "include_skills_usage_instructions": False,
+    "include_plugin_usage_instructions": False,
+    "include_apps_usage_instructions": False,
+    "apply_patch_tool_type": None,
+    "supports_search_tool": False,
+    "supports_experimental_context": False,
+    "node_repl_auto_review_required": True,
+    "node_repl_disabled": True,
+    "base_instructions": "Atlas gives its instructions with each thread.",
+}
+
+
+def _codex_home(sign_in: SignInFolder) -> Path:
+    if sign_in == "atlas":
+        return paths.plan_sign_in_dir("chatgpt")
+    env_home = os.environ.get("CODEX_HOME", "").strip()
+    return Path(env_home).expanduser() if env_home else Path.home() / ".codex"
+
+
+def _models_cache_entries(sign_in: SignInFolder) -> list[JsonObject]:
+    cache_path = _codex_home(sign_in) / "models_cache.json"
+    try:
+        raw = json.loads(cache_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    entries = raw.get("models") if isinstance(raw, dict) else None
+    if not isinstance(entries, list):
+        return []
+    return [cast(JsonObject, item) for item in entries if isinstance(item, dict)]
+
+
+def cached_catalog_entry(slug: str, sign_in: SignInFolder = "program") -> JsonObject | None:
+    """Codex's own cached catalog entry for `slug` when present in `models_cache.json`."""
+    for entry in _models_cache_entries(sign_in):
+        if entry.get("slug") == slug:
+            return dict(entry)
+    return None
+
+
+def cached_models(sign_in: SignInFolder = "program") -> tuple[model_lists.ModelChoice, ...]:
+    """Visible models cached in Codex's `models_cache.json`, ordered by priority."""
+    visible = [
+        entry
+        for entry in _models_cache_entries(sign_in)
+        if isinstance(entry.get("slug"), str)
+        and entry["slug"]
+        and entry.get("visibility") == "list"
+    ]
+    visible.sort(
+        key=lambda item: item["priority"] if isinstance(item.get("priority"), int) else 10_000
+    )
+    choices: list[model_lists.ModelChoice] = []
+    for index, entry in enumerate(visible):
+        slug = str(entry["slug"])
+        display = entry.get("display_name")
+        shown = display.strip() if isinstance(display, str) and display.strip() else None
+        efforts = model_lists.map_efforts(entry.get("supported_reasoning_levels"))
+        choices.append(model_lists.ModelChoice(slug, shown, index == 0, efforts))
+    return tuple(choices)
+
+
+def parse_model_list(response: object) -> tuple[model_lists.ModelChoice, ...]:
+    """Parse Codex app-server's `model/list` answer into visible ModelChoice entries."""
+    items = response.get("data") if isinstance(response, dict) else None
+    if not isinstance(items, list):
+        return ()
+    choices: list[model_lists.ModelChoice] = []
+    seen: set[str] = set()
+    for raw in items:
+        if not isinstance(raw, dict) or raw.get("hidden") is True:
+            continue
+        slug = raw.get("id") or raw.get("model")
+        if not isinstance(slug, str) or not slug.strip() or slug in seen:
+            continue
+        seen.add(slug)
+        display = raw.get("displayName")
+        shown = display.strip() if isinstance(display, str) and display.strip() else None
+        efforts = model_lists.map_efforts(raw.get("supportedReasoningEfforts"))
+        choices.append(model_lists.ModelChoice(slug, shown, bool(raw.get("isDefault")), efforts))
+    return tuple(choices)
+
+
 def write_models(
-    folder: Path, chosen_model: str | None = None, effort: Effort | None = None
+    folder: Path,
+    chosen_model: str | None = None,
+    effort: Effort | None = None,
+    *,
+    sign_in: SignInFolder = "program",
 ) -> Path:
-    """The model entry Codex reads, written in `folder`."""
+    """The model entry Codex reads, written in `folder`: clones the model's real entry from
+    Codex's cache when present, keeping Atlas's isolation overrides."""
     models = folder / "models.json"
-    entry = {
-        "slug": model(chosen_model),
-        **MODEL_ENTRY,
+    slug = model(chosen_model)
+    base = cached_catalog_entry(slug, sign_in) or dict(MODEL_ENTRY)
+    entry: JsonObject = {
+        **base,
+        "slug": slug,
+        **_ATLAS_ISOLATION,
         "default_reasoning_level": reasoning_effort(effort),
     }
     models.write_text(json.dumps({"models": [entry]}), encoding="utf-8")
@@ -332,14 +428,17 @@ async def opened(
     *,
     chosen_model: str | None = None,
     effort: Effort | None = None,
+    catalog: bool = True,
 ) -> AsyncGenerator[Opened]:
     """The user's Codex started with its own tools off, its work folder an empty one in `folder`,
     signed in from the folder `sign_in` names, and asked who it is signed in as; ended on leaving.
+    When `catalog` is False, Codex keeps its own model catalog and is asked for `model/list`.
     Raises OSError when it can't be started and CodexBroke when it ends or refuses before it
     answers."""
     work = folder / "work"
     work.mkdir(exist_ok=True)
-    argv = arguments(codex, write_models(folder, chosen_model, effort), chosen_model, effort)
+    models_path = write_models(folder, chosen_model, effort, sign_in=sign_in) if catalog else None
+    argv = arguments(codex, models_path, chosen_model, effort)
     server = await codex_app_server.start(argv, environment(sign_in), work)
     connection = Connection(server)
     try:
@@ -354,7 +453,11 @@ async def opened(
         found = await connection.request("account/read", {})
         account, plan, email = parse_account(found.get("account"))
         version = parse_version(hello.get("userAgent"))
-        yield Opened(connection, work, account, plan, email, version)
+        listed: tuple[model_lists.ModelChoice, ...] = ()
+        if not catalog and account == "chatgpt":
+            with suppress(CodexBroke):
+                listed = parse_model_list(await connection.request("model/list", {}))
+        yield Opened(connection, work, account, plan, email, version, listed)
     finally:
         with suppress(OSError):
             await server.close()

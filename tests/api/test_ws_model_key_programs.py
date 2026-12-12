@@ -93,7 +93,7 @@ def _claude_says(
     )
     program = folder / "claude"
     program.write_text(
-        f"#!/bin/sh\n{keep}[ \"$*\" = 'auth status --json' ] || exit 2\n{by_token}{in_atlas}"
+        f"#!/bin/sh\n[ \"$*\" = 'auth status --json' ] || exit 2\n{keep}{by_token}{in_atlas}"
         f"echo '{json.dumps(status)}'\n",
         encoding="utf-8",
     )
@@ -148,6 +148,12 @@ def test_neither_installed_on_linux_says_missing_with_the_pinned_installs_there(
         ),
         "sign_in": "~/.local/bin/claude setup-token",
         "models": ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
+        "model_choices": [
+            {"name": "claude-sonnet-5-5", "shown": None, "recommended": True, "efforts": None},
+            {"name": "claude-opus-5-5", "shown": None, "recommended": False, "efforts": None},
+            {"name": "claude-haiku-5-5", "shown": None, "recommended": False, "efforts": None},
+        ],
+        "models_listed": False,
     }
     assert found["chatgpt"] == {
         "state": "missing",
@@ -159,6 +165,12 @@ def test_neither_installed_on_linux_says_missing_with_the_pinned_installs_there(
         ),
         "sign_in": "~/.local/bin/codex login --device-auth",
         "models": [codex_program.model(), "gpt-6-luna", "gpt-5.6-luna"],
+        "model_choices": [
+            {"name": codex_program.model(), "shown": None, "recommended": True, "efforts": None},
+            {"name": "gpt-6-luna", "shown": None, "recommended": False, "efforts": None},
+            {"name": "gpt-5.6-luna", "shown": None, "recommended": False, "efforts": None},
+        ],
+        "models_listed": False,
     }
     assert fake_codex.started == []
 
