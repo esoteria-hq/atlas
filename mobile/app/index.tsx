@@ -16,14 +16,14 @@ import {
   Check,
   MessagesSquare,
   CalendarDays,
-  SunMoon,
+  Settings,
 } from "lucide-react-native";
 import { Needs, DecisionQueue, useApprovals } from "../src/decisions";
 import { useUpdates, Entry } from "../src/collections";
 import { Work, useWork } from "../src/work";
 import { Chats, Composer } from "../src/chat";
 import { Lockup } from "../src/brand";
-import { useColors, useTheme, type Appearance } from "../src/theme";
+import { useColors } from "../src/theme";
 import { useAtlas } from "../src/runtime";
 import {
   IconButton,
@@ -215,14 +215,7 @@ function Home() {
     </Page>
   );
 }
-const themes: Record<Appearance, string> = {
-  system: "System",
-  light: "Light",
-  dark: "Dark",
-  obsidian: "Obsidian",
-};
 function More() {
-  const { appearance, change, colors } = useTheme();
   const { profile } = useAtlas();
   return (
     <Page title="More">
@@ -261,25 +254,13 @@ function More() {
           onPress={() => router.push("/activity")}
         />
       </Card>
-      <Section title="Appearance">
-        <Card style={{ gap: 0, paddingVertical: 4 }}>
-          {(Object.keys(themes) as Appearance[]).map((id) => (
-            <Row
-              key={id}
-              title={themes[id]}
-              icon={SunMoon}
-              end={
-                appearance === id ? (
-                  <Check size={18} color={colors.ink} />
-                ) : (
-                  <View />
-                )
-              }
-              onPress={() => change(id)}
-            />
-          ))}
-        </Card>
-      </Section>
+      <Card style={{ gap: 0, paddingVertical: 4 }}>
+        <Row
+          title="Settings"
+          icon={Settings}
+          onPress={() => router.push("/settings")}
+        />
+      </Card>
     </Page>
   );
 }
