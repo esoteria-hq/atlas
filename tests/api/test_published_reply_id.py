@@ -332,16 +332,13 @@ def test_doc_written_after_answering_a_widget_question_attaches_to_the_second_re
     assert card["reply_id"] == atlas_replies[-1]
 
 
-def test_resuming_a_comeback_task_with_a_user_follow_up_does_not_mark_it_as_a_comeback(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
+def _seed_waiting_comeback(session: str) -> None:
     from atlas.store import open_items
 
     question = {
         "prompt": "Want me to update the table too?",
         "options": [{"label": "Yes", "value": "Yes, update it"}],
     }
-    session = rpc.call("session.create")["session_id"]
     with closing(connect()) as database:
         sessions.create_session(database, session, source="chat", model="m", now=1.0)
         item = open_items.add(
@@ -404,35 +401,32 @@ def test_resuming_a_comeback_task_with_a_user_follow_up_does_not_mark_it_as_a_co
             now=3.0,
             task_id=task.id,
         )
-        sessions.add_message(
-            database,
-            session,
-            sessions.Message(
-                "tool",
-                '{"sent": true}',
-                tool_call_id="c1",
-                tool_name="SendToUser",
-                display_metadata=sessions.DisplayMetadata(ok=True),
-            ),
-            now=3.0,
-            task_id=task.id,
-        )
-        sessions.add_message(
-            database,
-            session,
-            sessions.Message(
-                "tool",
-                '{"message": "Asked", "turn": "ended"}',
-                tool_call_id="c2",
-                tool_name="SendToUser",
-                display_metadata=sessions.DisplayMetadata(ok=True),
-            ),
-            now=3.0,
-            task_id=task.id,
-        )
+        for call_id, body in [
+            ("c1", '{"sent": true}'),
+            ("c2", '{"message": "Asked", "turn": "ended"}'),
+        ]:
+            sessions.add_message(
+                database,
+                session,
+                sessions.Message(
+                    "tool",
+                    body,
+                    tool_call_id=call_id,
+                    tool_name="SendToUser",
+                    display_metadata=sessions.DisplayMetadata(ok=True),
+                ),
+                now=3.0,
+                task_id=task.id,
+            )
         tasks.finish(database, task, "waiting", now=3.0, wait_reason="answer")
         database.commit()
 
+
+def test_resuming_a_comeback_task_with_a_user_follow_up_does_not_mark_it_as_a_comeback(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    _seed_waiting_comeback(session)
     held = Hold()
     fake_openai.reply(
         held,
