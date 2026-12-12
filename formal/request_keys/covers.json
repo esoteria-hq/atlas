@@ -1,5 +1,5 @@
 {
-  "sync": "d63e2c6ec42807bc2f48122d0282c65ff5e2eff8",
+  "sync": "2fb38f1baeaf6ba24f9e97248cfab5ce460e0ed6",
   "skill": "formal-chat-socket",
   "covers": {
     "atlas/api/request_keys.py": {
@@ -10,7 +10,7 @@
       "_carried": "04ec89d1afb12721"
     },
     "desktop/src/shared/request-keys.ts": {
-      "RequestKeys.keyFor": "c55273630f89be25",
+      "RequestKeys.keyFor": "0c78b04c899c35b8",
       "RequestKeys.settled": "0d94932a138f77ea",
       "RequestKeys.lost": "5f154b1da8e5c330",
       "RequestKeys.unreceived": "e826e3bde1879854",
