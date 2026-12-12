@@ -84,7 +84,7 @@ export async function shareJson(
   try {
     const file = new File(temp, name);
     file.create();
-    file.write(text);
+    await file.write(text);
     await shareAsync(file.uri, { mimeType: type, UTI: "public.json" });
   } finally {
     temp.delete();

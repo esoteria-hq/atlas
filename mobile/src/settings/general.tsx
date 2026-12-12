@@ -1,12 +1,10 @@
 import { LockSetting } from "../privacy";
 import { useState } from "react";
-import { View, Platform } from "react-native";
+import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Monitor, Shield, Cloud } from "lucide-react-native";
-import { File, Paths } from "expo-file-system";
-import { randomUUID } from "expo-crypto";
-import { shareAsync } from "expo-sharing";
+import { shareJson } from "../export-file";
 import { useAtlas } from "../runtime";
 import { answerOf } from "../engine";
 import { Section, Label, Row, Field, Button, Card, Problem } from "../ui";
@@ -294,27 +292,6 @@ export function Feedback() {
     </>
   );
 }
-async function shareData(data: unknown) {
-  const text = JSON.stringify(data, null, 2);
-  if (Platform.OS === "web") {
-    const link = document.createElement("a");
-    link.download = "Atlas.json";
-    link.href = URL.createObjectURL(
-      new Blob([text], { type: "application/json" }),
-    );
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-    return;
-  }
-  const file = new File(Paths.cache, "Atlas-" + randomUUID() + ".json");
-  try {
-    file.create();
-    file.write(text);
-    await shareAsync(file.uri);
-  } finally {
-    if (file.exists) file.delete();
-  }
-}
 export function Privacy() {
   const { online, engine, cache } = useAtlas();
   const client = useQueryClient();
@@ -323,7 +300,8 @@ export function Privacy() {
   const action = useMutation({
     mutationFn: async (kind: "export" | "forget") => {
       if (kind === "export") {
-        await shareData(await engine.request("rep.export", {}));
+        const data = await engine.request("rep.export", {});
+        await shareJson("Atlas.json", JSON.stringify(data, null, 2));
         return "";
       }
       if (phrase !== "Forget everything")
