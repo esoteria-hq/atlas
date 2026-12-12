@@ -29,6 +29,8 @@ export interface RepMessage {
   text: string;
   /** The id the engine stored it under, which an edit names; null until the engine has it. */
   messageId: number | null;
+  /** A send that didn't reach Atlas can still arrive under this key. */
+  retryKey?: string;
   /** Compression summarized it: Atlas no longer reads it and it can't be edited. */
   compacted: boolean;
   /** When the user sent it, in ms since the epoch. */
@@ -97,7 +99,10 @@ export interface Correction {
   /** A definite engine refusal, a message that never reached the engine, or one whose fate is
    * unknown (its answer lost while the engine is asked whether it landed, or the engine couldn't
    * say); a stored id resolves any. */
-  problem: { kind: "refused" | "unsent" | "uncertain"; message: string } | null;
+  problem:
+    | { kind: "refused" | "uncertain"; message: string }
+    | { kind: "unsent"; message: string; retryKey?: string }
+    | null;
 }
 
 /** Something Atlas wants to do that waits for the user's yes, as the engine says it stands. */
@@ -351,6 +356,24 @@ export function createTranscript(connection: SocketConnectionState) {
       messageId: null,
       problem: null,
     }),
+    updateMessage(id: string, change: { messageId: number } | { retryKey: string }) {
+      update(({ messages }) => ({
+        messages: messages.map((shown) =>
+          shown.role === "rep" && shown.id === id ? { ...shown, ...change } : shown,
+        ),
+      }));
+    },
+    removeUnsentMessage(key: string) {
+      const { messages } = $chat.get();
+      const at = messages.findIndex(
+        (message) =>
+          message.role === "rep" && message.retryKey === key && message.messageId === null,
+      );
+      if (at < 0) return;
+      const reply = messages[at + 1];
+      if (reply?.role === "atlas" && reply.status === "error" && reply.parts.length === 0)
+        update(() => ({ messages: [...messages.slice(0, at), ...messages.slice(at + 2)] }));
+    },
     /** End the streaming reply with `status` and `error`; `finish` gives its last parts. */
     endReply(
       status: RunStatus,
@@ -375,6 +398,14 @@ export function createTranscript(connection: SocketConnectionState) {
     /** Compression is done: the user's messages stored up to `through` can no longer be edited. */
     markCompacted: (through: number) =>
       update(({ messages }) => ({ messages: messages.map(compactedThrough(through)) })),
+    removeUnsentCorrection(key: string) {
+      const retried = (part: ReplyPart) =>
+        part.kind === "correction" &&
+        part.problem?.kind === "unsent" &&
+        part.problem.retryKey === key;
+      if ($chat.get().messages.find(isStreaming)?.parts.some(retried))
+        updateReply(({ parts }) => ({ parts: parts.filter((part) => !retried(part)) }));
+    },
     updateCorrection: (id: string, change: Partial<Correction>) =>
       update(({ messages }) => ({ messages: messages.map(withCorrectionChanged(id, change)) })),
     /** Gives the reply with this id the user's rating, or takes it off. */

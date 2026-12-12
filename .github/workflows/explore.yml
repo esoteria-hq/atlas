@@ -1,11 +1,11 @@
-# Every Monday, Bombadil explores main's real app at random for 20 minutes and checks the rules in
+# Every night, Bombadil explores main's real app at random for 20 minutes and checks the rules in
 # .claude/skills/verify-atlas/explore/atlas.ts (the verify-atlas skill, Explore). It gates nothing:
 # a broken rule fails this run, and its trace and screenshots are the artifact to reproduce from.
 name: explore
 
 on:
   schedule:
-    - cron: "17 2 * * 1"
+    - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       time:
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p .verify
-          xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/explore.sh \
+          xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/explore.sh suite 2>&1 \
             | tee .verify/explore-output.log
         env:
           EXPLORE_TIME: ${{ inputs.time || '20m' }}
@@ -55,8 +55,10 @@ jobs:
             .verify/*/evidence
             .verify/*/logs
             .verify/explore-output.log
-          if-no-files-found: ignore
-      - if: failure() && steps.explore.outcome == 'failure'
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+      - if: failure() && github.ref == 'refs/heads/main' && steps.explore.outcome == 'failure'
         name: say it broke
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,8 +66,8 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="Bombadil exploration failed on main"
-          summary="$(grep -E '^(explore:|broken:|leaked:|lowest per minute|trace:)' .verify/explore-output.log | tail -n 20 || true)"
-          body="$(printf 'Weekly Bombadil exploration failed on `main`: %s\n\n```\n%s\n```\n\nTo reproduce locally:\n1. Download `explore-evidence` from the run above.\n2. Run `infra/verify-linux/verify up --fixture productivity` and replay the trace with Bombadil `--reproduce`.\n' "$RUN" "$summary")"
+          summary="$(grep -E '^(explore:|broken:|leaked:|trace:|coverage:|replay:|reproduced:|passed:|failed:|atlas-verify:)' .verify/explore-output.log | tail -n 20 || true)"
+          body="$(printf 'Nightly Bombadil exploration failed on `main`: %s\n\n```\n%s\n```\n\nTo reproduce locally:\nDownload `explore-evidence` under `.verify/linux/`. Run `V=infra/verify-linux/verify infra/verify-linux/explore.sh --reproduce .verify/linux/<run>/evidence/<trace>.bin` or replace the replay arguments with the failed case name.\n' "$RUN" "$summary")"
           open="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
           if [ -n "$open" ]; then
             gh issue comment "$open" --body "$body"

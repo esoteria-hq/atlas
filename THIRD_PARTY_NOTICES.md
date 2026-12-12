@@ -913,6 +913,14 @@ elements follows the manual's "Transforming action generators" example.
 - Source: [antithesishq/bombadil](https://github.com/antithesishq/bombadil), copyright 2024 Antithesis.
 - License: [MIT](https://github.com/antithesishq/bombadil/blob/main/LICENCE).
 
+## Tear
+
+The desktop's generated tests use `@anomaly/tear` 0.3.1 as a development dependency.
+The installed package includes its MIT license.
+
+- Source: [anomalyco/tear](https://github.com/anomalyco/tear), copyright 2026 Anomaly.
+- License: [MIT](https://github.com/anomalyco/tear/blob/dev/LICENSE).
+
 ## Claude Agent SDK
 
 A Self-hosted Atlas's chat on the user's Claude subscription

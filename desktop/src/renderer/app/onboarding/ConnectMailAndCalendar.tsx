@@ -8,7 +8,7 @@ import { ProviderMark } from "../../components/provider-mark";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
-import { useEngineComputer } from "../../api/self-hosted";
+import { useEngineComputer, useSelfHosted } from "../../api/self-hosted";
 import { ChoiceRow } from "../first-launch";
 import { useSignInHere } from "../cards/use-sign-in-here";
 import { NoticeDrawer, SignInProblemNote } from "../connectors";
@@ -26,7 +26,9 @@ export function ConnectMailAndCalendar({
   offers: readonly MailOffer[];
   onNext: () => void;
 }) {
+  const selfHosted = useSelfHosted();
   const computer = useEngineComputer();
+  const destination = selfHosted ? computer : "Atlas Cloud";
   const anyConnected = offers.some((offer) => offer.connected);
   return (
     <TakeoverFrame
@@ -35,7 +37,7 @@ export function ConnectMailAndCalendar({
         <TakeoverFoot
           left={
             <span className="text-faint text-ink-3">
-              Signing in goes straight to Google or Microsoft and back to {computer}.
+              Signing in goes straight to Google or Microsoft and back to {destination}.
             </span>
           }
           next={onNext}

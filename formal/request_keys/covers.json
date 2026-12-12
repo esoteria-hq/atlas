@@ -1,5 +1,5 @@
 {
-  "sync": "3bcf6b3bd5f73c27ba822eb3c0934a6696f05bd5",
+  "sync": "d63e2c6ec42807bc2f48122d0282c65ff5e2eff8",
   "skill": "formal-chat-socket",
   "covers": {
     "atlas/api/request_keys.py": {
@@ -24,7 +24,7 @@
       "FirstOpen.wait": "458597785dc85e6f"
     },
     "desktop/src/renderer/store/sent-once.ts": {
-      "*": "44372a7301e9d136"
+      "*": "5b0dc565e5357b48"
     }
   }
 }

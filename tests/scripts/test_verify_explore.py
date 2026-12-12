@@ -2,12 +2,14 @@
 window, and its trace is summed up by rule, by step and by what memory came back down to."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
 from tests.waits import HANG_GUARD
 
 ROOT = Path(__file__).resolve().parents[2]
+WINDOW = (ROOT / ".claude/skills/verify-atlas/explore-window.mjs").as_uri()
 EXPLORE = (ROOT / ".claude/skills/verify-atlas/explore-run.mjs").as_uri()
 
 
@@ -35,17 +37,12 @@ assert.match(exploreRefusal({{ ...scripted, kept: 'mine' }}, 'linux'), /kept/);
     assert checked.returncode == 0, checked.stderr
 
 
-def test_explore_starts_only_when_the_main_window_is_the_first_page_bombadil_takes() -> None:
+def test_explore_recognizes_a_warning_about_the_wrong_window() -> None:
     checked = _node(f"""
 import assert from 'node:assert/strict';
-import {{ mainFirstRefusal, pickedWindow }} from {EXPLORE!r};
+import {{ pickedWindow }} from {EXPLORE!r};
 const main = 'file:///repo/desktop/out/renderer/index.html';
 const capsule = main + '#capsule';
-const page = (url) => ({{ type: 'page', url }});
-assert.equal(mainFirstRefusal([page(main), page(capsule)]), null);
-assert.equal(mainFirstRefusal([{{ type: 'service_worker', url: 'x' }}, page(main)]), null);
-assert.match(mainFirstRefusal([page(capsule), page(main)]), /capsule/);
-assert.match(mainFirstRefusal([]), /no window/);
 const warned = '[WARN bombadil_browser::browser] there are multiple open page targets, '
   + 'picking the first one: ' + capsule + '\\n00:00.000 Waiting';
 assert.equal(pickedWindow(warned), capsule);
@@ -132,5 +129,120 @@ assert.equal(leaks.length, 3);
 assert.match(leaks[0], /memory floor grew by 180 MB/);
 assert.match(leaks[1], /page element floor grew by 5000/);
 assert.match(leaks[2], /listener floor grew by 2500/);
+""")
+    assert checked.returncode == 0, checked.stderr
+
+
+def test_explore_case_requires_the_seeded_scripted_productivity_fixture() -> None:
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ caseRefusal }} from {EXPLORE!r};
+const scripted = {{ fixture: 'productivity' }};
+assert.equal(caseRefusal(scripted, 'linux', 'chats'), null);
+assert.match(caseRefusal(scripted, 'linux', '../elsewhere'), /case/);
+assert.match(caseRefusal({{ fixture: 'live-productivity' }}, 'linux', 'approvals'), /scripted/);
+assert.match(caseRefusal({{ fixture: 'two-macs' }}, 'linux', 'routines'), /productivity/);
+assert.match(caseRefusal({{ ...scripted, kept: 'mine' }}, 'linux', 'chats'), /kept/);
+assert.match(caseRefusal(scripted, 'darwin', 'routines'), /Linux/);
+""")
+    assert checked.returncode == 0, checked.stderr
+
+
+def test_reproduction_replaces_random_moves_and_rejects_mixed_modes() -> None:
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ testOptions }} from {EXPLORE!r};
+assert.deepEqual(testOptions({{}}), ['--time-limit', '10m', '--exit-on-violation']);
+assert.deepEqual(testOptions({{ reproduce: 'prior.bin' }}), ['--reproduce', 'prior.bin']);
+assert.throws(() => testOptions({{ reproduce: 'trace', 'time-limit': '1m' }}), /together/);
+assert.throws(() => testOptions({{ 'time-limit': '0s' }}), /time-limit/);
+""")
+    assert checked.returncode == 0, checked.stderr
+
+
+def test_exploration_reports_visits_and_returns_to_each_screen() -> None:
+    states: list[dict[str, object]] = []
+    for i, area in enumerate(["Home", "Home", "Routines", "Chat", "Routines"]):
+        row = _state(i, "Wait", 20, 1, [])
+        row["snapshots"] = [{"name": "area", "value": area}]
+        states.append(row)
+    lines = "\n".join(json.dumps(state) for state in states)
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ summarize }} from {EXPLORE!r};
+assert.deepEqual(summarize({lines!r}).visits, {{Home: 1, Routines: 2, Chat: 1}});
+""")
+    assert checked.returncode == 0, checked.stderr
+
+
+def test_only_the_same_replayed_violation_produces_a_portable_regression() -> None:
+    first = _state(0, None, 1000, 20, [])
+    broken = _state(1, "Wait", 1200, 22, ["cardsCarryTheirTag"])
+    broken["snapshots"] = [{"name": "area", "value": "Home"}]
+    lines = "\n".join(json.dumps(state) for state in [first, broken])
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ regression, summarize }} from {EXPLORE!r};
+const trace = {lines!r};
+const replay = summarize(trace);
+assert.equal(regression(trace, summarize(trace.replace('cardsCarryTheirTag', 'other'))), null);
+assert.equal(regression(trace, {{ ...replay, broken: [] }}), null);
+const rows = regression(trace, replay).trim().split('\\n').map(JSON.parse);
+assert.deepEqual(rows.map(row => row.action), [null, 'Wait']);
+assert.deepEqual(rows[1].snapshots, []);
+assert.equal(rows[1].violations[0].name, 'cardsCarryTheirTag');
+assert.equal(rows[1].state.screenshot, '');
+""")
+    assert checked.returncode == 0, checked.stderr
+
+
+def test_suite_replays_a_failure_in_a_fresh_profile_and_keeps_the_failure(tmp_path: Path) -> None:
+    driver = tmp_path / "driver"
+    calls = tmp_path / "calls"
+    driver.write_text(
+        """#!/bin/sh
+echo "$*" >> "$CALLS"
+if [ "$1 $2" = "explore --time-limit" ]; then
+  echo 'trace: failed.bin'
+  exit 2
+fi
+"""
+    )
+    driver.chmod(0o755)
+    result = subprocess.run(
+        ["infra/verify-linux/explore.sh", "suite"],
+        cwd=ROOT,
+        env={**os.environ, "V": str(driver), "CALLS": str(calls), "EXPLORE_TIME": "1m"},
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD,
+    )
+    assert result.returncode == 2, result.stderr
+    steps = calls.read_text().splitlines()
+    for case in ("approvals", "chats", "routines"):
+        assert f"explore-case {case}" in steps
+    assert "explore --reproduce infra/verify-linux/regressions/notes" in steps
+    assert steps[-8:] == [
+        "explore --time-limit 1m",
+        "down",
+        "up --fixture productivity",
+        "doctor",
+        "fixture connect",
+        "seed",
+        "explore --reproduce failed.bin",
+        "down",
+    ]
+
+
+def test_bombadil_sees_only_the_selected_window_even_when_the_capsule_is_first() -> None:
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ selectMain }} from {WINDOW!r};
+const url = 'file:///repo/desktop/out/renderer/index.html';
+const main = {{ targetId: 'one', type: 'page', url }};
+const capsule = {{ targetId: 'two', type: 'page', url: url + '#capsule' }};
+assert.deepEqual(selectMain([capsule, main]), [main]);
+assert.deepEqual(selectMain([capsule]), []);
+assert.deepEqual(selectMain([main, {{...main, targetId:'other'}}]), []);
 """)
     assert checked.returncode == 0, checked.stderr

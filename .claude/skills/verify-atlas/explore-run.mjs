@@ -1,8 +1,9 @@
 // `explore`: Bombadil (antithesishq/bombadil) clicks, types and reloads through a throwaway scripted
 // run's main window at random, checking explore/atlas.ts's rules at every step, then sums its trace up.
-import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { once } from "node:events";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { isMain, withMainDebugger } from "./explore-window.mjs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scriptedFixture } from "./fixture-modes.mjs";
@@ -11,7 +12,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "../../..");
 const DESKTOP = join(REPO, "desktop");
 const BOMBADIL = join(DESKTOP, "node_modules/@antithesishq/bombadil/bin/bombadil.js");
-const isMain = (url) => url.startsWith("file://") && url.endsWith("/out/renderer/index.html");
 
 /** Why this run can't be explored, or null. Random clicks press Send and Connect, so only a run
  * whose model and suppliers are scripted, off the user's screen, is safe to hand to Bombadil. */
@@ -25,14 +25,34 @@ export function exploreRefusal(state, platform) {
   return null;
 }
 
-/** Bombadil attaches to the first page DevTools lists (0.7.10 has no way to name one), and Atlas
- * also has a hidden capsule window: null when that first page is the main window. */
-export function mainFirstRefusal(targetInfos) {
-  const pages = targetInfos.filter((target) => target.type === "page");
-  if (!pages.length) return "no window to explore: run doctor";
-  if (isMain(pages[0].url)) return null;
-  const first = pages[0].url.includes("#capsule") ? "the capsule" : pages[0].url;
-  return `Bombadil would drive ${first}, listed before the main window; nothing was explored`;
+const cases = ["approvals", "chats", "routines"];
+
+export function caseRefusal(state, platform, name) {
+  const refusal = exploreRefusal(state, platform);
+  if (refusal) return refusal;
+  if (state.fixture !== "productivity") return "explore-case needs --fixture productivity";
+  return cases.includes(name) ? null : `choose a case from ${cases.join(", ")}`;
+}
+
+export async function runCase(state, name, withMain, fail) {
+  const refusal = caseRefusal(state, process.platform, name);
+  if (refusal) fail(refusal);
+  const { check } = await import(`../../../infra/verify-linux/explore-${name}.mjs`);
+  const evidence = join(state.dir, "evidence");
+  const verify = (...args) => execFileSync(process.execPath,
+    [join(HERE, "atlas-verify.mjs"), "--run", state.id, ...args],
+    { cwd: REPO, encoding: "utf8", env: { ...process.env, ATLAS_HOME: state.home } });
+  const rpc = (method, params = {}) => JSON.parse(verify("rpc", method, JSON.stringify(params)));
+  await withMain(state, async (page) => {
+    try {
+      await check({ page, state, verify, rpc, evidence });
+    } catch (error) {
+      console.error(`failed: ${name} (${state.id})`);
+      await page.screenshot({ path: join(evidence, `${name}-failed.png`) }).catch(console.error);
+      throw error;
+    }
+  });
+  console.log(`passed: ${name}`);
 }
 
 /** The window Bombadil says it picked when several were open, or null when it didn't say. */
@@ -51,9 +71,14 @@ export function summarize(traceText) {
   const start = states[0].timestamp / 1e6;
   const seconds = (state) => state.timestamp / 1e6 - start;
   const actions = {};
+  const visits = new Map();
+  let previous;
   const broken = new Map();
   const minutes = new Map();
   for (const state of states) {
+    const area = state.snapshots?.find((item) => item.name === "area")?.value;
+    if (area && area !== previous) visits.set(area, (visits.get(area) ?? 0) + 1);
+    previous = area;
     if (state.action) actions[kindOf(state.action)] = (actions[kindOf(state.action)] ?? 0) + 1;
     for (const { name } of state.violations ?? []) {
       const seen = broken.get(name);
@@ -76,6 +101,8 @@ export function summarize(traceText) {
   }
   const lows = [...minutes.values()];
   return {
+    visits: Object.fromEntries(visits),
+    firstScreenshot: states[0].state.screenshot,
     states: states.length,
     minutes: Math.round(seconds(states.at(-1)) / 6) / 10,
     actions,
@@ -96,19 +123,6 @@ function stageSpecification(dir, fail) {
   writeFileSync(join(dir, "tool-names.json"), names.stdout);
   copyFileSync(join(HERE, "explore/atlas.ts"), join(dir, "atlas.ts"));
   return join(dir, "atlas.ts");
-}
-
-async function pageTargets(cdpPort) {
-  const { chromium } = createRequire(join(DESKTOP, "package.json"))("playwright-core");
-  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`);
-  try {
-    const session = await browser.newBrowserCDPSession();
-    const { targetInfos } = await session.send("Target.getTargets", { filter: [{ type: "page" }] });
-    return targetInfos;
-  } finally {
-    // Leaves Atlas running: only the DevTools connection ends.
-    await browser.close();
-  }
 }
 
 export const DEFAULT_LEAK_LIMITS = {
@@ -135,43 +149,83 @@ export function leakProblems(summary, limits = DEFAULT_LEAK_LIMITS) {
   return leaks;
 }
 
-/** Runs Bombadil on the run's main window for `--time-limit` (10m unless given), prints what it
- * found and returns the exit status: 0 when every rule held and floors stayed bounded, 2 when one
- * broke or leaked. */
+// Only promote a repeat of the original rule. A different failure on replay can be unrelated.
+export function regression(original, replay) {
+  const rule = replay.broken[0]?.rule;
+  if (!rule) return null;
+  const rows = [];
+  for (const line of original.trim().split("\n")) {
+    const row = JSON.parse(line);
+    row.snapshots = [];
+    row.state.screenshot = "";
+    rows.push(JSON.stringify(row));
+    if (row.violations?.length)
+      return row.violations[0].name === rule ? rows.join("\n") + "\n" : null;
+  }
+  return null;
+}
+
+export function testOptions(flags) {
+  if (flags.reproduce !== undefined) {
+    if (flags["time-limit"] !== undefined) throw new Error("Cannot use --reproduce and --time-limit together");
+    return ["--reproduce", flags.reproduce];
+  }
+  const limit = flags["time-limit"] ?? "10m";
+  if (!/^[1-9]\d*[smh]$/.test(limit)) throw new Error("--time-limit needs a positive duration such as 10m");
+  return ["--time-limit", limit, "--exit-on-violation"];
+}
+
 export async function explore(state, flags, fail) {
   const refusal = exploreRefusal(state, process.platform);
   if (refusal) fail(refusal);
-  const limit = flags["time-limit"] ?? "10m";
-  if (!/^\d+[smh]$/.test(limit)) fail("--time-limit takes a number and s, m or h, e.g. 10m");
+  const options = testOptions(flags);
+  if (flags.reproduce !== undefined && (!flags.reproduce || !existsSync(join(flags.reproduce, "trace.jsonl"))))
+    fail("Pass the directory containing trace.jsonl to --reproduce");
   const specification = stageSpecification(join(state.dir, "explore"), fail);
-  const targetInfos = await pageTargets(state.cdpPort);
-  const notMain = mainFirstRefusal(targetInfos);
-  if (notMain) fail(notMain);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const trace = join(state.dir, "evidence", `explore-${stamp}.bin`);
-  const log = join(state.dir, "evidence", `explore-${stamp}.log`);
+  const name = flags.reproduce ? "replay" : "explore";
+  const trace = join(state.dir, "evidence", `${name}-${stamp}.bin`);
+  const log = join(state.dir, "evidence", `${name}-${stamp}.log`);
   mkdirSync(dirname(trace), { recursive: true });
-  console.log(`explore: Bombadil on the main window for ${limit}; steps in ${relative(REPO, log)}`);
+  console.log(`explore: Bombadil on the main window ${options.join(" ")}; steps in ${relative(REPO, log)}`);
   const out = openSync(log, "w");
-  const ran = spawnSync(
-    process.execPath,
-    [BOMBADIL, "browser", "test-external", "--remote-debugger", `http://127.0.0.1:${state.cdpPort}`,
-      "--time-limit", limit, "--output-path", trace, targetInfos[0].url, specification],
-    { cwd: REPO, stdio: ["ignore", out, out] },
-  );
+  const status = await withMainDebugger(state.cdpPort, async (debuggerUrl, origin) => {
+    const child = spawn(
+      process.execPath,
+      [BOMBADIL, "browser", "test-external", "--remote-debugger", debuggerUrl,
+        ...options, "--output-path", trace, origin, specification],
+      { cwd: REPO, stdio: ["ignore", out, out] },
+    );
+    const [code] = await once(child, "close");
+    return code;
+  });
   const said = readFileSync(log, "utf8");
   const picked = pickedWindow(said);
   if (picked && !isMain(picked)) fail(`Bombadil drove ${picked}, not the main window: discard this trace`);
-  if (ran.status !== 0 && ran.status !== 2) fail(`Bombadil stopped (${ran.status}):\n${said.slice(-2000)}`);
+  if (status !== 0 && status !== 2) fail(`Bombadil stopped (${status}):\n${said.slice(-2000)}`);
   const summary = summarize(readFileSync(join(trace, "trace.jsonl"), "utf8"));
+  if (!existsSync(summary.firstScreenshot)) fail("Bombadil produced no initial screenshot");
   const leaks = leakProblems(summary);
   report(summary, trace, leaks);
-  return ran.status === 2 || leaks.length ? 2 : 0;
+  if (flags.reproduce && summary.broken.length) {
+    const original = readFileSync(join(flags.reproduce, "trace.jsonl"), "utf8");
+    const candidate = regression(original, summary);
+    if (candidate) {
+      const dir = join(state.dir, "evidence", "regression");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "trace.jsonl"), candidate);
+      console.log(`reproduced: ${summary.broken[0].rule}, regression in ${relative(REPO, dir)}`);
+    } else {
+      console.log("replay: different violation");
+    }
+  }
+  return status === 2 || summary.broken.length || leaks.length ? 2 : 0;
 }
 
 function report(summary, trace, leaks = []) {
   const steps = Object.entries(summary.actions).map(([kind, n]) => `${kind} ${n}`).join(", ");
   console.log(`explore: ${summary.states} states in ${summary.minutes} min (${steps})`);
+  console.log(`coverage: screen visits ${JSON.stringify(summary.visits)}`);
   if (!summary.broken.length && !leaks.length) console.log("every rule held");
   for (const { rule, states, firstAt, screenshot } of summary.broken)
     console.log(`broken: ${rule} in ${states} states, first at ${firstAt} s (${relative(REPO, screenshot)})`);

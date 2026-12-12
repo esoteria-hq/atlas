@@ -23,6 +23,7 @@ export type OnboardingStep =
 /** What onboarding has read: each is undefined while it is coming, and null when it failed. */
 export interface OnboardingReads {
   readonly selfHosted: boolean | undefined;
+  readonly onWeb?: boolean;
   readonly model: ModelKeyView | null | undefined;
   readonly connectors: readonly Connector[] | null | undefined;
   readonly pastMail: boolean;
@@ -31,28 +32,34 @@ export interface OnboardingReads {
 /** The screen due now; a read that failed skips what it would have asked. */
 export function onboardingStep(reads: OnboardingReads): OnboardingStep {
   if (reads.selfHosted === undefined) return { kind: "reading" };
-  if (!reads.selfHosted) return { kind: "permissions" };
+  if (!reads.selfHosted && !reads.onWeb) return { kind: "permissions" };
   if (reads.model === undefined) return { kind: "reading" };
   if (reads.model?.use === "needs-key") return { kind: "choose-ai", model: reads.model };
   if (reads.pastMail) return { kind: "permissions" };
   if (reads.connectors === undefined) return { kind: "reading" };
-  const [first, ...rest] = mailOffers(reads.connectors ?? []);
+  const [first, ...rest] = mailOffers(reads.connectors ?? [], { hosted: !reads.selfHosted });
   return first ? { kind: "connect-mail", offers: [first, ...rest] } : { kind: "permissions" };
 }
 
 /** Google and Microsoft: connected, however it was; or not yet where the provider's own tile, the
- * one Connect starts from, signs in at one press through Esoteria's built-in desktop app. A
- * provider whose Connect would first need the user's own app is left to Connectors. */
-function mailOffers(connectors: readonly Connector[]): MailOffer[] {
+ * one Connect starts from, signs in at one press (through Esoteria's built-in desktop app on a
+ * Self-hosted Atlas, or the server's OAuth app on Atlas Cloud). A provider whose Connect would
+ * first need the user's own app is left to Connectors. */
+function mailOffers(
+  connectors: readonly Connector[],
+  { hosted }: { hosted: boolean },
+): MailOffer[] {
   return MAIL.flatMap((provider): MailOffer[] => {
     const tiles = connectors.filter((c) => connectorId(c) === provider);
     const on = tiles.find((c) => c.status === "on");
     if (on) return [{ provider, connected: true, account: on.identity?.account ?? null }];
     const own = tiles.find((c) => c.id === provider);
-    return own && signsInAtOnePress(own) ? [{ provider, connected: false }] : [];
+    return own && signsInAtOnePress(own, { hosted }) ? [{ provider, connected: false }] : [];
   });
 }
 
-function signsInAtOnePress({ connect }: Connector): boolean {
-  return connect?.kind === "signIn" && !!connect.ownApp && signsInBuiltIn(connect.ownApp);
+function signsInAtOnePress({ connect }: Connector, { hosted }: { hosted: boolean }): boolean {
+  if (connect?.kind !== "signIn") return false;
+  if (connect.ownApp) return signsInBuiltIn(connect.ownApp);
+  return hosted;
 }

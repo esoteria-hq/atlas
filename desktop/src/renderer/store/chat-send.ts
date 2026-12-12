@@ -265,17 +265,12 @@ async function submit(
       ...(message.card && { execution_id: message.card.execution_id }),
     };
     const message_id = answerOf(
-      await engine.command("send a message", sent, (key) =>
-        submitOnce(engine, sent, { current: asking, id: key.value }),
-      ),
+      await engine.command("send a message", sent, (key) => {
+        transcript.removeUnsentMessage(key.value);
+        return submitOnce(engine, sent, { current: asking, id: key.value });
+      }),
     );
-    transcript.update(({ messages }) => ({
-      messages: messages.map((shown) =>
-        shown.role === "rep" && shown.id === message.id
-          ? { ...shown, messageId: message_id }
-          : shown,
-      ),
-    }));
+    transcript.updateMessage(message.id, { messageId: message_id });
     onActivity?.();
     if (message.card) onCardLinked?.();
   } catch (error) {
@@ -299,6 +294,8 @@ async function submit(
       transcript.sayFailed(said);
       return;
     }
+    if (error instanceof NotSent)
+      transcript.updateMessage(message.id, { retryKey: error.clientId });
     transcript.endReply("error", said);
   }
 }
@@ -332,9 +329,10 @@ async function correct(
   };
   try {
     const message_id = answerOf(
-      await engine.command("correct a run", sent, (key) =>
-        submitOnce(engine, sent, { current, unsure, waitForRun: true, id: key.value }),
-      ),
+      await engine.command("correct a run", sent, (key) => {
+        transcript.removeUnsentCorrection(key.value);
+        return submitOnce(engine, sent, { current, unsure, waitForRun: true, id: key.value });
+      }),
     );
     if (current())
       transcript.updateCorrection(correction.id, { messageId: message_id, problem: null });
@@ -347,8 +345,9 @@ async function correct(
 }
 
 function problemOf(error: unknown): NonNullable<Correction["problem"]> {
-  if (error instanceof NotSent || error instanceof NotSentError)
-    return { kind: "unsent", message: ERRORS.notSent };
+  if (error instanceof NotSent)
+    return { kind: "unsent", message: ERRORS.notSent, retryKey: error.clientId };
+  if (error instanceof NotSentError) return { kind: "unsent", message: ERRORS.notSent };
   if (error instanceof EngineError && error.code !== null)
     return { kind: "refused", message: failedWith(error) };
   return { kind: "uncertain", message: failedWith(error) };

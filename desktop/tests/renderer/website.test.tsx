@@ -5,6 +5,7 @@ import type { RpcRequest } from "../../src/contract/generated";
 import { createEngineClient } from "../../src/renderer/api";
 import { eventually } from "./eventually";
 import { NEEDS_THE_APP, webBridge } from "../../web/bridge";
+import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
 import { FakeSocket } from "./fake-socket";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -217,20 +218,38 @@ describe("the Compose key at the website", () => {
 });
 
 describe("onboarding at the website", () => {
-  it("asks for nothing, no mail and no permission, and opens Atlas", async () => {
+  it("offers Connect your mail and calendar on Atlas Cloud Web, and Skip for now opens Atlas", async () => {
     const computer = new FakeComputer({ onboarded: false });
-    const { openSignIn } = await openMainWindow({ computer, platform: "web" });
+    const { user, openSignIn } = await openMainWindow({ computer, platform: "web" });
 
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Connect your mail and calendar" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Signing in goes straight to Google or Microsoft and back to Atlas Cloud."),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Skip for now" }));
     expect(await screen.findByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /mail and calendar/ })).toBeNull();
     expect(computer.onboarded).toBe(true);
     expect(openSignIn).not.toHaveBeenCalled();
   });
 
-  it("says so when Atlas couldn't be opened, and Open Atlas tries again", async () => {
+  it("shows Choose your AI before mail on Web when the engine needs a model key", async () => {
+    const computer = new FakeComputer({ onboarded: false });
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    await openMainWindow({ computer, engine, platform: "web" });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Choose your AI" })).toBeVisible();
+  });
+
+  it("opens Atlas directly when no mail provider is offered, and retries when finish fails", async () => {
     const computer = new FakeComputer({ onboarded: false });
     computer.finishRefused = true;
-    const { user } = await openMainWindow({ computer, platform: "web" });
+    const engine = new FakeEngine();
+    engine.providers = [];
+    const { user } = await openMainWindow({ computer, engine, platform: "web" });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Atlas's server answered badly");
     computer.finishRefused = false;

@@ -21,27 +21,22 @@ export {
   noUnhandledPromiseRejections,
 } from "@antithesishq/bombadil/browser/defaults/properties";
 
-// textContent runs a tag into the words beside it ("Post in #dealsAnswerNeeds your yes").
-const TAG = /(Grow|Save|Answer)(?![a-z])/;
-
-/** Every card open on Needs you and still waiting on the user carries its Grow, Save or Answer tag
- * (AGENTS.md, Proactive work). A row ends in its money or nothing, since Answer is the open card's
- * word, so rows aren't held to it. A card with a state ("Sending…", "Didn't send") shows that state
- * in the tag's place (CardStatePill), so only waiting ones are. */
-const untagged = extract((state) => {
-  const text = (element: Element) => (element.textContent ?? "").replace(/\s+/g, " ").trim();
-  const waiting = (element: Element) => !element.querySelector("[data-card-state]");
-  return Array.from(state.document.querySelectorAll("[data-need]"))
-    .filter(waiting)
-    .flatMap((need) => {
-      const top = need.querySelector("[data-card-top]");
-      return top ? [text(top)] : [];
-    })
-    .filter((words) => !TAG.test(words))
-    .slice(0, 5);
+// A card without a figure has no chip. A financial chip pairs a number with Grow or Save.
+const badTags = extract((state) => {
+  const tops = state.document.querySelectorAll("[data-need] [data-card-top]");
+  return Array.from(tops).flatMap((top) => {
+    if (top.querySelector("[data-card-state]")) return [];
+    const labels = Array.from(top.querySelectorAll("span")).filter((span) =>
+      !span.childElementCount && /^(Grow|Save|Answer)$/.test(span.textContent?.trim() ?? ""),
+    );
+    return labels.flatMap((label) => {
+      const chip = label.parentElement?.textContent ?? "";
+      return label.textContent?.trim() === "Answer" || !/\d/.test(chip) ? [chip] : [];
+    });
+  });
 });
 
-export const cardsCarryTheirTag = always(() => untagged.current.length === 0);
+export const moneyLabelsHaveFigures = always(() => badTags.current.length === 0);
 
 /** The words on screen, but never what the user typed (fields, their own messages) or a
  * developer's record of a task's steps. */
@@ -111,9 +106,28 @@ function offLimitsAt({ x, y }: Point<Range>): boolean {
   );
 }
 
-/** Mostly clicks and typing; a reload about once a minute, so it gets deep into a page first. */
+const area = extract(({ document }) => {
+  if (document.querySelector('main [role="log"][aria-label="Messages"]')) return "Chat";
+  const sections = ["Home", "Needs you", "Routines", "Connectors", "Settings", "Work", "Calendar", "Rolodex"];
+  return sections.find((name) => document.title.endsWith(name + " · Atlas")) ?? "Other";
+});
+
+const allowedClicks = clicks.filter((action) =>
+  !(isAction(action, "Click") && offLimitsAt(action.Click.point)),
+);
+
+// Give decisions and their entry points extra weight even on screens with many unrelated buttons.
+const decisions = allowedClicks.filter((action) => {
+  if (!isAction(action, "Click")) return false;
+  const { accessibleName, textContent } = action.Click.fingerprint;
+  const label = accessibleName ?? textContent ?? "";
+  return label !== area.current &&
+    /^(Needs you|Routines|Start a new chat|Connectors|Send|Discard|Edit|Disconnect|Pause|Resume|Undo)\b|account and settings|needs your yes/i.test(label);
+});
+
 export const moves = weighted([
-  [100, clicks.filter((action) => !(isAction(action, "Click") && offLimitsAt(action.Click.point)))],
+  [100, allowedClicks],
+  [25, decisions],
   [60, inputs],
   [20, scroll],
   [5, waitOnce],

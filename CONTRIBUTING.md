@@ -85,6 +85,21 @@ No test reads a real key or reaches a real provider. Each engine test runs again
 `ATLAS_HOME`, and every model, search and app it calls is a fake in `tests/fakes/`. Tests known to
 fail on a loaded machine are listed in `docs/flaky-tests.md`.
 
+[Tear](https://github.com/anomalyco/tear) generates sequences of out-of-order chat events,
+lost requests and reconnects against the desktop code in `desktop/src/shared/`. Each nightly
+run uses its workflow run number as the seed and tries 500 sequences per test. The tests use
+an in-memory store and a simulated socket. Bombadil explores the built app separately.
+
+```sh
+bun run --cwd desktop test:tear
+bun run --cwd desktop test:tear --runs 500 --seed 42
+```
+
+On failure, download `tear-evidence` from the `tear` workflow. In `output.log`, find the
+`replay:` line and run its command from `desktop/` with `bun run` before `tear test`.
+Add `--twice` to check that both replays agree. The JSON report also holds the failing
+steps and replay token.
+
 To drive the real app the way a user would (the engine and the built desktop app, in a Linux
 container, with a scripted model):
 

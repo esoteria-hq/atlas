@@ -143,7 +143,15 @@ docker exec "$name" bash -c '
 '
 
 args=()
-for arg in "$@"; do args+=("${arg//.verify\/linux\//.verify/}"); done
+for arg in "$@"; do
+  # A saved trace belongs to a previous container. Only its shared evidence survives.
+  if [[ "${previous:-}" == --reproduce && "$arg" == .verify/linux/* ]]; then
+    args+=("/verify-shared/${arg#.verify/linux/}")
+  else
+    args+=("${arg//.verify\/linux\//.verify/}")
+  fi
+  previous=$arg
+done
 mac_paths() { sed -u 's#\.verify/#.verify/linux/#g'; }
 set +e
 if [ "$1" = exec ]; then
