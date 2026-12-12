@@ -3,6 +3,7 @@
 // keeps it, every company that can get some of it, Esoteria's privacy policy and how to delete it,
 // and the user's Agree, which alone opens the provider's page.
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import type { DataRecipient } from "../../../contract/generated";
 import { type Connector, connectorId } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
@@ -39,8 +40,8 @@ const NOTICES: Partial<Record<string, DataNotice>> = {
 export const noticeOf = (c: Pick<Connector, "id" | "identity">): DataNotice | null =>
   NOTICES[connectorId(c)] ?? null;
 
-/** Every company that can get some of what Atlas reads, as the engine's Settings › Language read
- * names them with what each gets: the one slot a rule about a provider would change. */
+/** Every company that can get some of what Atlas reads, as Settings › Models › Language names
+ * them with what each gets, plus each entry's Google data policy rule. */
 export type Recipient =
   | { known: true; recipients: DataRecipient[] }
   | { known: false; failed: boolean; retry: () => void };
@@ -70,7 +71,7 @@ function recipientWords(said: Recipient) {
     <span className="flex flex-col gap-1">
       {!ai && (
         <span>
-          No AI yet. The one you choose in Settings › Language gets it all, to do the work.
+          No AI yet. The one you choose in Settings › Models › Language gets it all, to do the work.
         </span>
       )}
       {said.recipients.length > 0 && (
@@ -83,7 +84,7 @@ function recipientWords(said: Recipient) {
           ))}
         </ul>
       )}
-      {ai && <span className="text-ink-3">Change the AI in Settings › Language.</span>}
+      {ai && <span className="text-ink-3">Change the AI in Settings › Models › Language.</span>}
     </span>
   );
 }
@@ -131,6 +132,21 @@ export function EsoteriaLinks() {
   );
 }
 
+function optOutWords(recipient: DataRecipient): { label: string; linkLabel: string } {
+  if (recipient.name === "anthropic") {
+    return {
+      label:
+        "I've turned off 'Help improve Claude' in Claude Privacy Settings (or use a Team or Enterprise plan) so Anthropic won't train on my Google data.",
+      linkLabel: "Claude privacy settings",
+    };
+  }
+  return {
+    label:
+      "I've turned off 'Improve the model for everyone' in ChatGPT Data Controls (or use a Business or Enterprise plan) so OpenAI won't train on my Google data.", // allow-word: internals
+    linkLabel: "ChatGPT data controls",
+  };
+}
+
 export function AgreeKeys({
   notice,
   recipient,
@@ -144,17 +160,76 @@ export function AgreeKeys({
   onAgree: () => void;
   onBack?: (() => void) | undefined;
 }) {
+  const blocked = recipient.known
+    ? recipient.recipients.filter((each) => each.google_data === "blocked")
+    : [];
+  const optOut =
+    recipient.known && blocked.length === 0
+      ? recipient.recipients.filter((each) => each.google_data === "confirm_opt_out")
+      : [];
+  const optOutKey = optOut.map((each) => `${each.name}:${each.opt_out_url ?? ""}`).join(",");
+  const [confirmedFor, setConfirmedFor] = useState<string | null>(null);
+  const needsOptOut = optOut.length > 0;
+  const optOutConfirmed = !needsOptOut || confirmedFor === optOutKey;
+  const blockedNames = blocked.map((each) => each.shown).join(", ");
+
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button variant="primary" disabled={disabled || !recipient.known} onClick={onAgree}>
-        <Icon name="out" size="s" />
-        Agree and continue to {notice.provider}
-      </Button>
-      {onBack && (
-        <Button variant="ghost" onClick={onBack}>
-          Not now
-        </Button>
+    <div className="flex flex-col gap-3">
+      {blocked.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-paper border border-warn/40 bg-warn-soft px-3 py-2.5 text-faint text-warn"
+        >
+          Google's user data policy doesn't allow sending Google data to {blockedNames}, whose
+          standard API doesn't guarantee no model training. Switch to OpenAI, Anthropic, OpenRouter
+          (no-training routing), a local model server, or a Claude or ChatGPT subscription in
+          Settings › Models › Language.
+        </div>
       )}
+      {needsOptOut && (
+        <div className="flex flex-col gap-2 rounded-paper border border-warn/40 bg-warn-soft px-3 py-2.5 text-faint text-ink-2">
+          {optOut.map((each) => {
+            const copy = optOutWords(each);
+            const url = each.opt_out_url;
+            return (
+              <div key={each.name} className="flex flex-col gap-1.5">
+                <label className="flex cursor-pointer items-start gap-2 leading-relaxed">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 flex-none"
+                    checked={optOutConfirmed}
+                    onChange={(event) => setConfirmedFor(event.target.checked ? optOutKey : null)}
+                  />
+                  <span>{copy.label}</span>
+                </label>
+                {url && (
+                  <div>
+                    <Button variant="ghost" size="sm" onClick={() => window.atlas.links.open(url)}>
+                      <Icon name="out" size="xs" />
+                      {copy.linkLabel}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="primary"
+          disabled={disabled || !recipient.known || blocked.length > 0 || !optOutConfirmed}
+          onClick={onAgree}
+        >
+          <Icon name="out" size="s" />
+          Agree and continue to {notice.provider}
+        </Button>
+        {onBack && (
+          <Button variant="ghost" onClick={onBack}>
+            Not now
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

@@ -195,7 +195,7 @@ export class FakeModelKey {
       subscription: null,
       subagent: { mode: "inherit" },
       effort: this.effort,
-      recipients: waits ? [] : recipientsOf("deepseek"),
+      recipients: waits ? [] : recipientsOf("openai"),
     };
   }
 
@@ -672,7 +672,7 @@ export class FakeModelKey {
   ): Pick<ModelKeyView, "use" | "subscription" | "recipients"> {
     return {
       use: name === "claude" ? "claude-subscription" : "chatgpt-subscription",
-      recipients: recipientsOf(name === "claude" ? "anthropic" : "openai"),
+      recipients: recipientsOf(name === "claude" ? "anthropic" : "openai", name),
       subscription: {
         name,
         since: NOW,
@@ -685,10 +685,32 @@ export class FakeModelKey {
   }
 }
 
+const GOOGLE_DATA_BLOCKED = new Set<ModelProviderName>(["deepseek", "gemini", "kimi"]);
+const OPT_OUT_URLS: Record<SubscriptionName, string> = {
+  claude: "https://claude.ai/settings/data-privacy-controls",
+  chatgpt: "https://chatgpt.com/#settings/DataControls",
+};
+
 /** The AI Atlas runs on alone, as an engine holding no other service's key names it. */
-function recipientsOf(provider: ModelProviderName): ModelKeyView["recipients"] {
+function recipientsOf(
+  provider: ModelProviderName,
+  subscription: SubscriptionName | null = null,
+): ModelKeyView["recipients"] {
   const shown = PROVIDERS.find((each) => each.name === provider)?.shown;
-  return shown
-    ? [{ name: provider, shown, gets: "Everything Atlas reads, to do the work", runs_atlas: true }]
-    : [];
+  if (!shown) return [];
+  const google_data = GOOGLE_DATA_BLOCKED.has(provider)
+    ? "blocked"
+    : subscription
+      ? "confirm_opt_out"
+      : "allowed";
+  return [
+    {
+      name: provider,
+      shown,
+      gets: "Everything Atlas reads, to do the work",
+      runs_atlas: true,
+      google_data,
+      opt_out_url: subscription ? OPT_OUT_URLS[subscription] : null,
+    },
+  ];
 }
