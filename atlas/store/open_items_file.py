@@ -159,9 +159,10 @@ def closed_listed(database: sqlite3.Connection, most: int = 50) -> str:
     )
 
 
-def write(database: sqlite3.Connection) -> Document:
-    """Replace both files on disk, each in one step, as stored with no clock read."""
-    document = stored(database)
+def write(database: sqlite3.Connection, *, now: float | None = None) -> Document:
+    """Replace both files on disk, each in one step; when `now` is given, expired cards leave
+    Live card."""
+    document = render(database, now=now) if now is not None else stored(database)
     for path, text in (
         (paths.open_items_file(), document.open_text),
         (paths.closed_items_file(), document.closed_text),
@@ -173,7 +174,7 @@ def write(database: sqlite3.Connection) -> Document:
     return document
 
 
-def parse(text: str, *, now: float) -> Block:
+def parse(text: str, *, now: float, allow_after_deadline: bool = False) -> Block:
     """One block as Atlas wrote it, checked: ValueError naming every problem at once. Code's own
     lines (`KEPT`) are passed over, whatever they say."""
     lines = text.strip().splitlines()
@@ -203,7 +204,7 @@ def parse(text: str, *, now: float) -> Block:
             "the item is in a few words, and put the rest in the notes below the lines."
         )
     if all(name in fields for name in WRITTEN):
-        problems += _values(fields, values, now)
+        problems += _values(fields, values, now, allow_after_deadline=allow_after_deadline)
     if SOURCES in fields:
         problems += _sources(fields[SOURCES], values)
     if problems:
@@ -211,7 +212,13 @@ def parse(text: str, *, now: float) -> Block:
     return Block(heading["id"] or None, values)
 
 
-def _values(fields: dict[str, str], values: dict[str, Any], now: float) -> list[str]:
+def _values(
+    fields: dict[str, str],
+    values: dict[str, Any],
+    now: float,
+    *,
+    allow_after_deadline: bool = False,
+) -> list[str]:
     zone, problems = _zone(), list[str]()
     values["done_when"] = fields["Done when"]
     deadline = fields["Deadline"]
@@ -228,6 +235,8 @@ def _values(fields: dict[str, str], values: dict[str, Any], now: float) -> list[
     values["waiting_on"] = _MOVES.get(move, move)
     problems += _tracking(fields["Tracking"], values, zone)
     problems += _next_check(fields["Next check"], values, zone, now)
+    if allow_after_deadline:
+        return problems
     return problems + _after_the_deadline(values, now)
 
 
@@ -244,6 +253,9 @@ def _after_the_deadline(values: dict[str, Any], now: float) -> list[str]:
     return [AFTER_THE_DEADLINE] if now < deadline < check else []
 
 
+_EMAIL_ALIASES = frozenset({"email", "mail", "gmail", "outlook"})
+
+
 def _sources(text: str, values: dict[str, Any]) -> list[str]:
     refs: list[dict[str, str]] = []
     ids: list[str] = []
@@ -252,7 +264,10 @@ def _sources(text: str, values: dict[str, Any]) -> list[str]:
             if not entry:
                 continue
             ref = source_ref(entry)
-            if ref is not None and ref["source"] == "mail.thread" and ref["connection_id"] == OWN:
+            if ref is not None and (
+                (ref["source"] == "mail.thread" and ref["connection_id"] == OWN)
+                or ref["source"].lower() in _EMAIL_ALIASES
+            ):
                 ids.append(ref["resource"])
             elif ref is not None:
                 refs.append(ref)
@@ -411,8 +426,11 @@ def _kept(
     def fmt(at: float) -> str:
         return _when(at, ctx.zone)
 
+    live_line = (
+        "; ".join(_live_card(database, card.task_id, ctx.zone) for card in live) if live else "none"
+    )
     entries: list[tuple[str, str]] = [
-        ("Live card", _live_card(database, live[0].task_id, ctx.zone) if live else "none"),
+        ("Live card", live_line),
         ("Decisions asked", notes["asked"]),
         ("Already told", notes["told"]),
         ("Work so far", work.line(fmt)),

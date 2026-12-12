@@ -185,7 +185,7 @@ def _item(
         [
             f"- {item.id}: {item.text}",
             f"over when: {item.done_when}",
-            f"next: {item.next}",
+            *([f"next: {item.next}"] if item.next.strip() else []),
             f"waiting_on: {item.waiting_on}",
             check,
         ]

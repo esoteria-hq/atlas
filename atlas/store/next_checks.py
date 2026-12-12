@@ -193,6 +193,7 @@ def end_passed(database: sqlite3.Connection, now: float) -> None:
 def completed(database: sqlite3.Connection, task_id: str, now: float) -> None:
     """With no later Next check written, the item waits for news; the stuck card its failing
     checks raised goes."""
+    _record_check_attempt(database, task_id, now, failed=False)
     _rearm(database, task_id, now, failed=False)
     if (item := _item_of(database, task_id)) is not None:
         stuck_cards.release(database, STUCK + item.id)
@@ -200,6 +201,7 @@ def completed(database: sqlite3.Connection, task_id: str, now: float) -> None:
 
 def failed(database: sqlite3.Connection, task_id: str, now: float) -> bool:
     """True when the item's Next check will run it again, so the failure needs no card."""
+    _record_check_attempt(database, task_id, now, failed=True)
     _rearm(database, task_id, now, failed=True)
     item = _item_of(database, task_id)
     return (
@@ -428,7 +430,7 @@ def _rearm(database: sqlite3.Connection, task_id: str, now: float, *, failed: bo
                 task_id=task_id,
                 now=now,
             )
-        else:
+        elif item.check_at is not None:
             open_items.change(
                 database,
                 item.id,
@@ -439,6 +441,69 @@ def _rearm(database: sqlite3.Connection, task_id: str, now: float, *, failed: bo
                 task_id=task_id,
                 now=now,
             )
+
+
+def _record_check_attempt(
+    database: sqlite3.Connection, task_id: str, now: float, *, failed: bool
+) -> None:
+    from atlas.store import open_item_health
+
+    item = _item_of(database, task_id)
+    if item is None or item.status != "open":
+        return
+    if database.execute(
+        "SELECT 1 FROM open_item_attempts WHERE item_id=? AND task_id=? LIMIT 1",
+        (item.id, task_id),
+    ).fetchone():
+        return
+    if failed:
+        open_item_health.record_attempt(
+            database,
+            item.id,
+            summary="Scheduled check failed",
+            outcome="failed",
+            evidence="The check run failed before completing.",
+            task_id=task_id,
+            now=now,
+        )
+        return
+    if _check_progressed(database, item.id, task_id):
+        open_item_health.record_attempt(
+            database,
+            item.id,
+            summary="Scheduled check recorded an update",
+            outcome="progressed",
+            evidence="The check run updated the item.",
+            task_id=task_id,
+            now=now,
+        )
+        return
+    open_item_health.record_attempt(
+        database,
+        item.id,
+        summary="Scheduled check found no progress",
+        outcome="no_progress",
+        evidence="The check run finished without substantive changes.",
+        task_id=task_id,
+        now=now,
+    )
+
+
+def _check_progressed(database: sqlite3.Connection, item_id: str, task_id: str) -> bool:
+    rows = database.execute(
+        "SELECT revision,snapshot_json,task_id FROM open_item_history "
+        "WHERE item_id=? ORDER BY revision ASC",
+        (item_id,),
+    ).fetchall()
+    prev: dict[str, object] | None = None
+    for _, raw, author in rows:
+        snap = json.loads(raw)
+        if author == task_id and prev is not None:
+            keys = ("text", "done_when", "next", "waiting_on", "notes", "deadline", "source_refs")
+            if any(snap.get(k) != prev.get(k) for k in keys):
+                return True
+        prev = snap
+    return False
 
 
 def _end(database: sqlite3.Connection, item: open_items.Item, task_id: str, now: float) -> None:

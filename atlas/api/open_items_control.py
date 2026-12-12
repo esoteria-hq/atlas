@@ -17,6 +17,7 @@ from atlas.store import (
     open_item_routines,
     open_item_runs,
     open_items,
+    open_items_file,
     task_directions,
     tasks,
 )
@@ -118,6 +119,11 @@ def _stop_routines(
         return result
     item = open_items.get(context.database, parsed["item"]["id"])
     assert item is not None
+    into = open_items_file.merged_into(item.status, item.inactive_reason)
+    target = open_items.get(context.database, into) if into else None
+    if target is not None and target.status == "open":
+        parsed["stopped_routines"] = []
+        return json.dumps(parsed, ensure_ascii=False)
     stopped.extend(
         open_item_routines.stop_for(
             context.database, item, context.run_state.task, context.clock().timestamp()

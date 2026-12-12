@@ -3,7 +3,13 @@ asks the user and where it stands)."""
 
 import sqlite3
 
-from atlas.store import approvals, card_liveness, execution_cards, open_items_file
+from atlas.store import (
+    approvals,
+    card_liveness,
+    execution_cards,
+    open_item_sources,
+    open_items_file,
+)
 from atlas.store.lifecycles import TASKS
 
 _ASKS_CHARS = 300
@@ -73,6 +79,7 @@ def leave_with(database: sqlite3.Connection, item_id: str, closer: str, now: flo
         return []
     own = execution_cards.owning_card(database, closer) if closer else None
     if (into := open_items_file.merged_into(row[0], row[1])) and _open(database, into, item_id):
+        _merge_records(database, item_id, into, now)
         database.execute(
             "UPDATE execution_cards SET open_item_id=? WHERE open_item_id=? AND (task_id=? OR "
             f"task_id IN (SELECT c.task_id FROM execution_cards c {card_liveness.JOIN} "
@@ -92,6 +99,76 @@ def leave_with(database: sqlite3.Connection, item_id: str, closer: str, now: flo
             continue
         stopped += execution_attention.withdraw(database, card, now, reason) or []
     return stopped
+
+
+def _merge_records(
+    database: sqlite3.Connection, source_id: str, target_id: str, now: float
+) -> None:
+    import json
+
+    rows = database.execute(
+        "SELECT id,sources_json FROM open_items WHERE id IN (?,?)", (source_id, target_id)
+    ).fetchall()
+    by_id = {str(row[0]): str(row[1] or "[]") for row in rows}
+    combined = open_item_sources.normalize(
+        [*json.loads(by_id.get(target_id, "[]")), *json.loads(by_id.get(source_id, "[]"))]
+    )
+    if json.dumps(combined) != by_id.get(target_id, "[]"):
+        database.execute(
+            "UPDATE open_items SET sources_json=?,updated_at=? WHERE id=?",
+            (json.dumps(combined), now, target_id),
+        )
+    database.execute(
+        "INSERT OR IGNORE INTO open_item_routines(item_id,routine_id,created_at) "
+        "SELECT ?,routine_id,created_at FROM open_item_routines "
+        "WHERE item_id=? AND stopped_at IS NULL",
+        (target_id, source_id),
+    )
+    database.execute(
+        "DELETE FROM open_item_routines WHERE item_id=? AND stopped_at IS NULL", (source_id,)
+    )
+    database.execute(
+        "INSERT OR IGNORE INTO open_item_notes"
+        "(item_id,kind,key,at,line,answer,not_responded,unanswered_at,card_kind) "
+        "SELECT ?,kind,key,at,line,answer,not_responded,unanswered_at,card_kind "
+        "FROM open_item_notes WHERE item_id=?",
+        (target_id, source_id),
+    )
+    _merge_steps(database, source_id, target_id)
+    database.execute(
+        "UPDATE open_item_attempts SET item_id=? WHERE item_id=?", (target_id, source_id)
+    )
+
+
+def _merge_steps(database: sqlite3.Connection, source_id: str, target_id: str) -> None:
+    existing = {
+        str(row[0]).lower()
+        for row in database.execute(
+            "SELECT title FROM open_item_steps WHERE item_id=?", (target_id,)
+        )
+    }
+    pos_row = database.execute(
+        "SELECT COALESCE(MAX(position), -1) FROM open_item_steps WHERE item_id=?", (target_id,)
+    ).fetchone()
+    pos = int(pos_row[0]) + 1 if pos_row else 0
+    for step_id, title, status, note, updated_at in database.execute(
+        "SELECT step_id,title,status,note,updated_at FROM open_item_steps "
+        "WHERE item_id=? ORDER BY position,step_id",
+        (source_id,),
+    ).fetchall():
+        if str(title).lower() in existing:
+            continue
+        new_id = str(step_id)
+        if database.execute(
+            "SELECT 1 FROM open_item_steps WHERE item_id=? AND step_id=?", (target_id, new_id)
+        ).fetchone():
+            new_id = f"step-{pos + 1}"
+        database.execute(
+            "INSERT OR IGNORE INTO open_item_steps"
+            "(item_id,step_id,position,title,status,note,updated_at) VALUES(?,?,?,?,?,?,?)",
+            (target_id, new_id, pos, title, status, note, updated_at),
+        )
+        pos += 1
 
 
 def _open(database: sqlite3.Connection, item_id: str, besides: str) -> bool:

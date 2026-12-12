@@ -9,7 +9,6 @@ from typing import Annotated, Literal, cast
 
 from pydantic import BaseModel, Field
 
-from atlas.source_refs import read_sources
 from atlas.store import (
     open_item_cards,
     open_item_health,
@@ -19,7 +18,6 @@ from atlas.store import (
     tasks,
 )
 from atlas.store import open_items as document
-from atlas.tool_names import current_name
 from atlas.tools import chat_items
 from atlas.tools.open_item_words import DESCRIPTION
 from atlas.tools.registry import (
@@ -33,10 +31,14 @@ from atlas.tools.registry import (
 )
 from atlas.tools.second_items import (
     apply_progress,
+    close_operation,
     found_first,
     guard_write,
     hybrid_read,
     made_meanwhile,
+    parse_written_block,
+    replayed_note,
+    resolve_mail_ids,
 )
 from atlas.tools.second_items import key as _key
 from atlas.tools.second_items import shown as _shown
@@ -49,7 +51,6 @@ async def open_items(args: JsonObject, context: ToolContext) -> str:
     return await context.decision.routine_control("UpdateOpenItems", args, context)
 
 
-_CLOSING = {"done": "fulfilled", "not needed": "not_applicable", "dropped": "dropped"}
 _MERGED = re.compile(r"merged into (?P<id>[0-9a-z-]+)", re.IGNORECASE)
 _OLD_READS = frozenset({"get", "search"})
 _READS = frozenset({"read", "search_closed"}) | _OLD_READS
@@ -87,27 +88,8 @@ def as_store_operation(args: JsonObject, context: ToolContext) -> JsonObject | s
     if action == "write":
         return _written(args, context, now)
     if action == "close":
-        item = document.get(database, str(args.get("id", "")))
-        why = str(args.get("why", "")).strip().lower()
-        merged = _MERGED.fullmatch(why)
-        if item is None or item.status != "open":
-            return tool_error("Close an open item by its id, as the list shows it.")
-        if why not in _CLOSING and merged is None:
-            return tool_error("Say why it's over: done, not needed, dropped or merged into <id>.")
-        return {
-            "action": "resolve",
-            "id": item.id,
-            "expected_revision": item.revision,
-            "resolution": "dropped" if merged else _CLOSING[why],
-            "evidence": args.get("evidence", ""),
-            **({"inactive_reason": f"merged into {merged['id']}"} if merged else {}),
-            **(
-                {"user_confirmed": bool(args["user_confirmed"])} if "user_confirmed" in args else {}
-            ),
-        }
-    if action in _OLD_READS:
-        return args
-    return tool_error(_FILE_ACTIONS_ONLY)
+        return close_operation(database, args, _MERGED)
+    return args if action in _OLD_READS else tool_error(_FILE_ACTIONS_ONLY)
 
 
 def _reader(context: ToolContext) -> str | None:
@@ -161,23 +143,21 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
         return tool_error("Name the item a snippet changes by its id, as the list shows it.")
     if item is not None and str(args.get("version", "")) != str(item.revision):
         return tool_error(_changed(database, item, args.get("version"), now, _reader(context)))
-    if snippet and item is not None:
-        old, new = str(args["old_string"]), str(args.get("new_string", ""))
-        edited = _edited(database, item, old, new, now, _reader(context))
-        if edited is None:
-            return tool_error(
-                "Nothing was written: old_string must appear exactly once in the item's block as "
-                "read gives it. Copy it exactly, or write the whole block."
-            )
-        text = edited
-    elif item is not None and not text.strip():
+    if not snippet and item is not None and not text.strip():
         if not args.get("remove_sources") and "steps" not in args and "attempt" not in args:
             return tool_error(
                 "Nothing was written: a write of an item gives its whole block, one change to it "
                 "(old_string and new_string), or only the sources to take off (remove_sources)."
             )
-        text = open_items_file.block_of(database, item.id, now=now) or ""
-    block = open_items_file.parse(text, now=now)
+        if item.status != "open":
+            return tool_error(
+                "Nothing was written: reopen a closed item by writing its whole block first."
+            )
+        return _metadata_only_write(context, item, args)
+    parsed_block = parse_written_block(database, item, args, now, _reader(context))
+    if isinstance(parsed_block, str):
+        return parsed_block
+    block = parsed_block
     if item is not None and block.item_id not in (None, item.id):
         return tool_error(f"Keep the heading's id: (id: {item.id}).")
     values = dict(block.values)
@@ -234,7 +214,9 @@ def _sources_written(
     written: list[JsonObject] = []
     lined = "source_ids" in values
     if lined:
-        resolved = _resolved(context.database, context, cast(list[str], values.pop("source_ids")))
+        resolved = resolve_mail_ids(
+            context.database, context, cast(list[str], values.pop("source_ids")), held=held
+        )
         if isinstance(resolved, str):
             return resolved
         written = [*cast(list[JsonObject], values["source_refs"]), *resolved]
@@ -284,18 +266,26 @@ def _changed(
     )
 
 
-def _edited(
-    database: sqlite3.Connection,
-    item: document.Item,
-    old: str,
-    new: str,
-    now: float,
-    reader: str | None,
-) -> str | None:
-    current = open_items_file.block_of(database, item.id, now=now, reader=reader) or ""
-    if not old or current.count(old) != 1:
-        return None
-    return current.replace(old, new)
+def _metadata_only_write(
+    context: ToolContext, item: document.Item, args: JsonObject
+) -> JsonObject | str:
+    values: dict[str, object] = {}
+    sources = _sources_written(context, item, values, args, snippet=False)
+    if isinstance(sources, str):
+        return tool_error(sources)
+    progress: JsonObject = {
+        **({"steps": args["steps"]} if "steps" in args else {}),
+        **({"attempt": args["attempt"]} if "attempt" in args else {}),
+    }
+    return {
+        "action": "edit",
+        "id": item.id,
+        "expected_revision": item.revision,
+        **values,
+        **sources,
+        **progress,
+        "evidence": args.get("evidence", ""),
+    }
 
 
 def _removed(given: object) -> set[tuple[str, str, str]] | str | None:
@@ -328,36 +318,6 @@ def _identity(slug: str, refs: list[JsonObject]) -> str:
     if not keys:
         return slug
     return f"{slug}-{hashlib.sha256(chr(10).join(keys).encode()).hexdigest()[:10]}"
-
-
-_MAIL_READS = frozenset({"ReadEmailThread", "SearchEmailThreads"})
-
-
-def _resolved(
-    database: sqlite3.Connection, context: ToolContext, ids: list[str]
-) -> list[JsonObject] | str:
-    if not ids:
-        return []
-    rows = database.execute(
-        "SELECT source_refs FROM messages WHERE session_id=? AND source_refs IS NOT NULL",
-        (context.session_id,),
-    ).fetchall()
-    read: dict[str, JsonObject] = {}
-    for (raw,) in rows:
-        for ref in read_sources(raw):
-            if ref.resource and ref.connection_id and current_name(ref.tool) in _MAIL_READS:
-                read[ref.resource] = {
-                    "source": "mail.thread",
-                    "connection_id": ref.connection_id,
-                    "resource": ref.resource,
-                }
-    unknown = [each for each in ids if each not in read]
-    if unknown:
-        return (
-            f"No email thread you read in this conversation has the id {unknown[0]}: name a thread "
-            "by the thread_id ReadEmailThread gave, or copy a source as the item's block shows it."
-        )
-    return [read[each] for each in ids]
 
 
 def _closed_matching(database: sqlite3.Connection, query: str, now: float) -> list[str]:
@@ -510,9 +470,11 @@ def _write(
             atlas_started=not rep_directed,
             separate_from=frozenset(cast(list[str], args.get("separate_from") or [])),
         )
-        apply_progress(context.database, item.id, args, task_id=task_id, now=now)
         if item.monitoring != "active" and values.get("monitoring", "active") == "active":
             return _inactive_note(item)
+        if item.status != "open":
+            return replayed_note(context.database, item, now, task_id)
+        apply_progress(context.database, item.id, args, task_id=task_id, now=now)
     elif action == "reopen":
         revision = args.get("expected_revision")
         if revision is not None and type(revision) is not int:
@@ -668,7 +630,17 @@ class UpdateOpenItemsParams(BaseModel):
     query: str | None = Field(
         default=None,
         max_length=200,
-        description="For search_closed: words to find a closed item by.",
+        description="For search_closed or read: words to find matching items by.",
+    )
+    limit: int | None = Field(
+        default=None,
+        ge=1,
+        le=50,
+        description="For read with query: maximum number of matches to return.",
+    )
+    include_closed: bool | None = Field(
+        default=None,
+        description="For read with query: true to also search closed items.",
     )
     evidence: str | None = Field(
         default=None,

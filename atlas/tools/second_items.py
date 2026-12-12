@@ -5,12 +5,28 @@ made or changed since it started."""
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from typing import cast
 
-from atlas.store import open_item_health, open_item_search, open_item_sources, open_items_file
+from atlas.source_refs import read_sources
+from atlas.store import (
+    open_item_health,
+    open_item_notes,
+    open_item_search,
+    open_item_sources,
+    open_items_file,
+)
 from atlas.store import open_items as document
+from atlas.tool_names import current_name
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
+
+_MAIL_READS = frozenset({"ReadEmailThread", "SearchEmailThreads"})
+_HELD_MAIL_SOURCES = frozenset(
+    {"mail.thread", "mail.changed", "graph.mail", "email", "mail", "gmail", "outlook"}
+)
+_OBS_MAIL_SOURCES = frozenset({"mail.thread", "mail.changed", "graph.mail"})
+_CLOSING = {"done": "fulfilled", "not needed": "not_applicable", "dropped": "dropped"}
 
 
 def guard_write(
@@ -87,7 +103,7 @@ def apply_progress(
         )
         changed = True
     if changed:
-        open_items_file.write(database)
+        open_items_file.write(database, now=now)
 
 
 def hybrid_read(database: sqlite3.Connection, query: str, now: float, args: JsonObject) -> str:
@@ -176,3 +192,148 @@ def shown(ref: JsonObject) -> str:
 
 def key(ref: JsonObject) -> tuple[str, str, str]:
     return (str(ref.get("source")), str(ref.get("connection_id")), str(ref.get("resource")))
+
+
+def close_operation(
+    database: sqlite3.Connection, args: JsonObject, merged_re: re.Pattern[str]
+) -> JsonObject | str:
+    item = document.get(database, str(args.get("id", "")))
+    why = str(args.get("why", "")).strip().lower()
+    merged = merged_re.fullmatch(why)
+    if item is None or item.status != "open":
+        return tool_error("Close an open item by its id, as the list shows it.")
+    if why not in _CLOSING and merged is None:
+        return tool_error("Say why it's over: done, not needed, dropped or merged into <id>.")
+    if merged is not None:
+        target = document.get(database, merged["id"])
+        if target is None or target.status != "open" or target.id == item.id:
+            return tool_error(
+                f"Cannot merge into {merged['id']}: name another open item's id from the list."
+            )
+    return {
+        "action": "resolve",
+        "id": item.id,
+        "expected_revision": item.revision,
+        "resolution": "dropped" if merged else _CLOSING[why],
+        "evidence": args.get("evidence", ""),
+        **({"inactive_reason": f"merged into {merged['id']}"} if merged else {}),
+        **({"user_confirmed": bool(args["user_confirmed"])} if "user_confirmed" in args else {}),
+    }
+
+
+def parse_written_block(
+    database: sqlite3.Connection,
+    item: document.Item | None,
+    args: JsonObject,
+    now: float,
+    reader: str | None,
+) -> open_items_file.Block | str:
+    snippet = "old_string" in args
+    if snippet and item is not None:
+        return _parse_snippet_block(database, item, args, now, reader)
+    allow_after = bool(item is not None and open_item_notes.last_told(database, item.id))
+    return open_items_file.parse(
+        str(args.get("block", "")), now=now, allow_after_deadline=allow_after
+    )
+
+
+def _parse_snippet_block(
+    database: sqlite3.Connection,
+    item: document.Item,
+    args: JsonObject,
+    now: float,
+    reader: str | None,
+) -> open_items_file.Block | str:
+    if item.status != "open":
+        return tool_error(
+            "Nothing was written: a closed item can't be reopened with old_string/new_string. "
+            "Write its whole block with Tracking and Next check to reopen it."
+        )
+    old, new = str(args["old_string"]), str(args.get("new_string", ""))
+    current = open_items_file.block_of(database, item.id, now=now, reader=reader) or ""
+    if not old or current.count(old) != 1:
+        return tool_error(
+            "Nothing was written: old_string must appear exactly once in the item's block as "
+            "read gives it. Copy it exactly, or write the whole block."
+        )
+    edited = current.replace(old, new)
+    allow_after = open_item_notes.last_told(database, item.id) is not None
+    before_parsed = open_items_file.parse(current, now=now, allow_after_deadline=True)
+    block = open_items_file.parse(edited, now=now, allow_after_deadline=allow_after)
+    if old != new and block.values == before_parsed.values and not args.get("remove_sources"):
+        return tool_error(
+            "Nothing was written: Live card, Decisions asked, Already told, Work so far, "
+            "Steps, Attempts, Attention and Closed are kept by code and cannot be edited with "
+            "old_string/new_string."
+        )
+    return block
+
+
+def _session_mail_threads(database: sqlite3.Connection, session_id: str) -> dict[str, JsonObject]:
+    read: dict[str, JsonObject] = {}
+    rows = database.execute(
+        "SELECT source_refs FROM messages WHERE session_id=? AND source_refs IS NOT NULL",
+        (session_id,),
+    ).fetchall()
+    for (raw,) in rows:
+        for ref in read_sources(raw):
+            if ref.resource and ref.connection_id and current_name(ref.tool) in _MAIL_READS:
+                read[ref.resource] = {
+                    "source": "mail.thread",
+                    "connection_id": ref.connection_id,
+                    "resource": ref.resource,
+                }
+    return read
+
+
+def _known_mail_threads(
+    database: sqlite3.Connection, context: ToolContext, held: list[JsonObject] | None
+) -> dict[str, JsonObject]:
+    read: dict[str, JsonObject] = {}
+    for ref in held or ():
+        resource = str(ref.get("resource") or "")
+        if resource and str(ref.get("source") or "").lower() in _HELD_MAIL_SOURCES:
+            read[resource] = ref
+    if context.run_state.task is not None:
+        for ref in open_item_sources.observed(database, context.run_state.task.id):
+            resource = str(ref.get("resource") or "")
+            if resource and str(ref.get("source") or "") in _OBS_MAIL_SOURCES:
+                read[resource] = ref
+    return read | _session_mail_threads(database, context.session_id)
+
+
+def resolve_mail_ids(
+    database: sqlite3.Connection,
+    context: ToolContext,
+    ids: list[str],
+    *,
+    held: list[JsonObject] | None = None,
+) -> list[JsonObject] | str:
+    if not ids:
+        return []
+    read = _known_mail_threads(database, context, held)
+    unknown = [each for each in ids if each not in read]
+    if unknown:
+        return (
+            f"No email thread you read in this conversation has the id {unknown[0]}: name a thread "
+            "by the thread_id ReadEmailThread gave, or copy a source as the item's block shows it."
+        )
+    return [read[each] for each in ids]
+
+
+def replayed_note(
+    database: sqlite3.Connection, item: document.Item, now: float, reader: str
+) -> str:
+    return json.dumps(
+        {
+            "item": document.view(item),
+            "version": item.revision,
+            "block": open_items_file.block_of(database, item.id, now=now, reader=reader),
+            "note": (
+                f"Nothing new was added: this goal already closed ({item.status}) on these same "
+                "sources. Reopen it by its id and version only if real new news arrived after it "
+                "closed."
+            ),
+        },
+        ensure_ascii=False,
+    )

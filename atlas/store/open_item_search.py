@@ -529,10 +529,13 @@ def _conflicting_subjects(item: open_items.Item, ctx: _DuplicateContext) -> bool
 
 def _score_duplicate(item: open_items.Item, ctx: _DuplicateContext) -> NearDuplicate | None:
     existing_sources = _source_keys(json.loads(item.sources_json or "[]"))
-    if ctx.new_sources and existing_sources and ctx.new_sources.isdisjoint(existing_sources):
-        return None
+    disjoint = bool(
+        ctx.new_sources and existing_sources and ctx.new_sources.isdisjoint(existing_sources)
+    )
     if _conflicting_ids(ctx.text, item.text) or _conflicting_subjects(item, ctx):
         return None
+    sem_threshold = max(ctx.semantic_threshold, 0.85) if disjoint else ctx.semantic_threshold
+    lex_threshold = max(ctx.lexical_threshold, 0.72) if disjoint else ctx.lexical_threshold
     best_sim = 0.0
     reason: Literal["semantic", "lexical"] | None = None
     if (
@@ -541,11 +544,11 @@ def _score_duplicate(item: open_items.Item, ctx: _DuplicateContext) -> NearDupli
         and vec.shape == ctx.q_vec.shape
     ):
         cos = float(np.dot(ctx.q_vec, vec))
-        if cos >= ctx.semantic_threshold:
+        if cos >= sem_threshold:
             best_sim = cos
             reason = "semantic"
     lex = _lexical_duplicate_score(ctx.new_title_tokens, ctx.new_full_tokens, item)
-    if lex >= ctx.lexical_threshold and lex > best_sim:
+    if lex >= lex_threshold and lex > best_sim:
         best_sim = lex
         reason = "lexical"
     return (

@@ -176,3 +176,27 @@ def test_a_withdrawn_cards_draft_ends_at_once_though_its_work_was_stopped_before
     [ended] = withdrawn["reviews"]
     assert (ended["id"], ended["status"]) == (draft, "dismissed")
     assert rpc.call("approval.list")["cards"] == []
+
+
+def test_withdrawing_a_card_infers_item_id_when_omitted(
+    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
+) -> None:
+    ambient(rpc, browser)
+    item = an_open_item("linear:pilot-handoff", "Confirm Friday for the pilot.")
+    fake_openai.reply(ToolCall("PublishResultCard", {**RESULT, "open_item": item}))
+    card = wake_up(rpc, browser, "one", time.time())
+    withdrawing = {"action": "withdraw_card", "card": card["id"], "reason": WHY}
+    fake_openai.reply(ToolCall("UpdateOpenItems", withdrawing))
+    fake_openai.reply("Withdrawn.")
+
+    assert post(browser, body(when=time.time() + 60), delivery="two").status_code == 200
+
+    withdrawn = until(
+        lambda: (
+            (got := rpc.call("execution.get", {"task_id": card["id"]})["card"])["disposition"].get(
+                "withdrawn_reason"
+            )
+            and got
+        )
+    )
+    assert withdrawn["disposition"] == {"kind": "dismissed", "withdrawn_reason": WHY}
