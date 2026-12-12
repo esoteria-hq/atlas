@@ -41,7 +41,10 @@ export function PersonPage() {
     crumbs: [["Rolodex", ["rolodex"]], [missing ? "Not found" : (read.data?.entry.name ?? "")]],
   });
   if (missing) return <Missing named={!!id} />;
-  return <OnePage key={id} read={read} />;
+  const heading =
+    read.data?.entry.name ??
+    (nav.section === "person" && read.isPending ? "Opening person page" : "");
+  return <OnePage key={id} read={read} heading={heading} />;
 }
 
 function Missing({ named }: { named: boolean }) {
@@ -79,7 +82,7 @@ const shortName = (page: RolodexPage) =>
 const addressOf = (page: RolodexPage | null) =>
   page?.handles.find((handle) => handle.includes("@")) ?? null;
 
-function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
+function OnePage({ read, heading }: { read: ReturnType<typeof useRolodexPage>; heading: string }) {
   const page = read.data ?? null;
   const navigator = useNavigator();
   const background = useBackground();
@@ -144,7 +147,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
       docked={!!page}
       measure="wide"
       head={
-        <PageHead page={page} now={now} onOpen={open}>
+        <PageHead heading={heading} page={page} now={now} onOpen={open}>
           <HeadKeys
             ready={!!page}
             action={resolved?.action ?? null}
@@ -259,11 +262,13 @@ function HeadKeys({
 }
 
 function PageHead({
+  heading,
   page,
   now,
   onOpen,
   children,
 }: {
+  heading: string;
   page: RolodexPage | null;
   now: number;
   onOpen: (path: string) => void;
@@ -308,7 +313,7 @@ function PageHead({
           data-content=""
           className="m-0 font-display text-page font-normal [overflow-wrap:anywhere] max-[760px]:text-[22px]"
         >
-          {entry?.name ?? ""}
+          {heading}
         </h1>
         {(entry?.title || entry?.company) && (
           <span data-content="" className="text-meta text-ink-2">
