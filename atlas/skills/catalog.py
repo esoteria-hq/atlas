@@ -124,26 +124,37 @@ def members(root: Path) -> list[str]:
     return result
 
 
-def _read_checked_member(root: Path, full: str, relative: str) -> bytes:
+def _lstat_no_symlink(path: str) -> os.stat_result:
     import stat
 
     try:
-        st = os.lstat(full)
+        st = os.lstat(path)
     except OSError as error:
         raise ValueError("This skill file is unavailable.") from error
     if stat.S_ISLNK(st.st_mode):
         raise ValueError("Skill files cannot be symlinks.")
+    return st
+
+
+def _check_member_fast(root: Path, name: str) -> None:
+    import stat
+
+    if not name or "\\" in name or name.startswith("/"):
+        raise ValueError("Choose a relative file inside this skill.")
+    parts = name.split("/")
+    if any(part in ("", "..") for part in parts):
+        raise ValueError("Choose a relative file inside this skill.")
+    if os.path.islink(root):
+        raise ValueError("This skill file is unavailable.")
+    current = str(root)
+    for part in parts[:-1]:
+        current = os.path.join(current, part)
+        _lstat_no_symlink(current)
+    st = _lstat_no_symlink(os.path.join(current, parts[-1]))
     if not stat.S_ISREG(st.st_mode):
         raise ValueError("This skill file is unavailable.")
     if st.st_size > MAX_FILE:
         raise ValueError("This skill file exceeds the size limit.")
-    with os.fdopen(no_follow.open_within(root, relative), "rb") as stream:
-        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-            raise ValueError("Choose a regular skill file.")
-        content = stream.read(MAX_FILE + 1)
-    if len(content) > MAX_FILE:
-        raise ValueError("This skill file exceeds the size limit.")
-    return content
 
 
 def _read_package(root: Path) -> dict[str, bytes]:
@@ -165,7 +176,7 @@ def _read_package(root: Path) -> dict[str, bytes]:
         rel_dir = "" if directory == root_str else directory[prefix_len:].replace(os.sep, "/")
         for name in sorted(names):
             relative = f"{rel_dir}/{name}" if rel_dir else name
-            content = _read_checked_member(root, os.path.join(directory, name), relative)
+            content = read_member(root, relative)
             total_size += len(content)
             files[relative] = content
             if len(files) > MAX_FILES or total_size > MAX_PACKAGE:
@@ -623,7 +634,7 @@ def _include_tools_of(value: object) -> tuple[str, ...]:
 
 def read_member(root: Path, name: str) -> bytes:
     """Open every package component without following links, including concurrent changes."""
-    safe_file(root, name)
+    _check_member_fast(root, name)
     with os.fdopen(no_follow.open_within(root, name), "rb") as stream:
         import stat
 
