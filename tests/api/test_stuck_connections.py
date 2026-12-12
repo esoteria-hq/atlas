@@ -262,4 +262,4 @@ def test_repeat_google_revocation_stuck_card_includes_security_checkup_link(
 
     [card] = until(lambda: stuck(rpc))
     assert GOOGLE_SECURITY_CHECKUP_URL in card["stuck"]["reason"]
-    assert "revoked" in card["stuck"]["reason"].lower()
+    assert "signed atlas out more than once recently" in card["stuck"]["reason"].lower()

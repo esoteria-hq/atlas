@@ -235,8 +235,8 @@ def test_a_workspace_slack_signed_atlas_out_of_is_still_removed(
     assert rpc.call("connection.list")["connections"] == []
     assert not (isolated_home / "credentials" / f"{connection['id']}.json").exists()
     assert (
-        "couldn't sign Atlas out of a slack connection in workspace T0ACME: Slack revoked"
-        " Atlas's sign-in." in caplog.text
+        "couldn't sign Atlas out of a slack connection in workspace T0ACME: Slack no longer"
+        " accepts Atlas's sign-in." in caplog.text
     )
 
 
@@ -269,9 +269,7 @@ def test_a_workspace_slack_signed_atlas_out_of_shows_reconnect_with_the_reason(
     reason = "Your account in this Slack workspace was deactivated."
     assert told == (
         f"priya@acme.com in Acme needs reconnecting: {reason} Ask the user to press Reconnect on"
-        " the Connectors page. This call read nothing from this connection. Tell the user you"
-        " couldn't check it, and if you mention anything about it that didn't come from a"
-        " successful call this turn, mark it unverified."
+        " the Connectors page."
     )
     [connection] = rpc.call("connection.list")["connections"]
     assert (connection["state"], connection["problem"]) == (

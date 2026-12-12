@@ -22,7 +22,14 @@ class Entry[T]:
     later: bool = False
 
 
-def ranked[T](query: str, entries: Iterable[Entry[T]], limit: int) -> list[T]:
+def ranked[T](
+    query: str,
+    entries: Iterable[Entry[T]],
+    limit: int,
+    *,
+    described_weight: int = 1,
+    compound: bool = False,
+) -> list[T]:
     """The `limit` best entries for `query`, best first, ties by `later` then name; an entry
     sharing no word with the query is never returned."""
     words = _words(query)
@@ -34,9 +41,14 @@ def ranked[T](query: str, entries: Iterable[Entry[T]], limit: int) -> list[T]:
         score += sum(
             5
             if word in named
-            else 2
+            else described_weight
             if word in described
-            or any((len(n) >= 3 and n in word) or (len(word) >= 4 and word in n) for n in named)
+            or (
+                compound
+                and any(
+                    (len(n) >= 3 and n in word) or (len(word) >= 4 and word in n) for n in named
+                )
+            )
             else 0
             for word in words
         )

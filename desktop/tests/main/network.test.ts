@@ -1,7 +1,7 @@
 // Desktop main-process networking: PAC proxy parsing, net.fetch delegation, system root CAs,
 // and WebSocket tunneling through HTTP CONNECT and SOCKS5 proxies with TLS upgrade.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, type Server as HttpServer } from "node:http";
 import { createServer as createHttpsServer, type Server as HttpsServer } from "node:https";
 import {
@@ -229,6 +229,8 @@ function makeTestCerts(hostname: string): { caPem: string; key: Buffer; cert: Bu
       ],
       { stdio: ["ignore", "ignore", "ignore"] },
     );
+    const extFile = join(dir, "ext.cnf");
+    writeFileSync(extFile, `subjectAltName=DNS:${hostname}\n`);
     execFileSync(
       "openssl",
       [
@@ -246,9 +248,9 @@ function makeTestCerts(hostname: string): { caPem: string; key: Buffer; cert: Bu
         "-days",
         "1",
         "-extfile",
-        "/dev/stdin",
+        extFile,
       ],
-      { input: `subjectAltName=DNS:${hostname}\n`, stdio: ["pipe", "ignore", "ignore"] },
+      { stdio: ["ignore", "ignore", "ignore"] },
     );
     return {
       caPem: readFileSync(caCert, "utf8"),

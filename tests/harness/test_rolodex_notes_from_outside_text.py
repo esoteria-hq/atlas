@@ -59,6 +59,7 @@ def test_only_the_users_own_runs_and_the_reading_change_pages() -> None:
         "financial",
         "coordinator",
         "routine_dry_run",
+        "proactive_researcher",
     }:
         assert "LeaveRolodexNote" in tools_in(toolset), toolset
     assert "LeaveRolodexNote" not in tools_in("rolodex_reading")

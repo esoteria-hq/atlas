@@ -341,4 +341,4 @@ def test_check_script_readiness_refuses_without_cloud_computer_and_allows_clear(
     fake_openai.reply("Cleared pre-check script.")
     _chat(rpc, "Remove the pre-check script from Scripted check")
     [cleared] = rpc.call("routine.list")["routines"]
-    assert cleared["trigger"]["check_script"] is None
+    assert cleared["trigger"].get("check_script") is None

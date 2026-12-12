@@ -214,7 +214,6 @@ def test_a_sign_in_brex_no_longer_honours_asks_the_rep_to_reconnect(
 
     [problem] = result["problems"]
     assert problem["problem"].startswith("priya@acme.com needs reconnecting:")
-    assert "mark it unverified" in problem["problem"]
     [connection] = rpc.call("connection.list")["connections"]
     assert connection["state"] == "needs_reconnect"
 

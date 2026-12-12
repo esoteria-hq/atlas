@@ -130,16 +130,13 @@ def test_a_sign_in_the_rep_took_back_turns_into_reconnect(
     result = search_email(fake_openai, rpc)
 
     assert result == {
-        "error": "rowan@example.com needs reconnecting: Google revoked Atlas's sign-in. "
-        "Reconnect to restore access. Ask the user to press Reconnect on the Connectors page. "
-        "This call read nothing from this connection. Tell the user you couldn't check it, and if "
-        "you mention anything about it that didn't come from a successful call this turn, mark it "
-        "unverified."
+        "error": "rowan@example.com needs reconnecting: Google no longer accepts Atlas's sign-in."
+        " Ask the user to press Reconnect on the Connectors page."
     }
     [connection] = rpc.call("connection.list")["connections"]
     assert connection["state"] == "needs_reconnect"
     assert connection["sign_out_reason"] == "revoked"
-    assert connection["problem"] == "Google revoked Atlas's sign-in. Reconnect to restore access."
+    assert connection["problem"] == "Google no longer accepts Atlas's sign-in. Press Reconnect."
 
 
 def test_the_model_is_told_which_accounts_need_reconnecting(
