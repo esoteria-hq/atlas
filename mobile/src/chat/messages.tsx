@@ -1,3 +1,4 @@
+import { Memo } from "./memo";
 import { Reading } from "../reading";
 import { useState } from "react";
 import { Linking, View, Image, Pressable } from "react-native";
@@ -181,7 +182,16 @@ export function Parts({
           case "message":
             return (
               <View key={i} style={{ gap: 8 }}>
-                {!!p.content && <Reading text={p.content} />}
+                {p.voice_memo && p.tool_call_id ? (
+                  <Memo
+                    key={id + ":" + p.tool_call_id}
+                    id={id}
+                    call={p.tool_call_id}
+                    content={p.content}
+                  />
+                ) : (
+                  !!p.content && <Reading text={p.content} />
+                )}
                 {[...p.images, ...(p.attachment ? [p.attachment] : [])].map(
                   (file, j) => (
                     <FileCard key={j} file={file} id={id} reply={reply} />

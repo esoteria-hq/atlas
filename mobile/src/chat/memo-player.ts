@@ -54,7 +54,11 @@ export function memoPlayer(source: Source, notify: (state: MemoState) => void) {
     revision++;
     const previous = player;
     player = undefined;
-    previous?.dispose();
+    try {
+      previous?.dispose();
+    } catch {
+      // The OS may have released the player already on suspension.
+    }
   };
   const stop = (problem?: string) => {
     if (owner === stop) owner = undefined;

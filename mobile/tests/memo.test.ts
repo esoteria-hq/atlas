@@ -145,3 +145,28 @@ test("engine rejection leaves the memo retryable and playback errors tear down",
   assert.deepEqual(calls, ["play", "dispose"]);
   assert.ok(state().problem);
 });
+test("an invalidated native resource cannot break navigation cleanup", async () => {
+  let disposed = 0;
+  const player = memoPlayer(
+    {
+      segments,
+      audio: async () => audio,
+      clip: () => ({
+        listen() {},
+        play() {},
+        pause() {},
+        seek: async () => {},
+        dispose() {
+          disposed++;
+          throw Error("released");
+        },
+      }),
+    },
+    () => {},
+  );
+  player.toggle();
+  await next();
+  assert.doesNotThrow(() => player.stop());
+  stopMemo();
+  assert.equal(disposed, 1);
+});
