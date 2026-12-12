@@ -79,9 +79,14 @@ export function summarize(traceText) {
   const start = states[0].timestamp / 1e6;
   const seconds = (state) => state.timestamp / 1e6 - start;
   const actions = {};
+  const visits = new Map();
+  let previous;
   const broken = new Map();
   const minutes = new Map();
   for (const state of states) {
+    const area = state.snapshots?.find((item) => item.name === "area")?.value;
+    if (area && area !== previous) visits.set(area, (visits.get(area) ?? 0) + 1);
+    previous = area;
     if (state.action) actions[kindOf(state.action)] = (actions[kindOf(state.action)] ?? 0) + 1;
     for (const { name } of state.violations ?? []) {
       const seen = broken.get(name);
@@ -104,6 +109,7 @@ export function summarize(traceText) {
   }
   const lows = [...minutes.values()];
   return {
+    visits: Object.fromEntries(visits),
     firstScreenshot: states[0].state.screenshot,
     states: states.length,
     minutes: Math.round(seconds(states.at(-1)) / 6) / 10,
@@ -131,6 +137,8 @@ async function pageTargets(cdpPort) {
   const { chromium } = createRequire(join(DESKTOP, "package.json"))("playwright-core");
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`);
   try {
+    const main = browser.contexts().flatMap((context) => context.pages()).find((page) => isMain(page.url()));
+    await main?.bringToFront();
     const session = await browser.newBrowserCDPSession();
     const { targetInfos } = await session.send("Target.getTargets", { filter: [{ type: "page" }] });
     return targetInfos;
@@ -162,6 +170,22 @@ export function leakProblems(summary, limits = DEFAULT_LEAK_LIMITS) {
   if (listenerDelta > limits.listenerGrowth)
     leaks.push(`listener floor grew by ${listenerDelta} (${first.listeners} -> ${last.listeners}, limit ${limits.listenerGrowth})`);
   return leaks;
+}
+
+// Only promote a repeat of the original rule. A different failure on replay can be unrelated.
+export function regression(original, replay) {
+  const rule = replay.broken[0]?.rule;
+  if (!rule) return null;
+  const rows = [];
+  for (const line of original.trim().split("\n")) {
+    const row = JSON.parse(line);
+    row.snapshots = [];
+    row.state.screenshot = "";
+    rows.push(JSON.stringify(row));
+    if (row.violations?.length)
+      return row.violations[0].name === rule ? rows.join("\n") + "\n" : null;
+  }
+  return null;
 }
 
 export function testOptions(flags) {
@@ -205,12 +229,25 @@ export async function explore(state, flags, fail) {
   if (!existsSync(summary.firstScreenshot)) fail("Bombadil produced no initial screenshot");
   const leaks = leakProblems(summary);
   report(summary, trace, leaks);
+  if (flags.reproduce && summary.broken.length) {
+    const original = readFileSync(join(flags.reproduce, "trace.jsonl"), "utf8");
+    const candidate = regression(original, summary);
+    if (candidate) {
+      const dir = join(state.dir, "evidence", "regression");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "trace.jsonl"), candidate);
+      console.log(`reproduced: ${summary.broken[0].rule}, regression in ${relative(REPO, dir)}`);
+    } else {
+      console.log("replay: different violation");
+    }
+  }
   return ran.status === 2 || summary.broken.length || leaks.length ? 2 : 0;
 }
 
 function report(summary, trace, leaks = []) {
   const steps = Object.entries(summary.actions).map(([kind, n]) => `${kind} ${n}`).join(", ");
   console.log(`explore: ${summary.states} states in ${summary.minutes} min (${steps})`);
+  console.log(`coverage: screen visits ${JSON.stringify(summary.visits)}`);
   if (!summary.broken.length && !leaks.length) console.log("every rule held");
   for (const { rule, states, firstAt, screenshot } of summary.broken)
     console.log(`broken: ${rule} in ${states} states, first at ${firstAt} s (${relative(REPO, screenshot)})`);

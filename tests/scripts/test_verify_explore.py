@@ -161,3 +161,39 @@ assert.throws(() => testOptions({{ reproduce: 'trace', 'time-limit': '1m' }}), /
 assert.throws(() => testOptions({{ 'time-limit': '0s' }}), /time-limit/);
 """)
     assert checked.returncode == 0, checked.stderr
+
+
+def test_exploration_reports_visits_and_returns_to_each_screen() -> None:
+    states = []
+    for i, area in enumerate(["Home", "Home", "Routines", "Chat", "Routines"]):
+        row = _state(i, "Wait", 20, 1, [])
+        row["snapshots"] = [{"name": "area", "value": area}]
+        states.append(row)
+    lines = "\n".join(json.dumps(state) for state in states)
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ summarize }} from {EXPLORE!r};
+assert.deepEqual(summarize({lines!r}).visits, {{Home: 1, Routines: 2, Chat: 1}});
+""")
+    assert checked.returncode == 0, checked.stderr
+
+
+def test_only_the_same_replayed_violation_produces_a_portable_regression() -> None:
+    first = _state(0, None, 1000, 20, [])
+    broken = _state(1, "Wait", 1200, 22, ["cardsCarryTheirTag"])
+    broken["snapshots"] = [{"name": "area", "value": "Home"}]
+    lines = "\n".join(json.dumps(state) for state in [first, broken])
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ regression, summarize }} from {EXPLORE!r};
+const trace = {lines!r};
+const replay = summarize(trace);
+assert.equal(regression(trace, summarize(trace.replace('cardsCarryTheirTag', 'other'))), null);
+assert.equal(regression(trace, {{ ...replay, broken: [] }}), null);
+const rows = regression(trace, replay).trim().split('\\n').map(JSON.parse);
+assert.deepEqual(rows.map(row => row.action), [null, 'Wait']);
+assert.deepEqual(rows[1].snapshots, []);
+assert.equal(rows[1].violations[0].name, 'cardsCarryTheirTag');
+assert.equal(rows[1].state.screenshot, '');
+""")
+    assert checked.returncode == 0, checked.stderr

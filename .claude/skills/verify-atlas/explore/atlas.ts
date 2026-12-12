@@ -111,9 +111,28 @@ function offLimitsAt({ x, y }: Point<Range>): boolean {
   );
 }
 
-/** Mostly clicks and typing; a reload about once a minute, so it gets deep into a page first. */
+const area = extract(({ document }) => {
+  if (document.querySelector('main [role="log"][aria-label="Messages"]')) return "Chat";
+  const sections = ["Home", "Needs you", "Routines", "Connectors", "Settings", "Work", "Calendar", "Rolodex"];
+  return sections.find((name) => document.title.endsWith(name + " · Atlas")) ?? "Other";
+});
+
+const allowedClicks = clicks.filter((action) =>
+  !(isAction(action, "Click") && offLimitsAt(action.Click.point)),
+);
+
+// Give decisions and their entry points extra weight even on screens with many unrelated buttons.
+const decisions = allowedClicks.filter((action) => {
+  if (!isAction(action, "Click")) return false;
+  const { accessibleName, textContent } = action.Click.fingerprint;
+  const label = accessibleName ?? textContent ?? "";
+  return label !== area.current &&
+    /^(Needs you|Routines|Start a new chat|Connectors|Send|Discard|Edit|Disconnect|Pause|Resume|Undo)\b|account and settings|needs your yes/i.test(label);
+});
+
 export const moves = weighted([
-  [100, clicks.filter((action) => !(isAction(action, "Click") && offLimitsAt(action.Click.point)))],
+  [100, allowedClicks],
+  [25, decisions],
   [60, inputs],
   [20, scroll],
   [5, waitOnce],
