@@ -101,11 +101,12 @@ export function RoutineRuns({
     : {
         at: "Hasn't run yet",
         outcome: "",
-        text: next
-          ? `Its first run is ${next}.`
-          : r.builtIn
-            ? "Each brief lands on Home, under Today."
-            : "What each run finds comes to Home, and anything waiting for you to Needs you.",
+        text:
+          r.on && next
+            ? `Its first run is ${next}.`
+            : r.builtIn
+              ? "Each brief lands on Home, under Today."
+              : "What each run finds comes to Home, and anything waiting for you to Needs you.",
         found: false,
       };
   const schedule = r.schedule;

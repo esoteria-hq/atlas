@@ -612,6 +612,20 @@ describe("Routines", () => {
     await waitFor(() => expect(routines.calls).toEqual(["draft own-cold"]));
   });
 
+  it("stops promising a first run when a routine is paused before it runs", async () => {
+    const routines = new FakeRoutines([routine({ ...MARKET, runs: [] })]);
+    const { user } = await openRoutines(routines);
+    await user.click(await within(yours()).findByRole("button", { name: MARKET.name }));
+    const sheet = within(screen.getByRole("dialog", { name: MARKET.name }));
+    const runs = within(sheet.getByRole("list", { name: "Recent runs" }));
+    expect(runs.getByText("Its first run is Mon 7:00 am.")).toBeInTheDocument();
+
+    await user.click(sheet.getByRole("button", { name: "Pause" }));
+    await sheet.findByRole("button", { name: "Resume" });
+    expect(runs.getByText("Hasn't run yet")).toBeInTheDocument();
+    expect(runs.queryByText(/Its first run is/)).not.toBeInTheDocument();
+  });
+
   it("says when a run is already going", async () => {
     const routines = new FakeRoutines([MARKET, ...BUILT_INS]);
     routines.runAnswer = "running";
