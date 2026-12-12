@@ -126,6 +126,28 @@ describe("an empty new chat", () => {
       );
     });
 
+    it.each([
+      ["empty", ""],
+      ["spaces-only", "   "],
+    ])("uses the displayed meeting time when the title is %s", async (_kind, title) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now);
+      const engine = new FakeEngine();
+      engine.calendar.accounts = [{ id: "user", address: "user@example.com", provider: "google" }];
+      engine.calendar.meetings = [{ ...kestrel, title }];
+      const { invite, user } = await openNewChat(engine, { meetings: "engine" });
+      const tile = await within(invite).findByRole("button", {
+        name: /Your next meeting, at 8:30 pm/,
+      });
+      const words = "Prep me for my 8:30 pm meeting today";
+      expect(tile).toHaveTextContent(words);
+      await user.click(tile);
+      await waitFor(() =>
+        expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveValue(words),
+      );
+      expect(engine.requests.filter((request) => request.method === "prompt.submit")).toEqual([]);
+    });
+
     it("with only one under way, no meeting row", () => {
       expect(nextToCome([workshop], now.getTime())).toBeNull();
       expect(nextToCome([workshop, kestrel], now.getTime())).toEqual({
