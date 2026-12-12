@@ -61,6 +61,8 @@ def align_controls(database: sqlite3.Connection, now: float) -> None:
         "WHERE i.status='open' AND i.monitoring='active' "
         f"AND a.state IN {ROUTINE_AUTOMATION.sql('held')}",
     ).fetchall()
+    if not rows:
+        return
     with transaction(database):
         for identifier, state in rows:
             item = open_items.get(database, identifier)

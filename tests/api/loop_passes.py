@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from atlas.api import brief_delivery, engine_work, rolodex_envelopes, task_recovery
+from atlas.api import brief_delivery, engine_work, rolodex_envelopes, task_recovery, wake_queue
 from atlas.store import db, tasks
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
@@ -152,4 +152,11 @@ class Passes:
     def wait(self, more: int = 2) -> None:
         """Until the loop has made `more` whole passes from now."""
         start = self.count
-        until(lambda: self.count >= start + more)
+
+        def reached() -> bool:
+            if self.count >= start + more:
+                return True
+            wake_queue.signal_all()
+            return False
+
+        until(reached)

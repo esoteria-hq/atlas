@@ -59,6 +59,7 @@ from atlas.api.skill_review import SkillReview
 from atlas.api.task_recovery import TaskRecovery, WaitingCards
 from atlas.api.teaching_processor import TeachingProcessor
 from atlas.api.tidy_up import TidyUp
+from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, WakeQueue
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.approvals import secure_form_fills
 from atlas.config_voice import meeting_speech_model, speech_model
@@ -162,6 +163,7 @@ class Engine:
     speech_downloads: LocalModels = field(default_factory=LocalModels)
     embedding_downloads: LocalEmbeddingDownloads = field(default_factory=LocalEmbeddingDownloads)
     relay_broker: RelayBroker | None = None
+    wake: WakeQueue | None = None
 
 
 # The service every piece of the engine's own work needs: its one-off tasks, which need in turn
@@ -190,6 +192,8 @@ def concerns(
         engine.devices,
         require_github_route=engine.instant is not None,
     )
+    if engine.wake is not None:
+        engine.wake.set_active_ids(recovery.active_ids)
     database, clock = using.database, using.clock
     own_work = [
         *_outbound_watchdog(engine, systemd),
@@ -349,9 +353,10 @@ def _loops(engine: Engine) -> list[Concern]:
         Concern(
             "github_routines",
             cadence=Every(
-                lambda: github_routines.LOOK_EVERY,
+                lambda: _github_wait(engine.wake),
                 lambda: github_routines.look(agent, own, clock),
                 failed="following GitHub's routines failed; the next look tries again",
+                wake_on_event=engine.wake is not None,
             ),
         ),
         Concern("routine_rewrites", cadence=Loop(lambda: routine_rewrites.follow(own, side))),
@@ -428,6 +433,12 @@ def _screen_concerns(engine: Engine) -> list[Concern]:
         ),
         *concerns,
     ]
+
+
+def _github_wait(wake: WakeQueue | None) -> float:
+    if wake is not None and github_routines.LOOK_EVERY >= 1.0:
+        return IDLE_HEARTBEAT_EVERY
+    return github_routines.LOOK_EVERY
 
 
 def _relay_concerns(engine: Engine) -> list[Concern]:

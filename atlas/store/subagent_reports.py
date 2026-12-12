@@ -26,6 +26,8 @@ def wake_parents(database: sqlite3.Connection, *, now: float) -> None:
     Claim all currently ready reports atomically, once across restarts. A running parent is
     never interrupted or queued twice, and unfinished siblings remain unreported.
     """
+    if not parents_to_wake(database):
+        return
     with transaction(database):
         for parent_id in parents_to_wake(database):
             database.execute(

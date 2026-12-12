@@ -69,6 +69,8 @@ def wake(database: sqlite3.Connection, now: float) -> list[str]:
     rows = database.execute(
         "SELECT card_id FROM approval_attention WHERE until_at<=?", (now,)
     ).fetchall()
+    if not rows:
+        return []
     with transaction(database):
         for (card_id,) in rows:
             database.execute("DELETE FROM approval_attention WHERE card_id=?", (card_id,))

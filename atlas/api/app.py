@@ -54,6 +54,7 @@ from atlas.api.shares import add_share_routes
 from atlas.api.sign_in_name import RemembersSignInName
 from atlas.api.sign_ins import SignIns
 from atlas.api.teaching_processor import TeachingProcessor
+from atlas.api.wake_queue import WakeQueue
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.api.ws import Accounts, websocket_router
 from atlas.approvals.approvals import settle_interrupted
@@ -137,9 +138,7 @@ def create_app(
     `systemd` the watchdog it pings. Stopping, it waits `restart_within` seconds for its steps."""
     connection = _profile_database(clock().timestamp())
     link_name, profile = profile or config.link_name(), profile or config.profile_name()
-    providers = providers or providers_from_config()
-    cloud_computer = cloud_computer or cloud_computer_from_config()
-    using = Using(connection, providers, clock, cloud_computer=cloud_computer)
+    using = _using(connection, providers, cloud_computer, clock)
     web = _web(web, connection, clock)
     sessions, devices = _live_sessions(using, event_buffers), Devices(connection, clock)
     loops, local = BackgroundLoops(), LocalModels()
@@ -194,12 +193,13 @@ def create_app(
         decider,
         restart_within,
         followers,
-        HostedMcp(connection, providers, clock, link_name),
+        HostedMcp(connection, using.providers, clock, link_name),
         _sign_ins(using, link_name, voice, instant, sessions, agent, one_offs),
         local,
         relay_broker=broker if isinstance(broker, RelayBroker) else None,
+        wake=WakeQueue(connection, clock),
     )
-    app = _app(EngineWork(loops, concerns(engine, own_work, systemd), clock))
+    app = _app(EngineWork(loops, concerns(engine, own_work, systemd), clock, wake=engine.wake))
     accounts = _mount_routes(
         app,
         engine,
@@ -207,6 +207,20 @@ def create_app(
         (observe_sources, broker, one_offs),
     )
     return app
+
+
+def _using(
+    connection: sqlite3.Connection,
+    providers: Providers | None,
+    cloud_computer: CloudComputer | None,
+    clock: Clock,
+) -> Using:
+    return Using(
+        connection,
+        providers or providers_from_config(),
+        clock,
+        cloud_computer=cloud_computer or cloud_computer_from_config(),
+    )
 
 
 def _mount_routes(

@@ -228,11 +228,13 @@ def heartbeat(
     database: sqlite3.Connection, owner: str, *, now: float, active_ids: frozenset[str]
 ) -> None:
     """Renew only tracked, unexpired executions; never resurrect a lost owner."""
+    if not active_ids:
+        return
     with transaction(database):
         database.executemany(
             "UPDATE tasks SET lease_until=? WHERE id=? AND owner=? AND status='running' "
-            "AND lease_until>?",
-            [(now + LEASE, task_id, owner, now) for task_id in active_ids],
+            "AND lease_until>? AND lease_until<?",
+            [(now + LEASE, task_id, owner, now, now + LEASE) for task_id in active_ids],
         )
 
 
@@ -506,6 +508,11 @@ _POLLING_COMMANDS = (
 
 def wake_commands(database: sqlite3.Connection, *, now: float) -> None:
     """Wake managed command polling without clearing Stop or retry/stall evidence."""
+    if (
+        database.execute(f"SELECT 1 FROM tasks WHERE {_POLLING_COMMANDS} LIMIT 1").fetchone()
+        is None
+    ):
+        return
     with transaction(database):
         database.execute(
             "UPDATE tasks SET status='ready',wait_reason=NULL,owner=NULL,lease_until=0,updated_at=?"

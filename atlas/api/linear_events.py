@@ -22,6 +22,7 @@ from atlas.api.contracts.linear_events import (
     LinearRevokedEvent,
 )
 from atlas.api.notice_refusals import note, refuser
+from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, WakeSnapshot, for_database
 from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.harness.agent import Agent
 from atlas.integrations.errors import ProviderError
@@ -169,6 +170,8 @@ async def recover(
 ) -> None:
     linear_events.due_on_start(database, clock().timestamp())
     while True:
+        wake = for_database(database)
+        snap = wake.snapshot() if wake is not None else (0, 0)
         for receipt, route, connection_id, routine_id, revision, payload in linear_events.pending(
             database, clock().timestamp(), ambient=config.proactivity_settings().enabled
         ):
@@ -251,7 +254,23 @@ async def recover(
                 else:
                     linear_events.defer(database, receipt, clock().timestamp())
         passed()
+        await _pause_after_pass(database, clock, snap)
+
+
+async def _pause_after_pass(
+    database: sqlite3.Connection, clock: Callable[[], datetime], snap: WakeSnapshot
+) -> None:
+    wake = for_database(database)
+    if wake is None or LOOK_EVERY < 1.0:
         await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
+        return
+    row = database.execute(
+        "SELECT MIN(retry_at) FROM linear_event_receipts WHERE handled = 0 AND retry_at IS NOT NULL"
+    ).fetchone()
+    wait_for = IDLE_HEARTBEAT_EVERY
+    if row is not None and row[0] is not None:
+        wait_for = max(LOOK_EVERY, min(float(row[0]) - clock().timestamp(), IDLE_HEARTBEAT_EVERY))
+    await wake.pace(snap, seconds=wait_for, on_tick=passed)
 
 
 def _recovery_reach(using: Using, route: str, binding: Binding) -> Reach | None:

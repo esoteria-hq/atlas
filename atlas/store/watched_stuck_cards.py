@@ -139,6 +139,11 @@ def wait_again(database: sqlite3.Connection, task_id: str, now: float) -> bool:
 
 def settle(database: sqlite3.Connection, key: str, now: float) -> None:
     """What `key` names is well again: its card completes quietly, its notifications settled."""
+    if (
+        database.execute("SELECT 1 FROM watched_stuck_cards WHERE key=? LIMIT 1", (key,)).fetchone()
+        is None
+    ):
+        return
     with transaction(database):
         task_id = open_task(database, key)
         if task_id:

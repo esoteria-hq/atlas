@@ -1,15 +1,18 @@
 """WAL connections, nested transactions and migrations with explicit atomic batches."""
 
 import json
+import logging
 import sqlite3
 import threading
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from atlas import paths
+
+logger = logging.getLogger(__name__)
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 # SQLite's auto_vacuum mode that keeps free pages until `PRAGMA incremental_vacuum` gives them back.
@@ -17,6 +20,88 @@ INCREMENTAL_AUTO_VACUUM = 2
 FREE_PAGES_AT_ONCE = 1024
 # By connection id: a sqlite3 connection takes no attributes or weak references.
 _transaction_threads: dict[int, int] = {}
+_write_lock = threading.Lock()
+_write_listeners: dict[Path | int, list[Callable[[], None]]] = {}
+
+
+class _WatchedConnection(sqlite3.Connection):
+    """A SQLite connection that notifies subscribers when an auto-commit write changes rows."""
+
+    atlas_db_path: Path | None = None
+
+    def execute(self, sql: str, parameters: Any = (), /) -> sqlite3.Cursor:
+        if self.in_transaction or self.atlas_db_path is None:
+            return super().execute(sql, parameters)
+        before = self.total_changes
+        cursor = super().execute(sql, parameters)
+        if self.total_changes != before:
+            _notify_key(self.atlas_db_path)
+        return cursor
+
+    def executemany(self, sql: str, seq_of_parameters: Any, /) -> sqlite3.Cursor:
+        if self.in_transaction or self.atlas_db_path is None:
+            return super().executemany(sql, seq_of_parameters)
+        before = self.total_changes
+        cursor = super().executemany(sql, seq_of_parameters)
+        if self.total_changes != before:
+            _notify_key(self.atlas_db_path)
+        return cursor
+
+    def executescript(self, sql_script: str, /) -> sqlite3.Cursor:
+        if self.in_transaction or self.atlas_db_path is None:
+            return super().executescript(sql_script)
+        before = self.total_changes
+        cursor = super().executescript(sql_script)
+        if self.total_changes != before:
+            _notify_key(self.atlas_db_path)
+        return cursor
+
+
+def _watch_key(connection: sqlite3.Connection) -> Path | int:
+    if isinstance(connection, _WatchedConnection) and connection.atlas_db_path is not None:
+        return connection.atlas_db_path
+    return id(connection)
+
+
+def _notify_key(key: Path | int) -> None:
+    with _write_lock:
+        listeners = list(_write_listeners.get(key, ()))
+    for listener in listeners:
+        try:
+            listener()
+        except Exception:
+            logger.exception("a database write listener failed")
+
+
+def subscribe(connection: sqlite3.Connection, listener: Callable[[], None]) -> Callable[[], None]:
+    """Call `listener` whenever any connection in this process commits a row change to
+    `connection`'s database. Returns a callable that unsubscribes it."""
+    key = _watch_key(connection)
+    with _write_lock:
+        _write_listeners.setdefault(key, []).append(listener)
+
+    def unsubscribe() -> None:
+        with _write_lock:
+            current = _write_listeners.get(key)
+            if not current:
+                return
+            try:
+                current.remove(listener)
+            except ValueError:
+                return
+            if not current:
+                del _write_listeners[key]
+
+    return unsubscribe
+
+
+def change_stamp(connection: sqlite3.Connection) -> tuple[int, int]:
+    """Monotonic change pair `(total_changes, data_version)` covering both this connection's
+    writes and commits made by other connections or processes."""
+    return (
+        connection.total_changes,
+        int(connection.execute("PRAGMA data_version").fetchone()[0]),
+    )
 
 
 def connect() -> sqlite3.Connection:
@@ -36,7 +121,10 @@ def open_database() -> sqlite3.Connection:
     path = paths.database()
     path.parent.mkdir(parents=True, exist_ok=True)
     # Else Python's sqlite3 opens transactions itself that nothing closes, holding the write lock.
-    connection = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+    connection = sqlite3.connect(
+        path, check_same_thread=False, isolation_level=None, factory=_WatchedConnection
+    )
+    connection.atlas_db_path = path.resolve()
     # SQLite takes auto_vacuum only on a database with nothing in it yet.
     (pages,) = connection.execute("PRAGMA page_count").fetchone()
     if pages == 0:
@@ -102,6 +190,7 @@ def transaction(connection: sqlite3.Connection) -> Generator[None]:
         with _savepoint(connection):
             yield
         return
+    before = connection.total_changes
     connection.execute("BEGIN IMMEDIATE")
     _transaction_threads[id(connection)] = thread
     try:
@@ -112,6 +201,8 @@ def transaction(connection: sqlite3.Connection) -> Generator[None]:
         raise
     del _transaction_threads[id(connection)]
     connection.execute("COMMIT")
+    if connection.total_changes != before:
+        _notify_key(_watch_key(connection))
 
 
 @contextmanager

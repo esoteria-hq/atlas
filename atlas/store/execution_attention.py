@@ -335,6 +335,8 @@ def wake(database: sqlite3.Connection, now: float) -> None:
     rows = database.execute(
         "SELECT task_id FROM execution_attention WHERE declined=0 AND until_at<=?", (now,)
     ).fetchall()
+    if not rows:
+        return
     with transaction(database):
         for (identifier,) in rows:
             database.execute(

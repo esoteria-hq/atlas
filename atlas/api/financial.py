@@ -19,6 +19,7 @@ from atlas.api.contracts.financial import (
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.method_answers import rpc
 from atlas.api.month_worth import this_month
+from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, for_database
 from atlas.harness.agent import Agent, Clock
 from atlas.memory.store import memory_snapshot, prompt_blocks
 from atlas.source_refs import SourceRef, read_sources
@@ -27,6 +28,7 @@ from atlas.store.db import transaction
 from atlas.store.financial_brief import brief
 from atlas.store.financial_evidence import origin_task, readable
 from atlas.store.lifecycles import TASKS
+from atlas.store.money_lifecycles import FINANCIAL_CARDS
 from atlas.store.month_worth import Month
 from atlas.text_security import redact
 from atlas.work_areas import WorkArea
@@ -63,6 +65,8 @@ async def recover(
     active: set[asyncio.Task[None]] = set()
     try:
         while True:
+            wake = for_database(database)
+            snap = wake.snapshot() if wake is not None else (0, 0)
             now = clock().timestamp()
             state = financial_recovery.maintain(database, owned_sessions, now)
             if state.revision != delivered:
@@ -86,11 +90,33 @@ async def recover(
                         active.add(work)
                         work.add_done_callback(active.discard)
             passed()
-            await asyncio.sleep(0.25)  # noqa: TID251 - a fixed-interval poll; tests count its passes
+            if wake is not None and not active and not owned_sessions:
+                timeout = _idle_wait(database, clock().timestamp())
+                await wake.pace(snap, seconds=timeout, on_tick=passed)
+            else:
+                await asyncio.sleep(0.25)  # noqa: TID251 - a fixed-interval poll; tests count its passes
     finally:
         for work in active:
             work.cancel()
         await asyncio.gather(*active, return_exceptions=True)
+
+
+def _idle_wait(database: sqlite3.Connection, now: float) -> float:
+    if (
+        database.execute(
+            "SELECT 1 FROM financial_cards WHERE state IN ('pending', 'researching') LIMIT 1"
+        ).fetchone()
+        is not None
+    ):
+        return 0.25
+    row = database.execute(
+        f"SELECT MIN(retry_at) FROM financial_cards WHERE state IN {FINANCIAL_CARDS.sql('due')}"
+    ).fetchone()
+    if row is not None and row[0] is not None:
+        # A due card can still be held for preparation or have valuation disabled.
+        remaining = float(row[0]) - now
+        return min(remaining, IDLE_HEARTBEAT_EVERY) if remaining > 0 else 0.25
+    return IDLE_HEARTBEAT_EVERY
 
 
 async def _evaluate(

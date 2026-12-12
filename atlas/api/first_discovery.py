@@ -10,6 +10,7 @@ import httpx
 
 from atlas import config, mail_evidence
 from atlas.api import background_loops, source_authority
+from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, for_database
 from atlas.authority import AuthorityChanged
 from atlas.connections import mail, mail_reading
 from atlas.connections.reach import Reach, Using
@@ -26,6 +27,7 @@ logger = logging.getLogger(__name__)
 BATCH_THREADS = 4
 # Seconds between discovery's passes.
 LOOK_EVERY = 0.5
+_DEFAULT_LOOK_EVERY = LOOK_EVERY
 
 
 def enroll(reach: Reach) -> bool:
@@ -56,6 +58,8 @@ def initialize(using: Using) -> None:
 
 async def watch(agent: Agent, using: Using) -> None:
     while True:
+        wake = for_database(using.database)
+        snap = wake.snapshot() if wake is not None else (0, 0)
         try:
             if config.proactivity_settings().enabled:
                 await collect(agent, using)
@@ -64,7 +68,10 @@ async def watch(agent: Agent, using: Using) -> None:
                 "Initial mail discovery interrupted; durable progress remains retryable"
             )
         background_loops.passed()
-        await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
+        if wake is not None and LOOK_EVERY >= _DEFAULT_LOOK_EVERY:
+            await wake.pace(snap, seconds=IDLE_HEARTBEAT_EVERY, on_tick=background_loops.passed)
+        else:
+            await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
 
 async def collect(agent: Agent, using: Using) -> None:

@@ -32,6 +32,7 @@ from atlas.api import (
 )
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.promise_observers import receive as receive_promises
+from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, for_database
 from atlas.connections import mail, mail_reading
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Reach, Using
@@ -67,6 +68,7 @@ logger = logging.getLogger(__name__)
 
 # Seconds between passes of reading the apps' changes and of admitting what was read.
 LOOK_EVERY = 0.5
+_DEFAULT_LOOK_EVERY = LOOK_EVERY
 
 # Seconds one source step may take before it is cut off (`_isolated`).
 STEP_WITHIN = 30.0
@@ -127,6 +129,8 @@ async def watch(
 async def _produce(using: Using, devices: Devices | None, discover_mail: bool = False) -> None:
     slots = asyncio.Semaphore(4)
     while True:
+        wake = for_database(using.database)
+        snap = wake.snapshot() if wake is not None else (0, 0)
         try:
             if not config.proactivity_settings().enabled:
                 quiet_sources.not_reading(using.database)
@@ -141,7 +145,32 @@ async def _produce(using: Using, devices: Devices | None, discover_mail: bool = 
         except Exception:
             logger.exception("Source collection failed; the next bounded pass will retry")
         background_loops.passed()
-        await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
+        if wake is not None and LOOK_EVERY >= _DEFAULT_LOOK_EVERY:
+            timeout = _next_produce_wait(using.database, using.clock().timestamp())
+            await wake.pace(
+                snap, seconds=timeout, on_tick=background_loops.passed, coalesce=LOOK_EVERY
+            )
+        else:
+            await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
+
+
+def _next_produce_wait(database: object, now: float) -> float:
+    import sqlite3
+
+    assert isinstance(database, sqlite3.Connection)
+    if (
+        database.execute(
+            "SELECT 1 FROM source_wakes WHERE generation > acknowledged LIMIT 1"
+        ).fetchone()
+        is not None
+    ):
+        return LOOK_EVERY
+    row = database.execute(
+        "SELECT MIN(next_at) FROM source_positions WHERE next_at IS NOT NULL"
+    ).fetchone()
+    if row is not None and row[0] is not None:
+        return max(LOOK_EVERY, min(float(row[0]) - now, IDLE_HEARTBEAT_EVERY))
+    return IDLE_HEARTBEAT_EVERY
 
 
 async def _observe_account(
@@ -244,6 +273,8 @@ async def _admit(
 ) -> None:
     forget_at = 0.0
     while True:
+        wake = for_database(using.database)
+        snap = wake.snapshot() if wake is not None else (0, 0)
         try:
             if not config.proactivity_settings().enabled:
                 observations.waiting_on(
@@ -272,7 +303,10 @@ async def _admit(
         except Exception:
             logger.exception("Source admission failed; retained observations will retry")
         background_loops.passed()
-        await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
+        if wake is not None and LOOK_EVERY >= _DEFAULT_LOOK_EVERY:
+            await wake.pace(snap, seconds=IDLE_HEARTBEAT_EVERY, on_tick=background_loops.passed)
+        else:
+            await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
 
 def _admit_one(

@@ -15,6 +15,7 @@ from atlas.api import calendar, meeting_notes, stuck_connections
 from atlas.api.background_loops import passed
 from atlas.api.brief_execution import admit, ensure, reject
 from atlas.api.contracts.meetings import CalendarListParams, Meeting
+from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, WakeSnapshot, for_database
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.connections.reach import Reach, Using
 from atlas.harness.agent import Agent, Clock
@@ -58,6 +59,7 @@ AHEAD: dict[config.BriefLead, int] = {
 FIRST_AHEAD = 86400
 # Seconds between the delivery loop's passes.
 PASS_EVERY = 0.5
+_DEFAULT_PASS_EVERY = PASS_EVERY
 # How often the calendar is read while pre-meeting briefs are on.
 CALENDAR_EVERY = 30
 # How often it is read while they are off and only a write-up from notes needs it: those notes
@@ -98,6 +100,8 @@ async def recover(
             failures[part] = repr(error)
 
     while True:
+        wake = for_database(database)
+        snap = wake.snapshot() if wake is not None else (0, 0)
         now = clock()
         each("slots", partial(ensure, database, now.timestamp()))
         each("morning", partial(morning, agent, database, now))
@@ -124,7 +128,22 @@ async def recover(
         if write_ups:
             each("write-ups", write_ups.wake)
         passed()
-        await asyncio.sleep(PASS_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
+        await _pause_after_pass(database, clock, meetings_now, snap, has_failures=bool(failures))
+
+
+async def _pause_after_pass(
+    database: sqlite3.Connection,
+    clock: Clock,
+    meetings_now: "_Meetings",
+    snap: WakeSnapshot,
+    *,
+    has_failures: bool,
+) -> None:
+    wake = for_database(database)
+    if wake is not None and PASS_EVERY >= _DEFAULT_PASS_EVERY and not has_failures:
+        await wake.pace(snap, seconds=meetings_now.next_wait(clock().timestamp()), on_tick=passed)
+        return
+    await asyncio.sleep(PASS_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
 
 class _Meetings:
@@ -132,6 +151,14 @@ class _Meetings:
         self.current: list[Meeting] = []
         self._next_poll = 0.0
         self._seen: tuple[str | None, bool] = (None, False)
+
+    def next_wait(self, now: float) -> float:
+        candidates: list[float] = [IDLE_HEARTBEAT_EVERY]
+        if self._next_poll > now:
+            candidates.append(self._next_poll - now)
+        if self.current:
+            candidates.append(CALENDAR_EVERY)
+        return max(PASS_EVERY, min(candidates))
 
     async def read(
         self,
@@ -166,6 +193,7 @@ class _Meetings:
         )
         if result.calendar_problem is not None:
             self.current = []
+            calendar_stuck(agent, database, calendar.selected(using, None), enabled, now)
             return
         self.current = result.meetings
         if selected and result.calendar == "connected" and not result.incomplete:

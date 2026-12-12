@@ -8,6 +8,7 @@ from typing import cast
 
 from atlas.api import background_loops, quiet_sources, source_handlers
 from atlas.api.contracts.sources import SourceHealth
+from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, for_database
 from atlas.connections.reach import Using
 from atlas.harness.agent import Agent
 from atlas.integrations.sign_out_reasons import (
@@ -23,21 +24,27 @@ logger = logging.getLogger(__name__)
 
 GRACE = 900.0
 PASS_EVERY = 2.0
+_DEFAULT_PASS_EVERY = PASS_EVERY
 _KEY = "connection:"
 
 
 async def watch(agent: Agent, using: Using) -> None:
-    """Check every connection every two seconds until cancelled; a failed pass is retried. A
-    source that went wrong before the engine started has its grace from now: its collector's
-    quiet retries ran only while the engine did."""
+    """Check every connection until cancelled; a failed pass is retried. A source that went wrong
+    before the engine started has its grace from now: its collector's quiet retries ran only while
+    the engine did."""
     watched_stuck_cards.count_again_from(using.database, _KEY, using.clock().timestamp())
     while True:
+        wake = for_database(using.database)
+        snap = wake.snapshot() if wake is not None else (0, 0)
         try:
             sync(agent, using.database, using.clock().timestamp())
         except Exception:
             logger.exception("Checking for stuck connections failed; the next pass retries")
         background_loops.passed()
-        await asyncio.sleep(PASS_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
+        if wake is not None and PASS_EVERY >= _DEFAULT_PASS_EVERY:
+            await wake.pace(snap, seconds=IDLE_HEARTBEAT_EVERY, on_tick=background_loops.passed)
+        else:
+            await asyncio.sleep(PASS_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
 
 def sync(agent: Agent, database: sqlite3.Connection, now: float) -> None:

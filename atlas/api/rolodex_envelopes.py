@@ -8,6 +8,7 @@ from datetime import timedelta
 import httpx
 
 from atlas.api.background_loops import passed
+from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, for_database
 from atlas.connections import calendar_reading, mail_reading
 from atlas.connections.reach import Reach, Using, reachable
 from atlas.integrations.calendar_types import CalendarMeeting
@@ -32,6 +33,7 @@ LOOK_EVERY = timedelta(minutes=15)
 _OVERLAP = timedelta(hours=1)
 _CALENDAR_LOOK_BACK = timedelta(days=7)
 _IDLE = 1.0
+_DEFAULT_IDLE = _IDLE
 _OWN_FOR = 3600.0
 
 
@@ -39,12 +41,17 @@ async def follow(using: Using) -> None:
     """Read every connection's envelopes, pass after pass, for as long as the engine runs."""
     reader = EnvelopeReader(using)
     while True:
+        wake = for_database(using.database)
+        snap = wake.snapshot() if wake is not None else (0, 0)
         try:
             await reader.look()
         except Exception:
             logger.exception("reading envelopes for the Rolodex failed; the next pass retries")
         passed()
-        await asyncio.sleep(_IDLE)  # noqa: TID251 - a fixed-interval poll; tests count its passes
+        if wake is not None and _IDLE >= _DEFAULT_IDLE:
+            await wake.pace(snap, seconds=IDLE_HEARTBEAT_EVERY, on_tick=passed)
+        else:
+            await asyncio.sleep(_IDLE)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
 
 class EnvelopeReader:
