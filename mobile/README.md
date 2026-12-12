@@ -1,0 +1,106 @@
+# Atlas on iPhone
+
+The portrait client in this directory uses React Native and Expo. It imports the
+desktop client's engine transport, request keys, contract types, brand assets and
+orb geometry. Keep the parent checkout when building. The [phone design
+gallery](../desktop/preview/mobile-prototype/README.md) contains additional
+concepts, including Android.
+
+## Open on a Mac
+
+Use a Mac with full Xcode, an installed iOS runtime, Node 24 and npm. Follow the
+[repository setup](../CONTRIBUTING.md) to work on the engine and desktop.
+
+```sh
+cd mobile
+npm ci
+npm test
+npm run typecheck
+npm run ios
+```
+
+Expo generates the ignored iOS project. The app requires a custom native build
+for SQLCipher. Expo Go lacks this configuration. For release typography set
+`ATLAS_SATOSHI_FONTS_DIR` to an absolute directory containing
+`satoshi-400.woff2`, `satoshi-500.woff2` and `satoshi-700.woff2` before starting
+Metro or building. Keep those files private. The default uses the same bundled
+Hanken Grotesk fonts as desktop.
+
+## Connect
+
+- **Atlas Cloud** opens the system browser. The gateway must support the
+  registered `ai.esoteria.atlas:/oauth/callback` redirect. The app checks state
+  and exchanges a one-time code with its PKCE verifier. The gateway issues a
+  separate device key. The browser approval and invalid-link error are mutually
+  exclusive browser responses. A pending or expired plan opens recovery before
+  the app starts syncing.
+- **Your own Atlas** requires a running server reachable by the iPhone over
+  trusted HTTPS with WebSocket upgrades enabled. If the engine runs only on the
+  Mac, the Mac must stay awake and reachable. A private network can provide the
+  route. Pairing does not set up networking. In desktop Settings open **Where
+  Atlas runs → Connect a phone**, or run
+  `atlas connect --pair --address https://atlas.example.com` on the host with
+  the real address. Scan the QR code or paste the temporary Connect code.
+  Verify the address before connecting. Only the newest code works, once,
+  within five minutes. Keep it private. The desktop's own key stays on the host.
+  Plain HTTP is permitted only for loopback development.
+- Use **Your Atlas** to switch, add a connection, see devices or sign out.
+  Revoke a lost phone from the original self-hosted desktop or the Cloud account.
+  An offline phone learns about revocation when it reconnects.
+
+## Data and execution
+
+The selected Atlas engine owns conversations, work, approvals, files and
+provider access. Work continues on that host when the phone sleeps. A given
+Cloud profile and a separate self-hosted profile have independent histories.
+The app sends actions through the same engine paths as desktop. Requests with
+uncertain outcomes use the shared request-key mechanism. The phone does not
+automatically submit offline drafts.
+
+Each profile gets a separate query client, WebSocket, draft namespace and
+request-key store. The app closes the socket on backgrounding and reconnects
+on return. Page events refresh affected reads. A limited set of successful
+reads can survive relaunch for up to seven days, capped at 30 pages and about
+two million serialized characters per profile. Device keys, drafts and these
+snapshots live in SQLCipher with a device-only Keychain key. Sign-out requires
+server confirmation and clears the local profile. Audio awaiting upload is a
+temporary file in the app's cache. The test web build uses in-memory storage.
+
+Camera and microphone access are requested in context. Meeting reminders are
+opt-in, local, generic and limited to the active profile's next 24 hours. Open
+Atlas online to pick up calendar changes. Remote approval push, full cloud
+desktop streaming and native payment passkeys are outside this build.
+
+## Verify the build
+
+`npm run bundle` produces an iOS Hermes bundle. A native install and launch
+still require Xcode. For a local smoke run use a new dedicated iPhone simulator,
+Orca with Mobile Emulator enabled, and a throwaway Atlas fixture. From the
+checkout root on the same Mac, start the fixture and note its run ID.
+
+```sh
+V=.claude/skills/verify-atlas/atlas-verify.mjs
+"$V" up --fixture productivity
+"$V" doctor
+"$V" seed
+xcrun simctl list devices available
+```
+
+Use the simulator UDID and run ID printed above. Always shut down the fixture
+after testing, including after a failed drive.
+
+```sh
+(cd mobile && npm run verify:ios -- "$UDID" "$RUN_ID")
+"$V" down
+```
+
+The driver checks for an existing installation, builds for the selected
+simulator, uses Orca accessibility frames to pair and visit the five tabs,
+and checks the engine's device list around sign-out. Captures go under
+`.verify/<run>/evidence/iphone-native/`. Use synthetic accounts only. This
+driver still needs its first Xcode run.
+
+On hardware also check browser callback and cancellation, QR focus, reconnect
+after sleep, server revocation, lock and app switcher privacy, microphone
+interruption, notification permission and delivery, and the Files and share
+sheets. Use test accounts and verify the resulting state on a second client.
