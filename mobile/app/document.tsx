@@ -1,3 +1,4 @@
+import { ShareViaAtlas } from "../src/sharing/Sharing";
 import { Reading } from "../src/reading";
 import { useEffect, useState } from "react";
 import { View, Share } from "react-native";
@@ -132,6 +133,7 @@ export default function Document() {
                   })
                 }
               />
+              <ShareViaAtlas id={doc.file_id} />
             </Card>
           )}
           {!!doc.body && <Reading text={doc.body} />}

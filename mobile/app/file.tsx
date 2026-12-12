@@ -1,3 +1,4 @@
+import { ShareViaAtlas, Sharing } from "../src/sharing/Sharing";
 import { Reading } from "../src/reading";
 import { useState } from "react";
 import { Image, ScrollView, View, Linking } from "react-native";
@@ -132,6 +133,7 @@ function Reader({ file }: { file: ArtifactView }) {
         icon={Share}
         onPress={() => share.mutate()}
       />
+      <ShareViaAtlas id={id} />
       {save.data ? (
         <Row
           title="Open in Drive"
@@ -179,18 +181,37 @@ function Reader({ file }: { file: ArtifactView }) {
   );
 }
 export default function FilePage() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
   const { engine, online } = useAtlas();
+  const client = useQueryClient();
   const read = useQuery({
     queryKey: ["documents", "file", id],
     enabled: online,
     queryFn: async () => (await engine.request("artifact.get", { id })).file,
   });
   return (
-    <Page back title="File">
+    <Page
+      back
+      title={mode === "share" ? "Share via Atlas" : "File"}
+      refresh={
+        mode === "share" && online
+          ? () => {
+              void client.invalidateQueries({ queryKey: ["shares", id] });
+              void read.refetch();
+            }
+          : undefined
+      }
+    >
       <Load read={read} />
+      {!online && read.data === undefined && (
+        <Label>Reconnect to open this file.</Label>
+      )}
       {read.data ? (
-        <Reader file={read.data} />
+        mode === "share" ? (
+          <Sharing key={id} file={read.data} />
+        ) : (
+          <Reader key={id} file={read.data} />
+        )
       ) : read.data === null ? (
         <Label>This file is no longer available.</Label>
       ) : null}
