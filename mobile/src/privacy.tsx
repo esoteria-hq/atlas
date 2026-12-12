@@ -1,3 +1,4 @@
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   useEffect,
   useState,
@@ -47,7 +48,10 @@ export function PrivateSheet({
       animationType={covered ? "none" : "slide"}
       onRequestClose={close}
     >
-      <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <SafeAreaView
+        edges={["bottom"]}
+        style={{ flex: 1, backgroundColor: c.bg }}
+      >
         <View
           accessibilityElementsHidden={covered}
           pointerEvents={covered ? "none" : "auto"}
@@ -55,7 +59,7 @@ export function PrivateSheet({
         >
           {children}
         </View>
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 }

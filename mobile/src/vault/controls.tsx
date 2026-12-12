@@ -69,7 +69,7 @@ export function EditPage({
         <IconButton label="Close" icon={X} onPress={close} disabled={busy} />
       }
       footer={
-        <View style={{ gap: 10, paddingBottom: 16 }}>
+        <View style={{ gap: 10 }}>
           {!!problem && (
             <Label accessibilityRole="alert" size={14} tone="error">
               {problem}

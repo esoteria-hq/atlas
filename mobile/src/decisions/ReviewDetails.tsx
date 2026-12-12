@@ -365,7 +365,7 @@ function FilePreview({
         />
       }
       footer={
-        <View style={{ gap: 8, paddingBottom: 16 }}>
+        <View style={{ gap: 8 }}>
           <Problem error={share.error} />
           <Button
             primary
