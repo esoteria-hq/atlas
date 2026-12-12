@@ -12,7 +12,8 @@ import { Access } from "./access";
 import {
   profiles,
   chooseProfile,
-  forgetProfile,
+  revokeProfile,
+  signOutProfile,
   saveProfile,
 } from "./profiles";
 import type { Storage } from "./cache";
@@ -28,7 +29,6 @@ import {
   CreditCard,
 } from "lucide-react-native";
 import { useColors } from "./theme";
-import { signOut } from "./connection";
 
 type Accounts = ReturnType<typeof profiles> & {
   choose: (id: string) => void;
@@ -48,25 +48,16 @@ export function AccountsProvider({
   const [adding, add] = useState(false);
   const [message, tell] = useState("");
   const { active, saved } = account;
-  const remove = useCallback(
-    (id: string) => {
-      if (profiles(storage).active?.id !== id) return;
-      forgetProfile(storage, id);
-      const next = profiles(storage).saved[0];
-      if (next) chooseProfile(storage, next.id);
-      set(profiles(storage));
-    },
-    [storage],
-  );
   const id = active?.id;
   const signingOut = useRef<string | null>(null);
   const revoked = useCallback(() => {
     if (id) {
-      remove(id);
+      const next = revokeProfile(storage, id);
+      if (next) set(next);
       if (signingOut.current !== id)
         tell("This iPhone no longer has access. Connect again.");
     }
-  }, [remove, id]);
+  }, [storage, id]);
   if (!active || adding)
     return (
       <Access
@@ -94,8 +85,8 @@ export function AccountsProvider({
           if (signingOut.current) return;
           signingOut.current = active.id;
           try {
-            await signOut(active);
-            remove(active.id);
+            const next = await signOutProfile(storage, active);
+            if (next) set(next);
           } finally {
             signingOut.current = null;
           }

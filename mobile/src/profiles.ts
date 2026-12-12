@@ -1,5 +1,5 @@
 import type { Storage } from "./cache";
-import type { Profile } from "./connection";
+import { signOut, type Profile } from "./connection";
 
 export function profiles(db: Storage) {
   const saved: Profile[] = JSON.parse(db.get("profiles") ?? "[]");
@@ -26,4 +26,19 @@ export function forgetProfile(db: Storage, id: string) {
   if (active?.id === id) db.set("current", null);
   db.removeProfile(id);
   db.set("profiles", JSON.stringify(saved.filter((p) => p.id !== id)));
+}
+export function revokeProfile(db: Storage, id: string) {
+  if (profiles(db).active?.id !== id) return;
+  forgetProfile(db, id);
+  const next = profiles(db).saved[0];
+  if (next) chooseProfile(db, next.id);
+  return profiles(db);
+}
+export async function signOutProfile(
+  db: Storage,
+  profile: Profile,
+  api = fetch,
+) {
+  await signOut(profile, api);
+  return revokeProfile(db, profile.id);
 }
