@@ -82,24 +82,27 @@ async def test_manager_fill_detects_and_redacts_single_totp_code(
     async def mark_element(_ref: int, _key: str) -> str:
         return json.dumps({"kind": "input"})
 
-    result = await manager_fill.fill(
-        "1password",
-        7,
-        send=fake_send,  # pyright: ignore[reportArgumentType] - minimal CDP stub for test
-        session_id="sess-1",
-        target_id="tab-1",
-        held=held,
-        mark_element=mark_element,
-    )
+    try:
+        result = await manager_fill.fill(
+            "1password",
+            7,
+            send=fake_send,  # pyright: ignore[reportArgumentType] - minimal CDP stub for test
+            session_id="sess-1",
+            target_id="tab-1",
+            held=held,
+            mark_element=mark_element,
+        )
 
-    assert result.manager == "1password"
-    assert result.username is False
-    assert result.password is False
-    assert result.otp is True
-    assert fake_send.Input.keys == ["ArrowDown", "Enter"]
-    assert fake_tab.unmarked is True
-    assert held.owned("tab-1") == frozenset({901})
-    assert held.secrets("tab-1") == ["482910"]
+        assert result.manager == "1password"
+        assert result.username is False
+        assert result.password is False
+        assert result.otp is True
+        assert fake_send.Input.keys == ["ArrowDown", "Enter"]
+        assert fake_tab.unmarked is True
+        assert held.owned("tab-1") == frozenset({901})
+        assert held.secrets("tab-1") == ["482910"]
+    finally:
+        held.close()
 
 
 async def test_manager_fill_redacts_split_six_box_totp_codes(
@@ -129,16 +132,19 @@ async def test_manager_fill_redacts_split_six_box_totp_codes(
     async def mark_element(_ref: int, _key: str) -> str:
         return json.dumps({"kind": "input"})
 
-    result = await manager_fill.fill(
-        "bitwarden",
-        11,
-        send=fake_send,  # pyright: ignore[reportArgumentType] - minimal CDP stub for test
-        session_id="sess-2",
-        target_id="tab-2",
-        held=held,
-        mark_element=mark_element,
-    )
+    try:
+        result = await manager_fill.fill(
+            "bitwarden",
+            11,
+            send=fake_send,  # pyright: ignore[reportArgumentType] - minimal CDP stub for test
+            session_id="sess-2",
+            target_id="tab-2",
+            held=held,
+            mark_element=mark_element,
+        )
 
-    assert result.otp is True
-    assert held.owned("tab-2") == frozenset(range(500, 506))
-    assert held.secrets("tab-2") == list(digits)
+        assert result.otp is True
+        assert held.owned("tab-2") == frozenset(range(500, 506))
+        assert held.secrets("tab-2") == list(digits)
+    finally:
+        held.close()
