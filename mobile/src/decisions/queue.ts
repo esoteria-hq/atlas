@@ -1,6 +1,10 @@
 import type { ApprovalCard } from "../../../desktop/src/contract/generated";
 import { setAsideUntilOf } from "../../../desktop/src/shared/card-outcome";
 
+export function draftPreview(text: string) {
+  return text.replace(/\s+/g, " ").trim();
+}
+
 export function partition(visible: ApprovalCard[], saved: ApprovalCard[]) {
   const waiting: ApprovalCard[] = [],
     aside: ApprovalCard[] = [],

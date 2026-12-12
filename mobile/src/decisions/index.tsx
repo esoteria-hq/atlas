@@ -28,6 +28,7 @@ import { Button, Card, Capsule, Label, Page, Problem, Row } from "../ui";
 import { useColors } from "../theme";
 import { useAtlas } from "../runtime";
 import { meetingTime } from "./review";
+import { draftPreview } from "./queue";
 import { choices } from "./actions";
 import { useApprovals, usePress } from "./hooks";
 
@@ -112,7 +113,7 @@ function Arrows({
           opacity: pressed ? 0.6 : 1,
         })}
       >
-        <Icon color="#EDEBF0" size={18} />
+        <Icon color="#EDEBF0" size={16} />
       </Pressable>
     );
   };
@@ -165,14 +166,9 @@ function Queue({ cards }: { cards: ApprovalCard[] }) {
       }
     >
       <Card key={card.id}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Icon size={17} color={c.secondary} />
-          <Label
-            tone="secondary"
-            size={14}
-            numberOfLines={1}
-            style={{ flex: 1 }}
-          >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Icon size={15} color={c.muted} />
+          <Label tone="muted" size={14} numberOfLines={1} style={{ flex: 1 }}>
             {source || "Atlas"}
           </Label>
           {!!card.charge && !card.charge.cancels && (
@@ -182,7 +178,7 @@ function Queue({ cards }: { cards: ApprovalCard[] }) {
           )}
         </View>
         <View style={{ gap: 5 }}>
-          <Label strong size={18} numberOfLines={2}>
+          <Label strong size={17} numberOfLines={2}>
             {subject || card.summary}
           </Label>
           <Label
@@ -192,7 +188,7 @@ function Queue({ cards }: { cards: ApprovalCard[] }) {
           >
             {card.review_problem ||
               card.lifecycle.problem ||
-              preview ||
+              draftPreview(preview) ||
               card.summary}
           </Label>
         </View>
@@ -232,7 +228,7 @@ export function DecisionQueue() {
           alignItems: "center",
         }}
       >
-        <Label strong size={16}>
+        <Label strong size={15}>
           Needs you{cards.length ? " · " + cards.length : ""}
         </Label>
         <Pressable
@@ -242,16 +238,18 @@ export function DecisionQueue() {
             flexDirection: "row",
             alignItems: "center",
             minHeight: 44,
-            gap: 5,
+            minWidth: 44,
+            justifyContent: "flex-end",
+            gap: 4,
           }}
           onPress={() =>
             router.navigate({ pathname: "/", params: { tab: "needs" } })
           }
         >
-          <Label tone="muted" size={15}>
+          <Label tone="muted" size={14}>
             All
           </Label>
-          <ArrowRight size={16} color={c.muted} />
+          <ArrowRight size={14} color={c.muted} />
         </Pressable>
       </View>
       {read.error ? (

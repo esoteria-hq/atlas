@@ -200,6 +200,7 @@ export function Face({
                 autoCapitalize={input === "long" ? "sentences" : "none"}
                 multiline={input === "long" || input === "addresses"}
                 textAlignVertical="top"
+                style={input === "long" ? { minHeight: 136 } : undefined}
                 onChangeText={(value) =>
                   edit({ ...draft, values: { ...draft.values, [key]: value } })
                 }
