@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -634,7 +635,10 @@ def _include_tools_of(value: object) -> tuple[str, ...]:
 
 def read_member(root: Path, name: str) -> bytes:
     """Open every package component without following links, including concurrent changes."""
-    _check_member_fast(root, name)
+    if sys.platform == "win32":
+        safe_file(root, name)
+    else:
+        _check_member_fast(root, name)
     with os.fdopen(no_follow.open_within(root, name), "rb") as stream:
         import stat
 
