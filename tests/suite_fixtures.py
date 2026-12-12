@@ -17,7 +17,15 @@ import httpx
 import pytest
 import yaml
 
-from atlas import config_profile, credential_values, file_locks, files_computer, local_models, paths
+from atlas import (
+    config_profile,
+    credential_values,
+    file_locks,
+    files_computer,
+    local_embeddings,
+    local_models,
+    paths,
+)
 from atlas.api import (
     engine_work,
     first_discovery,
@@ -28,7 +36,7 @@ from atlas.api import (
     task_recovery,
 )
 from atlas.harness import sent_pictures
-from atlas.integrations import instantly, search_providers
+from atlas.integrations import cloud_embeddings, instantly, search_providers
 from atlas.store import db
 from atlas.store.db import MIGRATIONS, connect
 from atlas.tools import moving_in
@@ -216,6 +224,26 @@ def no_speech_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(
         local_models, "_network", lambda: httpx.AsyncClient(transport=httpx.MockTransport(refused))
+    )
+
+
+@pytest.fixture(autouse=True)
+def no_embedding_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test downloads the real local embedding ONNX weights (~110 MB) or calls OpenAI's real
+    `/v1/embeddings` API: a call with no `http` of the test's own is refused at once."""
+
+    def refused(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("tests make no live embedding network calls", request=request)
+
+    monkeypatch.setattr(
+        local_embeddings,
+        "_network",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(refused)),
+    )
+    monkeypatch.setattr(
+        cloud_embeddings,
+        "_shared_client",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(refused)),
     )
 
 

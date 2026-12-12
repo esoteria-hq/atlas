@@ -143,11 +143,16 @@ def test_config_embeddings_fallback_and_selection(
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
     assert config_embeddings.active_embedding_model() is None
 
-    # Hosted (not self-hosted) without explicit config stays static (self-hosted feature)
+    # Hosted (not self-hosted) without explicit config auto-activates OpenAI small when keyed
     monkeypatch.setattr(config_profile, "self_hosted", lambda: False)
+    assert config_embeddings.active_embedding_model() == OPENAI_SMALL
+
+    # Hosted without OPENAI_API_KEY falls back to static (None)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     assert config_embeddings.active_embedding_model() is None
 
-    # Explicit "off" keeps embeddings off even when a local model is on disk
+    # Explicit "off" keeps embeddings off on both hosted and self-hosted even when keyed
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
     config_embeddings.save_embedding_model(OFF)
     assert config_embeddings.explicit_embedding_model() == OFF
     assert config_embeddings.active_embedding_model() is None
@@ -158,6 +163,63 @@ def test_config_embeddings_fallback_and_selection(
     assert config_embeddings.active_embedding_model() == OPENAI_SMALL
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     assert config_embeddings.active_embedding_model() is None
+
+
+@pytest.mark.anyio
+async def test_keep_ready_auto_starts_default_local_model_and_warms_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas.api import embedding_handlers
+    from atlas.store import db
+    from atlas.tools import skill_retrieval
+
+    monkeypatch.setenv("ATLAS_HOME", str(tmp_path))
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(config_profile, "self_hosted", lambda: True)
+
+    started: list[str] = []
+    warmed_calls: list[int] = []
+
+    class _FakeDownloads(local_embeddings.LocalEmbeddingDownloads):
+        def start(
+            self, model: LocalEmbeddingModel, *, http: httpx.AsyncClient | None = None
+        ) -> None:
+            started.append(model.id)
+
+    async def _fake_warm(_conn: object) -> int:
+        warmed_calls.append(1)
+        return 10
+
+    monkeypatch.setattr(skill_retrieval, "warm_skill_cache", _fake_warm)
+
+    conn = db.connect()
+    try:
+        downloads = _FakeDownloads()
+        warmed: set[str] = set()
+
+        # Self-hosted, unset, nothing on disk -> auto-starts DEFAULT_LOCAL download
+        await embedding_handlers.keep_ready(conn, downloads, warmed)
+        assert started == [BGE_BASE.id]
+        assert warmed_calls == []
+
+        # Explicit "off" -> never auto-downloads or warms
+        started.clear()
+        config_embeddings.save_embedding_model(OFF)
+        await embedding_handlers.keep_ready(conn, downloads, warmed)
+        assert started == []
+        assert warmed_calls == []
+
+        # Once active (e.g. hosted with OPENAI_API_KEY), warms skill cache once
+        monkeypatch.setattr(config_profile, "self_hosted", lambda: False)
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
+        config_embeddings.save_embedding_model("")
+        await embedding_handlers.keep_ready(conn, downloads, warmed)
+        await embedding_handlers.keep_ready(conn, downloads, warmed)
+        assert started == []
+        assert warmed_calls == [1]
+        assert OPENAI_SMALL.id in warmed
+    finally:
+        conn.close()
 
     # Explicit local model falls back to None if missing on disk, activates once present
     config_embeddings.save_embedding_model(BGE_BASE.id)

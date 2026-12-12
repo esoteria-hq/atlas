@@ -13,7 +13,7 @@ from atlas.harness.prompt import build_system_prompt
 from atlas.store import db
 from atlas.store.run_kind import kind_of
 from atlas.store.sessions import Message
-from atlas.tools import instruction_parts, skill_retrieval
+from atlas.tools import instruction_parts, skill_guides, skill_retrieval
 from atlas.tools.registry import RETRIEVED_PER_TURN, assemble_tools, capability_names
 
 
@@ -34,7 +34,7 @@ def test_agent_skills_block_compacts_when_embeddings_active_and_stays_full_when_
     tools, catalog_tools = assemble_tools("chat")
     names = capability_names(tools, catalog_tools)
 
-    # Default (no embeddings active): full static skill list, no RETRIEVED_PER_TURN marker
+    # Default (no embeddings active): non-template static skill list, no RETRIEVED_PER_TURN marker
     monkeypatch.setattr(config_embeddings, "active_embedding_model", lambda: None)
     static_prompt = build_system_prompt(
         kind=kind_of("chat", None),
@@ -46,9 +46,12 @@ def test_agent_skills_block_compacts_when_embeddings_active_and_stays_full_when_
         connected=("glean",),
     )
     assert RETRIEVED_PER_TURN not in static_prompt
-    assert len(static_prompt) > 95_000
+    assert instruction_parts.UNLISTED_TEMPLATES in static_prompt
+    assert "- deal-management:" in static_prompt
+    assert "- stage-gate-audit:" not in static_prompt
 
-    # Active embedding model: compact <agent_skills> with load-first rules + connected guide only
+    # Active embedding model: compact <agent_skills> retains Grok+Atlas+site-* core skills +
+    # connected guides while omitting non-core domain playbooks and role templates
     monkeypatch.setattr(config_embeddings, "active_embedding_model", _test_model)
     compact_prompt = build_system_prompt(
         kind=kind_of("chat", None),
@@ -62,8 +65,60 @@ def test_agent_skills_block_compacts_when_embeddings_active_and_stays_full_when_
     assert RETRIEVED_PER_TURN in compact_prompt
     assert "- using-glean:" in compact_prompt
     assert "- unblock-research:" in compact_prompt
-    # Far smaller than the static prompt (saves ~60K+ chars)
-    assert len(static_prompt) - len(compact_prompt) > 55_000
+    assert "- flight-booking:" in compact_prompt
+    assert "- site-delta:" in compact_prompt
+    assert "- voice:" in compact_prompt
+    assert "- deal-management:" not in compact_prompt
+    assert "- stage-gate-audit:" not in compact_prompt
+    # Still dramatically smaller than static non-template prompt (saves ~25K+ chars)
+    assert len(static_prompt) - len(compact_prompt) > 25_000
+
+
+def test_core_skills_all_exist_on_disk_and_exclude_templates() -> None:
+    from atlas.skills import catalog
+
+    bundled = {s.name for s in catalog.catalog()}
+    templates = skill_guides.template_skills()
+    core = skill_guides.core_skills()
+
+    assert bundled >= skill_guides.GROK_CORE_SKILLS
+    assert bundled >= skill_guides.ATLAS_CORE_SKILLS
+    assert not (skill_guides.GROK_CORE_SKILLS & templates)
+    assert not (skill_guides.ATLAS_CORE_SKILLS & templates)
+    assert any(name.startswith("site-") for name in core)
+
+
+@pytest.mark.anyio
+async def test_relevant_skills_excludes_already_listed_core_skills(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    conn = db.connect()
+    try:
+        monkeypatch.setattr(config_embeddings, "active_embedding_model", _test_model)
+
+        async def fake_embed(
+            model: Any, texts: list[str], *, is_query: bool = False
+        ) -> np.ndarray[Any, Any]:
+            return np.asarray([[1.0, 0.0, 0.0] for _ in texts], dtype=np.float32)
+
+        monkeypatch.setattr(skill_retrieval, "_embed", fake_embed)
+        relevant = await skill_retrieval.relevant_skills_for_skills(
+            conn,
+            "Book a flight and audit stage gates",
+            [
+                {"name": "flight-booking", "description": "Book flights", "origin": "bundled"},
+                {
+                    "name": "stage-gate-audit",
+                    "description": "Audit deal stages",
+                    "origin": "bundled",
+                },
+            ],
+            exclude=instruction_parts.CHAT_LOAD_FIRST | skill_guides.core_skills(),
+        )
+        assert "- stage-gate-audit:" in relevant
+        assert "- flight-booking:" not in relevant
+    finally:
+        conn.close()
 
 
 def test_skill_list_changes_does_not_redump_bundled_skills_for_compact_prompt(
