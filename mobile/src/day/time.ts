@@ -16,6 +16,11 @@ export const clock = (iso: string) =>
     hour: "numeric",
     minute: "2-digit",
   });
+export const monthLabel = (d: Date, width: number) =>
+  d.toLocaleDateString(undefined, {
+    month: width < 370 ? "short" : "long",
+    year: "numeric",
+  });
 export const dateLabel = (d: Date) =>
   d.toLocaleDateString(undefined, {
     weekday: "short",

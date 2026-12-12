@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import {
   ChevronLeft,
   ChevronRight,
@@ -9,7 +9,7 @@ import {
 import type { Meeting } from "../../../desktop/src/contract/generated";
 import { IconButton, Label } from "../ui";
 import { useColors } from "../theme";
-import { dateLabel, dayKey, onDay, shift } from "./time";
+import { dateLabel, dayKey, monthLabel, onDay, shift } from "./time";
 
 export function Week({
   day,
@@ -21,6 +21,7 @@ export function Week({
   events?: Meeting[];
 }) {
   const c = useColors();
+  const { width, fontScale } = useWindowDimensions();
   const [month, expand] = useState(false);
   const first = new Date(day.getFullYear(), day.getMonth(), 1);
   const anchor = month ? first : day;
@@ -56,10 +57,7 @@ export function Week({
           }}
         >
           <Label strong size={17} style={{ flexShrink: 1 }}>
-            {day.toLocaleDateString(undefined, {
-              month: "long",
-              year: "numeric",
-            })}
+            {monthLabel(day, width / Math.max(1, fontScale))}
           </Label>
           <Arrow size={14} color={c.muted} />
         </Pressable>
