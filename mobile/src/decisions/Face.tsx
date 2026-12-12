@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Image, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { Paperclip } from "lucide-react-native";
+import { Reply, Attachment } from "./ReviewDetails";
 import { type ApprovalCard } from "../../../desktop/src/contract/generated";
 import {
   outcomeOf,
@@ -11,7 +11,7 @@ import {
 } from "../../../desktop/src/shared/card-outcome";
 import { useColors } from "../theme";
 import { useAtlas } from "../runtime";
-import { Card, Field, Label, Row, Button, Problem } from "../ui";
+import { Card, Field, Label, Button, Problem } from "../ui";
 import { review, meetingTime } from "./review";
 
 export type Draft = { values: Record<string, string>; removed: number[] };
@@ -42,7 +42,7 @@ function Picture({ card }: { card: ApprovalCard }) {
           resizeMode="contain"
           source={{ uri: "data:image/jpeg;base64," + result.data.jpeg }}
           onLoad={({ nativeEvent: { source } }) => {
-            if (source.height) setRatio(source.width / source.height);
+            if (source?.height) setRatio(source.width / source.height);
           }}
           style={{ width: "100%", aspectRatio: ratio }}
         />
@@ -150,6 +150,7 @@ export function Face({
           {w}
         </Label>
       ))}
+      <Reply key={card.content_revision} card={card} />
       {lines.map(({ label, value, key, input, before }, i) => {
         const calendar =
           card.body.kind === "calendar.change" ? card.body.calendar : null;
@@ -212,31 +213,22 @@ export function Face({
       {files.map((file, i) => {
         const removed = draft.removed.includes(i);
         return (
-          <Row
+          <Attachment
             key={i}
-            title={file.name}
-            icon={Paperclip}
-            detail={
-              removed
-                ? "Removed"
-                : file.size !== null
-                  ? file.size.toLocaleString() + " bytes"
-                  : file.source
-            }
-            end={
-              edit ? (
-                <Button
-                  title={removed ? "Restore" : "Remove"}
-                  onPress={() =>
+            card={card}
+            index={i}
+            file={file}
+            removed={removed}
+            toggle={
+              edit
+                ? () =>
                     edit({
                       ...draft,
                       removed: removed
                         ? draft.removed.filter((index) => index !== i)
                         : [...draft.removed, i],
                     })
-                  }
-                />
-              ) : null
+                : undefined
             }
           />
         );

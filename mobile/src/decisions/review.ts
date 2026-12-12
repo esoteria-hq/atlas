@@ -70,8 +70,6 @@ export function review(body: CardBody): Review {
   switch (body.kind) {
     case "email.send": {
       const e = body.email;
-      if (e.replying_to)
-        add("Replying to " + e.replying_to.sender, e.replying_to.preview);
       add("To", e.to, "to", "addresses");
       add("Cc", e.cc, "cc", "addresses");
       add("Bcc", e.bcc, "bcc", "addresses");
