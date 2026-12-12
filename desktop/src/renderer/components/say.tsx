@@ -115,7 +115,7 @@ export function UndoBar({
       role="status"
       className="flex items-center gap-3 rounded-[10px] bg-paper px-3.5 py-2.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
     >
-      <span className="min-w-0 flex-1">
+      <span className={cn("min-w-0", said !== null && "flex-1")}>
         {said !== null && (
           <>
             <span className="text-ink-3">Heard </span>“{said.replace(/[.,;:!]+$/, "")}”.{" "}
