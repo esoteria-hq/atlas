@@ -17,7 +17,7 @@ export const modelKeyQuery = (engine: EngineClient) =>
 /** What the model list was last asked with: the key typed (empty: the one saved for the
  * provider), the model server's address, and `asked`, which counts the asks, so a new key is read
  * again while the query's key never holds it. */
-export type ModelsAsked = { key: string; address: string; asked: number };
+export type ModelsAsked = { key: string; address: string; asked: number; refresh?: boolean };
 
 /** The models to choose from for `provider`; for the user's own model server (`server`), only once
  * an address is typed. An answer is kept only while the form that asked is open: its `asked`
@@ -25,7 +25,7 @@ export type ModelsAsked = { key: string; address: string; asked: number };
 export const modelListQuery = ({
   engine,
   provider,
-  asked: { key, address, asked },
+  asked: { key, address, asked, refresh },
   server,
 }: {
   engine: EngineClient;
@@ -40,6 +40,7 @@ export const modelListQuery = ({
         provider,
         key: key || null,
         ...(server ? { address } : {}),
+        ...(refresh ? { refresh: true } : {}),
       }),
     enabled: !server || address !== "",
     staleTime: Infinity,

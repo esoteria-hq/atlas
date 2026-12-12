@@ -3,11 +3,13 @@
 // (`model_key.models`); Atlas's suggestions until there is a key or when the list can't be read;
 // and Another model…, which opens a box to type any name. A model chosen before that the list
 // doesn't name stays in the choice.
+import { useState } from "react";
 import type {
   ModelChoiceView,
   ModelListView,
   ModelProviderView,
 } from "../../../contract/generated";
+import { choiceLabel, matchesModelQuery } from "./model-fields";
 import { FIELD } from "./settings-parts";
 
 /** The model the user chose: one the choice offers, or a name typed under Another model…. */
@@ -63,10 +65,20 @@ export function ModelChoice({
   disabled: boolean;
   onChoose: (chosen: ChosenModel) => void;
 }) {
+  const [filter, setFilter] = useState("");
   const typed = chosen.from === "typed";
+  const matched = filter.trim()
+    ? choices.filter((each) => matchesModelQuery(each, filter))
+    : choices;
   const kept =
-    !typed && chosen.name && !choices.some((each) => each.name === chosen.name)
-      ? [{ name: chosen.name, shown: null, recommended: false }]
+    !typed && chosen.name && !matched.some((each) => each.name === chosen.name)
+      ? [
+          choices.find((each) => each.name === chosen.name) ?? {
+            name: chosen.name,
+            shown: null,
+            recommended: false,
+          },
+        ]
       : [];
   return (
     <span className="flex flex-col items-end gap-2">
@@ -83,13 +95,36 @@ export function ModelChoice({
           )
         }
       >
-        {[...kept, ...choices].map((each) => (
+        {[...kept, ...matched].map((each) => (
           <option key={each.name} value={each.name}>
-            {`${each.shown ?? each.name}${each.recommended ? " (recommended)" : ""}`}
+            {choiceLabel(each)}
           </option>
         ))}
         <option value={ANOTHER}>Another model…</option>
       </select>
+      {choices.length > 6 && !typed && (
+        <input
+          aria-label="Filter models"
+          className={FIELD}
+          type="search"
+          value={filter}
+          disabled={disabled}
+          spellCheck={false}
+          placeholder={`Filter ${choices.length} models…`}
+          onChange={(event) => {
+            const next = event.target.value;
+            setFilter(next);
+            const q = next.trim();
+            if (q) {
+              const current = choices.find((each) => each.name === chosen.name);
+              if (!current || !matchesModelQuery(current, q)) {
+                const first = choices.find((each) => matchesModelQuery(each, q));
+                if (first) onChoose({ from: "choice", name: first.name });
+              }
+            }
+          }}
+        />
+      )}
       {typed && (
         <input
           aria-label="Model name"
