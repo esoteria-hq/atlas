@@ -2,6 +2,7 @@
 task spans multiple user turns or a reply contains corrections, hidden wakes or posted messages."""
 
 import hashlib
+import json
 import shutil
 from contextlib import closing
 
@@ -293,3 +294,157 @@ def test_published_file_matches_history_reply_id_across_reply_boundaries(
     published = _publish("chat", task.id, f"{shape}.canvas.tsx", b"export default () => null;")
     expected_reply = [m.id for m in history if m.role == "atlas"][-1]
     assert published.reply_id == expected_reply
+
+
+def test_doc_written_after_answering_a_widget_question_attaches_to_the_second_reply(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    question = {
+        "prompt": "Include cap holders in the Doc?",
+        "options": [{"label": "Yes", "value": "Yes, include cap holders"}],
+    }
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "I'll draft the Doc."}),
+        ToolCall("SendToUser", {"type": "widget", "widget": question}),
+        when=_parent,
+    )
+    fake_openai.reply(
+        ToolCall(
+            "WriteDoc",
+            {"title": "IPL winners", "body": "# IPL winners\n\nIncludes Orange and Purple Caps."},
+        ),
+        when=_parent,
+    )
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Here is the Doc.", "end_turn": True}),
+        when=_parent,
+    )
+
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Make a Doc of IPL winners")
+    rpc.submit(session, "Yes")
+
+    messages = rpc.call("session.history", {"session_id": session})["messages"]
+    atlas_replies = [m["id"] for m in messages if m["role"] == "atlas"]
+    assert len(atlas_replies) == 2
+    [card] = rpc.call("artifact.list", {"session_id": session})["files"]
+    assert card["kind"] == "doc"
+    assert card["reply_id"] == atlas_replies[-1]
+
+
+def test_resuming_a_comeback_task_with_a_user_follow_up_does_not_mark_it_as_a_comeback(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    from atlas.store import open_items
+
+    question = {
+        "prompt": "Want me to update the table too?",
+        "options": [{"label": "Yes", "value": "Yes, update it"}],
+    }
+    session = rpc.call("session.create")["session_id"]
+    with closing(connect()) as database:
+        sessions.create_session(database, session, source="chat", model="m", now=1.0)
+        item = open_items.add(
+            database,
+            {
+                "goal_key": "ipl-check",
+                "text": "Check IPL results",
+                "done_when": "Checked",
+                "next": "Follow up",
+                "waiting_on": "atlas",
+                "check_at": 100.0,
+            },
+            evidence="IPL check",
+            task_id="seed-origin",
+            now=1.0,
+        )
+        wake = sessions.add_message(
+            database,
+            session,
+            sessions.Message(
+                "user",
+                "Comeback wake",
+                display_metadata=sessions.DisplayMetadata(hidden=True),
+            ),
+            now=2.0,
+        )
+        task = tasks.begin(
+            database,
+            session_id=session,
+            message_id=wake,
+            instruction="Comeback wake",
+            trigger="chat",
+            toolset="chat",
+            owner="seed",
+            now=2.0,
+        )
+        database.execute(
+            "INSERT INTO proactive_observations"
+            " (id, source, connection_id, resource, version, occurred_at, received_at,"
+            " context_json, task_id)"
+            " VALUES ('obs-1', 'atlas.check', 'atlas', ?, '1', 2.0, 2.0, ?, ?)",
+            (item.id, f'{{"item": "{item.id}"}}', task.id),
+        )
+        sessions.add_message(
+            database,
+            session,
+            sessions.Message(
+                "assistant",
+                "",
+                tool_calls=[
+                    sessions.ToolCall("c1", "SendToUser", '{"content": "Checked the IPL table."}'),
+                    sessions.ToolCall(
+                        "c2",
+                        "SendToUser",
+                        json.dumps({"type": "widget", "widget": question}),
+                    ),
+                ],
+                display_metadata=sessions.DisplayMetadata(private=True),
+            ),
+            now=3.0,
+            task_id=task.id,
+        )
+        sessions.add_message(
+            database,
+            session,
+            sessions.Message(
+                "tool",
+                '{"sent": true}',
+                tool_call_id="c1",
+                tool_name="SendToUser",
+                display_metadata=sessions.DisplayMetadata(ok=True),
+            ),
+            now=3.0,
+            task_id=task.id,
+        )
+        sessions.add_message(
+            database,
+            session,
+            sessions.Message(
+                "tool",
+                '{"message": "Asked", "turn": "ended"}',
+                tool_call_id="c2",
+                tool_name="SendToUser",
+                display_metadata=sessions.DisplayMetadata(ok=True),
+            ),
+            now=3.0,
+            task_id=task.id,
+        )
+        tasks.finish(database, task, "waiting", now=3.0, wait_reason="answer")
+        database.commit()
+
+    held = Hold()
+    fake_openai.reply(
+        held,
+        ToolCall("SendToUser", {"content": "Updated the table.", "end_turn": True}),
+        when=_parent,
+    )
+
+    rpc.call("prompt.submit", {"session_id": session, "text": "Yes"})
+    held.wait_reached()
+    resumed = rpc.call("session.resume", {"session_id": session})
+    held.release()
+    rpc.events_until_complete(session_id=session)
+
+    assert resumed["inflight"] is not None
+    assert resumed["inflight"]["comeback"] is None
