@@ -84,3 +84,58 @@ test("one time creates an invite and valid alternatives prepare an offer", () =>
   assert.equal(invitation({ ...draft, guests: ["who?"] }, [block]), null);
   assert.equal(invitation(draft, [block, block]), null);
 });
+
+test("the transcript uses elapsed time and filtering keeps speaker names searchable", async () => {
+  const { elapsed, findTurns } = await import("../src/day/transcript.ts");
+  const turns = [
+    { at_sec: 3602.1, speaker: "Claire", text: "Follow up tomorrow." },
+    { at_sec: 3800, speaker: "Speaker 2", text: "I will." },
+  ];
+  assert.equal(elapsed(3602.1), "1:00:02");
+  assert.deepEqual(findTurns(turns, " claire "), turns.slice(0, 1));
+  assert.deepEqual(findTurns(turns, "I WILL"), turns.slice(1));
+});
+
+test("failed recorder uploads keep their identity and stop without following redirects", async () => {
+  const { upload } = await import("../src/day/upload.ts");
+  const profile = { serverUrl: "https://mini.example/atlas", token: "test" };
+  const take = {
+    recording_id: "2e2f691b-eab3-4f00-9a4b-ecf49bf532a7",
+    started_at: "2026-01-01T10:00:00Z",
+    ended_at: "2026-01-01T10:02:00Z",
+    sha256: "0".repeat(64),
+    title: "Test",
+  };
+  const calls: string[] = [];
+  const register = async (input: typeof take) => {
+    calls.push(input.recording_id);
+    return "meeting";
+  };
+  const bytes = new Uint8Array([0]);
+  await assert.rejects(
+    upload(
+      profile,
+      take,
+      bytes,
+      register,
+      async () => new Response(null, { status: 503 }),
+    ),
+  );
+  assert.equal(
+    await upload(profile, take, bytes, register, async (url, init) => {
+      assert.equal(
+        url,
+        profile.serverUrl + "/recordings/" + take.recording_id + "/audio",
+      );
+      assert.equal(init?.redirect, "error");
+      assert.equal(init?.method, "PUT");
+      assert.equal(
+        new Headers(init?.headers).get("authorization"),
+        "Bearer test",
+      );
+      return Response.json({ recording_id: take.recording_id, stored: true });
+    }),
+    "meeting",
+  );
+  assert.deepEqual(calls, [take.recording_id, take.recording_id]);
+});

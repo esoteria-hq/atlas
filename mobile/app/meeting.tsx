@@ -1,3 +1,5 @@
+import { Recorder } from "../src/day/Recorder";
+import { Notes } from "../src/day/Notes";
 import { useState } from "react";
 import { ActivityIndicator, Linking, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -29,11 +31,13 @@ import {
 } from "../src/day/time";
 
 export default function Detail() {
-  const { id, start, connection } = useLocalSearchParams<{
+  const { id, start, connection, mode } = useLocalSearchParams<{
+    mode?: string;
     id?: string;
     start?: string;
     connection?: string;
   }>();
+  if (mode === "record") return <Recorder id={id} />;
   if (!id)
     return (
       <Page back title="Meeting">
@@ -272,6 +276,14 @@ function MeetingPage({
             </Card>
           ) : null}
           <Brief meeting={m} />
+          <Notes
+            meeting={m}
+            record={detail.data?.recording}
+            ask={(text) => {
+              setPanel("ask");
+              setText(text);
+            }}
+          />
           {(!!m.organizer || !!m.attendees.length) && (
             <Section title="Guests">
               <Card>
