@@ -12,6 +12,8 @@ import {
   CalendarDays,
   SunMoon,
 } from "lucide-react-native";
+import { Needs, DecisionQueue, useApprovals } from "../src/decisions";
+import { Chats, Composer } from "../src/chat";
 import { Lockup } from "../src/brand";
 import { useColors, useTheme, type Appearance } from "../src/theme";
 import { useAtlas } from "../src/runtime";
@@ -60,6 +62,7 @@ function Home() {
   const refresh = () => void queries.invalidateQueries();
   return (
     <Page
+      footer={<Composer />}
       title={<Lockup width={85} />}
       right={
         <IconButton
@@ -122,6 +125,7 @@ function Home() {
           )}
         </Section>
       )}
+      <DecisionQueue />
       {!!chats.data?.sessions.length && (
         <Section title="Recent chats">
           <Card style={{ paddingVertical: 4, gap: 0 }}>
@@ -133,7 +137,10 @@ function Home() {
                 <Row
                   icon={MessagesSquare}
                   title={chat.title || "New chat"}
-                  detail={chat.preview}
+                  detail={chat.preview?.slice(0, 90)}
+                  onPress={() =>
+                    router.push({ pathname: "/chat", params: { id: chat.id } })
+                  }
                 />
               </View>
             ))}
@@ -186,12 +193,15 @@ function More() {
 }
 const tabs = [
   { id: "home", title: "Home", icon: House, page: Home },
+  { id: "needs", title: "Needs you", icon: Check, page: Needs },
+  { id: "chats", title: "Chats", icon: MessagesSquare, page: Chats },
   { id: "more", title: "More", icon: Menu, page: More },
 ];
 export default function Index() {
   const c = useColors();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const current = tabs.find((item) => item.id === tab) ?? tabs[0];
+  const count = useApprovals().data?.waiting.length ?? 0;
   const { bottom } = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -212,7 +222,9 @@ export default function Index() {
               key={id}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={title}
+              accessibilityLabel={
+                id === "needs" && count ? title + ", " + count : title
+              }
               onPress={() => router.setParams({ tab: id })}
               style={{ flex: 1, minHeight: 52, alignItems: "center", gap: 2 }}
             >
@@ -229,6 +241,24 @@ export default function Index() {
                   color={active ? c.ink : c.muted}
                   strokeWidth={active ? 2 : 1.55}
                 />
+                {id === "needs" && count > 0 && (
+                  <View
+                    style={{
+                      position: "absolute",
+                      right: -2,
+                      top: 0,
+                      minWidth: 16,
+                      paddingHorizontal: 3,
+                      borderRadius: 12,
+                      backgroundColor: c.ink,
+                      alignItems: "center",
+                    }}
+                  >
+                    <Label size={11} strong style={{ color: c.bg }}>
+                      {count > 99 ? "99+" : count}
+                    </Label>
+                  </View>
+                )}
               </View>
               <Label
                 numberOfLines={1}
