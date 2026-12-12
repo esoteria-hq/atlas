@@ -40,7 +40,17 @@ export async function check({ page, verify, rpc, evidence }) {
   await body.click();
   await body.fill(edit);
   await body.press("Tab");
-  await button(email, "Send").dblclick();
+  const send = button(email, "Send");
+  const undo = button(email, "Undo");
+  await send.dblclick();
+  await undo.waitFor();
+  await page.screenshot({ path: join(evidence, "approvals/undo.png") });
+  await undo.click();
+  await send.waitFor();
+  const { cards } = rpc("approval.list", { include_recent: true });
+  assert.equal(cards.find((card) => card.heading === draft)?.status, "pending", "Undo kept the draft");
+
+  await send.dblclick();
   await receipt(draft, "Sent");
 
   propose("own-reply");
