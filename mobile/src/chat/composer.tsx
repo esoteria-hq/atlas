@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ActivityIndicator,
   Keyboard,
+  ScrollView,
+  Platform,
   Pressable,
   TextInput,
   View,
@@ -80,27 +82,34 @@ export function useFiles() {
   const chips = (busy: boolean) => (
     <>
       <Problem error={pick.error} />
-      {selected.map((asset, i) => (
-        <View
-          key={i}
-          style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+      {!!selected.length && (
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          style={{ maxHeight: 132 }}
         >
-          <Label size={14} numberOfLines={1} style={{ flex: 1 }}>
-            {asset.name}
-          </Label>
-          {!!asset.size && (
-            <Label size={13} tone="muted">
-              {sizeOf(asset.size)}
-            </Label>
-          )}
-          <IconButton
-            icon={X}
-            disabled={busy}
-            label={"Remove " + asset.name}
-            onPress={() => set(selected.filter((_, index) => index !== i))}
-          />
-        </View>
-      ))}
+          {selected.map((asset, i) => (
+            <View
+              key={i}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+            >
+              <Label size={14} numberOfLines={1} style={{ flex: 1 }}>
+                {asset.name}
+              </Label>
+              {!!asset.size && (
+                <Label size={13} tone="muted">
+                  {sizeOf(asset.size)}
+                </Label>
+              )}
+              <IconButton
+                icon={X}
+                disabled={busy}
+                label={"Remove " + asset.name}
+                onPress={() => set(selected.filter((_, index) => index !== i))}
+              />
+            </View>
+          ))}
+        </ScrollView>
+      )}
       {!!progress && (
         <Label tone="muted" size={14} accessibilityLiveRegion="polite">
           {progress}
@@ -202,6 +211,11 @@ export function Composer({
           onChangeText={change}
           editable={!busy}
           multiline
+          numberOfLines={
+            Platform.OS === "web"
+              ? Math.min(4, text.split("\n").length)
+              : undefined
+          }
           scrollEnabled
           style={{
             flex: 1,

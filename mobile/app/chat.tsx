@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react-native";
 import { useAtlas } from "../src/runtime";
+import { answerOf } from "../src/engine";
 import { Orb } from "../src/brand";
 import {
   Button,
@@ -110,11 +111,23 @@ function Conversation({ id }: { id: string }) {
       .slice()
       .reverse()
       .flatMap((p) => p.messages) ?? [];
-  const visible = find
-    ? messages.filter((m) => m.text.toLowerCase().includes(find.toLowerCase()))
-    : messages;
+  const visible = messages
+    .map((message, index) => ({ message, asked: messages[index - 1] }))
+    .filter(
+      ({ message }) =>
+        !find || message.text.toLowerCase().includes(find.toLowerCase()),
+    );
   const working = !!reply?.running;
   const task = tasks.data?.[0];
+  const recover = useMutation({
+    mutationFn: async (task_id: string) => {
+      const result = answerOf(await engine.once("task.continue", { task_id }));
+      if (!result.accepted)
+        throw new Error("Open Task details to check what Atlas needs.");
+      retry();
+      await queries.invalidateQueries({ queryKey: ["chats"] });
+    },
+  });
   const waiting = tasks.data?.filter(
     (t) =>
       !t.stop_requested &&
@@ -138,7 +151,7 @@ function Conversation({ id }: { id: string }) {
         />
       }
       footer={
-        options ? undefined : (
+        <View style={{ display: options ? "none" : "flex" }}>
           <Composer
             sessionId={id}
             disabled={!reply || !!issue}
@@ -147,7 +160,7 @@ function Conversation({ id }: { id: string }) {
               retry();
             }}
           />
-        )
+        </View>
       }
     >
       {options ? (
@@ -241,8 +254,14 @@ function Conversation({ id }: { id: string }) {
                 {visible.length} matches in loaded messages
               </Label>
             )}
-            {visible.map((m) => (
-              <ChatMessage key={m.id} message={m} id={id} running={working} />
+            {visible.map(({ message: m, asked }) => (
+              <ChatMessage
+                key={m.id}
+                message={m}
+                askedId={asked?.role === "rep" ? asked.id : undefined}
+                id={id}
+                running={working}
+              />
             ))}
             {find === null && (
               <>
@@ -275,18 +294,52 @@ function Conversation({ id }: { id: string }) {
                     </Capsule>
                   </>
                 )}
-                {!working && task && (
+                {!working && task?.status === "failed" && (
+                  <Card>
+                    <Label strong size={18}>
+                      Atlas couldn’t finish
+                    </Label>
+                    <Label>
+                      {task.result.trim() ||
+                        reply?.error ||
+                        "Your message is saved. Try again or send a follow-up."}
+                    </Label>
+                    <Problem error={recover.error} />
+                    <View style={{ flexDirection: "row", gap: 8 }}>
+                      <Button
+                        title="Task details"
+                        onPress={details!}
+                        style={{ flex: 1 }}
+                      />
+                      <Button
+                        primary
+                        title="Try again"
+                        disabled={!online}
+                        busy={recover.isPending}
+                        onPress={() => recover.mutate(task.id)}
+                        style={{ flex: 1 }}
+                      />
+                    </View>
+                  </Card>
+                )}
+                {!working && task && task.status !== "failed" && (
                   <Row
                     icon={ListChecks}
                     title="Task details"
-                    detail={task.held_line || task.status_line || task.status}
+                    detail={
+                      task.held_line ||
+                      task.status_line ||
+                      task.status[0].toUpperCase() + task.status.slice(1)
+                    }
                     onPress={details}
                   />
                 )}
                 {waiting?.map((t) => (
                   <Question key={t.id} task={t} />
                 ))}
-                {reply?.error && <Label tone="error">{reply.error}</Label>}
+                {reply?.error && task?.status !== "failed" && (
+                  <Label tone="error">{reply.error}</Label>
+                )}
                 <Problem error={stop.error} />
                 <Problem
                   error={tasks.error}

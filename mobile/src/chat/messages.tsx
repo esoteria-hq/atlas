@@ -244,10 +244,12 @@ export function Parts({
 export function ChatMessage({
   id,
   message: m,
+  askedId,
   running,
 }: {
   id: string;
   message: HistoryMessage;
+  askedId?: number;
   running: boolean;
 }) {
   const { online, engine } = useAtlas();
@@ -264,9 +266,10 @@ export function ChatMessage({
   });
   const rate = useMutation({
     mutationFn: async (rating: ReplyRating) => {
+      if (askedId === undefined) return;
       await engine.once("reply.rate", {
         session_id: id,
-        message_id: m.id,
+        message_id: askedId,
         rating: m.rating === rating ? null : rating,
       });
       void queries.invalidateQueries({ queryKey: ["chats", id, "history"] });
@@ -351,7 +354,7 @@ export function ChatMessage({
       )}
       <Parts id={id} parts={m.parts} reply={m.id} />
       {m.interrupted && <Label tone="muted">Stopped</Label>}
-      {readable && !m.comeback && (
+      {readable && askedId !== undefined && !m.comeback && (
         <View
           style={{
             flexDirection: "row",
