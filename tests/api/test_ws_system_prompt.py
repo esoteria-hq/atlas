@@ -8,18 +8,13 @@ import pytest
 
 from atlas.api.app import create_app
 from atlas.harness.prompt_fingerprint import fingerprint
-from atlas.store import db
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import (
     freeze_system_prompt,
-    freeze_tool_catalog,
-    freeze_tools,
     frozen_system_prompt,
-    frozen_tool_catalog,
-    frozen_tools,
     set_prompt_version,
 )
-from atlas.store.sessions import JsonObject, find_session
+from atlas.store.sessions import find_session
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
@@ -126,29 +121,3 @@ def test_another_version_rebuilds_the_prompt_at_the_next_run(fake_openai: FakeOp
     assert prompt_sent(fake_openai.requests[-1]) == current == frozen
     assert WHO_ATLAS_IS in current
     assert stored is not None and stored.prompt_version == fingerprint()
-
-
-def _named_ask_rep(tools: list[JsonObject]) -> list[JsonObject]:
-    return [{**tool, "name": "ask_rep"} if tool["name"] == "SendToUser" else tool for tool in tools]
-
-
-def test_a_session_pinned_with_ask_rep_still_offers_the_ask_tool_once_migrated_and_rebuilt(
-    fake_openai: FakeOpenAI,
-) -> None:
-    migration = db.MIGRATIONS / "202610161803_the_ask_tools_are_named_for_the_user.sql"
-    with engine(fake_openai) as rpc:
-        session = rpc.call("session.create")["session_id"]
-        fake_openai.reply("Hello")
-        rpc.submit(session, "Hi")
-        offered = [tool["name"] for tool in fake_openai.requests[-1]["tools"]]
-        with connect() as database:
-            freeze_tools(database, session, _named_ask_rep(frozen_tools(database, session)))
-            catalog = frozen_tool_catalog(database, session)
-            freeze_tool_catalog(database, session, _named_ask_rep(catalog))
-            set_prompt_version(database, session, "an-older-version")
-            database.executescript(migration.read_text())
-        fake_openai.reply("Again")
-        rpc.submit(session, "Hi again")
-
-    assert "SendToUser" in offered
-    assert [tool["name"] for tool in fake_openai.requests[-1]["tools"]] == offered

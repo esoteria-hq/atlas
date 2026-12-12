@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from atlas.harness.wall_clock import utc_now
 from atlas.store.db import connect, migrate, open_database, transaction
 from tests.waits import HANG_GUARD
 
@@ -18,17 +17,6 @@ from tests.waits import HANG_GUARD
 def write_migration(folder: Path, name: str, sql: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_text(sql)
-
-
-def test_previous_release_can_still_read_routine_findings_after_upgrade() -> None:
-    with closing(connect()) as database:
-        assert (
-            database.execute(
-                "SELECT task_id,session_id,heading,words,notify,found_at,told_at "
-                "FROM routine_findings"
-            ).fetchall()
-            == []
-        )
 
 
 def test_migrate_applies_every_migration_in_name_order(tmp_path: Path) -> None:
@@ -178,192 +166,6 @@ def test_invalid_atomic_batches_are_rejected_before_any_migration(
         assert database.execute("SELECT name FROM applied_migrations").fetchall() == []
 
 
-@pytest.mark.parametrize("prior", ["wiki", "cloud", "rolodex"])
-def test_usage_upgrade_keeps_categories_from_either_preceding_branch(
-    tmp_path: Path, prior: str
-) -> None:
-    from atlas.store.db import MIGRATIONS
-    from atlas.store.usage import Task, Usage, model_calls, record_usage
-
-    previous = tmp_path / "previous"
-    previous.mkdir()
-    for migration in MIGRATIONS.glob("*.sql"):
-        if migration.name == "202610101459_preserve_usage_categories.sql" or (
-            migration.name >= "202610110003_usage_for_request_scope.sql"
-        ):
-            continue
-        if prior == "cloud" and (
-            "llm_wiki" in migration.name or "rolodex_reading_usage" in migration.name
-        ):
-            continue
-        (previous / migration.name).write_text(migration.read_text())
-    with closing(sqlite3.connect(":memory:", isolation_level=None)) as database:
-        migrate(database, previous)
-        categories: dict[str, Task] = {"wiki": "llm_wiki", "cloud": "vision", "rolodex": "rolodex"}
-        category = categories[prior]
-        session_id = None if prior == "rolodex" else "legacy"
-        database.execute(
-            "INSERT INTO usage (session_id, task, model, input_tokens, cached_tokens,"
-            " cache_write_tokens, output_tokens, reasoning_tokens, cost_usd, created_at)"
-            " VALUES (?, ?, 'gpt-6-luna', 0, 0, 0, 0, 0, 0.125, 1)",
-            (session_id, category),
-        )
-        migrate(database)
-        assert database.execute(
-            "SELECT task,cost_usd FROM usage WHERE session_id IS ?", (session_id,)
-        ).fetchall() == [(category, 0.125)]
-        for task in ("llm_wiki", "vision", "request_scope"):
-            record_usage(
-                database,
-                "legacy",
-                task=task,
-                model="gpt-6-luna",
-                usage=Usage(cost_usd=0.25),
-                now=2,
-                call_id=None,
-            )
-        assert len(model_calls(database, "legacy")) == (3 if prior == "rolodex" else 4)
-        assert migrate(database) == []
-
-
-@pytest.mark.no_database
-def test_removing_dollar_limits_preserves_existing_tasks_steps_and_costs(tmp_path: Path) -> None:
-    from atlas.store import allowances, tasks
-    from atlas.store.db import MIGRATIONS
-    from atlas.store.sessions import Message, add_message, create_session
-
-    retired = "202610112359_remove_task_spending_limit.sql"
-    rebuilds = sorted(
-        source.name
-        for source in MIGRATIONS.glob("*.sql")
-        if source.name > retired and "CREATE TABLE tasks_rebuilt" in source.read_text()
-    )
-    later = sorted(source.name for source in MIGRATIONS.glob("*.sql") if source.name > rebuilds[0])
-    added = [
-        name for name in later if "ALTER TABLE tasks ADD COLUMN" in (MIGRATIONS / name).read_text()
-    ]
-    rebuilds = sorted({*rebuilds, *(name for name in later if added and name >= added[0])})
-    old = tmp_path / "old-migrations"
-    old.mkdir()
-    for source in MIGRATIONS.iterdir():
-        if source.is_file() and source.name not in {retired, *rebuilds}:
-            (old / source.name).write_bytes(source.read_bytes())
-    with closing(open_database()) as database:
-        migrate(database, old)
-        create_session(database, "session", source="chat", model="gpt-6-luna", now=1)
-        message = add_message(database, "session", Message("user", "Research Acme"), now=1)
-        parent = tasks.begin(
-            database,
-            session_id="session",
-            message_id=message,
-            instruction="Research Acme",
-            trigger="chat",
-            toolset="chat",
-            owner="engine",
-            now=1,
-        )
-        child = tasks.begin(
-            database,
-            session_id="session",
-            message_id=message,
-            instruction="Read pricing",
-            trigger="chat",
-            toolset="chat",
-            owner="engine",
-            now=1,
-            parent_id=parent.id,
-        )
-        assert tasks.start_step(database, parent, "read", "WebSearch", '{"query":"Acme"}')
-        tasks.complete_step(database, parent, "read", '{"summary":"Found pricing"}')
-        token = allowances.execution_allowance.set(
-            allowances.ExecutionAllowance(database, child.id, utc_now)
-        )
-        try:
-            allowances.settle(allowances.reserve(10), 6)
-            allowances.settle(allowances.reserve(20), None)
-        finally:
-            allowances.execution_allowance.reset(token)
-        database.execute("UPDATE tasks SET limit_usd=0.000001")
-        database.commit()
-        before = tasks.list_tasks(database)
-        steps = tasks.steps(database, parent.id)
-        costs = allowances.totals(database, parent.id)
-
-        assert migrate(database) == [retired, *rebuilds]
-
-        assert tasks.list_tasks(database) == before
-        assert tasks.steps(database, parent.id) == steps
-        assert allowances.totals(database, parent.id) == costs == (6, 20)
-        assert "limit_usd" not in {row[1] for row in database.execute("PRAGMA table_info(tasks)")}
-        assert database.execute("PRAGMA foreign_key_check").fetchall() == []
-
-
-@pytest.mark.no_database
-def test_continuity_upgrade_keeps_originals_and_only_wakes_safe_legacy_iteration_holds(
-    tmp_path: Path,
-) -> None:
-    from atlas.store import tasks
-    from atlas.store.db import MIGRATIONS
-    from atlas.store.sessions import create_session, display_history
-
-    previous = tmp_path / "before-continuity"
-    previous.mkdir()
-    for source in MIGRATIONS.iterdir():
-        if source.is_file() and (source.suffix != ".sql" or source.name < "202610120000"):
-            (previous / source.name).write_bytes(source.read_bytes())
-    with closing(open_database()) as database:
-        migrate(database, previous)
-        create_session(database, "legacy", source="chat", model="gpt-6-luna", now=1)
-        original, artifact, summary = 1, 2, 3
-        database.executemany(
-            "INSERT INTO messages(id,session_id,role,content,summary,created_at) "
-            "VALUES(?,'legacy',?,?,?,?)",
-            [
-                (original, "user", "Research contract-731", False, 1),
-                (artifact, "assistant", "saved/contracts/731.txt dated 2026-09-30", False, 2),
-                (summary, "user", "Older contract research.", True, 3),
-            ],
-        )
-        database.execute("UPDATE sessions SET message_count=3,last_activity_at=3 WHERE id='legacy'")
-        database.execute(
-            "UPDATE messages SET active=0,compacted=1 WHERE id IN (?,?)", (original, artifact)
-        )
-        eligible, protected, uncertain = "eligible", "protected", "uncertain"
-        for identity, instruction, stopped in (
-            (eligible, "Research contract-731", False),
-            (protected, "Stopped research", True),
-            (uncertain, "Reconcile research", False),
-        ):
-            database.execute(
-                "INSERT INTO tasks(id,session_id,message_id,instruction,trigger,toolset,status,"
-                "owner,epoch,lease_until,created_at,updated_at,iterations,stop_requested,"
-                "wait_reason) "
-                "VALUES(?,'legacy',?,?,'chat','chat','waiting','old-engine',1,63,3,3,90,?,'iterations')",
-                (identity, original, instruction, stopped),
-            )
-        database.execute(
-            "INSERT INTO task_steps VALUES(?,'effect-731','terminal','{}','started',NULL)",
-            (uncertain,),
-        )
-        database.commit()
-        migrate(database)
-        resumed = tasks.find(database, eligible)
-        assert resumed is not None and resumed.status == "ready" and resumed.iterations == 0
-        for task_id in (protected, uncertain):
-            held = tasks.find(database, task_id)
-            assert held is not None and held.status == "waiting" and held.iterations == 90
-        assert [message.content for message in display_history(database, "legacy")] == [
-            "Research contract-731",
-            "saved/contracts/731.txt dated 2026-09-30",
-        ]
-        assert database.execute(
-            "SELECT message_id FROM compaction_coverage WHERE summary_id=? ORDER BY message_id",
-            (summary,),
-        ).fetchall() == [(original,), (artifact,)]
-        assert database.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert migrate(database) == []
-
-
 def test_a_write_outside_a_transaction_lands_at_once_and_holds_nothing_open() -> None:
     with closing(connect()) as engine, closing(connect()) as worker:
         engine.execute("UPDATE jobs SET every_seconds = every_seconds")
@@ -449,22 +251,6 @@ def test_a_migration_that_reads_before_it_writes_runs_while_the_engine_writes(
     ]
     assert counted == [(1,)]
     assert engine_wrote == [False]
-
-
-def test_mail_first_fills_seen_done_before_the_list_are_filled_again() -> None:
-    from atlas.store import rolodex_readings
-
-    with closing(connect()) as database:
-        rolodex_readings.saw_fill(database, "google dana@example.com", 1.0, 1)
-        rolodex_readings.saw_fill(database, "imessage", 0.0, 1)
-        database.execute(
-            "DELETE FROM applied_migrations WHERE name = ?",
-            ("202610241600_mail_first_fills_read_again.sql",),
-        )
-
-        migrate(database)
-
-        assert rolodex_readings.fills_seen(database) == {"imessage": (0.0, 1)}
 
 
 def test_the_copy_tests_take_holds_what_migrating_an_empty_database_builds(

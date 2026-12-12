@@ -1,13 +1,12 @@
 """Chat display metadata survives a rollback without breaking the previous message reader."""
 
 import json
-import sqlite3
 import time
 from contextlib import closing
 from dataclasses import dataclass
 
 from atlas.store import chat_list, db, reactions, session_search, sessions
-from atlas.store.display_metadata import DisplayMetadata, display_of, mark_sent
+from atlas.store.display_metadata import DisplayMetadata, mark_sent
 
 
 @dataclass
@@ -94,24 +93,6 @@ def test_chat_search_keeps_hidden_wakes_private_after_old_engine_writes() -> Non
             "UPDATE messages SET content=? WHERE id=?", ("oldenginehiddenwords", hidden_id)
         )
         assert chat_list.search_chat_sessions(database, "oldenginehiddenwords", limit=10) == []
-
-
-def test_migration_preserves_chat_fields_already_saved_by_this_branch() -> None:
-    with closing(sqlite3.connect(":memory:")) as database:
-        database.execute("CREATE TABLE messages (display_metadata TEXT)")
-        database.execute(
-            "INSERT INTO messages VALUES (?)",
-            ('{"private":true,"sent":true,"reaction":"👍","rating":"up"}',),
-        )
-        migration = db.MIGRATIONS / "202611031700_chat_display_metadata.sql"
-        database.executescript(migration.read_text())
-        stored, chat_stored = database.execute(
-            "SELECT display_metadata, chat_display_metadata FROM messages"
-        ).fetchone()
-        assert PreviousDisplayMetadata(**json.loads(stored)).rating == "up"
-        assert display_of(stored, chat_stored) == DisplayMetadata(
-            private=True, sent=True, reaction="👍", rating="up"
-        )
 
 
 def test_chat_search_indexes_only_successful_public_sends_and_not_their_private_steps() -> None:

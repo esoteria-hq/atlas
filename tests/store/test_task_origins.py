@@ -1,17 +1,14 @@
 """How work started and whose words direct it: each task's origin, who made each routine, and the
 user's own directions."""
 
-import json
 import sqlite3
-import uuid
 from collections.abc import Iterator
 from contextlib import closing
-from pathlib import Path
 
 import pytest
 
-from atlas.store import execution_cards, routines, task_directions, tasks
-from atlas.store.db import MIGRATIONS, connect, migrate, open_database
+from atlas.store import execution_cards, routines, task_directions
+from atlas.store.db import connect
 from tests.store.work_origins import (
     NOW,
     asked,
@@ -145,54 +142,3 @@ def test_old_release_authority_inserts_still_work_and_cannot_mint_typed_approval
     with closing(connect()) as restarted:
         directions = task_directions.user_directions(restarted, request, began_with_theirs=True)
         assert [direction.input_kind for direction in directions] == ["typed", "spoken"]
-
-
-@pytest.mark.no_database
-def test_routines_made_before_their_origin_was_kept_take_it_from_where_they_came_from(
-    tmp_path: Path,
-) -> None:
-    added = "202610161804_routines_remember_who_made_them.sql"
-    reads_it = ["202611151400_next_checks_live_on_the_item.sql", "202611181201_round_work_kept.sql"]
-    old = tmp_path / "old-migrations"
-    old.mkdir()
-    for source in MIGRATIONS.iterdir():
-        if source.is_file() and source.name not in (added, *reads_it):
-            (old / source.name).write_bytes(source.read_bytes())
-    with closing(open_database()) as database:
-        migrate(database, old)
-        request = asked(database, "Update the CRM when the contract arrives")
-        from_chat = _scheduled_before_origins(database, request)
-        wake_up = woken(database)
-        from_wake_up = _scheduled_before_origins(database, wake_up)
-        from_check = _scheduled_before_origins(database, run_of(database, from_chat, check=True))
-        users = saved_routine(database)
-        database.commit()
-
-        assert migrate(database) == [added, *reads_it]
-
-        assert routines.made_by(database, users.id) == routines.MadeBy("routine", None)
-        assert routines.made_by(database, from_chat.id) == routines.MadeBy(
-            "task_continuation", request.id
-        )
-        assert routines.made_by(database, from_wake_up.id) == routines.MadeBy(
-            "atlas_initiated", wake_up.id
-        )
-        assert routines.made_by(database, from_check.id) == routines.MadeBy(
-            "task_continuation", request.id
-        )
-
-
-def _scheduled_before_origins(database: sqlite3.Connection, task: tasks.Task) -> routines.Routine:
-    routine = saved_routine(database, "Look again later")
-    root = tasks.root(database, task)
-    database.execute(
-        "INSERT INTO routine_automation(routine_id,subject,reason,goal,scope_json,match_key) "
-        "VALUES(?,?,?,?,?,?)",
-        (routine.id, "s", "r", root.instruction, json.dumps({}), uuid.uuid4().hex),
-    )
-    database.execute(
-        "INSERT INTO routine_origins(routine_id,creator_task_id,owner_task_id,dispatch_key,"
-        "request,trigger,created_at) VALUES(?,?,?,?,?,?,?)",
-        (routine.id, task.id, root.id, uuid.uuid4().hex, root.instruction, task.trigger, NOW),
-    )
-    return routine

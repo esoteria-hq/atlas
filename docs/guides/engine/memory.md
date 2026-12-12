@@ -85,8 +85,7 @@ USER.md and MEMORY.md, their layout and evidence, daily files and Heard, the cap
   (`harness.memory_upkeep.MemoryUpkeep.run`, the `memory.upkeep` job's pass, with
   `create_app(own_work={"memory_upkeep"})`, which `atlas serve` asks for; Glossary: Memory upkeep)
   runs once an hour per profile (its job's row; a pass that raises fails the run, which backs off
-  and after a day makes the job's stuck card; `memory_upkeep_checks`, its table before, is no
-  longer read and is dropped later), reads the messages
+  and after a day makes the job's stuck card), reads the messages
   past each session's `memory_upkeep_read.read_to` (a session quiet for a day when the upkeep
   came to its profile starts at its last message then,
   `202611011000_memory_upkeep_starts_at_now.sql`) in every session a root task the user's chat,

@@ -5,7 +5,6 @@ import json
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import closing
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,7 +12,7 @@ import pytest
 from atlas.api import brief_execution, routine_rewrites
 from atlas.store import routines
 from atlas.store.connections import save_connection
-from atlas.store.db import MIGRATIONS, connect, migrate, open_database
+from atlas.store.db import connect
 from atlas.store.routine_rewrites import MOST_TRIES
 from atlas.store.usage import calls_of
 from tests.api.loop_passes import Passes
@@ -24,7 +23,6 @@ from tests.waits import until
 
 pytestmark = pytest.mark.no_database
 
-ADDED = "202610291800_routine_rewrites.sql"
 NOW = 1_791_000_000.0
 DIGEST = "Every Monday read my deals and tell me which moved"
 WATCH = "Watch my inbox for replies from Kofi about the pilot"
@@ -54,14 +52,8 @@ def _rewritten(**fields: object) -> str:
 
 
 @pytest.fixture
-def saved_before_the_rework(tmp_path: Path, fake_openai: FakeOpenAI) -> Iterator[None]:
-    old = tmp_path / "old-migrations"
-    old.mkdir()
-    for source in MIGRATIONS.iterdir():
-        if source.is_file() and source.name != ADDED:
-            (old / source.name).write_bytes(source.read_bytes())
-    with closing(open_database()) as database:
-        migrate(database, old)
+def saved_before_the_rework(fake_openai: FakeOpenAI) -> Iterator[None]:
+    with closing(connect()) as database:
         brief_execution.ensure(database, 0)
         gmail = save_connection(
             database, provider="google", address="maya@northwind.io", name="Maya", scopes=(), now=0
@@ -79,6 +71,11 @@ def saved_before_the_rework(tmp_path: Path, fake_openai: FakeOpenAI) -> Iterator
         _atlas_follows_up(database, "follow")
         _save(database, "gone", GONE, {"kind": "schedule", "cron": "0 8 * * *"}, "0 8 * * *")
         database.execute("UPDATE routines SET deleted=1 WHERE id='gone'")
+        database.executemany(
+            "INSERT INTO routine_rewrites (routine_id) VALUES (?)",
+            [("digest",), ("watch",), ("stuck",), ("follow",)],
+        )
+        database.commit()
     fake_openai.reply(
         _rewritten(
             name="Monday deal moves",

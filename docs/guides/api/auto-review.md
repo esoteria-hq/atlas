@@ -12,7 +12,7 @@ Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" c
   every card that saves to Allow automatically asks it whether a rule is already there, `allows`,
   and whether one more fits, `check_room`);
   `add_rule`, `edit_rule` and `remove_rule` change them and answer the same shape. Auto Review is
-  always on: there is no switch (the old `auto_review_switch` table is left unread). They are the
+  always on: there is no switch. They are the
   user's own requests: a rule added here is always `settings` (the params carry no source), and no
   tool writes a rule. Same words in the same
   list add nothing; a rule with no words, an edit of one that is gone, or a rule added or moved into

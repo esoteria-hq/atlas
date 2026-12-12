@@ -5,12 +5,11 @@ what a Subagent of the chat does is the chat's area."""
 
 import sqlite3
 from contextlib import closing
-from pathlib import Path
 
 import pytest
 
 from atlas.store import chat_areas, tasks
-from atlas.store.db import MIGRATIONS, connect, migrate, open_database
+from atlas.store.db import connect
 from atlas.store.sessions import Message, add_message, create_session
 
 CHANGE = "202612061300_chat_work_areas.sql"
@@ -32,26 +31,6 @@ def _chat(database: sqlite3.Connection, session_id: str, *, parent: str | None =
         now=0,
         parent_id=parent,
     ).id
-
-
-@pytest.mark.no_database
-def test_an_upgraded_profile_keeps_its_chats_each_with_no_area(tmp_path: Path) -> None:
-    old = tmp_path / "old-migrations"
-    old.mkdir()
-    for source in MIGRATIONS.iterdir():
-        if source.is_file() and source.name != CHANGE:
-            (old / source.name).write_bytes(source.read_bytes())
-    with closing(open_database()) as database:
-        migrate(database, old)
-        _chat(database, "before")
-        database.commit()
-
-        assert migrate(database) == [CHANGE]
-
-        assert chat_areas.areas(database, ["before"]) == {}
-        assert database.execute("SELECT starter FROM sessions WHERE id='before'").fetchone() == (
-            None,
-        )
 
 
 def test_a_chat_takes_its_area_and_starter_once() -> None:

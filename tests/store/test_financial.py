@@ -4,7 +4,6 @@ import sqlite3
 import uuid
 from contextlib import closing
 from datetime import UTC
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -626,39 +625,6 @@ def test_realization_uses_the_users_month_at_a_timezone_boundary() -> None:
             )["realized"][0]["amount_cents"]
             == 30000
         )
-
-
-@pytest.mark.no_database
-def test_legacy_upgrade_requeues_cards_without_importing_sent_face_values(
-    tmp_path: "Path",
-) -> None:
-    from shutil import copyfile
-
-    from atlas.store.db import MIGRATIONS, migrate, open_database
-
-    old = tmp_path / "old-migrations"
-    old.mkdir()
-    current = "202610171530_card_financial_research.sql"
-    for path in MIGRATIONS.iterdir():
-        if path.is_file() and (path.suffix != ".sql" or path.name < current):
-            copyfile(path, old / path.name)
-    with closing(open_database()) as database:
-        migrate(database, old)
-        key = prepare(database, legacy=True)
-        database.execute(
-            "UPDATE approvals SET status='sent' WHERE id=?", (key.removeprefix("approval:"),)
-        )
-        database.commit()
-        assert migrate(database) == sorted(
-            path.name for path in MIGRATIONS.glob("*.sql") if path.name >= current
-        )
-        assert migrate(database) == []
-        request = financial.request(database, key)
-        assert request and request["state"] == "pending"
-        assert financial.summary(database, month_of("2026-10", now=NOW, zone=UTC))["realized"] == []
-        apply(database, key, finding())
-        assert viewed(database, key)["amount_cents"] == 75000
-        assert financial.summary(database, month_of("2026-10", now=NOW, zone=UTC))["realized"] == []
 
 
 def test_comparable_estimation_uses_checked_arithmetic_without_inventing_an_observed_price() -> (

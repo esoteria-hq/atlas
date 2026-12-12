@@ -20,16 +20,7 @@ from tests.store.test_notifications import card_work
 
 NOT_YET_DECLARED = frozenset(
     {
-        # Retired with no writers: the old Rolodex's tables, routine proposals and knowledge
-        # saves, kept until a later release drops them.
-        "commitments.status",
-        "facts.status",
-        "knowledge_saves.status",
-        "llm_wiki_files.state",
-        "llm_wiki_lines.status",
-        "llm_wiki_matches.state",
-        "llm_wiki_merges.state",
-        "merges.state",
+        # Retired with no writers: routine proposals, kept until a later release drops them.
         "routine_proposals.state",
     }
 )

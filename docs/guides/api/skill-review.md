@@ -7,8 +7,7 @@ The weekly skill review. Moved from `atlas/api/AGENTS.md`.
 `skill_review.SkillReview.run` (the `skill.review` job's pass, on a worker of its own beside the
 memory upkeep's, `upkeep_jobs.py`, with `create_app(own_work={"skill_review"})`; Glossary: Skill
 review; `docs/adr/2026-11-26-the-skill-review-saves-skills-itself.md`) looks once a week (its
-job's row, each run in `job_runs`; `skill_review_checks`, its table before, is no longer read and
-is dropped later) over the sessions the user's own words
+job's row, each run in `job_runs`) over the sessions the user's own words
 started that week (`store.skill_review.requests_since`, with the skills each loaded). With fewer than
 two it makes no model call; otherwise one side call (task and cache scope `skill_review`, the
 `memory_upkeep` effort) answers with at most two suggestions, which code keeps only when their

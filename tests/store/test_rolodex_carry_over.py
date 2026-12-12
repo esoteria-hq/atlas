@@ -21,6 +21,41 @@ NOW = datetime.datetime(2026, 10, 23, 12, tzinfo=datetime.UTC).timestamp()
 def _old_rolodex(database: sqlite3.Connection) -> None:
     database.executescript(
         """
+        CREATE TABLE IF NOT EXISTS people (
+            id TEXT PRIMARY KEY, first_name TEXT, last_name TEXT, relationship TEXT,
+            relationship_by TEXT, colleague TEXT, left_out INTEGER, left_out_why TEXT,
+            left_out_by TEXT, came_in TEXT, created_at REAL, updated_at REAL,
+            archived_at REAL, company_id TEXT, folded_into TEXT, kind TEXT DEFAULT 'person'
+        );
+        CREATE TABLE IF NOT EXISTS handles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, person_id TEXT, kind TEXT, value TEXT,
+            created_at REAL
+        );
+        CREATE TABLE IF NOT EXISTS labels (
+            person_id TEXT, label TEXT, created_at REAL
+        );
+        CREATE TABLE IF NOT EXISTS facts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, subject TEXT, subject_id TEXT, field TEXT,
+            value TEXT, rank TEXT, seen_at REAL, recorded_at REAL, status TEXT DEFAULT 'current'
+        );
+        CREATE TABLE IF NOT EXISTS touches (
+            id TEXT PRIMARY KEY, kind TEXT, direction TEXT, at REAL, source_key TEXT,
+            text TEXT, created_at REAL
+        );
+        CREATE TABLE IF NOT EXISTS touch_people (
+            touch_id TEXT, person_id TEXT, role TEXT
+        );
+        CREATE TABLE IF NOT EXISTS companies (
+            id TEXT PRIMARY KEY, name TEXT
+        );
+        CREATE TABLE IF NOT EXISTS crm_links (
+            subject TEXT, subject_id TEXT, connection_id TEXT, crm_object TEXT, crm_id TEXT,
+            rep_owns INTEGER, read_at REAL
+        );
+        CREATE TABLE IF NOT EXISTS rolodex_changes (
+            only INTEGER PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0
+        );
+        INSERT OR IGNORE INTO rolodex_changes (only, count) VALUES (1, 0);
         INSERT INTO people (id, first_name, last_name, relationship, relationship_by, colleague,
                             left_out, left_out_why, left_out_by, came_in, created_at, updated_at)
         VALUES ('p_1', 'Priya', 'Shah', 'client', 'user', NULL, 0, NULL, NULL, 'inbound', 1, 1),

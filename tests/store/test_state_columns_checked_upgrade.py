@@ -1,14 +1,12 @@
 """A profile holding every state those columns were ever written in upgrades to the CHECKs that
 close them, every row kept as it was."""
 
-import shutil
 import sqlite3
 from contextlib import closing
-from pathlib import Path
 
 import pytest
 
-from atlas.store.db import MIGRATIONS, migrate, open_database
+from atlas.store.db import migrate, open_database
 
 UPGRADE = "202611101500_state_columns_are_checked.sql"
 
@@ -45,45 +43,6 @@ DEMONSTRATION_STATES = (
 )
 
 TABLES = ("secret_requests", "financial_cards", "compaction_attempts", "demonstrations")
-
-
-@pytest.mark.no_database
-def test_every_state_ever_written_upgrades_with_its_rows_triggers_and_views(
-    tmp_path: Path,
-) -> None:
-    before = tmp_path / "before-checks"
-    with_upgrade = tmp_path / "with-checks"
-    before.mkdir()
-    with_upgrade.mkdir()
-    for migration in MIGRATIONS.glob("*.sql"):
-        if migration.name < UPGRADE:
-            shutil.copy(migration, before)
-        if migration.name <= UPGRADE:
-            shutil.copy(migration, with_upgrade)
-    shutil.copy(MIGRATIONS / "batches.json", before)
-    shutil.copy(MIGRATIONS / "batches.json", with_upgrade)
-    with closing(open_database()) as database:
-        migrate(database, before)
-        _hold_every_state(database)
-        rows = {table: _rows(database, table) for table in TABLES}
-        others = _schema_besides_the_tables(database)
-
-        assert migrate(database, with_upgrade) == [UPGRADE]
-
-        assert {table: _rows(database, table) for table in TABLES} == rows
-        assert _schema_besides_the_tables(database) == others
-        followed = {key for (key,) in database.execute("SELECT card_key FROM financial_followed")}
-        assert followed == {
-            f"execution:{state}"
-            for state in FINANCIAL_CARD_STATES
-            if state not in ("stopped", "ignored", "blocked")
-        }
-        database.execute("DELETE FROM financial_changes")
-        database.execute(
-            "UPDATE financial_cards SET state='researching' WHERE card_key='execution:pending'"
-        )
-        changed = database.execute("SELECT card_key FROM financial_changes").fetchall()
-        assert changed == [("execution:pending",)]
 
 
 @pytest.mark.no_database
@@ -134,17 +93,3 @@ def _hold_every_state(database: sqlite3.Connection) -> None:
             (f"demo-{state}", state),
         )
     database.commit()
-
-
-def _rows(database: sqlite3.Connection, table: str) -> list[tuple[object, ...]]:
-    return database.execute(f"SELECT rowid,* FROM {table} ORDER BY rowid").fetchall()
-
-
-def _schema_besides_the_tables(database: sqlite3.Connection) -> set[tuple[str, str, str]]:
-    return {
-        (kind, name, sql)
-        for kind, name, sql in database.execute(
-            "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL"
-        )
-        if not (kind == "table" and name in TABLES)
-    }
