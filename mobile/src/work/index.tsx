@@ -3,7 +3,6 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ChevronRight,
   ChartNoAxesCombined,
   Megaphone,
   Wallet,
@@ -21,7 +20,16 @@ import { useApprovals } from "../decisions";
 import { Composer } from "../chat";
 import { useAtlas } from "../runtime";
 import { useColors } from "../theme";
-import { Button, Card, Label, Page, Problem, Row, Section } from "../ui";
+import {
+  Disclosure,
+  Button,
+  Card,
+  Label,
+  Page,
+  Problem,
+  Row,
+  Section,
+} from "../ui";
 import { ongoing, taskStatus } from "./model";
 
 export const areas = [
@@ -140,7 +148,7 @@ export function TaskList({
               {t.held_line || t.status_line || taskStatus(t)}
             </Label>
           </View>
-          <ChevronRight size={17} color="#797783" />
+          <Disclosure />
         </Pressable>
       ))}
       {items.length > 4 && (
@@ -206,7 +214,7 @@ export function Work() {
                   }}
                 >
                   <Icon size={22} strokeWidth={1.6} color={c.ink} />
-                  <ChevronRight size={16} color={c.muted} />
+                  <Disclosure />
                 </View>
                 <Label size={17} strong>
                   {title}

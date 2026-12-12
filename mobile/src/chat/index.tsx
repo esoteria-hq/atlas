@@ -2,10 +2,19 @@ import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { SquarePen, ChevronRight } from "lucide-react-native";
+import { SquarePen } from "lucide-react-native";
 import { useAtlas } from "../runtime";
 import { useColors } from "../theme";
-import { Card, Field, IconButton, Label, Page, Problem, Row } from "../ui";
+import {
+  Disclosure,
+  Card,
+  Field,
+  IconButton,
+  Label,
+  Page,
+  Problem,
+  Row,
+} from "../ui";
 import { Composer } from "./composer";
 export { Composer };
 
@@ -148,7 +157,7 @@ export function Chats() {
                   </Label>
                 )}
               </View>
-              <ChevronRight size={17} color={c.muted} />
+              <Disclosure />
             </Pressable>
           );
         })}

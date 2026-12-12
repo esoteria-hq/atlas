@@ -5,7 +5,6 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
-  ChevronRight,
   Mic,
   Plus,
 } from "lucide-react-native";
@@ -16,6 +15,7 @@ import {
   Button,
   Card,
   IconButton,
+  Disclosure,
   Label,
   Page,
   Problem,
@@ -249,7 +249,7 @@ export default function Calendar() {
                   <Label strong style={{ flex: 1 }}>
                     {meetingName(m)}
                   </Label>
-                  <ChevronRight size={17} color={c.muted} />
+                  <Disclosure />
                 </View>
                 <Label size={14} tone="muted">
                   {[

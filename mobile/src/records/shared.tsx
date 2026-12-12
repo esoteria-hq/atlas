@@ -6,12 +6,7 @@ import {
   useInfiniteQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import {
-  Building2,
-  ChartNoAxesCombined,
-  Hash,
-  ChevronRight,
-} from "lucide-react-native";
+import { Building2, ChartNoAxesCombined, Hash } from "lucide-react-native";
 import type {
   ListTab,
   RolodexPageEntry,
@@ -20,7 +15,7 @@ import type {
 } from "../../../desktop/src/contract/generated";
 import { useAtlas } from "../runtime";
 import { useColors } from "../theme";
-import { Button, Label, Problem } from "../ui";
+import { Disclosure, Button, Label, Problem } from "../ui";
 import { dealLine, matches } from "./model";
 
 export const openRecord = (path: string, view?: string) =>
@@ -227,7 +222,7 @@ export function Results({
                 <Label size={14}>You owe · {entry.user_owes}</Label>
               )}
             </View>
-            <ChevronRight color={c.muted} size={17} />
+            <Disclosure />
           </Pressable>
         );
       })}

@@ -211,6 +211,10 @@ export function Card({
     </View>
   );
 }
+export function Disclosure() {
+  const c = useColors();
+  return <ChevronRight size={15} strokeWidth={1.7} color={c.muted} />;
+}
 export function Row({
   title,
   detail,
@@ -254,10 +258,7 @@ export function Row({
           </Label>
         )}
       </View>
-      {end ??
-        (onPress ? (
-          <ChevronRight size={15} strokeWidth={1.7} color={c.muted} />
-        ) : null)}
+      {end ?? (onPress ? <Disclosure /> : null)}
     </>
   );
   if (!onPress) return <View style={style}>{content}</View>;
