@@ -4,6 +4,7 @@ Subagents."""
 
 import math
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,8 +12,11 @@ import pytest
 import yaml
 
 from atlas import paths
+from atlas.store.connections import save_connection
+from atlas.store.db import connect
 from atlas.tools import description_cut
 from atlas.tools.instruction_parts import LIST_SHARE, SHORTENED
+from atlas.tools.skill_guides import cut_first
 from tests.api.prompt_lists import skill_list
 from tests.api.rpc import Json, Rpc
 from tests.api.tool_runs import run_tool, skill_names
@@ -216,14 +220,19 @@ def test_over_budget_descriptions_are_shortened_then_dropped_then_own_skills_lef
     assert OMITTED in _section(left_out)
 
 
-def test_over_budget_template_skills_are_cut_before_any_other_skill_is_shortened(
+def test_over_budget_cut_first_skills_are_cut_before_any_other_skill_is_shortened(
     rpc: Rpc, fake_openai: FakeOpenAI, window: Callable[[int], None]
 ) -> None:
-    templates = set(template_skills())
+    with closing(connect()) as database:
+        save_connection(
+            database, provider="notion", address="maya@acme.com", name="", scopes=(), now=1.0
+        )
+        database.commit()
+    first = cut_first()
     window(ROOMY)
     roomy = _lines(_chat(rpc, fake_openai))
-    core = [line for line in roomy if _name(line) not in templates]
-    cut = [line for line in roomy if _name(line) in templates]
+    core = [line for line in roomy if _name(line) not in first]
+    cut = [line for line in roomy if _name(line) in first]
     assert core and cut
     core_room = sum(len(line) + 1 for line in core)
     names_room = sum(len(_name(line)) + 3 for line in cut)
@@ -231,7 +240,7 @@ def test_over_budget_template_skills_are_cut_before_any_other_skill_is_shortened
     window(_window(core_room + names_room + 100 * len(cut)))
     shortened = _lines(_chat(rpc, fake_openai))
     assert set(core) <= set(shortened)
-    assert any(line.endswith("…") for line in shortened if _name(line) in templates)
+    assert any(line.endswith("…") for line in shortened if _name(line) in first)
 
     window(_window(core_room + names_room + _NOTE + 100))
     named = _lines(_chat(rpc, fake_openai))
@@ -241,7 +250,7 @@ def test_over_budget_template_skills_are_cut_before_any_other_skill_is_shortened
     window(_window(core_room * 9 // 10 + names_room))
     tight = _lines(_chat(rpc, fake_openai))
     assert {f"- {_name(line)}" for line in cut} <= set(tight)
-    assert any(line.endswith("…") for line in tight if _name(line) not in templates)
+    assert any(line.endswith("…") for line in tight if _name(line) not in first)
 
 
 def _name(line: str) -> str:

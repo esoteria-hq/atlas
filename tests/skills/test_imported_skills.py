@@ -16,7 +16,7 @@ from atlas.hosted_mcp_catalog import presets
 from atlas.skills import catalog
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.tools.campaign_skills import NAMES
-from atlas.tools.skill_guides import connector_skills, cut_first
+from atlas.tools.skill_guides import ANY_APP, connector_skills, cut_first
 from tests.skills import import_checks
 from tests.skills.import_checks import (
     REPLACED_BY_TEMPLATE,
@@ -205,6 +205,7 @@ def test_every_plugin_skill_is_a_connector_skill_of_a_connector_atlas_has() -> N
     known = {
         *PROVIDER_NAMES,
         "sales_apis",
+        ANY_APP,
         *(preset.connector for preset in presets()),
         *(preset.service_id for preset in presets()),
     }
@@ -212,9 +213,19 @@ def test_every_plugin_skill_is_a_connector_skill_of_a_connector_atlas_has() -> N
     assert set(plugins) >= NOTION_PLUGIN | SLACK_PLUGIN
     assert {plugins[name] for name in NOTION_PLUGIN} == {"404-notion-workspace"}
     assert {plugins[name] for name in SLACK_PLUGIN} == {"674-slack"}
-    assert set(table) == set(plugins)
+    assert set(plugins) <= set(table)
     assert {table[name] for name in NOTION_PLUGIN} == {"notion"}
     assert {table[name] for name in SLACK_PLUGIN} == {"slack"}
+    assert table["google-sheets-final-check"] == "google"
+    assert table["sync-to-notion-linear-and-slack"] == ANY_APP
+    for x_skill in (
+        "build-the-x-watch-list",
+        "competitor-x-watch",
+        "daily-x-brief",
+        "watch-on-x",
+        "weekly-x-recap",
+    ):
+        assert table[x_skill] == "x_official"
     assert set(table.values()) <= known
     connectors: dict[str, set[str]] = {}
     for name, plugin in plugins.items():

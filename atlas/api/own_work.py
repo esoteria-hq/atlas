@@ -15,6 +15,7 @@ from atlas.api import (
     chat_wakes,
     coding_job_cards,
     connect_cards,
+    embedding_handlers,
     engine_stop,
     failed_yes_tries,
     finished_work_expiry,
@@ -646,9 +647,12 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
         heard_here.append(VOICE_DETECTOR)
     local_models.drop_unfinished(*heard_here)
     devices, clock, models = engine.devices, engine.using.clock, engine.speech_downloads
+    database, embeddings = engine.using.database, engine.embedding_downloads
     warmed: set[tuple[str, bool]] = set()
+    warmed_embeddings: set[str] = set()
 
     async def look() -> None:
+        await embedding_handlers.keep_ready(database, embeddings, warmed_embeddings)
         current = speech_model()
         if not isinstance(current, LocalModel):
             return
@@ -673,6 +677,7 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
                 failed="keeping the local speech model ready failed; the next look tries again",
                 stalls_after=LOCAL_MODEL_DOWNLOAD_STALLS,
             ),
+            close=embeddings.stop,
         )
     ]
 

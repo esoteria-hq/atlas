@@ -19,12 +19,16 @@ _BATCH_SIZE = 100
 _clients: WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient] = WeakKeyDictionary()
 
 
+def _network() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=_TIMEOUT, limits=_LIMITS)
+
+
 def _shared_client() -> httpx.AsyncClient:
     """Persistent client per running event loop so embedding batches reuse TLS connections."""
     loop = asyncio.get_running_loop()
     client = _clients.get(loop)
     if client is None or client.is_closed:
-        client = httpx.AsyncClient(timeout=_TIMEOUT, limits=_LIMITS)
+        client = _network()
         _clients[loop] = client
     return client
 

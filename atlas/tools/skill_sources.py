@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import time
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from atlas import paths
 from atlas.integrations import cloud_computer_files
@@ -17,7 +18,7 @@ from atlas.tools import github
 from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, computer_client
 from atlas.tools.instruction_parts import SkillSnapshot, register_skill_context
 from atlas.tools.registry import ToolContext
-from atlas.tools.skill_guides import connected_connectors, listed
+from atlas.tools.skill_guides import connected_connectors, listed, template_skills
 
 
 def authorized_roots(context: ToolContext) -> list[tuple[str, str]]:
@@ -152,12 +153,20 @@ async def prompt(context: ToolContext, *, snapshot: SkillSnapshot | None = None)
         return ""
     skills = catalog.catalog(context.catalog.offered, extra_roots=context.catalog.skill_roots)
     connected = connected_connectors(context.database)
-    listed_metadata = catalog.metadata(listed(skills, connected))
+    all_entries: list[dict[str, Any]] = json.loads(
+        catalog.metadata(listed(skills, connected, include_templates=True))
+    )
     if snapshot is not None:
-        snapshot.skills = json.loads(listed_metadata)
+        snapshot.skills = all_entries
+    templates = template_skills()
+    listed_entries = [
+        entry
+        for entry in all_entries
+        if not (entry.get("origin") == "bundled" and entry.get("name") in templates)
+    ]
     return (
         "[Current available skills: metadata only; load instructions with Skill]\n"
-        + listed_metadata
+        + json.dumps(listed_entries)
         + "\n[Loadable skill versions]\n"
         + json.dumps(
             [

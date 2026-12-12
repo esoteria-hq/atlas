@@ -1,6 +1,9 @@
-"""A Template skill, one taken from a bot template, is listed on a line of its own like every
-other skill: a model picks a skill it can see more often than it searches for one."""
+"""Template skills (imported from role templates) are omitted from the Turn-1 static list to keep
+prompts lean, while remaining loadable by name, searchable via Skill(query=...), and retrieved per
+turn when semantic embeddings are active."""
 
+from atlas.tools.instruction_parts import UNLISTED_TEMPLATES
+from atlas.tools.skill_guides import core_skills
 from tests.api.prompt_lists import skill_list
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import run_tool, skill_names
@@ -44,7 +47,7 @@ def _section(instructions: str) -> str:
     return skill_list(instructions)
 
 
-def test_every_template_skill_has_its_own_line_and_no_category_line_is_said(
+def test_template_skills_are_omitted_from_turn_1_while_core_skills_stay_listed(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     fake_openai.reply("Ready.")
@@ -53,9 +56,11 @@ def test_every_template_skill_has_its_own_line_and_no_category_line_is_said(
     section = _section(prompt_sent(fake_openai.requests[-1]))
     listed = set(skill_names(section))
     assert set(template_skills()) >= SALES
-    assert set(template_skills()) <= listed
-    assert {"meeting-write-up", "deal-management", "cold-outreach", "lead-qualification"} <= listed
-    assert "aren't listed one by one" not in section
+    assert not (set(template_skills()) & listed)
+    assert core_skills() <= listed
+    assert {"meeting-write-up", "deal-management", "cold-outreach"} <= listed
+    assert "lead-qualification" not in listed
+    assert UNLISTED_TEMPLATES in section
     assert not [line for line in section.splitlines() if line.startswith("Sales: ")]
 
 

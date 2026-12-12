@@ -103,13 +103,14 @@ def test_the_rep_s_own_skills_are_listed_beside_every_bundled_skill_while_the_bu
     from atlas.skills.catalog import catalog
     from atlas.tools.instruction_parts import OMITTED
     from atlas.tools.registry import skill_catalog_prompt
-    from atlas.tools.skill_guides import connector_guides, connector_skills
+    from atlas.tools.skill_guides import connector_guides, connector_skills, template_skills
     from atlas.tools.toolsets import tools_in
 
+    templates = template_skills()
     bundled = {
         skill.name
         for skill in catalog(frozenset(tools_in("chat")))
-        if skill.origin == "bundled" and not skill.subagent_only
+        if skill.origin == "bundled" and not skill.subagent_only and skill.name not in templates
     }
     connected = set(connector_guides().values()) | set(connector_skills().values())
     for number in range(100):

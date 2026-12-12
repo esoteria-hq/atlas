@@ -4,9 +4,10 @@ before saving (`integrations.cloud_embeddings.check_key`), and explicit fallback
 
 from __future__ import annotations
 
+import sqlite3
 from typing import TYPE_CHECKING
 
-from atlas import config_embeddings, embedding_models, local_embeddings, provider_keys
+from atlas import config, config_embeddings, embedding_models, local_embeddings, provider_keys
 from atlas.api.contracts.embeddings import (
     CloudEmbeddingModelView,
     EmbeddingActiveMode,
@@ -31,6 +32,7 @@ from atlas.embedding_models import (
 )
 from atlas.integrations import cloud_embeddings
 from atlas.local_embeddings import LocalEmbeddingDownloads
+from atlas.tools import skill_retrieval
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -204,6 +206,34 @@ def _local(model_id: str) -> LocalEmbeddingModel:
 
 def _model_of(provider_id: str) -> CloudEmbeddingModel:
     return next(model for model in embedding_models.CLOUD if model.provider.id == provider_id)
+
+
+async def keep_ready(
+    database: sqlite3.Connection,
+    downloads: LocalEmbeddingDownloads,
+    warmed: set[str],
+) -> None:
+    """Keep the default local embedding model downloaded on self-hosted machines and pre-warm the
+    skill vector cache once any embedding model is active, respecting explicit `"off"`."""
+    explicit = config_embeddings.explicit_embedding_model()
+    if explicit == OFF:
+        return
+    if (
+        config.capabilities().local_embeddings
+        and not isinstance(explicit, CloudEmbeddingModel)
+        and config_embeddings.active_embedding_model() is None
+    ):
+        target = (
+            explicit
+            if isinstance(explicit, LocalEmbeddingModel)
+            else embedding_models.DEFAULT_LOCAL
+        )
+        if local_embeddings.on_disk(target) is None and downloads.state(target) == "missing":
+            downloads.start(target)
+    active = config_embeddings.active_embedding_model()
+    if active is not None and active.id not in warmed:
+        await skill_retrieval.warm_skill_cache(database)
+        warmed.add(active.id)
 
 
 EMBEDDING_ANSWERS = (

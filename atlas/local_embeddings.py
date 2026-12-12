@@ -115,6 +115,10 @@ async def _download(
         raise
 
 
+def _network() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0))
+
+
 async def install(
     model: LocalEmbeddingModel,
     *,
@@ -135,11 +139,7 @@ async def install(
             if missing:
                 total = sum(pinned.size for pinned, _ in missing)
                 received = _Received(total, progress)
-                client = (
-                    nullcontext(http)
-                    if http is not None
-                    else httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0))
-                )
+                client = nullcontext(http) if http is not None else _network()
                 async with client as fetcher:
                     for pinned, target in missing:
                         await _download(fetcher, pinned, target, received)
