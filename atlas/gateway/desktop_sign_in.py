@@ -30,6 +30,7 @@ from atlas.gateway.accounts import Accounts, DesktopCode, Device
 AUTHORIZE = "/desktop/authorize"
 TOKEN = "/desktop/token"
 _IPHONE = "ai.esoteria.atlas:/oauth/callback"
+_VERIFIER = re.compile(r"[A-Za-z0-9._~-]{43,128}")  # RFC 7636 §4.1
 _CHALLENGE = re.compile(r"[A-Za-z0-9_-]{43}")
 _LOOPBACK = re.compile(r"http://(127\.0\.0\.1|\[::1\]):(\d{1,5})(/[A-Za-z0-9._~/-]*)?")
 _FORM_BYTES = 4096
@@ -65,6 +66,7 @@ class DesktopSignIn:
             response = self._ask(request, scope)
         else:
             response = await self._yes(request, scope)
+        response.headers["Cache-Control"] = "no-store"
         await response(scope, receive, send)
         return response.status_code
 
@@ -117,6 +119,7 @@ class DesktopSignIn:
         if (
             made is None
             or made.return_to != back
+            or not _VERIFIER.fullmatch(verifier)
             or not secrets.compare_digest(_s256(verifier), made.challenge)
         ):
             return JSONResponse({"error": "invalid_grant"}, status_code=400)
@@ -152,5 +155,5 @@ def _asked(fields: dict[str, list[str]]) -> dict[str, str] | None:
 
 
 def _s256(verifier: str) -> str:
-    digest = hashlib.sha256(verifier.encode("ascii", "replace")).digest()
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")

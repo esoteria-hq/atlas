@@ -228,6 +228,7 @@ def test_an_iphone_signs_in_to_the_same_profile_and_can_be_revoked_alone(
     code = phone_code(browser)
     traded = trade(server, code, back=IPHONE)
     assert traded.status_code == 200
+    assert traded.headers.get("cache-control") == "no-store"
     assert trade(server, code, back=IPHONE).status_code == 400
     phone = DesktopTokenResult.model_validate(traded.json())
     gateway = server.gateway()
@@ -268,3 +269,26 @@ def test_the_iphone_and_mac_open_the_same_real_profile(server: Server) -> None:
         assert iphone.call("rep.get")["name"] == "Priya"  # allow-word: rep
         iphone.call("rep.rename", {"name": "PJ"})  # allow-word: rep
         assert laptop.call("rep.get")["name"] == "PJ"  # allow-word: rep
+
+
+@pytest.mark.parametrize("verifier", ["short", "a" * 129, "!" * 43])
+def test_an_invalid_pkce_verifier_cannot_sign_in_even_if_it_matches_the_challenge(
+    signed_in: tuple[Server, TestClient], verifier: str
+) -> None:
+    server, browser = signed_in
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    )
+    fields = {"challenge": challenge, "return": IPHONE, "state": "s-2", "name": "iPhone"}
+    yes = browser.post("/desktop/authorize", data=fields, headers={"Origin": WEBSITE})
+    code = parse_qs(urlsplit(yes.headers["location"]).query)["code"][0]
+    assert trade(server, code, verifier=verifier, back=IPHONE).status_code == 400
+
+
+def test_a_phone_code_cannot_be_traded_as_a_desktop_sign_in(
+    signed_in: tuple[Server, TestClient],
+) -> None:
+    server, browser = signed_in
+    code = phone_code(browser)
+    assert trade(server, code, back=BACK).status_code == 400
+    assert trade(server, code, back=IPHONE).status_code == 400
