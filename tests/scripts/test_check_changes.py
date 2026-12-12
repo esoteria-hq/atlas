@@ -49,42 +49,42 @@ def where(found: list[str] | None) -> list[list[str]]:
 
 
 def test_an_unchanged_tree_passes(tmp_path: Path) -> None:
-    repo_on_main(tmp_path, {"atlas/a.py": lines(2100)})
+    repo_on_main(tmp_path, {"atlas/a.py": lines(900)})
     assert problems(tmp_path) == []
 
 
-def test_a_file_growing_past_the_line_limit_fails(tmp_path: Path) -> None:
-    repo_on_main(tmp_path, {"atlas/a.py": lines(1990)})
-    write(tmp_path, "atlas/a.py", lines(2010))
+def test_a_file_growing_past_800_lines_fails(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {"atlas/a.py": lines(790)})
+    write(tmp_path, "atlas/a.py", lines(810))
     assert problems(tmp_path) == [
-        "atlas/a.py:1: file is 2010 lines (limit 2000, was 1990): split it by topic into a sibling "
+        "atlas/a.py:1: file is 810 lines (limit 800, was 790): split it by topic into a sibling "
         "module"
     ]
 
 
-def test_a_powershell_script_growing_past_the_line_limit_fails(tmp_path: Path) -> None:
-    repo_on_main(tmp_path, {"scripts/install-windows/code.ps1": "$x = 1\n" * 1990})
-    write(tmp_path, "scripts/install-windows/code.ps1", "$x = 1\n" * 2010)
+def test_a_powershell_script_growing_past_800_lines_fails(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {"scripts/install-windows/code.ps1": "$x = 1\n" * 790})
+    write(tmp_path, "scripts/install-windows/code.ps1", "$x = 1\n" * 810)
     assert where(problems(tmp_path)) == [["scripts/install-windows/code.ps1", "1"]]
 
 
-def test_a_shell_script_growing_past_the_line_limit_fails(tmp_path: Path) -> None:
-    repo_on_main(tmp_path, {"scripts/install-unix/chrome.sh": "x=1\n" * 1990})
-    write(tmp_path, "scripts/install-unix/chrome.sh", "x=1\n" * 2010)
+def test_a_shell_script_growing_past_800_lines_fails(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {"scripts/install-unix/chrome.sh": "x=1\n" * 790})
+    write(tmp_path, "scripts/install-unix/chrome.sh", "x=1\n" * 810)
     assert where(problems(tmp_path)) == [["scripts/install-unix/chrome.sh", "1"]]
 
 
 def test_a_page_script_is_held_to_the_size_cap_and_the_old_word(tmp_path: Path) -> None:
     page_script = "cloud_computer/cloud_computer/in_page/a.js"
-    repo_on_main(tmp_path, {page_script: "x = 1;\n" * 1990})
-    write(tmp_path, page_script, "x = 1;\n" * 2009 + f"// the {OLD}'s field\n")
-    assert where(problems(tmp_path)) == [[page_script, "1"], [page_script, "2010"]]
+    repo_on_main(tmp_path, {page_script: "x = 1;\n" * 790})
+    write(tmp_path, page_script, "x = 1;\n" * 809 + f"// the {OLD}'s field\n")
+    assert where(problems(tmp_path)) == [[page_script, "1"], [page_script, "810"]]
 
 
 def test_an_already_long_file_may_shrink_but_not_grow(tmp_path: Path) -> None:
-    repo_on_main(tmp_path, {"atlas/a.py": lines(2100), "atlas/b.py": lines(2100)})
-    write(tmp_path, "atlas/a.py", lines(2050))
-    write(tmp_path, "atlas/b.py", lines(2101))
+    repo_on_main(tmp_path, {"atlas/a.py": lines(900), "atlas/b.py": lines(900)})
+    write(tmp_path, "atlas/a.py", lines(850))
+    write(tmp_path, "atlas/b.py", lines(901))
     assert [p.split(":")[0] for p in problems(tmp_path) or []] == ["atlas/b.py"]
 
 
@@ -166,9 +166,9 @@ def test_a_long_function_that_grows_fails(tmp_path: Path) -> None:
 
 def test_an_untracked_file_counts_as_added(tmp_path: Path) -> None:
     repo_on_main(tmp_path, {})
-    write(tmp_path, "tests/test_new.py", lines(2001))
+    write(tmp_path, "tests/test_new.py", lines(801))
     assert problems(tmp_path) == [
-        "tests/test_new.py:1: file is 2001 lines (limit 2000, was 0): split it by topic into a "
+        "tests/test_new.py:1: file is 801 lines (limit 800, was 0): split it by topic into a "
         "sibling module"
     ]
 

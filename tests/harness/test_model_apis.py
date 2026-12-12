@@ -24,6 +24,7 @@ from atlas.harness.openai_transport import (
     client_from_config,
 )
 from atlas.harness.pricing import price_of
+from atlas.harness.request_size import usable_tokens
 from atlas.model_settings import Efforts
 from atlas.store import runs, sessions, traces
 from atlas.store.db import connect
@@ -60,9 +61,11 @@ def test_every_model_atlas_can_run_on_has_an_api_a_price_and_a_budget(model: str
     assert config.model_input_budget(model) > 32_000
 
 
-@pytest.mark.parametrize("model", ["claude-sonnet-4-5", "qwen2.5:32b", "openrouter/auto"])
-def test_unconfigured_custom_models_fall_back_to_a_safe_input_budget(model: str) -> None:
-    assert config.model_input_budget(model) == config.DEFAULT_MODEL_INPUT_BUDGET
+def test_an_unlisted_model_needs_a_budget_from_its_route() -> None:
+    model = "unlisted-local-model"
+    assert usable_tokens(model, 4096, 0, budget=65_536) == 61_440
+    with pytest.raises(ValueError, match="No request budget configured"):
+        usable_tokens(model, 4096, 0)
 
 
 @pytest.mark.parametrize(("model", "size"), [("gpt-6-luna", 250_000), (DEEPSEEK, 600_000)])
