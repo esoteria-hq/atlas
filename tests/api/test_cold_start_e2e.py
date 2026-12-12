@@ -12,7 +12,6 @@ import socket
 import subprocess
 import sys
 import threading
-import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -31,6 +30,7 @@ from atlas.vault_key_needed import NO_VAULT_KEY
 from tests.fakes.fake_model_server import FakeModelServer, Served
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.side_calls import is_side_call
+from tests.waits import HANG_GUARD, until
 
 pytestmark = pytest.mark.no_database
 
@@ -38,8 +38,6 @@ type Json = dict[str, Any]
 
 _VAULT_KEY_A = base64.urlsafe_b64encode(bytes(range(1, 33))).decode()
 _VAULT_KEY_B = base64.urlsafe_b64encode(bytes(range(33, 65))).decode()
-_START_TIMEOUT = 30.0
-_STOP_TIMEOUT = 15.0
 
 
 def _free_port() -> int:
@@ -80,7 +78,7 @@ def _run_atlas(
         env=_clean_env(home, vault_key=vault_key),
         capture_output=True,
         text=True,
-        timeout=30.0,
+        timeout=HANG_GUARD,
         check=False,
     )
 
@@ -102,16 +100,14 @@ class _LiveWs:
         self._next_id = 1
         self.events: list[Json] = []
 
-    def call(self, method: str, params: Json | None = None, *, timeout: float = 20.0) -> Json:
+    def call(self, method: str, params: Json | None = None) -> Json:
         req_id = self._next_id
         self._next_id += 1
         self._ws.send(
             json.dumps({"jsonrpc": "2.0", "id": req_id, "method": method, "params": params or {}})
         )
-        deadline = time.monotonic() + timeout
         while True:
-            remaining = max(0.1, deadline - time.monotonic())
-            raw = self._ws.recv(timeout=remaining)
+            raw = self._ws.recv(timeout=HANG_GUARD)
             frame = cast(Json, json.loads(raw))
             if frame.get("method") == "event":
                 self.events.append(cast(Json, frame["params"]))
@@ -120,26 +116,18 @@ class _LiveWs:
             assert "error" not in frame, f"{method} returned error: {frame['error']}"
             return cast(Json, frame["result"])
 
-    def wait_for_event(
-        self, predicate: Callable[[Json], bool], *, timeout: float = 25.0
-    ) -> list[Json]:
+    def wait_for_event(self, predicate: Callable[[Json], bool]) -> list[Json]:
         for idx, event in enumerate(self.events):
             if predicate(event):
                 return self.events[: idx + 1]
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            remaining = max(0.1, deadline - time.monotonic())
-            try:
-                raw = self._ws.recv(timeout=remaining)
-            except TimeoutError:
-                break
+        while True:
+            raw = self._ws.recv(timeout=HANG_GUARD)
             frame = cast(Json, json.loads(raw))
             if frame.get("method") == "event":
                 event = cast(Json, frame["params"])
                 self.events.append(event)
                 if predicate(event):
                     return list(self.events)
-        raise AssertionError(f"timed out waiting for event; received: {self.events}")
 
 
 @contextmanager
@@ -153,34 +141,31 @@ def _live_engine(
         stderr=subprocess.PIPE,
         text=True,
     )
-    deadline = time.monotonic() + _START_TIMEOUT
     headers = {"Authorization": f"Bearer {token}"}
-    ready = False
+
+    def _ready() -> bool:
+        if proc.poll() is not None:
+            out, err = proc.communicate(timeout=HANG_GUARD)
+            raise AssertionError(
+                f"atlas serve exited early ({proc.returncode})\nstdout:\n{out}\nstderr:\n{err}"
+            )
+        try:
+            resp = httpx.get(f"http://127.0.0.1:{port}/health", headers=headers, timeout=HANG_GUARD)
+            return resp.status_code == 200
+        except httpx.HTTPError:
+            return False
+
     try:
-        while time.monotonic() < deadline:
-            if proc.poll() is not None:
-                out, err = proc.communicate(timeout=5.0)
-                raise AssertionError(
-                    f"atlas serve exited early ({proc.returncode})\nstdout:\n{out}\nstderr:\n{err}"
-                )
-            try:
-                resp = httpx.get(f"http://127.0.0.1:{port}/health", headers=headers, timeout=1.0)
-                if resp.status_code == 200:
-                    ready = True
-                    break
-            except httpx.HTTPError:
-                pass
-            time.sleep(0.1)
-        assert ready, f"atlas serve did not become ready on port {port} within {_START_TIMEOUT}s"
+        until(_ready)
         yield proc
     finally:
         if proc.poll() is None:
             proc.send_signal(signal.SIGTERM)
             try:
-                proc.wait(timeout=_STOP_TIMEOUT)
+                proc.wait(timeout=HANG_GUARD)
             except subprocess.TimeoutExpired:
                 proc.kill()
-                proc.wait(timeout=5.0)
+                proc.wait(timeout=HANG_GUARD)
 
 
 @contextmanager
@@ -242,7 +227,7 @@ def _loopback_model_server(fake_openai: FakeOpenAI) -> Generator[str]:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5.0)
+        thread.join(timeout=HANG_GUARD)
 
 
 def test_cold_boot_creates_database_enforces_auth_and_runs_all_loops(tmp_path: Path) -> None:
@@ -254,19 +239,19 @@ def test_cold_boot_creates_database_enforces_auth_and_runs_all_loops(tmp_path: P
     with _live_engine(home, port, token):
         assert (home / "atlas.db").is_file()
 
-        unauth = httpx.get(f"http://127.0.0.1:{port}/health", timeout=5.0)
+        unauth = httpx.get(f"http://127.0.0.1:{port}/health", timeout=HANG_GUARD)
         assert unauth.status_code == 401
 
         with (
             pytest.raises(InvalidStatus),
-            ws_connect(f"ws://127.0.0.1:{port}/ws", open_timeout=5.0),
+            ws_connect(f"ws://127.0.0.1:{port}/ws", open_timeout=HANG_GUARD),
         ):
             pass
 
         health = httpx.get(
             f"http://127.0.0.1:{port}/health",
             headers={"Authorization": f"Bearer {token}"},
-            timeout=5.0,
+            timeout=HANG_GUARD,
         )
         assert health.status_code == 200
         body = cast(Json, health.json())
@@ -362,7 +347,7 @@ def test_cold_start_vault_sealing_and_routine_survive_clean_restart(tmp_path: Pa
             routine_id = str(saved_routine["routine"]["id"])
 
         first_proc.send_signal(signal.SIGTERM)
-        exit_code = first_proc.wait(timeout=_STOP_TIMEOUT)
+        exit_code = first_proc.wait(timeout=HANG_GUARD)
         assert exit_code in (0, -signal.SIGTERM)
 
     second_port = _free_port()
