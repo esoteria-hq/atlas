@@ -184,7 +184,7 @@ def run_command(
     else:
         server_url = reached or base_url
 
-    token, token_id = _connection_key(here, new_token, device_name)
+    token, token_id = _connection_key(here, new_token=new_token, device_name=device_name)
 
     out = sys.stdout
     out.write(
@@ -252,7 +252,7 @@ def _pair(address: str, parser: argparse.ArgumentParser) -> None:
 
 
 def _connection_key(
-    here: dict[str, str] | None, new_token: bool, device_name: str | None
+    here: dict[str, str] | None, *, new_token: bool, device_name: str | None
 ) -> tuple[str, str | None]:
     if new_token:
         record, token = profile_tokens.create_device_token(device_name or "device")
