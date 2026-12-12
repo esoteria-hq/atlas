@@ -43,7 +43,7 @@ page(
       row("mail", "2 emails to send", "Bennett and Alvarez", "review"),
       row("slack", "Post in #deals", null, "slack", pill("Paused", "pause")),
     )}
-    {label("Areas")}
+    {label("Areas", "job-underway", "Under way")}
     <div className="grid">
       {area("sales", "Sales", "6 open deals")}
       {area("marketing", "Marketing", "2 drafts")}
@@ -54,9 +54,9 @@ page(
     {list(row(tile("pen"), "Make", "Decks, documents and pictures", "make"))}
   </>,
 );
-const start = (...items: [IconName, string][]) => (
+const start = (id: string, ...items: [IconName, string][]) => (
   <>
-    {label("Start something")}
+    {label("Start something", id)}
     {list(...items.map(([icon, name]) => row(icon, name, null, "compose")))}
   </>
 );
@@ -77,12 +77,12 @@ detail(
     </div>
     {label("Pipeline", "people", "Rolodex")}
     {list(
-      row("sales", "Campaigns", "1 running", "campaign"),
-      row("list", "Lists", "3 saved"),
-      row("people", "People", "34 contacts", "people"),
-      row("crm", "Deals", "6 open", "deal"),
+      row("sales", "Campaigns", "1 running", "job-campaigns"),
+      row("list", "Lists", "3 saved", "job-lists"),
+      row("people", "People", "34 contacts", "job-salespeople"),
+      row("crm", "Deals", "6 open", "job-deals"),
     )}
-    {start(["people", "People to sell to"], ["flag", "A plan for a call"])}
+    {start("job-sales-start", ["people", "People to sell to"], ["flag", "A plan for a call"])}
   </>,
   ask("Ask about a deal"),
 );
@@ -108,7 +108,7 @@ detail(
       </div>
       <progress aria-label="Sent" max="24" value="16" />
     </div>
-    {label("Next up")}
+    {label("Next up", "job-sequence", "Sequence")}
     {list(
       row("mail", "First email", "6 ready for review", "review"),
       row("clock", "Follow-up", "3 days after first email"),
@@ -117,7 +117,7 @@ detail(
     {person}
     {row(avatar("BA"), "Ben Alvarez", "Alvarez", "second")}
   </>,
-  actions(btn("Pause"), btn("Review drafts", "review", true)),
+  actions(btn("Pause", "job-pause"), btn("Review drafts", "review", true)),
 );
 section("Business areas");
 const art = (alt = false) => (
@@ -137,7 +137,7 @@ detail(
   "work",
   <>
     {intro("Marketing")}
-    {tabs(["Made"], ["Going out"], ["Reads"], ["Channels"])}
+    {tabs(["Made"], ["Going out", "job-out"], ["Reads", "job-reads"], ["Channels", "job-channels"])}
     {label("Made this week", "make", "Make")}
     <div className="grid">
       <div>
@@ -157,6 +157,7 @@ detail(
       row("globe", "Pilot landing page", "Waiting for review", "site"),
     )}
     {start(
+      "job-marketing-start",
       ["mail", "A newsletter"],
       ["eye", "What competitors changed"],
       ["grid", "One banner in every size"],
@@ -185,11 +186,15 @@ detail(
     </div>
     <small style={{ marginTop: 10 }}>QuickBooks · Read at 9:12 am</small>
     {label("Needs you")}
-    {row("mail", "3 overdue invoices", "$4,200 · Review reminders")}
-    {start(["trend", "Cash for the next 13 weeks"], ["list", "Payments matched to invoices"])}
+    {row("mail", "3 overdue invoices", "$4,200 · Review reminders", "job-invoices")}
+    {start(
+      "job-finance-start",
+      ["trend", "Cash for the next 13 weeks"],
+      ["list", "Payments matched to invoices"],
+    )}
   </>,
   ask("Ask about money"),
-  key("reload", null, "Read again"),
+  key("reload", "job-reading", "Read again"),
 );
 function infoMoney() {
   return (
@@ -218,12 +223,12 @@ detail(
       row("cal", "Bennett renewal", "10:30 am · Brief ready", "meeting"),
       row("cal", "Pipeline review", "2:00 pm · 6 guests", "calendar"),
     )}
-    {label("Still open")}
+    {label("Still open", "job-open")}
     {list(
       row("slack", "Reconnect Slack", "1 post on hold", "slack"),
-      row("file", "2 missing receipts", "Travel expenses", "finance"),
+      row("file", "2 missing receipts", "Travel expenses", "job-receipts"),
     )}
-    {label("Vendors")}
+    {label("Vendors", "job-vendors")}
     {row(
       "ops",
       "Compare meeting tools",
@@ -233,7 +238,7 @@ detail(
     )}
     {label("Routines", "routines")}
     {row("repeat", "Morning brief", "Every weekday at 8 am", "routine")}
-    {start(["cal", "A time that works"], ["ops", "Two vendors compared"])}
+    {start("job-ops-start", ["cal", "A time that works"], ["ops", "Two vendors compared"])}
   </>,
   ask("Ask about operations"),
 );
@@ -244,7 +249,7 @@ detail(
   "work",
   <>
     {intro("Make")}
-    {ask("Say what to make")}
+    {ask("Say what to make", "job-create")}
     {tabs(["All areas"], ["Sales", "sales"], ["Marketing", "marketing"], ["Finance", "finance"])}
     {label("Recent")}
     <div className="grid">
@@ -259,12 +264,13 @@ detail(
         <small>Site · Yesterday</small>
       </div>
     </div>
-    {label("Files")}
+    {label("Files", "job-files")}
     {list(
       row("doc", "Bennett renewal brief", "Document · Yesterday", "brief"),
       row("grid", "Cash forecast", "Sheet · Monday", "finance"),
     )}
     {start(
+      "job-create",
       ["doc", "Write a 1-page brief"],
       ["layers", "Make a 6-slide deck"],
       ["grid", "Make a cash forecast sheet"],
@@ -280,10 +286,13 @@ detail(
     <div className="spread">
       {key("chevl", null, "Previous slide")}
       <small>1 of 6</small>
-      {key("chev", null, "Next slide")}
+      {key("chev", "job-slide", "Next slide")}
     </div>
-    {actions(btn("Download", null, false, "download"), btn("Share", null, true, "upload"))}
-    {label("Versions")}
+    {actions(
+      btn("Download", "job-download", false, "download"),
+      btn("Share", "job-share", true, "upload"),
+    )}
+    {label("Versions", "job-versions")}
     {list(
       row("check", "Version 3", "Added Bennett pricing · 9:12 am"),
       row("clock", "Version 2", "Revised pipeline totals · 8:45 am"),
@@ -311,7 +320,7 @@ detail(
     <div className="note">“What will my team need to do in the first week?”</div>
     {label("Site")}
     {row("globe", "Private preview", "Only you can see this version")}
-    {actions(btn("Versions"), btn("Publish", null, true))}
+    {actions(btn("Versions", "job-sitehistory"), btn("Publish", "job-publish", true))}
   </>,
   ask("Say what to change"),
 );

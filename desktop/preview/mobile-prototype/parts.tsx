@@ -126,9 +126,11 @@ export const sections: Record<string, string[]> = {};
 export const pages: Record<string, Design> = {};
 let group: string[];
 export function section(title: string) {
+  if (sections[title]) throw new Error("Duplicate section " + title);
   group = sections[title] = [];
 }
 export function page(id: string, title: string, tab: Target, body: Content, options: Options = {}) {
+  if (pages[id]) throw new Error("Duplicate screen " + id);
   group.push(id);
   pages[id] = { id, title, tab, body, ...options };
 }

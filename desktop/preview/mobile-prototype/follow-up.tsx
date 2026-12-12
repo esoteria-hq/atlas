@@ -19,6 +19,8 @@ import {
 function Undo() {
   const [seconds, setSeconds] = useState(5);
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.has("board") || params.has("gallery")) return;
     if (!seconds) {
       go("receipt");
       return;

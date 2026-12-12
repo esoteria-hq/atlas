@@ -1,6 +1,6 @@
 import type { IconName } from "../../src/renderer/components/icon";
 import { Orb } from "./orb";
-import logo from "../../src/renderer/assets/brand/lockup-small-light.svg";
+import { AppearancePicker, Lockup } from "./appearance";
 import {
   type Content,
   I,
@@ -44,7 +44,7 @@ detail(
     )}
     {label("AI & Tools")}
     {settings(
-      ["bolt", "Models", "models"],
+      ["bolt", "Models", "cfg-overview"],
       ["term", "Coding", "coding"],
       ["book", "Skills", "skills"],
     )}
@@ -70,9 +70,9 @@ setting(
   "account",
   "Account",
   <>
-    {row(avatar("HK"), "Hannah Kowalski", "hannah@sales.example")}
+    {row(avatar("HK"), "Hannah Kowalski", "hannah@sales.example", "cfg-profile")}
     {label("Appearance")}
-    {tabs(["System"], ["Light"], ["Dark"], ["Obsidian"])}
+    <AppearancePicker />
     {label("Notifications")}
     {list(toggle("Needs you"), toggle("Meeting reminders"), toggle("Routine results", false))}
     {label("Devices")}
@@ -81,7 +81,7 @@ setting(
       row("computer", "Hannah’s MacBook", "Connected", "where"),
     )}
   </>,
-  actions(btn("Sign out", "signedout")),
+  actions(btn("Sign out", "cfg-signout")),
 );
 setting(
   "rules",
@@ -90,18 +90,18 @@ setting(
     {intro("Rules", "Tell Atlas when it can act and when it should ask first.")}
     {field("New rule", "Ask before inviting external guests.")}
     {actions(btn("Allow"), btn("Ask first", null, true))}
-    {label("Your rules")}
+    {label("Your rules", "cfg-reach")}
     {list(
       row("shield", "Email a customer", "Ask first"),
       row("check", "Update deal notes", "Allow"),
     )}
-    {label("Texts")}
+    {label("Texts", "cfg-texts")}
     {list(toggle("Text anyone without asking", false))}
     <p>
       <small>Manage access to Mac apps and local files on your Mac.</small>
     </p>
   </>,
-  actions(btn("Add rule", null, true)),
+  actions(btn("Add rule", "cfg-rule", true)),
 );
 section("Preferences and safety");
 setting(
@@ -110,13 +110,19 @@ setting(
   <>
     {label("Cadence")}
     {tabs(["Balanced"], ["Quiet"], ["Eager"])}
-    {label("Hours and daily cap")}
-    {list(row("clock", "8:00 am to 6:00 pm", "New York"), row("bell", "10 notifications a day"))}
+    {label("Hours and daily cap", "cfg-hours")}
+    {list(
+      row("clock", "8:00 am to 6:00 pm", "New York", "cfg-hours"),
+      row("bell", "10 notifications a day", "cfg-hours"),
+    )}
     {label("Cards")}
     {list(toggle("Dollar estimates on cards"), toggle("Automated problem alerts", false))}
-    {label("Watching")}
-    {list(row("eye", "Renewals closing this month"), row("plus", "Add something to watch"))}
-    {label("Learned")}
+    {label("Watching", "cfg-hooks", "Delivery")}
+    {list(
+      row("eye", "Renewals closing this month", null, "cfg-watch"),
+      row("plus", "Add something to watch", null, "cfg-watch"),
+    )}
+    {label("Learned", "cfg-learned")}
     {row("book", "See what Atlas knows", null, "memory")}
   </>,
 );
@@ -133,7 +139,7 @@ setting(
       <p>Stop Atlas across your devices.</p>
       <div className="rule">
         {field("Reason", "")}
-        {actions(btn("Stop Atlas", null, true, "stop"))}
+        {actions(btn("Stop Atlas", "cfg-stop", true, "stop"))}
       </div>
     </div>
     {label("Rolling spend caps")}
@@ -141,7 +147,7 @@ setting(
     {field("Daily cap · USD", "100")}
     <small>These limits apply to the last hour and the last 24 hours.</small>
   </>,
-  actions(btn("Save limits", null, true)),
+  actions(btn("Save limits", "cfg-limits", true)),
 );
 setting(
   "privacy",
@@ -150,7 +156,10 @@ setting(
     {intro("Your data", "Review what Atlas remembers and the actions it took for you.")}
     {settings(["book", "What Atlas knows", "memory"], ["layers", "Activity", "activity"])}
     {label("Export or delete")}
-    {list(row("download", "Export everything"), row("trash", "Forget everything"))}
+    {list(
+      row("download", "Export everything", null, "cfg-export"),
+      row("trash", "Forget everything", null, "cfg-forget"),
+    )}
     {label("Learn more")}
     {list(row("out", "Privacy policy"), row("help", "Delete your data"))}
   </>,
@@ -160,17 +169,23 @@ setting(
   "vault",
   "Vault",
   <>
-    {tabs(["Logins"], ["Details"], ["Secrets"])}
+    {tabs(["Logins"], ["Details", "cfg-details"], ["Secrets", "cfg-secrets"])}
     {search("Search vault")}
-    {label("Logins · 2")}
+    {label("Logins · 2", "cfg-key-status")}
     {list(
-      row("lock", "Bennett portal", "h•••@sales.example"),
+      row("lock", "Bennett portal", "h•••@sales.example", "cfg-login"),
       row("lock", "Travel desk", "h•••@sales.example"),
     )}
     {label("Manage")}
-    {list(row("plus", "Add a login"), row("upload", "Import CSV"))}
+    {list(
+      row("plus", "Add a login", null, "cfg-login-new"),
+      row("upload", "Import CSV", null, "cfg-csv"),
+    )}
     {label("Backup")}
-    {list(row("download", "Export backup"), row("reload", "Restore backup"))}
+    {list(
+      row("download", "Export backup", null, "cfg-backup"),
+      row("reload", "Restore backup", null, "cfg-restore"),
+    )}
     <div className="note flex">
       <I n="lock" />
       Unlocked on this device
@@ -184,9 +199,9 @@ setting(
     {intro("Connected to Atlas Cloud")}
     {list(
       row("globe", "Sales team", "Online"),
-      row("computer", "Hannah’s MacBook", "Available for Mac tasks"),
+      row("computer", "Hannah’s MacBook", "Available for Mac tasks", "cfg-hosts"),
     )}
-    {label("Another computer")}
+    {label("Another computer", "cfg-hosts", "Manage")}
     {row("link", "Use a connect code", null, "connect")}
     <div className="note">
       Change files, shortcuts and app access on the computer that runs those tasks.
@@ -203,12 +218,12 @@ setting(
     {label("Access")}
     {list(
       row("bell", "Notifications", "Allowed"),
-      row("mic", "Microphone", "Ask when used"),
+      row("mic", "Microphone", "Ask when used", "voice-start"),
       row("camera", "Camera", "Ask when used"),
       row("grid", "Photos", "Selected photos only"),
     )}
-    {label("Other devices")}
-    {row("computer", "Hannah’s MacBook", "Manage local access on the Mac", "where")}
+    {label("Other devices", "cfg-mac", "Mac access")}
+    {row("computer", "Hannah’s MacBook", "Manage local access on the Mac", "cfg-mac")}
   </>,
   actions(btn("Open phone settings", null, true, "out")),
 );
@@ -217,22 +232,29 @@ setting(
   "models",
   "Models",
   <>
-    {tabs(["Language"], ["Audio"], ["Image"], ["Video"], ["Decision"])}
+    {tabs(
+      ["Language"],
+      ["Audio", "cfg-audio"],
+      ["Image", "cfg-image"],
+      ["Video", "cfg-video"],
+      ["Decision", "cfg-decision"],
+      ["Embeddings", "cfg-embeddings"],
+    )}
     {label("Language model")}
     {list(row("bolt", "DeepSeek Flash", "Active", null, <I n="check" />))}
     {label("Reasoning effort")}
     {tabs(["High"], ["Low"], ["Medium"], ["Max"])}
     {label("Subscriptions")}
     {list(
-      row(provider("chatgpt"), "ChatGPT", "Connect"),
-      row(provider("claude"), "Claude", "Connect"),
+      row(provider("chatgpt"), "ChatGPT", "Connect", "cfg-chatgpt"),
+      row(provider("claude"), "Claude", "Connect", "cfg-claude"),
     )}
     {label("More")}
     {list(
-      row("plug", "API providers and local"),
-      row("layers", "Subagents"),
-      row("clock", "Background tasks"),
-      row("scale", "Usage"),
+      row("plug", "API providers and local", null, "cfg-apis"),
+      row("layers", "Subagents", null, "cfg-subagents"),
+      row("clock", "Background tasks", null, "cfg-background"),
+      row("scale", "Usage", null, "cfg-usage"),
     )}
   </>,
 );
@@ -243,19 +265,19 @@ setting(
     {intro("Default harness", "Choose how Atlas works on coding tasks.")}
     {list(
       row("term", "Atlas’s coding agent", "Ready", null, <I n="check" />),
-      row("eng", "Pi", "Needs Commands"),
+      row("eng", "Pi", "Needs Commands", "cfg-run"),
     )}
     <div className="note">Turn on Commands in Connectors to run local harnesses.</div>
     {row("plug", "Open Connectors", null, "connectors")}
   </>,
-  actions(btn("Add harness", null, true, "plus")),
+  actions(btn("Add harness", "cfg-harness", true, "plus")),
 );
 setting(
   "skills",
   "Skills",
   <>
     {search("Find a skill")}
-    {label("Installed")}
+    {label("Installed", "cfg-skills")}
     {list(
       toggle("Account research", true, "Look up a company before a call."),
       toggle("Account tiering"),
@@ -265,7 +287,7 @@ setting(
       toggle("Pipeline review"),
     )}
     {label("Manage")}
-    {row("plus", "Add a skill")}
+    {row("plus", "Add a skill", null, "cfg-import-skill")}
   </>,
 );
 section("Account services");
@@ -274,13 +296,13 @@ setting(
   "Billing",
   <>
     {success("card", "Atlas Cloud", "Sales team · Hannah Kowalski")}
-    {label("Your plan")}
+    {label("Your plan", "cfg-billing")}
     {list(
       row("check", "Active", "Managed by Sales team"),
-      row("out", "Manage plan", "Open billing in your browser", "plan"),
+      row("out", "Manage plan", "Plan and invoices", "cfg-billing"),
     )}
     {label("More")}
-    {row("link", "Invite someone", null, "refer")}
+    {row("link", "Invite someone", null, "cfg-invite")}
     {row("help", "Tell us about a problem", null, "feedback")}
   </>,
 );
@@ -304,7 +326,7 @@ setting(
       <small>Leave out passwords and private account details.</small>
     </p>
   </>,
-  actions(btn("Cancel", "settings"), btn("Send feedback", null, true)),
+  actions(btn("Cancel", "settings"), btn("Send feedback", "cfg-feedback", true)),
 );
 section("Welcome");
 const takeover = (
@@ -321,7 +343,7 @@ const takeover = (
     null,
     <>
       <div className="hero" style={{ paddingTop: 38 }}>
-        <img src={logo} width="116" alt="Atlas" />
+        <Lockup />
       </div>
       {intro(heading, sub)}
       {content}
@@ -337,7 +359,7 @@ takeover(
     <Orb size={148} />
   </div>,
   <>
-    {btn("Sign in to Atlas Cloud", "welcome", true)}
+    {btn("Sign in to Atlas Cloud", "cfg-cloud", true)}
     {btn("Connect to another computer", "connect")}
   </>,
 );
@@ -349,8 +371,8 @@ takeover(
   <>
     {label("Choose an account")}
     {list(
-      row(provider("google"), "Google", "Gmail and Google Calendar", "setup"),
-      row(provider("microsoft"), "Microsoft", "Outlook and Calendar", "setup"),
+      row(provider("google"), "Google", "Gmail and Google Calendar", "cfg-google"),
+      row(provider("microsoft"), "Microsoft", "Outlook and Calendar", "cfg-microsoft"),
     )}
     <div className="note flex">
       <I n="shield" />
@@ -389,7 +411,7 @@ takeover(
     {row("repeat", "Keep work moving", "Run routines on a schedule.")}
   </>,
   <>
-    {btn("Start your plan", "setup", true)}
+    {btn("Start your plan", "cfg-pending", true)}
     {btn("Check again", "home")}
   </>,
 );
@@ -407,7 +429,7 @@ takeover(
     </div>
   </>,
   <>
-    {btn("Connect", "ai", true)}
+    {btn("Connect", "cfg-switch", true)}
     {btn("Cancel", "signedout")}
   </>,
 );
@@ -433,7 +455,10 @@ takeover(
   "Choose the model your connected Atlas will use.",
   <>
     {label("Subscriptions")}
-    {list(row(provider("claude"), "Claude"), row(provider("chatgpt"), "ChatGPT"))}
+    {list(
+      row(provider("claude"), "Claude", null, "cfg-claude"),
+      row(provider("chatgpt"), "ChatGPT", null, "cfg-chatgpt"),
+    )}
     {label("API provider")}
     {row("bolt", "DeepSeek Flash", "Ready", null, <I n="check" />)}
     {row("plug", "Other providers", "Manage on your computer", "models")}
@@ -448,7 +473,7 @@ setting(
     {label("Provider")}
     {list(
       row("search", "Automatic", "Use available providers", null, <I n="check" />),
-      row("globe", "Add a search provider"),
+      row("globe", "Add a search provider", null, "cfg-search"),
     )}
     {label("More settings")}
     {row("bolt", "Models", "Language, audio and embeddings", "models")}
@@ -487,6 +512,10 @@ detail(
       ["computer", "Where Atlas runs", "where"],
       ["mic", "Phone permissions", "permissions"],
       ["pen", "Tell us", "feedback"],
+    )}
+    {list(
+      row("mic", "Voice & keys", "On your Mac", "cfg-keys"),
+      row("reload", "Updates", null, "cfg-updates"),
     )}
     {label("Self-hosted")}
     {row("search", "Search", "Web search providers", "websearch")}

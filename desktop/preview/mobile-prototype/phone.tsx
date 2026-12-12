@@ -4,11 +4,20 @@ import { createRoot } from "react-dom/client";
 import nightLogo from "../../src/renderer/assets/brand/lockup-small-dark.svg";
 import logo from "../../src/renderer/assets/brand/lockup-small-light.svg";
 import "./phone.css";
+import { Directory } from "./directory";
+import { Appearance, useAppearance, usePalette, themes, type Theme } from "./appearance";
 import "./day";
 import "./work";
 import "./records";
 import "./preferences";
 import "./follow-up";
+import "./presence";
+import "./decisions";
+import "./recovery";
+import "./context";
+import "./records-more";
+import "./setup-more";
+import "./work-more";
 import { VoidGround } from "./orb";
 import {
   type Design,
@@ -31,26 +40,45 @@ const links: [IconName, string, string][] = [
   ["menu", "More", "more"],
 ];
 function Board({ name, android }: { name: string; android: boolean }) {
+  const { palette } = useAppearance();
   const hero = name === "cover";
-  const ids = hero
-    ? ["calendar", "home", "review"]
-    : name === "night"
-      ? ["home", "needs", "chat"]
-      : (sections[name] ?? []);
+  const layouts = name === "layouts";
+  const ids = layouts
+    ? ["Tabs", "Menu", "Focus"]
+    : hero
+      ? ["calendar", "home", "review"]
+      : name === "night"
+        ? ["home", "needs", "chat"]
+        : (sections[name] ?? []);
   return (
-    <div className={"board " + (hero ? "cover" : "")}>
+    <div data-group={name} className={"board " + (hero ? "cover" : "")}>
       <div className="spread boardTitle">
         <div className="flex">
           <img src={hero ? nightLogo : logo} width="122" alt="Atlas" />
-          <span>{hero ? "On your phone" : name === "night" ? "Dark mode" : name}</span>
+          <span>
+            {layouts
+              ? "Home layout studies"
+              : hero
+                ? "On your phone"
+                : name === "night"
+                  ? "Dark mode"
+                  : name}
+          </span>
         </div>
-        <small>{android ? "Android   /   412 × 892" : "iPhone   /   393 × 852"}</small>
+        <small>
+          {!hero && palette + "   /   "}
+          {android ? "Android   /   412 × 892" : "iPhone   /   393 × 852"}
+        </small>
       </div>
       <div className="devices">
         {ids.map((id) => (
           <div key={id}>
-            <Phone screen={design(id)} android={android} night={name === "night"} />
-            {!hero && <div className="caption">{design(id).title}</div>}
+            {layouts ? (
+              <Phone screen={design("home")} android={android} variant={id} />
+            ) : (
+              <Phone screen={design(id)} android={android} />
+            )}
+            {!hero && <div className="caption">{layouts ? id : design(id).title}</div>}
           </div>
         ))}
       </div>
@@ -80,20 +108,24 @@ function Phone({
   screen,
   android,
   variant,
-  night,
 }: {
   screen: Design;
   android: boolean;
   variant?: string;
-  night?: boolean;
 }) {
   const { id, title, tab, body, back, right, dock, plain } = screen;
+  const { palette } = useAppearance();
+  const night = palette !== "Light";
   const menu = variant === "Menu" && id === "home";
   const focus = variant === "Focus" && id === "home";
   const nav = !back && !plain && !menu;
   return (
     <VoidGround.Provider value={!!night}>
-      <article className={"phone " + (android ? "android" : "") + (night ? " night" : "")}>
+      <article
+        data-theme={palette}
+        data-device={android ? "android" : "iphone"}
+        className={"phone " + (android ? "android" : "") + (night ? " night" : "")}
+      >
         <Status android={android} />
         {!plain && (
           <header>
@@ -111,7 +143,7 @@ function Phone({
             ) : (
               <div className="flex">
                 {menu && key("menu", "more")}
-                {id === "home" ? (
+                {tab === "home" ? (
                   <img src={night ? nightLogo : logo} width="91" alt="Atlas" />
                 ) : (
                   <h1>{title}</h1>
@@ -151,7 +183,10 @@ function Phone({
               <button key={url} className={tab === url ? "current" : ""} onClick={() => go(url)}>
                 <span>
                   <I n={icon} />
-                  {url === "needs" && id !== "empty" && <i>1</i>}
+                  {url === "needs" &&
+                    !["empty", "quiet", "first-day", "routine-model", "catch-up"].includes(id) && (
+                      <i>1</i>
+                    )}
                 </span>
                 {name}
               </button>
@@ -172,53 +207,78 @@ function App({ route }: { route: string }) {
   const args = new URLSearchParams(location.search);
   const screen = pages[route] || design("home");
   const [android, setAndroid] = useState(args.get("device") === "android");
-  const [night, setNight] = useState(false);
+  const [theme, select] = useState<Theme>(
+    themes.find((t) => t.toLowerCase() === args.get("theme")?.toLowerCase()) ?? "Light",
+  );
+  const board = args.has("gallery")
+    ? Object.keys(sections).find((k) => sections[k]?.includes(screen.id))
+    : args.get("board");
+  const palette = usePalette(board === "night" ? "Dark" : theme);
+  const appearance = { theme, palette, select };
   const [variant, setVariant] = useState(args.get("variant") || "Tabs");
   const ids = Object.keys(pages);
   const step = (delta: number) =>
     go(ids[(ids.indexOf(screen.id) + delta + ids.length) % ids.length]);
-  const board = args.get("board");
-  if (board === "cover" || board === "night" || (board && sections[board]?.length === 3))
-    return <Board name={board} android={android} />;
+
+  if (
+    board === "layouts" ||
+    board === "cover" ||
+    board === "night" ||
+    (board && sections[board]?.length === 3)
+  )
+    return (
+      <Appearance.Provider value={appearance}>
+        <Board name={board} android={android} />
+      </Appearance.Provider>
+    );
   return (
-    <div className="stage">
-      <Phone screen={screen} android={android} variant={variant} night={night} />
-      <div className="tools">
-        <button aria-label="Toggle dark mode" onClick={() => setNight(!night)}>
-          <I n={night ? "sun" : "moon"} />
-        </button>
-        <select
-          aria-label="Device"
-          value={android ? "Android" : "iPhone"}
-          onChange={(e) => setAndroid(e.target.value === "Android")}
-        >
-          <option>iPhone</option>
-          <option>Android</option>
-        </select>
-        <select aria-label="Layout" value={variant} onChange={(e) => setVariant(e.target.value)}>
-          <option>Tabs</option>
-          <option>Menu</option>
-          <option>Focus</option>
-        </select>
-        <button aria-label="Previous" onClick={() => step(-1)}>
-          <I n="chevl" />
-        </button>
-        <select aria-label="Screen" value={screen.id} onChange={(e) => go(e.target.value)}>
-          {Object.entries(sections).map(([name, items]) => (
-            <optgroup key={name} label={name}>
-              {items.map((k) => (
-                <option key={k} value={k}>
-                  {design(k).title}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <button aria-label="Next" onClick={() => step(1)}>
-          <I n="chev" />
-        </button>
+    <Appearance.Provider value={appearance}>
+      <div className={args.has("review") ? "stage review" : "stage"}>
+        <Phone screen={screen} android={android} variant={variant} />
+        <div className="tools">
+          <Directory active={screen.id} android={android} switchDevice={setAndroid} />
+          <select
+            aria-label="Appearance"
+            value={theme}
+            onChange={(e) => select(themes[e.target.selectedIndex] ?? "Light")}
+          >
+            {themes.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Device"
+            value={android ? "Android" : "iPhone"}
+            onChange={(e) => setAndroid(e.target.value === "Android")}
+          >
+            <option>iPhone</option>
+            <option>Android</option>
+          </select>
+          <select aria-label="Layout" value={variant} onChange={(e) => setVariant(e.target.value)}>
+            <option>Tabs</option>
+            <option>Menu</option>
+            <option>Focus</option>
+          </select>
+          <button aria-label="Previous" onClick={() => step(-1)}>
+            <I n="chevl" />
+          </button>
+          <select aria-label="Screen" value={screen.id} onChange={(e) => go(e.target.value)}>
+            {Object.entries(sections).map(([name, items]) => (
+              <optgroup key={name} label={name}>
+                {items.map((k) => (
+                  <option key={k} value={k}>
+                    {design(k).title}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <button aria-label="Next" onClick={() => step(1)}>
+            <I n="chev" />
+          </button>
+        </div>
       </div>
-    </div>
+    </Appearance.Provider>
   );
 }
 function fit() {

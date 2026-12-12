@@ -73,20 +73,20 @@ page(
   <>
     {tabs(
       ["All 6"],
-      ["Stopping 1", "slack"],
-      ["Questions 1", "question"],
-      ["Approvals 4", "review"],
+      ["Stopping 1", "blockers"],
+      ["Questions 1", "questions"],
+      ["Approvals 4", "approvals"],
       ["Set aside", "aside"],
       ["Done", "done"],
     )}
     {label("Stopping Atlas")}
     {blocker}
-    {label("Today")}
+    {label("Today", "approvals", "Approvals")}
     {list(
       row("mail", "2 emails to send", "Claire Bennett and Ben Alvarez", "review"),
       row("cal", "Invite Claire to the follow-up", "Tomorrow at 9:00 am", "invite"),
       row("chat", "Which region should I use?", "Q4 territory research", "question"),
-      row("crm", "Update the Bennett deal", "HubSpot · $48,000", "deal"),
+      row("crm", "Update the Bennett deal", "HubSpot · $48,000", "crm-update"),
     )}
   </>,
   { right: key("layers", "activity") },
@@ -186,7 +186,7 @@ detail(
   "needs",
   <Review />,
   actions(btn("Not now", "later"), btn("Edit", "edit", false, "pen"), btn("Send", "undo", true)),
-  key("more", "later"),
+  key("more", "options", "Draft options"),
 );
 detail(
   "edit",
@@ -282,7 +282,7 @@ page(
       row("chat", "Q4 territory research", "Which region should I use?", "chat", pill("Needs you")),
       row("browser", "Supplier portal", "Waiting for sign-in", "screen", pill("Paused")),
     )}
-    {label("Today")}
+    {label("Today", "approvals", "Approvals")}
     {row("chat", "Bennett renewal prep", "Both options are ready.", "chat", <small>9:12</small>)}
     {row("chat", "Park renewal terms", "The terms changed on Monday.", "chat", <small>8:35</small>)}
     {label("Yesterday")}
@@ -326,7 +326,7 @@ detail(
   <Composer reply />,
   <div className="chatKeys">
     {key("pen", "compose", "New chat")}
-    {key("more", "task", "Task details")}
+    {key("more", "job-chatmenu", "Chat menu")}
   </div>,
 );
 detail(
@@ -344,10 +344,10 @@ detail(
       row("clock", "Find recent conversations", "Gmail and Slack"),
       row("clock", "Rank accounts by next step"),
     )}
-    {label("Working files")}
+    {label("Working files", "job-task", "Details")}
     {row("doc", "Q4 sales plan", "Spreadsheet · 34 rows", "documents")}
   </>,
-  actions(btn("Stop"), btn("Answer question", "question", true)),
+  actions(btn("Stop", "job-stop"), btn("Answer question", "question", true)),
 );
 section("Ask Atlas");
 const inputText = atom("");
@@ -564,9 +564,9 @@ detail(
       </div>
     </div>
     <div className="flex">
-      {key("copy", null, "Copy")}
-      {key("thup", null, "Helpful")}
-      {key("thdn", null, "Not helpful")}
+      {key("copy", "job-answer", "Copy")}
+      {key("thup", "job-answer", "Helpful")}
+      {key("thdn", "job-answer", "Not helpful")}
     </div>
     {actions(btn("Review follow-ups", "review", true))}
   </>,

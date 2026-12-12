@@ -63,7 +63,7 @@ detail(
     {label("Today · Tuesday 13", "find", "Find time")}
     {slot("10:30 am", "Bennett renewal", "30 min · Brief ready", "meeting")}
     {slot("2:00 pm", "Pipeline review", "45 min · 6 guests", "piece")}
-    {actions(btn("Record a meeting", "record", false, "mic"))}
+    {actions(btn("Record a meeting", "rec-unscheduled", false, "mic"))}
   </>,
   ask("Ask about your calendar"),
   key("plus", "newmeeting", "New meeting"),
@@ -74,8 +74,8 @@ detail(
   "calendar",
   <>
     {intro("Bennett renewal", "Today, 10:30 to 11:00 am")}
-    {actions(btn("Record audio", "record", false, "mic"), btn("Join", null, true, "out"))}
-    {label("Guests · 2")}
+    {actions(btn("Record audio", "rec-consent", false, "mic"), btn("Join", null, true, "out"))}
+    {label("Guests · 2", "rec-attendees")}
     {guests}
     {tabs(["Brief"], ["Write-up", "writeup"], ["Transcript", "transcript"])}
     <div className="card">
@@ -97,7 +97,7 @@ detail(
   <>
     {intro("Meet with Claire")}
     {person}
-    {label("Duration")}
+    {label("Duration", "rec-availability", "Availability")}
     {tabs(["30 min"], ["15 min"], ["45 min"], ["1 hour"])}
     {label("Wednesday, October 14")}
     {list(
@@ -118,7 +118,7 @@ detail(
   "meeting",
   <>
     <div className="hero" style={{ marginTop: 40 }}>
-      <Orb state="listening" size={88} />
+      <Orb state="recording" size={88} />
       <h2>Bennett renewal</h2>
       <div className="wave">
         {Array.from({ length: 40 }, (_, i) => (
@@ -138,7 +138,7 @@ detail(
     {label("In this meeting")}
     {guests}
   </>,
-  actions(btn("Stop recording", "writeup", true, "stop")),
+  actions(btn("Stop recording", "rec-processing", true, "stop")),
 );
 detail(
   "writeup",
@@ -162,7 +162,8 @@ detail(
       {row("wave", "Hear this part", "12:18 · David", "transcript")}
     </div>
   </>,
-  ask("Tell Atlas what to change"),
+  ask("Tell Atlas what to change", "rec-rewrite"),
+  key("more", "rec-rewrite"),
 );
 detail(
   "transcript",
@@ -172,7 +173,7 @@ detail(
     {tabs(["Transcript"], ["Brief", "meeting"], ["Write-up", "writeup"])}
     {label("Recording · 24 min")}
     <div className="inset flex">
-      {key("play", null, "Play")}
+      {key("play", "rec-audio", "Play")}
       <progress max="24" value="12" aria-label="Playback" />
       <small>12:18</small>
     </div>
@@ -200,14 +201,14 @@ detail(
   "calendar",
   <>
     {field("Title", "Bennett pricing follow-up")}
-    {field("Guests", "Claire Bennett")}
+    {row("people", "Guests", "Claire Bennett", "rec-guests")}
     {list(
       row("cal", "Wednesday, October 14"),
       row("clock", "9:00 to 9:30 am", "New York time", "find"),
       row("camera", "Add video call", null, null, <span className="switch on" />),
     )}
     {label("Calendar")}
-    {row("cal", "Sales team", "hannah@sales.example")}
+    {row("cal", "Sales team", "hannah@sales.example", "rec-account")}
     {field("Notes", "Review the board’s decision.", 3)}
   </>,
   actions(btn("Cancel", "calendar"), btn("Review invite", "invite", true)),
@@ -223,7 +224,7 @@ detail(
     {person}
     {label("Details")}
     {list(
-      row("cal", "Sales team", "hannah@sales.example"),
+      row("cal", "Sales team", "hannah@sales.example", "rec-account"),
       row("camera", "Google Meet", "Video link included"),
     )}
     <div className="note">Review the board’s decision.</div>
@@ -259,21 +260,28 @@ detail(
   "more",
   <>
     {search("Find someone")}
-    {tabs(["Everyone"], ["You owe"], ["Clients"], ["Prospects"], ["Going cold"])}
+    {tabs(
+      ["Everyone"],
+      ["You owe", "rec-owed"],
+      ["Clients"],
+      ["Prospects"],
+      ["Going cold", "rec-cold"],
+      ["More", "rec-filter"],
+    )}
     {label("People · 34")}
     {person}
     {row(avatar("SP"), "Samir Patel", "Operations")}
     {row(avatar("BA"), "Ben Alvarez", "Alvarez", "second")}
     {row(avatar("DP"), "David Park", "Sales team")}
-    {label("Explore")}
+    {label("Explore", "rec-reach", "Within reach")}
     {list(
-      row("ops", "Companies · 12", null, "company"),
-      row("crm", "Deals · 6", null, "deal"),
-      row("hash", "Topics · 8", null, "topic"),
+      row("ops", "Companies · 12", null, "rec-company"),
+      row("crm", "Deals · 6", null, "rec-deal"),
+      row("hash", "Topics · 8", null, "rec-topic"),
     )}
   </>,
   null,
-  key("plus", null, "Add someone"),
+  key("plus", "rec-add", "Add someone"),
 );
 const record = (
   id: string,
@@ -296,15 +304,22 @@ const record = (
         <h2>{name}</h2>
         <small className={id === "deal" ? "amount" : ""}>{role}</small>
       </div>
-      {actions(btn("Remind me", null, false, "bell"), btn("Ask Atlas", "compose", true))}
-      {tabs(["Overview"], ["History & touches", "history"], ["Details & notes", "notes"])}
+      {actions(
+        btn("Remind me", "rec-remind", false, "bell"),
+        btn("Ask Atlas", id === "deal" ? "ask-page" : "compose", true),
+      )}
+      {tabs(
+        ["Overview"],
+        ["History & touches", id === "person" ? "history" : "rec-" + id + "-history"],
+        ["Details & notes", id === "person" ? "notes" : "rec-" + id + "-notes"],
+      )}
       {label(heading)}
       <div className="card">{summary}</div>
       {label("Related")}
       {links}
     </>,
     null,
-    key("more", null, "Options"),
+    key("more", "rec-options", "Options"),
   );
 record(
   "person",
@@ -408,7 +423,7 @@ detail(
       "Send the comparison in the email body. Claire reads it on her phone.",
       4,
     )}
-    {row("people", "Merge duplicate contacts")}
+    {row("people", "Merge duplicate contacts", null, "rec-merge")}
   </>,
   actions(btn("Save", "person", true)),
 );
@@ -418,7 +433,7 @@ detail(
   "more",
   <>
     {search("Find a document")}
-    {tabs(["All"], ["Briefs"], ["Files"], ["Write-ups"])}
+    {tabs(["All"], ["Briefs", "rec-index"], ["Files", "rec-docs"], ["Write-ups", "rec-docs"])}
     {label("Today")}
     {list(
       row("sun", "Morning brief", "8:00 am · Daily", "brief"),
@@ -483,7 +498,7 @@ detail(
       row("finance", "Receipt check", "Fridays at 4 pm", "routine"),
       row("cal", "Week ahead", "Sundays at 6 pm", "routine"),
     )}
-    {label("Atlas’s own")}
+    {label("Atlas’s own", "rec-builtins")}
     {row("eye", "Account news", "Watching 12 companies", "brings")}
   </>,
   null,
@@ -498,18 +513,20 @@ detail(
     {intro("Morning brief", "Every weekday at 8 am · New York")}
     <div className="card">
       Read my inbox and calendar. Show me which deals need a reply before my first call.
-      <div className="rule">{actions(btn("Edit"), btn("Run now", "brief", true))}</div>
+      <div className="rule">
+        {actions(btn("Edit", "rec-edit-routine"), btn("Run now", "brief", true))}
+      </div>
     </div>
     {label("What it can read")}
     {list(
       row("mail", "Gmail", "hannah@sales.example", "connectors"),
       row("cal", "Google Calendar", "Sales team", "connectors"),
     )}
-    {label("Run history")}
+    {label("Run history", "rec-templates", "Templates")}
     {row("check", "Two renewals need you by noon", "Today at 8:00 am", "brief")}
     {row("check", "Three deals to revisit", "Yesterday at 8:00 am", "brief")}
   </>,
-  actions(btn("Pause routine", null, false, "pause")),
+  actions(btn("Pause routine", "rec-paused", false, "pause")),
 );
 detail(
   "newroutine",
@@ -522,7 +539,7 @@ detail(
       "Find open deals with no reply in two weeks and draft a follow-up for each.",
       4,
     )}
-    {label("When")}
+    {label("When", "rec-trigger", "Edit")}
     {list(row("repeat", "Every Monday"), row("clock", "9:00 am", "New York time"))}
     {label("Apps")}
     {row("mail", "Gmail and HubSpot", "Connected", "connectors")}
@@ -542,7 +559,12 @@ detail(
       {worth("$320", true)}
       <small>14 answers</small>
     </div>
-    {tabs(["All"], ["Actions"], ["Written"], ["Dismissed"])}
+    {tabs(
+      ["All"],
+      ["Actions", "rec-actions"],
+      ["Written", "rec-written"],
+      ["Dismissed", "rec-dismissed"],
+    )}
     {label("Today")}
     {row("mail", "Sent pricing note to Claire", "9:41 am · Gmail", "receipt")}
     {row("layers", "Made Pipeline review", "9:12 am · 6 slides", "piece")}
@@ -553,7 +575,7 @@ detail(
     {row("check", "Compared meeting tools", "3:10 pm · Operations", "ops")}
   </>,
   null,
-  key("search", "search"),
+  key("eye", "rec-watch", "Watching"),
 );
 detail(
   "memory",
@@ -566,17 +588,18 @@ detail(
       row("mail", "Put both prices in the email", "Claire Bennett · Today", "fact"),
       row("people", "David reviews annual budgets", "Bennett · Yesterday", "history"),
     )}
-    {label("About you")}
+    {label("About you", "rec-overview")}
     {list(
-      row("people", "Context", "Sales team · Sales", "fact"),
-      row("book", "Facts", "18 saved", "fact"),
-      row("sales", "How you sell", "7 saved", "fact"),
-      row("gear", "Preferences", "4 saved", "fact"),
-      row("wave", "Your voice", "Short, direct emails", "fact"),
+      row("people", "Context", "Sales team · Sales", "rec-context"),
+      row("book", "Facts", "18 saved", "rec-facts"),
+      row("sales", "How you sell", "7 saved", "rec-selling"),
+      row("gear", "Preferences", "4 saved", "rec-preferences"),
+      row("wave", "Your voice", "Short, direct emails", "rec-voice"),
     )}
-    {row("inbox", "Archived memory", "3 items")}
+    {row("inbox", "Archived memory", "3 items", "rec-archive")}
   </>,
   ask("Tell Atlas something"),
+  key("more", "rec-overview"),
 );
 detail(
   "fact",
@@ -597,7 +620,7 @@ detail(
     {label("Used in")}
     {row("doc", "Bennett renewal brief", "Today at 9:10 am", "meeting")}
   </>,
-  actions(btn("Archive", "memory"), btn("Correct", "compose", true)),
+  actions(btn("Archive", "rec-removed"), btn("Correct", "rec-edit", true)),
 );
 section("Connectors");
 detail(
@@ -618,15 +641,15 @@ detail(
     )}
     {tabs(["Connected 3"], ["Browse apps", "browse"])}
     {list(
-      row(provider("google"), "Google", "Mail, calendar and files", "tools"),
+      row(provider("google"), "Google", "Mail, calendar and files", "rec-manage"),
       row(provider("microsoft"), "Microsoft", "Outlook and OneDrive", "tools"),
       row(tile("crm"), "HubSpot", "Contacts and deals", "tools"),
     )}
     {label("More apps", "browse", "Browse")}
-    {row("plus", "Add custom MCP")}
+    {row("plus", "Add custom MCP", null, "rec-mcp")}
   </>,
   null,
-  key("plus", "browse", "Add connector"),
+  key("plus", "rec-apps", "Add connector"),
 );
 detail(
   "slack",
