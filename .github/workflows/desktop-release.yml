@@ -322,6 +322,18 @@ jobs:
           trap 'rm -rf "$extracted"' EXIT
           (cd "$extracted" && "$OLDPWD/$image" --appimage-extract >/dev/null)
           xvfb-run -a python3 desktop/native/conformance/run.py "$extracted/squashfs-root/resources/atlas-helper"
+      - name: Build and pack self-hosted web bundle
+        if: matrix.platform == 'linux' && matrix.arch == 'x64'
+        run: |
+          bun run --cwd desktop web:build
+          bun run --cwd desktop canvas:build
+          python3 scripts/install_web_bundle.py --pack desktop/dist/web --code . --version "$RELEASE_VERSION" --commit "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'linux' && matrix.arch == 'x64'
+        with:
+          name: web-bundle
+          path: desktop/dist/web/*
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
@@ -366,6 +378,10 @@ jobs:
         with:
           pattern: desktop-*
           path: staged
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-bundle
+          path: staged/web
       # Each Linux feed is signed with the release's Linux update key, here alone, and the plan
       # refuses a signature the keys the apps carry don't verify
       # (docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md).
@@ -376,6 +392,7 @@ jobs:
           for built in staged/desktop-*; do mv "$built" "staged/${built#staged/desktop-}"; done
           uv sync --locked
           uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS" --channel "$RELEASE_CHANNEL" --sign
+          uv run python scripts/install_web_bundle.py --sign-manifest staged/web/latest-web.yml --sign-env LINUX_UPDATE_SIGNING_KEY
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.DESKTOP_PUBLISH_ROLE }}
@@ -387,12 +404,19 @@ jobs:
         run: |
           test -n "$RELEASE_BUCKET"
           uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS" --channel "$RELEASE_CHANNEL" --bucket "$RELEASE_BUCKET" --prefix "$RELEASE_PREFIX"
+          web_prefix="${RELEASE_PREFIX%/}/$RELEASE_CHANNEL/web"
+          web_prefix="${web_prefix#/}"
+          for bundle in staged/web/atlas-web-*.tar.gz; do
+            aws s3api put-object --bucket "$RELEASE_BUCKET" --key "$web_prefix/$(basename "$bundle")" --body "$bundle" --content-type application/gzip --cache-control "public,max-age=31536000,immutable"
+          done
+          aws s3api put-object --bucket "$RELEASE_BUCKET" --key "$web_prefix/latest-web.yml" --body staged/web/latest-web.yml --content-type text/yaml --cache-control "no-cache,max-age=0"
+          aws s3api put-object --bucket "$RELEASE_BUCKET" --key "$web_prefix/latest-web.yml.sig" --body staged/web/latest-web.yml.sig --content-type text/plain --cache-control "no-cache,max-age=0"
       - name: Publish installers to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           assets=()
-          for file in staged/*/*.dmg staged/*/*.AppImage staged/*/*.exe; do
+          for file in staged/*/*.dmg staged/*/*.AppImage staged/*/*.exe staged/web/atlas-web-*.tar.gz; do
             [ -f "$file" ] && assets+=("$file")
           done
           test "${#assets[@]}" -gt 0

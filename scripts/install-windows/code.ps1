@@ -507,6 +507,28 @@ function Get-CanvasCompiler {
   }
 }
 
+# The self-hosted Web UI (desktop\web\dist) and Canvas runtime (desktop\out\canvas\runtime.js),
+# installed from a local bundle, a pre-built -From folder, Esoteria's signed web feed, or
+# (with -Web / ATLAS_WEB_BUILD=1) a local Bun build.
+function Get-WebBundle {
+  if ($script:NoWeb) { return }
+  $helper = "$($script:Code)\scripts\install_web_bundle.py"
+  if (-not (Test-Path -LiteralPath $helper)) { return }
+  $python = "$($script:Code)\.venv\Scripts\python.exe"
+  if (-not (Test-Path -LiteralPath $python)) { return }
+  $argsList = @($helper, "--code", $script:Code, "--bun-dir", "$($script:InstallDir)\bun")
+  if (Test-Path -PathType Container -LiteralPath $script:Source) {
+    $argsList += @("--from-source", $script:Source)
+  }
+  if ($script:WebBuild) { $argsList += "--build" }
+  $ran = Invoke-Program $python $argsList -Environment @{ PYTHONUTF8 = "1" }
+  if ($ran.Code -eq 0) {
+    $script:WebReady = $true
+  } elseif ($ran.Code -eq 2) {
+    Fail 1 "the Atlas web bundle failed signature or digest verification, so it wasn't installed."
+  }
+}
+
 # The `atlas` command a terminal runs: a wrapper in <installDir>\bin that sets PYTHONUTF8=1 and
 # calls the install's atlas.exe, added once to this user's PATH.
 function Install-Command {

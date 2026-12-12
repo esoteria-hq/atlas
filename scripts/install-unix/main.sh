@@ -11,7 +11,7 @@ Installs Atlas's engine on this computer and keeps it running.
 
   install.sh [--from <git address or folder>] [--ref <branch, tag or commit>] [--port <n>]
              [--cloud-computer docker] [--no-browser | --browser] [--listen <address> | --no-listen]
-             [--keep-keychain-key] [--update] [--no-app] [--machine]
+             [--keep-keychain-key] [--update] [--no-app] [--web | --no-web] [--machine]
   install.sh --prewarm --ref <40-hex-commit> [--from <git address or folder>]
   install.sh --uninstall [--remove-data] [--machine]
 
@@ -28,6 +28,8 @@ Installs Atlas's engine on this computer and keeps it running.
   --update          two-phase update that keeps the engine running while fetching and warming caches
   --prewarm         fetch --ref and warm uv caches in the background without touching the running install
   --no-app          don't download the Atlas app (on a Mac or Linux)
+  --web             also build the self-hosted web UI locally with Bun if no signed bundle is available
+  --no-web          skip installing the self-hosted web UI bundle
   --machine         tab-separated progress lines, for a program to read
   --uninstall       remove the engine's service and code; your data stays
   --remove-data     with --uninstall, delete your Atlas data too
@@ -90,6 +92,17 @@ next_steps() {
     say_next "Open Atlas from your apps menu (or run $app_place). It connects to this engine with no sign-in."
   else
     say_next "Get the Atlas app for Linux from $LINUX_APP_FEEDS/$chip/Atlas-latest.AppImage, make it executable (chmod +x) and open it. It connects to this engine with no sign-in. For the app on another computer instead, run this command again with --listen and this computer's address on your network (curl … | bash -s -- --listen 192.168.1.20)."
+  fi
+  if [ -n "$web_ready" ]; then
+    if [ -n "$listen" ]; then
+      case "$listen" in
+        *:*) web_url="http://[$listen]:$port/" ;;
+        *) web_url="http://$listen:$port/" ;;
+      esac
+      say_next "Or open Atlas in a browser at $web_url (sign in with the connect code below)."
+    else
+      say_next "Or open Atlas in a browser at http://127.0.0.1:$port/ (sign in with a code from atlas connect)."
+    fi
   fi
   if [ -n "$app_elsewhere" ]; then
     say_next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run: ATLAS_HOME=$atlas_home $atlas setup --address http://127.0.0.1:$port (a token from before stops working)."
@@ -194,6 +207,7 @@ install() {
     get_packages
     get_canvas_compiler
     get_browser_script_runtime
+    get_web_bundle
     link_command
     write_settings
     set_up_profile
@@ -280,6 +294,7 @@ update_install() {
   [ "$cloud_computer" = docker ] && run_cloud_computer
   [ "$canvas_changed" = yes ] && get_canvas_compiler
   [ "$playwright_changed" = yes ] && get_browser_script_runtime
+  get_web_bundle
   if [ "$browser" = yes ]; then
     [ "$chrome_changed" = yes ] && run_atlas_chrome
   else
@@ -416,6 +431,8 @@ main() {
   port_flag=""
   cloud_computer=""
   no_app=""
+  no_web=""
+  web_build=""
   browser_flag=""
   listen_flag=""
   listen_given=""
@@ -437,6 +454,8 @@ main() {
         shift 2
         ;;
       --no-app) no_app=yes; shift ;;
+      --web) web_build=yes; no_web=""; shift ;;
+      --no-web) no_web=yes; web_build=""; shift ;;
       --no-browser) browser_flag=no; shift ;;
       --browser) browser_flag=yes; shift ;;
       --no-listen) listen_given=no; shift ;;
@@ -493,6 +512,7 @@ main() {
   app_on_another=""
   engine_client=""
   app_place=""
+  web_ready=""
   profile_made=""
   move_vault_key=""
   cloud_failed=""
