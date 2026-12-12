@@ -71,7 +71,7 @@ detail(
     {list(row("people", "hannah@sales.example", "Current account"))}
     <div className="note">On your Mac, open Models and choose Use a different account.</div>
   </>,
-  actions(btn("View models", "models", true)),
+  actions(btn("View models", "cfg-models", true)),
 );
 
 section("Plan and payment");

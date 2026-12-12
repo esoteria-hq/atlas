@@ -288,6 +288,9 @@ window.onresize = fit;
 const mount = document.querySelector("#root");
 if (!mount) throw new Error("Missing root");
 const root = createRoot(mount);
-const render = () => root.render(<App route={location.hash.slice(1)} />);
+const render = () => {
+  const route = location.hash === "#models" ? "cfg-models" : location.hash.slice(1);
+  root.render(<App route={route} />);
+};
 window.onhashchange = render;
 render();

@@ -60,7 +60,7 @@ detail(
     {list(
       row("grid", "Picture shape", "Landscape · 16:9", "job-ratio"),
       row("clip", "Reference pictures", "1 attached", "job-references"),
-      row("spark", "Model", "Automatic", "models"),
+      row("spark", "Model", "Automatic", "cfg-models"),
     )}
   </>,
   actions(btn("Make picture", "job-making", true, "up")),

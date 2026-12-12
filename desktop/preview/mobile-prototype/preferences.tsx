@@ -230,7 +230,7 @@ setting(
 );
 section("AI and tools");
 setting(
-  "models",
+  "cfg-models",
   "Models",
   <>
     {tabs(
@@ -462,7 +462,7 @@ takeover(
     )}
     {label("API provider")}
     {row("bolt", "DeepSeek Flash", "Ready", null, <I n="check" />)}
-    {row("plug", "Other providers", "Manage on your computer", "models")}
+    {row("plug", "Other providers", "Manage on your computer", "cfg-models")}
   </>,
   btn("Continue", "welcome", true),
 );
@@ -477,7 +477,7 @@ setting(
       row("globe", "Add a search provider", null, "cfg-search"),
     )}
     {label("More settings")}
-    {row("bolt", "Models", "Language, audio and embeddings", "models")}
+    {row("bolt", "Models", "Language, audio and embeddings", "cfg-models")}
     {row("computer", "Where Atlas runs", null, "where")}
   </>,
 );

@@ -42,7 +42,7 @@ detail(
   <>
     {label("Capabilities")}
     {list(
-      row("chat", "Language and chat", "DeepSeek Flash", "models"),
+      row("chat", "Language and chat", "DeepSeek Flash", "cfg-models"),
       row("wave", "Audio and speech", "Transcription ready", "cfg-audio"),
       row("grid", "Image generation", "Set up for Chat and Make", "cfg-image"),
       row("play", "Video", "Native or frames with speech", "cfg-video"),
@@ -59,7 +59,7 @@ detail(
 detail(
   "cfg-apis",
   "API providers",
-  "models",
+  "cfg-models",
   <>
     {label("Language and chat")}
     {list(
@@ -83,7 +83,7 @@ detail(
     {server("qwen3")}
     {effort}
   </>,
-  actions(btn("Cancel", "cfg-apis"), btn("Connect", "models", true)),
+  actions(btn("Cancel", "cfg-apis"), btn("Connect", "cfg-models", true)),
 );
 
 section("AI subscriptions");
@@ -124,15 +124,15 @@ detail(
 detail(
   "cfg-custom",
   "Choose model",
-  "models",
+  "cfg-models",
   <>
     {intro("Use a custom model", "Enter a model ID available on your plan.")}
     {field("Custom model ID", "")}
     {effort}
     {label("Or choose the default")}
-    {row("reload", "Use the plan default", null, "models")}
+    {row("reload", "Use the plan default", null, "cfg-models")}
   </>,
-  save("models"),
+  save("cfg-models"),
 );
 
 section("Language keys");
@@ -194,7 +194,7 @@ detail(
     {masked("Saved key · Paste to replace")}
     {effort}
   </>,
-  actions(btn("Cancel", "cfg-apis"), btn("Use model", "models", true)),
+  actions(btn("Cancel", "cfg-apis"), btn("Use model", "cfg-models", true)),
 );
 detail(
   "cfg-forget-key",
@@ -213,7 +213,7 @@ detail(
 detail(
   "cfg-usage",
   "Usage",
-  "models",
+  "cfg-models",
   <>
     {intro("Recorded tokens", "Requests made with your connected providers.")}
     {label("DeepSeek Flash")}
@@ -474,7 +474,7 @@ section("Model assignment");
 detail(
   "cfg-subagents",
   "Subagents",
-  "models",
+  "cfg-models",
   <>
     {intro("Delegate work", "Choose a model for tasks Atlas hands to a subagent.")}
     {label("Source")}
@@ -486,12 +486,12 @@ detail(
     )}
     {effort}
   </>,
-  save("models"),
+  save("cfg-models"),
 );
 detail(
   "cfg-background",
   "Background tasks",
-  "models",
+  "cfg-models",
   <>
     {intro("Work in the background", "Use the main model or pick a separate provider.")}
     {list(
@@ -501,7 +501,7 @@ detail(
     )}
     {field("Model ID", "gemini-2.5-flash")}
   </>,
-  save("models"),
+  save("cfg-models"),
 );
 detail(
   "cfg-model-error",
