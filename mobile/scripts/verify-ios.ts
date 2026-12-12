@@ -180,6 +180,25 @@ async function verify() {
       await control(tab, true);
       await control(marker);
       snap(tab.toLowerCase().replace(" ", "-") + "-tab");
+      if (tab === "More") {
+        await control("Settings", true);
+        await control("Appearance, System", true);
+        await control("Obsidian");
+        snap("appearance");
+        await control("Obsidian", true);
+        snap("obsidian");
+        await control("Back", true);
+        await control("Appearance, Obsidian");
+        relaunch();
+        await control("More", true);
+        await control("Settings", true);
+        await control("Appearance, Obsidian", true);
+        await control("System", true);
+        await control("Back", true);
+        await control("Appearance, System");
+        snap("settings");
+        await control("Back", true);
+      }
       if (tab === "Needs you") {
         await control("Review email", true);
         await control("Review");
@@ -255,7 +274,7 @@ async function verify() {
     deepStrictEqual((await devices()).sort(), before.sort());
     snap("signed-out");
     console.log(
-      "Verified pairing, tabs, approval, draft recovery, chat feedback, cancel edit and sign-out. Screenshots in",
+      "Verified pairing, tabs, saved appearance, approval, draft recovery, chat feedback, cancel edit and sign-out. Screenshots in",
       output,
     );
   } finally {
