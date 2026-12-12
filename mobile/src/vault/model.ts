@@ -117,3 +117,18 @@ export const validBackup = (phrase: string, confirmation: string) =>
   phrase.length >= 12 && phrase.length <= 512 && phrase === confirmation;
 export const secondsLeft = (expires: number, now: number) =>
   Math.max(0, Math.ceil((expires - now) / 1000));
+
+export function isBackup(text: string) {
+  try {
+    const b = JSON.parse(text);
+    return (
+      b?.format === "atlas-vault-backup" &&
+      b.version === 1 &&
+      b.kdf === "scrypt" &&
+      typeof b.ciphertext === "string" &&
+      !!b.ciphertext
+    );
+  } catch {
+    return false;
+  }
+}

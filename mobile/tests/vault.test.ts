@@ -96,3 +96,40 @@ test("an encrypted backup needs matching passphrases, and expired codes disappea
   assert.equal(secondsLeft(31000, 30000), 1);
   assert.equal(secondsLeft(31000, 31500), 0);
 });
+
+import { isBackup } from "../src/vault/model";
+import { parsePasswordCsv } from "../../desktop/src/renderer/app/settings/vault-csv";
+
+test("backup picker refuses unrelated JSON and unencrypted data before making a request", () => {
+  assert.equal(isBackup("invalid"), false);
+  assert.equal(isBackup(JSON.stringify({ entries: [] })), false);
+  assert.equal(
+    isBackup(
+      JSON.stringify({
+        format: "atlas-vault-backup",
+        version: 1,
+        kdf: "scrypt",
+        ciphertext: "opaque",
+      }),
+    ),
+    true,
+  );
+});
+test("the desktop CSV reader rejects duplicates, malformed rows and unsafe origins on the phone", () => {
+  const user = randomBytes(12).toString("hex");
+  const pass = randomBytes(24).toString("hex");
+  const row = `https://work.example.org,${user},${pass}`;
+  const result = parsePasswordCsv(
+    [
+      "url,username,password",
+      row,
+      row,
+      "no-origin",
+      `https://${user}@work.example.org,${user},${pass}`,
+    ].join("\n"),
+    [],
+  );
+  assert.equal(result.ready.length, 1);
+  assert.equal(result.invalid, 2);
+  assert.equal(result.duplicates, 1);
+});
