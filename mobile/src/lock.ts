@@ -21,3 +21,7 @@ export function guard(initial: boolean) {
     },
   };
 }
+
+export function presentation(locked: boolean, inactive: boolean) {
+  return locked ? "dismissed" : inactive ? "covered" : "visible";
+}

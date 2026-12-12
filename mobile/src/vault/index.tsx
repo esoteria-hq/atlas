@@ -1,12 +1,6 @@
-import { useCovered } from "../privacy";
+import { PrivateSheet } from "../privacy";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  AppState,
-  Modal,
-  Pressable,
-  View,
-} from "react-native";
+import { ActivityIndicator, AppState, Pressable, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownToLine,
@@ -112,7 +106,6 @@ function KeyInfo({
 }
 
 function Vault() {
-  const covered = useCovered();
   const { engine, profile } = useAtlas();
   const c = useColors();
   const client = useQueryClient();
@@ -334,31 +327,23 @@ function Vault() {
         </Section>
       )}
       {panel && (
-        <Modal visible animationType="slide" onRequestClose={close}>
-          <View style={{ flex: 1, backgroundColor: c.bg }}>
-            <View
-              accessibilityElementsHidden={covered}
-              pointerEvents={covered ? "none" : "auto"}
-              style={{ flex: 1, opacity: covered ? 0 : 1 }}
-            >
-              {panel.type === "key" && status ? (
-                <KeyInfo status={status} close={close} open={open} />
-              ) : !ready ? (
-                <EditPage title="Vault" busy={false} close={close} problem="">
-                  <Label>Check your original key to continue.</Label>
-                </EditPage>
-              ) : panel.type === "entry" ? (
-                <Entry {...controls} entry={panel.entry} kind={panel.kind} />
-              ) : panel.type === "secret" ? (
-                <Secret {...controls} name={panel.name} names={names} />
-              ) : panel.type === "csv" ? (
-                <ImportLogins {...controls} entries={entries} />
-              ) : (
-                <Backup {...controls} restore={panel.type === "restore"} />
-              )}
-            </View>
-          </View>
-        </Modal>
+        <PrivateSheet close={close}>
+          {panel.type === "key" && status ? (
+            <KeyInfo status={status} close={close} open={open} />
+          ) : !ready ? (
+            <EditPage title="Vault" busy={false} close={close} problem="">
+              <Label>Check your original key to continue.</Label>
+            </EditPage>
+          ) : panel.type === "entry" ? (
+            <Entry {...controls} entry={panel.entry} kind={panel.kind} />
+          ) : panel.type === "secret" ? (
+            <Secret {...controls} name={panel.name} names={names} />
+          ) : panel.type === "csv" ? (
+            <ImportLogins {...controls} entries={entries} />
+          ) : (
+            <Backup {...controls} restore={panel.type === "restore"} />
+          )}
+        </PrivateSheet>
       )}
     </Page>
   );

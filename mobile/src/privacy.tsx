@@ -6,24 +6,58 @@ import {
   createContext,
   type ReactNode,
 } from "react";
-import { AppState, Keyboard, Platform, StyleSheet, View } from "react-native";
+import {
+  AppState,
+  Keyboard,
+  Modal,
+  Platform,
+  StyleSheet,
+  View,
+} from "react-native";
 import { authenticateAsync } from "expo-local-authentication";
 import { LockKeyhole } from "lucide-react-native";
 import type { Storage } from "./cache";
-import { guard } from "./lock";
+import { guard, presentation } from "./lock";
 import { useColors } from "./theme";
 import { Button, Label, Row } from "./ui";
 import { Lockup } from "./brand";
 
 const ScreenLock = createContext({
-  covered: false,
+  sheet: presentation(false, false),
   enabled: false,
   busy: false,
   error: "",
   toggle: () => {},
 });
-export function useCovered() {
-  return useContext(ScreenLock).covered;
+// Native sheets sit above the root privacy screen and can obscure its unlock button.
+export function PrivateSheet({
+  children,
+  close,
+}: {
+  children: ReactNode;
+  close: () => void;
+}) {
+  const { sheet } = useContext(ScreenLock);
+  const c = useColors();
+  if (sheet === "dismissed") return null;
+  const covered = sheet === "covered";
+  return (
+    <Modal
+      visible
+      animationType={covered ? "none" : "slide"}
+      onRequestClose={close}
+    >
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
+        <View
+          accessibilityElementsHidden={covered}
+          pointerEvents={covered ? "none" : "auto"}
+          style={{ flex: 1, opacity: covered ? 0 : 1 }}
+        >
+          {children}
+        </View>
+      </View>
+    </Modal>
+  );
 }
 export function LockSetting() {
   const { enabled, busy, error, toggle } = useContext(ScreenLock);
@@ -112,7 +146,7 @@ export function PrivacyScreen({
   return (
     <ScreenLock.Provider
       value={{
-        covered: locked || covered,
+        sheet: presentation(locked, covered),
         enabled: lock.enabled(),
         busy,
         error,

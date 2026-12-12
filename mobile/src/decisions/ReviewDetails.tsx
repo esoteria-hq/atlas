@@ -1,8 +1,8 @@
+import { PrivateSheet } from "../privacy";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  Modal,
   Platform,
   ScrollView,
   View,
@@ -259,7 +259,7 @@ export function Reply({ card }: { card: ApprovalCard }) {
         onPress={() => show(true)}
       />
       {open && (
-        <Modal visible animationType="slide" onRequestClose={close}>
+        <PrivateSheet close={close}>
           <Page
             title={thread ? "Email thread" : "Original email"}
             right={<IconButton icon={X} label="Close email" onPress={close} />}
@@ -277,7 +277,7 @@ export function Reply({ card }: { card: ApprovalCard }) {
               </>
             )}
           </Page>
-        </Modal>
+        </PrivateSheet>
       )}
     </View>
   );
@@ -507,9 +507,9 @@ export function Attachment({
           </Label>
         )}
       {open && (
-        <Modal visible animationType="slide" onRequestClose={close}>
+        <PrivateSheet close={close}>
           <FilePreview file={file} index={index} card={card} close={close} />
-        </Modal>
+        </PrivateSheet>
       )}
     </View>
   );

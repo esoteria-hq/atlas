@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { guard } from "../src/lock";
+import { guard, presentation } from "../src/lock";
 test("only a foreground authentication for the current lock can reveal a session", async () => {
   const lock = guard(true);
   assert.ok(lock.locked());
@@ -31,4 +31,10 @@ test("a cold lock delays startup but a later lock preserves work behind the shie
   assert.ok(lock.started());
   assert.ok(lock.locked());
   assert.ok(guard(false).started());
+});
+test("a native sheet hides its contents when inactive and yields to the unlock screen", () => {
+  assert.equal(presentation(false, false), "visible");
+  assert.equal(presentation(false, true), "covered");
+  assert.equal(presentation(true, true), "dismissed");
+  assert.equal(presentation(true, false), "dismissed");
 });
