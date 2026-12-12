@@ -232,3 +232,30 @@ test("a refusal clears only that identity and a group addresses exactly the revi
     ),
   );
 });
+
+import { partition, changed } from "../src/decisions/queue";
+
+test("the queue keeps active chat approvals, set-aside cards and receipts separate", () => {
+  const chat: ApprovalCard = { ...card, place: "chat" };
+  const saved: ApprovalCard = {
+    ...card,
+    id: "later",
+    lifecycle: { status: "pending", set_aside_until: 123 },
+  };
+  const sent: ApprovalCard = {
+    ...card,
+    id: "done",
+    status: "sent",
+    lifecycle: { status: "sent" },
+  };
+  const pending: ApprovalCard = { ...card, id: "done", state_revision: 1 };
+  const newer = { ...sent, state_revision: 2 };
+  assert.deepEqual(partition([chat, newer, pending], [saved]), {
+    waiting: [chat],
+    aside: [saved],
+    recent: [newer],
+  });
+  assert.equal(changed([chat], [{ ...chat, content_revision: 4 }]), true);
+  assert.equal(changed([chat], [{ ...chat, id: "different" }]), true);
+  assert.equal(changed([chat], [{ ...chat }]), false);
+});
