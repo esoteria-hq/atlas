@@ -6,6 +6,7 @@ import {
   cloudCode,
   callback,
   verifyServer,
+  signOut,
 } from "../src/connection";
 
 const serverUrl = "https://work.example.org";
@@ -76,4 +77,24 @@ test("a reachable host must be authenticated and compatible before the phone sav
     ),
     /Update/,
   );
+});
+
+test("sign out only forgets a device when the server confirms the key is gone", async () => {
+  const account = { serverUrl: "https://example.com", token: "phone-key" };
+  for (const status of [401, 200])
+    await signOut(account, async (url, options) => {
+      assert.equal(url, account.serverUrl + "/account/sign-out");
+      assert.equal(options?.method, "POST");
+      assert.equal(
+        new Headers(options?.headers).get("authorization"),
+        "Bearer phone-key",
+      );
+      return Response.json({ signed_out: 1 }, { status });
+    });
+  for (const status of [200, 404, 503])
+    await assert.rejects(
+      signOut(account, async () =>
+        Response.json({ signed_out: 0 }, { status }),
+      ),
+    );
 });

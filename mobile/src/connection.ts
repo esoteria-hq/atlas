@@ -183,3 +183,17 @@ export async function verifyServer(
     ? data.computer
     : new URL(serverUrl).hostname;
 }
+
+export async function signOut({ serverUrl, token }: Credentials, api = fetch) {
+  const response = await connectRequest(
+    serverUrl + "/account/sign-out",
+    { method: "POST", headers: clientHeaders(token) },
+    api,
+  );
+  if (response.status === 401) return;
+  const data: unknown = await response.json().catch(() => null);
+  if (!response.ok || !isRecord(data) || data.signed_out !== 1)
+    throw new Error(
+      "Atlas couldn't sign out this iPhone. Check the connection and try again.",
+    );
+}

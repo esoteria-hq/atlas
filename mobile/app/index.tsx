@@ -1,0 +1,247 @@
+import { useEffect, useState } from "react";
+import { Pressable, View, ActivityIndicator } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  House,
+  Menu,
+  CircleUserRound,
+  Check,
+  MessagesSquare,
+  CalendarDays,
+  SunMoon,
+} from "lucide-react-native";
+import { Lockup } from "../src/brand";
+import { useColors, useTheme, type Appearance } from "../src/theme";
+import { useAtlas } from "../src/runtime";
+import {
+  IconButton,
+  Row,
+  Card,
+  Page,
+  Label,
+  Problem,
+  Section,
+} from "../src/ui";
+
+function Home() {
+  const { engine, online } = useAtlas();
+  const c = useColors();
+  const queries = useQueryClient();
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => tick(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  const today = useQuery({
+    queryKey: ["calendar", "home", start.toISOString()],
+    enabled: online,
+    meta: { cache: true },
+    queryFn: () =>
+      engine.request("calendar.list", {
+        start: start.toISOString(),
+        end: end.toISOString(),
+      }),
+  });
+  const next = today.data?.meetings
+    .filter((m) => !m.declined && Date.parse(m.end) > now)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
+  const chats = useQuery({
+    queryKey: ["chats", "home"],
+    enabled: online,
+    meta: { cache: true },
+    queryFn: () => engine.request("session.list", { limit: 5 }),
+  });
+  const refresh = () => void queries.invalidateQueries();
+  return (
+    <Page
+      title={<Lockup width={85} />}
+      right={
+        <IconButton
+          label="Your Atlas"
+          icon={CircleUserRound}
+          onPress={() => router.push("/account")}
+        />
+      }
+      refresh={online ? refresh : undefined}
+      refreshing={today.isRefetching || chats.isRefetching}
+    >
+      <Problem error={today.error || chats.error} retry={refresh} />
+      {today.isLoading && <ActivityIndicator color={c.muted} />}
+      {today.data?.calendar === "connected" && (
+        <Section title="Today">
+          {next ? (
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+            >
+              <Label size={15} tone="muted">
+                {next.all_day
+                  ? "All day"
+                  : new Date(next.start).toLocaleTimeString(undefined, {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+              </Label>
+              <View
+                style={{
+                  backgroundColor: c.fill,
+                  flex: 1,
+                  borderLeftWidth: 2,
+                  borderLeftColor: c.ink,
+                  borderTopRightRadius: 12,
+                  borderBottomRightRadius: 12,
+                  padding: 12,
+                  gap: 3,
+                }}
+              >
+                <Label strong>{next.title}</Label>
+                <Label tone="muted" size={14}>
+                  {next.all_day
+                    ? next.location || "All day"
+                    : Math.round(
+                        (Date.parse(next.end) - Date.parse(next.start)) / 60000,
+                      ) + " min"}
+                  {next.brief_id ? " · Brief ready" : ""}
+                </Label>
+              </View>
+            </View>
+          ) : (
+            <Row
+              icon={CalendarDays}
+              title={
+                today.data.incomplete
+                  ? "Some calendars couldn’t load"
+                  : "No more meetings today"
+              }
+            />
+          )}
+        </Section>
+      )}
+      {!!chats.data?.sessions.length && (
+        <Section title="Recent chats">
+          <Card style={{ paddingVertical: 4, gap: 0 }}>
+            {chats.data.sessions.map((chat, i) => (
+              <View
+                key={chat.id}
+                style={{ borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}
+              >
+                <Row
+                  icon={MessagesSquare}
+                  title={chat.title || "New chat"}
+                  detail={chat.preview}
+                />
+              </View>
+            ))}
+          </Card>
+        </Section>
+      )}
+    </Page>
+  );
+}
+const themes: Record<Appearance, string> = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+  obsidian: "Obsidian",
+};
+function More() {
+  const { appearance, change, colors } = useTheme();
+  const { profile } = useAtlas();
+  return (
+    <Page title="More">
+      <Card>
+        <Row
+          icon={CircleUserRound}
+          title="Your Atlas"
+          detail={profile.name}
+          onPress={() => router.push("/account")}
+        />
+      </Card>
+      <Section title="Appearance">
+        <Card style={{ gap: 0, paddingVertical: 4 }}>
+          {(Object.keys(themes) as Appearance[]).map((id) => (
+            <Row
+              key={id}
+              title={themes[id]}
+              icon={SunMoon}
+              end={
+                appearance === id ? (
+                  <Check size={18} color={colors.ink} />
+                ) : (
+                  <View />
+                )
+              }
+              onPress={() => change(id)}
+            />
+          ))}
+        </Card>
+      </Section>
+    </Page>
+  );
+}
+const tabs = [
+  { id: "home", title: "Home", icon: House, page: Home },
+  { id: "more", title: "More", icon: Menu, page: More },
+];
+export default function Index() {
+  const c = useColors();
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const current = tabs.find((item) => item.id === tab) ?? tabs[0];
+  const { bottom } = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <current.page />
+      <View
+        style={{
+          paddingBottom: Math.max(bottom, 6),
+          paddingTop: 5,
+          borderTopWidth: 1,
+          borderTopColor: c.line,
+          flexDirection: "row",
+        }}
+      >
+        {tabs.map(({ id, icon: Icon, title }) => {
+          const active = id === current.id;
+          return (
+            <Pressable
+              key={id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={title}
+              onPress={() => router.setParams({ tab: id })}
+              style={{ flex: 1, minHeight: 52, alignItems: "center", gap: 2 }}
+            >
+              <View
+                style={{
+                  paddingVertical: 3,
+                  paddingHorizontal: 15,
+                  borderRadius: 18,
+                  backgroundColor: active ? c.fill : "transparent",
+                }}
+              >
+                <Icon
+                  size={21}
+                  color={active ? c.ink : c.muted}
+                  strokeWidth={active ? 2 : 1.55}
+                />
+              </View>
+              <Label
+                numberOfLines={1}
+                size={12}
+                strong={active}
+                tone={active ? "ink" : "muted"}
+              >
+                {title}
+              </Label>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}

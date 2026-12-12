@@ -3,3 +3,4 @@ dist/
 ios/
 web-build/
 *.log
+dist-web/
