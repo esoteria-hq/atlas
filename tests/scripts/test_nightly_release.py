@@ -171,6 +171,11 @@ def test_release_artifacts_computes_nightly_version_and_validates_build_spec() -
     assert "nightly" in data["badNightly"].lower()
 
 
+def test_package_desktop_disables_prerelease_channel_detection() -> None:
+    packaging = (REPO / "scripts" / "package-desktop.mjs").read_text(encoding="utf-8")
+    assert "detectUpdateChannel: false" in packaging
+
+
 def test_desktop_long_frame_beat_contract_accepts_summary() -> None:
     beat = DesktopBeat(
         kind="desktop.long_frame",
