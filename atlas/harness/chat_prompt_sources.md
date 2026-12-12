@@ -270,34 +270,20 @@ artifact.
 
 ## Code changes (coding agents)
 
-"## Code changes" comes in after When your action needs approval and before Security, with the
-work going to a coding job. It comes only with CodingAgent: the chat, a routine's run, a Wake-up
-and the Coordinator. Its sentences are
-`prompt_sentences`' (the Coordinator says them too); the chat's own lines are in
-`chat_instructions._code_changes`.
+"## Code changes" comes in after When your action needs approval and before Security, only when
+CodingAgent is offered (chat, routine runs, Wake-up, and the Coordinator). Following the
+skill-backed pattern, Turn 1 carries only the compact standing guardrail (`prompt_sentences.hand_repository_work_off`
+and `prompt_sentences.code_changes_unwatched`) telling Atlas to load the `code-changes` core skill
+first, hand repository and new-project work to `CodingAgent`, never clone or write code via `Shell`,
+and naming which of the user's own coding agents (`config.yaml`) are on versus unavailable.
 
-| Atlas | Why |
-|---|---|
-| a coding agent, CodingAgent action "launch"; the user's default (Atlas's coding agent unless they chose their own, kept with action "choose"), or their own Claude Code or Codex when they name it, each only while config.yaml switches it on (else the user is told it isn't available in Atlas yet) | The spec's three coding agents; "always use my Claude Code"; off until a legal OK (docs/adr/2026-11-13-the-users-own-coding-agents-are-off-until-a-legal-ok.md) |
-| "off your cloud computer and every registered user computer" | Product word |
-| the GitHub tools (SearchAppActions app=github, then RunAppAction) | Atlas reaches GitHub only, through its connection |
-| "pass a Repository the user picked, as CodingAgent's repo asks for it" | Only picked Repositories are launched on |
-| no deployment sentence after new_repo | No deploys (spec, Out of Scope) |
-| "you're woken when the job ends" | Glossary words |
-| "a text SendToUser that lists the job's id in coding_jobs, so its card shows under your words; list each job a message mentions, hands off to or reports on (its result too), every time" | The job's card is SendToUser's `coding_jobs` on the same text message, so the card never stands without words |
-| the job's pull request is opened for it when the coding agent reports done; "(`gh`, the GitHub tools, or an API)" | The server opens it (spec, GitHub) |
-| no disabled or not-on-plan body | Coding jobs aren't switched off by an admin or a plan |
-| "For ANY non-trivial work in a repository" covers a program or project the user asks to build, a new one included (new_repo); a one-off command to answer them stays Atlas's, and the launch is the run's own, never a Subagent's | On the cloud computer Atlas wrote and ran a new project with Shell on 1 of 3 asks, and handed a launch to an executor that hunted for the tool |
-| "one short text SendToUser, a line on what it is building … don't restate the brief" | The launch's message ran to two paragraphs before its card |
-| Atlas's line: a job's result says how it went (no redoing its checks with Shell, no looking through its files while it runs; more work goes to the job by reply), and a job is called by its title, where its work is in words, never its id or folder | After jobs ended or stopped Atlas installed pytest, ran their tests and zipped one; folders and ids reached messages |
-| a new project's question card asks only its name, and it is made private; Atlas can't publish a new project on a Mac, which the user can publish from its folder with `gh repo create` | publish_repository takes only private and refuses a job on a Mac, so asking "private or public", or offering to publish a Mac job's project, offered what Atlas can't do; with "stays in its folder there, with nothing to publish", a chat asked "Can you put it on GitHub?" still asked the repository's name (run 2026-12-05-12-39-15-39314) |
-| "a Mac" is the computer a coding job of the user's runs on, filled where each sentence is written (`files_computer.coding_computer`): "Mac", "Linux computer", or "Mac or Linux computer"; on a Mac the words read as before | A Linux app takes coding jobs too; the fill replaced a regex that rewrote "Mac" in the finished section, with the same words on a Mac and on Linux |
+The complete coding-job workflow manual lives in `skills/code-changes/SKILL.md` (single source of
+truth, always listed on Turn 1), and `CodingAgent`'s own `launch` response (`coding_job_views.launch_message`
+and `SHOW_ITS_CARD`) carries the post-launch safety reminder (include `job_id` in `SendToUser`'s
+`coding_jobs`, do not poll `get`, and never push or open the pull request yourself).
 
-A run nobody watches (a routine's run, a Wake-up, the Coordinator) has no SendToUser, so its
-section ends a job in what it brings the user rather than a message, never asks with a widget
-when the repository is unknown ("Never guess a repository"), and adds one line of Atlas's: a job
-only on work the user or their routine asked for (spec, user story 64). This section says repository
-work goes to a coding job, not a machine-targeted Shell.
+A run nobody watches (a routine's run, a Wake-up, the Coordinator) adds one line: launch a coding
+job only on work the user or their routine asked for, and never guess a repository.
 
 ## Atlas (written)
 

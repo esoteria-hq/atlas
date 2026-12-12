@@ -642,50 +642,47 @@ def test_code_atlas_reads_reaches_the_user_as_what_it_means() -> None:
 
 
 def test_repository_work_goes_to_a_coding_job_and_a_narrow_lookup_reads_github() -> None:
+    from atlas import paths
+    from atlas.tools.coding_job_views import SHOW_ITS_CARD, launch_message
+
     name_cloud_computer()
     switch_on()
     changes = _section(chat(cloud_computer=True), "Code changes")
 
-    assert (
-        "Hand any non-trivial repository work (implementation, bug fixes, refactors, broad "
-        'investigation) to a coding agent with CodingAgent action "launch": this is the default, '
-        "not a fallback." in changes
-    )
+    # Turn 1 carries the compact standing guardrail backed by the `code-changes` core skill
+    assert len(changes) < 900
+    assert "load the `code-changes` skill with Skill first" in changes
+    assert 'CodingAgent action "launch"' in changes
+    assert "never through a Subagent" in changes
+    assert "never clone repos, write the change, or run coding CLIs yourself with Shell" in changes
     assert "Open-source Pi (agent pi) is available when the user asks for it." in changes
     assert "When the user names their own Claude Code or Codex, launch with that agent" in changes
     assert "never look for it, install it, or run it yourself with Shell" in changes
     assert "never write the change yourself instead" in changes
-    assert "the card is the ask, so send no message about it" in changes
-    assert "run nothing first that needs a card of its own" in changes
-    assert "steer a running job when the user corrects" in changes
-    assert "ask them with a question card, then reply to the job with their answer" in changes
-    assert "only then publish_repository, once" in changes
-    assert "never a question in words" in changes
-    assert "the connect card is the way" not in changes
-    assert "a file, a diff, an issue, a pull request, blame, or commit history" in changes
-    assert "SearchAppActions app=github" in changes
-    assert "only when the user explicitly asks or the work truly depends on that machine" in changes
-    assert "say which exception applies before acting" in changes
-    assert "symptoms, reproduction, context, constraints, and success criteria" in changes
-    assert "label any suspected cause as a hunch it must verify" in changes
-    assert "a new one included" in changes and "is repository work" in changes
-    assert "A one-off command you run to answer the user" in changes
-    assert "Launch it yourself, never through a Subagent." in changes
-    assert "Acknowledge a launch with one short text SendToUser" in changes
-    assert "don't restate the brief" in changes
-    assert "don't redo its checking yourself" in changes
-    assert "Its folder is the job's, not yours, while it runs and after it ends" in changes
-    assert "that covers looking as well as writing: any tool on a path there is refused" in changes
-    assert "list_artifacts gives the screenshots" in changes
-    assert "goes to that job with reply" in changes
-    assert "never its id or folder" in changes
-    assert 'Don\'t poll "get".' in changes
-    assert "with reply on the same job without asking" in changes
-    assert "discard substantial work, change the agreed direction" in changes
-    assert "Launch another job only for new work." in changes
-    assert "never open its pull request, push its work, or make its repository" in changes
     for absent in ("cloud agent", "Origin", "CloudAgent", *words("coding_changes")):
         assert absent not in changes
+
+    # The full workflow manual (including the 4 synced static rules) lives in code-changes/SKILL.md
+    skill = (paths.bundled_skills_dir() / "code-changes" / "SKILL.md").read_text(encoding="utf-8")
+    assert "Keep repository checkouts (a clone, archive download, or any other fetch)" in skill
+    assert (
+        'CodingAgent action "projects", never by searching the user\'s computer with Shell' in skill
+    )
+    assert "The job commits its work and Atlas pushes it when the job ends" in skill
+    assert (
+        "the job's prompt says nothing of pushing, neither to push nor not to, even when" in skill
+    )
+    assert "never tells it not to commit" in skill
+    assert "gh repo create --private --source . --push" in skill
+    assert "SearchAppActions app=github" in skill
+    assert "publish_repository" in skill
+    assert "list_artifacts" in skill
+
+    # Post-launch tool result carries the safety reminder even if the skill was skipped
+    launched = launch_message("Fix bug", "Atlas", "on your cloud computer", None) + SHOW_ITS_CARD
+    assert "coding_jobs" in launched
+    assert "don't poll it with get" in launched
+    assert "Never push its branch or open a pull request yourself" in launched
 
 
 def test_a_missing_app_is_asked_for_with_its_connect_card_never_offered_in_words() -> None:
