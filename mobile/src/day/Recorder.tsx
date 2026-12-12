@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppState, Platform, Switch } from "react-native";
 import { Stack, router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,6 +46,7 @@ export function Recorder({ id }: { id?: string }) {
   const [name, type] = useState("");
   const [consent, agree] = useState(false);
   const [started, begin] = useState("");
+  const recording = useRef(false);
   const [discard, confirm] = useState(false);
   const mic = useAudioRecorder({
     ...RecordingPresets.HIGH_QUALITY,
@@ -63,7 +64,7 @@ export function Recorder({ id }: { id?: string }) {
   useEffect(() => {
     const app = AppState.addEventListener("change", (state) => {
       // Explicit pause also cancels Expo's automatic resume after a system pause.
-      if (state !== "active") mic.pause();
+      if (state !== "active" && recording.current) mic.pause();
     });
     return () => {
       app.remove();
@@ -87,12 +88,14 @@ export function Recorder({ id }: { id?: string }) {
         if (AppState.currentState !== "active")
           throw new Error("Return to Atlas before recording.");
         mic.record();
+        recording.current = true;
         begin(new Date().toISOString());
       } else if (action === "pause") {
         if (mic.isRecording) mic.pause();
         else mic.record();
       } else if (action === "stop") {
         await mic.stop();
+        recording.current = false;
         if (!mic.uri)
           throw new Error("No audio was saved. Check your microphone.");
         const recorded = {

@@ -16,11 +16,15 @@ import { Button, Label, Row } from "./ui";
 import { Lockup } from "./brand";
 
 const ScreenLock = createContext({
+  covered: false,
   enabled: false,
   busy: false,
   error: "",
   toggle: () => {},
 });
+export function useCovered() {
+  return useContext(ScreenLock).covered;
+}
 export function LockSetting() {
   const { enabled, busy, error, toggle } = useContext(ScreenLock);
   if (Platform.OS !== "ios") return null;
@@ -64,6 +68,7 @@ export function PrivacyScreen({
   const checking = useRef(false);
   useEffect(() => {
     if (Platform.OS !== "ios") return;
+    cover(AppState.currentState !== "active");
     const listener = AppState.addEventListener("change", (state) => {
       cover(state !== "active");
       if (state === "background") {
@@ -107,6 +112,7 @@ export function PrivacyScreen({
   return (
     <ScreenLock.Provider
       value={{
+        covered: locked || covered,
         enabled: lock.enabled(),
         busy,
         error,

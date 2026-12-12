@@ -11,6 +11,7 @@ import {
   SunMoon,
   BookOpen,
   Bell,
+  Mail,
   Server,
   Cpu,
   Vault,
@@ -59,7 +60,7 @@ const pages = [
     page: AppearancePage,
   },
   { id: "review", title: "Auto-review", icon: ListChecks, page: Rules },
-  { id: "bringing", title: "What Atlas brings", icon: Bell, page: Bringing },
+  { id: "bringing", title: "What Atlas brings", icon: Mail, page: Bringing },
   { id: "skills", title: "Skills", icon: BookOpen, page: Skills },
   { id: "safety", title: "Safety and spend", icon: Shield, page: Safety },
   { id: "privacy", title: "Privacy", icon: LockKeyhole, page: Privacy },
@@ -89,6 +90,11 @@ export default function Settings() {
         ))}
       </Card>
       <Card style={{ paddingVertical: 4, gap: 0 }}>
+        <Row
+          title="Notifications"
+          icon={Bell}
+          onPress={() => router.push("/notifications")}
+        />
         <Row title="Vault" icon={Vault} onPress={() => router.push("/vault")} />
         <Row title="Models" icon={Cpu} onPress={() => router.push("/models")} />
         <Row

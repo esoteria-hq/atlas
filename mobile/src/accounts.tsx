@@ -1,3 +1,4 @@
+import { MeetingAlerts } from "./notifications";
 import { router } from "expo-router";
 import {
   createContext,
@@ -108,6 +109,7 @@ export function AccountsProvider({
         profile={active}
         revoked={revoked}
       >
+        <MeetingAlerts />
         {children}
       </SessionProvider>
     </Context.Provider>

@@ -6,5 +6,5 @@
     "types": ["react", "node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["app", "src", "tests"]
+  "include": ["app", "src", "tests", "scripts"]
 }

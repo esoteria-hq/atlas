@@ -1,5 +1,11 @@
 import { memo, useEffect, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Platform,
+  View,
+} from "react-native";
 import Constants from "expo-constants";
 import Svg, { Circle, SvgXml } from "react-native-svg";
 import {
@@ -52,7 +58,7 @@ export const Orb = memo(function Orb({
         toValue,
         duration,
         easing: Easing.inOut(Easing.sin),
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS === "ios",
       });
     const animation = Animated.loop(Animated.sequence([step(1), step(0)]));
     let mounted = true;
