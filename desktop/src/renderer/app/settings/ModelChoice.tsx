@@ -8,6 +8,7 @@ import type {
   ModelListView,
   ModelProviderView,
 } from "../../../contract/generated";
+import { cn } from "../../lib/utils";
 import { FIELD } from "./settings-parts";
 
 /** The model the user chose: one the choice offers, or a name typed under Another model…. */
@@ -72,7 +73,7 @@ export function ModelChoice({
     <span className="flex flex-col items-end gap-2">
       <select
         aria-label="Model"
-        className={FIELD}
+        className={cn(FIELD, "pr-0")}
         value={typed ? ANOTHER : chosen.name}
         disabled={disabled}
         onChange={(event) =>
