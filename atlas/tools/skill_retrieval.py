@@ -22,7 +22,7 @@ from atlas.tools.instruction_parts import (
     register_relevant_skills_retriever,
     skill_line,
 )
-from atlas.tools.skill_guides import connected_connectors, listed
+from atlas.tools.skill_guides import connected_connectors, core_skills, listed
 
 if TYPE_CHECKING:
     from atlas.tools.registry import ToolContext
@@ -100,19 +100,21 @@ async def relevant_skills_for_skills(
     skills: list[dict[str, Any]],
     *,
     top_k: int = TOP_K,
+    exclude: Collection[str] = CHAT_LOAD_FIRST,
 ) -> str:
-    """Rank `skills` (excluding `CHAT_LOAD_FIRST`) against `query` using the active embedding
-    model and return `<relevant_skills>...</relevant_skills>` or `""`."""
+    """Rank `skills` (excluding `exclude`) against `query` using the active embedding model and
+    return `<relevant_skills>...</relevant_skills>` or `""`."""
     cleaned = query.strip()
     if not cleaned:
         return ""
     model = config_embeddings.active_embedding_model()
     if model is None:
         return ""
+    excluded = frozenset(exclude)
     pool = [
         skill
         for skill in skills
-        if not skill.get("subagent_only") and str(skill.get("name", "")) not in CHAT_LOAD_FIRST
+        if not skill.get("subagent_only") and str(skill.get("name", "")) not in excluded
     ]
     if not pool:
         return ""
@@ -159,11 +161,41 @@ async def relevant_skills_note(
     if skills is None:
         connected = connected_connectors(context.database)
         available = listed(
-            skill_catalog.catalog(offered, extra_roots=context.catalog.skill_roots), connected
+            skill_catalog.catalog(offered, extra_roots=context.catalog.skill_roots),
+            connected,
+            include_templates=True,
         )
         skills = json.loads(skill_catalog.metadata(available))
     assert skills is not None
-    return await relevant_skills_for_skills(context.database, query, skills)
+    exclude = (
+        CHAT_LOAD_FIRST if context.run.toolset == "compose" else CHAT_LOAD_FIRST | core_skills()
+    )
+    return await relevant_skills_for_skills(context.database, query, skills, exclude=exclude)
+
+
+async def warm_skill_cache(connection: sqlite3.Connection) -> int:
+    """Pre-embed non-core available skills into `skill_embeddings` for the active model so the
+    first user message hits warm vectors (~5 ms instead of ~2 s). Returns skills embedded."""
+    model = config_embeddings.active_embedding_model()
+    if model is None:
+        return 0
+    connected = connected_connectors(connection)
+    available = listed(skill_catalog.catalog(), connected, include_templates=True)
+    skills = json.loads(skill_catalog.metadata(available))
+    excluded = CHAT_LOAD_FIRST | core_skills()
+    pool = [
+        skill
+        for skill in skills
+        if not skill.get("subagent_only") and str(skill.get("name", "")) not in excluded
+    ]
+    if not pool:
+        return 0
+    try:
+        await _skill_vectors(connection, model, pool)
+    except Exception as error:  # noqa: BLE001 - best-effort startup warm-up
+        logger.warning("Skill embedding warm-up skipped: %s", error)
+        return 0
+    return len(pool)
 
 
 def register() -> None:

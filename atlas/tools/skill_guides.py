@@ -173,7 +173,13 @@ _CONNECTOR_SKILLS: Mapping[str, tuple[str, ...]] = {
         "fullenrich-full-sequence",
         "fullenrich-full-talent",
     ),
-    "google": ("google-docs", "google-drive", "google-sheets", "google-slides"),
+    "google": (
+        "google-docs",
+        "google-drive",
+        "google-sheets",
+        "google-sheets-final-check",
+        "google-slides",
+    ),
     "link": ("link-check-link-wallet", "link-complete-link-purchase"),
     "mercury": (
         "mercury-analyze-spend",
@@ -191,7 +197,15 @@ _CONNECTOR_SKILLS: Mapping[str, tuple[str, ...]] = {
         "monday-setup",
         "monday-workspace-builder",
     ),
-    "x_official": ("x-official-x-mcp-guide",),
+    "x_official": (
+        "build-the-x-watch-list",
+        "competitor-x-watch",
+        "daily-x-brief",
+        "watch-on-x",
+        "weekly-x-recap",
+        "x-official-x-mcp-guide",
+    ),
+    ANY_APP: ("sync-to-notion-linear-and-slack",),
     "twilio": (
         "twilio-account-setup",
         "twilio-agent-augmentation-architect",
@@ -374,18 +388,98 @@ def template_skills() -> frozenset[str]:
     return frozenset(found)
 
 
+# Built-in core skills retained on Turn 1 even in compact semantic mode: every Grok Bot built-in
+# core skill present in Atlas plus Atlas's own core runtime, file, and brief skills.
+GROK_CORE_SKILLS: frozenset[str] = frozenset(
+    {
+        "accommodation-booking",
+        "add-connector",
+        "code-changes",
+        "flight-booking",
+        "food-ordering",
+        "grocery-shopping",
+        "in-chat-forms",
+        "job-search",
+        "learn-from-demonstration",
+        "no-connector-fallback",
+        "orders-and-returns",
+        "purchases",
+        "recent-changes",
+        "restaurant-booking",
+        "restaurant-recommendations",
+        "rideshare",
+        "scheduling",
+        "send-on-behalf",
+        "shopping",
+        "sign-in",
+        "skill-authoring",
+        "slides",
+        "source-control",
+        "subscription-management",
+        "usage-review",
+        "voice",
+    }
+)
+
+ATLAS_CORE_SKILLS: frozenset[str] = frozenset(
+    {
+        "about-atlas",
+        "atlas-app-map",
+        "canvas",
+        "cloud-computer-desktop",
+        "docx",
+        "meeting-brief",
+        "meeting-write-up",
+        "morning-brief",
+        "payment-check",
+        "pdf",
+        "pptx",
+        "text",
+        "unblock-research",
+        "writing-routines",
+        "xlsx",
+    }
+)
+
+
+@cache
+def core_skills() -> frozenset[str]:
+    """Always-listed core skills: Grok Bot's built-in core, Atlas's own core runtime/file/brief
+    skills, and the non-template `site-*` website playbooks."""
+    templates = template_skills()
+    site_playbooks = {
+        folder.name
+        for folder in paths.bundled_skills_dir().iterdir()
+        if folder.is_dir() and folder.name.startswith("site-") and folder.name not in templates
+    }
+    return GROK_CORE_SKILLS | ATLAS_CORE_SKILLS | frozenset(site_playbooks)
+
+
 def cut_first() -> frozenset[str]:
     """The skills whose descriptions an over-budget list cuts before any other's: Template skills
     and connector skills."""
     return template_skills() | frozenset(connector_skills())
 
 
-def listed(skills: list[catalog.Skill], connected: Collection[str]) -> list[catalog.Skill]:
+def listed(
+    skills: list[catalog.Skill],
+    connected: Collection[str],
+    *,
+    include_templates: bool = False,
+) -> list[catalog.Skill]:
     """The skills a prompt lists: a connector guide (`connector_guides`) or connector skill
     (`connector_skills`) only while its connector is among `connected` (`connected_connectors`),
-    every other skill as it is. Every skill still loads by name and is found by a query."""
+    and bundled role-template skills (`template_skills`) omitted by default so Turn 1 stays lean
+    while every skill still loads by name, is found by `Skill(query=...)`, and is searched by
+    per-turn semantic retrieval (`include_templates=True`)."""
     belongs = {**connector_guides(), **connector_skills()}
-    return [s for s in skills if s.name not in belongs or belongs[s.name] in connected]
+    templates: frozenset[str] = frozenset() if include_templates else template_skills()
+    return [
+        s
+        for s in skills
+        if (s.name not in belongs or belongs[s.name] in connected)
+        and (s.origin != "bundled" or s.name not in templates)
+    ]
 
 
 def connected_connectors(database: sqlite3.Connection) -> frozenset[str]:

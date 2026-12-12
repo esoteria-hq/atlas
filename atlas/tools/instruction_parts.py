@@ -186,21 +186,28 @@ def agent_skills_block(
     from atlas import config_embeddings
 
     if compact or config_embeddings.active_embedding_model() is not None:
-        return _compact_agent_skills(tool_names, connected=connected, with_rules=with_rules)
+        return _compact_agent_skills(
+            tool_names, connected=connected, with_rules=with_rules, include_core=not compact
+        )
     lines = _listed_skills(tool_names, model=model, subagent=False, connected=connected)
     if lines is None:
         return ""
     skills, listed = lines
     first, rest = _OPENING.split("\n", 1)
     rules = [CONNECTOR_GUIDES, *_load_first(skills, tool_names, chat=True)] if with_rules else []
-    return "\n".join([AGENT_SKILLS, first, *rules, "", rest, *listed, "</agent_skills>"])
+    nudge = [UNLISTED_TEMPLATES] if listed and listed[-1] not in (SHORTENED, OMITTED) else []
+    return "\n".join([AGENT_SKILLS, first, *rules, "", rest, *listed, *nudge, "</agent_skills>"])
 
 
 def _compact_agent_skills(
-    tool_names: Collection[str], *, connected: Collection[str], with_rules: bool
+    tool_names: Collection[str],
+    *,
+    connected: Collection[str],
+    with_rules: bool,
+    include_core: bool = True,
 ) -> str:
     from atlas.skills.catalog import catalog, metadata
-    from atlas.tools.skill_guides import connector_guides, listed
+    from atlas.tools.skill_guides import connector_guides, core_skills, listed
 
     avail: list[dict[str, Any]] = [
         skill
@@ -210,12 +217,17 @@ def _compact_agent_skills(
     if not avail:
         return ""
     guides = set(connector_guides().keys())
+    keep_names: frozenset[str] = (
+        CHAT_LOAD_FIRST | core_skills() if include_core else CHAT_LOAD_FIRST
+    )
     always = [
         skill
         for skill in avail
-        if skill.get("name") in CHAT_LOAD_FIRST or skill.get("name") in guides
+        if skill.get("name") in keep_names
+        or skill.get("name") in guides
+        or skill.get("origin") != "bundled"
     ]
-    always_lines = skill_list(always, room=20_000)
+    always_lines = skill_list(always, room=28_000 if include_core else 20_000)
     first, _ = _OPENING.split("\n", 1)
     rules = [CONNECTOR_GUIDES, *_load_first(avail, tool_names, chat=True)] if with_rules else []
     return "\n".join(
@@ -240,8 +252,12 @@ def chat_load_first(
 AGENT_SKILLS = "<agent_skills>"
 CONNECTOR_GUIDES = f"{_COMPLEX_WORKFLOWS_LOAD_A_GUIDE} {_REUSE_LOADED_GUIDES}"
 RETRIEVED_PER_TURN = (
-    "Core rules and connected-app guides (additional task-relevant skills are attached on each "
+    "Core skills and connected-app guides (additional task-relevant skills are attached on each "
     "turn in <relevant_skills>; call Skill(query=…) to search the full catalog):"
+)
+UNLISTED_TEMPLATES = (
+    "Additional role-template skills are omitted to save space; when no listed skill fits, "
+    "call Skill(query=…) to search the full catalog."
 )
 
 
