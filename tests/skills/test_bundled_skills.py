@@ -110,7 +110,7 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # API-key connector; using-treg guides Treg's first-class Research MCP connector and supersedes
 # hosted MCP reference; using-okta, using-gusto, using-docusign, using-x, and
 # using-linkedin-publish guide the five launch demo connectors).
-GUIDE_VERSIONS = "5b90c913eb786209ace0262b77a7c5e5b2a8178a19e5eccf25ceb3c98a82ef02"
+GUIDE_VERSIONS = "10fcf7cecdbf886de1d2d533e7fbd5c197e0aed6f2de29bc51f6594eab971457"
 
 
 def test_no_connector_guide_package_changed() -> None:

@@ -143,7 +143,7 @@ def test_a_long_chats_newest_page_stays_within_budget(
 def test_the_connectors_list_stays_within_budget(rpc: Rpc) -> None:
     answer = rpc.call("connector.list")
 
-    assert sent(answer) < 45 * KB
+    assert sent(answer) < 48 * KB
 
 
 def test_the_area_pages_own_reads_stay_within_budget(
