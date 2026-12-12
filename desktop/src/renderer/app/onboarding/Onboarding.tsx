@@ -67,7 +67,6 @@ export function Onboarding() {
     );
   };
 
-  if (onTheWeb()) return <NothingToAsk onFinish={finish} unfinished={unfinished} />;
   return <OnThisComputer onFinish={finish} finishing={finishing} unfinished={unfinished} />;
 }
 
@@ -75,13 +74,18 @@ function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
   const engine = useEngine();
   const connectorsSource = useConnectorsApi();
   const [pastMail, setPastMail] = useState(false);
+  const onWeb = onTheWeb();
   const selfHosted = useQuery(selfHostedQuery());
-  const model = useQuery({ ...modelKeyQuery(engine), enabled: selfHosted.data === true });
+  const model = useQuery({
+    ...modelKeyQuery(engine),
+    enabled: selfHosted.data === true || onWeb,
+  });
   const hasAi = !!model.data && model.data.use !== "needs-key";
   const asksMail = hasAi && !pastMail;
   const connectors = useQuery({ ...connectorsQuery(connectorsSource), enabled: asksMail });
   const step = onboardingStep({
     selfHosted: selfHosted.isPending ? undefined : selfHosted.data === true,
+    onWeb,
     model: model.isPending ? undefined : (model.data ?? null),
     // A query never started stays pending, so one onboarding doesn't need reads as failed.
     connectors: !asksMail
@@ -99,7 +103,7 @@ function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
     case "connect-mail":
       return <ConnectMailAndCalendar offers={step.offers} onNext={() => setPastMail(true)} />;
     case "permissions":
-      if (onLinux())
+      if (onLinux() || onWeb)
         return <NothingToAsk onFinish={props.onFinish} unfinished={props.unfinished} />;
       return <LetAtlasIn {...props} />;
     default: {
