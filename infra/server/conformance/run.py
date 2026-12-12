@@ -29,6 +29,9 @@ from pathlib import Path
 from typing import Any
 
 from caddy import Caddy
+from locked import ACCOUNTS_DB
+from locked import checks as _locked_checks
+from locked import locked_profiles as _locked_profiles
 from probes import Failed
 from probes import environ as _environ
 from probes import expect as _expect
@@ -118,7 +121,9 @@ def main() -> None:
         for name in ("alice", "bob"):
             tokens[name] = json.loads(_run("profilectl", "create", name, "--json").stdout)["token"]
     registry = json.loads((ETC / "gateway-registry.json").read_text())["profiles"]
-    profiles = [Profile(name) for name in sorted(registry)]
+    locked = _locked_profiles()
+    profiles = [Profile(name) for name in sorted(registry) if name not in locked]
+    locked_profiles = [Profile(name) for name in sorted(registry) if name in locked]
     checks = _door_checks(caddy, tokens) + _server_checks()
     for profile in profiles:
         checks += _profile_checks(profile, keys_planted=args.create) + _sandbox_checks(profile)
@@ -127,6 +132,8 @@ def main() -> None:
         # key, and its own set-key runs these checks read-only too.
         if domain != "localhost":
             checks.append(_model_key_check(profile))
+    for profile in locked_profiles:
+        checks += _locked_checks(profile)
     if len(profiles) >= 2:
         checks += _cross_profile_checks(profiles[0], profiles[1])
     if BROKER_SOCKET.exists():
@@ -561,7 +568,7 @@ def _signed_in(email: str) -> None:
     """An Account for `email` with no Plan, as its first sign-in at the website makes one."""
     previous = os.umask(0o007)
     try:
-        with sqlite3.connect("/var/lib/atlas-gateway/accounts.db") as store:
+        with sqlite3.connect(ACCOUNTS_DB) as store:
             store.execute(
                 "INSERT INTO accounts (id, email, created_at) VALUES (?, ?, ?)",
                 (f"acc_{secrets.token_hex(8)}", email, time.time()),
