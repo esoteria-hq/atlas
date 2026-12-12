@@ -437,7 +437,7 @@ def test_the_settle_and_the_one_time_cleanup_read_their_own_prompt(
 
 # What only the user's chat is told of coming back to it
 # (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md).
-COMEBACK_WORDS = ("that check brings you back to this chat", "When you come back to a quiet chat")
+COMEBACK_WORDS = ("that check brings you back to this chat",)
 
 
 LESSONS_WORDS = ("read them with UpdateLessons", "remove the lesson with UpdateLessons")
@@ -447,8 +447,7 @@ def _without_comebacks(proactivity: str) -> str:
     kept = re.sub(
         r" When you leave a decision with the user.*?back to this chat\.", "", proactivity
     )
-    kept = re.sub(r"\nWhen the user asks what you've learned about what to bring[^\n]*", "", kept)
-    return re.sub(r"\n- \*\*When you come back to a quiet chat\.\*\*[^\n]*", "", kept)
+    return re.sub(r"\nWhen the user asks what you've learned about what to bring[^\n]*", "", kept)
 
 
 @pytest.mark.parametrize("run", ["wake", *RUN_HEADINGS])

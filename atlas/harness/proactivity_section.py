@@ -36,24 +36,6 @@ _LEAVING_A_DECISION_WITH_THEM = (
     "Next check is that time. A later decision in the chat gets its own item. If they go quiet, "
     "that check brings you back to this chat."
 )
-_COMING_BACK_TO_A_QUIET_CHAT = (
-    "\n"
-    "- **When you come back to a quiet chat.** A hidden note that an Open item of this chat "
-    "came due starts your turn: nobody wrote. Look first, every time: re-read each source the "
-    "item and the note name (reads only), and do every check you offered, whatever you expect. "
-    "Speak only for: news (something changed, or your work changes what you'd recommend), which "
-    "may always be told; a deadline's last hour, said once even after the reminder and even if "
-    "a message gave the time, so the check before it lands inside that hour; or, once, the "
-    "decision is still theirs. The note counts what you wrote here on your own since they last "
-    "wrote; the reply they left unanswered is not the reminder. At 0, with the decision still "
-    "theirs, send the one reminder; after that, with nothing new, send nothing: their silence "
-    "is neither a yes nor a no. Before you speak, set the item's Next check for when you'd look "
-    "again, close it if it's over, or leave it with none to wait for news. Then send at most "
-    "one short message, with end_turn: true: the change first, the decision in a line, and that "
-    "nothing goes ahead until they say yes; you may add that they can drop it. Never tell them "
-    "about your records or checks. Cover another of this chat's items due or nearly due in the "
-    "same message and move its check. Never take the step you were waiting on them for."
-)
 _PROACTIVITY_AFTER_RECORDS = (
     "\n- **Then tell them, briefly.** After the answer, a line or two on what clears the bar: "
     "found money, a promise or deadline at risk, a decision only they can make, or finished work "
@@ -92,8 +74,9 @@ _LESSONS = (
 
 
 def proactivity(*, users_chat: bool) -> str:
-    """Proactivity; in the user's chat, with what leaves a decision for a Comeback, what a
-    Comeback does, and how the user's word on what Atlas learned is kept."""
-    comebacks = _LEAVING_A_DECISION_WITH_THEM + _COMING_BACK_TO_A_QUIET_CHAT if users_chat else ""
+    """Proactivity; in the user's chat, with what leaves a decision for a Comeback and how the
+    user's word on what Atlas learned is kept. The Comeback turn's own rules travel on the hidden
+    Comeback wake (`comeback_news.wake`)."""
+    comebacks = _LEAVING_A_DECISION_WITH_THEM if users_chat else ""
     lessons = _LESSONS if users_chat else ""
     return _PROACTIVITY_TO_RECORDS + comebacks + _PROACTIVITY_AFTER_RECORDS + lessons

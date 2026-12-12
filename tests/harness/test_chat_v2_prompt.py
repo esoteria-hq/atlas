@@ -262,45 +262,54 @@ def test_the_chat_sets_the_check_that_brings_it_back_and_is_told_what_to_do_then
         in records
     )
     assert "A later decision in the chat gets its own item." in records
-    assert rest.startswith("**When you come back to a quiet chat.** A hidden note that an Open")
-    assert "Never take the step you were waiting on them for." in rest
-    assert "their silence is neither a yes nor a no" in rest
+    # Turn 1 omits the Comeback turn rules; they travel directly on the hidden Comeback wake
+    assert "When you come back to a quiet chat" not in rest
+    assert rest.startswith("**Then tell them, briefly.**")
+
+    from atlas.harness import comeback_news
+
+    wake_note = comeback_news.wake("item-1")
+    comeback = wake_note.split("\n\n", 1)[1]
+    assert comeback.startswith(
+        "- **When you come back to a quiet chat.** A hidden note that an Open"
+    )
+    assert "Never take the step you were waiting on them for." in comeback
+    assert "their silence is neither a yes nor a no" in comeback
     assert (
         "The note counts what you wrote here on your own since they last wrote; the reply they "
         "left unanswered is not the reminder. At 0, with the decision still theirs, send the one "
-        "reminder; after that, with nothing new, send nothing" in rest
+        "reminder; after that, with nothing new, send nothing" in comeback
     )
     assert (
         "Look first, every time: re-read each source the item and the note name (reads only)"
-        in rest
+        in comeback
     )
     assert (
         "Speak only for: news (something changed, or your work changes what you'd recommend), "
-        "which may always be told;" in rest
+        "which may always be told;" in comeback
     )
     assert (
         "a deadline's last hour, said once even after the reminder and even if a message gave the "
-        "time, so the check before it lands inside that hour;" in rest
+        "time, so the check before it lands inside that hour;" in comeback
     )
-    assert "(reads only), and do every check you offered, whatever you expect." in rest
+    assert "(reads only), and do every check you offered, whatever you expect." in comeback
     assert (
         "the decision in a line, and that nothing goes ahead until they say yes; you may add that "
-        "they can drop it." in rest
+        "they can drop it." in comeback
     )
-    assert "tell me to drop it" not in rest
+    assert "tell me to drop it" not in comeback
     assert (
         "Cover another of this chat's items due or nearly due in the same message and move its "
-        "check." in rest
+        "check." in comeback
     )
-    comeback = rest.partition("\n- **Then tell them, briefly.**")[0]
     assert len(comeback.split()) <= 250
     assert (
         "Before you speak, set the item's Next check for when you'd look again, close it if "
         "it's over, or leave it with none to wait for news. Then send at most one short "
-        "message, with end_turn: true:" in rest
+        "message, with end_turn: true:" in comeback
     )
-    assert "Never tell them about your records or checks." in rest
-    assert "Last, set" not in rest
+    assert "Never tell them about your records or checks." in comeback
+    assert "Last, set" not in comeback
 
 
 def test_routines_are_aggressive_routines_and_briefs_are_built_in() -> None:
