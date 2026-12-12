@@ -2,6 +2,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useQuery, useQueryClient, useIsFetching } from "@tanstack/react-query";
 import {
   AudioLines,
+  Brain,
+  MessagesSquare,
   ChartNoAxesColumn,
   Image,
   Mic,
@@ -12,7 +14,21 @@ import { Card, Label, Page, Row, Section } from "../src/ui";
 import { Media } from "../src/providers/media";
 import { Load } from "../src/collections";
 import { useAtlas } from "../src/runtime";
+import { Decision } from "../src/providers/decision";
+import { Language } from "../src/providers/language";
 const sections = [
+  {
+    id: "language",
+    name: "Language",
+    icon: MessagesSquare,
+    detail: "Main model, helpers and background work",
+  },
+  {
+    id: "decision",
+    name: "Decision",
+    icon: Brain,
+    detail: "Filter incoming events",
+  },
   {
     id: "speech",
     name: "Speech",
@@ -57,7 +73,11 @@ export default function Models() {
       refreshing={active > 0}
       refresh={() => void client.invalidateQueries({ queryKey: ["model"] })}
     >
-      {panel?.id === "usage" ? (
+      {panel?.id === "language" ? (
+        <Language />
+      ) : panel?.id === "decision" ? (
+        <Decision />
+      ) : panel?.id === "usage" ? (
         <Usage />
       ) : panel ? (
         <Media section={panel.id} />

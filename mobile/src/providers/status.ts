@@ -20,3 +20,30 @@ export function downloading(received?: number | null, total?: number | null) {
         "%"
     : "Downloading…";
 }
+export type Role = "main" | "helpers" | "background";
+export function activeModel(
+  view: {
+    use: string;
+    model: string | null;
+    subscription: { name: "claude" | "chatgpt"; model?: string | null } | null;
+    background?: { model: string } | null;
+    subagent?:
+      | { mode: "inherit" }
+      | { mode: "subscription" | "provider"; model: string };
+  },
+  role: Role,
+) {
+  if (role !== "main") {
+    const chosen = role === "helpers" ? view.subagent : view.background;
+    return chosen && "model" in chosen ? chosen.model : "Use the main model";
+  }
+  if (view.subscription)
+    return (
+      view.subscription.model ||
+      (view.subscription.name === "claude" ? "Claude" : "ChatGPT") +
+        " subscription"
+    );
+  if (view.use === "needs-key") return "Connect a provider";
+  if (view.use === "key-refused") return "Key refused";
+  return view.model || "Atlas default";
+}
