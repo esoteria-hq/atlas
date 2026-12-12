@@ -457,6 +457,7 @@ remove_atlas_chrome() {
   if [ "$os" = macos ]; then
     [ -f "$(chrome_plist)" ] || return 0
     quietly launchctl bootout "gui/$(id -u)/$CHROME_LABEL"
+    quietly launchctl bootout "user/$(id -u)/$CHROME_LABEL"
     rm -f "$(chrome_plist)"
     return 0
   fi

@@ -92,7 +92,7 @@ def operations(provider: str) -> dict[str, Operation]:
         from atlas.integrations.salesforce_catalogue import operations as salesforce_operations
 
         return salesforce_operations()
-    catalogue: Json = json.loads((_ROOT / f"{provider}.json").read_text())
+    catalogue: Json = json.loads((_ROOT / f"{provider}.json").read_text(encoding="utf-8"))
     found: dict[str, Operation] = {}
     for document in catalogue["documents"]:
         for entry in document["operations"]:

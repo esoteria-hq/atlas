@@ -96,6 +96,9 @@ def _is_https(request: Request) -> bool:
     proto = request.headers.get("x-forwarded-proto", "").split(",")[-1].strip().lower()
     if proto:
         return proto == "https"
+    configured = os.environ.get("ATLAS_PUBLIC_URL", "").strip().lower()
+    if configured.startswith(("http://", "https://")):
+        return configured.startswith("https://")
     return request.url.scheme == "https"
 
 

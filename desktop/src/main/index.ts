@@ -69,7 +69,7 @@ import { forgetMeetings, sendMeetingsBeforeSignOut, startMeetings } from "./meet
 import { answerFiles } from "./downloads";
 import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
-import { ABORT_CHORD, type ScreenControlController, startScreenControl } from "./screen-control";
+import { abortChordFor, type ScreenControlController, startScreenControl } from "./screen-control";
 import { alsoOnKey, runningProcesses } from "./key-neighbours";
 import { Helper, helperPath, startHelper, windowsPoints } from "./helper";
 import { helperUnpacksTo, unpackHelperAt } from "./helper/unpacking";
@@ -468,7 +468,7 @@ function startKeys({
   const escape = new GlobalKey("Escape", globalShortcut);
   const tab = new GlobalKey("Tab", globalShortcut);
   const door = new GlobalKey("CommandOrControl+J", globalShortcut);
-  const screenAbortKey = new GlobalKey(ABORT_CHORD, globalShortcut);
+  const screenAbortKey = new GlobalKey(abortChordFor(process.platform), globalShortcut);
   borrowKeys(escape, tab, door, screenAbortKey);
   const screenControl = startScreenControl({
     platform: process.platform,

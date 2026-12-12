@@ -77,7 +77,7 @@ def digest(sources: dict[str, str], declarations: str) -> str:
 def _source(name: str) -> str:
     spec = importlib.util.find_spec(name)
     assert spec is not None and spec.origin is not None, f"{name} is a module of Atlas's"
-    return Path(spec.origin).read_text()
+    return Path(spec.origin).read_text(encoding="utf-8")
 
 
 def _code(text: str) -> str:

@@ -238,6 +238,47 @@ describe("the sign-in page of an app at the rep's own address", () => {
     expect(await opensAsSignIn("https://acme.app.n8n.cloud/a", undefined, looked)).toBe(false);
     expect(looked).not.toHaveBeenCalled();
   });
+
+  it("allows localhost, LAN, and Tailscale own-address sign-in pages when selfHosted is true", async () => {
+    const looked = vi.fn(lookUp);
+    for (const [url, own] of [
+      ["http://localhost:5678/mcp-oauth/authorize", { provider: "n8n", host: "localhost" }],
+      ["http://10.20.0.5:5678/mcp-oauth/authorize", { provider: "n8n", host: "10.20.0.5" }],
+      [
+        "https://n8n.tailnet.ts.net/mcp-oauth/authorize",
+        { provider: "n8n", host: "n8n.tailnet.ts.net" },
+      ],
+      ["http://192.168.1.42:8080/oauth", { provider: "custom_mcp", host: "192.168.1.42" }],
+    ] as const) {
+      expect(await opensAsSignIn(url, own, looked, { selfHosted: true })).toBe(true);
+      expect(await opensAsSignIn(url, own, looked, { selfHosted: false })).toBe(false);
+    }
+    // Still rejects mismatched host, non-own provider, or credentials even when selfHosted is true.
+    expect(
+      await opensAsSignIn(
+        "http://evil.local/oauth",
+        { provider: "n8n", host: "localhost" },
+        looked,
+        { selfHosted: true },
+      ),
+    ).toBe(false);
+    expect(
+      await opensAsSignIn(
+        "http://localhost/oauth",
+        { provider: "hunter", host: "localhost" },
+        looked,
+        { selfHosted: true },
+      ),
+    ).toBe(false);
+    expect(
+      await opensAsSignIn(
+        "http://user:pass@localhost/oauth",
+        { provider: "n8n", host: "localhost" },
+        looked,
+        { selfHosted: true },
+      ),
+    ).toBe(false);
+  });
 });
 
 it("an open engine connection supersedes an older sign-in refusal still in flight", async () => {

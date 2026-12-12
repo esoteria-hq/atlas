@@ -27,6 +27,7 @@ import { signOutHere } from "./account";
 import { answer } from "./answer";
 import { reopenAppImage } from "./appimage";
 import { signInThroughBrowser } from "./browser-sign-in";
+import { OPENED_AT_LOGIN } from "./open-at-login";
 import { type SignInRelay, signInRelay } from "./sign-in-relay";
 import { onThisComputer } from "../shared/where-atlas-runs";
 import {
@@ -227,34 +228,41 @@ async function lookUpHost(host: string): Promise<string[]> {
 
 /** Whether `url` is an https page with no name or password in it, on one of the providers' sign-in
  * hosts, or, given `own`, on the host the engine named for an app at the user's own address. */
-export function isSignInPage(url: string, own?: OwnSignIn): boolean {
+export function isSignInPage(
+  url: string,
+  own?: OwnSignIn,
+  { selfHosted = false }: { selfHosted?: boolean } = {},
+): boolean {
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
     return false;
   }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password) return false;
+  const allowHttp = selfHosted && own !== undefined;
+  const schemeOk = parsed.protocol === "https:" || (allowHttp && parsed.protocol === "http:");
+  if (!schemeOk || parsed.username || parsed.password) return false;
   if (!own) return HOSTS.has(parsed.hostname);
   return (
     Object.hasOwn(SIGN_IN_HOSTS, own.provider) &&
     SIGN_IN_HOSTS[own.provider] === "own_address" &&
     typeof own.host === "string" &&
     bare(parsed.hostname) === bare(own.host.toLowerCase()) &&
-    mayBePublic(parsed.hostname)
+    (selfHosted || mayBePublic(parsed.hostname))
   );
 }
 
 /** Whether Atlas opens `url` as a sign-in page, the host of an app at the user's own address looked
- * up first: every address it answers must be public, so a name can't point inside the user's
- * network. */
+ * up first: every address it answers must be public on hosted profiles, while self-hosted profiles
+ * may also reach apps on localhost, LAN, or Tailscale. */
 export async function opensAsSignIn(
   url: string,
   own?: OwnSignIn,
   lookUp: (host: string) => Promise<string[]> = lookUpHost,
+  { selfHosted = false }: { selfHosted?: boolean } = {},
 ): Promise<boolean> {
-  if (!isSignInPage(url, own)) return false;
-  if (!own) return true;
+  if (!isSignInPage(url, own, { selfHosted })) return false;
+  if (!own || selfHosted) return true;
   const host = bare(new URL(url).hostname);
   if (isIP(host)) return true;
   try {
@@ -270,9 +278,13 @@ export async function opensAsSignIn(
  * opens before the browser does, so its return can come back through the sign-in relay. */
 export async function openSignIn(
   url: string,
-  { own, relay }: { own?: OwnSignIn; relay?: Pick<SignInRelay, "expect"> } = {},
+  {
+    own,
+    relay,
+    selfHosted = false,
+  }: { own?: OwnSignIn; relay?: Pick<SignInRelay, "expect">; selfHosted?: boolean } = {},
 ): Promise<void> {
-  if (!(await opensAsSignIn(url, own)))
+  if (!(await opensAsSignIn(url, own, lookUpHost, { selfHosted })))
     throw new Error("Atlas only opens a provider's sign-in page.");
   relay?.expect(url);
   await shell.openExternal(url);
@@ -312,7 +324,11 @@ export function answerSignIn(signIn: SignInState): void {
   });
   answer(openSignInEdge, {
     openSignIn: (_event, url: string, own?: OwnSignIn) =>
-      openSignIn(url, { ...(own !== undefined && { own }), relay }),
+      openSignIn(url, {
+        ...(own !== undefined && { own }),
+        relay,
+        selfHosted: readConnection()?.selfHosted === true,
+      }),
   });
   answer(signInRelayEdge, { signInRelay: () => relay.port() });
 }
@@ -360,8 +376,8 @@ export function answerSignOut({
     },
     reopen: async () => {
       if (updates.state().phase === "ready" && (await updates.installOnItsOwn()) === null) return;
-      if (!reopenAppImage(process.env, process.execPath, process.argv.slice(1), process.pid))
-        app.relaunch();
+      const args = process.argv.slice(1).filter((arg) => arg !== OPENED_AT_LOGIN);
+      if (!reopenAppImage(process.env, process.execPath, args, process.pid)) app.relaunch({ args });
       app.quit();
     },
   });

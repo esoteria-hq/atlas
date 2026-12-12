@@ -82,7 +82,9 @@ def chrome_cant_start() -> ChromeCantStart | None:
     if config.has_cloud_computer():
         return None
     try:
-        raw: object = json.loads((paths.atlas_chrome_dir() / _CANT_START).read_text())
+        raw: object = json.loads(
+            (paths.atlas_chrome_dir() / _CANT_START).read_text(encoding="utf-8")
+        )
         if not isinstance(raw, dict):
             return None
         said = cast(dict[str, object], raw)
@@ -99,7 +101,7 @@ def note_chrome_cant_start(said: ChromeCantStart) -> None:
     folder = paths.atlas_chrome_dir()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     staged = folder / (_CANT_START + ".tmp")
-    staged.write_text(json.dumps(asdict(said)))
+    staged.write_text(json.dumps(asdict(said)), encoding="utf-8")
     staged.replace(folder / _CANT_START)
 
 
@@ -114,5 +116,5 @@ def chrome_refused() -> ChromeCantStart:
     return ChromeCantStart(
         why="its Chrome stopped starting",
         fix="Run Atlas's install command again: it sets up Atlas's Chrome again"
-        + (", starts it once and says what to fix." if sys.platform != "darwin" else "."),
+        + (", starts it once and says what to fix." if sys.platform.startswith("linux") else "."),
     )

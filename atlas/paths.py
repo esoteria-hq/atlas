@@ -21,7 +21,16 @@ from atlas import install_git
 
 # Windows's own folders, without which a program on a PC can't load the system's libraries or
 # find the user's home, temporary folder and settings.
-WINDOWS_OWN = ("SYSTEMROOT", "TEMP", "TMP", "PATHEXT", "USERPROFILE", "LOCALAPPDATA", "APPDATA")
+WINDOWS_OWN = (
+    "SYSTEMROOT",
+    "COMSPEC",
+    "TEMP",
+    "TMP",
+    "PATHEXT",
+    "USERPROFILE",
+    "LOCALAPPDATA",
+    "APPDATA",
+)
 
 
 def windows_own() -> tuple[str, ...]:
@@ -71,6 +80,27 @@ def program_environment() -> dict[str, str]:
         **_ONE_POOL,
         **_PLATFORM,
     }
+
+
+_SUPERVISOR_SEE = (
+    "HOME",
+    "XDG_RUNTIME_DIR",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "ATLAS_HOME",
+    "ATLAS_INSTALL_DIR",
+)
+
+
+def supervisor_environment() -> dict[str, str]:
+    """Environment for OS service supervisors (`systemctl --user`, `launchctl`, `schtasks`):
+    `program_environment()` plus user-session vars, never API or Vault keys."""
+    env = program_environment()
+    for name in _SUPERVISOR_SEE:
+        if value := os.environ.get(name):
+            env[name] = value
+    return env
 
 
 @cache
@@ -407,6 +437,35 @@ def install_log(code: Path | None = None) -> Path | None:
     for a checkout it didn't set up, a developer's."""
     folder = (code or checkout()).parent
     return folder / "install.log" if (folder / ".atlas-install").exists() else None
+
+
+def install_dir(platform: str = sys.platform) -> Path:
+    """Where the native installer places Atlas's code, settings, and helper scripts."""
+    if configured := os.environ.get("ATLAS_INSTALL_DIR", "").strip():
+        return Path(configured)
+    if platform == "win32":
+        local = os.environ.get("LOCALAPPDATA", "").strip()
+        return Path(local) / "atlas" if local else Path.home() / "AppData" / "Local" / "atlas"
+    xdg = os.environ.get("XDG_DATA_HOME", "").strip()
+    base = Path(xdg) if xdg else Path.home() / ".local" / "share"
+    return base / "atlas"
+
+
+def systemd_user_unit(unit_name: str) -> Path:
+    """Path to a user systemd unit file under XDG_CONFIG_HOME (default ~/.config/systemd/user)."""
+    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    base = Path(xdg) if xdg else Path.home() / ".config"
+    return base / "systemd" / "user" / unit_name
+
+
+def mac_launch_agent(label: str) -> Path:
+    """Path to a macOS LaunchAgent plist under ~/Library/LaunchAgents."""
+    return Path.home() / "Library" / "LaunchAgents" / f"{label}.plist"
+
+
+def user_applications_dir() -> Path:
+    """Per-user Applications directory under the home folder."""
+    return Path.home() / "Applications"
 
 
 def codex_dir() -> Path:

@@ -3,6 +3,7 @@ import type { DeviceRefusalCode, ScreenRect } from "../../src/contract/generated
 import { DeviceRefused } from "../../src/main/device/asks";
 import type { HelperRequest } from "../../src/main/helper/client";
 import type { HelperReply } from "../../src/main/helper/protocol";
+import { abortChordFor } from "../../src/main/screen-control/abort";
 import { createScreenControlHandlers } from "../../src/main/screen-control/handlers";
 import { ScreenLeaseManager } from "../../src/main/screen-control/lease";
 
@@ -314,5 +315,37 @@ describe("foreground screen-control handlers and self-click guard", () => {
       }),
       "accessibility_denied",
     );
+  });
+
+  it("maps Linux Wayland, display, and AT-SPI2 helper refusals to clear explanations", async () => {
+    let errorCode = "wayland_unsupported";
+    const h = makeHarness({
+      atlasRects: [],
+      helperReply: () => ({ ok: false, error: errorCode }),
+    });
+    h.startLease();
+
+    for (const [code, snippet] of [
+      ["wayland_unsupported", "X11"],
+      ["display_unavailable", "X11 display"],
+      ["atspi_unavailable", "AT-SPI2"],
+    ] as const) {
+      errorCode = code;
+      let caught: unknown;
+      try {
+        await h.handlers["screen.screenshot"]({ lease_id: "lease-1", atlas_rects: [] });
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(DeviceRefused);
+      expect((caught as DeviceRefused).code).toBe("failed");
+      expect((caught as DeviceRefused).message).toContain(snippet);
+    }
+  });
+
+  it("uses Ctrl+Alt+Esc on Windows so the abort chord never collides with Task Manager", () => {
+    expect(abortChordFor("win32")).toBe("Control+Alt+Escape");
+    expect(abortChordFor("darwin")).toBe("CommandOrControl+Shift+Escape");
+    expect(abortChordFor("linux")).toBe("CommandOrControl+Shift+Escape");
   });
 });

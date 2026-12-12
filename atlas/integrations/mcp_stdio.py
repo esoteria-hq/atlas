@@ -7,6 +7,9 @@ import contextlib
 import json
 import os
 import re
+import shutil
+import subprocess
+import sys
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
@@ -43,6 +46,7 @@ _SAFE_INHERITED_ENV = frozenset(
         "XDG_DATA_HOME",
         "XDG_CACHE_HOME",
         "SYSTEMROOT",
+        "COMSPEC",
         "APPDATA",
         "LOCALAPPDATA",
         "USERPROFILE",
@@ -166,15 +170,23 @@ async def _spawn_and_init(
 ) -> asyncio.subprocess.Process:
     cleaned, clean_args, clean_env = validate_command(command, args, env)
     check_research()
+    child_env = _child_env(clean_env)
+    executable = cleaned
+    if sys.platform == "win32":
+        resolved = shutil.which(cleaned, path=child_env.get("PATH"))
+        if resolved is not None:
+            executable = resolved
+    flags = int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
         process = await asyncio.create_subprocess_exec(
-            cleaned,
+            executable,
             *clean_args,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            env=_child_env(clean_env),
+            env=child_env,
             limit=_MAX_LINE_BYTES,
+            creationflags=flags,
         )
     except FileNotFoundError as error:
         raise ProviderError("failed", f"Command not found: {cleaned}") from error

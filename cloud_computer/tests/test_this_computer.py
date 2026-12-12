@@ -257,6 +257,23 @@ def test_the_user_agent_carries_the_major_version_chrome_reports(tmp_path: Path)
     )
 
 
+def test_windows_chrome_with_silent_version_stdout_reads_sibling_version_dir(
+    tmp_path: Path,
+) -> None:
+    app_dir = tmp_path / "Application"
+    app_dir.mkdir()
+    chrome = app_dir / "chrome.exe"
+    chrome.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    chrome.chmod(0o700)
+    (app_dir / "136.0.7103.93").mkdir()
+    (app_dir / "137.0.7151.40").mkdir()
+
+    assert reduced_user_agent(chrome, platform="win32") == (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/137.0.0.0 Safari/537.36"
+    )
+
+
 NOT_BROWSING = sorted(
     (path, route.method) for path, route in ROUTES.items() if path.startswith(NOT_THE_BROWSERS)
 )

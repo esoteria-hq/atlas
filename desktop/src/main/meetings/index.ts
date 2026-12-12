@@ -16,7 +16,7 @@ import { micSettingsUrl } from "../grants";
 import { helperPath } from "../helper";
 import { verifyHelper } from "../verify-run";
 import { isOutsideLink } from "../links";
-import { askMicrophone, microphoneStatus } from "../mic-ask";
+import { askMicrophone, microphoneAllowed as micAllowed, microphoneStatus } from "../mic-ask";
 import { showMainPage } from "../windows";
 import { MeetingCalendar } from "./calendar-feed";
 import { captureMeeting } from "./capture";
@@ -307,7 +307,7 @@ class MeetingRuntime {
  * its switch. */
 async function microphoneAllowed(): Promise<boolean> {
   const status = microphoneStatus();
-  if (status === "granted") return true;
+  if (micAllowed(status, process.platform)) return true;
   if (status === "not-determined" && process.platform === "darwin") return askMicrophone();
   return false;
 }

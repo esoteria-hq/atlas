@@ -4,6 +4,7 @@ cloud computer's setup and challenge counts.
 A command loads only the modules it runs."""
 
 import argparse
+import contextlib
 import faulthandler
 import importlib
 import sys
@@ -31,6 +32,9 @@ COMMAND_MODULES: dict[str, tuple[str, str]] = {
     "model-ready": ("atlas.model_balance", "add_ready_command"),
     "doctor": ("atlas.doctor_command", "add_command"),
     "model": ("atlas.model_command", "add_command"),
+    "service": ("atlas.service_command", "add_command"),
+    "export": ("atlas.transfer_command", "add_export_command"),
+    "import": ("atlas.transfer_command", "add_import_command"),
     "attention": ("atlas.attention_command", "add_command"),
     "playbooks": ("atlas.playbooks_command", "add_command"),
 }
@@ -60,7 +64,18 @@ def _langfuse(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None
     print(f"This profile's Traces are copied to {args.address.rstrip('/')} from now on.")
 
 
+def _configure_windows_stdio() -> None:
+    if sys.platform != "win32":
+        return
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            with contextlib.suppress(OSError, ValueError):
+                reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: Sequence[str] | None = None) -> None:
+    _configure_windows_stdio()
     credential_logging.install()
     given = list(sys.argv[1:] if argv is None else argv)
     parser = _parser(given)
@@ -71,7 +86,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         _builtin(args, parser)
 
 
-_CLOCK_COMMANDS = frozenset({"slack-event", "graph-event"})
+_CLOCK_COMMANDS = frozenset({"slack-event", "graph-event", "export"})
 _TIMESTAMP_COMMANDS = frozenset({"model", "attention", "playbooks"})
 _PARSER_ONLY_RUNNERS: dict[str, tuple[str, str]] = {
     "model-ready": ("atlas.model_balance", "run_ready"),
@@ -530,7 +545,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         "retire", help="stop archived task work after the profile service is stopped"
     )
     _add_token_and_connect_commands(commands)
-    own("doctor", "model", "attention", "playbooks")
+    own("doctor", "model", "service", "export", "import", "attention", "playbooks")
     _add_guest_commands(commands)
     langfuse = commands.add_parser("langfuse", help="copy this profile's Traces to your Langfuse")
     langfuse_actions = langfuse.add_subparsers(dest="action", required=True)

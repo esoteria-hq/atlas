@@ -11,7 +11,7 @@ Installs Atlas's engine on this PC and keeps it running.
 
   install.ps1 [-From <GitHub address or folder>] [-Ref <branch, tag or commit>] [-Port <n>]
               [-NoBrowser | -Browser] [-Listen <address> | -NoListen] [-AtBoot | -NoAtBoot]
-              [-Update] [-NoApp] [-Machine]
+              [-Update] [-NoApp] [-Web | -NoWeb] [-Machine]
   install.ps1 -Prewarm -Ref <40-hex commit> [-From <GitHub address or folder>]
   install.ps1 -Uninstall [-RemoveData] [-Machine]
 
@@ -27,6 +27,8 @@ Installs Atlas's engine on this PC and keeps it running.
   -Update      fast incremental update of an existing install using bundled git and cached packages
   -Prewarm     fetch -Ref and warm the package cache in the background without stopping Atlas
   -NoApp       don't download the Atlas app (the app passes it)
+  -Web         also build the self-hosted web UI locally with Bun if no signed bundle is available
+  -NoWeb       skip installing the self-hosted web UI bundle
   -Machine     tab-separated progress lines, for a program to read
   -Uninstall   remove the engine's tasks and code; your data stays
   -RemoveData  with -Uninstall, delete your Atlas data too
@@ -63,6 +65,14 @@ function Show-NextSteps {
       Say-Next "Open Atlas from your Start menu (or run $($script:AppPlace)). It connects to this engine with no sign-in.$elsewhere"
     } else {
       Say-Next "Get the Atlas app for Windows from https://github.com/esoteria-hq/atlas/releases (or run it from a clone with bun run --cwd desktop dev). Once opened, it connects to this engine with no sign-in.$elsewhere"
+    }
+  }
+  if ($script:WebReady) {
+    if ($script:Listen) {
+      $webHost = if ($script:Listen.Contains(":")) { "[$($script:Listen)]" } else { $script:Listen }
+      Say-Next "Or open Atlas in a browser at http://$($webHost):$port/ (sign in with the connect code below)."
+    } else {
+      Say-Next "Or open Atlas in a browser at http://127.0.0.1:$port/ (sign in with a code from atlas connect)."
     }
   }
   if ($script:AppElsewhere) {
@@ -115,7 +125,8 @@ function Say-FirewallRemoval {
 function Show-ConnectCode {
   if (-not $script:Listen) { return }
   $port = $script:Port
-  $reached = "http://$($script:Listen):$port"
+  $hostPart = if ($script:Listen.Contains(":")) { "[$($script:Listen)]" } else { $script:Listen }
+  $reached = "http://$($hostPart):$port"
   $how = "& $(Get-Quoted $script:Atlas) connect --address $reached"
   if ($script:AtlasHome -ne "$env:USERPROFILE\.atlas") { $how = "`$env:ATLAS_HOME=$(Get-Quoted $script:AtlasHome); $how" }
   if ($script:Machine) {
@@ -279,11 +290,9 @@ function Install-Atlas {
   Get-Uv
   Get-Code
   Get-Packages
-  if ($script:NeedsGitSeed) {
-    $script:NeedsGitSeed = $false
-    Initialize-CodeGitHead $script:Code $script:Source $script:SeedRef
-  }
+  $script:NeedsGitSeed = $false
   Get-CanvasCompiler
+  Get-WebBundle
   Install-Command
   Write-Settings
   Set-UpProfile
@@ -363,7 +372,8 @@ function Read-Flags([object[]]$Arguments) {
   $script:From = ""; $script:RefFlag = ""; $script:PortFlag = ""; $script:BrowserFlag = ""
   $script:ListenFlag = ""; $script:ListenGiven = ""
   $script:AtBootFlag = ""; $script:AtBootGiven = ""
-  $script:NoApp = $false; $script:Machine = $false; $script:Uninstall = $false; $script:RemoveData = $false
+  $script:NoApp = $false; $script:NoWeb = $false; $script:WebBuild = $false
+  $script:Machine = $false; $script:Uninstall = $false; $script:RemoveData = $false
   $script:Prewarm = $false; $script:Update = $false
   $cloudComputer = ""
   for ($i = 0; $i -lt $Arguments.Count; $i++) {
@@ -384,6 +394,8 @@ function Read-Flags([object[]]$Arguments) {
     }
     switch ($flag) {
       "noapp" { $script:NoApp = $true }
+      "web" { $script:WebBuild = $true; $script:NoWeb = $false }
+      "noweb" { $script:NoWeb = $true; $script:WebBuild = $false }
       "nobrowser" { $script:BrowserFlag = "no" }
       "browser" { $script:BrowserFlag = "yes" }
       "nolisten" { $script:ListenGiven = "no" }
@@ -402,10 +414,12 @@ function Read-Flags([object[]]$Arguments) {
       }
     }
   }
-  if ($script:PortFlag -and $script:PortFlag -notmatch '^[1-9][0-9]{0,4}$') {
-    [Console]::Error.WriteLine("Atlas install: -Port takes a number."); Stop-Install 2
+  if ($script:PortFlag -and ($script:PortFlag -notmatch '^[1-9][0-9]{0,4}$' -or [int]$script:PortFlag -gt 65535)) {
+    [Console]::Error.WriteLine("Atlas install: -Port takes a number between 1 and 65535."); Stop-Install 2
   }
-  if ($script:ListenGiven -eq "yes" -and $script:ListenFlag -cnotmatch '^[A-Za-z0-9][A-Za-z0-9.-]*\z') {
+  if ($script:ListenGiven -eq "yes" -and
+      $script:ListenFlag -cnotmatch '^[A-Za-z0-9][A-Za-z0-9.-]*\z' -and
+      $script:ListenFlag -cnotmatch '^[0-9A-Fa-f:]*:[0-9A-Fa-f]*:[0-9A-Fa-f:]*\z') {
     [Console]::Error.WriteLine("Atlas install: -Listen takes this PC's address on your network or Tailscale, such as 192.168.1.20 or a host name, with no http:// or port.")
     Stop-Install 2
   }
@@ -440,7 +454,7 @@ function Invoke-Main([object[]]$Arguments, [string]$Pasted = "") {
   $script:InPhase2 = $false
   $script:SkipChrome = $false
   $script:Utf8 = New-Object Text.UTF8Encoding $false
-  $script:AppElsewhere = $false; $script:AppOnAnother = $false; $script:AppPlace = ""; $script:EngineClient = ""
+  $script:AppElsewhere = $false; $script:AppOnAnother = $false; $script:AppPlace = ""; $script:EngineClient = ""; $script:WebReady = $false
   $script:ChromeFailed = $false; $script:ChromeBlocked = $false
   $script:ChromeSaid = ""; $script:Chrome = ""; $script:ChromePort = ""
   try {

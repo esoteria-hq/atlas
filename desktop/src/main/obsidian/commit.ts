@@ -38,7 +38,7 @@ export async function commitNote(
     if (isRecord(error) && error.code === "EEXIST")
       throw new DeviceRefused(
         "changed",
-        "The note changed on this Mac while Atlas edited it. The change made on the Mac was kept.",
+        "The note changed on this computer while Atlas edited it. Your change was kept.",
       );
     throw error;
   } finally {

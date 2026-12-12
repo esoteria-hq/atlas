@@ -12,6 +12,7 @@ that profile accepts it only if it handed out this exact state, once, in the las
 import base64
 import hashlib
 import html
+import os
 import re
 import secrets
 from collections.abc import Mapping
@@ -40,16 +41,22 @@ class SignInReturn:
 
 def public_url(headers: Mapping[str, str]) -> str | None:
     """Where the user's browser, and an app's sign-in server, reach this server: the host and
-    scheme Caddy saw (`X-Forwarded-Host`, `X-Forwarded-Proto`, and optional `X-Forwarded-Prefix`,
-    the last hop of each; https when it names no scheme). None where no proxy names a host
-    (development). `headers` are a request's, their names lowercase."""
-    host = _last_hop(headers.get("x-forwarded-host"))
-    if not host:
-        return None
+    scheme a reverse proxy saw (`X-Forwarded-Host`, or `Host` when `X-Forwarded-Proto` or
+    `X-Forwarded-Prefix` is present, plus optional `X-Forwarded-Prefix`, the last hop of each;
+    https when it names no scheme), else `ATLAS_PUBLIC_URL` if configured. None where no proxy
+    names a host (development). `headers` are a request's, their names lowercase."""
+    forwarded_host = _last_hop(headers.get("x-forwarded-host"))
+    forwarded_proto = _last_hop(headers.get("x-forwarded-proto"))
     prefix = _last_hop(headers.get("x-forwarded-prefix")).rstrip("/")
-    if prefix and not prefix.startswith("/"):
-        prefix = "/" + prefix
-    return f"{_last_hop(headers.get('x-forwarded-proto')) or 'https'}://{host}{prefix}"
+    host = forwarded_host or (_last_hop(headers.get("host")) if (forwarded_proto or prefix) else "")
+    if host:
+        if prefix and not prefix.startswith("/"):
+            prefix = "/" + prefix
+        return f"{forwarded_proto or 'https'}://{host}{prefix}"
+    configured = os.environ.get("ATLAS_PUBLIC_URL", "").strip().rstrip("/")
+    if configured.startswith(("http://", "https://")) and urlsplit(configured).netloc:
+        return configured
+    return None
 
 
 def own_app_return(public_url: str) -> str:

@@ -24,7 +24,7 @@ _CLOSE_ENOUGH = 0.45
 
 @cache
 def _mapped() -> list[JsonObject]:
-    loaded = cast(JsonObject, json.loads(paths.ui_map_file().read_text()))
+    loaded = cast(JsonObject, json.loads(paths.ui_map_file().read_text(encoding="utf-8")))
     return cast(list[JsonObject], loaded["surfaces"])
 
 

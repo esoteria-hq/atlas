@@ -12,6 +12,7 @@ the database, logs or the wire.
 
 import base64
 import binascii
+import contextlib
 import json
 import logging
 import os
@@ -422,7 +423,8 @@ def load_tokens(connection_id: str) -> Tokens | None:
 def delete_tokens(connection_id: str) -> None:
     """Forget the connection's secret, its tokens or its key, and its refresh lock."""
     _secret_file(connection_id).unlink(missing_ok=True)
-    (paths.credentials_dir() / f"{connection_id}.lock").unlink(missing_ok=True)
+    with contextlib.suppress(PermissionError):
+        (paths.credentials_dir() / f"{connection_id}.lock").unlink(missing_ok=True)
 
 
 def _secret_file(connection_id: str) -> Path:

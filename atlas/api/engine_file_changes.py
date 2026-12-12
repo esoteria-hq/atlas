@@ -390,7 +390,7 @@ def _is_startup_path(reach: Reach, path: str) -> bool:
     fold = reach.off_limits.fold
     folded = fold(path)
     roots = [
-        *(fold(os.path.join(reach.home, rel)) for rel in _STARTUP_UNDER_HOME),
+        *(fold(os.path.normpath(os.path.join(reach.home, rel))) for rel in _STARTUP_UNDER_HOME),
         *(fold(sys_path) for sys_path in _STARTUP_SYSTEM),
     ]
     return any(_within(folded, root) for root in roots)

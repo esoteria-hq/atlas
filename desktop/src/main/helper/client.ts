@@ -283,13 +283,13 @@ function screenInputEvent(line: Record<string, unknown>): ScreenInputEvent | und
   if (line.event !== "screen.input") return undefined;
   const synthetic = line.synthetic === true ? true : undefined;
   if (
-    (line.kind === "move" || line.kind === "click") &&
+    (line.kind === "move" || line.kind === "click" || line.kind === "mouse") &&
     typeof line.x === "number" &&
     typeof line.y === "number"
   ) {
     return {
       event: "screen.input",
-      kind: line.kind,
+      kind: line.kind === "mouse" ? "move" : line.kind,
       x: line.x,
       y: line.y,
       ...(synthetic ? { synthetic } : {}),

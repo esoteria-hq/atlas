@@ -86,7 +86,7 @@ export function MacFileCard({
               ? mac.here
                 ? onLinux()
                   ? "Not on this computer"
-                  : "Not on this computer: it's on the Mac Atlas found it on"
+                  : `Not on this computer: it's on the ${computer} Atlas found it on`
                 : `Your ${computer} isn't reachable right now: it may be asleep, or Atlas isn't running on it`
               : [shownFolder(here.folder), here.kind === "folder" ? "" : sizeOf(here.size)]
                   .filter(Boolean)

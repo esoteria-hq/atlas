@@ -125,7 +125,10 @@ def account_home() -> Path:
         import pwd
     except ImportError:
         return windows_folders.known("profile") or Path.home()
-    return Path(pwd.getpwuid(os.getuid()).pw_dir)
+    try:
+        return Path(pwd.getpwuid(os.getuid()).pw_dir)
+    except KeyError:
+        return Path.home()
 
 
 def home() -> Path:
@@ -249,12 +252,13 @@ class OffLimits:
         mount = paths.mounted_documents()
         # A mount that is a link could lead anywhere in Atlas's own folder, its keys among them.
         real_mount = os.path.realpath(mount)
+        folded_home = fold(atlas_home)
         mounted = (
             fold(real_mount)
-            if mount.is_dir() and not mount.is_symlink() and real_mount != atlas_home
+            if mount.is_dir() and not mount.is_symlink() and fold(real_mount) != folded_home
             else None
         )
-        if mounted is not None and _within(real_mount, atlas_home):
+        if mounted is not None and _within(mounted, folded_home):
             roots = tuple(root for root in roots if not _within(mounted, root))
         by_first: dict[str, list[tuple[str, ...]]] = {}
         for secret in secrets:
