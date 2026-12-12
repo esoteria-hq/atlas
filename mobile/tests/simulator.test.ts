@@ -33,6 +33,19 @@ test("Orca taps only exact, visible, normalized iPhone controls", () => {
     [0.5, 0.45],
   );
 });
+
+test("Orca finds the empty iPhone composer when iOS appends its placeholder", () => {
+  const field = {
+    label: "Message Atlas Talk to Atlas, or type",
+    frame: [0.125, 0.825, 0.75, 0.05],
+  };
+  assert.deepEqual(target(field, "Message Atlas"), [0.5, 0.85]);
+  assert.equal(
+    target({ ...field, label: "Message Atlas later" }, "Message Atlas"),
+    null,
+  );
+});
+
 test("the simulator driver only pairs with a throwaway productivity run on loopback", () => {
   const state = { fixture: "productivity", enginePort: 34567 };
   assert.equal(fixtureAddress(state), "http://127.0.0.1:34567");
