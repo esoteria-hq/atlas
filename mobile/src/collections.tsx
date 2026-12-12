@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, View, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { FileText, ChevronRight, type LucideIcon } from "lucide-react-native";
+import { FileText, type LucideIcon } from "lucide-react-native";
 import { useAtlas } from "./runtime";
-import { Label, Problem } from "./ui";
+import { Label, Problem, Row } from "./ui";
 import { useColors } from "./theme";
 import { when } from "./library";
 
@@ -73,12 +73,8 @@ export function Load({
   );
 }
 export function Entry({
-  icon: Icon = FileText,
-  mark,
-  title,
-  detail,
-  unread,
-  onPress,
+  icon = FileText,
+  ...props
 }: {
   icon?: LucideIcon;
   mark?: React.ReactNode;
@@ -87,36 +83,7 @@ export function Entry({
   unread?: boolean;
   onPress: () => void;
 }) {
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        gap: 12,
-        alignItems: "center",
-        paddingVertical: 14,
-        minHeight: 52,
-        borderBottomWidth: 1,
-        borderBottomColor: c.line,
-        opacity: pressed ? 0.65 : 1,
-      })}
-    >
-      {mark ?? <Icon size={20} color={c.secondary} strokeWidth={1.6} />}
-      <View style={{ flex: 1, gap: 3 }}>
-        <Label strong={unread} numberOfLines={2}>
-          {title}
-        </Label>
-        {!!detail && (
-          <Label tone="muted" size={14} numberOfLines={2}>
-            {detail}
-          </Label>
-        )}
-      </View>
-      <ChevronRight size={17} color={c.muted} />
-    </Pressable>
-  );
+  return <Row entry icon={icon} {...props} />;
 }
 export function useLibrary() {
   const { engine, online } = useAtlas();

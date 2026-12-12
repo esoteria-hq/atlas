@@ -16,7 +16,16 @@ import {
 } from "lucide-react-native";
 import type { ArtifactView } from "../../desktop/src/contract/generated";
 import { sizeOf } from "../../desktop/src/renderer/lib/extras-words";
-import { Button, Card, Field, Label, Page, Row, Section } from "../src/ui";
+import {
+  Button,
+  Card,
+  Field,
+  IconButton,
+  Label,
+  Page,
+  Row,
+  Section,
+} from "../src/ui";
 import { useColors } from "../src/theme";
 import { useAtlas } from "../src/runtime";
 import { picture } from "../src/export-file";
@@ -183,10 +192,9 @@ function Gallery({ selected }: { selected?: string }) {
       refresh={online ? refresh : undefined}
       refreshing={files.isRefetching || read.isRefetching}
       right={
-        <Button
-          title="Create"
+        <IconButton
+          label="Create"
           icon={Plus}
-          primary
           onPress={() =>
             router.push({ pathname: "/make", params: { create: "1" } })
           }
@@ -306,7 +314,7 @@ function Gallery({ selected }: { selected?: string }) {
           <Label tone="muted">
             {all.length || sites.length
               ? "Try a different search or filter."
-              : "Use Create to start a deck, picture, document or sheet."}
+              : "Tap + to start a deck, picture, document or sheet."}
           </Label>
         </Card>
       )}

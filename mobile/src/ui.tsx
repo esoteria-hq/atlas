@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type TextProps,
   type TextInputProps,
   type ViewStyle,
@@ -76,7 +77,7 @@ export function Button({
   style?: ViewStyle;
 }) {
   const c = useColors();
-  const color = destructive ? c.error : primary ? c.bg : c.ink;
+  const color = destructive ? c.error : primary ? c.bg : c.secondary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -85,12 +86,12 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         {
-          minHeight: 46,
+          minHeight: 44,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
-          gap: 7,
-          paddingHorizontal: 14,
+          gap: 6,
+          paddingHorizontal: 12,
           paddingVertical: 9,
           borderRadius: 28,
           borderWidth: 1,
@@ -104,12 +105,16 @@ export function Button({
       {busy ? (
         <ActivityIndicator color={color} />
       ) : Icon ? (
-        <Icon color={color} size={18} />
+        <Icon color={color} size={16} strokeWidth={1.8} />
       ) : null}
       <Label
-        strong
         size={15}
-        style={{ color, textAlign: "center", flexShrink: 1 }}
+        style={{
+          color,
+          textAlign: "center",
+          flexShrink: 1,
+          fontFamily: primary ? "AtlasBold" : "AtlasMedium",
+        }}
       >
         {title}
       </Label>
@@ -164,6 +169,7 @@ export function Field({ style, ...props }: TextInputProps) {
       {...props}
       style={[
         {
+          minWidth: 0,
           minHeight: 48,
           paddingHorizontal: 14,
           paddingVertical: 12,
@@ -209,35 +215,49 @@ export function Row({
   title,
   detail,
   icon: Icon,
+  mark,
+  unread,
+  entry = false,
   onPress,
   end,
 }: {
   title: string;
   detail?: string;
   icon?: LucideIcon;
+  mark?: ReactNode;
+  unread?: boolean;
+  entry?: boolean;
   onPress?: () => void;
   end?: ReactNode;
 }) {
   const c = useColors();
   const style: ViewStyle = {
-    minHeight: 50,
-    paddingVertical: 9,
+    minHeight: 48,
+    paddingVertical: entry ? 12 : 9,
+    borderBottomWidth: entry ? 1 : 0,
+    borderBottomColor: c.line,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
   };
   const content = (
     <>
-      {Icon && <Icon color={c.ink} size={20} strokeWidth={1.7} />}
+      {mark ??
+        (Icon && <Icon color={c.secondary} size={18} strokeWidth={1.7} />)}
       <View style={{ flex: 1, gap: 2 }}>
-        <Label>{title}</Label>
+        <Label numberOfLines={entry ? 2 : undefined} strong={unread}>
+          {title}
+        </Label>
         {!!detail && (
-          <Label size={14} tone="muted">
+          <Label size={14} tone="muted" numberOfLines={entry ? 2 : undefined}>
             {detail}
           </Label>
         )}
       </View>
-      {end ?? (onPress ? <ChevronRight size={17} color={c.muted} /> : null)}
+      {end ??
+        (onPress ? (
+          <ChevronRight size={15} strokeWidth={1.7} color={c.muted} />
+        ) : null)}
     </>
   );
   if (!onPress) return <View style={style}>{content}</View>;
@@ -259,8 +279,8 @@ export function Section({
   children?: ReactNode;
 }) {
   return (
-    <View style={{ marginTop: 8, gap: 10 }}>
-      <Label strong size={15}>
+    <View style={{ marginTop: 6, gap: 8 }}>
+      <Label accessibilityRole="header" strong size={15}>
         {title}
       </Label>
       {children}
@@ -281,7 +301,7 @@ export function Capsule({
   const [open, setOpen] = useState(true);
   const Arrow = children ? (open ? ChevronUp : ChevronDown) : ChevronRight;
   return (
-    <View style={{ gap: 9 }}>
+    <View style={{ gap: 8 }}>
       <View
         style={{
           alignSelf: "center",
@@ -309,8 +329,15 @@ export function Capsule({
             paddingRight: 14,
           }}
         >
-          <Orb voidGround />
-          <Label style={{ color: "#EDEBF0", flexShrink: 1 }} size={15}>
+          <Orb size={24} voidGround />
+          <Label
+            style={{
+              color: "#EDEBF0",
+              flexShrink: 1,
+              fontFamily: "AtlasMedium",
+            }}
+            size={14}
+          >
             {title}
           </Label>
           {(children || onPress) && <Arrow color="#C9C6D0" size={16} />}
@@ -320,6 +347,9 @@ export function Capsule({
       {open && children}
     </View>
   );
+}
+export function usePageInset() {
+  return useWindowDimensions().width < 370 ? 16 : 20;
 }
 export function Page({
   title,
@@ -341,6 +371,7 @@ export function Page({
   scroll?: boolean;
 }) {
   const c = useColors();
+  const inset = usePageInset();
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: c.bg }}
@@ -352,7 +383,7 @@ export function Page({
       >
         <View
           style={{
-            minHeight: 56,
+            minHeight: 54,
             paddingHorizontal: 10,
             flexDirection: "row",
             alignItems: "center",
@@ -367,7 +398,7 @@ export function Page({
               }
             />
           )}
-          <View style={{ flex: 1, paddingLeft: back ? 0 : 10 }}>
+          <View style={{ flex: 1, paddingLeft: back ? 0 : inset - 10 }}>
             {typeof title === "string" ? (
               <Label
                 accessibilityRole="header"
@@ -394,8 +425,9 @@ export function Page({
               ) : undefined
             }
             contentContainerStyle={{
-              paddingHorizontal: 20,
-              paddingVertical: 14,
+              paddingHorizontal: inset,
+              paddingTop: 12,
+              paddingBottom: 20,
               gap: 14,
               flexGrow: 1,
             }}
