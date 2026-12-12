@@ -17,6 +17,9 @@ import {
   MessagesSquare,
   CalendarDays,
   Settings,
+  Repeat,
+  Brain,
+  Blocks,
 } from "lucide-react-native";
 import { Needs, DecisionQueue, useApprovals } from "../src/decisions";
 import { useUpdates, Entry } from "../src/collections";
@@ -249,12 +252,27 @@ function More() {
           onPress={() => router.push("/files")}
         />
         <Row
+          title="Routines"
+          icon={Repeat}
+          onPress={() => router.push("/routines")}
+        />
+        <Row
+          title="Memory"
+          icon={Brain}
+          onPress={() => router.push("/memory")}
+        />
+        <Row
           title="Activity"
           icon={Activity}
           onPress={() => router.push("/activity")}
         />
       </Card>
       <Card style={{ gap: 0, paddingVertical: 4 }}>
+        <Row
+          title="Connected apps"
+          icon={Blocks}
+          onPress={() => router.push("/connectors")}
+        />
         <Row
           title="Settings"
           icon={Settings}

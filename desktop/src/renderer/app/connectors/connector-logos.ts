@@ -295,7 +295,7 @@ const LOGOS = {
   },
 } as const satisfies Record<string, Logo>;
 
-const VENDOR_OF: Readonly<Record<string, keyof typeof LOGOS>> = {
+export const VENDOR_OF: Readonly<Record<string, keyof typeof LOGOS>> = {
   whatsapp_business: "whatsapp",
   zoho_crm: "zoho",
   zoho_books: "zoho",
@@ -313,26 +313,7 @@ const VENDOR_OF: Readonly<Record<string, keyof typeof LOGOS>> = {
   public_feeds: "rss",
 };
 
-const ICON_MODULES = import.meta.glob<string>("../../assets/connector-icons/*.webp", {
-  eager: true,
-  import: "default",
-});
-
-const BRAND_ICONS: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(ICON_MODULES).flatMap(([path, url]) => {
-    const id = path
-      .split("/")
-      .at(-1)
-      ?.replace(/\.webp$/, "");
-    return id ? [[id, url]] : [];
-  }),
-);
-
 export function logoOf(id: string): Logo | undefined {
   const marks: Readonly<Record<string, Logo>> = LOGOS;
   return marks[VENDOR_OF[id] ?? id];
-}
-
-export function iconOf(id: string): string | undefined {
-  return BRAND_ICONS[VENDOR_OF[id] ?? id];
 }

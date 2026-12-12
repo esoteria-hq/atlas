@@ -74,12 +74,14 @@ export function Load({
 }
 export function Entry({
   icon: Icon = FileText,
+  mark,
   title,
   detail,
   unread,
   onPress,
 }: {
   icon?: LucideIcon;
+  mark?: React.ReactNode;
   title: string;
   detail?: string;
   unread?: boolean;
@@ -101,7 +103,7 @@ export function Entry({
         opacity: pressed ? 0.65 : 1,
       })}
     >
-      <Icon size={20} color={c.secondary} strokeWidth={1.6} />
+      {mark ?? <Icon size={20} color={c.secondary} strokeWidth={1.6} />}
       <View style={{ flex: 1, gap: 3 }}>
         <Label strong={unread} numberOfLines={2}>
           {title}
