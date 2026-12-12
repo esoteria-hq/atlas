@@ -512,6 +512,7 @@ def test_each_job_with_the_desktops_packages_installs_them_through_one_action() 
         ("ci.yml", "real-app"),
         ("desktop-release.yml", "build"),
         ("explore.yml", "explore"),
+        ("tear.yml", "tear"),
         ("mac-commands.yml", "box"),
         ("perf-probe.yml", "perf-probe"),
         ("windows-desktop.yml", "tests"),
@@ -712,3 +713,31 @@ def test_the_small_jobs_run_on_our_machine_and_a_forks_on_githubs() -> None:
     for workflow, name in ON_OWN_FIRST:
         assert jobs_of(WORKFLOWS / workflow)[name]["runs-on"] == SMALL_JOBS_RUN_ON, (workflow, name)
     assert "github.event.pull_request.head.repo.fork" in SMALL_JOBS_RUN_ON
+
+
+def test_explore_uploads_the_hidden_runs_evidence_even_on_failure() -> None:
+    workflow = WORKFLOWS / "explore.yml"
+    [upload] = [
+        step
+        for step in jobs_of(workflow)["explore"]["steps"]
+        if step.get("with", {}).get("name") == "explore-evidence"
+    ]
+    assert upload["if"] == "always()"
+    options = upload["with"]
+    assert options.get("include-hidden-files") is True
+    assert options["if-no-files-found"] == "error"
+    assert set(options["path"].splitlines()) == {
+        ".verify/*/evidence",
+        ".verify/*/logs",
+        ".verify/explore-output.log",
+    }
+    assert triggers(workflow)["schedule"][0]["cron"].split()[2:] == ["*", "*", "*"]
+
+
+def test_autofix_downloads_the_trace_where_the_linux_driver_can_replay_it() -> None:
+    job = jobs_of(WORKFLOWS / "autonomous-fix.yml")["autofix"]
+    commands = "\n".join(step.get("run", "") for step in job["steps"])
+    [download] = [line for line in commands.splitlines() if "gh run download" in line]
+    assert "-n explore-evidence -D .verify/linux/" in download
+    assert "|| true" not in download
+    assert f"--explore-dir {download.split()[-1]}" in commands

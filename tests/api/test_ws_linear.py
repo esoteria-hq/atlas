@@ -131,6 +131,12 @@ class Linear:
         )
 
     def context(self, body: dict[str, Any]) -> httpx.Response | None:
+        if "AtlasStartupIssues" in body["query"]:
+            page: dict[str, object] = {
+                "nodes": [],
+                "pageInfo": {"hasNextPage": False, "endCursor": None},
+            }
+            return httpx.Response(200, json={"data": {"issues": page}})
         if "AtlasList" in body["query"]:
             root = body["query"].split("{")[1].strip().split("(")[0]
             return httpx.Response(

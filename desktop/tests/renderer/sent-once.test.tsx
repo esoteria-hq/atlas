@@ -2,6 +2,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { RpcMethods } from "../../src/contract/generated";
+import { KEPT_MS } from "../../src/shared/request-keys";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage, said, sessionLog, wait } from "./open-session";
 
@@ -22,7 +23,11 @@ function dropsTheAnswer(engine: FakeEngine) {
 }
 
 function dropsTheMessage(engine: FakeEngine) {
-  engine.handlers["prompt.submit"] = (_params, { socket }) => socket.lose();
+  const submit = engine.handlers["prompt.submit"];
+  engine.handlers["prompt.submit"] = (_params, { socket }) => {
+    engine.handlers["prompt.submit"] = submit;
+    socket.lose();
+  };
 }
 
 it("a message that landed before the connection dropped shows as sent and runs once", async () => {
@@ -60,7 +65,7 @@ it("a message that never reached Atlas says it wasn't sent, not that Atlas refus
   ]);
 });
 
-it("a message that never reached Atlas, sent again, goes under its first id", async () => {
+it("a message sent again under its first id replaces the failed attempt", async () => {
   const engine = new FakeEngine();
   const { user, messageBox } = await openSessionPage(engine);
   dropsTheMessage(engine);
@@ -68,10 +73,31 @@ it("a message that never reached Atlas, sent again, goes under its first id", as
   expect(await within(sessionLog()).findByText(NOT_SENT)).toBeVisible();
 
   await user.type(messageBox(), "How is Acme doing?{Enter}");
+  const run = await engine.nextRun();
+  await engineDoes(() => run.delta("Acme renews in March."));
+  await engineDoes(() => run.complete());
 
-  await waitFor(() => expect(sentUnder(engine).length).toBeGreaterThanOrEqual(3));
   const [first, , again] = sentUnder(engine);
   expect(again).toBe(first);
+  expect(said()).toEqual(["youHow is Acme doing?", "atlasAcme renews in March."]);
+});
+
+it("the same words after the retry window leave the earlier failure visible", async () => {
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  dropsTheMessage(engine);
+  await user.type(messageBox(), "How is Acme doing?{Enter}");
+  expect(await within(sessionLog()).findByText(NOT_SENT)).toBeVisible();
+
+  vi.setSystemTime(Date.now() + KEPT_MS + 1);
+  await user.type(messageBox(), "How is Acme doing?{Enter}");
+  const run = await engine.nextRun();
+  await engineDoes(() => run.complete());
+
+  const [first, , again] = sentUnder(engine);
+  expect(again).not.toBe(first);
+  expect(within(sessionLog()).getAllByText("How is Acme doing?")).toHaveLength(2);
+  expect(within(sessionLog()).getByText(NOT_SENT)).toBeVisible();
 });
 
 it("each message goes under its own id", async () => {
@@ -88,7 +114,7 @@ it("each message goes under its own id", async () => {
   expect(one).not.toBe(two);
 });
 
-it("a correction that never reached Atlas says it wasn't sent", async () => {
+it("a correction sent again replaces its unsent copy in the reply", async () => {
   const engine = new FakeEngine();
   const { user, messageBox } = await openSessionPage(engine);
   await user.type(messageBox(), "How are my deals?{Enter}");
@@ -101,6 +127,11 @@ it("a correction that never reached Atlas says it wasn't sent", async () => {
   expect(await within(sessionLog()).findByText(NOT_SENT)).toBeVisible();
   expect(within(sessionLog()).queryByText(REFUSED)).not.toBeInTheDocument();
   expect(run.corrections).toEqual([]);
+
+  await user.type(messageBox(), "{Enter}");
+  await waitFor(() => expect(run.corrections).toEqual(["Omit Globex"]));
+  expect(within(sessionLog()).getAllByText("Omit Globex")).toHaveLength(1);
+  expect(within(sessionLog()).queryByText(NOT_SENT)).not.toBeInTheDocument();
 });
 
 it("a correction whose fate Atlas couldn't then say reads as unknown, never as refused", async () => {

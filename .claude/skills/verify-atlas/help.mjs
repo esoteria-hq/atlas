@@ -95,6 +95,8 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
                                 checking explore/atlas.ts's rules at every step; a scripted fixture run on
                                 Linux only (infra/verify-linux/verify explore); exits 2 when a rule broke
                                 or a resource floor leaked
+  explore --reproduce <dir>     replay a saved trace directory instead of random exploration
+  explore-case <case>           approvals, chats or routines on a fresh seeded productivity run
   trace <path> [--ms 3000]      capture a Chrome DevTools performance trace of the main window into
                                 evidence/<path>.trace.json and print long tasks, frame-budget hits and TBT
   heap <path> [--diff <file>]   force V8 GC, save a .heapsnapshot into evidence/<path>.heapsnapshot,

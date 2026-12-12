@@ -183,8 +183,12 @@ def agent_prompt(mode: str, *, slice_hint: str = "", explore_dir: Path | None = 
         return (
             "Follow .claude/skills/poteto-mode/SKILL.md (Bug playbook). "
             f"Inspect the failing Bombadil explore evidence in {where}. "
-            "Reproduce the failure, write the smallest failing regression test, fix the root "
-            "cause, run scripts/check changed, and replay the Bombadil trace with --reproduce."
+            "Read infra/verify-linux/README.md. Reproduce the failed case or replay the trace "
+            "with V=infra/verify-linux/verify infra/verify-linux/explore.sh --reproduce <dir>. "
+            "For a confirmed rule violation, review evidence/regression/trace.jsonl and keep the "
+            "shortest verified case in infra/verify-linux/regressions/<case>/trace.jsonl. "
+            "Otherwise write a focused failing test. Fix the root cause, rerun the regression "
+            "and run scripts/check changed."
         )
     focus = f" Focus on: {slice_hint}." if slice_hint else ""
     return (

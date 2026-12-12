@@ -92,12 +92,13 @@ and credentials stay outside the repo. This mode cannot be combined with a scrip
 
 ## Explore
 
-Driving proves the cases someone wrote; `explore` looks for the ones nobody did. [Bombadil](https://antithesishq.github.io/bombadil/) (`@antithesishq/bombadil`, pinned in `desktop/package.json`) clicks, types random text (odd Unicode included), scrolls and now and then reloads the main window, and checks [explore/atlas.ts](explore/atlas.ts)'s rules at every step: no uncaught error, unhandled rejection or console error; every card open on Needs you and still waiting carries its Grow, Save or Answer tag (a row ends in its money or nothing); no tool's name and no `undefined`, `NaN` or `[object Object]` on screen; a working card settles within a minute.
+Run `V=infra/verify-linux/verify infra/verify-linux/explore.sh suite` for the nightly checks.
+The [Linux guide](../../../infra/verify-linux/README.md#explore) covers individual cases,
+trace replay and adding a reproduced failure to the regression suite.
 
-- Only a scripted fixture run on Linux: `infra/verify-linux/verify up --fixture productivity`, `fixture connect`, `seed` (so Needs you has every card kind), then `infra/verify-linux/verify explore --time-limit 10m`. Its clicks press Send, Connect and Open Settings, so it refuses a kept profile, a live model and a Mac's screen. It never presses Sign out, Quit, Restart or Reset.
-- Bombadil 0.7.10 takes the first window DevTools lists; `explore` checks that's the main window, not the capsule, before and after, and stops otherwise.
-- It prints how many steps of each kind, each rule broken (how often, first when, that step's screenshot) and the lowest page elements, listeners and memory of the first and last minute: one high reading is garbage not yet collected, a leak is a last floor far above the first. Exit 2 when a rule broke.
-- The trace (`evidence/explore-<time>.bin/`: `trace.jsonl`, one line per step with its action, figures and broken rules, and a screenshot per step) replays with Bombadil's `--reproduce`; the log beside it lists every step. A rule broken on a scripted run is a bug to reproduce with ordinary driving and fix test-first; a rule that was wrong is fixed in `atlas.ts`.
+- The suite checks approvals, chats, routines and connectors in separate scripted productivity profiles. Then it replays saved regressions and runs [Bombadil](https://antithesishq.github.io/bombadil/).
+- To explore an existing scripted Linux run, connect and seed it first. Run `infra/verify-linux/verify explore --time-limit 10m`. Random clicks can press Send and Connect. The driver refuses kept profiles, live models and a Mac's screen. The driver exposes only the main window to Bombadil 0.7.10. Discard a trace if the driver reports the capsule.
+- [The rules](explore/atlas.ts) check errors, money labels without figures, internal tool names, raw values and working cards that stay busy beyond a minute. Check the screen visits and first violation screenshot. Exit 2 means a rule broke or resource growth exceeded a limit.
 - A chat sent random words ends `Didn't finish` (the scripted model has no reply for them), and every chat is titled `Pilot outcome` (the fixture's title): neither is a bug.
 
 ## Evidence

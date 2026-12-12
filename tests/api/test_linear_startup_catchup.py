@@ -295,3 +295,18 @@ def test_a_signed_online_issue_update_is_not_reinvestigated_after_restart(
             assert len(fake_openai.requests) == 2
         else:
             wait_calls(Rpc(socket), fake_openai, 3)
+
+
+def test_scripted_linear_has_no_missed_issues_at_startup() -> None:
+    from atlas.api.linear_startup import QUERY
+
+    response = Linear().answer(
+        httpx.Request(
+            "POST",
+            "https://api.linear.app/graphql",
+            json={"query": QUERY, "variables": {"after": None, "filter": {}}},
+        )
+    )
+    issues = response.json()["data"]["issues"]
+    assert issues["nodes"] == []
+    assert issues["pageInfo"]["hasNextPage"] is False

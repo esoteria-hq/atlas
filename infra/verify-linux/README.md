@@ -66,11 +66,42 @@ CI's `real-app` job runs the second form on every PR that changes code, on Black
 
 ## Explore
 
-`explore.sh` seeds the sample world and lets Bombadil click, type and reload through the app at
-random for `EXPLORE_TIME` (10m), checking the rules of the verify-atlas skill's Explore section;
-it exits 2 when one broke. Same two forms as the smoke case. `explore` refuses a Mac's screen, so
-it runs here or in CI, where `.github/workflows/explore.yml` runs it every Monday on main for 20
-minutes and keeps the trace.
+Run the nightly checks locally in Docker from the repository root.
+
+```sh
+V=infra/verify-linux/verify EXPLORE_TIME=20m infra/verify-linux/explore.sh suite
+```
+
+Each case starts a fresh scripted productivity profile, connects simulated accounts, seeds
+sample data and tears down the profile. Replace `suite` with a case name to run it alone.
+
+| Case | What it verifies |
+| --- | --- |
+| `approvals` | Undo after double-clicking Send keeps the draft pending. Sending again delivers the edit once. Discard sends nothing. |
+| `chats` | Switching chats keeps messages and drafts separate. Reload preserves a draft and a deletion. |
+| `routines` | Only the enabled routine runs when two are due. Linear stops accepting events after disconnect. |
+
+The suite then replays saved regressions and runs [Bombadil](https://github.com/antithesishq/bombadil).
+Omit `suite` to run only random exploration. The default is ten minutes locally and twenty minutes
+nightly on main. The report counts screen visits, actions, broken rules and resource growth.
+A failed case fails the suite even if later cases pass.
+
+### Reproduce a failure
+
+1. Download the run's `explore-evidence` artifact into `.verify/linux/` within seven days.
+   Read `explore-output.log` for the failed case or the original trace directory.
+2. Run the named case or replay a trace on a fresh profile.
+
+```sh
+V=infra/verify-linux/verify infra/verify-linux/explore.sh --reproduce ".verify/linux/<run>/evidence/<trace>.bin"
+```
+
+The suite retries a random rule violation or resource failure once on a fresh profile and
+keeps the original failure status. A replay can diverge. When the same rule fails first again,
+the replay writes a compact `evidence/regression/trace.jsonl`. Check the actions and screenshots
+before adding the test. Save the shortest verified trace under
+`infra/verify-linux/regressions/<case>/trace.jsonl` with the fix. The suite picks it up automatically.
+For timing or resource failures, write a focused check with a positive control.
 
 ## What stays on the Mac
 
