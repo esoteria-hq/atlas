@@ -973,3 +973,5 @@ React Native Screens, Safe Area Context, NetInfo, TanStack Query and base64-js u
 license. The [Lucide icons license](mobile/licenses/lucide.txt) includes the Feather attribution.
 The Markdown reader uses [Marked](mobile/licenses/marked.txt) under the MIT license.
 Invite codes use [uqr](mobile/licenses/uqr.txt) under the MIT license.
+Email previews decode HTML character references with [entities](mobile/licenses/entities.txt)
+under the BSD 2-Clause license.

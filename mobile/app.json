@@ -19,11 +19,19 @@
       "expo-router",
       "expo-secure-store",
       ["expo-notifications", { "enableRemoteNotifications": false }],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose photos to attach to an Atlas request.",
+          "cameraPermission": "Scan a Connect code or take a photo to attach in Atlas.",
+          "microphonePermission": "Dictate messages and record meetings with everyone’s permission."
+        }
+      ],
       ["expo-sqlite", { "useSQLCipher": true }],
       [
         "expo-camera",
         {
-          "cameraPermission": "Scan a Connect code to connect this iPhone to your Atlas."
+          "cameraPermission": "Scan a Connect code or take a photo to attach in Atlas."
         }
       ],
       [
