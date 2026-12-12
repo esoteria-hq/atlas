@@ -1,26 +1,24 @@
 # Atlas privacy policy (text for esoteria.ai/privacy)
 
-Publish everything below the line at https://esoteria.ai/privacy. Before publishing, settle every
-`TODO(developer decision)` and every `CHECK:`, and delete those notes. Keep the heading "Google user
+Publish everything below the line at https://esoteria.ai/privacy. Keep the heading "Google user
 data" with the anchor `google-user-data`, so the homepage can link straight to it, and the heading
 "Delete your data" with the anchor `delete-your-data`: the app's Delete your data links (in Connect
 Google's notice and in Settings › Privacy) open https://esoteria.ai/privacy#delete-your-data. That
 section is `docs/delete-your-data.md`; when one changes, change the other.
 
-Facts checked against the code on 2026-12-12. The companies under "Who receives your Google data"
-are those `atlas/api/data_recipients.py` names, in the same words as the notice in the app.
+Facts checked against the code and live esoteria.ai pages on 2026-12-12. The companies under "Who
+receives your Google data" are those `atlas/api/data_recipients.py` names, in the same words as the
+notice in the app.
 
 ---
 
 # Atlas privacy policy
 
-Last updated: `CHECK:` the date you publish.
+Last updated: 12 December 2026
 
-This policy covers Atlas, the assistant app for your computer made by Esoteria
-(`CHECK:` the company's legal name and address, for example "Esoteria, Inc., <address>"). It covers
-the Atlas app for Mac and the Atlas engine it installs on your computer, which you run yourself. It
-doesn't cover Esoteria's hosted Atlas service, which has its own terms. `CHECK:` link the hosted
-service's policy here if it has one.
+This policy covers Atlas, the assistant app for your computer made by Esoteria Inc., a Delaware
+corporation based in New York ("Esoteria", "we"), and the esoteria.ai website. It covers the Atlas
+app for Mac and the Atlas engine it installs on your computer, which you run yourself.
 
 ## The short version
 
@@ -40,9 +38,10 @@ Esoteria runs no server that the Atlas app sends your content to. In particular:
 - Help › Save a debug report saves a file on your computer. It leaves out the words of your chats
   unless you choose to include them. It is sent to no one: you decide whether to share it, for
   example by attaching it to an issue on GitHub, where it becomes public.
-- When the app checks for updates, it downloads Esoteria's signed list of releases. That request
-  carries nothing of yours beyond what any download does (your IP address and the app's version).
-  `CHECK:` the update feed's host (`vars.ATLAS_DESKTOP_UPDATE_URL`) and that host's own logs.
+- When the app checks for updates, it downloads Esoteria's signed list of releases from
+  `https://downloads.esoteria.ai/atlas` (served from AWS S3 in `us-east-2`). That request carries
+  nothing of yours beyond what any download does (your IP address and the app's version), subject to
+  standard infrastructure request logs.
 - If you email us for help, we receive what you send.
 
 ## What Atlas keeps on your computer
@@ -337,8 +336,8 @@ It doesn't remove the Atlas app itself: drag Atlas from Applications to the Bin 
 
 ## Children
 
-Atlas is not meant for children under 16, and we don't knowingly collect data from them.
-`CHECK:` the age your lawyer wants.
+Atlas is made for adults. We do not knowingly collect data from children, and we collect none from
+anyone through the app.
 
 ## Changes to this policy
 
@@ -347,4 +346,5 @@ to how Atlas uses Google data, we also tell you in the app before it takes effec
 
 ## Contact
 
-Questions about privacy: `CHECK:` privacy@esoteria.ai, or the address you choose.
+Esoteria Inc., New York. Questions about privacy: support@esoteria.ai. General inquiries:
+hello@esoteria.ai. See also our terms of service at https://esoteria.ai/terms.
