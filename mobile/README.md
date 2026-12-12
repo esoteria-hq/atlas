@@ -20,11 +20,24 @@ npm run ios
 ```
 
 Expo generates the ignored iOS project. The app requires a custom native build
-for SQLCipher. Expo Go lacks this configuration. For release typography set
-`ATLAS_SATOSHI_FONTS_DIR` to an absolute directory containing
-`satoshi-400.woff2`, `satoshi-500.woff2` and `satoshi-700.woff2` before starting
-Metro or building. Keep those files private. The default uses the same bundled
-Hanken Grotesk fonts as desktop.
+for SQLCipher. Expo Go lacks this configuration. The default build uses the
+same bundled Hanken Grotesk fonts as desktop.
+
+### Use Satoshi for a release build
+
+1. Download [Satoshi from Fontshare](https://www.fontshare.com/fonts/satoshi).
+2. Copy the three files from `Fonts/WEB/fonts` into a private directory outside
+   the checkout. Keep `License/FFL.txt` alongside them.
+3. Rename the copies as shown below. Preserve the internal PostScript names.
+   If two faces share a name, iOS can render both at the same weight.
+4. Set `ATLAS_SATOSHI_FONTS_DIR` to the directory's absolute path before
+   starting Metro or building.
+
+| Fontshare file | Build filename | PostScript name |
+| --- | --- | --- |
+| `Satoshi-Regular.woff2` | `satoshi-400.woff2` | `Satoshi-Regular` |
+| `Satoshi-Medium.woff2` | `satoshi-500.woff2` | `Satoshi-Medium` |
+| `Satoshi-Bold.woff2` | `satoshi-700.woff2` | `Satoshi-Bold` |
 
 ## Connect
 
