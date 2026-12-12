@@ -246,7 +246,7 @@ export function Access({
                 autoCorrect={false}
                 secureTextEntry
                 placeholder="Temporary Connect code"
-                onSubmitEditing={() => review(typed)}
+                onSubmitEditing={(e) => review(e.nativeEvent.text)}
               />
               <Button
                 title="Continue"
