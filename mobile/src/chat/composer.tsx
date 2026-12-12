@@ -1,3 +1,4 @@
+import type { SessionCreateParams } from "../../../desktop/src/contract/generated";
 import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -136,6 +137,8 @@ type Props = {
   disabled?: boolean;
   onSent?: () => void;
   initialText?: string;
+  area?: SessionCreateParams["area"];
+  starter?: string;
 };
 export function Composer({
   sessionId,
@@ -143,13 +146,23 @@ export function Composer({
   disabled,
   onSent,
   initialText,
+  area,
+  starter,
 }: Props) {
   const c = useColors();
   const { engine, cache, online } = useAtlas();
   const queries = useQueryClient();
   const navigation = useNavigation();
-  const draftKey = "chat.draft." + (sessionId ?? "new");
-  const [text, set] = useState(() => initialText ?? cache.get(draftKey) ?? "");
+  const draftKey =
+    "chat.draft." +
+    (sessionId ?? (area ? area + "." + (starter ?? "new") : "new"));
+  const [text, set] = useState(
+    () =>
+      (starter ? cache.get(draftKey) : null) ??
+      initialText ??
+      cache.get(draftKey) ??
+      "",
+  );
   const files = useFiles();
   const change = (next: string) => {
     set(next);
@@ -169,6 +182,8 @@ export function Composer({
         text.trim(),
         files.selected.map((f) => f.uri),
         files.send,
+        undefined,
+        area ? { area, starter } : undefined,
       );
       change("");
       files.clear();

@@ -2,6 +2,7 @@ import { fromByteArray } from "base64-js";
 import {
   MESSAGE_FILES,
   type MessageFileView,
+  type SessionCreateParams,
 } from "../../../desktop/src/contract/generated";
 import { answerOf, type EngineClient } from "../engine";
 
@@ -55,15 +56,17 @@ export async function submit(
   fileNames: string[],
   files: (id: string) => Promise<string[]>,
   replaceId?: number,
+  origin?: Pick<SessionCreateParams, "area" | "starter">,
 ) {
   return answerOf(
     await engine.command(
       "send a message",
-      { sessionId, text, fileNames, replaceId },
+      { sessionId, text, fileNames, replaceId, origin },
       async (key) => {
         const id =
           sessionId ??
-          (await engine.once("session.create", {}, { under: key })).session_id;
+          (await engine.once("session.create", origin ?? {}, { under: key }))
+            .session_id;
         const file_ids = await files(id);
         await engine.request(
           "prompt.submit",
