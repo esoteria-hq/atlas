@@ -676,19 +676,12 @@ def model_api(model: str) -> str:
     return api
 
 
-DEFAULT_MODEL_INPUT_BUDGET = 200_000
-
-
 def model_input_budget(model: str) -> int:
-    """The route's conservative total token operating budget, before output reservation.
-
-    Models not listed in models.yaml (user BYOK, OpenRouter, or local models) fall back to
-    `DEFAULT_MODEL_INPUT_BUDGET` instead of failing.
-    """
+    """The route's conservative total token operating budget, before output reservation."""
     defaults = {"gpt-6-luna": 512_000, "gpt-5.6-luna": 512_000}
     routes = _section(_section(_load(paths.models_file()), "llm"), "request_budgets")
     if model not in defaults and model not in routes:
-        return DEFAULT_MODEL_INPUT_BUDGET
+        raise ValueError(f"No request budget configured for model {model!r}.")
     value = routes.get(model, defaults.get(model))
     if isinstance(value, bool) or not isinstance(value, int) or value <= 32_000:
         raise ValueError("Model request budget must be an integer greater than 32,000 tokens.")
