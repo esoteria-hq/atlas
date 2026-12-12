@@ -512,6 +512,7 @@ def test_each_job_with_the_desktops_packages_installs_them_through_one_action() 
         ("ci.yml", "real-app"),
         ("desktop-release.yml", "build"),
         ("explore.yml", "explore"),
+        ("tear.yml", "tear"),
         ("mac-commands.yml", "box"),
         ("perf-probe.yml", "perf-probe"),
         ("windows-desktop.yml", "tests"),
