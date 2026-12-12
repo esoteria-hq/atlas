@@ -60,6 +60,11 @@ def test_every_model_atlas_can_run_on_has_an_api_a_price_and_a_budget(model: str
     assert config.model_input_budget(model) > 32_000
 
 
+@pytest.mark.parametrize("model", ["claude-sonnet-4-5", "qwen2.5:32b", "openrouter/auto"])
+def test_unconfigured_custom_models_fall_back_to_a_safe_input_budget(model: str) -> None:
+    assert config.model_input_budget(model) == config.DEFAULT_MODEL_INPUT_BUDGET
+
+
 @pytest.mark.parametrize(("model", "size"), [("gpt-6-luna", 250_000), (DEEPSEEK, 600_000)])
 def test_each_model_compresses_at_its_own_size_or_the_default(
     model: str, size: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

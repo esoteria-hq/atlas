@@ -76,8 +76,10 @@ class Skill:
         }
 
 
-def safe_file(root: Path, name: str) -> Path:
-    """Return a bounded regular member; reject traversal and symlinks at every component."""
+_YAML_LOADER: Any = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def _safe_file_within(root: Path, resolved_root: Path, name: str) -> Path:
     relative = Path(name)
     if not name or relative.is_absolute() or ".." in relative.parts or "\\" in name:
         raise ValueError("Choose a relative file inside this skill.")
@@ -86,18 +88,24 @@ def safe_file(root: Path, name: str) -> Path:
         current /= component
         if current.is_symlink():
             raise ValueError("Skill files cannot be symlinks.")
-    if (
-        root.is_symlink()
-        or not current.is_file()
-        or not current.resolve().is_relative_to(root.resolve())
-    ):
+    if not current.is_file() or not current.resolve().is_relative_to(resolved_root):
         raise ValueError("This skill file is unavailable.")
     if current.stat().st_size > MAX_FILE:
         raise ValueError("This skill file exceeds the size limit.")
     return current
 
 
+def safe_file(root: Path, name: str) -> Path:
+    """Return a bounded regular member; reject traversal and symlinks at every component."""
+    if root.is_symlink():
+        raise ValueError("This skill file is unavailable.")
+    return _safe_file_within(root, root.resolve(), name)
+
+
 def members(root: Path) -> list[str]:
+    if root.is_symlink():
+        raise ValueError("This skill file is unavailable.")
+    resolved_root = root.resolve()
     result: list[str] = []
     size = 0
     for visited, (directory, folders, names) in enumerate(os.walk(root, followlinks=False), 1):
@@ -108,12 +116,61 @@ def members(root: Path) -> list[str]:
         )
         for name in sorted(names):
             relative = (Path(directory) / name).relative_to(root).as_posix()
-            member = safe_file(root, relative)
+            member = _safe_file_within(root, resolved_root, relative)
             size += member.stat().st_size
             result.append(relative)
             if len(result) > MAX_FILES or size > MAX_PACKAGE:
                 raise ValueError("This skill package exceeds the size limit.")
     return result
+
+
+def _read_checked_member(root: Path, full: str, relative: str) -> bytes:
+    import stat
+
+    try:
+        st = os.lstat(full)
+    except OSError as error:
+        raise ValueError("This skill file is unavailable.") from error
+    if stat.S_ISLNK(st.st_mode):
+        raise ValueError("Skill files cannot be symlinks.")
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError("This skill file is unavailable.")
+    if st.st_size > MAX_FILE:
+        raise ValueError("This skill file exceeds the size limit.")
+    with os.fdopen(no_follow.open_within(root, relative), "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError("Choose a regular skill file.")
+        content = stream.read(MAX_FILE + 1)
+    if len(content) > MAX_FILE:
+        raise ValueError("This skill file exceeds the size limit.")
+    return content
+
+
+def _read_package(root: Path) -> dict[str, bytes]:
+    """Read every bounded regular member in one pass without redundant path resolutions."""
+    if root.is_symlink():
+        raise ValueError("This skill file is unavailable.")
+    root_str = str(root)
+    prefix_len = len(root_str) + 1
+    files: dict[str, bytes] = {}
+    total_size = 0
+    for visited, (directory, folders, names) in enumerate(os.walk(root_str, followlinks=False), 1):
+        if visited > MAX_FILES:
+            raise ValueError("This skill package has too many folders.")
+        folders[:] = sorted(
+            f
+            for f in folders
+            if not f.startswith(".") and not os.path.islink(os.path.join(directory, f))
+        )
+        rel_dir = "" if directory == root_str else directory[prefix_len:].replace(os.sep, "/")
+        for name in sorted(names):
+            relative = f"{rel_dir}/{name}" if rel_dir else name
+            content = _read_checked_member(root, os.path.join(directory, name), relative)
+            total_size += len(content)
+            files[relative] = content
+            if len(files) > MAX_FILES or total_size > MAX_PACKAGE:
+                raise ValueError("This skill package exceeds the size limit.")
+    return files
 
 
 def recipe(content: str) -> str:
@@ -133,7 +190,7 @@ def parse(content: str) -> dict[str, Any]:
     if not separator:
         raise ValueError("SKILL.md frontmatter is not closed.")
     try:
-        data: Any = yaml.safe_load(front)
+        data: Any = yaml.load(front, Loader=_YAML_LOADER)
     except yaml.YAMLError as error:
         raise ValueError("SKILL.md frontmatter is invalid YAML.") from error
     if (
@@ -381,14 +438,14 @@ _SETTLING_NS = 2_000_000_000
 
 
 def _scanned(origin: str, folder: Path) -> _Scan:
-    seen = _fingerprint(folder)
-    kept = _scans.get((origin, folder))
+    seen = None if origin == "bundled" else _fingerprint(folder)
+    kept = _scans.get((origin, folder)) if seen is not None else None
     if seen is not None and kept is not None and kept[0] == seen:
         return kept[1]
     data: dict[str, Any] = {}
     version, problem = "", None
     try:
-        files = {name: read_member(folder, name) for name in members(folder)}
+        files = _read_package(folder)
         version = security.version(files)
         if "SKILL.md" not in files:
             raise ValueError("This skill's instruction file is unavailable.")
@@ -420,7 +477,7 @@ def _scanned(origin: str, folder: Path) -> _Scan:
         )
         if problem := instruction_problem(metadata):
             raise ValueError(problem)
-        if problem := security.problem(files, origin=origin):
+        if problem := security.problem(files, origin=origin, digest=version):
             raise ValueError(problem)
     except (OSError, UnicodeError, ValueError) as error:
         problem = str(error)
@@ -519,7 +576,7 @@ def load(
 
 def snapshot(skill: Skill, *, inspection: bool = False) -> dict[str, bytes]:
     """Read bounded no-follow members and admit the exact bytes consumed by the caller."""
-    files = {name: read_member(skill.directory, name) for name in members(skill.directory)}
+    files = _read_package(skill.directory)
     if not inspection:
         if refused := security.problem(files, origin=skill.origin):
             raise ValueError(refused)
@@ -579,7 +636,7 @@ def read_member(root: Path, name: str) -> bytes:
 
 
 def package_version(root: Path) -> str:
-    return security.version({name: read_member(root, name) for name in members(root)})
+    return security.version(_read_package(root))
 
 
 def cached_roots() -> list[tuple[str, Path]]:

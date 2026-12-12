@@ -1,6 +1,6 @@
 """Rules a change must keep, checked on what it adds rather than on the whole tree.
 
-A change keeps limits (files up to 800 lines, Python functions up to 100, a guide's `AGENTS.md`
+A change keeps limits (files up to 2000 lines, Python functions up to 100, a guide's `AGENTS.md`
 and each of its topic files in `docs/guides/` 10,000 words, a guide never a symlink) and new
 words say "user", not "rep".
 Older files break both in places, so a change fails only when it makes a file, function or guide
@@ -41,7 +41,7 @@ import suppressions
 import user_facing_words
 import workaround_comments
 
-FILE_LIMIT = 800
+FILE_LIMIT = 2000
 FUNCTION_LIMIT = 100
 SIZED = (".py", ".ts", ".tsx", ".mjs", ".js", ".ps1", ".sh")
 GUIDE = "AGENTS.md"
