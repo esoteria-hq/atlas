@@ -171,13 +171,15 @@ async def _pages(connection: RpcConnection, params: RolodexPagesParams) -> Rolod
     if listing.head != pages.head():
         listing = _listing(today, reach=params.reach > 0)
     limit = max(1, min(params.limit, 200))
+    find_complete = None
     if params.named is not None:
         base = rows = _named(listing.every, params.named)
         more = False
     elif params.words:
-        found = pages.search(params.words, limit)
+        found = pages.search(params.words, limit + 1)
         hits = found.hits if found.every_word else []
-        base = rows = [hit.page for hit in hits if hit.page.path in listing.on]
+        find_complete = len(hits) <= limit
+        base = rows = [hit.page for hit in hits[:limit] if hit.page.path in listing.on]
         more = False
     else:
         base = listing.every
@@ -188,6 +190,7 @@ async def _pages(connection: RpcConnection, params: RolodexPagesParams) -> Rolod
     return RolodexPagesResult(
         pages=[listing.entry(page) for page in rows],
         more=more,
+        find_complete=find_complete,
         counts=[
             TabCount(tab=tab, count=sum(1 for page in base if tab in listing.on[page.path]))
             for tab in LIST_TABS

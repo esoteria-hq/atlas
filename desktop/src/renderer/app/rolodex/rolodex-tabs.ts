@@ -2,6 +2,7 @@
 import type {
   ListTab,
   RolodexPageEntry,
+  RolodexPagesResult,
   RolodexTab as EngineTab,
   TabCount,
 } from "../../../contract/generated";
@@ -144,7 +145,23 @@ export function findHit(entry: RolodexPageEntry, find: string): boolean {
   return fold(hay).includes(words);
 }
 
-export function tabForFind(counts: readonly TabCount[], lit: RolodexTab): RolodexTab {
-  const holding: readonly RolodexTab[] = [lit, "all", ...PAGE_TABS, "pitches"];
-  return holding.find((tab) => countOf(counts, tab) > 0) ?? "all";
+export function tabForFind({
+  found,
+  browse,
+  words,
+}: {
+  found: RolodexPagesResult;
+  browse: RolodexTab;
+  words: string;
+}): RolodexTab {
+  const holding: readonly RolodexTab[] = [browse, "all", ...PAGE_TABS, "pitches"];
+  if (found.find_complete === true) {
+    const name = fold(words);
+    const [first, second] = found.pages.filter((page) => fold(page.name) === name);
+    if (first && !second) {
+      const tab = holding.find((key) => inTab(first, key));
+      if (tab) return tab;
+    }
+  }
+  return holding.find((tab) => countOf(found.counts, tab) > 0) ?? "all";
 }

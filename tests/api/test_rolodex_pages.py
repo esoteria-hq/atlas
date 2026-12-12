@@ -1,6 +1,7 @@
 """The Rolodex's pages over /ws as the app reads them."""
 
 from contextlib import closing
+from datetime import date
 from typing import Any, get_args
 
 import pytest
@@ -10,6 +11,7 @@ from atlas.api.rolodex_pages import tab_of
 from atlas.store.db import connect
 from atlas.store.rolodex_history import history
 from atlas.store.rolodex_pages import Change, read, write
+from atlas.store.rolodex_people import with_top_block
 from atlas.store.rolodex_top_block import RELATIONSHIPS
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
@@ -675,3 +677,60 @@ def test_a_group_page_stays_out_of_the_apps_list_and_pages_until_the_app_shows_g
     assert sorted(p["kind"] for p in shown) == ["company", "person", "person"]
     assert group["page"] is None
     assert [link["path"] for link in priya["linked_from"]] == ["companies/northwind.md"]
+
+
+def test_find_reports_cutoff_before_dropping_hidden_groups(rpc: Rpc) -> None:
+    words = "Tern Prism"
+    deal = "deals/tern-prism"
+    company = "companies/tern-prism-fixture"
+
+    def page(path: str, kind: str, name: str, body: str = "", **fields: Any) -> Change:
+        top = {"kind": kind, "name": name, "updated": date(2026, 10, 30), **fields}
+        return Change(path + ".md", with_top_block(top, f"\n# {name}\n\n{body}\n"))
+
+    write(
+        [
+            page(deal, "deal", words, company=company, deal=words),
+            page(
+                company,
+                "company",
+                "Tern Prism Fixture",
+                deals=[{"name": words, "page": deal, "stage": "negotiating"}],
+            ),
+            *(
+                page(
+                    f"groups/tern-prism-{n}",
+                    "group",
+                    f"Group {n} Tern Prism Extra",
+                    members=["people/priya-shah"],
+                )
+                for n in range(198)
+            ),
+        ],
+        by="atlas",
+        why="seed Find results",
+        from_code=True,
+    )
+    complete = rpc.call("rolodex.pages", {"words": words, "limit": 200})
+    assert [p["path"] for p in complete["pages"]] == [deal + ".md", company + ".md"]
+    assert complete.pop("find_complete") is True
+    assert complete["more"] is False
+
+    write(
+        [
+            page(
+                "companies/tern-prism-duplicate", "company", words, "Synthetic filler words. " * 350
+            )
+        ],
+        by="atlas",
+        why="seed an exact title beyond the cutoff",
+        from_code=True,
+    )
+    capped = rpc.call("rolodex.pages", {"words": words, "limit": 200})
+    assert capped.pop("find_complete") is False
+    assert capped == complete
+    assert "find_complete" not in rpc.call("rolodex.pages", {"tab": "companies", "limit": 1})
+    assert "find_complete" not in rpc.call("rolodex.pages", {"named": ["Priya Shah"]})
+    no_match = rpc.call("rolodex.pages", {"words": "Tern Unmatchedword", "limit": 1})
+    assert no_match["pages"] == []
+    assert no_match["find_complete"] is True

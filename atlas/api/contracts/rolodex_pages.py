@@ -303,6 +303,11 @@ class RolodexPagesResult(BaseModel):
         )
     )
     within_reach_count: int
+    find_complete: bool | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="For a Find, whether its ranked matches fit before filtering out hidden pages.",
+    )
 
 
 class PageOwed(BaseModel):

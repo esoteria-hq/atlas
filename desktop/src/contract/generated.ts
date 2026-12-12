@@ -11177,6 +11177,8 @@ export interface RolodexPagesResult {
   /** The first `reach` of Within reach, most ties first, and how many it holds in all. */
   within_reach: ReachEntry[];
   within_reach_count: number;
+  /** For a Find, whether its ranked matches fit before filtering out hidden pages. */
+  find_complete?: boolean | null;
 }
 
 export interface PageOwed {

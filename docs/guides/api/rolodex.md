@@ -16,7 +16,9 @@ The Rolodex's pages and methods, `rolodex.changed`, the Rolodex's readings, and 
   tabs read whom the user owes, then who waits on them, then who went quiet, then the latest in
   touch, then by name. Each entry's `shown_on` names its lists, so the app never works them out.
   `words` answers the pages holding every word (in any of its forms), best first, at most `limit`, whatever their list,
-  with `counts` of those; `named` (a calendar's guests: an address one of a person's handles, or a
+  with `counts` of those. Find also answers `find_complete`: whether the ranked matches fit within
+  the limit before hidden groups are removed. This does not change `more` or the returned rows and
+  counts. `named` (a calendar's guests: an address one of a person's handles, or a
   name, their own or the one an address of theirs reads as, `dana.kim@…` Dana Kim) answers those
   person pages. What every row is worked out from is read once for each change of the Rolodex and
   each of the user's days (`_listing_at`), off the event loop, before the client follows: a

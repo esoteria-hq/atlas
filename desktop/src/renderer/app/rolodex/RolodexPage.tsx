@@ -44,24 +44,28 @@ function usePlace() {
   const { chat } = useChatStores();
   const background = useBackground();
   const named = nav.view?.tab ?? nav.tab;
-  const [picked, setPicked] = useState<RolodexTab | null>(isRolodexTab(named) ? named : null);
-  const tab = picked ?? OPENING_TAB;
+  const [browse, setBrowse] = useState({
+    tab: isRolodexTab(named) ? named : OPENING_TAB,
+    explicit: false,
+  });
   const [find, setFind] = useState(nav.view?.find ?? "");
   const [adding, setAdding] = useState(false);
+  const pick = (next: typeof browse, words: string) => {
+    setBrowse(next);
+    setFind(words);
+    navigator.remember({ tab: next.tab, find: words });
+  };
   return {
-    tab,
+    ...browse,
     find,
     adding,
     openAdd: () => setAdding(true),
     closeAdd: () => setAdding(false),
-    pick: (key: RolodexTab, words = "") => {
-      setPicked(key);
-      setFind(words);
-      navigator.remember({ tab: key, find: words });
-    },
+    pick: (key: RolodexTab) => pick({ tab: key, explicit: true }, find),
+    showEveryone: () => pick({ tab: OPENING_TAB, explicit: false }, ""),
     typed: (words: string) => {
       setFind(words);
-      navigator.remember({ tab, find: words });
+      navigator.remember({ tab: browse.tab, find: words });
     },
     ask: (text: string) => startSession(chat, navigator, text),
     background: (text: string, said: string) => askInBackground(background, text, said),
@@ -186,25 +190,29 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
     onFocus: onRowFocus,
     focusFirst,
   } = useRovingList<HTMLDivElement>({ typeSelect: true, fromRest: true });
-  const { find, tab } = place;
+  const { find, tab, explicit } = place;
   const words = find.trim();
   const far = useFarFind(words);
   const read = list.data?.pages ?? [];
   const rows = read.flatMap((screen) => screen.pages);
-  const lit = far ? tabForFind(far.counts, tab) : tab;
+  const lit = far && !explicit ? tabForFind({ found: far, browse: tab, words }) : tab;
+  const tabName = TABS.find((each) => each.key === lit)?.label ?? lit;
   const shown = !words
     ? rows
     : far
       ? far.pages.filter((entry) => inTab(entry, lit))
-      : rows.filter((entry) => findHit(entry, find));
+      : rows.filter((entry) => inTab(entry, lit) && findHit(entry, find));
   const counts = far?.counts ?? read[0]?.counts ?? [];
+  const noMatch = far?.pages.length === 0 && far.find_complete === true;
+  const emptyInTab = `No matches in ${tabName}.`;
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!words) return;
     const [only, ...more] = shown;
-    if (!only) place.ask(`Who is ${words}?`);
-    else if (more.length === 0) place.open(only.path);
+    if (!only) {
+      if (noMatch) place.ask(`Who is ${words}?`);
+    } else if (more.length === 0) place.open(only.path);
     else focusFirst();
   };
 
@@ -225,13 +233,13 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
           Add someone
         </Button>
       </div>
-      <WhoToShow counts={counts} lit={lit} onPick={(key) => place.pick(key, find)} />
+      <WhoToShow counts={counts} lit={lit} onPick={place.pick} />
       <div
         ref={rowsRef}
         onKeyDown={onRowKey}
         onFocus={onRowFocus}
         role="tabpanel"
-        aria-label={TABS.find((t) => t.key === lit)?.label}
+        aria-label={tabName}
         className="flex flex-col"
       >
         {shown.length > 0 ? (
@@ -239,7 +247,7 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
             <PageRow key={entry.path} entry={entry} onOpen={() => place.open(entry.path)} />
           ))
         ) : (
-          <NoRow words={words} place={place} />
+          <NoRow words={words} place={place} emptyFind={far ? { noMatch, emptyInTab } : null} />
         )}
       </div>
       {!words && list.hasNextPage && (
@@ -255,7 +263,11 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
         {words
           ? shown.length
             ? `${shown.length} ${shown.length === 1 ? "page" : "pages"}`
-            : `No one called ${words}`
+            : noMatch
+              ? `No one called ${words}`
+              : far
+                ? emptyInTab
+                : ""
           : ""}
       </output>
     </>
@@ -293,10 +305,19 @@ function WhoToShow({
   );
 }
 
-function NoRow({ words, place }: { words: string; place: Place }) {
+function NoRow({
+  words,
+  place,
+  emptyFind,
+}: {
+  words: string;
+  place: Place;
+  emptyFind: { noMatch: boolean; emptyInTab: string } | null;
+}) {
+  if (words && !emptyFind) return null;
   return (
     <div className="col-span-full">
-      {words ? (
+      {emptyFind?.noMatch ? (
         <Empty
           title={
             <>
@@ -308,9 +329,11 @@ function NoRow({ words, place }: { words: string; place: Place }) {
             Ask Atlas who that is
           </Button>
         </Empty>
+      ) : emptyFind ? (
+        <Empty title={emptyFind.emptyInTab} />
       ) : (
         <Empty title="No one here">
-          <Button variant="ghost" onClick={() => place.pick("all")}>
+          <Button variant="ghost" onClick={place.showEveryone}>
             Show everyone
           </Button>
         </Empty>
