@@ -269,7 +269,7 @@ describe("Connectors: adding an app", () => {
     expect(tile("Notion")).toBeInTheDocument();
     await user.clear(find);
     await user.type(find, "hub");
-    expect(screen.getByText("1 app to add matches “hub”, across every section.")).toBeVisible();
+    expect(screen.getByText("1 app matches “hub”, across every section.")).toBeVisible();
     expect(
       within(adding())
         .getAllByRole("article")
