@@ -214,10 +214,13 @@ def failed_lately(database: sqlite3.Connection, now: float) -> bool:
 
 def waiting_reports(database: sqlite3.Connection) -> list[Report]:
     """The oldest `coordinator_runs.AT_ONCE` reports no Coordinator run holds yet, numbered from 1
-    in the order they came."""
+    in the order they came; a report from a task still running waits until its turn ends."""
     rows = database.execute(
-        "SELECT task_id,status FROM coordinator_reports WHERE decision IS NULL "
-        "AND claimed_by IS NULL ORDER BY reported_at,task_id LIMIT ?",
+        "SELECT r.task_id,r.status FROM coordinator_reports r "
+        "LEFT JOIN tasks t ON t.id=r.task_id "
+        "WHERE r.decision IS NULL AND r.claimed_by IS NULL "
+        "AND COALESCE(t.status,'')<>'running' "
+        "ORDER BY r.reported_at,r.task_id LIMIT ?",
         (coordinator_runs.AT_ONCE,),
     ).fetchall()
     return [Report(row[0], row[1], number) for number, row in enumerate(rows, 1)]

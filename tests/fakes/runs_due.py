@@ -52,6 +52,8 @@ class _Engine:
         self.follows_ended = 0
         self.brought: Counter[str] = Counter()
         self.bringing = 0
+        self._wakes: list[Any] = []
+        self._want_target = 0
         self._changed = threading.Condition()
         take_up, run_passes, follow, heartbeat, prepare = (
             task_recovery.TaskRecovery.take_up_ready,
@@ -68,16 +70,24 @@ class _Engine:
                 with self._changed:
                     self.ended += 1
                     self.now = now
+                    if self.ended < self._want_target:
+                        for wake in list(self._wakes):
+                            wake.force_pass()
                     self._changed.notify_all()
 
-        async def looping(*args: object) -> None:
+        async def looping(*args: Any, **kwargs: Any) -> None:
+            wake = args[2] if len(args) > 2 else kwargs.get("wake")
             with self._changed:
                 self.loops += 1
+                if wake is not None:
+                    self._wakes.append(wake)
             try:
-                await run_passes(*args)  # pyright: ignore[reportArgumentType] - passed on as given
+                await run_passes(*args, **kwargs)
             finally:
                 with self._changed:
                     self.loops -= 1
+                    if wake is not None and wake in self._wakes:
+                        self._wakes.remove(wake)
                     self._changed.notify_all()
 
         async def followed(*args: object) -> None:
@@ -164,11 +174,14 @@ class _Engine:
         """Until `more` passes have ended from now; False when no engine is making passes, or
         it stops first."""
         with self._changed:
-            start = self.ended
+            target = self.ended + more
+            self._want_target = max(self._want_target, target)
+            for wake in list(self._wakes):
+                wake.force_pass()
             assert self._changed.wait_for(
-                lambda: not self.loops or self.ended >= start + more, HANG_GUARD
+                lambda: not self.loops or self.ended >= target, HANG_GUARD
             ), "the engine made no pass in the hang guard"
-            return self.ended >= start + more
+            return self.ended >= target
 
 
 class Settle:

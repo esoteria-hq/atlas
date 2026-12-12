@@ -2,6 +2,7 @@
 when it is moved past them."""
 
 import asyncio
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 
@@ -15,6 +16,17 @@ class MovableClock:
     def __init__(self, now: datetime) -> None:
         self._now = now
         self._sleepers: list[tuple[datetime, asyncio.Future[None]]] = []
+        self._listeners: list[Callable[[], None]] = []
+
+    def subscribe(self, on_move: Callable[[], None]) -> Callable[[], None]:
+        """Call `on_move` whenever `now` is assigned; returns an unsubscribe callable."""
+        self._listeners.append(on_move)
+
+        def unsubscribe() -> None:
+            if on_move in self._listeners:
+                self._listeners.remove(on_move)
+
+        return unsubscribe
 
     @property
     def now(self) -> datetime:
@@ -27,6 +39,8 @@ class MovableClock:
             if wake_at <= moment and not woken.done():
                 woken.set_result(None)
         self._sleepers = [(at, woken) for at, woken in self._sleepers if not woken.done()]
+        for listener in list(self._listeners):
+            listener()
 
     def __call__(self) -> datetime:
         return self._now

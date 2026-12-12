@@ -79,6 +79,23 @@ class Worker:
             kinds if kinds is not None else builtin_jobs(openai)
         )
 
+    @property
+    def database(self) -> sqlite3.Connection:
+        return self._using.database
+
+    def seconds_until_due(self) -> float | None:
+        """Seconds until the earliest job of this worker's kinds is due, or None if none exists."""
+        job_ids = tuple(self._kinds)
+        if not job_ids:
+            return None
+        marks = ",".join("?" for _ in job_ids)
+        row = self._using.database.execute(
+            f"SELECT MIN(next_run_at) FROM jobs WHERE id IN ({marks})", job_ids
+        ).fetchone()
+        if row is None or row[0] is None:
+            return None
+        return float(row[0]) - self._now()
+
     async def run(self) -> NoReturn:
         """Look for due jobs every LOOK_EVERY, counted from one look's start to the next, until
         cancelled; a look that takes longer is followed by the next at once."""

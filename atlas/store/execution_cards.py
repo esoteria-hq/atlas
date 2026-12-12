@@ -580,6 +580,8 @@ def deliver_due(database: sqlite3.Connection, now: float) -> None:
         f"AND COALESCE(a.state,'active') IN {ROUTINE_AUTOMATION.sql('held')})",
         (now,),
     ).fetchall()
+    if not rows:
+        return
     with transaction(database):
         for row in rows:
             database.execute(

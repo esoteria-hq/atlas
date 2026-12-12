@@ -155,6 +155,9 @@ def set_every(
 ) -> None:
     """Run the job every `every_seconds` from now on: its next run moves by as much as its every
     does, and a job due already stays due."""
+    row = database.execute("SELECT every_seconds FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    if row is None or float(row[0]) == every_seconds:
+        return
     with transaction(database):
         database.execute(
             "UPDATE jobs SET next_run_at = CASE WHEN next_run_at <= :now THEN next_run_at"

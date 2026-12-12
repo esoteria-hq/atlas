@@ -23,9 +23,15 @@ class NotificationSettle:
         self._agent, self._database = agent, database
 
     def tick(self, now: float) -> None:
-        if notifications.SETTLE <= 0:
-            return
         database = self._database
+        if (
+            notifications.SETTLE <= 0
+            or database.execute(
+                "SELECT 1 FROM task_notifications WHERE settlement_checked=0 LIMIT 1"
+            ).fetchone()
+            is None
+        ):
+            return
         with transaction(database):
             if self._finish(now):
                 return

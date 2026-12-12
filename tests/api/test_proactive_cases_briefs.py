@@ -153,7 +153,8 @@ MORNINGS = [
 def test_the_morning_brief_is_written_at_its_time_into_documents(
     row: Morning, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    config.save_rep_timezone(row.zone)
+    for _ in range(3):
+        fake_openai.reply("# First move\nCall Acme about their decision.")
     settings: Json = {}
     if row.time:
         settings["morning_time"] = row.time
@@ -161,8 +162,8 @@ def test_the_morning_brief_is_written_at_its_time_into_documents(
         settings["morning"] = False
     if settings:
         rpc.call("brief.configure", settings)
-    for _ in range(3):
-        fake_openai.reply("# First move\nCall Acme about their decision.")
+    clock.now = row.moves[0][0]
+    config.save_rep_timezone(row.zone)
     for moment, count in row.moves:
         clock.now = moment
         if count:

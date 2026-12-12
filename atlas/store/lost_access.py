@@ -72,6 +72,8 @@ def resume(database: sqlite3.Connection, now: float) -> None:
     ).fetchall():
         account = connections.find_connection(database, connection_id) if connection_id else None
         awaited[task_id].append((state, account))
+    if not observed and not awaited:
+        return
     with transaction(database):
         for task_id, state in observed:
             if state is None:

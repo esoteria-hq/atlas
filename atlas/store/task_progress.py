@@ -192,6 +192,11 @@ _RETRY_DUE = (
 
 
 def wake(database: sqlite3.Connection, *, now: float) -> None:
+    if (
+        database.execute(f"SELECT 1 FROM tasks WHERE {_RETRY_DUE} LIMIT 1", (now,)).fetchone()
+        is None
+    ):
+        return
     with transaction(database):
         database.execute(
             "UPDATE tasks SET status='ready',wait_reason=NULL,updated_at=?,"

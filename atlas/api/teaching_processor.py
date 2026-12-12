@@ -15,6 +15,7 @@ from atlas.api.background_loops import passed
 from atlas.api.live_sessions import LiveSession, LiveSessions
 from atlas.api.rpc_errors import RpcError
 from atlas.api.task_admission import take_in_message
+from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, for_database
 from atlas.harness.agent import Agent
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError
 from atlas.store import demonstrations, tasks
@@ -244,10 +245,16 @@ class TeachingProcessor:
                 await self.refresh(row["id"], restarted=True)
             self._recovered = True
         while True:
-            await asyncio.sleep(2)  # noqa: TID251 - a fixed-interval poll; tests count its passes
-            for row in demonstrations.pending(self.database):
+            wake = for_database(self.database)
+            signals = wake.thread_signals if wake is not None else 0
+            pending = demonstrations.pending(self.database)
+            for row in pending:
                 await self.refresh(row["id"])
             passed()
+            if wake is not None and not pending:
+                await wake.pace(signals, seconds=IDLE_HEARTBEAT_EVERY, on_tick=passed)
+            else:
+                await asyncio.sleep(2)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
     async def close(self) -> None:
         for row in demonstrations.pending(self.database):

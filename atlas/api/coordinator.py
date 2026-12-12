@@ -45,9 +45,19 @@ class Coordinator:
     def __init__(self, agent: Agent, database: sqlite3.Connection):
         self._agent, self._database = agent, database
 
+    def _has_work(self) -> bool:
+        database = self._database
+        return bool(
+            coordinator_reports.paused(database)
+            or coordinator_reports.ended(database)
+            or routine_stuck.waiting_on_a_connection(database)
+            or routine_stuck.to_run(database)
+            or coordinator_reports.waiting_reports(database)
+        )
+
     def tick(self, now: float) -> None:
         database = self._database
-        if emergency_stop.is_active(database):
+        if emergency_stop.is_active(database) or not self._has_work():
             return
         with transaction(database):
             for coordinator_id in coordinator_reports.paused(database):

@@ -12,6 +12,7 @@ from atlas.api.lessons_review import EVERY as LESSONS_EVERY
 from atlas.api.lessons_review import LessonsReview
 from atlas.api.skill_review import EVERY as REVIEW_EVERY
 from atlas.api.skill_review import SkillReview
+from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, for_database
 from atlas.connections.reach import Using
 from atlas.harness.memory_upkeep import EVERY as UPKEEP_EVERY
 from atlas.harness.memory_upkeep import MemoryUpkeep
@@ -20,6 +21,8 @@ from atlas.proactive.worker import Worker
 from atlas.store import lessons_review as lessons_records
 from atlas.store import memory_upkeep as upkeep_records
 from atlas.store import skill_review as review_records
+
+_DEFAULT_PASS_EVERY = 0.5
 
 _LEASE = timedelta(minutes=5)
 # The longest a run may honestly take: the upkeep's side calls, each over at most 40,000 characters
@@ -62,15 +65,27 @@ def lessons_review(using: Using, review: LessonsReview) -> Worker:
 
 
 def concern(name: str, worker: Worker) -> Concern:
-    """The concern looking for `worker`'s due job every pass; stopping, it cuts its run off and
-    lets go of the job at once."""
+    """The concern looking for `worker`'s due job; when a `WakeQueue` owns the engine's database,
+    sleeps until the job's `next_run_at` or a database/clock wake instead of polling twice a
+    second."""
+
+    def wait_seconds() -> float:
+        wake = for_database(worker.database)
+        if wake is None or engine_work.PASS_EVERY < _DEFAULT_PASS_EVERY:
+            return engine_work.PASS_EVERY
+        remaining = worker.seconds_until_due()
+        if remaining is None:
+            return IDLE_HEARTBEAT_EVERY
+        return max(engine_work.PASS_EVERY, min(remaining, IDLE_HEARTBEAT_EVERY))
+
     return Concern(
         name,
         cadence=Every(
-            lambda: engine_work.PASS_EVERY,
+            wait_seconds,
             worker.look,
             failed=f"looking for the {name.replace('_', ' ')} failed",
             stalls_after=STALLS_AFTER,
+            wake_on_event=True,
         ),
     )
 
