@@ -1,3 +1,5 @@
+import type { ReplyRating } from "../../desktop/src/contract/generated";
+
 export function fixtureAddress(state: Record<string, unknown>) {
   const port = state.enginePort;
   if (
@@ -18,7 +20,11 @@ function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object";
 }
 
-export function target(tree: unknown, label: string): [number, number] | null {
+export function target(
+  tree: unknown,
+  label: string,
+  match: "first" | "latest" = "first",
+): [number, number] | null {
   if (!record(tree) || tree.hidden || tree.isHidden) return null;
   if (tree.enabled === false || tree.disabled === true) return null;
   const name =
@@ -45,11 +51,14 @@ export function target(tree: unknown, label: string): [number, number] | null {
     )
       return [x + w / 2, y + h / 2];
   }
+  let best: [number, number] | null = null;
   for (const child of Object.values(tree)) {
-    const match = target(child, label);
-    if (match) return match;
+    const point = target(child, label, match);
+    if (!point) continue;
+    if (match === "first") return point;
+    if (!best || point[1] > best[1]) best = point;
   }
-  return null;
+  return best;
 }
 
 export function registered(before: string[], after: string[]) {
@@ -66,16 +75,21 @@ export function registered(before: string[], after: string[]) {
 export const promptText = "Draft the Acme renewal";
 export const answerText = "Thanks: the renewal follows that.";
 
-export function completed(messages: { role: string; text: string }[]) {
+export function completed(
+  messages: { role: string; text: string; rating?: ReplyRating | null }[],
+  rating: ReplyRating | null = null,
+) {
   return (
     messages.length === 4 &&
     messages[0].role === "rep" &&
     messages[0].text === promptText &&
     messages[1].role === "atlas" &&
+    !messages[1].rating &&
     messages[2].role === "rep" &&
     messages[2].text === "Current" &&
     messages[3].role === "atlas" &&
-    messages[3].text === answerText
+    messages[3].text === answerText &&
+    (messages[3].rating ?? null) === rating
   );
 }
 
