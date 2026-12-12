@@ -104,6 +104,15 @@ desktop streaming and native payment passkeys are outside this build.
   one, seven or thirty days. Revoke the link and confirm it no longer opens.
   Revocation cannot recall copies already downloaded.
 
+## Check status bar contrast in Simulator
+
+With Atlas connected, run `xcrun simctl ui "$UDID" appearance light`. In
+**More → Settings → Appearance**, select **Dark**, then **Obsidian**. The
+clock, signal and battery should turn white and stay white when you go back.
+Run `xcrun simctl ui "$UDID" appearance dark` and select **Light** in Atlas.
+The same icons should turn black. Choose **System** and confirm the icons
+turn white again, including on Welcome after signing out.
+
 ## Verify the build
 
 `npm run bundle` produces an iOS Hermes bundle. A native install and launch
