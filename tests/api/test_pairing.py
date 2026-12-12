@@ -7,11 +7,14 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from atlas import config_profile
 from atlas.api import auth
 from atlas.api.app import create_app
+from atlas.cli import main
 from atlas.credential_shapes import CREDENTIAL_PATTERN
+from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 
 SERVER = "https://atlas.example.com"
@@ -111,3 +114,57 @@ def test_invalid_exchange_never_echoes_the_code_or_consumes_it() -> None:
         assert ticket not in reply.text
     assert client.post(endpoint, json={"ticket": "a" * 43, "name": "X"}).status_code == 401
     assert client.post(endpoint, json={"ticket": ticket, "name": "Phone"}).status_code == 200
+
+
+def test_primary_lists_and_revokes_a_phone_without_disconnecting_another_device() -> None:
+    auth.save_token("owner-key")
+    laptop, laptop_token = auth.create_device_token("Work laptop")
+    with TestClient(create_app()) as client:
+        body = {"ticket": _issue(client), "name": "My Phone"}
+        result = client.post("/pairing/exchange", json=body).json()
+        phone = {"Authorization": f"Bearer {result['token']}"}
+        url = "/pairing/devices"
+        response = client.get(url, headers=phone)
+        assert response.status_code == 200
+        assert response.json()["can_manage"] is False
+        assert [r["id"] for r in response.json()["devices"] if r["current"]] == [
+            result["device_id"]
+        ]
+        assert client.delete(f"{url}/{laptop.id}", headers=phone).status_code == 403
+        listing = client.get(url, headers=OWNER)
+        assert listing.json()["can_manage"] is True
+        assert {d["name"] for d in listing.json()["devices"]} == {"Work laptop", "My Phone"}
+        assert laptop.sha256 not in listing.text
+        assert result["token"] not in listing.text
+        with (
+            client.websocket_connect("/ws", headers=phone) as phone_ws,
+            client.websocket_connect(
+                "/ws", headers={"Authorization": f"Bearer {laptop_token}"}
+            ) as laptop_ws,
+        ):
+            assert Rpc(phone_ws).call("ping") == {}
+            revoke = f"{url}/{result['device_id']}"
+            assert client.delete(revoke, headers=OWNER).status_code == 204
+            with pytest.raises(WebSocketDisconnect) as closed:
+                phone_ws.receive_json()
+            assert closed.value.code == auth.TOKEN_ENDED
+            assert Rpc(laptop_ws).call("ping") == {}
+            assert client.get("/health", headers=phone).status_code == 401
+            assert client.delete(revoke, headers=OWNER).status_code == 404
+        assert [d["id"] for d in client.get(url, headers=OWNER).json()["devices"]] == [laptop.id]
+
+
+def test_revoking_from_command_line_refuses_further_socket_calls() -> None:
+    auth.save_token("owner-key")
+    phone, phone_token = auth.create_device_token("My phone")
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect(
+            "/ws", headers={"Authorization": f"Bearer {phone_token}"}
+        ) as socket,
+    ):
+        assert Rpc(socket).call("ping") == {}
+        main(["token", "revoke", phone.id])
+        with pytest.raises(WebSocketDisconnect) as closed:
+            Rpc(socket).call("ping")
+        assert closed.value.code == auth.TOKEN_ENDED

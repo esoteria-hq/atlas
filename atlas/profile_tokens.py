@@ -183,7 +183,7 @@ def pairing_code(server_url: str, now: datetime, *, issuer: str) -> str:
     ticket = secrets.token_urlsafe(32)
     with file_locks.held(paths.token_lock()):
         if not issuer or not hmac.compare_digest(issuer, primary_token_hash()):
-            raise PermissionError("Only the profile owner can issue a pairing code.")
+            raise PermissionError("Only the profile owner can issue a connect code.")
         deadline = now.timestamp() + PAIRING_SECONDS
         _write_private_text(paths.pairing_ticket(), f"{deadline} {_digest(ticket)}\n")
     body = json.dumps({"server_url": address, "ticket": ticket}, separators=(",", ":"))

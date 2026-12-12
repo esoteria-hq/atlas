@@ -184,13 +184,7 @@ def run_command(
     else:
         server_url = reached or base_url
 
-    token_id: str | None = None
-    if new_token:
-        record, token = profile_tokens.create_device_token(device_name or "device")
-        token_id = record.id
-    else:
-        assert here is not None
-        token = here["token"]
+    token, token_id = _connection_key(here, new_token, device_name)
 
     out = sys.stdout
     out.write(
@@ -255,3 +249,13 @@ def _pair(address: str, parser: argparse.ArgumentParser) -> None:
     print("Paste this code in Atlas on your phone. Keep it private.")
     print("It works once, for five minutes. A new code replaces this one.\n")
     print(ticket)
+
+
+def _connection_key(
+    here: dict[str, str] | None, new_token: bool, device_name: str | None
+) -> tuple[str, str | None]:
+    if new_token:
+        record, token = profile_tokens.create_device_token(device_name or "device")
+        return token, record.id
+    assert here is not None
+    return here["token"], None

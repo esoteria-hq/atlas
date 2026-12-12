@@ -1,11 +1,13 @@
 """One-time pairing on a self-hosted Atlas. Only the primary bearer may invite a device."""
 
+import hmac
+import re
 from collections.abc import Callable
 from datetime import datetime
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from atlas import config, profile_tokens
 from atlas.api import callback_body
@@ -36,7 +38,26 @@ def _bearer(request: Request) -> str:
     return token_digest(token)
 
 
-def add_routes(app: FastAPI, clock: Callable[[], datetime]) -> None:
+async def _request_grant(request: Request) -> _Exchange:
+    if not config.self_hosted():
+        raise HTTPException(404)
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        raise HTTPException(415)
+    raw = await callback_body.read(request, 2048)
+    if raw is None:
+        raise HTTPException(413)
+    try:
+        grant = _Exchange.model_validate_json(raw)
+    except ValidationError:
+        raise HTTPException(400) from None
+    if not grant.name.isprintable():
+        raise HTTPException(400)
+    return grant
+
+
+def add_routes(
+    app: FastAPI, clock: Callable[[], datetime], close_for: Callable[[str], None]
+) -> None:
     @app.post("/pairing/tickets")
     async def issue(request: Request, body: _Issue) -> JSONResponse:
         try:
@@ -51,24 +72,38 @@ def add_routes(app: FastAPI, clock: Callable[[], datetime]) -> None:
 
     @app.post("/pairing/exchange")
     async def exchange(request: Request) -> JSONResponse:
-        if not config.self_hosted():
-            raise HTTPException(404)
-        if (
-            request.headers.get("content-type", "").split(";")[0].strip().lower()
-            != "application/json"
-        ):
-            raise HTTPException(415)
-        raw = await callback_body.read(request, 2048)
-        if raw is None:
-            raise HTTPException(413)
-        try:
-            grant = _Exchange.model_validate_json(raw)
-        except ValidationError:
-            raise HTTPException(400) from None
-        if not grant.name.isprintable():
-            raise HTTPException(400)
+        grant = await _request_grant(request)
         result = profile_tokens.exchange_ticket(grant.ticket, grant.name, clock())
         if result is None:
-            raise HTTPException(401, "Pairing code expired or invalid.", headers=_PRIVATE)
+            raise HTTPException(401, "Connect code expired or invalid.", headers=_PRIVATE)
         device, token = result
         return JSONResponse({"device_id": device.id, "token": token}, headers=_PRIVATE)
+
+    @app.get("/pairing/devices")
+    async def devices(request: Request) -> JSONResponse:
+        digest = _bearer(request)
+        records = [
+            {
+                "id": device.id,
+                "name": device.name,
+                "created_at": device.created_at,
+                "current": hmac.compare_digest(device.sha256, digest),
+            }
+            for device in profile_tokens.list_device_tokens()
+        ]
+        owner = hmac.compare_digest(digest, profile_tokens.primary_token_hash())
+        return JSONResponse({"devices": records, "can_manage": owner}, headers=_PRIVATE)
+
+    @app.delete("/pairing/devices/{device_id}")
+    async def revoke(request: Request, device_id: str) -> Response:
+        if not hmac.compare_digest(_bearer(request), profile_tokens.primary_token_hash()):
+            raise HTTPException(403)
+        removed = (
+            profile_tokens.revoke_device_token(device_id)
+            if re.fullmatch(r"[a-f0-9]{12}", device_id)
+            else None
+        )
+        if removed is None:
+            raise HTTPException(404)
+        close_for(removed.sha256)
+        return Response(status_code=204)

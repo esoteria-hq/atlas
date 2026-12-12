@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from starlette.websockets import WebSocket
 
-from atlas import client_description, config, profile_tokens
+from atlas import client_description, config, paths, profile_tokens
 from atlas.api.contracts.account import AccountSignOutResult
 from atlas.api.contracts.compatibility import CLIENT_VERSION_SUBPROTOCOL
 from atlas.api.sign_ins import CALLBACK_PATH
@@ -62,6 +62,29 @@ TOKEN_ENDED = 1008
 _PLAIN_PART = re.compile(r"[A-Za-z0-9_.-]{0,40}")
 
 
+def _watch_device(digest: str, ended: asyncio.Event) -> Callable[[], None]:
+    # A separate `atlas token revoke` process replaces tokens.json. Re-check the key
+    # before admitting traffic after a change, and once a second on idle device sockets.
+    stamp: tuple[int, int, int] | None = None
+
+    def check_device() -> None:
+        nonlocal stamp
+        if ended.is_set():
+            return
+        try:
+            info = paths.device_tokens().stat()
+        except OSError:
+            ended.set()
+            return
+        changed = info.st_ino, info.st_mtime_ns, info.st_size
+        if changed != stamp:
+            stamp = changed
+            if profile_tokens.find_device_token_by_digest(digest) is None:
+                ended.set()
+
+    return check_device
+
+
 class OpenSockets:
     """The WebSockets tokens let in, keyed by token digest so ending a device token closes only
     its sockets, and ending the primary token closes all sockets with `TOKEN_ENDED`."""
@@ -84,18 +107,33 @@ class OpenSockets:
     ) -> None:
         ended = asyncio.Event()
 
+        paired = digest != profile_tokens.primary_token_hash()
+        check_device = _watch_device(digest, ended) if paired else None
+
         async def close_once_ended() -> None:
-            await ended.wait()
+            if check_device is not None:
+                while not ended.is_set():
+                    with contextlib.suppress(TimeoutError):
+                        async with asyncio.timeout(1):
+                            await ended.wait()
+                    check_device()
+            else:
+                await ended.wait()
             with contextlib.suppress(OSError, RuntimeError):
                 await send({"type": "websocket.close", "code": TOKEN_ENDED})
 
         async def receiving() -> Message:
             message = await receive()
+            if check_device is not None:
+                check_device()
             if ended.is_set():
+                await closer
                 return {"type": "websocket.disconnect", "code": TOKEN_ENDED}
             return message
 
         async def sending(message: Message) -> None:
+            if check_device is not None:
+                check_device()
             if not ended.is_set():
                 await send(message)
 
@@ -123,7 +161,7 @@ def add_sign_out_route(app: FastAPI, sockets: OpenSockets) -> None:
         presented = presented_token(request.scope)
         if presented:
             digest = token_digest(presented)
-            if profile_tokens.find_device_token_by_digest(digest) is not None:
+            if not hmac.compare_digest(profile_tokens.primary_token_hash(), digest):
                 revoke_device_token(digest)
                 sockets.close_for(digest)
                 return AccountSignOutResult(signed_out=1)

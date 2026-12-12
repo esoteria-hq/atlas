@@ -87,7 +87,7 @@ def http_routes(
     add_self_hosted_web_routes(app)
     add_screen_routes(app, using.cloud_computer)
     sockets = OpenSockets()
-    pairing.add_routes(app, using.clock)
+    pairing.add_routes(app, using.clock, sockets.close_for)
     add_sign_out_route(app, sockets)
     app.add_middleware(RequireDesktopVersion)
     app.add_middleware(RequireProfileToken, sockets=sockets)
