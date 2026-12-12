@@ -6,6 +6,7 @@ import {
   wallTime,
   windowFor,
   available,
+  invitation,
   parseGuests,
 } from "../src/day/time.ts";
 
@@ -54,4 +55,32 @@ test("invisible guest calendars are disclosed and only known open times can be s
     !available(day, 30, guests, { ...data, incomplete: true }, day.getTime())
       .blocks.length,
   );
+});
+
+test("one time creates an invite and valid alternatives prepare an offer", () => {
+  const block = { start: "2027-01-08T10:00:00Z", end: "2027-01-08T10:30:00Z" };
+  const later = { start: "2027-01-09T10:00:00Z", end: "2027-01-09T10:30:00Z" };
+  const draft = {
+    guests: ["a@example.com"],
+    title: " Sync ",
+    agenda: "",
+    location: "",
+    conference: true,
+    account: "work",
+    minutes: 30,
+  };
+  assert.equal(invitation(draft, []), null);
+  const a = invitation(draft, [block]);
+  assert.equal(a?.kind, "invite");
+  assert.ok(
+    a?.kind === "invite" &&
+      a.params.title === "Sync" &&
+      a.params.connection_id === "work",
+  );
+  const b = invitation(draft, [later, block]);
+  assert.equal(b?.kind, "offer");
+  assert.ok(b?.kind === "offer" && b.params.blocks[0] === block);
+  assert.equal(invitation({ ...draft, guests: [] }, [block, later]), null);
+  assert.equal(invitation({ ...draft, guests: ["who?"] }, [block]), null);
+  assert.equal(invitation(draft, [block, block]), null);
 });

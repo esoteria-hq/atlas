@@ -22,6 +22,7 @@ import {
   Row,
   Section,
 } from "../src/ui";
+import { Invite } from "../src/day/Invite";
 import { Week } from "../src/day/Week";
 import {
   clock,
@@ -36,7 +37,10 @@ import {
 } from "../src/day/time";
 
 export default function Calendar() {
-  const { date } = useLocalSearchParams<{ date?: string }>();
+  const { date, mode } = useLocalSearchParams<{
+    date?: string;
+    mode?: string;
+  }>();
   const [day, setDay] = useState(
     () => wallTime(date ?? "", "00:00") ?? new Date(),
   );
@@ -71,6 +75,14 @@ export default function Calendar() {
           Date.parse(a.start) - Date.parse(b.start),
       ) ?? [];
   const connected = data?.calendar === "connected";
+  if (mode === "new" && connected)
+    return (
+      <Invite
+        date={day}
+        accounts={data.accounts}
+        selected={data.connection_id}
+      />
+    );
   const add = () =>
     router.push({
       pathname: "/calendar",

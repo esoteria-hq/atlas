@@ -103,3 +103,56 @@ export const meetingRoute = (m: Meeting) => ({
   pathname: "/meeting" as const,
   params: { id: m.id, start: m.start, connection: m.connection_id ?? "" },
 });
+
+export function invitation(
+  draft: {
+    title: string;
+    guests: string[];
+    agenda: string;
+    location: string;
+    conference: boolean;
+    account: string;
+    minutes: number;
+  },
+  slots: BusySpan[],
+) {
+  const title = draft.title.trim();
+  const { guests } = draft;
+  if (
+    !title ||
+    !draft.account ||
+    !guests.every(addressValid) ||
+    guests.length > 100 ||
+    !slots.length ||
+    slots.length > 3 ||
+    new Set(slots.map((s) => s.start)).size !== slots.length
+  )
+    return null;
+  if (slots.length === 1)
+    return {
+      kind: "invite" as const,
+      params: {
+        ...slots[0],
+        title,
+        attendees: guests,
+        agenda: draft.agenda.trim(),
+        location: draft.location.trim(),
+        conference: draft.conference,
+        connection_id: draft.account,
+      },
+    };
+  if (!guests.length || guests.length > 10) return null;
+  return {
+    kind: "offer" as const,
+    params: {
+      title,
+      guests,
+      note: draft.agenda.trim(),
+      duration_minutes: draft.minutes,
+      connection_id: draft.account,
+      blocks: [...slots].sort(
+        (a, b) => Date.parse(a.start) - Date.parse(b.start),
+      ),
+    },
+  };
+}
