@@ -5,6 +5,7 @@ import contextlib
 import json
 import sqlite3
 from dataclasses import dataclass, field
+from functools import partial
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ValidationError
@@ -72,7 +73,7 @@ from atlas.api.drive_reads import Views
 from atlas.api.event_buffers import Outbox
 from atlas.api.history import chat_grouping, history_comebacks
 from atlas.api.live_sessions import LiveSession, LiveSessions
-from atlas.api.method_answers import answered_by_name, answering, rpc
+from atlas.api.method_answers import after_the_answer, answered_by_name, answering, rpc
 from atlas.api.on_screen import as_heard
 from atlas.api.recordings import RecordingProcessor
 from atlas.api.rolodex_changes import RolodexFollowers
@@ -410,6 +411,7 @@ async def _session_rename(
     title = " ".join(params.title.split())
     stored.set_title(connection.database, session_id, title, source="rep")
     _publish_after_answer(connection, session_id, SessionTitlePayload(title=title))
+    _chats_changed(connection)
     return SessionRenameResult(title=title)
 
 
@@ -418,6 +420,7 @@ async def _session_set_area(
 ) -> SessionSetAreaResult:
     session_id = _stored_chat_session(connection, params.session_id)
     area = chat_areas.choose(connection.database, session_id, params.area)
+    _chats_changed(connection)
     return SessionSetAreaResult(area=area)
 
 
@@ -430,6 +433,7 @@ async def _reply_rate(connection: RpcConnection, params: ReplyRateParams) -> Rep
         )
     now = connection.accounts.clock().timestamp()
     run_marks.thumbs(connection.database, session_id, params.message_id, params.rating, now=now)
+    _chats_changed(connection)
     return ReplyRateResult(rating=params.rating)
 
 
@@ -455,7 +459,12 @@ async def _session_delete(
         connection.accounts.clock().timestamp(),
         using=Using(connection.database, connection.accounts.providers, connection.accounts.clock),
     )
+    _chats_changed(connection)
     return SessionDeleteResult()
+
+
+def _chats_changed(connection: RpcConnection) -> None:
+    after_the_answer(partial(connection.sessions.invalidate_pages, "chats"))
 
 
 def _stored_chat_session(connection: RpcConnection, session_id: str) -> str:
