@@ -336,34 +336,24 @@ class WakeQueue:
         self, since: int, forced: int, *, seconds: float, coalesce: float = COALESCE_SECONDS
     ) -> bool:
         """Sleep until `version` or `forced` advances, or `seconds` elapse."""
+        if seconds <= 0 and self._forced == forced and self._version == since:
+            await asyncio.sleep(0)  # noqa: TID251 - yield event loop on zero wait
+            return False
+        event = asyncio.Event()
+        self._pass_waiters.add(event)
+        try:
+            if self._forced == forced and self._version == since:
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(event.wait(), timeout=seconds)
+        finally:
+            self._pass_waiters.discard(event)
         if self._forced != forced:
             await asyncio.sleep(0)  # noqa: TID251 - yield event loop so a woken loop never starves siblings
             return True
         if self._version != since:
             await self.coalesce_pass(forced, coalesce)
             return True
-        if seconds <= 0:
-            await asyncio.sleep(0)  # noqa: TID251 - yield event loop on zero wait
-            return False
-        event = asyncio.Event()
-        self._pass_waiters.add(event)
-        try:
-            if self._forced != forced:
-                await asyncio.sleep(0)  # noqa: TID251 - yield event loop so a woken loop never starves siblings
-                return True
-            if self._version != since:
-                await self.coalesce_pass(forced, coalesce)
-                return True
-            try:
-                await asyncio.wait_for(event.wait(), timeout=seconds)
-            except TimeoutError:
-                return self._version != since or self._forced != forced
-            else:
-                if self._forced == forced:
-                    await self.coalesce_pass(forced, coalesce)
-                return True
-        finally:
-            self._pass_waiters.discard(event)
+        return False
 
     async def wait(self, since: int, *, seconds: float, coalesce: float = COALESCE_SECONDS) -> bool:
         """Sleep until `version` advances past `since` or `seconds` elapse.
