@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { Brief } from "../src/routines/Brief";
+import { useState, useEffect } from "react";
 import { ActivityIndicator, Switch, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Play, Trash2 } from "lucide-react-native";
 import type {
   RoutineView,
@@ -116,6 +117,15 @@ function Suggested({ item: s }: { item: RoutineSuggestionView }) {
   const { engine, online } = useAtlas();
   const refresh = useRefresh();
   const [dismissed, hide] = useState(false);
+  const queryClient = useQueryClient();
+  useEffect(
+    () => () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["routines", "suggestions"],
+      });
+    },
+    [queryClient],
+  );
   const change = useMutation({
     mutationFn: async (add: boolean) => {
       const params = { suggestion_id: s.id };
@@ -264,7 +274,7 @@ function Detail({ r }: { r: RoutineView }) {
         );
       return action === "memory" ? "Remembered progress cleared." : null;
     },
-    onSuccess: async (msg) => {
+    onSuccess: async () => {
       confirm(null);
       await refresh();
     },
@@ -278,20 +288,24 @@ function Detail({ r }: { r: RoutineView }) {
       </Label>
       {running && <Capsule title="Running now" />}
       <Card>
-        <Row
-          title={state(r)}
-          detail={r.cadence || description(r.trigger)}
-          end={
-            !r.deleted && !r.ended ? (
-              <Switch
-                accessibilityLabel="Routine active"
-                disabled={locked}
-                value={r.enabled}
-                onValueChange={(v) => changed.mutate(v ? "enable" : "pause")}
-              />
-            ) : undefined
-          }
-        />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Label strong>{state(r)}</Label>
+            {state(r) !== (r.cadence || description(r.trigger)) && (
+              <Label size={14} tone="muted">
+                {r.cadence || description(r.trigger)}
+              </Label>
+            )}
+          </View>
+          {!r.deleted && !r.ended && (
+            <Switch
+              accessibilityLabel="Routine active"
+              disabled={locked}
+              value={r.enabled}
+              onValueChange={(v) => changed.mutate(v ? "enable" : "pause")}
+            />
+          )}
+        </View>
         {!!does(r) && <Label tone="secondary">{does(r)}</Label>}
         {!!r.ends_at && (
           <Label tone="muted" size={14}>
@@ -375,6 +389,7 @@ function Detail({ r }: { r: RoutineView }) {
           )}
         </>
       )}
+      {r.built_in && r.id.startsWith("brief:") && <Brief id={r.id} />}
       {!!r.runs?.length && (
         <Section title="Run history">
           {r.runs.map((task) => (
