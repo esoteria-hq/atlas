@@ -34,7 +34,19 @@
   <a href="#skills"><img alt="740+ skills" src="https://img.shields.io/badge/skills-740%2B-orange"></a>
 </p>
 
-<!-- Hero screenshot / demo media goes here -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/hero-light.png">
+    <img src="docs/media/hero-light.png" alt="Atlas desktop workspace showing prepared work waiting in Needs you" width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <sub>Prepared work waits in <strong>Needs you</strong> until you approve, edit, or dismiss it.</sub>
+</p>
+
+<!-- Video walkthrough: upload atlas-before-you-ask-28s-github.mp4 to GitHub and paste the user-attachments URL here. -->
 
 ---
 
@@ -54,6 +66,31 @@ only when the decision is yours. Everything waiting on you sits in one place, **
 card you can approve, edit or dismiss.
 
 It runs on your own computer, on the AI you choose, and keeps your data in a folder you own.
+
+## See Atlas in action
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/feature-needs-you.png" alt="Needs you card waiting for approval before sending" width="100%">
+      <p><strong>Stops at Send in Needs you.</strong> Atlas prepares emails, claims, and actions privately. Approve with a click or <strong>Option + Space</strong> before anything goes out.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/feature-meetings.png" alt="Calendar view recording a meeting locally without bots alongside a Routine" width="100%">
+      <p><strong>Meetings without bots and Routines.</strong> Atlas records calls on your computer with zero meeting bots, writes briefs, and runs recurring workflows on schedule.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/feature-sales.png" alt="Sales view tracking stalled deals and pipeline follow-ups" width="100%">
+      <p><strong>Proactive CRM and follow-ups.</strong> Atlas tracks deals across HubSpot, Salesforce, and your inbox, then drafts signal-backed replies for your review.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/feature-make.png" alt="Make view showing generated sites, calculators, and brand tokens" width="100%">
+      <p><strong>Make sites, decks, and tools.</strong> Ask Atlas to build pages, decks, and calculators in your own look from live data, saved in <strong>Documents</strong>.</p>
+    </td>
+  </tr>
+</table>
 
 ## Install
 
