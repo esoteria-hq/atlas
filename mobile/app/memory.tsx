@@ -36,7 +36,7 @@ export default function Memory() {
 function Screen({ section }: { section: Group }) {
   const { online, engine } = useAtlas();
   const [find, type] = useState("");
-  const actions = useChanges();
+  const actions = useChanges(() => type(""));
   const file = keys.find((key) => places[key] === section);
   const home = section === "overview";
   const read = useQuery({
@@ -64,7 +64,15 @@ function Screen({ section }: { section: Group }) {
     return (
       <Page
         back
-        title={actions.panel.type === "add" ? "Remember" : titles[section]}
+        title={
+          {
+            add: "Remember",
+            forget: "Forget everywhere",
+            edit: "Edit memory",
+            remove: "Remove from memory",
+            unmark: "Remove marker",
+          }[actions.panel.type]
+        }
       >
         <Editor action={actions.panel} actions={actions} />
       </Page>

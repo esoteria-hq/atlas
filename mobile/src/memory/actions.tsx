@@ -19,7 +19,7 @@ import {
 export type Panel =
   | Extract<Change, { type: "add" | "edit" | "remove" | "forget" }>
   | { type: "unmark"; id: number; topic: string };
-export function useChanges() {
+export function useChanges(onForget: () => void) {
   const atlas = useAtlas();
   const client = useQueryClient();
   const active = useRef(false);
@@ -45,6 +45,7 @@ export function useChanges() {
     } finally {
       try {
         if (action.type === "forget") {
+          onForget();
           atlas.cache.set("pages.v1", null);
           await client.cancelQueries();
           client.removeQueries({ type: "inactive" });
