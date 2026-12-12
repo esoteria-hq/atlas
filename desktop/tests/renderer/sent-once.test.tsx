@@ -2,6 +2,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { RpcMethods } from "../../src/contract/generated";
+import { KEPT_MS } from "../../src/shared/request-keys";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage, said, sessionLog, wait } from "./open-session";
 
@@ -79,6 +80,24 @@ it("a message sent again under its first id replaces the failed attempt", async 
   const [first, , again] = sentUnder(engine);
   expect(again).toBe(first);
   expect(said()).toEqual(["youHow is Acme doing?", "atlasAcme renews in March."]);
+});
+
+it("the same words after the retry window leave the earlier failure visible", async () => {
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  dropsTheMessage(engine);
+  await user.type(messageBox(), "How is Acme doing?{Enter}");
+  expect(await within(sessionLog()).findByText(NOT_SENT)).toBeVisible();
+
+  vi.setSystemTime(Date.now() + KEPT_MS + 1);
+  await user.type(messageBox(), "How is Acme doing?{Enter}");
+  const run = await engine.nextRun();
+  await engineDoes(() => run.complete());
+
+  const [first, , again] = sentUnder(engine);
+  expect(again).not.toBe(first);
+  expect(within(sessionLog()).getAllByText("How is Acme doing?")).toHaveLength(2);
+  expect(within(sessionLog()).getByText(NOT_SENT)).toBeVisible();
 });
 
 it("each message goes under its own id", async () => {
