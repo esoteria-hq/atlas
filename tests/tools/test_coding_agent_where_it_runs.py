@@ -8,7 +8,6 @@ from typing import Any
 
 from atlas.tools.registry import definitions
 from tests.api.own_coding_agents import switch_on
-from tests.harness.test_chat_v2_prompt import chat
 
 type Json = dict[str, Any]
 
@@ -47,14 +46,14 @@ def test_a_new_project_on_a_mac_is_told_as_staying_unpublished() -> None:
 
 
 def test_the_chat_asks_only_a_new_projects_name_and_knows_one_on_a_mac_isnt_published() -> None:
-    publish = next(
-        line
-        for line in chat(cloud_computer=True).splitlines()
-        if "publish_repository, once" in line
-    )
+    from atlas import paths
+
+    skill = (paths.bundled_skills_dir() / "code-changes" / "SKILL.md").read_text(encoding="utf-8")
+    publish = next(line for line in skill.splitlines() if "publish_repository" in line)
 
     assert "private or public" not in publish
-    assert "Atlas can't publish a new_repo job's project on a Mac" in publish
+    assert "Atlas can't publish a new_repo job's project on the user's own computer" in publish
+    assert "gh repo create --private --source . --push" in publish
 
 
 def test_a_file_from_the_chat_is_said_to_be_copied_where_the_job_runs() -> None:

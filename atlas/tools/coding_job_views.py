@@ -110,12 +110,16 @@ def launch_message(title: str, agent: str, where: str, result: Result | None) ->
             f"Launched the coding job “{title}” with {agent} {where}. It waits its turn: that"
             f" computer already runs as many of {agent}'s jobs as it may, and this one starts on"
             " its own when one of them ends. Don't launch it again or wait for it: you're woken"
-            " with its result when it ends."
+            " with its result when it ends, so don't poll it with get. Never push its branch or"
+            " open a pull request yourself (Atlas handles GitHub pushes, PRs, and"
+            " publish_repository)."
         )
     else:
         said = (
             f"Started the coding job “{title}” with {agent} {where}. It works on its own: you're"
-            " woken with its result when it ends, so don't poll it with get."
+            " woken with its result when it ends, so don't poll it with get. Never push its branch"
+            " or open a pull request yourself (Atlas handles GitHub pushes, PRs, and"
+            " publish_repository)."
         )
     if result is not None and result.not_pushed:
         said += f" {result.not_pushed} Pass this on to the user in the same message."

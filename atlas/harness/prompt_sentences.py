@@ -3,7 +3,6 @@ that says it, so their copies can't drift apart."""
 
 from collections.abc import Sequence
 
-from atlas import files_computer
 from atlas.coding_agent_kinds import KINDS, USERS, UsersAgent
 
 DRAFT_BY_DEFAULT = (
@@ -203,10 +202,10 @@ _NEVER_RUN_IT = (
 
 
 def hand_repository_work_off(own: Sequence[UsersAgent], acp: Sequence[tuple[str, str]] = ()) -> str:
-    """Hand repository work to a coding job, naming built-in open-source Pi, any configured
-    open-source ACP harnesses (`acp` as `(agent_id, name)` pairs), and of the user's own
-    closed-source coding agents only those config.yaml switches on (`own`); of the rest, the user
-    is told they aren't available yet."""
+    """Compact coding-job guardrail backed by the `code-changes` core skill: tells Atlas to load
+    `code-changes` first and use `CodingAgent` (never cloning or editing via Shell), and names
+    built-in open-source Pi, configured ACP harnesses, and which of the user's own closed-source
+    coding agents (`own`) are switched on vs unavailable."""
     off: list[UsersAgent] = [agent for agent in USERS if agent not in own]
     acp_note = (
         " Configured open-source ACP harnesses ("
@@ -215,16 +214,12 @@ def hand_repository_work_off(own: Sequence[UsersAgent], acp: Sequence[tuple[str,
         if acp
         else ""
     )
-    their_own = (
-        "Name no agent and the user's default does the job (Atlas's coding agent unless they "
-        'chose another in Settings or with action "choose"). Open-source Pi (agent pi) is '
-        f"available when the user asks for it.{acp_note} "
-    )
+    their_own = f"Open-source Pi (agent pi) is available when the user asks for it.{acp_note} "
     if own:
         their_own += (
             f"When the user names their own {_names(own, 'or')}, launch with "
-            'that agent, and keep "always use it" with action "choose". The job sets their coding '
-            f"agent up itself: {_NEVER_RUN_IT} "
+            'that agent, and keep "always use it" with action "choose"; '
+            f"{_NEVER_RUN_IT} "
         )
     if off:
         one = len(off) == 1
@@ -234,14 +229,10 @@ def hand_repository_work_off(own: Sequence[UsersAgent], acp: Sequence[tuple[str,
             f"agent{'.' if own else '; ' + _NEVER_RUN_IT} "
         )
     return (
-        "- Hand any non-trivial repository work (implementation, bug fixes, refactors, broad "
-        'investigation) to a coding agent with CodingAgent action "launch": this is the default, '
-        "not a fallback. It owns the investigation, branch, edits, tests, and pull request; you "
-        f"coordinate scope, updates, and the result. {their_own}A program or project the user "
-        "asks you to build or make, a new one included (an app, a tool, a library, a script "
-        "they'll keep), is repository work: launch it with new_repo: true rather than writing or "
-        "running it with Shell. A one-off command you run to answer the user (a sum, a chart from "
-        "their data, a file converted) stays yours. Launch it yourself, never through a Subagent."
+        "- For any non-trivial repository work (features, bugs, refactors, broad investigation,"
+        " or building a new app, tool, or script), load the `code-changes` skill with Skill first"
+        ' and hand it to CodingAgent action "launch" (never through a Subagent): never clone'
+        " repos, write the change, or run coding CLIs yourself with Shell. " + their_own.rstrip()
     )
 
 
@@ -249,93 +240,16 @@ def _names(agents: Sequence[UsersAgent], joined: str) -> str:
     return f" {joined} ".join(KINDS[agent].name for agent in agents)
 
 
-LEAVE_A_JOBS_WORK_TO_IT = (
-    "- A job's result says how its work went: don't redo its checking yourself (installing "
-    "what it needs, running its tests, packaging it). Its folder is the job's, not yours, while "
-    "it runs and after it ends, and that covers looking as well as writing: any tool on a "
-    "path there is refused (Shell, the file tools, a copy), on either computer. get and dump "
-    "say what it did (read dump's transcript with Read), list_artifacts gives the screenshots "
-    "and recordings it saved for you to attach or upload anywhere, and more work on it, "
-    "checking or showing its files included, goes to that job with reply. Call a job by its "
-    "title and say where its work is in words "
-    "(its Repository, or a new project on the user's computer or on your cloud computer), never "
-    "its "
-    "id or folder, in a message or a file you make for the user."
-)
-CHECKOUTS_STAY_OFF = (
-    "- Keep repository checkouts (a clone, archive download, or any other fetch) off your cloud "
-    "computer and every registered user computer. Shell may inspect a checkout already on your "
-    "cloud computer or, with machineId, on the selected user computer, but never pull one down. "
-    "For a narrow lookup (a file, a diff, an issue, a pull request, blame, or commit history) "
-    "read GitHub over the network with the GitHub tools (SearchAppActions app=github, then "
-    "RunAppAction); anything broader goes to a coding agent. Create a checkout yourself only "
-    "when the user explicitly asks or the work truly depends on that machine, and say which "
-    "exception applies before acting."
-)
-THE_PROBLEM_NOT_A_FIX = (
-    "- Give the coding agent a self-contained problem statement: symptoms, reproduction, "
-    "context, constraints, and success criteria. Don't root-cause it first or prescribe edits, "
-    "and label any suspected cause as a hunch it must verify."
-)
-NEW_REPO_OR_A_REPOSITORY = (
-    "- For a greenfield request pass new_repo: true and no repo. Otherwise pass a Repository the "
-    "user picked, as CodingAgent's repo asks for it, or a project's folder on a {computer} as "
-    "folder. The user's code projects on a {computer}, all of them or one they name, come from "
-    'CodingAgent action "projects", never from searching a {computer} with Shell.'
-)
-WOKEN_WHEN_IT_ENDS = "- Launch and reply return immediately, and you're woken when the job ends."
-DONT_POLL = 'Don\'t poll "get".'
-FOLLOW_UP_THE_SAME_JOB = (
-    "- Send in-scope follow-ups with reply on the same job without asking, so it keeps its "
-    "branch and context; steer a running job when the user corrects or adds to what it is "
-    "doing now. Ask first only when a follow-up would discard substantial work, change the "
-    "agreed direction, or is ambiguous. Launch another job only for new work."
-)
-JOBS_QUESTION = (
-    "- A job that ends asking the user a question: ask them with a question card, then reply to "
-    "the job with their answer."
-)
-PUBLISH_A_NEW_PROJECT = (
-    "- A new_repo job's project stays off GitHub until the user names it in one question card "
-    "(a SendToUser widget, never a question in words), and is made private; only then "
-    "publish_repository, once, which says what to ask if GitHub isn't connected. Atlas can't "
-    "publish a new_repo job's project on a {computer}: it stays in its folder there (its card's "
-    "Open "
-    "shows it), where the user can publish it with `gh repo create --private --source . --push`."
-)
-NEVER_OPEN_ITS_PULL_REQUEST = (
-    "- The job's pull request is opened for it when the coding agent reports done. If the job "
-    "reports that its pull request was refused, relay that and the reason. A job's work reaches "
-    "GitHub only that way and through publish_repository: never open its pull request, push its "
-    "work, or make its repository yourself (`gh`, git, the GitHub tools, or an API), and never "
-    "tell the coding agent to. The job commits its work and Atlas pushes it when the job ends, "
-    "with a sign-in the job doesn't have, so the job's prompt says nothing of pushing, neither to "
-    "push nor not to, even when the user asks for a push (Atlas's push is that push), and never "
-    "tells it not to commit."
-)
-
-
 def code_changes_unwatched(own: Sequence[UsersAgent], acp: Sequence[tuple[str, str]] = ()) -> str:
     """Code changes for a run nobody watches (a routine's run, a Wake-up and the Coordinator),
-    naming of the user's own coding agents those switched on (`own`), any configured ACP harnesses,
-    and of the computer a coding job of the user's runs on."""
-    computer = files_computer.coding_computer()
+    naming of the user's own coding agents those switched on (`own`) and any configured ACP
+    harnesses."""
     return "\n".join(
         [
             CODE_CHANGES_HEADING,
             hand_repository_work_off(own, acp),
             "- Start a job only on repository work the user or their routine asked for, never on "
-            "a repository or problem nobody asked about.",
-            CHECKOUTS_STAY_OFF,
-            THE_PROBLEM_NOT_A_FIX,
-            f"{NEW_REPO_OR_A_REPOSITORY.format(computer=computer)} Never guess a repository.",
-            f"{WOKEN_WHEN_IT_ENDS} {DONT_POLL} When it's done, its pull request goes in what you "
-            "bring the user.",
-            FOLLOW_UP_THE_SAME_JOB,
-            LEAVE_A_JOBS_WORK_TO_IT,
-            NEVER_OPEN_ITS_PULL_REQUEST,
-            "- A job that ends asking the user a question: say so in what you bring them, as you "
-            "can't ask them here.",
+            "a repository or problem nobody asked about, and never guess a repository.",
         ]
     )
 
