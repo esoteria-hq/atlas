@@ -16,6 +16,11 @@ import {
   Monitor,
   AudioLines,
   CheckCircle,
+  Cloud,
+  Eye,
+  RefreshCw,
+  Server,
+  Smartphone,
 } from "lucide-react-native";
 import { DESKTOP_VERSION } from "../../../desktop/src/shared/client-version";
 import { inspectServer } from "../connection";
@@ -140,6 +145,7 @@ export function Voice() {
     <>
       <Card>
         <Row
+          icon={Eye}
           title="Show microphone"
           detail="Dictate messages on this iPhone"
           end={
@@ -179,8 +185,13 @@ export function Updates() {
   return (
     <>
       <Card>
-        <Row title="Atlas for iPhone" detail={Constants.expoConfig?.version} />
         <Row
+          icon={Smartphone}
+          title="Atlas for iPhone"
+          detail={Constants.expoConfig?.version}
+        />
+        <Row
+          icon={profile.kind === "cloud" ? Cloud : Server}
           title={profile.name}
           detail={
             server.data ? "Server " + server.data.version : profile.serverUrl
@@ -204,6 +215,7 @@ export function Updates() {
         )}
         <Problem error={server.error} />
         <Button
+          icon={RefreshCw}
           title="Check compatibility"
           busy={server.isFetching}
           disabled={!online}

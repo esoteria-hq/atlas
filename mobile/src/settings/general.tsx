@@ -3,7 +3,15 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Monitor, Shield, Cloud } from "lucide-react-native";
+import {
+  Camera,
+  Cloud,
+  Monitor,
+  Server,
+  Share,
+  Shield,
+  Trash2,
+} from "lucide-react-native";
 import { shareJson } from "../export-file";
 import { useAtlas } from "../runtime";
 import { answerOf } from "../engine";
@@ -72,7 +80,7 @@ export function Identity() {
           <Section title="Where Atlas runs">
             <Card>
               <Row
-                icon={profile.kind === "cloud" ? Cloud : Monitor}
+                icon={profile.kind === "cloud" ? Cloud : Server}
                 title={profile.name}
                 detail={profile.serverUrl}
                 onPress={() => router.push("/account")}
@@ -331,6 +339,7 @@ export function Privacy() {
           somewhere private.
         </Label>
         <Button
+          icon={Share}
           title="Export data"
           disabled={!online || confirmed}
           busy={action.isPending}
@@ -353,6 +362,7 @@ export function Privacy() {
           />
         )}
         <Button
+          icon={Trash2}
           title={confirmed ? "Permanently forget" : "Forget everything"}
           destructive
           disabled={
@@ -376,6 +386,7 @@ export function Privacy() {
       {!!action.data && <Label>{action.data}</Label>}
       <Problem error={action.error} />
       <Row
+        icon={Camera}
         title="Permissions"
         detail="Camera, microphone and computer access"
         onPress={() => router.push("/settings?tab=permissions")}
