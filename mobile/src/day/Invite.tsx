@@ -148,6 +148,7 @@ export function Invite({
       end={
         !review && !manual ? (
           <IconButton
+            variant="secondary"
             icon={X}
             label={"Remove " + clock(slot.start)}
             onPress={() => pick(picked.filter((p) => p.start !== slot.start))}
@@ -275,6 +276,7 @@ export function Invite({
               title={g}
               end={
                 <IconButton
+                  variant="secondary"
                   label={"Remove " + g}
                   icon={X}
                   onPress={() => editGuests(guests.filter((x) => x !== g))}

@@ -55,13 +55,13 @@ export function Week({
             flex: 1,
           }}
         >
-          <Label strong size={19}>
+          <Label strong size={17} style={{ flexShrink: 1 }}>
             {day.toLocaleDateString(undefined, {
               month: "long",
               year: "numeric",
             })}
           </Label>
-          <Arrow size={16} color={c.muted} />
+          <Arrow size={14} color={c.muted} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -72,16 +72,18 @@ export function Week({
             paddingHorizontal: 6,
           }}
         >
-          <Label size={15} strong>
+          <Label size={14} strong>
             Today
           </Label>
         </Pressable>
         <IconButton
+          variant="secondary"
           label={month ? "Previous month" : "Previous week"}
           icon={ChevronLeft}
           onPress={() => step(-1)}
         />
         <IconButton
+          variant="secondary"
           label={month ? "Next month" : "Next week"}
           icon={ChevronRight}
           onPress={() => step(1)}
