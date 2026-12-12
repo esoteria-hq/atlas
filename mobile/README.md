@@ -71,6 +71,26 @@ opt-in, local, generic and limited to the active profile's next 24 hours. Open
 Atlas online to pick up calendar changes. Remote approval push, full cloud
 desktop streaming and native payment passkeys are outside this build.
 
+## Check the iPhone flows
+
+- In **Settings → Permissions**, check camera and microphone access. Open
+  **Voice & keys** to hide dictation for the selected profile on this phone.
+  **Updates** checks whether the installed client can talk to the server.
+- In a chat, a file-enabled task reply or Make, open the attachment menu.
+  Choose photos, use the camera or browse Files. Remove an item before
+  sending and check that only the remaining files arrive on the other client.
+- Play a voice memo, seek within a segment and open its transcript. Starting
+  dictation or a recording stops playback. A speech request already received
+  by the server can still incur a charge after cancellation.
+- Review a reply, open the original email and inspect its attachments. During
+  the five-second send countdown, Undo, leaving the review or switching
+  apps cancels the pending send. After the countdown, check the receipt.
+  Test this with a synthetic recipient.
+- Open **Share via Atlas** from a file or a document with a file. Where
+  supported, restrict access to named recipients or set a link to expire in
+  one, seven or thirty days. Revoke the link and confirm it no longer opens.
+  Revocation cannot recall copies already downloaded.
+
 ## Verify the build
 
 `npm run bundle` produces an iOS Hermes bundle. A native install and launch
