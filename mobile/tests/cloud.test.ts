@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cloud, type Profile } from "../src/connection";
 import { account, invoiceLink } from "../src/cloud/account";
+import { planStatus } from "../src/cloud/status";
+import type { PlanView } from "../../desktop/src/contract/generated";
 
 const profile: Profile = {
   name: "Atlas Cloud",
@@ -164,4 +166,39 @@ test("invites only expose the actual guest link and never the user's phone page"
     await assert.rejects(
       account(profile, async () => data({ ...invite, link: bad })).invite(),
     );
+});
+
+test("the plan distinguishes renewal, access ending, expired data and a failed payment", () => {
+  const plan: PlanView = {
+    kind: "paid",
+    price: "$259 a month",
+    plan: "ok",
+    until: 1800000000,
+    since: null,
+    kept_until: null,
+    works_until: null,
+    payment_failed: false,
+    renews: true,
+    ended_at: null,
+    can_pay: true,
+    manage: "/plan",
+  };
+  assert.match(planStatus(plan), /Renews on/);
+  assert.match(planStatus({ ...plan, renews: false }), /Ends on/);
+  assert.match(
+    planStatus({ ...plan, kind: "free", renews: false }),
+    /Free until/,
+  );
+  assert.match(
+    planStatus({ ...plan, payment_failed: true, works_until: 1800012345 }),
+    /Update your card/,
+  );
+  assert.match(
+    planStatus({ ...plan, plan: "locked", kept_until: 1800123456 }),
+    /kept until/,
+  );
+  assert.match(
+    planStatus({ ...plan, plan: "no-plan", kind: null }),
+    /No active plan/,
+  );
 });

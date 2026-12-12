@@ -3,14 +3,7 @@ import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Card, Label, Page, Problem } from "../ui";
 
-export function day(seconds: number) {
-  return new Date(seconds * 1000).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
+export { day } from "./status";
 export function SelfHosted({
   title,
   detail,
