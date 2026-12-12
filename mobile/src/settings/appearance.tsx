@@ -1,263 +1,169 @@
+import { useRef, useState, type ComponentRef } from "react";
 import {
+  Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  ArrowUp,
   Check,
+  ChevronsUpDown,
   Eclipse,
   Moon,
-  Plus,
   Smartphone,
   Sun,
+  SunMoon,
   type LucideIcon,
 } from "lucide-react-native";
-import { Orb } from "../brand";
-import { palettes, useTheme, type Appearance } from "../theme";
-import { Label } from "../ui";
+import { useSheetVisibility } from "../privacy";
+import { useTheme, type Appearance } from "../theme";
+import { Label, usePageInset } from "../ui";
 
 const choices = [
   { id: "system", name: "System", icon: Smartphone },
-  { id: "light", name: "Light", icon: Sun, description: "Bright white" },
-  { id: "dark", name: "Dark", icon: Moon, description: "Soft charcoal" },
-  {
-    id: "obsidian",
-    name: "Obsidian",
-    icon: Eclipse,
-    description: "Deep black",
-  },
+  { id: "light", name: "Light", icon: Sun },
+  { id: "dark", name: "Dark", icon: Moon },
+  { id: "obsidian", name: "Obsidian", icon: Eclipse },
 ] as const satisfies readonly {
   id: Appearance;
   name: string;
   icon: LucideIcon;
-  description?: string;
 }[];
 
-export function themeName(id: Appearance) {
-  return choices.find((choice) => choice.id === id)!.name;
-}
-
-function MiniChat({ mode }: { mode: keyof typeof palettes }) {
-  const c = palettes[mode];
+export function AppearanceButton() {
+  const { appearance, change, colors: c } = useTheme();
+  const current = choices.find(({ id }) => id === appearance)!.name;
+  const anchor = useRef<ComponentRef<typeof Pressable>>(null);
+  const [top, setTop] = useState<number>();
+  const { height, fontScale } = useWindowDimensions();
+  const inset = usePageInset();
+  const safe = useSafeAreaInsets();
+  const visible = useSheetVisibility() === "visible" && top !== undefined;
+  const close = () => setTop(undefined);
   return (
-    <View style={[styles.chat, { backgroundColor: c.bg }]}>
-      <View style={styles.header}>
-        <View style={{ gap: 3 }}>
-          <View
-            style={[
-              styles.line,
-              { width: 13, height: 1.5, backgroundColor: c.ink },
-            ]}
-          />
-          <View
-            style={[
-              styles.line,
-              { width: 8, height: 1.5, backgroundColor: c.ink },
-            ]}
-          />
-        </View>
-        <View
-          style={[styles.line, { width: 27, backgroundColor: c.secondary }]}
-        />
-        <View
-          style={{
-            width: 12,
-            height: 12,
-            borderRadius: 6,
-            backgroundColor: c.line,
-          }}
-        />
-      </View>
-      <View style={[styles.bubble, { backgroundColor: c.ink }]}>
-        <View
-          style={[
-            styles.line,
-            { width: "100%", backgroundColor: c.bg, opacity: 0.8 },
-          ]}
-        />
-      </View>
-      <View style={styles.reply}>
-        <Orb size={18} monochrome={c.dark} />
-        <View style={{ flex: 1, gap: 6 }}>
-          <View
-            style={[
-              styles.line,
-              { width: "93%", backgroundColor: c.secondary },
-            ]}
-          />
-          <View
-            style={[styles.line, { width: "66%", backgroundColor: c.muted }]}
-          />
-        </View>
-      </View>
-      <View
-        style={[
-          styles.composer,
-          { borderColor: c.line, backgroundColor: c.surface },
-        ]}
+    <>
+      <Pressable
+        ref={anchor}
+        accessibilityRole="button"
+        accessibilityLabel={"Appearance, " + current}
+        aria-expanded={visible}
+        onPress={() =>
+          anchor.current?.measureInWindow((_, y, __, h) =>
+            setTop(Math.max(safe.top, y + h)),
+          )
+        }
+        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
       >
-        <Plus size={12} color={c.secondary} />
-        <View style={[styles.send, { backgroundColor: c.ink }]}>
-          <ArrowUp size={11} color={c.bg} />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function Preview({ mode }: { mode: Appearance }) {
-  if (mode !== "system") return <MiniChat mode={mode} />;
-  return (
-    <View style={{ flex: 1, flexDirection: "row" }}>
-      {(["light", "dark"] as const).map((tone) => (
-        <View key={tone} style={{ flex: 1, overflow: "hidden" }}>
-          <View
-            style={{
-              width: "200%",
-              flex: 1,
-              alignSelf: tone === "light" ? "flex-start" : "flex-end",
-            }}
-          >
-            <MiniChat mode={tone} />
+        <SunMoon color={c.secondary} size={18} strokeWidth={1.7} />
+        <View style={styles.labels}>
+          <Label>Appearance</Label>
+          <View style={styles.value}>
+            <Label tone="muted" size={15} style={{ flexShrink: 1 }}>
+              {current}
+            </Label>
+            <ChevronsUpDown size={16} color={c.muted} strokeWidth={1.8} />
           </View>
         </View>
-      ))}
-    </View>
+      </Pressable>
+      {visible && (
+        <Modal transparent animationType="fade" onRequestClose={close}>
+          <Pressable
+            accessibilityLabel="Dismiss appearance menu"
+            accessibilityRole="button"
+            style={styles.backdrop}
+            onPress={close}
+          />
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Appearance"
+            onAccessibilityEscape={close}
+            style={[
+              styles.menu,
+              {
+                top,
+                right: inset,
+                width: 210 * Math.max(1, fontScale),
+                maxWidth: "90%",
+                maxHeight: height - top - safe.bottom - 8,
+                backgroundColor: c.surface,
+                borderColor: c.line,
+              },
+            ]}
+          >
+            <ScrollView bounces={false}>
+              {choices.map(({ id, name, icon: Icon }) => {
+                const selected = id === appearance;
+                return (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={name}
+                    accessibilityHint={
+                      id === "system"
+                        ? "Follows your iPhone appearance."
+                        : undefined
+                    }
+                    aria-checked={selected}
+                    onPress={() => {
+                      close();
+                      if (!selected) change(id);
+                    }}
+                    style={({ pressed }) => [
+                      styles.option,
+                      pressed && { backgroundColor: c.fill },
+                    ]}
+                  >
+                    <Icon color={c.secondary} size={18} strokeWidth={1.7} />
+                    <Label style={{ flex: 1 }}>{name}</Label>
+                    {selected && (
+                      <Check size={17} strokeWidth={2.2} color={c.ink} />
+                    )}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </Modal>
+      )}
+    </>
   );
 }
 
-export function AppearancePage() {
-  const { appearance, change, colors: c } = useTheme();
-  const scheme = useColorScheme();
-  const { width, fontScale } = useWindowDimensions();
-  const stacked = width < 300 * fontScale;
-  return (
-    <View accessibilityRole="radiogroup" style={styles.grid}>
-      {choices.map((choice) => {
-        const { id, icon: Icon, name } = choice;
-        const selected = id === appearance;
-        const detail =
-          choice.id === "system"
-            ? "iPhone · " + (scheme === "dark" ? "Dark" : "Light")
-            : choice.description;
-        return (
-          <Pressable
-            key={id}
-            accessibilityRole="radio"
-            accessibilityLabel={name}
-            accessibilityHint={
-              id === "system"
-                ? "Follows the appearance of this iPhone."
-                : detail
-            }
-            accessibilityState={{ checked: selected }}
-            onPress={() => change(id)}
-            style={({ pressed }) => [
-              styles.choice,
-              { width: stacked ? "100%" : "48%", opacity: pressed ? 0.72 : 1 },
-              stacked && styles.wide,
-            ]}
-          >
-            <View
-              aria-hidden
-              pointerEvents="none"
-              style={[
-                styles.outline,
-                { borderColor: selected ? c.ink : "transparent" },
-                stacked && styles.thumbnail,
-              ]}
-            >
-              <View style={[styles.clip, { borderColor: c.line }]}>
-                <Preview mode={id} />
-              </View>
-            </View>
-            <View style={styles.caption}>
-              <Icon color={c.secondary} size={18} strokeWidth={1.7} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Label strong>{name}</Label>
-                <Label size={13} tone="muted">
-                  {detail}
-                </Label>
-              </View>
-              <View
-                style={[
-                  styles.selection,
-                  {
-                    backgroundColor: selected ? c.ink : c.bg,
-                    borderColor: selected ? c.ink : c.muted,
-                  },
-                ]}
-              >
-                {selected && <Check size={13} strokeWidth={2.6} color={c.bg} />}
-              </View>
-            </View>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 const styles = StyleSheet.create({
-  grid: {
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 48,
+    paddingVertical: 9,
+  },
+  labels: {
+    flex: 1,
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: 24,
-  },
-  choice: { gap: 8 },
-  wide: { flexDirection: "row", alignItems: "center", gap: 12 },
-  outline: { borderWidth: 2, padding: 3, borderRadius: 22, aspectRatio: 0.94 },
-  thumbnail: { width: "34%", maxWidth: 132 },
-  clip: { flex: 1, borderRadius: 17, borderWidth: 1, overflow: "hidden" },
-  chat: { flex: 1, justifyContent: "space-between", padding: "8%" },
-  header: {
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    columnGap: 8,
   },
-  line: { height: 4, borderRadius: 4 },
-  bubble: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    width: "57%",
-    borderRadius: 11,
-    borderBottomRightRadius: 3,
-    alignSelf: "flex-end",
+  value: { flexDirection: "row", alignItems: "center", gap: 4 },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.12)" },
+  menu: {
+    position: "absolute",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    padding: 5,
+    boxShadow: "0 6px 26px rgba(0,0,0,0.16)",
   },
-  reply: { flexDirection: "row", gap: 7, alignItems: "center" },
-  composer: {
-    borderRadius: 12,
-    borderWidth: 1,
+  option: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    padding: 3,
-    paddingLeft: 6,
-  },
-  send: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  caption: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 5,
-    flexGrow: 1,
-    flexShrink: 1,
-  },
-  selection: {
-    width: 19,
-    height: 19,
-    borderWidth: 1,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    minHeight: 46,
+    borderRadius: 14,
   },
 });

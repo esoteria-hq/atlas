@@ -30,6 +30,10 @@ const ScreenLock = createContext({
   error: "",
   toggle: () => {},
 });
+export function useSheetVisibility() {
+  return useContext(ScreenLock).sheet;
+}
+
 // Native sheets sit above the root privacy screen and can obscure its unlock button.
 export function PrivateSheet({
   children,
@@ -38,7 +42,7 @@ export function PrivateSheet({
   children: ReactNode;
   close: () => void;
 }) {
-  const { sheet } = useContext(ScreenLock);
+  const sheet = useSheetVisibility();
   const c = useColors();
   if (sheet === "dismissed") return null;
   const covered = sheet === "covered";

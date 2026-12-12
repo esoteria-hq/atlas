@@ -41,15 +41,14 @@ const color: Record<AtlasOrbState, string> = {
 const dots = orbDots({ level: "small", gather: 1 });
 export const Orb = memo(function Orb({
   size = 26,
-  monochrome,
+  voidGround = false,
   state = "idle",
 }: {
   size?: number;
-  monochrome?: boolean;
+  voidGround?: boolean;
   state?: AtlasOrbState;
 }) {
-  const { dark } = useColors();
-  const mono = monochrome ?? dark;
+  const mono = useColors().dark || voidGround;
   const [pulse] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (size < 64 || state === "held" || state === "muted") return;

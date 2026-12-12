@@ -1,6 +1,5 @@
 import Constants from "expo-constants";
 import { router, useLocalSearchParams } from "expo-router";
-import { View } from "react-native";
 import {
   Camera,
   Mic,
@@ -10,7 +9,6 @@ import {
   MessageCircle,
   LockKeyhole,
   ListChecks,
-  SunMoon,
   BookOpen,
   Bell,
   Mail,
@@ -25,20 +23,14 @@ import { Permissions, Voice, Updates } from "../src/settings/device";
 import { Rules, Bringing } from "../src/settings/review";
 import { Skills } from "../src/settings/skills";
 
-import { useTheme } from "../src/theme";
-import { AppearancePage, themeName } from "../src/settings/appearance";
-import { Page, Card, Row, Label, Disclosure, Section } from "../src/ui";
+import { AppearanceButton } from "../src/settings/appearance";
+import { Page, Card, Row, Label, Section } from "../src/ui";
 
 const groups = [
   {
     title: "This iPhone",
     items: [
-      {
-        id: "appearance",
-        title: "Appearance",
-        icon: SunMoon,
-        page: AppearancePage,
-      },
+      { title: "Appearance", control: AppearanceButton },
       { title: "Notifications", icon: Bell, route: "/notifications" },
       { id: "voice", title: "Voice & keys", icon: Mic, page: Voice },
       {
@@ -97,35 +89,15 @@ type Item = (typeof groups)[number]["items"][number];
 const items = groups.flatMap<Item>((group) => group.items);
 
 function Setting({ item }: { item: Item }) {
-  const { appearance } = useTheme();
-  const current =
-    "id" in item && item.id === "appearance" ? themeName(appearance) : null;
+  if ("control" in item) return <item.control />;
   return (
     <Row
       icon={item.icon}
       title={item.title}
-      accessibilityLabel={current ? item.title + ", " + current : undefined}
       detail={
         "route" in item && item.route === "/account"
           ? "Accounts, devices and sign-out"
           : undefined
-      }
-      end={
-        current ? (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              maxWidth: "44%",
-            }}
-          >
-            <Label tone="muted" size={15} style={{ flexShrink: 1 }}>
-              {current}
-            </Label>
-            <Disclosure />
-          </View>
-        ) : undefined
       }
       onPress={() =>
         router.push(

@@ -107,7 +107,8 @@ desktop streaming and native payment passkeys are outside this build.
 ## Check status bar contrast in Simulator
 
 With Atlas connected, run `xcrun simctl ui "$UDID" appearance light`. In
-**More → Settings → Appearance**, select **Dark**, then **Obsidian**. The
+**More → Settings**, tap **Appearance** and select **Dark**. Confirm that the
+menu closes and the value updates. Reopen it and select **Obsidian**. The
 clock, signal and battery should turn white and stay white when you go back.
 Run `xcrun simctl ui "$UDID" appearance dark` and select **Light** in Atlas.
 The same icons should turn black. Choose **System** and confirm the icons
@@ -138,7 +139,8 @@ after testing, including after a failed drive.
 
 The driver checks for an existing installation and builds a standalone Release
 app. Orca controls Apple's Simulator through the accessibility tree. The drive
-checks each tab for its own content, sets aside a seeded approval and checks
+checks each tab for its own content, confirms that the theme persists after
+relaunch, sets aside a seeded approval and checks
 the card ID on the server. It restarts Atlas with an unsent draft, sends it,
 answers the follow-up and compares the stored conversation with the screen.
 It rates the latest reply both ways and checks each change in the engine.
@@ -147,8 +149,7 @@ the conversation intact. After signing out it restarts Atlas and checks
 the original device list. The drive captures the empty Connect field before
 requesting a temporary code, server confirmation, and the focused draft.
 Use a fresh seeded fixture for each run. Captures go under
-`.verify/<run>/evidence/iphone-native/`. Use synthetic accounts only. The
-driver still needs its first Xcode run.
+`.verify/<run>/evidence/iphone-native/`. Use synthetic accounts only.
 
 On hardware also check browser callback and cancellation, QR focus, reconnect
 after sleep, server revocation, lock and app switcher privacy, microphone
