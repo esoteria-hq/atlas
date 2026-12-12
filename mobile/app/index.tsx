@@ -428,31 +428,33 @@ export default function Index() {
             >
               <View
                 style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 2,
+                  minWidth: 50,
                   paddingVertical: 3,
-                  paddingHorizontal: 15,
+                  paddingHorizontal: 5,
                   borderRadius: 18,
                   backgroundColor: active ? c.fill : "transparent",
                 }}
               >
                 <Icon
-                  size={21}
+                  size={20}
                   color={active ? c.ink : c.muted}
                   strokeWidth={active ? 2 : 1.55}
                 />
                 {id === "needs" && count > 0 && (
                   <View
                     style={{
-                      position: "absolute",
-                      right: -2,
-                      top: 0,
-                      minWidth: 16,
-                      paddingHorizontal: 3,
+                      minWidth: 15,
+                      paddingHorizontal: 4,
                       borderRadius: 12,
                       backgroundColor: c.ink,
                       alignItems: "center",
                     }}
                   >
-                    <Label size={11} strong style={{ color: c.bg }}>
+                    <Label size={10} strong style={{ color: c.bg }}>
                       {count > 99 ? "99+" : count}
                     </Label>
                   </View>
