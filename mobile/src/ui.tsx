@@ -137,6 +137,7 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      aria-selected={selected}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => ({
@@ -146,7 +147,11 @@ export function IconButton({
         opacity: disabled ? 0.4 : pressed ? 0.65 : 1,
       })}
     >
-      <Icon size={size} color={c[tone]} strokeWidth={1.7} />
+      <Icon
+        size={size}
+        color={c[tone]}
+        strokeWidth={variant === "toolbar" ? 1.7 : 1.9}
+      />
     </Pressable>
   );
 }

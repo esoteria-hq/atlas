@@ -317,6 +317,7 @@ function AreaPage({ area, selected }: { area: Area; selected?: string }) {
               <IconButton
                 label={(start.pinned ? "Unpin " : "Pin ") + start.title}
                 icon={start.pinned ? PinOff : Pin}
+                variant="secondary"
                 disabled={!online || pin.isPending}
                 onPress={() => pin.mutate(start)}
               />
