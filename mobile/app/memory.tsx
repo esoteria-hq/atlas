@@ -4,6 +4,7 @@ import { useLocalSearchParams, router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react-native";
 import { useAtlas } from "../src/runtime";
+import { useColors } from "../src/theme";
 import { Button, Field, Label, Page, Problem } from "../src/ui";
 import {
   Editor,
@@ -35,6 +36,7 @@ export default function Memory() {
 }
 function Screen({ section }: { section: Group }) {
   const { online, engine } = useAtlas();
+  const c = useColors();
   const [find, type] = useState("");
   const actions = useChanges(() => type(""));
   const file = keys.find((key) => places[key] === section);
@@ -117,6 +119,12 @@ function Screen({ section }: { section: Group }) {
             accessibilityLabel="Search memory"
             placeholder="Search memory"
             clearButtonMode="while-editing"
+            style={{
+              backgroundColor: c.fill,
+              borderWidth: 0,
+              minHeight: 44,
+              paddingVertical: 10,
+            }}
             value={find}
             onChangeText={type}
           />

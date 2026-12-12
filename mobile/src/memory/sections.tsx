@@ -2,6 +2,18 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
 import {
+  Archive as ArchiveIcon,
+  Ban,
+  BookOpen,
+  CircleUserRound,
+  FileText,
+  History,
+  Layers,
+  Mail,
+  SlidersHorizontal,
+  Target,
+} from "lucide-react-native";
+import {
   SELLING_LABELS,
   type MemoryFilesResult,
   type MemoryPoint,
@@ -27,6 +39,29 @@ export function memoryTab(tab: Group) {
   router.push({ pathname: "/memory", params: { tab } });
 }
 
+const categories = [
+  {
+    title: "You and how you work",
+    rows: [
+      ["about", CircleUserRound],
+      ["context", BookOpen],
+      ["facts", Layers],
+      ["selling", Target],
+      ["preferences", SlidersHorizontal],
+      ["voice", Mail],
+    ],
+  },
+  {
+    title: "What Atlas remembers",
+    rows: [
+      ["recent", History],
+      ["briefs", FileText],
+      ["archive", ArchiveIcon],
+      ["markers", Ban],
+    ],
+  },
+] as const;
+
 type SectionProps = { actions: Changes; files: MemoryFilesResult };
 export function Overview({
   actions,
@@ -36,18 +71,6 @@ export function Overview({
 }: { points: MemoryPoint[]; find: string } & SectionProps) {
   const [limit, more] = useState(6);
   const text = find.trim().toLowerCase();
-  const folders: Group[] = [
-    "about",
-    "context",
-    "facts",
-    "selling",
-    "preferences",
-    "voice",
-  ];
-  const others: Group[] = ["recent", "briefs", "archive", "markers"];
-  const link = (tab: Group) => (
-    <Row key={tab} title={titles[tab]} onPress={() => memoryTab(tab)} />
-  );
   if (text) {
     const hits = searchable(files, points).filter(({ item }) =>
       item.shown.toLowerCase().includes(text),
@@ -68,12 +91,20 @@ export function Overview({
   }
   return (
     <>
-      <Section title="You and how you work">
-        <Card style={{ paddingVertical: 4, gap: 0 }}>{folders.map(link)}</Card>
-      </Section>
-      <Section title="What Atlas remembers">
-        <Card style={{ paddingVertical: 4, gap: 0 }}>{others.map(link)}</Card>
-      </Section>
+      {categories.map(({ title, rows }) => (
+        <Section key={title} title={title}>
+          <Card style={{ paddingVertical: 4, gap: 0 }}>
+            {rows.map(([tab, icon]) => (
+              <Row
+                key={tab}
+                icon={icon}
+                title={titles[tab]}
+                onPress={() => memoryTab(tab)}
+              />
+            ))}
+          </Card>
+        </Section>
+      ))}
       {!!points.length && (
         <Section title="In memory">
           {points.slice(0, limit).map((point) => (
