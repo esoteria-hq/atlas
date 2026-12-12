@@ -63,4 +63,30 @@ describe("Connect your mail and calendar", () => {
       offers: [{ provider: "google", connected: true, account: "ada@example.com" }],
     });
   });
+
+  it("on Atlas Cloud Web, offers Google when the server signs in with no ownApp", () => {
+    const hostedGoogle: Connector = {
+      id: "google",
+      name: "Google",
+      monogram: "GO",
+      shelf: "mail",
+      what: "Gmail and Google Calendar",
+      reads: "Gmail, Calendar",
+      status: "off",
+      connect: { kind: "signIn", provider: "Google" },
+    };
+
+    expect(
+      onboardingStep({
+        selfHosted: false,
+        onWeb: true,
+        model: null,
+        connectors: [hostedGoogle],
+        pastMail: false,
+      }),
+    ).toEqual({
+      kind: "connect-mail",
+      offers: [{ provider: "google", connected: false }],
+    });
+  });
 });

@@ -5,7 +5,8 @@ import { join, resolve } from "node:path";
 import type { Plugin } from "vite";
 
 const WEIGHTS = ["400", "500", "700"] as const;
-const HANKEN_URL = /(?:\.\.?\/)+assets\/fonts\/hanken-grotesk-(400|500|700)\.woff2/g;
+const HANKEN_URL =
+  /(?:\.\.?\/)+(?:src\/renderer\/)?assets\/fonts\/hanken-grotesk-(400|500|700)\.woff2/g;
 const HANKEN_FILE = /(?:^|\/)hanken-grotesk-(400|500|700)\.woff2(?:\?.*)?$/;
 const CODE_FILE = /\.(?:css|js|mjs|ts|tsx)(?:\?.*)?$/;
 const PRELOAD_TOKEN = /__ATLAS_SATOSHI_PRELOAD_(400|500|700)__/g;
