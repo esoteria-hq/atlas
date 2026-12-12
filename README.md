@@ -34,19 +34,11 @@
   <a href="#skills"><img alt="740+ skills" src="https://img.shields.io/badge/skills-740%2B-orange"></a>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/media/hero-light.png">
-    <img src="docs/media/hero-light.png" alt="Atlas desktop workspace showing prepared work waiting in Needs you" width="100%">
-  </picture>
-</p>
+https://github.com/user-attachments/assets/a10c636d-b4c4-41ad-afb5-ce0b1a5dbd3a
 
 <p align="center">
-  <sub>Prepared work waits in <strong>Needs you</strong> until you approve, edit, or dismiss it.</sub>
+  <sub>Atlas prepares work before you ask, captures meetings with zero bots, and waits in <strong>Needs you</strong> until you click <strong>Send</strong>.</sub>
 </p>
-
-<!-- Video walkthrough: upload atlas-before-you-ask-28s-github.mp4 to GitHub and paste the user-attachments URL here. -->
 
 ---
 
