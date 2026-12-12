@@ -23,11 +23,21 @@ export function createMadeFiles(): MadeFiles {
   return {
     $claims,
     claim(replyId, files, storedIds) {
-      const taken = new Set(Object.values($claims.get()).flat());
-      const mine = files.filter(
-        (f) => f.replyId !== null && !storedIds.has(f.replyId) && !taken.has(f.id),
+      const claims = $claims.get();
+      const previous = claims[replyId] ?? [];
+      const owned = new Set(previous);
+      const taken = new Set(
+        Object.entries(claims)
+          .filter(([id]) => id !== replyId)
+          .flatMap(([, ids]) => ids),
       );
-      $claims.set({ ...$claims.get(), [replyId]: mine.map((f) => f.id) });
+      const mine = files.filter(
+        (f) =>
+          f.replyId !== null && !storedIds.has(f.replyId) && !taken.has(f.id) && !owned.has(f.id),
+      );
+      if (mine.length > 0) {
+        $claims.set({ ...claims, [replyId]: [...previous, ...mine.map((f) => f.id)] });
+      }
       return mine;
     },
   };

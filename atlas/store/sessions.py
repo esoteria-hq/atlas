@@ -669,6 +669,34 @@ def display_turn(
     )
 
 
+def current_reply_id(connection: sqlite3.Connection, session_id: str) -> int | None:
+    """The id of the Atlas reply being written in `session_id`, following the same reply boundaries
+    as `history_messages`; None when the newest shown turn is a user message with no reply yet."""
+    start = connection.execute(
+        f"SELECT id FROM messages WHERE {_TURN_START} ORDER BY id DESC LIMIT 1",
+        (session_id,),
+    ).fetchone()
+    rows = connection.execute(
+        "SELECT id, role, display_metadata, chat_display_metadata FROM messages"
+        f" WHERE session_id = ? AND {SHOWN} AND id >= ? ORDER BY id",
+        (session_id, start[0] if start is not None else 0),
+    ).fetchall()
+    reply_id: int | None = None
+    for message_id, role, display, chat_display in rows:
+        meta = display_of(display, chat_display)
+        if role == "user":
+            if meta.hidden:
+                reply_id = int(message_id)
+            elif meta.out_of_band:
+                if reply_id is None:
+                    reply_id = int(message_id)
+            else:
+                reply_id = None
+        elif role == "assistant" and (meta.posted or reply_id is None):
+            reply_id = int(message_id)
+    return reply_id
+
+
 def page_start(
     connection: sqlite3.Connection, session_id: str, *, turns: int, before: int | None
 ) -> tuple[int, int | None]:

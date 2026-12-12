@@ -338,11 +338,7 @@ def publish(
             raise ValueError("Published storage is at its free-space reserve. Saved files remain.")
         if used_bytes() + len(content) > policy.published_bytes:
             raise ValueError("Published file storage is full. Remove files or increase its limit.")
-        reply = database.execute(
-            "SELECT MIN(id) FROM messages WHERE session_id=? AND role='assistant' "
-            "AND id>(SELECT message_id FROM tasks WHERE id=?) AND ?",
-            (session_id, task_id, on_a_reply),
-        ).fetchone()
+        reply_id = sessions.current_reply_id(database, session_id) if on_a_reply else None
         target = root / file_id
         temporary = root / (file_id + ".partial")
         try:
@@ -358,7 +354,7 @@ def publish(
                     file_id,
                     task_id,
                     session_id,
-                    reply[0] if reply else None,
+                    reply_id,
                     name,
                     kind,
                     media_type,
@@ -477,14 +473,10 @@ def hand_over(
             raise ValueError("No file Atlas made has that id.")
         if file.session_id == session_id:
             return file
-        reply = database.execute(
-            "SELECT MIN(id) FROM messages WHERE session_id=? AND role='assistant' AND id>"
-            "(SELECT COALESCE(MAX(id), 0) FROM messages WHERE session_id=? AND role='user')",
-            (session_id, session_id),
-        ).fetchone()
+        reply_id = sessions.current_reply_id(database, session_id)
         database.execute(
             "UPDATE published_files SET task_id=?, session_id=?, reply_id=? WHERE id=?",
-            (task_id, session_id, reply[0] if reply else None, file_id),
+            (task_id, session_id, reply_id, file_id),
         )
     handed = find(database, file_id)
     assert handed is not None
