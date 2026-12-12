@@ -15,7 +15,7 @@ function open() {
   };
   const windowKeys = () => new RequestKeys(store, () => now);
   const keys = windowKeys();
-  const ticket = keys.keyFor("compose.submit", { text: "hello", session_id: "a" });
+  const ticket = keys.keyFor("send a message", { text: "hello", session_id: "a" });
   return { keys, ticket, windowKeys, reused: false, expire: () => (now += KEPT_MS + 1) };
 }
 
@@ -24,7 +24,7 @@ const desktop = host({
   act(app, action: Action) {
     switch (action) {
       case "press": {
-        const next = app.keys.keyFor("compose.submit", { session_id: "a", text: "hello" });
+        const next = app.keys.keyFor("send a message", { session_id: "a", text: "hello" });
         app.reused = next.key.value === app.ticket.key.value;
         app.ticket = next;
         break;
