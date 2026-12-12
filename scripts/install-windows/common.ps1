@@ -102,9 +102,22 @@ function Invoke-Program {
 }
 
 function Save-Download([string]$Url, [string]$Path) {
+  $requireHttps = $Url.StartsWith("https://", [StringComparison]::OrdinalIgnoreCase)
   for ($try = 1; $try -le 3; $try++) {
     try {
-      (New-Object Net.WebClient).DownloadFile($Url, $Path)
+      $request = [Net.WebRequest]::Create($Url)
+      $response = $request.GetResponse()
+      try {
+        if ($requireHttps -and $response.ResponseUri.Scheme -eq "http") {
+          Add-Log "download of $Url refused: redirected to plain http ($($response.ResponseUri.AbsoluteUri))`n"
+          return $false
+        }
+        $stream = $response.GetResponseStream()
+        $out = [IO.File]::Create($Path)
+        try { $stream.CopyTo($out) } finally { $out.Dispose(); $stream.Dispose() }
+      } finally {
+        $response.Dispose()
+      }
       return $true
     } catch {
       Add-Log "download of $Url, try $($try): $($_.Exception.Message)`n"

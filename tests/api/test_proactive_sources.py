@@ -13,7 +13,7 @@ def test_rep_can_see_which_apps_tell_atlas_without_confusing_them_with_connectio
 ) -> None:
     result = rpc.call("source.list")
     sources = {source["provider"]: source for source in result["catalogue"]}
-    assert len(sources) == 90
+    assert len(sources) == 95
     assert {
         "zoho_crm",
         "zoho_desk",

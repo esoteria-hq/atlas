@@ -117,7 +117,8 @@ def test_an_app_atlas_doesnt_know_names_those_it_does(fake_openai: FakeOpenAI, r
         " Canva, Miro, Atlassian, Asana, monday.com, ClickUp, Todoist, Airtable, Firecrawl,"
         " Mailgun, Exa,"
         " Apify, Bright Data, Microsoft Dataverse, AgentMail, Glean, Twilio,"
-        " WhatsApp Business, Zoho CRM, Zoho Desk, Apollo, Clay, HubSpot,"
+        " WhatsApp Business, Zoho CRM, Zoho Desk, Okta, Gusto, DocuSign, X,"
+        " LinkedIn Publishing, Apollo, Clay, HubSpot,"
         " Salesforce, Pipedrive, Instantly, GitHub."
     }
 

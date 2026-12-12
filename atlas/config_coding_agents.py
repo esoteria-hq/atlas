@@ -133,12 +133,18 @@ def _write_harnesses(harnesses: tuple[AcpHarness, ...]) -> None:
     }
     encoded = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
     fd, tmp_name = tempfile.mkstemp(prefix=".coding-harnesses.", suffix=".tmp", dir=path.parent)
+    opened = False
     try:
-        os.fchmod(fd, 0o600)
+        if hasattr(os, "fchmod"):
+            os.fchmod(fd, 0o600)
+        opened = True
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(encoded)
         os.replace(tmp_name, path)
     except BaseException:
+        if not opened:
+            with contextlib.suppress(OSError):
+                os.close(fd)
         with contextlib.suppress(OSError):
             os.unlink(tmp_name)
         raise

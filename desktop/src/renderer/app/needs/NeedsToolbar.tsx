@@ -6,14 +6,17 @@ import { useEngine } from "../../api/engine-context";
 import { type Need, needCounts } from "../../api/needs";
 import { useTodayActivity } from "../../api/today-activity";
 import { Icon } from "../../components/icon";
+import { UndoBar } from "../../components/say";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { clockOf } from "../../lib/time";
+import { useUndoWait } from "../../store/use-undo-wait";
 import { cn } from "../../lib/utils";
 import { useApprovals } from "../../store/approvals";
 import { draftSubmission } from "../../store/card-drafts";
 import type { CardPart } from "../../store/chat";
 import { useNavigator } from "../../store/nav";
+import { pressUndoMs } from "../../store/voice";
 import { iconOf } from "../trail";
 
 export type NeedsTab = "all" | "stopping" | "questions" | "approvals" | "aside" | "done";
@@ -108,6 +111,7 @@ export function NeedsToolbar({
   const engine = useEngine();
   const approvals = useApprovals();
   const [sending, setSending] = useState(false);
+  const batchUndo = useUndoWait();
 
   const counts = needCounts(items);
   const questionCount = items.filter(
@@ -123,12 +127,11 @@ export function NeedsToolbar({
   const drafts = safeDraftParts(items).slice(0, MOST_IN_A_PRESS);
   const showBatch = (tab === "all" || tab === "approvals") && drafts.length > 1;
 
-  const sendDrafts = () => {
-    if (sending || drafts.length < 2) return;
+  const commitDrafts = (target: readonly CardPart[]) => {
     setSending(true);
     engine
       .request("approval.decide_all", {
-        cards: drafts.map((part) => ({
+        cards: target.map((part) => ({
           approval_id: part.card.id,
           ...(part.card.content_revision !== undefined
             ? { expected_revision: part.card.content_revision }
@@ -152,6 +155,17 @@ export function NeedsToolbar({
       .finally(() => setSending(false));
   };
 
+  const sendDrafts = () => {
+    if (sending || batchUndo.pending || drafts.length < 2) return;
+    const snapshot = [...drafts];
+    batchUndo.start({
+      count: snapshot.length,
+      label: `Send ${snapshot.length} drafts`,
+      waitMs: pressUndoMs(),
+      commit: () => commitDrafts(snapshot),
+    });
+  };
+
   const tabs: readonly { id: NeedsTab; label: string; count: number; show: boolean }[] = [
     { id: "all", label: "All", count: counts.all, show: true },
     { id: "stopping", label: "Stopping", count: counts.stops, show: counts.stops > 0 },
@@ -167,43 +181,54 @@ export function NeedsToolbar({
   ];
 
   return (
-    <div className="-mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-hair-2 pb-2.5">
-      <div
-        role="tablist"
-        aria-label="Filter Needs you"
-        className="flex flex-wrap items-center gap-1"
-      >
-        {tabs
-          .filter((entry) => entry.show)
-          .map((entry) => {
-            const active = tab === entry.id;
-            return (
-              <button
-                key={entry.id}
-                type="button"
-                role="tab"
-                data-raw="chip"
-                aria-selected={active}
-                onClick={() => onTab(entry.id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-meta font-medium transition-colors",
-                  active ? "bg-ink text-paper-2" : "text-ink-3 hover:bg-paper hover:text-ink",
-                )}
-              >
-                <span>{entry.label}</span>
-                <span
-                  className={cn("text-faint tabular-nums", active ? "opacity-75" : "text-ink-3")}
+    <div className="-mt-3 flex flex-col gap-2 border-b border-hair-2 pb-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label="Filter Needs you"
+          className="flex flex-wrap items-center gap-1"
+        >
+          {tabs
+            .filter((entry) => entry.show)
+            .map((entry) => {
+              const active = tab === entry.id;
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  role="tab"
+                  data-raw="chip"
+                  aria-selected={active}
+                  onClick={() => onTab(entry.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-meta font-medium transition-colors",
+                    active ? "bg-ink text-paper-2" : "text-ink-3 hover:bg-paper hover:text-ink",
+                  )}
                 >
-                  {entry.count}
-                </span>
-              </button>
-            );
-          })}
+                  <span>{entry.label}</span>
+                  <span
+                    className={cn("text-faint tabular-nums", active ? "opacity-75" : "text-ink-3")}
+                  >
+                    {entry.count}
+                  </span>
+                </button>
+              );
+            })}
+        </div>
+        {showBatch && !batchUndo.pending && (
+          <Button size="sm" variant="quiet" disabled={sending} onClick={sendDrafts}>
+            {sending ? "Sending…" : `Send ${drafts.length} drafts`}
+          </Button>
+        )}
       </div>
-      {showBatch && (
-        <Button size="sm" variant="quiet" disabled={sending} onClick={sendDrafts}>
-          {sending ? "Sending…" : `Send ${drafts.length} drafts`}
-        </Button>
+      {batchUndo.pending && (
+        <UndoBar
+          said={null}
+          doing={`Sending ${batchUndo.pending.count}`}
+          at={batchUndo.pending.at}
+          wait={batchUndo.pending.waitMs}
+          onUndo={batchUndo.cancel}
+        />
       )}
     </div>
   );
@@ -247,7 +272,9 @@ export function DoneTodayList() {
                   </span>
                   <span className="inline-flex flex-none items-center gap-1 rounded-full bg-done-soft px-2 py-0.5 text-faint font-medium text-done">
                     <Icon name="check" size="xs" />
-                    Done
+                    {record.flags?.out && !record.flags?.wentWithoutCard
+                      ? "Sent on your yes"
+                      : "Done"}
                   </span>
                   {time && (
                     <span className="flex-none text-meta text-ink-3 tabular-nums">{time}</span>

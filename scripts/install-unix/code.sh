@@ -209,6 +209,26 @@ print(held["version"], held["integrity"])' "$code/cloud_computer/run_code/packag
   say_note "Atlas couldn't download playwright-core, which it runs browser scripts with, so it can't run one yet. Run this again to try once more."
 }
 
+# The self-hosted Web UI (desktop/web/dist) and Canvas runtime (desktop/out/canvas/runtime.js),
+# installed from a local bundle, a pre-built --from checkout, Esoteria's signed web feed, or
+# (with --web / ATLAS_WEB_BUILD=1) a local Bun build. Never blocks installing the engine unless a
+# downloaded feed fails signature or digest verification.
+get_web_bundle() {
+  [ "$no_web" = yes ] && return 0
+  helper="$code/scripts/install_web_bundle.py"
+  [ -f "$helper" ] || return 0
+  set -- --code "$code" --bun-dir "$install_dir/bun"
+  [ -d "$source" ] && set -- "$@" --from-source "$source"
+  [ "$web_build" = yes ] && set -- "$@" --build
+  status=0
+  quietly "$python" "$helper" "$@" || status=$?
+  if [ "$status" -eq 0 ]; then
+    web_ready=yes
+  elif [ "$status" -eq 2 ]; then
+    fail 1 "the Atlas web bundle failed signature or digest verification, so it wasn't installed."
+  fi
+}
+
 # The npm package $1 at $2, its pinned "version sha512-integrity", in the node_modules folder $3.
 get_npm_package() {
   pinned=$2

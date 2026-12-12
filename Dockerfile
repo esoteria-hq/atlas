@@ -31,7 +31,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --extra claude \
     && cd cloud_computer && uv sync --locked --no-dev \
     && rm -rf /opt/atlas/.venv/lib/python3.12/site-packages/claude_agent_sdk/_bundled \
-    && cd /opt/atlas && python3 scripts/install_canvas_compiler.py --code /opt/atlas
+    && cd /opt/atlas && python3 scripts/install_canvas_compiler.py --code /opt/atlas --with-playwright
 
 FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS web-build
 RUN apt-get update \
@@ -45,9 +45,10 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
     cd desktop && bun install --frozen-lockfile --ignore-scripts
 COPY desktop/brand-font.ts desktop/renderer-react.ts desktop/tsconfig*.json desktop/
 COPY desktop/scripts/react-compiler-worker.mjs desktop/scripts/
+COPY desktop/canvas desktop/canvas
 COPY desktop/web desktop/web
 COPY desktop/src desktop/src
-RUN cd desktop && bun run web:build && chmod -R a+rX web/dist
+RUN cd desktop && bun run web:build && bun run canvas:build && chmod -R a+rX web/dist out/canvas
 
 FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 LABEL org.opencontainers.image.title="Atlas" \
@@ -71,6 +72,7 @@ RUN apt-get update \
     && chmod 700 /data /documents
 COPY --from=build /opt/atlas /opt/atlas
 COPY --from=web-build /opt/atlas/desktop/web/dist /opt/atlas/desktop/web/dist
+COPY --from=web-build /opt/atlas/desktop/out/canvas/runtime.js /opt/atlas/desktop/out/canvas/runtime.js
 RUN ln -s /opt/atlas/cloud_computer/.venv/bin/cloud-computer /usr/local/bin/cloud-computer \
     && ln -s /opt/atlas/scripts/docker/start.sh /usr/local/bin/atlas-start
 # HOME is the volume too, so a Claude Code or Codex the user installs (~/.local/bin) and its sign-in
@@ -89,6 +91,6 @@ VOLUME ["/data"]
 EXPOSE 8700
 # Up once /health answers at all: without the token it is a 401.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
-    CMD ["sh", "-c", "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8700/health | grep -q '^[1-5]'"]
+    CMD ["sh", "-c", "curl -s -o /dev/null -w '%{http_code}' \"http://127.0.0.1:${ENGINE_PORT:-8700}/health\" | grep -q '^[1-5]'"]
 ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 CMD ["atlas-start"]

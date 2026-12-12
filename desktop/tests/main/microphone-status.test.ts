@@ -14,7 +14,7 @@ describe("the microphone on Linux", () => {
     expect(microphoneStatus()).toBe("unknown");
   });
 
-  it("is not allowed when asked, with no prompt to show", async () => {
-    await expect(askMicrophone()).resolves.toBe(false);
+  it("is allowed when asked on Linux because Linux has no OS-level mic permission gate", async () => {
+    await expect(askMicrophone()).resolves.toBe(true);
   });
 });

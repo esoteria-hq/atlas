@@ -7,10 +7,10 @@ import type { MacConnectorState } from "../../../preload/bridge";
 import { FOLDER_NAMES, folderNames } from "../../../shared/mac-folders";
 import type { Connector } from "../../api/connectors";
 import {
-  MAC_APP_WORDS,
   MAC_APPS_KEY,
   type MacAppState,
   macAppState,
+  macAppWords,
 } from "../../api/local-connectors";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
@@ -54,9 +54,11 @@ export function MacManage({
   const mac = window.atlas.mac;
   const state = macAppState(app);
   const gated = onMac();
+  const appWords = macAppWords(app.connector);
   const words = rowWords(state, {
     working: statusOf(c, offline, new Date(clock)),
-    refused: cap(c.issue?.note ?? MAC_APP_WORDS[app.connector].refused),
+    refused: cap(c.issue?.note ?? appWords.refused),
+    gated,
   });
   const change = (
     asking: () => Promise<MacConnectorState[]>,
@@ -108,8 +110,8 @@ export function MacManage({
         )
       }
     >
-      {gated && state === "kept" && (
-        <PanelGroup label="macOS access">
+      {state === "kept" && (
+        <PanelGroup label={gated ? "macOS access" : "System access"}>
           <Allow app={app} />
           <div className="flex flex-wrap gap-2">
             <MacFix
@@ -160,13 +162,13 @@ export function MacManage({
  * connector's drawer says it (`statusOf`); `refused` is what macOS hasn't allowed. */
 function rowWords(
   state: MacAppState,
-  { working, refused }: { working: string; refused: string },
+  { working, refused, gated }: { working: string; refused: string; gated: boolean },
 ): { status: string; access: string } {
   switch (state) {
     case "off":
       return { status: "Off", access: "Asked when you turn it on" };
     case "kept":
-      return { status: "Waiting for macOS", access: refused };
+      return { status: gated ? "Waiting for macOS" : "Needs setup", access: refused };
     case "on":
       return { status: working, access: "Allowed" };
   }
@@ -174,7 +176,7 @@ function rowWords(
 
 function Allow({ app }: { app: MacConnectorState }) {
   const refused = (app.folders ?? []).filter((f) => f.needsPermission).map((f) => f.folder);
-  const needs = MAC_APP_WORDS[app.connector].needs;
+  const needs = macAppWords(app.connector).needs;
   return (
     <p
       role="alert"

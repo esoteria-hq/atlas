@@ -246,3 +246,18 @@ def test_mac_headless_ssh_falls_back_to_user_launchd_domain(tmp_path: Path) -> N
         line.startswith("launchctl bootstrap user/") and f"{MAC_LABEL}.plist" in line
         for line in mac.log()
     ), mac.log()
+
+
+def test_port_above_65535_is_refused_and_ssh_linux_skips_appimage(tmp_path: Path) -> None:
+    linux = computer(tmp_path, "Linux")
+    bad = linux.install("--from", str(linux.source), "--port", "70000", "--no-app", "--no-browser")
+    assert bad.returncode == 2
+    assert "65535" in bad.stderr
+
+    linux.env.pop("DISPLAY", None)
+    linux.env.pop("WAYLAND_DISPLAY", None)
+    linux.env["SSH_CONNECTION"] = "10.0.0.2 51234 10.0.0.1 22"
+    installed = linux.install("--from", str(linux.source), "--no-browser")
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert not any("latest-linux.yml" in line for line in linux.log())
+    assert "enable-linger" in installed.stdout

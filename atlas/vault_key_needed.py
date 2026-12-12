@@ -41,7 +41,7 @@ def refuse_without_vault_key() -> None:
     # A profile folder that isn't there yet (or can't be written) has no app reading it, and the
     # refusal must still exit NO_VAULT_KEY: a crash would have the Linux unit start it again.
     with suppress(OSError):
-        note.write_text(said + "\n")
+        note.write_text(said + "\n", encoding="utf-8")
     sys.exit(NO_VAULT_KEY)
 
 

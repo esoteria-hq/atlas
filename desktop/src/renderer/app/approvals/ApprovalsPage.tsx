@@ -25,6 +25,7 @@ import { WorkAsks } from "../cards/WorkAsks";
 import { DoneToday } from "../needs/DoneToday";
 import { NeedsLine } from "../needs/NeedsLine";
 import { NeedsList } from "../needs/NeedsList";
+import { NeedsReadyBar } from "../needs/NeedsReadyBar";
 import {
   DoneTodayList,
   filterNeeds,
@@ -73,6 +74,7 @@ export function ApprovalsPage() {
       ? steppedKey
       : pickedBy(tabShown, selected, openedCard);
   const openIndex = tabShown.findIndex((need) => need.key === (openKey ?? activePicked));
+  const activeNeed = (openIndex >= 0 ? tabShown[openIndex] : tabShown[0]) ?? undefined;
   const stepQueue = (delta: -1 | 1) => {
     if (tabShown.length < 2) return;
     const base = Math.max(openIndex, 0);
@@ -178,6 +180,7 @@ export function ApprovalsPage() {
           </section>
           {tab === "all" && <ActionUpdates recentOnly />}
           {tab === "all" && <SetAsideCards read={setAside} />}
+          {drawn && <NeedsReadyBar need={activeNeed} />}
         </>
       )}
       <DoneToday />

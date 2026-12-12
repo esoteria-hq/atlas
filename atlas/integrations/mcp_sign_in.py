@@ -63,7 +63,7 @@ class McpServer:
     revokes_by_bearer: bool = False
 
     def __post_init__(self) -> None:
-        if self.client is not None:
+        if self.client is not None and self.client[1]:
             remember(self.client[1])
 
 
@@ -365,7 +365,7 @@ def _rooted(url: str) -> str:
 
 def _secret(server: McpServer, registration: _Registration, client_id: str) -> dict[str, str]:
     if server.client is not None and server.client[0] == client_id:
-        return {"client_secret": server.client[1]}
+        return {"client_secret": server.client[1]} if server.client[1] else {}
     secret = registration.secrets.get(client_id)
     return {"client_secret": secret} if secret else {}
 

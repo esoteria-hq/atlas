@@ -57,6 +57,13 @@ docker exec "$name" atlas connect | grep -q '^atlas1_' ||
 docker exec "$name" /opt/atlas/.venv/bin/python -c \
   'import asyncio; from atlas.integrations.canvas_compiler import compile_canvas; r = asyncio.run(compile_canvas("import { Metrics } from \"atlas/canvas\"; export default function C() { return <Metrics metrics={[{ value: \"1\", label: \"Ready\" }]} />; }")); assert r.module and not r.errors, r' ||
   fail "the Canvas compiler didn't compile a Canvas."
+docker exec "$name" test -f /opt/atlas/desktop/out/canvas/runtime.js ||
+  fail "Canvas runtime.js is missing from the image."
+docker exec "$name" test -d /opt/atlas/cloud_computer/run_code/node_modules/playwright-core ||
+  fail "playwright-core is missing from the image."
+
+root_status=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/")
+[ "$root_status" = 302 ] || fail "GET / returned $root_status instead of 302 redirect to /app."
 
 cookies=$(mktemp)
 sign_in_status=$(curl -s -o /dev/null -w '%{http_code}' -c "$cookies" \

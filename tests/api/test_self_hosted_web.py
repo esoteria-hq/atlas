@@ -109,8 +109,14 @@ def test_cookie_auth_enforces_same_origin_on_ws_and_mutations_and_sign_out_keeps
         pass
     assert no_origin.value.status_code == 401
 
-    # Same-origin WebSocket with cookie works and answers RPCs.
-    with client.websocket_connect("/ws", headers={"Origin": "http://testserver"}) as ws:
+    # Same-origin WebSocket with cookie and browser client-version subprotocol echoes the
+    # subprotocol per RFC 6455 so real browsers complete the handshake instead of closing 1006.
+    with client.websocket_connect(
+        "/ws",
+        headers={"Origin": "http://testserver"},
+        subprotocols=["atlas-client.0.1.14"],
+    ) as ws:
+        assert ws.accepted_subprotocol == "atlas-client.0.1.14"
         rpc = Rpc(ws)
         assert rpc.call("ping") == {}
 
@@ -161,3 +167,20 @@ def test_sign_in_rejects_open_redirect_next_url(
     safe_get = client.get("/sign-in", params={"next": "/shared/abc?v=1"}, follow_redirects=False)
     assert safe_get.status_code == 302
     assert safe_get.headers["location"] == "/shared/abc?v=1"
+
+
+def test_root_redirects_to_app_when_web_ui_built_and_no_oauth_params(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_dist(tmp_path, monkeypatch)
+    auth.save_token("secret-token-5")
+    client = TestClient(create_app())
+
+    root = client.get("/", follow_redirects=False)
+    assert root.status_code == 302
+    assert root.headers["location"] == "/app"
+
+    # An OAuth return on `/` still runs the callback handler instead of redirecting.
+    oauth_return = client.get("/", params={"state": "expired"}, follow_redirects=False)
+    assert oauth_return.status_code == 400
+    assert "expired" in oauth_return.text

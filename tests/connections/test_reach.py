@@ -78,6 +78,8 @@ async def test_builtin_wire_providers_can_be_connected_and_reached_unless_switch
         " user@mercury.test (Mercury), user@expensify.test (Expensify),"
         " user@navan.test (Navan), user@ramp.test (Ramp), user@stripe.test (Stripe),"
         " user@link.test (Link), user@quickbooks.test (QuickBooks), user@xero.test (Xero),"
+        " user@gusto.test (Gusto), user@docusign.test (DocuSign), user@x.test (X),"
+        " user@linkedin_publish.test (LinkedIn Publishing),"
         " user@exa.test (Exa), user@apify.test (Apify), user@bright_data.test (Bright Data),"
         " user@agentmail.test (AgentMail), user@twilio.test (Twilio),"
         " user@whatsapp_business.test (WhatsApp Business), user@glean.test (Glean),"
@@ -87,7 +89,7 @@ async def test_builtin_wire_providers_can_be_connected_and_reached_unless_switch
         " user@youtube.test (YouTube Data API), user@x_official.test (X official),"
         " user@xquik.test (Xquik), user@nutshell.test (Nutshell), user@icypeas.test (Icypeas),"
         " user@blitz.test (Blitz), user@signalhire.test (SignalHire),"
-        " user@coresignal.test (Coresignal)"
+        " user@coresignal.test (Coresignal), user@okta.test (Okta)"
     )
 
 

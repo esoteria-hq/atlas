@@ -4101,7 +4101,11 @@ export type Provider =
   | "stripe"
   | "link"
   | "quickbooks"
-  | "xero";
+  | "xero"
+  | "gusto"
+  | "docusign"
+  | "x"
+  | "linkedin_publish";
 
 export type KeyProvider =
   | "exa"
@@ -4132,7 +4136,8 @@ export type KeyProvider =
   | "github"
   | "figma"
   | "pipedrive"
-  | "notion";
+  | "notion"
+  | "okta";
 
 export type SignInOrKeyProvider = "stripe" | "linear" | "github" | "figma" | "pipedrive" | "notion";
 

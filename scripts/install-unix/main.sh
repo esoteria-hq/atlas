@@ -11,7 +11,7 @@ Installs Atlas's engine on this computer and keeps it running.
 
   install.sh [--from <git address or folder>] [--ref <branch, tag or commit>] [--port <n>]
              [--cloud-computer docker] [--no-browser | --browser] [--listen <address> | --no-listen]
-             [--keep-keychain-key] [--update] [--no-app] [--machine]
+             [--keep-keychain-key] [--update] [--no-app] [--web | --no-web] [--machine]
   install.sh --prewarm --ref <40-hex-commit> [--from <git address or folder>]
   install.sh --uninstall [--remove-data] [--machine]
 
@@ -28,6 +28,8 @@ Installs Atlas's engine on this computer and keeps it running.
   --update          two-phase update that keeps the engine running while fetching and warming caches
   --prewarm         fetch --ref and warm uv caches in the background without touching the running install
   --no-app          don't download the Atlas app (on a Mac or Linux)
+  --web             also build the self-hosted web UI locally with Bun if no signed bundle is available
+  --no-web          skip installing the self-hosted web UI bundle
   --machine         tab-separated progress lines, for a program to read
   --uninstall       remove the engine's service and code; your data stays
   --remove-data     with --uninstall, delete your Atlas data too
@@ -91,6 +93,17 @@ next_steps() {
   else
     say_next "Get the Atlas app for Linux from $LINUX_APP_FEEDS/$chip/Atlas-latest.AppImage, make it executable (chmod +x) and open it. It connects to this engine with no sign-in. For the app on another computer instead, run this command again with --listen and this computer's address on your network (curl … | bash -s -- --listen 192.168.1.20)."
   fi
+  if [ -n "$web_ready" ]; then
+    if [ -n "$listen" ]; then
+      case "$listen" in
+        *:*) web_url="http://[$listen]:$port/" ;;
+        *) web_url="http://$listen:$port/" ;;
+      esac
+      say_next "Or open Atlas in a browser at $web_url (sign in with the connect code below)."
+    else
+      say_next "Or open Atlas in a browser at http://127.0.0.1:$port/ (sign in with a code from atlas connect)."
+    fi
+  fi
   if [ -n "$app_elsewhere" ]; then
     say_next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run: ATLAS_HOME=$atlas_home $atlas setup --address http://127.0.0.1:$port (a token from before stops working)."
   fi
@@ -124,7 +137,10 @@ next_steps() {
 # --machine lines is given the command instead.
 show_connect_code() {
   [ -n "$listen" ] || return 0
-  reached="http://$listen:$port"
+  case "$listen" in
+    *:*) reached="http://[$listen]:$port" ;;
+    *) reached="http://$listen:$port" ;;
+  esac
   how="atlas connect --address $reached"
   own_command_link || how="$atlas connect --address $reached"
   [ "$atlas_home" = "$HOME/.atlas" ] || how="ATLAS_HOME=$atlas_home $how"
@@ -140,9 +156,10 @@ show_connect_code() {
   fi
 }
 
-# A headless Linux computer serving other computers (--listen with no display) skips the GUI app.
+# A headless Linux server (SSH or --listen with no display) skips the GUI app.
 headless_linux() {
-  [ "$os" = linux ] && [ -n "$listen" ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]
+  [ "$os" = linux ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ] &&
+    { [ -n "$listen" ] || [ -n "${SSH_CONNECTION:-}" ] || [ -n "${SSH_TTY:-}" ]; }
 }
 
 install() {
@@ -190,6 +207,7 @@ install() {
     get_packages
     get_canvas_compiler
     get_browser_script_runtime
+    get_web_bundle
     link_command
     write_settings
     set_up_profile
@@ -208,9 +226,14 @@ install() {
     say_note "The engine answers on 127.0.0.1:$port."
   fi
   unfile_moved_vault_key
-  if [ "$supervisor" = systemd ] && [ -n "$listen" ] && [ ! -e "$system_root/var/lib/systemd/linger/$(id -un)" ] &&
-    command -v loginctl >/dev/null 2>&1; then
-    quietly loginctl enable-linger "$(id -un)" || true
+  if [ "$supervisor" = systemd ] && { [ -n "$listen" ] || headless_linux; } &&
+    [ ! -e "$system_root/var/lib/systemd/linger/$(id -un)" ]; then
+    if command -v loginctl >/dev/null 2>&1; then
+      quietly loginctl enable-linger "$(id -un)" || true
+    fi
+    if [ ! -e "$system_root/var/lib/systemd/linger/$(id -un)" ]; then
+      say_note "To keep Atlas running after you log out, run: sudo loginctl enable-linger $(id -un)"
+    fi
   fi
   if [ "$os" = macos ]; then
     get_mac_app
@@ -271,6 +294,7 @@ update_install() {
   [ "$cloud_computer" = docker ] && run_cloud_computer
   [ "$canvas_changed" = yes ] && get_canvas_compiler
   [ "$playwright_changed" = yes ] && get_browser_script_runtime
+  get_web_bundle
   if [ "$browser" = yes ]; then
     [ "$chrome_changed" = yes ] && run_atlas_chrome
   else
@@ -407,6 +431,8 @@ main() {
   port_flag=""
   cloud_computer=""
   no_app=""
+  no_web=""
+  web_build=""
   browser_flag=""
   listen_flag=""
   listen_given=""
@@ -428,6 +454,8 @@ main() {
         shift 2
         ;;
       --no-app) no_app=yes; shift ;;
+      --web) web_build=yes; no_web=""; shift ;;
+      --no-web) no_web=yes; web_build=""; shift ;;
       --no-browser) browser_flag=no; shift ;;
       --browser) browser_flag=yes; shift ;;
       --no-listen) listen_given=no; shift ;;
@@ -448,11 +476,24 @@ main() {
   case "$port_flag" in "" | [1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-9][0-9][0-9][0-9][0-9]) ;;
     *) printf 'Atlas install: --port takes a number.\n' >&2; exit 2 ;;
   esac
+  if [ -n "$port_flag" ] && [ "$port_flag" -gt 65535 ]; then
+    printf 'Atlas install: --port takes a number between 1 and 65535.\n' >&2
+    exit 2
+  fi
   if [ "$listen_given" = yes ]; then
-    case "$listen_flag" in "" | [.-]* | *[!A-Za-z0-9.-]*)
-      printf "Atlas install: --listen takes this computer's address on your network or Tailscale, such as 192.168.1.20 or a host name, with no http:// or port.\n" >&2
-      exit 2 ;;
+    valid_listen=no
+    case "$listen_flag" in
+      "" | [.-]*) ;;
+      *:*:*)
+        case "$listen_flag" in *[!0-9A-Fa-f:]*) ;; *) valid_listen=yes ;; esac
+        ;;
+      *[!A-Za-z0-9.-]*) ;;
+      *) valid_listen=yes ;;
     esac
+    if [ "$valid_listen" != yes ]; then
+      printf "Atlas install: --listen takes this computer's address on your network or Tailscale, such as 192.168.1.20 or a host name, with no http:// or port.\n" >&2
+      exit 2
+    fi
   fi
   case "$cloud_computer" in "" | docker) ;;
     *) printf 'Atlas install: --cloud-computer takes docker.\n' >&2; exit 2 ;;
@@ -471,6 +512,7 @@ main() {
   app_on_another=""
   engine_client=""
   app_place=""
+  web_ready=""
   profile_made=""
   move_vault_key=""
   cloud_failed=""

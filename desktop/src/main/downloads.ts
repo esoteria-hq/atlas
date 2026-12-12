@@ -6,16 +6,22 @@ import { shell } from "electron";
 import { filesEdge } from "../preload/edges/files";
 import { answer } from "./answer";
 
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
 export async function saveToDownloads(
   folder: string,
   name: string,
   bytes: Uint8Array,
 ): Promise<string | null> {
-  // Characters and trailing dots or spaces Windows can't hold in a name become safe on every platform.
-  const own =
+  // Characters, trailing dots/spaces, and reserved DOS device names Windows rejects become safe
+  // on every platform.
+  let own =
     basename(name.replace(/\\/g, "/"))
       .replace(/[<>:"|?*\p{Cc}]/gu, "_")
       .replace(/[. ]+$/, "") || "file";
+  const initialExt = extname(own);
+  const initialStem = own.slice(0, own.length - initialExt.length);
+  if (WINDOWS_RESERVED.test(initialStem)) own = `_${own}`;
   const ext = extname(own);
   const stem = own.slice(0, own.length - ext.length);
   // "wx" fails on a name already taken, so the next number is tried instead.

@@ -12,7 +12,7 @@ from urllib.parse import urlencode, urlsplit
 
 import httpx
 from fastapi import FastAPI, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from atlas import client_description, sign_in_return
 from atlas.api.contracts.connections import ConnectionStartResult, DeviceCodeView
@@ -701,9 +701,10 @@ def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
             )
         return JSONResponse(client_description.description(public))
 
-    @app.get(CALLBACK_PATH, response_class=HTMLResponse)
-    @app.get(sign_in_return.LOOPBACK_PATH, response_class=HTMLResponse)
+    @app.get(CALLBACK_PATH, response_class=HTMLResponse, response_model=None)
+    @app.get(sign_in_return.LOOPBACK_PATH, response_class=HTMLResponse, response_model=None)
     async def callback(
+        request: Request,
         code: str = "",
         state: str = "",
         error: str = "",
@@ -711,7 +712,14 @@ def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
         admin_consent: str = "",
         # Intuit's name for the company picked.
         company: str = Query("", alias="realmId"),
-    ) -> HTMLResponse:
+    ) -> Response:
+        if request.url.path == sign_in_return.LOOPBACK_PATH and not any(
+            (code, state, error, error_description, admin_consent, company)
+        ):
+            from atlas.api import self_hosted_web
+
+            if self_hosted_web.web_dist_dir() is not None:
+                return RedirectResponse(url=self_hosted_web.APP_PATH, status_code=302)
         page = await sign_ins.finish(
             Returned(code, state, error, error_description, admin_consent, company)
         )

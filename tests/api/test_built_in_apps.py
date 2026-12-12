@@ -220,8 +220,11 @@ def test_the_built_in_google_app_needs_its_secret_too(
 
 
 def test_the_root_with_no_sign_in_says_the_link_expired_without_asking_for_the_token(
-    engine: tuple[TestClient, Rpc],
+    engine: tuple[TestClient, Rpc], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from atlas.api import self_hosted_web
+
+    monkeypatch.setattr(self_hosted_web, "web_dist_dir", lambda: None)
     client, _ = engine
 
     with browser_beside(client) as browser:

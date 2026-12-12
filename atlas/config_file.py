@@ -18,7 +18,7 @@ def load(path: Path) -> dict[str, Any]:
         return {}
     if not stat.S_ISREG(status.st_mode):
         return {}
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     kept = _parsed.get(path)
     if kept is not None and kept[0] == text:
         return copy.deepcopy(kept[1])

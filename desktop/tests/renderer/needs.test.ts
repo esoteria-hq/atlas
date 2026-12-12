@@ -46,29 +46,44 @@ describe("the one list", () => {
     expect(yesWhen({ proposed_at: at(2), urgency: "whenever" }, NOW)).toBe("today");
   });
 
-  it("ranks urgent deadlines under Now and sorts within a bucket by recency rather than USD", () => {
+  it("ranks urgent deadlines under Now and sorts within a bucket by highest dollars first, then recency", () => {
     const urgentOld = draft("urgent-old", 30, { urgency: "now" });
     const richOlder = draft("rich-older", 3, {
       value: {
+        deal_id: "deal-1",
         amount_cents: 5_000_000,
         currency: "USD",
         book: "grow",
-        cadence: "once",
-        source: "user",
-        label: "$50,000",
-      } as unknown as NonNullable<ApprovalCard["value"]>,
+        basis: "Renewal",
+        how: "$50,000 renewal deal",
+        source: "HubSpot",
+        by: "atlas",
+      },
+    });
+    const midSave = draft("mid-save", 2, {
+      value: {
+        deal_id: null,
+        amount_cents: 2_450_000,
+        currency: "USD",
+        book: "save",
+        basis: "Duplicate freight credit",
+        how: "Duplicate charge on card",
+        source: "Ramp",
+        by: "atlas",
+      },
     });
     const recentNoMoney = draft("recent-no-money", 1);
     const items = needsOf({
-      waiting: [richOlder, urgentOld, recentNoMoney],
+      waiting: [recentNoMoney, midSave, richOlder, urgentOld],
       stuck: [],
       works: [],
       now: NOW,
     });
     expect(items.map((need) => [need.key, need.when])).toEqual([
       ["card:urgent-old", "now"],
-      ["card:recent-no-money", "today"],
       ["card:rich-older", "today"],
+      ["card:mid-save", "today"],
+      ["card:recent-no-money", "today"],
     ]);
   });
 

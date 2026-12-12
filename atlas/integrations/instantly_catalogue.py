@@ -28,7 +28,7 @@ ACCOUNT_REFUSAL = (
 
 @functools.cache
 def methods() -> dict[str, Method]:
-    catalogue: Json = json.loads(_CATALOGUE.read_text())
+    catalogue: Json = json.loads(_CATALOGUE.read_text(encoding="utf-8"))
     found: dict[str, Method] = {}
     for entry in catalogue["operations"]:
         found[entry["id"]] = Method(

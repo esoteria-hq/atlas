@@ -67,6 +67,10 @@ export const SIGN_IN_PAGES: Record<Provider, string> = {
   clickup: "https://mcp.clickup.com/oauth/authorize",
   todoist: "https://todoist.com/oauth/authorize",
   airtable: "https://airtable.com/oauth2/v1/authorize",
+  gusto: "https://mcp.api.gusto.com/oauth/authorize",
+  docusign: "https://account.docusign.com/oauth/auth",
+  x: "https://x.com/i/oauth2/authorize",
+  linkedin_publish: "https://www.linkedin.com/oauth/v2/authorization",
 };
 
 /** What a test says of a connection: its provider and address, and anything else it sets. */

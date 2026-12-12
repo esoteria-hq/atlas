@@ -413,20 +413,35 @@ internal static class ScreenInputWatch
         }
     }
 
+    private const int WmMouseMove = 0x0200;
+    private const int WmLButtonDown = 0x0201;
+    private const int WmRButtonDown = 0x0204;
+    private const int WmMButtonDown = 0x0207;
+    private const int WmXButtonDown = 0x020B;
+
     private static IntPtr OnMouse(int code, IntPtr wParam, IntPtr lParam)
     {
         if (code >= 0)
         {
-            var info = Marshal.PtrToStructure<ScreenNative.MSLLHOOKSTRUCT>(lParam);
-            var synthetic = info.dwExtraInfo == ScreenCommands.SyntheticTag;
-            Output.Line(new JsonObject
+            var msg = wParam.ToInt32();
+            var kind = msg == WmMouseMove
+                ? "move"
+                : (msg == WmLButtonDown || msg == WmRButtonDown || msg == WmMButtonDown || msg == WmXButtonDown)
+                    ? "click"
+                    : null;
+            if (kind is not null)
             {
-                ["event"] = "screen.input",
-                ["kind"] = "mouse",
-                ["x"] = info.pt.X,
-                ["y"] = info.pt.Y,
-                ["synthetic"] = synthetic,
-            });
+                var info = Marshal.PtrToStructure<ScreenNative.MSLLHOOKSTRUCT>(lParam);
+                var synthetic = info.dwExtraInfo == ScreenCommands.SyntheticTag;
+                Output.Line(new JsonObject
+                {
+                    ["event"] = "screen.input",
+                    ["kind"] = kind,
+                    ["x"] = info.pt.X,
+                    ["y"] = info.pt.Y,
+                    ["synthetic"] = synthetic,
+                });
+            }
         }
         return ScreenNative.CallNextHookEx(_mouseHook, code, wParam, lParam);
     }

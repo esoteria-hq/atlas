@@ -137,7 +137,9 @@ def _visited_origins(history: Path) -> list[str]:
     if not history.is_file() or history.is_symlink():
         return []
     try:
-        with contextlib.closing(sqlite3.connect(f"file:{history}?immutable=1", uri=True)) as db:
+        with contextlib.closing(
+            sqlite3.connect(f"{history.resolve().as_uri()}?immutable=1", uri=True)
+        ) as db:
             urls = [str(row[0]) for row in db.execute("SELECT url FROM urls")]
     except sqlite3.Error:
         return []
@@ -218,7 +220,9 @@ def _cookie_times(work: Path) -> tuple[dict[str, float], float]:
 
 def _changed_by_site(database: Path) -> dict[str, float]:
     times: dict[str, float] = {}
-    with contextlib.closing(sqlite3.connect(f"file:{database}?immutable=1", uri=True)) as db:
+    with contextlib.closing(
+        sqlite3.connect(f"{database.resolve().as_uri()}?immutable=1", uri=True)
+    ) as db:
         columns = {str(row[1]) for row in db.execute("PRAGMA table_info(cookies)")}
         # A cookie written again keeps its creation time; Chrome 117 on also notes the change.
         changed = (

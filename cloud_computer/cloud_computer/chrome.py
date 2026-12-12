@@ -79,7 +79,9 @@ def extension_id(folder: Path) -> str | None:
     """The ID Chrome gives the unpacked extension in `folder`: named by the key in its manifest
     (the setup writes its publisher's there), the first 16 bytes of the key's hash, a-p a digit."""
     with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
-        key = base64.b64decode(json.loads((folder / "manifest.json").read_text())["key"])
+        key = base64.b64decode(
+            json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["key"]
+        )
         return "".join(
             chr(ord("a") + int(digit, 16)) for digit in hashlib.sha256(key).hexdigest()[:32]
         )
@@ -181,16 +183,83 @@ class ChromeError(Exception):
     """Chrome can't be found or didn't start; the message says which, for an admin."""
 
 
+_VERSION_PARTS = re.compile(r"^(\d+)\.(\d+)\.(\d+)\.(\d+)$")
+
+
+def _windows_file_version(executable: Path) -> str | None:
+    if sys.platform != "win32":
+        return None
+    import ctypes
+
+    windll = getattr(ctypes, "windll", None)
+    if windll is None:
+        return None
+    try:
+        version_dll = windll.version
+        path_str = str(executable)
+        size = int(version_dll.GetFileVersionInfoSizeW(path_str, None))
+        buf = ctypes.create_string_buffer(size) if size > 0 else None
+        ptr = ctypes.c_void_p()
+        length = ctypes.c_uint()
+        ok = (
+            buf is not None
+            and bool(version_dll.GetFileVersionInfoW(path_str, 0, size, buf))
+            and bool(version_dll.VerQueryValueW(buf, "\\", ctypes.byref(ptr), ctypes.byref(length)))
+            and bool(ptr.value)
+            and length.value >= 16
+        )
+        if not ok or ptr.value is None:
+            return None
+        # VS_FIXEDFILEINFO: dwFileVersionMS sits at offset 8 (high=major, low=minor).
+        ms = ctypes.c_uint32.from_address(ptr.value + 8).value
+        ls = ctypes.c_uint32.from_address(ptr.value + 12).value
+        return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}"
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def _windows_chrome_version(executable: Path) -> str | None:
+    if version := _windows_file_version(executable):
+        return version
+    best: tuple[int, int, int, int] | None = None
+    with contextlib.suppress(OSError):
+        for entry in executable.parent.iterdir():
+            match = _VERSION_PARTS.match(entry.name)
+            if match is None or not entry.is_dir():
+                continue
+            parts = (
+                int(match.group(1)),
+                int(match.group(2)),
+                int(match.group(3)),
+                int(match.group(4)),
+            )
+            if best is None or parts > best:
+                best = parts
+    return ".".join(str(part) for part in best) if best is not None else None
+
+
 def reduced_user_agent(executable: Path, *, platform: str = sys.platform) -> str:
     """The user agent a person's Chrome of `executable`'s major version sends on `platform`;
     search engines wall off one naming itself `HeadlessChrome`."""
+    said = ""
+    flags = int(getattr(subprocess, "CREATE_NO_WINDOW", 0)) if sys.platform == "win32" else 0
     try:
         said = subprocess.run(
-            [str(executable), "--version"], capture_output=True, text=True, timeout=30, check=True
+            [str(executable), "--version"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+            check=True,
+            creationflags=flags,
         ).stdout
     except (OSError, subprocess.SubprocessError) as error:
-        raise ChromeError(f"{executable} didn't say its version: {error}") from error
+        if platform != "win32":
+            raise ChromeError(f"{executable} didn't say its version: {error}") from error
     found = re.search(r"(\d+)\.\d+\.\d+\.\d+", said)
+    if found is None and platform == "win32" and (win_ver := _windows_chrome_version(executable)):
+        found = re.search(r"(\d+)\.\d+\.\d+\.\d+", win_ver)
     if found is None:
         raise ChromeError(f"{executable} didn't say its version: {said.strip()!r}")
     return (
@@ -506,7 +575,7 @@ def _read_preferences(path: Path) -> dict[str, Any]:
     if not path.is_file():
         return {}
     try:
-        loaded = json.loads(path.read_text())
+        loaded = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return cast(dict[str, Any], loaded) if isinstance(loaded, dict) else {}

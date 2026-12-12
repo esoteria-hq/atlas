@@ -8,12 +8,14 @@ ScratchError when git refuses what it was given."""
 import asyncio
 import os
 import subprocess
+import sys
 import tempfile
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from atlas import paths
+from atlas.folder_delete import delete_folder
 
 _SETTINGS = (
     f"core.hooksPath={os.devnull}",
@@ -94,8 +96,17 @@ class Scratch:
         command = [paths.program("git"), *settings, "-C", str(self._repository), *arguments]
 
         def run() -> subprocess.CompletedProcess[bytes]:
+            win_env = {name: os.environ[name] for name in paths.windows_own() if name in os.environ}
+            flags = (
+                int(getattr(subprocess, "CREATE_NO_WINDOW", 0)) if sys.platform == "win32" else 0
+            )
             return subprocess.run(
-                command, input=given, capture_output=True, env=_ENVIRONMENT, timeout=600
+                command,
+                input=given,
+                capture_output=True,
+                env={**win_env, **_ENVIRONMENT},
+                timeout=600,
+                creationflags=flags,
             )
 
         ran = await asyncio.to_thread(run)
@@ -108,8 +119,11 @@ class Scratch:
 @asynccontextmanager
 async def scratch() -> AsyncGenerator[Scratch]:
     """An empty throwaway repository, removed at the end with everything in it."""
-    with tempfile.TemporaryDirectory(prefix="atlas-coding-") as folder:
-        (Path(folder) / "repository.git").mkdir()
-        made = Scratch(Path(folder))
+    folder = Path(tempfile.mkdtemp(prefix="atlas-coding-"))
+    try:
+        (folder / "repository.git").mkdir()
+        made = Scratch(folder)
         await made._git("init", "-q", "--bare")  # pyright: ignore[reportPrivateUsage] - the scratch makes its own bare repository
         yield made
+    finally:
+        delete_folder(folder)

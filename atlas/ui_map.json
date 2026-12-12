@@ -1041,6 +1041,26 @@
       ]
     },
     {
+      "id": "settings/skills",
+      "title": "Settings › Skills",
+      "about": "Browse, filter, inspect instructions, toggle on or off, import SKILL.md files, and remove personal skills.",
+      "link": "#atlas/settings/skills",
+      "rows": [
+        {
+          "anchor": "skills-list",
+          "label": "Installed",
+          "path": "Settings › Skills",
+          "about": "Lists built-in and personal skills with search, source filters, Markdown instruction previews, enable toggles, and SKILL.md import.",
+          "controls": [
+            "Import skill"
+          ],
+          "link": "#atlas/settings/skills",
+          "source": "settings/SkillsTab.tsx",
+          "is_the_page": true
+        }
+      ]
+    },
+    {
       "id": "settings/safety",
       "title": "Settings › Safety & spend",
       "about": "Global emergency stop to halt model calls, tool calls, and routines across restarts, plus optional rolling hourly and daily USD spend caps.",

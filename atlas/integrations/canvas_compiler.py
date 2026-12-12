@@ -8,6 +8,7 @@ import json
 import queue
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from contextlib import suppress
@@ -57,7 +58,7 @@ class _Compiler:
                 raise ConnectionResetError("The Canvas compiler didn't answer.") from None
 
     def _running(self) -> subprocess.Popen[bytes]:
-        node = shutil.which("node")
+        node = shutil.which("node") or shutil.which("node", path=paths.PROGRAMS)
         if node is None:
             raise CompilerMissing("Canvases need Node on this server, and it has none.")
         script, kit = paths.canvas_compiler()
@@ -71,6 +72,7 @@ class _Compiler:
             if command == self._started:
                 return self._process
             self._stop()
+        flags = int(getattr(subprocess, "CREATE_NO_WINDOW", 0)) if sys.platform == "win32" else 0
         self._process = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
@@ -78,6 +80,7 @@ class _Compiler:
             stderr=subprocess.DEVNULL,
             bufsize=0,
             env=paths.program_environment(),
+            creationflags=flags,
         )
         self._started = command
         return self._process

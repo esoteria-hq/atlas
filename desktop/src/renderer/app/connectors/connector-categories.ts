@@ -52,6 +52,11 @@ const NATIVE_CATEGORY: Readonly<Record<string, Category>> = {
   twilio: "communication",
   whatsapp_business: "communication",
   agentmail: "communication",
+  okta: "operations",
+  gusto: "hr",
+  docusign: "operations",
+  x: "marketing",
+  linkedin_publish: "marketing",
 };
 export const connectorCategory = (c: Connector): Category =>
   NATIVE_CATEGORY[connectorId(c)] ?? categoryForShelf(c.shelf);

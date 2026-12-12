@@ -159,7 +159,7 @@ const ON_WINDOWS: Partial<Record<MacConnector, { what: string; does: string }>> 
   },
   mac_screen_control: {
     what: "Your whole screen on this PC, when you approve a task in chat",
-    does: "Off by default. When you approve a session card in chat, Atlas takes over your cursor and focus on your active display to reach system menus, dialogs or drag across apps. An active border stays visible and you can stop immediately at any time with Ctrl+Shift+Escape, by moving your mouse or pressing a key, or clicking Stop.",
+    does: "Off by default. When you approve a session card in chat, Atlas takes over your cursor and focus on your active display to reach system menus, dialogs or drag across apps. An active border stays visible and you can stop immediately at any time with Ctrl+Alt+Escape, by moving your mouse or pressing a key, or clicking Stop.",
   },
 };
 

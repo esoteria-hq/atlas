@@ -62,6 +62,7 @@ _AUTH: dict[ApiAuth, Callable[[str, str], _Carried]] = {
     ),
     "api_key": lambda key, _login: _Carried(query={QUERY_KEY: key}),
     "zoho": lambda token, _login: _Carried({"Authorization": f"Zoho-oauthtoken {token}"}),
+    "ssws": lambda key, _login: _Carried({"Authorization": f"SSWS {key}"}),
 }
 # A key in a request's address, as httpx logs every request's address at INFO.
 _KEY_IN_ADDRESS = re.compile(rf"([?&]{QUERY_KEY}=)[^&#\s\"']*")
@@ -133,7 +134,7 @@ def _bound_schema(schema: Json | None, route: ApiRoute) -> Json | None:
 
 @functools.cache
 def _catalogue(app_id: str) -> tuple[Json, ...]:
-    catalogue: Json = json.loads((CATALOGUES / f"{app_id}.json").read_text())
+    catalogue: Json = json.loads((CATALOGUES / f"{app_id}.json").read_text(encoding="utf-8"))
     return tuple(cast(list[Json], catalogue["operations"]))
 
 

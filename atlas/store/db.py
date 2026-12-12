@@ -46,6 +46,23 @@ def open_database() -> sqlite3.Connection:
     return connection
 
 
+def open_readonly(path: Path, *, immutable: bool = False) -> sqlite3.Connection:
+    """Open an existing SQLite file read-only without running migrations (for backup checks)."""
+    suffix = "?mode=ro&immutable=1" if immutable else "?mode=ro"
+    return sqlite3.connect(path.resolve().as_uri() + suffix, uri=True)
+
+
+def backup_database(source: Path, destination: Path) -> None:
+    """Take a consistent online SQLite snapshot of `source` into `destination`."""
+    from contextlib import closing
+
+    with (
+        closing(sqlite3.connect(str(source), timeout=10.0)) as src,
+        closing(sqlite3.connect(str(destination))) as dst,
+    ):
+        src.backup(dst)
+
+
 def leave_wal(connection: sqlite3.Connection) -> bool:
     """Switch the database out of WAL into DELETE journaling, which SQLite does only while no other
     connection, in any process, has it open; False, still in WAL, while one has. Waits for no other
@@ -175,7 +192,7 @@ def _apply(connection: sqlite3.Connection, migrations: list[Path]) -> None:
         # One executescript keeps a batch atomic; further calls would commit it implicitly.
         # It takes the write lock first: SQLite can't turn a read into a write after another writer.
         script = "\n".join(
-            f"{migration.read_text()}\n"
+            f"{migration.read_text(encoding='utf-8')}\n"
             f"INSERT INTO applied_migrations VALUES ('{migration.name}', '{now}');"
             for migration in migrations
         )

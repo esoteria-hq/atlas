@@ -31,7 +31,10 @@ def _user_name() -> str:
         return getpass.getuser()
     import pwd
 
-    return pwd.getpwuid(os.getuid()).pw_name
+    try:
+        return pwd.getpwuid(os.getuid()).pw_name
+    except KeyError:
+        return os.environ.get("USER") or str(os.getuid())
 
 
 def link_name() -> str:

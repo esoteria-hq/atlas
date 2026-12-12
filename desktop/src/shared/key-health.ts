@@ -160,7 +160,7 @@ export function keyNotices(health: KeysHealth, words: KeyWords): KeyNotice[] {
       title: `Another app uses ${name}.`,
       body: `So ${key === "dictate" ? "Dictate" : "Talk to Atlas"} can't. Change that app's shortcut, or choose another key here.`,
       fix:
-        words.platform === "darwin" || words.platform === "linux"
+        words.platform === "darwin" || words.platform === "linux" || words.platform === "win32"
           ? { kind: "change", key, label: "Choose another key" }
           : null,
     });
@@ -171,7 +171,7 @@ export function keyNotices(health: KeysHealth, words: KeyWords): KeyNotice[] {
       title: `${health.composeAlso} also opens on ${words.compose}.`,
       body: `Each ${words.compose} press starts ${health.composeAlso} as well as Talk to Atlas. Change ${health.composeAlso}'s shortcut, or choose another key here.`,
       fix:
-        words.platform === "darwin"
+        words.platform === "darwin" || words.platform === "win32"
           ? { kind: "change", key: "compose", label: "Choose another key" }
           : null,
     });

@@ -72,6 +72,10 @@ type Provider = Literal[
     "link",
     "quickbooks",
     "xero",
+    "gusto",
+    "docusign",
+    "x",
+    "linkedin_publish",
 ]
 # A provider the user connects with a key they paste; an app of the apps table connected with a key
 # joins it, and those taking a sign-in or a key (Stripe, Linear) are here too.
@@ -105,6 +109,7 @@ type KeyProvider = Literal[
     "figma",
     "pipedrive",
     "notion",
+    "okta",
 ]
 # A provider the user signs in to or connects with a key: one both lists name.
 type SignInOrKeyProvider = Literal["stripe", "linear", "github", "figma", "pipedrive", "notion"]

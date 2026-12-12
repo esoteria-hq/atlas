@@ -6,7 +6,8 @@ import { type ReactNode, useId } from "react";
 import type { McpConnectionView, McpPresetView } from "../../../contract/generated";
 import type { MacConnectorState } from "../../../preload/bridge";
 import { type Connector, needsYou } from "../../api/connectors";
-import { MAC_APP_WORDS, MAC_APPS_KEY } from "../../api/local-connectors";
+import { MAC_APPS_KEY, macAppWords } from "../../api/local-connectors";
+import { onMac } from "../../lib/platform";
 import { actsOnReturn } from "../../components/fresh-press-guard";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -214,8 +215,8 @@ export function MacFix({
 }) {
   const queries = useQueryClient();
   const checking = useIsFetching({ queryKey: MAC_APPS_KEY }) > 0;
-  const reopens = MAC_APP_WORDS[app.connector].reopens;
-  const open = (
+  const reopens = macAppWords(app.connector).reopens;
+  const open = onMac() ? (
     <Button
       variant={lead ? "primary" : "quiet"}
       size="sm"
@@ -228,7 +229,7 @@ export function MacFix({
     >
       Open settings
     </Button>
-  );
+  ) : null;
   const after = (variant: "primary" | "quiet") =>
     reopens ? (
       <Button variant={variant} size="sm" onClick={() => void window.atlas.mac.reopen()}>
@@ -245,6 +246,7 @@ export function MacFix({
         {checking ? "Checking" : "Check again"}
       </Button>
     );
+  if (!open) return after(lead ? "primary" : "quiet");
   if (together) {
     return (
       <>

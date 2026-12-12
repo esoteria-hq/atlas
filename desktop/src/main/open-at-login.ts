@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { readOpenAtLoginSet, writeOpenAtLoginSet } from "./desktop-state";
 import { openAtLoginEdge } from "../preload/edges/open-at-login";
 import { answer } from "./answer";
+import { ownAppImage } from "./appimage";
 
 /** What Windows and Linux start Atlas with at login, so a login start opens without a window. */
 export const OPENED_AT_LOGIN = "--opened-at-login";
@@ -73,7 +74,8 @@ export function openAtLogin(ports: {
       const entry = autostartFile();
       if (on) {
         mkdirSync(ports.autostartDir ?? defaultAutostartDir(), { recursive: true });
-        const execPath = ports.execPath ?? process.env["APPIMAGE"] ?? process.execPath;
+        const execPath =
+          ports.execPath ?? ownAppImage(process.env, process.execPath) ?? process.execPath;
         writeFileSync(entry, linuxDesktopEntry(execPath), "utf8");
       } else {
         rmSync(entry, { force: true });

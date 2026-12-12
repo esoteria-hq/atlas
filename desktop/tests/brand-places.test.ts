@@ -20,6 +20,7 @@ const PLACES: Record<string, { Orb?: string[]; AtlasMark?: string[]; Lockup?: st
   "app/session/StatusLine.tsx": { Orb: ["18"] },
   "app/session/StepLine.tsx": { Orb: ["18"] },
   "app/needs/NeedsLine.tsx": { Orb: ["24"] },
+  "app/needs/NeedsReadyBar.tsx": { Orb: ["18"] },
   "app/make/MakePage.tsx": { Orb: ["24"] },
   // A change Atlas is working on: its site tile's foot and its row.
   "app/make/sites/SiteTile.tsx": { Orb: ["18"] },

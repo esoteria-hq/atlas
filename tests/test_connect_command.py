@@ -3,6 +3,7 @@ computer takes in Settings › Where Atlas runs, with how that computer reaches 
 
 import base64
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -173,3 +174,24 @@ def test_connect_tailscale_and_ssh_helpers(
     ssh_out = capsys.readouterr().out
     assert _decoded(_code(ssh_out))["server_url"] == "http://127.0.0.1:8712"
     assert "ssh -N -L 8712:127.0.0.1:8712" in ssh_out
+
+
+def test_connect_rejects_conflicting_flags_and_warns_when_listen_is_unset(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main(["setup", "--address", "http://127.0.0.1:8700"])
+    capsys.readouterr()
+
+    with pytest.raises(SystemExit) as exited:
+        main(["connect", "--tailscale", "--address", "http://192.168.1.20:8700"])
+    assert exited.value.code == 2
+    assert "at most one" in capsys.readouterr().err
+
+    monkeypatch.delenv("ATLAS_IN_DOCKER", raising=False)
+    monkeypatch.setenv("ATLAS_INSTALL_DIR", str(tmp_path))
+    (tmp_path / "settings").write_text("port=8700\nlisten=\n", encoding="utf-8")
+
+    main(["connect", "--address", "http://192.168.1.20:8700"])
+    said = capsys.readouterr().out
+    assert "127.0.0.1 only" in said
+    assert "--listen" in said or "-Listen" in said

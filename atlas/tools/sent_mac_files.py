@@ -3,7 +3,7 @@ the send when it can't."""
 
 import re
 from dataclasses import dataclass
-from pathlib import PurePosixPath
+from pathlib import PurePosixPath, PureWindowsPath
 
 from atlas import files_computer
 from atlas.coding_agent_kinds import MAC
@@ -76,7 +76,9 @@ async def _saved_by(job: Job, within: str, path: str, context: ToolContext) -> M
 
 
 async def _in_its_folder(path: str, context: ToolContext) -> MacFile | str:
-    where = PurePosixPath(path)
+    is_win = "\\" in path or (len(path) >= 2 and path[1] == ":" and path[0].isalpha())
+    where = PureWindowsPath(path) if is_win else PurePosixPath(path)
+    sep = "\\" if is_win else "/"
     answered = await ask_mac(
         context,
         _FILES,
@@ -92,7 +94,7 @@ async def _in_its_folder(path: str, context: ToolContext) -> MacFile | str:
         (each for each in names if each.casefold() == where.name.casefold()), None
     )
     if name is not None:
-        return MacFile(f"{str(answered.result['path']).rstrip('/')}/{name}")
+        return MacFile(f"{str(answered.result['path']).rstrip(sep)}{sep}{name}")
     if not answered.result["more"]:
         computer = files_computer.named(answered.device_id)
         return f"{path} isn't on this {computer}. {_as_given()}"

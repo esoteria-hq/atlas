@@ -2,7 +2,7 @@
 // `screen.move`, `screen.scroll`, `screen.key`, `screen.type`, `screen.hit_test`) with active lease
 // validation and a strict self-click / self-focus barrier around Atlas's own windows.
 import { randomUUID } from "node:crypto";
-import { BrowserWindow } from "electron";
+import { BrowserWindow, screen } from "electron";
 import type {
   DeviceMethods,
   DeviceRefusalCode,
@@ -84,6 +84,15 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
     "failed",
     "Atlas's helper didn't answer in time: look at the screen again before trying again.",
   ],
+  wayland_unsupported: [
+    "failed",
+    "Full-screen control requires an X11 session on Linux; Wayland does not allow global input automation.",
+  ],
+  display_unavailable: [
+    "failed",
+    "No X11 display is available on this computer for full-screen control.",
+  ],
+  atspi_unavailable: ["failed", "Desktop accessibility (AT-SPI2) is not running on this computer."],
 };
 
 function pointInRect(x: number, y: number, rect: ScreenRect): boolean {
@@ -114,7 +123,15 @@ export function electronAtlasWindows(ownedBorderIds: () => ReadonlySet<number>):
     visibleRects: () =>
       ownWindows()
         .filter((win) => win.isVisible())
-        .map((win) => win.getBounds()),
+        .map((win) => {
+          const dip = win.getBounds();
+          if (process.platform === "darwin") return dip;
+          try {
+            return screen.dipToScreenRect(win, dip);
+          } catch {
+            return dip;
+          }
+        }),
     isAnyFocused: () => ownWindows().some((win) => win.isFocused()),
   };
 }

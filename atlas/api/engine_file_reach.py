@@ -63,7 +63,13 @@ class Reach:
 
     def root_of(self, real: str) -> Root | None:
         """The folder `real` is in, the deepest first; None outside them all."""
-        within = [r for r in self.roots if real == r.real or real.startswith(r.real + os.sep)]
+        folded = self.off_limits.fold(real)
+        within: list[Root] = []
+        for r in self.roots:
+            root_folded = self.off_limits.fold(r.real)
+            prefix = root_folded if root_folded.endswith(os.sep) else root_folded + os.sep
+            if folded == root_folded or folded.startswith(prefix):
+                within.append(r)
         return max(within, key=lambda root: len(root.real), default=None)
 
     def place(self, real: str) -> Place:
@@ -185,7 +191,10 @@ def a_link(path: str) -> bool:
 def from_home(real: str, home: str) -> str:
     """`real` from `~` when it is under `home`, its folders parted by "/" as a Mac's paths are
     on every computer; else where it is."""
-    under = os.path.relpath(real, home)
+    try:
+        under = os.path.relpath(real, home)
+    except ValueError:
+        return real
     if under == ".":
         return "~"
     return real if under.startswith("..") else "~/" + under.replace(os.sep, "/")

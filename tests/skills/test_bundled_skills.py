@@ -109,8 +109,9 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # Stackless retired the four atlas-own-service using-* guides; using-blitz guides Blitz's user
 # API-key connector; using-treg guides Treg's first-class Research MCP connector and supersedes
 # hosted MCP reference; using-microsoft adds Teams Graph admin-consent and separate-grant guidance
-# and removes stray bridge wording).
-GUIDE_VERSIONS = "9558e71f5fdee5ae90bb420ac71b928cb86c683dc23f6c0153a47dc9979a5c11"
+# and removes stray bridge wording; using-okta, using-gusto, using-docusign, using-x, and
+# using-linkedin-publish guide the five launch demo connectors).
+GUIDE_VERSIONS = "509e43e919459a85745774b8df9c0140bd2a3c22bfcdfe4877c708b713ff23b3"
 
 
 def test_no_connector_guide_package_changed() -> None:

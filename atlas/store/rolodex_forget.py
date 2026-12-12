@@ -470,12 +470,17 @@ def _holds_within(value: object, what: _Forgotten) -> bool:
 def _rewrite_history(folder: Path, dropped: set[str], what: _Forgotten) -> None:
     exported = git_bytes(folder, "fast-export", "--all", "--signed-tags=strip", "--reencode=yes")
     stream = _filtered(exported, dropped, what)
-    with tempfile.TemporaryDirectory(dir=folder.parent) as scratch:
-        fresh = Path(scratch) / "repo"
+    scratch_dir = Path(tempfile.mkdtemp(dir=folder.parent))
+    try:
+        fresh = scratch_dir / "repo"
         fresh.mkdir()
         git(fresh, "init", "-q", "-b", "main")
         git_bytes(fresh, "fast-import", "--quiet", "--force", given=stream)
         _swap(fresh / ".git", folder / ".git")
+    finally:
+        from atlas.folder_delete import delete_folder
+
+        delete_folder(scratch_dir)
     # The index first, so the hard reset rewrites only a file that differs from the new head.
     git(folder, "reset", "-q", "main")
     git(folder, "reset", "-q", "--hard", "main")

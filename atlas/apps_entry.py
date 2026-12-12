@@ -42,8 +42,9 @@ class McpRoute:
     issuer_named: str | None = None
     # Whether its sign-in gives a refresh token; without one the user reconnects when access ends.
     refreshes: bool = True
-    # The key file's names for the client Esoteria registers, where the server registers none.
-    client: tuple[str, str] | None = None
+    # The key file's names for the client Esoteria registers, where the server registers none;
+    # a 1-tuple names a public PKCE client with no secret (X's MCP server).
+    client: tuple[str, str] | tuple[str] | None = None
     # What its consent page is asked beyond OAuth's own, where a sign-in needs more (Dropbox's
     # `token_access_type=offline`, without which it gives no refresh token).
     consent_asks: tuple[tuple[str, str], ...] = ()
@@ -84,7 +85,9 @@ class RegistersItself:
 
 # How a call carries the user's token or key; `api_key` puts it in every request's address, which
 # is never logged as it is.
-type ApiAuth = Literal["bearer", "authorization", "apikey", "x_api_key", "basic", "api_key", "zoho"]
+type ApiAuth = Literal[
+    "bearer", "authorization", "apikey", "x_api_key", "basic", "api_key", "zoho", "ssws"
+]
 
 
 @dataclass(frozen=True)

@@ -235,7 +235,7 @@ layers = [
     """attention_command | cache_report | challenges_command | cloud_computer_docker | connect_command | cost_report | \
     doctor_command | graph_event_setup | langfuse_check | log_lines | \
     model_balance | model_command | playbooks_command | prompt_command | relay_command | rerun_command | \
-    slack_event_setup | trace_command""",
+    service_command | slack_event_setup | trace_command | transfer_command""",
     # What those commands share: Reruns, Trace reads and setting up an app's events.
     """linear_event_setup : rerun : rerun_run : trace_listing : trace_misses : trace_proactive : \
     trace_profiles : trace_sets : trace_timeline : trace_why""",
@@ -272,7 +272,8 @@ layers = [
     # native connector entries, the memory store, credential, instruction and text checks, sales
     # rules, source evidence.
     """apps_automation : apps_books : apps_crm : apps_dataverse : apps_docs : apps_find_people : \
-    apps_find_people_api : apps_mail_and_calendar : apps_mail_knowledge_apis : apps_outreach : \
+    apps_find_people_api : apps_launch_connectors : apps_mail_and_calendar : \
+    apps_mail_knowledge_apis : apps_outreach : \
     apps_projects : apps_research : apps_research_apis : apps_twilio : apps_web_apis : \
     apps_whatsapp : apps_zoho : campaign_types : client_description : config_coding_agents : \
     config_decision : config_embeddings : config_supplies : config_voice : \

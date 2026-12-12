@@ -268,7 +268,13 @@ export const undoHeard = (target: string) => {
   $heard.set(Object.fromEntries(Object.entries($heard.get()).filter(([id]) => id !== target)));
 };
 
-const UNDO_SEND_KINDS = new Set(["email.send", "slack.send", "imessage.send", "browser.send"]);
+export const UNDO_SEND_KINDS = new Set([
+  "email.send",
+  "slack.send",
+  "imessage.send",
+  "browser.send",
+  "instantly.send",
+]);
 
 /** How long `heard` waits for Undo: outbound send approvals keep the brief grace window so a
  * misclick can be pulled back before the message goes out; other approval decisions act at once. */
@@ -309,7 +315,7 @@ export const finishOffScreen = (heard: Heard, finish?: (heard: Heard) => void) =
 /** The card is on screen again: it counts down `target`'s verb itself. */
 export const countOnScreen = (target: string) => finishing.cancel(target);
 
-let pressedUndoMs = 0;
+let pressedUndoMs = UNDO_MS;
 export const pressUndoMs = () => pressedUndoMs;
 export const setPressUndoMs = (ms: number) => {
   pressedUndoMs = ms;
