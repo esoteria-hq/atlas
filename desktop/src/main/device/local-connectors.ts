@@ -25,6 +25,7 @@ import { folderAsked, foldersOpen } from "../full-disk-access";
 import { vaultConnection } from "../obsidian/connection";
 import { discoverVaults, obsidianConfigPath } from "../obsidian/discover";
 import { osascript } from "../osascript";
+import { openCoachForSettingsUrl } from "../permission-coach/coach-window";
 import { createMacConnectors } from "./mac-connectors";
 import type { ThisDevice } from "./this-device";
 
@@ -68,7 +69,10 @@ export function localConnectors(
     messagesAutomation: () => askToControlMessages(osascript),
     folderAccess: (folder) => folderAccess({ home, folder, mayOpen: foldersOpen }),
     folderAsked,
-    openExternal: (url) => shell.openExternal(url),
+    openExternal: async (url) => {
+      if (await openCoachForSettingsUrl(url)) return;
+      await shell.openExternal(url);
+    },
     reopen: () => {
       const args = process.argv.slice(1).filter((arg) => arg !== OPENED_AT_LOGIN);
       if (!reopenAppImage(process.env, process.execPath, args, process.pid)) app.relaunch({ args });

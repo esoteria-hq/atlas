@@ -139,6 +139,9 @@ const MEANING = {
     ["renderer/app/approvals/CostCard.tsx", 1],
     ["renderer/app/approvals/LaunchCard.tsx", 1],
     ["renderer/components/card-frame.tsx", 1],
+    // Caution before connecting a consumer Claude subscription in a third-party app (Choose your
+    // AI onboarding and Settings › Models): badge, inline note, and confirmation box.
+    ["renderer/components/claude-risk.tsx", 7],
     // A connection that stopped reading (the developer's design): its status words and
     // dot, and the edge of its card on Connectors, built-in and custom alike.
     ["renderer/app/connectors/connector-parts.tsx", 2],

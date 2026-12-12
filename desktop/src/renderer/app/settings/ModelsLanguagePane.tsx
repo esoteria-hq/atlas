@@ -2,12 +2,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type {
+  ModelKeyProgramsView,
   ModelKeySaveParams,
   ModelKeyView,
   ModelProviderView,
   ReasoningEffort,
   SignInFolder,
   SubscriptionName,
+  SubscriptionProgramView,
 } from "../../../contract/generated";
 import { AlreadyDone, reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
@@ -19,6 +21,7 @@ import {
   PROGRAMS,
   programsQuery,
 } from "../../api/model-key";
+import { ClaudeRiskBadge, ClaudeRiskNotice } from "../../components/claude-risk";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -30,7 +33,8 @@ import { useOffline } from "../../store/reach";
 import { BackgroundModelSection } from "./BackgroundModelSection";
 import { isModelServer, LEAST_KEY, typedAddress } from "./KeyForm";
 import { LocalServerRow, UsageSummary } from "./ModelsLocalServerCard";
-import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
+import { ModelPicker } from "./ModelPicker";
+import { CUSTOM_VALUE, mergeModelChoices, MODEL_INPUT } from "./model-fields";
 import { accountWords, chosenAccount, ForAtlasRow, PLAN_PROGRAM } from "./PlanAccount";
 import { BOX, Commands, Group, NotReady, ROWS, Segmented, StatusDot } from "./settings-parts";
 import { SubagentModelSection } from "./SubagentModelSection";
@@ -49,16 +53,16 @@ export function LanguagePane() {
 
   return (
     <>
-      <ActiveLanguageBar shown={shown} />
+      <ActiveLanguageBar shown={shown} programs={programs} />
       {showPlans && (
         <Group title="Subscriptions" anchor="plan">
           <div className={BOX}>
-            {(["claude", "chatgpt"] as const).map((name) => (
+            {(["chatgpt", "claude"] as const).map((name) => (
               <SubscriptionRow
                 key={name}
                 shown={shown}
                 name={name}
-                suggested={programs?.[name].models ?? []}
+                programData={programs?.[name]}
                 account={
                   shown.subscription?.name === name
                     ? chosenAccount(shown, programs)
@@ -109,12 +113,36 @@ const EFFORT_OPTIONS: readonly { value: ReasoningEffort; label: string }[] = [
   { value: "max", label: "Max" },
 ];
 
-function ActiveLanguageBar({ shown }: { shown: ModelKeyView }) {
+function activeEffortOptions(
+  shown: ModelKeyView,
+  programs: ModelKeyProgramsView | undefined,
+): readonly { value: ReasoningEffort; label: string }[] {
+  const sub = shown.subscription;
+  if (!sub) return EFFORT_OPTIONS;
+  const choices = programs?.[sub.name].model_choices ?? [];
+  const choice = sub.model
+    ? choices.find((each) => each.name === sub.model)
+    : (choices.find((each) => each.recommended) ?? choices[0]);
+  const supported = choice?.efforts;
+  if (!supported || supported.length === 0) return EFFORT_OPTIONS;
+  const current = shown.effort ?? "high";
+  const allowed = new Set<ReasoningEffort>([...supported, current]);
+  return EFFORT_OPTIONS.filter((option) => allowed.has(option.value));
+}
+
+function ActiveLanguageBar({
+  shown,
+  programs,
+}: {
+  shown: ModelKeyView;
+  programs: ModelKeyProgramsView | undefined;
+}) {
   const engine = useEngine();
   const queries = useQueryClient();
   const offline = useOffline();
   const [busy, setBusy] = useState(false);
   const provider = shown.providers.find((p) => p.name === shown.provider);
+  const effortOptions = activeEffortOptions(shown, programs);
 
   const settle = (next: ModelKeyView | AlreadyDone) => {
     if (next instanceof AlreadyDone) void queries.invalidateQueries({ queryKey: MODEL_KEY });
@@ -210,7 +238,7 @@ function ActiveLanguageBar({ shown }: { shown: ModelKeyView }) {
         <Segmented
           label="Reasoning effort"
           value={shown.effort ?? "high"}
-          options={EFFORT_OPTIONS}
+          options={effortOptions}
           size="sm"
           disabled={busy || offline}
           onChange={(effort) => void changeEffort(effort)}
@@ -223,7 +251,7 @@ function ActiveLanguageBar({ shown }: { shown: ModelKeyView }) {
 function SubscriptionRow({
   shown,
   name,
-  suggested,
+  programData,
   account,
   open,
   onToggle,
@@ -231,7 +259,7 @@ function SubscriptionRow({
 }: {
   shown: ModelKeyView;
   name: SubscriptionName;
-  suggested: readonly string[];
+  programData: SubscriptionProgramView | undefined;
   account: string | null;
   open: boolean;
   onToggle: () => void;
@@ -254,9 +282,10 @@ function SubscriptionRow({
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
       >
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="flex items-center gap-2 text-body font-medium text-ink">
+          <span className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
             {plan}
             {active && <Chip tone="ok">Active</Chip>}
+            {name === "claude" && <ClaudeRiskBadge />}
           </span>
           <span className="truncate text-faint text-ink-3">{subtitle}</span>
         </span>
@@ -273,7 +302,7 @@ function SubscriptionRow({
         <SubscriptionForm
           shown={shown}
           name={name}
-          suggested={suggested}
+          programData={programData}
           savedModel={savedModel}
           onClose={onClose}
         />
@@ -285,13 +314,13 @@ function SubscriptionRow({
 function SubscriptionForm({
   shown,
   name,
-  suggested,
+  programData,
   savedModel,
   onClose,
 }: {
   shown: ModelKeyView;
   name: SubscriptionName;
-  suggested: readonly string[];
+  programData: SubscriptionProgramView | undefined;
   savedModel: string;
   onClose: () => void;
 }) {
@@ -299,15 +328,28 @@ function SubscriptionForm({
   const queries = useQueryClient();
   const offline = useOffline();
   const active = shown.subscription?.name === name;
-  const options = Array.from(new Set([...(savedModel ? [savedModel] : []), ...suggested]));
   const [selected, setSelected] = useState(savedModel);
   const [customModel, setCustomModel] = useState("");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { plan, program } = PLAN_PROGRAM[name];
 
+  const choices = mergeModelChoices(
+    programData?.model_choices,
+    programData?.models_listed ? [] : (programData?.models ?? []),
+    selected || savedModel,
+  );
   const effectiveModel = selected === CUSTOM_VALUE ? customModel.trim() : selected.trim();
+
+  const refresh = async () => {
+    setRefreshing(true);
+    const fresh = await attempt(engine.request("model_key.programs", { refresh: true }));
+    setRefreshing(false);
+    if (!fresh.ok) toast(reason(fresh.error));
+    else queries.setQueryData(PROGRAMS, fresh.value);
+  };
 
   const apply = async (how: { token?: string; sign_in?: SignInFolder } = {}) => {
     setBusy(true);
@@ -358,25 +400,22 @@ function SubscriptionForm({
         void apply(sent ? { token: sent } : { sign_in: "program" });
       }}
     >
+      {name === "claude" && <ClaudeRiskNotice />}
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Model</span>
-          <select
-            aria-label={`${plan} model`}
-            className={MODEL_SELECT}
-            value={selected}
-            disabled={busy}
-            onChange={(event) => setSelected(event.target.value)}
-          >
-            <option value="">Default ({program})</option>
-            {options.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-            <option value={CUSTOM_VALUE}>Custom model ID…</option>
-          </select>
-        </label>
+        <ModelPicker
+          label={`${plan} model`}
+          filterLabel={`Filter ${plan} models`}
+          refreshLabel={`Refresh ${plan} models`}
+          choices={choices}
+          value={selected}
+          onChange={setSelected}
+          defaultOption={`Default (${program})`}
+          disabled={busy}
+          refreshing={refreshing}
+          refreshDisabled={offline}
+          onRefresh={() => void refresh()}
+          listedNote={programData?.models_listed ? `${choices.length} live` : null}
+        />
         {selected === CUSTOM_VALUE ? (
           <label className="flex flex-col gap-1">
             <span className="text-faint font-medium text-ink-3">Custom model ID</span>
@@ -387,7 +426,7 @@ function SubscriptionForm({
               spellCheck={false}
               value={customModel}
               disabled={busy}
-              placeholder={options[0] ?? "Enter model ID"}
+              placeholder={choices[0]?.name ?? "Enter model ID"}
               onChange={(event) => setCustomModel(event.target.value)}
             />
           </label>
@@ -516,7 +555,6 @@ function ApiProviderForm({
   const [apiKey, setApiKey] = useState("");
   const [selected, setSelected] = useState(initialModel);
   const [customModel, setCustomModel] = useState("");
-  const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [asked, setAsked] = useState<ModelsAsked>({ key: "", address: "", asked: 0 });
@@ -524,16 +562,11 @@ function ApiProviderForm({
 
   const list = useQuery(modelListQuery({ engine, provider: provider.name, asked, server: false }));
 
-  const fetched = list.data?.models.map((m) => m.name) ?? [];
-  const options = Array.from(
-    new Set([...(initialModel ? [initialModel] : []), ...fetched, ...provider.models]),
+  const choices = mergeModelChoices(
+    list.data?.models,
+    list.data?.listed ? [] : provider.models,
+    selected,
   );
-  const needle = filter.trim().toLowerCase();
-  const matched = needle ? options.filter((m) => m.toLowerCase().includes(needle)) : options;
-  const shownOptions =
-    selected !== CUSTOM_VALUE && selected && !matched.includes(selected)
-      ? [selected, ...matched]
-      : matched;
   const effectiveModel = selected === CUSTOM_VALUE ? customModel.trim() : selected.trim();
 
   const save = async (keepSubscription: boolean) => {
@@ -639,49 +672,33 @@ function ApiProviderForm({
                   key: next.trim().length >= LEAST_KEY ? next.trim() : "",
                   address: "",
                   asked: prev.asked + 1,
+                  refresh: false,
                 })),
               );
             }}
           />
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Model</span>
-          <select
-            aria-label={`${provider.shown} model`}
-            className={MODEL_SELECT}
-            value={selected}
-            disabled={busy}
-            onChange={(event) => setSelected(event.target.value)}
-          >
-            {shownOptions.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-            <option value={CUSTOM_VALUE}>Custom model ID…</option>
-          </select>
-        </label>
-      </div>
-      {options.length > 12 && (
-        <input
-          aria-label={`Filter ${provider.shown} models`}
-          className={MODEL_INPUT}
-          type="search"
-          spellCheck={false}
-          value={filter}
+        <ModelPicker
+          label={`${provider.shown} model`}
+          filterLabel={`Filter ${provider.shown} models`}
+          refreshLabel={`Refresh ${provider.shown} models`}
+          choices={choices}
+          value={selected}
+          onChange={setSelected}
           disabled={busy}
-          placeholder={`Filter ${options.length} models…`}
-          onChange={(event) => {
-            const next = event.target.value;
-            setFilter(next);
-            const q = next.trim().toLowerCase();
-            if (q && selected !== CUSTOM_VALUE && !selected.toLowerCase().includes(q)) {
-              const first = options.find((m) => m.toLowerCase().includes(q));
-              if (first) setSelected(first);
-            }
-          }}
+          refreshing={list.isFetching}
+          refreshDisabled={offline}
+          onRefresh={() =>
+            setAsked((prev) => ({
+              key: apiKey.trim().length >= LEAST_KEY ? apiKey.trim() : prev.key,
+              address: "",
+              asked: prev.asked + 1,
+              refresh: true,
+            }))
+          }
+          listedNote={list.data?.listed ? `${choices.length} live` : null}
         />
-      )}
+      </div>
       {selected === CUSTOM_VALUE && (
         <label className="flex flex-col gap-1">
           <span className="text-faint font-medium text-ink-3">Custom model ID</span>

@@ -12,7 +12,8 @@ import { useEngineComputer, useSelfHosted } from "../../api/self-hosted";
 import { ChoiceRow } from "../first-launch";
 import { useSignInHere } from "../cards/use-sign-in-here";
 import { NoticeDrawer, SignInProblemNote } from "../connectors";
-import type { MailOffer, MailProvider } from "./steps";
+import { OnboardingProgress } from "./OnboardingProgress";
+import type { MailOffer, MailProvider, PageProgress } from "./steps";
 
 const WORDS: Record<MailProvider, { name: string; brings: string }> = {
   google: { name: "Google", brings: "Gmail and Google Calendar" },
@@ -22,9 +23,11 @@ const WORDS: Record<MailProvider, { name: string; brings: string }> = {
 export function ConnectMailAndCalendar({
   offers,
   onNext,
+  progress,
 }: {
   offers: readonly MailOffer[];
   onNext: () => void;
+  progress?: PageProgress | undefined;
 }) {
   const selfHosted = useSelfHosted();
   const computer = useEngineComputer();
@@ -35,11 +38,7 @@ export function ConnectMailAndCalendar({
       center
       foot={
         <TakeoverFoot
-          left={
-            <span className="text-faint text-ink-3">
-              Signing in goes straight to Google or Microsoft and back to {destination}.
-            </span>
-          }
+          left={<OnboardingProgress progress={progress} />}
           next={onNext}
           nextLabel={anyConnected ? "Continue" : "Skip for now"}
         />
@@ -59,6 +58,9 @@ export function ConnectMailAndCalendar({
           <MailRow key={offer.provider} offer={offer} />
         ))}
       </ul>
+      <p className="m-0 text-faint text-ink-3">
+        Signing in goes straight to Google or Microsoft and back to {destination}.
+      </p>
     </TakeoverFrame>
   );
 }

@@ -221,6 +221,7 @@ GEMINI_CHOICES = [
 LISTS: dict[str, dict[str, Any]] = {
     f"{OPENAI_HOST}/v1/models": OPENAI_LIST,
     f"{ANTHROPIC_HOST}/v1/models": ANTHROPIC_LIST,
+    f"{OPENROUTER_HOST}/api/v1/models": OPENROUTER_LIST,
     f"{OPENROUTER_HOST}/api/v1/models/user": OPENROUTER_LIST,
     f"{DEEPSEEK_HOST}/models": DEEPSEEK_LIST,
     f"{KIMI_HOST}/v1/models": KIMI_LIST,

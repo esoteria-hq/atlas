@@ -249,4 +249,108 @@ describe("Settings › Models › Language", () => {
 
     expect(await section.findByText("OpenRouter · deepseek/deepseek-r1")).toBeVisible();
   });
+
+  it("shows live Codex models with display names, filters them, refreshes new releases, and narrows reasoning effort", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.codexChoices = [
+      {
+        name: "gpt-6.2-sol",
+        shown: "GPT-6.2-Sol",
+        recommended: true,
+        efforts: ["low", "medium", "high", "max"],
+      },
+      {
+        name: "gpt-6.2-astra",
+        shown: "GPT-6.2-Astra",
+        recommended: false,
+        efforts: ["medium", "high"],
+      },
+      ...Array.from({ length: 5 }, (_, i) => ({
+        name: `gpt-6.${i}-extra`,
+        shown: `GPT-6.${i} Extra`,
+        recommended: false,
+        efforts: ["low", "medium", "high"] as ("low" | "medium" | "high")[],
+      })),
+    ];
+    const { user, section } = await openModels(engine);
+    const subs = await section.findByRole("region", { name: "Subscriptions" });
+
+    await user.click(within(subs).getByRole("button", { name: /ChatGPT/ }));
+    expect(within(subs).getByText(/7 live/)).toBeVisible();
+    const select = within(subs).getByLabelText("ChatGPT model") as HTMLSelectElement;
+    expect(select.textContent).toContain("GPT-6.2-Sol · recommended");
+    expect(select.textContent).toContain("GPT-6.2-Astra");
+    expect(select.textContent).toContain("GPT-6.0 Extra (gpt-6.0-extra)");
+
+    const filterBox = within(subs).getByLabelText("Filter ChatGPT models");
+    await user.type(filterBox, "Astra");
+    expect(select.value).toBe("gpt-6.2-astra");
+
+    engine.modelKey.codexChoices = [
+      {
+        name: "gpt-6.3-astra",
+        shown: "GPT-6.3-Astra",
+        recommended: true,
+        efforts: ["medium", "high"],
+      },
+      ...engine.modelKey.codexChoices,
+    ];
+    await user.click(within(subs).getByRole("button", { name: "Refresh ChatGPT models" }));
+    await waitFor(() => expect(engine.modelKey.programsRefreshes).toContain(true));
+    await waitFor(() => expect(select.textContent).toContain("GPT-6.3-Astra · recommended"));
+
+    await user.selectOptions(select, "gpt-6.3-astra");
+    await user.click(within(subs).getByRole("button", { name: "Connect" }));
+    expect(await section.findByText("ChatGPT · gpt-6.3-astra")).toBeVisible();
+
+    const effort = within(section.getByRole("radiogroup", { name: "Reasoning effort" }));
+    expect(effort.getByRole("radio", { name: "Medium" })).toBeVisible();
+    expect(effort.getByRole("radio", { name: "High" })).toBeVisible();
+    expect(effort.queryByRole("radio", { name: "Low" })).not.toBeInTheDocument();
+    expect(effort.queryByRole("radio", { name: "Max" })).not.toBeInTheDocument();
+  });
+
+  it("loads OpenRouter's public live catalog before any key is pasted and refreshes on demand", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.publicLists.set("openrouter", {
+      listed: true,
+      models: [
+        { name: "anthropic/claude-sonnet-5.5", shown: "Claude Sonnet 5.5", recommended: true },
+        ...Array.from({ length: 6 }, (_, i) => ({
+          name: `vendor/open-model-${i}`,
+          shown: `Vendor Model ${i}`,
+          recommended: false,
+        })),
+        { name: "openai/gpt-6.3-astra", shown: "OpenAI GPT-6.3 Astra", recommended: false },
+      ],
+    });
+    const { user, section } = await openModels(engine);
+    const providers = await section.findByRole("region", { name: "API providers & local" });
+
+    await user.click(within(providers).getByRole("button", { name: /OpenRouter/ }));
+    expect(await within(providers).findByText(/8 live/)).toBeVisible();
+    const filterBox = within(providers).getByLabelText("Filter OpenRouter models");
+    await user.type(filterBox, "Astra");
+    const select = within(providers).getByLabelText("OpenRouter model") as HTMLSelectElement;
+    expect(select.value).toBe("openai/gpt-6.3-astra");
+
+    engine.modelKey.publicLists.set("openrouter", {
+      listed: true,
+      models: [
+        { name: "openai/gpt-6.4-astra", shown: "OpenAI GPT-6.4 Astra", recommended: true },
+        ...(engine.modelKey.publicLists.get("openrouter")?.models ?? []),
+      ],
+    });
+    await user.click(within(providers).getByRole("button", { name: "Refresh OpenRouter models" }));
+    await waitFor(() =>
+      expect(
+        engine.modelKey.modelsRefreshes.some(
+          (call) => call.provider === "openrouter" && call.refresh,
+        ),
+      ).toBe(true),
+    );
+    await waitFor(() =>
+      expect(select.textContent).toContain("OpenAI GPT-6.4 Astra (openai/gpt-6.4-astra)"),
+    );
+  });
 });

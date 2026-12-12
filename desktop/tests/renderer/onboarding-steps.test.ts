@@ -4,7 +4,7 @@
 // Connected however it was connected.
 import { describe, expect, it } from "vitest";
 import type { Connector, OwnClientApp } from "../../src/renderer/api/connectors";
-import { onboardingStep } from "../../src/renderer/app/onboarding/steps";
+import { onboardingPageProgress, onboardingStep } from "../../src/renderer/app/onboarding/steps";
 
 const ESOTERIAS_APP: OwnClientApp = {
   kind: "client",
@@ -88,5 +88,47 @@ describe("Connect your mail and calendar", () => {
       kind: "connect-mail",
       offers: [{ provider: "google", connected: false }],
     });
+  });
+
+  it("tracks multi-page onboarding progress across Choose AI, Mail, and Permissions", () => {
+    expect(
+      onboardingPageProgress({
+        current: "choose-ai",
+        sawChooseAi: true,
+        sawMail: false,
+        hasMail: true,
+        hasPermissions: true,
+      }),
+    ).toEqual({ step: 1, total: 3 });
+
+    expect(
+      onboardingPageProgress({
+        current: "connect-mail",
+        sawChooseAi: true,
+        sawMail: true,
+        hasMail: true,
+        hasPermissions: true,
+      }),
+    ).toEqual({ step: 2, total: 3 });
+
+    expect(
+      onboardingPageProgress({
+        current: "permissions",
+        sawChooseAi: true,
+        sawMail: true,
+        hasMail: true,
+        hasPermissions: true,
+      }),
+    ).toEqual({ step: 3, total: 3 });
+
+    expect(
+      onboardingPageProgress({
+        current: "permissions",
+        sawChooseAi: false,
+        sawMail: false,
+        hasMail: false,
+        hasPermissions: true,
+      }),
+    ).toEqual({ step: 1, total: 1 });
   });
 });

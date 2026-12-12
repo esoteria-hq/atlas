@@ -43,6 +43,7 @@ import { toastSetAside } from "./cards/set-aside-toast";
 import { type AccountTimeZone, TIME_ZONE_KEY } from "../api/settings";
 import type { ApprovalCard, RunStatus } from "../../contract/generated";
 import { EXECUTIONS } from "../api/executions";
+import { sessionFilesKey } from "../api/session-files";
 import { answeredNow, ChatContext, type ChatStores } from "./session";
 import { PAGES, TAKEOVERS } from "./shell/nav";
 import { useEngineUpgradeSync } from "./shell/engine-refresh";
@@ -396,6 +397,10 @@ function newChatStores(engine: EngineClient, queries: QueryClient): ChatStores {
     onActivity: (ended) => {
       sessions.refresh();
       healthAfterRun(queries, ended);
+      const open = chat.$chat.get().sessionId;
+      if (open && ended !== undefined) {
+        void queries.invalidateQueries({ queryKey: sessionFilesKey(open) });
+      }
     },
     onCardLinked: () => void queries.invalidateQueries({ queryKey: EXECUTIONS }),
     copies,

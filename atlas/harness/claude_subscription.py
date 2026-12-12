@@ -16,6 +16,8 @@ import json
 import logging
 import os
 import sqlite3
+import tempfile
+import time
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
 from pathlib import Path
@@ -24,7 +26,7 @@ from typing import TYPE_CHECKING, Literal, cast
 from pydantic import SecretStr
 
 from atlas import paths
-from atlas.harness import subscription_choice
+from atlas.harness import model_lists, subscription_choice
 from atlas.harness.events import MessageComplete, RunEvent
 from atlas.harness.model_errors import YourKeyNeeded
 from atlas.harness.subscription_choice import Found, NotSignedOut, PlanAccount
@@ -50,6 +52,107 @@ ATLAS_NOT_INSTALLED = (
 )
 # Starting Claude Code to read its sign-in takes about a second; a slow machine gets far longer.
 _STATUS_SECONDS = 20.0
+_MODELS_SECONDS = 12.0
+_MODELS_TTL_SECONDS = 600.0
+_models_cache: dict[str, tuple[float, tuple[model_lists.ModelChoice, ...]]] = {}
+
+
+def clear_models_cache() -> None:
+    _models_cache.clear()
+
+
+def parse_sdk_models(raw: object) -> tuple[model_lists.ModelChoice, ...]:
+    """Parse Claude Agent SDK's `get_server_info()["models"]` into ModelChoice items."""
+    if not isinstance(raw, list):
+        return ()
+    entries = [
+        cast(dict[str, object], item) for item in cast(list[object], raw) if isinstance(item, dict)
+    ]
+    default_id: str | None = None
+    for item in entries:
+        if item.get("value") == "default":
+            resolved = item.get("resolvedModel")
+            if isinstance(resolved, str) and resolved.strip():
+                default_id = resolved.strip()
+                break
+    by_id: dict[str, model_lists.ModelChoice] = {}
+    order: list[str] = []
+    for item in entries:
+        value = item.get("value")
+        resolved = item.get("resolvedModel")
+        model_id = (
+            resolved.strip()
+            if isinstance(resolved, str) and resolved.strip()
+            else value.strip()
+            if isinstance(value, str) and value.strip() and value.strip() != "default"
+            else None
+        )
+        if not model_id:
+            continue
+        display = item.get("displayName")
+        shown = (
+            display.strip()
+            if isinstance(display, str)
+            and display.strip()
+            and not (value == "default" and display.strip().lower().startswith("default"))
+            else None
+        )
+        efforts = model_lists.map_efforts(item.get("supportedEffortLevels"))
+        recommended = bool(model_id == default_id or value == "default")
+        existing = by_id.get(model_id)
+        if existing is None:
+            order.append(model_id)
+            by_id[model_id] = model_lists.ModelChoice(model_id, shown, recommended, efforts)
+        else:
+            by_id[model_id] = model_lists.ModelChoice(
+                model_id,
+                shown or existing.shown,
+                existing.recommended or recommended,
+                efforts or existing.efforts,
+            )
+    return tuple(by_id[model_id] for model_id in order)
+
+
+async def models(
+    sign_in: "ClaudeSignIn", *, refresh: bool = False
+) -> tuple[model_lists.ModelChoice, ...]:
+    """Live models available on the signed-in Claude Code account, cached with a short TTL."""
+    if importlib.util.find_spec("claude_agent_sdk") is None:
+        return ()
+    claude = users_claude()
+    if claude is None:
+        return ()
+    cache_key = "token" if isinstance(sign_in, SecretStr) else sign_in
+    now = time.monotonic()  # real clock: cache expiry for Claude Code model list
+    if not refresh:
+        cached = _models_cache.get(cache_key)
+        if cached is not None and now - cached[0] < _MODELS_TTL_SECONDS:
+            return cached[1]
+    from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, ClaudeSDKError
+
+    info: object = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="atlas-claude-models-") as work:
+            options = ClaudeAgentOptions(
+                cli_path=str(claude),
+                cwd=work,
+                env=environment(sign_in),
+            )
+            async with (
+                asyncio.timeout(_MODELS_SECONDS),
+                ClaudeSDKClient(options=options) as client,
+            ):
+                info = await client.get_server_info()
+    except (OSError, TimeoutError, ClaudeSDKError) as error:
+        logger.info("Claude Code couldn't be asked for its models: %s", type(error).__name__)
+        return ()
+    raw_models = cast(dict[str, object], info).get("models") if isinstance(info, dict) else None
+    listed = parse_sdk_models(raw_models)
+    if listed:
+        _models_cache[cache_key] = (now, listed)
+    return listed
+
+
 # The engine was installed without its `claude` extra, the Agent SDK a turn runs through.
 NO_AGENT_SDK = (
     "Atlas can't use your Claude subscription: this Atlas was installed without what it needs for"

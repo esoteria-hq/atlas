@@ -14,7 +14,7 @@
 // user's terminal stays signed in as it was
 // (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type {
   ModelKeyProgramsView,
   ModelKeyView,
@@ -26,6 +26,7 @@ import { useEngine } from "../../api/engine-context";
 import { localServersQuery, MODEL_KEY, PROGRAMS, programsQuery } from "../../api/model-key";
 import { useEngineComputer, useEngineHere } from "../../api/self-hosted";
 import { planKey, planQuery, selfHosting } from "../../api/self-hosting";
+import { ClaudeRiskBadge, ClaudeRiskNote, ClaudeRiskNotice } from "../../components/claude-risk";
 import { Icon } from "../../components/icon";
 import { ProviderMark } from "../../components/provider-mark";
 import { TakeoverFrame } from "../../components/takeover";
@@ -55,7 +56,7 @@ const CUSTOM_MODEL = "__custom__";
 
 type OpenRow = PlanName | "key" | "model-server";
 
-export function ChooseAi({ model }: { model: ModelKeyView }) {
+export function ChooseAi({ model, foot }: { model: ModelKeyView; foot?: ReactNode }) {
   const engine = useEngine();
   const computer = useEngineComputer();
   const queries = useQueryClient();
@@ -216,7 +217,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
   );
 
   return (
-    <TakeoverFrame center>
+    <TakeoverFrame center foot={foot}>
       <div className="flex flex-col items-center gap-2">
         <h1 className="m-0 font-display text-page font-normal">Choose your AI</h1>
         <p className="m-0 max-w-[52ch] text-body text-ink-2">
@@ -227,7 +228,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
         aria-label="Which AI"
         className="m-0 flex w-full max-w-[560px] list-none flex-col overflow-hidden rounded-[14px] bg-paper-2 p-0 shadow-(--shadow-card)"
       >
-        {(["claude", "chatgpt"] as const).map((name) => (
+        {(["chatgpt", "claude"] as const).map((name) => (
           <PlanRow
             key={name}
             name={name}
@@ -235,6 +236,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
             defaultEffort={model.effort ?? "medium"}
             using={using === name}
             onToggle={() => toggleRow(name)}
+            onUseApiKey={() => setOpenRow("key")}
             onUse={(choice) =>
               void use(name, {
                 sign_in: "program",
@@ -353,6 +355,7 @@ function PlanRow({
   defaultEffort,
   using,
   onToggle,
+  onUseApiKey,
   onUse,
   onSetUp,
   onOtherAccount,
@@ -362,6 +365,7 @@ function PlanRow({
   defaultEffort: ReasoningEffort;
   using: boolean;
   onToggle: () => void;
+  onUseApiKey: () => void;
   onUse: (choice?: { model?: string | null; effort?: ReasoningEffort }) => void;
   onSetUp: (found: Found) => void;
   /** Signs the program in to another account for Atlas alone: on this computer only. */
@@ -378,99 +382,174 @@ function PlanRow({
   const computer = useEngineComputer();
   const words = PLAN_WORDS[name];
   const signedIn = found?.program === "signed-in";
+  const isClaude = name === "claude";
   const account = accountWords(name, programs?.[name].account);
   const models = programs?.[name].models ?? [];
   const [selectedModel, setSelectedModel] = useState("");
   const [customModel, setCustomModel] = useState("");
   const [effort, setEffort] = useState<ReasoningEffort>(defaultEffort);
+  const [confirmingRisk, setConfirmingRisk] = useState(false);
   const effectiveModel = selectedModel === CUSTOM_MODEL ? customModel.trim() : selectedModel.trim();
+
+  const riskBox = (
+    <ClaudeRiskNotice>
+      {!open && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={using}
+            onClick={() => {
+              setConfirmingRisk(false);
+              onUse({ effort });
+            }}
+          >
+            {using ? `Checking ${words.program}…` : "I understand, use Claude"}
+          </Button>
+          <Button
+            size="sm"
+            variant="quiet"
+            disabled={using}
+            onClick={() => {
+              setConfirmingRisk(false);
+              onUseApiKey();
+            }}
+          >
+            Use API key instead
+          </Button>
+        </div>
+      )}
+    </ClaudeRiskNotice>
+  );
 
   return (
     <ChoiceRow
       mark={<ProviderMark provider={name} />}
       title={words.plan}
+      badge={isClaude ? <ClaudeRiskBadge /> : undefined}
       says={programSays(name, found, computer, account)}
+      note={isClaude ? <ClaudeRiskNote /> : undefined}
       ready={signedIn}
-      open={signedIn && open}
-      onToggle={signedIn ? onToggle : undefined}
+      open={signedIn && (open || confirmingRisk)}
+      onToggle={
+        signedIn
+          ? () => {
+              setConfirmingRisk(false);
+              onToggle();
+            }
+          : undefined
+      }
       drawer={
         signedIn ? (
-          <div className="flex flex-col gap-3">
-            {found.at === "here" && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-inset border border-hair-2 bg-paper-2 px-3 py-2 text-meta">
-                <span className="min-w-0 truncate text-ink">
-                  {account ? capital(account) : `${words.program} signed in`}
-                </span>
-                <Button size="sm" variant="ghost" disabled={using} onClick={onOtherAccount}>
-                  Use a different account
+          open ? (
+            <div className="flex flex-col gap-3">
+              {isClaude && riskBox}
+              {found.at === "here" && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-inset border border-hair-2 bg-paper-2 px-3 py-2 text-meta">
+                  <span className="min-w-0 truncate text-ink">
+                    {account ? capital(account) : `${words.program} signed in`}
+                  </span>
+                  <Button size="sm" variant="ghost" disabled={using} onClick={onOtherAccount}>
+                    Use a different account
+                  </Button>
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <div className="flex flex-col gap-1">
+                  <label
+                    htmlFor={`onb-model-${name}`}
+                    className="text-faint font-medium text-ink-2"
+                  >
+                    Model
+                  </label>
+                  <select
+                    id={`onb-model-${name}`}
+                    aria-label={`${words.plan} model`}
+                    className={FIELD}
+                    value={selectedModel}
+                    disabled={using}
+                    onChange={(event) => setSelectedModel(event.target.value)}
+                  >
+                    <option value="">Default ({words.plan})</option>
+                    {models.map((each) => (
+                      <option key={each} value={each}>
+                        {each}
+                      </option>
+                    ))}
+                    <option value={CUSTOM_MODEL}>Custom model ID…</option>
+                  </select>
+                  {selectedModel === CUSTOM_MODEL && (
+                    <input
+                      aria-label={`${words.plan} custom model`}
+                      className={FIELD}
+                      type="text"
+                      value={customModel}
+                      disabled={using}
+                      placeholder="Enter model ID"
+                      onChange={(event) => setCustomModel(event.target.value)}
+                    />
+                  )}
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-faint font-medium text-ink-2">Effort</span>
+                  <Segmented
+                    label={`${words.plan} reasoning effort`}
+                    value={effort}
+                    options={EFFORT_OPTIONS}
+                    disabled={using}
+                    onChange={setEffort}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                {isClaude && (
+                  <Button size="sm" variant="quiet" disabled={using} onClick={onUseApiKey}>
+                    Use API key instead
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={using}
+                  onClick={() => onUse({ model: effectiveModel || null, effort })}
+                >
+                  {using
+                    ? `Checking ${words.program}…`
+                    : isClaude
+                      ? "I understand, use Claude"
+                      : "Continue"}
                 </Button>
               </div>
-            )}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-              <div className="flex flex-col gap-1">
-                <label htmlFor={`onb-model-${name}`} className="text-faint font-medium text-ink-2">
-                  Model
-                </label>
-                <select
-                  id={`onb-model-${name}`}
-                  aria-label={`${words.plan} model`}
-                  className={FIELD}
-                  value={selectedModel}
-                  disabled={using}
-                  onChange={(event) => setSelectedModel(event.target.value)}
-                >
-                  <option value="">Default ({words.plan})</option>
-                  {models.map((each) => (
-                    <option key={each} value={each}>
-                      {each}
-                    </option>
-                  ))}
-                  <option value={CUSTOM_MODEL}>Custom model ID…</option>
-                </select>
-                {selectedModel === CUSTOM_MODEL && (
-                  <input
-                    aria-label={`${words.plan} custom model`}
-                    className={FIELD}
-                    type="text"
-                    value={customModel}
-                    disabled={using}
-                    placeholder="Enter model ID"
-                    onChange={(event) => setCustomModel(event.target.value)}
-                  />
-                )}
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-faint font-medium text-ink-2">Effort</span>
-                <Segmented
-                  label={`${words.plan} reasoning effort`}
-                  value={effort}
-                  options={EFFORT_OPTIONS}
-                  disabled={using}
-                  onChange={setEffort}
-                />
-              </div>
             </div>
-            <div className="flex items-center justify-end gap-2">
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={using}
-                onClick={() => onUse({ model: effectiveModel || null, effort })}
-              >
-                {using ? `Checking ${words.program}…` : "Continue"}
-              </Button>
-            </div>
-          </div>
+          ) : confirmingRisk ? (
+            riskBox
+          ) : undefined
         ) : undefined
       }
     >
       {signedIn ? (
         !open ? (
           <span className="flex flex-none items-center gap-1.5">
-            <Button size="sm" variant="ghost" disabled={using} onClick={onToggle}>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={using}
+              onClick={() => {
+                setConfirmingRisk(false);
+                onToggle();
+              }}
+            >
               Configure
             </Button>
-            <Button size="sm" variant="primary" disabled={using} onClick={() => onUse({ effort })}>
+            <Button
+              size="sm"
+              variant={isClaude ? "quiet" : "primary"}
+              disabled={using}
+              onClick={() => {
+                if (isClaude) setConfirmingRisk((was) => !was);
+                else onUse({ effort });
+              }}
+            >
               {using ? `Checking ${words.program}…` : "Continue"}
             </Button>
           </span>

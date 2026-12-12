@@ -79,6 +79,8 @@ async def _session_resume(
 
 def _as_comeback(connection: RpcConnection, task: tasks.Task, inflight: InflightRun) -> InflightRun:
     database, now = connection.database, connection.accounts.clock().timestamp()
+    if stored.current_reply_id(database, task.session_id) != task.message_id:
+        return inflight
     grouped = chat_grouping(database, task.session_id, now=now)
     came = history_comebacks(database, task.session_id, grouped, now=now).get(task.message_id)
     if came is None:

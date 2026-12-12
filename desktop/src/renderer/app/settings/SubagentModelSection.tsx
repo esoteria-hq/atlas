@@ -29,7 +29,7 @@ import { useTimer } from "../../lib/timers";
 import { useOffline } from "../../store/reach";
 import { isModelServer, LEAST_KEY, typedAddress } from "./KeyForm";
 import { type ChosenModel, choicesOf, ModelChoice } from "./ModelChoice";
-import { CUSTOM_VALUE } from "./model-fields";
+import { choiceLabel, CUSTOM_VALUE, mergeModelChoices } from "./model-fields";
 import { PLAN_PROGRAM } from "./PlanAccount";
 import { Commands, FIELD, Group, NOTE, Row, ROWS, Segmented } from "./settings-parts";
 
@@ -205,7 +205,13 @@ function SubagentForm({
     sub?.mode === "subscription" && activeSub && sub.subscription === activeSub.name
       ? sub.model
       : null;
-  const subOptions = Array.from(new Set([...(savedSubModel ? [savedSubModel] : []), ...subModels]));
+  const subProgram = activeSub ? programs?.[activeSub.name] : undefined;
+  const subChoices = mergeModelChoices(
+    subProgram?.model_choices,
+    subProgram?.models_listed ? [] : subModels,
+    savedSubModel ?? undefined,
+  );
+  const subOptions = subChoices.map((choice) => choice.name);
   const [subSelected, setSubSelected] = useState(() =>
     activeSub ? defaultSubscriptionModel(activeSub.name, subOptions, savedSubModel) : "",
   );
@@ -390,9 +396,9 @@ function SubagentForm({
                   setProblem(null);
                 }}
               >
-                {subOptions.map((each) => (
-                  <option key={each} value={each}>
-                    {each}
+                {subChoices.map((each) => (
+                  <option key={each.name} value={each.name}>
+                    {choiceLabel(each)}
                   </option>
                 ))}
                 <option value={CUSTOM_VALUE}>Custom model ID…</option>

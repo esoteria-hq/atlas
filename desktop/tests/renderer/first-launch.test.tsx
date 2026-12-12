@@ -434,6 +434,9 @@ describe("a first launch on Linux", () => {
     expect(document.body.textContent).not.toMatch(/Mac/);
 
     await user.click(within(rowOf("Claude")).getByRole("button", { name: "Continue" }));
+    await user.click(
+      within(rowOf("Claude")).getByRole("button", { name: "I understand, use Claude" }),
+    );
     expect(await screen.findByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /^Let Atlas in/ })).toBeNull();
     expect(computer.onboarded).toBe(true);
@@ -521,6 +524,9 @@ describe("Choose your AI", () => {
         name: "Continue",
       }),
     );
+    await user.click(
+      within(rowOf("Claude")).getByRole("button", { name: "I understand, use Claude" }),
+    );
 
     expect(await heading("Let Atlas in on this Mac.")).toBeVisible();
     expect(engine.modelKey.view.use).toBe("claude-subscription");
@@ -586,6 +592,9 @@ describe("Choose your AI", () => {
       await within(rowOf("Claude")).findByRole("button", {
         name: "Continue",
       }),
+    );
+    await user.click(
+      within(rowOf("Claude")).getByRole("button", { name: "I understand, use Claude" }),
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Claude Code isn't signed in.");

@@ -181,17 +181,6 @@ export const readyToGoOn = (rows: readonly GrantRow[], states: GrantStates | nul
   !!states &&
   rows.every((row) => row.optional || ["granted", "unknown"].includes(rowState(row, states) ?? ""));
 
-export function neededProgress(
-  rows: readonly GrantRow[],
-  states: GrantStates | null,
-): { allowed: number; of: number } {
-  const needed = rows.filter((row) => !row.optional);
-  const allowed = needed.filter((row) =>
-    ["granted", "unknown"].includes(rowState(row, states) ?? ""),
-  ).length;
-  return { allowed, of: needed.length };
-}
-
 const COUNT = ["no", "one", "two", "three"];
 
 export function lostLead(lost: number): string {
