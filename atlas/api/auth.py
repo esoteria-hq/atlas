@@ -244,6 +244,8 @@ def _is_self_hosted_web_entry(scope: Scope) -> bool:
         return False
     path = scope["path"]
     method = scope["method"]
+    if path == "/pairing/exchange" and method == "POST":
+        return True
     return (path == "/sign-in" and method in ("GET", "POST")) or (
         path == "/app" and method == "GET"
     )

@@ -195,6 +195,14 @@ def token_hash() -> Path:
     return atlas_home() / "token.sha256"
 
 
+def pairing_ticket() -> Path:
+    return atlas_home() / "pairing-ticket.sha256"
+
+
+def token_lock() -> Path:
+    return atlas_home() / "tokens.lock"
+
+
 def device_tokens() -> Path:
     """Per-device token records (id, name, sha256, created_at); raw tokens are never stored."""
     return atlas_home() / "tokens.json"
