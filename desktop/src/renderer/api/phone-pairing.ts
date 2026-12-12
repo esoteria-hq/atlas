@@ -9,7 +9,8 @@ export function usePairedDevices(
   return useQuery({
     queryKey: ["paired-devices", address],
     queryFn: () => bridge.list(),
-    refetchInterval: scanning ? 2_000 : false,
+    refetchInterval: ({ state: { data } }) =>
+      scanning || (data?.canManage && data.devices.length > 0) ? 2_000 : false,
     gcTime: 0,
   });
 }
