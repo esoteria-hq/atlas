@@ -31,7 +31,7 @@ import { buildDesktop, failedStarts, freePort, runFolders, setUpStep } from "./s
 import { VERIFY_HELPER_ENV, writeKeyHelper } from "./key-helper.mjs";
 import { selfHostedKey, writeStandInInstall } from "./stand-in-install.mjs";
 import { seed } from "./seed.mjs";
-import { explore } from "./explore-run.mjs";
+import { explore, runCase } from "./explore-run.mjs";
 import { heapCommand, traceCommand } from "./perf-cdp.mjs";
 import { fixtureCommand } from "./fixture-command.mjs";
 import { capsuleCommand } from "./capsule-command.mjs";
@@ -735,6 +735,9 @@ switch (command) {
     break;
   case "publish":
     console.log(publish(args, { fail, root: REPO, upload: flags.upload }).join("\n"));
+    break;
+  case "explore-case":
+    await runCase(readState(), args[0], withMain, fail);
     break;
   case "explore":
     process.exitCode = await explore(readState(), flags, fail);

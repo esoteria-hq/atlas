@@ -134,3 +134,18 @@ assert.match(leaks[1], /page element floor grew by 5000/);
 assert.match(leaks[2], /listener floor grew by 2500/);
 """)
     assert checked.returncode == 0, checked.stderr
+
+
+def test_explore_case_requires_the_seeded_scripted_productivity_fixture() -> None:
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ caseRefusal }} from {EXPLORE!r};
+const scripted = {{ fixture: 'productivity' }};
+assert.equal(caseRefusal(scripted, 'linux', 'chats'), null);
+assert.match(caseRefusal(scripted, 'linux', '../elsewhere'), /case/);
+assert.match(caseRefusal({{ fixture: 'live-productivity' }}, 'linux', 'approvals'), /scripted/);
+assert.match(caseRefusal({{ fixture: 'two-macs' }}, 'linux', 'routines'), /productivity/);
+assert.match(caseRefusal({{ ...scripted, kept: 'mine' }}, 'linux', 'chats'), /kept/);
+assert.match(caseRefusal(scripted, 'darwin', 'routines'), /Linux/);
+""")
+    assert checked.returncode == 0, checked.stderr

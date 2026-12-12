@@ -1,6 +1,6 @@
 // `explore`: Bombadil (antithesishq/bombadil) clicks, types and reloads through a throwaway scripted
 // run's main window at random, checking explore/atlas.ts's rules at every step, then sums its trace up.
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
@@ -23,6 +23,34 @@ export function exploreRefusal(state, platform) {
   if (platform !== "linux")
     return "explore runs on Linux only (infra/verify-linux/verify explore, or CI): on a Mac its clicks open the browser and System Settings on the user's screen";
   return null;
+}
+
+const cases = ["approvals", "chats", "routines"];
+
+export function caseRefusal(state, platform, name) {
+  return exploreRefusal(state, platform) ??
+    (state.fixture !== "productivity" ? "explore-case needs --fixture productivity" :
+      cases.includes(name) ? null : `choose a case from ${cases.join(", ")}`);
+}
+
+export async function runCase(state, name, withMain, fail) {
+  const refusal = caseRefusal(state, process.platform, name);
+  if (refusal) fail(refusal);
+  const { check } = await import(`../../../infra/verify-linux/explore-${name}.mjs`);
+  const evidence = join(state.dir, "evidence");
+  const verify = (...args) => execFileSync(process.execPath,
+    [join(HERE, "atlas-verify.mjs"), "--run", state.id, ...args],
+    { cwd: REPO, encoding: "utf8", env: { ...process.env, ATLAS_HOME: state.home } });
+  const rpc = (method, params = {}) => JSON.parse(verify("rpc", method, JSON.stringify(params)));
+  await withMain(state, async (page) => {
+    try {
+      await check({ page, state, verify, rpc, evidence });
+    } catch (error) {
+      await page.screenshot({ path: join(evidence, `${name}-failed.png`) }).catch(console.error);
+      throw error;
+    }
+  });
+  console.log(`passed: ${name}`);
 }
 
 /** Bombadil attaches to the first page DevTools lists (0.7.10 has no way to name one), and Atlas
