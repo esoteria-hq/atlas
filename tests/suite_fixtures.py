@@ -240,9 +240,10 @@ def no_embedding_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
         "_network",
         lambda: httpx.AsyncClient(transport=httpx.MockTransport(refused)),
     )
+    cloud_embeddings._clients.clear()  # pyright: ignore[reportPrivateUsage] - isolate loop client cache per test
     monkeypatch.setattr(
         cloud_embeddings,
-        "_shared_client",
+        "_network",
         lambda: httpx.AsyncClient(transport=httpx.MockTransport(refused)),
     )
 
