@@ -1,7 +1,7 @@
 // `explore`: Bombadil (antithesishq/bombadil) clicks, types and reloads through a throwaway scripted
 // run's main window at random, checking explore/atlas.ts's rules at every step, then sums its trace up.
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -104,6 +104,7 @@ export function summarize(traceText) {
   }
   const lows = [...minutes.values()];
   return {
+    firstScreenshot: states[0].state.screenshot,
     states: states.length,
     minutes: Math.round(seconds(states.at(-1)) / 6) / 10,
     actions,
@@ -163,28 +164,37 @@ export function leakProblems(summary, limits = DEFAULT_LEAK_LIMITS) {
   return leaks;
 }
 
-/** Runs Bombadil on the run's main window for `--time-limit` (10m unless given), prints what it
- * found and returns the exit status: 0 when every rule held and floors stayed bounded, 2 when one
- * broke or leaked. */
+export function testOptions(flags) {
+  if (flags.reproduce !== undefined) {
+    if (flags["time-limit"] !== undefined) throw new Error("Cannot use --reproduce and --time-limit together");
+    return ["--reproduce", flags.reproduce];
+  }
+  const limit = flags["time-limit"] ?? "10m";
+  if (!/^[1-9]\d*[smh]$/.test(limit)) throw new Error("--time-limit needs a positive duration such as 10m");
+  return ["--time-limit", limit, "--exit-on-violation"];
+}
+
 export async function explore(state, flags, fail) {
   const refusal = exploreRefusal(state, process.platform);
   if (refusal) fail(refusal);
-  const limit = flags["time-limit"] ?? "10m";
-  if (!/^\d+[smh]$/.test(limit)) fail("--time-limit takes a number and s, m or h, e.g. 10m");
+  const options = testOptions(flags);
+  if (flags.reproduce && !existsSync(join(flags.reproduce, "trace.jsonl")))
+    fail("Pass the directory containing trace.jsonl to --reproduce");
   const specification = stageSpecification(join(state.dir, "explore"), fail);
   const targetInfos = await pageTargets(state.cdpPort);
   const notMain = mainFirstRefusal(targetInfos);
   if (notMain) fail(notMain);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const trace = join(state.dir, "evidence", `explore-${stamp}.bin`);
-  const log = join(state.dir, "evidence", `explore-${stamp}.log`);
+  const name = flags.reproduce ? "replay" : "explore";
+  const trace = join(state.dir, "evidence", `${name}-${stamp}.bin`);
+  const log = join(state.dir, "evidence", `${name}-${stamp}.log`);
   mkdirSync(dirname(trace), { recursive: true });
-  console.log(`explore: Bombadil on the main window for ${limit}; steps in ${relative(REPO, log)}`);
+  console.log(`explore: Bombadil on the main window ${options.join(" ")}; steps in ${relative(REPO, log)}`);
   const out = openSync(log, "w");
   const ran = spawnSync(
     process.execPath,
     [BOMBADIL, "browser", "test-external", "--remote-debugger", `http://127.0.0.1:${state.cdpPort}`,
-      "--time-limit", limit, "--output-path", trace, targetInfos[0].url, specification],
+      ...options, "--output-path", trace, targetInfos[0].url, specification],
     { cwd: REPO, stdio: ["ignore", out, out] },
   );
   const said = readFileSync(log, "utf8");
@@ -192,9 +202,10 @@ export async function explore(state, flags, fail) {
   if (picked && !isMain(picked)) fail(`Bombadil drove ${picked}, not the main window: discard this trace`);
   if (ran.status !== 0 && ran.status !== 2) fail(`Bombadil stopped (${ran.status}):\n${said.slice(-2000)}`);
   const summary = summarize(readFileSync(join(trace, "trace.jsonl"), "utf8"));
+  if (!existsSync(summary.firstScreenshot)) fail("Bombadil produced no initial screenshot");
   const leaks = leakProblems(summary);
   report(summary, trace, leaks);
-  return ran.status === 2 || leaks.length ? 2 : 0;
+  return ran.status === 2 || summary.broken.length || leaks.length ? 2 : 0;
 }
 
 function report(summary, trace, leaks = []) {

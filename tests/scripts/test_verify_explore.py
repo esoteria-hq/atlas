@@ -149,3 +149,15 @@ assert.match(caseRefusal({{ ...scripted, kept: 'mine' }}, 'linux', 'chats'), /ke
 assert.match(caseRefusal(scripted, 'darwin', 'routines'), /Linux/);
 """)
     assert checked.returncode == 0, checked.stderr
+
+
+def test_reproduction_replaces_random_moves_and_rejects_mixed_modes() -> None:
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ testOptions }} from {EXPLORE!r};
+assert.deepEqual(testOptions({{}}), ['--time-limit', '10m', '--exit-on-violation']);
+assert.deepEqual(testOptions({{ reproduce: 'prior.bin' }}), ['--reproduce', 'prior.bin']);
+assert.throws(() => testOptions({{ reproduce: 'trace', 'time-limit': '1m' }}), /together/);
+assert.throws(() => testOptions({{ 'time-limit': '0s' }}), /time-limit/);
+""")
+    assert checked.returncode == 0, checked.stderr

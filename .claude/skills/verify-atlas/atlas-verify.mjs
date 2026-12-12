@@ -83,6 +83,7 @@ const { values: flags, positionals } = parseArgs({
     "self-hosted": { type: "boolean", default: false },
     "public-screen": { type: "boolean", default: false },
     forget: { type: "boolean", default: false },
+    reproduce: { type: "string" },
     "time-limit": { type: "string" },
     ms: { type: "string" },
     diff: { type: "string" },
