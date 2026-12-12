@@ -21,6 +21,7 @@ function Screens() {
     <Stack
       screenOptions={{
         headerShown: false,
+        statusBarStyle: c.dark ? "light" : "dark",
         contentStyle: { backgroundColor: c.bg },
       }}
     />
