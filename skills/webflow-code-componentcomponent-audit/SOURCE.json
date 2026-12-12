@@ -1,0 +1,18 @@
+{
+  "name": "webflow-code-componentcomponent-audit",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "webflow-code-componentcomponent-audit",
+      "folder": "1090-webflow/skills/webflow-code-componentcomponent-audit/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-code-component-skills/skills/component-audit",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6029e36f94196bd65ffc5b62cc2648fa634478c73482cf4f25af2ee8470f65bd"
+      }
+    }
+  ]
+}

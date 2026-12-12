@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-call-recap",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "call-recap",
+      "folder": "32610026-zoominfo/skills/call-recap/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/call-recap",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4896b91bc2cd2d3cba1352e0b16e584e4c8330b11a1ecfad5d6b907e85b128d7"
+      }
+    }
+  ]
+}

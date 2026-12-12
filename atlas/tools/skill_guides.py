@@ -16,6 +16,7 @@ from atlas.sales_apps import every_app
 from atlas.skills import catalog
 from atlas.store import custom_mcp
 from atlas.store.connections import PROVIDER_NAMES, list_connections
+from atlas.tools.hosted_mcp_skills import HOSTED_MCP_CONNECTOR_SKILLS
 
 if TYPE_CHECKING:
     from atlas.tools.registry import ToolContext
@@ -345,6 +346,7 @@ _CONNECTOR_SKILLS: Mapping[str, tuple[str, ...]] = {
         "stripe-projects",
         "stripe-upgrade-stripe",
     ),
+    **HOSTED_MCP_CONNECTOR_SKILLS,
 }
 
 
@@ -387,17 +389,19 @@ def listed(skills: list[catalog.Skill], connected: Collection[str]) -> list[cata
 
 
 def connected_connectors(database: sqlite3.Connection) -> frozenset[str]:
-    """The connectors the user has connected, as `connector_guides` names them: the provider of
-    each of their connections (in any state, Atlas's own never), `sales_apis` once one of them is
-    an app the shared app tools reach, the category of each hosted MCP server they connected
-    from the catalog (`HostedPreset.connector`), and `ANY_APP` once there is any of these."""
+    """The connectors the user has connected, as `connector_guides` and `connector_skills` name
+    them: the provider of each of their connections (in any state, Atlas's own never), `sales_apis`
+    once one of them is an app the shared app tools reach, both the category
+    (`HostedPreset.connector`) and service id (`HostedPreset.service_id`) of each hosted MCP
+    server they connected from the catalog, and `ANY_APP` once there is any of these."""
     providers = {connection.provider for connection in list_connections(database)}
     shared = {app.id for app in every_app()}
-    presets = {preset.id: preset.connector for preset in hosted.presets()}
+    presets = {preset.id: preset for preset in hosted.presets()}
     hosted_connected = {
-        presets[saved.preset_id]
+        key
         for saved in custom_mcp.listing(database)
         if saved.preset_id in presets
+        for key in (presets[saved.preset_id].connector, presets[saved.preset_id].service_id)
     }
     connected: set[str] = (
         providers | hosted_connected | ({"sales_apis"} if providers & shared else set())

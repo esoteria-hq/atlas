@@ -1,0 +1,28 @@
+{
+  "name": "posthog-auditing-experiments-flags",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "auditing-experiments-flags",
+      "folder": "730-posthog/skills/auditing-experiments-flags/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/auditing-experiments-flags",
+      "files": [
+        "SKILL.md",
+        "references/experiment-checks.md",
+        "references/finding-taxonomy.md",
+        "references/flag-checks.md",
+        "references/remediation-actions.md",
+        "references/synthesis-patterns.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c92d8c4160b28b57b8229044fe14748c734cb35391f1a9d0a94aef3b2bd8e339",
+        "references/experiment-checks.md": "c40d558f69a7e95995c6b765e8e9cfa53d05bb381d7c89859d873bae2494453d",
+        "references/finding-taxonomy.md": "4c18c5f7f4ed19817e83263c653f7f1795100d4b9296905baacfd9c0783a2183",
+        "references/flag-checks.md": "acfcc74ea451766a52fcb64c85cf489f53e8efd9ce44aa5d0f6332b0f5343296",
+        "references/remediation-actions.md": "a9fc320c487365542c9eaf92ece5ee6d3e9e01aeb115748a2e6668e582e392ea",
+        "references/synthesis-patterns.md": "93ffb9b4de80e404f88c7dca848b76cda8da7e2d63ef6e1f6220f6241bb77fa4"
+      }
+    }
+  ]
+}

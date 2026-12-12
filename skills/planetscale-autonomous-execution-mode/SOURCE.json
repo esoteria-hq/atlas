@@ -1,0 +1,18 @@
+{
+  "name": "planetscale-autonomous-execution-mode",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "planetscale-autonomous-execution-mode",
+      "folder": "741-planetscale/skills/planetscale-autonomous-execution-mode/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=skills/planetscale-autonomous-execution-mode",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fd505ef7f699aa1a6342172a6e9ee471b654fbe33b132f70e6f7b7c128b42e3b"
+      }
+    }
+  ]
+}

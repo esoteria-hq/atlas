@@ -1,0 +1,20 @@
+{
+  "name": "webflow-code-componentlocal-dev-setup",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "webflow-code-componentlocal-dev-setup",
+      "folder": "1090-webflow/skills/webflow-code-componentlocal-dev-setup/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-code-component-skills/skills/local-dev-setup",
+      "files": [
+        "SKILL.md",
+        "references/EXAMPLES.md"
+      ],
+      "sha256": {
+        "SKILL.md": "67d9d97625bd2ff449453ad92ba227105571beb3a5e93f785f48c91630bb00fb",
+        "references/EXAMPLES.md": "4bbada4f4fb6677f4abb12d35df6eff6813f12f692141d84d2448205d4a14e92"
+      }
+    }
+  ]
+}

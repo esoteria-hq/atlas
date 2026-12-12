@@ -184,3 +184,36 @@ def test_a_password_a_get_form_carried_into_the_next_address_stays_hidden_until_
     for answer in (clicked.text, snapshot.text, picture.text):
         assert PASSWORD not in answer, answer[:500]
     assert all(PASSWORD not in record.getMessage() for record in caplog.records)
+
+
+def test_split_otp_boxes_are_admitted_and_submitted_with_the_pages_button(
+    service: TestClient, pages: str
+) -> None:
+    page = opened(service, f"{pages}/private-code-split.html?advance=1")
+    verify = ref(page, "button", "Verify")
+
+    filled = service.post(
+        "/browser/fill-private",
+        json={
+            **OWNER,
+            "origin": pages,
+            "fields": [
+                {
+                    "id": "code",
+                    "kind": "otp",
+                    "target": {"label": "Verification code"},
+                    "value": "482913",
+                }
+            ],
+        },
+    )
+    assert filled.status_code == 200, filled.json()
+    assert filled.json()["fields"][0]["status"] == "filled"
+    snapshot = service.post("/browser/snapshot", json=OWNER)
+    evidence, clicked = click(service, verify)
+
+    assert snapshot.status_code == 200, snapshot.json()
+    assert evidence.status_code == 200, evidence.json()
+    assert clicked.status_code == 200, clicked.json()
+    assert "Code accepted" in clicked.json()["snapshot"]
+    assert "482913" not in snapshot.text and "482913" not in clicked.text

@@ -1352,7 +1352,7 @@
       "about": "Send a short note to the Atlas team.",
       "link": "#atlas/settings/tellUs",
       "rows": [
-        {"anchor": "note", "label": "Your note", "path": "Settings › Tell us", "about": "Sends a short note to the Atlas team.", "controls": ["Send"], "link": "#atlas/settings/tellUs", "source": "settings/TellUsTab.tsx", "is_the_page": true}
+        {"anchor": "note", "label": "Your note", "path": "Settings › Tell us", "about": "Sends a short note to the Atlas team, with optional desktop and engine logs and device diagnostics on desktop.", "controls": ["Include desktop & engine logs and device diagnostics", "Send"], "link": "#atlas/settings/tellUs", "source": ["settings/TellUsTab.tsx", "settings/SendFeedbackDialog.tsx"], "is_the_page": true}
       ]
     },
     {

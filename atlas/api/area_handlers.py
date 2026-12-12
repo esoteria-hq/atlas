@@ -40,6 +40,7 @@ from atlas.api.finance_picture import FINANCE_PICTURE_ANSWERS
 from atlas.api.financial import FINANCIAL_ANSWERS
 from atlas.api.github import GITHUB_ANSWERS
 from atlas.api.image_handlers import IMAGE_ANSWERS
+from atlas.api.link_titles import LINK_TITLE_ANSWERS
 from atlas.api.mac_app_grant_handlers import MAC_APP_GRANT_ANSWERS
 from atlas.api.mac_execution_handlers import MAC_EXECUTION_ANSWERS
 from atlas.api.mac_file_reads import MAC_FILE_READ_ANSWERS
@@ -64,6 +65,7 @@ from atlas.api.passkey_handlers import PASSKEY_ANSWERS
 from atlas.api.permission_level_handlers import PERMISSION_LEVEL_ANSWERS
 from atlas.api.playbooks import PLAYBOOK_ANSWERS
 from atlas.api.prospect_lists import PROSPECT_LIST_ANSWERS
+from atlas.api.references_handlers import REFERENCE_ANSWERS
 from atlas.api.rep_handlers import REP_ANSWERS
 from atlas.api.request_keys import REQUEST_KEY_ANSWERS
 from atlas.api.research import RESEARCH_ANSWERS
@@ -132,6 +134,7 @@ AREA_ANSWERS = (
     *FINANCE_PICTURE_ANSWERS,
     *FINANCIAL_ANSWERS,
     *GITHUB_ANSWERS,
+    *LINK_TITLE_ANSWERS,
     *MAC_APP_GRANT_ANSWERS,
     *MAC_EXECUTION_ANSWERS,
     *MAC_FILE_READ_ANSWERS,
@@ -157,6 +160,7 @@ AREA_ANSWERS = (
     *PERMISSION_LEVEL_ANSWERS,
     *PLAYBOOK_ANSWERS,
     *PROSPECT_LIST_ANSWERS,
+    *REFERENCE_ANSWERS,
     *REP_ANSWERS,
     *REQUEST_KEY_ANSWERS,
     *RESEARCH_ANSWERS,

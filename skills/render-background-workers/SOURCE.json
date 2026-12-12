@@ -1,0 +1,22 @@
+{
+  "name": "render-background-workers",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-background-workers",
+      "folder": "1295-render/skills/render-background-workers/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-background-workers",
+      "files": [
+        "SKILL.md",
+        "references/graceful-shutdown.md",
+        "references/queue-framework-setup.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fd9959a0c5d9271a504619ba4d15a1fd2904545e72323afd6863fa90a3e5f273",
+        "references/graceful-shutdown.md": "54f352641990b797c348d88b5d4b5264038498d67a58f5acd3cc19b31ba40387",
+        "references/queue-framework-setup.md": "1d887bdee550f5267b8d8573978ac9c5cb2051a563ea6d3623a49de1911a73ac"
+      }
+    }
+  ]
+}

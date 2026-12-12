@@ -1,0 +1,18 @@
+{
+  "name": "upstash-box-js",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-box-js",
+      "folder": "74858484-upstash/skills/upstash-box-js/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-box-js",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6340f28181644bec76361a48e6c113e365b28064bd2f150a9eb82390e7f032d5"
+      }
+    }
+  ]
+}

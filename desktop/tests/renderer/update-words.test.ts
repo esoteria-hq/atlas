@@ -13,6 +13,7 @@ describe("Settings › Updates with a newer build out", () => {
     ["checking", "Checking for updates."],
     ["downloading", "Downloading Atlas 0.5.0: 40%."],
     ["ready", READY],
+    ["waiting", "Waiting for active work to finish…"],
     ["verifying", PREPARING],
     ["installing", PREPARING],
     ["failed", "The download was interrupted."],
@@ -52,6 +53,12 @@ describe("Settings › Updates on a build that can't update itself", () => {
   it("keeps the hosted user's setup link", () => {
     expect(updateWords(stuck).sub).toBe(
       "This build can't update itself. Reinstall Atlas from the setup link esoteria sent you.",
+    );
+  });
+
+  it("tells macOS users outside Applications to move Atlas before updating", () => {
+    expect(updateWords({ ...stuck, canUpdate: true, phase: "ready", moveRequired: true }).sub).toBe(
+      "Move Atlas to Applications to update",
     );
   });
 });

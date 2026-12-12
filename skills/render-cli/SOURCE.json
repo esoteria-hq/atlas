@@ -1,0 +1,20 @@
+{
+  "name": "render-cli",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-cli",
+      "folder": "1295-render/skills/render-cli/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-cli",
+      "files": [
+        "SKILL.md",
+        "references/command-cheatsheet.md"
+      ],
+      "sha256": {
+        "SKILL.md": "92a67216566df7f243b718aa88b6790d5b6205b33c66788bccfb2b697a29f418",
+        "references/command-cheatsheet.md": "384ded822a3e9b1bc1f69d7dacdfcc50f78263834aab8aa39d2afb8eeaf4c23c"
+      }
+    }
+  ]
+}

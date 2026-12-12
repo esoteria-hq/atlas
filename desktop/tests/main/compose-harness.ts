@@ -23,6 +23,7 @@ import {
   type ComposeHelper,
 } from "../../src/main/compose/controller";
 import type { AtlasWindowPort, HandOver } from "../../src/main/compose/atlas-window";
+import type { PointPickerPort } from "../../src/main/compose/point-picker";
 import type { CapsuleView, Refusal } from "../../src/main/listening";
 import type { NoticeAct, CueKind, HeardOutcome } from "../../src/preload/bridge";
 import type { InsertResult, PasteResult } from "../../src/main/dictate/take";
@@ -343,10 +344,12 @@ export function composeHarness({
   teach = false,
   accessibility = true,
   platform = "darwin",
+  pointPicker,
 }: {
   teach?: boolean;
   accessibility?: boolean;
   platform?: NodeJS.Platform;
+  pointPicker?: PointPickerPort;
 } = {}) {
   const settingsOpened: string[] = [];
   let connectorsOpened = 0;
@@ -366,44 +369,47 @@ export function composeHarness({
   const atlasWindow = new FakeAtlasWindow();
   const openedApprovals: string[] = [];
   const beats: [string, string | null, string][] = [];
-  const controller = new ComposeController({
-    helper,
-    capsule,
-    openVoice: voice.open,
-    engine,
-    clipboard,
-    escape,
-    tab,
-    door,
-    openSession: (session: string) => sessionsOpened.push(session),
-    ring: { show: (bounds: Bounds) => rings.push(bounds) },
-    refusal: () => refusal,
-    resetGesture: () => {
-      gestureResets += 1;
-    },
-    newPressId: () => "press-1",
-    pasteKey: "⌘V",
-    atlasWindow,
-    openApprovals: (card: string) => openedApprovals.push(card),
-    beat: (kind, sessionId, detail = "") => {
-      beats.push([kind, sessionId, detail]);
-    },
-    needsNow: () => needs,
-    accessibilityOn: async () => accessibility,
-    platform,
-    openSettings: (page) => settingsOpened.push(page),
-    openConnectors: () => {
-      connectorsOpened += 1;
-    },
-    ...(teach && {
-      teach: {
-        taught: () => 0,
-        count: () => undefined,
-        key: () => ({ how: "Hold" as const, caps: ["⌥", "Space"] }),
+  const controller = new ComposeController(
+    {
+      helper,
+      capsule,
+      openVoice: voice.open,
+      engine,
+      clipboard,
+      escape,
+      tab,
+      door,
+      openSession: (session: string) => sessionsOpened.push(session),
+      ring: { show: (bounds: Bounds) => rings.push(bounds) },
+      refusal: () => refusal,
+      resetGesture: () => {
+        gestureResets += 1;
       },
-      askMore: { taught: () => 0, count: () => undefined },
-    }),
-  });
+      newPressId: () => "press-1",
+      pasteKey: "⌘V",
+      atlasWindow,
+      openApprovals: (card: string) => openedApprovals.push(card),
+      beat: (kind, sessionId, detail = "") => {
+        beats.push([kind, sessionId, detail]);
+      },
+      needsNow: () => needs,
+      accessibilityOn: async () => accessibility,
+      platform,
+      openSettings: (page) => settingsOpened.push(page),
+      openConnectors: () => {
+        connectorsOpened += 1;
+      },
+      ...(teach && {
+        teach: {
+          taught: () => 0,
+          count: () => undefined,
+          key: () => ({ how: "Hold" as const, caps: ["⌥", "Space"] }),
+        },
+        askMore: { taught: () => 0, count: () => undefined },
+      }),
+    },
+    pointPicker,
+  );
   capsule.onCloseMic = (takeId) => controller.micEvent({ takeId, kind: "closed", drained: true });
   return {
     controller,

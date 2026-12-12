@@ -92,7 +92,9 @@ class Card:
         )
 
 
-_WORKED_OUT = frozenset({"changed", "estimated_credits"})
+_WORKED_OUT = frozenset(
+    {"changed", "estimated_credits", "from_name", "from_connection_id", "from_account"}
+)
 
 _COLUMNS = (
     "id, session_id, tool_call_id, connection_id, account, kind, payload, proposed_payload,"
@@ -289,6 +291,8 @@ def start_sending(
     by: DecidedBy | None = None,
     expected_revision: int | None = None,
     summary: str | None = None,
+    connection_id: str | None = None,
+    account: str | None = None,
 ) -> Card | None:
     """None, changing nothing, when the card isn't pending."""
     return _swap(
@@ -297,7 +301,8 @@ def start_sending(
         "UPDATE approvals SET status = 'sending', decided_at = ?, decided_by = ?, payload = ?,"
         " decided_lit = CASE WHEN ? = 'spoken' THEN decided_lit ELSE NULL END,"
         f" proposed_payload = {_PROPOSED_UNLESS_BACK}, revised_from = NULL, outcome = NULL,"
-        " summary = COALESCE(?, summary)"
+        " summary = COALESCE(?, summary), connection_id = COALESCE(?, connection_id),"
+        " account = COALESCE(?, account)"
         " WHERE id = ? AND status = 'pending'"
         " AND (? IS NULL OR content_revision = ?)",
         (
@@ -307,6 +312,8 @@ def start_sending(
             by,
             json.dumps(payload),
             summary,
+            connection_id,
+            account,
             card_id,
             expected_revision,
             expected_revision,

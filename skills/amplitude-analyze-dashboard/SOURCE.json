@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-analyze-dashboard",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "analyze-dashboard",
+      "folder": "786-amplitude/skills/analyze-dashboard/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/analyze-dashboard",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "91f0abc0a900fe3378b4ad1f3b7946659ed3f41979567c86125beb5b07229dde"
+      }
+    }
+  ]
+}

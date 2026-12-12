@@ -356,6 +356,11 @@ def saved_dir(home: Path | None = None) -> Path:
     return (home or atlas_home()) / "saved"
 
 
+def references_dir(home: Path | None = None) -> Path:
+    """references/: files the user saved as durable references (`atlas.store.references`)."""
+    return (home or atlas_home()) / "references"
+
+
 # The held copy of the Rolodex a reading's or its check's code works in (`store.rolodex_held`):
 # its folder and its index; None outside one.
 ROLODEX_HELD: ContextVar[tuple[Path, Path] | None] = ContextVar("rolodex_held", default=None)
@@ -410,6 +415,11 @@ def desktop_logs_dir() -> Path:
     """The desktop logs an older Atlas kept when the user sent them (Send logs to Esoteria); only
     Forget everything reads it now, to delete what is left there."""
     return atlas_home() / "desktop-logs"
+
+
+def feedback_diagnostics_dir() -> Path:
+    """Opt-in masked diagnostic snapshots attached to feedback notes (0700, newest kept)."""
+    return atlas_home() / "feedback-diagnostics"
 
 
 def service_logs_dir(platform: str = sys.platform, code: Path | None = None) -> Path | None:

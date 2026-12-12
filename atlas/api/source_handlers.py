@@ -30,6 +30,7 @@ from atlas.api.method_answers import rpc
 from atlas.api.source_health import Health
 from atlas.integrations.linear_events import for_connection
 from atlas.integrations.providers import products
+from atlas.integrations.sign_out_reasons import SignOutReason
 from atlas.proactive.capabilities import catalogue
 from atlas.proactive.capability_details import products as product_details
 from atlas.store import device_watches, devices, linear_events, routines, source_positions
@@ -98,6 +99,12 @@ def describe(
             if result := account_health(database, account, now):
                 state, reason, observed, pending = result
         account_products = _account_products(account)
+        blocked_products = products(account.provider, account.blocked_scopes, account.settings)
+        sign_out_reason = (
+            cast(SignOutReason | None, account.sign_out_reason)
+            if account.state == "needs_reconnect"
+            else None
+        )
         for product in account_products:
             product_state, product_reason, product_observed = state, reason, observed
             for result in (
@@ -122,6 +129,8 @@ def describe(
                     reason=product_reason,
                     pending=pending,
                     last_observed_at=product_observed,
+                    sign_out_reason=sign_out_reason,
+                    blocked_products=blocked_products,
                 )
             )
     return SourceListResult(

@@ -14,7 +14,14 @@ import { cap } from "../../lib/words";
 import { useOffline } from "../../store/reach";
 import { RoutineAutomationFacts } from "./RoutineAutomationFacts";
 import { LIST } from "./RoutineRows";
-import { READS_NOTHING, type RunRow, howOften, plainLine } from "./routine-words";
+import {
+  READS_NOTHING,
+  type RunRow,
+  howOften,
+  plainLine,
+  runCountWords,
+  stopReasonLabel,
+} from "./routine-words";
 import { RunMark } from "./RunMark";
 
 import { WorthLine } from "../approvals";
@@ -35,6 +42,7 @@ export function RoutineRuns({
   onClose,
   onDraft,
   onPause,
+  onMute,
   onRun,
   onDryRun,
   onResetMemory,
@@ -53,6 +61,7 @@ export function RoutineRuns({
   onClose: () => void;
   onDraft: () => void;
   onPause: () => void;
+  onMute?: (() => void) | undefined;
   onRun: () => void;
   onDryRun?: (() => void) | undefined;
   onResetMemory?: (() => void) | undefined;
@@ -106,7 +115,12 @@ export function RoutineRuns({
   const endsValue = ends ?? "When you stop it";
   const ended = schedule?.ended;
   const modeValue = ended ? ENDED_WORDS[ended].line : cap(READS_NOTHING);
+  const pauseReason = !r.on && !ended ? stopReasonLabel(r.stopReason, r.stopNote) : null;
+  const counts = runCountWords(r);
   const watching = watchingSaid(schedule?.trigger);
+  const checkScript =
+    r.checkScript ??
+    (schedule?.trigger?.kind === "schedule" ? (schedule.trigger.check_script ?? null) : null);
   return (
     <Drawer
       title={r.name}
@@ -117,6 +131,7 @@ export function RoutineRuns({
           onEdit={onEdit}
           onDraft={onDraft}
           onPause={onPause}
+          onMute={onMute}
           onRun={onRun}
           onDryRun={onDryRun}
           onDelete={onDelete}
@@ -137,6 +152,7 @@ export function RoutineRuns({
           ...(r.on && next ? [{ term: "Next", value: cap(next) }] : []),
           ...(showEnds ? [{ term: "Ends", value: endsValue }] : []),
           ...(r.on ? [] : [{ term: "Mode", value: modeValue }]),
+          ...(pauseReason ? [{ term: "Reason", value: pauseReason }] : []),
         ]}
       />
       <details className="group text-meta">
@@ -150,8 +166,18 @@ export function RoutineRuns({
               { term: "Memory", value: "Remembers previous work automatically" },
               {
                 term: "Delivery",
-                value: "What it finds comes to you; a run with nothing new stays here quietly",
+                value: r.muted
+                  ? "Muted: runs silently; errors and approvals still alert you"
+                  : "What it finds comes to you; a run with nothing new stays here quietly",
               },
+              ...(checkScript
+                ? [
+                    {
+                      term: "Pre-check script",
+                      value: "Runs before waking the model; empty output skips the run at no cost",
+                    },
+                  ]
+                : []),
               ...(watching
                 ? [
                     {
@@ -259,11 +285,14 @@ export function RoutineRuns({
         )}
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="label m-0">Recent runs</h3>
-        {skippedCount > 0 && (
-          <span className="text-faint font-medium text-ink-2">
-            {skippedCount} skipped {skippedCount === 1 ? "run" : "runs"}
-          </span>
-        )}
+        <div className="flex items-baseline gap-2">
+          {counts && <span className="text-faint text-ink-3">{counts}</span>}
+          {skippedCount > 0 && (
+            <span className="text-faint font-medium text-ink-2">
+              {skippedCount} skipped {skippedCount === 1 ? "run" : "runs"}
+            </span>
+          )}
+        </div>
       </div>
       <ul aria-label="Recent runs" className={LIST}>
         {(rows.length ? rows : [none]).map((run) => {
@@ -308,7 +337,17 @@ function RunLine({
   const head = (
     <>
       <RunMark
-        state={review ? "waiting" : run.skipped ? "skipped" : run.found ? "found" : "quiet"}
+        state={
+          review
+            ? "waiting"
+            : run.failed
+              ? "failed"
+              : run.skipped
+                ? "skipped"
+                : run.found
+                  ? "found"
+                  : "quiet"
+        }
       />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-meta">
@@ -377,6 +416,7 @@ function RunsKeys({
   onEdit,
   onDraft,
   onPause,
+  onMute,
   onRun,
   onDryRun,
   onDelete,
@@ -387,6 +427,7 @@ function RunsKeys({
   onEdit: () => void;
   onDraft: () => void;
   onPause: () => void;
+  onMute?: (() => void) | undefined;
   onRun: () => void;
   onDryRun?: (() => void) | undefined;
   onDelete: () => void;
@@ -427,6 +468,11 @@ function RunsKeys({
         <Button variant="quiet" disabled={offline} title={why} onClick={onEdit}>
           <Icon name="pen" size="s" />
           Edit
+        </Button>
+      )}
+      {r.on && onMute && (
+        <Button variant="quiet" disabled={offline} title={why} onClick={onMute}>
+          {r.muted ? "Unmute" : "Mute"}
         </Button>
       )}
       {r.on && (

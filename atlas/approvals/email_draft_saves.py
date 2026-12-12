@@ -12,6 +12,7 @@ from atlas.approvals.approval_authority import (
     CardRefused,
     already_decided,
     check_revision,
+    target_card,
     waiting_card,
 )
 from atlas.approvals.carrying import edited, outgoing
@@ -19,7 +20,7 @@ from atlas.connections import mail
 from atlas.connections.reach import Reach, Using, reach_bound
 from atlas.integrations.errors import AuthorityChanged, ProviderError, may_have_done
 from atlas.integrations.mail_types import DraftChanged, DraftInMail, Outgoing
-from atlas.store import action_reviews, email_draft_saves, saved_drafts
+from atlas.store import action_permissions, action_reviews, email_draft_saves, saved_drafts
 from atlas.store.approvals import Card
 from atlas.store.connections import PROVIDER_NAMES
 
@@ -174,13 +175,28 @@ async def save(
             using.database, card.id, now=using.clock().timestamp()
         ),
     )
-    reach = reach_bound(using, card.connection_id) if card.connection_id else None
+    payload = edited(card, edits)
+    effective = target_card(card, payload)
+    switched = effective.connection_id != card.connection_id
+    if switched:
+        try:
+            action_permissions.check(using.database, effective)
+        except AuthorityChanged as error:
+            raise CardRefused(str(error)) from error
+    reach = reach_bound(using, effective.connection_id) if effective.connection_id else None
     if reach is None:
         raise CardRefused("This mailbox is no longer connected.")
-    card_prior = _card_draft(card)
-    payload = edited(card, edits)
+    card_prior = None if switched else _card_draft(card)
     claimed = email_draft_saves.claim(
-        using.database, card, payload, now=now, summary=card_summaries.following(card, payload)
+        using.database,
+        card,
+        payload,
+        now=now,
+        target=email_draft_saves.ClaimTarget(
+            summary=card_summaries.following(card, payload),
+            connection_id=effective.connection_id if switched else None,
+            account=effective.account if switched else None,
+        ),
     )
     if claimed is None:
         raise already_decided(using.database, card.id)

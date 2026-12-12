@@ -397,11 +397,10 @@ class Agent:
             if truncate_before is not None:
                 deactivate_from(self._connection, session_id, truncate_before)
                 tell_again_from(self._connection, session_id, truncate_before)
-            is_readonly = readonly or bool(resume_task and resume_task.readonly)
-            prompt, tools = self._frozen(
+            prompt, tools, refreshed = self._frozen(
                 *(session_id, trigger, toolset, instructions, now, zone, surface),
                 parent_id=parent_id,
-                subagent=(kind, is_readonly),
+                subagent=(kind, readonly or bool(resume_task and resume_task.readonly)),
                 model=model,
                 from_atlas=from_atlas,
             )
@@ -457,7 +456,7 @@ class Agent:
         events = self._turns(
             task,
             control,
-            (prompt, tools, catalog),
+            (prompt, tools, catalog, refreshed),
             zone,
             (message_id, pictures),
             answer_filter,
@@ -488,14 +487,14 @@ class Agent:
         self,
         task: tasks.Task,
         control: RunControl,
-        pinned: tuple[str, list[JsonObject], list[JsonObject]],
+        pinned: tuple[str, list[JsonObject], list[JsonObject], bool],
         zone: ZoneInfo | None,
         pictures: tuple[int, Sequence[Picture]],
         answer_filter: Callable[[str], str] | None,
         model: str,
     ) -> AsyncGenerator[RunEvent]:
         task_authority.assert_replay_answers(self._connection, task.id, self._tool_answers)
-        prompt, tools, catalog = pinned
+        prompt, tools, catalog, prefix_refreshed = pinned
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
@@ -524,6 +523,7 @@ class Agent:
                 answer_filter=answer_filter,
                 tool_answers=self._tool_answers,
                 cache_scope=session_fork.cache_scope(self._connection, task),
+                prefix_refreshed=prefix_refreshed,
             )
         )
 
@@ -745,8 +745,10 @@ class Agent:
         subagent: tuple[str | None, bool] = (None, False),
         model: str | None = None,
         from_atlas: bool = False,
-    ) -> tuple[str, list[JsonObject]]:
-        return frozen_prompt.frozen(
+    ) -> tuple[str, list[JsonObject], bool]:
+        idle = frozen_prompt.idle_stale(self._connection, session_id, now)
+        before = frozen_prompt.frozen_system_prompt(self._connection, session_id) if idle else None
+        prompt, tools = frozen_prompt.frozen(
             self._connection,
             session_id,
             trigger=trigger,
@@ -760,6 +762,11 @@ class Agent:
             subagent=subagent,
             from_atlas=from_atlas,
             devices=self._devices,
+        )
+        return (
+            prompt,
+            tools,
+            subagent[0] != "clone" and idle and before is not None and prompt != before,
         )
 
     def _rebuilt_prompt(

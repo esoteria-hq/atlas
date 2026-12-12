@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-score-accounts",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "score-accounts",
+      "folder": "32610026-zoominfo/skills/score-accounts/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/score-accounts",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7e945329e235f1b77603a8e656eb1d94faba4701f29062568e10c8f73576a1dd"
+      }
+    }
+  ]
+}

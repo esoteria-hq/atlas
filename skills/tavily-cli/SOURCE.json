@@ -1,0 +1,18 @@
+{
+  "name": "tavily-cli",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "3165-tavily",
+      "skill": "tavily-cli",
+      "folder": "3165-tavily/skills/tavily-cli/",
+      "upstream": "https://github.com/tavily-ai/tavily-cursor-plugin/tree/79c8c7356fcb9f5da450dd60c6727881cc4434fd/skills/tavily-cli",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "710a3f5e598f7353121e5cd0b7f6e01cde3e93d79d2cffb96fa52ac873ed84e1"
+      }
+    }
+  ]
+}

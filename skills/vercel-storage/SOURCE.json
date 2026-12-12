@@ -1,0 +1,20 @@
+{
+  "name": "vercel-storage",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "vercel-storage",
+      "folder": "649-vercel/skills/vercel-storage/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/vercel-storage",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "84c01b03e5abcc2df6435fbd9b9ee7015a7558f19bdb3316ac1a944a848b5cb6",
+        "SKILL.md": "b294915c90706b86edfc4f1dca4c33b519ecf5eee8acdbda2d7466f1b0f35bf4"
+      }
+    }
+  ]
+}

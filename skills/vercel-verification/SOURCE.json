@@ -1,0 +1,18 @@
+{
+  "name": "vercel-verification",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "verification",
+      "folder": "649-vercel/skills/verification/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/verification",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1dd50aa65a4f8a287f8d8e2fbbaf4e52a3998451a9011659ab0ab38d19539932"
+      }
+    }
+  ]
+}

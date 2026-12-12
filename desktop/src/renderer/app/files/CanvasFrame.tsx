@@ -1,15 +1,16 @@
 // A Canvas in the side pane, drawn by the kit in a sealed frame (main/canvas-frames.ts).
 import { useStore } from "@nanostores/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { use, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../lib/utils";
 import { $resolvedTheme } from "../../store/theme";
 import type { OpenFile } from "../../api/files";
 import { useFilesApi } from "../../api/published-files";
+import { Icon } from "../../components/icon";
 import { ReadFailed } from "../../components/page";
 import { Button } from "../../components/ui/button";
-import type { CanvasView } from "../../../contract/generated";
+import type { CanvasFeedbackRating, CanvasView } from "../../../contract/generated";
 import { frameSaid, useCanvasHost } from "./canvas-host";
 import { LiveBar, useLiveSources } from "./canvas-live";
 import { canvasQuery, type Drawing, useCanvasFrames } from "./kept-canvas-frames";
@@ -65,6 +66,7 @@ export function CanvasFrame({ file }: { file: OpenFile }) {
       key={`${drawing.fileId}/${drawing.theme}`}
       drawing={drawing}
       canvas={shown}
+      queryFileId={file.id}
       session={session}
     />
   );
@@ -100,19 +102,44 @@ const REPLY_EVERY_MS = 6_000;
 function Framed({
   drawing,
   canvas,
+  queryFileId,
   session,
 }: {
   drawing: Drawing;
   canvas: CanvasView;
+  queryFileId: string;
   session: string | null;
 }) {
   const { file_id: fileId } = canvas;
+  const filesApi = useFilesApi();
+  const queryClient = useQueryClient();
   const host = useCanvasHost();
   const tools = use(PaneTools);
   const frames = useCanvasFrames();
   const slot = useRef<HTMLDivElement>(null);
   const frame = { current: drawing.frame };
-  const live = useLiveSources(useFilesApi(), canvas, frame);
+  const live = useLiveSources(filesApi, canvas, frame);
+  const [pendingFeedback, setPendingFeedback] = useState<CanvasFeedbackRating | null | undefined>(
+    undefined,
+  );
+  const [savingFeedback, setSavingFeedback] = useState(false);
+  const feedback = pendingFeedback !== undefined ? pendingFeedback : (canvas.feedback ?? null);
+  const rate = (next: CanvasFeedbackRating | null) => {
+    if (savingFeedback) return;
+    setPendingFeedback(next);
+    setSavingFeedback(true);
+    filesApi
+      .setCanvasFeedback(fileId, next)
+      .then((answer) => {
+        setPendingFeedback(answer.feedback);
+        queryClient.setQueryData<CanvasView | null>(
+          canvasQuery(filesApi, queryFileId).queryKey,
+          (current) => (current ? { ...current, feedback: answer.feedback } : current),
+        );
+      })
+      .catch(() => setPendingFeedback(undefined))
+      .finally(() => setSavingFeedback(false));
+  };
   const loaded = useSyncExternalStore(
     (heard) => frames.onLoad(drawing, heard),
     () => frames.loaded(drawing),
@@ -129,13 +156,22 @@ function Framed({
     [frames, drawing, tell],
   );
   const [picking, setPicking] = useState(false);
+  const [pendingLink, setPendingLink] = useState<string | null>(null);
   const pickingNow = useRef(false);
   const lastReply = useRef(-Infinity);
   useEffect(() => {
     const heard = (event: MessageEvent<unknown>) => {
       if (event.source === null || event.source !== drawing.frame.contentWindow) return;
       const said = frameSaid(event.data);
-      if (said === null || host === null) return;
+      if (said === null) return;
+      if (said.kind === "open_link") {
+        const clicked =
+          navigator.userActivation?.isActive === true && document.activeElement === drawing.frame;
+        if (!clicked) return;
+        setPendingLink(said.url);
+        return;
+      }
+      if (host === null) return;
       if (said.kind === "reply") {
         const clicked =
           navigator.userActivation?.isActive === true && document.activeElement === drawing.frame;
@@ -166,7 +202,23 @@ function Framed({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {live.hasSources && (
-        <LiveBar live={live.live} reading={live.reading} refresh={live.refresh} />
+        <LiveBar
+          live={live.live}
+          consent={live.consent}
+          reading={live.reading}
+          refresh={live.refresh}
+          allowLive={live.allowLive}
+        />
+      )}
+      {pendingLink !== null && (
+        <LinkGuard
+          url={pendingLink}
+          onCancel={() => setPendingLink(null)}
+          onOpen={() => {
+            window.atlas.links.open(pendingLink);
+            setPendingLink(null);
+          }}
+        />
       )}
       {host?.pick &&
         (tools ? (
@@ -184,6 +236,85 @@ function Framed({
         className={cn("relative flex min-h-0 flex-1 flex-col", !loaded && "[&_iframe]:opacity-0")}
       >
         {!loaded && <Outline over />}
+      </div>
+      <FeedbackBar feedback={feedback} saving={savingFeedback} onRate={rate} />
+    </div>
+  );
+}
+
+const FEEDBACK_OPTIONS = [
+  { rating: "good", label: "Good page", icon: "thup" },
+  { rating: "bad", label: "Bad page", icon: "thdn" },
+] as const;
+
+function FeedbackBar({
+  feedback,
+  saving,
+  onRate,
+}: {
+  feedback: CanvasFeedbackRating | null;
+  saving: boolean;
+  onRate: (rating: CanvasFeedbackRating | null) => void;
+}) {
+  return (
+    <div
+      role="region"
+      aria-label="Page feedback"
+      className="flex items-center justify-between gap-2 pt-1 text-faint text-ink-3"
+    >
+      <span>How was this page?</span>
+      <div className="flex items-center gap-1">
+        {FEEDBACK_OPTIONS.map((option) => {
+          const pressed = feedback === option.rating;
+          return (
+            <Button
+              key={option.rating}
+              variant="faint"
+              size="sm"
+              aria-pressed={pressed}
+              disabled={saving}
+              onClick={() => onRate(pressed ? null : option.rating)}
+            >
+              <Icon name={option.icon} size="xs" />
+              {option.label}
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function LinkGuard({
+  url,
+  onCancel,
+  onOpen,
+}: {
+  url: string;
+  onCancel: () => void;
+  onOpen: () => void;
+}) {
+  return (
+    <div
+      role="alertdialog"
+      aria-label="This page wants to open a link"
+      className="flex flex-col gap-2 rounded-paper bg-paper-2 p-3.5 shadow-line"
+    >
+      <p className="m-0 text-body font-medium text-ink">This page wants to open a link</p>
+      <p className="m-0 text-meta text-ink-2">
+        A link can carry what the page shows. Open it only if you expected this page to send you
+        there.
+      </p>
+      <code className="break-all rounded-inset bg-paper px-2.5 py-1.5 font-mono text-faint text-ink">
+        {url}
+      </code>
+      <div className="flex items-center justify-end gap-2">
+        <Button variant="quiet" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button variant="primary" size="sm" onClick={onOpen}>
+          Open link
+        </Button>
       </div>
     </div>
   );

@@ -1,0 +1,28 @@
+{
+  "name": "revenuecat-migrate",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "revenuecat-migrate",
+      "folder": "26087976-revenuecat/skills/revenuecat-migrate/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/revenuecat-migrate",
+      "files": [
+        "SKILL.md",
+        "platforms/android.md",
+        "platforms/flutter.md",
+        "platforms/ios.md",
+        "platforms/kmp.md",
+        "platforms/react-native.md"
+      ],
+      "sha256": {
+        "SKILL.md": "990de30e915df4947bdd28f222e8d211c1739f5f91c91bdcf14d1e4dc4cff438",
+        "platforms/android.md": "0111630eec2fbb8b91c3c02be6079add85eaad36fc56ec1bb07189f2f6aa834a",
+        "platforms/flutter.md": "96758bd92f6271e739435fc1ecf1e53d897eca714bc51fcc1827462bdc112a6e",
+        "platforms/ios.md": "2ec662c1a605a70d8f930b5e6b294e7d679ec8a2f666b329f1a742db218510f7",
+        "platforms/kmp.md": "4385a4f898515a07ebe21818bb5676938d5cfd223dc473648b6f5d013d8d6a4f",
+        "platforms/react-native.md": "4ee67d0eb25740165313708d3117cc383a475349cfc63865914e4731f1eb77e2"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "elevenlabs-architect-llm-selection",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "architect-llm-selection",
+      "folder": "56235003-elevenlabs/skills/architect-llm-selection/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/architect/skills/architect-llm-selection",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c664d763333bcff95712d57b987c9ba7643347aca07e5e544d53415bf4c7a460"
+      }
+    }
+  ]
+}

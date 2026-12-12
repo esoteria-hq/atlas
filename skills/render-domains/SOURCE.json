@@ -1,0 +1,20 @@
+{
+  "name": "render-domains",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-domains",
+      "folder": "1295-render/skills/render-domains/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-domains",
+      "files": [
+        "SKILL.md",
+        "references/dns-configuration.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ef6dc4bd1c66b87c15a66679a8a8b8eb584f874ec2b8fcb8403588d01e30f91b",
+        "references/dns-configuration.md": "74fce3662688ad8d82da77ab0ac784c7da9898e1f0b3f45ac93a309986fbd06a"
+      }
+    }
+  ]
+}

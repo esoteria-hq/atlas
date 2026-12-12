@@ -1,5 +1,5 @@
 {
-  "sync": "64d73e8a7d0028b1ce306a9f8209a62d8ee4b596",
+  "sync": "3bcf6b3bd5f73c27ba822eb3c0934a6696f05bd5",
   "skill": "formal-campaigns",
   "covers": {
     "atlas/store/campaign_lifecycles.py": {
@@ -61,7 +61,7 @@
       "ApprovalDesk._carry_out": "ad89a686eed3d5a0"
     },
     "atlas/connections/reach.py": {
-      "Reach.call": "34237dc428301145",
+      "Reach.call": "606dd970647a0fa7",
       "Reach._patiently": "c04a7681353e46ba",
       "Reach.keep_within": "9b9733759e61d83d"
     },

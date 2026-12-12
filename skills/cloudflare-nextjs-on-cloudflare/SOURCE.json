@@ -1,0 +1,18 @@
+{
+  "name": "cloudflare-nextjs-on-cloudflare",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "407-cloudflare",
+      "skill": "nextjs-on-cloudflare",
+      "folder": "407-cloudflare/skills/nextjs-on-cloudflare/",
+      "upstream": "https://github.com/cloudflare/skills/tree/41e0d19858946d18af9ee2c2feebbe2e11d829ff/skills/nextjs-on-cloudflare",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4755b76350b64f2057f21f44aabc46b73d23b7d66f2c4ceb2970634e7eae70d6"
+      }
+    }
+  ]
+}

@@ -614,3 +614,41 @@ it("keeps the dialog open and locks inputs and Enter submit while Cancel is in f
   await engineDoes(() => finishDismiss?.());
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
+
+it("pre-fills non-secret default_value, ignores secret default_value, and lets the user edit or submit", async () => {
+  const engine = new FakeEngine();
+  const prefilled = (sessionId: string): Omit<SecureForm, "state" | "asked_at"> => ({
+    ...LOGIN(sessionId),
+    fields: [
+      { id: "username", label: "Email", kind: "username", secret: false, default_value: EMAIL },
+      {
+        id: "password",
+        label: "Password",
+        kind: "password",
+        secret: true,
+        default_value: "must-not-prefill",
+      },
+    ],
+  });
+  const { user, card } = await asked(engine, prefilled);
+
+  const panel = await panelOf(user, card);
+  expect(panel.getByLabelText("Email")).toHaveValue(EMAIL);
+  expect(panel.getByLabelText("Password")).toHaveValue("");
+  expect(panel.getByRole("button", { name: "Submit" })).toBeDisabled();
+
+  await user.clear(panel.getByLabelText("Email"));
+  await user.type(panel.getByLabelText("Email"), "alex@acme-widgets.example");
+  await user.type(panel.getByLabelText("Password"), PASSWORD);
+  expect(panel.getByRole("button", { name: "Submit" })).toBeEnabled();
+  await user.click(panel.getByRole("button", { name: "Submit" }));
+
+  await waitFor(() =>
+    expect(engine.secureForms.received).toEqual([
+      {
+        form_id: "form-1",
+        values: { username: "alex@acme-widgets.example", password: PASSWORD },
+      },
+    ]),
+  );
+});

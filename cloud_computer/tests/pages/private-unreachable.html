@@ -11,6 +11,10 @@
     document.getElementById("answers").attachShadow({mode: "closed"}).innerHTML =
       '<label>Security answer <input id="answer"></label>';
     document.getElementById("pin").src = `http://localhost:${location.port}/private-pin.html`;
+    window.addEventListener("message", (event) => {
+      if (event.data && typeof event.data.pinRight === "boolean")
+        document.title = event.data.pinRight ? "pin right" : "pin wrong";
+    });
   </script>
 </body>
 </html>

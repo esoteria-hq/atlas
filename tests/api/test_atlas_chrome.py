@@ -23,6 +23,7 @@ from tests.api.tool_runs import (
     permitted_capabilities,
     tool_output,
 )
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import ADDRESS, KEY, FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent, task_note
 from tests.fakes.holds import Hold
@@ -424,14 +425,14 @@ def test_a_take_over_whose_answer_was_lost_still_hands_the_browser_over_the_serv
 
 
 def test_a_hand_over_left_held_from_before_ends_once_atlas_chrome_says_atlas_holds_it(
-    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(screen_control, "CLOSED_WINDOW_LOOK_SECONDS", 0.05)
     fake_openai.fallback_reply("Hello.", when=_chat)
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Hello")
     with closing(connect()) as database:
-        screen_hand_overs.taken(database, session, "a-task-long-gone")
+        screen_hand_overs.taken(database, session, "a-task-long-gone", now=clock.now.timestamp())
 
     until(lambda: rpc.call("screen.state", {"session_id": session})["holder"] == "atlas")
 

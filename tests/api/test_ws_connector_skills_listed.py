@@ -3,6 +3,8 @@ connector is connected, as its connector guide is."""
 
 from contextlib import closing
 
+from atlas.hosted_mcp_catalog import presets
+from atlas.store import custom_mcp
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from tests.api.prompt_lists import skill_list
@@ -66,6 +68,20 @@ def test_connecting_notion_mid_chat_names_its_skills_in_the_note_and_leaves_the_
     assert prompt_sent(fake_openai.requests[-1]) == frozen
 
 
+def _connect_hosted(preset_id: str) -> None:
+    preset = next(p for p in presets() if p.id == preset_id)
+    with closing(connect()) as database:
+        custom_mcp.save(
+            database,
+            name=preset.name,
+            url=preset.url,
+            auth=preset.auth,
+            tools=[],
+            now=1.0,
+            preset_id=preset.id,
+        )
+
+
 def test_a_chat_begun_with_slack_connected_lists_its_skills(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
@@ -76,3 +92,20 @@ def test_a_chat_begun_with_slack_connected_lists_its_skills(
     listed = _listed(prompt_sent(fake_openai.requests[-1]))
     assert {"slack-messaging", "slack-search", "slack-block-kit"} <= listed
     assert {name for name in listed if name.startswith("notion-")} == set()
+
+
+def test_connecting_a_hosted_mcp_preset_lists_its_guide_and_only_its_skills(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    _connect_hosted("granola")
+    fake_openai.reply("Ready.")
+    rpc.submit(rpc.call("session.create")["session_id"], "Prep for my customer call")
+
+    listed = _listed(prompt_sent(fake_openai.requests[-1]))
+    assert {
+        "using-hosted-mcp-productivity",
+        "granola-context",
+        "granola-prep",
+        "granola-review",
+    } <= listed
+    assert {name for name in listed if name.startswith(("webflow-", "revenuecat-"))} == set()

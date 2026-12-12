@@ -27,6 +27,7 @@ import {
   upsertSavedClient,
 } from "./connection";
 import { versionLess } from "./updater";
+import { mainFetch } from "./network";
 
 const CODE_PREFIX = "atlas1_";
 const CHECK_TIMEOUT_MS = 5_000;
@@ -186,7 +187,7 @@ export function answerWhereAtlasRuns(): void {
     clientFile: CLIENT_FILE,
     clientHereFile: CLIENT_HERE_FILE,
     savedClientsFile: SAVED_CLIENTS_FILE,
-    fetch: (url, init) => fetch(url, init),
+    fetch: (url, init) => mainFetch(url, init),
   });
   answer(whereAtlasRunsEdge, {
     place: () => runs.place(),

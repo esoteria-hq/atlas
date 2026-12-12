@@ -17,7 +17,7 @@ import { Button } from "../../components/ui/button";
 import { ROVING_ROW } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
 import { cap } from "../../lib/words";
-import { howOften, runNowLabel } from "./routine-words";
+import { howOften, runCountWords, runNowLabel, stopReasonLabel } from "./routine-words";
 import { AreaTag, Tag } from "./RoutineRows";
 
 export function RoutineRow({
@@ -44,15 +44,19 @@ export function RoutineRow({
   const said = useId();
   const stuck = r.on ? r.stuck : null;
   const ended = r.on || !r.schedule?.ended ? null : ENDED_WORDS[r.schedule.ended];
+  const counts = runCountWords(r);
+  const pauseReason = !r.on && !ended ? stopReasonLabel(r.stopReason, r.stopNote) : null;
   const when = [
     howOften(r),
     r.on && !stuck && next ? `next ${next}` : null,
+    counts,
     r.on ? null : (ended?.word ?? "off"),
   ]
     .filter(Boolean)
     .join(" · ");
   const lastLine = !r.on
-    ? (ended?.line ?? "Off: reads nothing until you switch it on")
+    ? (ended?.line ??
+      (pauseReason ? `Off: ${pauseReason}` : "Off: reads nothing until you switch it on"))
     : stuck
       ? null
       : last
@@ -81,6 +85,7 @@ export function RoutineRow({
             {r.name}
           </button>
           <AreaTag area={r.display?.area} />
+          {r.on && r.muted && <Tag>Muted</Tag>}
           {stuck && <Tag warn>Stuck</Tag>}
         </div>
         <span id={said} className="flex flex-col gap-1">

@@ -1,12 +1,21 @@
 // The user's words in an ink bubble on the right (old Atlas `.you`).
 import { prepare, type PreparedText } from "@chenglou/pretext";
 import { Fragment, useLayoutEffect, useRef, type RefObject } from "react";
+import { isPrivateLinkCandidate, useLinkTitles } from "../../api/link-titles";
 import { fittedWidth } from "./bubble-fit";
 import { splitBubbleLinks } from "./bubble-links";
 
 export function Bubble({ children }: { children: string }) {
-  const bubble = useFittedWidth(children);
   const parts = splitBubbleLinks(children);
+  const candidates = parts
+    .filter((part): part is Extract<typeof part, { kind: "link" }> => part.kind === "link")
+    .map((part) => part.href)
+    .filter(isPrivateLinkCandidate);
+  const titles = useLinkTitles(candidates);
+  const displayed = parts
+    .map((part) => (part.kind === "link" ? (titles.get(part.href) ?? part.label) : part.text))
+    .join("");
+  const bubble = useFittedWidth(displayed);
   return (
     <div
       ref={bubble}
@@ -17,11 +26,12 @@ export function Bubble({ children }: { children: string }) {
           <a
             key={index}
             href={part.href}
+            title={part.href}
             target="_blank"
             rel="noreferrer"
             className="cursor-pointer underline decoration-paper-2/60 underline-offset-[3px] transition-colors hover:decoration-paper-2"
           >
-            {part.label}
+            {titles.get(part.href) ?? part.label}
           </a>
         ) : (
           <Fragment key={index}>{part.text}</Fragment>

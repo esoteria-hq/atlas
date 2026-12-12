@@ -103,7 +103,7 @@ def test_the_rep_s_own_skills_are_listed_beside_every_bundled_skill_while_the_bu
     from atlas.skills.catalog import catalog
     from atlas.tools.instruction_parts import OMITTED
     from atlas.tools.registry import skill_catalog_prompt
-    from atlas.tools.skill_guides import connector_guides
+    from atlas.tools.skill_guides import connector_guides, connector_skills
     from atlas.tools.toolsets import tools_in
 
     bundled = {
@@ -111,7 +111,7 @@ def test_the_rep_s_own_skills_are_listed_beside_every_bundled_skill_while_the_bu
         for skill in catalog(frozenset(tools_in("chat")))
         if skill.origin == "bundled" and not skill.subagent_only
     }
-    connected = set(connector_guides().values())
+    connected = set(connector_guides().values()) | set(connector_skills().values())
     for number in range(100):
         root = paths.skills_dir() / f"my-workflow-{number}"
         root.mkdir(parents=True)

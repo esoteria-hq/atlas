@@ -1,0 +1,18 @@
+{
+  "name": "clerk-swift",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-swift",
+      "folder": "710-clerk/skills/clerk-swift/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-swift",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e904eda064220c4849cb9d5abde47d5d9b244f7e2806a6a18aa4a3bc9d3d3455"
+      }
+    }
+  ]
+}

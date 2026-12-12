@@ -605,8 +605,9 @@ def test_an_account_that_didnt_allow_calendar_is_told_so(
     result, _ = run_tool(fake_openai, rpc, "ListCalendarEvents", {})
 
     assert result == {
-        "error": "rowan@example.com didn't allow Atlas to use Calendar. Ask the user to press"
-        " Connect Google in Settings again and tick Calendar."
+        "error": "rowan@example.com didn't allow Atlas to use Calendar. The last sign-in did not "
+        "grant Calendar (an admin or consent is blocking it). Ask the user to reconnect Google "
+        "from Connectors settings to ask again."
     }
 
 

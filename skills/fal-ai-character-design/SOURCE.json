@@ -1,0 +1,18 @@
+{
+  "name": "fal-ai-character-design",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78546892-fal-ai",
+      "skill": "character-design",
+      "folder": "78546892-fal-ai/skills/character-design/",
+      "upstream": "https://github.com/fal-ai-community/fal-grok-plugin/tree/24d134744e5c0c889c0b6e07b485861cab337975/skills/character-design",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5e2a5dd6bac33e30ba84d54fba8282b22927873a365433538525d962a9d41de9"
+      }
+    }
+  ]
+}

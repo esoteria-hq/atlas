@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from atlas.api import (
     card_attention,
     executions,
+    routine_actions,
     routine_run_words,
     routine_suggestions,
     routine_templates,
@@ -55,7 +56,12 @@ ROUTINE_ANSWERS = (
     ),
     rpc("routine.save", routines.save, "Create or edit a routine."),
     rpc("routine.run", routines.run, "Run now without overlapping work."),
-    rpc("routine.set", routines.change, "Pause or enable a routine."),
+    rpc("routine.set", routine_actions.set_routine, "Pause or enable a routine."),
+    rpc(
+        "routine.mute",
+        routine_actions.mute_routine,
+        "Mute or unmute a routine's normal delivery without pausing it.",
+    ),
     rpc(
         "routine.fix",
         routines.fix,

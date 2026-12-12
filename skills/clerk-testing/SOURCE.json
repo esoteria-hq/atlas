@@ -1,0 +1,18 @@
+{
+  "name": "clerk-testing",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-testing",
+      "folder": "710-clerk/skills/clerk-testing/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-testing",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0db14edb4d69fe703eb3cf7c2e99421e2283e49c5b1c35b3fd8a22827ae0afbf"
+      }
+    }
+  ]
+}

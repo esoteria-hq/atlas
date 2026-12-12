@@ -27,7 +27,9 @@ from atlas.integrations.mail_types import (
     SearchFields,
     ThreadSummary,
     answering,
+    reply_all_cc,
 )
+from atlas.integrations.mail_unwrap import unwrap_hard_wrapped
 from atlas.integrations.microsoft import GRAPH
 from atlas.integrations.outlook_reading import received_seconds
 from atlas.integrations.url_parts import segment
@@ -39,7 +41,7 @@ _READ = (
     "id,internetMessageId,conversationId,subject,from,toRecipients,ccRecipients,"
     "receivedDateTime,body,hasAttachments,isDraft,internetMessageHeaders"
 )
-_REPLY = "id,subject,from,toRecipients,replyTo,receivedDateTime,isDraft"
+_REPLY = "id,subject,from,toRecipients,ccRecipients,replyTo,receivedDateTime,isDraft"
 # Graph takes attachments of up to 3 MB in one request; larger ones go up through an upload
 # session, in pieces of under 4 MB each.
 _SIMPLE_ATTACHMENT = 3 * 1024 * 1024
@@ -152,6 +154,14 @@ async def read_thread(
     return MailThread(conversation_id, read[0].subject, read)
 
 
+async def read_message(http: httpx.AsyncClient, access_token: str, message_id: str) -> MailMessage:
+    """One message in full: its HTML, words and attachments. Raises ProviderError."""
+    found = await _get(
+        http, access_token, f"/me/messages/{segment(message_id)}", {"$select": _READ}
+    )
+    return await _message(http, access_token, found)
+
+
 async def reply_to(
     http: httpx.AsyncClient, access_token: str, conversation_id: str, *, account: str
 ) -> ReplyTo:
@@ -167,23 +177,24 @@ async def reply_to(
         raise ProviderError("not_found", "Microsoft has no such conversation.")
     written = [m for m in messages if not m.get("isDraft")] or messages
     last = written[-1]
-    to = answering(
-        [
-            (
-                _person(each.get("from")),
-                ", ".join(_person(r) for r in each.get("replyTo", [])),
-                ", ".join(_person(r) for r in each.get("toRecipients", [])),
-            )
-            for each in written
-        ],
-        account,
-    )
+    written_all = [
+        (
+            _person(each.get("from")),
+            ", ".join(_person(r) for r in each.get("replyTo", [])),
+            ", ".join(_person(r) for r in each.get("toRecipients", [])),
+            ", ".join(_person(r) for r in each.get("ccRecipients", [])),
+        )
+        for each in written
+    ]
+    to = answering([(s, r, t) for s, r, t, _ in written_all], account)
+    cc = reply_all_cc(written_all, account, to=to)
     subject = str(messages[0].get("subject", ""))
     return ReplyTo(
         to=to,
         subject=subject if subject.lower().startswith(("re:", "re ")) else f"Re: {subject}",
         in_reply_to=str(last["id"]),
         references="",
+        cc=cc,
     )
 
 
@@ -275,7 +286,7 @@ async def create_draft(http: httpx.AsyncClient, access_token: str, email: Outgoi
         # Its marks as HTML, as the card shows them (atlas/integrations/email_format.py).
         "body": {
             "contentType": "HTML",
-            "content": to_html(email.body, email.signature, email.footer),
+            "content": to_html(email.body, email.signature, email.footer, email.forwarded_html),
         },
         "toRecipients": _recipients(email.to),
         "ccRecipients": _recipients(email.cc),
@@ -359,7 +370,7 @@ async def _message(http: httpx.AsyncClient, access_token: str, message: Json) ->
     body: Json = message.get("body", {})
     content = str(body.get("content", ""))
     marked = str(body.get("contentType", "")).lower() == "html"
-    text = html_to_text(content, link_addresses=True) if marked else content
+    text = html_to_text(content, link_addresses=True) if marked else unwrap_hard_wrapped(content)
     html = content if marked else ""
     shown = shown_inside(html)
     attachments: list[Attachment] = []

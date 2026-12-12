@@ -85,9 +85,14 @@ def _wake_session(
 def _wakes(card: Card) -> bool:
     family = facts(card.kind).family
     if family == "draft":
-        return card.status in APPROVALS.group("sent_or_failed")
+        return card.status in APPROVALS.group("sent_or_failed") or (
+            card.status == "dismissed" and card.decided_by is not None
+        )
     if family == "held_action":
-        return card.status in APPROVALS.group("known_ending") and not retried_in_its_run(card)
+        return (
+            card.status in APPROVALS.group("sent_or_failed")
+            or (card.status == "dismissed" and card.decided_by is not None)
+        ) and not retried_in_its_run(card)
     return family in ("payment", "rule") and card.status in APPROVALS.group("known_ending")
 
 

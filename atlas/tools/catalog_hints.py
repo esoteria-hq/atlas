@@ -63,6 +63,13 @@ CATALOG_HINTS: dict[str, str] = {
         "LESSONS.md, what Atlas noticed from what the user did with its cards: read it, or remove "
         "or correct a line at the user's word."
     ),
+    "ReadReferences": (
+        "List saved user references (links, uploaded files, pasted notes) or inspect one in full."
+    ),
+    "UpdateReference": (
+        "Add or remove a durable user reference (link, text, or file) under What Atlas knows when "
+        "the user asks directly."
+    ),
     "SetWritingFirst": (
         "Change, read or take back when and how often you write to the user first, and how much "
         'you bring them (the level), as soon as they say so, an aside such as "you check in too '

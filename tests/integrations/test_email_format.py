@@ -1,7 +1,13 @@
 """An email's marks: shown as such in its HTML, left out of its plain words, and nothing the body
 says becomes HTML of its own."""
 
-from atlas.integrations.email_format import to_html, to_plain
+from atlas.integrations.email_format import (
+    ForwardedMessage,
+    forwarded_html,
+    forwarded_plain,
+    to_html,
+    to_plain,
+)
 
 BODY = (
     "Hi Raj,\n\n**Agenda**\n- Goals\n- Data access\n\n1. Intros\n2. Demo\n\n"
@@ -66,3 +72,32 @@ def test_a_campaign_footer_goes_last_as_its_plain_lines() -> None:
     assert shown.index(signature) < shown.index("Acme **Inc** · 1 &lt;Main&gt; St<br>Not")
     assert plain == f"Hi Priya,\n\nBest,\nRowan\n\n-- \nRowan Holland\n\n{footer}"
     assert "footer" not in to_html("Hi") and to_plain("Hi", "", "") == "Hi"
+
+
+def test_forwarded_block_goes_below_note_and_signature_and_strips_scripts() -> None:
+    message = ForwardedMessage(
+        sender="Priya <priya@acme.com>",
+        date="2026-10-09",
+        subject="Q3 Numbers",
+        to="rowan@example.com",
+        cc="sam@acme.com",
+        text="Revenue grew 20%.",
+        html="<p>Revenue grew <b>20%</b>.</p><script>alert(1)</script>",
+    )
+    fwd_plain = forwarded_plain(message)
+    fwd_html = forwarded_html(message)
+
+    plain = to_plain("FYI below.", "<div>Rowan</div>", forwarded=fwd_plain)
+    shown = to_html("FYI below.", "<div>Rowan</div>", forwarded=fwd_html)
+
+    assert plain.index("FYI below.") < plain.index("-- \nRowan") < plain.index("Forwarded message")
+    assert "Cc: sam@acme.com" in plain
+    assert "Revenue grew 20%." in plain
+    assert shown.index("FYI below.") < shown.index("<div>Rowan</div>") < shown.index("forwarded")
+    assert "&lt;priya@acme.com&gt;" in shown
+    assert "<script>" not in shown and "<b>20%</b>" in shown
+
+    plain_empty_note = to_plain("", "", forwarded=fwd_plain)
+    html_empty_note = to_html("", "", forwarded=fwd_html)
+    assert plain_empty_note.startswith("---------- Forwarded message ---------")
+    assert "<p></p>" not in html_empty_note and "forwarded" in html_empty_note

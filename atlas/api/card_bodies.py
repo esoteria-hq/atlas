@@ -26,7 +26,9 @@ from atlas.api.contracts.approval_actions import (
 from atlas.api.contracts.approval_email import (
     CardFile,
     EmailDraft,
+    EmailForwarding,
     EmailReplyingTo,
+    EmailSenderOption,
 )
 from atlas.api.contracts.approval_money import (
     ActionArgument,
@@ -79,8 +81,9 @@ def _card_files(entries: list[dict[str, Any]]) -> list[CardFile]:
 
 
 def email_of(payload: JsonObject, account: str) -> EmailDraft:
-    """The email a card sends from `account`, and the email it answers, if any."""
+    """The email a card sends from `account`, and the email it answers or forwards, if any."""
     answered = cast(dict[str, Any] | None, payload.get("replying_to"))
+    forwarded = cast(dict[str, Any] | None, payload.get("forwarding"))
     attachments = card_files.carried("email.send", payload)
     return EmailDraft(
         to=list(payload["to"]),
@@ -100,8 +103,33 @@ def email_of(payload: JsonObject, account: str) -> EmailDraft:
         )
         if isinstance(answered, dict)
         else None,
+        forwarding=EmailForwarding(
+            sender=str(forwarded.get("sender", "")),
+            to=str(forwarded.get("to", "")),
+            cc=str(forwarded.get("cc", "")),
+            date=str(forwarded.get("date", "")),
+            subject=str(forwarded.get("subject", "")),
+            preview=str(forwarded.get("preview", "")),
+            skipped_attachments=[
+                str(n) for n in cast(list[object], forwarded.get("skipped_attachments") or [])
+            ],
+        )
+        if isinstance(forwarded, dict)
+        else None,
         signature=html_to_text(str(payload.get("signature") or "")),
         footer=str(payload.get("footer") or ""),
+        from_address=str(payload.get("from_address") or ""),
+        from_options=[
+            EmailSenderOption(
+                address=str(entry["address"]),
+                connection_id=str(entry["connection_id"]),
+                label=str(entry.get("label") or entry["address"]),
+            )
+            for raw in cast(list[object], payload.get("from_options") or [])
+            if isinstance(raw, dict)
+            and (entry := cast(dict[str, Any], raw)).get("address")
+            and entry.get("connection_id")
+        ],
     )
 
 

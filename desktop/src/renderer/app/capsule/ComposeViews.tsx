@@ -31,6 +31,7 @@ import type { Shown } from "./stage";
 
 type Answer = Extract<CapsuleView, { kind: "answer" }>;
 type Questions = Extract<CapsuleView, { kind: "questions" }>;
+type PointAsk = Extract<CapsuleView, { kind: "point-ask" }>;
 
 const ANSWER_LEAST_PX = 336;
 const MORE_PX = 8;
@@ -49,6 +50,8 @@ export function Sheet({ view }: { view: Shown }) {
       );
     case "questions":
       return <QuestionsView key={JSON.stringify(view.questions)} {...view} />;
+    case "point-ask":
+      return <PointAskView key={view.thumbnail} {...view} />;
     case "listening":
       return <>{view.under && <Held text={view.under} tallest={view.sheetTallest} />}</>;
     case "working":
@@ -500,5 +503,61 @@ function Question({
         ))}
       </div>
     </fieldset>
+  );
+}
+
+function PointAskView({ label, thumbnail, sheetWidest, sheetTallest }: PointAsk) {
+  const [text, setText] = useState("");
+  const trimmed = text.trim();
+  const submit = () => {
+    if (!trimmed) return;
+    window.atlas.capsule.act({ kind: "point-submit", text: trimmed });
+  };
+  return (
+    <SheetFrame kind="point-ask" widest={sheetWidest} tallest={sheetTallest}>
+      <div className="sheet-point-head">
+        <span className="sheet-point-chip">
+          <img className="sheet-point-thumb" src={thumbnail} alt="" />
+          <span className="sheet-point-label">{label}</span>
+        </span>
+        <button
+          type="button"
+          className="sheet-point-repick"
+          onClick={() => window.atlas.capsule.act({ kind: "point-repick" })}
+        >
+          Pick again
+        </button>
+      </div>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <input
+          type="text"
+          autoFocus
+          className="sheet-point-input"
+          aria-label="Ask Atlas about this selection"
+          placeholder="Ask Atlas about this…"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <div className="sheet-foot sheet-foot-card">
+          <span className="sheet-keys">
+            <CloseKey />
+            <button
+              type="submit"
+              className="sheet-act"
+              data-main-key=""
+              disabled={trimmed.length === 0}
+            >
+              Ask
+            </button>
+          </span>
+          <Invite then="to speak" />
+        </div>
+      </form>
+    </SheetFrame>
   );
 }

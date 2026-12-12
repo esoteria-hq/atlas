@@ -1,0 +1,30 @@
+{
+  "name": "resend-react-email",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "5188-resend",
+      "skill": "react-email",
+      "folder": "5188-resend/skills/react-email/",
+      "upstream": "https://github.com/resend/resend-skills/tree/4b1558df96241f0a7eb416a1ce262650f2a5f471/skills/react-email",
+      "files": [
+        "SKILL.md",
+        "references/COMPONENTS.md",
+        "references/EDITOR.md",
+        "references/I18N.md",
+        "references/PATTERNS.md",
+        "references/SENDING.md",
+        "references/STYLING.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6316bdbe822e49f93a709e81bc011569d1a1ea20f7de78cd33ea8a0501ad79b7",
+        "references/COMPONENTS.md": "c70a474382ec0a32711d9c56e28681adf8f1bad5bdb1d2f04b89c968a2c5fd21",
+        "references/EDITOR.md": "41d334c0d0bc97ff07d126a5f1eb620ffc1cdc9fb7ab75de1dd95addccb98407",
+        "references/I18N.md": "28fb07aac6c1dd6133cb2c2dfd59f74452f5e3d81de862da19631bffe9cee721",
+        "references/PATTERNS.md": "b84e5f80daa412257ee526d225008907ed4b47397b40a75739e1a81ad32f6268",
+        "references/SENDING.md": "868bca6cece17c500344a4b9ad81b78bc2dea90984a133d8cc1cdb9ef0e1ad45",
+        "references/STYLING.md": "e373032522151ac5887196ce360f196ddd3e120e3fafeb8e7ada6b0fc43412f8"
+      }
+    }
+  ]
+}

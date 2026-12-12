@@ -1,0 +1,18 @@
+{
+  "name": "posthog-auditing-warehouse-data-health",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "auditing-warehouse-data-health",
+      "folder": "730-posthog/skills/auditing-warehouse-data-health/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/auditing-warehouse-data-health",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4198da7ecdc3ad9afa6529468e091e9fa9f47d35c45f0affc3d7b94ce5c588bd"
+      }
+    }
+  ]
+}

@@ -110,6 +110,8 @@ def email_heading(card: ApprovalCard, name_of: NameOf) -> str | None:
         return None
     draft = card.body.email
     reached = people_words([name_in(to, name_of) for to in draft.to])
+    if getattr(draft, "forwarding", None) is not None:
+        return f"Forward to {reached}"
     answered = draft.replying_to
     if answered is None:
         return f"Email {reached}"

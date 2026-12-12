@@ -1,0 +1,20 @@
+{
+  "name": "render-private-services",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-private-services",
+      "folder": "1295-render/skills/render-private-services/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-private-services",
+      "files": [
+        "SKILL.md",
+        "references/patterns.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c2abc9b0663fe23837084ef6ba642fa5dce9f481fad3d160c2c920461a4d8d5c",
+        "references/patterns.md": "1367babfd6ad092772b69372893f41061d54b1beb228205628d3d629d4370b72"
+      }
+    }
+  ]
+}

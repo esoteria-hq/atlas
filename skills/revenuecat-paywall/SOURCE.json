@@ -1,0 +1,28 @@
+{
+  "name": "revenuecat-paywall",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "revenuecat-paywall",
+      "folder": "26087976-revenuecat/skills/revenuecat-paywall/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/revenuecat-paywall",
+      "files": [
+        "SKILL.md",
+        "platforms/android.md",
+        "platforms/flutter.md",
+        "platforms/ios.md",
+        "platforms/kmp.md",
+        "platforms/react-native.md"
+      ],
+      "sha256": {
+        "SKILL.md": "783a7d13b3535440bbb209695b22ca8b20b32104e0f0a8331c21be5c47cc747e",
+        "platforms/android.md": "2f5dd6f51696177ebb8bc963eab35641175b9694c5c88020c37d6fb9c8f41d33",
+        "platforms/flutter.md": "f12b25302f1d3d543020b241e5b71dce620d77ab35c88717a02d32ed7eafc05d",
+        "platforms/ios.md": "6b55aa47bbd46672765ea156ecc17aa99a67c44813e758c1b5699d4949e43c23",
+        "platforms/kmp.md": "83269ece67fd6189689d3d151e59198bb350404054680cdf48b786edc63a0f2c",
+        "platforms/react-native.md": "3141ab57272815e02f54dce1757845d209ba614a61c01bc90b6d19395e3eb94e"
+      }
+    }
+  ]
+}

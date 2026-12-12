@@ -171,6 +171,9 @@ _ADDED: dict[str, frozenset[str]] = {
             "UpdateRoutineProgress",
             "PublishResultCard",
             REPORT_ENVIRONMENT_PROBLEM,
+            "Task",
+            "CheckSubagent",
+            "StopSubagent",
         }
     ),
     "wake_up": frozenset(
@@ -181,6 +184,9 @@ _ADDED: dict[str, frozenset[str]] = {
             "UpdateRoutineProgress",
             "PublishResultCard",
             REPORT_ENVIRONMENT_PROBLEM,
+            "Task",
+            "CheckSubagent",
+            "StopSubagent",
         }
     ),
     "connection_assessment": frozenset(

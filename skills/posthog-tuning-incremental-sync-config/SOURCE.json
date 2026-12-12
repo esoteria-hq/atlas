@@ -1,0 +1,18 @@
+{
+  "name": "posthog-tuning-incremental-sync-config",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "tuning-incremental-sync-config",
+      "folder": "730-posthog/skills/tuning-incremental-sync-config/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/tuning-incremental-sync-config",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d2c1748a455805e09ab7c5fb3fa87113d41a46dac3001812b5193c9c56cea817"
+      }
+    }
+  ]
+}

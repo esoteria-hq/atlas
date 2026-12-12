@@ -14,6 +14,7 @@ import httpx
 from atlas.integrations import oauth
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.oauth import OAuthApp
+from atlas.integrations.sign_out_reasons import classify_oauth_sign_out, user_summary
 from atlas.integrations.tokens import (
     Tokens,
     TokensLock,
@@ -120,9 +121,12 @@ async def _refreshed(
     try:
         return await refresh(app, http, tokens, now=now)
     except oauth.SignedOut as error:
+        reason = classify_oauth_sign_out(app.provider, error.error, error.description)
         logger.warning("%s needs reconnecting: %s", in_logs, error.error)
         raise ProviderError(
-            "needs_reconnect", f"{name} no longer accepts Atlas's sign-in."
+            "needs_reconnect",
+            user_summary(name, reason, provider=app.provider),
+            sign_out_reason=reason,
         ) from error
     except oauth.OAuthError as error:
         logger.warning("refreshing the token of %s failed: %s", in_logs, error.error)

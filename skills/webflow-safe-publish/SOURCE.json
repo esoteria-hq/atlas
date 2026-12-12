@@ -1,0 +1,18 @@
+{
+  "name": "webflow-safe-publish",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "safe-publish",
+      "folder": "1090-webflow/skills/safe-publish/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-skills/skills/safe-publish",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "08db9a612bca9fbb2b8e32fa98a22d56c3eb36b6f3ec2021c85e845fa8f58d73"
+      }
+    }
+  ]
+}

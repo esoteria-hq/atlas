@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-investigate-ai-session",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "investigate-ai-session",
+      "folder": "786-amplitude/skills/investigate-ai-session/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/investigate-ai-session",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5ec70e18fd09a0c15b28b117026a6064ee89bb953cf057c36ba2706874ffee57"
+      }
+    }
+  ]
+}

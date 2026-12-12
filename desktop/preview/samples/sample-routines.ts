@@ -11,6 +11,12 @@ import { sleep } from "../../src/renderer/lib/timers";
 const routine = (r: Partial<Routine> & Pick<Routine, "id" | "name" | "does" | "cadence">) => ({
   builtIn: false,
   on: true,
+  muted: false,
+  stopReason: null,
+  stopNote: null,
+  runCount: 0,
+  failureCount: 0,
+  checkScript: null,
   next: null,
   running: false,
   hasRuns: true,

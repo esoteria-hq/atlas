@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-monitor-ai-quality",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "monitor-ai-quality",
+      "folder": "786-amplitude/skills/monitor-ai-quality/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/monitor-ai-quality",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7a35dd3b1889a82b65f20a89f22b360c6518004d53b685bffae339602de4f44d"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "runway-api-runway-dev-setup",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78556856-runway-api",
+      "skill": "runway-dev-setup",
+      "folder": "78556856-runway-api/skills/runway-dev-setup/",
+      "upstream": "https://github.com/runwayml/skills/tree/3dcbb5b6cdc652e3bb651d6e6c5765e0afc515de/skills/runway-dev-setup",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3c024eab2e9f2e952b5651e30fb0e9ad6ff0c0fb36286e2f066fbcbca6386e91"
+      }
+    }
+  ]
+}

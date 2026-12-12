@@ -1,0 +1,18 @@
+{
+  "name": "webflow-link-checker",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "link-checker",
+      "folder": "1090-webflow/skills/link-checker/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-skills/skills/link-checker",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "606f8d235093f4a2c41519ef4e873602e379ce442b7a845aae0bfd4612165f20"
+      }
+    }
+  ]
+}

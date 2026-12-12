@@ -1,0 +1,20 @@
+{
+  "name": "vercel-runtime-cache",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "runtime-cache",
+      "folder": "649-vercel/skills/runtime-cache/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/runtime-cache",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "d5ccab347e3729151d3707275a1bc918c53db9aafe01d1e816e65805111989a3",
+        "SKILL.md": "b05ffa80629040a4a736946346befdc777bc0b67bd65838800f0656aca9fcae7"
+      }
+    }
+  ]
+}

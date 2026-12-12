@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import type { ActionArgument, ToolAction } from "../../../contract/generated";
 import { Icon } from "../../components/icon";
 import { CardDetails, CardFold } from "../../components/card-frame";
+import { CommandBlock } from "./command-text";
 
 /** Labelled lines, leaving out empty ones; with `atFold`, only the lines it names stay in sight. */
 export function Lines({
@@ -83,6 +84,7 @@ export function Changed({ children, block = false }: { children: ReactNode; bloc
 }
 
 const FIELD_LABELS: Record<string, string> = {
+  from_address: "From",
   to: "To",
   cc: "Cc",
   bcc: "Bcc",
@@ -141,14 +143,18 @@ export function ToolActionShown({ action }: { action: ToolAction }) {
       <Lines
         lines={action.lines.map(({ label, value, before }): [string, ReactNode] => [
           label,
-          <span key={label} className="whitespace-pre-wrap">
-            {before && (
-              <>
-                <s className="text-ink-3">{before}</s> →{" "}
-              </>
-            )}
-            {value}
-          </span>,
+          label === "Command" && !before ? (
+            <CommandBlock key={label} command={value} />
+          ) : (
+            <span key={label} className="whitespace-pre-wrap">
+              {before && (
+                <>
+                  <s className="text-ink-3">{before}</s> →{" "}
+                </>
+              )}
+              {value}
+            </span>
+          ),
         ])}
       />
     </section>

@@ -1,0 +1,18 @@
+{
+  "name": "clerk-expo",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-expo",
+      "folder": "710-clerk/skills/clerk-expo/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-expo",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "33ac4ac405a3b2b9eb34195cc98fdd13ad48e8f15a4e6baed44d8dc6c114e415"
+      }
+    }
+  ]
+}

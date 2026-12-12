@@ -1,0 +1,18 @@
+{
+  "name": "clerk-tanstack-patterns",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-tanstack-patterns",
+      "folder": "710-clerk/skills/clerk-tanstack-patterns/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-tanstack-patterns",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3ac8445c615ab7f0da355d76e901bc37fac6110b83a026d1b41a8bb040b5bd9e"
+      }
+    }
+  ]
+}

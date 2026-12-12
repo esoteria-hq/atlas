@@ -41,9 +41,12 @@ function everyField() {
 }
 
 function forgetMarks() {
-  for (const root of roots(document, []))
+  for (const root of roots(document, [])) {
     for (const field of root.querySelectorAll('[data-atlas-fill]'))
       field.removeAttribute('data-atlas-fill');
+    for (const field of root.querySelectorAll('[data-atlas-split]'))
+      field.removeAttribute('data-atlas-split');
+  }
 }
 
 function mark(field, key, kind) {
@@ -53,9 +56,6 @@ function mark(field, key, kind) {
     if (root.mode === 'closed') return {refused: 'closed_shadow_root'};
     node = root.host;
   }
-  // A frame's script reaches the top document only when the two are from the same site.
-  try { if (!window.top.document) return {refused: 'other_site_frame'}; }
-  catch (_) { return {refused: 'other_site_frame'}; }
   const skip = /^(hidden|submit|button|checkbox|radio|image|reset|file|range|color)$/i;
   const element = field.tagName === 'TEXTAREA' ? 'textarea'
     : field.tagName === 'INPUT' && !skip.test(field.type) ? 'input' : '';
@@ -172,4 +172,89 @@ function holdsValue(key, wanted, how, kind) {
     : field.value === wanted || field.value.trim() === wanted;
   if (!holds() && how === 'force' && !unfit(field, kind || '')) setValue(field, wanted);
   return holds() ? 'yes' : 'no';
+}
+
+function isSplitBox(node) {
+  const skip = /^(hidden|submit|button|checkbox|radio|image|reset|file|range|color)$/i;
+  return node.tagName === 'INPUT'
+    && node.getAttribute('maxlength') === '1'
+    && !skip.test(node.type)
+    && !node.disabled
+    && !node.readOnly
+    && !unfit(node, 'otp')
+    && node.getClientRects().length > 0;
+}
+
+function splitBoxes(field, count) {
+  if (!isSplitBox(field) || count < 2) return null;
+  let parent = field.parentElement || (field.parentNode instanceof ShadowRoot ? field.parentNode : null);
+  for (let depth = 0; depth < 3 && parent; depth += 1) {
+    const boxes = [...parent.querySelectorAll('input[maxlength="1"]')].filter(isSplitBox);
+    if (boxes.length >= 2) {
+      const first = boxes.indexOf(field);
+      if (first >= 0 && first + count <= boxes.length) return boxes.slice(first, first + count);
+    }
+    parent = parent.parentElement || (parent.parentNode instanceof ShadowRoot ? parent.parentNode : null);
+  }
+  return null;
+}
+
+function markedSplit(key, index) {
+  const tag = `${key}:${index}`;
+  for (const root of roots(document, [])) {
+    const box = root.querySelector(`[data-atlas-split="${CSS.escape(tag)}"]`);
+    if (box) return box;
+  }
+  return null;
+}
+
+function prepareSplit(key, countStr) {
+  const field = marked(key);
+  const count = Number(countStr);
+  const boxes = field ? splitBoxes(field, count) : null;
+  if (!boxes) return '0';
+  boxes.forEach((box, index) => {
+    box.setAttribute('data-secret', '');
+    box.setAttribute('data-atlas-split', `${key}:${index}`);
+  });
+  return String(boxes.length);
+}
+
+function focusSplitBox(key, indexStr, kind) {
+  const box = markedSplit(key, indexStr);
+  if (!box) return 'no';
+  const why = unfit(box, kind || '');
+  if (why) return why;
+  box.focus();
+  if (box.select) box.select();
+  return box.getRootNode().activeElement === box ? 'yes' : 'no';
+}
+
+function keySplitChar(key, indexStr, char, kind) {
+  const box = markedSplit(key, indexStr);
+  if (!box) return 'no';
+  const why = unfit(box, kind || '');
+  if (why) return why;
+  if (box.getRootNode().activeElement !== box) return 'no';
+  if (box.select) box.select();
+  const view = box.ownerDocument.defaultView;
+  const init = {key: char, bubbles: true, cancelable: true, composed: true};
+  if (box.dispatchEvent(new view.KeyboardEvent('keydown', init))) {
+    if (box.dispatchEvent(new view.KeyboardEvent('keypress', init))) {
+      box.ownerDocument.execCommand('insertText', false, char);
+    }
+  }
+  box.dispatchEvent(new view.KeyboardEvent('keyup', init));
+  return 'yes';
+}
+
+function holdsSplit(key, countStr, wanted) {
+  const count = Number(countStr);
+  let joined = '';
+  for (let index = 0; index < count; index += 1) {
+    const box = markedSplit(key, String(index));
+    if (!box) return 'no';
+    joined += box.value;
+  }
+  return joined === wanted ? 'yes' : 'no';
 }

@@ -1,0 +1,18 @@
+{
+  "name": "sentry-otel-exporter-setup",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "579-sentry",
+      "skill": "sentry-otel-exporter-setup",
+      "folder": "579-sentry/skills/sentry-otel-exporter-setup/",
+      "upstream": "https://github.com/getsentry/plugin-cursor/tree/135513f89f293c587fbffb852afdf00a256df32a/skills/sentry-otel-exporter-setup",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8671e32a5d05dc708846889f1081e28c782c24ee1575a33de89a2d2a9d81c8fc"
+      }
+    }
+  ]
+}

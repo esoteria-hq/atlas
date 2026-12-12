@@ -20,17 +20,19 @@ from atlas.harness import (
     closing_words,
     codex_subscription,
     conversation_notes,
+    disk_pressure,
     early_wake,
     frozen_prompt,
     guide_reminders,
     plan_limit,
+    proactive_research,
     silence_reminders,
     stopped_calls,
     subscription_choice,
     task_endings,
     undelivered_reply,
 )
-from atlas.harness.budget import SUBAGENT_LIMIT_NOTE, Budget, Closing
+from atlas.harness.budget import Budget, Closing
 from atlas.harness.call_so_far import SoFar
 from atlas.harness.checkpoint_call import closing_kind
 from atlas.harness.checkpoint_call import stream as checkpoint_stream
@@ -144,6 +146,8 @@ class RunContext:
     delegate_note: str = ""
     reminder: str = ""
     guide_reminders: list[str] = field(default_factory=list[str])
+    disk_pressure_reminder: disk_pressure.DiskPressureReminder | None = None
+    prefix_refreshed: bool = False
     owes_send: str = ""
     guard: LoopGuard = field(init=False)
     closing: Closing = "checkpoint"
@@ -169,6 +173,8 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
     """Run one quantum, ending with an answer, blocker, Stop or private checkpoint yield."""
     offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
     run.speaks = SEND_TO_USER in offered and not run.tool_context.run.subagent
+    if run.speaks and run.tool_answers is None:
+        run.disk_pressure_reminder = await disk_pressure.check(run)
     if run.speaks and (stored := active_history(run.connection, run.session_id)):
         run.began_after = stored[-1].id
     match on_subscription(run):
@@ -246,9 +252,8 @@ async def compress_due(
 
 async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[RunEvent]:
     task = run.tool_context.run_state.task
-    budget = Budget(
-        max_iterations=execution_policy().iterations, spent=task.iterations if task else 0
-    )
+    max_calls = proactive_research.budget_iterations_for(task, execution_policy().iterations)
+    budget = Budget(max_iterations=max_calls, spent=task.iterations if task else 0)
     if run.tool_answers is None:
         early_wake.begin(run.connection, run.tool_context, offered)
     total = Usage()
@@ -265,9 +270,12 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
         if run.control.restart_requested and not run.control.stop_requested:
             yield MessageComplete("yielded", "", usage=total, restarting=True)
             return
-        grace = budget.grace or run.guard.searched_out
+        timed_out = proactive_research.time_budget_expired(task, run.now())
+        grace = budget.grace or timed_out or run.guard.searched_out
         if grace:
-            run.closing = closing_kind(run.connection, task) if budget.grace else "searched"
+            run.closing = (
+                closing_kind(run.connection, task) if (budget.grace or timed_out) else "searched"
+            )
         reply = None
         async for event in _reply_events(run, grace, total):
             if isinstance(event, ModelReply):
@@ -582,7 +590,9 @@ def _checkpoint_events(run: RunContext, reply: ModelReply, total: Usage) -> list
             MessageComplete("error", "", "Atlas could not save a valid checkpoint.", usage=total)
         ]
     if run.closing == "limit":
-        note = SUBAGENT_LIMIT_NOTE.format(calls=execution_policy().subagent_calls)
+        note = proactive_research.limit_note(
+            run.tool_context.run_state.task, execution_policy().subagent_calls
+        )
         return [MessageComplete("complete", f"{note}\n\n{reply.text}", usage=total)]
     if run.closing == "check-in":
         return [MessageComplete("complete", reply.text, usage=total, checked_in=True)]

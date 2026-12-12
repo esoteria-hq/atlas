@@ -21,12 +21,22 @@ _PAGE_CHANGES: tuple[PageChange, ...] = ("navigated", "changed", "none", "loadin
 
 @dataclass(frozen=True)
 class Challenge:
-    """What stands in the way on a page: Cloudflare's check, a CAPTCHA, or the page refused;
-    `route` is the one it was seen on."""
+    """What stands in the way on a page: Cloudflare's check, a CAPTCHA, the page refused, an
+    automated-browsing block (`bot_wall`), or a standalone sign-in gate (`login_wall`); `route`
+    is the one it was seen on."""
 
-    kind: Literal["cloudflare", "captcha", "refused"]
+    kind: Literal["cloudflare", "captcha", "refused", "bot_wall", "login_wall"]
     detail: str
     route: BrowsingRoute = "cloud"
+
+
+@dataclass(frozen=True)
+class HiddenInstructions:
+    """Visually hidden instructions aimed at an AI found on a page: only the site and how many,
+    never the hidden words themselves."""
+
+    site: str
+    count: int
 
 
 @dataclass(frozen=True)
@@ -81,27 +91,40 @@ class DialogOutcome:
 
 
 @dataclass(frozen=True)
-class Page:
-    """The page in front on the cloud computer: its address, title and snapshot, where each
-    element Atlas can act on is numbered `[N]`; `notice` is anything that happened on the way
-    Atlas should know (a crashed tab opened again); `challenge` what stands in its way;
-    `time_zone` the clock its browser keeps, which a time the page shows is in; `change` what
-    the action did to the page (None after a read)."""
+class _PageObservation:
+    """The document in front: its address, title, snapshot, safety signals and clock."""
 
     url: str
     title: str
     snapshot: str
     notice: str | None = None
     challenge: Challenge | None = None
+    hidden_instructions: HiddenInstructions | None = None
+    time_zone: str | None = None
+
+
+@dataclass(frozen=True)
+class _PageBrowserState(_PageObservation):
+    """Browser-level state attached to a page observation: dialogs, new tabs and downloads."""
+
     download_status: tuple[DownloadStatus, ...] = ()
-    wait: WaitOutcome | None = None
-    input: InputOutcome | None = None
-    control: ControlOutcome | None = None
     download_updates: tuple[DownloadOutcome, ...] = ()
     new_tabs: tuple["Tab", ...] = ()
     tab_notice: str | None = None
     dialog: DialogOutcome | None = None
-    time_zone: str | None = None
+
+
+@dataclass(frozen=True)
+class Page(_PageBrowserState):
+    """The page in front on the cloud computer: its address, title and snapshot, where each
+    element Atlas can act on is numbered `[N]`; `notice` is anything that happened on the way
+    Atlas should know (a crashed tab opened again); `challenge` what stands in its way;
+    `time_zone` the clock its browser keeps, which a time the page shows is in; `change` what
+    the action did to the page (None after a read)."""
+
+    wait: WaitOutcome | None = None
+    input: InputOutcome | None = None
+    control: ControlOutcome | None = None
     change: PageChange | None = None
 
 
@@ -318,7 +341,8 @@ def page_from_response(answer: dict[str, Any]) -> Page:
         notice=notice if isinstance(notice, str) else None,
         new_tabs=_new_tabs(answer.get("new_tabs")),
         tab_notice=str(answer["tab_notice"])[:300] if answer.get("tab_notice") else None,
-        challenge=_challenge(cast(dict[str, Any], challenge)) if challenge else None,
+        challenge=challenge_from_response(challenge),
+        hidden_instructions=hidden_instructions_from_response(answer.get("hidden_instructions")),
         dialog=_dialog_outcome(answer.get("dialog")),
         wait=_wait_outcome(answer.get("wait")),
         input=_input_outcome(answer.get("input")),
@@ -344,12 +368,30 @@ def tabs_from_response(answer: dict[str, Any]) -> Tabs:
     return Tabs(tabs, page_from_response(cast(dict[str, Any], page)) if page else None)
 
 
-def _challenge(answer: dict[str, Any]) -> Challenge | None:
-    kind = answer.get("kind")
-    if kind not in ("cloudflare", "captcha", "refused"):
+_CHALLENGE_KINDS: tuple[
+    Literal["cloudflare", "captcha", "refused", "bot_wall", "login_wall"], ...
+] = ("cloudflare", "captcha", "refused", "bot_wall", "login_wall")
+
+
+def challenge_from_response(value: object) -> Challenge | None:
+    if not isinstance(value, dict):
         return None
-    route = "mac" if answer.get("route") == "mac" else "cloud"
-    return Challenge(kind=kind, detail=str(answer.get("detail", "")), route=route)
+    data = cast(dict[str, object], value)
+    kind = data.get("kind")
+    if kind not in _CHALLENGE_KINDS:
+        return None
+    route: BrowsingRoute = "mac" if data.get("route") == "mac" else "cloud"
+    return Challenge(kind=kind, detail=str(data.get("detail", "")), route=route)
+
+
+def hidden_instructions_from_response(value: object) -> HiddenInstructions | None:
+    if not isinstance(value, dict):
+        return None
+    data = cast(dict[str, object], value)
+    site, count = data.get("site"), data.get("count")
+    if not isinstance(site, str) or not site or type(count) is not int or count < 1:
+        return None
+    return HiddenInstructions(site=site[:255], count=count)
 
 
 def _input_outcome(value: object) -> InputOutcome | None:

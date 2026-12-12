@@ -1,0 +1,48 @@
+{
+  "name": "upstash-workflow-js",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-workflow-js",
+      "folder": "74858484-upstash/skills/upstash-workflow-js/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-workflow-js",
+      "files": [
+        "SKILL.md",
+        "agents.md",
+        "basics/client.md",
+        "basics/context.md",
+        "basics/serve.md",
+        "features/flow-control.md",
+        "features/invoke.md",
+        "features/retries-failures-reliability.md",
+        "features/wait-for-event.md",
+        "features/webhooks.md",
+        "how-to/local-dev.md",
+        "how-to/middleware.md",
+        "how-to/migrations.md",
+        "how-to/realtime.md",
+        "rest-api.md",
+        "troubleshooting.md"
+      ],
+      "sha256": {
+        "SKILL.md": "894a90f968dfdef2d5618c42d38d90cf4bd42cccc8e02cd8795ee3d379bd4285",
+        "agents.md": "f34db7a135f93fb01baef6adb015136594f4859f2b538c2c5640c493a5703c1c",
+        "basics/client.md": "05537290575e660aa4a199e7a34fdc66c5bc6b70167b60ab7b98c5179c3aaf11",
+        "basics/context.md": "9fbe7ce7270c56c0bd2e44e04d983f11b36a7d8e0682078ec8c072580af7894c",
+        "basics/serve.md": "82a4397e957b1343fad8c5fb2cd561d1c61a397679bd9e947e44c1a79cee01dc",
+        "features/flow-control.md": "81f78c19ebb7f84bd7aa2df5d8c61e458143289ef02db57c9280b4f0bc7d997a",
+        "features/invoke.md": "da479e008c7ba07ff65fdea2d521e23598ad7c76ac7241accdf6b6b71c388701",
+        "features/retries-failures-reliability.md": "60a5783b2c3f672573966da5427e0940a8b5f1511880fec1ad9eb43637d8d588",
+        "features/wait-for-event.md": "7d3c875a4ee4b18ddb4a8241abd59ed79cefd344a5f283245664d2f1eb66344a",
+        "features/webhooks.md": "8f01c7ed4932c9ee9671be78abadcf11f262d08cbed2d6478e3b42670469ef45",
+        "how-to/local-dev.md": "65bfacc88d41b0a8aca7b16fa85d760a6fda779088a29d8e88eaa8f087dc6d6b",
+        "how-to/middleware.md": "58a90840fdc67b8151d76b349d5355976ae74a73f790c8a885b32f950223f4db",
+        "how-to/migrations.md": "13be61e5e8eb9b38410ae308bebd2de94a6082fc488b13035085e7a4cbcc362e",
+        "how-to/realtime.md": "eba918bd784dfd5f3b410e51a658d34a9f9dc661d1d540b33a1f79fba8f4774d",
+        "rest-api.md": "b21546257f392712fc1a596b5bf1e00c24174d1c4a07a67dc69486b590797d3d",
+        "troubleshooting.md": "4927ea05fe418430f1e12ad3dabcb0f08b70d53b11dddf3f44c944bb6333d548"
+      }
+    }
+  ]
+}

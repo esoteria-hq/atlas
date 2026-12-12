@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-analyze-chart",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "analyze-chart",
+      "folder": "786-amplitude/skills/analyze-chart/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/analyze-chart",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5ae5d3973a515465573ff6310cd34908aca0537c10052a655b436c31666a7afc"
+      }
+    }
+  ]
+}

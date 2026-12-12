@@ -105,8 +105,13 @@ extend-exclude = [
   "skills/apify-*",
   "skills/atlassian-*",
   "skills/bright-data-*",
+  "skills/cloudflare-*",
   "skills/dataverse-*",
+  "skills/elevenlabs-*",
+  "skills/posthog-*",
+  "skills/resend*",
   "skills/twilio-*",
+  "skills/upstash*",
   "skills/stripe-upgrade-stripe/SKILL.md",
   # Template skills' helpers are their template's code blocks byte for byte.
   "skills/houseplant-care-card/scripts",

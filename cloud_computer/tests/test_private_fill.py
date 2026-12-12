@@ -250,12 +250,43 @@ def test_fields_atlas_cant_reach_are_refused_with_their_reason(
 
     assert [(each["id"], each["status"], each["reason"]) for each in receipt["fields"]] == [
         ("answer", "refused", "closed_shadow_root"),
-        ("pin", "refused", "other_site_frame"),
+        ("pin", "filled", None),
         ("memorable", "missing", None),
         ("nickname", "filled", None),
     ]
     assert "closed shadow root" in receipt["fields"][0]["detail"]
-    assert "frame from another site" in receipt["fields"][1]["detail"]
+    assert title(service) == "pin right"
+
+
+def test_a_cross_origin_iframe_fill_is_admitted_on_reads_and_leaks_no_secret(
+    logged: TestClient, pages: str, data_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    service = logged
+    secret_pin = "894417"
+    opened(service, f"{pages}/private-unreachable.html")
+
+    receipt = fill(
+        service,
+        pages,
+        {"id": "pin", "kind": "other_secret", "target": {"label": "PIN"}, "value": secret_pin},
+    )
+    reads = [
+        service.post(path, json=OWNER)
+        for path in ("/browser/snapshot", "/browser/picture", "/browser/read")
+    ]
+
+    assert receipt["fields"] == [{"id": "pin", "status": "filled", "reason": None, "detail": ""}]
+    assert [read.status_code for read in reads] == [200, 409, 200]
+    lines = [
+        f"{record.name} {record.getMessage()} {record.exc_text or ''}" for record in caplog.records
+    ]
+    files = [
+        path.read_bytes().decode(errors="replace")
+        for path in data_dir.rglob("*")
+        if path.is_file() and "browser-profile" not in path.parts
+    ]
+    for text in [*(read.text for read in reads), *lines, *files]:
+        assert secret_pin not in text, text[:500]
 
 
 def test_a_page_on_another_site_than_the_fill_names_gets_nothing_typed(
@@ -333,4 +364,48 @@ def test_a_code_spread_over_a_box_per_digit_is_taken_out_of_every_box(
         ("refused", "not_taken")
     ]
     assert title(service) == "No digits"
+    assert page.status_code == 200, page.json()
+
+
+@pytest.mark.parametrize("query", ["", "?advance=1"])
+def test_split_one_char_otp_boxes_are_filled_one_digit_per_box_and_submitted(
+    service: TestClient, pages: str, query: str
+) -> None:
+    opened(service, f"{pages}/private-code-split.html{query}")
+
+    receipt = fill(
+        service,
+        pages,
+        {"id": "code", "kind": "otp", "target": {"label": "Verification code"}, "value": CODE},
+        submit=True,
+    )
+    after = service.post("/browser/snapshot", json=OWNER)
+
+    assert receipt == {
+        "fields": [{"id": "code", "status": "filled", "reason": None, "detail": ""}],
+        "submitted": True,
+    }
+    assert after.status_code == 200, after.json()
+    assert "Code accepted" in after.json()["snapshot"]
+    assert CODE not in after.text
+
+
+def test_split_otp_boxes_that_reject_input_are_undone_and_refused(
+    service: TestClient, pages: str
+) -> None:
+    opened(service, f"{pages}/private-code-split.html?reject=1")
+
+    receipt = fill(
+        service,
+        pages,
+        {"id": "code", "kind": "otp", "target": {"label": "Verification code"}, "value": CODE},
+        submit=True,
+    )
+    page = service.post("/browser/snapshot", json=OWNER)
+
+    assert receipt["submitted"] is False
+    assert [(each["status"], each["reason"]) for each in receipt["fields"]] == [
+        ("refused", "not_taken")
+    ]
+    assert title(service) == "Enter your split code"
     assert page.status_code == 200, page.json()

@@ -144,7 +144,7 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
         )
     except OAuthError as error:
         if error.error in {"invalid_grant", "interaction_required", "consent_required"}:
-            raise SignedOut(error.error) from error
+            raise SignedOut(error.error, error.description) from error
         raise
     return _tokens(answer, now=now, domain=tokens.api_domain, tenant=tokens.company, before=tokens)
 

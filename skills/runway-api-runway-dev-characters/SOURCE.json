@@ -1,0 +1,18 @@
+{
+  "name": "runway-api-runway-dev-characters",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78556856-runway-api",
+      "skill": "runway-dev-characters",
+      "folder": "78556856-runway-api/skills/runway-dev-characters/",
+      "upstream": "https://github.com/runwayml/skills/tree/3dcbb5b6cdc652e3bb651d6e6c5765e0afc515de/skills/runway-dev-characters",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "492d79524d736eb4f51be25b44afd06539202ab3e0534b862e1809e66ce1400c"
+      }
+    }
+  ]
+}

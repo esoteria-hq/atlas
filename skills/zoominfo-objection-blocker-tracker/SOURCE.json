@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-objection-blocker-tracker",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "objection-blocker-tracker",
+      "folder": "32610026-zoominfo/skills/objection-blocker-tracker/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/objection-blocker-tracker",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e8c749727a678fb3f339e7a3b0a714bad43987b94c18e11239f37a65507f5553"
+      }
+    }
+  ]
+}

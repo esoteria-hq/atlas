@@ -324,29 +324,9 @@ def _loops(engine: Engine) -> list[Concern]:
     database, providers, clock = using.database, using.providers, using.clock
     own = ExecutionConnection(database, agent, Environment(clock, using.cloud_computer, providers))
     instant, write_ups = engine.instant, engine.write_ups
-    computer = using.cloud_computer
     return [
         Concern("financial_research", cadence=Loop(lambda: _financial_research(engine))),
-        *(
-            [
-                Concern("computer_stages", cadence=Loop(computer.follow_broker, passes=False)),
-                Concern(
-                    "closed_windows",
-                    cadence=Every(
-                        lambda: screen_control.CLOSED_WINDOW_LOOK_SECONDS,
-                        lambda: screen_control.hand_back_closed_windows(
-                            screen_control.HandBackUsing(database, engine.desk, agent),
-                            computer,
-                            clock,
-                        ),
-                        failed="handing back the windows the user closed failed; the next look "
-                        "tries again",
-                    ),
-                ),
-            ]
-            if computer is not None
-            else []
-        ),
+        *_screen_concerns(engine),
         Concern(
             "teaching",
             cadence=Loop(lambda: engine.teaching.watch()),
@@ -417,6 +397,36 @@ def _loops(engine: Engine) -> list[Concern]:
         ),
         Concern("waiting_chats", start=lambda: agent.name_waiting_chats()),
         Concern("warm_side_calls", start=lambda: agent.warm_side_calls()),
+    ]
+
+
+def _screen_concerns(engine: Engine) -> list[Concern]:
+    using, agent = engine.using, engine.agent
+    database, clock, computer = using.database, using.clock, using.cloud_computer
+    hand_back = screen_control.HandBackUsing(database, engine.desk, agent)
+    concerns = [
+        Concern(
+            "hand_over_expiry",
+            cadence=Every(
+                lambda: screen_control.EXPIRE_LOOK_SECONDS,
+                lambda: screen_control.expire_hand_overs(hand_back, computer, clock),
+                failed="expiring timed-out screen hand-overs failed; the next look tries again",
+            ),
+        )
+    ]
+    if computer is None:
+        return concerns
+    return [
+        Concern("computer_stages", cadence=Loop(computer.follow_broker, passes=False)),
+        Concern(
+            "closed_windows",
+            cadence=Every(
+                lambda: screen_control.CLOSED_WINDOW_LOOK_SECONDS,
+                lambda: screen_control.hand_back_closed_windows(hand_back, computer, clock),
+                failed="handing back the windows the user closed failed; the next look tries again",
+            ),
+        ),
+        *concerns,
     ]
 
 

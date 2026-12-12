@@ -1,0 +1,18 @@
+{
+  "name": "planetscale-readonly-inventory",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "planetscale-readonly-inventory",
+      "folder": "741-planetscale/skills/planetscale-readonly-inventory/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=skills/planetscale-readonly-inventory",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3398b76aee9b623138c3df2c8795d33a83a9084c08c5a32bce798fbf6298bfba"
+      }
+    }
+  ]
+}

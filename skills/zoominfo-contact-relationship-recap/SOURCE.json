@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-contact-relationship-recap",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "contact-relationship-recap",
+      "folder": "32610026-zoominfo/skills/contact-relationship-recap/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/contact-relationship-recap",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f40bf9969e3e8788fffd02b215d3afce046f42fc547eff2dd462851a31215bb9"
+      }
+    }
+  ]
+}

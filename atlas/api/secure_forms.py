@@ -56,7 +56,13 @@ def view(form: secure_forms.SecureForm) -> SecureForm:
         origin=form.origin,
         reason=form.reason,
         fields=[
-            SecureFormField(id=each.id, label=each.label, kind=each.kind, secret=each.secret)
+            SecureFormField(
+                id=each.id,
+                label=each.label,
+                kind=each.kind,
+                secret=each.secret,
+                default_value=each.default_value,
+            )
             for each in form.fields
         ],
         login=form.login,
@@ -245,8 +251,8 @@ async def _on_screen(connection: RpcConnection, params: SecureFormParams) -> Sec
             raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     except CloudComputerError as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
-    screen_hand_overs.taken(connection.database, form.session_id, task.id)
     now = connection.accounts.clock().timestamp()
+    screen_hand_overs.taken(connection.database, form.session_id, task.id, now=now)
     settled = _settled(connection, form, "on_screen", now)
     with transaction(connection.database):
         tasks.pause(connection.database, task, "sign-in")

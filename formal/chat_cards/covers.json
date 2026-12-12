@@ -1,5 +1,5 @@
 {
-  "sync": "18f37f47820828d704d25c7faaafa83213421229",
+  "sync": "632b3479b230ab135cf7b92f78e5681736f3ff2e",
   "skill": "formal-chat-cards",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -18,7 +18,7 @@
     },
     "atlas/api/chat_wakes.py": {
       "wake": "b31fe93cffda8a0f",
-      "_wakes": "73c251e4f480deac",
+      "_wakes": "b6356efec9f88b3e",
       "_admit": "d636f4006fa24cc7",
       "after_did_it_go": "dc83e3c181ba0c0f"
     },
@@ -30,7 +30,7 @@
       "take_in_message": "cbd862af645ffa63"
     },
     "atlas/store/approvals.py": {
-      "start_sending": "1d1aaba61c62dacb",
+      "start_sending": "5432bb17eed4f43a",
       "dismiss": "c55b59d4ea51f81f",
       "undismiss": "3bc54830742a6282",
       "finish": "5415a691b961e341",
@@ -48,7 +48,7 @@
       "resolve": "b5688dba1ebab987"
     },
     "atlas/approvals/approvals.py": {
-      "approve": "30b924eefe00e54c",
+      "approve": "414dfa5115c7cb32",
       "dismiss": "1000dd4c536a2b02",
       "settle_interrupted": "f591911fe6b8ab5c",
       "interrupted": "0eabb4f647a4ed44"
@@ -65,7 +65,7 @@
       "write": "740125897ec0e727"
     },
     "atlas/harness/loop.py": {
-      "_turns": "9d704a85227fb78b"
+      "_turns": "49df4e60a2c92b69"
     },
     "atlas/harness/agent.py": {
       "Agent._task_events": "4ae33dd47fc2f396"

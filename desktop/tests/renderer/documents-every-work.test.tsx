@@ -117,6 +117,7 @@ it("a Canvas is listed by its title with the dashboard icon and opens in its fra
       module: "m",
       file_id: file.id,
       updated_at: 1,
+      live_consent: "none",
     },
   ];
   const { user } = await openDocuments(engine);

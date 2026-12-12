@@ -1,0 +1,18 @@
+{
+  "name": "posthog-signals-scout-ai-observability",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "signals-scout-ai-observability",
+      "folder": "730-posthog/skills/signals-scout-ai-observability/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/signals-scout-ai-observability",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "38739c8ae48d328e5cb952c570854f4f05f77cefa14cb285480a772f44e49c30"
+      }
+    }
+  ]
+}

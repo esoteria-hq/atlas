@@ -50,6 +50,33 @@ class EmailReplyingTo(BaseModel):
     )
 
 
+class EmailSenderOption(BaseModel):
+    """One verified sender address or connected mailbox the user can send this email from."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    address: str
+    connection_id: str
+    label: str
+
+
+class EmailForwarding(BaseModel):
+    """The email a forward carries below the user's note, as its card shows it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sender: str
+    to: str = ""
+    cc: str = ""
+    date: str = ""
+    subject: str = ""
+    preview: str = ""
+    skipped_attachments: list[str] = Field(
+        default_factory=list[str],
+        description="Names of original attachments skipped because they exceeded the 2 MB cap.",
+    )
+
+
 def _no_drive(value: DriveState | None) -> bool:
     return value is None
 
@@ -100,6 +127,10 @@ class EmailDraft(BaseModel):
             "The email a reply answers; null for a new email, or when it couldn't be read."
         ),
     )
+    forwarding: EmailForwarding | None = Field(
+        default=None,
+        description="The email being forwarded; null unless this email forwards a message.",
+    )
     signature: str = Field(
         default="",
         description=(
@@ -118,16 +149,32 @@ class EmailDraft(BaseModel):
         default=None,
         description='The mailbox the card sends from ("Gmail", "Outlook"); null when unknown.',
     )
+    from_address: str = Field(
+        default="",
+        description="The verified sender address the email sends from; empty on legacy cards.",
+    )
+    from_options: list[EmailSenderOption] = Field(
+        default_factory=list[EmailSenderOption],
+        description="Verified aliases and (for new emails) connected mailboxes the user can pick.",
+    )
 
 
-class EmailEdits(BaseModel):
-    """The user's changes to an email card; a field left out stays as Atlas wrote it."""
+class _EmailEnvelopeEdits(BaseModel):
+    """Recipient and sender fields the user may change on an email card."""
 
     model_config = ConfigDict(extra="forbid")
 
     to: list[str] | None = None
     cc: list[str] | None = None
     bcc: list[str] | None = None
+    from_address: str | None = None
+
+
+class EmailEdits(_EmailEnvelopeEdits):
+    """The user's changes to an email card; a field left out stays as Atlas wrote it."""
+
+    model_config = ConfigDict(extra="forbid")
+
     subject: str | None = None
     body: str | None = None
     files: list[int] | None = Field(

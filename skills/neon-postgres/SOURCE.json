@@ -1,0 +1,26 @@
+{
+  "name": "neon-postgres",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "669-neon-postgres",
+      "skill": "neon-postgres",
+      "folder": "669-neon-postgres/skills/neon-postgres/",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/9e4a5705922fddb540c396111a7979e0dca79cc2/plugins/neon-postgres/skills/neon-postgres",
+      "files": [
+        "SKILL.md",
+        "references/full-text-search.md",
+        "references/hybrid-search.md",
+        "references/lakebase-search-drizzle.md",
+        "references/vector-search.md"
+      ],
+      "sha256": {
+        "SKILL.md": "83d3c75651bd81f06e5e8c47ffc306936cc4d2a1ac84d288e8f6a15fcfb724b4",
+        "references/full-text-search.md": "025d4380ccfe8e2c745687d82ed6182d501d5678a3941112f37f58bac38e7db4",
+        "references/hybrid-search.md": "80b9b1a9974c41eea80bfa4159c5be2b89ca0caaf96b06356ce60d49b2443f90",
+        "references/lakebase-search-drizzle.md": "9d5193830642719ecd325dd60f2ffc7c1104055e9c7c4f4828963299adb234b7",
+        "references/vector-search.md": "4d7c14f1940033e2c379be62f00ef5ba5e17878a44bc11957a5176f91c2aa0ac"
+      }
+    }
+  ]
+}

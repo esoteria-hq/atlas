@@ -1,0 +1,18 @@
+{
+  "name": "runway-media",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "65140224-runway",
+      "skill": "runway-media",
+      "folder": "65140224-runway/skills/runway-media/",
+      "upstream": "https://github.com/runwayml/runway-mcp-plugin/tree/f56e77a713796c0667f266aa4b183f1e226230ea/skills/runway-media",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6f3bcf9f47d1d7ec9228a4a65dd7fb9f055e9aa1d9200c786714375180574789"
+      }
+    }
+  ]
+}

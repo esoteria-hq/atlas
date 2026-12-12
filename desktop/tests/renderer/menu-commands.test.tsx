@@ -131,6 +131,68 @@ describe("the menu's commands", () => {
     await act(async () => undefined);
     expect(document.activeElement).toHaveAccessibleName(/^Search or ask/);
   });
+
+  it("Send Feedback from Help opens the dialog with diagnostics off by default, even on self-hosted", async () => {
+    const sent: Array<{ words: string; includeDiagnostics: boolean }> = [];
+    const menu = fakeMenu();
+    const { user } = await openMainWindow({
+      engine: new FakeEngine(),
+      server: { serverUrl: "http://127.0.0.1:8700", token: "dev", selfHosted: true },
+      bridge: {
+        menu: menu.menu,
+        feedback: {
+          send: async (input) => {
+            sent.push(input);
+            return { ok: true, diagnosticsIncluded: input.includeDiagnostics };
+          },
+        },
+      },
+    });
+
+    menu.send("feedback");
+    const dialog = await screen.findByRole("dialog", { name: "Send Feedback" });
+    const toggle = within(dialog).getByRole("checkbox", {
+      name: /Include desktop & engine logs and device diagnostics/i,
+    });
+    expect(toggle).not.toBeChecked();
+
+    await user.type(within(dialog).getByRole("textbox", { name: "Your note" }), "Menu feedback");
+    await user.click(toggle);
+    expect(toggle).toBeChecked();
+    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Send Feedback" })).not.toBeInTheDocument(),
+    );
+    expect(sent).toEqual([{ words: "Menu feedback", includeDiagnostics: true }]);
+  });
+
+  it("Send Feedback dialog preserves words on error and closes on Cancel", async () => {
+    const menu = fakeMenu();
+    const { user } = await openMainWindow({
+      engine: new FakeEngine(),
+      bridge: {
+        menu: menu.menu,
+        feedback: {
+          send: async () => ({ ok: false, error: "Couldn't send right now." }),
+        },
+      },
+    });
+
+    menu.send("feedback");
+    const dialog = await screen.findByRole("dialog", { name: "Send Feedback" });
+    const note = within(dialog).getByRole("textbox", { name: "Your note" });
+    await user.type(note, "Keep these words");
+    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+
+    expect(await within(dialog).findByText("Couldn't send right now.")).toBeInTheDocument();
+    expect(note).toHaveValue("Keep these words");
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Send Feedback" })).not.toBeInTheDocument(),
+    );
+  });
 });
 
 describe("Undo from the menu", () => {

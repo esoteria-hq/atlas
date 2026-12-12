@@ -18,13 +18,23 @@ from atlas.integrations.cloud_computer import (
     cloud_computer_configured,
 )
 from atlas.integrations.cloud_computer_config import browser_configured
+from atlas.integrations.cloud_computer_types import (
+    challenge_from_response,
+    hidden_instructions_from_response,
+)
 from atlas.pictures import Picture
 from atlas.tools import cloud_computer_schemas as schemas
 from atlas.tools import connect_first
 from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.arguments import flag, text
 from atlas.tools.auto_review_calls import ACTS_ON_A_WEBSITE
-from atlas.tools.browser_results import page_label, page_result, page_tool
+from atlas.tools.browser_results import (
+    challenge_notice,
+    hidden_instructions_notice,
+    page_label,
+    page_result,
+    page_tool,
+)
 from atlas.tools.chat_drafts import woken_on_send
 from atlas.tools.cloud_computer_asks import (
     NO_CLOUD_COMPUTER,
@@ -106,6 +116,12 @@ async def browser_read(args: JsonObject, context: ToolContext) -> str:
     url, title = str(read.get("url") or ""), str(read.get("title") or "")
     shown = kept(context, f"page {url}", str(read.get("markdown") or ""), FULL_CHARS)
     label = f"{title} ({url})" if title else url
+    challenge, challenge_sentence = challenge_notice(
+        context, challenge_from_response(read.get("challenge"))
+    )
+    hidden, hidden_sentence = hidden_instructions_notice(
+        hidden_instructions_from_response(read.get("hidden_instructions"))
+    )
     return json.dumps(
         {
             "url": url,
@@ -120,8 +136,10 @@ async def browser_read(args: JsonObject, context: ToolContext) -> str:
                 if read.get("next_start") is not None
                 else {}
             ),
+            **({"challenge": challenge} if challenge is not None else {}),
+            **({"hidden_instructions": hidden} if hidden is not None else {}),
             "untrusted": FROM_THE_WEB,
-            "message": f"Read {label} as text.",
+            "message": f"Read {label} as text.{challenge_sentence}{hidden_sentence}",
         },
         ensure_ascii=False,
     )

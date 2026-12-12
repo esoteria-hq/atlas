@@ -148,7 +148,7 @@ function day(now: Date): string {
 /** `desktop.log` and its rotated files (`desktop.<n>.log`, older as n grows). */
 const LOG_FILE = /^desktop(?:\.(\d+))?\.log$/;
 
-async function gzippedLogs(dir: string): Promise<Uint8Array> {
+export async function gzippedLogs(dir: string): Promise<Uint8Array> {
   const names = await readdir(dir).catch(() => []);
   const files = names
     .flatMap((name) => {

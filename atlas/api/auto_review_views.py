@@ -8,12 +8,13 @@ from atlas.api.contracts.approvals import AutoReviewBlock
 from atlas.store import card_headings
 from atlas.store.approvals import Card
 from atlas.store.connections import PROVIDER_NAMES
-from atlas.store.reviewed_calls import COMMAND_TOOLS
+from atlas.store.reviewed_calls import COMMAND_TOOLS, on_the_cloud_computer
 from atlas.tool_names import current_name
-from atlas.tools import action_cards, registry
+from atlas.tools import action_cards, file_write_review, registry
 from atlas.tools.auto_review_calls import site_of, works_the_computer
 from atlas.tools.registry import ReviewFailure
 from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER, DRIVES_THE_USERS_SCREEN
+from atlas.tools.wording import counted
 
 _APPS = {
     "EditCrmRecord": "CRM",
@@ -44,6 +45,7 @@ _DOES = {
     "MessageSubagent": "steer a Subagent",
     "Shell": "run a command on its cloud computer",
     "RunSkillHelper": "run a command on its cloud computer",
+    "WriteFile": "write a file on its cloud computer",
     "UpdateRoutine": "change a routine",
     "routine_schedule": "save a routine",
     "UpdateSkill": "save a skill",
@@ -88,6 +90,11 @@ def auto_review_block(card: Card) -> AutoReviewBlock | None:
 
 def _lines(card: Card) -> list[ActionLine]:
     tool = current_name(str(card.payload["tool"]))
+    if (
+        tool == "WriteFile"
+        and (target := file_write_review.inspect_write(dict(card.payload["arguments"]))) is not None
+    ):
+        return _write_file_lines(target)
     if tool in _AS_ITS_CARD_SAYS and (drawn := _drawn(card, tool)) is not None:
         return [ActionLine(label=label, value=value) for label, value, _was in drawn.lines]
     return [
@@ -97,6 +104,19 @@ def _lines(card: Card) -> list[ActionLine]:
         )
         for name, value in dict(card.payload["arguments"]).items()
     ]
+
+
+def _write_file_lines(target: file_write_review.FileWriteTarget) -> list[ActionLine]:
+    preview, _ = file_write_review.bounded_preview(target.preview)
+    lines = [
+        ActionLine(label="File", value=target.path),
+        ActionLine(label="Size", value=counted(target.size_bytes, "byte")),
+    ]
+    if target.binary:
+        lines.append(ActionLine(label="Binary", value="Yes"))
+    if preview:
+        lines.append(ActionLine(label="Preview", value=preview))
+    return lines
 
 
 _ROUTINE_STARTS = {
@@ -133,7 +153,7 @@ def auto_review_title(card: Card, routine: str | None = None) -> str:
 
 def _app(card: Card) -> str:
     tool = current_name(str(card.payload["tool"]))
-    if works_the_computer(tool) or tool in COMMAND_TOOLS:
+    if works_the_computer(tool) or tool in COMMAND_TOOLS or on_the_cloud_computer(tool):
         return "Cloud computer"
     drawn = _drawn(card, tool)
     app = drawn.app.strip() if drawn is not None else ""

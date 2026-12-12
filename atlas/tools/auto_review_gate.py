@@ -31,6 +31,7 @@ from atlas.store.card_recipients import recipients
 from atlas.store.requested_actions import ASKED, Allowed
 from atlas.store.reviewed_calls import LetGo, on_the_cloud_computer
 from atlas.tool_names import PLATFORM
+from atlas.tools import file_write_review
 from atlas.tools.action_decision import floor
 from atlas.tools.action_decision.decision import (
     AsksInChat,
@@ -266,9 +267,14 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
         if on_the_cloud_computer(name)
         else None
     )
+    file_write = file_write_review.inspect_write(parsed) if name == "WriteFile" else None
     floor_check = await _app_floor(name, parsed, context)
     if isinstance(floor_check, Refused):
         return floor_check
+    kept = floor_check or (file_write_review.floor_reason(file_write) if file_write else None)
+    reviewed_args = (
+        file_write_review.classifier_arguments(file_write) if file_write is not None else None
+    )
     checked = await _checked(
         name,
         parsed,
@@ -277,7 +283,8 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
         account=account,
         holds=None,
         command=_command(name, parsed, context),
-        kept=floor_check,
+        kept=kept,
+        reviewed_arguments=reviewed_args,
     )
     return _checked_outcome(checked, context)
 
@@ -503,6 +510,7 @@ async def _checked(
     app_tool: JsonObject | None = None,
     command: JsonObject | None = None,
     kept: str | None = None,
+    reviewed_arguments: JsonObject | None = None,
 ) -> Review | ReviewAnswer | Allowance | None:
     """What the check says in the call's place (the block, its card); else the reviewer's ALLOW, the
     user's earlier Allow that lets it go unreviewed (`Allowance`), or None when nothing checked it:
@@ -554,21 +562,27 @@ async def _checked(
         for each in turn
     ):
         return "this_turn"
+    reviewer = context.decision.auto_review or no_reviewer
+    reviewed_call = ReviewedCall(
+        name,
+        reviewed_arguments if reviewed_arguments is not None else arguments,
+        effect,
+        account,
+        description_of(name) or "",
+        app_tool,
+        command,
+    )
     call = context.decision.dispatched
     if call is not None and call.asks_approval:
         block = auto_review_blocks.awaiting_retry(context.database, task.id, name, arguments)
         if block is not None:
             return _card(block, context, holds, account)
-    reviewer = context.decision.auto_review or no_reviewer
-    answer = await reviewer(
-        ReviewedCall(
-            name, arguments, effect, account, description_of(name) or "", app_tool, command
-        ),
-        context,
+    answer = await reviewer(reviewed_call, context)
+    return (
+        answer
+        if not answer.blocked and not answer.failed
+        else _blocked_review(name, arguments, context, answer, effect, account, site, holds)
     )
-    if not answer.blocked and not answer.failed:
-        return answer
-    return _blocked_review(name, arguments, context, answer, effect, account, site, holds)
 
 
 def _blocked_review(

@@ -1,0 +1,18 @@
+{
+  "name": "posthog-inbox-exploration",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "inbox-exploration",
+      "folder": "730-posthog/skills/inbox-exploration/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/inbox-exploration",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "dc0f2fc1b66d4d68303d66fb307a8921b9f54f582d7146ccd148afa138bee270"
+      }
+    }
+  ]
+}

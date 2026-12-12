@@ -1,0 +1,18 @@
+{
+  "name": "webflow-accessibility-audit",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "accessibility-audit",
+      "folder": "1090-webflow/skills/accessibility-audit/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-skills/skills/accessibility-audit",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2b64bc526a0bd11ca2d580330728aa1e832b09353198382e83fb0e502cdcc1eb"
+      }
+    }
+  ]
+}

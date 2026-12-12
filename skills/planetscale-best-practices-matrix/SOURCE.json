@@ -1,0 +1,18 @@
+{
+  "name": "planetscale-best-practices-matrix",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "planetscale-best-practices-matrix",
+      "folder": "741-planetscale/skills/planetscale-best-practices-matrix/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=skills/planetscale-best-practices-matrix",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e7db5b5ecf1159e4f78be29b45ebf7b548b936a4baf5aa3657413a33ef60ad83"
+      }
+    }
+  ]
+}

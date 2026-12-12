@@ -1,0 +1,18 @@
+{
+  "name": "posthog-feature-usage-feed",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "feature-usage-feed",
+      "folder": "730-posthog/skills/feature-usage-feed/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/feature-usage-feed",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ec78bdef6450d52afb34a7174ee49f24b9d9361afcf59d106f06bc4ab8ae5e6e"
+      }
+    }
+  ]
+}

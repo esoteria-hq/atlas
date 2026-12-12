@@ -78,6 +78,9 @@ artifact.
   (even on YouTube or web media links) go audio-first via the `listenAudio` Subagent (`audio_url`
   or `file_attachments`), reserving `watchVideo` / `videoReview` for visual videos. Reflowed
   `WHERE_YOU_WORK` to keep `chat_sections.py` within its baseline line count.
+- User communication style (`chat_sections.py`, `prompt_sentences.py`): added `CHECK_LINKS` so
+  Atlas checks gathered URLs with `WebFetch` (or `curl` on the cloud computer) before sending a
+  final reply, dropping 404s while keeping 403s, bot-check pages, and timeouts.
 - Security: no bullet of Atlas's own on password boxes. Its "Name a password or card box by its
   label, never as empty or filled." went once the page view showed a box truthfully: empty with no
   value, filled as `value="<redacted>"`, so "empty" is said only when true.
@@ -259,6 +262,11 @@ artifact.
   cleared since reaches each call in its Task note (`chat_instructions.connector_notes_now`), as
   changed memory does. A Compose press and a routine run carry the same section: a routine runs
   unattended over the same connectors, so the user's notes on them hold there too.
+- Saved references add a single `<references>` topic index line inside session context
+  (`chat_instructions.references_block`, `store.references.prompt_topics`) only when the user has
+  saved at least one link, file, or text reference, emitting zero bytes when empty. Mid-session
+  additions or removals reach each turn through the Task note (`chat_instructions.references_now`),
+  pointing to `ReadReferences` for full contents.
 
 ## Code changes (coding agents)
 

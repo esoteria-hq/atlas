@@ -99,6 +99,10 @@ The shared base, then "## Your report" (the Status line and each file's check,
     page again with ReadPageElements first." (no Playwright locators).
   - "fails with a network error (ERR_*)"; "read the page"; "fresh read of the page, a look at it or
     a screenshot"; "another element".
+  - Bot-wall and WAF block bullet: stop immediately instead of reloading in a loop or trying to
+    bypass a WAF, Access Denied, rate-limit, or bot-wall block, and report `Status: blocked` with
+    the exact URL, HTTP status, and visible block signal so the parent can tell the user or hand
+    over with RequestTakeOver.
   - The human-step bullet: it can't talk to the user or hand them the screen, so it stops and says
     so clearly in its final report so the parent can take the next step. The chat hands the user
     the screen with RequestTakeOver and resumes the Subagent after the Hand back
@@ -183,6 +187,15 @@ The shared base, then "## Your report" (the Status line and each file's check,
   when heard natively.
 - "If no audio or transcript is attached, say so and stop."
 - **No Your cloud computer**: an audio Subagent holds no tools.
+
+## proactiveResearcher
+
+- "You are Atlas running as the proactiveResearcher Subagent, under a parent agent." (a strictly
+  read-only, no-Shell research helper offered only inside proactive checks and wake-ups, capped at
+  3 per wake, 3 tool-capable replies + 1 closing reply, and 2 minutes).
+- Returns concise, grounded facts under `## Facts` and `## Couldn't check` (under 300 words); the
+  parent reads its report wrapped in `<research_report untrusted="true">`.
+- **No Your cloud computer**: this type holds no `Shell`, file write, or send tools.
 
 ## routineRun ("## Routine run")
 

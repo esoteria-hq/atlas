@@ -142,8 +142,16 @@ def _draft_facts(
                 permission_tool="SendEmail",
                 writes_to_people=True,
                 kept_from_subagents=True,
-                editable=frozenset({"to", "cc", "bcc", "subject", "body", "files"}),
-                revised_fields=("to", "cc", "bcc", "subject", "body", "attachments"),
+                editable=frozenset({"to", "cc", "bcc", "subject", "body", "files", "from_address"}),
+                revised_fields=(
+                    "from_address",
+                    "to",
+                    "cc",
+                    "bcc",
+                    "subject",
+                    "body",
+                    "attachments",
+                ),
                 revised_in_words="an email: its subject and body",
                 files_field="attachments",
             )

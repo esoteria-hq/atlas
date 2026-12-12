@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-mutual-action-plan",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "mutual-action-plan",
+      "folder": "32610026-zoominfo/skills/mutual-action-plan/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/mutual-action-plan",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5f91862de0503452131955f4343df1168fc0d1dbc58e45041f6abfbed7205fbc"
+      }
+    }
+  ]
+}

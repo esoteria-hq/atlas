@@ -80,6 +80,8 @@ drafts.setFiles(0 arguments): invoke atlas:drafts-files [null,null] -> "answer o
 drafts.setFiles(3 arguments): invoke atlas:drafts-files ["a","b"] -> "answer on atlas:drafts-files"
 drafts.setText(0 arguments): invoke atlas:drafts-text [null,null] -> "answer on atlas:drafts-text"
 drafts.setText(3 arguments): invoke atlas:drafts-text ["a","b"] -> "answer on atlas:drafts-text"
+feedback.send(0 arguments): invoke atlas:feedback-send [null] -> "answer on atlas:feedback-send"
+feedback.send(3 arguments): invoke atlas:feedback-send ["a"] -> "answer on atlas:feedback-send"
 files.saveToDownloads(0 arguments): invoke atlas:save-download [null,null] -> "answer on atlas:save-download"
 files.saveToDownloads(3 arguments): invoke atlas:save-download ["a","b"] -> "answer on atlas:save-download"
 files.showDownload(0 arguments): invoke atlas:show-download [null] -> "answer on atlas:show-download"
@@ -268,6 +270,8 @@ updates.check(0 arguments): invoke atlas:update-check [] -> "answer on atlas:upd
 updates.check(3 arguments): invoke atlas:update-check [] -> "answer on atlas:update-check"
 updates.install(0 arguments): invoke atlas:update-install [] -> "answer on atlas:update-install"
 updates.install(3 arguments): invoke atlas:update-install [] -> "answer on atlas:update-install"
+updates.moveToApplications(0 arguments): invoke atlas:update-move-to-applications [] -> "answer on atlas:update-move-to-applications"
+updates.moveToApplications(3 arguments): invoke atlas:update-move-to-applications [] -> "answer on atlas:update-move-to-applications"
 updates.onPrepare(listener): ; main telling it: nothing, heard []; unsubscribing: 
 updates.onState(listener): on atlas:update-state; main telling it: nothing, heard [["told on atlas:update-state"]]; unsubscribing: off atlas:update-state
 updates.prepared(0 arguments): send atlas:update-prepared [null,null] -> undefined
@@ -276,6 +280,8 @@ updates.setChannel(0 arguments): invoke atlas:update-channel [null] -> "answer o
 updates.setChannel(3 arguments): invoke atlas:update-channel ["a"] -> "answer on atlas:update-channel"
 updates.state(0 arguments): invoke atlas:update-state [] -> "answer on atlas:update-state"
 updates.state(3 arguments): invoke atlas:update-state [] -> "answer on atlas:update-state"
+updates.stopAndInstall(0 arguments): invoke atlas:update-stop-and-install [] -> "answer on atlas:update-stop-and-install"
+updates.stopAndInstall(3 arguments): invoke atlas:update-stop-and-install [] -> "answer on atlas:update-stop-and-install"
 verify.capsuleHolds(0 arguments): invoke atlas:verify-capsule-holds [null] -> "answer on atlas:verify-capsule-holds"
 verify.capsuleHolds(3 arguments): invoke atlas:verify-capsule-holds ["a"] -> "answer on atlas:verify-capsule-holds"
 verify.capsulePressing(0 arguments): invoke atlas:verify-capsule-pressing [null] -> "answer on atlas:verify-capsule-pressing"
@@ -383,6 +389,8 @@ drafts.setFiles(0 arguments): invoke atlas:drafts-files [null,null] -> "answer o
 drafts.setFiles(3 arguments): invoke atlas:drafts-files ["a","b"] -> "answer on atlas:drafts-files"
 drafts.setText(0 arguments): invoke atlas:drafts-text [null,null] -> "answer on atlas:drafts-text"
 drafts.setText(3 arguments): invoke atlas:drafts-text ["a","b"] -> "answer on atlas:drafts-text"
+feedback.send(0 arguments): invoke atlas:feedback-send [null] -> "answer on atlas:feedback-send"
+feedback.send(3 arguments): invoke atlas:feedback-send ["a"] -> "answer on atlas:feedback-send"
 files.saveToDownloads(0 arguments): invoke atlas:save-download [null,null] -> "answer on atlas:save-download"
 files.saveToDownloads(3 arguments): invoke atlas:save-download ["a","b"] -> "answer on atlas:save-download"
 files.showDownload(0 arguments): invoke atlas:show-download [null] -> "answer on atlas:show-download"
@@ -571,6 +579,8 @@ updates.check(0 arguments): invoke atlas:update-check [] -> "answer on atlas:upd
 updates.check(3 arguments): invoke atlas:update-check [] -> "answer on atlas:update-check"
 updates.install(0 arguments): invoke atlas:update-install [] -> "answer on atlas:update-install"
 updates.install(3 arguments): invoke atlas:update-install [] -> "answer on atlas:update-install"
+updates.moveToApplications(0 arguments): invoke atlas:update-move-to-applications [] -> "answer on atlas:update-move-to-applications"
+updates.moveToApplications(3 arguments): invoke atlas:update-move-to-applications [] -> "answer on atlas:update-move-to-applications"
 updates.onPrepare(listener): ; main telling it: nothing, heard []; unsubscribing: 
 updates.onState(listener): on atlas:update-state; main telling it: nothing, heard [["told on atlas:update-state"]]; unsubscribing: off atlas:update-state
 updates.prepared(0 arguments): send atlas:update-prepared [null,null] -> undefined
@@ -579,6 +589,8 @@ updates.setChannel(0 arguments): invoke atlas:update-channel [null] -> "answer o
 updates.setChannel(3 arguments): invoke atlas:update-channel ["a"] -> "answer on atlas:update-channel"
 updates.state(0 arguments): invoke atlas:update-state [] -> "answer on atlas:update-state"
 updates.state(3 arguments): invoke atlas:update-state [] -> "answer on atlas:update-state"
+updates.stopAndInstall(0 arguments): invoke atlas:update-stop-and-install [] -> "answer on atlas:update-stop-and-install"
+updates.stopAndInstall(3 arguments): invoke atlas:update-stop-and-install [] -> "answer on atlas:update-stop-and-install"
 views.onOut(listener): on views:out; main telling it: nothing, heard [["told on views:out"]]; unsubscribing: off views:out
 whereAtlasRuns.connect(0 arguments): invoke atlas:where-atlas-runs-connect [null] -> "answer on atlas:where-atlas-runs-connect"
 whereAtlasRuns.connect(3 arguments): invoke atlas:where-atlas-runs-connect ["a"] -> "answer on atlas:where-atlas-runs-connect"

@@ -219,6 +219,33 @@ describe("the cloud computer's ask", () => {
     await user.click(within(line).getByRole("button", { name: "Open computer" }));
     expect(openScreen()).toBeInTheDocument();
   });
+
+  it("settles as Expired when the engine expires an open ask and resumes the run", async () => {
+    const { engine, run } = await askedFor("Open Sales Navigator", "Sign in to LinkedIn");
+    engine.title(run.sessionId, "Sales Navigator");
+    engine.cloud.keepEnding(run.sessionId, "ask", "expired");
+
+    const resumed = engine.continueElsewhere(run.sessionId);
+    await engineDoes(() => {
+      engine.startRun(resumed);
+      resumed.complete("The sign-in request expired.");
+    });
+
+    const line = await within(sessionLog()).findByRole("region", {
+      name: "Atlas needs you to sign in",
+    });
+    await waitFor(() => expect(within(line).getByRole("status")).toHaveTextContent("Expired"));
+    expect(line).toHaveTextContent("Cloud computer·ExpiredSign in to LinkedIn");
+
+    cleanup();
+    await openMainWindow({ engine });
+    await openFromRail("Sales Navigator");
+
+    const reloaded = await within(sessionLog()).findByRole("region", {
+      name: "Atlas needs you to sign in",
+    });
+    await waitFor(() => expect(within(reloaded).getByRole("status")).toHaveTextContent("Expired"));
+  });
 });
 
 describe("the cloud computer card", () => {

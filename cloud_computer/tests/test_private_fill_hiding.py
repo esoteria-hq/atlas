@@ -106,3 +106,22 @@ def test_a_picture_waits_while_the_page_still_shows_a_value_typed_privately(
     assert picture.status_code == status, picture.json() if status == 200 else picture.text[:300]
     if status == 409:
         assert "may still show a secret" in picture.json()["error"]
+
+
+def test_every_split_otp_box_hides_its_digit_in_snapshots(service: TestClient, pages: str) -> None:
+    opened(service, f"{pages}/private-code-split.html")
+
+    receipt = fill(
+        service,
+        pages,
+        {"id": "code", "kind": "otp", "target": {"label": "Verification code"}, "value": "482913"},
+    )
+    snapshot = service.post("/browser/snapshot", json=OWNER)
+
+    assert receipt["fields"][0]["status"] == "filled"
+    assert snapshot.status_code == 200, snapshot.json()
+    text = snapshot.json()["snapshot"]
+    for digit in "482913":
+        assert f'value="{digit}"' not in text
+        assert f"value={digit}" not in text
+    assert "482913" not in text

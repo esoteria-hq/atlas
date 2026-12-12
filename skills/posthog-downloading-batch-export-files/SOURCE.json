@@ -1,0 +1,18 @@
+{
+  "name": "posthog-downloading-batch-export-files",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "downloading-batch-export-files",
+      "folder": "730-posthog/skills/downloading-batch-export-files/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/downloading-batch-export-files",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "30c5613dd5fbf45285f4435d679691a50c70dd6e32461c74666d9b8e65190a46"
+      }
+    }
+  ]
+}

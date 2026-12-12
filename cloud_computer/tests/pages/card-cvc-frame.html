@@ -1,0 +1,16 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>CVC</title></head>
+<body>
+  <input autocomplete="cc-csc" name="cvc" aria-label="CVC" placeholder="CVC">
+  <script>
+    window.addEventListener("message", (event) => {
+      if (!event.data || !event.data.checkField) return;
+      event.source.postMessage({
+        field: "cvc",
+        matched: document.querySelector("input").value === "7319",
+      }, "*");
+    });
+  </script>
+</body>
+</html>

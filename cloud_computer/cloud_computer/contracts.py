@@ -105,6 +105,9 @@ from cloud_computer.contracts_browser_state import (
     DownloadStatus as DownloadStatus,
 )
 from cloud_computer.contracts_browser_state import (
+    HiddenInstructions as HiddenInstructions,
+)
+from cloud_computer.contracts_browser_state import (
     InputOutcome as InputOutcome,
 )
 from cloud_computer.contracts_browser_state import (
@@ -241,6 +244,8 @@ class PageText(_Contract):
     chunk: int = 1
     chunks: int = 1
     next_start: int | None = None
+    challenge: Challenge | None = None
+    hidden_instructions: HiddenInstructions | None = None
 
 
 class PictureRequest(BrowserRequest):
@@ -669,10 +674,24 @@ class StoragePolicyRequest(_Contract):
     free_bytes: int = Field(ge=1)
 
 
+type DiskPressure = Literal["ok", "soft", "hard"]
+
+
+class StorageEntry(_Contract):
+    path: str
+    bytes: int
+    kind: Literal["file", "folder"] = "file"
+
+
 class StorageStatus(_Contract):
     used_bytes: int
     limit_bytes: int
     warning: bool
+    free_bytes: int | None = None
+    total_bytes: int | None = None
+    pressure: DiskPressure = "ok"
+    episode_id: str | None = None
+    largest: list[StorageEntry] = Field(default_factory=list[StorageEntry])
 
 
 def _folder_name(name: str) -> str:

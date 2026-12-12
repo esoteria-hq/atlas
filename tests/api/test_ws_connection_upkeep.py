@@ -135,6 +135,7 @@ def test_a_sign_in_the_rep_took_back_turns_into_reconnect(
     }
     [connection] = rpc.call("connection.list")["connections"]
     assert connection["state"] == "needs_reconnect"
+    assert connection["sign_out_reason"] == "revoked"
     assert connection["problem"] == "Google no longer accepts Atlas's sign-in. Press Reconnect."
 
 
@@ -184,8 +185,9 @@ def test_a_product_the_rep_unticked_is_named_with_how_to_allow_it(
     )
 
     assert result == {
-        "error": "rowan@example.com didn't allow Atlas to use Gmail. Ask the user to press"
-        " Connect Google in Settings again and tick Gmail."
+        "error": "rowan@example.com didn't allow Atlas to use Gmail. The last sign-in did not "
+        "grant Gmail (an admin or consent is blocking it). Ask the user to reconnect Google "
+        "from Connectors settings to ask again."
     }
     assert fake_google.searches(ACCOUNT) == []
 

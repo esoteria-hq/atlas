@@ -7,7 +7,7 @@ import asyncio
 import contextlib
 import json
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal, cast
 
@@ -77,7 +77,6 @@ _MISSING = "Atlas couldn't find this field on the page, so nothing was typed in 
 
 _IN_PAGE = ("private_fill.js",)
 _LOCATE = called("locate", *_IN_PAGE)
-_IN_FRAME = called("inDocument", *_IN_PAGE)
 _IN_ROOT = method("inRoot", *_IN_PAGE)
 MARK_ELEMENT = method("markElement", *_IN_PAGE)
 _PROTECT = called("protect", *_IN_PAGE)
@@ -88,22 +87,76 @@ UNMARK = called("unmark", *_IN_PAGE)
 FOCUS = called("focusMarked", *_IN_PAGE)
 _TYPE = called("typeInMarked", *_IN_PAGE)
 _HOLDS = called("holdsValue", *_IN_PAGE)
+_MARKED_SPLIT = called("markedSplit", *_IN_PAGE)
+_PREPARE_SPLIT = called("prepareSplit", *_IN_PAGE)
+_FOCUS_SPLIT = called("focusSplitBox", *_IN_PAGE)
+_KEY_SPLIT = called("keySplitChar", *_IN_PAGE)
+_HOLDS_SPLIT = called("holdsSplit", *_IN_PAGE)
+_SPLIT_STEP_DELAY = 0.05
 
-
+_MAX_FRAMES = 64
+_SAME_ORIGIN = (
+    "(() => { try { return Boolean(window.parent.document); } catch (_) { return false; } })()"
+)
 _LEFT = "atlas-private-fill: left the site"
+
+
+@dataclass(frozen=True)
+class _ChildFrame:
+    """Where a child-frame UnloggedPage runs: its top session for origin checks, optional
+    isolated world context for same-process frames, and iframe target ID for OOPIFs."""
+
+    top_session_id: str
+    context_id: int | None = None
+    target_id: str | None = None
+
+
+@dataclass
+class _FrameCollector:
+    """State accumulated while attaching cross-origin child frames under one page."""
+
+    separate: set[str]
+    seen: set[str]
+    attached_sessions: list[str]
+    frames: list["UnloggedPage"]
 
 
 class UnloggedPage:
     """A page spoken to over Chrome's protocol directly: browser-use's evaluate logs a script's
     arguments, here private values. Given a `site`, every script first checks the top page is
-    still on it, in the same step, and raises LeftSite when it isn't."""
+    still on it, in the same step (or on the top session first for a cross-origin child frame),
+    and raises LeftSite when it isn't."""
 
-    def __init__(self, send: CDPLibrary, session_id: str, *, site: str = "") -> None:
+    def __init__(
+        self,
+        send: CDPLibrary,
+        session_id: str,
+        *,
+        site: str = "",
+        child: _ChildFrame | None = None,
+    ) -> None:
         self._send, self._session_id, self._site = send, session_id, site
+        self._child = child
+
+    @property
+    def target_id(self) -> str | None:
+        """Chrome's iframe target ID for an OOPIF handle; None on the top session."""
+        return self._child.target_id if self._child else None
+
+    @property
+    def _top_session_id(self) -> str:
+        return self._child.top_session_id if self._child else self._session_id
+
+    @property
+    def _context_id(self) -> int | None:
+        return self._child.context_id if self._child else None
+
+    def _is_child(self) -> bool:
+        return self._child is not None
 
     def anywhere(self) -> "UnloggedPage":
         """This page without the site check, for scripts that carry no private value."""
-        return UnloggedPage(self._send, self._session_id)
+        return UnloggedPage(self._send, self._session_id, child=self._child)
 
     async def evaluate(self, script: str, *args: str) -> str:
         """`script` (a function) called with `args`; what it returned, or "" if it threw.
@@ -113,10 +166,27 @@ class UnloggedPage:
             raise LeftSite
         return value if isinstance(value, str) else json.dumps(value)
 
+    async def _verify_top_site(self) -> None:
+        params: EvaluateParameters = {
+            "expression": f"window.location.origin === {json.dumps(self._site)}",
+            "returnByValue": True,
+        }
+        answer = await self._send.Runtime.evaluate(params=params, session_id=self._top_session_id)
+        if answer["result"].get("value") is not True:
+            raise LeftSite
+
     async def _returned(self, call: str) -> object:
         if self._site:
-            call = f"(window.top.location.origin === {json.dumps(self._site)} ? {call} : '{_LEFT}')"
+            if self._is_child():
+                await self._verify_top_site()
+            else:
+                call = (
+                    f"(window.top.location.origin === {json.dumps(self._site)}"
+                    f" ? {call} : '{_LEFT}')"
+                )
         params: EvaluateParameters = {"expression": call, "returnByValue": True}
+        if self._context_id is not None:
+            params["contextId"] = self._context_id
         answer = await self._send.Runtime.evaluate(params=params, session_id=self._session_id)
         return answer["result"].get("value", "")
 
@@ -133,15 +203,26 @@ class UnloggedPage:
                 params["text"] = "\r"
             await self._send.Input.dispatchKeyEvent(params=params, session_id=self._session_id)
 
-    async def backend_node(self, key: str) -> int | None:
-        """Chrome's backend node of the field marked `key`, which no page script can move."""
+    async def backend_node(self, key: str, *, split_index: int | None = None) -> int | None:
+        """Chrome's backend node of the field marked `key` (or its split box `split_index`),
+        which no page script can move."""
         send, on = self._send, self._session_id
-        expression = f"({_MARKED})({json.dumps(key)})"
+        expression = (
+            f"({_MARKED})({json.dumps(key)})"
+            if split_index is None
+            else f"({_MARKED_SPLIT})({json.dumps(key)}, {json.dumps(str(split_index))})"
+        )
         if self._site:
-            expression = (
-                f"(window.top.location.origin === {json.dumps(self._site)} ? {expression} : null)"
-            )
+            if self._is_child():
+                await self._verify_top_site()
+            else:
+                expression = (
+                    f"(window.top.location.origin === {json.dumps(self._site)}"
+                    f" ? {expression} : null)"
+                )
         params: EvaluateParameters = {"expression": expression, "objectGroup": _GROUP}
+        if self._context_id is not None:
+            params["contextId"] = self._context_id
         try:
             answer = await send.Runtime.evaluate(params=params, session_id=on)
             object_id = answer["result"].get("objectId")
@@ -152,27 +233,96 @@ class UnloggedPage:
         finally:
             await send.Runtime.releaseObjectGroup(params={"objectGroup": _GROUP}, session_id=on)
 
-    async def holds_unreachable(self, how: str, target: str) -> FillReason | None:
-        """Whether the field a selector or label names is behind a closed shadow root or in
-        another site's frame, where no script of the page reaches; None if in neither."""
-        send, on = self._send, self._session_id
-        document = await send.DOM.getDocument(params={"depth": -1, "pierce": True}, session_id=on)
-        for backend_node_id in credential_shadow.roots(document):
+    @contextlib.asynccontextmanager
+    async def child_frames(self) -> AsyncGenerator[list["UnloggedPage"]]:
+        """Attach to cross-origin child frames (OOPIFs via Target.attachToTarget and same-process
+        frames via Page.createIsolatedWorld), yielding a handle per frame and detaching all
+        attached targets on exit."""
+        send = self._send
+        collector = _FrameCollector(set(), set(), [], [])
+        try:
+            targets = await send.Target.getTargets()
+            collector.separate = {
+                each["targetId"] for each in targets["targetInfos"] if each["type"] == "iframe"
+            }
             with contextlib.suppress(Exception):
-                if await self._in_root(backend_node_id, how, target):
-                    return "closed_shadow_root"
-        targets = await send.Target.getTargets()
-        separate = {each["targetId"] for each in targets["targetInfos"] if each["type"] == "iframe"}
+                await self._collect_frames(self._session_id, self.target_id, collector)
+            yield collector.frames
+        finally:
+            for child_session in collector.attached_sessions:
+                with contextlib.suppress(Exception):
+                    await send.Target.detachFromTarget(params={"sessionId": child_session})
+
+    async def _collect_frames(
+        self, session_id: str, owner_target: str | None, collector: _FrameCollector
+    ) -> None:
+        send = self._send
+        document = await send.DOM.getDocument(
+            params={"depth": -1, "pierce": True}, session_id=session_id
+        )
         for frame_id in _frame_ids(document):
+            if frame_id in collector.seen or len(collector.seen) >= _MAX_FRAMES:
+                continue
+            collector.seen.add(frame_id)
+            if frame_id in collector.separate:
+                with contextlib.suppress(Exception):
+                    attached = await send.Target.attachToTarget(
+                        params={"targetId": frame_id, "flatten": True}
+                    )
+                    child_session = attached["sessionId"]
+                    collector.attached_sessions.append(child_session)
+                    child = _ChildFrame(self._top_session_id, target_id=frame_id)
+                    collector.frames.append(
+                        UnloggedPage(send, child_session, site=self._site, child=child)
+                    )
+                    await self._collect_frames(child_session, frame_id, collector)
+            else:
+                with contextlib.suppress(Exception):
+                    world = await send.Page.createIsolatedWorld(
+                        params={"frameId": frame_id, "worldName": _GROUP}, session_id=session_id
+                    )
+                    context_id = world["executionContextId"]
+                    probe = await send.Runtime.evaluate(
+                        params={
+                            "expression": _SAME_ORIGIN,
+                            "contextId": context_id,
+                            "returnByValue": True,
+                        },
+                        session_id=session_id,
+                    )
+                    if probe["result"].get("value") is True:
+                        continue
+                    child = _ChildFrame(
+                        self._top_session_id, context_id=context_id, target_id=owner_target
+                    )
+                    collector.frames.append(
+                        UnloggedPage(send, session_id, site=self._site, child=child)
+                    )
+
+    async def holds_unreachable(
+        self, how: str, target: str, frames: Sequence["UnloggedPage"] = ()
+    ) -> FillReason | None:
+        """Whether the field a selector or label names is behind a closed shadow root on the page
+        or any attached child frame, where Atlas refuses to type; None otherwise."""
+        sessions: list[str] = [self._session_id]
+        for frame in frames:
+            if frame._session_id not in sessions:
+                sessions.append(frame._session_id)
+        for session_id in sessions:
             with contextlib.suppress(Exception):
-                if await self._in_frame(frame_id, frame_id in separate, how, target):
-                    return "other_site_frame"
+                document = await self._send.DOM.getDocument(
+                    params={"depth": -1, "pierce": True}, session_id=session_id
+                )
+                for backend_node_id in credential_shadow.roots(document):
+                    with contextlib.suppress(Exception):
+                        if await self._in_root(session_id, backend_node_id, how, target):
+                            return "closed_shadow_root"
         return None
 
-    async def _in_root(self, backend_node_id: int, how: str, target: str) -> bool:
-        send, on = self._send, self._session_id
+    async def _in_root(self, session_id: str, backend_node_id: int, how: str, target: str) -> bool:
+        send = self._send
         root = await send.DOM.resolveNode(
-            params={"backendNodeId": backend_node_id, "objectGroup": _GROUP}, session_id=on
+            params={"backendNodeId": backend_node_id, "objectGroup": _GROUP}, session_id=session_id
         )
         try:
             called = await send.Runtime.callFunctionOn(
@@ -182,35 +332,13 @@ class UnloggedPage:
                     "arguments": [{"value": how}, {"value": target}],
                     "returnByValue": True,
                 },
-                session_id=on,
+                session_id=session_id,
             )
         finally:
-            await send.Runtime.releaseObjectGroup(params={"objectGroup": _GROUP}, session_id=on)
+            await send.Runtime.releaseObjectGroup(
+                params={"objectGroup": _GROUP}, session_id=session_id
+            )
         return called["result"].get("value") == "yes"
-
-    async def _in_frame(self, frame_id: str, separate: bool, how: str, target: str) -> bool:
-        send = self._send
-        script: EvaluateParameters = {
-            "expression": f"({_IN_FRAME})({json.dumps(how)}, {json.dumps(target)})",
-            "returnByValue": True,
-        }
-        if separate:
-            attached = await send.Target.attachToTarget(
-                params={"targetId": frame_id, "flatten": True}
-            )
-            try:
-                answer = await send.Runtime.evaluate(
-                    params=script, session_id=attached["sessionId"]
-                )
-            finally:
-                await send.Target.detachFromTarget(params={"sessionId": attached["sessionId"]})
-        else:
-            world = await send.Page.createIsolatedWorld(
-                params={"frameId": frame_id, "worldName": _GROUP}, session_id=self._session_id
-            )
-            script["contextId"] = world["executionContextId"]
-            answer = await send.Runtime.evaluate(params=script, session_id=self._session_id)
-        return answer["result"].get("value") == "yes"
 
 
 def _frame_ids(node: object) -> list[str]:
@@ -275,6 +403,22 @@ type MarkElement = Callable[[int, str], Awaitable[str]]
 type MarkField = Callable[[int, str, FieldKind], Awaitable[str]]
 
 
+@dataclass
+class _FillSession:
+    """One fill or preflight pass's shared page handle, attached frames, and cleanup list."""
+
+    chrome: UnloggedPage
+    frames: Sequence[UnloggedPage]
+    mark_element: MarkField
+    touched: list[UnloggedPage]
+    held: HeldFills | None = None
+    target_id: str = ""
+
+    def note_touched(self, frame: UnloggedPage) -> None:
+        if frame not in self.touched:
+            self.touched.append(frame)
+
+
 async def fill(
     asked: PrivateFillRequest,
     *,
@@ -297,27 +441,35 @@ async def fill(
     with held.typing(target_id):
         receipts: list[FieldReceipt] = []
         kinds: list[str] = []
+        first_frame: UnloggedPage = chrome
+        first_split = 0
         submitted = False
-        try:
-            for field in asked.fields:
-                receipt, kind = await _fill_field(field, chrome, mark_element, held, target_id)
-                receipts.append(receipt)
-                kinds.append(kind)
-                if receipt.status == "filled":
-                    held.filled(
-                        target_id,
-                        await chrome.backend_node(field.id),
-                        field.value,
-                        secret=field.kind in SECRET_KINDS,
+        async with chrome.child_frames() as frames:
+            session = _FillSession(chrome, frames, mark_element, [chrome], held, target_id)
+            try:
+                for field in asked.fields:
+                    receipt, kind, frame, split_count = await _fill_field(field, session)
+                    if not receipts:
+                        first_frame = frame
+                        first_split = split_count
+                    receipts.append(receipt)
+                    kinds.append(kind)
+                    if receipt.status == "filled":
+                        await _record_filled(held, target_id, frame, field, split_count)
+                landed = receipts[0].status == "filled" and kinds[0] == "input"
+                submitted = (
+                    asked.submit_after_fill
+                    and landed
+                    and (
+                        await _submit_split(first_frame, receipts[0].id, first_split - 1)
+                        if first_split > 0
+                        else await _submit(first_frame, receipts[0].id)
                     )
-            landed = receipts[0].status == "filled" and kinds[0] == "input"
-            submitted = asked.submit_after_fill and landed and await _submit(chrome, receipts[0].id)
-        except LeftSite:
-            receipts += [_refused(each, "left_site") for each in asked.fields[len(receipts) :]]
-        finally:
-            with contextlib.suppress(Exception):
-                async with asyncio.timeout(5):
-                    await chrome.evaluate(UNMARK)
+                )
+            except LeftSite:
+                receipts += [_refused(each, "left_site") for each in asked.fields[len(receipts) :]]
+            finally:
+                await _unmark_all(session.touched)
     return PrivateFillReceipt(fields=receipts, submitted=submitted)
 
 
@@ -334,84 +486,193 @@ async def preflight(
             "site's page first."
         )
     checks: list[FieldCheck] = []
-    try:
-        for field in asked.fields:
-            reason, kind = await _located(field.id, field.target, field.kind, chrome, mark_element)
-            if reason is None:
-                checks.append(FieldCheck(id=field.id, status="reachable", one_line=kind == "input"))
-            elif reason == "missing":
-                checks.append(FieldCheck(id=field.id, status="missing", detail=_MISSING))
-            else:
-                checks.append(
-                    FieldCheck(
-                        id=field.id, status="refused", reason=reason, detail=_DETAILS[reason]
+    async with chrome.child_frames() as frames:
+        session = _FillSession(chrome, frames, mark_element, [chrome])
+        try:
+            for field in asked.fields:
+                reason, kind, frame = await _located(field.id, field.target, field.kind, session)
+                session.note_touched(frame)
+                if reason is None:
+                    checks.append(
+                        FieldCheck(id=field.id, status="reachable", one_line=kind == "input")
                     )
-                )
-    except LeftSite:
-        raise WrongSite(
-            f"The page in front moved off {asked.origin} while its fields were checked: read it "
-            "again."
-        ) from None
-    finally:
-        with contextlib.suppress(Exception):
-            async with asyncio.timeout(5):
-                await chrome.evaluate(UNMARK)
+                elif reason == "missing":
+                    checks.append(FieldCheck(id=field.id, status="missing", detail=_MISSING))
+                else:
+                    checks.append(
+                        FieldCheck(
+                            id=field.id, status="refused", reason=reason, detail=_DETAILS[reason]
+                        )
+                    )
+        except LeftSite:
+            raise WrongSite(
+                f"The page in front moved off {asked.origin} while its fields were checked: "
+                "read it again."
+            ) from None
+        finally:
+            await _unmark_all(session.touched)
     return PrivatePreflight(fields=checks)
 
 
+async def _unmark_all(frames: Sequence[UnloggedPage]) -> None:
+    with contextlib.suppress(Exception):
+        async with asyncio.timeout(5):
+            for frame in frames:
+                with contextlib.suppress(Exception):
+                    await frame.evaluate(UNMARK)
+
+
+async def _try_locate_frame(
+    frame: UnloggedPage, key: str, how: str, words: str, kind: FieldKind
+) -> dict[str, object]:
+    try:
+        answer = await frame.evaluate(_LOCATE, key, how, words, kind)
+    except LeftSite:
+        raise
+    except Exception:  # noqa: BLE001 - a frame that detached or errored doesn't block other frames
+        return {"missing": True}
+    return cast(dict[str, object], json.loads(answer or '{"missing": true}'))
+
+
+async def _locate_in_frames(
+    key: str, how: str, words: str, kind: FieldKind, session: _FillSession
+) -> tuple[FillReason | Literal["missing"] | None, str, UnloggedPage]:
+    for frame in session.frames:
+        found = await _try_locate_frame(frame, key, how, words, kind)
+        if found.get("missing"):
+            continue
+        if found.get("refused"):
+            return cast(FillReason, found["refused"]), "", frame
+        return None, str(found.get("kind", "")), frame
+    unreachable = await session.chrome.holds_unreachable(how, words, session.frames)
+    return unreachable or "missing", "", session.chrome
+
+
 async def _located(
-    key: str, target: FillTarget, kind: FieldKind, chrome: UnloggedPage, mark_element: MarkField
-) -> tuple[FillReason | Literal["missing"] | None, str]:
+    key: str, target: FillTarget, kind: FieldKind, session: _FillSession
+) -> tuple[FillReason | Literal["missing"] | None, str, UnloggedPage]:
     how, words = ("selector", target.selector) if target.selector else ("label", target.label or "")
     try:
-        if target.ref is not None:
-            answer = await mark_element(target.ref, key, kind)
-        else:
-            answer = await chrome.evaluate(_LOCATE, key, how, words, kind)
+        answer = (
+            await session.mark_element(target.ref, key, kind)
+            if target.ref is not None
+            else await session.chrome.evaluate(_LOCATE, key, how, words, kind)
+        )
     except ElementGone:
         answer = ""
     found = json.loads(answer or '{"missing": true}')
     if found.get("left_site"):
         raise LeftSite
-    if found.get("missing"):
-        unreachable = None if target.ref is not None else await chrome.holds_unreachable(how, words)
-        return unreachable or "missing", ""
-    if found.get("refused"):
-        return found["refused"], ""
-    return None, str(found.get("kind", ""))
+    if not found.get("missing"):
+        if found.get("refused"):
+            return found["refused"], "", session.chrome
+        return None, str(found.get("kind", "")), session.chrome
+    if target.ref is not None:
+        return "missing", "", session.chrome
+    return await _locate_in_frames(key, how, words, kind, session)
 
 
 async def _fill_field(
-    field: PrivateField,
-    chrome: UnloggedPage,
-    mark_element: MarkField,
-    held: HeldFills,
-    target_id: str,
-) -> tuple[FieldReceipt, str]:
-    reason, kind = await _located(field.id, field.target, field.kind, chrome, mark_element)
+    field: PrivateField, session: _FillSession
+) -> tuple[FieldReceipt, str, UnloggedPage, int]:
+    reason, kind, frame = await _located(field.id, field.target, field.kind, session)
+    session.note_touched(frame)
     if reason == "missing":
-        return FieldReceipt(id=field.id, status="missing", detail=_MISSING), ""
+        return FieldReceipt(id=field.id, status="missing", detail=_MISSING), "", frame, 0
     if reason is not None:
-        return _refused(field, reason), ""
+        return _refused(field, reason), "", frame, 0
     value = field.value.get_secret_value()
     if kind == "input" and ("\n" in value or "\r" in value):
-        return _refused(field, "one_line"), kind
-    await chrome.evaluate(_PROTECT, field.id)
-    await chrome.evaluate(_BEFORE)
+        return _refused(field, "one_line"), kind, frame, 0
+    await frame.evaluate(_PROTECT, field.id)
+    await frame.evaluate(_BEFORE)
+    assert session.held is not None
+    held = session.held
     try:
-        taken = await type_in(
-            chrome,
-            _typing(field.id, value, field.kind),
+        taken, split_count = await _type_field(
+            frame,
+            field,
+            value,
             may_type=lambda: held.filled(
-                target_id, None, field.value, secret=field.kind in SECRET_KINDS
+                session.target_id, None, field.value, secret=field.kind in SECRET_KINDS
             ),
         )
     except Unfit as unfit:
-        return _refused(field, unfit.reason), kind
+        return _refused(field, unfit.reason), kind, frame, 0
     if not taken:
-        await chrome.evaluate(_UNDO, field.id)
-        return _refused(field, "not_taken"), kind
-    return FieldReceipt(id=field.id, status="filled"), kind
+        await frame.evaluate(_UNDO, field.id)
+        return _refused(field, "not_taken"), kind, frame, 0
+    return FieldReceipt(id=field.id, status="filled"), kind, frame, split_count
+
+
+async def _type_field(
+    frame: UnloggedPage,
+    field: PrivateField,
+    value: str,
+    *,
+    may_type: Callable[[], None],
+) -> tuple[bool, int]:
+    if field.kind == "otp":
+        chars = _split_chars(value)
+        if len(chars) >= 2:
+            prepared = int(await frame.evaluate(_PREPARE_SPLIT, field.id, str(len(chars))) or 0)
+            if prepared == len(chars):
+                return await _type_split(
+                    frame, field.id, chars, field.kind, may_type=may_type
+                ), prepared
+    return await type_in(frame, _typing(field.id, value, field.kind), may_type=may_type), 0
+
+
+async def _type_split(
+    chrome: UnloggedPage,
+    key: str,
+    chars: str,
+    kind: FieldKind,
+    *,
+    may_type: Callable[[], None],
+) -> bool:
+    for index, char in enumerate(chars):
+        focused = await chrome.evaluate(_FOCUS_SPLIT, key, str(index), kind)
+        if focused in _UNFIT:
+            raise Unfit(cast(FillReason, focused))
+        if index == 0:
+            may_type()
+        if focused != "yes":
+            return False
+        await asyncio.sleep(_SPLIT_STEP_DELAY)
+        typed = await chrome.evaluate(_KEY_SPLIT, key, str(index), char, kind)
+        if typed in _UNFIT:
+            raise Unfit(cast(FillReason, typed))
+        if typed != "yes":
+            return False
+    return await chrome.evaluate(_HOLDS_SPLIT, key, str(len(chars)), chars) == "yes"
+
+
+async def _record_filled(
+    held: HeldFills,
+    target_id: str,
+    frame: UnloggedPage,
+    field: PrivateField,
+    split_count: int,
+) -> None:
+    secret = field.kind in SECRET_KINDS
+    if split_count > 0:
+        for index in range(split_count):
+            held.filled(
+                target_id,
+                await frame.backend_node(field.id, split_index=index),
+                field.value,
+                secret=secret,
+                element_target=frame.target_id,
+            )
+        return
+    held.filled(
+        target_id,
+        await frame.backend_node(field.id),
+        field.value,
+        secret=secret,
+        element_target=frame.target_id,
+    )
 
 
 async def _submit(chrome: UnloggedPage, key: str) -> bool:
@@ -419,6 +680,19 @@ async def _submit(chrome: UnloggedPage, key: str) -> bool:
         return False
     await chrome.press_enter()
     return True
+
+
+async def _submit_split(chrome: UnloggedPage, key: str, last_index: int) -> bool:
+    if await chrome.evaluate(_FOCUS_SPLIT, key, str(last_index), "") == "yes":
+        await chrome.press_enter()
+        return True
+    return await _submit(chrome, key)
+
+
+def _split_chars(value: str) -> str:
+    if re.fullmatch(r"[\d\s-]*\d[\d\s-]*", value):
+        return re.sub(r"\D", "", value)
+    return value
 
 
 def _typing(key: str, value: str, kind: FieldKind) -> Typing:

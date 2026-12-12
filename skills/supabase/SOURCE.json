@@ -1,0 +1,18 @@
+{
+  "name": "supabase",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "652-supabase",
+      "skill": "supabase",
+      "folder": "652-supabase/skills/supabase/",
+      "upstream": "https://github.com/supabase-community/cursor-plugin/releases/tag/v0.1.4#file=skills/supabase",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3c3f8be0662aaaed8900a2bb9bb8817a72a8eb91312ae9594b6c136dbd0ab875"
+      }
+    }
+  ]
+}

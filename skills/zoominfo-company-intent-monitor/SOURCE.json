@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-company-intent-monitor",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "company-intent-monitor",
+      "folder": "32610026-zoominfo/skills/company-intent-monitor/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/company-intent-monitor",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9088462e5b82c67cbcf427f6c558fb93f621ad392b644b01e4e7f4882b378168"
+      }
+    }
+  ]
+}

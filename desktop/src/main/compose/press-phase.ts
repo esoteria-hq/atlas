@@ -190,8 +190,20 @@ export interface Answer {
   sheet: AnswerSheet;
 }
 
+export interface PointAsk {
+  kind: "point-ask";
+  app: string | null;
+  label: string;
+  thumbnail: string;
+  width: number;
+  height: number;
+  timer: ReadingClock;
+  context: Promise<Capture>;
+}
+
 export type Phase =
   | { kind: "idle" }
+  | { kind: "picking" }
   /** `inAtlas`: Atlas's own window was in front as the key went down. `over`: the answer whose
    * drafted card was waiting then, which the words act on first. `stood`: what showed as the key
    * went
@@ -211,6 +223,7 @@ export type Phase =
     }
   | Working
   | Answer
+  | PointAsk
   | {
       kind: "questions";
       app: string | null;
@@ -224,8 +237,8 @@ export type Phase =
 export type Timer = ReturnType<typeof setTimeout>;
 
 export type Questions = Extract<Phase, { kind: "questions" }>;
-/** What the capsule shows that a press can follow up: an answer (a card in it) or questions. */
-export type Shown = Answer | Questions;
+/** What the capsule shows that a press can follow up: an answer, questions, or a picked target. */
+export type Shown = Answer | Questions | PointAsk;
 
 export function refused(error: unknown): string {
   const code = typeof error === "object" && error && "code" in error ? error.code : null;
@@ -367,5 +380,15 @@ export function questionsView(questions: Extract<Phase, { kind: "questions" }>):
     questions: questions.questions,
     line: questions.line,
     ...(closesAt !== null && { closesAt }),
+  };
+}
+
+export function pointAskView(point: PointAsk): CapsuleView {
+  return {
+    kind: "point-ask",
+    label: point.label,
+    thumbnail: point.thumbnail,
+    width: point.width,
+    height: point.height,
   };
 }

@@ -17,6 +17,7 @@ _OWN_PROMPTS = {
     "watchVideo": types.WATCH_VIDEO,
     "videoReview": types.VIDEO_REVIEW,
     "listenAudio": types.LISTEN_AUDIO,
+    "proactiveResearcher": types.PROACTIVE_RESEARCHER,
 }
 _COORDINATOR_TYPES = frozenset({"coordinator", "coordinatorRound"})
 

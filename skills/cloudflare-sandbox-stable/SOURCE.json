@@ -1,0 +1,18 @@
+{
+  "name": "cloudflare-sandbox-stable",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "407-cloudflare",
+      "skill": "sandbox-stable",
+      "folder": "407-cloudflare/skills/sandbox-stable/",
+      "upstream": "https://github.com/cloudflare/skills/tree/41e0d19858946d18af9ee2c2feebbe2e11d829ff/skills/sandbox-stable",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "490dc8b20d6ffbdfcbf1b4bc30fda1362997d4cf1d2af48fa1afb63fdf8f37ad"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "webflow-bulk-cms-update",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "bulk-cms-update",
+      "folder": "1090-webflow/skills/bulk-cms-update/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-skills/skills/bulk-cms-update",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7410704884048ed9b25de663c998576030c8a5e2cb3c6871b4be58d07d0bad03"
+      }
+    }
+  ]
+}

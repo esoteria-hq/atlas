@@ -1,0 +1,18 @@
+{
+  "name": "fal-ai-fal-workflow",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78546892-fal-ai",
+      "skill": "fal-workflow",
+      "folder": "78546892-fal-ai/skills/fal-workflow/",
+      "upstream": "https://github.com/fal-ai-community/fal-grok-plugin/tree/24d134744e5c0c889c0b6e07b485861cab337975/skills/fal-workflow",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "629feac33c4a0adb91c4012fcc4935adf469308df856365578a55c741a7386ba"
+      }
+    }
+  ]
+}

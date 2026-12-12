@@ -3,6 +3,8 @@ import type { ShareView } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
 type PageMethod =
+  | "canvas.allow_live"
+  | "canvas.feedback"
   | "canvas.get"
   | "canvas.image"
   | "canvas.refresh"
@@ -81,6 +83,18 @@ export function pageHandlers(engine: FakeEngine): Pick<FakeEngine["handlers"], P
     "canvas.refresh": ({ file_id }, { answer }) => {
       const found = engine.canvases.find((c) => c.file_id === file_id);
       answer(engine.canvasRefresh?.() ?? { sources: found?.sources ?? [], refreshed_at: null });
+    },
+    "canvas.allow_live": ({ file_id }, { answer }) => {
+      const found = engine.canvases.find((c) => c.file_id === file_id);
+      if (found) found.live_consent = "allowed";
+      answer(engine.canvasRefresh?.() ?? { sources: found?.sources ?? [], refreshed_at: null });
+    },
+    "canvas.feedback": ({ file_id, rating }, { answer }) => {
+      const of = engine.canvasFiles.get(file_id);
+      const found = engine.canvases.find((c) => c.file_id === file_id || c.canvas_id === of);
+      if (!found) return answer({ feedback: null });
+      found.feedback = rating;
+      answer({ feedback: rating });
     },
     "mac_execution.list": (_, { answer }) => answer({ computers: engine.computers }),
     "mac_execution.set": ({ device_id, mode }, { answer, refuse }) => {

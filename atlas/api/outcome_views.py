@@ -51,6 +51,7 @@ _SENT_YOURSELF = {
     "done": ("Handed back", "Atlas checks whether it went and tells you here."),
     "skipped": ("Skipped", "You skipped it, so it may not have gone."),
     "closed": ("Screen closed", "You closed the Screen without handing back."),
+    "expired": ("Expired", "Hand-over timed out after 24 hours without handing back."),
     "unknown": ("Left to you", None),
 }
 _PERSON_AFTER_SEND = {

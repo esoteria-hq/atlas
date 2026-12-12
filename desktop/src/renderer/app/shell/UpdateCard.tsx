@@ -10,7 +10,14 @@ import { cn } from "../../lib/utils";
 import { useShownArrival, useUpdateStore } from "../../store/update";
 import type { UpdateCard as Card } from "./update-foot";
 import { RailIcon } from "./RailIcon";
-import { UPDATING, useInstallUpdate, useUpdateState } from "./use-update";
+import {
+  MOVE_TO_APPLICATIONS_COPY,
+  RESTARTING_WHEN_IDLE_COPY,
+  UPDATING,
+  useInstallUpdate,
+  useUpdateState,
+  WAITING_COPY,
+} from "./use-update";
 
 type UpdateModal = { kind: "confirm" | "notes"; version: string } | null;
 
@@ -25,20 +32,27 @@ export function smallerFixes(count: number): string {
 export function UpdateCard({ card }: { card: Card }) {
   const store = useUpdateStore();
   const state = useUpdateState();
-  const { busy, failure, install, check } = useInstallUpdate();
+  const { busy, stopping, moving, failure, install, stopAndInstall, moveToApplications, check } =
+    useInstallUpdate();
   const [modal, setModal] = useState<UpdateModal>(null);
   const title = useId();
-  const notes = card.kind === "ready" || card.kind === "arrived" ? card.notes : null;
-  const highlight = notes?.new[0] ?? null;
+  const notes =
+    card.kind === "ready" || card.kind === "waiting" || card.kind === "arrived" ? card.notes : null;
+  const highlight =
+    card.kind === "ready" || card.kind === "arrived" ? (notes?.new[0] ?? null) : null;
   const installing = busy || (card.kind === "ready" && card.installing);
   const confirming =
-    card.kind === "ready" && modal?.kind === "confirm" && modal.version === card.version;
+    (card.kind === "ready" || card.kind === "waiting") &&
+    modal?.kind === "confirm" &&
+    modal.version === card.version;
   const readingNotes =
     !!notes && card.kind === "arrived" && modal?.kind === "notes" && modal.version === card.version;
   useShownArrival(card.kind === "arrived" ? card.version : null);
   const heading = {
     getting: { icon: "download", words: `Getting Atlas ${card.version}` },
     failed: { icon: "alert", words: "The update didn't finish" },
+    move: { icon: "upload", words: `Atlas ${card.version} is available` },
+    waiting: { icon: "clock", words: `Updating to Atlas ${card.version}` },
     ready: { icon: "upload", words: `Atlas ${card.version} is ready` },
     "engine-waiting": { icon: "clock", words: `Finishing Atlas ${card.version}` },
     "engine-updating": { icon: "reload", words: `Finishing Atlas ${card.version}` },
@@ -84,6 +98,36 @@ export function UpdateCard({ card }: { card: Card }) {
           <output className="text-faint text-ink-3">{card.error}</output>
           <Button size="sm" variant="quiet" className="self-start" onClick={() => void check()}>
             Retry
+          </Button>
+        </>
+      )}
+      {card.kind === "move" && (
+        <>
+          <p className="m-0 text-faint text-ink-3">{MOVE_TO_APPLICATIONS_COPY}</p>
+          {failure && <output className="text-faint text-ink">{failure}</output>}
+          <Button
+            size="sm"
+            variant="primary"
+            className="self-start"
+            disabled={moving}
+            onClick={() => void moveToApplications()}
+          >
+            Move to Applications
+          </Button>
+        </>
+      )}
+      {card.kind === "waiting" && (
+        <>
+          <p className="m-0 text-faint text-ink-3">{WAITING_COPY}</p>
+          {failure && !confirming && <output className="text-faint text-ink">{failure}</output>}
+          <Button
+            size="sm"
+            variant="primary"
+            className="self-start"
+            disabled={stopping}
+            onClick={() => void stopAndInstall()}
+          >
+            {stopping ? UPDATING : "Stop and update"}
           </Button>
         </>
       )}
@@ -140,10 +184,13 @@ export function UpdateCard({ card }: { card: Card }) {
           current={state?.current ?? null}
           notes={notes}
           installing={installing}
+          waiting={card.kind === "waiting"}
+          stopping={stopping}
           failure={failure}
           onRestart={() => void install()}
+          onStopAndUpdate={() => void stopAndInstall()}
           onClose={() => {
-            if (!installing) setModal(null);
+            if (!installing && !stopping) setModal(null);
           }}
         />
       )}
@@ -183,16 +230,22 @@ function UpdateConfirm({
   current,
   notes,
   installing,
+  waiting,
+  stopping,
   failure,
   onRestart,
+  onStopAndUpdate,
   onClose,
 }: {
   version: string;
   current: string | null;
   notes: ReleaseNotes | null;
   installing: boolean;
+  waiting: boolean;
+  stopping: boolean;
   failure: string | null;
   onRestart: () => void;
+  onStopAndUpdate: () => void;
   onClose: () => void;
 }) {
   const subtitle =
@@ -223,17 +276,24 @@ function UpdateConfirm({
           </div>
         )}
         <p className="m-0 text-meta text-ink-3">
-          Atlas will quit and reopen in a few seconds. Your chats, drafts, and work stay right where
-          they are.
+          {waiting
+            ? RESTARTING_WHEN_IDLE_COPY
+            : "Atlas will quit and reopen in a few seconds. Your chats, drafts, and work stay right where they are."}
         </p>
         {failure && <output className="text-meta text-warn">{failure}</output>}
         <div className="flex justify-end gap-2 border-t border-hair-2 pt-3">
-          <Button size="sm" variant="quiet" disabled={installing} onClick={onClose}>
+          <Button size="sm" variant="quiet" disabled={installing || stopping} onClick={onClose}>
             Not now
           </Button>
-          <Button size="sm" variant="primary" disabled={installing} onClick={onRestart}>
-            {installing ? UPDATING : "Restart to update"}
-          </Button>
+          {waiting ? (
+            <Button size="sm" variant="primary" disabled={stopping} onClick={onStopAndUpdate}>
+              {stopping ? UPDATING : "Stop and update"}
+            </Button>
+          ) : (
+            <Button size="sm" variant="primary" disabled={installing} onClick={onRestart}>
+              {installing ? UPDATING : "Restart to update"}
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -1,0 +1,24 @@
+{
+  "name": "posthog-signals-scout-anomaly-detection",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "signals-scout-anomaly-detection",
+      "folder": "730-posthog/skills/signals-scout-anomaly-detection/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/signals-scout-anomaly-detection",
+      "files": [
+        "SKILL.md",
+        "references/anomaly-methods.md",
+        "references/emit-contract.md",
+        "references/watchlist-and-memory.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7eacf88f188b3e1626dabc4194a5def3b2bccdf7f81c68efa94d277a0eefe94e",
+        "references/anomaly-methods.md": "f9c27261fbbfc194f0d849bbd02965722344a4e5fa5bd1910d659aa8215d97c1",
+        "references/emit-contract.md": "bbaa6cf4c7b591a3a8382702f7542e1bb11cc83cfcaf09511bca81104caf52bf",
+        "references/watchlist-and-memory.md": "095b0af4d4fc3975bfda015205d107b4e47a5b344ddbcea38ceac2ec48f6c853"
+      }
+    }
+  ]
+}

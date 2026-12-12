@@ -1,0 +1,18 @@
+{
+  "name": "clerk-expo-patterns",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-expo-patterns",
+      "folder": "710-clerk/skills/clerk-expo-patterns/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-expo-patterns",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bc8f30d90fee6478cc80bd21d98f0c3b4f792f5c7f12842946cf2b89a4fa2bfb"
+      }
+    }
+  ]
+}

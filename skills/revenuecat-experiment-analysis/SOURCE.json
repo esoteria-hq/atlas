@@ -1,0 +1,18 @@
+{
+  "name": "revenuecat-experiment-analysis",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "experiment-analysis",
+      "folder": "26087976-revenuecat/skills/experiment-analysis/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/revenuecat-experiment-analysis",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "32cfad40e3d7adec206a179d77dea9d684e6d18d138ca8d174ba18eea2e6cebc"
+      }
+    }
+  ]
+}

@@ -16,15 +16,24 @@ from atlas.api.contracts.speech import (
     LocalSpeechModelView,
     SpeechGetParams,
     SpeechKeyResult,
+    SpeechLanguageOption,
     SpeechModelParams,
+    SpeechPreferencesParams,
     SpeechProviderParams,
     SpeechProviderView,
     SpeechSaveKeyParams,
     SpeechView,
+    SpeechVoiceOption,
 )
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
-from atlas.config_voice import explicit_speech_model, speech_model
+from atlas.config_voice import (
+    SPEECH_LANGUAGE_OPTIONS,
+    SPEECH_VOICE_OPTIONS,
+    configured_voice_language,
+    explicit_speech_model,
+    speech_model,
+)
 from atlas.local_models import LocalModels
 from atlas.speech_models import CloudModel, LocalSpeechModel, SpeechProvider
 from atlas.voice import cloud_speech, speech_keys
@@ -136,6 +145,21 @@ async def remove_key(connection: RpcConnection, params: SpeechProviderParams) ->
     return view(models)
 
 
+_LANGUAGE_CODES = frozenset(code for code, _ in SPEECH_LANGUAGE_OPTIONS)
+_VOICE_IDS = frozenset(voice_id for voice_id, _, _ in SPEECH_VOICE_OPTIONS)
+
+
+async def set_preferences(connection: RpcConnection, params: SpeechPreferencesParams) -> SpeechView:
+    if params.language is None and params.voice is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Choose a speech language or voice to save.")
+    if params.language is not None and params.language.strip().lower() not in _LANGUAGE_CODES:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Atlas doesn't know that speech language.")
+    if params.voice is not None and params.voice.strip() not in _VOICE_IDS:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Atlas doesn't know that voice.")
+    config.save_voice_preferences(language=params.language, voice=params.voice)
+    return view(connection.accounts.speech_downloads)
+
+
 def view(models: LocalModels) -> SpeechView:
     """The models as they are now, the chosen one's id first among what the page reads."""
     active = (
@@ -145,6 +169,15 @@ def view(models: LocalModels) -> SpeechView:
         chosen=active.id,
         local=[_local_view(model, models) for model in speech_models.LOCAL],
         cloud=[_cloud_view(model, active) for model in speech_models.CLOUD],
+        language=configured_voice_language(),
+        voice=config.speech_voice(),
+        languages=[
+            SpeechLanguageOption(code=code, name=name) for code, name in SPEECH_LANGUAGE_OPTIONS
+        ],
+        voices=[
+            SpeechVoiceOption(id=voice_id, name=name, note=note)
+            for voice_id, name, note in SPEECH_VOICE_OPTIONS
+        ],
     )
 
 
@@ -266,6 +299,14 @@ SPEECH_ANSWERS = (
             "Forget the provider's key from the key file. When Atlas"  # allow-word: internals
             " listened with that"
             " provider, it listens with the local default again."
+        ),
+    ),
+    rpc(
+        "speech.set_preferences",
+        set_preferences,
+        (
+            "Save the user's speech recognition language (`auto` for multilingual auto-detect) "
+            "and/or Deepgram Aura-2 voice-memo voice. Holds from the next take or memo on."
         ),
     ),
 )

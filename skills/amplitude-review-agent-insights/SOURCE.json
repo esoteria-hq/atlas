@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-review-agent-insights",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "review-agent-insights",
+      "folder": "786-amplitude/skills/review-agent-insights/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/review-agent-insights",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3daf376ed5ff7d7bbee19e87adeaa9fc355a64b760d42c848f0b4351504fdade"
+      }
+    }
+  ]
+}

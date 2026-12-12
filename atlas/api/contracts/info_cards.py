@@ -1,6 +1,7 @@
 """Info cards on the wire: what Atlas found, shown under its reply in a chat
 by a message that listed their ids or a `ShowInfoCards` step that worked: a headline it read, a
-product it recommends, a shipment whose tracking page it read."""
+product, place, flight, hotel, or reservation it found, or a shipment whose tracking page it
+read."""
 
 from typing import Literal
 
@@ -57,7 +58,74 @@ class ShipmentCard(BaseModel):
     )
 
 
-type InfoCard = HeadlineCard | ProductCard | ShipmentCard
+class PlaceCard(BaseModel):
+    """A place Atlas recommends, such as a restaurant, cafe, hotel, or venue."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["place"]
+    name: str
+    category: str = Field(description='What kind of place it is: "Restaurant", "Hotel".')
+    location: str = Field(description="Neighborhood, city, or street address as the page shows it.")
+    url: str
+    rating: float | None = Field(description="Out of 5 stars; null when the page showed none.")
+    price_level: str | None = Field(
+        description='Price range as the page shows it: "$$"; null when the page showed none.'
+    )
+    note: str | None = Field(
+        description="Short useful detail from what Atlas read; null when none."
+    )
+
+
+class FlightCard(BaseModel):
+    """A flight option or itinerary Atlas found."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["flight"]
+    route: str = Field(description='Origin and destination as shown: "SFO to JFK".')
+    airline: str = Field(description='Airline and flight number if shown: "Delta DL 402".')
+    departure: str = Field(description='Departure date and time: "Thu Dec 17, 8:15 AM".')
+    url: str
+    arrival: str | None = Field(description="Arrival time as shown; null when none.")
+    stops: str | None = Field(description='Stops summary ("Nonstop"); null when none.')
+    price: str | None = Field(description='Fare as shown ("$389"); null when none.')
+    confirmation: str | None = Field(description="Confirmation code if booked; null when none.")
+
+
+class HotelCard(BaseModel):
+    """A hotel option or stay Atlas found."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["hotel"]
+    name: str
+    location: str = Field(description="Neighborhood or city as the page shows it.")
+    dates: str = Field(description='Check-in and check-out dates: "Dec 17-19 (2 nights)".')
+    url: str
+    price: str | None = Field(description='Nightly or total rate ("$310/night"); null when none.')
+    rating: float | None = Field(description="Out of 5 stars; null when the page showed none.")
+    confirmation: str | None = Field(description="Confirmation code if booked; null when none.")
+
+
+class ReservationCard(BaseModel):
+    """A dining, rental, or event reservation Atlas found."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["reservation"]
+    venue: str
+    when: str = Field(description='Date and time as shown: "Fri Dec 18 at 7:30 PM".')
+    url: str
+    category: str | None = Field(description='Kind of reservation ("Dining"); null when none.')
+    party_size: str | None = Field(description='Party size ("Party of 4"); null when none.')
+    location: str | None = Field(description="Neighborhood or address; null when none.")
+    confirmation: str | None = Field(description="Confirmation code if booked; null when none.")
+
+
+type InfoCard = (
+    HeadlineCard | ProductCard | ShipmentCard | PlaceCard | FlightCard | HotelCard | ReservationCard
+)
 
 
 class InfoCardsShownPayload(BaseModel):

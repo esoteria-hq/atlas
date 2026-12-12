@@ -70,6 +70,8 @@ type PublishedFileKeys =
   | "deleteFile"
   | "canvas"
   | "refreshCanvas"
+  | "allowCanvasLive"
+  | "setCanvasFeedback"
   | "canvasImage"
   | "doc"
   | "saveDoc"
@@ -118,6 +120,10 @@ export function publishedFileSources(engine: EngineClient): Pick<FilesApi, Publi
     fileBytes: bytes,
     canvas: async (fileId) => (await engine.request("canvas.get", { file_id: fileId })).canvas,
     refreshCanvas: (fileId) => engine.request("canvas.refresh", { file_id: fileId }),
+    allowCanvasLive: (fileId) =>
+      engine.once("canvas.allow_live", { file_id: fileId }).then(answerOf),
+    setCanvasFeedback: (fileId, rating) =>
+      engine.once("canvas.feedback", { file_id: fileId, rating }).then(answerOf),
     canvasImage: (canvasId, name) => engine.request("canvas.image", { canvas_id: canvasId, name }),
     doc: async (fileId) => (await engine.request("doc.get", { file_id: fileId })).doc,
     saveDoc: (fileId, body, version) =>

@@ -1,0 +1,18 @@
+{
+  "name": "fal-ai-marketing",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78546892-fal-ai",
+      "skill": "marketing",
+      "folder": "78546892-fal-ai/skills/marketing/",
+      "upstream": "https://github.com/fal-ai-community/fal-grok-plugin/tree/24d134744e5c0c889c0b6e07b485861cab337975/skills/marketing",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5f3f0bf10c0847027f71b7799e06bd4d831bb7cc60ba4d3599fb35d70d258638"
+      }
+    }
+  ]
+}

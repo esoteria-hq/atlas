@@ -28,6 +28,7 @@ from atlas.api.debug_reports import add_debug_report_routes
 from atlas.api.desktop_crashes import add_desktop_crash_routes
 from atlas.api.device_ws import Heard, add_device_routes
 from atlas.api.emergency_stop import add_emergency_stop_routes
+from atlas.api.feedback_reports import add_feedback_report_routes
 from atlas.api.mac_route_ws import MacRouteRelay, MacRouteTiming, add_mac_route
 from atlas.api.recordings import RecordingProcessor, add_recording_routes
 from atlas.api.screen_ws import add_screen_routes
@@ -76,6 +77,7 @@ def http_routes(
     app.get("/client/compatibility")(compatibility)
     add_desktop_crash_routes(app, using.clock)
     add_debug_report_routes(app, using.database, using.clock)
+    add_feedback_report_routes(app, using.database, using.clock)
     add_emergency_stop_routes(app, using.database, using.clock, stop_live_runs)
     app.get("/health")(_health(loops))
     voice = speech_to_text or ChosenSpeech(local_models, using.clock, using.database)

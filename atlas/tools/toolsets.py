@@ -127,6 +127,8 @@ _CHAT = (
     "StopSubagent",
     "UpdateMemory",
     "RecallMemory",
+    "ReadReferences",
+    "UpdateReference",
     "SearchPastChats",
     "ReadTranscript",
     "ReadTrail",
@@ -494,6 +496,7 @@ _TOOLSETS["routine"] = (
             SHOW_INFO_CARDS,
             "UpdateStandingChecks",
             "UpdateLessons",
+            "UpdateReference",
             WRITING_FIRST,
             *ROLODEX_CHANGES,
             READS_CODING_TOOL_SETUP,
@@ -507,6 +510,7 @@ _TOOLSETS["routine"] = (
 # Read-only preview toolset for routine dry runs: no sends, drafts, writes, or state mutations.
 _TOOLSETS["routine_dry_run"] = (
     "RecallMemory",
+    "ReadReferences",
     "SearchPastChats",
     "ReadTranscript",
     "ReadTrail",
@@ -593,6 +597,13 @@ _TOOLSETS["discussion"] = (
     WRITING_FIRST,
 )
 _TOOLSETS["brief_discussion"] = _TOOLSETS["discussion"]
+# Read-only toolset for bounded proactiveResearcher helpers: no subagents, no screen-driving,
+# no user-asking tools, no mutating tools.
+_TOOLSETS["proactive_researcher"] = _TOOLSETS["routine_dry_run"]
+# Proactive checks and wake-ups may dispatch up to 3 bounded read-only proactiveResearcher helpers.
+_PROACTIVE_DELEGATION = ("Task", "CheckSubagent", "StopSubagent")
+_TOOLSETS["proactive"] = tuple(dict.fromkeys((*_TOOLSETS["proactive"], *_PROACTIVE_DELEGATION)))
+_TOOLSETS["wake_up"] = tuple(dict.fromkeys((*_TOOLSETS["wake_up"], *_PROACTIVE_DELEGATION)))
 
 
 # A built-in brief gets a routine's tools

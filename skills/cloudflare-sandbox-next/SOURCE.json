@@ -1,0 +1,22 @@
+{
+  "name": "cloudflare-sandbox-next",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "407-cloudflare",
+      "skill": "sandbox-next",
+      "folder": "407-cloudflare/skills/sandbox-next/",
+      "upstream": "https://github.com/cloudflare/skills/tree/41e0d19858946d18af9ee2c2feebbe2e11d829ff/skills/sandbox-next",
+      "files": [
+        "SKILL.md",
+        "references/api-quick-ref.md",
+        "references/examples.md"
+      ],
+      "sha256": {
+        "SKILL.md": "12715f895553982177161d13169ffaef17ea05966645fd85757e067f34df68f1",
+        "references/api-quick-ref.md": "b1f2c78d26b0e01a816ea20d47faa64062b8c4055a0236b0e739fa6fb9c63676",
+        "references/examples.md": "08d1e6776e16931dec2bb637b82a425679ff217081ac1d50182ab94de40f4fc6"
+      }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "name": "vercel-workflow",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "workflow",
+      "folder": "649-vercel/skills/workflow/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/workflow",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "overlay.yaml"
+      ],
+      "sha256": {
+        ".vercel.approvers": "9989f04e3c1456b36acfc2d01f01b17767b85ca0fd6929d5dc800e490f55aaa4",
+        "SKILL.md": "d05a2906339783106bc5477df02b31955361b3ea72d57fb30af385e46e853931",
+        "overlay.yaml": "e3afcc6dcf67123e6f554b3f2ef68bb77d7f32e614188220a6ddaf39ee2c4431"
+      },
+      "not_copied": {
+        "upstream/SKILL.md": {
+          "sha256": "91e683169c726e6034088ae7d72bea67c5bebd1d432f874434f55c030d932694",
+          "bytes": 31706,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        }
+      }
+    }
+  ]
+}

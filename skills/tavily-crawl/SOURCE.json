@@ -1,0 +1,18 @@
+{
+  "name": "tavily-crawl",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "3165-tavily",
+      "skill": "tavily-crawl",
+      "folder": "3165-tavily/skills/tavily-crawl/",
+      "upstream": "https://github.com/tavily-ai/tavily-cursor-plugin/tree/79c8c7356fcb9f5da450dd60c6727881cc4434fd/skills/tavily-crawl",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4d2fd5f5d31b70b9df48ffe0809c11699404088b9035d279533deacd7651065e"
+      }
+    }
+  ]
+}

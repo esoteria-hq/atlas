@@ -15,7 +15,7 @@ from atlas import config, files_computer
 from atlas.audio_models import listens_to_audio
 from atlas.browsing_place import has_browser
 from atlas.connector_tiles import mac_app_tile
-from atlas.harness import assignment, deck_stops, session_fork
+from atlas.harness import assignment, deck_stops, proactive_research, session_fork
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver
 from atlas.harness.prompt import Trigger
 from atlas.harness.task_context import child_blocker, worked_for
@@ -213,6 +213,14 @@ class Delegations:
             subagent_reports.mark_reported(self.database, outcome["stopped"])
         return json.dumps({**outcome, "message": _held_by_the_user(held)} if held else outcome)
 
+    def _depth_exceeded(self, parent: tasks.Task, limit: int) -> bool:
+        depth, ancestor = 1, parent
+        while ancestor.parent_id:
+            found = tasks.find(self.database, ancestor.parent_id)
+            assert found is not None
+            ancestor, depth = found, depth + 1
+        return depth > limit
+
     async def _start(
         self,
         args: JsonObject,
@@ -221,17 +229,20 @@ class Delegations:
         children: list[tasks.Task],
     ) -> str:
         policy = config.execution_policy()
-        depth, ancestor = 1, parent
-        while ancestor.parent_id:
-            found = tasks.find(self.database, ancestor.parent_id)
-            assert found is not None
-            ancestor, depth = found, depth + 1
-        if depth > policy.delegation_depth:
+        if self._depth_exceeded(parent, policy.delegation_depth):
             return tool_error("This task has reached the configured delegation depth.")
         started = _started(args, context.catalog.offered)
         if isinstance(started, str):
             return tool_error(started)
         subagent_type, description, prompt, readonly = started
+        key = parent.id + ":" + context.run_state.tool_call_id
+        previous = tasks.delegated(self.database, key)
+        launch_check = proactive_research.LaunchCheck(
+            parent, subagent_type, args, children, readonly, previous.id if previous else None
+        )
+        readonly, proactive_err = proactive_research.validate_launch(launch_check)
+        if proactive_err is not None:
+            return tool_error(proactive_err)
         if subagent_type == "computerUse" and not has_browser():
             return tool_error(_NO_BROWSER)
         if subagent_type in ONLY_IN_CHAT and (refused := self._not_here(parent, context)):
@@ -254,8 +265,6 @@ class Delegations:
             )
         permitted = self._permitted(subagent_type, readonly, parent, context)
         lacks = _lacks(prompt, subagent_type, readonly, context.catalog.offered - permitted)
-        key = parent.id + ":" + context.run_state.tool_call_id
-        previous = tasks.delegated(self.database, key)
         if previous:
             return json.dumps(self._view(parent, previous))
         if resumed is None and _child_sessions(children) >= policy.children_per_task:
@@ -307,7 +316,8 @@ class Delegations:
         subagent_reports.queue_subagent(self.database, child.id, batch=parent.epoch)
         if args.get("run_in_background", True) is not False:
             return json.dumps({**self._view(parent, child), **lacks})
-        return await self._await_child(parent, child, lacks, policy.subagent_wait_seconds)
+        wait = proactive_research.wait_seconds_for(subagent_type, policy.subagent_wait_seconds)
+        return await self._await_child(parent, child, lacks, wait)
 
     async def _await_child(
         self,
@@ -440,8 +450,12 @@ class Delegations:
             "description": child.description,
             "status": child.status,
             "worked_for": worked_for(self.database, child, self.now()),
-            "result": task_sources.report(
-                self.database, parent, "child result " + child.id, child.result, now=self.now()
+            "result": (
+                proactive_research.wrap_research_report(child.result)
+                if proactive_research.is_proactive_researcher(child)
+                else task_sources.report(
+                    self.database, parent, "child result " + child.id, child.result, now=self.now()
+                )
             )
             if not child.superseded
             else "Superseded by the user’s correction.",
@@ -559,6 +573,36 @@ def _child_sessions(children: list[tasks.Task]) -> int:
     return len({child.session_id for child in children})
 
 
+_INVALID_VERIFICATION_CRITERIA = (
+    "verification_criteria must be one string, with one check per line. Resend the call with the "
+    "checks joined into that string, or leave verification_criteria out."
+)
+
+_VERIFICATION_INSTRUCTIONS = (
+    "Before you finish, run every check above. In your final report, give concrete evidence for "
+    "each one: the actual output, counts, paths, or quoted values, never just that it was "
+    "verified. If a check fails or cannot be run, say so and show what you saw."
+)
+
+
+def _verification_criteria(value: object) -> str | None:
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        return None
+    return value.strip()
+
+
+def _with_verification_criteria(prompt: str, subagent_type: SubagentType, criteria: str) -> str:
+    if subagent_type != "executor" or not criteria:
+        return prompt
+    return (
+        f"{prompt}\n\n"
+        f"<verification_criteria>\n{criteria}\n</verification_criteria>\n"
+        f"{_VERIFICATION_INSTRUCTIONS}"
+    )
+
+
 def _started(
     args: JsonObject, offered: frozenset[str]
 ) -> tuple[SubagentType, str, str, bool] | str:
@@ -578,11 +622,15 @@ def _started(
     readonly = args.get("readonly", False)
     if not isinstance(readonly, bool):
         return "readonly must be true or false."
+    criteria = _verification_criteria(args.get("verification_criteria"))
+    if criteria is None:
+        return _INVALID_VERIFICATION_CRITERIA
     if handed := _hands_off_code(prompt, offered):
         return handed
-    if readonly and subagent_type not in {"executor", "clone"}:
+    if readonly and subagent_type not in {"executor", "clone", "proactiveResearcher"}:
         return "Only an executor or clone is started readonly."
-    return subagent_type, description.strip(), prompt.strip(), readonly
+    full_prompt = _with_verification_criteria(prompt.strip(), subagent_type, criteria)
+    return subagent_type, description.strip(), full_prompt, readonly
 
 
 _TOOL_SHAPED = re.compile(r"^[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*$")

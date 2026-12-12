@@ -1,0 +1,18 @@
+{
+  "name": "neon-postgres-egress-optimizer",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "669-neon-postgres",
+      "skill": "neon-postgres-egress-optimizer",
+      "folder": "669-neon-postgres/skills/neon-postgres-egress-optimizer/",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/9e4a5705922fddb540c396111a7979e0dca79cc2/plugins/neon-postgres/skills/neon-postgres-egress-optimizer",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d7536270b6dd59a66fa5daf1578cc55a5b761d7163f6f6b1596662481b8d5d9b"
+      }
+    }
+  ]
+}

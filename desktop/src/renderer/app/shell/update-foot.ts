@@ -8,6 +8,8 @@ import type { CardTold } from "../../store/update";
 export type UpdateCard =
   | { kind: "getting"; version: string; progress: number }
   | { kind: "failed"; version: string; error: string }
+  | { kind: "move"; version: string }
+  | { kind: "waiting"; version: string; notes: ReleaseNotes | null }
   | { kind: "ready"; version: string; notes: ReleaseNotes | null; installing: boolean }
   | { kind: "engine-waiting"; version: string }
   | { kind: "engine-updating"; version: string; step: string | null }
@@ -86,7 +88,9 @@ export function updateFoot({
 
 function desktopCardFor(state: UpdateState): UpdateCard | null {
   const version = state.latest;
-  if (!version || !state.available || !state.canUpdate) return null;
+  if (!version || !state.available) return null;
+  if (state.moveRequired) return { kind: "move", version };
+  if (!state.canUpdate) return null;
   const phase = state.phase;
   switch (phase) {
     case "checking":
@@ -97,6 +101,12 @@ function desktopCardFor(state: UpdateState): UpdateCard | null {
         kind: "failed",
         version,
         error: state.error ?? "The update could not finish. Try again.",
+      };
+    case "waiting":
+      return {
+        kind: "waiting",
+        version,
+        notes: state.latestNotes ?? null,
       };
     case "ready":
     case "verifying":

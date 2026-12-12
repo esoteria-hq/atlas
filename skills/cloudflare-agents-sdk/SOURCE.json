@@ -1,0 +1,56 @@
+{
+  "name": "cloudflare-agents-sdk",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "407-cloudflare",
+      "skill": "agents-sdk",
+      "folder": "407-cloudflare/skills/agents-sdk/",
+      "upstream": "https://github.com/cloudflare/skills/tree/41e0d19858946d18af9ee2c2feebbe2e11d829ff/skills/agents-sdk",
+      "files": [
+        "SKILL.md",
+        "references/browse-the-web.md",
+        "references/callable.md",
+        "references/client-sdk.md",
+        "references/codemode.md",
+        "references/configuration.md",
+        "references/durable-execution.md",
+        "references/email.md",
+        "references/human-in-the-loop.md",
+        "references/mcp.md",
+        "references/observability.md",
+        "references/queue-retries.md",
+        "references/routing.md",
+        "references/server-driven-messages.md",
+        "references/state-scheduling.md",
+        "references/streaming-chat.md",
+        "references/think.md",
+        "references/voice.md",
+        "references/webhooks-push.md",
+        "references/workflows.md"
+      ],
+      "sha256": {
+        "SKILL.md": "95890d0c50e3a1c871b6508f60cd93e1ae10c83732c90f471e985aa5c07d15b0",
+        "references/browse-the-web.md": "c78beb4ce000b40284f7fc90988471d06ac4db3c553878f29cc3276bbbfecfeb",
+        "references/callable.md": "42e1c0496022b0cacd3647510d2ca3afc87159d825f7072089ccbaf2307c641a",
+        "references/client-sdk.md": "efda15f0562b05832cc7017da1d3398764c1d4f125ea03f68df149e074c107e6",
+        "references/codemode.md": "bcc04b7787a7dc3ac6d2f35eb2889ac5ef88e7bece273a575e0cfe027b443f48",
+        "references/configuration.md": "4da1deb6c0f6e143b9bea5e048fa5de3b418f6b723912ad5c2b3434195f9991c",
+        "references/durable-execution.md": "782a3e886707b363e53bf9e93b2c62b24d95500aade0fd65f13029bd46dee604",
+        "references/email.md": "71eadd3631a7763dec0ce0b3d06316d1a70663e4cd1e16f8f8f5527d785d149d",
+        "references/human-in-the-loop.md": "275aec5f411c94134c7841bb9f31f1c5a07a759ec9dda14df8d3ed4b96acee1a",
+        "references/mcp.md": "fdc0cb2e434da4750e892bfee9fd325a25d6bf113578892b0b4a3eaa4aded394",
+        "references/observability.md": "34e33ba3343320254b80c729e3c87f9eb3efa0be554875b18571cbb7d3530695",
+        "references/queue-retries.md": "966e7cbe309f46c7ed39f8a6e8fcd9beea0eeedc248a9005073a1266c188cf4d",
+        "references/routing.md": "a6d82c736eac8815c87b1d2203eec23e2d252f3de10d5c574c9d6e2a69c729d3",
+        "references/server-driven-messages.md": "fb12b6e818ee46a9a9ef8a78492d5d01d93ac6da01fa1da5e551bd44d91ce671",
+        "references/state-scheduling.md": "76fca096c36f01b8c5420391de71bd22838bf0914adda303d384fecb99c79684",
+        "references/streaming-chat.md": "210ae4fafe0b4b553b98717c0df020a35d1ad2b9742e2083e406564200902174",
+        "references/think.md": "9ad3c294f7feef292cdbe6ece0ac916054e4604af00e91fd02a4216fc4ad9df5",
+        "references/voice.md": "ef23a2e20cdce96f606008f29d2d77145e04b0c73491505e5d971ec130bbe05f",
+        "references/webhooks-push.md": "0ec967c03a5701d04505b1d1e47d056dcaf30c8326299a014b3e3e84ed4ed22f",
+        "references/workflows.md": "0cdf5b5fd935f0986c8c1b61306e8294bfe9b710ca856428cfb45296ab181aec"
+      }
+    }
+  ]
+}

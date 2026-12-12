@@ -1,0 +1,218 @@
+{
+  "name": "vercel-cli",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "vercel-cli",
+      "folder": "649-vercel/skills/vercel-cli/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/vercel-cli",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "command/vercel.md",
+        "overlay.yaml",
+        "references/advanced.md",
+        "references/agent-and-ai.md",
+        "references/bun.md",
+        "references/ci-automation.md",
+        "references/comments.md",
+        "references/connectors.md",
+        "references/container-registry.md",
+        "references/deployment.md",
+        "references/domains-and-dns.md",
+        "references/environment-variables.md",
+        "references/firewall.md",
+        "references/flags.md",
+        "references/getting-started.md",
+        "references/global-options.md",
+        "references/integrations.md",
+        "references/local-development.md",
+        "references/microfrontends.md",
+        "references/monitoring-and-debugging.md",
+        "references/monorepos.md",
+        "references/node-backends.md",
+        "references/platform-ops.md",
+        "references/project-infra.md",
+        "references/projects-and-teams.md",
+        "references/routing.md",
+        "references/sandbox.md",
+        "references/storage.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "e7a129bd121dcfc0dcdfc652c5b6cb591b551de60ddafa0f143dd8dde2328fc7",
+        "SKILL.md": "6399a7d4f2fc8b7202c46ae4a63380c32ff8a994bd952985ee3f9b0fbf25b756",
+        "command/vercel.md": "507c784f205f1ada9381dd08c7e9455fa7974da218a21da356ea19b28e775832",
+        "overlay.yaml": "9848383937004d511665db3f97f933a638e619902b61564ce38208cd30940e39",
+        "references/advanced.md": "091f15f35732347c93a3b838cd55a9863fa5ad1755c513f407cd6a357ef8ba5d",
+        "references/agent-and-ai.md": "015963f1ecd320f86cb58677bc5ed6adc6ec51295a844dca5940afdd07ccd2f3",
+        "references/bun.md": "ad009b1eb8da4890f32f482330832e3eb3b33aac7c30ab05c3ce5a546fb0de9f",
+        "references/ci-automation.md": "c93ac7152a0de55fc8dd000d6c655a71fc9f00c30ec31f98fbc143e1afa3973c",
+        "references/comments.md": "2bb52fa31b2598853594486b5a7f2b901171f7cc786aaf4bc7f8a96b7c612075",
+        "references/connectors.md": "858331eaf0d5fc3ce7587e140216e96f7577fc239a1f8df6b42a2bd38945f155",
+        "references/container-registry.md": "44dd6bcc134126dec2cd6772de09e58182290a5f7282ad6ae99b23eab5006f5a",
+        "references/deployment.md": "a3778131495136519290b1dea5e1d5a7f59e497910e49e0593105ad3085e636f",
+        "references/domains-and-dns.md": "120afc2b6d2ba025d5be74a89d88d8b3fc6c1736e4034eeae9d166164e482170",
+        "references/environment-variables.md": "56d5c915153cbc8a4ee6a44b858b03f5afd74bf3d5e3d0fc9007b20b6cd7e6f0",
+        "references/firewall.md": "587146cb57561a73f5bde7595aad60408171a326411704e34f9278b5a3e875e8",
+        "references/flags.md": "e7e9b695d04092e05b0aa2d6afff42ae051ec84d71f403ffa376461dcbe61c7a",
+        "references/getting-started.md": "24e464d4693e43c2e168dfec10753481a4027714507d0fe4464394aa1639ce67",
+        "references/global-options.md": "61e986b3498d754f49aba94ac9aaf7e2fd585f03083819ad0a177e0845519b2e",
+        "references/integrations.md": "1f429646f546ad67c9c45580e0ccd52c7045ef1a77b637e5cdc997397eb6f335",
+        "references/local-development.md": "c800d24d89201a979fb2d338bcedbcd87e50a8c6724be5c51fff12e3e1a365e4",
+        "references/microfrontends.md": "bd9dd101ac78035312f72bf363d181723967b00c1485b662af88090c253c33dc",
+        "references/monitoring-and-debugging.md": "fac6445e70afcadf77ba306f388fcd9f9807563db7ee493d49ee4fb2d19a6c32",
+        "references/monorepos.md": "07dad4cbec06980fa9d097dfe7b209fb079c2b4047f935fc4b94147cb95e0eb1",
+        "references/node-backends.md": "f28175cbd4ddc00473a3d1565819e5069a57fdc186ae4010f2535715c61769cb",
+        "references/platform-ops.md": "403983b064474a14f81104366c0300e92bc67c7185154af60bdfc29f0fc6fb52",
+        "references/project-infra.md": "f6c3d2ab23b13b9d5d3ccff05680b97d124971fad075b93a98ddbcf3ca895a30",
+        "references/projects-and-teams.md": "4be92d2cba1a30bf87e864522527aa90205e60a7b380e098fe0f063e4a0502b3",
+        "references/routing.md": "56ede41767fc9d6dbd07075d15cddbbbaac50b45825a0995ffb0e580d08997b1",
+        "references/sandbox.md": "cfad30d79d16ab0e75fbdec15d0fdbbbe106599ee9181a6798b4d184d60b50c5",
+        "references/storage.md": "e39a8a91b818de4aa79661b39e1396d37aa17dd683920a40c0cbaf584cd3c1bf"
+      },
+      "not_copied": {
+        "upstream/SKILL.md": {
+          "sha256": "002ab07820a2e0109cb3d28e30a6d7d9dfe4fd132eef66efd652343d939dcdea",
+          "bytes": 8211,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/command/vercel.md": {
+          "sha256": "507c784f205f1ada9381dd08c7e9455fa7974da218a21da356ea19b28e775832",
+          "bytes": 1934,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/advanced.md": {
+          "sha256": "091f15f35732347c93a3b838cd55a9863fa5ad1755c513f407cd6a357ef8ba5d",
+          "bytes": 2918,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/agent-and-ai.md": {
+          "sha256": "015963f1ecd320f86cb58677bc5ed6adc6ec51295a844dca5940afdd07ccd2f3",
+          "bytes": 1534,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/bun.md": {
+          "sha256": "ad009b1eb8da4890f32f482330832e3eb3b33aac7c30ab05c3ce5a546fb0de9f",
+          "bytes": 1195,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/ci-automation.md": {
+          "sha256": "c93ac7152a0de55fc8dd000d6c655a71fc9f00c30ec31f98fbc143e1afa3973c",
+          "bytes": 1537,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/comments.md": {
+          "sha256": "2bb52fa31b2598853594486b5a7f2b901171f7cc786aaf4bc7f8a96b7c612075",
+          "bytes": 2542,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/connectors.md": {
+          "sha256": "858331eaf0d5fc3ce7587e140216e96f7577fc239a1f8df6b42a2bd38945f155",
+          "bytes": 2685,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/container-registry.md": {
+          "sha256": "44dd6bcc134126dec2cd6772de09e58182290a5f7282ad6ae99b23eab5006f5a",
+          "bytes": 4127,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/deployment.md": {
+          "sha256": "a3778131495136519290b1dea5e1d5a7f59e497910e49e0593105ad3085e636f",
+          "bytes": 2731,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/domains-and-dns.md": {
+          "sha256": "120afc2b6d2ba025d5be74a89d88d8b3fc6c1736e4034eeae9d166164e482170",
+          "bytes": 2993,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/environment-variables.md": {
+          "sha256": "56d5c915153cbc8a4ee6a44b858b03f5afd74bf3d5e3d0fc9007b20b6cd7e6f0",
+          "bytes": 2325,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/firewall.md": {
+          "sha256": "587146cb57561a73f5bde7595aad60408171a326411704e34f9278b5a3e875e8",
+          "bytes": 18381,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/flags.md": {
+          "sha256": "e7e9b695d04092e05b0aa2d6afff42ae051ec84d71f403ffa376461dcbe61c7a",
+          "bytes": 2870,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/getting-started.md": {
+          "sha256": "24e464d4693e43c2e168dfec10753481a4027714507d0fe4464394aa1639ce67",
+          "bytes": 2121,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/global-options.md": {
+          "sha256": "61e986b3498d754f49aba94ac9aaf7e2fd585f03083819ad0a177e0845519b2e",
+          "bytes": 1450,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/integrations.md": {
+          "sha256": "1f429646f546ad67c9c45580e0ccd52c7045ef1a77b637e5cdc997397eb6f335",
+          "bytes": 10988,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/local-development.md": {
+          "sha256": "c800d24d89201a979fb2d338bcedbcd87e50a8c6724be5c51fff12e3e1a365e4",
+          "bytes": 2114,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/microfrontends.md": {
+          "sha256": "bd9dd101ac78035312f72bf363d181723967b00c1485b662af88090c253c33dc",
+          "bytes": 5103,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/monitoring-and-debugging.md": {
+          "sha256": "fac6445e70afcadf77ba306f388fcd9f9807563db7ee493d49ee4fb2d19a6c32",
+          "bytes": 5469,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/monorepos.md": {
+          "sha256": "07dad4cbec06980fa9d097dfe7b209fb079c2b4047f935fc4b94147cb95e0eb1",
+          "bytes": 3745,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/node-backends.md": {
+          "sha256": "f28175cbd4ddc00473a3d1565819e5069a57fdc186ae4010f2535715c61769cb",
+          "bytes": 2719,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/platform-ops.md": {
+          "sha256": "403983b064474a14f81104366c0300e92bc67c7185154af60bdfc29f0fc6fb52",
+          "bytes": 1694,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/project-infra.md": {
+          "sha256": "f6c3d2ab23b13b9d5d3ccff05680b97d124971fad075b93a98ddbcf3ca895a30",
+          "bytes": 3326,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/projects-and-teams.md": {
+          "sha256": "4be92d2cba1a30bf87e864522527aa90205e60a7b380e098fe0f063e4a0502b3",
+          "bytes": 2263,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/routing.md": {
+          "sha256": "56ede41767fc9d6dbd07075d15cddbbbaac50b45825a0995ffb0e580d08997b1",
+          "bytes": 5605,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/sandbox.md": {
+          "sha256": "cfad30d79d16ab0e75fbdec15d0fdbbbe106599ee9181a6798b4d184d60b50c5",
+          "bytes": 2504,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/storage.md": {
+          "sha256": "e39a8a91b818de4aa79661b39e1396d37aa17dd683920a40c0cbaf584cd3c1bf",
+          "bytes": 6557,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        }
+      }
+    }
+  ]
+}

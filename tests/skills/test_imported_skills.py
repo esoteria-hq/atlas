@@ -202,7 +202,12 @@ def _plugins() -> dict[str, str]:
 def test_every_plugin_skill_is_a_connector_skill_of_a_connector_atlas_has() -> None:
     plugins = _plugins()
     table = connector_skills()
-    known = {*PROVIDER_NAMES, "sales_apis", *(preset.connector for preset in presets())}
+    known = {
+        *PROVIDER_NAMES,
+        "sales_apis",
+        *(preset.connector for preset in presets()),
+        *(preset.service_id for preset in presets()),
+    }
 
     assert set(plugins) >= NOTION_PLUGIN | SLACK_PLUGIN
     assert {plugins[name] for name in NOTION_PLUGIN} == {"404-notion-workspace"}

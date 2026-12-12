@@ -8,7 +8,11 @@ from atlas.store.forgetting import Phase, Step
 
 
 def forget() -> None:
-    for folder in (paths.desktop_crashes_dir(), paths.desktop_logs_dir()):
+    for folder in (
+        paths.desktop_crashes_dir(),
+        paths.desktop_logs_dir(),
+        paths.feedback_diagnostics_dir(),
+    ):
         _empty(folder)
 
 

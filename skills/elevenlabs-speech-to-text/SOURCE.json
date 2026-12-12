@@ -1,0 +1,30 @@
+{
+  "name": "elevenlabs-speech-to-text",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "speech-to-text",
+      "folder": "56235003-elevenlabs/skills/speech-to-text/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/skills/general/speech-to-text",
+      "files": [
+        "SKILL.md",
+        "references/installation.md",
+        "references/realtime-client-side.md",
+        "references/realtime-commit-strategies.md",
+        "references/realtime-events.md",
+        "references/realtime-server-side.md",
+        "references/transcription-options.md"
+      ],
+      "sha256": {
+        "SKILL.md": "14faaf255eb158ee471bd0195c8acb7585768177ef6cfa9a4343474c3e4b0d3e",
+        "references/installation.md": "95ced4021a8cca97249d584baabbb427c94d43c3e7364815cf15e263f54d8c2a",
+        "references/realtime-client-side.md": "833bc8b039d9c94826099b91b8783b6164d1540501af529e1fa821d9eede85f6",
+        "references/realtime-commit-strategies.md": "b2c3de86609e60850503b034804379239ae21de2569a1803fc3a341978ddfed7",
+        "references/realtime-events.md": "ab73157efd6c1943b9c1dbf9bdfd4fcbdd4f455fe6361ccd854abf3abf13cba4",
+        "references/realtime-server-side.md": "dd13e34f6a6affacc4fc8181d2b1b39b4e2ac9e9dc42d498b45f9ef5e5fa1599",
+        "references/transcription-options.md": "af9d5ab9251815b275c945700aa614ded084c4fb0e124d382573dab5e9b586ed"
+      }
+    }
+  ]
+}

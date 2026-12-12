@@ -1,0 +1,18 @@
+{
+  "name": "clickhouse-architecture-advisor",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "729-clickhouse-cursor-plugin",
+      "skill": "clickhouse-architecture-advisor",
+      "folder": "729-clickhouse-cursor-plugin/skills/clickhouse-architecture-advisor/",
+      "upstream": "https://github.com/ClickHouse/clickhouse-cursor-plugin/releases/tag/v1.0.6#file=skills/clickhouse-architecture-advisor",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "edaba60acfe951828102707e6746e2e8abef583aeb4d1cca8ab307c9fb8d13ae"
+      }
+    }
+  ]
+}

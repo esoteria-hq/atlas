@@ -79,6 +79,7 @@ const UPDATED: UpdateState = {
   latestNotes: null,
   currentNotes: null,
   justUpdated: false,
+  moveRequired: false,
 };
 
 /** What needs the rep's own computer: it isn't here, or does nothing. */
@@ -141,6 +142,8 @@ const ONLY_ON_A_COMPUTER: Pick<
     prepared: () => undefined,
     onState: nothing,
     install: async () => "The website is always the newest Atlas.",
+    stopAndInstall: async () => "The website is always the newest Atlas.",
+    moveToApplications: async () => NEEDS_THE_APP,
     setChannel: async () => UPDATED,
   },
   mac: {

@@ -138,8 +138,65 @@ describe("Tell us", () => {
   it("is in Settings on the web too", async () => {
     const engine = new FakeEngine();
     const { user } = await openTellUs({ engine, platform: "web" });
+    expect(
+      within(section()).queryByRole("checkbox", {
+        name: /Include desktop & engine logs and device diagnostics/i,
+      }),
+    ).not.toBeInTheDocument();
     await user.type(within(section()).getByRole("textbox", { name: "Your note" }), "From the web");
     await user.click(within(section()).getByRole("button", { name: "Send" }));
     await waitFor(() => expect(engine.feedback.notes).toEqual(["From the web"]));
+  });
+
+  it("offers opt-in diagnostics default OFF on desktop and preserves words on failure", async () => {
+    const calls: Array<{ words: string; includeDiagnostics: boolean }> = [];
+    let failNext = true;
+    const { user } = await openTellUs({
+      engine: new FakeEngine(),
+      bridge: {
+        feedback: {
+          send: async (input) => {
+            calls.push(input);
+            if (failNext) {
+              failNext = false;
+              return {
+                ok: false,
+                error: "Atlas couldn't be reached, so your feedback wasn't sent.",
+              };
+            }
+            return { ok: true, diagnosticsIncluded: input.includeDiagnostics };
+          },
+        },
+      },
+    });
+
+    const toggle = within(section()).getByRole("checkbox", {
+      name: /Include desktop & engine logs and device diagnostics/i,
+    });
+    expect(toggle).not.toBeChecked();
+
+    const note = within(section()).getByRole("textbox", { name: "Your note" });
+    await user.type(note, "Desktop opt-in check");
+    await user.click(within(section()).getByRole("button", { name: "Send" }));
+
+    expect(
+      await within(section()).findByText(
+        "Atlas couldn't be reached, so your feedback wasn't sent.",
+      ),
+    ).toBeInTheDocument();
+    expect(note).toHaveValue("Desktop opt-in check");
+    expect(calls).toEqual([{ words: "Desktop opt-in check", includeDiagnostics: false }]);
+
+    await user.click(toggle);
+    expect(toggle).toBeChecked();
+    await user.click(within(section()).getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(statuses()).toContain("Thanks, we read every note."));
+    expect(note).toHaveValue("");
+    expect(toggle).not.toBeChecked();
+    expect(calls).toEqual([
+      { words: "Desktop opt-in check", includeDiagnostics: false },
+      { words: "Desktop opt-in check", includeDiagnostics: true },
+    ]);
   });
 });

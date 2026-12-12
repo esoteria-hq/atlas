@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-score-leads",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "score-leads",
+      "folder": "32610026-zoominfo/skills/score-leads/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/score-leads",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "70796a2a1cc06247c80937e46556182e840c5889265ff15489de67636172ab3b"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "planetscale-pscale-cli-automation",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "planetscale-pscale-cli-automation",
+      "folder": "741-planetscale/skills/planetscale-pscale-cli-automation/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=skills/planetscale-pscale-cli-automation",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a6ad0a0d869d30f08fc9a8201e0a006ca8e2c0cb1d90efc43c514a23ea3fa2fd"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "planetscale-query-insights-and-tags",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "planetscale-query-insights-and-tags",
+      "folder": "741-planetscale/skills/planetscale-query-insights-and-tags/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=skills/planetscale-query-insights-and-tags",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d1f05f23622297e0c4e76a910dd1bac5d4744395f2cb8bec3af4fe875abffdb0"
+      }
+    }
+  ]
+}

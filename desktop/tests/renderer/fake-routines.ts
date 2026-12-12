@@ -44,17 +44,32 @@ export class FakeRoutines {
         if (this.failing) throw new Error("Atlas can't be reached");
         return { routines: this.routines };
       },
-      setRoutineOn: async (id, on) => {
-        note(`${on ? "draft" : "off"} ${id}`);
-        this.routines = this.routines.map((r) => (r.id === id ? { ...r, on } : r));
+      setRoutineOn: async (id, on, stop) => {
+        note(`${on ? "draft" : "off"} ${id}${stop?.reason ? ` (${stop.reason})` : ""}`);
+        this.routines = this.routines.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                on,
+                stopReason: on ? null : (stop?.reason ?? null),
+                stopNote: on ? null : (stop?.note ?? null),
+              }
+            : r,
+        );
+      },
+      setRoutineMuted: async (id, muted) => {
+        note(`${muted ? "mute" : "unmute"} ${id}`);
+        this.routines = this.routines.map((r) => (r.id === id ? { ...r, muted } : r));
       },
       fixRoutine: async (id, answer) => {
         note(answer ? `answer ${id} ${answer}` : `fix ${id}`);
         this.routines = this.routines.map((r) => (r.id === id ? { ...r, stuck: null } : r));
         return true;
       },
-      deleteRoutine: async (id) => {
-        note(`delete ${id}`);
+      deleteRoutine: async (id, stop) => {
+        note(
+          `delete ${id}${stop?.reason ? ` (${stop.reason}${stop.note ? `: ${stop.note}` : ""})` : ""}`,
+        );
         const gone = this.routines.find((r) => r.id === id);
         if (gone) this.deleted.set(id, gone);
         this.routines = this.routines.filter((r) => r.id !== id);
@@ -87,6 +102,13 @@ export class FakeRoutines {
           cadence: draft.cadence,
           builtIn: false,
           on: true,
+          muted: false,
+          stopReason: null,
+          stopNote: null,
+          runCount: 0,
+          failureCount: 0,
+          checkScript:
+            draft.trigger.kind === "schedule" ? (draft.trigger.check_script ?? null) : null,
           next: null,
           running: false,
           hasRuns: true,
@@ -120,6 +142,12 @@ export class FakeRoutines {
             cadence: offer.cadence,
             builtIn: false,
             on: true,
+            muted: false,
+            stopReason: null,
+            stopNote: null,
+            runCount: 0,
+            failureCount: 0,
+            checkScript: null,
             next: null,
             running: false,
             hasRuns: true,

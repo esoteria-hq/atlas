@@ -1,0 +1,28 @@
+{
+  "name": "revenuecat-integrate-revenuecat",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "integrate-revenuecat",
+      "folder": "26087976-revenuecat/skills/integrate-revenuecat/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/integrate-revenuecat",
+      "files": [
+        "SKILL.md",
+        "platforms/android.md",
+        "platforms/flutter.md",
+        "platforms/ios.md",
+        "platforms/kmp.md",
+        "platforms/react-native.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1a02be8f240f027f814ff0240efc2befc149673150446ddb24e6870653c61d1f",
+        "platforms/android.md": "bf4af5d559cf075da9add79fa376264f57f68d3673130fa512e248881560a392",
+        "platforms/flutter.md": "ae8b2a34384d42c0f8eb049fd1e0ddcb2eaa7b4f9d32f98d3d3ae8ad6d88b800",
+        "platforms/ios.md": "94219ed10ac0dc6220d1ca382405929d52d560bd55534a50781a3abe4489273a",
+        "platforms/kmp.md": "d1796fbe080598b6c53fc55ef5261382a9ba05b4ef6dd550874ab079cdaa9ff1",
+        "platforms/react-native.md": "d4a4045c22c04ed3671dbaaf402da28ac6c8815515b0e7f7587a481db66a2118"
+      }
+    }
+  ]
+}

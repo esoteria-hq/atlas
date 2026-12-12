@@ -1,0 +1,18 @@
+{
+  "name": "planetscale-codebase-sqlcommenter-instrumentation",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "planetscale-codebase-sqlcommenter-instrumentation",
+      "folder": "741-planetscale/skills/planetscale-codebase-sqlcommenter-instrumentation/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=skills/planetscale-codebase-sqlcommenter-instrumentation",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9890331329f3cfae64e27a828adaba3e6baebc41d60af512077b83c5acc4fa4f"
+      }
+    }
+  ]
+}

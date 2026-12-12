@@ -173,7 +173,9 @@ class ApprovalDesk:
         approvals.check_revision(current, expected_revision)
         with transaction(self._using.database):
             handed = site_sends.set_aside_for_rep(self._using.database, approval_id, now=now)
-            screen_hand_overs.send_it_myself(self._using.database, handed.session_id, handed.id)
+            screen_hand_overs.send_it_myself(
+                self._using.database, handed.session_id, handed.id, now=now
+            )
         self.published(handed)
         return self._viewed(handed)
 

@@ -12,7 +12,10 @@ export interface Picked {
   text: string;
 }
 
-export type HostMessage = { kind: "reply"; text: string } | ({ kind: "selection" } & Picked);
+export type HostMessage =
+  | { kind: "reply"; text: string }
+  | ({ kind: "selection" } & Picked)
+  | { kind: "open_link"; url: string };
 
 let send: (message: HostMessage) => void = () => {};
 

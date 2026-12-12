@@ -1,0 +1,18 @@
+{
+  "name": "granola-review",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "5609-granola",
+      "skill": "granola-review",
+      "folder": "5609-granola/skills/granola-review/",
+      "upstream": "https://github.com/granola-inc/granola-cursor-plugin/tree/56583da6e4db7f311808543f18ac905b8de1ff85/skills/granola-review",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "27f23d98b302799d06a5c5137d97b8b32948822772161c95722dcc9612ef8697"
+      }
+    }
+  ]
+}

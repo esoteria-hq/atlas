@@ -1,0 +1,28 @@
+{
+  "name": "revenuecat-testing-setup",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "revenuecat-testing-setup",
+      "folder": "26087976-revenuecat/skills/revenuecat-testing-setup/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/revenuecat-testing-setup",
+      "files": [
+        "SKILL.md",
+        "platforms/android.md",
+        "platforms/flutter.md",
+        "platforms/ios.md",
+        "platforms/kmp.md",
+        "platforms/react-native.md"
+      ],
+      "sha256": {
+        "SKILL.md": "321005533c9bc59db3ad2813a1e2c976f1bc57618a339c2733a2cf4f429d9f31",
+        "platforms/android.md": "d071ac947fb8ae19c6f08a717233b7f6083df50fd6e219e685d8c4b0fee2aee3",
+        "platforms/flutter.md": "8180c6aded77b87b3b75acf801171ad6a7c0a54c2dd5061699d9d5f2050bfa24",
+        "platforms/ios.md": "515e740f2662351b8704a5dd81169ce4e6a72a58cb5670a0d761324e3ffdaa67",
+        "platforms/kmp.md": "0d9f9b91b0f791f754f3d37ef86f6894f306a813ea264a3a90e776e19b699dbe",
+        "platforms/react-native.md": "fd331d2529f525fb40cb9111f93650df37c36162a096e1cdb2093a66a206d93b"
+      }
+    }
+  ]
+}

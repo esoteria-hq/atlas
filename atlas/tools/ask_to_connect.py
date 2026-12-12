@@ -7,6 +7,13 @@ from typing import Literal, cast
 from pydantic import BaseModel, Field
 
 from atlas import audio_models, image_models, video_models
+from atlas.integrations.providers import products as connector_products
+from atlas.integrations.sign_out_reasons import (
+    SignOutReason,
+    model_guidance,
+    stop_retrying,
+    user_summary,
+)
 from atlas.store import (
     checkpoints,
     connect_cards,
@@ -39,7 +46,8 @@ class AskToConnectParams(BaseModel):
     query: str | None = Field(
         default=None,
         description="Words to find an app by instead of connector, such as notion or "
-        "error tracking.",
+        "error tracking. Pass an empty string to get up to 3 companion-first suggestions "
+        "when the user asks what Atlas can connect without naming an app.",
     )
     connector: str | None = Field(
         default=None,
@@ -82,7 +90,9 @@ SCHEMA: JsonObject = schema_from_model(
     "already support (a draft from what the user said, an account summary from public "
     "research); finish that work. If the requested work needs private account data, "
     "explain that dependency and ask for the relevant access.\n"
-    "To find an app, pass query (the service's name or what it does) and no connector: it "
+    "To find an app, pass query (the service's name or what it does, or empty string for up "
+    "to 3 companion-first suggestions when the user asks what Atlas can connect without naming "
+    "an app) and no connector: it "
     "returns the best matches among the apps Atlas can connect, each with its id, "
     "whether the user has it connected (yes or no) and whether it is available in this "
     "build; this shows no card and the run carries on. Then ask for one by its id. When the "
@@ -121,8 +131,11 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
     if connect_search.is_search(args):
         if connector is not None:
             return tool_error("Pass query to find an app, or connector to ask for one, not both.")
-        if not isinstance(query, str) or not query.strip():
-            return tool_error("Say in a few words which app or service to find.")
+        if not isinstance(query, str):
+            return tool_error(
+                "Say in a few words which app or service to find, or pass empty text for "
+                "suggestions."
+            )
         return json.dumps(connectable_apps.search(context, query))
     if context.run_state.trigger != "chat":
         return tool_error(
@@ -138,24 +151,14 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
         if isinstance(by_address, str):
             return by_address
         connector, server_url, name = by_address
-    if (
-        not server_url
-        and (refused := stuck_cards.connector_refusal(context.database, connector, in_chat=True))
-        is not None
-    ):
-        if not isinstance(connector, str) or not connections.all_connected(
-            context.database, connector
-        ):
-            return tool_error(f"{refused} {_connectable_here(context)}")
-        if not account and not workspace:
-            return tool_error(
-                f"{refused} If the work needs another of its accounts or workspaces, name the "
-                "account or workspace it needs in AskToConnect."
-            )
-        if reached := _already_reached(context, connector, account, workspace):
-            return tool_error(reached)
+    if not server_url and (refusal := _existing_refusal(context, connector, account, workspace)):
+        return refusal
     assert isinstance(connector, str)
     name = name or connections.PROVIDER_NAMES.get(connector, connector)
+    if not server_url and (
+        blocked_sign_out := _blocked_sign_out_finding(context, connector, name, account, workspace)
+    ):
+        return blocked_sign_out
     if not connectable_apps.offered(context, connector):
         return json.dumps(
             {
@@ -236,6 +239,26 @@ def _by_address(context: ToolContext, args: JsonObject) -> tuple[str, str, str] 
     return found.connector, found.server_url, found.name
 
 
+def _existing_refusal(
+    context: ToolContext, connector: object, account: str, workspace: str
+) -> str | None:
+    refused = stuck_cards.connector_refusal(context.database, connector, in_chat=True)
+    if refused is None:
+        return None
+    if not isinstance(connector, str) or not connections.all_connected(context.database, connector):
+        return tool_error(f"{refused} {_connectable_here(context)}")
+    if not account and not workspace:
+        if blocked := _blocked_scopes_note(context, connector):
+            return tool_error(blocked)
+        return tool_error(
+            f"{refused} If the work needs another of its accounts or workspaces, name the "
+            "account or workspace it needs in AskToConnect."
+        )
+    if reached := _already_reached(context, connector, account, workspace):
+        return tool_error(reached)
+    return None
+
+
 def _cleaned(value: object) -> str:
     return " ".join(value.split()) if isinstance(value, str) else ""
 
@@ -251,7 +274,59 @@ def _already_reached(
             place = each.workspace or each.crm
             where = f" in {place.name}" if place else ""
             who = each.address or each.name
+            blocked = connector_products(each.provider, each.blocked_scopes, each.settings)
+            if blocked:
+                return (
+                    f"{name} is already connected as {who}{where}, but its last sign-in did not "
+                    f"grant {', '.join(blocked)} (an admin or consent is blocking it). Don't keep "
+                    f"asking with Connect cards: tell the user to reconnect {name} from Connectors "
+                    "settings to ask again."
+                )
             return f"{name} is already connected as {who}{where}, the one named: use it."
+    return None
+
+
+def _blocked_scopes_note(context: ToolContext, connector: str) -> str | None:
+    blocked: list[str] = []
+    for each in connections.list_connections(context.database):
+        if each.provider == connector and each.blocked_scopes:
+            for product in connector_products(each.provider, each.blocked_scopes, each.settings):
+                if product not in blocked:
+                    blocked.append(product)
+    if not blocked:
+        return None
+    name = connections.PROVIDER_NAMES.get(connector, connector)
+    return (
+        f"{name} is already connected, but the last sign-in did not grant {', '.join(blocked)} "
+        "(an admin or consent is blocking it). Don't keep raising Connect cards: ask the user "
+        f"to reconnect {name} from Connectors settings to request {', '.join(blocked)} again."
+    )
+
+
+def _blocked_sign_out_finding(
+    context: ToolContext, connector: str, name: str, account: str, workspace: str
+) -> str | None:
+    for each in connections.list_connections(context.database):
+        if each.provider != connector or each.state != "needs_reconnect":
+            continue
+        if (account or workspace) and not connect_cards.reaches(
+            each, account=account, workspace=workspace
+        ):
+            continue
+        reason = cast(SignOutReason | None, each.sign_out_reason)
+        if not stop_retrying(reason):
+            continue
+        summary = user_summary(name, reason, provider=connector)
+        guidance = model_guidance(name, reason, provider=connector)
+        return json.dumps(
+            {
+                "connect_card": None,
+                "sign_out_reason": reason,
+                "message": summary,
+                "next": guidance
+                or f"Tell the user why {name} is blocked instead of sending another Connect card.",
+            }
+        )
     return None
 
 

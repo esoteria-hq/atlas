@@ -71,6 +71,22 @@ export function SpeechPane() {
         <StatusDot tone="ok">Ready</StatusDot>
       </div>
 
+      <VoiceAndLanguageSection
+        view={view}
+        offline={offline}
+        busy={busy}
+        onSaveLanguage={(language, label) =>
+          void act("prefs-language", engine.once("speech.set_preferences", { language }), () =>
+            toast(`Speech language set to ${label}.`),
+          )
+        }
+        onSaveVoice={(voice, label) =>
+          void act("prefs-voice", engine.once("speech.set_preferences", { voice }), () =>
+            toast(`Voice memo voice set to ${label}.`),
+          )
+        }
+      />
+
       <Group title="On this computer" sub="Free · Private" anchor="on-this-computer">
         <div className={BOX}>
           {view.local.map((model) => (
@@ -118,6 +134,83 @@ export function SpeechPane() {
 
       <AudioUnderstandingSection />
     </>
+  );
+}
+
+function VoiceAndLanguageSection({
+  view,
+  offline,
+  busy,
+  onSaveLanguage,
+  onSaveVoice,
+}: {
+  view: SpeechView;
+  offline: boolean;
+  busy: string | null;
+  onSaveLanguage: (language: string, label: string) => void;
+  onSaveVoice: (voice: string, label: string) => void;
+}) {
+  return (
+    <Group title="Voice and language" anchor="voice-and-language">
+      <div className={BOX}>
+        <div className="flex items-center justify-between gap-4 px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <label htmlFor="speech-language-select" className="text-body font-medium text-ink">
+              Speech language
+            </label>
+            <span className="text-faint text-ink-3">
+              Auto-detect listens across languages on Deepgram and cloud speech.
+            </span>
+          </div>
+          <select
+            id="speech-language-select"
+            aria-label="Speech language"
+            className={cn(MODEL_SELECT, "w-56 flex-none")}
+            value={view.language ?? "auto"}
+            disabled={offline || busy === "prefs-language"}
+            onChange={(event) => {
+              const next = event.target.value;
+              const label = view.languages?.find((item) => item.code === next)?.name ?? next;
+              onSaveLanguage(next, label);
+            }}
+          >
+            {(view.languages ?? []).map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex items-center justify-between gap-4 px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <label htmlFor="speech-voice-select" className="text-body font-medium text-ink">
+              Voice memo voice
+            </label>
+            <span className="text-faint text-ink-3">
+              The Deepgram Aura-2 voice Atlas uses when speaking voice memos.
+            </span>
+          </div>
+          <select
+            id="speech-voice-select"
+            aria-label="Voice memo voice"
+            className={cn(MODEL_SELECT, "w-56 flex-none")}
+            value={view.voice ?? "aura-2-thalia-en"}
+            disabled={offline || busy === "prefs-voice"}
+            onChange={(event) => {
+              const next = event.target.value;
+              const label = view.voices?.find((item) => item.id === next)?.name ?? next;
+              onSaveVoice(next, label);
+            }}
+          >
+            {(view.voices ?? []).map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {item.note.split(" · ")[0]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </Group>
   );
 }
 

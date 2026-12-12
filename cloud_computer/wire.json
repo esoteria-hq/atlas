@@ -790,7 +790,7 @@
     },
     "Challenge": {
       "additionalProperties": false,
-      "description": "What stands in the way on a page: Cloudflare's check (`detail` its title), a CAPTCHA\n(`detail` which one), or the page refused (`detail` its HTTP status); `route` is where\nit was read.",
+      "description": "What stands in the way on a page: Cloudflare's check (`detail` its title), a CAPTCHA\n(`detail` which one), the page refused (`detail` its HTTP status), an automated-browsing\nblock (`bot_wall`), or a standalone sign-in gate (`login_wall`); `route` is where it was\nread.",
       "properties": {
         "detail": {
           "title": "Detail",
@@ -800,7 +800,9 @@
           "enum": [
             "cloudflare",
             "captcha",
-            "refused"
+            "refused",
+            "bot_wall",
+            "login_wall"
           ],
           "title": "Kind",
           "type": "string"
@@ -2775,6 +2777,14 @@
       "title": "DialogRequest",
       "type": "object"
     },
+    "DiskPressure": {
+      "enum": [
+        "ok",
+        "soft",
+        "hard"
+      ],
+      "type": "string"
+    },
     "DownloadOutcome": {
       "additionalProperties": false,
       "properties": {
@@ -4536,6 +4546,28 @@
       "title": "HandBack",
       "type": "object"
     },
+    "HiddenInstructions": {
+      "additionalProperties": false,
+      "description": "Visually hidden instructions aimed at an AI found on a page: only the site and how many,\nnever the hidden words themselves.",
+      "properties": {
+        "count": {
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "site": {
+          "maxLength": 255,
+          "title": "Site",
+          "type": "string"
+        }
+      },
+      "required": [
+        "site",
+        "count"
+      ],
+      "title": "HiddenInstructions",
+      "type": "object"
+    },
     "HistoryRequest": {
       "additionalProperties": false,
       "properties": {
@@ -4917,10 +4949,15 @@
     },
     "ManagerFill": {
       "additionalProperties": false,
-      "description": "Whether, after the manager's fill, the form's username field and its password field hold a\nvalue: never what they hold.",
+      "description": "Whether, after the manager's fill, the form's username, password, or one-time code fields\nhold a value: never what they hold.",
       "properties": {
         "manager": {
           "$ref": "#/$defs/ManagerName"
+        },
+        "otp": {
+          "default": false,
+          "title": "Otp",
+          "type": "boolean"
         },
         "password": {
           "title": "Password",
@@ -5404,6 +5441,17 @@
           "title": "Download Updates",
           "type": "array"
         },
+        "hidden_instructions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HiddenInstructions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "input": {
           "anyOf": [
             {
@@ -5552,6 +5600,17 @@
       "additionalProperties": false,
       "description": "The page in front as clean Markdown, its links kept (browser-use's page reader): the\nchunk from `start`, headings and tables kept whole, a table's header repeated in the next\nchunk; `next_start` reads on when there is more.",
       "properties": {
+        "challenge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Challenge"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "chunk": {
           "default": 1,
           "title": "Chunk",
@@ -5561,6 +5620,17 @@
           "default": 1,
           "title": "Chunks",
           "type": "integer"
+        },
+        "hidden_instructions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HiddenInstructions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "markdown": {
           "title": "Markdown",
@@ -8260,6 +8330,34 @@
       "title": "SnapshotRequest",
       "type": "object"
     },
+    "StorageEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "kind": {
+          "default": "file",
+          "enum": [
+            "file",
+            "folder"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "bytes"
+      ],
+      "title": "StorageEntry",
+      "type": "object"
+    },
     "StoragePolicyRequest": {
       "additionalProperties": false,
       "properties": {
@@ -8285,9 +8383,56 @@
     "StorageStatus": {
       "additionalProperties": false,
       "properties": {
+        "episode_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Episode Id"
+        },
+        "free_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Free Bytes"
+        },
+        "largest": {
+          "items": {
+            "$ref": "#/$defs/StorageEntry"
+          },
+          "title": "Largest",
+          "type": "array"
+        },
         "limit_bytes": {
           "title": "Limit Bytes",
           "type": "integer"
+        },
+        "pressure": {
+          "$ref": "#/$defs/DiskPressure",
+          "default": "ok"
+        },
+        "total_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Bytes"
         },
         "used_bytes": {
           "title": "Used Bytes",
@@ -9222,6 +9367,10 @@
               "size": 2048
             }
           ],
+          "hidden_instructions": {
+            "count": 2,
+            "site": "acme.test"
+          },
           "input": {
             "autocomplete": true,
             "matches": true,
@@ -9309,6 +9458,10 @@
             "size": 2048
           }
         ],
+        "hidden_instructions": {
+          "count": 2,
+          "site": "acme.test"
+        },
         "input": {
           "autocomplete": true,
           "matches": true,
@@ -9390,6 +9543,25 @@
         "outcome": "changed"
       }
     },
+    "StorageStatus": {
+      "answer": "#/$defs/StorageStatus",
+      "example": {
+        "episode_id": "ep-disk-1",
+        "free_bytes": 1073741824,
+        "largest": [
+          {
+            "bytes": 4294967296,
+            "kind": "folder",
+            "path": "downloads"
+          }
+        ],
+        "limit_bytes": 10737418240,
+        "pressure": "soft",
+        "total_bytes": 10737418240,
+        "used_bytes": 512000,
+        "warning": true
+      }
+    },
     "Tabs": {
       "answer": "#/$defs/Tabs",
       "example": {
@@ -9438,6 +9610,10 @@
               "size": 2048
             }
           ],
+          "hidden_instructions": {
+            "count": 2,
+            "site": "acme.test"
+          },
           "input": {
             "autocomplete": true,
             "matches": true,

@@ -19,11 +19,19 @@ def same_email(left: Card, connection_id: str | None, payload: JsonObject) -> bo
             else set()
         )
 
+    def forwarded_id(raw: JsonObject) -> str | None:
+        fwd = raw.get("forwarding")
+        if not isinstance(fwd, dict):
+            return None
+        message_id = cast(JsonObject, fwd).get("message_id")
+        return str(message_id) if message_id else None
+
     return (
         left.kind == "email.send"
         and left.connection_id == connection_id
         and not left.payload.get("thread_id")
         and not payload.get("thread_id")
+        and forwarded_id(left.payload) == forwarded_id(payload)
         and people(left.payload.get("to")) == people(payload.get("to"))
         and topic(str(left.payload.get("subject") or ""))
         == topic(str(payload.get("subject") or ""))

@@ -728,3 +728,37 @@ async def test_why_a_send_was_blocked_is_kept_only_on_a_block_of_a_send(
 
     assert isinstance(verdict, Verdict)
     assert verdict.send_concern == kept
+
+
+async def test_the_reviewer_instructions_explain_write_file_preview_fields(
+    fake_openai: FakeOpenAI, database: Any
+) -> None:
+    fake_openai.reply(answer(), when=is_auto_review_call)
+    action = ProposedAction(
+        tool="WriteFile",
+        arguments={
+            "path": "~/report.csv",
+            "size_bytes": 12,
+            "sha256": "0" * 64,
+            "contents_binary": False,
+            "contents_preview": "a,b\n1,2\n",
+            "contents_preview_truncated": False,
+        },
+        effect="writes a file on the cloud computer",
+        account="the cloud computer",
+    )
+    excerpt = Excerpt(user_messages=("Write report.csv",), question_answers=(), atlas_messages=())
+
+    await auto_review.check(reviewer_on(fake_openai, database), action, excerpt, NO_RULES)
+
+    [body] = fake_openai.side_requests
+    told = body["instructions"]
+    for field in (
+        "WriteFile",
+        "contents_preview",
+        "contents_preview_truncated",
+        "contents_binary",
+        "size_bytes",
+        "sha256",
+    ):
+        assert field in told, field

@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-enrich-company",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "enrich-company",
+      "folder": "32610026-zoominfo/skills/enrich-company/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/enrich-company",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "40e9970ef05e2cd0c4f3e5a2c49563e7d65070a17a106b94ee936be5631786ec"
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "revenuecat-customer-center",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "revenuecat-customer-center",
+      "folder": "26087976-revenuecat/skills/revenuecat-customer-center/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/revenuecat-customer-center",
+      "files": [
+        "SKILL.md",
+        "platforms/android.md",
+        "platforms/flutter.md",
+        "platforms/ios.md",
+        "platforms/kmp.md",
+        "platforms/react-native.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9d8e46d03af25a2ae1e40f542a5f24d4a58d6f03d6e9be453fd01f5882c53403",
+        "platforms/android.md": "27c49296acccbbac8fe63038911fdf9dbcecdbea6e70f2e8a6e2104fe64eba18",
+        "platforms/flutter.md": "088099f538864d07ca75d07b1541d7b95349108cfcd97c4cdd176adf22922d79",
+        "platforms/ios.md": "db7dd98294065f2a7dec03f6a56388617fea9d1e126fc30b90088ec702465954",
+        "platforms/kmp.md": "23564aa9caaa69242e49cadebc19a11a62231fb88d758d87891dbc76d352d79b",
+        "platforms/react-native.md": "efd70caee6fe2167650c0ff81e282adba4db2d8779db1581fe9e6d99b46b46a3"
+      }
+    }
+  ]
+}

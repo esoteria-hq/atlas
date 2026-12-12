@@ -1,0 +1,22 @@
+{
+  "name": "posthog-exploring-autocapture-events",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "exploring-autocapture-events",
+      "folder": "730-posthog/skills/exploring-autocapture-events/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/exploring-autocapture-events",
+      "files": [
+        "SKILL.md",
+        "references/elements-chain-format.md",
+        "references/example-queries.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1cd39249525e91f92d0e7d5c98046f677e63e3b6f8325d024b148384552d907a",
+        "references/elements-chain-format.md": "b5055c3eedb9b84ea9810a88d602b3320f8896403f2dbd1b00222fb5a71e8d13",
+        "references/example-queries.md": "f3617007a545a4ce233e5ee62858adaefbb940ed864441bcb1fce29a3080807c"
+      }
+    }
+  ]
+}

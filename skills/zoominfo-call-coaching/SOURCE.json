@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-call-coaching",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "call-coaching",
+      "folder": "32610026-zoominfo/skills/call-coaching/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/call-coaching",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "569174bb2abc906570fe71d136a956a8755efa2f77499060c661ef444a21f1ad"
+      }
+    }
+  ]
+}

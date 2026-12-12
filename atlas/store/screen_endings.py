@@ -1,5 +1,5 @@
-"""How each step Atlas asked the user for on the cloud computer ended (`done`, `skipped` or
-`closed`), by its ask, under the chat that shows its card."""
+"""How each step Atlas asked the user for on the cloud computer ended (`done`, `skipped`,
+`closed` or `expired`), by its ask, under the chat that shows its card."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -7,7 +7,7 @@ from typing import Literal
 
 from atlas.store.db import transaction
 
-type Ending = Literal["done", "skipped", "closed"]
+type Ending = Literal["done", "skipped", "closed", "expired"]
 
 
 @dataclass(frozen=True)

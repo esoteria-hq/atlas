@@ -1,0 +1,20 @@
+{
+  "name": "posthog-creating-an-endpoint",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "creating-an-endpoint",
+      "folder": "730-posthog/skills/creating-an-endpoint/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/creating-an-endpoint",
+      "files": [
+        "SKILL.md",
+        "references/materializing.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bc63e6db5588f83b92c6e2867779b542aaca295bb7bf6be5651a11ede43acb1a",
+        "references/materializing.md": "756d9ab8bfa80bd98ec90128fecbb0fa4194fd465526072db57cbb279e4f6d30"
+      }
+    }
+  ]
+}

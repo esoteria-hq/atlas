@@ -1,0 +1,18 @@
+{
+  "name": "upstash-redis-start",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-redis-start",
+      "folder": "74858484-upstash/skills/upstash-redis-start/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-redis-start",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "87d2b2f7236f590233cfd99a086cd0ac50b6ced76a0e10b5a9f179f7aec64f19"
+      }
+    }
+  ]
+}

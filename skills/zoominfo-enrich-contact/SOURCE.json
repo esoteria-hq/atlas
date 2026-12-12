@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-enrich-contact",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "enrich-contact",
+      "folder": "32610026-zoominfo/skills/enrich-contact/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/enrich-contact",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3bd9eda61191ae58e7faca27ac706fa28ecc11e442e1637e884f0576a422c8cf"
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "sync": "09b5bab2bcbd6a2be9c32e340a4c8f445a4b7549",
+  "sync": "3bcf6b3bd5f73c27ba822eb3c0934a6696f05bd5",
   "skill": "formal-sign-ins",
   "covers": {
     "atlas/api/secure_forms.py": {
@@ -8,7 +8,7 @@
       "dismiss": "24c41b5502ab2eaa",
       "end_waiting": "f0a015e487f063fe",
       "on_screen": "ed8d91722ff43e66",
-      "_on_screen": "ec81915169210d63",
+      "_on_screen": "33aad1915677c0b9",
       "_answering": "81e0ee949300a13d",
       "_waiting": "ec9f51f8b0c017f8",
       "_settled": "b17adc9d920631a5",
@@ -38,14 +38,14 @@
       "secure_form_remap": "3fe52761ff8a5384"
     },
     "atlas/api/screen_control.py": {
-      "take_over": "22e04cea4688e849",
+      "take_over": "637ee6c81997e573",
       "hand_back": "27979497a082af19",
       "_handed_back": "3face7a2172f1ba8",
       "hand_back_closed_windows": "fbb5c610bafca1f7"
     },
     "atlas/store/screen_hand_overs.py": {
-      "taken": "ac54bdf81cf4519c",
-      "handed_back": "5f553cceb53149f4"
+      "taken": "80dece6f69cf5e43",
+      "handed_back": "ce1a5ab84512604e"
     },
     "atlas/api/connect_cards.py": {
       "not_now": "6df2dae11581f811",

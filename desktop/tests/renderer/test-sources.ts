@@ -8,6 +8,7 @@ import type { EngineApi } from "../../src/renderer/api/engine-api";
 import { connectorsApi } from "../../src/renderer/api/engine-connectors";
 import { documentsApi } from "../../src/renderer/api/engine-documents";
 import { memoryApi } from "../../src/renderer/api/engine-memory";
+import { referencesApi } from "../../src/renderer/api/engine-references";
 import { routinesApi } from "../../src/renderer/api/engine-routines";
 import { startsApi, type StartsApi } from "../../src/renderer/api/engine-starts";
 import { trailApi } from "../../src/renderer/api/engine-trail";
@@ -18,6 +19,7 @@ import type { FilesApi } from "../../src/renderer/api/files";
 import { meetingsApi, recordingActionsApi } from "../../src/renderer/api/live-meetings";
 import type { MeetingsApi, RecordingActionsApi } from "../../src/renderer/api/meetings";
 import type { MemoryApi } from "../../src/renderer/api/memory";
+import type { ReferencesApi } from "../../src/renderer/api/references";
 import { remindersApi, type RemindersApi } from "../../src/renderer/api/person";
 import { filesApi } from "../../src/renderer/api/published-files";
 import { rolodexApi, type RolodexApi } from "../../src/renderer/api/rolodex-pages";
@@ -39,6 +41,7 @@ export type TestSources = TeachingApi &
   RolodexApi &
   ChatApi &
   MemoryApi &
+  ReferencesApi &
   ConnectorsApi &
   AccountApi &
   FilesApi &
@@ -66,6 +69,7 @@ const REMINDERS = asAny(remindersApi);
 const ROLODEX = asAny(rolodexApi);
 const CHAT = asAny(chatApi);
 const MEMORY = asAny(memoryApi);
+const REFERENCES = asAny(referencesApi);
 const CONNECTORS = asAny(connectorsApi);
 const ACCOUNT = asAny(accountApi);
 const FILES = asAny(filesApi);
@@ -138,6 +142,11 @@ const API_FOR_KEY: Record<Exclude<keyof TestSources, "backs">, AnyDomainApi> = {
   keepHeard: MEMORY,
   dismissHeard: MEMORY,
   refreshVoice: MEMORY,
+  // referencesApi
+  referencesList: REFERENCES,
+  addReference: REFERENCES,
+  removeReference: REFERENCES,
+  readReference: REFERENCES,
   // connectorsApi
   health: CONNECTORS,
   mailAccount: CONNECTORS,
@@ -177,6 +186,8 @@ const API_FOR_KEY: Record<Exclude<keyof TestSources, "backs">, AnyDomainApi> = {
   fileBytes: FILES,
   canvas: FILES,
   refreshCanvas: FILES,
+  allowCanvasLive: FILES,
+  setCanvasFeedback: FILES,
   canvasImage: FILES,
   doc: FILES,
   saveDoc: FILES,
@@ -192,6 +203,7 @@ const API_FOR_KEY: Record<Exclude<keyof TestSources, "backs">, AnyDomainApi> = {
   routines: ROUTINES,
   runWords: ROUTINES,
   setRoutineOn: ROUTINES,
+  setRoutineMuted: ROUTINES,
   fixRoutine: ROUTINES,
   stopRoutine: ROUTINES,
   deleteRoutine: ROUTINES,

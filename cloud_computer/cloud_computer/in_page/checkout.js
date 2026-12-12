@@ -86,6 +86,11 @@ function outcome() {
   });
 }
 
+function cardPresent() {
+  const number = marked('number');
+  return number && number.getClientRects().length ? 'yes' : 'no';
+}
+
 function atlasFilled(field) {
   return field.hasAttribute('data-atlas-fill');
 }

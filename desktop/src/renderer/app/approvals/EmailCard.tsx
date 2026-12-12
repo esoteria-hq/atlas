@@ -1,7 +1,12 @@
 // An email card's body: clean read-only headers and an email body editable in place while it waits.
 import { useState } from "react";
 import { useDraftFields } from "../../store/card-drafts";
-import type { ApprovalCard, EmailDraft, EmailEdits } from "../../../contract/generated";
+import type {
+  ApprovalCard,
+  EmailDraft,
+  EmailEdits,
+  EmailForwarding,
+} from "../../../contract/generated";
 import { cn } from "../../lib/utils";
 import { ReplyingTo } from "./email-thread";
 import { EmailWords, SignedOff } from "./email-words";
@@ -20,22 +25,52 @@ function EmailMeta({
   card,
   email,
   marked,
+  fromValue,
+  onFromChange,
 }: {
   card: ApprovalCard;
   email: EmailDraft;
   marked: readonly string[];
+  fromValue?: string;
+  onFromChange?: (address: string) => void;
 }) {
+  const fromOptions = email.from_options ?? [];
+  const canPickFrom = onFromChange !== undefined && fromOptions.length > 1;
+  const readOnlyFrom =
+    email.from_address && email.from_address !== card.account
+      ? email.from_address
+      : (card.acts_from ?? "");
   const lines: [string, string][] = [
-    ["From", card.acts_from ?? ""],
+    ...(canPickFrom ? [] : ([["From", readOnlyFrom]] as [string, string][])),
     ["To", email.to.join(", ")],
     ["Cc", email.cc.join(", ")],
     ["Bcc", email.bcc.join(", ")],
     ["Subject", email.subject],
   ];
   const filled = lines.filter(([, value]) => value);
-  if (filled.length === 0) return null;
+  if (!canPickFrom && filled.length === 0) return null;
+  const selectedFrom = fromValue || email.from_address || fromOptions[0]?.address || "";
   return (
     <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-b border-hair-2 pb-2.5 text-meta leading-[1.45]">
+      {canPickFrom && (
+        <div className="contents">
+          <dt className="text-ink-3">From</dt>{" "}
+          <dd data-field="From" className="m-0 min-w-0 text-ink-2">
+            <select
+              aria-label="From"
+              value={selectedFrom}
+              onChange={(event) => onFromChange(event.target.value)}
+              className="max-w-full rounded-[4px] border border-hair bg-paper px-1.5 py-0.5 text-meta text-ink-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink-3"
+            >
+              {fromOptions.map((option) => (
+                <option key={`${option.connection_id}:${option.address}`} value={option.address}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </dd>
+        </div>
+      )}
       {filled.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-ink-3">{label}</dt>{" "}
@@ -51,6 +86,33 @@ function EmailMeta({
         </div>
       ))}
     </dl>
+  );
+}
+
+function Forwarding({ forwarding }: { forwarding: EmailForwarding }) {
+  const skipped = forwarding.skipped_attachments ?? [];
+  return (
+    <section
+      aria-label="Forwarding"
+      className="flex flex-col gap-1.5 rounded-inset bg-paper px-3 py-2 text-meta"
+    >
+      <p className="m-0 flex flex-wrap items-baseline gap-x-1.5 text-ink-3">
+        <span>Forwarding from</span>{" "}
+        <b className="font-medium text-ink-2 [overflow-wrap:anywhere]">{forwarding.sender}</b>
+        {forwarding.date && (
+          <>
+            {" "}
+            <span>· {forwarding.date}</span>
+          </>
+        )}
+      </p>
+      {forwarding.preview && (
+        <p className="m-0 line-clamp-2 text-ink-3 [overflow-wrap:anywhere]">{forwarding.preview}</p>
+      )}
+      {skipped.length > 0 && (
+        <p className="m-0 text-ink-3">Not attached (over 2 MB): {skipped.join(", ")}</p>
+      )}
+    </section>
   );
 }
 
@@ -74,6 +136,7 @@ export function EmailShown({
       <EmailMeta card={card} email={email} marked={marked} />
       {email.replying_to && <ReplyingTo cardId={card.id} answered={email.replying_to} />}
       {marked.includes("Body") ? <Changed block>{words}</Changed> : words}
+      {email.forwarding && <Forwarding forwarding={email.forwarding} />}
       <CardFiles card={card} files={email.attached ?? []} label="Attached" off={off} />
     </div>
   );
@@ -84,6 +147,7 @@ export function WhatChanged({ before, after }: { before: EmailDraft; after: Emai
   const attached = (email: EmailDraft) =>
     (email.attached ?? []).map((file) => file.name).join(", ");
   const parts: [label: string, then: string, now: string][] = [
+    ["From", before.from_address ?? "", after.from_address ?? ""],
     ["To", before.to.join(", "), after.to.join(", ")],
     ["Cc", before.cc.join(", "), after.cc.join(", ")],
     ["Bcc", before.bcc.join(", "), after.bcc.join(", ")],
@@ -120,7 +184,7 @@ export function WhatChanged({ before, after }: { before: EmailDraft; after: Emai
   );
 }
 
-/** Send and Save to Drafts use the body the user edited and the files still shown. */
+/** Send and Save to Drafts use the body and sender the user edited and the files still shown. */
 export function EmailInPlace({
   card,
   email,
@@ -131,13 +195,21 @@ export function EmailInPlace({
 }: InPlaceProps & { card: ApprovalCard; email: EmailDraft; off: FilesOff }) {
   const [writing, setWriting] = useState(false);
   const leave = useLeaveAfterPress(() => setWriting(false));
-  const [draft, setDraft] = useDraftFields({ body: email.body });
+  const initialFrom = email.from_address ?? email.from_options?.[0]?.address ?? "";
+  const [draft, setDraft] = useDraftFields({ body: email.body, from_address: initialFrom });
   const edits: EmailEdits = {};
   if (draft.body !== email.body) edits.body = draft.body;
+  if (draft.from_address !== initialFrom) edits.from_address = draft.from_address;
   useReport({ edits, ready: true }, report);
   return (
     <div className="flex flex-col gap-2.5" onKeyDown={sendsOnModEnter(onSend)}>
-      <EmailMeta card={card} email={email} marked={marked} />
+      <EmailMeta
+        card={card}
+        email={email}
+        marked={marked}
+        fromValue={draft.from_address}
+        onFromChange={(from_address) => setDraft((prev) => ({ ...prev, from_address }))}
+      />
       {email.replying_to && <ReplyingTo cardId={card.id} answered={email.replying_to} />}
       {writing ? (
         <>
@@ -147,7 +219,7 @@ export function EmailInPlace({
             value={draft.body}
             changed={marked.includes("Body")}
             focused
-            onChange={(body) => setDraft({ body })}
+            onChange={(body) => setDraft((prev) => ({ ...prev, body }))}
             onBlur={leave}
           />
           <SignedOff signature={email.signature ?? ""} footer={email.footer ?? ""} />
@@ -173,6 +245,7 @@ export function EmailInPlace({
           </InPlacePreview>
         </div>
       )}
+      {email.forwarding && <Forwarding forwarding={email.forwarding} />}
       <CardFiles card={card} files={email.attached ?? []} label="Attached" off={off} />
     </div>
   );

@@ -13,6 +13,7 @@ from atlas.harness import (
     coding_job_news,
     comeback_news,
     command_news,
+    disk_pressure,
     frozen_prompt,
     github_event_news,
 )
@@ -202,6 +203,25 @@ def _write_note(run: "RunContext", after: StoredMessage, closing: str | None) ->
                 note.task_state,
                 "\n\n".join([note.context, *news]).strip(),
             )
+        if run.disk_pressure_reminder is not None and disk_pressure.claim(
+            run.connection,
+            run.disk_pressure_reminder.episode_id,
+            run.disk_pressure_reminder.pressure,
+            now=run.now(),
+        ):
+            note = ContextNote(
+                f"{note.trusted}\n\n{run.disk_pressure_reminder.note}".strip(),
+                note.task_state,
+                note.context,
+            )
+        run.disk_pressure_reminder = None
+        if run.prefix_refreshed:
+            note = ContextNote(
+                f"{note.trusted}\n\n{frozen_prompt.PREFIX_REFRESHED_NOTE}".strip(),
+                note.task_state,
+                note.context,
+            )
+            run.prefix_refreshed = False
         evidence = note.evidence_text() if note.task_state or note.context else ""
         add_note(
             run.connection,

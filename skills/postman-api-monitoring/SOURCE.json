@@ -1,0 +1,18 @@
+{
+  "name": "postman-api-monitoring",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "api-monitoring",
+      "folder": "2050-postman/skills/api-monitoring/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/api-monitoring",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "162bce15e16336d6af8447bdab7b3d11285530250400e0e2826e0217ff324dea"
+      }
+    }
+  ]
+}

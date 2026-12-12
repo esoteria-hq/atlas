@@ -326,6 +326,7 @@ function YourRoutines({
                 r={r}
                 onEdit={() => page.compose({ edit: r })}
                 onRun={() => void page.runNow(r)}
+                onMute={page.switches.mute ? () => page.switches.mute?.(r, !r.muted) : undefined}
                 onDelete={() => page.setAsking(r)}
               />
             }
@@ -394,6 +395,7 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
           onClose={close}
           onDraft={() => switches.set(runsOf, true)}
           onPause={() => switches.set(runsOf, false)}
+          onMute={switches.mute ? () => switches.mute?.(runsOf, !runsOf.muted) : undefined}
           onRun={() => void page.runNow(runsOf)}
           onDryRun={!runsOf.builtIn ? () => void page.runNow(runsOf, { dryRun: true }) : undefined}
           onResetMemory={!runsOf.builtIn ? () => void page.resetMemory(runsOf) : undefined}
@@ -440,10 +442,10 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
         <ConfirmDelete
           r={asking}
           onKeep={() => setAsking(null)}
-          onDelete={() => {
+          onDelete={(stop) => {
             setAsking(null);
             close();
-            switches.remove(asking);
+            switches.remove(asking, stop);
           }}
         />
       )}

@@ -21,6 +21,7 @@ export function hasSheet(view: Shown): boolean {
     view.kind === "meeting-offer" ||
     view.kind === "answer" ||
     view.kind === "questions" ||
+    view.kind === "point-ask" ||
     (view.kind === "listening" && Boolean(view.under))
   );
 }

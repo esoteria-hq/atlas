@@ -226,3 +226,42 @@ def test_one_connection_that_cant_be_checked_never_keeps_another_from_its_stuck_
         )
     [card] = until(lambda: stuck(rpc))
     assert card["origin"]["id"] == other
+
+
+def test_repeat_google_revocation_stuck_card_includes_security_checkup_link(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+) -> None:
+    from atlas.integrations.sign_out_reasons import GOOGLE_SECURITY_CHECKUP_URL
+
+    fake_openai.reply("Account review finished quietly.")
+    account = connect_google(rpc, browser, fake_google, "maya@acme.com")
+    wait_calls(rpc, fake_openai, 1)
+    with closing(db.connect()) as database:
+        mark_needs_reconnect(
+            database,
+            find_connection(database, account),
+            "Google revoked Atlas's sign-in.",
+            reason="revoked",
+            now=clock().timestamp() + 3600,
+        )
+    until(lambda: stuck(rpc))
+    clock.now += timedelta(hours=2)
+    connect_google(rpc, browser, fake_google, "maya@acme.com")
+    until(lambda: not stuck(rpc))
+    clock.now += timedelta(hours=2)
+    with closing(db.connect()) as database:
+        mark_needs_reconnect(
+            database,
+            find_connection(database, account),
+            "Google revoked Atlas's sign-in.",
+            reason="revoked",
+            now=clock().timestamp(),
+        )
+
+    [card] = until(lambda: stuck(rpc))
+    assert GOOGLE_SECURITY_CHECKUP_URL in card["stuck"]["reason"]
+    assert "signed atlas out more than once recently" in card["stuck"]["reason"].lower()

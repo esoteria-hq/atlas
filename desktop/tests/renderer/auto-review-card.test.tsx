@@ -141,6 +141,32 @@ describe("an Auto Review card", () => {
     expect(card()).toHaveTextContent("Description Clears last week's files.");
   });
 
+  it.each(["Cloud computer", "Mac", "PC", "Windows", "Linux", "Computer"])(
+    "shows hidden and bidi Unicode pills on %s Auto Review command cards",
+    async (app) => {
+      await proposed(
+        {
+          ...BLOCK,
+          app,
+          lines: [
+            { label: "Command", value: "echo\u00a0\u202eok\u200b" },
+            { label: "Folder", value: "~" },
+          ],
+        },
+        { id: `card-${app}`, summary: `Run command in ${app}` },
+      );
+      const region = screen.getByRole("region", { name: cardOf(`Run command in ${app}`) });
+      const pre = within(region).getByLabelText("Command");
+      expect(pre.tagName).toBe("PRE");
+      expect(pre).toHaveAttribute("dir", "ltr");
+      const escapes = [...pre.querySelectorAll('[data-local-tool-escape="true"]')].map(
+        (node) => node.textContent,
+      );
+      expect(escapes).toEqual(["U+00A0", "U+202E", "U+200B"]);
+      expect(pre.textContent).not.toContain("\u202e");
+    },
+  );
+
   it("offers no Always allow when the reviewer suggested no rule, says Allow, and says a failed review", async () => {
     const { engine, user } = await proposed(
       { ...BLOCK, rule: null, review_failed: true, why_failed: null },

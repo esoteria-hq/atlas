@@ -91,6 +91,9 @@ export function connectionView(id: string, fields: ConnectionFields): Connection
     settings: {},
     notice: null,
     connected_by: null,
+    sign_out_reason: null,
+    sign_out_help_url: null,
+    blocked_products: [],
     ...fields,
   };
 }

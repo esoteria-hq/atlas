@@ -8,7 +8,7 @@ import contextlib
 import json
 import re
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -63,6 +63,7 @@ _IN_PAGE = ("private_fill.js", "checkout.js")
 _FIND = called("findCard", *_IN_PAGE)
 _CHOOSE = called("choose", *_IN_PAGE)
 _OUTCOME = called("outcome", *_IN_PAGE)
+_PRESENT = called("cardPresent", *_IN_PAGE)
 _CLEAR = called("clearCard", *_IN_PAGE)
 
 
@@ -91,31 +92,36 @@ async def pay(
     wait up to `give_up_after` seconds for the site's word. Take over, nothing paid, when the fields
     can't take the card; no field Atlas filled holds any of the card when this returns or raises."""
     with hushed:
-        try:
+        async with chrome.child_frames() as frames:
+            touched: list[UnloggedPage] = [chrome]
             try:
-                refused = await _typed_card(card, chrome)
-                if refused is None and approach is not None:
-                    await approach()
-                    await chrome.evaluate("() => ''")
-            except LeftSite:
-                return CheckoutOutcome(outcome="take_over", detail=LEFT_SITE)
-            if refused is not None:
-                return CheckoutOutcome(outcome="take_over", detail=refused)
-            try:
-                await click()
-            except Exception:  # noqa: BLE001 - the click may have landed before it failed
-                return CheckoutOutcome(outcome="unknown", detail=_UNKNOWN)
-            outcome, detail = await _outcome(chrome.anywhere(), give_up_after)
-            last4 = card.number.get_secret_value()[-4:]
-            if outcome == "confirmed":
-                detail = f"Paid with the card ending {last4}: the site confirmed the order."
-            if _shows_number(detail, card):
-                detail = _ECHOED
-            return CheckoutOutcome(outcome=outcome, detail=detail)
-        finally:
-            with contextlib.suppress(Exception):
-                async with asyncio.timeout(5):
-                    await chrome.evaluate(_CLEAR, card.number.get_secret_value())
+                try:
+                    refused, number_frame = await _typed_card(card, chrome, frames, touched)
+                    if refused is None and approach is not None:
+                        await approach()
+                        await chrome.evaluate("() => ''")
+                except LeftSite:
+                    return CheckoutOutcome(outcome="take_over", detail=LEFT_SITE)
+                if refused is not None:
+                    return CheckoutOutcome(outcome="take_over", detail=refused)
+                try:
+                    await click()
+                except Exception:  # noqa: BLE001 - the click may have landed before it failed
+                    return CheckoutOutcome(outcome="unknown", detail=_UNKNOWN)
+                watch = number_frame.anywhere() if number_frame is not chrome else None
+                outcome, detail = await _outcome(chrome.anywhere(), give_up_after, watch)
+                last4 = card.number.get_secret_value()[-4:]
+                if outcome == "confirmed":
+                    detail = f"Paid with the card ending {last4}: the site confirmed the order."
+                if _shows_number(detail, card):
+                    detail = _ECHOED
+                return CheckoutOutcome(outcome=outcome, detail=detail)
+            finally:
+                with contextlib.suppress(Exception):
+                    async with asyncio.timeout(5):
+                        for frame in touched:
+                            with contextlib.suppress(Exception):
+                                await frame.evaluate(_CLEAR, card.number.get_secret_value())
 
 
 def shown(
@@ -133,27 +139,63 @@ def _shows_number(text: str, card: CheckoutCard) -> bool:
     return re.search("[ -]?".join(card.number.get_secret_value()), text) is not None
 
 
-def _split_expiry(found: dict[str, _Field]) -> bool:
+def _split_expiry(found: dict[str, tuple[UnloggedPage, _Field]]) -> bool:
     return {"exp_month", "exp_year"} <= found.keys()
 
 
-async def _typed_card(card: CheckoutCard, chrome: UnloggedPage) -> str | None:
+async def _find_in_frame(frame: UnloggedPage, billing: str, *, required: bool) -> dict[str, Any]:
+    try:
+        raw = await frame.evaluate(_FIND, billing)
+    except LeftSite:
+        raise
+    except Exception:
+        if required:
+            raise
+        return {}
+    return json.loads(raw or "{}")
+
+
+async def _find_card_fields(
+    chrome: UnloggedPage,
+    frames: Sequence[UnloggedPage],
+    billing: str,
+    touched: list[UnloggedPage],
+) -> dict[str, tuple[UnloggedPage, _Field]]:
+    found: dict[str, tuple[UnloggedPage, _Field]] = {}
+    for frame in (chrome, *frames):
+        marked = await _find_in_frame(frame, billing, required=frame is chrome)
+        if not marked:
+            continue
+        if frame not in touched:
+            touched.append(frame)
+        for role, each in marked.items():
+            if role not in found or found[role][1].longest == 0:
+                found[role] = (frame, _Field(**each))
+    return found
+
+
+async def _typed_card(
+    card: CheckoutCard,
+    chrome: UnloggedPage,
+    frames: Sequence[UnloggedPage],
+    touched: list[UnloggedPage],
+) -> tuple[str | None, UnloggedPage]:
     billing = "yes" if card.billing_address else ""
-    marked: dict[str, dict[str, Any]] = json.loads(await chrome.evaluate(_FIND, billing) or "{}")
-    found = {role: _Field(**each) for role, each in marked.items()}
+    found = await _find_card_fields(chrome, frames, billing, touched)
     if "number" not in found or not ({"exp"} <= found.keys() or _split_expiry(found)):
-        return NO_FIELDS
-    for role, field in found.items():
+        return NO_FIELDS, chrome
+    number_frame = found["number"][0]
+    for role, (frame, field) in found.items():
         if field.kind == "list":
-            if await chrome.evaluate(_CHOOSE, role, json.dumps(_options(card, role))) != "yes":
-                return _refused_card(role)
+            if await frame.evaluate(_CHOOSE, role, json.dumps(_options(card, role))) != "yes":
+                return _refused_card(role), number_frame
             continue
         typed, how, held = _typing(card, role, field.longest)
         if not typed:
             continue
-        if not await type_in(chrome, Typing(role, typed, how, tuple(held))):
-            return _refused_card(role)
-    return None
+        if not await type_in(frame, Typing(role, typed, how, tuple(held))):
+            return _refused_card(role), number_frame
+    return None, number_frame
 
 
 def _refused_card(role: str) -> str:
@@ -194,7 +236,11 @@ def _options(card: CheckoutCard, role: str) -> list[str]:
     return [_typing(card, role, _ANY_LENGTH)[0]]
 
 
-async def _outcome(chrome: UnloggedPage, give_up_after: float) -> tuple[Outcome, str]:
+async def _outcome(
+    chrome: UnloggedPage,
+    give_up_after: float,
+    number_frame: UnloggedPage | None = None,
+) -> tuple[Outcome, str]:
     deadline = time.monotonic() + give_up_after
     settled_at: float | None = None
     while time.monotonic() < deadline:
@@ -204,11 +250,16 @@ async def _outcome(chrome: UnloggedPage, give_up_after: float) -> tuple[Outcome,
                 state = json.loads(await chrome.evaluate(_OUTCOME))
         except Exception:  # noqa: BLE001 - a page between documents answers nothing yet
             continue
+        present = bool(state["present"])
+        if not present and number_frame is not None:
+            with contextlib.suppress(Exception):
+                async with asyncio.timeout(1):
+                    present = await number_frame.evaluate(_PRESENT) == "yes"
         if state["error"]:
             return "declined", str(state["error"])
-        if state["confirmed"] and not state["present"]:
+        if state["confirmed"] and not present:
             return "confirmed", ""
-        if not state["present"] and state["loaded"]:
+        if not present and state["loaded"]:
             settled_at = settled_at or time.monotonic()
             if time.monotonic() - settled_at > _SETTLED_SECONDS:
                 break

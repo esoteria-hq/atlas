@@ -1,0 +1,18 @@
+{
+  "name": "posthog-managing-endpoint-versions",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "managing-endpoint-versions",
+      "folder": "730-posthog/skills/managing-endpoint-versions/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/managing-endpoint-versions",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9799af8d27a7f654012c7b75f321fdc57b68c68f2328f9feecda6423011c10fc"
+      }
+    }
+  ]
+}

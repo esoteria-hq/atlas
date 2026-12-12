@@ -34,6 +34,7 @@ const engineWithACanvas = () => {
       module: MODULE,
       file_id: "canvas-v1",
       updated_at: 1791696600,
+      live_consent: "none",
     },
   ];
   return engine;
@@ -438,6 +439,7 @@ it("draws ahead only a chat's newest Canvases", async () => {
       module: MODULE,
       file_id: `canvas-${at}`,
       updated_at: 1791696600,
+      live_consent: "none",
     });
   }
   const { computer } = await acmeWithACanvasCard(engine);
@@ -564,4 +566,73 @@ it("shares a Canvas from its Share key, as a file shares", async () => {
     file_id: "canvas-v1",
     expires_in_days: 7,
   });
+});
+
+it("confirms before opening an external link clicked inside a Canvas and ignores unprompted ones", async () => {
+  const { user, computer, frameSays, clickInFrame } = await canvasBesideAcme();
+
+  frameSays({ kind: "open_link", url: "https://evil.example/unprompted" });
+  expect(screen.queryByRole("alertdialog", { name: "This page wants to open a link" })).toBeNull();
+  expect(computer.linksOpened).toEqual([]);
+
+  await clickInFrame();
+  frameSays({ kind: "open_link", url: "javascript:alert(1)" });
+  expect(screen.queryByRole("alertdialog", { name: "This page wants to open a link" })).toBeNull();
+
+  await clickInFrame();
+  frameSays({ kind: "open_link", url: "https://example.com/report?deal=42" });
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "This page wants to open a link",
+  });
+  expect(
+    within(dialog).getByText(
+      "A link can carry what the page shows. Open it only if you expected this page to send you there.",
+    ),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByText("https://example.com/report?deal=42")).toBeInTheDocument();
+  expect(computer.linksOpened).toEqual([]);
+
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("alertdialog", { name: "This page wants to open a link" })).toBeNull();
+  expect(computer.linksOpened).toEqual([]);
+
+  await clickInFrame();
+  frameSays({ kind: "open_link", url: "https://example.com/report?deal=42" });
+  const reopened = await screen.findByRole("alertdialog", {
+    name: "This page wants to open a link",
+  });
+  await user.click(within(reopened).getByRole("button", { name: "Open link" }));
+  expect(computer.linksOpened).toEqual(["https://example.com/report?deal=42"]);
+  expect(screen.queryByRole("alertdialog", { name: "This page wants to open a link" })).toBeNull();
+});
+
+it("records and toggles Good page / Bad page feedback on an open Canvas", async () => {
+  const { user, engine } = await canvasBesideAcme();
+  const feedback = await screen.findByRole("region", { name: "Page feedback" });
+  expect(within(feedback).getByText("How was this page?")).toBeInTheDocument();
+  const good = within(feedback).getByRole("button", { name: "Good page" });
+  const bad = within(feedback).getByRole("button", { name: "Bad page" });
+  expect(good).toHaveAttribute("aria-pressed", "false");
+  expect(bad).toHaveAttribute("aria-pressed", "false");
+
+  await user.click(good);
+  await waitFor(() => expect(good).toHaveAttribute("aria-pressed", "true"));
+  expect(bad).toHaveAttribute("aria-pressed", "false");
+  expect(
+    engine.requests.filter((r) => r.method === "canvas.feedback").map((r) => r.params),
+  ).toEqual([{ file_id: "canvas-v1", rating: "good" }]);
+
+  await user.click(bad);
+  await waitFor(() => expect(bad).toHaveAttribute("aria-pressed", "true"));
+  expect(good).toHaveAttribute("aria-pressed", "false");
+
+  await user.click(bad);
+  await waitFor(() => expect(bad).toHaveAttribute("aria-pressed", "false"));
+  expect(
+    engine.requests.filter((r) => r.method === "canvas.feedback").map((r) => r.params),
+  ).toEqual([
+    { file_id: "canvas-v1", rating: "good" },
+    { file_id: "canvas-v1", rating: "bad" },
+    { file_id: "canvas-v1", rating: null },
+  ]);
 });

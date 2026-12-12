@@ -22,6 +22,7 @@ PAGE = c.Page(
     new_tabs=[_TAB],
     tab_notice="Clicking opened a new tab.",
     challenge=state.Challenge(kind="captcha", detail="hCaptcha", route="mac"),
+    hidden_instructions=state.HiddenInstructions(site="acme.test", count=2),
     download_status=[
         state.DownloadStatus(
             id="download-1",
@@ -83,5 +84,15 @@ EXAMPLES: tuple[BaseModel, ...] = (
     ),
     managers.ManagerStatus(
         name="bitwarden", installed=True, connected=True, unlocked=False, stays_unlocked=True
+    ),
+    c.StorageStatus(
+        used_bytes=512_000,
+        limit_bytes=10_737_418_240,
+        warning=True,
+        free_bytes=1_073_741_824,
+        total_bytes=10_737_418_240,
+        pressure="soft",
+        episode_id="ep-disk-1",
+        largest=[c.StorageEntry(path="downloads", bytes=4_294_967_296, kind="folder")],
     ),
 )

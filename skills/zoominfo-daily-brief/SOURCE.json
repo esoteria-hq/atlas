@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-daily-brief",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "daily-brief",
+      "folder": "32610026-zoominfo/skills/daily-brief/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/daily-brief",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "26c36b99ade474566bc59bf35d607f6a50e9a60613a9478e1e0db5f6828cfc33"
+      }
+    }
+  ]
+}

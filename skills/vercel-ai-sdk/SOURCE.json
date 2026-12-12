@@ -1,0 +1,29 @@
+{
+  "name": "vercel-ai-sdk",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "ai-sdk",
+      "folder": "649-vercel/skills/ai-sdk/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/ai-sdk",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "overlay.yaml"
+      ],
+      "sha256": {
+        ".vercel.approvers": "ace70d625889a2e0a319322d6e33a1da60a55bae462a8dabf4ca8acec97fc42f",
+        "SKILL.md": "9d6dd182e5e61afc94f7d3867012cfdc19ebbb634e4370e4ed7782919fc1038a",
+        "overlay.yaml": "4a636759613afa22e2234b08d788a0f196d88f58bcf1cbd5ef6c83c82dd896da"
+      },
+      "not_copied": {
+        "upstream/SKILL.md": {
+          "sha256": "6bc642319c4ecbf9fbd59cef783b02174d4bd663c010703a6a6b80bda855b32d",
+          "bytes": 5839,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        }
+      }
+    }
+  ]
+}

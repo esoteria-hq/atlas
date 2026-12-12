@@ -183,7 +183,7 @@ async def refresh(
         answer = _answer(await http.post(registration.token_endpoint, data=form))
     except OAuthError as refused:
         if refused.error in _SIGNED_OUT:
-            raise SignedOut(refused.error) from refused
+            raise SignedOut(refused.error, refused.description) from refused
         raise
     return _tokens(answer, client_id=tokens.client_id, now=now, before=tokens)
 

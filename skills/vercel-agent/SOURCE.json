@@ -1,0 +1,20 @@
+{
+  "name": "vercel-agent",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "vercel-agent",
+      "folder": "649-vercel/skills/vercel-agent/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/vercel-agent",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "2ddf6dc10d6bd3f4be065ba55c9a40718d174218b04c99ec35673598560f0914",
+        "SKILL.md": "8e21f56eff1dea900988fddbd13971d21fb61dc692b9b76a102f02297a245144"
+      }
+    }
+  ]
+}

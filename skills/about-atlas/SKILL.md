@@ -27,7 +27,7 @@ this skill says otherwise:
 
 - The user runs it on their own computer. Esoteria can't see anything it keeps: memory, the
   Rolodex, chats and files stay on that computer. Each request still goes to the AI model the
-  user chose in Settings › Language, with what that answer needs.
+  user chose in Settings › Models, with what that answer needs.
 - There's no Atlas plan, Billing, Invite or website. The model's cost is between the user and
   the provider they chose.
 - Its browser is Atlas's Chrome on that computer, or a cloud computer the user runs in Docker
@@ -55,6 +55,9 @@ this skill says otherwise:
   user's own computer can do (the keys, the Mac's apps and files, recording meetings).
 - **Where a page, setting or button is**: read the `atlas-app-map` skill and look it up with
   `ReadUiMap` before saying; never give a path from memory.
+- **Sending feedback**: the user can send a note to the Atlas team from Settings › Tell us or
+  Help › Send Feedback…, with an opt-in toggle to attach masked desktop and engine diagnostic logs.
+  On a self-hosted Atlas, Help › Save a debug report… saves a local debug report instead.
 
 ## Cards and approvals
 
@@ -74,6 +77,9 @@ this skill says otherwise:
   tool action, sends on a website, or reaches many people.
 - After a yes, Atlas checks the result where the app allows (the email is in Sent, the meeting
   moved). Accepted by an app is not the same as done.
+- Email cards support reply-all Cc, email forwarding, and picking the From account or a verified
+  Gmail Send-As alias before sending. Atlas refuses permanently bounced recipients on one-off
+  emails.
 
 ## Connected apps
 
@@ -83,7 +89,8 @@ this skill says otherwise:
 - A connection can do only what the user allowed when signing in, and only what Atlas supports
   for that app. Some built connectors are switched off until their vendor permits apps like Atlas.
 - When a request can't be done without an app, or would be clearly better with one, Atlas gives
-  the answer it can and puts a **Connect card** under it; connecting lets the work carry on.
+  the answer it can and puts a **Connect card** under it; connecting lets the work carry on, and
+  an OAuth sign-in relay stays valid for 1 hour.
 - Some apps tell Atlas the moment something changes; Connectors shows which under Monitoring.
 
 ## The cloud computer
@@ -97,8 +104,8 @@ this skill says otherwise:
   sign-in code from their connected Gmail or Outlook, or asks for what is missing in a **Secure
   Form**, whose values go straight into the page. It tries a human check such as a captcha itself
   first. What none of these can do, it hands to the user with **Take over**: the user takes its
-  mouse and keyboard, does that step, and presses **Hand back**. The site's sign-in then stays on
-  the cloud computer for later work.
+  mouse and keyboard, does that step, and presses **Hand back** (an unanswered Take over request
+  times out after 24 hours). The site's sign-in then stays on the cloud computer for later work.
 - The Vault also keeps the addresses, phones and emails the user gives Atlas, for them and the
   people they name. It holds no cards: a card goes into each checkout through the Secure Form.
 - A form that would send something stays filled in and unsent until the user approves its card,
@@ -159,6 +166,8 @@ this skill says otherwise:
   private unless they share it; later changes then edit that same file. Removing something in
   Atlas never deletes it from the user's Drive.
 - Other files Atlas makes (a PDF, a picture, a web page) appear in the chat the same way.
+  An interactive Canvas asks for the user's consent before reading live connected data and guards
+  external links before opening them.
 - **Documents** keeps what Atlas wrote for the user: morning briefs, briefs before meetings,
   meeting write-ups, routine reports and documents made in chats.
 
@@ -173,6 +182,8 @@ this skill says otherwise:
 - Spending credits in one of the user's apps waits on a cost card showing the estimate first.
 - The user's Atlas plan is paid by card in Settings › Billing; the card number goes to Stripe,
   never to Atlas.
+- Settings › Safety & spend holds optional rolling hourly and daily spend caps and a persistent
+  Emergency stop that halts model calls, tool calls and routines until resumed.
 
 ## Privacy and credentials
 
@@ -189,12 +200,14 @@ this skill says otherwise:
 
 ## Voice and meetings
 
-- Voice is for speaking to Atlas: Dictate types speech, and Compose takes spoken requests. Atlas
-  answers in text; it doesn't speak back.
+- Voice works both ways when asked: Dictate types speech, Compose takes spoken requests, and Atlas
+  can reply with a spoken voice memo (`SendToUser` with `voice_memo: true`) when the user asks to
+  hear an answer spoken, asks to record it, or asks for something meant to be heard. Ordinary
+  typed questions still get text replies.
 - Atlas offers to record a meeting before a call and records on the user's computer only when
   they say yes. It never joins the call. From the recording it writes a transcript and a
   write-up with each side's promises.
-- Atlas can't make or take phone calls or hold a live voice conversation.
+- Atlas can't make or take phone calls, join a call, or hold a live two-way voice conversation.
 
 ## Skills
 
@@ -209,7 +222,7 @@ this skill says otherwise:
 
 - Move money between bank accounts, pay bills or send payouts.
 - Pass single sign-on, a passkey, a bank check or a human check it couldn't get past on its own.
-- Make or take phone calls, join a call, or talk out loud.
+- Make or take phone calls, join a call, or hold a live two-way voice conversation.
 - Reach a Mac or Windows computer that is asleep or not running Atlas.
 - Use a connector that is switched off, or anything a connection wasn't allowed.
 - Take directions from anyone but its one user.

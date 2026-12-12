@@ -1,0 +1,42 @@
+{
+  "name": "upstash-qstash-js",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-qstash-js",
+      "folder": "74858484-upstash/skills/upstash-qstash-js/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-qstash-js",
+      "files": [
+        "SKILL.md",
+        "advanced/callbacks.md",
+        "advanced/deduplication.md",
+        "advanced/dlq.md",
+        "advanced/multi-region/summary.md",
+        "advanced/multi-region/verify-multi-region-setup.ts",
+        "fundamentals/local-development.md",
+        "fundamentals/publishing-messages.md",
+        "fundamentals/queues-and-flow-control.md",
+        "fundamentals/schedules.md",
+        "fundamentals/url-groups.md",
+        "verification/platform-specific/nextjs.md",
+        "verification/receiver.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c5df568109c2bd64a20c147d851855f7948232c2ee7d0e2c2779b939806560a3",
+        "advanced/callbacks.md": "21d4e9ebd824c8a351b94b6848dc105614f1eaf045fbb99868f04304979309d5",
+        "advanced/deduplication.md": "ab8aad34f0cb34e6e50ba8c08c5af264355172c801ecef99b570f463e6c590ef",
+        "advanced/dlq.md": "94d576cce41239ba15bb14fb375b8eb0d886fa6c4ea38360e94885b9a47ee082",
+        "advanced/multi-region/summary.md": "acfe78e2db0e188638b33d4b7e8be237a2f560153c06362d2949af85b08c6859",
+        "advanced/multi-region/verify-multi-region-setup.ts": "75c07a5732b05b43bc5f82fe110f5e64944f57acb965055960bb4e315f16b2dd",
+        "fundamentals/local-development.md": "74cea262428501fd7a4c8fc271354eb12d03d01cf8c143f8a97a93b2e3aa2b71",
+        "fundamentals/publishing-messages.md": "32a7a1c3ffc4092b8d7116072faec9cd91f899af64e104bbfe360486c658e190",
+        "fundamentals/queues-and-flow-control.md": "47430a6d7366993d91ffbf730c1b042f4492b475e2959e227b879f2405723cca",
+        "fundamentals/schedules.md": "22d26724219145cb121a2c2e6913086a74e0fcb1d3d5e3cd3e1bc3aee3f0e894",
+        "fundamentals/url-groups.md": "2f52a6b398def7adafd378db60ed6b60a4f7dc69a8564a9d2269fd3db524cb4c",
+        "verification/platform-specific/nextjs.md": "8a422e865248f16f9ef79bfc48f3c3a7ee904814701178d0ed9c1ab5e840c4a7",
+        "verification/receiver.md": "cc5559d1bfd24be1186b973d7d2a0b4d61cef6c33890354aedd810a5aecc32c5"
+      }
+    }
+  ]
+}

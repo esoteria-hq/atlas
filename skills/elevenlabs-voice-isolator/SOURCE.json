@@ -1,0 +1,20 @@
+{
+  "name": "elevenlabs-voice-isolator",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "voice-isolator",
+      "folder": "56235003-elevenlabs/skills/voice-isolator/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/skills/general/voice-isolator",
+      "files": [
+        "SKILL.md",
+        "references/installation.md"
+      ],
+      "sha256": {
+        "SKILL.md": "02af0dfaf9a22832f3d9a9a86aa11579fe331d40c0ff051045898980c62bc15e",
+        "references/installation.md": "c627bb042c3baa552c7cf5d6417485b32a910bad726b79cfa968816b73ffd209"
+      }
+    }
+  ]
+}

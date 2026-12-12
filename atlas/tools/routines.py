@@ -41,6 +41,17 @@ type _GitHubEvent = Literal[
     "ci-failed",
 ]
 
+type _StopReason = Literal[
+    "user_asked",
+    "watch_finished",
+    "deadline_passed",
+    "recurring_auth_failure",
+    "too_noisy",
+    "not_useful",
+    "replaced",
+    "other",
+]
+
 WRITING_ROUTINES = "writing-routines"
 
 _SIGN_INS = (
@@ -70,6 +81,8 @@ _HELD_HEADINGS = {
     "update": "Change the routine {id|a routine}",
     "pause": "Pause the routine {id|a routine}",
     "resume": "Switch the routine {id|a routine} back on",
+    "mute": "Mute the routine {id|a routine}",
+    "unmute": "Unmute the routine {id|a routine}",
     "delete": "Delete the routine {id|a routine}",
 }
 
@@ -89,11 +102,14 @@ def held_card(call: Call) -> ActionCard:
             Line("What it does", "description"),
             Line("Instruction", "prompt"),
             Line("Schedule", "schedule"),
+            Line("Pre-check script", "check_script"),
             Line("Once at", "at"),
             Line("Next run", "next_run"),
             Line("When", "trigger"),
             Line("Timing", "timing"),
             Line("Ends", "ends_at"),
+            Line("Reason", "stop_reason"),
+            Line("Note", "stop_note"),
             Line("For", "goal"),
         ),
         quiet=("action",),
@@ -131,7 +147,7 @@ register(
 )
 
 
-_WRITES_AND_STARTS = frozenset({"create", "update", "resume", "run"})
+_WRITES_AND_STARTS = frozenset({"create", "update", "resume", "unmute", "run"})
 
 
 def _reads_pauses_or_deletes(arguments: JsonObject) -> bool:
@@ -221,8 +237,11 @@ class RoutineTriggerParams(BaseModel):
 
 
 class UpdateRoutineParams(BaseModel):
-    action: Literal["create", "get", "update", "pause", "resume", "delete", "run"] = Field(
-        description="Required. What to do; run starts a run now.",
+    action: Literal[
+        "create", "get", "update", "pause", "resume", "mute", "unmute", "delete", "run"
+    ] = Field(
+        description="Required. What to do; mute/unmute silences or restores normal Home delivery "
+        "without pausing runs; run starts a run now.",
     )
     id: str | None = Field(
         default=None,
@@ -315,6 +334,22 @@ class UpdateRoutineParams(BaseModel):
         "fewest seconds between its looks, 900 unless the user explicitly asked for "
         "faster.",
     )
+    check_script: str | None = Field(
+        default=None,
+        max_length=10_000,
+        description="Schedule routines only: optional shell script run on the cloud computer "
+        "before waking the model. Empty stdout skips the model call quietly; non-empty stdout is "
+        "passed to the model. Pass an empty string on update to clear it.",
+    )
+    stop_reason: _StopReason | None = Field(
+        default=None,
+        description="Optional reason when pausing or deleting a routine.",
+    )
+    stop_note: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Optional short note explaining why a routine was paused or deleted.",
+    )
 
 
 register(
@@ -333,8 +368,10 @@ register(
         "get: id; returns the saved prompt, description, trigger and timing, its next run, and "
         "its latest runs with what each found: get it to answer the user's \"did it run, and "
         'what did it find?". update: id plus only the fields to change; a changed prompt takes '
-        "its rewritten description with it. pause, resume, delete: id. run: id; starts a run "
-        "now, as Run now on Routines "
+        "its rewritten description with it. pause, resume, delete: id (pause and delete accept "
+        "optional stop_reason and stop_note). mute, unmute: id; silences or restores normal Home "
+        "delivery while keeping runs active (errors and approvals still alert the user). run: id; "
+        "starts a run now, as Run now on Routines "
         "does, only when the user asks for it in their chat, Compose or a card's discussion.\n"
         "Before you change a routine's prompt or describe what it does, get it and work from "
         "the saved text, not from memory. The user sees a routine only through its name, "

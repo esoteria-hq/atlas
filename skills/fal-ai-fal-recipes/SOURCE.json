@@ -1,0 +1,18 @@
+{
+  "name": "fal-ai-fal-recipes",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78546892-fal-ai",
+      "skill": "fal-recipes",
+      "folder": "78546892-fal-ai/skills/fal-recipes/",
+      "upstream": "https://github.com/fal-ai-community/fal-grok-plugin/tree/24d134744e5c0c889c0b6e07b485861cab337975/skills/fal-recipes",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "de3ba8c12fe332055bee3b263b7e60490539ef52a59759d85c44283c1b0efbd5"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "posthog-debugging-signals-pipeline",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "debugging-signals-pipeline",
+      "folder": "730-posthog/skills/debugging-signals-pipeline/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/debugging-signals-pipeline",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "34e887c6a3fe307630508b4bccec2ca1413628cdf94ece06e67c5e0c641a773e"
+      }
+    }
+  ]
+}

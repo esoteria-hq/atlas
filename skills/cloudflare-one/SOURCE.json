@@ -1,0 +1,18 @@
+{
+  "name": "cloudflare-one",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "407-cloudflare",
+      "skill": "cloudflare-one",
+      "folder": "407-cloudflare/skills/cloudflare-one/",
+      "upstream": "https://github.com/cloudflare/skills/tree/41e0d19858946d18af9ee2c2feebbe2e11d829ff/skills/cloudflare-one",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "95e76b32abd7e5e65e92804ef2349bf1b1315c3d9d97ee3d8d7feb64c1c20d1b"
+      }
+    }
+  ]
+}

@@ -70,7 +70,7 @@ describe("Connectors → GitHub's code", () => {
     expect(within(drawer).getByRole("button", { name: "Connect GitHub" })).toBeEnabled();
   });
 
-  it("stops waiting when the code runs out, not after the browser sign-in's three minutes", async () => {
+  it("stops waiting when the code runs out, not after the browser sign-in's hour", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const codeLastsS = 60;
     const engine = new FakeEngine();

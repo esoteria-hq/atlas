@@ -1,0 +1,24 @@
+{
+  "name": "elevenlabs-speech-engine",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "speech-engine",
+      "folder": "56235003-elevenlabs/skills/speech-engine/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/skills/general/speech-engine",
+      "files": [
+        "SKILL.md",
+        "references/installation.md",
+        "references/javascript-sdk-reference.md",
+        "references/python-sdk-reference.md"
+      ],
+      "sha256": {
+        "SKILL.md": "411d3f97b91455ed3d631d352d9761e8d8f6dfdb1a797126e1e590403810a9ed",
+        "references/installation.md": "d3a9d46dd6b242dbdaeb0d7cbb64b8751a54c185e2bbc89b2f32da8cda7506e1",
+        "references/javascript-sdk-reference.md": "82bfcbfcdfa7422ce3b4373e5379c3fed378fd4a2fc6012ee4c74b99fc177d3c",
+        "references/python-sdk-reference.md": "691710b03ef24b2398c510c3c1c2221f93e68c95204173f25d19980ee1411d2b"
+      }
+    }
+  ]
+}

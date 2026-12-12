@@ -1,0 +1,20 @@
+{
+  "name": "posthog-exploring-llm-clusters",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "exploring-llm-clusters",
+      "folder": "730-posthog/skills/exploring-llm-clusters/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/exploring-llm-clusters",
+      "files": [
+        "SKILL.md",
+        "scripts/print_clusters.py"
+      ],
+      "sha256": {
+        "SKILL.md": "9e52ac4a87c7afceb60edbf50e03852748397c84db1b25a92ef34164a9ddb491",
+        "scripts/print_clusters.py": "c9d9add182d3233bc6c75d96eff1cccc698a2f904ba0c8d9687e44eadcf89204"
+      }
+    }
+  ]
+}

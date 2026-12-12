@@ -5,14 +5,17 @@ import json
 import time
 import uuid
 from contextlib import closing
+from datetime import timedelta
 
 import pytest
 
+from atlas.api import screen_control
 from atlas.store import db, sessions, tasks
 from atlas.store.db import connect
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc, RpcError
 from tests.api.tool_runs import Json, in_computer_use, run_tool
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import (
     FakeOpenAI,
@@ -681,3 +684,87 @@ def test_stopping_a_helpers_parent_leaves_it_waiting_on_hand_back(
         "sign-in",
         False,
     )
+
+
+@pytest.fixture
+def fast_expiry(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(screen_control, "EXPIRE_LOOK_SECONDS", 0.05)
+
+
+def _expired_ending(rpc: Rpc, session_id: str, ask: str) -> bool:
+    endings = rpc.call("screen.endings", {"session_id": session_id})["endings"]
+    return (ask, "expired") in {(e["ask"], e["ending"]) for e in endings}
+
+
+def test_unclaimed_take_over_expires_after_24_hours(
+    fast_expiry: None, fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
+) -> None:
+    turn = asked_to_take_over(
+        fake_openai, rpc, {"reason": "auth", "instruction": "Sign in to Sales Navigator"}
+    )
+    [step] = [s for s in turn["steps"] if s["name"] == "RequestTakeOver"]
+    fake_openai.fallback_reply("The sign-in request expired.", when=chat)
+
+    clock.now += timedelta(hours=23)
+    [still_waiting] = [
+        t for t in rpc.call("task.list", {"task_id": turn["id"]})["tasks"] if t["id"] == turn["id"]
+    ]
+    assert (still_waiting["status"], still_waiting["wait_reason"]) == ("waiting", "sign-in")
+
+    clock.now += timedelta(hours=1, minutes=2)
+    until(lambda: _expired_ending(rpc, turn["session_id"], step["call_id"]))
+    settled(rpc)
+
+    woken = [body for body in fake_openai.requests if handed_back(body)]
+    assert woken, "expiring an unclaimed ask did not resume the task"
+    assert "24 hours" in task_note(woken[-1])
+    assert rpc.call("screen.state", {"session_id": turn["session_id"]})["holder"] == "atlas"
+
+
+@pytest.mark.parametrize("computer_down", [False, True], ids=["reachable", "unreachable"])
+def test_claimed_take_over_expires_after_24_hours(
+    computer_down: bool,
+    fast_expiry: None,
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
+) -> None:
+    turn = asked_to_take_over(
+        fake_openai, rpc, {"reason": "auth", "instruction": "Sign in to Sales Navigator"}
+    )
+    [step] = [s for s in turn["steps"] if s["name"] == "RequestTakeOver"]
+    rpc.call("screen.take_over", {"session_id": turn["session_id"]})
+    fake_openai.fallback_reply("The takeover expired.", when=chat)
+    if computer_down:
+        fake_cloud_computer.down = True
+
+    clock.now += timedelta(hours=24, minutes=2)
+    until(lambda: _expired_ending(rpc, turn["session_id"], step["call_id"]))
+    settled(rpc)
+
+    assert rpc.call("screen.state", {"session_id": turn["session_id"]})["holder"] == "atlas"
+    woken = [body for body in fake_openai.requests if handed_back(body)]
+    assert woken, "expiring a claimed takeover did not resume the task"
+    assert "24 hours" in task_note(woken[-1])
+    if not computer_down:
+        assert any(r.path == "/screen/hand-back" for r in fake_cloud_computer.requests)
+
+
+@pytest.mark.usefixtures("helpers_hand_over")
+def test_subagent_take_over_expires_after_24_hours(
+    fast_expiry: None, fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
+) -> None:
+    child = a_helper_asked_to_take_over(
+        fake_openai, rpc, {"reason": "auth", "instruction": "Sign in to the portal"}
+    )
+    [parent] = [t for t in rpc.call("task.list")["tasks"] if t["id"] == child["parent_id"]]
+    fake_openai.fallback_reply("Status: blocked\nTimed out.", when=in_computer_use)
+    fake_openai.fallback_reply("The helper's sign-in request expired.", when=chat)
+
+    clock.now += timedelta(hours=24, minutes=2)
+    until(lambda: _expired_ending(rpc, parent["session_id"], child["id"]))
+    settled(rpc)
+
+    [after] = rpc.call("task.list", {"task_id": child["id"]})["tasks"]
+    assert after["status"] == "completed", after

@@ -3,6 +3,7 @@
 answer a thread, an email to send, a draft Atlas saved, and the headers reading takes into the
 Rolodex."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from email.utils import formataddr, getaddresses, parseaddr
@@ -131,6 +132,58 @@ def answering(written: list[tuple[str, str, str]], account: str) -> str:
     return ""
 
 
+def reply_all_cc(
+    written: list[tuple[str, str, str, str]],
+    account: str,
+    *,
+    to: str = "",
+    exclude: Iterable[str] = (),
+) -> str:
+    """Cc recipients for replying to everyone on the message `answering` picks: its To and Cc
+    minus whoever `to` already addresses, `account`, and `exclude` (case-insensitive, deduped)."""
+    chosen: tuple[str, str, str] | None = None
+    for sender, reply_to, msg_to, msg_cc in reversed(written):
+        if not sent_by(sender, account):
+            chosen = (reply_to or sender, msg_to, msg_cc)
+            break
+        others = [
+            formataddr((name, address))
+            for name, address in getaddresses([msg_to])
+            if "@" in address and not sent_by(address, account)
+        ]
+        if others:
+            chosen = (", ".join(others), msg_to, msg_cc)
+            break
+    if chosen is None:
+        return ""
+    default_to, msg_to, msg_cc = chosen
+    effective_to = to or default_to
+    excluded = {account.strip().lower()}
+    for item in [effective_to, *exclude]:
+        for _, addr in getaddresses([item]):
+            if "@" in addr:
+                excluded.add(addr.strip().lower())
+    kept: list[str] = []
+    seen = set(excluded)
+    for name, addr in getaddresses([msg_to, msg_cc]):
+        low = addr.strip().lower()
+        if "@" not in low or low in seen:
+            continue
+        seen.add(low)
+        kept.append(formataddr((name, addr)))
+    return ", ".join(kept)
+
+
+@dataclass(frozen=True)
+class SendAs:
+    """One verified address a mailbox can send from, with its display name and signature."""
+
+    email: str
+    display_name: str = ""
+    is_primary: bool = False
+    signature: str = ""
+
+
 @dataclass(frozen=True)
 class ReplyTo:
     """How to answer a thread: to whom, under what subject, and the headers that thread it."""
@@ -139,6 +192,7 @@ class ReplyTo:
     subject: str
     in_reply_to: str
     references: str
+    cc: str = ""
 
 
 @dataclass(frozen=True)
@@ -165,6 +219,10 @@ class Outgoing:
     # The approval card's id it carries, so Atlas can find it in Sent when it can't tell whether
     # it went (`atlas.approvals.checked_sends`); None for a draft or an email no card sends.
     stamp: str | None = None
+    # A forwarded message's formatted block (plain text and HTML), rendered under the body and
+    # signature; "" for an email that isn't a forward.
+    forwarded_plain: str = ""
+    forwarded_html: str = ""
 
 
 @dataclass(frozen=True)

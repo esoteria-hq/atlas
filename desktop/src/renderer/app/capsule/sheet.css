@@ -586,3 +586,78 @@ article + .sheet-card {
   font: 400 12px/18px var(--font);
   color: var(--muted);
 }
+
+.sheet[data-kind="point-ask"] {
+  min-width: 356px;
+  gap: 10px;
+}
+
+.sheet-point-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sheet-point-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 10px 4px 5px;
+  border-radius: 8px;
+  background: rgba(18, 17, 23, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(18, 17, 23, 0.08);
+}
+
+.sheet-point-thumb {
+  width: 36px;
+  height: 24px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--grow) 55%, transparent);
+  flex: none;
+}
+
+.sheet-point-label {
+  font: 500 12px/16px var(--font);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-point-repick {
+  appearance: none;
+  flex: none;
+  border: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: 500 12px/1 var(--font);
+  cursor: pointer;
+}
+
+.sheet-point-repick:hover,
+.sheet-point-repick:focus-visible {
+  background: rgba(18, 17, 23, 0.07);
+  color: var(--ink);
+}
+
+.sheet-point-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(18, 17, 23, 0.14);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: rgba(18, 17, 23, 0.02);
+  color: var(--ink);
+  font: 400 14px/20px var(--font);
+  outline: none;
+}
+
+.sheet-point-input:focus {
+  border-color: var(--grow);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--grow) 22%, transparent);
+}

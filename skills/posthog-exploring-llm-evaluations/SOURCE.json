@@ -1,0 +1,18 @@
+{
+  "name": "posthog-exploring-llm-evaluations",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "exploring-llm-evaluations",
+      "folder": "730-posthog/skills/exploring-llm-evaluations/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/exploring-llm-evaluations",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b2f8cb6e1aa0104e3173f8d99a4e2221bbf51c5ee6d0d02bdcbc436f8ce44c33"
+      }
+    }
+  ]
+}

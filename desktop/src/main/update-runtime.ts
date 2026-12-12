@@ -26,6 +26,8 @@ import { setQuitting, showMainWindow } from "./windows";
 import { atlasHome } from "./atlas-home";
 import { startups } from "./startups";
 import { ownAppImage } from "./appimage";
+import { mainFetch } from "./network";
+import { moveToApplications, needsMoveToApplications } from "./move-to-applications";
 
 const CHECK_EVERY_MS = 15 * 60_000;
 const HOME = atlasHome();
@@ -34,6 +36,8 @@ export interface UpdateRuntime {
   state(): UpdateState;
   /** The user's own Update (the tray's Restart to update). */
   install(): Promise<string | null>;
+  /** Stops active work and installs now when the user chooses Stop and update. */
+  stopAndInstall(): Promise<string | null>;
   /** An install Atlas starts itself, never of a version that couldn't start here. */
   installOnItsOwn(): Promise<string | null>;
   /** The could-not-start window's Update, whatever the keys say. */
@@ -42,7 +46,11 @@ export interface UpdateRuntime {
   stop(): void;
 }
 
-export function startUpdates(window: BrowserWindow, busy: () => boolean): UpdateRuntime {
+export function startUpdates(
+  window: BrowserWindow,
+  busy: () => boolean,
+  stopWork?: () => Promise<void>,
+): UpdateRuntime {
   const listeners = new Set<() => void>();
   const saveDrafts = startDrafts(window);
   let shutdown = false;
@@ -73,7 +81,10 @@ export function startUpdates(window: BrowserWindow, busy: () => boolean): Update
         () => channel,
       ),
     }),
-    busy: () => shutdown || busy(),
+    shutdown: () => shutdown,
+    busy,
+    ...(stopWork && { stopWork }),
+    moveRequired: () => needsMoveToApplications(),
     couldNotStart: startups().read().couldNotStart?.version ?? null,
     prepare: saveDrafts,
     receipt: updateReceipt(),
@@ -109,6 +120,7 @@ export function startUpdates(window: BrowserWindow, busy: () => boolean): Update
   });
   const shuttingDown = () => {
     shutdown = true;
+    updater.abortWaitForShutdown();
     quit.shutdown();
   };
   powerMonitor.on("shutdown", shuttingDown);
@@ -121,7 +133,8 @@ export function startUpdates(window: BrowserWindow, busy: () => boolean): Update
   void updater.check();
   const timer = setInterval(() => void updater.check(), CHECK_EVERY_MS);
   const stopAway = installWhileAway({
-    ready: () => updater.state().phase === "ready" && !updater.heldBack(),
+    ready: () =>
+      updater.state().phase === "ready" && !updater.state().moveRequired && !updater.heldBack(),
     away: () => ({
       locked: powerMonitor.getSystemIdleState(AWAY_SECONDS) === "locked",
       idleSeconds: powerMonitor.getSystemIdleTime(),
@@ -149,6 +162,7 @@ export function startUpdates(window: BrowserWindow, busy: () => boolean): Update
   return {
     state: updater.state,
     install: () => updater.install(),
+    stopAndInstall: () => updater.stopAndInstall(),
     installOnItsOwn: () => updater.installOnItsOwn(true),
     installAtFailedStart: updater.installAtFailedStart,
     onState: (listener) => {
@@ -166,6 +180,8 @@ function answerUpdates(updater: ReturnType<typeof createUpdater>) {
     state: () => updater.state(),
     check: () => updater.check(),
     install: () => updater.install(),
+    stopAndInstall: () => updater.stopAndInstall(),
+    moveToApplications: () => moveToApplications(),
     setChannel: (_event, next: unknown) =>
       updater.setChannel(isReleaseChannel(next) ? next : "stable"),
   });
@@ -178,7 +194,7 @@ export async function readCompatibility(
 ): Promise<(Pick<Compatibility, "min_version"> & { version: string | null }) | null> {
   if (!server) return null;
   try {
-    const response = await fetch(server.serverUrl + "/client/compatibility", {
+    const response = await mainFetch(server.serverUrl + "/client/compatibility", {
       headers: clientHeaders(server.token),
       signal: AbortSignal.timeout(5_000),
     });

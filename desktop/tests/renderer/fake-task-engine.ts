@@ -147,6 +147,7 @@ export class FakeTaskEngine {
     | "routine.save"
     | "routine.run"
     | "routine.set"
+    | "routine.mute"
     | "routine.fix"
     | "routine.stop"
     | "routine.delete"
@@ -291,13 +292,27 @@ export class FakeTaskEngine {
       });
       answer({ accepted: true });
     },
-    "routine.set": ({ routine_id, enabled }, { answer, refuse }) => {
+    "routine.set": ({ routine_id, enabled, stop_reason, stop_note }, { answer, refuse }) => {
       const routine = this.routines.get(routine_id);
       const end = routine && enabled ? endOf(routine) : null;
       if (end)
         return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: ENDED_REFUSALS[end] });
-      if (routine && enabled != null) routine.enabled = enabled;
+      if (routine && enabled != null) {
+        routine.enabled = enabled;
+        routine.stop_reason = enabled ? null : (stop_reason ?? null);
+        routine.stop_note = enabled ? null : (stop_note ?? null);
+      }
       answer({ accepted: !!routine });
+    },
+    "routine.mute": ({ routine_id, muted }, { answer, refuse }) => {
+      const routine = this.routines.get(routine_id);
+      if (!routine || muted == null)
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: "That routine no longer exists.",
+        });
+      routine.muted = muted;
+      answer(routine);
     },
     "routine.delete": ({ routine_id }, { answer }) =>
       answer({ accepted: this.routines.delete(routine_id) }),

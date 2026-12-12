@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from atlas.harness import delegating_prompt
 from atlas.harness.prompt import build_system_prompt
 from atlas.tools.registry import capability_names, kind_tools
 from atlas.tools.toolsets import tools_in
@@ -121,3 +122,34 @@ def test_the_chat_hands_the_user_the_screen_once_its_helper_reports_a_human_step
     assert [chat.find(each) for each in said] == sorted(chat.find(each) for each in said)
     assert "RequestTakeOver" not in routine
     assert "The exception is a computerUse Subagent" not in routine
+
+
+def test_verification_audit_rule_appears_in_delegating_prompt_and_gates_tool_names() -> None:
+    chat = _section(_chat(), "## Delegating and multitasking")
+    routine = _section(_routine_run(), "# Delegating and multitasking")
+
+    assert "where you set verification_criteria" in chat
+    assert "concrete evidence for each criterion before you reply to the user." in chat
+    assert "use Task with resume to have that executor fix and prove it;" in chat
+    assert "where you set verification_criteria" in routine
+    assert "concrete evidence for each criterion before you report back." in routine
+    assert "before you reply to the user" not in routine
+
+    chat_kind = kind("chat")
+    assert delegating_prompt.delegating({"Shell", "Read"}, chat_kind, chat=True) == ""
+
+    both = delegating_prompt.delegating({"Task", "Shell", "Read"}, chat_kind, chat=True)
+    assert "do not re-run Shell, Read, or other tools yourself" in both
+
+    shell_only = delegating_prompt.delegating({"Task", "Shell"}, chat_kind, chat=True)
+    assert "do not re-run Shell or other tools yourself" in shell_only
+    assert "Read" not in shell_only
+
+    read_only = delegating_prompt.delegating({"Task", "Read"}, chat_kind, chat=True)
+    assert "do not re-run Read or other tools yourself" in read_only
+    assert "Shell" not in read_only
+
+    neither = delegating_prompt.delegating({"Task"}, chat_kind, chat=True)
+    assert "do not re-run other tools yourself" in neither
+    assert "Shell" not in neither
+    assert "Read" not in neither

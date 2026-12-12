@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -69,6 +69,12 @@ from atlas.integrations.finance_apps import FINANCE_APPS
 from atlas.integrations.limits import Limit
 from atlas.integrations.oauth import bearer
 from atlas.integrations.providers import Provider, Providers, products
+from atlas.integrations.sign_out_reasons import (
+    SignOutReason,
+    model_guidance,
+    repeat_google_revocation_note,
+    stop_retrying,
+)
 from atlas.integrations.tokens import load_key
 from atlas.native_connectors import NATIVE_CONNECTORS, NativeConnector, native_connector
 from atlas.sales_apps import NATIVE_APPS
@@ -78,6 +84,8 @@ from atlas.store.connections import (
     find_connection,
     list_connections,
     mark_needs_reconnect,
+    record_blocked_scopes,
+    repeat_google_revocation_mode,
 )
 
 logger = logging.getLogger(__name__)
@@ -148,6 +156,11 @@ NO_FINANCE = (
     " Finance, signing in with the user's own account."
 )
 _RECONNECT = "Ask the user to press Reconnect on the Connectors page."
+UNVERIFIED_AFTER_SIGN_OUT = (
+    "This call read nothing from this connection. Tell the user you couldn't check it, and if you"
+    " mention anything about it that didn't come from a successful call this turn, mark it"
+    " unverified."
+)
 _WAITS = (2.0, 10.0, 30.0, 65.0)
 _LONGEST_WAIT = 120.0
 
@@ -325,7 +338,11 @@ class Reach:
             account=self.account,
         )
         if self.connection.state == "needs_reconnect":
-            error = ProviderError("needs_reconnect", self._needs_reconnect(self.connection.problem))
+            error = ProviderError(
+                "needs_reconnect",
+                self._needs_reconnect(self.connection.problem),
+                sign_out_reason=cast(SignOutReason | None, self.connection.sign_out_reason),
+            )
             observe_problem(error, self.connection.described)
             raise error
         patient = self._patiently(request)
@@ -338,13 +355,33 @@ class Reach:
                     raise
             return await patient(await self._token(refused=token))
         except ProviderError as error:
+            if error.kind == "not_allowed" and error.status == 403:
+                denied = self._record_scope_denial(error)
+                observe_problem(denied, self.connection.described)
+                raise denied from error
             if error.kind not in ("token_refused", "needs_reconnect"):
                 observe_problem(error, self.connection.described)
                 raise
             logger.warning("%s needs reconnecting: %s", self.connection.in_logs, error)
-            problem = f"{error} Press Reconnect."
-            mark_needs_reconnect(self.using.database, self.connection, problem)
-            terminal = ProviderError("needs_reconnect", self._needs_reconnect(str(error)))
+            reason = error.sign_out_reason
+            problem = (
+                str(error)
+                if "Reconnect" in str(error) or "reconnect" in str(error)
+                else f"{error} Press Reconnect."
+            )
+            mark_needs_reconnect(
+                self.using.database,
+                self.connection,
+                problem,
+                reason=reason,
+                now=self.now(),
+            )
+            updated = find_connection(self.using.database, self.connection.id) or self.connection
+            terminal = ProviderError(
+                "needs_reconnect",
+                self._needs_reconnect(str(error), connection=updated, reason=reason),
+                sign_out_reason=reason,
+            )
             observe_problem(terminal, self.connection.described)
             raise terminal from error
 
@@ -450,9 +487,45 @@ class Reach:
             refused=refused,
         )
 
-    def _needs_reconnect(self, why: str | None) -> str:
+    def _record_scope_denial(self, error: ProviderError) -> ProviderError:
+        missing = _ungranted_app_scopes(self.connection, self.provider.app.scopes)
+        if missing:
+            record_blocked_scopes(self.using.database, self.connection.id, missing)
+        blocked_products = products(
+            self.connection.provider,
+            (*self.connection.blocked_scopes, *missing),
+            self.connection.settings,
+        )
+        if blocked_products:
+            missing_words = ", ".join(blocked_products)
+            return ProviderError(
+                "not_allowed",
+                f"{error} The last sign-in for {self.connection.described} did not grant "
+                f"{missing_words} (an admin or consent is blocking it). Ask the user to reconnect "
+                f"{self.named} from Connectors settings to request those permissions again.",
+                status=error.status,
+                said=error.said,
+            )
+        return error
+
+    def _needs_reconnect(
+        self,
+        why: str | None,
+        *,
+        connection: Connection | None = None,
+        reason: SignOutReason | None = None,
+    ) -> str:
+        conn = connection or self.connection
+        effective_reason = reason or cast(SignOutReason | None, conn.sign_out_reason)
         because = (why or "").removesuffix(" Press Reconnect.")
-        return f"{self.connection.described} needs reconnecting: {because} {_RECONNECT}"
+        parts = [f"{conn.described} needs reconnecting: {because}"]
+        if guidance := model_guidance(conn.app_name, effective_reason, provider=conn.provider):
+            parts.append(guidance)
+        if not stop_retrying(effective_reason):
+            parts.append(_RECONNECT)
+        if repeat_note := repeat_google_revocation_note(repeat_google_revocation_mode(conn)):
+            parts.append(repeat_note)
+        return " ".join(parts)
 
 
 def _try_again(wait: float | None, *, waited: bool) -> str:
@@ -568,10 +641,50 @@ def product_names(kind: str) -> str:
     return " or ".join(names) or kind
 
 
+def _ungranted_app_scopes(connection: Connection, asked: tuple[str, ...]) -> tuple[str, ...]:
+    if not asked or not connection.scopes:
+        return ()
+    if connection.provider == "microsoft":
+        granted = {
+            scope.removeprefix("https://graph.microsoft.com/").lower()
+            for scope in connection.scopes
+        }
+        return tuple(
+            scope
+            for scope in asked
+            if scope.removeprefix("https://graph.microsoft.com/").lower() not in granted
+        )
+    granted = set(connection.scopes)
+    if connection.provider == "google":
+        return tuple(
+            scope
+            for scope in asked
+            if scope not in google_sign_in.HELD_BACK
+            and scope not in granted
+            and not (
+                scope == "https://www.googleapis.com/auth/drive.file"
+                and google_sign_in.all_of_drive(connection.scopes)
+            )
+        )
+    return tuple(scope for scope in asked if scope not in granted)
+
+
 def not_allowed(reaches: Sequence[Reach], kind: str) -> str:
     accounts = ", ".join(reach.account for reach in reaches)
     product = reaches[0].product(kind) if reaches else kind
     provider = PROVIDER_NAMES.get(reaches[0].connection.provider, "") if reaches else ""
+    if any(
+        product
+        in products(
+            reach.connection.provider, reach.connection.blocked_scopes, reach.connection.settings
+        )
+        for reach in reaches
+    ):
+        return (
+            f"{accounts} didn't allow Atlas to use {product}. The last sign-in did not grant "
+            f"{product} (an admin or consent is blocking it). Ask the user to reconnect "
+            f"{provider} from Connectors settings to ask again."
+        )
     return (
         f"{accounts} didn't allow Atlas to use {product}. Ask the user to press Connect {provider}"
         f" in Settings again and tick {product}."

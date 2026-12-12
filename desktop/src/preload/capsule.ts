@@ -52,8 +52,24 @@ export type CapsuleView =
   | { kind: "done"; words: string | null }
   /**
    * `under`: the Compose answer this press follows up, faded above. `bead`: the key is down and the
-   * press hasn't begun. `teach`: the first presses ever, the gesture beside the wave. */
-  | ({ kind: "listening"; under?: string; bead?: true; teach?: "hold" | "tap" } & SheetRoom)
+   * press hasn't begun. `teach`: the first presses ever, the gesture beside the wave. `canPoint`:
+   * shows the Point button on the capsule so the user can target a specific screen area. */
+  | ({
+      kind: "listening";
+      under?: string;
+      bead?: true;
+      teach?: "hold" | "tap";
+      canPoint?: true;
+    } & SheetRoom)
+  /** Point and Chat prompt sheet: a cropped screen target is pinned above the capsule, ready for
+   * the user to type a question or speak with Option + Space. */
+  | ({
+      kind: "point-ask";
+      label: string;
+      thumbnail: string;
+      width: number;
+      height: number;
+    } & SheetRoom)
   /** One line in the bar, eight words at most; `act`, the one key that fixes it. */
   | {
       kind: "notice";
@@ -305,6 +321,12 @@ export type CapsuleAction =
   | { kind: "seen-act" }
   /** The Connect card's key: main opens Atlas's window on Connectors, and the capsule goes. */
   | { kind: "connect" }
+  /** Point button clicked on the listening capsule: enters screen-picking mode. */
+  | { kind: "point-start" }
+  /** User submitted a typed prompt for the picked screen target. */
+  | { kind: "point-submit"; text: string }
+  /** User asked to pick a different screen region from the point-ask sheet. */
+  | { kind: "point-repick" }
   /** A mouse button went down on the sheet or the bar, and then up again (anywhere): macOS makes
    * Atlas the active app at that mouse-up, and main gives the front back (main/capsule-front.ts). */
   | { kind: "pointer-down" }

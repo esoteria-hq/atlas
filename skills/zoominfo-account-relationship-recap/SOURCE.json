@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-account-relationship-recap",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "account-relationship-recap",
+      "folder": "32610026-zoominfo/skills/account-relationship-recap/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/account-relationship-recap",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e88a508be8f4a4d16ce66767331e55c2373db71f0b255fe5d1e61c553f2d1ed6"
+      }
+    }
+  ]
+}

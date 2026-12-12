@@ -1,0 +1,20 @@
+{
+  "name": "postman-bootstrap",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "bootstrap",
+      "folder": "2050-postman/skills/bootstrap/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/bootstrap",
+      "files": [
+        "SKILL.md",
+        "reference/cli_installation.md"
+      ],
+      "sha256": {
+        "SKILL.md": "55f20a9ebd52de6ef031da6f9d0b667d85d525b4ef263e597d88d2e06654567c",
+        "reference/cli_installation.md": "1542ad092d0b5a301dde216f01bc406495bad248415e1957a7d7e3d5660f734b"
+      }
+    }
+  ]
+}

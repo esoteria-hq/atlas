@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from atlas.memory import heard, learnings, lessons, stated_name
 from atlas.memory.how_much import only_how_much
-from atlas.memory.layout import SECTIONS
+from atlas.memory.layout import SECTIONS, SectionRule
 from atlas.memory.store import NOT_THEIRS, Result, Target
 from atlas.store import rolodex_forgotten, vault
 from atlas.store import rolodex_pages as pages
@@ -36,13 +36,13 @@ from atlas.tools.users_word import NotSaid, latest, said_in_full, users_word
 
 _SECTIONS = [rule.title for rule in SECTIONS]
 _BY_NAME = {rule.title.casefold(): rule for rule in SECTIONS}
-_OLD_ACTIONS = frozenset({"add", "replace", "remove", "read", "search", "evidence"})
+_OLD_ACTIONS = frozenset({"add", "remove", "read", "search", "evidence"})
 _OLD_SHAPE = (
-    "The memory tool is now UpdateMemory: one fact a call, with action 'write' or 'forget', "
-    "'fact' (one self-contained sentence; for forget, the line's text) and 'section' "
-    f"(one of {', '.join(_SECTIONS)}). There is no replace or batch: correct a fact with a "
-    "forget, then a write. To look up a fact not in your prompt, or why you think something, "
-    "call RecallMemory with a query."
+    "The memory tool is now UpdateMemory: one fact a call, with action 'write', 'replace' or "
+    "'forget', 'fact' (one self-contained sentence; for forget, the line's text), 'old_fact' "
+    "(required for replace: the existing line or unique part of it) and 'section' "
+    f"(one of {', '.join(_SECTIONS)}). There is no batch. To look up a fact not in your prompt, "
+    "or why you think something, call RecallMemory with a query."
 )
 RECALL_LIMIT = 20
 _MOST_RECALLED = 50
@@ -88,11 +88,15 @@ _WORDS_NEEDED = (
 )
 
 _FORGET_SAID = (
-    "write saves a fact (deduped); forget drops one line by its text, or a part of it no other "
-    "line holds (quotes and dashes may differ; find it with RecallMemory), so pair it with a "
-    "write to correct a fact. "
+    "write saves a fact (deduped); replace atomically updates one existing line in place (give "
+    "old_fact to locate the existing line and fact for the updated sentence); forget drops one "
+    "line by its text, or a part of it no other line holds (quotes and dashes may differ; find "
+    "it with RecallMemory). "
 )
 _FORGET_FACT = " For forget, the line's text, or a part of it no other line holds."
+_OLD_FACT_DESC = (
+    "Required for replace: the existing line's text, or a part of it no other line holds."
+)
 _FORGET_SECTION = " For forget, the section the fact is in."
 _USERS_WORD_DESC = (
     "The user's own words in this chat, quoted exactly, when the write rests on them: "
@@ -126,14 +130,15 @@ type SectionTitle = Literal[
 
 
 class UpdateMemoryParams(BaseModel):
-    action: Literal["write", "forget"] = Field(
-        description="Required. write saves the fact; forget drops the fact recorded with "
-        "exactly this text.",
+    action: Literal["write", "replace", "forget"] = Field(
+        description="Required. write saves a new fact; replace atomically updates old_fact with "
+        "fact; forget drops the fact recorded with this text.",
     )
     fact: str = Field(
         min_length=1,
         description="Required. One self-contained sentence." + _FORGET_FACT,
     )
+    old_fact: str | None = Field(default=None, description=_OLD_FACT_DESC)
     section: SectionTitle = Field(description=_SECTION_DESC + _FORGET_SECTION)
     words: str | None = Field(default=None, description=_WORDS_DESC)
     users_word: str | None = Field(default=None, description=_USERS_WORD_DESC)
@@ -195,8 +200,12 @@ def _update_schema(*, forget: bool) -> JsonObject:
         "Preferences and the one-value fields never move, so a write that fits only by moving "
         "one is refused"
         + (": ask the user which rule to forget." if forget else ".")
-        + "\n\nReturns whether it was saved or forgotten, the file's usage and, when room was "
-        "made, the lines moved to Archived memory; a refusal says what to do instead.",
+        + (
+            "\n\nReturns whether it was saved, replaced or forgotten, the file's usage and, when "
+            if forget
+            else "\n\nReturns whether it was saved, the file's usage and, when "
+        )
+        + "room was made, the lines moved to Archived memory; a refusal says what to do instead.",
         UpdateMemoryParams if forget else WriteOnlyMemoryParams,
     )
 
@@ -215,28 +224,58 @@ RECALL_SCHEMA: JsonObject = schema_from_model(
 
 
 async def update_memory(args: JsonObject, context: ToolContext) -> str:
-    """Write or forget one fact in its section's file."""
+    """Write, atomically replace, or forget one fact in its section's file."""
+    parsed = _parse_update(args)
+    if isinstance(parsed, str):
+        return parsed
+    action, fact, rule, old_fact = parsed
+    target, section = rule.target, rule.title
+    if action == "forget":
+        if context.memory_writes == "heard":
+            return _NOT_THEIRS
+        return _json(await asyncio.to_thread(context.memory.remove, target, fact))
+    if action == "replace" and context.memory_writes != "full":
+        return _NOT_THEIRS
+    checked = _check_write_guards(args, context, rule.key, fact)
+    if isinstance(checked, str):
+        return checked
+    marks = checked
+    if context.memory_writes == "heard":
+        return await _heard(context, target, fact, section, _text(args.get("words")))
+    result = (
+        await asyncio.to_thread(context.memory.replace, target, old_fact, fact, section)
+        if action == "replace"
+        else await asyncio.to_thread(context.memory.add, target, fact, section)
+    )
+    return _json(_with_lessons(rule.key, _lifting(context, marks, result), context.clock().date()))
+
+
+def _parse_update(args: JsonObject) -> tuple[str, str, SectionRule, str] | str:
     action = args.get("action")
     if action in _OLD_ACTIONS or "operations" in args or "target" in args:
         return tool_error(_OLD_SHAPE, success=False)
-    if action not in ("write", "forget"):
+    if action not in ("write", "replace", "forget"):
         got = f" (got '{action}')" if action else ""
-        return tool_error(f"'action' must be 'write' or 'forget'{got}.", success=False)
+        return tool_error(f"'action' must be 'write', 'replace' or 'forget'{got}.", success=False)
     fact = _text(args.get("fact")).strip()
     if not fact:
         return tool_error(f"'fact' is required for '{action}'.", success=False)
     rule = _BY_NAME.get(_text(args.get("section")).strip().replace("_", " ").casefold())
     if rule is None:
         return tool_error(f"'section' must be one of: {', '.join(_SECTIONS)}.", success=False)
-    target, section = rule.target, rule.title
-    if action == "forget":
-        if context.memory_writes == "heard":
-            return _NOT_THEIRS
-        return _json(await asyncio.to_thread(context.memory.remove, target, fact))
+    old_fact = _text(args.get("old_fact")).strip() if action == "replace" else ""
+    if action == "replace" and not old_fact:
+        return tool_error("'old_fact' is required for 'replace'.", success=False)
+    return action, fact, rule, old_fact
+
+
+def _check_write_guards(
+    args: JsonObject, context: ToolContext, section_key: str, fact: str
+) -> tuple[int, ...] | str:
     word = _users_word(args, context)
     if isinstance(word, NotSaid):
         return tool_error(str(word), success=False)
-    if rule.key in stated_name.NAMED and not (
+    if section_key in stated_name.NAMED and not (
         word and context.memory_writes == "full" and _named_themself(context, fact, word)
     ):
         return tool_error(_NAME_NOT_STATED, success=False)
@@ -245,12 +284,11 @@ async def update_memory(args: JsonObject, context: ToolContext) -> str:
         return _refused(context, unasked)
     if refusal := _vault_refusal(context, [fact]):
         return refusal
-    if rule.key == "preferences" and (only_how_much(fact) or only_how_much(latest(context) or "")):
+    if section_key == "preferences" and (
+        only_how_much(fact) or only_how_much(latest(context) or "")
+    ):
         return _THE_LEVEL
-    if context.memory_writes == "heard":
-        return await _heard(context, target, fact, section, _text(args.get("words")))
-    added = await asyncio.to_thread(context.memory.add, target, fact, section)
-    return _json(_with_lessons(rule.key, _lifting(context, marks, added), context.clock().date()))
+    return marks
 
 
 def recall_memory(args: JsonObject, context: ToolContext) -> str:

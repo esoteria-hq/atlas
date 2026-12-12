@@ -1,0 +1,27 @@
+{
+  "name": "vercel-is-agentic",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "is-agentic",
+      "folder": "649-vercel/skills/is-agentic/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/is-agentic",
+      "files": [
+        "SKILL.md",
+        "overlay.yaml"
+      ],
+      "sha256": {
+        "SKILL.md": "de940bb2d220866c0172f133bb58ed1c0687a858a5d024ef219781a6653b4ee4",
+        "overlay.yaml": "7773faea5bd4df443accde9b53296fcdcf2eb632135f2fe3771209b987221fc4"
+      },
+      "not_copied": {
+        "upstream/SKILL.md": {
+          "sha256": "41cacbc952a0d9b8336773d531abd573e0916092deb1fb6c1e468b03451b997d",
+          "bytes": 3849,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        }
+      }
+    }
+  ]
+}

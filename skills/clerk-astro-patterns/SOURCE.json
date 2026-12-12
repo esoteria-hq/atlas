@@ -1,0 +1,18 @@
+{
+  "name": "clerk-astro-patterns",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-astro-patterns",
+      "folder": "710-clerk/skills/clerk-astro-patterns/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-astro-patterns",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "483df69ccaa6447a28f2757c1c576919fdf5807a19352ea6171a766c71098d08"
+      }
+    }
+  ]
+}

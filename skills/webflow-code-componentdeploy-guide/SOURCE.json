@@ -1,0 +1,18 @@
+{
+  "name": "webflow-code-componentdeploy-guide",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "webflow-code-componentdeploy-guide",
+      "folder": "1090-webflow/skills/webflow-code-componentdeploy-guide/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-code-component-skills/skills/deploy-guide",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "24643391ef1d0095d86a78aaef97cd16f87bd8cffe3cd5b5171d7d2a4ed54188"
+      }
+    }
+  ]
+}

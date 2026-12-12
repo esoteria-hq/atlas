@@ -1,0 +1,18 @@
+{
+  "name": "fal-ai-fal-regenerate-3d",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78546892-fal-ai",
+      "skill": "fal-regenerate-3d",
+      "folder": "78546892-fal-ai/skills/fal-regenerate-3d/",
+      "upstream": "https://github.com/fal-ai-community/fal-grok-plugin/tree/24d134744e5c0c889c0b6e07b485861cab337975/skills/fal-regenerate-3d",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0951605fca9805ef42cd72e0d56c0206990eb068212ecb2f1ed6c7f8c8fa67ef"
+      }
+    }
+  ]
+}

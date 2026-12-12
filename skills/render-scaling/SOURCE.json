@@ -1,0 +1,22 @@
+{
+  "name": "render-scaling",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-scaling",
+      "folder": "1295-render/skills/render-scaling/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-scaling",
+      "files": [
+        "SKILL.md",
+        "references/autoscaling-guide.md",
+        "references/instance-types.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d9741ad68172e7e476bb08d1f2ecede357209eec8e4c1b3b6f8a2d2b9daabad3",
+        "references/autoscaling-guide.md": "d3e171860bd2e8fbf2bdcf5391e80357947e42db243ad7431da38fdc484fdd1a",
+        "references/instance-types.md": "fd44fbb18fecbe276a4f1d0d2e21f438bb52d6a213042ae61934a72165647dde"
+      }
+    }
+  ]
+}

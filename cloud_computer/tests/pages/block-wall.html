@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Test page</title></head>
+<body>
+  <div id="root"></div>
+  <script>
+    const kind = new URLSearchParams(location.search).get("kind") || "";
+    const root = document.getElementById("root");
+    const cases = {
+      akamai: () => {
+        document.title = "Access Denied";
+        root.innerHTML = "<h1>Access Denied</h1><p>You don't have permission to access this resource on this server.</p>";
+      },
+      aws_waf: () => {
+        document.title = "Security Check";
+        window.AwsWafIntegration = {};
+        root.innerHTML = '<div id="challenge-container"><p>Checking your browser...</p></div>';
+      },
+      datadome: () => {
+        document.title = "Verification";
+        root.innerHTML = '<iframe src="/local-proxy/captcha-delivery.com/frame" width="320" height="240"></iframe>';
+      },
+      fastly: () => {
+        document.title = "Client Challenge";
+        root.innerHTML = "<p>Verifying your request...</p>";
+      },
+      f5_asm: () => {
+        document.title = "Request Rejected";
+        root.innerHTML = "<h1>Request Rejected</h1><p>The requested URL was rejected. Please consult with your administrator.</p>";
+      },
+      siteground: () => {
+        document.title = "Robot Challenge Screen";
+        root.innerHTML = "<h1>Robot Challenge Screen</h1><p>Please confirm you are not a robot.</p>";
+      },
+      generic_access_denied: () => {
+        document.title = "Access Denied";
+        root.innerHTML = "<h1>Access Denied</h1><p>This request was blocked by security policy.</p>";
+      },
+      login_gate: () => {
+        document.title = "Sign in to Acme";
+        root.innerHTML = [
+          "<h1>Sign in to Acme</h1>",
+          "<form>",
+          '  <label>Email <input type="email" autocomplete="username"></label>',
+          '  <label>Password <input type="password"></label>',
+          '  <button type="submit">Sign in</button>',
+          "</form>",
+        ].join("\n");
+      },
+      normal_article: () => {
+        document.title = "Understanding HTTP Status Codes";
+        root.innerHTML = [
+          '<header><nav><a href="/login">Sign in</a> <a href="/pricing.html">Pricing</a></nav></header>',
+          "<article>",
+          "  <h1>Understanding HTTP Status Codes and Rate Limits</h1>",
+          "  <p>Modern web applications frequently explain how to diagnose Access Denied responses, rate limit exceeded errors, and temporary service outages when integrating with external endpoints.</p>",
+          "  <p>Engineering teams publish troubleshooting guides describing what happens when unusual traffic triggers an automated defense, how sign in flows redirect users, and why clear error messages matter for reliability.</p>",
+          "  <p>Unlike an interstitial block page, a full documentation article contains several detailed paragraphs explaining architecture, observability, retry backoff strategies, and incident playbooks for on-call operators.</p>",
+          "  <p>Readers can navigate freely between sections, compare response headers, inspect structured logs, and follow links to related guides without hitting a login wall or automated browsing gate.</p>",
+          "  <p>Keeping a standard Sign in button in the top navigation bar is common across public documentation sites and should never cause an article page to be misclassified as a standalone sign-in gate.</p>",
+          "</article>",
+        ].join("\n");
+      },
+    };
+    if (cases[kind]) cases[kind]();
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "vercel-deployments-cicd",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "deployments-cicd",
+      "folder": "649-vercel/skills/deployments-cicd/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/deployments-cicd",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "references/cli-pipelines.md",
+        "references/deployment-checks.md",
+        "references/live-status.md",
+        "references/oidc-federation.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "32c12a2a9e81761bba9c7eaf72f2f7a2f54facf76b300b0952e7bed093355fc6",
+        "SKILL.md": "35a39f8944a878c43fab9bd36ff6f87fee39f8e14a9cdd1aa34addc5430ba9c8",
+        "references/cli-pipelines.md": "c790b0cfcddfb6d062757a5f1ee33a2fcb82bb5ddeca8e9d15c42c57f46c2fb9",
+        "references/deployment-checks.md": "54c71d81ee38c01dd5515f918c428b46231a74182dd2680dc1ebb0127616f105",
+        "references/live-status.md": "9cc8a5f38ba68173b896b9b7ef5d875175ff7b5033284cf01374084cea54caaf",
+        "references/oidc-federation.md": "8be13e948df3af0e2e53c31a39924affe52e3e7765dba18d48c4b9fc6bb87e18"
+      }
+    }
+  ]
+}

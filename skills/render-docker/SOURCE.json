@@ -1,0 +1,24 @@
+{
+  "name": "render-docker",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-docker",
+      "folder": "1295-render/skills/render-docker/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-docker",
+      "files": [
+        "SKILL.md",
+        "references/dockerfile-patterns.md",
+        "references/optimization-guide.md",
+        "references/registry-setup.md"
+      ],
+      "sha256": {
+        "SKILL.md": "dc892116e86904a6336dad6e801c9f0acc6431a60ab646599c78070aa167c288",
+        "references/dockerfile-patterns.md": "cc0255c7f8ef1da6a120b44d169a34b301b81a96018260b1491513d23a4a7dee",
+        "references/optimization-guide.md": "9f86683edf8b7a9b49d1030f2742b2355079189fd5b6fd73d2eb17a086ce67fd",
+        "references/registry-setup.md": "758a6af56fb49e08345121e87fee1786ac167da0dd865807af5bf01540efb4ef"
+      }
+    }
+  ]
+}

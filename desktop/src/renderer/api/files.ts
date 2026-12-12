@@ -3,6 +3,8 @@
 // Drive (ported from old Atlas apps/desktop/src/renderer/lib/files.ts).
 import {
   type ArtifactVerification,
+  type CanvasFeedbackRating,
+  type CanvasFeedbackResult,
   type CanvasImageResult,
   type CanvasRefreshResult,
   type CanvasView,
@@ -140,6 +142,13 @@ export interface FilesApi {
   /** Reads the Canvas's connector sources with the user's connections (at most every 2 s; the
    * engine answers the kept values sooner) and answers every source's value. */
   refreshCanvas(fileId: string): Promise<CanvasRefreshResult>;
+  /** Records consent for the Canvas's live connector sources and reads them right away. */
+  allowCanvasLive(fileId: string): Promise<CanvasRefreshResult>;
+  /** Records or clears Good/Bad page feedback for the Canvas's current version. */
+  setCanvasFeedback(
+    fileId: string,
+    rating: CanvasFeedbackRating | null,
+  ): Promise<CanvasFeedbackResult>;
   /** One picture a Canvas holds, as base64; null fields when it holds none of that name. */
   canvasImage(canvasId: string, name: string): Promise<CanvasImageResult>;
   /** The Doc a Doc's file card names, at its newest version; null when it isn't kept. */

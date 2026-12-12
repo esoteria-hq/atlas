@@ -1,0 +1,18 @@
+{
+  "name": "vercel-knowledge-update",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "knowledge-update",
+      "folder": "649-vercel/skills/knowledge-update/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/knowledge-update",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1d30d92b31a89dd5fd2d1c08d3c6f6bcf6f9aa08ee4fb1c9f3b91df24f8f8333"
+      }
+    }
+  ]
+}

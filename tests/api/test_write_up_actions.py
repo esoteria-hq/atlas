@@ -352,9 +352,11 @@ def test_a_promise_whose_card_the_user_dismissed_is_not_done(
     rpc.events_until_complete(session_id=told["session_id"])
     [card] = rpc.call("approval.list")["cards"]
 
+    fake_openai.reply("")
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": "dismiss"})
-    read = rpc.call("meeting.get", {"meeting_id": meeting_id})
-    assert read["recording"]["write_up"]["promises"][1]["filed"] == "waiting"
+    wait_for(
+        rpc, meeting_id, lambda r: r["recording"]["write_up"]["promises"][1]["filed"] == "waiting"
+    )
 
 
 def test_a_promise_whose_chat_made_what_it_promised_is_done(

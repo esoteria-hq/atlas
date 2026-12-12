@@ -1,0 +1,28 @@
+{
+  "name": "revenuecat-entitlements-gate",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "revenuecat-entitlements-gate",
+      "folder": "26087976-revenuecat/skills/revenuecat-entitlements-gate/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/revenuecat-entitlements-gate",
+      "files": [
+        "SKILL.md",
+        "platforms/android.md",
+        "platforms/flutter.md",
+        "platforms/ios.md",
+        "platforms/kmp.md",
+        "platforms/react-native.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9d15cad285a8cb42b170ccd33650c0a7714bf3552b1eb27a47f8b8880bd89458",
+        "platforms/android.md": "1b8bd58424142c3030ae64a944aa338207149bd537af855e1ed67828c4675802",
+        "platforms/flutter.md": "eac016e98e9028ab35941a1f70484e64ced462eac8eaed363ac05827355c4f96",
+        "platforms/ios.md": "de0d3a3c20079c969728e411bcc375a68ed6fb393cc33869d7ac70e4ac074b00",
+        "platforms/kmp.md": "5a10497781b03d93a52654f3e3b9bdf3b1968eae748c3870780471e43d7a5bd2",
+        "platforms/react-native.md": "7b4d82fd8dd174afd030962f9b18d39d5ba30b2d23ebbd65bf3ae5332ec6db9a"
+      }
+    }
+  ]
+}

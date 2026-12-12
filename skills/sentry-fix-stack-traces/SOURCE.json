@@ -1,0 +1,40 @@
+{
+  "name": "sentry-fix-stack-traces",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "579-sentry",
+      "skill": "sentry-fix-stack-traces",
+      "folder": "579-sentry/skills/sentry-fix-stack-traces/",
+      "upstream": "https://github.com/getsentry/plugin-cursor/tree/135513f89f293c587fbffb852afdf00a256df32a/skills/sentry-fix-stack-traces",
+      "files": [
+        "SKILL.md",
+        "references/auth-token.md",
+        "references/debug-artifacts/android.md",
+        "references/debug-artifacts/apple.md",
+        "references/debug-artifacts/dotnet.md",
+        "references/debug-artifacts/flutter.md",
+        "references/debug-artifacts/index.md",
+        "references/debug-artifacts/javascript.md",
+        "references/debug-artifacts/matching.md",
+        "references/debug-artifacts/react-native.md",
+        "references/sdk-docs.md",
+        "references/setup-verification.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5b9fa2d3bf1d8d94f39a42831a1aec91fab9cad1370029ccfb40357ac02a8c30",
+        "references/auth-token.md": "9c0e3f83ce3749942793274ef8f8b409b3a4942995d829eb48bcaf94a255f13d",
+        "references/debug-artifacts/android.md": "765aec7213ca461f35c7632b2b1a46545ed2a83432d432b4557cfd0f6ad07370",
+        "references/debug-artifacts/apple.md": "a2353c51050e79773f612af98038acc23e82b2f0a577ef3a7aa27b592da01deb",
+        "references/debug-artifacts/dotnet.md": "493c475dbfaeb15c1a0d89e50debf4257533e7068ce268b95c1c1a0eb8b14e1d",
+        "references/debug-artifacts/flutter.md": "070fb745ae92a71adf00720b0f2bb5422ece9883a1276280bc0866849096cf72",
+        "references/debug-artifacts/index.md": "368297c50ff18ceffa5237fcb04e0d388a3cc096f5485922d854300bf2776fad",
+        "references/debug-artifacts/javascript.md": "02ddbd4aa845a929ccc34bd16d90ccd8b2a7dac72ce4d4482a90688d18ac5440",
+        "references/debug-artifacts/matching.md": "674e80fbdbb620349cc3e58aacf4403d567aa424c4753da23aba706c5750abaa",
+        "references/debug-artifacts/react-native.md": "21fe64da4625ee595d4a2637bc56d1cc810a5909e9983e559cd4fbfcf25efee7",
+        "references/sdk-docs.md": "869c49b88b6e17d6c21c4b14c0b14d42fa320e5d7e0bcd411bd87f0e4076c3a8",
+        "references/setup-verification.md": "1eabba5b0c28afe5fb806bf736e4d7f7c851d55fdb0bd9126434e4b95c8373e4"
+      }
+    }
+  ]
+}

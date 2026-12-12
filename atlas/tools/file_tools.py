@@ -696,6 +696,10 @@ def _outside_the_notepad(args: JsonObject) -> bool:
     return not folders.in_notepad(args.get("path"))
 
 
+def _skips_cloud_write_review(args: JsonObject) -> bool:
+    return text(args, "machineId") is not None or folders.in_notepad(args.get("path"))
+
+
 register(
     "Read",
     _READ_SCHEMA,
@@ -733,7 +737,13 @@ register(
     ),
     namespace="atlas",
     step=Step(("write", "a file on the cloud computer"), about=step_words.write_file),
-    effects=Effects(acts=_outside_the_notepad, may_run_on_users_computer=True),
+    effects=Effects(
+        acts=_outside_the_notepad,
+        may_run_on_users_computer=True,
+        auto_review=AsItRuns(
+            "writes a file on the cloud computer", only_looks=_skips_cloud_write_review
+        ),
+    ),
     in_a_run=InARun(progress=True),
 )
 register(

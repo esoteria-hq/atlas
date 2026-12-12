@@ -1,0 +1,22 @@
+{
+  "name": "elevenlabs-dubbing",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "dubbing",
+      "folder": "56235003-elevenlabs/skills/dubbing/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/skills/general/dubbing",
+      "files": [
+        "SKILL.md",
+        "references/api-reference.md",
+        "references/installation.md"
+      ],
+      "sha256": {
+        "SKILL.md": "dcc4dfb9553481944133704a4a4954f72ad93b84905c0a14e28241347ef2db8a",
+        "references/api-reference.md": "533f0ff9dcf2c3c16c8c07f0629505ea0b2e4014f8279f083cbf29a54c6fd163",
+        "references/installation.md": "6ffeb3179011ffb580c30fb80540236dc680cf831f4f803d30513e68d5fc26ea"
+      }
+    }
+  ]
+}

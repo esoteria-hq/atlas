@@ -1,0 +1,18 @@
+{
+  "name": "clickhouse-chdb-sql",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "729-clickhouse-cursor-plugin",
+      "skill": "chdb-sql",
+      "folder": "729-clickhouse-cursor-plugin/skills/chdb-sql/",
+      "upstream": "https://github.com/ClickHouse/clickhouse-cursor-plugin/releases/tag/v1.0.6#file=skills/chdb-sql",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a419cc67ecc9ae173f73503c1e53975ef6848e714de1e65394e7081fa43d23d2"
+      }
+    }
+  ]
+}

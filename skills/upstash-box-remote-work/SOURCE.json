@@ -1,0 +1,18 @@
+{
+  "name": "upstash-box-remote-work",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-box-remote-work",
+      "folder": "74858484-upstash/skills/upstash-box-remote-work/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-box-remote-work",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f18d008d9b74ea1fccace2893fd7d6c6bfe2775e2b1cc5fe64c3428902a662de"
+      }
+    }
+  ]
+}

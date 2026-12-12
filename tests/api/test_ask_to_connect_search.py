@@ -8,7 +8,7 @@ import pytest
 
 from atlas import paths
 from atlas.integrations.providers import Provider
-from atlas.store.connections import save_connection
+from atlas.store.connections import mark_needs_reconnect, save_connection
 from atlas.store.db import connect
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import Called, run_tool
@@ -196,3 +196,112 @@ class TestWhereNeitherIsOffered:
         found = _available(searched)
         assert (found["google"], found["microsoft"]) == ("no", "no")
         _agrees_with_connectors(rpc, searched)
+
+    def test_empty_query_skips_unoffered_providers(self, rpc: Rpc, fake_openai: FakeOpenAI) -> None:
+        suggested = _search(fake_openai, rpc, "")
+
+        ids = [match["id"] for match in suggested.result["matches"]]
+        assert len(ids) == 3
+        assert "google" not in ids and "microsoft" not in ids
+        assert all(match["available"] == "yes" for match in suggested.result["matches"])
+        _agrees_with_connectors(rpc, suggested)
+
+
+def test_empty_query_on_empty_profile_suggests_up_to_three_popular_apps(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    suggested = _search(fake_openai, rpc, "")
+    whitespace = _search(fake_openai, rpc, "   ")
+
+    matches = suggested.result["matches"]
+    assert [match["id"] for match in matches] == ["google", "microsoft", "slack"]
+    assert [match["id"] for match in whitespace.result["matches"]] == [
+        "google",
+        "microsoft",
+        "slack",
+    ]
+    assert all(
+        (match["connected"], match["available"], match["reason"])
+        == ("no", "yes", "commonly connected with Atlas")
+        for match in matches
+    )
+    assert "question widget" in suggested.result["next"]
+    assert "AskUserQuestion" not in suggested.result["next"]
+    assert rpc.call("connect_card.list", {"session_id": suggested.session_id})["cards"] == []
+    [task] = rpc.call("task.list", {"session_id": suggested.session_id})["tasks"]
+    assert task["status"] == "completed"
+
+
+def test_empty_query_suggests_companions_first_and_skips_suite_peer_of_connected_mail(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with closing(connect()) as database:
+        save_connection(
+            database, provider="google", address="maya@acme.com", name="Maya", scopes=(), now=1
+        )
+
+    suggested = _search(fake_openai, rpc, "")
+
+    matches = suggested.result["matches"]
+    assert [match["id"] for match in matches] == ["slack", "hubspot", "notion"]
+    assert all(match["reason"] == "pairs with Google, which is connected" for match in matches)
+    assert all(match["connected"] == "no" and match["available"] == "yes" for match in matches)
+
+    with closing(connect()) as database:
+        for provider in ("slack", "hubspot", "notion"):
+            save_connection(
+                database,
+                provider=provider,
+                address="maya@acme.com",
+                name="Maya",
+                scopes=(),
+                now=2,
+            )
+
+    filled = _search(fake_openai, rpc, "")
+    filled_ids = [match["id"] for match in filled.result["matches"]]
+    assert "microsoft" not in filled_ids
+    assert "google" not in filled_ids
+    assert filled_ids == ["linear", "apollo", "github"]
+    assert filled.result["matches"][0]["reason"] == "pairs with Slack, which is connected"
+    assert filled.result["matches"][1]["reason"] == "pairs with HubSpot, which is connected"
+    assert filled.result["matches"][2]["reason"] == "commonly connected with Atlas"
+
+
+def test_empty_query_surfaces_reconnectable_app_but_excludes_stop_retrying(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with closing(connect()) as database:
+        google_conn = save_connection(
+            database, provider="google", address="maya@acme.com", name="Maya", scopes=(), now=1
+        )
+        mark_needs_reconnect(
+            database, google_conn, "Google sign-in expired.", reason="expired", now=2
+        )
+
+    reconnectable = _search(fake_openai, rpc, "")
+    first = reconnectable.result["matches"][0]
+    assert (first["id"], first["connected"], first["available"]) == (
+        "google",
+        "needs_reconnect",
+        "yes",
+    )
+    assert "reconnect" in reconnectable.result["next"].lower()
+    assert "AskUserQuestion" not in reconnectable.result["next"]
+
+    with closing(connect()) as database:
+        mark_needs_reconnect(
+            database,
+            google_conn,
+            "Google restricted this account.",
+            reason="account_restricted",
+            now=3,
+        )
+
+    blocked = _search(fake_openai, rpc, "")
+    assert "google" not in [match["id"] for match in blocked.result["matches"]]
+    assert [match["id"] for match in blocked.result["matches"]] == [
+        "microsoft",
+        "slack",
+        "hubspot",
+    ]

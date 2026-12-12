@@ -1,0 +1,18 @@
+{
+  "name": "tavily-extract",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "3165-tavily",
+      "skill": "tavily-extract",
+      "folder": "3165-tavily/skills/tavily-extract/",
+      "upstream": "https://github.com/tavily-ai/tavily-cursor-plugin/tree/79c8c7356fcb9f5da450dd60c6727881cc4434fd/skills/tavily-extract",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "03d859c6743cd1ae78d03255ab4b572d42a72f53590e7e13896f8e92c20d67ae"
+      }
+    }
+  ]
+}

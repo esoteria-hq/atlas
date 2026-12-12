@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Split hosted card checkout</title></head>
+<body>
+  <h1>Pay for your event ticket</h1>
+  <label>Name on card <input id="name" autocomplete="cc-name"></label>
+  <iframe id="f-number" title="Card number"></iframe>
+  <iframe id="f-exp" title="Expiry"></iframe>
+  <iframe id="f-cvc" title="CVC"></iframe>
+  <button type="button" id="pay">Pay $20.00</button>
+  <p id="paid">Not paid</p>
+  <p id="error" role="alert"></p>
+  <script>
+    const origin = `http://localhost:${location.port}`;
+    const frames = {
+      number: document.getElementById("f-number"),
+      exp: document.getElementById("f-exp"),
+      cvc: document.getElementById("f-cvc"),
+    };
+    frames.number.src = `${origin}/card-number-frame.html`;
+    frames.exp.src = `${origin}/card-exp-frame.html`;
+    frames.cvc.src = `${origin}/card-cvc-frame.html`;
+    let replies = {};
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || !data.field) return;
+      replies[data.field] = data;
+      if (!replies.number || !replies.exp || !replies.cvc) return;
+      if (replies.number.declined) {
+        document.getElementById("error").textContent = "Your card was declined.";
+        return;
+      }
+      const name = document.getElementById("name").value;
+      const words = `Order confirmed: card ending ${replies.number.last4} (${replies.number.digits} digits), ` +
+        `expiring ${replies.exp.value}, for ${name}; security code ` +
+        `${replies.cvc.matched ? "matched" : "missing"}.`;
+      document.body.innerHTML = `<h1>Thank you</h1><p id="done"></p>`;
+      document.getElementById("done").textContent = words;
+    });
+    document.getElementById("pay").onclick = () => {
+      replies = {};
+      for (const frame of Object.values(frames))
+        frame.contentWindow.postMessage({checkField: true}, "*");
+    };
+  </script>
+</body>
+</html>

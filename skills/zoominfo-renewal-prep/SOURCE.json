@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-renewal-prep",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "renewal-prep",
+      "folder": "32610026-zoominfo/skills/renewal-prep/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/renewal-prep",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b6b2ddc5cd55b68344d0a1f4e50f02a2d9a0cbb65fe4bd22e64489e7dbd4583f"
+      }
+    }
+  ]
+}

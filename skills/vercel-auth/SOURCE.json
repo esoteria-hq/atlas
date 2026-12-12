@@ -1,0 +1,20 @@
+{
+  "name": "vercel-auth",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "auth",
+      "folder": "649-vercel/skills/auth/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/auth",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "ee79991896f72a8d8512ad7599cb2f7183c15b22a2cfa8f8c52489ad47f798ac",
+        "SKILL.md": "03b1491e1d14726c7df33bddb2d1ae7f5bcfc5c0b60dbedaad524ed1544b13fe"
+      }
+    }
+  ]
+}

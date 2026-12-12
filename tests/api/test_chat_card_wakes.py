@@ -334,3 +334,25 @@ def test_a_wake_from_send_that_fails_still_shows_in_the_chats_job(
         assert time.monotonic() < deadline, "the woken turn never failed"
         time.sleep(0.05)
     assert job["id"] != drafting["id"]
+
+
+def test_discard_on_a_chat_draft_wakes_atlas_and_it_replies(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    session, card = _drafted(fake_openai, rpc)
+    asked = len(fake_openai.requests)
+    fake_openai.reply(_says("Got it — you discarded the draft, so nothing went out."))
+
+    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "dismiss"})
+    events = _reply(rpc, session)
+
+    assert fake_google.sent(ACCOUNT) == []
+    [told] = [
+        text for text in map(_model_texts, fake_openai.requests[asked:]) if "discarded" in text
+    ]
+    assert "The user discarded your email draft card" in told
+    assert "nothing went out" in told
+    replies = [e for e in events if e["type"] == "message.complete"]
+    assert (
+        replies[-1]["payload"]["text"] == "Got it — you discarded the draft, so nothing went out."
+    )

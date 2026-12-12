@@ -268,6 +268,20 @@ html.capsule-shell #root {
   background: rgba(237, 235, 240, 0.12);
 }
 
+.capsule-point-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: color-mix(in srgb, var(--grow) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grow) 60%, transparent);
+  color: var(--ink-on-void);
+}
+
+.capsule-point-key:hover,
+.capsule-point-key:focus-visible {
+  background: color-mix(in srgb, var(--grow) 34%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .capsule-line {
     transition: none;

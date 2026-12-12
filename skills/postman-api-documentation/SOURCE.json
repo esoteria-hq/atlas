@@ -1,0 +1,20 @@
+{
+  "name": "postman-api-documentation",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "api-documentation",
+      "folder": "2050-postman/skills/api-documentation/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/api-documentation",
+      "files": [
+        "SKILL.md",
+        "reference/rest-api-best-practices.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f4d9be8fd9b10239409d336da720c6a0ed2694d5b4c968cca65ed8a6ab1b4dcb",
+        "reference/rest-api-best-practices.md": "af4f5bb2ec4f7ece778c3f9bf47743b3a3c7959ae19152b6f04b91587122a3c5"
+      }
+    }
+  ]
+}

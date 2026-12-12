@@ -6,11 +6,26 @@
   <iframe id="card" title="Card"></iframe>
   <button type="button" id="pay">Pay $20.00</button>
   <p id="paid">Not paid</p>
+  <p id="error" role="alert"></p>
   <script>
     // The card frame from another origin, as a payment provider's frame is.
-    document.getElementById("card").src = `http://localhost:${location.port}/card-frame.html`;
+    const card = document.getElementById("card");
+    card.src = `http://localhost:${location.port}/card-frame.html`;
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || !data.cardResult) return;
+      if (data.declined) {
+        document.getElementById("error").textContent = "Your card was declined.";
+        return;
+      }
+      const words = `Order confirmed: card ending ${data.last4} (${data.digits} digits), ` +
+        `expiring ${data.month}/${data.year}; security code ` +
+        `${data.cvcMatched ? "matched" : "missing"}.`;
+      document.body.innerHTML = `<h1>Thank you</h1><p id="done"></p>`;
+      document.getElementById("done").textContent = words;
+    });
     document.getElementById("pay").onclick = () => {
-      document.getElementById("paid").textContent = "Paid";
+      card.contentWindow.postMessage({checkCard: true}, "*");
     };
   </script>
 </body>

@@ -16,6 +16,7 @@ import { EngineError } from "../../shared/engine-client";
 import { isOptional, isRecord, isString, readJson } from "../../shared/narrow";
 import type { Connection } from "../connection";
 import { signInOf } from "../whose-sign-in";
+import { mainFetch } from "../network";
 
 /** A take being recorded: the meeting it is of (null for one off the calendar) and whose it is. */
 export type LiveMeeting = Pick<RecordingRegisterParams, "recording_id" | "title" | "started_at"> & {
@@ -356,7 +357,7 @@ export class MeetingOutbox {
         duplex: "half" as const,
         signal: AbortSignal.any([AbortSignal.timeout(30 * 60_000), signal]),
       };
-      const response = await fetch(`${server.serverUrl}/recordings/${id}/audio`, init);
+      const response = await mainFetch(`${server.serverUrl}/recordings/${id}/audio`, init);
       if (!response.ok) return uploaded(response.status);
       const answer: unknown = await response.json();
       const confirmed = isRecord(answer) && answer.stored === true && answer.recording_id === id;

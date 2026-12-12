@@ -104,6 +104,7 @@ export function engineConnectors({
     answers?: Record<string, string>,
     as?: string,
     shown?: (code: SignInCode) => void,
+    onUrl?: (url: string) => void,
   ): Promise<ConnectionView> => {
     const signIns = async () => {
       const { connections, sign_in_problem } = await engine.request("connection.list", {});
@@ -130,7 +131,10 @@ export function engineConnectors({
       if (!shown)
         throw new Error("Connect it on the Connectors page, which shows the code to type.");
       shown({ userCode: device.user_code, url, expiresAt: device.expires_at * 1000 });
-    } else await (host ? openSignIn(url, { provider, host }) : openSignIn(url));
+    } else {
+      await (host ? openSignIn(url, { provider, host }) : openSignIn(url));
+      onUrl?.(url);
+    }
     return whenChanged(async () => {
       const now = await signIns();
       const found = now.connections.find((each) => !before.some((was) => same(was, each)));
@@ -148,9 +152,9 @@ export function engineConnectors({
       ]);
       return connectorsRead(listed, sign_in_problem, relay);
     },
-    async signInTo(id, signal, answers, as, shown) {
+    async signInTo(id, signal, answers, as, shown, onUrl) {
       const connector = owning(await list(), id);
-      return account(await signIn(signInProvider(connector), signal, answers, as, shown));
+      return account(await signIn(signInProvider(connector), signal, answers, as, shown, onUrl));
     },
     async connectWithKey(id, values) {
       const connector = owning(await list(), id);
@@ -310,19 +314,13 @@ function formatResetTime(resetsAtSeconds: number): string {
     date.getFullYear() === now.getFullYear() &&
     date.getMonth() === now.getMonth() &&
     date.getDate() === now.getDate();
-  if (sameDay) {
-    const time = new Intl.DateTimeFormat("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-    }).format(date);
-    return `at ${time}`;
-  }
-  const dayTime = new Intl.DateTimeFormat("en-US", {
+  if (sameDay)
+    return `at ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(date)}`;
+  return new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     hour: "numeric",
     minute: "2-digit",
   }).format(date);
-  return `${dayTime}`;
 }
 
 async function browserHealth(engine: EngineClient): Promise<HealthAlert | null> {
@@ -435,6 +433,8 @@ export function connectorsRead(
           signInProblem,
           note: connection.state === "connected" ? connection.notice : "needs reconnecting",
           problem: connection.problem,
+          signOut: signOutOf(connection),
+          blockedProducts: connection.blocked_products?.length ? connection.blocked_products : null,
         },
       }));
     }),
@@ -558,6 +558,8 @@ function owning(connectors: ConnectorView[], id: string): ConnectorView {
   return found;
 }
 
+const signOutOf = (c: ConnectionView) =>
+  c.sign_out_reason ? { reason: c.sign_out_reason, helpUrl: c.sign_out_help_url ?? null } : null;
 const same = (a: ConnectionView, b: ConnectionView) => JSON.stringify(a) === JSON.stringify(b);
 
 const MAIL: ReadonlySet<string> = new Set(["google", "microsoft"]);

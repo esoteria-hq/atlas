@@ -1,0 +1,26 @@
+{
+  "name": "upstash-vector-js",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-vector-js",
+      "folder": "74858484-upstash/skills/upstash-vector-js/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-vector-js",
+      "files": [
+        "SKILL.md",
+        "features/filtering-and-metadata.md",
+        "features/index-structure.md",
+        "features/namespaces.md",
+        "sdk-methods.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ae24bf9908406d060530f113fbbf45306bd54edd6a1eed1247d4ebee4b77595c",
+        "features/filtering-and-metadata.md": "199e0220c512b34f64dfe5b516524eb130cb89824ebb6b7664b80b324daeb010",
+        "features/index-structure.md": "745b3ac2f767c89d6e86bc2459a85ebc67e09160284e41597dee3abe4609d488",
+        "features/namespaces.md": "e9f51877f4809a4fb69f2d5ba6e72c819b911f9383d06c3602f3812beb120d5d",
+        "sdk-methods.md": "c77be24c1f47759390f42e11d0ec0565ab19b69dc5f2048fcd950493d9328fcb"
+      }
+    }
+  ]
+}

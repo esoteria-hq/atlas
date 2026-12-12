@@ -13,6 +13,7 @@ import {
   type RoutineSuggestion,
   type RoutineToSave,
   type RunAnswer,
+  type StopReasonInput,
   SUGGESTIONS_KEY,
   TEMPLATES_KEY,
 } from "../../api/routines";
@@ -29,6 +30,7 @@ const whyNot = (problem: unknown, unknown: string) =>
 
 interface Pending {
   on?: boolean;
+  muted?: boolean;
   deleted?: boolean;
 }
 
@@ -70,27 +72,38 @@ export function useRoutineSwitches() {
 
   const restore = (r: Routine) =>
     void change(r.id, { deleted: false }, () => routines.restoreRoutine(r.id));
-  const unshow = (r: Routine) =>
-    change(r.id, { deleted: true }, () => routines.deleteRoutine(r.id));
+  const unshow = (r: Routine, stop?: StopReasonInput) =>
+    change(r.id, { deleted: true }, () => routines.deleteRoutine(r.id, stop));
 
   return {
     shown: (rows: readonly Routine[]) =>
       rows
         .filter((r) => !pending[r.id]?.deleted)
         .map((r) => {
-          const on = pending[r.id]?.on;
-          return typeof on === "boolean" ? { ...r, on } : r;
+          const item = pending[r.id];
+          if (!item) return r;
+          return {
+            ...r,
+            ...(typeof item.on === "boolean" ? { on: item.on } : {}),
+            ...(typeof item.muted === "boolean" ? { muted: item.muted } : {}),
+          };
         }),
-    set: (r: Routine, on: boolean) =>
-      void change(r.id, { on }, () => routines.setRoutineOn(r.id, on)),
+    set: (r: Routine, on: boolean, stop?: StopReasonInput) =>
+      void change(r.id, { on }, () => routines.setRoutineOn(r.id, on, stop)),
+    mute: routines.setRoutineMuted
+      ? (r: Routine, muted: boolean) =>
+          void change(r.id, { muted }, async () => {
+            if (routines.setRoutineMuted) await routines.setRoutineMuted(r.id, muted);
+          })
+      : undefined,
     stop: routines.stopRoutine
       ? (r: Routine) =>
           void change(r.id, { on: false }, async () => {
             if (routines.stopRoutine) await routines.stopRoutine(r.id);
           })
       : undefined,
-    remove: (r: Routine) =>
-      void unshow(r).then((done) => {
+    remove: (r: Routine, stop?: StopReasonInput) =>
+      void unshow(r, stop).then((done) => {
         if (!done) return;
         toastWithUndo(`Deleted ${r.name}.`, { label: `Delete ${r.name}`, run: () => restore(r) });
       }),

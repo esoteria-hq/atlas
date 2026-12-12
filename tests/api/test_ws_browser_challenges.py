@@ -7,9 +7,9 @@ from atlas.integrations.cloud_computer import Challenge
 from atlas.tools.registry import assemble_tools
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc
-from tests.api.tool_runs import run_tool, subagent_steps
+from tests.api.tool_runs import browse, run_tool, subagent_steps, tool_output
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
-from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 SITE = "https://portal.acme.com/"
 REPORT_IT = (
@@ -88,3 +88,90 @@ def test_take_over_is_for_a_captcha_atlas_tried_and_could_not_pass() -> None:
     assert "A CAPTCHA is tried first by whoever drives the page" in words
     assert "only after it was tried and could not be passed" in words
     assert "Never automate a CAPTCHA" not in words
+
+
+def test_bot_wall_reports_loop_stopping_and_take_over_guidance(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    name_cloud_computer()
+    challenge = Challenge("bot_wall", "Akamai", route="cloud")
+    fake_cloud_computer.page(SITE, title="Access Denied", snapshot="", challenge=challenge)
+
+    opened = run_tool(fake_openai, rpc, "OpenUrl", {"url": SITE})
+    snap = run_tool(fake_openai, rpc, "ReadPageElements", {})
+
+    assert opened.result["challenge"] == {"kind": "bot_wall", "detail": "Akamai", "route": "cloud"}
+    opened_msg = str(opened.result["message"])
+    assert "The site blocked automated browsing (Akamai)." in opened_msg
+    assert "Browsing through this Mac in Connectors" in opened_msg
+    assert "Do not retry, reload in a loop, or try to bypass it" in opened_msg
+    assert REPORT_IT in opened_msg
+    [step] = subagent_steps(rpc)
+    assert step["summary"] == (
+        f"Opened Access Denied ({SITE}). The site blocked automated browsing (Akamai). "
+        "Seen while browsing from the cloud."
+    )
+
+    snap_msg = str(snap.result["message"])
+    assert 'use RequestTakeOver (reason "captcha" or "other")' in snap_msg
+    assert "report it blocked" not in snap_msg
+
+
+def test_read_page_text_surfaces_challenge_and_loop_stopping_guidance(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    name_cloud_computer()
+    challenge = Challenge("bot_wall", "Akamai", route="cloud")
+    fake_cloud_computer.page(SITE, title="Access Denied", snapshot="", challenge=challenge)
+
+    browse(
+        fake_openai,
+        rpc,
+        "Read the page",
+        ToolCall("OpenUrl", {"url": SITE}, call_id="open-1"),
+        ToolCall("ReadPageText", {}, call_id="read-1"),
+    )
+    read_result = tool_output(fake_openai, "read-1")
+
+    assert read_result["challenge"] == {
+        "kind": "bot_wall",
+        "detail": "Akamai",
+        "route": "cloud",
+    }
+    read_msg = str(read_result["message"])
+    assert read_msg.startswith("Read Acme (https://acme.test/) as text."), read_msg
+    assert "The site blocked automated browsing (Akamai)." in read_msg
+    assert "Browsing through this Mac in Connectors" in read_msg
+    assert "Do not retry, reload in a loop, or try to bypass it" in read_msg
+    assert REPORT_IT in read_msg
+
+
+def test_login_wall_reports_sign_in_order_and_auth_take_over_guidance(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    name_cloud_computer()
+    challenge = Challenge("login_wall", "Sign in to Acme", route="cloud")
+    fake_cloud_computer.page(SITE, title="Sign in to Acme", snapshot="", challenge=challenge)
+
+    opened = run_tool(fake_openai, rpc, "OpenUrl", {"url": SITE})
+    snap = run_tool(fake_openai, rpc, "ReadPageElements", {})
+
+    assert opened.result["challenge"] == {
+        "kind": "login_wall",
+        "detail": "Sign in to Acme",
+        "route": "cloud",
+    }
+    opened_msg = str(opened.result["message"])
+    assert "The page requires signing in (Sign in to Acme)." in opened_msg
+    assert "Do not loop retrying this URL" in opened_msg
+    assert "sign-in skill order" in opened_msg
+    assert REPORT_IT in opened_msg
+    [step] = subagent_steps(rpc)
+    assert step["summary"] == (
+        f"Opened Sign in to Acme ({SITE}). The page requires signing in (Sign in to Acme). "
+        "Seen while browsing from the cloud."
+    )
+
+    snap_msg = str(snap.result["message"])
+    assert 'use RequestTakeOver (reason "auth")' in snap_msg
+    assert "report it blocked" not in snap_msg

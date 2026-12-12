@@ -15,6 +15,10 @@ declare module "../bridge" {
       onState(listener: (state: UpdateState) => void): () => void;
       /** Installs the newer build and restarts Atlas: null once that is under way, else why not. */
       install(): Promise<string | null>;
+      /** Stops active work and installs the newer build now: null once under way, else why not. */
+      stopAndInstall?(): Promise<string | null>;
+      /** Moves packaged macOS Atlas into /Applications: null once moving, else why not. */
+      moveToApplications?(): Promise<string | null>;
       /** Switches release channel ("stable" or "nightly") and re-checks. */
       setChannel?(channel: ReleaseChannel): Promise<UpdateState>;
     };
@@ -51,6 +55,8 @@ export const updatesEdge = edge(
     prepared,
     onState: event("atlas:update-state"),
     install: invoke("atlas:update-install"),
+    stopAndInstall: invoke("atlas:update-stop-and-install"),
+    moveToApplications: invoke("atlas:update-move-to-applications"),
     setChannel: invoke("atlas:update-channel", 1),
   },
   { prepare, preparing },

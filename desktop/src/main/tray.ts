@@ -23,7 +23,15 @@ export interface TrayState {
    * (`shared/reach.ts`). */
   reach: Reach;
   dictate: "idle" | "listening" | "working";
-  compose: "idle" | "listening" | "finishing" | "working" | "answer" | "questions";
+  compose:
+    | "idle"
+    | "listening"
+    | "finishing"
+    | "working"
+    | "answer"
+    | "questions"
+    | "picking"
+    | "point-ask";
   /** The keys chosen on this computer; the defaults when absent. */
   keys?: KeyChoices;
   /** Whether the keys work, and the backup Dictate is on; healthy when absent. */
@@ -37,6 +45,7 @@ export interface TrayPorts {
   open(page?: TrayPage): void;
   dictate(): void;
   compose(): void;
+  pointAndChat?(): void;
   record(): Promise<void>;
   install(): Promise<string | null>;
   notice(text: string): void;
@@ -153,6 +162,22 @@ export function voiceItems(ports: TrayPorts, state: TrayState): MenuItemConstruc
         (state.compose !== "finishing" && ready),
       click: () => deferVoice(ports, "compose", state.compose),
     },
+    ...(ports.pointAndChat
+      ? [
+          {
+            label: "Point and Chat…",
+            enabled:
+              state.onboarded &&
+              state.connection === "open" &&
+              !state.update.tooOld &&
+              !updating(state) &&
+              state.compose !== "working" &&
+              state.compose !== "finishing" &&
+              state.compose !== "picking",
+            click: () => setTimeout(() => ports.pointAndChat?.(), 0),
+          },
+        ]
+      : []),
     {
       label:
         state.meeting.state === "recording"
@@ -238,5 +263,5 @@ function deferVoice(
 }
 
 function updating(state: TrayState): boolean {
-  return ["verifying", "installing"].includes(state.update.phase ?? "idle");
+  return ["waiting", "verifying", "installing"].includes(state.update.phase ?? "idle");
 }

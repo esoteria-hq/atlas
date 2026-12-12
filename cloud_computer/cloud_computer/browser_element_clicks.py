@@ -12,7 +12,7 @@ from browser_use.dom.views import (  # pyright: ignore[reportMissingTypeStubs] -
 from cloud_computer.browser_downloads import Transfers, click_result
 from cloud_computer.browser_errors import TOOK_OVER, NotAllowed, RepTookOver
 from cloud_computer.browser_forms import CheckedEdit, Edit
-from cloud_computer.browser_interactions import COVERED, glide_onto
+from cloud_computer.browser_interactions import blocked_click_reason, glide_onto
 from cloud_computer.browser_interactions import pointer as _pointer
 from cloud_computer.browser_new_tabs import observe_tabs
 from cloud_computer.browser_pixels import Pixels
@@ -104,7 +104,7 @@ class ElementClicks:
                 else:
                     # browser-use would fall back to a script's click on a covered target.
                     if await glide_onto(session, node) == "lost":
-                        raise NotAllowed(COVERED)
+                        raise NotAllowed(await blocked_click_reason(session, node))
                     await check()
                     downloads.extend(
                         await click_result(

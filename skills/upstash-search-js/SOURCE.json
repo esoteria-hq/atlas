@@ -1,0 +1,22 @@
+{
+  "name": "upstash-search-js",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "74858484-upstash",
+      "skill": "upstash-search-js",
+      "folder": "74858484-upstash/skills/upstash-search-js/",
+      "upstream": "https://github.com/upstash/skills/tree/b0850d0abedb81269e2ea07e755e9488c3d65d39/skills/upstash-search-js",
+      "files": [
+        "SKILL.md",
+        "quick-start.md",
+        "sdk-overview.md"
+      ],
+      "sha256": {
+        "SKILL.md": "724eef569bef08488a4dbdf0b5f0b736c46d25b52546b9f3c6beea58f94870ac",
+        "quick-start.md": "2f9e0f8ba3ff2e363e125a54bd547c1e3636aa53897c589f8168d7f883ee80f5",
+        "sdk-overview.md": "655c24231efe45cd5a854ddd6c5dbcd26df65d7eece91397d8218e0f77db451c"
+      }
+    }
+  ]
+}

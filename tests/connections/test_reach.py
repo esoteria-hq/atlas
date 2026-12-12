@@ -170,3 +170,89 @@ async def test_an_account_named_by_its_connection_id_is_reached_only_when_in_sco
 
     assert found_google.connection.id == google.id
     assert found_microsoft.connection.id == microsoft.id
+
+
+async def test_reach_records_sign_out_reason_and_repeat_google_guidance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.connections.reach import reach_by_id
+    from atlas.integrations.errors import ProviderError
+    from atlas.integrations.sign_out_reasons import GOOGLE_SECURITY_CHECKUP_URL
+    from atlas.integrations.tokens import Tokens, save_tokens
+    from atlas.store.connections import find_connection, mark_needs_reconnect
+
+    hold_clients(monkeypatch)
+    database = connect()
+    day = 86400.0
+    first = save_connection(
+        database, provider="google", address="maya@acme.test", name="Maya", scopes=(), now=1000.0
+    )
+    mark_needs_reconnect(database, first, "Google revoked it.", reason="revoked", now=1000.0 + day)
+    second = save_connection(
+        database,
+        provider="google",
+        address="maya@acme.test",
+        name="Maya",
+        scopes=(),
+        now=1000.0 + 2 * day,
+    )
+    save_tokens(second.id, Tokens("tok", "ref", 1000.0 + 10 * day, ()))
+    providers = providers_from_config()
+    using = Using(database, providers, lambda: datetime.fromtimestamp(1000.0 + 3 * day, UTC))
+    reach = reach_by_id(using, second.id)
+    assert reach is not None
+
+    async def revoked(_token: str) -> None:
+        raise ProviderError(
+            "needs_reconnect",
+            "Google revoked Atlas's sign-in. Reconnect to restore access.",
+            sign_out_reason="revoked",
+        )
+
+    with pytest.raises(ProviderError) as exc:
+        await reach.call(revoked)
+    await providers.aclose()
+
+    assert exc.value.sign_out_reason == "revoked"
+    assert GOOGLE_SECURITY_CHECKUP_URL in str(exc.value)
+    stored = find_connection(database, second.id)
+    assert stored is not None and stored.sign_out_reason == "revoked"
+
+
+async def test_reach_records_blocked_scopes_on_403_not_allowed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.connections.reach import reach_by_id
+    from atlas.integrations.errors import ProviderError
+    from atlas.integrations.tokens import Tokens, save_tokens
+    from atlas.store.connections import find_connection
+
+    hold_clients(monkeypatch)
+    database = connect()
+    saved = save_connection(
+        database,
+        provider="google",
+        address="maya@acme.test",
+        name="Maya",
+        scopes=("openid", "https://www.googleapis.com/auth/gmail.modify"),
+        now=100.0,
+    )
+    save_tokens(saved.id, Tokens("tok", "ref", NOW.timestamp() + 3600, saved.scopes))
+    providers = providers_from_config()
+    reach = reach_by_id(Using(database, providers, lambda: NOW), saved.id)
+    assert reach is not None
+
+    async def denied(_token: str) -> None:
+        raise ProviderError(
+            "not_allowed", "The user didn't allow Atlas this in Google.", status=403
+        )
+
+    with pytest.raises(ProviderError) as exc:
+        await reach.call(denied)
+    await providers.aclose()
+
+    assert "did not grant" in str(exc.value)
+    assert "Connectors settings" in str(exc.value)
+    updated = find_connection(database, saved.id)
+    assert updated is not None
+    assert "https://www.googleapis.com/auth/calendar" in updated.blocked_scopes

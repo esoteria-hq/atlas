@@ -1,0 +1,18 @@
+{
+  "name": "webflow-clitroubleshooter",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "webflow-clitroubleshooter",
+      "folder": "1090-webflow/skills/webflow-clitroubleshooter/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-cli-skills/skills/webflow-cli-troubleshooter",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "70ea0c067ceaba45bcca70919b1de9cc95b59a2fac38d08e093d9e82d0042623"
+      }
+    }
+  ]
+}

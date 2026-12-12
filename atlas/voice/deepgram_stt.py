@@ -56,7 +56,7 @@ class DeepgramStt:
         *,
         api_key: str,
         model: str = "nova-3",
-        language: str = "en",
+        language: str = "multi",
         keyterms: tuple[str, ...] = (),
         vocabulary: Callable[[], Sequence[str]] = lambda: (),
         url: str = LISTEN_URL,

@@ -1,0 +1,28 @@
+{
+  "name": "revenuecat-purchase-flow",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "revenuecat-purchase-flow",
+      "folder": "26087976-revenuecat/skills/revenuecat-purchase-flow/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/revenuecat-purchase-flow",
+      "files": [
+        "SKILL.md",
+        "platforms/android.md",
+        "platforms/flutter.md",
+        "platforms/ios.md",
+        "platforms/kmp.md",
+        "platforms/react-native.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c6472eaae211f6a26cf4994565c649f35ef680ef3182914b656b16d9fa5aa0a8",
+        "platforms/android.md": "64924b6bba5efa483d6ae82e32438e0a62b7359fcb5d8caea4828a5a94db6a07",
+        "platforms/flutter.md": "1e50b3fe59ebcb2eec303f60d223ad905092aeacd9028429910958c753b94955",
+        "platforms/ios.md": "61c4f4a8dedd41b9381d48477cbe529102768ebc441f8706b9d4159489a863f0",
+        "platforms/kmp.md": "bf0fdcc573853511a28c0fe4e4b6a1c1787c5224d446db748d0e73b6426001b7",
+        "platforms/react-native.md": "6197184158a6e0ff6189ffaab3e820f0351ac624a776c3dce01f0a0e0a644bdc"
+      }
+    }
+  ]
+}

@@ -37,9 +37,25 @@ export const CanvasHostContext = createContext<CanvasHost | null>(null);
 
 export const useCanvasHost = (): CanvasHost | null => useContext(CanvasHostContext);
 
+const ALLOWED_LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
+
+function validExternalLink(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const parsed = new URL(raw);
+    return ALLOWED_LINK_PROTOCOLS.has(parsed.protocol) ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function frameSaid(data: unknown): HostMessage | null {
   const said = isRecord(data) ? data["atlasCanvas"] : undefined;
   if (!isRecord(said)) return null;
+  if (said["kind"] === "open_link") {
+    const url = validExternalLink(said["url"]);
+    return url ? { kind: "open_link", url } : null;
+  }
   const text = typeof said["text"] === "string" ? said["text"] : "";
   if (said["kind"] === "reply" && text.trim())
     return { kind: "reply", text: text.slice(0, REPLY_MOST) };

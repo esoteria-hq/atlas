@@ -61,7 +61,12 @@ async def request_user_form(args: JsonObject, context: ToolContext) -> str:
         asked = FormRequest.model_validate(args)
     except ValidationError as error:
         return invalid_arguments(error)
-    words = [asked.reason, asked.password_rules, *(field.label for field in asked.fields)]
+    words = [
+        asked.reason,
+        asked.password_rules,
+        *(field.label for field in asked.fields),
+        *(field.default_value for field in asked.fields if field.default_value),
+    ]
     if any(carries_a_secret(each) for each in words):
         return tool_error("Keep values out of the form's words: the user types them in the form.")
     targets = [
@@ -235,7 +240,9 @@ _REQUEST = (
     "press its own button under the usual rules. Never take a screenshot to check a secret field. "
     "For a sign-in, or a sign-up where the user picks the password, set login with a username "
     "field and a password field: the card saves the login to the user's Vault unless they pick Use "
-    "once, and the receipt says which, so don't offer to save it again. When the page shows "
+    "once, and the receipt says which, so don't offer to save it again. Pass default_value when "
+    "you know a non-secret value (such as the user's username or email on a sign-in step) so they "
+    "can edit or confirm it instead of retyping. When the page shows "
     "password rules, copy them word for word into password_rules. " + SIGN_IN_ORDER
 )
 

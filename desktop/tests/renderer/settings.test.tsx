@@ -727,4 +727,74 @@ describe("download readiness", () => {
     expect(await fillIn("idle", null)).toEqual({ fill: "bg-ink", width: "0%" });
     expect(await fillIn("failed", null)).toEqual({ fill: "bg-warn", width: "0%" });
   });
+
+  it("Updates tab offers Move to Applications when moveRequired and Stop and update while waiting", async () => {
+    const moveUpdates = new FakeUpdates({
+      ...NO_UPDATER,
+      latest: "0.5.0",
+      available: true,
+      checks: true,
+      canUpdate: true,
+      phase: "ready",
+      moveRequired: true,
+    });
+    const first = await openSettings(new FakeSettings(), { bridge: moveUpdates.bridge });
+    await toTab(first.user, "Updates");
+    const tab = within(await screen.findByRole("region", { name: "Updates" }));
+    expect(tab.getByText("Move Atlas to Applications to update")).toBeInTheDocument();
+    await first.user.click(tab.getByRole("button", { name: "Move to Applications" }));
+    expect(moveUpdates.moves).toBe(1);
+
+    moveUpdates.push({
+      ...NO_UPDATER,
+      latest: "0.5.0",
+      available: true,
+      checks: true,
+      canUpdate: true,
+      phase: "waiting",
+      moveRequired: false,
+    });
+    expect(await tab.findByText("Waiting for active work to finish…")).toBeInTheDocument();
+    await first.user.click(tab.getByRole("button", { name: "Stop and update" }));
+    expect(moveUpdates.stopAndInstalls).toBe(1);
+  });
+
+  it("TooOld takeover offers Move to Applications when moveRequired and Stop and update while waiting", async () => {
+    const updates = new FakeUpdates({
+      ...NO_UPDATER,
+      latest: "0.5.0",
+      available: true,
+      tooOld: true,
+      checks: true,
+      canUpdate: true,
+      phase: "ready",
+      moveRequired: true,
+    });
+    const { user } = await openMainWindow({ bridge: updates.bridge });
+    const moveBlock = await screen.findByRole("alertdialog", {
+      name: "Move Atlas to Applications",
+    });
+    expect(within(moveBlock).getByText("Move Atlas to Applications to update")).toBeInTheDocument();
+    await user.click(within(moveBlock).getByRole("button", { name: "Move to Applications" }));
+    expect(updates.moves).toBe(1);
+
+    updates.push({
+      ...NO_UPDATER,
+      latest: "0.5.0",
+      available: true,
+      tooOld: true,
+      checks: true,
+      canUpdate: true,
+      phase: "waiting",
+      moveRequired: false,
+    });
+    const waitingBlock = await screen.findByRole("alertdialog", {
+      name: "Waiting for active work",
+    });
+    expect(
+      within(waitingBlock).getByText("Restarting once current work finishes…"),
+    ).toBeInTheDocument();
+    await user.click(within(waitingBlock).getByRole("button", { name: "Stop and update" }));
+    expect(updates.stopAndInstalls).toBe(1);
+  });
 });

@@ -6,6 +6,7 @@ import type {
   RoutineAutomation,
   RoutineEnd,
   RoutineRunResult,
+  RoutineStopReason,
   RoutineStuck,
   RoutineSuggestionSubject,
   RoutineSuggestionView,
@@ -41,6 +42,14 @@ export {
   watchingSaid,
   zoneSaid,
 };
+
+export type { RoutineStopReason };
+
+/** Optional reason and note captured when pausing or deleting a routine. */
+export interface StopReasonInput {
+  reason?: RoutineStopReason | null;
+  note?: string | null;
+}
 
 /** Why a run was skipped: the user had it off, the month's budget, no model key, one already
  * running, Atlas still reading the user's mail, a tool it needs isn't connected, or no words for
@@ -147,6 +156,18 @@ export interface Routine {
   builtIn: boolean;
   /** Draft: it works and drafts. Off: it reads nothing. */
   on: boolean;
+  /** Runs without surfacing normal Home cards; errors and approvals still alert. */
+  muted: boolean;
+  /** Structured reason recorded when paused or deleted. */
+  stopReason: RoutineStopReason | null;
+  /** Optional free-text note recorded when paused or deleted. */
+  stopNote: string | null;
+  /** Total executed runs recorded for this routine. */
+  runCount: number;
+  /** Total failed runs recorded for this routine. */
+  failureCount: number;
+  /** Optional deterministic shell pre-check script on a scheduled routine. */
+  checkScript: string | null;
   /** When it runs next (ISO); null when it is off or runs on no clock (after meetings). */
   next: string | null;
   /** A run the user started is going. */
@@ -293,13 +314,15 @@ export interface RoutinesApi {
    * their start (`Run.cut`); absent where every run's words come whole. */
   runWords?(routineId: string, taskId: string): Promise<string>;
   /** Draft or Off. */
-  setRoutineOn(id: string, on: boolean): Promise<void>;
+  setRoutineOn(id: string, on: boolean, stop?: StopReasonInput): Promise<void>;
+  /** Mute or unmute normal Home delivery without pausing runs. */
+  setRoutineMuted?(id: string, muted: boolean): Promise<void>;
   /** Fixes a stuck routine: its answer to the question it asked, or its fix made (Try again);
    * it runs once. False when it was no longer stuck that way. */
   fixRoutine?(id: string, answer?: string): Promise<boolean>;
   stopRoutine?(id: string): Promise<void>;
   /** Deletes one of the user's own routines; `restoreRoutine` is its Undo. */
-  deleteRoutine(id: string): Promise<void>;
+  deleteRoutine(id: string, stop?: StopReasonInput): Promise<void>;
   restoreRoutine(id: string): Promise<void>;
   /** Runs it once now, never beside a run already going; `dryRun` runs read-only without
    * side effects. */

@@ -1,0 +1,18 @@
+{
+  "name": "clickhouse-clickhousectl-cloud-deploy",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "729-clickhouse-cursor-plugin",
+      "skill": "clickhousectl-cloud-deploy",
+      "folder": "729-clickhouse-cursor-plugin/skills/clickhousectl-cloud-deploy/",
+      "upstream": "https://github.com/ClickHouse/clickhouse-cursor-plugin/releases/tag/v1.0.6#file=skills/clickhousectl-cloud-deploy",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1ebc040d279c871e7223f2f2b869e88fae6483378780dd7fd83364b52e7ebc11"
+      }
+    }
+  ]
+}

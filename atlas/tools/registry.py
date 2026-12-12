@@ -13,6 +13,8 @@ from atlas.connection_problems import capture_problems
 from atlas.connector_action_words import Drafts as Drafts
 from atlas.connector_action_words import Row as Row
 from atlas.model_providers import PromptSize
+from atlas.skills.catalog import catalog as _skill_catalog
+from atlas.skills.catalog import effective as _effective_skills
 from atlas.skills.catalog import one_look as one_look
 from atlas.source_refs import capture_sources, current_sources
 from atlas.store import devices as stored_devices
@@ -692,6 +694,15 @@ def defined_tools(toolset: str, size: PromptSize = "full") -> frozenset[str]:
     from atlas.tools.discovery import defined
 
     return defined(toolset, size)
+
+
+def available_skill_names() -> frozenset[str]:
+    """Enabled, problem-free skill names currently in the catalog (for harness checks)."""
+    return frozenset(
+        skill.name
+        for skill in _effective_skills(_skill_catalog())
+        if skill.enabled and not skill.problem
+    )
 
 
 def capability_names(tools: Sequence[JsonObject], catalog: Sequence[JsonObject]) -> frozenset[str]:

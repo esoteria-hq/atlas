@@ -1,79 +1,15 @@
-// Settings' Tell us: where the user writes Esoteria a few words (`feedback.send`).
-import { useRef, useState } from "react";
-import { MOST_WORDS, useFeedbackApi } from "../../api/feedback";
-import { toast } from "../../components/toast";
-import { Button } from "../../components/ui/button";
-import { Textarea } from "../../components/ui/textarea";
-import { attempt } from "../../lib/attempt";
+// Settings' Tell us: where the user writes Esoteria a few words (`feedback.send` or desktop
+// `/client/feedback` with optional diagnostics).
 import { cn } from "../../lib/utils";
-import { usePressHeld } from "../../store/reach";
+import { FeedbackForm } from "./SendFeedbackDialog";
 import { SettingsFrame } from "./SettingsFrame";
 import { CARD } from "./settings-parts";
 
-type Note = "writing" | "sending" | "failed";
-
-const THANKS = "Thanks, we read every note.";
-
 export function TellUsTab() {
-  const feedback = useFeedbackApi();
-  const [words, setWords] = useState("");
-  const [note, setNote] = useState<Note>("writing");
-  const sending = note === "sending";
-  const waits = usePressHeld();
-  const canCancel = !sending || waits;
-  const sendings = useRef<AbortController | null>(null);
-  const send = async () => {
-    const going = new AbortController();
-    sendings.current = going;
-    setNote("sending");
-    const sent = await attempt(feedback.tellUs(words.trim(), going.signal));
-    if (!sent.ok) {
-      if (!going.signal.aborted) setNote("failed");
-      return;
-    }
-    setWords("");
-    setNote("writing");
-    toast(THANKS);
-  };
-  const cancel = () => {
-    sendings.current?.abort();
-    setNote("writing");
-  };
   return (
     <SettingsFrame tab="tellUs">
       <div className={cn(CARD, "flex flex-col gap-3 p-5")}>
-        <p className="m-0 text-meta text-ink-2">Tell us what you think. A few words is plenty.</p>
-        <Textarea
-          aria-label="Your note"
-          size="lines"
-          maxLength={MOST_WORDS}
-          readOnly={sending}
-          value={words}
-          onChange={(event) => {
-            setWords(event.target.value);
-          }}
-        />
-        {note === "failed" && (
-          <p role="status" className="m-0 text-meta text-ink-2">
-            Couldn't send your note. Your words are still here.
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          {sending && (
-            <Button size="sm" disabled={!canCancel} onClick={cancel}>
-              Cancel
-            </Button>
-          )}
-          <Button
-            keepWidth
-            size="sm"
-            variant="primary"
-            disabled={sending || !words.trim()}
-            onClick={() => void send()}
-          >
-            {sending ? "Sending…" : note === "failed" ? "Try again" : "Send"}
-          </Button>
-        </div>
+        <FeedbackForm intro="Tell us what you think. A few words is plenty." />
       </div>
     </SettingsFrame>
   );

@@ -620,6 +620,13 @@ def _start_params(types: Mapping[SubagentType, str]) -> type[BaseModel]:
             "change nothing, given only tools that change nothing. A resumed Subagent keeps "
             "its setting.",
         )
+        verification_criteria: str | None = Field(
+            default=None,
+            description="Optional concrete checks the executor should run and prove before "
+            "finishing (for example: command or test output, file paths and row counts, HTTP "
+            "status, or exact fields to quote back). Include for medium or hard tasks where "
+            "missing an edge case would matter; omit for trivial lookups.",
+        )
         video_url: str | None = Field(
             default=None,
             description="Optional, for watchVideo: a video link the user pasted. A public "

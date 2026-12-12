@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-create-dashboard",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "create-dashboard",
+      "folder": "786-amplitude/skills/create-dashboard/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/create-dashboard",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "22bf45bcfccf1e13892600b5cedc529e85f5edf5cd9b99ecba21f6e07b5ef1aa"
+      }
+    }
+  ]
+}

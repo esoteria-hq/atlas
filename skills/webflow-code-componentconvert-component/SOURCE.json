@@ -1,0 +1,20 @@
+{
+  "name": "webflow-code-componentconvert-component",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "webflow-code-componentconvert-component",
+      "folder": "1090-webflow/skills/webflow-code-componentconvert-component/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-code-component-skills/skills/convert-component",
+      "files": [
+        "SKILL.md",
+        "references/prop-types.md"
+      ],
+      "sha256": {
+        "SKILL.md": "da0dd8fd525a3cd59d2441443fec7527685fcc41c6d3247dc58cfb6cacfa8c3e",
+        "references/prop-types.md": "ce1a03e420b2a19233d51299dda23f474d5ac5b3105d09a4599857ca236b530f"
+      }
+    }
+  ]
+}

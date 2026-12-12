@@ -6,7 +6,7 @@ import sqlite3
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import cast
+from typing import Literal, cast
 
 from atlas.apps import APPS
 from atlas.crm_account import CrmAccount
@@ -37,6 +37,12 @@ class Connection:
     account_key: str = ""
     # Who signed in through an admin link, as the provider reports them; None when the user did.
     connected_by: str | None = None
+    # Structured OAuth sign-out reason (`SignOutReason`) when `state == "needs_reconnect"`.
+    sign_out_reason: str | None = None
+    signed_out_at: float | None = None
+    last_revoked_at: float | None = None
+    repeat_explained_at: float | None = None
+    blocked_scopes: tuple[str, ...] = ()
 
     @property
     def described(self) -> str:
@@ -95,8 +101,12 @@ _COLUMNS = (
     "id, provider, address, name, scopes, state, problem, connected_at, "
     "workspace_id, workspace_name, workspace_address, crm_account_id, "
     "crm_account_name, crm_account_address, crm_user, settings, notice, "
-    "account_key, connected_by"
+    "account_key, connected_by, sign_out_reason, signed_out_at, "
+    "last_revoked_at, repeat_explained_at, blocked_scopes"
 )
+
+_REPEAT_REVOCATION_WINDOW = 7 * 86400.0
+_REPEAT_EXPLAIN_COOLDOWN = 86400.0
 
 
 def save_connection(
@@ -112,27 +122,32 @@ def save_connection(
     crm: CrmAccount | None = None,
     notice: str | None = None,
     connected_by: str | None = None,
+    blocked_scopes: tuple[str, ...] = (),
 ) -> Connection:
     """Connect the account, or update it when it is already connected: one row per provider and
     account `key` (the address unless given). A connection saved again is connected, keeps its
-    settings and takes this connect's `notice` and `connected_by`."""
+    settings and revocation history, clears `problem`/`sign_out_reason`, and takes this connect's
+    `notice`, `connected_by`, and `blocked_scopes`."""
     account_key = key if key is not None else address.lower()
     where = (workspace.id, workspace.name, workspace.address) if workspace else (None, None, None)
     crm_columns = (crm.id, crm.name, crm.address, crm.user) if crm else (None, None, None, None)
+    blocked = " ".join(dict.fromkeys(scope for scope in blocked_scopes if scope))
     with transaction(database):
         database.execute(
             "INSERT INTO connections (id, provider, address, account_key, name, scopes,"
             " connected_at, workspace_id, workspace_name, workspace_address, crm_account_id,"
-            " crm_account_name, crm_account_address, crm_user, notice, connected_by)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " crm_account_name, crm_account_address, crm_user, notice, connected_by,"
+            " blocked_scopes)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT (provider, account_key) DO UPDATE SET address = excluded.address,"
             " name = excluded.name, scopes = excluded.scopes, state = 'connected',"
-            " problem = NULL, connected_at = excluded.connected_at,"
+            " problem = NULL, sign_out_reason = NULL, signed_out_at = NULL,"
+            " connected_at = excluded.connected_at,"
             " workspace_name = excluded.workspace_name,"
             " workspace_address = excluded.workspace_address,"
             " crm_account_name = excluded.crm_account_name,"
             " crm_account_address = excluded.crm_account_address, notice = excluded.notice,"
-            " connected_by = excluded.connected_by",
+            " connected_by = excluded.connected_by, blocked_scopes = excluded.blocked_scopes",
             (
                 uuid.uuid4().hex,
                 provider,
@@ -145,6 +160,7 @@ def save_connection(
                 *crm_columns,
                 notice,
                 connected_by.lower() if connected_by else None,
+                blocked,
             ),
         )
         row = database.execute(
@@ -189,29 +205,102 @@ def lost_apps(database: sqlite3.Connection, provider: str) -> str:
 
 
 def find_connection(database: sqlite3.Connection, connection_id: str) -> Connection | None:
-    row = database.execute(
-        f"SELECT {_COLUMNS} FROM connections WHERE id = ?", (connection_id,)
-    ).fetchone()
+    try:
+        row = database.execute(
+            f"SELECT {_COLUMNS} FROM connections WHERE id = ?", (connection_id,)
+        ).fetchone()
+    except sqlite3.OperationalError:
+        base_columns = ", ".join(_COLUMNS.split(", ")[:19])
+        base = database.execute(
+            f"SELECT {base_columns} FROM connections WHERE id = ?", (connection_id,)
+        ).fetchone()
+        row = None if base is None else (*base, None, None, None, None, "")
     return None if row is None else _connection(row)
 
 
 def mark_needs_reconnect(
-    database: sqlite3.Connection, seen: Connection | None, problem: str
+    database: sqlite3.Connection,
+    seen: Connection | None,
+    problem: str,
+    *,
+    reason: str | None = None,
+    now: float | None = None,
 ) -> bool:
     """The provider no longer accepts the sign-in of `seen`, the connection as the refused call
     read it. False, changing nothing, when the account was connected again since or removed, or
     `seen` is None. Connecting the account again clears it."""
     if seen is None:
         return False
+    sets: dict[str, object] = {"problem": problem}
+    if reason is not None:
+        sets["sign_out_reason"] = reason
+    if now is not None and seen.signed_out_at is None:
+        sets["signed_out_at"] = now
+    if seen.state == "connected" and reason == "revoked" and now is not None:
+        if (
+            seen.provider == "google"
+            and _is_repeat_revocation(seen, now)
+            and (
+                seen.repeat_explained_at is None
+                or now - seen.repeat_explained_at >= _REPEAT_EXPLAIN_COOLDOWN
+            )
+        ):
+            sets["repeat_explained_at"] = now
+        sets["last_revoked_at"] = now
     with transaction(database):
         return CONNECTIONS.move(
             database,
             seen.id,
             "needs_reconnect",
-            sets={"problem": problem},
+            sets=sets,
             where="connected_at=?",
             args=(seen.connected_at,),
         )
+
+
+def _is_repeat_revocation(seen: Connection, now: float) -> bool:
+    return seen.last_revoked_at is not None and (
+        now - seen.last_revoked_at <= _REPEAT_REVOCATION_WINDOW
+        or now - seen.connected_at <= _REPEAT_REVOCATION_WINDOW
+    )
+
+
+def repeat_google_revocation_mode(connection: Connection) -> Literal["none", "full", "short"]:
+    """Whether a signed-out Google connection is a recent repeat revocation, and whether it is due
+    for the once-per-day full explanation or the same-day short reminder."""
+    if (
+        connection.provider != "google"
+        or connection.state != "needs_reconnect"
+        or connection.sign_out_reason != "revoked"
+        or connection.signed_out_at is None
+        or connection.repeat_explained_at is None
+    ):
+        return "none"
+    if connection.signed_out_at == connection.repeat_explained_at:
+        return "full"
+    elapsed = connection.signed_out_at - connection.repeat_explained_at
+    if 0 < elapsed < _REPEAT_EXPLAIN_COOLDOWN:
+        return "short"
+    return "none"
+
+
+def record_blocked_scopes(
+    database: sqlite3.Connection, connection_id: str, scopes: Iterable[str]
+) -> Connection | None:
+    """Remember ungranted or 403-blocked scopes on `connection_id` until a reconnect grants them."""
+    incoming = [scope for scope in scopes if scope]
+    if not incoming:
+        return find_connection(database, connection_id)
+    with transaction(database):
+        connection = find_connection(database, connection_id)
+        if connection is None:
+            return None
+        merged = tuple(dict.fromkeys((*connection.blocked_scopes, *incoming)))
+        database.execute(
+            "UPDATE connections SET blocked_scopes = ? WHERE id = ?",
+            (" ".join(merged), connection_id),
+        )
+    return find_connection(database, connection_id)
 
 
 def save_settings(
@@ -255,6 +344,11 @@ type _Row = tuple[
     str | None,
     str,
     str | None,
+    str | None,
+    float | None,
+    float | None,
+    float | None,
+    str,
 ]
 
 
@@ -263,6 +357,9 @@ def _connection(row: _Row) -> Connection:
     workspace_id, workspace_name, workspace_address = row[8:11]
     crm_id, crm_name, crm_address, crm_user, settings, notice, account_key, connected_by = row[
         11:19
+    ]
+    sign_out_reason, signed_out_at, last_revoked_at, repeat_explained_at, blocked_scopes = row[
+        19:24
     ]
     return Connection(
         id=id_,
@@ -283,6 +380,11 @@ def _connection(row: _Row) -> Connection:
         notice=notice,
         account_key=account_key,
         connected_by=connected_by,
+        sign_out_reason=sign_out_reason,
+        signed_out_at=signed_out_at,
+        last_revoked_at=last_revoked_at,
+        repeat_explained_at=repeat_explained_at,
+        blocked_scopes=tuple(blocked_scopes.split()),
     )
 
 

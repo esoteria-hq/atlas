@@ -1,0 +1,30 @@
+{
+  "name": "sentry-snapshots-cocoa",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "579-sentry",
+      "skill": "sentry-snapshots-cocoa",
+      "folder": "579-sentry/skills/sentry-snapshots-cocoa/",
+      "upstream": "https://github.com/getsentry/plugin-cursor/tree/135513f89f293c587fbffb852afdf00a256df32a/skills/sentry-snapshots-cocoa",
+      "files": [
+        "SKILL.md",
+        "references/github-actions-fanout.md",
+        "references/github-actions-simple.md",
+        "references/github-actions-swift-snapshot-testing.md",
+        "references/snapshot-previews.md",
+        "references/snapshots.md",
+        "references/wizard-setup.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1a3e9a08aac93912e6e26ed766298feabce47e77179b641061d57c59fff9e3d9",
+        "references/github-actions-fanout.md": "237f629eaa83e022093438aeabee54968526597d2d9c2f1aa8f3b17e242684ef",
+        "references/github-actions-simple.md": "af0e9c7cd6af28ab05f37c6be082a378fb93320cc46bfaa5dcf354a7980d76a1",
+        "references/github-actions-swift-snapshot-testing.md": "9e4133c6cd374780d850ac3aff186227c5348657343cdd2ec0cbf65126d043ec",
+        "references/snapshot-previews.md": "e433a7d29b335e36d9fba6dabf6aeaa63fd8317685396d7deb7c4f416a48da71",
+        "references/snapshots.md": "cb80ec078a73971245583a810897a3a8a3b18442ac3970a9903df7105a8a7934",
+        "references/wizard-setup.md": "7980ece1d4eeac1754b64fb865ef7285a917e534b5e6764370ac791b3336cb5b"
+      }
+    }
+  ]
+}

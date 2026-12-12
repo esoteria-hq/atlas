@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-exec-brief",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "exec-brief",
+      "folder": "32610026-zoominfo/skills/exec-brief/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/exec-brief",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0b768301fc1d6d313ea53a289f9d6ac7af2fae96385c36c87b3b29b8e119266a"
+      }
+    }
+  ]
+}

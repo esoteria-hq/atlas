@@ -17,3 +17,4 @@ class Said:
     kind: FeedbackKind
     words: str
     said_at: float
+    diagnostics_id: str | None = None

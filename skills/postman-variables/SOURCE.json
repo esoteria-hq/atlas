@@ -1,0 +1,18 @@
+{
+  "name": "postman-variables",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "variables",
+      "folder": "2050-postman/skills/variables/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/variables",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bdc4ef430ea2d83c73f259c27ba03c635a82b3276c0928a068fb126075a32f83"
+      }
+    }
+  ]
+}

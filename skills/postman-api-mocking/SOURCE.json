@@ -1,0 +1,18 @@
+{
+  "name": "postman-api-mocking",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "api-mocking",
+      "folder": "2050-postman/skills/api-mocking/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/api-mocking",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9c623b5f0f3b001b62f4993b9b264edfb5d84a26a1d94c1bfe335d39c09962ee"
+      }
+    }
+  ]
+}

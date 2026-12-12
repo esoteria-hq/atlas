@@ -1,0 +1,18 @@
+{
+  "name": "supabase-postgres-best-practices",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "652-supabase",
+      "skill": "supabase-postgres-best-practices",
+      "folder": "652-supabase/skills/supabase-postgres-best-practices/",
+      "upstream": "https://github.com/supabase-community/cursor-plugin/releases/tag/v0.1.4#file=skills/supabase-postgres-best-practices",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ccd6e4596bd51cf344fe76c464867c541ccc16b6d90ae7a9db449fb17588613b"
+      }
+    }
+  ]
+}

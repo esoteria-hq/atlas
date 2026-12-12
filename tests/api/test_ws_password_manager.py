@@ -137,7 +137,26 @@ def test_a_fill_that_left_the_password_empty_says_what_to_try_next(
     assert "Secure Form" in filled["error"]
     [row] = rpc.call("saved_login.list", {"session_id": session_id})["rows"]
     assert (row["title"], row["state"]) == ("Bitwarden", "failed")
-    assert row["reason"] == "Bitwarden filled no password here."
+    assert row["reason"] == "Bitwarden filled no password or one-time code here."
+
+
+def test_a_connected_manager_fills_a_one_time_code_step(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    fake_cloud_computer.manager_fill = {"username": False, "password": False, "otp": True}
+
+    (_, filled), session_id = _chat_in(
+        fake_openai,
+        rpc,
+        ("OpenUrl", {"url": SIGN_IN}),
+        ("UsePasswordManager", {"action": "fill", "manager": "1password", "ref": 4}),
+    )
+
+    assert filled["filled"] == ["otp"], filled
+    assert "one-time code" in filled["message"]
+    assert "verify or continue button" in filled["next"]
+    [row] = rpc.call("saved_login.list", {"session_id": session_id})["rows"]
+    assert (row["source"], row["title"], row["state"]) == ("1password", "1Password", "filled")
 
 
 def test_connecting_loads_the_manager_and_hands_the_sign_in_to_the_user(

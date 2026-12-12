@@ -426,7 +426,13 @@ class Browser:
         )
 
     async def read(self, start: int = 0) -> PageText:
-        return await self._reading().read(start)
+        text = await self._reading().read(start)
+        route = self._proxy.route.name if self._proxy else "cloud"
+        if text.challenge is not None and text.challenge.route != route:
+            return text.model_copy(
+                update={"challenge": text.challenge.model_copy(update={"route": route})}
+            )
+        return text
 
     async def search(
         self,

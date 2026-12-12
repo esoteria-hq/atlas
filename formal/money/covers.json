@@ -1,5 +1,5 @@
 {
-  "sync": "64d73e8a7d0028b1ce306a9f8209a62d8ee4b596",
+  "sync": "3bcf6b3bd5f73c27ba822eb3c0934a6696f05bd5",
   "skill": "formal-money",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -13,14 +13,14 @@
       "ApprovalDesk._publish_settled_rule": "25452d6aa0e16231"
     },
     "atlas/approvals/approvals.py": {
-      "approve": "30b924eefe00e54c",
+      "approve": "414dfa5115c7cb32",
       "dismiss": "1000dd4c536a2b02",
       "bring_back": "0d9ab64005cde4df",
       "execute": "efd78ed839226374",
       "settle_interrupted": "f591911fe6b8ab5c"
     },
     "atlas/approvals/approval_authority.py": {
-      "check_approval": "fe083cf38e6994fd"
+      "check_approval": "cdb6fad59ffe1957"
     },
     "atlas/approvals/spend_approval.py": {
       "check": "f859f8a4b3ace0f4"
@@ -29,7 +29,7 @@
       "take": "ad5b5e22c7c31a10"
     },
     "atlas/store/approvals.py": {
-      "start_sending": "1d1aaba61c62dacb",
+      "start_sending": "5432bb17eed4f43a",
       "dismiss": "c55b59d4ea51f81f",
       "undismiss": "3bc54830742a6282",
       "finish": "5415a691b961e341",
@@ -56,7 +56,7 @@
     },
     "atlas/approvals/checkouts.py": {
       "pay": "a2430d332bd370b8",
-      "_settled": "73001da2395eb076"
+      "_settled": "a28dd3c463685d21"
     },
     "atlas/integrations/cloud_computer.py": {
       "CloudComputer.fill_and_pay": "bb2b449bde744eac"

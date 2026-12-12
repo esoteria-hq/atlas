@@ -1,0 +1,18 @@
+{
+  "name": "fal-ai-fal-models-catalog",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78546892-fal-ai",
+      "skill": "fal-models-catalog",
+      "folder": "78546892-fal-ai/skills/fal-models-catalog/",
+      "upstream": "https://github.com/fal-ai-community/fal-grok-plugin/tree/24d134744e5c0c889c0b6e07b485861cab337975/skills/fal-models-catalog",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b5b21b3742a8a64eb481967e037364d18ac3fc3089757a17478e6c286f038871"
+      }
+    }
+  ]
+}

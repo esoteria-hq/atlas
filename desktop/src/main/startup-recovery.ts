@@ -229,6 +229,7 @@ function offerFor({
         return { kind: "update", version: newer };
       case "downloading":
         return { kind: "downloading", version: newer, percent: state.progress ?? null };
+      case "waiting":
       case "verifying":
       case "installing":
         return { kind: "installing", version: newer };

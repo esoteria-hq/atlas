@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 from atlas.harness import coding_job_news
-from atlas.harness.chat_instructions import connector_notes_now, routines_now
+from atlas.harness.chat_instructions import connector_notes_now, references_now, routines_now
 from atlas.harness.chat_prompt import REPORT as CHAT_REPORT
 from atlas.harness.lessons_note import lessons_note
 from atlas.harness.prompt_text import BATCH_REPORT_NOTE, TASK_NOTE_TERMS, TODO_REMINDER
@@ -93,6 +93,7 @@ def task_note(
             pages_added(frozen_prompt, _told(history, PAGES_ADDED)),
             skill_changes(skill_note, frozen_prompt, history),
             connector_notes_now(database, frozen_prompt, history),
+            references_now(database, frozen_prompt, history),
             routines_now(
                 database,
                 frozen_prompt,

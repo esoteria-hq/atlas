@@ -808,6 +808,25 @@ export interface EmailReplyingTo {
   mine?: boolean;
 }
 
+/** One verified sender address or connected mailbox the user can send this email from. */
+export interface EmailSenderOption {
+  address: string;
+  connection_id: string;
+  label: string;
+}
+
+/** The email a forward carries below the user's note, as its card shows it. */
+export interface EmailForwarding {
+  sender: string;
+  to?: string;
+  cc?: string;
+  date?: string;
+  subject?: string;
+  preview?: string;
+  /** Names of original attachments skipped because they exceeded the 2 MB cap. */
+  skipped_attachments?: string[];
+}
+
 /** A file an email, Slack or text card sends, as the card shows it. */
 export interface CardFile {
   name: string;
@@ -836,6 +855,8 @@ export interface EmailDraft {
   attached?: CardFile[];
   /** The email a reply answers; null for a new email, or when it couldn't be read. */
   replying_to?: EmailReplyingTo | null;
+  /** The email being forwarded; null unless this email forwards a message. */
+  forwarding?: EmailForwarding | null;
   /** The words of the user's own signature, which goes under the body; "" for none. */
   signature?: string;
   /**
@@ -845,6 +866,10 @@ export interface EmailDraft {
   footer?: string;
   /** The mailbox the card sends from ("Gmail", "Outlook"); null when unknown. */
   mailbox?: string | null;
+  /** The verified sender address the email sends from; empty on legacy cards. */
+  from_address?: string;
+  /** Verified aliases and (for new emails) connected mailboxes the user can pick. */
+  from_options?: EmailSenderOption[];
 }
 
 /** The user's changes to an email card; a field left out stays as Atlas wrote it. */
@@ -852,6 +877,7 @@ export interface EmailEdits {
   to?: string[] | null;
   cc?: string[] | null;
   bcc?: string[] | null;
+  from_address?: string | null;
   subject?: string | null;
   body?: string | null;
   /**
@@ -2845,6 +2871,10 @@ export interface CanListResult {
 
 export type CanvasSourceKind = "connector" | "routine";
 
+export type CanvasLiveConsent = "none" | "needed" | "changed" | "allowed";
+
+export type CanvasFeedbackRating = "good" | "bad";
+
 /**
  * A live source's value as the Canvas draws it: the last read or set, else its snapshot
  * (`as_of` null); `error` says why its last read failed, its value kept.
@@ -2855,6 +2885,7 @@ export interface CanvasSourceView {
   value: JsonValue;
   as_of: number | null;
   error?: string | null;
+  connector?: string | null;
 }
 
 /** A picture the Canvas holds, shown as `asset:<name>`; `digest` changes when it is replaced. */
@@ -2867,6 +2898,25 @@ export interface CanvasImageView {
 export interface CanvasParams {
   /** A Canvas's published file: any of its versions' card names the Canvas. */
   file_id: string;
+}
+
+export interface CanvasAllowLiveParams {
+  request_key?: string | null;
+  /** A Canvas's published file: any of its versions' card names the Canvas. */
+  file_id: string;
+}
+
+export interface CanvasFeedbackParams {
+  request_key?: string | null;
+  /** A Canvas's published file: any of its versions' card names the Canvas. */
+  file_id: string;
+  /** User rating for the Canvas ("good" or "bad"), or null to clear it. */
+  rating: CanvasFeedbackRating | null;
+}
+
+/** The saved Good/Bad page rating for the Canvas's current version, or null when cleared. */
+export interface CanvasFeedbackResult {
+  feedback: CanvasFeedbackRating | null;
 }
 
 /**
@@ -2882,6 +2932,8 @@ export interface CanvasView {
   updated_at: number;
   sources?: CanvasSourceView[];
   images?: CanvasImageView[];
+  live_consent: CanvasLiveConsent;
+  feedback?: CanvasFeedbackRating | null;
 }
 
 export interface CanvasImageParams {
@@ -3784,7 +3836,7 @@ export interface ScreenShowParams {
   task_id?: string | null;
 }
 
-export type ScreenStepEnding = "done" | "skipped" | "closed";
+export type ScreenStepEnding = "done" | "skipped" | "closed" | "expired";
 
 /** Explicit Hand back resumes the session's selected waiting human-step task when requested. */
 export interface ScreenHandBackParams {
@@ -3793,8 +3845,9 @@ export interface ScreenHandBackParams {
   task_id?: string | null;
   continue_session?: boolean;
   /**
-   * How the user gave it back: `done` (I'm done), `skipped` (they didn't do the step) or `closed`
-   * (they closed the screen without handing back).
+   * How the user gave it back: `done` (I'm done), `skipped` (they didn't do the step), `closed`
+   * (they closed the screen without handing back) or `expired` (24 hours passed without handing
+   * back).
    */
   ending?: ScreenStepEnding;
   /**
@@ -4223,7 +4276,24 @@ export interface ConnectionView {
    */
   connected_by: string | null;
   /** Unix timestamp of the last connect or reconnect. */
-  connected_at?: number | null;
+  connected_at?: number;
+  /** Structured reason the provider signed Atlas out; omitted while connected. */
+  sign_out_reason?:
+    | "revoked"
+    | "expired"
+    | "organization_policy"
+    | "mfa_required"
+    | "admin_blocked"
+    | "account_disabled"
+    | "client_invalid"
+    | "account_restricted"
+    | "provider_unavailable"
+    | "provider_error"
+    | null;
+  /** Help page for recurring sign-out issues, such as Google Security Checkup. */
+  sign_out_help_url?: string | null;
+  /** Products requested on the last sign-in that were not granted or were blocked. */
+  blocked_products?: string[];
 }
 
 export type ConnectionListParams = Record<string, never>;
@@ -6975,7 +7045,8 @@ export interface ImessageActivityResult {
 
 // atlas.api.contracts.info_cards: Info cards on the wire: what Atlas found, shown under its reply
 // in a chat by a message that listed their ids or a `ShowInfoCards` step that worked: a headline it
-// read, a product it recommends, a shipment whose tracking page it read.
+// read, a product, place, flight, hotel, or reservation it found, or a shipment whose tracking page
+// it read.
 
 /** News Atlas read: "Acme raises $40M Series C", from TechCrunch. */
 export interface HeadlineCard {
@@ -7016,7 +7087,79 @@ export interface ShipmentCard {
   arrival: string | null;
 }
 
-export type InfoCard = HeadlineCard | ProductCard | ShipmentCard;
+/** A place Atlas recommends, such as a restaurant, cafe, hotel, or venue. */
+export interface PlaceCard {
+  kind: "place";
+  name: string;
+  /** What kind of place it is: "Restaurant", "Hotel". */
+  category: string;
+  /** Neighborhood, city, or street address as the page shows it. */
+  location: string;
+  url: string;
+  /** Out of 5 stars; null when the page showed none. */
+  rating: number | null;
+  /** Price range as the page shows it: "$$"; null when the page showed none. */
+  price_level: string | null;
+  /** Short useful detail from what Atlas read; null when none. */
+  note: string | null;
+}
+
+/** A flight option or itinerary Atlas found. */
+export interface FlightCard {
+  kind: "flight";
+  /** Origin and destination as shown: "SFO to JFK". */
+  route: string;
+  /** Airline and flight number if shown: "Delta DL 402". */
+  airline: string;
+  /** Departure date and time: "Thu Dec 17, 8:15 AM". */
+  departure: string;
+  url: string;
+  /** Arrival time as shown; null when none. */
+  arrival: string | null;
+  /** Stops summary ("Nonstop"); null when none. */
+  stops: string | null;
+  /** Fare as shown ("$389"); null when none. */
+  price: string | null;
+  /** Confirmation code if booked; null when none. */
+  confirmation: string | null;
+}
+
+/** A hotel option or stay Atlas found. */
+export interface HotelCard {
+  kind: "hotel";
+  name: string;
+  /** Neighborhood or city as the page shows it. */
+  location: string;
+  /** Check-in and check-out dates: "Dec 17-19 (2 nights)". */
+  dates: string;
+  url: string;
+  /** Nightly or total rate ("$310/night"); null when none. */
+  price: string | null;
+  /** Out of 5 stars; null when the page showed none. */
+  rating: number | null;
+  /** Confirmation code if booked; null when none. */
+  confirmation: string | null;
+}
+
+/** A dining, rental, or event reservation Atlas found. */
+export interface ReservationCard {
+  kind: "reservation";
+  venue: string;
+  /** Date and time as shown: "Fri Dec 18 at 7:30 PM". */
+  when: string;
+  url: string;
+  /** Kind of reservation ("Dining"); null when none. */
+  category: string | null;
+  /** Party size ("Party of 4"); null when none. */
+  party_size: string | null;
+  /** Neighborhood or address; null when none. */
+  location: string | null;
+  /** Confirmation code if booked; null when none. */
+  confirmation: string | null;
+}
+
+export type InfoCard =
+  HeadlineCard | ProductCard | ShipmentCard | PlaceCard | FlightCard | HotelCard | ReservationCard;
 
 /**
  * Cards a quiet chat showed, by a ShowInfoCards call or a message listing their ids.
@@ -7097,6 +7240,28 @@ export interface LinearRevokedEvent {
 export interface LinearEventReceipt {
   accepted: boolean;
   duplicate: boolean;
+}
+
+// atlas.api.contracts.link_titles: Payloads for resolving private link titles in chat (Notion,
+// GitHub, Slack).
+
+export type LinkTitleSource = "notion" | "github" | "slack";
+
+/** Candidate private URLs from a chat message whose titles should be resolved. */
+export interface LinkTitlesParams {
+  urls: string[];
+}
+
+/** One resolved title for a private URL. */
+export interface LinkTitle {
+  url: string;
+  title: string;
+  source: LinkTitleSource;
+}
+
+/** Resolved titles for the private URLs Atlas could read. */
+export interface LinkTitlesResult {
+  titles: LinkTitle[];
 }
 
 // atlas.api.contracts.mac_app_grants: Settings › Auto-review › Apps on your Mac (or PC): the apps
@@ -10367,6 +10532,69 @@ export interface ProspectListRowsResult {
   total: number;
 }
 
+// atlas.api.contracts.references: Durable user-managed references (links, uploaded files, and
+// pasted text) under What Atlas knows.
+
+export type ReferenceKind = "link" | "file" | "text";
+
+/** One saved reference as What Atlas knows displays it. */
+export interface ReferenceView {
+  id: string;
+  kind: ReferenceKind;
+  title: string;
+  url: string | null;
+  note: string;
+  topics: string[];
+  file_name: string | null;
+  bytes: number;
+  created_at: number;
+  updated_at: number;
+  preview?: string | null;
+}
+
+export type ReferenceListParams = Record<string, never>;
+
+export interface ReferenceListResult {
+  references: ReferenceView[];
+}
+
+/** Add one link, pasted text, or uploaded file. */
+export interface ReferenceAddParams {
+  request_key?: string | null;
+  kind: ReferenceKind;
+  title: string;
+  url?: string | null;
+  text?: string | null;
+  file_name?: string | null;
+  file_base64?: string | null;
+  note?: string;
+  topics?: string[];
+}
+
+export interface ReferenceAddResult {
+  reference: ReferenceView;
+}
+
+/** Remove one saved reference by id. */
+export interface ReferenceRemoveParams {
+  request_key?: string | null;
+  id: string;
+}
+
+export interface ReferenceRemoveResult {
+  removed: boolean;
+}
+
+export interface ReferenceReadParams {
+  id: string;
+}
+
+export interface ReferenceReadResult {
+  reference: ReferenceView;
+  content?: string | null;
+  is_binary?: boolean;
+}
+
 // atlas.api.contracts.rep: The user's own methods: the user as Account shows them (`rep.get`,
 // `rep.rename`, `rep.forget_device`), and Privacy's two doors: every session the user had with
 // Atlas and its memory of them, exported (`rep.export`) or forgotten (`rep.forget`).
@@ -11377,6 +11605,8 @@ export type RoutineWatch = PageWatch | FeedWatch | HackerNewsWatch | MailWatch |
  * named a place's time. With `watches`, a run whose watched pages, feeds, mailboxes and web
  * topics are all unchanged finishes quiet with no model call, and runs stay
  * `research_poll_seconds` apart (15 minutes unless the user explicitly asked for faster).
+ * With `check_script`, a shell script runs on the cloud computer before waking the model; empty
+ * stdout finishes quiet with no model call.
  */
 export interface ScheduleTrigger {
   kind: "schedule";
@@ -11384,6 +11614,11 @@ export interface ScheduleTrigger {
   timezone?: string | null;
   watches?: RoutineWatch[];
   research_poll_seconds?: number;
+  /**
+   * Optional shell script run on the cloud computer before waking the model. Empty stdout skips the
+   * model call quietly; non-empty stdout is passed to the model.
+   */
+  check_script?: string | null;
 }
 
 /** Runs once at `at` (Unix seconds), read in the user's time zone or the named `timezone`. */
@@ -11458,6 +11693,16 @@ export type RoutineCheckOutcome = "quiet" | "reported";
 export type RoutineLifecycle = "active" | "paused" | "stopped" | "completed" | "expired";
 
 export type RoutineEnd = "finished" | "ended";
+
+export type RoutineStopReason =
+  | "user_asked"
+  | "watch_finished"
+  | "deadline_passed"
+  | "recurring_auth_failure"
+  | "too_noisy"
+  | "not_useful"
+  | "replaced"
+  | "other";
 
 export interface RoutineCheck {
   task_id: string;
@@ -11619,6 +11864,11 @@ export interface RoutineView {
   /** The zone the routine's clock keeps now: the user's when the trigger names none. */
   timezone: string;
   enabled: boolean;
+  muted?: boolean;
+  stop_reason?: RoutineStopReason | null;
+  stop_note?: string | null;
+  run_count?: number;
+  failure_count?: number;
   /** Set while the routine is stuck: no run starts until the user fixes it. */
   stuck?: RoutineStuck | null;
   next_at: number | null;
@@ -11706,6 +11956,9 @@ export interface RoutineActionParams {
   routine_id: string;
   enabled?: boolean | null;
   dry_run?: boolean;
+  muted?: boolean | null;
+  stop_reason?: RoutineStopReason | null;
+  stop_note?: string | null;
 }
 
 export interface RoutineActionResult {
@@ -12203,12 +12456,16 @@ export type SecureFormFieldKind =
   | "other_secret"
   | "plain";
 
-/** One field the user types: its id, label, kind, and whether it is shown hidden. */
+/**
+ * One field the user types: its id, label, kind, whether it is shown hidden, and any
+ * optional pre-filled value for a non-secret field.
+ */
 export interface SecureFormField {
   id: string;
   label: string;
   kind: SecureFormFieldKind;
   secret: boolean;
+  default_value?: string | null;
 }
 
 /** How one field's fill went, in the cloud computer's words; never its value. */
@@ -12688,6 +12945,19 @@ export interface SourceHealth {
   reason: string;
   last_observed_at?: number | null;
   pending?: number;
+  sign_out_reason?:
+    | "revoked"
+    | "expired"
+    | "organization_policy"
+    | "mfa_required"
+    | "admin_blocked"
+    | "account_disabled"
+    | "client_invalid"
+    | "account_restricted"
+    | "provider_unavailable"
+    | "provider_error"
+    | null;
+  blocked_products?: string[];
 }
 
 export type SourceListParams = Record<string, never>;
@@ -12748,8 +13018,22 @@ export interface CloudSpeechModelView {
   models?: string[];
 }
 
+/** One selectable speech recognition language (or `auto` for multilingual auto-detection). */
+export interface SpeechLanguageOption {
+  code: string;
+  name: string;
+}
+
+/** One selectable Deepgram Aura-2 voice for Atlas's voice memos. */
+export interface SpeechVoiceOption {
+  id: string;
+  name: string;
+  note: string;
+}
+
 /**
- * Every model Atlas can hear the user with, in Settings' order, and the one chosen.
+ * Every model Atlas can hear the user with, in Settings' order, the one chosen, and the
+ * user's speech language and voice-memo voice preferences.
  *
  * The chosen one hears Dictate, Compose, recordings and videos sent in chat, and meetings.
  */
@@ -12757,6 +13041,20 @@ export interface SpeechView {
   chosen: string;
   local: LocalSpeechModelView[];
   cloud: CloudSpeechModelView[];
+  language?: string;
+  voice?: string;
+  languages?: SpeechLanguageOption[];
+  voices?: SpeechVoiceOption[];
+}
+
+/**
+ * Update the user's speech language (`auto` for multilingual auto-detect, or an ISO code)
+ * and/or Deepgram Aura-2 voice-memo voice.
+ */
+export interface SpeechPreferencesParams {
+  request_key?: string | null;
+  language?: string | null;
+  voice?: string | null;
 }
 
 export type SpeechGetParams = Record<string, never>;
@@ -14963,6 +15261,10 @@ export interface RpcMethods {
   "can.pin": { params: CanPinParams; result: CanListResult };
   /** Unpin a start from its area's page; one not pinned changes nothing. */
   "can.unpin": { params: CanPinParams; result: CanListResult };
+  /** Record consent for the Canvas's live connector sources and read them immediately. */
+  "canvas.allow_live": { params: CanvasAllowLiveParams; result: CanvasRefreshResult };
+  /** Record or clear Good/Bad page feedback for the Canvas's current version. */
+  "canvas.feedback": { params: CanvasFeedbackParams; result: CanvasFeedbackResult };
   /** The Canvas a file card names, at its newest version, with its live sources' values. */
   "canvas.get": { params: CanvasParams; result: CanvasGetResult };
   /** One picture the Canvas holds, as base64. */
@@ -15281,6 +15583,11 @@ export interface RpcMethods {
    * makes, and say in a sentence whether it works. Keeps and changes nothing.
    */
   "image.test_key": { params: ImageTestKeyParams; result: ImageKeyCheckView };
+  /**
+   * Resolve titles for private Notion, GitHub, and Slack links using the user's connected accounts.
+   * Non-matching, unconnected, or unreachable URLs are omitted.
+   */
+  "links.titles": { params: LinkTitlesParams; result: LinkTitlesResult };
   /**
    * The apps on the user's Mac they pressed Always allow for, by name: Atlas uses each without
    * asking.
@@ -15619,6 +15926,14 @@ export interface RpcMethods {
   "recording.rename": { params: RecordingRenameParams; result: MeetingGetResult };
   /** Retry failed transcription from retained audio, without recording the call again. */
   "recording.retry": { params: RecordingChangeParams; result: RecordingRegisterResult };
+  /** Save a link, uploaded file, or pasted text reference. */
+  "references.add": { params: ReferenceAddParams; result: ReferenceAddResult };
+  /** Every saved reference under What Atlas knows, newest first. */
+  "references.list": { params: ReferenceListParams; result: ReferenceListResult };
+  /** Read a saved reference's full content or file metadata. */
+  "references.read": { params: ReferenceReadParams; result: ReferenceReadResult };
+  /** Remove a saved reference and any stored file. */
+  "references.remove": { params: ReferenceRemoveParams; result: ReferenceRemoveResult };
   /**
    * The zone the website's browser clock is in; the user's time zone moves to it when that
    * browser's own zone changed, as a computer's does on the device line. The website's alone (the
@@ -15723,6 +16038,8 @@ export interface RpcMethods {
   "routine.fix": { params: RoutineFixParams; result: RoutineFixResult };
   /** Read routines and actual runs. */
   "routine.list": { params: RoutineListParams; result: RoutineListResult };
+  /** Mute or unmute a routine's normal delivery without pausing it. */
+  "routine.mute": { params: RoutineActionParams; result: RoutineView };
   /** Read a routine sentence without scheduling it. */
   "routine.read": { params: RoutineReadParams; result: RoutineReadResult };
   /** Clear a routine's remembered progress and baseline. */
@@ -15967,6 +16284,11 @@ export interface RpcMethods {
    * nothing is kept unless it works.
    */
   "speech.save_key": { params: SpeechSaveKeyParams; result: SpeechKeyResult };
+  /**
+   * Save the user's speech recognition language (`auto` for multilingual auto-detect) and/or
+   * Deepgram Aura-2 voice-memo voice. Holds from the next take or memo on.
+   */
+  "speech.set_preferences": { params: SpeechPreferencesParams; result: SpeechView };
   /**
    * Try the provider's saved key on Atlas's short built-in clip and say plainly whether it works.
    * Keeps nothing.

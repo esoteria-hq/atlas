@@ -137,6 +137,8 @@ export interface UpdateState {
   currentNotes: ReleaseNotes | null;
   /** This launch is the first of a build the updater installed. */
   justUpdated: boolean;
+  /** Packaged macOS Atlas must move to /Applications before installing updates. */
+  moveRequired: boolean;
 }
 
 const NOT_MAC_APPS = ["obsidian", "mac_glances"] as const;
@@ -256,8 +258,16 @@ export type MainWindowPage =
   | { section: "settings"; tab: "billing" | "model" | "speech" };
 
 /** What a menu bar command asks of the main window (main/app-menu.ts): go Back or Forward, open
- * search (⌘K), fold or open the rail, or the app's own Undo and Redo. */
-export type MenuCommand = "back" | "forward" | "search" | "fold" | "undo" | "redo";
+ * search (⌘K), fold or open the rail, open Send Feedback, or the app's own Undo and Redo. */
+export type MenuCommand = "back" | "forward" | "search" | "fold" | "undo" | "redo" | "feedback";
+
+export interface FeedbackSubmitParams {
+  words: string;
+  includeDiagnostics: boolean;
+}
+
+export type FeedbackSubmitResult =
+  { ok: true; diagnosticsIncluded: boolean } | { ok: false; error: string };
 
 /** Why this computer's passkey made or signed nothing: the user cancelled, this computer can't
  * hold one, it has none yet, or it failed. */

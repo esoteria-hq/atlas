@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from dataclasses import dataclass
 from typing import Literal
 
 from atlas.store import approvals
@@ -15,15 +16,24 @@ UNKNOWN = (
 SAVING = "Saving to your mailbox's Drafts. Nothing is being sent."
 
 
+@dataclass(frozen=True)
+class ClaimTarget:
+    """Optional card updates applied atomically when claiming an email draft save."""
+
+    summary: str | None = None
+    connection_id: str | None = None
+    account: str | None = None
+
+
 def claim(
     database: sqlite3.Connection,
     card: Card,
     payload: JsonObject,
     *,
     now: float,
-    summary: str | None = None,
+    target: ClaimTarget | None = None,
 ) -> Card | None:
-    """Claim exactly the reviewed pending version before any mailbox work, named by `summary`
+    """Claim exactly the reviewed pending version before any mailbox work, named by `target`
     when given; None if it changed."""
     with transaction(database):
         claimed = approvals.start_sending(
@@ -33,7 +43,9 @@ def claim(
             now=now,
             by="pressed",
             expected_revision=card.content_revision,
-            summary=summary,
+            summary=target.summary if target else None,
+            connection_id=target.connection_id if target else None,
+            account=target.account if target else None,
         )
         if claimed is None:
             return None

@@ -43,7 +43,7 @@ from atlas.devices.devices import Devices, NotAnswered, Refused
 from atlas.integrations import api_call, provider_catalogues
 from atlas.integrations.errors import AuthorityChanged, ProviderError, may_have_done
 from atlas.integrations.mail_types import Outgoing
-from atlas.store import campaign_cards
+from atlas.store import campaign_bounces, campaign_cards
 from atlas.store.approvals import Card, JsonObject
 from atlas.store.card_recipients import one_address, recipients
 from atlas.store.left_out import left_out_among, refusal
@@ -122,6 +122,12 @@ def _through_connection(
             held := left_out_among(recipients(card.kind, card.payload, card.account))
         ):
             return finish(card, using, "failed", problem=refusal(*held[0]))
+        if card.kind == "email.send" and (
+            bounced := campaign_bounces.bounced_among(
+                using.database, recipients(card.kind, card.payload, card.account)
+            )
+        ):
+            return finish(card, using, "failed", problem=campaign_bounces.refusal(bounced))
         if first is not None and (problem := await first(card, using)):
             return finish(card, using, "failed", problem=problem)
         reach = reach_by_id(using, card.connection_id) if card.connection_id else None
@@ -245,9 +251,13 @@ async def outgoing(card: Card, reach: Reach) -> Outgoing:
         " send the link instead.",
         nothing="Nothing was sent.",
     )
+    raw_forwarding = payload.get("forwarding")
+    forwarding = cast(JsonObject, raw_forwarding) if isinstance(raw_forwarding, dict) else None
+    fwd_plain = str(forwarding.get("plain") or "") if forwarding is not None else ""
+    fwd_html = str(forwarding.get("html") or "") if forwarding is not None else ""
     return Outgoing(
-        sender_name=reach.connection.name,
-        sender=reach.account,
+        sender_name=str(payload.get("from_name") or reach.connection.name),
+        sender=str(payload.get("from_address") or reach.account),
         to=payload["to"],
         cc=payload.get("cc", []),
         bcc=payload.get("bcc", []),
@@ -260,6 +270,8 @@ async def outgoing(card: Card, reach: Reach) -> Outgoing:
         signature=payload.get("signature") or "",
         footer=payload.get("footer") or "",
         stamp=card.id,
+        forwarded_plain=fwd_plain,
+        forwarded_html=fwd_html,
     )
 
 
@@ -386,6 +398,8 @@ def _email_edits(card: Card, payload: JsonObject, edits: Mapping[str, Any]) -> J
         for written in cast(list[object], payload.get(field) or []):
             if not one_address(str(written)):
                 raise CardRefused(f"{written} isn't an email address.")
+    if "from_address" in edits:
+        payload = _email_from_edit(card, before, payload, str(edits["from_address"] or ""))
     subject = str(payload.get("subject") or "").strip()
     if before.get("thread_id"):
         if "subject" in edits and subject != str(before.get("subject") or "").strip():
@@ -393,6 +407,46 @@ def _email_edits(card: Card, payload: JsonObject, edits: Mapping[str, Any]) -> J
     elif not subject:
         raise CardRefused("A new email needs a subject.")
     return payload
+
+
+def _email_from_edit(
+    card: Card, before: JsonObject, payload: JsonObject, requested: str
+) -> JsonObject:
+    wanted = requested.strip().lower()
+    options: list[JsonObject] = [
+        cast(JsonObject, opt)
+        for opt in cast(list[object], before.get("from_options") or [])
+        if isinstance(opt, dict)
+    ]
+    matched = next(
+        (
+            opt
+            for opt in options
+            if str(opt.get("address") or "").strip().lower() == wanted
+            and opt.get("connection_id") == card.connection_id
+        ),
+        None,
+    ) or next(
+        (opt for opt in options if str(opt.get("address") or "").strip().lower() == wanted),
+        None,
+    )
+    if matched is None:
+        raise CardRefused(f"Atlas can't send this email from {requested or 'that address'}.")
+    target_conn = str(matched.get("connection_id") or "")
+    if (before.get("thread_id") or before.get("forwarding")) and target_conn != card.connection_id:
+        raise CardRefused("A reply or forward must be sent from the same account.")
+    updated = {
+        **payload,
+        "from_address": str(matched["address"]),
+        "from_name": str(matched.get("display_name") or ""),
+        "from_connection_id": target_conn,
+        "from_account": str(matched.get("account") or matched["address"]),
+    }
+    if "signature" in matched:
+        updated["signature"] = str(matched["signature"] or "")
+    elif target_conn != card.connection_id:
+        updated["signature"] = ""
+    return updated
 
 
 def _calendar_edits(_card: Card, payload: JsonObject, edits: Mapping[str, Any]) -> JsonObject:

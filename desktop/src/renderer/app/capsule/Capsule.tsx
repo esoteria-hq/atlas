@@ -40,6 +40,7 @@ export function orbStateFor(view: Shown): CapsuleOrbState {
     case "answer":
       return view.streaming ? "working" : "idle";
     case "questions":
+    case "point-ask":
     case "notice":
     case "done":
       return "idle";
@@ -101,6 +102,8 @@ export function spokenFor(view: Shown): string {
     }
     case "questions":
       return view.questions[0] ? `Atlas asks: ${view.questions[0].question}` : "";
+    case "point-ask":
+      return `Pointed at ${view.label}. Type or speak to ask Atlas.`;
     case "meeting-offer":
       return `${view.title}. Record audio?`;
     case "meeting-check-in":
@@ -238,6 +241,8 @@ export function Capsule() {
               Stop
             </button>
           </>
+        ) : view.kind === "point-ask" ? (
+          <span className="capsule-notice">Point and Chat</span>
         ) : view.kind === "notice" ? (
           <>
             <span className="capsule-notice">
@@ -292,6 +297,29 @@ export function Capsule() {
               <span className="capsule-line" data-teach="">
                 {TEACH[view.teach]}
               </span>
+            )}
+            {view.kind === "listening" && view.canPoint && (
+              <button
+                type="button"
+                className="capsule-key capsule-point-key"
+                aria-label="Point at screen"
+                onClick={() => window.atlas.capsule.act({ kind: "point-start" })}
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="7" />
+                  <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+                </svg>
+                Point
+              </button>
             )}
           </>
         )}

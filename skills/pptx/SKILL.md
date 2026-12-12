@@ -31,6 +31,18 @@ Read the returned structure, content, layout and calculation outcomes. Only pass
 
 For a custom workflow, load its full SKILL.md and named references with Skill. Run packaged scripts through RunSkillHelper with scripts/... as entrypoint; assets are copied into the task and ATLAS_SKILL_DIR locates them. Helpers execute in the cloud sandbox with the task's authority. After checking the real output, publish its authorized cloud path with PublishFile. Use the terminal for other declared runtimes. Never claim success when a helper reports incomplete rendering/calculation, even if its exit status was zero. Skills cannot add tools, connections or Project access.
 
+## Slide design craft
+
+Apply these content and visual rules to every deck, whether built with WriteDocument or a script. On a template deck, keep its grid, palette, and typefaces while still applying the content and anti-clutter rules.
+
+- **Claim titles.** Write each slide title as a takeaway claim ("Deferred maintenance drives the budget gap"), not a topic label ("Budget Overview"). Covers and section dividers can stay short.
+- **One structure and visual per slide.** Give each slide one clear structure: a chart, a table, a two-column comparison, a process row, a picture with caption, or one large number with a short label. If most slides carry no visual structure, the deck plan is still unfinished.
+- **Avoid card-behind-every-paragraph clutter.** Placing a shaded card or rectangle behind every paragraph is a common tell of generic slides. Sit text directly on the slide background and group ideas with whitespace and a thin rule; use a card only when it genuinely groups related items, and size it to the copy so uneven text does not leave empty wells.
+- **Draw real relationships.** When the copy describes a timeline, funnel, sequence, or two-axis comparison, use a layout, table, or diagram that shows that relationship instead of flattening it into identical cards or bullets.
+- **Restrained color.** Use one primary accent color and share fills across sibling items. Do not give every bullet or card a different hue unless colors represent distinct categories; reserve red for risk or miss and green for pass or health.
+- **Type hierarchy and spacing.** Lock a clean type scale, left-align body copy (center titles or hero numbers only), keep generous outer margins and consistent gutters between blocks, and match the template's fonts and chrome.
+- **Skip.** Repeated slide skeletons on consecutive slides; wall-of-text bullet slides with no visual; decorative icon rows next to paragraphs; fake clickable buttons or nav pills; grey placeholder boxes; charts whose visuals disagree with their printed numbers; redundant `Topic · Date · Confidential` kickers on every slide; accent underlines under every title; unmotivated dark/light flips.
+
 ## A deck a script made
 
 A deck WriteDocument made needs none of this: its result is its check. This section is only for a deck made by a python-pptx script run on the cloud computer (a skill's helper through RunSkillHelper, or your own script with Shell). Without a cloud computer there is no terminal and no such deck: make the deck with WriteDocument instead, and never write a test deck to find out.
@@ -43,3 +55,15 @@ A deck made with python-pptx can render correctly in LibreOffice and still trigg
 4. Deliver the converted pptx, and a PDF export from the same LibreOffice run when the user asked for one.
 
 Never deliver the pre-round-trip file. If LibreOffice is unavailable, say so plainly and deliver the raw pptx with a warning about PowerPoint's repair dialog rather than silently skipping the step. Keep the brand fonts; substitute only when a font is missing on the machine and say which one was swapped.
+
+### Visual QA (contact sheet)
+
+For any script-made or existing `.pptx` edited on the cloud computer, visually inspect the rendered slides before publishing:
+
+1. Export the deck to PDF with LibreOffice (`soffice --headless --convert-to pdf --outdir <dir> <file>`) and render slide PNGs (`pdftoppm -png -r 150 <dir>/<stem>.pdf <dir>/slide`).
+2. Assemble the PNGs into a contact sheet (or inspect the rendered slide PNGs directly with Read) to spot rhythm problems, repeated skeletons, text overflow, clipping, collisions, low contrast, empty wells, and leftover placeholder strings (`Lorem ipsum`, `Click to`, `Name Title or Position`).
+3. Fix any defect in the generating script or deck, render again until the contact sheet reads cleanly, and inspect the published file with CheckDocument.
+
+### Safe XML edits and repair
+
+Prefer `python-pptx` when editing an existing `.pptx` on the cloud computer. Never mutate PPTX XML with `sed`, `perl`, or raw text replacement, which corrupts XML entities, apostrophes, and split tags. When direct OOXML inspection or repair is needed, unpack the zip, edit with an XML parser (`xml.etree.ElementTree` or `lxml`), keep `[Content_Types].xml`, `ppt/presentation.xml` (`p:sldIdLst`), and `.rels` relationships consistent, re-zip cleanly with valid package paths and `[Content_Types].xml` intact, and run the LibreOffice round-trip before delivery.

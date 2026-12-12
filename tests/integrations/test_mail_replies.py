@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from atlas.integrations import gmail, outlook
-from atlas.integrations.mail_types import ReplyTo
+from atlas.integrations.mail_types import ReplyTo, reply_all_cc
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft, OutlookMail
 from tests.fakes.google_data import Mail
@@ -96,3 +96,45 @@ async def test_a_reply_after_the_users_own_message_goes_to_whom_it_went_to(provi
     reply = await reply_after(provider, "Dan Brown <DAN@Acme.com>", "Priya <priya@northwind.io>")
 
     assert addressed(reply) == ["priya@northwind.io"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("provider", PROVIDERS)
+async def test_reply_to_populates_cc_from_other_to_and_cc_recipients(provider: str) -> None:
+    sender = "Priya Shah <priya@northwind.io>"
+    to_list = [f"Dan <{DAN}>", "Alex Lee <alex@northwind.io>"]
+    cc_list = ["Sam <sam@acme.com>", "Priya <priya@northwind.io>", "dan@acme.com"]
+    if provider == "gmail":
+        google = FakeGoogle()
+        tokens = google.signed_in(DAN)
+        google.mailbox(DAN).add(
+            Mail("t1", sender, "Pilot", "Updates?", to=", ".join(to_list), cc=", ".join(cc_list))
+        )
+        async with httpx.AsyncClient(transport=google) as http:
+            reply = await gmail.reply_to(http, tokens.access_token, "t1", account=DAN)
+    else:
+        microsoft = FakeMicrosoft()
+        tokens = microsoft.signed_in(DAN)
+        microsoft.mailbox(DAN).add(
+            OutlookMail("m1", "c1", sender, "Pilot", "Updates?", to=to_list, cc=cc_list)
+        )
+        async with httpx.AsyncClient(transport=microsoft) as http:
+            reply = await outlook.reply_to(http, tokens.access_token, "c1", account=DAN)
+
+    assert addressed(reply) == ["priya@northwind.io"]
+    cc_addrs = [addr.lower() for _, addr in getaddresses([reply.cc])]
+    assert cc_addrs == ["alex@northwind.io", "sam@acme.com"]
+
+
+def test_reply_all_cc_excludes_to_own_addresses_and_deduplicates() -> None:
+    written = [
+        (
+            "Priya <priya@northwind.io>",
+            "",
+            f"Dan <{DAN}>, Alex <alex@northwind.io>",
+            "Sam <sam@acme.com>, ALEX@northwind.io, Dan Alias <dan.alias@acme.com>",
+        )
+    ]
+
+    cc = reply_all_cc(written, DAN, exclude=["dan.alias@acme.com"])
+    assert [addr.lower() for _, addr in getaddresses([cc])] == ["alex@northwind.io", "sam@acme.com"]

@@ -3,6 +3,7 @@
 import json
 import sqlite3
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -34,6 +35,9 @@ class Routine:
     late_minutes: int | None = None
     # What it does in plain words, as the app shows it; None until one is written.
     description: str | None = None
+    muted: bool = False
+    stop_reason: str | None = None
+    stop_note: str | None = None
 
     @property
     def saved_timing(self) -> "Timing":
@@ -226,12 +230,16 @@ def users_routines(database: sqlite3.Connection) -> list[Routine]:
 
 
 def list_routines(database: sqlite3.Connection) -> list[Routine]:
-    return [
-        Routine(*row)
-        for row in database.execute(
+    try:
+        rows = database.execute(
             f"SELECT {_COLUMNS} FROM routines WHERE deleted=0 ORDER BY created_at DESC"
-        )
-    ]
+        ).fetchall()
+    except sqlite3.OperationalError:
+        base_columns = ",".join(col.strip() for col in _COLUMNS.split(",")[:-3])
+        rows = database.execute(
+            f"SELECT {base_columns} FROM routines WHERE deleted=0 ORDER BY created_at DESC"
+        ).fetchall()
+    return [Routine(*row) for row in rows]
 
 
 def save(
@@ -348,6 +356,66 @@ def runs(database: sqlite3.Connection, routine_id: str) -> list[tasks.Task]:
         )
     ]
     return [task for task_id in ids if (task := tasks.find(database, task_id))]
+
+
+def set_muted(
+    database: sqlite3.Connection, routine_id: str, *, muted: bool, now: float
+) -> Routine | None:
+    """Mute or unmute a routine's normal delivery without pausing it."""
+    _ = now
+    with transaction(database):
+        changed = database.execute(
+            "UPDATE routines SET muted=?,revision=revision+1 WHERE id=? AND deleted=0",
+            (int(muted), routine_id),
+        ).rowcount
+    return find(database, routine_id) if changed else None
+
+
+def set_stop_reason(
+    database: sqlite3.Connection,
+    routine_id: str,
+    reason: str | None,
+    note: str | None,
+    now: float,
+) -> None:
+    """Record or clear why a routine was paused or deleted."""
+    _ = now
+    cleaned_note = note.strip() if isinstance(note, str) else None
+    with transaction(database):
+        database.execute(
+            "UPDATE routines SET stop_reason=?,stop_note=? WHERE id=?",
+            (reason, cleaned_note or None, routine_id),
+        )
+
+
+def run_counts_by_routine(
+    database: sqlite3.Connection, routine_ids: Sequence[str] | None = None
+) -> dict[str, tuple[int, int]]:
+    """Total executed runs and failed runs per routine, including expired run records."""
+    if routine_ids is not None:
+        if not routine_ids:
+            return {}
+        marks = ",".join("?" * len(routine_ids))
+        params: tuple[str, ...] = (*routine_ids, *routine_ids)
+        where_live = f"AND r.routine_id IN ({marks})"
+        where_expired = f"AND e.routine_id IN ({marks})"
+    else:
+        params = ()
+        where_live = ""
+        where_expired = ""
+    rows = database.execute(
+        "SELECT routine_id, COUNT(*), SUM(failed) FROM ("
+        "SELECT r.routine_id, r.task_id, CASE WHEN t.status='failed' THEN 1 ELSE 0 END AS failed "
+        f"FROM routine_runs r JOIN tasks t ON t.id=r.task_id WHERE r.task_id IS NOT NULL "
+        f"{where_live} "
+        "UNION ALL "
+        "SELECT e.routine_id, e.task_id, CASE WHEN e.ended='failed' THEN 1 ELSE 0 END AS failed "
+        "FROM expired_routine_runs e WHERE e.task_id NOT IN (SELECT id FROM tasks) "
+        f"{where_expired}"
+        ") GROUP BY routine_id",
+        params,
+    ).fetchall()
+    return {str(row[0]): (int(row[1]), int(row[2] or 0)) for row in rows}
 
 
 def last_run(

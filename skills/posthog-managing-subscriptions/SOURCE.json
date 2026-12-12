@@ -1,0 +1,18 @@
+{
+  "name": "posthog-managing-subscriptions",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "managing-subscriptions",
+      "folder": "730-posthog/skills/managing-subscriptions/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/managing-subscriptions",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "561422dd992e1ef0dc02e1d42d8aaae8bd4be04c76f6529155ecfa8d30cf92df"
+      }
+    }
+  ]
+}

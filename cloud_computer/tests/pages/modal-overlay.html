@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Quarterly report</title></head>
+<body>
+  <button id="download" style="margin:120px 0 0 120px;padding:16px 24px">Download report</button>
+  <p id="status">Nothing pressed</p>
+  <dialog id="consent" aria-label="Cookie consent" style="padding:24px">
+    <h2>Cookie consent</h2>
+    <p>Choose your cookie preferences before continuing.</p>
+    <button id="accept" type="button">Accept</button>
+    <button id="close" type="button">Close</button>
+  </dialog>
+  <script>
+    const consent = document.getElementById("consent");
+    const status = document.getElementById("status");
+    document.getElementById("download").addEventListener("click", () => {
+      status.textContent = "Downloaded";
+    });
+    document.getElementById("accept").addEventListener("click", () => consent.close());
+    document.getElementById("close").addEventListener("click", () => consent.close());
+    consent.showModal();
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-taxonomy",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "taxonomy",
+      "folder": "786-amplitude/skills/taxonomy/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/taxonomy",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0f0921014f1b3eda5d600cb8ba88d85385cb4f678b496ac792704b4ef33d40b8"
+      }
+    }
+  ]
+}

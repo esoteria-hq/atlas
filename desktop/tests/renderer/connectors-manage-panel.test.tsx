@@ -295,3 +295,36 @@ describe("a Mac app's Manage panel", () => {
     expect(panel()).not.toHaveTextContent(/Mac|Finder|Keynote/);
   });
 });
+
+describe("engine-backed OAuth sign-out reasons and blocked scopes in Manage", () => {
+  it("maps sign_out_reason, sign_out_help_url and blocked_products from connection.list", async () => {
+    const engine = new FakeEngine();
+    const checkup = "https://myaccount.google.com/security-checkup";
+    const google = engine.connect("dana@acme.com", ["Gmail"]);
+    google.state = "needs_reconnect";
+    google.problem = "Google revoked Atlas's sign-in.";
+    google.sign_out_reason = "mfa_required";
+    google.sign_out_help_url = checkup;
+    google.blocked_products = ["Calendar"];
+
+    const { user, computer } = await openMainWindow({ engine });
+    await railTo(user, /^Connectors/);
+    const banner = await screen.findByRole("region", { name: "Google stopped working" });
+    expect(banner).toHaveTextContent(
+      "Google requires multi-factor verification again. Reconnect and complete verification.",
+    );
+    await user.click(within(banner).getByRole("button", { name: "Open Google Security Checkup" }));
+    expect(computer.linksOpened).toEqual([checkup]);
+
+    const connected = screen.getByRole("region", { name: "Connected" });
+    const card = within(connected).getByRole("article", { name: /^Google/ });
+    await user.click(within(card).getByRole("button", { name: "Manage Google" }));
+    const drawer = screen.getByRole("dialog", { name: "Google" });
+    expect(within(drawer).getByRole("alert")).toHaveTextContent(
+      "Google requires multi-factor verification again. Reconnect and complete verification.",
+    );
+    expect(within(drawer).getByRole("status")).toHaveTextContent(
+      "Not granted on last sign-in: Calendar.",
+    );
+  });
+});

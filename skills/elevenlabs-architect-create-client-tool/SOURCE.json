@@ -1,0 +1,18 @@
+{
+  "name": "elevenlabs-architect-create-client-tool",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "56235003-elevenlabs",
+      "skill": "architect-create-client-tool",
+      "folder": "56235003-elevenlabs/skills/architect-create-client-tool/",
+      "upstream": "https://github.com/elevenlabs/plugin/tree/1c5f1de18e1d28a3c84a9aa2146a6a5e9484488c/architect/skills/architect-create-client-tool",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5c0b1457cefc7c49fc6b722a461347359e221bd88a4b63379605b165c27ab105"
+      }
+    }
+  ]
+}

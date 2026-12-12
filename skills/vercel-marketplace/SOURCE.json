@@ -1,0 +1,20 @@
+{
+  "name": "vercel-marketplace",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "marketplace",
+      "folder": "649-vercel/skills/marketplace/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/marketplace",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "ee79991896f72a8d8512ad7599cb2f7183c15b22a2cfa8f8c52489ad47f798ac",
+        "SKILL.md": "580f3cd836488f0c09ff092c498cbdfa04cd15f8404e465ae48845b53294300c"
+      }
+    }
+  ]
+}

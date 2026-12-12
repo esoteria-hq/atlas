@@ -1,6 +1,7 @@
 """Authorization shared by an initial card approval and a retry of its recorded action."""
 
 import sqlite3
+from dataclasses import replace
 
 from atlas.approvals import purchases, spend_approval
 from atlas.approvals.card_refusals import CardRefused as CardRefused
@@ -8,7 +9,7 @@ from atlas.approvals.spend_approval import PasskeyAssertion
 from atlas.authority import AuthorityChanged
 from atlas.card_kinds import CardKind, facts
 from atlas.memory.addressing import as_you
-from atlas.store import action_permissions, returned_cards
+from atlas.store import action_permissions, campaign_bounces, returned_cards
 from atlas.store import approvals as cards
 from atlas.store.approvals import Card, DecidedBy, JsonObject
 from atlas.store.card_recipients import recipients
@@ -81,6 +82,17 @@ def check_revision(card: Card, expected_revision: int | None) -> None:
         raise Changed()
 
 
+def target_card(card: Card, payload: JsonObject) -> Card:
+    """`card` with its connection and account updated when an email edit switches accounts."""
+    if card.kind != "email.send":
+        return card
+    target_conn = payload.get("from_connection_id")
+    if not isinstance(target_conn, str) or not target_conn or target_conn == card.connection_id:
+        return card
+    target_account = str(payload.get("from_account") or payload.get("from_address") or card.account)
+    return replace(card, connection_id=target_conn, account=target_account)
+
+
 def check_approval(
     database: sqlite3.Connection,
     card: Card,
@@ -92,18 +104,25 @@ def check_approval(
 ) -> None:
     """Refuse a yes or retry that lacks the user's authorization; a spending card's passkey is
     checked last, so every other refusal keeps its words."""
+    effective = target_card(card, payload)
     try:
-        action_permissions.check(database, card)
+        action_permissions.check(database, effective)
     except AuthorityChanged as error:
         raise CardRefused(str(error)) from error
-    if by is not None and (lost := returned_cards.held_by(database, card)):
+    if by is not None and (lost := returned_cards.held_by(database, effective)):
         raise CardRefused(reconnect_first(lost.app_name))
     if card.kind == "finance.buy" and purchases.provider(card.payload) == purchases.LINK:
         raise CardRefused("Allow or deny this purchase in Link: Atlas follows Link's answer.")
     if facts(card.kind).writes_to_people and (
-        held := left_out_among(recipients(card.kind, payload, card.account))
+        held := left_out_among(recipients(card.kind, payload, effective.account))
     ):
         raise CardRefused(refusal_to_user(*held[0]))
+    if card.kind == "email.send" and (
+        bounced := campaign_bounces.bounced_among(
+            database, recipients(card.kind, payload, effective.account)
+        )
+    ):
+        raise CardRefused(campaign_bounces.refusal(bounced))
     if by in ("spoken", "typed") and click_only(card.kind, payload):
         raise NeedsAClick()
     spend_approval.check(database, card, payload, passkey, by=by, now=now)

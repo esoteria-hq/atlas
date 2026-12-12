@@ -10,6 +10,7 @@ import {
   crashReporter,
   globalShortcut,
   Menu,
+  net,
   powerMonitor,
   protocol,
   session,
@@ -24,6 +25,7 @@ import { atlasHome } from "./atlas-home";
 import { answerClipboard } from "./clipboard-text";
 import { clearLogFile, logWindow, startLogFile } from "./log-file";
 import { described, keepMainAlive } from "./main-faults";
+import { configureMainNetwork, installSystemRootCAs } from "./network";
 import { reloadOnNetworkRestart } from "./network-restart";
 import { announcer, spokenNotification } from "./announcer";
 import { CapsuleWindow } from "./capsule";
@@ -67,6 +69,7 @@ import { pasteKeyFor } from "./dictate/deliver";
 import type { MeetingController } from "./meetings/controller";
 import { forgetMeetings, sendMeetingsBeforeSignOut, startMeetings } from "./meetings";
 import { answerFiles } from "./downloads";
+import { answerFeedback } from "./feedback";
 import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
 import { abortChordFor, type ScreenControlController, startScreenControl } from "./screen-control";
@@ -92,6 +95,7 @@ import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
 import { pressesTaught, readKeyChoices, readSounds, writeKeyChoices } from "./desktop-state";
 import type { Teaching } from "./listening";
 import { packageSmoke } from "./package-smoke";
+import { promptMoveToApplicationsIfNeeded } from "./move-to-applications";
 import { refuseDebugging } from "./release-debugging";
 import { installedStamp, startUpdates } from "./update-runtime";
 import { writeStoredOnQuit } from "./stored-on-quit";
@@ -139,12 +143,14 @@ if (!refuseDebugging() && !packageSmoke()) {
 }
 
 function startAtlas(): void {
+  installSystemRootCAs();
   // Windows names Atlas's notifications, groups its windows on the taskbar and names open at
   // login's value by this id, the one the installer gives its Start-menu shortcut. Unpackaged,
   // Atlas keeps Electron's, and Windows says "Electron".
   const appId = process.platform === "win32" ? installedStamp()?.appId : null;
   if (appId) app.setAppUserModelId(appId);
-  keepCrashDumps();
+  app.setPath("crashDumps", join(atlasHome(), "logs", "crash-dumps"));
+  crashReporter.start({ uploadToServer: false });
   unpackHelperAt(helperUnpacksTo(process.platform, app.isPackaged, process.resourcesPath));
   // Before ready: a standard scheme, so each sealed page is an origin of its own.
   protocol.registerSchemesAsPrivileged([{ scheme: SEALED_SCHEME, privileges: { standard: true } }]);
@@ -160,7 +166,12 @@ function startAtlas(): void {
   );
 
   const startup = guardStartup();
-  const starting = app.whenReady().then(() => {
+  const starting = app.whenReady().then(async () => {
+    if (await promptMoveToApplicationsIfNeeded()) return;
+    configureMainNetwork({
+      fetch: (url, init) => net.fetch(url, init),
+      resolveProxy: (url) => session.defaultSession.resolveProxy(url),
+    });
     writeStoredOnQuit({
       beforeQuit: (listener) => app.on("before-quit", listener),
       willQuit: (listener) => app.on("will-quit", listener),
@@ -198,6 +209,7 @@ function startAtlas(): void {
     followWindowSocket(signIn);
     const downloads = () => app.getPath("downloads");
     answerFiles(downloads);
+    answerFeedback();
     let linkOpened = () => {};
     answerLinks((url) => {
       linkOpened();
@@ -214,9 +226,8 @@ function startAtlas(): void {
       installed: app.isPackaged && !process.env["ATLAS_HOME"],
       argv: process.argv,
     });
-    void login.setDefaultOnce().catch(() => {
-      // Said in the log; the next start sets it.
-    });
+    // Said in the log; the next start sets it.
+    void login.setDefaultOnce().catch(() => undefined);
     answerOpenAtLogin(login);
     const mainWindow = createMainWindow({ shown: !login.openedAtLogin() });
     startup.watch(mainWindow);
@@ -241,8 +252,17 @@ function startAtlas(): void {
       deviceBusy = line.busy;
     });
     let keysBusy = () => true;
+    let stopKeysWork: () => Promise<void> = async () => undefined;
     const appBusy = () => keysBusy() || deviceBusy();
-    const updates = startUpdates(mainWindow, () => appBusy() || selfHosting.busy());
+    const updates = startUpdates(
+      mainWindow,
+      () => appBusy() || selfHosting.busy(),
+      async () => {
+        selfHosting.stopAll();
+        (await deviceLine).stopWork();
+        await stopKeysWork();
+      },
+    );
     startup.useUpdates(updates);
     const keys = startKeys({
       signIn,
@@ -279,6 +299,7 @@ function startAtlas(): void {
       },
     });
     keysBusy = keys.busy;
+    stopKeysWork = keys.stopWork;
     selfHosting.startEngineUpdates(appBusy, deviceLine, keys.engine, signIn, updates);
     linkOpened = () => keys.front?.leaving();
     mainWindow.once("ready-to-show", () => setImmediate(keys.openCapsule));
@@ -317,6 +338,7 @@ function startAtlas(): void {
       open: (page) => (page ? showMainPage(page) : showMainWindow()),
       dictate: keys.dictate,
       compose: keys.compose,
+      pointAndChat: keys.pointAndChat,
       record: () =>
         keys.meetings.state.state === "recording"
           ? keys.meetings.stop()
@@ -392,11 +414,6 @@ function startAtlas(): void {
   });
 }
 
-function keepCrashDumps(): void {
-  app.setPath("crashDumps", join(atlasHome(), "logs", "crash-dumps"));
-  crashReporter.start({ uploadToServer: false });
-}
-
 function whenAProcessDies(listener: () => void): () => void {
   const on = (reason: string) => {
     if (reason !== "clean-exit") listener();
@@ -413,6 +430,7 @@ function whenAProcessDies(listener: () => void): () => void {
 
 interface VoiceRuntime {
   stop(): void;
+  stopWork(): Promise<void>;
   busy(): boolean;
   pressing(): boolean;
   meetings: MeetingController;
@@ -420,6 +438,7 @@ interface VoiceRuntime {
   onKeysChange(listener: () => void): () => void;
   dictate(): void;
   compose(): void;
+  pointAndChat(): void;
   notice(text: string): void;
   openCapsule(): void;
   helper: Helper;
@@ -480,11 +499,12 @@ function startKeys({
   onScreenInput = (event) => screenControl.handlePhysicalInput(event);
   const pasteKey = pasteKeyFor(process.platform);
   const presses = pressesTaught();
+  const teaching = (key: Teaching["key"]): Teaching => ({ ...presses, key });
   const dictate = startDictate({
     helper,
     capsule,
     beadAtKeyDown: () => beadAtKeyDown(keyOf(keyChoices.choices, "dictate")),
-    teach: teaching(presses, () =>
+    teach: teaching(() =>
       keyHintOf(
         dictateKeysNow(keyChoices.choices, keyWatch.now, process.platform) ?? keyChoices.choices,
         "dictate",
@@ -507,7 +527,7 @@ function startKeys({
     helper,
     capsule,
     beadAtKeyDown: () => beadAtKeyDown(keyOf(keyChoices.choices, "compose")),
-    teach: teaching(presses, () => keyHintOf(keyChoices.choices, "compose", process.platform)),
+    teach: teaching(() => keyHintOf(keyChoices.choices, "compose", process.platform)),
     escape: escape.port(),
     tab: tab.port(),
     door: door.port(),
@@ -537,10 +557,20 @@ function startKeys({
     dictate.gesture.interrupt();
     compose.gesture.interrupt();
   };
-  const handleKey = keyEventHandler({ onUse, keyChoices, dictate, compose, helper });
   onKey = (event) => {
     if (event.event === "click") moved({ event: "click" });
-    handleKey(event);
+    onUse();
+    if (keyChoices.capturing) return;
+    routeKeyEvent(
+      event,
+      {
+        dictate: dictate.gesture,
+        compose: compose.gesture,
+        click: (x, y) => compose.controller.click(x, y),
+      },
+      helper.points,
+      helper,
+    );
   };
 
   const front =
@@ -603,6 +633,10 @@ function startKeys({
       if (controller.state === "listening") compose.gesture.finishFromMenu();
       else compose.gesture.startFromMenu();
     },
+    pointAndChat: () => {
+      onUse();
+      void controller.pointStartPressed();
+    },
     notice: (text) => {
       capsule.pressOpen();
       capsule.show({ kind: "notice", text });
@@ -614,40 +648,17 @@ function startKeys({
       controller.active ||
       ["starting", "recording", "saving"].includes(meetings.state.state),
     pressing: () => dictate.controller.busy || controller.active,
+    stopWork: async () => {
+      dictate.controller.cancel();
+      controller.cancel();
+      screenControl.abort("disconnect");
+      await meetings.stop("quit");
+    },
     stop: () => {
       screenControl.abort("disconnect");
       compose.stop();
       client.stop();
     },
-  };
-}
-
-function keyEventHandler({
-  onUse,
-  keyChoices,
-  dictate,
-  compose,
-  helper,
-}: {
-  onUse(): void;
-  keyChoices: KeyChoicesRunner;
-  dictate: Dictate;
-  compose: Compose;
-  helper: Helper;
-}): (event: KeyEvent) => void {
-  return (event) => {
-    onUse();
-    if (keyChoices.capturing) return;
-    routeKeyEvent(
-      event,
-      {
-        dictate: dictate.gesture,
-        compose: compose.gesture,
-        click: (x, y) => compose.controller.click(x, y),
-      },
-      helper.points,
-      helper,
-    );
   };
 }
 
@@ -786,11 +797,4 @@ function finishKeySetup(
     })
     .catch((error: unknown) => console.error(`[keys] the keys weren't armed: ${described(error)}`));
   return onboarded;
-}
-
-function teaching(
-  presses: ReturnType<typeof pressesTaught>,
-  key: () => { how: "Hold" | "Tap"; caps: string[] },
-): Teaching {
-  return { taught: presses.taught, count: presses.count, key };
 }

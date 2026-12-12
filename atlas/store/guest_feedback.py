@@ -64,9 +64,16 @@ def asks(database: sqlite3.Connection) -> dict[AskDay, Ask]:
     return {row[0]: Ask(row[0], row[1], row[2]) for row in rows}
 
 
-def tell_us(database: sqlite3.Connection, words: str, *, now: float) -> int:
+def tell_us(
+    database: sqlite3.Connection,
+    words: str,
+    *,
+    now: float,
+    diagnostics_id: str | None = None,
+) -> int:
     cursor = database.execute(
-        "INSERT INTO feedback (words, said_at) VALUES (?, ?)", (words.strip(), now)
+        "INSERT INTO feedback (words, said_at, diagnostics_id) VALUES (?, ?, ?)",
+        (words.strip(), now, diagnostics_id),
     )
     assert cursor.lastrowid is not None
     return cursor.lastrowid
@@ -82,8 +89,8 @@ def said(database: sqlite3.Connection) -> list[Said]:
     """Everything the user told Esoteria, oldest first: each Tell us, and their first message in an
     ask's chat after it was asked."""
     found = [
-        Said(f"tell-us:{row[0]}", "tell-us", row[1], row[2])
-        for row in database.execute("SELECT id, words, said_at FROM feedback")
+        Said(f"tell-us:{row[0]}", "tell-us", row[1], row[2], row[3])
+        for row in database.execute("SELECT id, words, said_at, diagnostics_id FROM feedback")
     ]
     made = sorted(asks(database).values(), key=lambda ask: ask.asked_at)
     for at, ask in enumerate(made):

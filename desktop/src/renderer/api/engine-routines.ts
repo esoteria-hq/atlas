@@ -14,7 +14,7 @@ import { waitWords } from "../lib/wait-words";
 import { defineEngineApi, useEngineApi } from "./engine-api";
 import { monthWorths } from "./engine-worth";
 import { isBrief } from "./executions";
-import type { Routine, RoutinesApi, RoutineSuggestion } from "./routines";
+import type { Routine, RoutinesApi, RoutineSuggestion, StopReasonInput } from "./routines";
 
 /** Atlas refused a change to a routine, saying why in its own words (the engine's reason); any
  * other failure leaves it unknown whether the change landed. */
@@ -192,6 +192,12 @@ function routineOf(r: RoutineView): Routine {
     cadence: r.cadence ?? triggerSaid(r.trigger),
     builtIn: r.built_in ?? false,
     on: r.enabled,
+    muted: r.muted ?? false,
+    stopReason: r.stop_reason ?? null,
+    stopNote: r.stop_note ?? null,
+    runCount: r.run_count ?? 0,
+    failureCount: r.failure_count ?? 0,
+    checkScript: r.trigger?.kind === "schedule" ? (r.trigger.check_script ?? null) : null,
     next: r.next_at == null ? null : new Date(r.next_at * 1000).toISOString(),
     running: (r.runs ?? []).some((t) => t.status === "running"),
     stuck: r.stuck ?? null,
@@ -339,12 +345,25 @@ export function engineRoutines(engine: EngineClient): RoutineSources {
       )
         throw new RoutineRefusal("That routine was deleted, so nothing changed.");
     },
-    setRoutineOn: async (id, enabled) => {
+    setRoutineOn: async (id, enabled, stop?: StopReasonInput) => {
       if (
-        !(await inWords(engine.once("routine.set", { routine_id: id, enabled }).then(answerOf)))
-          .accepted
+        !(
+          await inWords(
+            engine
+              .once("routine.set", {
+                routine_id: id,
+                enabled,
+                ...(stop?.reason ? { stop_reason: stop.reason } : {}),
+                ...(stop?.note ? { stop_note: stop.note } : {}),
+              })
+              .then(answerOf),
+          )
+        ).accepted
       )
         throw new RoutineRefusal("That routine was deleted, so nothing changed.");
+    },
+    setRoutineMuted: async (id, muted) => {
+      await inWords(engine.once("routine.mute", { routine_id: id, muted }));
     },
     fixRoutine: async (id, answer) =>
       (
@@ -356,8 +375,18 @@ export function engineRoutines(engine: EngineClient): RoutineSources {
       if (!(await inWords(engine.once("routine.stop", { routine_id: id }).then(answerOf))).accepted)
         throw new RoutineRefusal("That routine was deleted, so there is nothing to stop.");
     },
-    deleteRoutine: async (id) => {
-      if (!(await engine.once("routine.delete", { routine_id: id }).then(answerOf)).accepted)
+    deleteRoutine: async (id, stop?: StopReasonInput) => {
+      if (
+        !(
+          await engine
+            .once("routine.delete", {
+              routine_id: id,
+              ...(stop?.reason ? { stop_reason: stop.reason } : {}),
+              ...(stop?.note ? { stop_note: stop.note } : {}),
+            })
+            .then(answerOf)
+        ).accepted
+      )
         throw new Error("Atlas could not delete the routine.");
     },
     restoreRoutine: async (id) => {

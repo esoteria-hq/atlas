@@ -1,0 +1,20 @@
+{
+  "name": "vercel-queues",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "queues",
+      "folder": "649-vercel/skills/queues/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/queues",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "9989f04e3c1456b36acfc2d01f01b17767b85ca0fd6929d5dc800e490f55aaa4",
+        "SKILL.md": "e2f52b8a64540aed0d768b052d5f97b37223d5dac09d75015d1451c3357d9c37"
+      }
+    }
+  ]
+}

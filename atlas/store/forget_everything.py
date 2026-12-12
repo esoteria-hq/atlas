@@ -31,6 +31,7 @@ from atlas.store import (
     page_asks,
     page_suggestions,
     passed_over,
+    references,
     reps_words,
     rolodex_forget,
     rolodex_readings,
@@ -85,6 +86,7 @@ DECLARED: tuple[Declaration, ...] = (
     *attention_budget.FORGETTING,
     *model_keys.FORGETTING,
     *search_embeddings.FORGETTING,
+    *references.FORGETTING,
 )
 
 

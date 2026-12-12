@@ -497,3 +497,26 @@ it("on Linux never shows Mic blocked or Keys unavailable when connected", () => 
   native.changed();
   expect(native.contextMenu?.[0]?.label).toBe("Atlas · Connected");
 });
+
+it("disables new voice and recording starts while an update is waiting for active work", () => {
+  const { state } = menu();
+  state.update = { ...state.update, available: true, canUpdate: true, phase: "waiting" };
+  native.events.get("click")?.();
+  expect(native.rows.find((row) => row.label === "Start dictation (fn)")?.enabled).toBe(false);
+  expect(native.rows.find((row) => row.label === "Compose")?.enabled).toBe(false);
+  expect(native.rows.find((row) => row.label === "Record a meeting")?.enabled).toBe(false);
+  expect(native.rows.some((row) => row.label === "Restart to update")).toBe(false);
+});
+
+it("hides Restart to update when Atlas must move to Applications first", () => {
+  const { state } = menu();
+  state.update = {
+    ...state.update,
+    available: true,
+    canUpdate: true,
+    phase: "ready",
+    moveRequired: true,
+  };
+  native.events.get("click")?.();
+  expect(native.rows.some((row) => row.label === "Restart to update")).toBe(false);
+});

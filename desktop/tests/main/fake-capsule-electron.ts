@@ -11,6 +11,8 @@ export class FakeWindow {
   /** Ignoring the mouse but forwarding its moves to the page. */
   forwards = false;
   protectedFromCapture = false;
+  focusable = false;
+  focused = false;
   /** Made with `show: false`, shown by `showInactive` and taken off by `hide`. */
   shown = false;
   readonly sent: { kind: string; closing?: boolean }[] = [];
@@ -83,6 +85,12 @@ export class FakeWindow {
   }
   showInactive() {
     this.shown = true;
+  }
+  setFocusable(on: boolean) {
+    this.focusable = on;
+  }
+  focus() {
+    this.focused = true;
   }
 }
 

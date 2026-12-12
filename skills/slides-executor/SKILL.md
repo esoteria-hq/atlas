@@ -129,15 +129,16 @@ Pick one layout for each slide and go on. When two layouts both fit, choose one 
 ## The `family` phase
 
 1. For each template of the `pptx` skill, `templates/light.pptx` and `templates/dark.pptx`, write a deck in one step: WriteDocument with the template as its source (`{"skill": "pptx", "file_path": "templates/light.pptx"}`), named `<slug>-light.pptx` and `<slug>-dark.pptx`. Each deck holds the outline's title slide on the `Title Slide` layout and one body slide from the outline.
-2. Return the two decks. In `built`, name the two templates. In `deck`, give the id of each.
+2. Check each sample deck's WriteDocument result before returning: confirm consistent palette, typography, and chrome across the title and body slides, legible contrast between text and background, and clean reusable layout roles for the rest of the deck. If either sample fails its look, fix it in one pass before returning.
+3. Return the two decks. In `built`, name the two templates. In `deck`, give the id of each.
 
 If the brief asks for one family, make one deck and return it.
 
 ## The `storyboard` phase
 
 1. Read the layouts of the start file: every WriteDocument result for a deck lists them in `layouts`, each with its placeholders besides its title, by role and side, in the order that `body` and `placeholders` fill them: for example `Comparison` has `left heading`, `left body`, `right heading`, `right body`. A heading takes one short line. Fill each placeholder by its role. A WriteDocument call with `mode` `inspect` and the start file as its source gives them before you write anything.
-2. Write the storyboard: give each outline slide a layout from that list, by the rules in "Layout variety". In `edit`, the storyboard lists every slide of the deck and marks the slides that the edit changes or adds.
-3. Write the storyboard deck with WriteDocument, `mode` `create`, with the start file as its source and the deck's file name: each storyboard slide, in order, on its layout, with its title from the outline and, in each placeholder, one line on what goes there, and `storyboard` `true`, so that its look does not fail the slides for that plan text. A slide whose visual is a table or a chart leaves the placeholder that it will fill `[]`, and gets a one-cell table that names it, such as `[["Chart: pipeline by stage"]]`, which goes in that empty placeholder. A slide with a picture goes on a layout whose result says `picture: true`, and one of its placeholders names the picture in one line, such as `Photo: the product`. Write nothing more: WriteDocument refuses a storyboard with a second line in a placeholder, a bigger table, a chart or a picture.
+2. Write the storyboard: give each outline slide one clear claim in its title, one visual job (table, chart, picture, comparison, big number, or focused text), and a layout from that list by the rules in "Layout variety". Check consecutive slides for layout repetition so no two adjacent slides repeat the same layout unless the template defines a sequence. In `edit`, the storyboard lists every slide of the deck and marks the slides that the edit changes or adds.
+3. Write the storyboard deck with WriteDocument, `mode` `create`, with the start file as its source and the deck's file name: each storyboard slide, in order, on its layout, with its title from the outline and, in each placeholder, one line on what goes there, and `storyboard` `true`, so that its look does not fail the slides for that plan text. Verify every placeholder on each chosen layout is either populated by role or explicitly omitted (`[]`) so no orphaned placeholder remains. A slide whose visual is a table or a chart leaves the placeholder that it will fill `[]`, and gets a one-cell table that names it, such as `[["Chart: pipeline by stage"]]`, which goes in that empty placeholder. A slide with a picture goes on a layout whose result says `picture: true`, and one of its placeholders names the picture in one line, such as `Photo: the product`. Write nothing more: WriteDocument refuses a storyboard with a second line in a placeholder, a bigger table, a chart or a picture.
 4. In `new-plain` and `new-template`, write nothing else on the slides.
 5. In `deck`, give the id of the storyboard deck, and no other deck. After the defect list, give the storyboard lines, one for each slide: `slide N: <layout>, <its point>`.
 
@@ -155,10 +156,11 @@ Make only the changes that the brief names, on the slides of your group. Researc
 
 ## The `finish` phase
 
-1. Check every slide for the defects in "Render and check": the newest deck's result names each slide that failed its look. Check the whole deck by the rules in "Layout variety".
+1. Inspect every rendered slide across the full deck for the defects in "Render and check": read the newest deck's `verification` result, and run CheckDocument if no newest result just inspected that file. Confirm there is no text overflow, overlapping text or shapes, clipping, low contrast, orphaned labels, leftover template text, or unbuilt storyboard plan lines. Check the whole deck by the rules in "Layout variety", confirm each slide's speaker notes carry its fact sources, and note any fallback fonts.
 2. Fix each defect in one pass. If a slide must move to a different layout, give it that layout and write its text into its new layout.
 3. Write the finished deck one time, with every fix in it. When the destination is Google Slides, this is the write that saves it to their Drive.
-4. Return with `status: deck done`. In `deck`, give the finished deck.
+4. Remove any temporary scratch or intermediate files created on the cloud computer for this deck (downloaded reference images, scratch scripts, or exported renders) before handing off the final deck, keeping only the finished deck in Atlas (and in Drive only when Google Slides is the destination).
+5. Return with `status: deck done`. In `deck`, give the finished deck.
 
 ## Render and check
 
@@ -166,12 +168,13 @@ WriteDocument draws every slide of the deck it writes and looks at each one. Its
 
 Check each slide that this phase made or changed for these defects:
 
-- text that overflows its placeholder or is cut off
-- text that overlaps other text or runs over the title
+- text that overflows its placeholder or is clipped at an edge
+- text or shapes that overlap other text, labels, or the title
 - low contrast between the text and the background
 - a crowded slide
 - small text that a room cannot read
-- template text that is left, for example `Lorem ipsum` or `Name Title or Position`
+- orphaned labels or empty headings with no body
+- template text or unbuilt storyboard plan lines that are left, for example `Lorem ipsum` or `Name Title or Position`
 
 A slide is never a defect for the space around its text. A CheckDocument `question` is asked of each slide alone: ask it only what one slide shows. Judge the deck as a whole, such as its story and its order, from the slides that you wrote, not with a question.
 
@@ -204,11 +207,13 @@ Use the fonts of the start file. If the deck names a font that Atlas's drawing d
 
 ## Tool failures
 
-If WriteDocument fails three times in a row, stop. Return `status: blocked` with the error text. Do not sleep and retry.
+If WriteDocument fails three times in a row, stop. Return `status: blocked` with the error text. Do not sleep and retry. Do not fall back to ListMachines or another computer when a tool fails.
 
 ## Do not
 
-- Measure text widths or pixels with code. Read WriteDocument's look at the slide.
+- Write type-definition files, interfaces, schemas, or custom wrapper types around the deck.
+- Dump raw XML or every slide, picture, font, or placeholder just to inspect layouts. Read WriteDocument's `layouts` output and its look at each slide.
+- Sample pixels or measure text widths with code to guess layout or style. Read WriteDocument's look at the slide.
 - Save the deck to their drive, except as "A deck in Google Slides" says.
 - Address the user.
 

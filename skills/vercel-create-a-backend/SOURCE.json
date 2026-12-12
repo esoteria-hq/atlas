@@ -1,0 +1,22 @@
+{
+  "name": "vercel-create-a-backend",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "create-a-backend",
+      "folder": "649-vercel/skills/create-a-backend/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/create-a-backend",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "agents/openai.yaml"
+      ],
+      "sha256": {
+        ".vercel.approvers": "0f7f9f3f7c3affb853804c65364420ea3a8735e165da75f4d5f6f11197f55f6b",
+        "SKILL.md": "0ac49fd640ce4928588b1f9be65c17540dcec0b51f3a6d5b5fad3e6e1074ba86",
+        "agents/openai.yaml": "f5bd71e15004e4a8ef9b8baca09200876f12b7a1158efef4e401f3e728fd04a7"
+      }
+    }
+  ]
+}

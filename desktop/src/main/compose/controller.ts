@@ -34,6 +34,7 @@ import {
 } from "./capsule-words";
 import { ComposeBase } from "./controller-base";
 import { PressTime } from "./press-time";
+import type { PointPickerPort } from "./point-picker";
 import type { ComposePorts } from "./ports";
 export type { ComposeHelper, ComposeEngine, ComposeCapsule, ComposePorts } from "./ports";
 export type { Bounds };
@@ -63,8 +64,8 @@ export class ComposeController extends ComposeBase {
   private readonly pressTime = new PressTime();
   private readonly selectionStarted = new WeakSet<Promise<Capture>>();
 
-  constructor(ports: ComposePorts) {
-    super(ports);
+  constructor(ports: ComposePorts, pointPicker?: PointPickerPort) {
+    super(ports, pointPicker);
     this.listening = new Listening({
       helper: ports.helper,
       capsule: {
@@ -162,6 +163,20 @@ export class ComposeController extends ComposeBase {
     else super.closePressed();
   }
 
+  protected override cancelListening(): void {
+    this.listening.cancel();
+  }
+
+  protected override submitPoint(
+    text: string,
+    app: string | null,
+    context: Promise<Capture>,
+  ): void {
+    this.releasedAt = Date.now();
+    this.ports.capsule.pressOpen?.();
+    void this.run({ text, app, context });
+  }
+
   micEvent(event: MicEvent): void {
     this.listening.micEvent(event);
   }
@@ -188,16 +203,6 @@ export class ComposeController extends ComposeBase {
     this.latch(expectedApp === undefined && this.ports.atlasWindow.takesKey());
     if (expectedApp !== undefined) this.captureAtPress(expectedApp);
     return this.pressTime.endedIn(await this.hear(words, expectedApp ?? null));
-  }
-
-  /** The user answered the questions in the capsule: the answer is their next press. */
-  answered(answers: string[]): void {
-    if (this.phase.kind !== "questions") return;
-    const { app, context } = this.phase;
-    this.leave(this.phase);
-    this.releasedAt = Date.now();
-    this.ports.capsule.pressOpen?.();
-    void this.run({ text: answers.join("\n"), app, context });
   }
 
   private press(keyAt?: number): void {

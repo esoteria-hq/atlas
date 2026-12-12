@@ -1,6 +1,7 @@
 // Memory, the short overview: what Atlas keeps in mind about the user, short on purpose.
 import { useId, useState } from "react";
 import { type MemoryPointItem, type PointKind, useMemoryOverview } from "../../api/memory";
+import { useReferences } from "../../api/references";
 import { Icon, type IconName } from "../../components/icon";
 import { Page, SectionLabel, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -22,6 +23,7 @@ import { usePageAsk } from "../page-ask/use-page-ask";
 import { FoldRow } from "../home";
 import { DontRelearn, FORGETTABLE, ForgetLine } from "./ForgetLine";
 import { LineEditor } from "./MemoryEditors";
+import { ReferencesSection } from "./ReferencesSection";
 import { isQuestion, TextKey, useKeptWords } from "./memory-parts";
 import { useMemoryQuestion } from "./use-memory-ask";
 import { citeOf } from "./memory-words";
@@ -78,12 +80,14 @@ const FILTER_SHORT: Record<Group, string> = {
 
 export function MemoryOverview() {
   const read = useMemoryOverview();
+  const refs = useReferences();
   const navigator = useNavigator();
   const offline = useOffline();
   const changes = useOverviewChanges();
   const [find, setFind] = useState("");
-  const [filter, setFilter] = useState<Group | "all">("all");
+  const [filter, setFilter] = useState<Group | "references" | "all">("all");
   const points = read.data?.points ?? [];
+  const references = refs.data ?? [];
   const spec = memoryAsk({
     section: "Memory",
     counts: GROUPS.map(
@@ -94,8 +98,14 @@ export function MemoryOverview() {
   const asking = usePageAsk(spec.page);
   const question = useMemoryQuestion(asking);
   const notice = "m-0 text-ink-3";
-  const nothing = !!read.data && points.length === 0 && changes.gone.length === 0;
-  const visibleGroups = filter === "all" ? GROUPS : GROUPS.filter(([group]) => group === filter);
+  const nothing =
+    !!read.data && points.length === 0 && changes.gone.length === 0 && references.length === 0;
+  const visibleGroups =
+    filter === "all"
+      ? GROUPS
+      : filter === "references"
+        ? []
+        : GROUPS.filter(([group]) => group === filter);
   const {
     ref: walkRef,
     onKeyDown: walkKeys,
@@ -158,13 +168,13 @@ export function MemoryOverview() {
       {nothing && (
         <p className="m-0 text-row text-ink-2">Atlas hasn&apos;t learned anything yet.</p>
       )}
-      {points.length > 0 && (
+      {(points.length > 0 || references.length > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div role="tablist" aria-label="Filter memories" className="flex flex-wrap gap-1.5">
             <FilterPill
               active={filter === "all"}
               label="All"
-              count={points.length}
+              count={points.length + references.length}
               onClick={() => setFilter("all")}
             />
             {GROUPS.map(([group]) => {
@@ -180,6 +190,14 @@ export function MemoryOverview() {
                 />
               );
             })}
+            {references.length > 0 && (
+              <FilterPill
+                active={filter === "references"}
+                label="References"
+                count={references.length}
+                onClick={() => setFilter("references")}
+              />
+            )}
           </div>
           <fieldset
             disabled={changes.edit !== null}
@@ -211,6 +229,14 @@ export function MemoryOverview() {
             changes={changes}
           />
         ))}
+        {(filter === "all" || filter === "references") && (
+          <ReferencesSection
+            references={references}
+            find={find}
+            loading={refs.isPending}
+            disabled={changes.edit !== null}
+          />
+        )}
         <DontRelearn />
       </div>
     </Page>

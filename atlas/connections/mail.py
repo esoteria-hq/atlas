@@ -8,10 +8,12 @@ from atlas.connections.reach import Reach
 from atlas.integrations.mail_types import (
     Attachment,
     DraftInMail,
+    MailMessage,
     MailThread,
     Outgoing,
     ReplyTo,
     SearchFields,
+    SendAs,
     ThreadSummary,
 )
 
@@ -23,6 +25,10 @@ async def search(reach: Reach, fields: SearchFields, *, limit: int) -> list[Thre
 
 async def read_thread(reach: Reach, thread_id: str) -> MailThread:
     return await _mail(reach).read_thread(reach, thread_id)
+
+
+async def read_message(reach: Reach, message_id: str) -> MailMessage:
+    return await _mail(reach).read_message(reach, message_id)
 
 
 async def reply_to(reach: Reach, thread_id: str) -> ReplyTo:
@@ -69,6 +75,11 @@ async def attachment(reach: Reach, message_id: str, attachment_id: str) -> bytes
 async def signature(reach: Reach) -> str:
     """HTML; "" for none. Raises ProviderError."""
     return await _mail(reach).signature(reach)
+
+
+async def send_as_options(reach: Reach) -> list[SendAs]:
+    """Verified addresses the account can send from, primary first. Raises ProviderError."""
+    return await _mail(reach).send_as_options(reach)
 
 
 def _mail(reach: Reach) -> Mail:

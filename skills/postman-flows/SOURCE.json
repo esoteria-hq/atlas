@@ -1,0 +1,20 @@
+{
+  "name": "postman-flows",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "2050-postman",
+      "skill": "flows",
+      "folder": "2050-postman/skills/flows/",
+      "upstream": "https://github.com/postmanlabs/postman-plugin/tree/0128d24704cfa71170d9df3b9fdc81959238be12/skills/flows",
+      "files": [
+        "SKILL.md",
+        "reference/flow_cli_flags.md"
+      ],
+      "sha256": {
+        "SKILL.md": "91c290a8be5f511d1b2ff1cdca8f883bfa74f265eb4051a242de084f927fed3e",
+        "reference/flow_cli_flags.md": "f880a4398e038e7bdd4748048570131fad18bbdbe84148bfa54b541adc19dba2"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "posthog-signals-scout-error-tracking",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "signals-scout-error-tracking",
+      "folder": "730-posthog/skills/signals-scout-error-tracking/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/signals-scout-error-tracking",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a6d78eafeb294fb04fccfe60f7f4257185e93ebc81b60cc682230f4e5aa05239"
+      }
+    }
+  ]
+}

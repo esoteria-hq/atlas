@@ -11,21 +11,24 @@ In Atlas, the user presses Teach a task on the cloud computer's Screen, demonstr
 
 ## 1. Check the recording (cheap, before any subagent)
 
-Read the duration with one terminal command:
+Verify that capture finalized cleanly before analyzing anything. With one terminal command, confirm `<folder>/session.json` exists and is readable, read its `partial` flag, and confirm `<folder>/demo.mp4` is complete with `ffprobe`:
 
 ```
+test -s <folder>/session.json && jq -r '.partial // false' <folder>/session.json
 ffprobe -v error -show_entries format=duration -of csv=p=0 <folder>/demo.mp4
 ```
 
-If ffprobe fails, the duration is missing or non-numeric, or it is under 0.5s, the capture is unusable: tell the user, skip the video, and still delete the folder in step 6.
+If `session.json` is missing or unreadable, or `ffprobe` fails, or the duration is missing, non-numeric, or under 0.5s, the capture is unusable: tell the user, skip `watchVideo`, and still delete `<folder>` in step 6. If `partial` is `true`, the recording stopped before the user pressed Stop, so later steps may be missing; plan to ask the user about any unrecorded ending steps.
 
-Before dispatching a full video review, check that something happened on screen, with one terminal command:
+Before dispatching a full video review, run a cheap activity and visual sanity check in one terminal command (check for freezes and extract two still frames at roughly 20% and 70% of the duration):
 
 ```
 ffmpeg -v info -i <folder>/demo.mp4 -vf "freezedetect=n=0.003:d=1" -map 0:v -f null - 2>&1 | grep -E "freeze_(start|duration)"
+ffmpeg -y -v error -ss <20% of duration> -i <folder>/demo.mp4 -frames:v 1 <folder>/frame_a.png
+ffmpeg -y -v error -ss <70% of duration> -i <folder>/demo.mp4 -frames:v 1 <folder>/frame_b.png
 ```
 
-If the screen stood still for nearly the whole duration (one freeze from the start lasting almost all of it), the capture shows an idle desktop: do NOT dispatch watchVideo. Reconstruct what you can from the page log (step 3), tell the user the recording came out blank, and offer a redo. Still delete the folder (step 6).
+Inspect both frames with Read. If `freezedetect` shows the screen stood still for nearly the whole duration, or the two frames show a blank screen, idle desktop, wrong surface, or an unexpected login screen with no progress, do NOT dispatch `watchVideo`. Reconstruct what you can from `session.json`'s `pages` log (step 3), tell the user the recording came out blank or captured the wrong surface, and offer a redo. Still delete `<folder>` in step 6.
 
 ## 2. Watch the video
 
@@ -42,23 +45,23 @@ if [ "$size" -gt "$target" ]; then
 fi
 ```
 
-Delegate to the watchVideo subagent: call Task with subagent_type "watchVideo". In attachments, pass the video by its path — or, if you split, every part in order in the same single Task call, telling it the parts are consecutive segments of one continuous recording. Ask for a structured play-by-play:
+Delegate to the `watchVideo` subagent: call Task with `subagent_type` `"watchVideo"`. In `file_attachments`, pass the video by its path (`{"path": "<folder>/demo.mp4"}`), or, if you split, every part in order in the same single Task call, telling it the parts are consecutive segments of one continuous recording. Ask for a structured play-by-play:
 
 1. Starting state (what page or app was open)
 2. Every meaningful action in chronological order (clicks, typing, navigation, URL changes, menus, scrolling, buttons)
 3. Ending state
 4. Approximate timing
-5. Exact text typed (search queries, form values) — NEVER transcribe passwords, one-time codes, or other credentials; note only that a credential was entered
+5. Exact text typed (search queries, form values); NEVER transcribe passwords, one-time codes, or other credentials, noting only that a credential was entered
 
 Ask it to be specific about URLs, page titles, entity names, and UI elements clicked. Resume it with follow-up questions if a step is unclear.
 
-## 3. Cross-check against the page log
+## 3. Cross-check against browser evidence
 
-Video pixels miss exact strings. Read `session.json`'s `pages`: every page the task's browser was on during the recording, in order, with how far into it each opened. Where video and page log disagree, trust the page log for URLs and the video for in-page actions. This log is for teach reconstruction only — never reuse it when later running a learned skill.
+Video pixels miss exact strings, query parameters, and subdomains. Read `session.json`'s `pages` array (`at`, `tab`, `url`, `title`) and cross-check every recorded URL, page title, and page transition against the `watchVideo` play-by-play so destination URLs and sites are verified from browser evidence rather than guessed from video frames. Where video and the `pages` log disagree, trust `pages` for exact URLs and titles and the video for in-page clicks, typing, and UI actions. This log is for teach reconstruction only: never reuse `session.json` or its paths when later running a learned skill.
 
 ## 4. Decide what the reusable skill is
 
-Identify the workflow's goal, its steps, and which demonstrated values are INPUTS (the search term, the recipient, the date) versus fixed details. If the user asked to learn the recording and it clearly establishes a reusable workflow, proceed. If ambiguity would materially change the skill (unclear goal, cannot tell inputs from constants), ask the user concise questions first and wait for answers.
+Identify the workflow's goal, its steps, and which demonstrated values are INPUTS (the search term, the recipient, the date) versus fixed details. When the recording and context clearly establish a reusable workflow, proceed to create the skill by default even if the user did not explicitly say "skill". If ambiguity would materially change the skill (unclear goal, a `partial` capture missing key ending steps, or inability to tell inputs from constants), ask the user concise questions first and wait for answers.
 
 ## 5. Write the skill (create by default)
 
@@ -66,7 +69,7 @@ Do not stop at a summary, replay plan, or offer to create one. Write the skill w
 
 - name: short and imperative ("Order groceries on Amazon")
 - description: one line saying when to apply it
-- body: the GENERIC, reusable user-goal recipe (signed-in Chrome, destination URL, what to report, confirm-before-cart/order). Parameterize inputs ("search for {item}"). Prefer stable targets (URLs, labeled buttons and fields) over coordinates. Prefer a connector or MCP tool over UI replay when one covers a step; use the browser only for steps nothing else supports. Mark consequential steps (submitting orders, sending messages, payments) as confirm-with-the-user-first. Never embed credentials — sign-in state lives in the browser profile, so a step that needs login says "assumes signed in to X". Do not encode harness mechanics: no folder paths of this recording, no tool call syntax. Execution and delegation are owned by the parent system prompt.
+- body: the GENERIC, reusable user-goal recipe (signed-in Chrome, destination URL, what to report, confirm-before-cart/order). Parameterize inputs ("search for {item}"). Prefer stable targets (URLs, labeled buttons and fields) over coordinates. Prefer a connector or MCP tool over UI replay when one covers a step; use the browser only for steps nothing else supports. Mark consequential steps (submitting orders, sending messages, payments) as confirm-with-the-user-first. Never embed credentials: sign-in state lives in the browser profile, so a step that needs login says "assumes signed in to X". Do not encode harness mechanics: no folder paths of this recording, no CDP ports, no websocket or Playwright snippets, no `"call computerUse"`, and no raw tool-call syntax. Execution and delegation are owned by the parent system prompt.
 
 ## 6. Clean up and report
 

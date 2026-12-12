@@ -29,6 +29,7 @@ import { onLoggedError } from "../log-file";
 import { AtlasWindow } from "./atlas-window";
 import { ComposeController } from "./controller";
 import { composeConnection, composeEngine } from "./engine";
+import { createPointPicker } from "./point-picker";
 import { createCaptureRing } from "./ring-window";
 import { KeyShortcut, composeAccelerator } from "../key-shortcut";
 import { serveVerifyRun } from "../verify-run";
@@ -96,44 +97,48 @@ export function startCompose(shared: {
   });
   const grants = systemGrantPorts(shared.helper);
   const ring = createCaptureRing();
-  const controller: ComposeController = new ComposeController({
-    helper: shared.helper,
-    capsule: shared.capsule,
-    openVoice: voiceOpener(readConnection, "/voice/compose"),
-    engine: composeEngine(client),
-    clipboard: electronClipboard,
-    escape: shared.escape,
-    tab: shared.tab,
-    ring,
-    openApprovals: (card) => showMainPage({ section: "approvals", card }),
-    openConnectors: () => showMainPage("connectors"),
-    openSession: (session) => showTaskSession({ session_id: session }),
-    ...(shared.door && { door: shared.door }),
-    refusal: () => {
-      if (!readConnection()) return NOT_SET_UP;
-      if (shared.signIn.verdict === "signed-out") return SIGNED_OUT;
-      const verdict = shared.signIn.verdict;
-      if (verdict && isPlanVerdict(verdict)) {
-        const words = PLAN_WORDS[verdict];
-        return { text: words.compose, ...(words.opensAtlas && { act: OPEN_ATLAS }) };
-      }
-      return client.state === "open" ? null : UNREACHABLE;
+  const pointPicker = createPointPicker(async () => (await shared.helper.frontmost()).app);
+  const controller: ComposeController = new ComposeController(
+    {
+      helper: shared.helper,
+      capsule: shared.capsule,
+      openVoice: voiceOpener(readConnection, "/voice/compose"),
+      engine: composeEngine(client),
+      clipboard: electronClipboard,
+      escape: shared.escape,
+      tab: shared.tab,
+      ring,
+      openApprovals: (card) => showMainPage({ section: "approvals", card }),
+      openConnectors: () => showMainPage("connectors"),
+      openSession: (session) => showTaskSession({ session_id: session }),
+      ...(shared.door && { door: shared.door }),
+      refusal: () => {
+        if (!readConnection()) return NOT_SET_UP;
+        if (shared.signIn.verdict === "signed-out") return SIGNED_OUT;
+        const verdict = shared.signIn.verdict;
+        if (verdict && isPlanVerdict(verdict)) {
+          const words = PLAN_WORDS[verdict];
+          return { text: words.compose, ...(words.opensAtlas && { act: OPEN_ATLAS }) };
+        }
+        return client.state === "open" ? null : UNREACHABLE;
+      },
+      resetGesture: () => gesture.reset(),
+      ...(shared.beadAtKeyDown && { beadAtKeyDown: shared.beadAtKeyDown }),
+      ...(shared.teach && { teach: shared.teach }),
+      accessibilityOn: async () =>
+        process.platform !== "darwin" || (await grantsNow([]))?.accessibility === true,
+      openSettings: (page) => {
+        void askGrant(grants, page === "screen-settings" ? "screen_recording" : "accessibility");
+      },
+      askMore: answersTaught(),
+      newPressId: randomUUID,
+      pasteKey: shared.pasteKey,
+      atlasWindow,
+      beat: beats.beat,
+      needsNow: currentNeeds,
     },
-    resetGesture: () => gesture.reset(),
-    ...(shared.beadAtKeyDown && { beadAtKeyDown: shared.beadAtKeyDown }),
-    ...(shared.teach && { teach: shared.teach }),
-    accessibilityOn: async () =>
-      process.platform !== "darwin" || (await grantsNow([]))?.accessibility === true,
-    openSettings: (page) => {
-      void askGrant(grants, page === "screen-settings" ? "screen_recording" : "accessibility");
-    },
-    askMore: answersTaught(),
-    newPressId: randomUUID,
-    pasteKey: shared.pasteKey,
-    atlasWindow,
-    beat: beats.beat,
-    needsNow: currentNeeds,
-  });
+    pointPicker,
+  );
   app.on("browser-window-focus", (_event, win) => {
     if (win.webContents === mainWindowPage()) controller.atlasCameForward();
   });
@@ -162,6 +167,7 @@ export function startCompose(shared: {
     connectionState: () => client.state,
     engine: client,
     stop: () => {
+      pointPicker.cancel();
       ring.dispose();
       stopLongFrames();
       clearTimeout(firstCheck);

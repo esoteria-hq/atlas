@@ -161,6 +161,8 @@ def matches(
             for skill in loadable
         ),
         MATCHES,
+        described_weight=2,
+        compound=True,
     )
     if closest:
         near = get_close_matches(

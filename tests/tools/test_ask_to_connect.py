@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from sqlite3 import Connection
 
 import httpx
+import pytest
 
 from atlas import paths
 from atlas.integrations.oauth import OAuthApp
@@ -327,3 +328,234 @@ def test_a_card_older_than_half_an_hour_or_for_another_workspace_holds_nothing()
             "ask-2",
             "ask-3",
         ]
+
+
+def test_ask_to_connect_warns_instead_of_looping_on_account_restricted_or_admin_blocked() -> None:
+    from atlas.store.connections import mark_needs_reconnect
+
+    with closing(connect()) as database:
+        create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=1)
+        saved = save_connection(
+            database,
+            provider="google",
+            address="sasha@example.com",
+            name="Sasha",
+            scopes=(),
+            now=1,
+        )
+        mark_needs_reconnect(
+            database, saved, "Google restricted this account.", reason="account_restricted", now=2
+        )
+        app = OAuthApp("google", "Google", "id", "secret", "https://a", "https://t", ())
+        context = ToolContext(
+            "chat-1",
+            MemoryStore(),
+            database,
+            services=ServiceContext(providers=Providers(Provider(app, httpx.AsyncClient()))),
+            run_state=RunContext(trigger="chat", tool_call_id="ask-1"),
+            catalog=CatalogContext(offered=frozenset({"AskToConnect"})),
+        )
+        outcome = asyncio.run(
+            dispatch(
+                "AskToConnect",
+                json.dumps({"connector": "google", "why": "to read Gmail"}),
+                context,
+                offered=frozenset({"AskToConnect"}),
+            )
+        )
+
+        assert outcome.ok and not outcome.ends_run
+        said = json.loads(outcome.output)
+        assert said["connect_card"] is None
+        assert said["sign_out_reason"] == "account_restricted"
+        assert "don't keep retrying" in said["next"].lower()
+        assert connect_cards.of_session(database, "chat-1") == []
+
+
+def test_ask_to_connect_mentions_blocked_scopes_instead_of_raising_connect_card() -> None:
+    with closing(connect()) as database:
+        create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=1)
+        save_connection(
+            database,
+            provider="google",
+            address="sasha@example.com",
+            name="Sasha",
+            scopes=("https://www.googleapis.com/auth/gmail.modify",),
+            now=1,
+            blocked_scopes=("https://www.googleapis.com/auth/calendar",),
+        )
+        app = OAuthApp("google", "Google", "id", "secret", "https://a", "https://t", ())
+        context = ToolContext(
+            "chat-1",
+            MemoryStore(),
+            database,
+            services=ServiceContext(providers=Providers(Provider(app, httpx.AsyncClient()))),
+            run_state=RunContext(trigger="chat", tool_call_id="ask-1"),
+            catalog=CatalogContext(offered=frozenset({"AskToConnect"})),
+        )
+        outcome = asyncio.run(
+            dispatch(
+                "AskToConnect",
+                json.dumps({"connector": "google", "why": "to read Calendar"}),
+                context,
+                offered=frozenset({"AskToConnect"}),
+            )
+        )
+
+        assert not outcome.ok
+        assert "did not grant Calendar" in outcome.output
+        assert "Connectors settings" in outcome.output
+        assert connect_cards.of_session(database, "chat-1") == []
+
+
+def test_empty_query_with_connector_is_refused_and_non_string_query_is_refused() -> None:
+    with closing(connect()) as database:
+        context = ToolContext(
+            "chat-1",
+            MemoryStore(),
+            database,
+            services=ServiceContext(providers=Providers()),
+            run_state=RunContext(trigger="chat", tool_call_id="ask-1"),
+            catalog=CatalogContext(offered=frozenset({"AskToConnect"})),
+        )
+        both = asyncio.run(
+            dispatch(
+                "AskToConnect",
+                json.dumps({"query": "", "connector": "hubspot"}),
+                context,
+                offered=frozenset({"AskToConnect"}),
+            )
+        )
+        bad_type = asyncio.run(
+            dispatch(
+                "AskToConnect",
+                json.dumps({"query": 42}),
+                context,
+                offered=frozenset({"AskToConnect"}),
+            )
+        )
+
+        assert not both.ok and not both.ends_run
+        assert "not both" in both.output
+        assert not bad_type.ok and not bad_type.ends_run
+
+
+def test_empty_query_handles_single_and_zero_available_suggestions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.store.connections import mark_needs_reconnect
+    from atlas.tools import connectable_apps
+
+    def _only_notion(_ctx: ToolContext, provider: str) -> bool:
+        return provider == "notion"
+
+    def _none_offered(_ctx: ToolContext, _provider: str) -> bool:
+        return False
+
+    with closing(connect()) as database:
+        context = ToolContext(
+            "chat-1",
+            MemoryStore(),
+            database,
+            services=ServiceContext(providers=Providers()),
+            run_state=RunContext(trigger="chat", tool_call_id="ask-1"),
+            catalog=CatalogContext(offered=frozenset({"AskToConnect"})),
+        )
+
+        monkeypatch.setattr(connectable_apps, "offered", _only_notion)
+        one = asyncio.run(
+            dispatch(
+                "AskToConnect",
+                json.dumps({"query": ""}),
+                context,
+                offered=frozenset({"AskToConnect"}),
+            )
+        )
+        one_data = json.loads(one.output)
+        assert one.ok and not one.ends_run
+        assert [match["id"] for match in one_data["matches"]] == ["notion"]
+        assert "one short line" in one_data["next"]
+        assert "AskUserQuestion" not in one_data["next"]
+
+        notion_conn = save_connection(
+            database, provider="notion", address="sasha@example.com", name="Sasha", scopes=(), now=1
+        )
+        mark_needs_reconnect(
+            database, notion_conn, "Notion sign-in expired.", reason="expired", now=2
+        )
+        one_reconnect = asyncio.run(
+            dispatch(
+                "AskToConnect",
+                json.dumps({"query": ""}),
+                context,
+                offered=frozenset({"AskToConnect"}),
+            )
+        )
+        one_reconnect_data = json.loads(one_reconnect.output)
+        assert one_reconnect_data["matches"][0]["connected"] == "needs_reconnect"
+        assert "reconnect" in one_reconnect_data["next"].lower()
+        assert "one short line" in one_reconnect_data["next"]
+
+        monkeypatch.setattr(connectable_apps, "offered", _none_offered)
+        zero = asyncio.run(
+            dispatch(
+                "AskToConnect",
+                json.dumps({"query": ""}),
+                context,
+                offered=frozenset({"AskToConnect"}),
+            )
+        )
+        zero_data = json.loads(zero.output)
+        assert zero.ok and not zero.ends_run
+        assert zero_data["matches"] == []
+        assert zero_data["message"]
+
+
+def test_empty_query_with_microsoft_connected_excludes_google_peer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.tools import connectable_apps
+
+    def _all_offered(_ctx: ToolContext, _provider: str) -> bool:
+        return True
+
+    with closing(connect()) as database:
+        context = ToolContext(
+            "chat-1",
+            MemoryStore(),
+            database,
+            services=ServiceContext(providers=Providers()),
+            run_state=RunContext(trigger="chat", tool_call_id="ask-1"),
+            catalog=CatalogContext(offered=frozenset({"AskToConnect"})),
+        )
+        monkeypatch.setattr(connectable_apps, "offered", _all_offered)
+        save_connection(
+            database,
+            provider="microsoft",
+            address="sasha@contoso.com",
+            name="Sasha",
+            scopes=(),
+            now=3,
+        )
+        save_connection(
+            database, provider="slack", address="sasha@contoso.com", name="Sasha", scopes=(), now=4
+        )
+        save_connection(
+            database,
+            provider="hubspot",
+            address="sasha@contoso.com",
+            name="Sasha",
+            scopes=(),
+            now=5,
+        )
+        ms_suggested = asyncio.run(
+            dispatch(
+                "AskToConnect",
+                json.dumps({"query": ""}),
+                context,
+                offered=frozenset({"AskToConnect"}),
+            )
+        )
+        ms_ids = [match["id"] for match in json.loads(ms_suggested.output)["matches"]]
+        assert "google" not in ms_ids and "microsoft" not in ms_ids
+        assert ms_ids == ["notion", "linear", "apollo"]

@@ -1,0 +1,28 @@
+{
+  "name": "revenuecat-troubleshoot",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "revenuecat-troubleshoot",
+      "folder": "26087976-revenuecat/skills/revenuecat-troubleshoot/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/revenuecat-troubleshoot",
+      "files": [
+        "SKILL.md",
+        "platforms/android.md",
+        "platforms/flutter.md",
+        "platforms/ios.md",
+        "platforms/kmp.md",
+        "platforms/react-native.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f6cffb46fde6b42f50348121ba7d25c64581f8b9d7a6f6d6ae437782597cd098",
+        "platforms/android.md": "8c70bb9b5bec9d89fc368b6e0c0e9142f74baef285d1b59be6bc2e10d2f15bf0",
+        "platforms/flutter.md": "7959f4a7354fbe3a199eb541ffa43ce81dda461474649cbbf03ee6b26cefef2c",
+        "platforms/ios.md": "930fff7230a1f798b2f0866ebe91ad062de397814bbacc87226750ab8094f813",
+        "platforms/kmp.md": "dc84c359545278db8f0cd8ddb68ddc31b4cfcfe0ffa1c2bd43a57de653a7a01f",
+        "platforms/react-native.md": "9c4716a2e0930fb917061520477b479cb5fb682737ce60d1579eb9ed16606fd9"
+      }
+    }
+  ]
+}

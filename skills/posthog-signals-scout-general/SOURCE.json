@@ -1,0 +1,22 @@
+{
+  "name": "posthog-signals-scout-general",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "signals-scout-general",
+      "folder": "730-posthog/skills/signals-scout-general/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/signals-scout-general",
+      "files": [
+        "SKILL.md",
+        "references/conventions.md",
+        "references/emit.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d6834a73bfcdcef587e8dbb21b749f26b64f6fee55c292337b602fcf35b165cb",
+        "references/conventions.md": "8cefc930a13cf46781ea5a79985cb76d59891948483cbf17dd1b7943a7384024",
+        "references/emit.md": "d94e46d75c73a8b4a7c470798273b0cd25d41eca12738a2ae0dc5890224a27c2"
+      }
+    }
+  ]
+}

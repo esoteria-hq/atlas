@@ -65,10 +65,9 @@ Statuses == {"pending", "sending", "sent", "failed", "unknown", "dismissed", "go
 \* APPROVALS.group("settled"): what take_outcomes tells the model.
 Settled == {"dismissed", "sent", "failed", "unknown"}
 
-\* chat_wakes._wakes: a draft's send that went or failed; a held action decided by the user.
+\* chat_wakes._wakes: a draft or held action that settled, or was dismissed by the user.
 Waking(s, by) ==
-    IF kind = "email" THEN s \in {"sent", "failed"}
-    ELSE s \in {"sent", "failed"} \/ (s = "dismissed" /\ by)
+    s \in {"sent", "failed"} \/ (s = "dismissed" /\ by)
 
 TypeOK ==
     /\ kind \in Kinds

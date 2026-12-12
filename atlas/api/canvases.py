@@ -9,6 +9,9 @@ from typing import Protocol
 
 from atlas.api import canvas_live
 from atlas.api.contracts.canvases import (
+    CanvasAllowLiveParams,
+    CanvasFeedbackParams,
+    CanvasFeedbackResult,
     CanvasGetResult,
     CanvasImageParams,
     CanvasImageResult,
@@ -64,6 +67,7 @@ async def get(connection: Connection, params: CanvasParams) -> CanvasGetResult:
     if found is None or found.current is None:
         return CanvasGetResult(canvas=None)
     newest = found.current
+    declared = _declared(found)
     return CanvasGetResult(
         canvas=CanvasView(
             canvas_id=found.id,
@@ -72,11 +76,17 @@ async def get(connection: Connection, params: CanvasParams) -> CanvasGetResult:
             module=newest.module,
             file_id=newest.file_id,
             updated_at=found.updated_at,
-            sources=canvas_live.views(connection.database, found.id, _declared(found)),
+            sources=canvas_live.views(connection.database, found.id, declared),
             images=[
                 CanvasImageView(name=each.name, media_type=each.media_type, digest=each.digest)
                 for each in canvas_images.listed(connection.database, found.id)
             ],
+            live_consent=canvas_live.consent_state(connection.database, found.id, declared),
+            feedback=(
+                found.feedback.rating
+                if found.feedback is not None and found.feedback.version == newest.version
+                else None
+            ),
         )
     )
 
@@ -90,11 +100,7 @@ async def image(connection: Connection, params: CanvasImageParams) -> CanvasImag
     return CanvasImageResult(media_type=kind, data=base64.b64encode(picture).decode())
 
 
-async def refresh(connection: Reading, params: CanvasParams) -> CanvasRefreshResult:
-    found = _shown(connection.database, params.file_id)
-    if found is None:
-        return CanvasRefreshResult(sources=[], refreshed_at=None)
-    declared = _declared(found)
+def _reader(connection: Reading) -> canvas_live.Read:
     clock = connection.accounts.clock
     reading = registry.ToolContext(
         session_id="",
@@ -112,12 +118,49 @@ async def refresh(connection: Reading, params: CanvasParams) -> CanvasRefreshRes
         )
         return outcome.output
 
+    return read
+
+
+async def refresh(connection: Reading, params: CanvasParams) -> CanvasRefreshResult:
+    found = _shown(connection.database, params.file_id)
+    if found is None:
+        return CanvasRefreshResult(sources=[], refreshed_at=None)
+    declared = _declared(found)
+    clock = connection.accounts.clock
     at = await canvas_live.refresh(
-        connection.database, found.id, declared, read, lambda: clock().timestamp()
+        connection.database, found.id, declared, _reader(connection), lambda: clock().timestamp()
     )
     return CanvasRefreshResult(
         sources=canvas_live.views(connection.database, found.id, declared), refreshed_at=at
     )
+
+
+async def allow_live(connection: Reading, params: CanvasAllowLiveParams) -> CanvasRefreshResult:
+    found = _shown(connection.database, params.file_id)
+    if found is None:
+        return CanvasRefreshResult(sources=[], refreshed_at=None)
+    declared = _declared(found)
+    clock = connection.accounts.clock
+    at = await canvas_live.allow_live(
+        connection.database, found.id, declared, _reader(connection), lambda: clock().timestamp()
+    )
+    return CanvasRefreshResult(
+        sources=canvas_live.views(connection.database, found.id, declared), refreshed_at=at
+    )
+
+
+async def feedback(connection: Reading, params: CanvasFeedbackParams) -> CanvasFeedbackResult:
+    found = _shown(connection.database, params.file_id)
+    if found is None or found.current is None:
+        return CanvasFeedbackResult(feedback=None)
+    canvases.set_feedback(
+        connection.database,
+        found.id,
+        rating=params.rating,
+        version=found.current.version,
+        now=connection.accounts.clock().timestamp(),
+    )
+    return CanvasFeedbackResult(feedback=params.rating)
 
 
 CANVAS_ANSWERS = (
@@ -130,6 +173,16 @@ CANVAS_ANSWERS = (
         "canvas.refresh",
         refresh,
         ("Read the Canvas's connector sources with the user's connections, at most every 2 s."),
+    ),
+    rpc(
+        "canvas.allow_live",
+        allow_live,
+        ("Record consent for the Canvas's live connector sources and read them immediately."),
+    ),
+    rpc(
+        "canvas.feedback",
+        feedback,
+        ("Record or clear Good/Bad page feedback for the Canvas's current version."),
     ),
     rpc("canvas.image", image, "One picture the Canvas holds, as base64."),
 )

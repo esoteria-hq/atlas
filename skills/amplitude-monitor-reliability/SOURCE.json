@@ -1,0 +1,18 @@
+{
+  "name": "amplitude-monitor-reliability",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "786-amplitude",
+      "skill": "monitor-reliability",
+      "folder": "786-amplitude/skills/monitor-reliability/",
+      "upstream": "https://github.com/amplitude/mcp-marketplace/tree/305bdd24b3e770484cf4c1c5b6a72334c68ba598/plugins/amplitude/skills/monitor-reliability",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6a9af294aec3c69372130f8619ce67a56000a14186f2bfb3f93b19b21398c416"
+      }
+    }
+  ]
+}

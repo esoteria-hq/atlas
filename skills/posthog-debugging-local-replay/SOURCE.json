@@ -1,0 +1,20 @@
+{
+  "name": "posthog-debugging-local-replay",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "debugging-local-replay",
+      "folder": "730-posthog/skills/debugging-local-replay/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/debugging-local-replay",
+      "files": [
+        "SKILL.md",
+        "references/common-failures.md"
+      ],
+      "sha256": {
+        "SKILL.md": "41dc4aa66ef975b8c7ba9ff86ac3ac844ea2d602bad16fae80fdd9ffb2e3c071",
+        "references/common-failures.md": "2f8d0f04e14377cddb22f39c5026cc627ed3566dbaf29a92ba18c195664c7e50"
+      }
+    }
+  ]
+}

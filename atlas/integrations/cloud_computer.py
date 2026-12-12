@@ -16,7 +16,6 @@ from atlas.integrations.cloud_computer_answers import (
     NOT_ANSWERING,
     SCREEN_ON_REFUSAL,
     Asleep,
-    OlderRelease,
     Unreachable,
     action_answer,
     answered,
@@ -48,7 +47,6 @@ from atlas.integrations.cloud_computer_config import (
 )
 from atlas.integrations.cloud_computer_file_transport import file_response
 from atlas.integrations.cloud_computer_http import (
-    MOVE_TIMEOUT,
     RUN_CODE_TIMEOUT,
     TIMEOUT,
     UNWOKEN_TIMEOUT,
@@ -60,6 +58,7 @@ from atlas.integrations.cloud_computer_password_managers import PasswordManagers
 from atlas.integrations.cloud_computer_private_fill import PrivateFills
 from atlas.integrations.cloud_computer_recordings import Recordings
 from atlas.integrations.cloud_computer_screen import WebSocketScreen, passive_ticket
+from atlas.integrations.cloud_computer_storage import CloudStorageStatus, StorageClient
 from atlas.integrations.cloud_computer_turns import in_turn, release_turn
 from atlas.integrations.cloud_computer_types import (
     Asker as Asker,
@@ -179,8 +178,13 @@ class CloudComputer:
         self._presses = screens.Presses()
         self._acted: dict[str, float] = {}
         self._claims: dict[tuple[str, bool], int] = {}
-        self._storage_policy: tuple[int, int] | None = None
-        self.has_home_folder = True
+        self._storage = StorageClient(
+            self._http,
+            self._send,
+            is_asleep=lambda: self._known_asleep,
+            wakes=lambda: self._wakes,
+            mark_asleep=self._mark_asleep,
+        )
         self.wake_recovery = MachineWake(
             self._http, waker, wait, self.updates.tell, self._claims.clear, clock
         )
@@ -461,30 +465,25 @@ class CloudComputer:
     async def configure_storage(
         self, project_bytes: int, free_bytes: int, *, session_id: str | None = None
     ) -> None:
-        policy = (project_bytes, free_bytes)
-        if self._storage_policy != policy:
-            response = await self._send(
-                "/storage/configure",
-                {"project_bytes": project_bytes, "free_bytes": free_bytes},
-                session_id=session_id,
-            )
-            answered(response, response_object(response))
-            self._storage_policy = policy
+        await self._storage.configure(project_bytes, free_bytes, session_id=session_id)
+
+    async def storage_status(self) -> CloudStorageStatus | None:
+        return await self._storage.status()
+
+    def _mark_asleep(self, wakes: int) -> None:
+        if self.wake_recovery.enabled and self._wakes == wakes:
+            self._known_asleep = True
+
+    @property
+    def has_home_folder(self) -> bool:
+        return self._storage.has_home_folder
+
+    @has_home_folder.setter
+    def has_home_folder(self, value: bool) -> None:
+        self._storage.has_home_folder = value
 
     async def move_in(self, moves: dict[str, list[dict[str, str]]]) -> dict[str, Any]:
-        """Send the move list (`atlas.store.home_moves`): the cloud computer moves its old folders
-        into the home folder, once. Its answer carries the skills found in the moved Project
-        folders (`skills`, each package's `files` by path, base64) and where each Project moved
-        (`projects`: its folder in the home folder by its id), and the ids of the listed tasks
-        whose old folders moved (`tasks`). OlderRelease from a cloud computer on the release
-        before, which has no move-in."""
-        response = await self._send("/home/move-in", moves, waits_for=MOVE_TIMEOUT)
-        if response.status_code == 404:
-            self.has_home_folder = False
-            raise OlderRelease("This cloud computer's release has no move-in yet.")
-        answer = answered(response, response_object(response))
-        self.has_home_folder = True
-        return answer
+        return await self._storage.move_in(moves)
 
     async def claim_task(self, asker: Asker) -> None:
         if asker.task_id is None or asker.epoch is None:
@@ -785,6 +784,7 @@ class CloudComputer:
         waits_for: httpx.Timeout = TIMEOUT,
         before_dispatch: Callable[[], None] | None = None,
     ) -> httpx.Response:
+        self._storage.mark_used()
         return await send_request(
             self._http,
             self.wake_recovery,

@@ -1,0 +1,18 @@
+{
+  "name": "fal-ai-ugc",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78546892-fal-ai",
+      "skill": "ugc",
+      "folder": "78546892-fal-ai/skills/ugc/",
+      "upstream": "https://github.com/fal-ai-community/fal-grok-plugin/tree/24d134744e5c0c889c0b6e07b485861cab337975/skills/ugc",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b163667c9fa8e3228ad12c959fb83fde5909be2e82c8189a956084b91cee6aa9"
+      }
+    }
+  ]
+}

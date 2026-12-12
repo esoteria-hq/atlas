@@ -1,0 +1,22 @@
+{
+  "name": "vercel-services",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "vercel-services",
+      "folder": "649-vercel/skills/vercel-services/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/vercel-services",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "references/experimental-services.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "0f7f9f3f7c3affb853804c65364420ea3a8735e165da75f4d5f6f11197f55f6b",
+        "SKILL.md": "eb82b6a1aef40230c6a24ba58d7a4377e34c274aa83f910ba326992c93b7c384",
+        "references/experimental-services.md": "8155e8f6c298c6edf4c003161e4dc9ad552faf71bd071eeec1f3439b21a433c7"
+      }
+    }
+  ]
+}

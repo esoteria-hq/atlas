@@ -40,13 +40,14 @@ import {
 } from "./connection";
 import type { StartedDeviceLine } from "./device";
 import { computerName } from "./device/this-device";
+import { mainFetch } from "./network";
 
 const CHECK_TIMEOUT_MS = 5_000;
 
 export async function checkSignIn(server: Connection | null): Promise<CheckAnswer> {
   if (!server) return { verdict: "not-set-up", keyRefused: false };
   try {
-    const response = await fetch(`${server.serverUrl}/health`, {
+    const response = await mainFetch(`${server.serverUrl}/health`, {
       headers: clientHeaders(server.token),
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
@@ -318,7 +319,7 @@ export function answerSignIn(signIn: SignInState): void {
   });
   const relay = signInRelay({
     connection: () => readConnection(),
-    fetch: (url, init) => fetch(url, init),
+    fetch: (url, init) => mainFetch(url, init),
     now: Date.now,
     log: (line) => console.warn(line),
   });

@@ -10,7 +10,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Literal, cast
 
-from atlas.approvals import purchases
+from atlas.approvals import purchase_totals, purchases
 from atlas.approvals.purchases import NOTHING_CHARGED
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError, NoAnswer
 from atlas.integrations.cloud_computer_checkout import CheckoutResult, OneTimeCard
@@ -90,6 +90,12 @@ def _settled(
             if paid.page is not None:
                 outcome["page"] = {"url": paid.page.url, "title": paid.page.title}
                 outcome["confirmation"] = paid.page.snapshot[:_CONFIRMATION_CHARS]
+                found = purchase_totals.mismatch(amount, paid.page.snapshot, title=paid.page.title)
+                if found is not None:
+                    charged, warning = found
+                    outcome["charged_amount"] = charged
+                    outcome["total_mismatch"] = True
+                    outcome["said"] = f"{said} {warning}"
             return Paid("sent", outcome=outcome)
         case "declined":
             problem = f"The site declined the card: {paid.detail} {NOTHING_CHARGED}"

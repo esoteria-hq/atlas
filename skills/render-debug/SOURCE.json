@@ -1,0 +1,30 @@
+{
+  "name": "render-debug",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-debug",
+      "folder": "1295-render/skills/render-debug/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-debug",
+      "files": [
+        "SKILL.md",
+        "references/database-debugging.md",
+        "references/error-patterns.md",
+        "references/log-analysis.md",
+        "references/metrics-debugging.md",
+        "references/quick-workflows.md",
+        "references/troubleshooting.md"
+      ],
+      "sha256": {
+        "SKILL.md": "412c2cff904fbdff6bb561ed18583e64ae6ab172d2979f1cc34464374cf04d91",
+        "references/database-debugging.md": "56074ca16ad9c7ddcd54406d28cc8191361154441ba9ea3c26b2233e839cc0cc",
+        "references/error-patterns.md": "181adb011f797dea7a8e803ba305f66b2d6276af0a9017c1e944679714882809",
+        "references/log-analysis.md": "0794530dbf7171035794d570929974f071983ec70d0d00f2f3028ce7c630d3ee",
+        "references/metrics-debugging.md": "b1aced9c341013f4860845914ccf628d9553f50745894ffd989b5b55433c25f5",
+        "references/quick-workflows.md": "2fd73b7a9d3fa228bd25edfb9b93e510a99af1f760714a43244c560d20276d56",
+        "references/troubleshooting.md": "e7e1076db7c50d620809ec47764e459d2b95b0f59d248afcdb0287f90515a306"
+      }
+    }
+  ]
+}

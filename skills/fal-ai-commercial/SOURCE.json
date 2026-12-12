@@ -1,0 +1,18 @@
+{
+  "name": "fal-ai-commercial",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "78546892-fal-ai",
+      "skill": "commercial",
+      "folder": "78546892-fal-ai/skills/commercial/",
+      "upstream": "https://github.com/fal-ai-community/fal-grok-plugin/tree/24d134744e5c0c889c0b6e07b485861cab337975/skills/commercial",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5a76dc09aab642cbc73298e8108706d2c131985f071eb47d80fef89f2b532ec8"
+      }
+    }
+  ]
+}

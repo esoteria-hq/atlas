@@ -1,0 +1,18 @@
+{
+  "name": "runway-workflows",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "65140224-runway",
+      "skill": "runway-workflows",
+      "folder": "65140224-runway/skills/runway-workflows/",
+      "upstream": "https://github.com/runwayml/runway-mcp-plugin/tree/f56e77a713796c0667f266aa4b183f1e226230ea/skills/runway-workflows",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fc22dde239907db0423a2debe1e66dca9d4a7fba0933bee6ea31b781a0a2d682"
+      }
+    }
+  ]
+}

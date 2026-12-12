@@ -36,11 +36,13 @@ from atlas.integrations.mail_types import (
     DraftInMail,
     MailChanges,
     MailHeaders,
+    MailMessage,
     MailPage,
     MailThread,
     Outgoing,
     ReplyTo,
     SearchFields,
+    SendAs,
     ThreadSummary,
 )
 from atlas.integrations.office_outline import Office, Outline
@@ -64,6 +66,8 @@ class Mail(Protocol):
     ) -> list[ThreadSummary]: ...
 
     async def read_thread(self, line: Line, thread_id: str) -> MailThread: ...
+
+    async def read_message(self, line: Line, message_id: str) -> MailMessage: ...
 
     async def reply_to(self, line: Line, thread_id: str) -> ReplyTo: ...
 
@@ -90,6 +94,10 @@ class Mail(Protocol):
 
     async def signature(self, line: Line) -> str:
         """HTML; "" when the user has none or the service doesn't say."""
+        ...
+
+    async def send_as_options(self, line: Line) -> list[SendAs]:
+        """Verified addresses the account can send from, primary first."""
         ...
 
 

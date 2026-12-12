@@ -1,0 +1,18 @@
+{
+  "name": "tavily-map",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "3165-tavily",
+      "skill": "tavily-map",
+      "folder": "3165-tavily/skills/tavily-map/",
+      "upstream": "https://github.com/tavily-ai/tavily-cursor-plugin/tree/79c8c7356fcb9f5da450dd60c6727881cc4434fd/skills/tavily-map",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4c33585423b4f0cbec9b7ef846c0227142a65f4e7dfe1f7c873cdf380b86405d"
+      }
+    }
+  ]
+}

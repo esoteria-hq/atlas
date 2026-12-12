@@ -1,0 +1,18 @@
+{
+  "name": "clerk-chrome-extension-patterns",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "710-clerk",
+      "skill": "clerk-chrome-extension-patterns",
+      "folder": "710-clerk/skills/clerk-chrome-extension-patterns/",
+      "upstream": "https://github.com/clerk/cursor-plugin/releases/tag/v0.2.0#file=skills/clerk-chrome-extension-patterns",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "364ccf66dd86ae3c1eecf6724d635ccf5bb6b89e0fd76aae938243711f0fc441"
+      }
+    }
+  ]
+}

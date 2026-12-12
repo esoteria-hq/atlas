@@ -43,6 +43,7 @@ from atlas.approvals.approval_authority import (
 from atlas.approvals.approval_authority import (
     click_only as click_only,
 )
+from atlas.approvals.approval_authority import target_card
 from atlas.approvals.approval_authority import waiting_card as waiting_card
 from atlas.approvals.card_endings import finish
 from atlas.approvals.carrying import MAX_ATTACHED as MAX_ATTACHED
@@ -146,7 +147,9 @@ def approve(
     card = waiting_card(database, card_id)
     check_revision(card, expected_revision)
     payload = edited(card, edits)
+    effective = target_card(card, payload)
     check_approval(database, card, payload, now=now, by=by, passkey=passkey)
+    switched = effective.connection_id != card.connection_id
     approved = cards.start_sending(
         database,
         card.id,
@@ -155,6 +158,8 @@ def approve(
         by=by,
         expected_revision=card.content_revision,
         summary=card_summaries.following(card, payload),
+        connection_id=effective.connection_id if switched else None,
+        account=effective.account if switched else None,
     )
     if approved is None:
         current = cards.find_card(database, card_id)

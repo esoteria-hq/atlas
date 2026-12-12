@@ -1,0 +1,30 @@
+{
+  "name": "tavily-best-practices",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "3165-tavily",
+      "skill": "tavily-best-practices",
+      "folder": "3165-tavily/skills/tavily-best-practices/",
+      "upstream": "https://github.com/tavily-ai/tavily-cursor-plugin/tree/79c8c7356fcb9f5da450dd60c6727881cc4434fd/skills/tavily-best-practices",
+      "files": [
+        "SKILL.md",
+        "references/crawl.md",
+        "references/extract.md",
+        "references/integrations.md",
+        "references/research.md",
+        "references/sdk.md",
+        "references/search.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8972384d52e22c76b82928c309f8faff3bfa2f68c4e4d7ad3ce1fd882d99048e",
+        "references/crawl.md": "725e613330a6a3775fe265e6fa0c782f469f6f8580788012c78893a9ac010b84",
+        "references/extract.md": "7995998ce1969bf54892f84c9f1e583582eea9a354ab666c0869607635e41d5e",
+        "references/integrations.md": "d53ba9f73d14f24a4ac81f5d77d584b4ff7fbbd4dd3b70f5e7c21cbc175cb65b",
+        "references/research.md": "99e3c706b5ed3a51842204f43c552b75e3243d6facc3b8b7c9878a1a163e1ec7",
+        "references/sdk.md": "b0c745315f2ca16647a2c298644dc9918ea31bf732921b02841e26814da2087a",
+        "references/search.md": "db5d7f52e42ec93f54b6cb04224e63ce689fd54ca2e3011754908eb54ce82261"
+      }
+    }
+  ]
+}

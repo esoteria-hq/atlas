@@ -42,7 +42,14 @@ from atlas.harness.subagent_prompt import utc_offset
 from atlas.harness.subagent_prompt_text import time_section, user_line
 from atlas.model_providers import PromptSize
 from atlas.source_evidence import context_of
-from atlas.store import connector_instructions, custom_mcp, own_addresses, routines, tasks
+from atlas.store import (
+    connector_instructions,
+    custom_mcp,
+    own_addresses,
+    references,
+    routines,
+    tasks,
+)
 from atlas.store.lifecycles import TASKS
 from atlas.store.sessions import Message
 from atlas.store.users_name import users_name
@@ -77,6 +84,7 @@ class ChatFacts:
     connected_tools: frozenset[str] | None = None
     user_name: str | None = field(default_factory=rep_name)
     user_addresses: tuple[str, ...] = ()
+    reference_topics: tuple[str, ...] = ()
 
 
 def chat_facts(database: sqlite3.Connection) -> ChatFacts:
@@ -95,6 +103,7 @@ def chat_facts(database: sqlite3.Connection) -> ChatFacts:
         connected_tools=tools_connected(database, registered_names()),
         user_name=users_name(database),
         user_addresses=tuple(sorted(own_addresses.of_the_user(database))),
+        reference_topics=references.prompt_topics(database),
     )
 
 
@@ -172,6 +181,7 @@ def build(
         f"{conversation_started(started_at, zone)}.",
         text.shell_starts(task_folder) if cloud_computer else "",
         text.connector_instructions(list(facts.connector_notes)),
+        references_block(facts.reference_topics),
         text.memory_context(memory),
         rolodex_index,
         instructions or "",
@@ -252,6 +262,40 @@ _CARRY_NOTES = (text.TOOL_USE_CLOSING, ROUTINE_RUN)
 _NO_NOTES_NOW = (
     f"{_NOTES_CHANGED_SINCE}: none are set now. Disregard the section in your instructions.]"
 )
+_REFERENCES_OPEN = "<references>"
+_REFERENCES_CLOSE = "</references>"
+_REFS_CHANGED_SINCE = "[Saved references changed since this chat began"
+_REFS_CHANGED = f"{_REFS_CHANGED_SINCE}; this replaces the references list in your instructions.]"
+_NO_REFS_NOW = (
+    f"{_REFS_CHANGED_SINCE}: none are saved now. Disregard the references list in your"
+    " instructions.]"
+)
+
+
+def references_block(topics: Sequence[str]) -> str:
+    """One compact topic index line for saved user references; "" when empty."""
+    if not topics:
+        return ""
+    listed = ", ".join(topics)
+    return (
+        f"{_REFERENCES_OPEN}Saved references cover: {listed}. "
+        f"Use ReadReferences to inspect links, files, or notes on these topics.{_REFERENCES_CLOSE}"
+    )
+
+
+def references_now(
+    database: sqlite3.Connection, frozen_prompt: str, history: Sequence[Message] = ()
+) -> str:
+    """Saved reference topics as they are now, for the Task note, when they differ from the
+    `frozen_prompt`. "" when unchanged, or for any other prompt without session context notes."""
+    if not any(marker in frozen_prompt for marker in _CARRY_NOTES):
+        return ""
+    now = references_block(references.prompt_topics(database))
+    heard = _heard(_REFS_CHANGED_SINCE, history)
+    if now:
+        same = f"{now}\n\n" in frozen_prompt and not heard
+        return "" if same else "\n".join([_REFS_CHANGED, now])
+    return _NO_REFS_NOW if _REFERENCES_OPEN in frozen_prompt or heard else ""
 
 
 def connector_notes_now(

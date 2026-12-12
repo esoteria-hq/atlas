@@ -4,6 +4,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { CodingRelay } from "../../contract/generated";
+import { mainFetch } from "../network";
 
 export interface RelayForwarder {
   /** What OpenCode is given as its relay: the forwarder's address, its key, and the API the
@@ -106,7 +107,7 @@ async function forward(
     }
     headers.set("authorization", `Bearer ${relay.token}`);
     const method = request.method ?? "GET";
-    const answer = await fetch(relay.base_url.replace(/\/$/, "") + (request.url ?? ""), {
+    const answer = await mainFetch(relay.base_url.replace(/\/$/, "") + (request.url ?? ""), {
       method,
       headers,
       ...(method === "GET" || method === "HEAD" ? {} : { body }),

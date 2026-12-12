@@ -1,0 +1,30 @@
+{
+  "name": "posthog-diagnosing-experiment-results",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "diagnosing-experiment-results",
+      "folder": "730-posthog/skills/diagnosing-experiment-results/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/diagnosing-experiment-results",
+      "files": [
+        "SKILL.md",
+        "references/bias-and-skew.md",
+        "references/diagnostic-snapshot.md",
+        "references/empty-experiment.md",
+        "references/interpretation.md",
+        "references/mid-run-changes.md",
+        "references/numbers-vs-sql.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b789cdea0faffed6126933c7fe8a453e45a58c8937b77c2c622d691d743cd8a8",
+        "references/bias-and-skew.md": "d6b3a50f85649876bcb6cf48e9b8bb95a21f005d6c66b974c3ab16ef13165838",
+        "references/diagnostic-snapshot.md": "bcabdfc606a7daf2d39b902735a2ac393e8ea356d5db0419c26bcefbb71dab34",
+        "references/empty-experiment.md": "d5c7019a3db7b4c6d48b51f4c9445248e64c503947a39b8f1dc10772dd355a35",
+        "references/interpretation.md": "0949ac4760891dec1bfcdbc0b75e1b9ea8ac01c2eb93cf21af52d10b6dc2a193",
+        "references/mid-run-changes.md": "4d40f8cd374ac1998fc053a7a170e7580ce54aad8d587dc30685bb7911cccbae",
+        "references/numbers-vs-sql.md": "3993a4eb965462ea90fb7eb9c2d10b3f09dcba488aec468c05c49a98a5c01a70"
+      }
+    }
+  ]
+}

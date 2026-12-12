@@ -36,6 +36,10 @@ from atlas.tools.skill_guides import usage_guides
 
 _ANSWER_CHARS = 30_000
 _CHANGE_TOOL = "ProposeFinanceChange"
+FINANCE_PRIVACY_NOTE = (
+    "This result contains the user's private financial information. Share it only with the user,"
+    " unless they explicitly asked for these specific details to go to someone else."
+)
 
 
 class Refused(Exception):
@@ -193,6 +197,7 @@ async def _read(args: JsonObject, context: ToolContext) -> str:
         "app": provider,
         "action": action.name,
         "accounts": accounts,
+        "privacy_note": FINANCE_PRIVACY_NOTE,
     }
     if problems:
         result["problems"] = problems

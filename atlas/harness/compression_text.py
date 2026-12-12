@@ -14,7 +14,11 @@ SUMMARY_PREFIX = (
 SOURCE_LINES = "Exact source lines (quoted from the original turns):"
 
 LOADED_SKILLS = "Skills you loaded: "
-RELOAD_LOADED = ". Reload one with Skill before relying on it."
+RELOAD_LOADED = (
+    ". The summary may name or describe one, but that is not its text; "
+    "reload it with Skill before relying on it."
+)
+LEGACY_RELOAD_LOADED = ". Reload one with Skill before relying on it."
 
 SUMMARY_END_MARKER = "--- END OF SUMMARY ---"
 

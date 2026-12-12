@@ -34,6 +34,7 @@ type SubagentType = Literal[
     "videoReview",
     "clone",
     "listenAudio",
+    "proactiveResearcher",
 ]
 # Started for the Coordinator, never by a model's `Task`
 # (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
@@ -48,6 +49,7 @@ SUBAGENT_TYPES: tuple[SubagentType, ...] = (
     "videoReview",
     "clone",
     "listenAudio",
+    "proactiveResearcher",
 )
 ON_THE_CLOUD_COMPUTER: frozenset[SubagentType] = frozenset({"computerUse"})
 
@@ -208,6 +210,13 @@ OFFERED_TYPES: dict[SubagentType, str] = {
         "it again and say they know. Start it only on a turn the user began: on a wake no one "
         "asked for, tell the user what you need from the user's computer instead."
     ),
+    "proactiveResearcher": (
+        "Bounded read-only research helper for proactive checks and wake-ups (at most 3 per "
+        "wake, 3 read-search replies + final wrap-up, 2-minute cap). Reads connected apps and "
+        "returns facts only (## Facts and ## Couldn't check, under 300 words), wrapped as "
+        "untrusted data. Pass a specific fact request with names, dates, ids, and time window; "
+        "it never writes, messages anyone, or decides."
+    ),
 }
 VIDEO_TYPES = frozenset({"watchVideo", "videoReview"})
 AUDIO_TYPES = frozenset({"listenAudio"})
@@ -215,6 +224,8 @@ MOST_ATTACHED_BYTES = 20_000_000
 MEDIA = "_media"
 # Offered only in the user's own chat (docs/specs/2026-11-01-subagents.md).
 ONLY_IN_CHAT: frozenset[SubagentType] = frozenset({"userComputerUse"})
+ONLY_IN_PROACTIVE: frozenset[SubagentType] = frozenset({"proactiveResearcher"})
+PROACTIVE_TOOLSETS: frozenset[str] = frozenset({"proactive", "wake_up"})
 
 
 def _computer_use(*, cloud_computer: bool) -> str:
@@ -251,7 +262,8 @@ def _user_computer_use(*, cloud_computer: bool, browser: bool) -> str:
 
 
 def offered_in(toolset: str) -> dict[SubagentType, str]:
-    """The types a run of `toolset` may start, with what each is for: those `ONLY_IN_CHAT` in the
+    """The types a run of `toolset` may start, with what each is for: proactive/wake-up runs add
+    `proactiveResearcher`; other runs exclude `ONLY_IN_PROACTIVE`, keep `ONLY_IN_CHAT` in the
     user's chat alone, the video types only once their model has its key, listenAudio whenever
     Atlas can transcribe audio or has an active Audio model, and computerUse only while the
     profile has a browser for it to drive (its cloud computer's, or Atlas's Chrome)."""
@@ -268,7 +280,8 @@ def offered_in(toolset: str) -> dict[SubagentType, str]:
     return {
         name: text
         for name, text in said.items()
-        if (kind_of(toolset).users_chat or name not in ONLY_IN_CHAT)
+        if (name not in ONLY_IN_PROACTIVE or toolset in PROACTIVE_TOOLSETS)
+        and (kind_of(toolset).users_chat or name not in ONLY_IN_CHAT)
         and (videos or name not in VIDEO_TYPES)
         and (audio or name not in AUDIO_TYPES)
         and (browser or name != "computerUse")
@@ -348,6 +361,7 @@ _PROSPECT_CHANGES = frozenset({"FindApolloProspects", "SaveAppProspects", "EditP
 _KEEPS_ATLAS = frozenset(
     {
         "UpdateMemory",
+        "UpdateReference",
         "SetConnectorInstructions",
         "UpdateRoutine",
         "ManagePlaybook",
@@ -440,7 +454,8 @@ _WORK = frozenset(
         *("ReadFeed", "ReadFigmaFile", "ReadGlance", "ReadHackerNewsItem", "ReadLinearIssue"),
         *("ReadLinearProject", "ReadLinkedInCompany", "ReadLinkedInProfile"),
         *("ReadMeetingTranscript", "ReadMessageFile", "ReadNotionPage", "ReadPolymarketItem"),
-        *("ReadPolymarketOrderBook", "ReadProspectList", "ReadRedditPost", "ReadRetainedSource"),
+        *("ReadPolymarketOrderBook", "ReadProspectList", "ReadRedditPost", "ReadReferences"),
+        *("ReadRetainedSource",),
         *("ReadRolodexFile", "ReadRolodexIndex", "ReadSlackConversation", "ReadTikTokProfile"),
         *("ReadTikTokTranscript", "ReadTikTokVideo", "ReadTrail", "ReadTranscript", "ReadUiMap"),
         *("ReadXPost", "ReadXThread", "ReadXquikPost", "ReadXquikThread", "ReadYouTubeItem"),
@@ -594,6 +609,7 @@ def manifests(catalog: frozenset[str]) -> dict[SubagentType | BackgroundType, Ma
     return {
         "executor": executor_manifest,
         "clone": executor_manifest,
+        "proactiveResearcher": executor_manifest,
         "knowledgeWork": _manifest(
             catalog, work | _DOCUMENTS | _SKILLS, *common, (_DRIVES_BROWSER, browser)
         ),
@@ -643,13 +659,17 @@ _READONLY = "A readonly Subagent changes nothing; the main agent makes any chang
 _READONLY_KEEPS = frozenset({"Shell", "AwaitShell"})
 
 
-def readonly_manifest(manifest: Manifest, changes: Callable[[str], bool]) -> Manifest:
+def readonly_manifest(
+    manifest: Manifest, changes: Callable[[str], bool], *, allow_shell: bool = True
+) -> Manifest:
     """`manifest` for a readonly Subagent: every tool it gives that `changes` something, or that
-    leaves something behind, withheld too, but Shell (`_READONLY_KEEPS`)."""
+    leaves something behind, withheld too, keeping Shell only when `allow_shell` is True."""
+    kept_shell = _READONLY_KEEPS if allow_shell else frozenset[str]()
     lacked = (
         frozenset(tool for tool in manifest.gives if changes(tool))
         | (manifest.gives & _LEAVES_SOMETHING)
-    ) - _READONLY_KEEPS
+        | (frozenset[str]() if allow_shell else (manifest.gives & _READONLY_KEEPS))
+    ) - kept_shell
     return Manifest(manifest.gives - lacked, (Withheld(_READONLY, lacked), *manifest.withheld))
 
 

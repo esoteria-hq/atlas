@@ -61,6 +61,7 @@ export interface StartedDeviceLine {
   active(): void;
   check(): void;
   stop(): void;
+  stopWork(): void;
   busy(): boolean;
   screenAborted(leaseId: string, reason: ScreenAbortReason): void;
 }
@@ -70,6 +71,7 @@ export const NO_DEVICE_LINE: StartedDeviceLine = {
   active: () => undefined,
   check: () => undefined,
   stop: () => undefined,
+  stopWork: () => undefined,
   busy: () => false,
   screenAborted: () => undefined,
 };
@@ -351,6 +353,10 @@ export async function startDeviceLine({
       route?.stop();
       commandsShell.stopAll();
       clearInterval(clearing);
+      codingJobs?.stopAll();
+    },
+    stopWork: () => {
+      commandsShell.stopAll();
       codingJobs?.stopAll();
     },
     busy: () => pendingAsks > 0 || commandsShell.busy() || (codingJobs?.busy() ?? false),

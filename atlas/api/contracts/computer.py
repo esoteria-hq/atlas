@@ -147,7 +147,7 @@ class ScreenShowParams(Keyed):
     task_id: str | None = None
 
 
-type ScreenStepEnding = Literal["done", "skipped", "closed"]
+type ScreenStepEnding = Literal["done", "skipped", "closed", "expired"]
 
 
 class ScreenHandBackParams(Keyed):
@@ -161,8 +161,9 @@ class ScreenHandBackParams(Keyed):
     ending: ScreenStepEnding = Field(
         default="done",
         description=(
-            "How the user gave it back: `done` (I'm done), `skipped` (they didn't do the step) "
-            "or `closed` (they closed the screen without handing back)."
+            "How the user gave it back: `done` (I'm done), `skipped` (they didn't do the step), "
+            "`closed` (they closed the screen without handing back) or `expired` (24 hours passed "
+            "without handing back)."
         ),
     )
     ask: str | None = Field(

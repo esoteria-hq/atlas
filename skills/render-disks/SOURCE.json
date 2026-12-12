@@ -1,0 +1,20 @@
+{
+  "name": "render-disks",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-disks",
+      "folder": "1295-render/skills/render-disks/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-disks",
+      "files": [
+        "SKILL.md",
+        "references/sizing-and-snapshots.md"
+      ],
+      "sha256": {
+        "SKILL.md": "12d9bb7f5db6eb964e12584bc25d2d7006e53d04c75c178146c4d18acef5ebf3",
+        "references/sizing-and-snapshots.md": "91f75261c62caa2d8827cfcad216a0718ff997458b47daa7b67e762ad08b2282"
+      }
+    }
+  ]
+}

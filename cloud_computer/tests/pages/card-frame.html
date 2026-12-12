@@ -11,5 +11,21 @@
     <option value="">Year</option><option>2030</option><option>2031</option><option>2032</option>
   </select>
   <input name="cvc" aria-label="CVC" placeholder="CVC">
+  <script>
+    window.addEventListener("message", (event) => {
+      if (!event.data || !event.data.checkCard) return;
+      const value = (name) => document.querySelector(`[name="${name}"]`).value;
+      const digits = value("cardnumber").replace(/\D/g, "");
+      event.source.postMessage({
+        cardResult: true,
+        last4: digits.slice(-4),
+        digits: digits.length,
+        month: value("exp-month"),
+        year: value("exp-year"),
+        cvcMatched: value("cvc") === "7319",
+        declined: digits.startsWith("4000"),
+      }, "*");
+    });
+  </script>
 </body>
 </html>

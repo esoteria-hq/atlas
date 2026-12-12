@@ -7,7 +7,12 @@ from zoneinfo import ZoneInfo
 
 from atlas.harness import chat_sections as text
 from atlas.harness import session_context
-from atlas.harness.chat_instructions import ChatFacts, tool_catalog, who_you_are
+from atlas.harness.chat_instructions import (
+    ChatFacts,
+    references_block,
+    tool_catalog,
+    who_you_are,
+)
 from atlas.harness.prompt_sentences import (
     A_SEND_DECLINED_OR_EXPIRED,
     NO_SECOND_TRY_AT_A_SEND,
@@ -84,6 +89,7 @@ def build(
         f"{conversation_started(started_at, zone)}.",
         text.shell_starts(task_folder) if cloud_computer else "",
         text.connector_instructions(list(facts.connector_notes)),
+        references_block(facts.reference_topics),
         text.memory_context(memory),
         rolodex_index,
         instructions or "",

@@ -80,6 +80,23 @@ def _diagnosing(chat: bool) -> str:
     )
 
 
+def _verifying(names: Collection[str], *, chat: bool) -> str:
+    offered = [tool for tool in ("Shell", "Read") if tool in names]
+    if len(offered) == 2:
+        tools_phrase = "Shell, Read, or other tools"
+    elif len(offered) == 1:
+        tools_phrase = f"{offered[0]} or other tools"
+    else:
+        tools_phrase = "other tools"
+    before = "before you reply to the user" if chat else "before you report back"
+    return (
+        "- When an executor returns from a Task call where you set verification_criteria, check "
+        f"that its report gives concrete evidence for each criterion {before}. If a criterion "
+        "lacks evidence or failed, use Task with resume to have that executor fix and prove it; "
+        f"do not re-run {tools_phrase} yourself just to double-check its work."
+    )
+
+
 def _stopping(names: Collection[str]) -> str:
     shells = (
         "Then stop background Shell commands you started for that work with AwaitShell, by "
@@ -243,6 +260,7 @@ def delegating(
         _THEIRS_AND_YOURS,
         _CHAT_AFTER if chat else _BACKGROUND_AFTER,
         _diagnosing(chat),
+        _verifying(names, chat=chat),
         _CHAT_BLOCKED + (_UNLESS_THE_USER_CAN if hands_over else "")
         if chat
         else _BACKGROUND_BLOCKED,

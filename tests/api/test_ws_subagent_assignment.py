@@ -4,11 +4,12 @@ the engine adds where the work came from."""
 import json
 import time
 
+from atlas.harness.session_fork import CLONE_DIRECTIVE
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.side_calls import is_side_call
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 def _child(body: Json) -> bool:
@@ -31,6 +32,9 @@ def test_the_starting_tool_asks_for_a_title_a_prompt_and_a_type(
     assert set(parameters["required"]) == {"description", "prompt", "subagent_type"}
     assert {"executor", "computerUse"} <= set(parameters["properties"]["subagent_type"]["enum"])
     assert not {"job", "bring_back", "tools"} & set(parameters["properties"])
+    criteria_schema = parameters["properties"]["verification_criteria"]
+    assert criteria_schema["type"] == "string"
+    assert "concrete checks the executor should run and prove" in criteria_schema["description"]
     assert "It cannot see this conversation or the user." in start["description"]
     assert "- executor: Your workhorse" not in start["description"]
     assert "listed in <available_subagent_types>" in start["description"]
@@ -222,3 +226,156 @@ def test_an_assignment_naming_a_tool_the_subagent_lacks_tells_atlas_to_do_that_s
     assert "\n- SendEmail: Messages under the user's name need the approval" in notice
     assert notice.endswith("The Subagent still runs and reports back on the rest.")
     assert "notice" not in _result(fake_openai, "names-none")
+
+
+def _is_clone(body: Json) -> bool:
+    return any(
+        isinstance(item.get("content"), str) and CLONE_DIRECTIVE in item["content"]
+        for item in body.get("input", [])
+    )
+
+
+def _wait_all_completed(rpc: Rpc) -> None:
+    until(lambda: all(task["status"] == "completed" for task in rpc.call("task.list")["tasks"]))
+
+
+def test_verification_criteria_attaches_to_executor_and_skips_blank_or_other_types(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    name_cloud_computer()
+    criteria = "Run pytest and quote exit code\nConfirm output CSV has 42 rows"
+
+    def is_parent(body: Json) -> bool:
+        return not _child(body) and not _is_clone(body) and not is_side_call(body)
+
+    fake_openai.reply(
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "executor",
+                "description": "Verified executor",
+                "prompt": "Build the renewal CSV.",
+                "verification_criteria": f"  {criteria}  ",
+            },
+            call_id="with-criteria",
+        ),
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "executor",
+                "description": "Blank criteria executor",
+                "prompt": "Look up Acme's owner.",
+                "verification_criteria": "   \n\t  ",
+            },
+            call_id="blank-criteria",
+        ),
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "computerUse",
+                "description": "Browser check",
+                "prompt": "Open acme.com and report the heading.",
+                "verification_criteria": "Confirm heading text",
+            },
+            call_id="computer-use",
+        ),
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "clone",
+                "description": "Clone check",
+                "prompt": "Summarise the thread.",
+                "verification_criteria": "List three bullets",
+            },
+            call_id="clone-call",
+        ),
+        when=is_parent,
+    )
+    fake_openai.reply(
+        "CSV built: 42 rows, pytest exit 0.",
+        when=lambda body: _child(body) and "Build the renewal CSV." in prompt_sent(body),
+    )
+    fake_openai.reply(
+        "Owner is Dana.",
+        when=lambda body: _child(body) and "Look up Acme's owner." in prompt_sent(body),
+    )
+    fake_openai.reply(
+        "Heading is Acme.",
+        when=lambda body: _child(body) and "Open acme.com" in prompt_sent(body),
+    )
+    fake_openai.reply("Three bullets.", when=_is_clone)
+    fake_openai.fallback_reply("All done.", when=is_parent)
+
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Run the four checks")
+    _wait_all_completed(rpc)
+
+    verified_req = next(
+        r for r in fake_openai.requests if _child(r) and "Build the renewal CSV." in prompt_sent(r)
+    )
+    verified_prompt = prompt_sent(verified_req)
+    assert f"<verification_criteria>\n{criteria}\n</verification_criteria>" in verified_prompt
+    assert (
+        "Before you finish, run every check above. In your final report, give concrete evidence "
+        "for each one: the actual output, counts, paths, or quoted values, never just that it was "
+        "verified. If a check fails or cannot be run, say so and show what you saw."
+    ) in verified_prompt
+
+    for untouched in (
+        next(
+            r
+            for r in fake_openai.requests
+            if _child(r) and "Look up Acme's owner." in prompt_sent(r)
+        ),
+        next(r for r in fake_openai.requests if _child(r) and "Open acme.com" in prompt_sent(r)),
+        next(r for r in fake_openai.requests if _is_clone(r)),
+    ):
+        assert "<verification_criteria>" not in prompt_sent(untouched)
+        assert "<verification_criteria>" not in json.dumps(conversation(untouched))
+
+
+def test_non_string_verification_criteria_is_refused_with_guidance(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    expected = (
+        "verification_criteria must be one string, with one check per line. Resend the call with "
+        "the checks joined into that string, or leave verification_criteria out."
+    )
+    fake_openai.reply(
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "executor",
+                "description": "List criteria",
+                "prompt": "Check Acme's renewal.",
+                "verification_criteria": ["check 1", "check 2"],
+            },
+            call_id="list-criteria",
+        ),
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "executor",
+                "description": "Int criteria",
+                "prompt": "Check Acme's renewal.",
+                "verification_criteria": 123,
+            },
+            call_id="int-criteria",
+        ),
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "clone",
+                "description": "Clone list criteria",
+                "prompt": "Check Acme's renewal.",
+                "verification_criteria": ["check 1"],
+            },
+            call_id="clone-list-criteria",
+        ),
+    )
+    fake_openai.reply("I'll fix the format.")
+    rpc.submit(rpc.call("session.create")["session_id"], "Check Acme")
+
+    for call_id in ("list-criteria", "int-criteria", "clone-list-criteria"):
+        assert _result(fake_openai, call_id)["error"] == expected
+    assert _children(rpc) == []

@@ -2,7 +2,15 @@
 
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from atlas.api.contracts.events import JsonValue
 from atlas.api.contracts.request_keys import Keyed
@@ -145,7 +153,9 @@ class ScheduleTrigger(BaseModel):
     """Runs on a five-field cron schedule in the user's time zone, or in `timezone` when they
     named a place's time. With `watches`, a run whose watched pages, feeds, mailboxes and web
     topics are all unchanged finishes quiet with no model call, and runs stay
-    `research_poll_seconds` apart (15 minutes unless the user explicitly asked for faster)."""
+    `research_poll_seconds` apart (15 minutes unless the user explicitly asked for faster).
+    With `check_script`, a shell script runs on the cloud computer before waking the model; empty
+    stdout finishes quiet with no model call."""
 
     model_config = ConfigDict(extra="forbid")
     kind: Literal["schedule"]
@@ -153,6 +163,29 @@ class ScheduleTrigger(BaseModel):
     timezone: str | None = None
     watches: list[RoutineWatch] = Field(default_factory=list[RoutineWatch], max_length=8)
     research_poll_seconds: int = Field(default=900, ge=60, le=604800)
+    check_script: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=10_000,
+        description=(
+            "Optional shell script run on the cloud computer before waking the model. "
+            "Empty stdout skips the model call quietly; non-empty stdout is passed to the model."
+        ),
+    )
+
+    @field_validator("check_script", mode="before")
+    @classmethod
+    def _normalize_check_script(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        dumped: dict[str, object] = handler(self)
+        if dumped.get("check_script") is None:
+            dumped.pop("check_script", None)
+        return dumped
 
 
 class OnceTrigger(BaseModel):
@@ -299,6 +332,16 @@ type RoutineLifecycle = Literal["active", "paused", "stopped", "completed", "exp
 # Why switching a routine on can't make it run again: a one-off that ran is finished, a goal
 # that was stopped, expired or completed is ended.
 type RoutineEnd = Literal["finished", "ended"]
+type RoutineStopReason = Literal[
+    "user_asked",
+    "watch_finished",
+    "deadline_passed",
+    "recurring_auth_failure",
+    "too_noisy",
+    "not_useful",
+    "replaced",
+    "other",
+]
 
 
 class RoutineCheck(BaseModel):
@@ -474,6 +517,11 @@ class RoutineView(BaseModel):
         )
     )
     enabled: bool
+    muted: bool = False
+    stop_reason: RoutineStopReason | None = None
+    stop_note: str | None = None
+    run_count: int = 0
+    failure_count: int = 0
     stuck: RoutineStuck | None = Field(
         default=None,
         description="Set while the routine is stuck: no run starts until the user fixes it.",
@@ -590,6 +638,9 @@ class RoutineActionParams(Keyed):
     routine_id: str
     enabled: bool | None = None
     dry_run: bool = False
+    muted: bool | None = None
+    stop_reason: RoutineStopReason | None = None
+    stop_note: str | None = Field(default=None, max_length=500)
 
 
 class RoutineActionResult(BaseModel):

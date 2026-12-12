@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
+from atlas.integrations.sign_out_reasons import SignOutReason as SignOutReason
 
 # A provider the user signs in to; an app of the apps table (`atlas.apps`) that signs in joins it.
 type Provider = Literal[
@@ -237,6 +238,14 @@ class CrmAccount(BaseModel):
     )
 
 
+def _none(value: object) -> bool:
+    return value is None
+
+
+def _empty(value: object) -> bool:
+    return not value
+
+
 class ConnectionView(BaseModel):
     """One of the user's accounts Atlas is linked to, as Settings shows it. No token, ever."""
 
@@ -290,9 +299,24 @@ class ConnectionView(BaseModel):
             "(finance@acme.com); null when the user made it."
         )
     )
-    connected_at: float | None = Field(
-        default=None,
+    connected_at: float = Field(
+        default=0.0,
         description="Unix timestamp of the last connect or reconnect.",
+    )
+    sign_out_reason: SignOutReason | None = Field(
+        default=None,
+        exclude_if=_none,
+        description="Structured reason the provider signed Atlas out; omitted while connected.",
+    )
+    sign_out_help_url: str | None = Field(
+        default=None,
+        exclude_if=_none,
+        description="Help page for recurring sign-out issues, such as Google Security Checkup.",
+    )
+    blocked_products: list[str] = Field(
+        default_factory=list[str],
+        exclude_if=_empty,
+        description="Products requested on the last sign-in that were not granted or were blocked.",
     )
 
 

@@ -228,3 +228,39 @@ def test_cloud_speech_saves_and_switches_custom_model_without_repasting_key(
     assert switched["works"] is True
     assert switched["speech"]["chosen"] == "deepgram:flux"
     assert seen == [("nova-2", "dg-test-key-1234567890"), ("flux", "dg-test-key-1234567890")]
+
+
+def test_speech_preferences_save_language_and_voice_and_reset_to_multilingual_auto(
+    rpc: Rpc,
+) -> None:
+    from atlas import config
+    from atlas.config_voice import speech_to_text, voice_language
+
+    initial = rpc.call("speech.get", {})
+    assert initial["language"] == "auto"
+    assert initial["voice"] == "aura-2-thalia-en"
+    assert any(item["code"] == "auto" for item in initial["languages"])
+    assert any(item["id"] == "aura-2-apollo-en" for item in initial["voices"])
+    assert voice_language() is None
+    assert speech_to_text().language == "multi"
+
+    updated = rpc.call(
+        "speech.set_preferences",
+        {"language": "es", "voice": "aura-2-apollo-en"},
+    )
+    assert updated["language"] == "es"
+    assert updated["voice"] == "aura-2-apollo-en"
+    assert voice_language() == "es"
+    assert speech_to_text().language == "es"
+    assert config.speech_voice() == "aura-2-apollo-en"
+
+    auto_again = rpc.call("speech.set_preferences", {"language": "auto"})
+    assert auto_again["language"] == "auto"
+    assert auto_again["voice"] == "aura-2-apollo-en"
+    assert voice_language() is None
+    assert speech_to_text().language == "multi"
+
+    with pytest.raises(RpcError, match="doesn't know that speech language"):
+        rpc.call("speech.set_preferences", {"language": "klingon"})
+    with pytest.raises(RpcError, match="doesn't know that voice"):
+        rpc.call("speech.set_preferences", {"voice": "not-a-voice"})

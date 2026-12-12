@@ -1,0 +1,20 @@
+{
+  "name": "webflow-code-componenttroubleshoot-deploy",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "webflow-code-componenttroubleshoot-deploy",
+      "folder": "1090-webflow/skills/webflow-code-componenttroubleshoot-deploy/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-code-component-skills/skills/troubleshoot-deploy",
+      "files": [
+        "SKILL.md",
+        "references/ERROR_CATALOG.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4e1e8a79fb442d20feda00145ad68209c8880aef3963376e936137463b8d6eff",
+        "references/ERROR_CATALOG.md": "27901598f2a29c20901e52b4c4fca7e5c146b6d052bd0621d388edcc7faa4ef2"
+      }
+    }
+  ]
+}

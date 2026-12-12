@@ -1,0 +1,28 @@
+{
+  "name": "planetscale-vitess",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "741-planetscale",
+      "skill": "vitess",
+      "folder": "741-planetscale/skills/vitess/",
+      "upstream": "https://github.com/planetscale/cursor-plugin/releases/tag/v1.3.1#file=database-skills/skills/vitess",
+      "files": [
+        "SKILL.md",
+        "references/architecture.md",
+        "references/query-serving.md",
+        "references/schema-changes.md",
+        "references/vreplication.md",
+        "references/vschema.md"
+      ],
+      "sha256": {
+        "SKILL.md": "838fefdb5355ed14592054c252291368e33b4c2d63d41fc8202f6e952568b08d",
+        "references/architecture.md": "4e17e2b933d52ed3cbea19be1630a3259cf849201008f3fcd677f28e7eb6401f",
+        "references/query-serving.md": "299733fe0aed2feb545baad447313c6caa880df5efc5f304ee05692c98a8fd90",
+        "references/schema-changes.md": "1151ea07055918ddf0b626e21bdd11c7e8e52a593e0345888f2f70fd9f83b20f",
+        "references/vreplication.md": "1157cb5b1bbd21a15c15cb27f8ef600112eabc499cb580cc5d051b08cadf9b88",
+        "references/vschema.md": "d8eb7d5a2261bbfd1925ac6693598aeb24ab9ab7724e0cede5e9cc1df9d57bf7"
+      }
+    }
+  ]
+}

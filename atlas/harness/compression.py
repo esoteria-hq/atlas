@@ -19,6 +19,7 @@ from atlas.harness.browser_history import enabled as browser_history_enabled
 from atlas.harness.compression_text import (
     CURRENT_TASK,
     FIRST_SUMMARY_REQUEST,
+    LEGACY_RELOAD_LOADED,
     LOADED_SKILLS,
     RELOAD_LOADED,
     SOURCE_LINES,
@@ -49,7 +50,7 @@ from atlas.store.sessions import (
 )
 from atlas.store.usage import last_model_call, record_usage
 from atlas.text_security import redact
-from atlas.tools.registry import from_others
+from atlas.tools.registry import available_skill_names, from_others
 
 logger = logging.getLogger(__name__)
 
@@ -189,7 +190,15 @@ class Compressor:
                 call_id=reply.call_id,
                 now=now,
             )
-            body, sent = _summary_body(session_id, plan, reply)
+            compacted_ids = {stored.id for stored in plan.compacted}
+            tail = [
+                stored
+                for stored in active_history(self._connection, session_id)
+                if stored.id not in compacted_ids and not stored.message.summary
+            ]
+            body, sent = summary_body(
+                session_id, plan, reply, tail=tail, available=available_skill_names()
+            )
         except ModelError:
             self._diagnostic(boundary, "rejected", started)
             raise
@@ -521,7 +530,14 @@ def _cut(arguments: str) -> str:
     return arguments[: TOOL_ARGUMENTS_CHARS * 4 // 5] + "..."
 
 
-def _summary_body(session_id: str, plan: CompressionPlan, reply: ModelReply) -> tuple[str, str]:
+def summary_body(
+    session_id: str,
+    plan: CompressionPlan,
+    reply: ModelReply,
+    *,
+    tail: Sequence[StoredMessage] = (),
+    available: frozenset[str] | None = None,
+) -> tuple[str, str]:
     body = "\n".join(
         line
         for line in redact(reply.text.strip()).splitlines()
@@ -538,7 +554,7 @@ def _summary_body(session_id: str, plan: CompressionPlan, reply: ModelReply) -> 
     )
     body += f"\n\n{SOURCE_LINES}\n" + anchors(plan.compacted)
     body += "\nRecover omitted details using ReadTranscript: " + references
-    if loaded := _loaded_skills(plan):
+    if loaded := dropped_skills(plan, tail=tail, available=available):
         body += f"\n\n{LOADED_SKILLS}{', '.join(loaded)}{RELOAD_LOADED}"
     sent = f"{SUMMARY_PREFIX}\n{body}\n\n{SUMMARY_END_MARKER}"
     original_chars = sum(
@@ -551,11 +567,25 @@ def _summary_body(session_id: str, plan: CompressionPlan, reply: ModelReply) -> 
     return body, sent
 
 
-def _loaded_skills(plan: CompressionPlan) -> list[str]:
+def dropped_skills(
+    plan: CompressionPlan,
+    *,
+    tail: Sequence[StoredMessage] = (),
+    available: frozenset[str] | None = None,
+) -> list[str]:
     names: list[str] = []
     previous = plan.previous_summary.message.content if plan.previous_summary else ""
     for line in previous.splitlines():
-        if line.startswith(LOADED_SKILLS) and line.endswith(RELOAD_LOADED):
-            names += line.removeprefix(LOADED_SKILLS).removesuffix(RELOAD_LOADED).split(", ")
+        if not line.startswith(LOADED_SKILLS):
+            continue
+        for suffix in (RELOAD_LOADED, LEGACY_RELOAD_LOADED):
+            if line.endswith(suffix):
+                names += line.removeprefix(LOADED_SKILLS).removesuffix(suffix).split(", ")
+                break
     names += [load.name for load in skill_loads(stored.message for stored in plan.compacted)]
-    return list(dict.fromkeys(names))
+    reloaded = {load.name for load in skill_loads(stored.message for stored in tail)}
+    return [
+        name
+        for name in dict.fromkeys(names)
+        if name and name not in reloaded and (available is None or name in available)
+    ]

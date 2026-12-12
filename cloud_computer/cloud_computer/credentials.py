@@ -76,8 +76,10 @@ async def refuse_filled_credentials(
     try:
         async with asyncio.timeout(_check_budget(give_up_after)):
             stop = _retrying_stops_at(give_up_after)
-            own = held.owned(target_id) if held and admit_own_fills else frozenset[int]()
-            own_seen = await _check_frames(page, strict_shadow=strict_shadow, stop=stop, own=own)
+            own = held.owned_by_target(target_id) if held and admit_own_fills else {}
+            own_seen = await _check_frames(
+                page, strict_shadow=strict_shadow, stop=stop, own=own, top_target=target_id
+            )
             if held and not own_seen:
                 shown = await _shows(page, held.secrets(target_id))
     except TimeoutError as error:
@@ -171,14 +173,18 @@ async def _shows(page: TargetPage, values: list[str]) -> bool:
 
 
 async def _check_frames(
-    page: TargetPage, *, strict_shadow: bool, stop: float, own: frozenset[int]
+    page: TargetPage,
+    *,
+    strict_shadow: bool,
+    stop: float,
+    own: dict[str, frozenset[int]],
+    top_target: str,
 ) -> bool:
-    top_session = await page.session_id
     check = _FrameChecks(
         page._client,  # pyright: ignore[reportPrivateUsage] - browser_use's page keeps its CDP client private
         strict_shadow=strict_shadow,
         own=own,
-        own_session=top_session,
+        top_target=top_target,
     )
     try:
         return await check.run(page, stop=stop)
@@ -271,15 +277,17 @@ class _FrameChecks:
         client: CDPClient,
         *,
         strict_shadow: bool,
-        own: frozenset[int] = frozenset(),
-        own_session: str = "",
+        own: dict[str, frozenset[int]] | None = None,
+        top_target: str = "",
     ) -> None:
         self.client = client
         self.strict_shadow = strict_shadow
-        # A backend node number names an element only on its own session: another process's
-        # frame numbers its own.
-        self.own, self.own_session = own, own_session
+        # A backend node number names an element only on its own target: each OOPIF numbers its
+        # own, so `own` maps target_id (top page or iframe target) -> owned backend node IDs.
+        self.own: dict[str, frozenset[int]] = own or {}
+        self.top_target = top_target
         self.attached_targets: dict[str, str] = {}
+        self._session_targets: dict[str, str] = {}
         self.world_contexts: dict[_DocKey, int] = {}
 
     async def run(self, page: TargetPage, *, stop: float) -> bool:
@@ -442,6 +450,7 @@ class _FrameChecks:
     async def close(self) -> None:
         sessions = list(self.attached_targets.values())
         self.attached_targets.clear()
+        self._session_targets.clear()
         self.world_contexts.clear()
         if not sessions:
             return
@@ -456,6 +465,7 @@ class _FrameChecks:
                 )
 
     async def _walk(self, top_session_id: str) -> _LiveTree:
+        self._session_targets[top_session_id] = self.top_target
         targets = await self.client.send.Target.getTargets()
         iframe_targets = {
             target["targetId"] for target in targets["targetInfos"] if target["type"] == "iframe"
@@ -519,6 +529,7 @@ class _FrameChecks:
             )
             child_session = attached["sessionId"]
             self.attached_targets[frame_id] = child_session
+        self._session_targets[child_session] = frame_id
         try:
             await self._walk_session(child_session, iframe_targets, tree)
         except (_ProtectedInput, _UncheckedSurface, _PageChanged):
@@ -531,6 +542,7 @@ class _FrameChecks:
         child_session = self.attached_targets.pop(frame_id, None)
         if child_session is None:
             return
+        self._session_targets.pop(child_session, None)
         self.world_contexts = {
             key: ctx for key, ctx in self.world_contexts.items() if key[0] != child_session
         }
@@ -589,11 +601,8 @@ class _FrameChecks:
             self.world_contexts[doc_key] = context
         try:
             group = f"{_OWN_GROUP}-{frame_id}"
-            own = (
-                await self._own_in(session_id, context, group)
-                if session_id == self.own_session
-                else []
-            )
+            own_nodes = self.own.get(self._session_targets.get(session_id, ""), frozenset())
+            own = await self._own_in(session_id, context, group, own_nodes) if own_nodes else []
             try:
                 result = await self.client.send.Runtime.callFunctionOn(
                     params={
@@ -632,9 +641,11 @@ class _FrameChecks:
             self.world_contexts.pop(doc_key, None)
             raise
 
-    async def _own_in(self, session_id: str, context: int, group: str) -> list[str]:
+    async def _own_in(
+        self, session_id: str, context: int, group: str, nodes: frozenset[int]
+    ) -> list[str]:
         found: list[str] = []
-        for node in self.own:
+        for node in nodes:
             with contextlib.suppress(Exception):
                 resolved = await self.client.send.DOM.resolveNode(
                     params={

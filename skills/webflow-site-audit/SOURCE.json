@@ -1,0 +1,18 @@
+{
+  "name": "webflow-site-audit",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1090-webflow",
+      "skill": "site-audit",
+      "folder": "1090-webflow/skills/site-audit/",
+      "upstream": "https://github.com/webflow/webflow-skills/tree/62181e454a1ed72a7f9788ddbc59b3404d6140fd/plugins/webflow-skills/skills/site-audit",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "422cefbf21e620a43b9549b5dd0a90966846e0f8daf3223d51b9d953a73a5cfb"
+      }
+    }
+  ]
+}

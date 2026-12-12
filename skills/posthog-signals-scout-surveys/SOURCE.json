@@ -1,0 +1,18 @@
+{
+  "name": "posthog-signals-scout-surveys",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "signals-scout-surveys",
+      "folder": "730-posthog/skills/signals-scout-surveys/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/signals-scout-surveys",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f33a1d9d1460d3a4b802d30fa2c35a68b2d3b27449866e7d1dc345c04a7ad5f7"
+      }
+    }
+  ]
+}

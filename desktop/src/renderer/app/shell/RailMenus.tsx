@@ -21,7 +21,7 @@ import { accountInitials, companyLine } from "../rolodex/people-words";
 import { ACCOUNT_MENU } from "./nav";
 import { RailIcon } from "./RailIcon";
 import { RailCount, railPlace } from "./RailRow";
-import { UPDATING, useInstallUpdate, useUpdateFoot } from "./use-update";
+import { UPDATING, useInstallUpdate, useUpdateFoot, useUpdateState } from "./use-update";
 
 export class MenuChoice {
   private key: HTMLButtonElement | null = null;
@@ -69,7 +69,12 @@ export function AccountMenu({
   const avatar = accountInitials(userName, mailbox ?? signedUpAs);
   const domain = mailbox ? companyLine({ email: mailbox }) : null;
   const [open, setOpen] = useState(false);
-  const waiting = useUpdateFoot(folded).waiting;
+  const foot = useUpdateFoot(folded);
+  const update = useUpdateState();
+  const waiting = foot.waiting;
+  const foldedWaiting =
+    folded && update?.available && !update.moveRequired && update.phase === "waiting";
+  const foldedMove = folded && update?.available && update.moveRequired;
   const [{ keyRef, choose, onCloseAutoFocus }] = useState(() => new MenuChoice());
   return (
     <>
@@ -84,7 +89,7 @@ export function AccountMenu({
             avatar={avatar}
             line={lost ? "Connectors need a look" : domain}
             lost={lost > 0}
-            waiting={waiting}
+            waiting={waiting || !!foldedWaiting || !!foldedMove}
             folded={folded}
             here={here}
             onKeyDown={(event) => {
@@ -110,6 +115,8 @@ export function AccountMenu({
             lost={lost}
             connectors={connectors}
             waiting={waiting}
+            foldedWaiting={!!foldedWaiting}
+            foldedMove={!!foldedMove}
           />
         </DropdownMenuContent>
       </DropdownMenu>
@@ -124,6 +131,8 @@ function AccountItems({
   lost,
   connectors,
   waiting,
+  foldedWaiting,
+  foldedMove,
 }: {
   choose: (go: () => void) => void;
   account: string | null;
@@ -131,11 +140,14 @@ function AccountItems({
   lost: number;
   connectors: number;
   waiting: boolean;
+  foldedWaiting: boolean;
+  foldedMove: boolean;
 }) {
   const navigator = useNavigator();
   const { lit, onAccount } = railPlace(useStore(navigator.$nav));
   const readAhead = useReadPageAhead();
-  const { busy, install } = useInstallUpdate();
+  const { busy, stopping, moving, install, stopAndInstall, moveToApplications } =
+    useInstallUpdate();
   return (
     <>
       <DropdownMenuItem
@@ -148,6 +160,18 @@ function AccountItems({
         <span className="min-w-0 flex-1 truncate">{account ?? "Account"}</span>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
+      {foldedMove && (
+        <DropdownMenuItem disabled={moving} onSelect={() => void moveToApplications()}>
+          <RailIcon name="upload" size="s" className="size-[17px]" />
+          <span className="min-w-0 flex-1 truncate">Move to Applications</span>
+        </DropdownMenuItem>
+      )}
+      {foldedWaiting && (
+        <DropdownMenuItem disabled={stopping} onSelect={() => void stopAndInstall()}>
+          <RailIcon name="clock" size="s" className="size-[17px]" />
+          <span className="min-w-0 flex-1 truncate">{stopping ? UPDATING : "Stop and update"}</span>
+        </DropdownMenuItem>
+      )}
       {waiting && (
         <DropdownMenuItem disabled={busy} onSelect={() => void install()}>
           <RailIcon name="upload" size="s" className="size-[17px]" />

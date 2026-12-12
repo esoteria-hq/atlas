@@ -1,0 +1,29 @@
+{
+  "name": "vercel-eve",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "eve",
+      "folder": "649-vercel/skills/eve/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/eve",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "overlay.yaml"
+      ],
+      "sha256": {
+        ".vercel.approvers": "5b9b9dde244c3569c5996fdcc897e23113b2dbcb9fe90b1e870657791a6a19eb",
+        "SKILL.md": "16951b8308c7025bdb77cd2b63407e4d2e06d5804e0147eccdb174121386d092",
+        "overlay.yaml": "41839d08621dec59592004c047081a4e42a9be7b3cd0e6f4245c49dd7ac4e270"
+      },
+      "not_copied": {
+        "upstream/SKILL.md": {
+          "sha256": "35a7c82f96e20871ff91e9a3a0054ac110f341d35050ed72cd79f441fb9be8a6",
+          "bytes": 1032,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        }
+      }
+    }
+  ]
+}

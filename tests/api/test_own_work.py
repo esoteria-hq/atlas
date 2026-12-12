@@ -105,6 +105,7 @@ EVERYTHING = [
     "recordings",
     "comeback_hand_backs",
     "financial_research",
+    "hand_over_expiry",
     "teaching",
     "task_recovery",
     "linear_events",
@@ -208,6 +209,7 @@ def test_with_all_its_own_work_the_engine_lists_every_concern_in_start_order(
     assert [c.name for c in listed if isinstance(c.cadence, Passes)] == ["task_recovery"]
     assert [c.name for c in listed if isinstance(c.cadence, Every)] == [
         "engine_jobs",
+        "hand_over_expiry",
         "github_routines",
         "memory_upkeep",
         "skill_review",

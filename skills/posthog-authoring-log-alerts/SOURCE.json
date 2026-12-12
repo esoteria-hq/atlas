@@ -1,0 +1,24 @@
+{
+  "name": "posthog-authoring-log-alerts",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "authoring-log-alerts",
+      "folder": "730-posthog/skills/authoring-log-alerts/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/authoring-log-alerts",
+      "files": [
+        "SKILL.md",
+        "references/threshold-defaults.md",
+        "references/volume-floor-alerts.md",
+        "scripts/baseline_stats.py"
+      ],
+      "sha256": {
+        "SKILL.md": "fc0a1cda9a5f83ae784c13380faeb63c9da53a720f73e71b3bb525be4691c1bd",
+        "references/threshold-defaults.md": "af907c0e13589fecabb2cb12e86ca73992186f6a711a5c5bda703329d628664e",
+        "references/volume-floor-alerts.md": "0e41b1b54e4399366dfacdd93a31f6f29ea6f8a8ce00014c762d2b326a285c7c",
+        "scripts/baseline_stats.py": "9efc3dcbd188a71a04237bacac2dbd3579adc0b6fec46ca6e2126bb3008f7a94"
+      }
+    }
+  ]
+}

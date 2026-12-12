@@ -324,6 +324,14 @@ function useCancel(form: SecureForm, close: () => void) {
   return { busy, problem, press };
 }
 
+function initialValues(fields: SecureFormField[]): Record<string, string> {
+  const initial: Record<string, string> = {};
+  for (const field of fields) {
+    if (!field.secret && field.default_value) initial[field.id] = field.default_value;
+  }
+  return initial;
+}
+
 function FormFields({
   form,
   intro,
@@ -345,7 +353,7 @@ function FormFields({
   const ownRequest = useCardRequest();
   const { busy, problem, request } = sharedRequest ?? ownRequest;
   const working = busy || !!cancel?.busy;
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>(() => initialValues(form.fields));
   const [vault, setVault] = useState(true);
   const complete = form.fields.every((field) => (values[field.id] ?? "") !== "");
   const submit = () => {

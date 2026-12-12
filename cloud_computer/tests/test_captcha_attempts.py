@@ -129,7 +129,7 @@ def test_after_two_failed_tries_another_is_refused_and_the_user_is_handed_the_sc
     assert third.status_code == 409, third.text
     assert third.json()["error"] == (
         "The CAPTCHA (HUMAN) still stands after 2 tries, so Atlas won't try it again: hand the "
-        "user the Screen with browser_ask_user (purpose sign-in) and say what it is."
+        'user the Screen with RequestTakeOver (reason "captcha") and say what it is.'
     )
     assert "Human confirmed" not in str(read.json()["snapshot"])
     assert outcomes(service, "captcha") == {"attempted": 1}

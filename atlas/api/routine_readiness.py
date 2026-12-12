@@ -15,6 +15,7 @@ from atlas.api.contracts.routines import (
 from atlas.api.routine_triggers import starts_on
 from atlas.api.routine_watches import WATCH_KINDS
 from atlas.api.routines import Connection
+from atlas.integrations.cloud_computer_config import whole_cloud_computer
 from atlas.proactive.schedules import clock_zone, next_run
 from atlas.store import connections, github_events
 from atlas.store import github as selections
@@ -53,6 +54,7 @@ def check(connection: Connection, definition: RoutineSaveParams) -> list[str]:
             _check_event(connection, trigger, enabled=enabled)
     elif trigger.kind == "schedule":
         _check_watches(connection, trigger)
+        _check_script_ready(connection, trigger)
         _check_polling(trigger, connection.accounts.clock().timestamp())
     elif trigger.kind == "github":
         _check_github(connection, trigger, enabled=enabled)
@@ -167,6 +169,13 @@ def _check_github(connection: Connection, trigger: GitHubTrigger, *, enabled: bo
 def _check_watches(connection: Connection, trigger: ScheduleTrigger) -> None:
     for watch in trigger.watches:
         WATCH_KINDS[watch.kind].ready(connection, watch.model_dump())
+
+
+def _check_script_ready(connection: Connection, trigger: ScheduleTrigger) -> None:
+    if trigger.check_script and whole_cloud_computer(connection.accounts.cloud_computer) is None:
+        raise ValueError(
+            "Set up the cloud computer before saving a routine with a pre-check script."
+        )
 
 
 def _check_polling(trigger: ScheduleTrigger, now: float) -> None:

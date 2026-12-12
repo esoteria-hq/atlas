@@ -1,0 +1,28 @@
+{
+  "name": "posthog-exploring-signals-scouts",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "exploring-signals-scouts",
+      "folder": "730-posthog/skills/exploring-signals-scouts/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/exploring-signals-scouts",
+      "files": [
+        "SKILL.md",
+        "references/assessing-performance.md",
+        "references/scout-data-model.md",
+        "scripts/assess_health.py",
+        "scripts/fleet_survey.py",
+        "scripts/render_run_report.py"
+      ],
+      "sha256": {
+        "SKILL.md": "f1a220080d40f6030fa8e5e9190dadb5682b79ef6e56138758dff132e79a2a0b",
+        "references/assessing-performance.md": "7abdbce461330017f7b387fe1977cb6bdc09d386ef0209731ef68212bf879e92",
+        "references/scout-data-model.md": "348d582b068265bb08eef0be15745f50aa763a07db27bbc8a09378778a1483b8",
+        "scripts/assess_health.py": "eab6ed03c9505d621a00786d8adf6b26507ae31874e373e3b38ed65609afbcd2",
+        "scripts/fleet_survey.py": "347d46d5c4c9844dc4977e789dabedeb56ae8832b06aa710ac683c5fbd0ff30f",
+        "scripts/render_run_report.py": "cc96af8c3be311faaf02c284c2276d33264ba6b75a5b93dfbeaaa66742a3e4f9"
+      }
+    }
+  ]
+}

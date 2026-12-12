@@ -52,6 +52,30 @@ from atlas.tools.registry import (
     without_quiet,
 )
 
+IDLE_PREFIX_REFRESH_SECONDS = 3600
+PREFIX_REFRESHED_NOTE = (
+    "[Instructions refreshed: your tool definitions and the sections of your instructions above "
+    "were rendered again for this turn after the session sat idle, so they already include every "
+    "change that an earlier mid-session task note announced. Treat those earlier updates as "
+    "superseded by your current instructions.]"
+)
+
+
+def idle_stale(database: sqlite3.Connection, session_id: str, now: datetime) -> bool:
+    """Whether a stored user-chat session has been idle long enough for its prompt prefix to be
+    re-rendered (once provider prompt caches have expired)."""
+    session = find_session(database, session_id)
+    if (
+        session is None
+        or session.source != "chat"
+        or frozen_system_prompt(database, session_id) is None
+    ):
+        return False
+    current = tasks.current(database, session_id)
+    if current is not None and current.subagent_type == "clone":
+        return False
+    return now.timestamp() - session.last_activity_at >= IDLE_PREFIX_REFRESH_SECONDS
+
 
 def _working(
     database: sqlite3.Connection, kind: RunKind, devices: object | None
@@ -221,10 +245,14 @@ def frozen(
         users_own=users_own,
         model=model,
     )
+    idle = (
+        session.source == "chat"
+        and now.timestamp() - session.last_activity_at >= IDLE_PREFIX_REFRESH_SECONDS
+    )
     _refreshed(
         database,
         session_id,
-        session.model != model or session.prompt_version != prompt_version(size),
+        session.model != model or session.prompt_version != prompt_version(size) or idle,
         toolset=toolset,
         model=model,
         instructions=instructions,
@@ -315,11 +343,12 @@ def rebuilt(
         parent_id=parent_id or (task.parent_id if task else None),
         from_atlas=False,
     )
+    moment = datetime.fromtimestamp(session.started_at, UTC)
     return build_system_prompt(
         kind=kind,
         trigger=session.source,
         model=model,
-        started_at=datetime.fromtimestamp(session.started_at, UTC),
+        started_at=moment,
         zone=rep_timezone(),
         tool_names=capability_names(tools, frozen_tool_catalog(database, session_id)),
         instructions=session.instructions,
@@ -328,7 +357,7 @@ def rebuilt(
         connected=connected_connectors(database),
         chat_facts=chat_facts(database),
         size=prompt_size(database, kind, users_own=users_own, model=model),
-        **_home(database, session_id, datetime.fromtimestamp(session.started_at, UTC)),
+        **_home(database, session_id, moment),
     )
 
 

@@ -1,0 +1,20 @@
+{
+  "name": "render-monitor",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "1295-render",
+      "skill": "render-monitor",
+      "folder": "1295-render/skills/render-monitor/",
+      "upstream": "https://github.com/render-oss/render-cursor-plugin/tree/888d8627d41bebbe534e82d92cabfd2099e08e1f/plugins/render/skills/render-monitor",
+      "files": [
+        "SKILL.md",
+        "references/metrics-guide.md"
+      ],
+      "sha256": {
+        "SKILL.md": "17f1b66a73bab95209182828f4442fc11b6bcf1ef0cc4714e473b6c307ce0e8b",
+        "references/metrics-guide.md": "2957ba36ff7f595627685278ee6bf440be8c6b8f501d077863dfcba08915eada"
+      }
+    }
+  ]
+}

@@ -1,13 +1,16 @@
 // A live Canvas in the side pane: it reads its connector sources on open and on Refresh.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import type { CanvasSourceView } from "../../src/contract/generated";
+import type { CanvasLiveConsent, CanvasSourceView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, searchTo } from "./open-main-window";
 
 const READ_AT = Date.UTC(2026, 10, 2, 9, 41) / 1000;
 
-function engineWithACanvas(sources: CanvasSourceView[]): FakeEngine {
+function engineWithACanvas(
+  sources: CanvasSourceView[],
+  liveConsent: CanvasLiveConsent = sources.length > 0 ? "allowed" : "none",
+): FakeEngine {
   const engine = new FakeEngine();
   engine.publishedFiles.set("canvas-v1", {
     id: "canvas-v1",
@@ -30,6 +33,7 @@ function engineWithACanvas(sources: CanvasSourceView[]): FakeEngine {
       file_id: "canvas-v1",
       updated_at: 1791696600,
       sources,
+      live_consent: liveConsent,
     },
   ];
   return engine;
@@ -40,6 +44,7 @@ const SNAPSHOT: CanvasSourceView = {
   kind: "connector",
   value: { open: 0 },
   as_of: null,
+  connector: "HubSpot",
 };
 
 async function openTheCanvas(engine: FakeEngine) {
@@ -111,5 +116,54 @@ it("a Canvas with no sources reads nothing and has no Refresh", async () => {
   await within(file).findByTitle("Live pipeline");
 
   expect(within(file).queryByRole("button", { name: "Refresh" })).toBeNull();
+  expect(engine.calls).not.toContain("canvas.refresh");
+});
+
+it("asks before reading live connector data and reads only after Allow live data", async () => {
+  const engine = engineWithACanvas([SNAPSHOT], "needed");
+  engine.canvasRefresh = () => ({
+    sources: [{ ...SNAPSHOT, value: { open: 41 }, as_of: READ_AT }],
+    refreshed_at: READ_AT,
+  });
+  const { user, file } = await openTheCanvas(engine);
+  const frame = await within(file).findByTitle<HTMLIFrameElement>("Live pipeline");
+  const told = vi.spyOn(frame.contentWindow as Window, "postMessage");
+
+  expect(
+    within(file).getByText("This page wants to read live data from HubSpot"),
+  ).toBeInTheDocument();
+  expect(engine.calls).not.toContain("canvas.refresh");
+  expect(within(file).queryByRole("button", { name: "Refresh" })).toBeNull();
+
+  await user.click(within(file).getByRole("button", { name: "Allow live data" }));
+
+  await waitFor(() => expect(engine.calls).toContain("canvas.allow_live"));
+  expect(engine.calls).not.toContain("canvas.refresh");
+  expect(await within(file).findByText(/^Updated /)).toBeInTheDocument();
+  await waitFor(() =>
+    expect(told).toHaveBeenCalledWith(
+      {
+        atlasCanvas: {
+          kind: "sources",
+          sources: { deals: { value: { open: 41 }, asOf: READ_AT } },
+        },
+      },
+      "*",
+    ),
+  );
+});
+
+it("notes that a Canvas changed when live consent must be re-approved", async () => {
+  const engine = engineWithACanvas(
+    [SNAPSHOT, { id: "mail", kind: "connector", value: [], as_of: null, connector: "Google" }],
+    "changed",
+  );
+  const { file } = await openTheCanvas(engine);
+  await within(file).findByTitle("Live pipeline");
+
+  expect(
+    within(file).getByText("This page wants to read live data from HubSpot and Google"),
+  ).toBeInTheDocument();
+  expect(within(file).getByText("This page changed and asks again.")).toBeInTheDocument();
   expect(engine.calls).not.toContain("canvas.refresh");
 });

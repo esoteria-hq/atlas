@@ -6,6 +6,7 @@ import {
   type ArtifactView,
   type ComputerUpdatePayload,
   type DriveState,
+  type LinkTitle,
   type ScreenEnding,
   type SheetView,
 } from "../../src/contract/generated";
@@ -27,6 +28,8 @@ export class FakeCloudEngine {
   /** The name a Drive file's Download saves as (its export's), when not the published file's. */
   readonly downloadNames = new Map<string, string>();
   githubSelected: number[] = [];
+  /** Resolved titles returned by `links.titles`, keyed by URL. */
+  readonly linkTitles = new Map<string, LinkTitle>();
   /** What Save to Drive answers (a connected Drive by default), and the files it was asked for. */
   driveAnswer: ArtifactDriveResult = {
     place: { provider: "google", url: "https://drive.google.com/file/d/saved/view" },
@@ -55,6 +58,7 @@ export class FakeCloudEngine {
   readonly handlers: Pick<
     FakeEngine["handlers"],
     | "screen.endings"
+    | "links.titles"
     | "artifact.list"
     | "artifact.text"
     | "artifact.get"
@@ -152,6 +156,12 @@ export class FakeCloudEngine {
       this.githubSelected = repository_ids;
       answer({ accepted: true });
     },
+    "links.titles": ({ urls }, { answer }) =>
+      answer({
+        titles: urls
+          .map((url) => this.linkTitles.get(url))
+          .filter((item): item is LinkTitle => item !== undefined),
+      }),
   };
 }
 

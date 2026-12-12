@@ -570,4 +570,46 @@ describe("the banners for a lost connection", () => {
     expect(card.textContent?.match(/needs reconnecting/gi)).toHaveLength(1);
     expect(card).toHaveAccessibleDescription("Atlas can't read channels until you reconnect it.");
   });
+
+  it("shows structured sign-out reason and Google Security Checkup link in banner and Manage", async () => {
+    const checkup = "https://myaccount.google.com/security-checkup";
+    const lostGoogle = connector({
+      ...GOOGLE,
+      status: "need",
+      signOut: { reason: "revoked", helpUrl: checkup },
+    });
+    const { user, computer } = await openConnectors(new FakeConnectors([lostGoogle, GONG]));
+
+    const banner = await screen.findByRole("region", { name: "Google stopped working" });
+    expect(banner).toHaveTextContent(
+      "Google revoked Atlas's sign-in. Reconnect to restore access.",
+    );
+    await user.click(within(banner).getByRole("button", { name: "Open Google Security Checkup" }));
+    expect(computer.linksOpened).toEqual([checkup]);
+
+    await user.click(
+      within(tile("Google, needs you")).getByRole("button", { name: "Manage Google" }),
+    );
+    const drawer = screen.getByRole("dialog", { name: "Google" });
+    expect(within(drawer).getByRole("alert")).toHaveTextContent(
+      "Google revoked Atlas's sign-in. Reconnect to restore access.",
+    );
+    await user.click(within(drawer).getByRole("button", { name: "Open Google Security Checkup" }));
+    expect(computer.linksOpened).toEqual([checkup, checkup]);
+  });
+
+  it("shows blocked products note in Manage when permissions were not granted on sign-in", async () => {
+    const partialGoogle = connector({
+      ...GOOGLE,
+      products: ["Gmail"],
+      blockedProducts: ["Calendar", "Drive"],
+    });
+    const { user } = await openConnectors(new FakeConnectors([partialGoogle]));
+
+    await user.click(within(tile("Google")).getByRole("button", { name: "Manage Google" }));
+    const drawer = screen.getByRole("dialog", { name: "Google" });
+    expect(within(drawer).getByRole("status")).toHaveTextContent(
+      "Not granted on last sign-in: Calendar, Drive. An admin policy or consent screen may be blocking them. Reconnect to ask again.",
+    );
+  });
 });

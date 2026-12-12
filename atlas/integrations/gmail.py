@@ -29,10 +29,13 @@ from atlas.integrations.mail_types import (
     MailThread,
     ReplyTo,
     SearchFields,
+    SendAs,
     ThreadSummary,
     answering,
+    reply_all_cc,
     service_reason,
 )
+from atlas.integrations.mail_unwrap import unwrap_hard_wrapped
 from atlas.integrations.url_parts import segment
 
 type Json = dict[str, Any]
@@ -156,12 +159,18 @@ async def read_thread(http: httpx.AsyncClient, access_token: str, thread_id: str
     return MailThread(thread_id, messages[0].subject if messages else "", messages)
 
 
+async def read_message(http: httpx.AsyncClient, access_token: str, message_id: str) -> MailMessage:
+    """One message in full: its text, HTML and attachments. Raises ProviderError."""
+    found = await _get(http, access_token, f"/messages/{segment(message_id)}", {"format": "full"})
+    return _message(found)
+
+
 async def reply_to(
     http: httpx.AsyncClient, access_token: str, thread_id: str, *, account: str
 ) -> ReplyTo:
     """How `account` answers the thread's newest message received (not a draft, spam or trash):
     to whom as `answering` says, by each message's Reply-To. Raises ProviderError."""
-    headers = ["From", "To", "Reply-To", "Subject", "Message-ID", "References"]
+    headers = ["From", "To", "Cc", "Reply-To", "Subject", "Message-ID", "References"]
     thread = await _get(
         http,
         access_token,
@@ -174,11 +183,12 @@ async def reply_to(
     )
     messages = _received(thread)
     first, last = _headers(messages[0]), _headers(messages[-1])
-    written = [
-        (each.get("from", ""), each.get("reply-to", ""), each.get("to", ""))
+    written_all = [
+        (each.get("from", ""), each.get("reply-to", ""), each.get("to", ""), each.get("cc", ""))
         for each in map(_headers, messages)
     ]
-    to = answering(written, account)
+    to = answering([(s, r, t) for s, r, t, _ in written_all], account)
+    cc = reply_all_cc(written_all, account, to=to)
     subject = first.get("subject", "")
     message_id = last.get("message-id", "")
     return ReplyTo(
@@ -186,6 +196,7 @@ async def reply_to(
         subject=subject if subject.lower().startswith("re:") else f"Re: {subject}",
         in_reply_to=message_id,
         references=f"{last.get('references', '')} {message_id}".strip(),
+        cc=cc,
     )
 
 
@@ -500,6 +511,35 @@ async def send_as_addresses(http: httpx.AsyncClient, access_token: str) -> list[
     return [str(entry["sendAsEmail"]) for entry in found.get("sendAs", [])]
 
 
+async def send_as_options(http: httpx.AsyncClient, access_token: str) -> list[SendAs]:
+    """Every verified address the account can send from, primary first. Raises ProviderError."""
+    found = await _get(
+        http,
+        access_token,
+        "/settings/sendAs",
+        {"fields": "sendAs(sendAsEmail,displayName,isPrimary,verificationStatus,signature)"},
+    )
+    options: list[SendAs] = []
+    for entry in found.get("sendAs", []):
+        address = str(entry.get("sendAsEmail") or "").strip()
+        if not address:
+            continue
+        is_primary = bool(entry.get("isPrimary"))
+        status = str(entry.get("verificationStatus") or "").strip().lower()
+        if not is_primary and status != "accepted":
+            continue
+        options.append(
+            SendAs(
+                email=address,
+                display_name=str(entry.get("displayName") or "").strip(),
+                is_primary=is_primary,
+                signature=str(entry.get("signature") or "").strip(),
+            )
+        )
+    options.sort(key=lambda option: not option.is_primary)
+    return options
+
+
 async def signature(http: httpx.AsyncClient, access_token: str, account: str) -> str:
     """The signature Gmail adds to the account's mail (HTML), from its own send-as address, else
     the primary one; "" for none. Raises ProviderError."""
@@ -634,7 +674,11 @@ def _message(message: Json) -> MailMessage:
             )
         else:
             attachments.append(found)
-    text = "\n".join(plain).strip() if plain else html_to_text(marked, link_addresses=True)
+    text = (
+        unwrap_hard_wrapped("\n".join(plain).strip())
+        if plain
+        else html_to_text(marked, link_addresses=True)
+    )
     return MailMessage(
         message_id=str(message["id"]),
         sender=headers.get("from", ""),

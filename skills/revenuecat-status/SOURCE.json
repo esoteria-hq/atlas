@@ -1,0 +1,18 @@
+{
+  "name": "revenuecat-status",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "26087976-revenuecat",
+      "skill": "revenuecat-status",
+      "folder": "26087976-revenuecat/skills/revenuecat-status/",
+      "upstream": "https://github.com/RevenueCat/ai-toolkit/tree/e28ef7dac29c95363b0f8a3152e778f4e1d0725e/revenuecat/skills/revenuecat-status",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1d7c1343db23215315cf3c25b7711780dc8f4d26d9ddc41c9a523b0aab0aed60"
+      }
+    }
+  ]
+}

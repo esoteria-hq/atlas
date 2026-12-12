@@ -55,7 +55,7 @@ class PasswordManagerArguments(BaseModel):
         Field(
             ge=1,
             description="For fill: the number from the page, the N in [N], of the sign-in form's "
-            "username, email or password field.",
+            "username, email, password, or one-time code (2FA/TOTP) field.",
         ),
     ] = None
 
@@ -162,23 +162,46 @@ async def _filled_showing(
     except asyncio.CancelledError:
         settle_showing(database, row, "failed", now(), STOPPED_FILLING)
         raise
-    if fill.password:
+    if fill.password or fill.otp:
         settle_showing(database, row, "filled", now())
     else:
         settle_showing(
-            database, row, "failed", now(), f"{_NAMES[manager]} filled no password here."
+            database,
+            row,
+            "failed",
+            now(),
+            f"{_NAMES[manager]} filled no password or one-time code here.",
         )
     return _filled(fill)
 
 
 def _filled(fill: ManagerFill) -> str:
     name = _NAMES[fill.manager]
-    if not fill.password:
+    if not (fill.password or fill.otp):
         return tool_error(
-            f"{name} filled no password here: it isn't signed in, is locked, or holds no login "
-            "for this site. Go on with the sign-in order: the Secure Form, then Take over."
+            f"{name} filled no password or one-time code here: it isn't signed in, is locked, "
+            "or holds no matching login or TOTP code for this site. Go on with the sign-in "
+            "order: EnterSignInCode for emailed codes, the Secure Form, then Take over."
         )
-    filled = [kind for kind, held in (("username", fill.username), ("password", True)) if held]
+    filled = [
+        kind
+        for kind, held in (
+            ("username", fill.username),
+            ("password", fill.password),
+            ("otp", fill.otp),
+        )
+        if held
+    ]
+    if fill.otp and not fill.password:
+        return json.dumps(
+            {
+                "filled": filled,
+                "message": f"{name} filled the one-time code.",
+                "next": "Submit with the page's own verify or continue button (ClickElement), "
+                "then read the page to check it worked. The filled one-time code reads as hidden "
+                "until the page submits.",
+            }
+        )
     return json.dumps(
         {
             "filled": filled,
@@ -199,8 +222,10 @@ _DESCRIPTION = (
     "of each manager whether it is installed, connected (signed in), unlocked in this task's "
     "browser, and stays_unlocked: later tasks' browsers find it unlocked too (null: it didn't "
     "say). If one is connected, follow it: call fill with that manager "
-    "and the number of the form's username, email or password field (ref); the manager fills its "
-    "own login for this site and you learn only which fields now hold a value, never a value. "
+    "and the number of the form's username, email, password, or one-time code (2FA/TOTP) field "
+    "(ref); the manager fills its own login or authenticator one-time code for this site (before "
+    "emailed codes or the Secure Form) and you learn only which fields now hold a value, never a "
+    "value. "
     "Then press the page's own sign-in button. If it is connected but locked, hand the screen to "
     "the user with RequestTakeOver (reason auth) to unlock it, then fill; when Bitwarden's "
     "stays_unlocked is false, add to the instruction that setting its Vault timeout to Never"

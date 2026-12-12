@@ -1,0 +1,57 @@
+{
+  "name": "vercel-flags-sdk",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "649-vercel",
+      "skill": "flags-sdk",
+      "folder": "649-vercel/skills/flags-sdk/",
+      "upstream": "https://github.com/vercel/vercel-plugin/tree/3b472643cbb1a42479d99b0c9a1d27b8bc84aaa7/skills/flags-sdk",
+      "files": [
+        ".vercel.approvers",
+        "SKILL.md",
+        "overlay.yaml",
+        "references/api.md",
+        "references/nextjs.md",
+        "references/providers.md",
+        "references/sveltekit.md"
+      ],
+      "sha256": {
+        ".vercel.approvers": "2f5c2ed00dffd948cb1a827790a490e8ef5eb2e091fd19bbf9c92e21d0a64296",
+        "SKILL.md": "2149f8b2ff5ac44022103cd3f36895504bfc436698bd90fa7fe1bcd9b4e99cb4",
+        "overlay.yaml": "b38ea03dcc56b077ff7499453c02992899d7d897df6fc39a67addc10c89ded17",
+        "references/api.md": "94d6517b9d4d34be91dc33145f071a240e53d64e22d8e807995f549221376771",
+        "references/nextjs.md": "b36ee0cbf78de2c4f10deb3112564db90439e52a62dc21fa7f6593a2aaae83ba",
+        "references/providers.md": "53a2d3fe8a9d8e1fc35f96af78d521b069967893f7c8e63d643136aeca9bfafb",
+        "references/sveltekit.md": "2b52b5599e5b56ac0e58dec09232a08cae3d457533b69dd3b398b12b7aff6c1f"
+      },
+      "not_copied": {
+        "upstream/SKILL.md": {
+          "sha256": "92daa4857acf166c45548d7fd1489b7ab773ee89939d3be6c7aa4494b9c69a78",
+          "bytes": 24450,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/api.md": {
+          "sha256": "94d6517b9d4d34be91dc33145f071a240e53d64e22d8e807995f549221376771",
+          "bytes": 10212,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/nextjs.md": {
+          "sha256": "b36ee0cbf78de2c4f10deb3112564db90439e52a62dc21fa7f6593a2aaae83ba",
+          "bytes": 12471,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/providers.md": {
+          "sha256": "53a2d3fe8a9d8e1fc35f96af78d521b069967893f7c8e63d643136aeca9bfafb",
+          "bytes": 26233,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        },
+        "upstream/references/sveltekit.md": {
+          "sha256": "2b52b5599e5b56ac0e58dec09232a08cae3d457533b69dd3b398b12b7aff6c1f",
+          "bytes": 9396,
+          "why": "Duplicate raw upstream snapshot inside Vercel's overlay package (including nested SKILL.md files that Atlas's catalog loader would discover as separate packages)."
+        }
+      }
+    }
+  ]
+}

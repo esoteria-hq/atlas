@@ -195,7 +195,10 @@ it("Connect starts HubSpot's sign-in from the chat; once connected Atlas carries
   expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
   const waiting = within(await screen.findByRole("region", { name: "Waiting for HubSpot" }));
   expect(waiting.getByText(/Sign in to HubSpot in your browser/)).toBeVisible();
-  expect(waiting.getAllByRole("button").map((key) => key.textContent)).toEqual(["Reopen"]);
+  expect(waiting.getAllByRole("button").map((key) => key.textContent)).toEqual([
+    "Reopen",
+    "Copy link",
+  ]);
 
   await user.click(waiting.getByRole("button", { name: "Reopen" }));
   await waitFor(() =>
@@ -593,4 +596,50 @@ it("disables Connect while connector.list is pending, then signs in inline once 
 
   expect(await screen.findByRole("region", { name: "Waiting for HubSpot" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+});
+
+it("offers Copy link while waiting, nudges after 10 minutes without cancelling, and Try again starts a fresh link", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  try {
+    const engine = new FakeEngine();
+    engine.providers.push("hubspot");
+    const { user, card } = await askedToConnect(engine);
+
+    await user.click(card.getByRole("button", { name: "Connect" }));
+    const waiting = within(await screen.findByRole("region", { name: "Waiting for HubSpot" }));
+    const copy = await waiting.findByRole("button", { name: "Copy link" });
+    await user.click(copy);
+    expect(await navigator.clipboard.readText()).toBe(
+      "https://app.hubspot.com/oauth/authorize?state=1",
+    );
+    expect(waiting.queryByText(/Still signing in\?/)).toBeNull();
+    expect(waiting.queryByRole("button", { name: "Try again" })).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(10 * 60_000);
+    });
+    expect(waiting.getByText(/Still signing in\?/)).toBeVisible();
+    const tryAgain = waiting.getByRole("button", { name: "Try again" });
+    expect(tryAgain).toBeVisible();
+
+    await user.click(tryAgain);
+    await waitFor(() =>
+      expect(
+        engine.requests.filter((request) => request.method === "connection.start"),
+      ).toHaveLength(2),
+    );
+    expect(waiting.queryByText(/Still signing in\?/)).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(15 * 60_000);
+    });
+    expect(waiting.getByText(/Still signing in\?/)).toBeVisible();
+    await engineDoes(() => {
+      engine.connectApp("hubspot", "user@acme.com", "Acme HubSpot");
+      engine.fixes.recover();
+    });
+    expect(await screen.findByRole("region", { name: "HubSpot connected" })).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
 });

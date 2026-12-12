@@ -1,5 +1,6 @@
 // Safe external web links inside the user's chat bubble.
 import { describe, expect, it } from "vitest";
+import { extractPrivateLinkUrls, isPrivateLinkCandidate } from "../../src/renderer/api/link-titles";
 import { splitBubbleLinks } from "../../src/renderer/app/session/bubble-links";
 
 const joinBack = (input: string) =>
@@ -86,5 +87,36 @@ describe("splitBubbleLinks", () => {
       "Try javascript:alert(1), file:///etc/passwd, data:text/html,hi, #atlas/home, user@www.example.com, mywww.example.com, https://, www., www.foo, and **bold**.";
     expect(splitBubbleLinks(input)).toEqual([{ kind: "text", text: input }]);
     expect(joinBack(input)).toBe(input);
+  });
+});
+
+describe("private link candidates", () => {
+  const pageId = "0123456789abcdef0123456789abcdef";
+
+  it("recognizes Notion pages, GitHub issues/PRs, and Slack channel/message links", () => {
+    expect(isPrivateLinkCandidate(`https://www.notion.so/acme/Spec-${pageId}`)).toBe(true);
+    expect(isPrivateLinkCandidate(`https://acme.notion.site/db?v=1&p=${pageId}`)).toBe(true);
+    expect(isPrivateLinkCandidate("https://github.com/acme/repo/issues/42")).toBe(true);
+    expect(isPrivateLinkCandidate("https://github.com/acme/repo/pull/99")).toBe(true);
+    expect(isPrivateLinkCandidate("https://acme.slack.com/archives/C0ENG")).toBe(true);
+    expect(
+      isPrivateLinkCandidate(
+        "https://acme.slack.com/archives/C0ENG/p1760000000000200?thread_ts=1760000000.000100",
+      ),
+    ).toBe(true);
+
+    expect(isPrivateLinkCandidate("https://www.notion.so/pricing")).toBe(false);
+    expect(isPrivateLinkCandidate("https://github.com/acme/repo")).toBe(false);
+    expect(isPrivateLinkCandidate("https://acme.slack.com/home")).toBe(false);
+    expect(isPrivateLinkCandidate("https://example.com/issues/1")).toBe(false);
+  });
+
+  it("extracts unique candidate URLs in order and caps at 20", () => {
+    const urls = Array.from({ length: 25 }, (_, i) => `https://github.com/acme/repo/issues/${i}`);
+    const text = `See ${urls[0]} and again ${urls[0]} and https://example.com plus ${urls.slice(1).join(" ")}`;
+    const extracted = extractPrivateLinkUrls(text);
+    expect(extracted).toHaveLength(20);
+    expect(extracted[0]).toBe(urls[0]);
+    expect(extracted[19]).toBe(urls[19]);
   });
 });

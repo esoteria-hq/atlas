@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Enter your split code</title></head>
+<body>
+  <p>Enter the 6-digit code we sent you</p>
+  <form id="verify" action="private-code-accepted.html">
+    <div id="boxes"></div>
+    <button type="submit">Verify</button>
+  </form>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const autoAdvance = params.get("advance") === "1";
+    const container = document.getElementById("boxes");
+    const boxes = [...Array(6)].map((_, at) => {
+      const box = document.createElement("input");
+      box.maxLength = 1;
+      box.inputMode = "numeric";
+      box.setAttribute("aria-label", at ? `Digit ${at + 1}` : "Verification code");
+      container.append(box);
+      return box;
+    });
+    const updateTitle = () => {
+      const filled = boxes.filter((box) => box.value).length;
+      document.title = filled ? `${filled} boxes hold a digit` : "Enter your split code";
+    };
+    boxes.forEach((box, at) => {
+      box.addEventListener("input", () => {
+        if (params.get("reject") === "1") box.value = "";
+        updateTitle();
+        if (autoAdvance && box.value && at + 1 < boxes.length) {
+          boxes[at + 1].focus();
+        }
+      });
+      box.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          const joined = boxes.map((each) => each.value).join("");
+          location.href = "private-code-accepted.html#" + (joined === "482913" ? "right" : "wrong");
+        }
+      });
+    });
+    document.getElementById("verify").onsubmit = (event) => {
+      event.preventDefault();
+      const joined = boxes.map((each) => each.value).join("");
+      location.href = "private-code-accepted.html#" + (joined === "482913" ? "right" : "wrong");
+    };
+  </script>
+</body>
+</html>

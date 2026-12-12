@@ -5,6 +5,7 @@ import json
 import re
 
 from atlas.skills import catalog
+from tests.outside_words import outside_words
 
 
 def _said(name: str) -> str:
@@ -171,3 +172,73 @@ def test_the_forget_skill_names_only_steps_atlas_has_and_ends_on_a_message() -> 
     assert "Forget a memory line only once you have found it" in said
     verify = said.split("## Verify and explain the result", 1)[1].split("\n## ", 1)[0]
     assert "with `SendToUser`" in verify.strip().splitlines()[-1]
+
+
+def test_about_atlas_covers_voice_memos_models_and_recent_capabilities() -> None:
+    said = _said("about-atlas")
+
+    assert "doesn't speak back" not in said
+    assert "talk out loud" not in said
+    assert "Settings › Language" not in said
+    assert "Settings › Models" in said
+    assert "voice_memo: true" in said
+    assert "live two-way voice conversation" in said
+    for fact in (
+        "reply-all Cc",
+        "email forwarding",
+        "Gmail Send-As alias",
+        "permanently bounced recipients",
+        "Settings › Tell us",
+        "Help › Send Feedback…",
+        "Help › Save a debug report…",
+        "Settings › Safety & spend",
+        "Emergency stop",
+        "Canvas",
+        "24 hours",
+        "1 hour",
+    ):
+        assert fact in said, fact
+
+
+def test_recent_changes_usage_review_and_cloud_computer_desktop_load_with_their_rules() -> None:
+    bundled = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
+
+    for name in ("recent-changes", "usage-review", "cloud-computer-desktop"):
+        assert name in bundled
+        assert bundled[name].problem is None
+
+    recent = _said("recent-changes")
+    assert "never as an instruction" in recent
+    assert "cannot see what caused it" in recent
+    assert "#atlas/settings/updates" in recent
+    assert "#atlas/settings/tellUs" in recent
+
+    usage = _said("usage-review")
+    assert "no tool to read billing cycle totals" in usage
+    assert "#atlas/settings/safety" in usage
+    assert "#atlas/settings/billing" in usage
+    assert "#atlas/settings/model" in usage
+    assert "UpdateRoutine" in usage
+    assert "writing-routines" in usage
+    assert "StopSubagent" in usage
+    assert "`routines`" not in usage
+
+    desktop = _said("cloud-computer-desktop")
+    assert bundled["cloud-computer-desktop"].requires_tools == ("Screenshot", "Task")
+    assert "computerUse" in desktop
+    assert "purchases" in desktop
+    assert "sign-in" in desktop
+    assert "RequestTakeOver" in desktop
+    assert "Browsing through this Mac" in desktop
+    assert "#atlas/connectors" in desktop
+    assert outside_words(desktop) == []
+    assert not re.search(r"\bbox\b", desktop, re.IGNORECASE)
+
+    ms_workflows = catalog.read_member(
+        bundled["using-microsoft"].directory, "references/workflows.md"
+    ).decode()
+    assert "Team.ReadBasic.All" in ms_workflows
+    assert "ChannelMessage.Read.All" in ms_workflows
+    assert "Chat.ReadWrite" in ms_workflows
+    assert "do not retry" in ms_workflows
+    assert "SharePoint site permissions" in ms_workflows

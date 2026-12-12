@@ -1,0 +1,18 @@
+{
+  "name": "zoominfo-tam-sizer",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "32610026-zoominfo",
+      "skill": "tam-sizer",
+      "folder": "32610026-zoominfo/skills/tam-sizer/",
+      "upstream": "https://github.com/Zoominfo/zoominfo-mcp-plugin/tree/31a1ec506078e0aaf4e14e098e39865f32777d8a/skills/tam-sizer",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9b4c8bdedd08a1bbf58922b1b9c402ea4c5708c1ebf9d3cfa17c7b7016222576"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "granola-context",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "5609-granola",
+      "skill": "granola-context",
+      "folder": "5609-granola/skills/granola-context/",
+      "upstream": "https://github.com/granola-inc/granola-cursor-plugin/tree/56583da6e4db7f311808543f18ac905b8de1ff85/skills/granola-context",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "54a6d11b547aabec9795b4021823619566cd8f31b576ced0aa2f5bf9ce43fbe4"
+      }
+    }
+  ]
+}

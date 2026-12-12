@@ -1,0 +1,32 @@
+{
+  "name": "posthog-exploring-apm-traces",
+  "sources": [
+    {
+      "origin": "plugin",
+      "plugin": "730-posthog",
+      "skill": "exploring-apm-traces",
+      "folder": "730-posthog/skills/exploring-apm-traces/",
+      "upstream": "https://github.com/PostHog/ai-plugin/tree/db4a86632293ca66eec9a6d278786ddb22c1787e/skills/exploring-apm-traces",
+      "files": [
+        "SKILL.md",
+        "references/spans-and-fields.md",
+        "scripts/_common.py",
+        "scripts/extract_span.py",
+        "scripts/print_summary.py",
+        "scripts/print_timeline.py",
+        "scripts/search_spans.py",
+        "scripts/show_structure.py"
+      ],
+      "sha256": {
+        "SKILL.md": "69e5d0645ad85add49ca8d09e61c46a24040965269d9fa4d88cdd43088a0d597",
+        "references/spans-and-fields.md": "d842580ea9cc97dd8fa7cdd2cc561e101b56dcb2d901554ed754875f1d15e0ae",
+        "scripts/_common.py": "ecd42583fa5bba651478423355284c894ddafe7f988d8f32c63e0504294c4b98",
+        "scripts/extract_span.py": "55749092f962ec9cab1f2d2eac2022248bd0bedc1230a63a862c6c050722d99f",
+        "scripts/print_summary.py": "a2e9c8d653be061ccfc2a2c90cf3a16e1ea94714abe00a6063941adabaee3862",
+        "scripts/print_timeline.py": "3a996f6fbec4463d41209d8d839759bc7fd14ae580e1fb9049e5efb8b0975376",
+        "scripts/search_spans.py": "40c9d4c249c1b0258a0542d6bbf6f6568a7d708a627464a2596a455cd51f7919",
+        "scripts/show_structure.py": "fa97e8bccb1f55b8be0b878ddc25e704404b741bbd8a7332be482fb29497647b"
+      }
+    }
+  ]
+}

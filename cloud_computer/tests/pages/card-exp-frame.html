@@ -1,0 +1,16 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Expiry</title></head>
+<body>
+  <input autocomplete="cc-exp" name="exp-date" aria-label="Expiration date" placeholder="MM / YY">
+  <script>
+    window.addEventListener("message", (event) => {
+      if (!event.data || !event.data.checkField) return;
+      event.source.postMessage({
+        field: "exp",
+        value: document.querySelector("input").value,
+      }, "*");
+    });
+  </script>
+</body>
+</html>
