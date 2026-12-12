@@ -3,7 +3,10 @@ import { readFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { deepStrictEqual } from "node:assert";
-import type { RpcMethods } from "../../desktop/src/contract/generated";
+import type {
+  RpcMethods,
+  ReplyRating,
+} from "../../desktop/src/contract/generated";
 import {
   answerText,
   completed,
@@ -46,11 +49,17 @@ function simulator(action: string, ...args: string[]) {
   if (!response.ok) throw new Error("Orca could not " + action);
   return response.result;
 }
-async function control(label: string, tap = false) {
+async function control(
+  label: string,
+  tap: boolean | "latest" = false,
+  below?: string,
+) {
   const deadline = Date.now() + 25000;
   do {
-    const point = target(simulator("ax"), label);
-    if (point) {
+    const tree = simulator("ax");
+    const point = target(tree, label, tap === "latest" ? "latest" : "first");
+    const anchor = below && target(tree, below);
+    if (point && (!below || (anchor && point[1] > anchor[1]))) {
       if (tap) simulator("tap", ...point.map(String));
       await wait(450);
       return;
@@ -156,10 +165,12 @@ async function verify() {
     snap("welcome");
     await control("Connect your own Atlas", true);
     await control("Connect code", true);
+    snap("connect-code-empty");
     const { code } = await api("tickets", { server_url: base });
     if (!/^atlas_pair1_[\w-]+$/.test(code)) throw new Error("No Connect code.");
-    simulator("type", code);
-    await control("Continue", true);
+    simulator("type", code + "\n");
+    await control("Connect to this Atlas?");
+    snap("confirm-server");
     await control("Connect", true);
     await control("Your Atlas");
     const connected = await devices();
@@ -171,7 +182,8 @@ async function verify() {
       snap(tab.toLowerCase().replace(" ", "-") + "-tab");
       if (tab === "Needs you") {
         await control("Review email", true);
-        await control("Edit");
+        await control("Review");
+        await control(waiting[0].heading || waiting[0].summary);
         snap("review");
         await control("Back", true);
         await control("Not now", true);
@@ -189,6 +201,7 @@ async function verify() {
     await control("Message Atlas", true);
     simulator("type", promptText);
     await control("Send");
+    snap("focused-draft");
     relaunch();
     await control("Search Atlas");
     await control("Send");
@@ -201,14 +214,37 @@ async function verify() {
     await control("Current", true);
     await control(answerText);
     const created = sessions().filter((id) => !original.includes(id));
-    if (
-      created.length !== 1 ||
-      !completed(read("session.history", { session_id: created[0] }).messages)
-    )
+    if (created.length !== 1) throw new Error("Expected one new chat.");
+    const history = () =>
+      read("session.history", { session_id: created[0] }).messages;
+    async function checkConversation(rating: ReplyRating | null) {
+      const deadline = Date.now() + 10000;
+      do {
+        const messages = history();
+        if (completed(messages, rating)) return messages;
+        await wait(300);
+      } while (Date.now() < deadline);
       throw new Error(
-        "Expected the restored draft and one reply in the new chat.",
+        "Expected two complete turns and final reply rating " + rating,
       );
+    }
+    await checkConversation(null);
     snap("answered");
+    await control("Helpful", "latest", answerText);
+    await checkConversation("up");
+    await control(answerText);
+    snap("helpful");
+    await control("Not helpful", "latest", answerText);
+    const rated = await checkConversation("down");
+    await control(answerText);
+    snap("not-helpful");
+    await control("Edit message", "latest");
+    await control("Replace and send");
+    snap("edit-message");
+    await control("Cancel", true);
+    await control("Current");
+    deepStrictEqual(history(), rated);
+    snap("edit-cancelled");
     await control("Back", true);
     await control("Your Atlas", true);
     await control("Sign out", true);
@@ -219,7 +255,7 @@ async function verify() {
     deepStrictEqual((await devices()).sort(), before.sort());
     snap("signed-out");
     console.log(
-      "Verified pairing, tabs, approval, draft recovery, chat and sign-out. Screenshots in",
+      "Verified pairing, tabs, approval, draft recovery, chat feedback, cancel edit and sign-out. Screenshots in",
       output,
     );
   } finally {

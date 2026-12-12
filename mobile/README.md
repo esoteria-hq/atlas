@@ -119,7 +119,11 @@ app. Orca controls Apple's Simulator through the accessibility tree. The drive
 checks each tab for its own content, sets aside a seeded approval and checks
 the card ID on the server. It restarts Atlas with an unsent draft, sends it,
 answers the follow-up and compares the stored conversation with the screen.
-After signing out it restarts Atlas again and checks the original device list.
+It rates the latest reply both ways and checks each change in the engine.
+It also opens the last message for editing and checks that cancelling leaves
+the conversation intact. After signing out it restarts Atlas and checks
+the original device list. The drive captures the empty Connect field before
+requesting a temporary code, server confirmation, and the focused draft.
 Use a fresh seeded fixture for each run. Captures go under
 `.verify/<run>/evidence/iphone-native/`. Use synthetic accounts only. The
 driver still needs its first Xcode run.
