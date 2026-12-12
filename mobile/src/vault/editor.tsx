@@ -14,6 +14,7 @@ import {
   generate,
   loginChange,
   secondsLeft,
+  secretAdvice,
   subtitle,
   titleOf,
   type Draft,
@@ -312,6 +313,7 @@ export function Secret({
   const [draft, set] = useState(name ?? "");
   const [value, setValue] = useState("");
   const { engine, busy, problem, run } = useCommand();
+  const advice = secretAdvice(draft.trim(), Array.from(value).length);
   const duplicate = !name && names.includes(draft.trim());
   const save = () =>
     run(async () => {
@@ -329,7 +331,7 @@ export function Secret({
         <Button
           title={name ? "Replace" : "Save secret"}
           primary
-          disabled={duplicate || !draft.trim() || !value}
+          disabled={!!advice || duplicate || !draft.trim() || !value}
           busy={busy}
           onPress={save}
         />
@@ -354,6 +356,11 @@ export function Secret({
         editable={!busy}
         onChangeText={setValue}
       />
+      {!!advice && (
+        <Label size={14} tone="error">
+          {advice}
+        </Label>
+      )}
       <Label tone="muted" size={15}>
         Commands on your cloud computer can use this value by name. Saved values
         stay hidden.

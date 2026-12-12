@@ -1,7 +1,10 @@
+import { parsePasswordCsv } from "../../desktop/src/renderer/app/settings/vault-csv";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import {
+  isBackup,
+  secretAdvice,
   contact,
   empty,
   generate,
@@ -97,9 +100,6 @@ test("an encrypted backup needs matching passphrases, and expired codes disappea
   assert.equal(secondsLeft(31000, 31500), 0);
 });
 
-import { isBackup } from "../src/vault/model";
-import { parsePasswordCsv } from "../../desktop/src/renderer/app/settings/vault-csv";
-
 test("backup picker refuses unrelated JSON and unencrypted data before making a request", () => {
   assert.equal(isBackup("invalid"), false);
   assert.equal(isBackup(JSON.stringify({ entries: [] })), false);
@@ -132,4 +132,11 @@ test("the desktop CSV reader rejects duplicates, malformed rows and unsafe origi
   assert.equal(result.ready.length, 1);
   assert.equal(result.invalid, 2);
   assert.equal(result.duplicates, 1);
+});
+
+test("command secret forms explain reserved names and short values before submitting", () => {
+  assert.match(secretAdvice("ATLAS_EXAMPLE", 12), /reserved/);
+  assert.match(secretAdvice("1EXAMPLE", 12), /letter/);
+  assert.match(secretAdvice("EXAMPLE", 7), /8/);
+  assert.equal(secretAdvice("EXAMPLE_1", 8), "");
 });

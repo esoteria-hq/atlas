@@ -132,3 +132,13 @@ export function isBackup(text: string) {
     return false;
   }
 }
+
+export function secretAdvice(name: string, length: number) {
+  if (name.startsWith("ATLAS_"))
+    return "ATLAS_ is reserved. Choose another name.";
+  if (name && !/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name))
+    return "Start with a letter or underscore. Use up to 128 letters, digits and underscores.";
+  if (length && length < 8)
+    return "Enter at least 8 characters so Atlas can hide the value in command output.";
+  return "";
+}
