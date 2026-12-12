@@ -28,6 +28,7 @@ import { useAtlas } from "../runtime";
 import { useColors } from "../theme";
 import { Button, Field, IconButton, Label } from "../ui";
 import {
+  origin,
   keyPress,
   tap,
   viewport,
@@ -158,6 +159,7 @@ export function Browser({
   const sizeRef = useRef(size);
   const latest = useRef<Frame | null>(null);
   const painting = useRef(false);
+  const painted = useRef<string | undefined>(undefined);
   function draw() {
     const next = latest.current;
     if (!next || painting.current) return;
@@ -169,6 +171,11 @@ export function Browser({
       (jpeg ? "jpeg" : "png") +
       ";base64," +
       fromByteArray(jpeg ? next.jpeg : next.png);
+    if (painted.current === uri) {
+      painting.current = false;
+      show((current) => (current ? { ...current, seq: next.seq } : undefined));
+      return;
+    }
     paint({ seq: next.seq, uri });
   }
   useEffect(() => {
@@ -181,6 +188,7 @@ export function Browser({
     const reset = () => {
       painting.current = false;
       latest.current = null;
+      painted.current = undefined;
       paint(undefined);
       show(undefined);
       update(undefined);
@@ -272,6 +280,11 @@ export function Browser({
   }
   return (
     <View style={{ flex: 1, gap: 6 }}>
+      {!!page?.url && !!origin(page.url) && (
+        <Label size={13} tone="muted" numberOfLines={1}>
+          {origin(page.url)}
+        </Label>
+      )}
       {!!page?.title && (
         <Label size={15} numberOfLines={1} strong>
           {page.title}
@@ -315,10 +328,17 @@ export function Browser({
             pointerEvents="none"
             style={{ width: "100%", height: "100%" }}
             onLoad={(event) => {
-              const { width, height } = event.nativeEvent.source;
-              show({ seq: image.seq, width, height });
-              painting.current = false;
-              draw();
+              const current = socket.current;
+              const loaded = (width: number, height: number) => {
+                if (current !== socket.current) return;
+                painted.current = image.uri;
+                show({ seq: image.seq, width, height });
+                painting.current = false;
+                draw();
+              };
+              const dimensions = event.nativeEvent.source;
+              if (dimensions) loaded(dimensions.width, dimensions.height);
+              else Image.getSize(image.uri, loaded, () => current?.close());
             }}
             onError={() => {
               socket.current?.close();

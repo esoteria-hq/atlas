@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import type { ScreenStateResult } from "../../desktop/src/contract/generated";
 import { encode } from "../../desktop/src/renderer/app/screen/page-frames";
 import {
+  browserOwner,
+  origin,
   aim,
   handBack,
   stage,
@@ -83,4 +85,35 @@ test("touch goes to the visible frame, ignores bars and encodes native keys with
     ...keyPress("Backspace"),
   ])
     assert.ok(encode(msg).length > 5);
+});
+
+test("the helper uses its own task for commands, but its parent chat owns browser state", async () => {
+  const child = {
+    id: "helper",
+    parent_id: "root",
+    session_id: "child-chat",
+    subagent_type: "computerUse",
+  };
+  const root = {
+    id: "root",
+    parent_id: null,
+    session_id: "root-chat",
+    subagent_type: null,
+  };
+  const owner = await browserOwner(child, async () => root);
+  assert.equal(owner.session_id, "root-chat");
+  assert.equal(
+    (await browserOwner({ ...child, subagent_type: "other" }, async () => root))
+      .session_id,
+    "child-chat",
+  );
+  await assert.rejects(browserOwner(child, async () => child));
+});
+test("the browser displays only the verified origin, without credentials or URL parameters", () => {
+  assert.equal(
+    origin("https://work.example.org/p?q=1"),
+    "https://work.example.org",
+  );
+  assert.equal(origin("data:unsafe"), null);
+  assert.equal(origin("about:blank"), null);
 });

@@ -113,3 +113,30 @@ export function keyPress(key: keyof typeof keys): FromViewer[] {
     location: 0,
   }));
 }
+
+type ScreenTask = Pick<
+  import("../../../desktop/src/contract/generated").TaskView,
+  "session_id" | "id" | "parent_id" | "subagent_type"
+>;
+export async function browserOwner(
+  task: ScreenTask,
+  find: (id: string) => Promise<ScreenTask>,
+) {
+  const seen = new Set<string>();
+  let owner = task;
+  while (owner.subagent_type === "computerUse" && owner.parent_id) {
+    if (seen.has(owner.id))
+      throw new Error("Couldn’t locate this task’s screen.");
+    seen.add(owner.id);
+    owner = await find(owner.parent_id);
+  }
+  return owner;
+}
+export function origin(url: string) {
+  try {
+    const site = new URL(url);
+    if (site.protocol === "https:" || site.protocol === "http:")
+      return site.origin;
+  } catch {}
+  return null;
+}

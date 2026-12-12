@@ -16,12 +16,25 @@ import type {
 import { answerOf, type EngineClient } from "../engine";
 import { useAtlas } from "../runtime";
 import { Button, Card, IconButton, Label, Page, Problem, Row } from "../ui";
-import { aim, canType, handBack, requestOf, stage, type Target } from "./model";
+import {
+  browserOwner,
+  aim,
+  canType,
+  handBack,
+  requestOf,
+  stage,
+  type Target,
+} from "./model";
 import { Browser } from "./browser";
 
 type Route = { session?: string; task?: string };
 type Step = { key: string; reason: string };
-type Screen = { target: Target; state: ScreenStateResult; step?: Step };
+type Screen = {
+  owner: string;
+  target: Target;
+  state: ScreenStateResult;
+  step?: Step;
+};
 type Action = "take" | "show" | ScreenStepEnding;
 
 async function taskTarget(engine: EngineClient, id: string) {
@@ -35,14 +48,34 @@ async function current(
   engine: EngineClient,
   { task, session }: Route,
 ): Promise<Screen> {
-  const selected = task ? await taskTarget(engine, task) : undefined;
-  if (session && selected && selected.session_id !== session)
+  const lookup = (id: string) => taskTarget(engine, id);
+  let selected = task ? await lookup(task) : undefined;
+  const owner = selected ? await browserOwner(selected, lookup) : undefined;
+  if (
+    session &&
+    owner &&
+    session !== owner.session_id &&
+    session !== selected?.session_id
+  )
     throw new Error("This screen belongs to another chat.");
-  const session_id = selected?.session_id || session;
+  const session_id = owner?.session_id || session;
   if (!session_id) throw new Error("Open a screen from a chat or task.");
-  const requested = { session_id, task_id: selected?.id ?? null };
-  const state = await engine.request("screen.state", requested);
-  const target = aim(requested, state);
+  const state = await engine.request("screen.state", {
+    session_id,
+    task_id: owner?.id ?? null,
+  });
+  if (!selected && state.task_id) {
+    selected = await lookup(state.task_id);
+    if ((await browserOwner(selected, lookup)).session_id !== session_id)
+      throw new Error("This screen belongs to another chat.");
+  }
+  const target = aim(
+    {
+      session_id: selected?.session_id ?? session_id,
+      task_id: selected?.id ?? null,
+    },
+    state,
+  );
   let step: Step | undefined;
   if (selected?.status === "waiting" && selected.human_control) {
     step = {
@@ -50,7 +83,7 @@ async function current(
       reason: selected.human_control.reason,
     };
   }
-  return { target, state, step };
+  return { owner: session_id, target, state, step };
 }
 
 function leave() {
@@ -102,7 +135,7 @@ function Live(route: Route) {
     staleTime: 0,
   });
   const screen = read.data;
-  const session_id = screen?.target.session_id;
+  const session_id = screen?.owner;
   const request = useQuery({
     queryKey: ["screen", "request", session_id],
     enabled: !!session_id && !route.task,
@@ -162,7 +195,13 @@ function Live(route: Route) {
     tell("");
     try {
       const fresh = await current(engine, route);
+      const latest =
+        step && !screen.step
+          ? await request.refetch({ throwOnError: true })
+          : null;
       if (
+        (latest && latest.data?.key !== step?.key) ||
+        fresh.target.session_id !== target.session_id ||
         fresh.state.holder !== state.holder ||
         fresh.state.ask !== state.ask ||
         fresh.state.browser !== state.browser ||
