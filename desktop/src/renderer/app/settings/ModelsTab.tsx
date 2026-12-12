@@ -15,7 +15,6 @@ import { DecisionPane } from "./ModelsDecisionPane";
 import { EmbeddingsPane } from "./ModelsEmbeddingsPane";
 import { ImagePane } from "./ModelsImagePane";
 import { LanguagePane } from "./ModelsLanguagePane";
-import { ModelsOverview } from "./ModelsOverview";
 import { SpeechPane } from "./ModelsSpeechPane";
 import { VideoPane } from "./ModelsVideoPane";
 import { SettingsFrame } from "./SettingsFrame";
@@ -90,7 +89,6 @@ export function ModelsTab({ initialSub = "language" }: { initialSub?: ModelSubTa
         />
       }
     >
-      <ModelsOverview current={current} onPickSub={setSub} />
       {current === "language" && <LanguagePane />}
       {current === "audio" && <SpeechPane />}
       {current === "image" && <ImagePane />}
