@@ -3,6 +3,7 @@ coordinates, handing anything past a quick lookup to a Subagent, in every run bu
 answer goes into the app in front within one Press."""
 
 from collections.abc import Collection
+from dataclasses import dataclass
 
 from atlas.audio_models import listens_to_audio
 from atlas.harness.prompt_sentences import (
@@ -165,7 +166,7 @@ _BACKGROUND_QUEUE = (
     "starts, and complete it only after delivering the result. Reconcile the list on every "
     "finished Subagent."
 )
-_THE_SCREEN = (
+_THE_SCREEN_DISPATCH = (
     "- You can look at the page in front of the task's browser with ReadPageElements and at its "
     "Screen with Screenshot, but you never click, type or scroll there yourself: every "
     "browser and desktop step goes to a computerUse Subagent, given the outcome and its limits "
@@ -174,7 +175,9 @@ _THE_SCREEN = (
     "a few minutes, and claim nothing until its report shows it. Before starting one for a "
     "website, check your skills for that site's `site-<site>` guide. If its description covers "
     "the job, load it with Skill first and paste the matching section's Dispatch snippet into the "
-    "Subagent's prompt as written.\n"
+    "Subagent's prompt as written."
+)
+_THE_SCREEN_GUARDS = (
     "- Fill saved logins by their Vault references, use EnterSignInCode or UsePasswordManager, and "
     "request Secure Forms in the user's current chat. These private sign-in tools stay with "
     "you; computerUse receives the browser task and public context, never secret values.\n"
@@ -238,6 +241,14 @@ HANDED_OFF = (
 )
 
 
+@dataclass(frozen=True)
+class _DelegationStyle:
+    chat: bool
+    heading: str = HEADING
+    videos: bool = True
+    has_desktop_section: bool = False
+
+
 def delegating(
     names: Collection[str],
     kind: RunKind,
@@ -248,8 +259,30 @@ def delegating(
 ) -> str:
     """The section for a run offered `Task`, a chat's (`chat`) or a background run's, under
     `heading`; "" for a run without it."""
+    return _render(names, kind, _DelegationStyle(chat=chat, heading=heading, videos=videos))
+
+
+def delegating_for_chat(
+    names: Collection[str], kind: RunKind, *, has_desktop_section: bool = False
+) -> str:
+    """The v2 chat `## Delegating and multitasking` section; omits the desktop dispatch block
+    already stated in `## Your cloud computer's desktop` when `has_desktop_section` is True."""
+    return _render(
+        names,
+        kind,
+        _DelegationStyle(
+            chat=True,
+            heading="## Delegating and multitasking",
+            videos=False,
+            has_desktop_section=has_desktop_section,
+        ),
+    )
+
+
+def _render(names: Collection[str], kind: RunKind, style: _DelegationStyle) -> str:
     if "Task" not in names:
         return ""
+    chat = style.chat
     sends = "SendToUser" in names
     looks = "ReadPageElements" in names and not kind.drives_the_screen
     hands_over = looks and BROWSER_ASK_USER in names
@@ -269,10 +302,11 @@ def delegating(
         *([_FILES_SENT] if chat and sends else []),
         *([_FILES_ON_THE_CARD] if not chat and "PublishResultCard" in names else []),
         *([_CHAT_QUEUE if chat else _BACKGROUND_QUEUE] if "TodoWrite" in names else []),
-        *([_THE_SCREEN] if looks else []),
+        *([_THE_SCREEN_DISPATCH] if looks and not style.has_desktop_section else []),
+        *([_THE_SCREEN_GUARDS] if looks else []),
         *([_hands_over(names)] if hands_over else []),
-        *([_VIDEOS if watches_videos() else NO_VIDEOS] if videos else []),
-        *([_AUDIO] if videos and listens_to_audio() else []),
+        *([_VIDEOS if watches_videos() else NO_VIDEOS] if style.videos else []),
+        *([_AUDIO] if style.videos and listens_to_audio() else []),
         _CHAT_PRIVATE if chat else _BACKGROUND_PRIVATE,
     ]
-    return f"{heading}\n" + "\n".join(lines)
+    return f"{style.heading}\n" + "\n".join(lines)

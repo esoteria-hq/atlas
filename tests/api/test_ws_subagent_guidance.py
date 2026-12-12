@@ -34,7 +34,6 @@ def test_atlas_is_told_when_to_use_subagents_and_how_to_hand_work_off(
         "Keep this machinery private.",
         "<available_subagent_types>\n",
         "\n- executor: Your workhorse: a background Subagent",
-        "Reuse or resume an idle executor for new work in the same workstream",
         "four is a soft maximum",
         "cannot talk to the user; it reports its result back to you, and you deliver it.",
         "Send document and deck work here, not to executor.",

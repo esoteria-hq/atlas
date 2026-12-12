@@ -708,6 +708,29 @@ def test_a_refusals_reason_is_passed_on_as_written() -> None:
     )
 
 
+def test_delegation_desktop_and_subagent_types_do_not_repeat_each_other() -> None:
+    name_cloud_computer()
+    text = chat(cloud_computer=True)
+    delegating_sec = _section(text, "Delegating and multitasking")
+    desktop_sec = _section(text, "Your cloud computer's desktop")
+    subagent_types = _block(text, "available_subagent_types")
+
+    # Every desktop/browser rule stays in Turn 1 once (not duplicated across sections)
+    assert "ReadPageElements" in desktop_sec
+    assert "You cannot click, type, or scroll there yourself" in desktop_sec
+    assert "site-<site>" in desktop_sec
+    assert "you never click, type or scroll there yourself" not in delegating_sec
+    assert "Fill saved logins by their Vault references" in delegating_sec
+    assert "computerUse presses a send only when" in delegating_sec
+
+    # Executor and knowledgeWork rules live once in Delegating and multitasking
+    assert text.count("four is a soft maximum") == 1
+    assert "four is a soft maximum" in delegating_sec
+    assert "four is a soft maximum" not in subagent_types
+    assert "The files it makes reach the user only when you attach them" not in subagent_types
+    assert "A Subagent's files reach the user only when you attach them" in delegating_sec
+
+
 def test_the_chat_may_say_a_password_box_is_empty_or_filled() -> None:
     security = _section(chat(), "Security")
 

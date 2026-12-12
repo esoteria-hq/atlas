@@ -75,13 +75,10 @@ def _executor(*, cloud_computer: bool, browser: bool) -> str:
     tools = _work_tools(cloud_computer=cloud_computer)
     return (
         f"Your workhorse: a background Subagent with your work tools ({tools}) that carries "
-        "one stream of work while you stay available to the user. Reuse or resume "
-        "an idle executor for new work in the same workstream. Typically you'll use one or two "
-        "active executors; four is a soft maximum unless the user is explicitly multitasking or "
-        "asks for parallel threads. It starts with no context. The prompt must be "
-        "self-contained: the goal, the specifics, relevant conversation context, any memories or "
-        "user preferences that matter, explicit success criteria, and what to report back. "
-        f"{_PASS_READONLY} It runs headless and cannot talk to the "
+        "one stream of work while you stay available to the user. It starts with no context. "
+        "The prompt must be self-contained: the goal, the specifics, relevant conversation "
+        "context, any memories or user preferences that matter, explicit success criteria, and "
+        f"what to report back. {_PASS_READONLY} It runs headless and cannot talk to the "
         "user; it reports its result back to you, and you deliver it. It has no browser, "
         "desktop, skill, document or Subagent tools, so decks, spreadsheets and documents go to "
         f"knowledgeWork{browser_work}."
@@ -117,8 +114,7 @@ def _knowledge_work(*, cloud_computer: bool) -> str:
         "a skill names it; it follows the skills for the deliverable it builds. Before you start "
         "one for a deck, spreadsheet or document, load that deliverable's skill (slides for a "
         "deck, xlsx, docx or pdf) and do first what it says needs the user, such as a deck's "
-        "outline: the Subagent cannot ask them. The files it makes reach the user only when you "
-        "attach them, by the ids its report gives. It starts with no context. The prompt must be "
+        "outline: the Subagent cannot ask them. It starts with no context. The prompt must be "
         "self-contained: the goal, the source material, relevant conversation context, any "
         "memories or user preferences that matter, the audience, the tone, the destination, and "
         "what to report back."
@@ -129,8 +125,7 @@ _COMPUTER_USE_SCOPE = (
     "It cannot ask follow-ups, so give it a tightly scoped, self-contained task, the smallest "
     "concrete step rather than a sprawling goal, with the specifics it needs (site, account, "
     "exact values), the outcome and constraints rather than the clicks, a stop point and what to "
-    "report; break a big goal into several narrow dispatches, and if one runs long or loops, "
-    "steer it with MessageSubagent or stop it with StopSubagent."
+    "report; break a big goal into several narrow dispatches."
 )
 _COMPUTER_USE_HOLD = (
     "A press-and-hold I'm-human button is a mouse hold, not a human step: it holds it with "

@@ -17,7 +17,7 @@ from atlas.harness import nobody_asked_sections as nobody_asked
 from atlas.harness import session_context
 from atlas.harness.background_run_text import ROUTINE_RUN
 from atlas.harness.computer_sections import SELF_HOSTED, your_computer
-from atlas.harness.delegating_prompt import delegating
+from atlas.harness.delegating_prompt import delegating, delegating_for_chat
 from atlas.harness.proactivity_section import proactivity
 from atlas.harness.prompt_sentences import (
     CHECKOUTS_STAY_OFF,
@@ -154,7 +154,7 @@ def build(
         _code_changes(names, live=live),
         _with_rules(text.SECURITY, load_first, ("purchases", "payment-check"), bullet=True),
         text.UNTRUSTED_CONTENT,
-        _delegating(names, kind),
+        _delegating(names, kind, has_desktop_section=cloud_computer),
         text.INTERNAL_DETAILS,
         time_section(
             zone.key if zone else None,
@@ -198,16 +198,10 @@ def who_you_are(facts: ChatFacts) -> str:
     return "\n".join([text.WHO_YOU_ARE, *where, user_line(facts.user_name, facts.user_addresses)])
 
 
-def _delegating(names: frozenset[str], kind: RunKind) -> str:
+def _delegating(names: frozenset[str], kind: RunKind, *, has_desktop_section: bool = False) -> str:
     if not kind.talks_through_send_to_user:
         return _background_delegating(names, kind)
-    return delegating(
-        names - {"TodoWrite"},
-        kind,
-        chat=True,
-        heading="## Delegating and multitasking",
-        videos=False,
-    )
+    return delegating_for_chat(names - {"TodoWrite"}, kind, has_desktop_section=has_desktop_section)
 
 
 def _code_changes(names: frozenset[str], *, live: bool) -> str:
