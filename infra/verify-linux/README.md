@@ -77,7 +77,7 @@ sample data and tears down the profile. Replace `suite` with a case name to run 
 
 | Case | What it verifies |
 | --- | --- |
-| `approvals` | Double-clicking Send delivers the edit once. Discard sends nothing. |
+| `approvals` | Undo after double-clicking Send keeps the draft pending. Sending again delivers the edit once. Discard sends nothing. |
 | `chats` | Switching chats keeps messages and drafts separate. Reload preserves a draft and a deletion. |
 | `routines` | Only the enabled routine runs when two are due. Linear stops accepting events after disconnect. |
 
