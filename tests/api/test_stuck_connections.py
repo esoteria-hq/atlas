@@ -248,8 +248,10 @@ def test_repeat_google_revocation_stuck_card_includes_security_checkup_link(
             reason="revoked",
             now=clock().timestamp() + 3600,
         )
+    until(lambda: stuck(rpc))
     clock.now += timedelta(hours=2)
     connect_google(rpc, browser, fake_google, "maya@acme.com")
+    until(lambda: not stuck(rpc))
     clock.now += timedelta(hours=2)
     with closing(db.connect()) as database:
         mark_needs_reconnect(
