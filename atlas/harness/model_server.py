@@ -184,7 +184,7 @@ class DetectedServer:
 async def detect_local() -> list[DetectedServer]:
     """Probe the standard loopback ports for Ollama (:11434) and LM Studio (:1234) on self-hosted
     Atlas. Always returns empty on hosted Atlas, and never probes user-supplied addresses."""
-    if not config.self_hosted():
+    if not config.capabilities().local_model_servers:
         return []
     timeout = httpx2.Timeout(_DETECT_SECONDS)
     async with httpx2.AsyncClient(transport=own_model.http(), timeout=timeout) as client:

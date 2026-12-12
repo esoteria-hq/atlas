@@ -106,7 +106,7 @@ SECRET_NAMES = tuple(
 def owns_files_here(platform: str) -> bool:
     """Whether the engine's own Device answers for this computer's files: a Self-hosted Atlas on a
     platform with no Mac app to ask."""
-    return platform in PLATFORMS and config_profile.self_hosted()
+    return platform in PLATFORMS and config_profile.capabilities().local_folders
 
 
 def computer_platform(platform: str, kernel: str) -> str:

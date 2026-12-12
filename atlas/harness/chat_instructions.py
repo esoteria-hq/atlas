@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from atlas import files_computer
 from atlas.audio_models import listens_to_audio
-from atlas.config import rep_name, self_hosted, token_trials
+from atlas.config import capabilities, rep_name, token_trials
 from atlas.config_coding_agents import configured_acp_harnesses, users_coding_agents_on
 from atlas.harness import chat_sections as text
 from atlas.harness import nobody_asked_sections as nobody_asked
@@ -194,7 +194,7 @@ def build(
 def who_you_are(facts: ChatFacts) -> str:
     """Who Atlas is, that the user runs it themselves on a self-hosted Atlas (a hosted one keeps
     its bytes), and the user it works for."""
-    where = [SELF_HOSTED] if self_hosted() else []
+    where = [SELF_HOSTED] if capabilities().self_hosted_copy else []
     return "\n".join([text.WHO_YOU_ARE, *where, user_line(facts.user_name, facts.user_addresses)])
 
 

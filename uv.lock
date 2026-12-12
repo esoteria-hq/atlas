@@ -78,7 +78,6 @@ source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
     { name = "av" },
-    { name = "boto3" },
     { name = "brotli" },
     { name = "croniter" },
     { name = "cryptography" },
@@ -120,6 +119,9 @@ dependencies = [
 claude = [
     { name = "claude-agent-sdk" },
 ]
+cloud = [
+    { name = "boto3" },
+]
 heic = [
     { name = "pillow-heif" },
 ]
@@ -127,6 +129,7 @@ heic = [
 [package.dev-dependencies]
 dev = [
     { name = "ast-grep-cli" },
+    { name = "boto3" },
     { name = "claude-agent-sdk" },
     { name = "http-message-signatures" },
     { name = "hypothesis" },
@@ -148,7 +151,7 @@ pr-checks = [
 requires-dist = [
     { name = "anthropic", specifier = ">=1,<2" },
     { name = "av", specifier = ">=16,<20" },
-    { name = "boto3", specifier = ">=1.43.111,<2" },
+    { name = "boto3", marker = "extra == 'cloud'", specifier = ">=1.43.111,<2" },
     { name = "brotli", specifier = ">=1.1,<2" },
     { name = "claude-agent-sdk", marker = "extra == 'claude'", specifier = ">=0.2.189,<0.3" },
     { name = "croniter", specifier = ">=6,<7" },
@@ -187,11 +190,12 @@ requires-dist = [
     { name = "xlrd", specifier = ">=2.0.2,<3" },
     { name = "zstandard", specifier = ">=0.23,<1" },
 ]
-provides-extras = ["claude", "heic"]
+provides-extras = ["claude", "cloud", "heic"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "ast-grep-cli", specifier = ">=0.51.3,<0.52" },
+    { name = "boto3", specifier = ">=1.43.111,<2" },
     { name = "claude-agent-sdk", specifier = ">=0.2.189,<0.3" },
     { name = "http-message-signatures", specifier = ">=3.0.0,<4" },
     { name = "hypothesis", specifier = ">=6.170.15,<7" },

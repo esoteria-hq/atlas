@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from atlas import client_description, sign_in_return
 from atlas.api.contracts.connections import ConnectionStartResult, DeviceCodeView
 from atlas.apps import ApiRoute, address_asked, app_named, switched_off
-from atlas.config import finance_switched_on, self_hosted
+from atlas.config import capabilities, finance_switched_on
 from atlas.integrations import device_flow, google, microsoft, navan, oauth
 from atlas.integrations.keys import KeyRefused
 from atlas.integrations.mcp_apps import AddressRefused, own_address
@@ -638,7 +638,7 @@ def _page_host(name: str, url: str) -> str:
     host = parts.hostname or ""
     if not host:
         raise Refused(f"Atlas can't open {name}'s sign-in page: {name}'s sign-in page has no host.")
-    if self_hosted():
+    if capabilities().allow_loopback_endpoints:
         origin = f"{parts.scheme}://{parts.netloc}"
         refusal = local_or_public_address_refusal(origin)
     else:

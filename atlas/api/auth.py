@@ -115,7 +115,7 @@ def add_sign_out_route(app: FastAPI, sockets: OpenSockets) -> None:
 
     @app.post("/account/sign-out")
     async def sign_out(request: Request, response: Response) -> AccountSignOutResult:
-        if not config.self_hosted():
+        if not config.capabilities().local_cookie_sign_out:
             return AccountSignOutResult(signed_out=0)
         if authenticated_by_cookie(request.scope):
             response.delete_cookie(key=AUTH_COOKIE, path="/", httponly=True, samesite="strict")

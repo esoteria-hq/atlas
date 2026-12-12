@@ -167,7 +167,7 @@ install_release() {
   else
     rm -rf "$dir"
     mv "$staging" "$dir"
-    (cd "$dir" && uv sync --frozen --no-dev --python "$PYTHON_VERSION")
+    (cd "$dir" && uv sync --frozen --no-dev --extra cloud --python "$PYTHON_VERSION")
     chown -R root:root "$dir"
     chmod -R a+rX,go-w "$dir"
     touch "$dir/.ready"

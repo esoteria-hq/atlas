@@ -56,7 +56,7 @@ _SAFE_INHERITED_ENV = frozenset(
 
 
 def require_self_hosted() -> None:
-    if not config.self_hosted():
+    if not config.capabilities().local_stdio_mcp:
         raise ValueError("Local stdio MCP servers are only available on self-hosted Atlas.")
 
 

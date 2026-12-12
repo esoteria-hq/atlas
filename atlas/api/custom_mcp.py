@@ -401,7 +401,7 @@ def view(saved: SavedMcp) -> McpConnectionView:
     fields["args"] = list(saved.args)
     fields["env_keys"] = list(saved.env_keys)
     if saved.transport == "stdio":
-        if not config.self_hosted():
+        if not config.capabilities().local_stdio_mcp:
             fields.update(
                 state="unavailable",
                 problem="Local stdio MCP servers are only available on self-hosted Atlas.",

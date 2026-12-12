@@ -6,7 +6,6 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "anthropic>=1,<2",
     "av>=16,<20",
-    "boto3>=1.43.111,<2",
     "brotli>=1.1,<2",
     "croniter>=6,<7",
     "cryptography>=46,<51",
@@ -49,6 +48,10 @@ dependencies = [
 # (atlas/harness/claude_turns.py, claude_once.py): `uv sync --extra claude`. Its wheel carries a copy of Claude
 # Code (about 384 MB) Atlas never runs, so the server and other installs leave it out.
 claude = ["claude-agent-sdk>=0.2.189,<0.3"]
+# Optional Atlas Cloud AWS dependencies (EC2 machine broker, SES builder notices, S3 profile
+# backups): `uv sync --extra cloud`. Omitted from self-hosted Mac/Linux/Windows/Docker installs so
+# desktop users do not pull in boto3/botocore.
+cloud = ["boto3>=1.43.111,<2"]
 # Optional HEIC/HEIF photo support via pillow-heif (whose binary wheels bundle GPLv2 x265):
 # omitted from default Apache-2.0 installs and the official Docker image. Install explicitly with
 # `uv sync --extra heic` if you need HEIC decoding.
@@ -75,6 +78,7 @@ pr-checks = ["markdown-it-py>=4.2,<5"]
 dev = [
     { include-group = "pr-checks" },
     "ast-grep-cli>=0.51.3,<0.52",
+    "boto3>=1.43.111,<2",
     "claude-agent-sdk>=0.2.189,<0.3",
     "http-message-signatures>=3.0.0,<4",
     "hypothesis>=6.170.15,<7",

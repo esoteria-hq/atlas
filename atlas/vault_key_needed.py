@@ -90,7 +90,9 @@ def _a_sign_in_opens(server_key: bytes | None) -> bool | None:
 
 def _no_key() -> str:
     home = paths.atlas_home()
-    key_file = paths.key_file() if config.self_hosted() else paths.SERVER_KEYS
+    key_file = (
+        paths.key_file() if config.capabilities().local_vault_key_management else paths.SERVER_KEYS
+    )
     words = (
         f"The Vault key is missing. {home} holds sign-ins or Vault items sealed with its Vault key,"
         f" and this engine has no {tokens.VAULT_KEY_NAME}, so each of them would fail. Put the"
@@ -107,7 +109,9 @@ def _no_key() -> str:
 
 
 def _another_key() -> str:
-    key_file = paths.key_file() if config.self_hosted() else paths.SERVER_KEYS
+    key_file = (
+        paths.key_file() if config.capabilities().local_vault_key_management else paths.SERVER_KEYS
+    )
     return (
         f"The Vault key doesn't match: {paths.atlas_home()} was sealed with another key, so this"
         f" engine's {tokens.VAULT_KEY_NAME} opens none of its sign-ins or Vault items, and what it"
@@ -117,7 +121,9 @@ def _another_key() -> str:
 
 
 def _not_a_key() -> str:
-    key_file = paths.key_file() if config.self_hosted() else paths.SERVER_KEYS
+    key_file = (
+        paths.key_file() if config.capabilities().local_vault_key_management else paths.SERVER_KEYS
+    )
     return (
         f"The Vault key isn't valid. This engine's {tokens.VAULT_KEY_NAME} isn't a 32-byte key in"
         " URL-safe base64 (44 characters, as the installer makes one), so no sign-in or Vault item"
@@ -135,7 +141,7 @@ def _starting_again() -> str:
     10 s, reading the key again; on Linux, the installer's systemd unit, which doesn't start again
     an engine that exited with NO_VAULT_KEY, or its loop where there's no systemd, which stops and
     which the installer starts again."""
-    if not config.self_hosted():
+    if not config.capabilities().local_vault_key_management:
         return "Then restart this profile's engine service."
     if paths.in_docker():
         return (
