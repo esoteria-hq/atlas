@@ -6,6 +6,7 @@ import {
   cloudCode,
   callback,
   verifyServer,
+  inspectServer,
   signOut,
 } from "../src/connection";
 
@@ -67,6 +68,11 @@ test("a reachable host must be authenticated and compatible before the phone sav
         : { min_version: "0.0.1" },
     );
   assert.equal(await verifyServer(credentials, api), "Studio");
+  assert.deepEqual(await inspectServer(credentials, api), {
+    computer: "Studio",
+    version: "1.0.0",
+    minimum: "0.0.1",
+  });
   await assert.rejects(
     verifyServer(credentials, async () => new Response(null, { status: 401 })),
     /access/,

@@ -2,6 +2,9 @@ import Constants from "expo-constants";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import {
+  Camera,
+  Mic,
+  RefreshCw,
   CircleUserRound,
   Shield,
   MessageCircle,
@@ -19,6 +22,7 @@ import {
   Globe,
 } from "lucide-react-native";
 import { Identity, Safety, Feedback, Privacy } from "../src/settings/general";
+import { Permissions, Voice, Updates } from "../src/settings/device";
 import { Rules, Bringing } from "../src/settings/review";
 import { Skills } from "../src/settings/skills";
 import { useTheme, type Appearance } from "../src/theme";
@@ -64,6 +68,9 @@ const pages = [
   { id: "skills", title: "Skills", icon: BookOpen, page: Skills },
   { id: "safety", title: "Safety and spend", icon: Shield, page: Safety },
   { id: "privacy", title: "Privacy", icon: LockKeyhole, page: Privacy },
+  { id: "permissions", title: "Permissions", icon: Camera, page: Permissions },
+  { id: "voice", title: "Voice & keys", icon: Mic, page: Voice },
+  { id: "updates", title: "Updates", icon: RefreshCw, page: Updates },
   { id: "feedback", title: "Tell us", icon: MessageCircle, page: Feedback },
 ];
 export default function Settings() {

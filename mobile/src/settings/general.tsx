@@ -1,6 +1,6 @@
 import { LockSetting } from "../privacy";
 import { useState } from "react";
-import { View, Linking, Platform } from "react-native";
+import { View, Platform } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Monitor, Shield, Cloud } from "lucide-react-native";
@@ -397,13 +397,11 @@ export function Privacy() {
       </Card>
       {!!action.data && <Label>{action.data}</Label>}
       <Problem error={action.error} />
-      {Platform.OS === "ios" && (
-        <Row
-          title="iPhone permissions"
-          detail="Camera and microphone access"
-          onPress={() => void Linking.openSettings()}
-        />
-      )}
+      <Row
+        title="Permissions"
+        detail="Camera, microphone and computer access"
+        onPress={() => router.push("/settings?tab=permissions")}
+      />
     </>
   );
 }

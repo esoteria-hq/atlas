@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ActivityIndicator,
   Keyboard,
+  Image,
   ScrollView,
   Platform,
   Pressable,
@@ -13,30 +14,39 @@ import {
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { File } from "expo-file-system";
 import { CryptoDigestAlgorithm, digest } from "expo-crypto";
+import type { DocumentPickerAsset } from "expo-document-picker";
+import { chooseFiles, type Source } from "./picker";
 import {
-  getDocumentAsync,
-  type DocumentPickerAsset,
-} from "expo-document-picker";
-import { ArrowUp, Paperclip, Plus, X } from "lucide-react-native";
+  ArrowUp,
+  Paperclip,
+  Plus,
+  X,
+  Camera,
+  Images,
+  FolderOpen,
+} from "lucide-react-native";
 import {
   filesRefusal,
+  drawsPicture,
   sizeOf,
 } from "../../../desktop/src/renderer/lib/extras-words";
+import { useDictation } from "../settings/dictation";
 import { Dictate } from "../audio";
 import { useAtlas } from "../runtime";
 import { useColors } from "../theme";
-import { IconButton, Label, Problem } from "../ui";
+import { IconButton, Label, Problem, Row, Card } from "../ui";
 import { submit, upload, type Owner } from "./send";
 
 export function useFiles() {
   const { engine } = useAtlas();
   const [selected, set] = useState<DocumentPickerAsset[]>([]);
   const [progress, setProgress] = useState("");
+  const [choosing, show] = useState(false);
   const pick = useMutation({
-    mutationFn: async () => {
-      const result = await getDocumentAsync({ multiple: true, base64: false });
-      if (result.canceled) return;
-      const files = [...selected, ...result.assets];
+    mutationFn: async (source: Source) => {
+      const assets = await chooseFiles(source, selected.length);
+      if (!assets.length) return;
+      const files = [...selected, ...assets];
       const reason = filesRefusal(
         files.map((asset) => ({
           name: asset.name,
@@ -80,9 +90,38 @@ export function useFiles() {
       setProgress("");
     }
   };
+  const choose = (source: Source) => () => {
+    show(false);
+    pick.mutate(source);
+  };
   const chips = (busy: boolean) => (
     <>
       <Problem error={pick.error} />
+      {choosing && !busy && (
+        <Card style={{ paddingVertical: 4, gap: 0 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Label strong>Add an attachment</Label>
+            <IconButton
+              icon={X}
+              label="Close attachment menu"
+              onPress={() => show(false)}
+            />
+          </View>
+          <Row icon={Images} title="Choose photos" onPress={choose("photos")} />
+          <Row icon={Camera} title="Take a photo" onPress={choose("camera")} />
+          <Row
+            icon={FolderOpen}
+            title="Browse files"
+            onPress={choose("files")}
+          />
+        </Card>
+      )}
       {!!selected.length && (
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -93,6 +132,13 @@ export function useFiles() {
               key={i}
               style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
             >
+              {asset.mimeType && drawsPicture(asset.mimeType) && (
+                <Image
+                  source={{ uri: asset.uri }}
+                  style={{ width: 36, height: 36, borderRadius: 6 }}
+                  accessibilityLabel="Selected image"
+                />
+              )}
               <Label size={14} numberOfLines={1} style={{ flex: 1 }}>
                 {asset.name}
               </Label>
@@ -122,10 +168,15 @@ export function useFiles() {
     send,
     selected,
     chips,
-    pick: () => pick.mutate(),
+    pick: () => {
+      Keyboard.dismiss();
+      pick.reset();
+      show(!choosing);
+    },
     picking: pick.isPending,
     clear: () => {
       set([]);
+      show(false);
       pick.reset();
     },
   };
@@ -164,6 +215,7 @@ export function Composer({
       "",
   );
   const files = useFiles();
+  const { visible } = useDictation();
   const change = (next: string) => {
     set(next);
     cache.set(draftKey, next || null);
@@ -244,7 +296,7 @@ export function Composer({
             color: c.ink,
           }}
           accessibilityLabel="Message Atlas"
-          placeholder="Talk to Atlas, or type"
+          placeholder={visible ? "Talk to Atlas, or type" : "Message Atlas"}
           placeholderTextColor={c.muted}
         />
         {ready ? (
@@ -269,9 +321,9 @@ export function Composer({
               <ArrowUp color={c.bg} size={22} />
             )}
           </Pressable>
-        ) : (
+        ) : visible ? (
           <Dictate onText={change} />
-        )}
+        ) : null}
       </View>
     </View>
   );

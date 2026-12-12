@@ -166,7 +166,11 @@ export async function checkConnection(
   }
 }
 
-export async function verifyServer(
+export async function verifyServer(credentials: Credentials, api = fetch) {
+  return (await inspectServer(credentials, api)).computer;
+}
+
+export async function inspectServer(
   { serverUrl, token }: Credentials,
   api = fetch,
 ) {
@@ -204,9 +208,11 @@ export async function verifyServer(
     throw new Error("Can't check this server's Atlas version.");
   if (compareVersions(DESKTOP_VERSION, result.min_version) < 0)
     throw new Error("Update Atlas on your iPhone to connect.");
-  return typeof data.computer === "string" && data.computer
-    ? data.computer
-    : new URL(serverUrl).hostname;
+  const computer =
+    typeof data.computer === "string" && data.computer
+      ? data.computer
+      : new URL(serverUrl).hostname;
+  return { computer, version: data.version, minimum: result.min_version };
 }
 
 export async function signOut({ serverUrl, token }: Credentials, api = fetch) {
