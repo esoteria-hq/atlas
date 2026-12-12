@@ -3,7 +3,7 @@
 import "../main-window.css";
 import appIcon from "../../assets/brand/app-icon.png";
 import { Icon } from "../../components/icon";
-import { usePermissionCoachView } from "../../api/permission-coach";
+import { useDragPreviewPng, usePermissionCoachView } from "../../api/permission-coach";
 import { cn } from "../../lib/utils";
 
 function GripDots() {
@@ -28,6 +28,7 @@ function GripDots() {
 
 export function PermissionCoach() {
   const view = usePermissionCoachView();
+  const dragPng = useDragPreviewPng(appIcon);
   if (!view || !view.visible) return null;
   const step = view.steps[view.index];
   if (!step) return null;
@@ -61,7 +62,7 @@ export function PermissionCoach() {
           }
           onDragStart={(event) => {
             event.preventDefault();
-            api?.startDrag();
+            api?.startDrag(dragPng);
           }}
           onClick={() => api?.act({ kind: "open-pane" })}
           className={cn(

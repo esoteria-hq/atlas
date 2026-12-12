@@ -15,7 +15,7 @@ import {
   createPermissionCoach,
   type PermissionCoachController,
 } from "./controller";
-import { dragPreviewIcon } from "./drag-icon";
+import { dragPreviewIcon, primeDragFallbackIcon } from "./drag-icon";
 import { findSystemSettingsBounds } from "./settings-bounds";
 
 const SETTINGS_URL_TO_COACH: readonly [string, CoachGrantKey][] = [
@@ -111,6 +111,7 @@ export function startPermissionCoach(grants: GrantPorts): PermissionCoachControl
 
   const pushView = (view: CoachView) => {
     latestView = view;
+    void primeDragFallbackIcon(atlasAppBundlePath());
     const current = ensureWindow();
     if (ready && !current.isDestroyed()) {
       tell(current.webContents, permissionCoachEdge.part.onView, view);
@@ -177,12 +178,12 @@ export function startPermissionCoach(grants: GrantPorts): PermissionCoachControl
     act: (_event, action) => {
       void controller.act(action);
     },
-    startDrag: (event) => {
+    startDrag: (event, iconDataUrl?: string) => {
       const bundle = atlasAppBundlePath();
       if (!bundle) return;
       event.sender.startDrag({
         file: bundle,
-        icon: dragPreviewIcon(),
+        icon: dragPreviewIcon(iconDataUrl),
       });
     },
   });

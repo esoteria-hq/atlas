@@ -1,47 +1,90 @@
-// Builds the native macOS drag-preview badge (`[Atlas icon] [toggle-on]`) passed to
-// `webContents.startDrag({ file, icon })`.
-import { existsSync, readFileSync } from "node:fs";
+// Builds a guaranteed non-empty PNG NativeImage for Electron's synchronous `webContents.startDrag`
+// on macOS. Electron's `nativeImage.createFromDataURL` only accepts PNG/JPEG (never SVG), and
+// `startDrag` must run synchronously inside the dragstart turn while macOS's NSEvent is active.
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, nativeImage, type NativeImage } from "electron";
 
-let cached: NativeImage | null = null;
+const PNG_PREFIX = "data:image/png;base64,";
+const PREVIEW_WIDTH = 88;
+const PREVIEW_HEIGHT = 44;
 
-function appIconDataUrl(): string | null {
+let fallbackIcon: NativeImage | null = null;
+let lastDataUrl: string | null = null;
+let lastDecoded: NativeImage | null = null;
+
+function solidFallbackBitmap(): NativeImage {
+  const width = 44;
+  const height = 44;
+  const buf = Buffer.alloc(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const off = i * 4;
+    buf[off] = 30;
+    buf[off + 1] = 28;
+    buf[off + 2] = 28;
+    buf[off + 3] = 240;
+  }
+  return nativeImage.createFromBitmap(buf, { width, height, scaleFactor: 1 });
+}
+
+function diskFallbackIcon(): NativeImage {
   const candidates = [
-    join(app.getAppPath(), "out", "renderer", "assets", "app-icon.png"),
-    join(app.getAppPath(), "src", "renderer", "assets", "brand", "app-icon.png"),
     join(app.getAppPath(), "build", "icon.png"),
+    join(app.getAppPath(), "src", "renderer", "assets", "brand", "app-icon.png"),
   ];
   for (const path of candidates) {
     if (!existsSync(path)) continue;
-    try {
-      const bytes = readFileSync(path);
-      return `data:image/png;base64,${bytes.toString("base64")}`;
-    } catch {
-      continue;
-    }
+    const loaded = nativeImage.createFromPath(path);
+    if (!loaded.isEmpty()) return loaded.resize({ width: 44, height: 44 });
   }
-  return null;
+  return solidFallbackBitmap();
 }
 
-/** A compact pill-shaped drag preview showing Atlas's mark beside an enabled macOS-style switch. */
-export function dragPreviewIcon(): NativeImage {
-  if (cached) return cached;
-  const iconHref = appIconDataUrl();
-  const iconEl = iconHref
-    ? `<image href="${iconHref}" x="10" y="9" width="26" height="26" clip-path="url(#iconClip)"/>`
-    : `<rect x="10" y="9" width="26" height="26" rx="6" fill="#18181b"/>`;
-  const svg = `
-<svg xmlns="http://www.w3.org/2000/svg" width="88" height="44" viewBox="0 0 88 44">
-  <defs>
-    <clipPath id="iconClip"><rect x="10" y="9" width="26" height="26" rx="6"/></clipPath>
-  </defs>
-  <rect x="1" y="1" width="86" height="42" rx="14" fill="#1c1c1e" fill-opacity="0.94" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1"/>
-  ${iconEl}
-  <rect x="44" y="13" width="32" height="18" rx="9" fill="#0a84ff"/>
-  <circle cx="67" cy="22" r="7" fill="#ffffff"/>
-</svg>`.trim();
-  const url = `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
-  cached = nativeImage.createFromDataURL(url);
-  return cached;
+/** Pre-loads macOS's native app bundle icon ahead of time so `dragPreviewIcon()` stays synchronous
+ * when the user begins dragging. */
+export async function primeDragFallbackIcon(bundlePath: string | null): Promise<void> {
+  if (fallbackIcon && !fallbackIcon.isEmpty()) return;
+  if (bundlePath && existsSync(bundlePath)) {
+    try {
+      const icon = await app.getFileIcon(bundlePath, { size: "normal" });
+      if (!icon.isEmpty()) {
+        fallbackIcon = icon;
+        return;
+      }
+    } catch {
+      // Fall through to bundled PNG.
+    }
+  }
+  fallbackIcon = diskFallbackIcon();
+}
+
+/** Synchronously returns a non-empty Retina PNG drag preview: uses the renderer's pre-rendered
+ * `[Atlas icon] [toggle-on]` pill PNG when provided, falling back to Atlas.app's native icon. */
+export function dragPreviewIcon(iconDataUrl?: string): NativeImage {
+  if (iconDataUrl && iconDataUrl.startsWith(PNG_PREFIX)) {
+    if (iconDataUrl === lastDataUrl && lastDecoded && !lastDecoded.isEmpty()) {
+      return lastDecoded;
+    }
+    try {
+      const buffer = Buffer.from(iconDataUrl.slice(PNG_PREFIX.length), "base64");
+      const image = nativeImage.createEmpty();
+      image.addRepresentation({
+        scaleFactor: 2,
+        width: PREVIEW_WIDTH,
+        height: PREVIEW_HEIGHT,
+        buffer,
+      });
+      if (!image.isEmpty()) {
+        lastDataUrl = iconDataUrl;
+        lastDecoded = image;
+        return image;
+      }
+    } catch {
+      // Fall back to native icon below.
+    }
+  }
+  if (!fallbackIcon || fallbackIcon.isEmpty()) {
+    fallbackIcon = diskFallbackIcon();
+  }
+  return fallbackIcon;
 }
