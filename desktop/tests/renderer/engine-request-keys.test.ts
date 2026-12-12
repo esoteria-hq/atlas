@@ -396,3 +396,20 @@ it("says Atlas did it before, or can't say, over any page's own failure words", 
     nothing,
   );
 });
+
+it("issues request keys and probes through the host's UUID source", async () => {
+  client.close();
+  let next = 0;
+  client = new EngineClient({
+    address: async () => ({ url: "ws://engine.test/ws", token: "test" }),
+    randomUUID: () => `host-${++next}`,
+  });
+  client.start();
+  await opened();
+  await client.once("routine.save", ROUTINE);
+  await client.once("session.create", {}, { fresh: true });
+  const status = engine.requests.find((r) => r.method === "request.status");
+  expect(status?.params).toEqual({ request_key: expect.stringMatching(/^host-/) });
+  expect(keysOf("routine.save")).toEqual([expect.stringMatching(/^host-/)]);
+  expect(keysOf("session.create")).toEqual([expect.stringMatching(/^host-/)]);
+});

@@ -25,7 +25,7 @@ import { FirstOpen } from "./first-open";
 import { FollowedSessions } from "./followed-sessions";
 import { isRecord, readJson } from "./narrow";
 import { type Redial, redialWait } from "./redial";
-import { type KeyStore, RequestKey, RequestKeys } from "./request-keys";
+import { type KeyStore, type RequestKey, RequestKeys } from "./request-keys";
 import {
   RPC_ERROR_CODES,
   RUN_AGAIN_WHEN_UNKNOWN,
@@ -90,6 +90,8 @@ export interface EngineClientOptions {
   /** Where request keys are kept (`request-keys.ts`); in memory when left out. */
   keyStore?: KeyStore | null;
   random?: () => number;
+  /** A secure UUID source for clients without the browser Crypto API. */
+  randomUUID?: () => string;
   /** Optional WebSocket factory; defaults to the global `WebSocket`. */
   openSocket?: (url: string, protocols: string[]) => Socket;
 }
@@ -168,12 +170,13 @@ export class EngineClient {
     address,
     keyStore = null,
     random = Math.random,
+    randomUUID,
     openSocket = (url, protocols) => new WebSocket(url, protocols),
   }: EngineClientOptions) {
     this.address = address;
     this.random = random;
     this.socketOpener = openSocket;
-    this.keys = new RequestKeys(keyStore);
+    this.keys = new RequestKeys(keyStore, Date.now, randomUUID);
   }
 
   get state(): SocketConnectionState {
@@ -311,7 +314,7 @@ export class EngineClient {
         runsAgain: RUNS_AGAIN.has(method),
         ...(alone?.cancel !== undefined && { cancel: alone.cancel }),
       });
-    if ("fresh" in alone) return send(new RequestKey(crypto.randomUUID()));
+    if ("fresh" in alone) return send(this.keys.fresh());
     return send(alone.under).catch((error: unknown) => {
       if (error instanceof EngineError && error.code === RPC_ERROR_CODES.ALREADY_ANSWERED)
         throw new Error(STEP_ANSWER_GONE);
@@ -400,7 +403,7 @@ export class EngineClient {
     if (this.taken) return this.taken;
     const probe: Promise<boolean> = this.call(
       "request.status",
-      { request_key: crypto.randomUUID() },
+      { request_key: this.keys.fresh().value },
       () => undefined,
     ).then(
       () => true,

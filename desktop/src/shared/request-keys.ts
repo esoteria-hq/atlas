@@ -90,7 +90,12 @@ export class RequestKeys {
   constructor(
     private readonly store: KeyStore | null,
     private readonly now: () => number = Date.now,
+    private readonly randomUUID: () => string = () => crypto.randomUUID(),
   ) {}
+
+  fresh(): RequestKey {
+    return new RequestKey(this.randomUUID());
+  }
 
   /** The intent of `method` with `params` and its key: the one held for it, or a new one; another
    * intent of the same method whose answer was lost is let go, as the user moved on. */
@@ -103,7 +108,7 @@ export class RequestKeys {
     );
     const was = held[intent];
     const now = this.now();
-    const key = was?.key ?? crypto.randomUUID();
+    const key = was?.key ?? this.randomUUID();
     const pressedAt = was?.pressedAt ?? now;
     held[intent] = { key, method, pressedAt, until: now + KEPT_MS, lost: was?.lost ?? false };
     this.write(held);
