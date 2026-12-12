@@ -43,16 +43,7 @@ def add_command(commands: "CommandParsers") -> None:
 
 
 def _install_dir() -> Path:
-    if configured := os.environ.get("ATLAS_INSTALL_DIR", "").strip():
-        return Path(configured)
-    if sys.platform == "win32":
-        local = os.environ.get("LOCALAPPDATA", "").strip()
-        if local:
-            return Path(local) / "atlas"
-        return Path.home() / "AppData" / "Local" / "atlas"
-    xdg = os.environ.get("XDG_DATA_HOME", "").strip()
-    base = Path(xdg) if xdg else Path.home() / ".local" / "share"
-    return base / "atlas"
+    return paths.install_dir()
 
 
 def probe_engine() -> tuple[bool, str]:
@@ -112,20 +103,21 @@ def run_subprocess(
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=paths.supervisor_environment(),
         creationflags=flags,
     )
 
 
 def detect_supervisor() -> str:
     """Identify which supervisor manages Atlas on this computer."""
-    if os.environ.get("ATLAS_IN_DOCKER") == "1":
+    if paths.in_docker():
         return "docker"
     if sys.platform == "darwin":
         return "launchd"
     if sys.platform == "win32":
         return "schtasks"
     has_systemd = shutil.which("systemctl") is not None
-    unit = Path.home() / ".config" / "systemd" / "user" / SYSTEMD_UNIT
+    unit = paths.systemd_user_unit(SYSTEMD_UNIT)
     if has_systemd and unit.is_file():
         return "systemd"
     if (_install_dir() / "atlas-service").is_file():
@@ -144,7 +136,7 @@ def mac_domain() -> str:
 
 
 def _mac_plist() -> Path:
-    return Path.home() / "Library" / "LaunchAgents" / f"{MAC_LABEL}.plist"
+    return paths.mac_launch_agent(MAC_LABEL)
 
 
 def _launchd_control(action: str, domain: str, target: str) -> int:
@@ -180,9 +172,9 @@ def _run_launchd(action: str, lines: int) -> int:
     if action == "logs":
         log_path = _install_dir() / "logs" / "engine.log"
         if not log_path.is_file():
-            alt = Path.home() / "Library" / "Logs" / "Atlas" / "engine.log"
-            if alt.is_file():
-                log_path = alt
+            logs_dir = paths.service_logs_dir(platform="darwin")
+            if logs_dir is not None and (logs_dir / "engine.log").is_file():
+                log_path = logs_dir / "engine.log"
         return _tail_file(log_path, lines)
     return _launchd_control(action, domain, target)
 

@@ -664,8 +664,8 @@ def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
             )
         return JSONResponse(client_description.description(public))
 
-    @app.get(CALLBACK_PATH, response_model=None)
-    @app.get(sign_in_return.LOOPBACK_PATH, response_model=None)
+    @app.get(CALLBACK_PATH, response_class=HTMLResponse, response_model=None)
+    @app.get(sign_in_return.LOOPBACK_PATH, response_class=HTMLResponse, response_model=None)
     async def callback(
         request: Request,
         code: str = "",

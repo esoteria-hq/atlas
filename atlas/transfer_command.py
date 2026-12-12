@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, cast
 
 from atlas import key_file, paths
 from atlas.integrations import tokens
-from atlas.store import vault
+from atlas.store import db, vault
 
 if TYPE_CHECKING:
     from atlas.linear_event_setup import CommandParsers
@@ -133,10 +133,9 @@ def _resolve_vault_key(source: Path) -> tuple[str | None, str | None]:
 def _profile_holds_sealed(home: Path, *, immutable: bool = False) -> bool:
     db_path = home / "atlas.db"
     if db_path.is_file():
-        suffix = "?mode=ro&immutable=1" if immutable else "?mode=ro"
         with (
             suppress(sqlite3.Error),
-            closing(sqlite3.connect(db_path.resolve().as_uri() + suffix, uri=True)) as conn,
+            closing(db.open_readonly(db_path, immutable=immutable)) as conn,
         ):
             if vault.holds_sealed(conn):
                 return True
@@ -150,10 +149,9 @@ def _vault_opens_profile(home: Path, raw_key: str | None, *, immutable: bool = F
         return False
     db_path = home / "atlas.db"
     if db_path.is_file():
-        suffix = "?mode=ro&immutable=1" if immutable else "?mode=ro"
         with (
             suppress(sqlite3.Error),
-            closing(sqlite3.connect(db_path.resolve().as_uri() + suffix, uri=True)) as conn,
+            closing(db.open_readonly(db_path, immutable=immutable)) as conn,
         ):
             if vault.holds_sealed(conn):
                 return vault.opens_with(conn, server_key)
@@ -180,11 +178,7 @@ def _rewrite_keys_env(raw: bytes, *, vault_key: str | None, include_vault_key: b
 
 def _snapshot_database(source_db: Path, dest_db: Path) -> None:
     try:
-        with (
-            closing(sqlite3.connect(str(source_db), timeout=10.0)) as src,
-            closing(sqlite3.connect(str(dest_db))) as dst,
-        ):
-            src.backup(dst)
+        db.backup_database(source_db, dest_db)
     except sqlite3.Error as exc:
         raise TransferError(f"Could not back up {source_db}: {exc}") from exc
 
@@ -395,8 +389,7 @@ def _parse_manifest(tar: tarfile.TarFile) -> TransferManifest:
 
 def _verify_sqlite(db_path: Path) -> None:
     try:
-        uri = db_path.resolve().as_uri() + "?mode=ro&immutable=1"
-        with closing(sqlite3.connect(uri, uri=True)) as conn:
+        with closing(db.open_readonly(db_path, immutable=True)) as conn:
             row = conn.execute("PRAGMA quick_check").fetchone()
     except sqlite3.Error as exc:
         raise TransferError(f"Imported database failed integrity check: {exc}") from exc

@@ -280,8 +280,7 @@ def _platform_chrome_candidates() -> list[Path]:
     if sys.platform == "darwin":
         return [
             Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
-            Path.home()
-            / "Applications"
+            paths.user_applications_dir()
             / "Google Chrome.app"
             / "Contents"
             / "MacOS"

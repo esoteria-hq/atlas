@@ -11,12 +11,10 @@ import hashlib
 import hmac
 import ipaddress
 import json
-import os
 import shutil
 import socket
 import subprocess
 import sys
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from atlas import paths, profile_tokens
@@ -125,21 +123,9 @@ def _port_of(server_url: str) -> int:
 def _installed_listen_address() -> str | None:
     """Return the installer's saved `listen=` value when a native install settings file exists,
     or None if unknown (e.g. Docker or a custom checkout)."""
-    if os.environ.get("ATLAS_IN_DOCKER") == "1":
+    if paths.in_docker():
         return None
-    if configured := os.environ.get("ATLAS_INSTALL_DIR", "").strip():
-        settings = Path(configured) / "settings"
-    elif sys.platform == "win32":
-        local = os.environ.get("LOCALAPPDATA", "").strip()
-        settings = (
-            Path(local) / "atlas" / "settings"
-            if local
-            else Path.home() / "AppData" / "Local" / "atlas" / "settings"
-        )
-    else:
-        xdg = os.environ.get("XDG_DATA_HOME", "").strip()
-        base = Path(xdg) if xdg else Path.home() / ".local" / "share"
-        settings = base / "atlas" / "settings"
+    settings = paths.install_dir() / "settings"
     try:
         for line in settings.read_text(encoding="utf-8").splitlines():
             if line.startswith("listen="):
