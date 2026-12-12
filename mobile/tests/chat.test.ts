@@ -77,3 +77,12 @@ test("a cancelled stream leaves other bubbles and the live status intact", () =>
     null,
   );
 });
+import { answerText } from "../src/chat/send";
+test("widget labels stay separate and a skipped question is named", () => {
+  assert.equal(answerText(["When?"], ["Now"]), "Now");
+  assert.equal(answerText(["When?"], ["skipped"]), "When?: skipped");
+  assert.equal(
+    answerText(["When?", "Where?"], ["Now", "Here"]),
+    "When?: Now\nWhere?: Here",
+  );
+});
