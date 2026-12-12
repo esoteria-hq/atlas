@@ -27,7 +27,7 @@ import { Needs, DecisionQueue, useApprovals } from "../src/decisions";
 import { useUpdates, Entry } from "../src/collections";
 import { Work, useWork } from "../src/work";
 import { Chats, Composer } from "../src/chat";
-import { Lockup } from "../src/brand";
+import { Lockup, Orb } from "../src/brand";
 import { useColors } from "../src/theme";
 import { useAtlas } from "../src/runtime";
 import {
@@ -56,6 +56,7 @@ function Home() {
     (t) => t.status === "running" || t.status === "ready",
   );
   const updates = useUpdates();
+  const approvals = useApprovals();
   const queries = useQueryClient();
   const [now, tick] = useState(Date.now);
   useEffect(() => {
@@ -89,7 +90,10 @@ function Home() {
     online && model.data
       ? setupFor(
           model.data.use,
-          chats.data?.sessions.length === 0 && updates.data?.length === 0,
+          !active &&
+            approvals.data?.waiting.length === 0 &&
+            chats.data?.sessions.length === 0 &&
+            updates.data?.length === 0,
           today.data?.calendar !== "off",
           dismissed,
         )
@@ -206,7 +210,27 @@ function Home() {
           )}
         </Section>
       )}
-      <DecisionQueue />
+      {setup === "apps" || setup === "ready" ? (
+        <View
+          style={{
+            flexGrow: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            paddingVertical: 28,
+            gap: 12,
+          }}
+        >
+          <Orb size={92} />
+          <Label strong size={24} style={{ textAlign: "center" }}>
+            What can I help with?
+          </Label>
+          <Label tone="muted" style={{ textAlign: "center" }}>
+            Ask a question, attach a file or give Atlas a task.
+          </Label>
+        </View>
+      ) : (
+        <DecisionQueue />
+      )}
       {setup === "apps" && (
         <Section title="Get started">
           <Card style={{ paddingVertical: 4, gap: 0 }}>
@@ -232,13 +256,22 @@ function Home() {
               title="Start a conversation"
               onPress={() => router.push("/chat")}
             />
-            <Row
-              title="Dismiss"
+            <Pressable
+              accessibilityRole="button"
               onPress={() => {
                 cache.set("setup.skipped", "yes");
                 dismiss(true);
               }}
-            />
+              style={{
+                minHeight: 44,
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              <Label tone="muted" size={15}>
+                Dismiss
+              </Label>
+            </Pressable>
           </Card>
         </Section>
       )}

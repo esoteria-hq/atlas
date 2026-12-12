@@ -32,5 +32,6 @@ export function setupFor(
   dismissed: boolean,
 ) {
   if (use === "needs-key" || use === "key-refused") return "provider";
-  return empty && !hasCalendar && !dismissed ? "apps" : null;
+  if (!empty || hasCalendar) return null;
+  return dismissed ? "ready" : "apps";
 }

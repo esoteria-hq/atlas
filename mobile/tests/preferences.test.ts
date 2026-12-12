@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spendCap, writing } from "../src/settings/preferences";
+import { spendCap, writing, setupFor } from "../src/settings/preferences";
 test("missing and zero caps are different", () => {
   assert.equal(spendCap(""), null);
   assert.equal(spendCap("1.25"), 1.25);
@@ -21,12 +21,11 @@ test("editing quiet hours preserves an explicit zero and validates both ends", (
   assert.throws(() => writing("23:00", "", ""));
   assert.throws(() => writing("28:00", "09:00", "2"));
 });
-import { setupFor } from "../src/settings/preferences";
 test("model recovery stays visible and optional setup only appears on a new Atlas", () => {
   assert.equal(setupFor("key-refused", false, false, true), "provider");
   assert.equal(setupFor("needs-key", true, true, true), "provider");
   assert.equal(setupFor("atlas-key", true, false, false), "apps");
   assert.equal(setupFor("own-key", false, false, false), null);
-  assert.equal(setupFor("claude-subscription", true, false, true), null);
+  assert.equal(setupFor("claude-subscription", true, false, true), "ready");
   assert.equal(setupFor("chatgpt-subscription", true, true, false), null);
 });
