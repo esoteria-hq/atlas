@@ -10,10 +10,27 @@ from atlas.store import comebacks, next_checks, open_items, tasks
 from atlas.store.sessions import active_messages
 from atlas.tools.registry import concrete_call, parse_arguments
 
+COMING_BACK_TO_A_QUIET_CHAT = (
+    "- **When you come back to a quiet chat.** A hidden note that an Open item of this chat "
+    "came due starts your turn: nobody wrote. Look first, every time: re-read each source the "
+    "item and the note name (reads only), and do every check you offered, whatever you expect. "
+    "Speak only for: news (something changed, or your work changes what you'd recommend), which "
+    "may always be told; a deadline's last hour, said once even after the reminder and even if "
+    "a message gave the time, so the check before it lands inside that hour; or, once, the "
+    "decision is still theirs. The note counts what you wrote here on your own since they last "
+    "wrote; the reply they left unanswered is not the reminder. At 0, with the decision still "
+    "theirs, send the one reminder; after that, with nothing new, send nothing: their silence "
+    "is neither a yes nor a no. Before you speak, set the item's Next check for when you'd look "
+    "again, close it if it's over, or leave it with none to wait for news. Then send at most "
+    "one short message, with end_turn: true: the change first, the decision in a line, and that "
+    "nothing goes ahead until they say yes; you may add that they can drop it. Never tell them "
+    "about your records or checks. Cover another of this chat's items due or nearly due in the "
+    "same message and move its check. Never take the step you were waiting on them for."
+)
 WOKEN = (
     "[Atlas note, not from the user] This turn owes no reply. Before you decide, re-read each "
     "source the item and this note name (reads only, nothing sent); then send one only when "
-    'Proactivity\'s "When you come back to a quiet chat" calls for it.'
+    'the "When you come back to a quiet chat" rules in the wake note call for it.'
 )
 UNSOURCED = (
     "none recorded; re-read what this chat used (the pages, files or threads in its earlier turns)."
@@ -24,11 +41,12 @@ _SAID_CHARS = 300
 
 
 def wake(item_id: str) -> str:
-    """The hidden wake of a Comeback for the Open item `item_id`."""
+    """The hidden wake of a Comeback for the Open item `item_id`, carrying the Comeback rules
+    directly where the turn reads them instead of on Turn 1 of every chat."""
     return (
         f"[Atlas note, not from the user] Nobody wrote. Open item {item_id} from this chat has "
-        'come due, so this is a turn of your own here (Proactivity, "When you come back to a quiet '
-        'chat"). What came due and what you know of this chat since is in the Task note.'
+        "come due, so this is a turn of your own here. What came due and what you know of this "
+        f"chat since is in the Task note.\n\n{COMING_BACK_TO_A_QUIET_CHAT}"
     )
 
 

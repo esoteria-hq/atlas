@@ -33,7 +33,7 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
 WOKEN = (
     "[Atlas note, not from the user] This turn owes no reply. Before you decide, re-read each "
     "source the item and this note name (reads only, nothing sent); then send one only when "
-    'Proactivity\'s "When you come back to a quiet chat" calls for it.'
+    'the "When you come back to a quiet chat" rules in the wake note call for it.'
 )
 
 
@@ -145,6 +145,8 @@ def test_the_comebacks_note_says_what_came_due_since_when_the_user_is_quiet_and_
         "Waiting on: user. Done when: A hotel is booked, or the user drops it.\n" in said
     )
     assert WOKEN in said
+    assert "When you come back to a quiet chat." in str(first)
+    assert "Never take the step you were waiting on them for." in str(first)
     assert (
         "The user last wrote here 1 hour ago (Friday, October 09, 2026, 08:00 (UTC, UTC+00:00))."
         in said
