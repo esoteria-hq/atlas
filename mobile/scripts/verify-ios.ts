@@ -186,15 +186,13 @@ async function verify() {
         await control("Obsidian");
         snap("appearance");
         await control("Obsidian", true);
-        snap("obsidian");
-        await control("Back", true);
         await control("Appearance, Obsidian");
+        snap("obsidian");
         relaunch();
         await control("More", true);
         await control("Settings", true);
         await control("Appearance, Obsidian", true);
         await control("System", true);
-        await control("Back", true);
         await control("Appearance, System");
         snap("settings");
         await control("Back", true);
