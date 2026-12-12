@@ -56,7 +56,9 @@ def embedding_key_value(key_name: str) -> str | None:
 
 def active_embedding_model() -> EmbeddingModel | None:
     """The embedding model Atlas actually uses right now, or None to fall back to the static skill
-    list. Never returns a local model that isn't on disk or a cloud model without a key."""
+    list. Never returns a local model that isn't on disk or a cloud model without a key. On
+    hosted profiles (`local_embeddings` off), defaults to OpenAI's small embedding model when
+    `OPENAI_API_KEY` is present unless explicitly set to `"off"`."""
     chosen = explicit_embedding_model()
     if chosen == OFF:
         return None
@@ -65,7 +67,8 @@ def active_embedding_model() -> EmbeddingModel | None:
     if isinstance(chosen, CloudEmbeddingModel):
         return chosen if _has_embedding_key(chosen.key) else None
     if not capabilities().local_embeddings:
-        return None
+        default_cloud = embedding_models.OPENAI_SMALL
+        return default_cloud if _has_embedding_key(default_cloud.key) else None
     for model in embedding_models.LOCAL:
         if local_embeddings.on_disk(model) is not None:
             return model
