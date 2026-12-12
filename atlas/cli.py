@@ -33,6 +33,8 @@ COMMAND_MODULES: dict[str, tuple[str, str]] = {
     "doctor": ("atlas.doctor_command", "add_command"),
     "model": ("atlas.model_command", "add_command"),
     "service": ("atlas.service_command", "add_command"),
+    "export": ("atlas.transfer_command", "add_export_command"),
+    "import": ("atlas.transfer_command", "add_import_command"),
     "attention": ("atlas.attention_command", "add_command"),
     "playbooks": ("atlas.playbooks_command", "add_command"),
 }
@@ -84,7 +86,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         _builtin(args, parser)
 
 
-_CLOCK_COMMANDS = frozenset({"slack-event", "graph-event"})
+_CLOCK_COMMANDS = frozenset({"slack-event", "graph-event", "export"})
 _TIMESTAMP_COMMANDS = frozenset({"model", "attention", "playbooks"})
 _PARSER_ONLY_RUNNERS: dict[str, tuple[str, str]] = {
     "model-ready": ("atlas.model_balance", "run_ready"),
@@ -543,7 +545,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         "retire", help="stop archived task work after the profile service is stopped"
     )
     _add_token_and_connect_commands(commands)
-    own("doctor", "model", "service", "attention", "playbooks")
+    own("doctor", "model", "service", "export", "import", "attention", "playbooks")
     _add_guest_commands(commands)
     langfuse = commands.add_parser("langfuse", help="copy this profile's Traces to your Langfuse")
     langfuse_actions = langfuse.add_subparsers(dest="action", required=True)
