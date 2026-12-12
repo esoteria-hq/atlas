@@ -731,3 +731,12 @@ def test_explore_uploads_the_hidden_runs_evidence_even_on_failure() -> None:
         ".verify/explore-output.log",
     }
     assert triggers(workflow)["schedule"][0]["cron"].split()[2:] == ["*", "*", "*"]
+
+
+def test_autofix_downloads_the_trace_where_the_linux_driver_can_replay_it() -> None:
+    job = jobs_of(WORKFLOWS / "autonomous-fix.yml")["autofix"]
+    commands = "\n".join(step.get("run", "") for step in job["steps"])
+    [download] = [line for line in commands.splitlines() if "gh run download" in line]
+    assert "-n explore-evidence -D .verify/linux/" in download
+    assert "|| true" not in download
+    assert f"--explore-dir {download.split()[-1]}" in commands

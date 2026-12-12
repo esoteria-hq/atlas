@@ -1,8 +1,9 @@
 // `explore`: Bombadil (antithesishq/bombadil) clicks, types and reloads through a throwaway scripted
 // run's main window at random, checking explore/atlas.ts's rules at every step, then sums its trace up.
-import { execFileSync, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { isMain, withMainDebugger } from "./explore-window.mjs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scriptedFixture } from "./fixture-modes.mjs";
@@ -11,7 +12,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "../../..");
 const DESKTOP = join(REPO, "desktop");
 const BOMBADIL = join(DESKTOP, "node_modules/@antithesishq/bombadil/bin/bombadil.js");
-const isMain = (url) => url.startsWith("file://") && url.endsWith("/out/renderer/index.html");
 
 /** Why this run can't be explored, or null. Random clicks press Send and Connect, so only a run
  * whose model and suppliers are scripted, off the user's screen, is safe to hand to Bombadil. */
@@ -28,9 +28,10 @@ export function exploreRefusal(state, platform) {
 const cases = ["approvals", "chats", "routines"];
 
 export function caseRefusal(state, platform, name) {
-  return exploreRefusal(state, platform) ??
-    (state.fixture !== "productivity" ? "explore-case needs --fixture productivity" :
-      cases.includes(name) ? null : `choose a case from ${cases.join(", ")}`);
+  const refusal = exploreRefusal(state, platform);
+  if (refusal) return refusal;
+  if (state.fixture !== "productivity") return "explore-case needs --fixture productivity";
+  return cases.includes(name) ? null : `choose a case from ${cases.join(", ")}`;
 }
 
 export async function runCase(state, name, withMain, fail) {
@@ -46,21 +47,12 @@ export async function runCase(state, name, withMain, fail) {
     try {
       await check({ page, state, verify, rpc, evidence });
     } catch (error) {
+      console.error(`failed: ${name} (${state.id})`);
       await page.screenshot({ path: join(evidence, `${name}-failed.png`) }).catch(console.error);
       throw error;
     }
   });
   console.log(`passed: ${name}`);
-}
-
-/** Bombadil attaches to the first page DevTools lists (0.7.10 has no way to name one), and Atlas
- * also has a hidden capsule window: null when that first page is the main window. */
-export function mainFirstRefusal(targetInfos) {
-  const pages = targetInfos.filter((target) => target.type === "page");
-  if (!pages.length) return "no window to explore: run doctor";
-  if (isMain(pages[0].url)) return null;
-  const first = pages[0].url.includes("#capsule") ? "the capsule" : pages[0].url;
-  return `Bombadil would drive ${first}, listed before the main window; nothing was explored`;
 }
 
 /** The window Bombadil says it picked when several were open, or null when it didn't say. */
@@ -133,21 +125,6 @@ function stageSpecification(dir, fail) {
   return join(dir, "atlas.ts");
 }
 
-async function pageTargets(cdpPort) {
-  const { chromium } = createRequire(join(DESKTOP, "package.json"))("playwright-core");
-  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`);
-  try {
-    const main = browser.contexts().flatMap((context) => context.pages()).find((page) => isMain(page.url()));
-    await main?.bringToFront();
-    const session = await browser.newBrowserCDPSession();
-    const { targetInfos } = await session.send("Target.getTargets", { filter: [{ type: "page" }] });
-    return targetInfos;
-  } finally {
-    // Leaves Atlas running: only the DevTools connection ends.
-    await browser.close();
-  }
-}
-
 export const DEFAULT_LEAK_LIMITS = {
   minMinutes: 3,
   heapGrowthMb: 120,
@@ -202,12 +179,9 @@ export async function explore(state, flags, fail) {
   const refusal = exploreRefusal(state, process.platform);
   if (refusal) fail(refusal);
   const options = testOptions(flags);
-  if (flags.reproduce && !existsSync(join(flags.reproduce, "trace.jsonl")))
+  if (flags.reproduce !== undefined && (!flags.reproduce || !existsSync(join(flags.reproduce, "trace.jsonl"))))
     fail("Pass the directory containing trace.jsonl to --reproduce");
   const specification = stageSpecification(join(state.dir, "explore"), fail);
-  const targetInfos = await pageTargets(state.cdpPort);
-  const notMain = mainFirstRefusal(targetInfos);
-  if (notMain) fail(notMain);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const name = flags.reproduce ? "replay" : "explore";
   const trace = join(state.dir, "evidence", `${name}-${stamp}.bin`);
@@ -215,16 +189,20 @@ export async function explore(state, flags, fail) {
   mkdirSync(dirname(trace), { recursive: true });
   console.log(`explore: Bombadil on the main window ${options.join(" ")}; steps in ${relative(REPO, log)}`);
   const out = openSync(log, "w");
-  const ran = spawnSync(
-    process.execPath,
-    [BOMBADIL, "browser", "test-external", "--remote-debugger", `http://127.0.0.1:${state.cdpPort}`,
-      ...options, "--output-path", trace, targetInfos[0].url, specification],
-    { cwd: REPO, stdio: ["ignore", out, out] },
-  );
+  const status = await withMainDebugger(state.cdpPort, async (debuggerUrl, origin) => {
+    const child = spawn(
+      process.execPath,
+      [BOMBADIL, "browser", "test-external", "--remote-debugger", debuggerUrl,
+        ...options, "--output-path", trace, origin, specification],
+      { cwd: REPO, stdio: ["ignore", out, out] },
+    );
+    const [code] = await once(child, "close");
+    return code;
+  });
   const said = readFileSync(log, "utf8");
   const picked = pickedWindow(said);
   if (picked && !isMain(picked)) fail(`Bombadil drove ${picked}, not the main window: discard this trace`);
-  if (ran.status !== 0 && ran.status !== 2) fail(`Bombadil stopped (${ran.status}):\n${said.slice(-2000)}`);
+  if (status !== 0 && status !== 2) fail(`Bombadil stopped (${status}):\n${said.slice(-2000)}`);
   const summary = summarize(readFileSync(join(trace, "trace.jsonl"), "utf8"));
   if (!existsSync(summary.firstScreenshot)) fail("Bombadil produced no initial screenshot");
   const leaks = leakProblems(summary);
@@ -241,7 +219,7 @@ export async function explore(state, flags, fail) {
       console.log("replay: different violation");
     }
   }
-  return ran.status === 2 || summary.broken.length || leaks.length ? 2 : 0;
+  return status === 2 || summary.broken.length || leaks.length ? 2 : 0;
 }
 
 function report(summary, trace, leaks = []) {

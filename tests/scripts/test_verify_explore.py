@@ -2,12 +2,14 @@
 window, and its trace is summed up by rule, by step and by what memory came back down to."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
 from tests.waits import HANG_GUARD
 
 ROOT = Path(__file__).resolve().parents[2]
+WINDOW = (ROOT / ".claude/skills/verify-atlas/explore-window.mjs").as_uri()
 EXPLORE = (ROOT / ".claude/skills/verify-atlas/explore-run.mjs").as_uri()
 
 
@@ -35,17 +37,12 @@ assert.match(exploreRefusal({{ ...scripted, kept: 'mine' }}, 'linux'), /kept/);
     assert checked.returncode == 0, checked.stderr
 
 
-def test_explore_starts_only_when_the_main_window_is_the_first_page_bombadil_takes() -> None:
+def test_explore_recognizes_a_warning_about_the_wrong_window() -> None:
     checked = _node(f"""
 import assert from 'node:assert/strict';
-import {{ mainFirstRefusal, pickedWindow }} from {EXPLORE!r};
+import {{ pickedWindow }} from {EXPLORE!r};
 const main = 'file:///repo/desktop/out/renderer/index.html';
 const capsule = main + '#capsule';
-const page = (url) => ({{ type: 'page', url }});
-assert.equal(mainFirstRefusal([page(main), page(capsule)]), null);
-assert.equal(mainFirstRefusal([{{ type: 'service_worker', url: 'x' }}, page(main)]), null);
-assert.match(mainFirstRefusal([page(capsule), page(main)]), /capsule/);
-assert.match(mainFirstRefusal([]), /no window/);
 const warned = '[WARN bombadil_browser::browser] there are multiple open page targets, '
   + 'picking the first one: ' + capsule + '\\n00:00.000 Waiting';
 assert.equal(pickedWindow(warned), capsule);
@@ -164,7 +161,7 @@ assert.throws(() => testOptions({{ 'time-limit': '0s' }}), /time-limit/);
 
 
 def test_exploration_reports_visits_and_returns_to_each_screen() -> None:
-    states = []
+    states: list[dict[str, object]] = []
     for i, area in enumerate(["Home", "Home", "Routines", "Chat", "Routines"]):
         row = _state(i, "Wait", 20, 1, [])
         row["snapshots"] = [{"name": "area", "value": area}]
@@ -195,5 +192,57 @@ assert.deepEqual(rows.map(row => row.action), [null, 'Wait']);
 assert.deepEqual(rows[1].snapshots, []);
 assert.equal(rows[1].violations[0].name, 'cardsCarryTheirTag');
 assert.equal(rows[1].state.screenshot, '');
+""")
+    assert checked.returncode == 0, checked.stderr
+
+
+def test_suite_replays_a_failure_in_a_fresh_profile_and_keeps_the_failure(tmp_path: Path) -> None:
+    driver = tmp_path / "driver"
+    calls = tmp_path / "calls"
+    driver.write_text(
+        """#!/bin/sh
+echo "$*" >> "$CALLS"
+if [ "$1 $2" = "explore --time-limit" ]; then
+  echo 'trace: failed.bin'
+  exit 2
+fi
+"""
+    )
+    driver.chmod(0o755)
+    result = subprocess.run(
+        ["infra/verify-linux/explore.sh", "suite"],
+        cwd=ROOT,
+        env={**os.environ, "V": str(driver), "CALLS": str(calls), "EXPLORE_TIME": "1m"},
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD,
+    )
+    assert result.returncode == 2, result.stderr
+    steps = calls.read_text().splitlines()
+    for case in ("approvals", "chats", "routines"):
+        assert f"explore-case {case}" in steps
+    assert "explore --reproduce infra/verify-linux/regressions/notes" in steps
+    assert steps[-8:] == [
+        "explore --time-limit 1m",
+        "down",
+        "up --fixture productivity",
+        "doctor",
+        "fixture connect",
+        "seed",
+        "explore --reproduce failed.bin",
+        "down",
+    ]
+
+
+def test_bombadil_sees_only_the_selected_window_even_when_the_capsule_is_first() -> None:
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ selectMain }} from {WINDOW!r};
+const url = 'file:///repo/desktop/out/renderer/index.html';
+const main = {{ targetId: 'one', type: 'page', url }};
+const capsule = {{ targetId: 'two', type: 'page', url: url + '#capsule' }};
+assert.deepEqual(selectMain([capsule, main]), [main]);
+assert.deepEqual(selectMain([capsule]), []);
+assert.deepEqual(selectMain([main, {{...main, targetId:'other'}}]), []);
 """)
     assert checked.returncode == 0, checked.stderr
