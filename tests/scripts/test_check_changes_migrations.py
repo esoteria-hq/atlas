@@ -56,3 +56,14 @@ def test_rewording_a_merged_migrations_comment_passes_and_its_code_still_fails(
     assert problems(tmp_path) == [EDITED]
     write(tmp_path, MIGRATION, "-- Notes.\nCREATE TABLE notes (i); -- reworded\n")
     assert problems(tmp_path) == [EDITED]
+
+
+def test_a_new_baseline_squash_may_replace_older_migrations(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {MIGRATION: "CREATE TABLE notes (id INTEGER);\n"})
+    (tmp_path / MIGRATION).unlink()
+    write(
+        tmp_path,
+        "atlas/store/migrations/202612120000_baseline.sql",
+        "CREATE TABLE notes (id INTEGER);\n",
+    )
+    assert problems(tmp_path) == []

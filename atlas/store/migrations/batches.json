@@ -1,7 +1,1 @@
-[
-  [
-    "202610111129_keep_crm_accounts_before_notion.sql",
-    "202610111130_connections_allow_notion.sql",
-    "202610111131_restore_crm_accounts_after_notion.sql"
-  ]
-]
+[]

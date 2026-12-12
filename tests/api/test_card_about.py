@@ -4,10 +4,9 @@ import json
 import sqlite3
 import uuid
 from contextlib import closing
-from pathlib import Path
 
 from atlas.api import card_about
-from atlas.store import app_items, connections, execution_cards, observations, sessions, tasks
+from atlas.store import connections, execution_cards, observations, sessions, tasks
 from atlas.store.db import connect
 
 NOW = 1792486000.0
@@ -85,48 +84,3 @@ def test_a_connections_card_is_about_its_app_by_name() -> None:
 
         assert about.item is not None
         assert (about.item.app, about.item.ref, about.item.link) == ("HubSpot", None, None)
-
-
-def test_an_app_item_kept_before_its_short_reference_reads_it_from_its_title() -> None:
-    migration = (
-        Path(__file__).parents[2] / "atlas/store/migrations/202610221300_app_item_refs.sql"
-    ).read_text()
-    with closing(connect()) as database:
-        observation = observations.Observation(
-            source="linear.issue",
-            connection_id="local",
-            resource="issue-1",
-            version="1",
-            occurred_at=NOW,
-            context={},
-        )
-        receipt = observations.receive(database, observation, NOW)
-        github = observations.receive(
-            database,
-            observations.Observation(
-                source="business.changed",
-                connection_id="local",
-                resource="issue-2",
-                version="1",
-                occurred_at=NOW,
-                context={},
-            ),
-            NOW,
-        )
-        database.execute(
-            "INSERT INTO app_items(observation_id,app,title,state,people_json,link)"
-            " VALUES(?,'Linear','ESO-92 · Mac app: sign and notarize','Todo','[]',NULL)",
-            (receipt.id,),
-        )
-        database.execute(
-            "INSERT INTO app_items(observation_id,app,title,state,people_json,link)"
-            " VALUES(?,'GitHub','esoteria-hq/atlas#12 · Fix the tray','open','[]',NULL)",
-            (github.id,),
-        )
-        database.executescript(migration[migration.index("UPDATE") :])
-
-        found = app_items.find(database, receipt.id)
-        repository = app_items.find(database, github.id)
-
-        assert found is not None and found.ref == "ESO-92"
-        assert repository is not None and repository.ref == "atlas#12"

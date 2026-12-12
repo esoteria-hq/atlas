@@ -5,7 +5,6 @@ import json
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 
@@ -13,7 +12,7 @@ from atlas.harness import session_fork
 from atlas.memory.store import MemoryStore
 from atlas.source_refs import SourceRef
 from atlas.store import tasks
-from atlas.store.db import MIGRATIONS, connect, migrate, open_database
+from atlas.store.db import connect
 from atlas.store.frozen_prompts import (
     freeze_system_prompt,
     freeze_tool_catalog,
@@ -43,92 +42,6 @@ from atlas.tools.registry import (
     dispatch,
 )
 from atlas.tools.tool_context import CatalogContext, RunContext
-
-
-@pytest.mark.no_database
-def test_clone_migration_preserves_columns_indexes_trigger_and_accepts_clone(
-    tmp_path: Path,
-) -> None:
-    clone_migration = "202612101202_clone_subagent_type.sql"
-    prior = tmp_path / "prior-migrations"
-    prior.mkdir()
-    for source in MIGRATIONS.iterdir():
-        if source.is_file() and source.name != clone_migration:
-            (prior / source.name).write_bytes(source.read_bytes())
-
-    with closing(open_database()) as database:
-        migrate(database, prior)
-        columns_before = [row[1] for row in database.execute("PRAGMA table_info(tasks)")]
-        indexes_before = sorted(
-            row[0]
-            for row in database.execute(
-                "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='tasks'"
-                " AND name NOT LIKE 'sqlite_autoindex_%'"
-            )
-        )
-        trigger_before = database.execute(
-            "SELECT sql FROM sqlite_master WHERE type='trigger'"
-            " AND name='financial_source_direction'"
-        ).fetchone()
-        assert trigger_before is not None
-
-        create_session(database, "s-parent", source="chat", model="gpt-6-luna", now=1.0)
-        msg_id = add_message(database, "s-parent", Message("user", "Hello"), now=1.0)
-        parent = tasks.begin(
-            database,
-            session_id="s-parent",
-            message_id=msg_id,
-            instruction="Hello",
-            trigger="chat",
-            toolset="chat",
-            owner="owner",
-            now=1.0,
-        )
-        database.execute("UPDATE tasks SET round_work = 1 WHERE id = ?", (parent.id,))
-
-        applied = migrate(database)
-        assert applied == [clone_migration]
-
-        columns_after = [row[1] for row in database.execute("PRAGMA table_info(tasks)")]
-        indexes_after = sorted(
-            row[0]
-            for row in database.execute(
-                "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='tasks'"
-                " AND name NOT LIKE 'sqlite_autoindex_%'"
-            )
-        )
-        trigger_after = database.execute(
-            "SELECT sql FROM sqlite_master WHERE type='trigger'"
-            " AND name='financial_source_direction'"
-        ).fetchone()
-        assert columns_after == columns_before
-        assert columns_after[-1] == "round_work"
-        assert indexes_after == indexes_before
-        assert trigger_after == trigger_before
-        assert "financial_followed" in trigger_after[0]
-        assert database.execute(
-            "SELECT round_work FROM tasks WHERE id = ?", (parent.id,)
-        ).fetchone() == (1,)
-
-        create_session(database, "s-clone", source="job", model="gpt-6-luna", now=2.0)
-        clone_msg = add_message(database, "s-clone", Message("user", "Subtask"), now=2.0)
-        clone = tasks.begin(
-            database,
-            session_id="s-clone",
-            message_id=clone_msg,
-            instruction="Subtask",
-            trigger="job",
-            toolset="child",
-            owner="owner",
-            now=2.0,
-            parent_id=parent.id,
-            subagent_type="clone",
-            description="Forked helper",
-            readonly=True,
-        )
-        assert clone.subagent_type == "clone"
-        assert clone.readonly == 1
-        assert database.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
 def test_settled_prefix_excludes_current_task_call_and_unclosed_turns() -> None:

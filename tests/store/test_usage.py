@@ -2,52 +2,15 @@
 task the code records fits the last."""
 
 import logging
-import shutil
 from contextlib import closing
-from pathlib import Path
-from typing import get_args
 
 import pytest
 
-from atlas.store.db import MIGRATIONS, connect, migrate, open_database
-from atlas.store.usage import Task, Usage, cache_rates, record_usage, task_cost
+from atlas.store.db import connect
+from atlas.store.usage import Task, Usage, cache_rates, record_usage
 
 ROLODEX = "202610102201_record_rolodex_reading_usage.sql"
 CALL = Usage(input_tokens=100, output_tokens=20, cost_usd=0.5)
-
-
-def test_calls_recorded_before_the_rolodex_are_kept_and_every_task_fits(tmp_path: Path) -> None:
-    before = tmp_path / "migrations"
-    before.mkdir()
-    for migration in MIGRATIONS.glob("*.sql"):
-        if migration.name < ROLODEX:
-            shutil.copy(migration, before)
-    with closing(open_database()) as database:
-        migrate(database, before)
-        database.execute(
-            "INSERT INTO sessions (id, source, model, started_at, last_activity_at)"
-            " VALUES ('s1', 'chat', 'gpt-5', 1.0, 1.0)"
-        )
-        for task in ("your_voice", "llm_wiki"):
-            record_usage(
-                database, "s1", task=task, model="gpt-5", usage=CALL, now=1.0, call_id=None
-            )
-
-        migrate(database)
-        tasks = get_args(Task.__value__)
-        for task in tasks:
-            record_usage(
-                database, "s1", task=task, model="gpt-5", usage=CALL, now=2.0, call_id=None
-            )
-        record_usage(
-            database, None, task="rolodex", model="gpt-5", usage=CALL, now=3.0, call_id=None
-        )
-        costs = {task: task_cost(database, task) for task in tasks}
-
-    assert {"your_voice", "llm_wiki", "rolodex"} <= set(tasks)
-    assert costs["your_voice"] == costs["llm_wiki"] == 1.0
-    assert costs["rolodex"] == 1.0
-    assert costs["run"] == 0.5
 
 
 def test_each_recorded_call_logs_how_much_of_its_input_came_from_the_cache(

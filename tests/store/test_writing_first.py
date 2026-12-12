@@ -16,7 +16,7 @@ import pytest
 from atlas import bringing, config, paths
 from atlas.config_proactivity import Hours, WritingFirst
 from atlas.store import notifications, sessions, tasks, watched_stuck_cards
-from atlas.store.db import MIGRATIONS, connect
+from atlas.store.db import connect
 from tests.store.test_notification_limit import NOW, rang
 from tests.store.test_notifications import card_work
 from tests.store.work_origins import asked, run_of, saved_routine, scheduled_from
@@ -195,34 +195,6 @@ def _asked_in_its_discussion(
     database.execute("INSERT INTO execution_followups VALUES(?,?)", (ask.id, card.id))
     database.commit()
     return ask
-
-
-def test_notices_made_before_the_hours_existed_wait_as_new_ones_would() -> None:
-    with closing(connect()) as database:
-        own, theirs, discussed = (card_work(database, card=True) for _ in range(3))
-        database.execute(
-            "UPDATE execution_cards SET origin_kind='rep' WHERE task_id=?", (theirs.id,)
-        )
-        ask = _asked_in_its_discussion(database, discussed, now=1)
-        database.execute("ALTER TABLE task_notifications DROP COLUMN writes_first")
-        for card, session in (
-            (own, own.session_id),
-            (theirs, theirs.session_id),
-            (discussed, ask.session_id),
-        ):
-            database.execute(
-                "INSERT INTO task_notifications(id,task_id,session_id,kind,heading,created_at) "
-                "VALUES(?,?,?,'question','Pricing',1)",
-                (card.id, card.id, session),
-            )
-        database.commit()
-        database.executescript(
-            (MIGRATIONS / "202611092000_notices_that_write_first.sql").read_text()
-        )
-
-        waits = dict(database.execute("SELECT task_id,writes_first FROM task_notifications"))
-
-    assert waits == {own.id: 1, theirs.id: 0, discussed.id: 0}
 
 
 def test_hours_hand_edited_to_start_and_end_together_hold_nothing(

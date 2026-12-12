@@ -201,7 +201,8 @@ def _held(database: sqlite3.Connection, ids: dict[str, str]) -> dict[str, object
         "forgotten tables still holding rows": {
             table: rows
             for table, rows in every_table.counts(database).items()
-            if isinstance(TABLES[table], Forgotten) and rows
+            if (isinstance(TABLES.get(table), Forgotten) or table in rolodex_carry_over.OLD_TABLES)
+            and rows
         },
         "Open item check deleted": check is not None and check.deleted,
         "routine memory": [memory[key] for key in ("previous_result", "last_success_at")]

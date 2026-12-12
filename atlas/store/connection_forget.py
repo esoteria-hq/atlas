@@ -27,7 +27,6 @@ _BY_CONNECTION = (
     "discovery_account_identities",
     "discovery_accounts",
     "proactive_observations",
-    "knowledge_sources",
     "task_source_origins",
     "source_observation_watermarks",
     "review_source_guards",

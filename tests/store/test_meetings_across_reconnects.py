@@ -5,7 +5,6 @@ import sqlite3
 from pathlib import Path
 
 from atlas.store import meetings
-from atlas.store.connections import find_connection, save_connection
 
 MIGRATIONS = Path(meetings.__file__).parent / "migrations"
 ACCOUNT = "google:user@example.com"
@@ -54,19 +53,3 @@ def test_the_release_before_still_saves_the_event_beside_a_reconnected_meeting(
     _event(database, "second", ACCOUNT)
     assert _event(database, "second", None) != first
     assert database.execute("SELECT count(*) FROM meetings").fetchone()[0] == 2
-
-
-def test_the_migration_names_each_meeting_s_account_as_the_code_does(
-    database_in_memory: sqlite3.Connection,
-) -> None:
-    database = database_in_memory
-    connection = save_connection(
-        database, provider="google", address="User@example.com", name="", scopes=(), now=0.0
-    )
-    meeting = _event(database, connection.id, None)
-    sql = (MIGRATIONS / "202611261200_meetings_know_their_account.sql").read_text()
-    backfill = sql[sql.index("UPDATE meetings") : sql.index(";", sql.index("UPDATE meetings"))]
-    database.execute(backfill)
-    found = find_connection(database, connection.id)
-    assert found is not None
-    assert meetings.account_of(database, meeting) == meetings.calendar_account(found)

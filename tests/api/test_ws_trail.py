@@ -644,13 +644,3 @@ def test_an_unreadable_memory_log_is_named_and_the_rest_still_reads(
 
     assert page["unreadable"] == ["learned"]
     assert [r["id"] for r in page["records"]] == [f"card:{card}"]
-
-
-def test_the_llm_wikis_own_log_never_shows(rpc: Rpc, database: Any) -> None:
-    database.execute(
-        "INSERT INTO llm_wiki_log (at, what, detail) VALUES (?, 'page_made', 'Acme pricing')",
-        (NOW,),
-    )
-    database.commit()
-
-    assert trail(rpc)["records"] == []

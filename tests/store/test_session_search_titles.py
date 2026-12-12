@@ -1,16 +1,12 @@
 """Past-chat search (`SearchPastChats`) reads each message together with its chat's title, so a
 message that names neither whom nor what is found by what its chat is about."""
 
-import shutil
 import sqlite3
 import time
 from contextlib import closing
-from pathlib import Path
-
-import pytest
 
 from atlas.store import chat_list, sessions
-from atlas.store.db import MIGRATIONS, connect, migrate, open_database
+from atlas.store.db import connect
 from atlas.store.session_search import MessageMatch, matching_messages
 
 UPGRADE = "202612011200_past_chat_search_reads_the_chats_title.sql"
@@ -190,24 +186,3 @@ def test_a_long_chat_found_by_its_title_leaves_room_for_other_chats() -> None:
         found = matching_messages(database, "acme", roles=("user",), leave_out="now", limit=5)
 
         assert sorted(hit.session_id for hit in found) == ["long", "other"]
-
-
-@pytest.mark.no_database
-def test_chats_kept_before_the_upgrade_are_found_by_their_titles(tmp_path: Path) -> None:
-    before = tmp_path / "before-titles-in-search"
-    before.mkdir()
-    for migration in MIGRATIONS.glob("*.sql"):
-        if migration.name < UPGRADE:
-            shutil.copy(migration, before)
-    with closing(open_database()) as database:
-        migrate(database, before)
-        _chat(database, "acme", "Acme renewal pricing", "yes, send it at 40% off")
-        database.commit()
-
-        migrate(database)
-
-        assert [hit.session_id for hit in _search(database, "acme")] == ["acme"]
-        _index_holds_its_messages(database)
-        sessions.set_title(database, "acme", "Globex expansion", source="rep")
-        sessions.delete_session(database, "acme", now=time.time())
-        _index_holds_its_messages(database)
