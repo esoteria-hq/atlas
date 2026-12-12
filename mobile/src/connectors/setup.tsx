@@ -331,8 +331,12 @@ export function Setup({ connector: c }: { connector: ConnectorView }) {
   return (
     <>
       <Label>{c.what}</Label>
-      {!!c.reads && <Label tone="secondary">{c.reads}</Label>}
-      {!!c.may_draft && <Label tone="secondary">{c.may_draft}</Label>}
+      {!!(c.reads || c.may_draft) && (
+        <Card style={{ paddingVertical: 6, gap: 2 }}>
+          {!!c.reads && <Row title="Reads" detail={c.reads} />}
+          {!!c.may_draft && <Row title="When you ask" detail={c.may_draft} />}
+        </Card>
+      )}
       {c.connections.map((row) => (
         <Account
           key={row.id}

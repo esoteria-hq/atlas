@@ -6,9 +6,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  useWindowDimensions,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { ChevronLeft, QrCode, Server, ShieldCheck } from "lucide-react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { randomUUID } from "expo-crypto";
@@ -128,6 +132,9 @@ export function Access({
     }
   }
   const first = step.page === "welcome";
+  const { height } = useWindowDimensions();
+  const { top, bottom } = useSafeAreaInsets();
+  const compact = step.page === "confirm" && height - top - bottom < 700;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <KeyboardAvoidingView
@@ -135,12 +142,13 @@ export function Access({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView
+          key={step.page}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
-            paddingHorizontal: 24,
-            paddingVertical: 16,
+            paddingHorizontal: compact ? 16 : 24,
+            paddingVertical: compact ? 8 : 16,
             flexGrow: 1,
-            gap: 16,
+            gap: compact ? 8 : 16,
           }}
         >
           <View
@@ -281,13 +289,20 @@ export function Access({
           )}
           {step.page === "confirm" && (
             <>
-              <View style={{ alignItems: "center", paddingVertical: 28 }}>
-                <Orb size={96} />
+              <View
+                style={{
+                  alignItems: "center",
+                  paddingVertical: compact ? 0 : 28,
+                }}
+              >
+                <Orb size={compact ? 52 : 96} />
               </View>
-              <Label size={26} strong>
+              <Label size={compact ? 22 : 26} strong>
                 Connect to this Atlas?
               </Label>
-              <Card>
+              <Card
+                style={compact ? { paddingVertical: 4, gap: 4 } : undefined}
+              >
                 <Row
                   icon={Server}
                   title={step.invite.serverUrl}
@@ -299,7 +314,7 @@ export function Access({
                   detail="Only connect if you recognize this server and requested the code yourself."
                 />
               </Card>
-              <Label tone="muted">
+              <Label tone="muted" size={compact ? 14 : 16}>
                 Your chats, memory and connections stay on this server. You can
                 remove this iPhone later.
               </Label>
