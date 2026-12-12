@@ -31,11 +31,10 @@ below says which of these it covers. Write down the time each scene starts; the 
    - Two or three calendar events tomorrow, and Thursday afternoon free.
    - In https://myaccount.google.com/connections, no earlier grant to Atlas (remove one if there).
 3. **The second test account (Dana).** Signed in to a second browser profile, to show mail arriving.
-4. **An AI key with a spend cap.** A key for the provider the policy names as acceptable, with a
-   small monthly limit set at the provider (for example 20 USD). Add it in Atlas's onboarding or
-   Settings › Model. `TODO(developer decision)`: use a provider that will stay allowed under the
-   AI training decision in [privacy-policy.md](privacy-policy.md). Add no other key to Atlas's key
-   file, so the notice's "Sent to" names that one company and nothing else.
+4. **An AI key with a spend cap.** A paid OpenAI or Anthropic API key (no training by default),
+   with a small monthly limit set at the provider (for example 20 USD). Add it in Atlas's onboarding
+   or Settings › Models › Language. Add no other key to Atlas's key file, so the notice's "Sent to"
+   names that one company and nothing else.
 5. **The screen.** English for macOS and the browser. 1920 by 1080 or larger, the Atlas window and
    the browser side by side or switched between. Turn on Do Not Disturb. Close other apps and tabs.
    Make the address bar's text large enough to read (browser zoom 125% helps).
@@ -59,9 +58,10 @@ own project, with the Atlas desktop client's ID, and say "This is the OAuth clie
 uses." It lets the reviewer
 match the ID in scene 4.
 
-### 2. Who gets the data (Settings › Model)
+### 2. Who gets the data (Settings › Models › Language)
 
-Click: the account row at the bottom of the left rail (the user's initials) › Settings › Model.
+Click: the account row at the bottom of the left rail (the user's initials) › Settings › Models ›
+Language.
 
 Show: the AI provider in use.
 
@@ -84,8 +84,8 @@ Show: the Connect Google drawer, and hold on the notice for five seconds. It say
   It never deletes your mail or files."
 - Keeps it: "On this Mac"
 - Sent to: "<the provider>, the AI Atlas runs on: everything Atlas reads, to do the work." and under
-  it "Change the AI in Settings › Model." With another key in the key file, each other company has a
-  line of its own here, saying what it gets.
+  it "Change the AI in Settings › Models › Language." With another key in the key file, each other
+  company has a line of its own here, saying what it gets.
 - "You can disconnect any time, and choose then whether Atlas deletes what it read."
 - The links Privacy policy, Delete your data and esoteria.ai, and the keys "Agree and continue to
   Google" and "Not now".

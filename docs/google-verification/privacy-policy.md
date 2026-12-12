@@ -7,9 +7,8 @@ data" with the anchor `google-user-data`, so the homepage can link straight to i
 Google's notice and in Settings › Privacy) open https://esoteria.ai/privacy#delete-your-data. That
 section is `docs/delete-your-data.md`; when one changes, change the other.
 
-Facts checked against the code on 2026-12-08, on `main` plus the branches
-[README.md](README.md) lists. The companies under "Who receives your Google data" are those
-`atlas/api/data_recipients.py` names, in the same words as the notice in the app.
+Facts checked against the code on 2026-12-12. The companies under "Who receives your Google data"
+are those `atlas/api/data_recipients.py` names, in the same words as the notice in the app.
 
 ---
 
@@ -62,8 +61,8 @@ that is FileVault, which we recommend you turn on.
 Atlas sends data only where the work needs it:
 
 - **The AI Atlas runs on.** Atlas sends the AI model the instructions and the content each task
-  needs. You choose the AI in Settings › Model. The company that receives it handles that data
-  under its own terms with you.
+  needs. You choose the AI in Settings › Models › Language. The company that receives it handles
+  that data under its own terms with you.
 - **Services you turn on.** Some features use another company only after you add that company's
   key to Atlas's key file (`keys.env` in your Atlas profile), or turn it on in Atlas's settings.
 - **The web.** When Atlas opens a page in its own browser on your computer, or searches the web
@@ -132,14 +131,16 @@ Atlas's notice lists the ones your Atlas can send to at that moment, with what e
 
 1. **The AI Atlas runs on: everything Atlas reads, to do the work.** This is the only one Atlas
    always uses. It receives the parts of your email, events and documents that a task needs, to
-   read, summarize, draft and decide what to do. It is:
-   - Anthropic, when you use your own Claude subscription, or OpenAI, when you use your own ChatGPT
-     subscription;
-   - otherwise the company of the key you added in Settings › Model: OpenAI, Anthropic, OpenRouter
-     (which passes the request on to the company that runs the model you picked there), DeepSeek,
-     Kimi (Moonshot AI) or Google's Gemini API; or your own model server, wherever you run it;
-   - otherwise the company of the model Atlas's settings name, with that company's key in Atlas's
-     key file.
+   read, summarize, draft and decide what to do. For Google data, Atlas allows:
+   - Anthropic, when you use your own Anthropic API key or Claude subscription (with model training
+     turned off, or on a Team/Enterprise plan);
+   - OpenAI, when you use your own OpenAI API key or ChatGPT subscription (with model training
+     turned off, or on a Business/Enterprise plan);
+   - OpenRouter, with your own key (Atlas sends `data_collection: "deny"` on every OpenRouter
+     request so OpenRouter routes only to non-training providers);
+   - your own local model server (Ollama, LM Studio, llama.cpp or vLLM), wherever you run it.
+   Direct DeepSeek, direct Kimi and direct Gemini API keys are blocked for Google data because their
+   standard plans do not guarantee zero training on inputs.
 2. **Calls the AI Atlas runs on doesn't take.** These go to the company of your own key while it
    works, otherwise to the company of the model Atlas's settings name for that work. Most of the
    time that is the same company as in 1.
@@ -147,15 +148,22 @@ Atlas's notice lists the ones your Atlas can send to at that moment, with what e
      which takes no call that shows a picture.
    - The chat, to check an action before it runs (Auto Review): only while you don't use a
      subscription.
-   - The work it hands to helpers: only when Atlas's settings give a helper a model of its own.
-     None has one unless you set it.
-   - Videos from your mail and Drive: only when you add a Gemini key to Atlas's key file. Atlas then
-     sends a video you ask about to Google's Gemini API, or to your own key's company while that key
-     works.
-3. **Companies you turn on.** None of these is on until you add its key to Atlas's key file:
-   - **TypeSafe** (typesafe.ai): each new email and calendar or Drive change, to decide whether it
-     needs you. It receives that change, the words of its thread, and your open items, rules and
-     standing checks. Only when you add its key.
+   - Background work and quick lookups: when you configure a separate background model in Settings ›
+     Models › Language.
+   - The work it hands to helpers: when you configure a subagent model in Settings › Models ›
+     Language.
+   - Audio and video files from your mail and Drive: when you configure an Audio or Video model in
+     Settings › Models (OpenAI, Mistral, Anthropic, OpenRouter or your local server; direct Gemini,
+     DeepSeek and Kimi are blocked for Google data).
+3. **Companies you turn on.** None of these is on until you add its key to Atlas's key file or turn
+   it on in Settings:
+   - **TypeSafe** (typesafe.ai) or a dedicated ambient decision provider you configure (OpenAI,
+     Anthropic, Perplexity or OpenRouter): each new email and calendar or Drive change, to decide
+     whether it needs you. It receives that change, the words of its thread, and your open items,
+     rules and standing checks.
+   - **OpenAI**, for cloud embeddings: past chats and Rolodex pages, to search and match skills,
+     only when you choose OpenAI under Settings › Models › Embeddings (local ONNX embeddings stay on
+     your computer).
    - **Deepgram**: the sound of videos, replies it reads aloud, and names of people from your mail
      and calendar, to hear them as you speak, in your dictation and in meeting transcription. Only
      when you add its key.
@@ -163,11 +171,9 @@ Atlas's notice lists the ones your Atlas can send to at that moment, with what e
      come from your email, such as a company that wrote to you. Only when you add its key.
    - **Perplexity**: what its routines watch the web for, when you add its key; and what it searches
      the web for, when you add both Tavily's key and Perplexity's.
-   - **Blitz**: the people and companies it looks up. Only when you add its key and turn on its
-     lookups in Atlas's settings.
-   - **OpenAI**, for pictures: descriptions of pictures you ask it to make, and any picture you give
-     it to start from, which can come from your email or Drive. Only when you add an OpenAI key and
-     Atlas's settings name a priced picture model.
+   - **Image providers** (OpenAI, xAI, Black Forest Labs or OpenRouter): descriptions of pictures
+     you ask Atlas to make, and any picture you give it to start from, only when you choose that
+     provider under Settings › Models › Image and add its key.
    - **Langfuse**, at the address you set: a copy of each AI call, to trace Atlas's work. Only when
      you set its address in Atlas's settings and its keys in the key file. The address can be your
      own server or your own Langfuse account.
@@ -183,22 +189,15 @@ it to delete it.
 
 ### AI training
 
-`TODO(developer decision):` Google forbids using Google user data to train or improve general AI
-models. Esoteria never does. But some AI providers Atlas works with may train on what they receive,
-depending on the plan: CHECK each one's current terms, at least DeepSeek, Moonshot AI (Kimi),
-Google's free Gemini API tier, and OpenAI under a ChatGPT subscription (consumer terms). Pick one
-option, build it, and replace this paragraph with its sentence. The notice in the app
-(`data-notice.tsx`, the "Sent to" line) must say the same.
-
-- **Option A: block them for Google data.** Atlas won't connect Google, or won't send Google data,
-  while the chosen AI provider may train on it. Sentence for the policy: "Atlas sends your Google
-  data only to AI providers that don't use it to train their models. While you use a provider or
-  plan that may train on what it receives, Atlas doesn't send it your Google data."
-- **Option B: warn, and let the user choose.** Sentence for the policy: "Some AI providers may use
-  what they receive to train their models, depending on your plan with them. Atlas tells you before
-  you connect Google if the provider you chose is one of them. Esoteria never uses your Google data
-  to train AI models." `CHECK:` whether Google accepts Option B at all: its policy forbids
-  transferring Google data to train general models, so a warning may not be enough.
+Esoteria never uses your Google data to train or improve AI models. Atlas blocks Connect Google
+while the active configuration includes a direct AI provider whose standard API does not guarantee
+no model training (direct DeepSeek, direct Kimi, or direct Google Gemini API). On OpenRouter, Atlas
+sends `data_collection: "deny"` on every request so OpenRouter routes only to providers that do not
+log or train on inputs. OpenAI and Anthropic commercial API keys do not train on inputs by default,
+and local model servers never leave your computer. If you choose to run Atlas on a personal Claude
+or ChatGPT subscription instead of an API key, Atlas requires you to confirm before connecting
+Google that you have turned off model training in your Anthropic or OpenAI privacy settings (or use
+a Team, Business, or Enterprise plan that excludes training).
 
 ### How long Atlas keeps it
 
@@ -259,14 +258,9 @@ Atlas's use and transfer of information received from Google APIs to any other a
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 including the Limited Use requirements.
 
-The use of information received from Google Workspace APIs will adhere to the
+The use of information received from Google Workspace scopes will adhere to the
 [Google User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 including the Limited Use requirements.
-
-`CHECK:` Google's Workspace page (last updated 2026-09-03) words the second sentence "The use of
-information received from Google Workspace scopes will adhere to the Google User Data Policy,
-including the Limited Use requirements." Use Google's wording if you'd rather match it word for
-word.
 
 ## Delete your data
 
