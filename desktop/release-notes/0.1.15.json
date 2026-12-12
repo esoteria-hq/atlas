@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "Google privacy and AI controls",
+      "sentence": "Connect Google now lists every active AI service and blocks providers without a no-training guarantee."
+    },
+    {
+      "name": "Chat media previews",
+      "sentence": "Preview images, audio, and video inline in chats without leaving your conversation."
+    },
+    {
+      "name": "Guided model onboarding",
+      "sentence": "Compare supported AI providers and subscriptions during setup with clearer capability notes."
+    },
+    {
+      "name": "Faster wake-up queue",
+      "sentence": "Background checks now wake on incoming mail and calendar changes without polling delays."
+    },
+    {
+      "name": "New Google sign-in client",
+      "sentence": "Reconnect your Google account once in Connectors after updating to use the dedicated Mac sign-in."
+    }
+  ],
+  "fixed": [
+    "Self-hosted web sign-in now throttles repeated failed attempts and tightens browser security headers.",
+    "Theme colors, favicons, and onboarding layouts now display cleanly in self-hosted browser sessions.",
+    "Nightly update checks now read the right release manifest on Linux and Mac.",
+    "Comeback rules now apply consistently when background wake-ups resume waiting work.",
+    "Skill search now matches your custom skills reliably across sessions."
+  ],
+  "more_fixes": 8
+}
