@@ -23,7 +23,7 @@ function record(value: unknown): value is Record<string, unknown> {
 export function target(
   tree: unknown,
   label: string,
-  match: "first" | "latest" = "first",
+  match: "first" | "latest" | "caption" = "first",
 ): [number, number] | null {
   if (!record(tree) || tree.hidden || tree.isHidden) return null;
   if (tree.enabled === false || tree.disabled === true) return null;
@@ -31,6 +31,7 @@ export function target(
     tree.label ?? tree.accessibilityLabel ?? tree.AXLabel ?? tree.title;
   const frame = tree.frame ?? tree.AXFrame;
   if (
+    (match !== "caption" || tree.role === "text") &&
     (name === label ||
       (label === "Message Atlas" &&
         name === "Message Atlas Talk to Atlas, or type") ||

@@ -51,16 +51,16 @@ function simulator(action: string, ...args: string[]) {
 }
 async function control(
   label: string,
-  tap: boolean | "latest" = false,
+  tap: boolean | "latest" | "caption" = false,
   below?: string,
 ) {
   const deadline = Date.now() + 25000;
   do {
     const tree = simulator("ax");
-    const point = target(tree, label, tap === "latest" ? "latest" : "first");
+    const point = target(tree, label, typeof tap === "string" ? tap : "first");
     const anchor = below && target(tree, below);
     if (point && (!below || (anchor && point[1] > anchor[1]))) {
-      if (tap) simulator("tap", ...point.map(String));
+      if (tap && tap !== "caption") simulator("tap", ...point.map(String));
       await wait(450);
       return;
     }
@@ -74,14 +74,19 @@ function fixture(...args: string[]) {
   return command(process.execPath, [atlas, ...args, "--run", run]);
 }
 
-function read<M extends "session.list" | "session.history" | "approval.list">(
-  method: M,
-  params: RpcMethods[M]["params"],
-): RpcMethods[M]["result"] {
+function rpc<
+  M extends
+    | "session.list"
+    | "session.history"
+    | "approval.list"
+    | "reply.rate"
+    | "session.rename"
+    | "session.delete",
+>(method: M, params: RpcMethods[M]["params"]): RpcMethods[M]["result"] {
   return JSON.parse(fixture("rpc", method, JSON.stringify(params)));
 }
 const sessions = () =>
-  read("session.list", { limit: 200 }).sessions.map((s) => s.id);
+  rpc("session.list", { limit: 200 }).sessions.map((s) => s.id);
 const relaunch = () => {
   command("xcrun", ["simctl", "terminate", udid, bundle]);
   command("xcrun", ["simctl", "launch", udid, bundle]);
@@ -127,8 +132,8 @@ async function verify() {
   const devices = async () =>
     (await api("devices")).devices.map((d: { id: string }) => d.id) as string[];
   const before = await devices();
-  const waiting = read("approval.list", {}).cards;
-  const asideCount = read("approval.list", { set_aside: true }).cards.length;
+  const waiting = rpc("approval.list", {}).cards;
+  const asideCount = rpc("approval.list", { set_aside: true }).cards.length;
   if (!waiting.length || waiting[0].kind !== "email.send")
     throw new Error(
       "Seed the throwaway fixture before starting the phone drive.",
@@ -206,10 +211,10 @@ async function verify() {
         await control("Not now", true);
         await control("Set aside", true);
         await control("Set aside · " + (asideCount + 1));
-        const aside = read("approval.list", { set_aside: true }).cards;
+        const aside = rpc("approval.list", { set_aside: true }).cards;
         if (
           !aside.some((c) => c.id === waiting[0].id) ||
-          read("approval.list", {}).cards.some((c) => c.id === waiting[0].id)
+          rpc("approval.list", {}).cards.some((c) => c.id === waiting[0].id)
         )
           throw new Error("The reviewed card did not move to Set aside.");
         snap("set-aside");
@@ -233,7 +238,7 @@ async function verify() {
     const created = sessions().filter((id) => !original.includes(id));
     if (created.length !== 1) throw new Error("Expected one new chat.");
     const history = () =>
-      read("session.history", { session_id: created[0] }).messages;
+      rpc("session.history", { session_id: created[0] }).messages;
     async function checkConversation(rating: ReplyRating | null) {
       const deadline = Date.now() + 10000;
       do {
@@ -262,6 +267,31 @@ async function verify() {
     await control("Current");
     deepStrictEqual(history(), rated);
     snap("edit-cancelled");
+    const session_id = created[0];
+    for (const rating of ["up", "down"] as const) {
+      rpc("reply.rate", { session_id, message_id: rated[2].id, rating });
+      await control(
+        rating === "up" ? "Helpful" : "Not helpful",
+        "caption",
+        answerText,
+      );
+      await checkConversation(rating);
+      snap("remote-" + rating);
+    }
+    const title = "Renewal on Mac";
+    rpc("session.rename", { session_id, title });
+    await control(title);
+    snap("remote-renamed");
+    rpc("session.delete", { session_id });
+    await control("This chat is no longer available.");
+    const removed = simulator("ax");
+    if (
+      target(removed, answerText) ||
+      target(removed, "Message Atlas") ||
+      sessions().includes(session_id)
+    )
+      throw new Error("The deleted chat is still available.");
+    snap("deleted");
     await control("Back", true);
     await control("Your Atlas", true);
     await control("Sign out", true);
@@ -272,7 +302,7 @@ async function verify() {
     deepStrictEqual((await devices()).sort(), before.sort());
     snap("signed-out");
     console.log(
-      "Verified pairing, tabs, saved appearance, approval, draft recovery, chat feedback, cancel edit and sign-out. Screenshots in",
+      "Verified pairing, tabs, saved appearance, approval, draft recovery, chat feedback, cancel edit, remote ratings, rename, deletion and sign-out. Screenshots in",
       output,
     );
   } finally {

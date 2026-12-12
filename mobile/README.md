@@ -145,7 +145,10 @@ the card ID on the server. It restarts Atlas with an unsent draft, sends it,
 answers the follow-up and compares the stored conversation with the screen.
 It rates the latest reply both ways and checks each change in the engine.
 It also opens the last message for editing and checks that cancelling leaves
-the conversation intact. After signing out it restarts Atlas and checks
+the conversation intact. A second client then changes the rating, renames
+the test chat and deletes it while the iPhone is still reading it. The drive
+checks that the phone reflects each change and hides the deleted messages
+and composer. After signing out it restarts Atlas and checks
 the original device list. The drive captures the empty Connect field before
 requesting a temporary code, server confirmation, and the focused draft.
 Use a fresh seeded fixture for each run. Captures go under
