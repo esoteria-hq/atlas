@@ -24,6 +24,7 @@ from atlas.image_models import (
     Ratio,
     TokenPrice,
 )
+from atlas.model_providers import OPENROUTER_NO_TRAINING_PROVIDER
 
 logger = logging.getLogger(__name__)
 
@@ -432,6 +433,7 @@ async def _openrouter(
         "prompt": description,
         "aspect_ratio": ratio,
         "resolution": "1K",
+        "provider": dict(OPENROUTER_NO_TRAINING_PROVIDER),
     }
     if references:
         body["input_references"] = [

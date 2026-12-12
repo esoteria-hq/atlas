@@ -724,3 +724,42 @@ async def test_messages_and_gemini_transports_omit_effort_when_model_refuses_it(
         and "thinkingConfig" in body["generationConfig"]
         for body in gem_bodies
     ] == [True, False]
+
+
+async def test_openrouter_requests_enforce_no_data_collection_and_anthropic_omits_it(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.model_providers import PROVIDERS
+
+    or_key = "sk-or-v1-zdr-test-key"
+    fake = FakeProviders(keys={or_key, CLAUDE_KEY})
+    fake.reply("From OpenRouter.")
+    fake.reply("From Anthropic.")
+
+    own_model.use_http(fake)
+    try:
+        model_keys.save(
+            database, "openrouter", "anthropic/claude-sonnet-5.5", SecretStr(or_key), now=NOW
+        )
+        transport = _atlas(FakeOpenAI(), database)
+        await _parts(transport, _request())
+
+        model_keys.save(
+            database, "anthropic", "claude-sonnet-5-5", SecretStr(CLAUDE_KEY), now=NOW + 1
+        )
+        await _parts(transport, _request())
+    finally:
+        own_model.use_http(None)
+
+    assert len(fake.requests) == 2
+    _, or_body = fake.requests[0]
+    _, ant_body = fake.requests[1]
+    assert or_body.get("provider") == {"data_collection": "deny"}
+    assert "provider" not in ant_body
+
+    or_sent = own_model.sent(
+        PROVIDERS["openrouter"], "anthropic/claude-sonnet-5.5", _request(), "p"
+    )
+    ant_sent = own_model.sent(PROVIDERS["anthropic"], "claude-sonnet-5-5", _request(), "p")
+    assert or_sent.get("provider") == {"data_collection": "deny"}
+    assert "provider" not in ant_sent
