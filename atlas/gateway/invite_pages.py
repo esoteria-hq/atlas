@@ -159,8 +159,8 @@ class InvitePages:
             f"{buttons}"
             "<p class='small'>Your week starts when you first open Atlas on your Mac, not"
             " now. By continuing you agree to the"
-            " <a href='https://esoteria.ai/terms.html'>Terms</a> and the"
-            " <a href='https://esoteria.ai/privacy.html'>Privacy policy</a>.</p></div>",
+            " <a href='https://esoteria.ai/terms'>Terms</a> and the"
+            " <a href='https://esoteria.ai/privacy'>Privacy policy</a>.</p></div>",
         )
 
     def _join(self, invite: Invite, account: Account, user_agent: str, public_url: str) -> Response:

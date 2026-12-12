@@ -184,3 +184,38 @@ def test_root_redirects_to_app_when_web_ui_built_and_no_oauth_params(
     oauth_return = client.get("/", params={"state": "expired"}, follow_redirects=False)
     assert oauth_return.status_code == 400
     assert "expired" in oauth_return.text
+
+
+def test_self_hosted_web_security_headers_and_sign_in_throttle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_dist(tmp_path, monkeypatch)
+    auth.save_token("secret-token-6")
+    client = TestClient(create_app())
+
+    sign_in_page = client.get("/sign-in")
+    assert sign_in_page.status_code == 200
+    sign_in_csp = sign_in_page.headers.get("content-security-policy", "")
+    assert "unsafe-inline" not in sign_in_csp
+    assert "'sha256-" in sign_in_csp
+    assert sign_in_page.headers.get("referrer-policy") == "no-referrer"
+    assert sign_in_page.headers.get("x-content-type-options") == "nosniff"
+
+    ok = client.post("/sign-in", data={"token": "secret-token-6"}, follow_redirects=False)
+    assert ok.status_code == 303
+
+    app_page = client.get("/app")
+    assert app_page.status_code == 200
+    app_csp = app_page.headers.get("content-security-policy", "")
+    assert "default-src 'self'" in app_csp
+    assert "frame-ancestors 'none'" in app_csp
+    assert app_page.headers.get("referrer-policy") == "same-origin"
+
+    # Repeated failed sign-in attempts from one client are throttled with 429.
+    fresh = TestClient(create_app())
+    statuses = [
+        fresh.post("/sign-in", data={"token": "wrong"}, follow_redirects=False).status_code
+        for _ in range(11)
+    ]
+    assert statuses[:10] == [401] * 10
+    assert statuses[10] == 429
