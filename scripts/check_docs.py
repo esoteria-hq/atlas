@@ -71,7 +71,7 @@ WORD = re.compile(r"[A-Za-z_$][\w$]*")
 DOTTED = re.compile(r"(?<![\w$])[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+")
 TYPE = re.compile(r"(?m)^\s*(?:export\s+)?(?:class|interface|type|enum|struct)\s+([A-Z]\w*)")
 CREATE_TABLE = re.compile(
-    r"(?is)CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(\w+)\s*"
+    r'(?is)CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?\s*'
     r"(?:USING\s+\w+\s*)?\((.*?)\)\s*;"
 )
 ADD_COLUMN = re.compile(
@@ -193,9 +193,10 @@ def _code(root: Path, files: list[Path]) -> Code:
         for defined in set(TYPE.findall(text)):
             types[defined].append(found)
         if path.suffix == ".sql":
-            for table, body in CREATE_TABLE.findall(text):
+            uncommented = re.sub(r"--[^\n]*", "", text)
+            for table, body in CREATE_TABLE.findall(uncommented):
                 columns[table] |= set(WORD.findall(body))
-            for table, column in ADD_COLUMN.findall(text):
+            for table, column in ADD_COLUMN.findall(uncommented):
                 columns[table].add(column)
     return Code(
         frozenset(names),

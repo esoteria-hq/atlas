@@ -106,7 +106,7 @@ background work. Recovery and routine rewrites then reuse the admitted package s
 
 - Background loops (`background_loops.py`,
   `docs/adr/2026-10-26-background-work-keeps-going-or-says-it-stopped.md`): every long-lived loop
-  the engine starts (`task_recovery` and the loops beside it: `cloud_upkeep`, `atlas_mailboxes`,
+  the engine starts (`task_recovery` and the loops beside it: `cloud_upkeep`,
   `campaign_exclusions`, `rolodex_envelopes`; `source_observers` and the loops beside it:
   `source_production`, `source_admission`, `stuck_connections`, `first_discovery`;
   `engine_jobs`, `financial_research`, `teaching`, `linear_events`, `routine_rewrites`, `briefs`;

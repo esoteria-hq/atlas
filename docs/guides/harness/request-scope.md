@@ -38,7 +38,7 @@ See `docs/adr/2026-10-15-requests-authorize-ordinary-work.md`.
 owns its run. Stacked execution and a campaign's record keeping ask it directly for a card Atlas
 already made (`stacked_sales_action`, which is no tool, so the scope check never asks it): True keeps it for the user's click and False runs it, only for
 a CRM edit, an app change the app says needs no card (`waits_on_card`), a correction to a campaign
-Atlas runs, the paused draft such a campaign makes as it launches (`campaign_leads` set), or an effect `stackless_campaigns.authorizing` shows the accepted quote covers; every other call gets False, leaving whether it waits on a card to
+Atlas runs, or the paused draft such a campaign makes as it launches (`campaign_leads` set); every other call gets False, leaving whether it waits on a card to
 its tool (`Effects.review`, send tools, `action_decision.edits.ordinary` and `waits`). The Task note reads the
 task's authority (`task_authority.py`): `origin` (`execution_cards.origin`: `user_request`,
 `routine`, `task_continuation`, `atlas_initiated`), `user_directions`, `routine_mandate`,

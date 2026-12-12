@@ -55,8 +55,7 @@ How a tool is registered and what it declares where it registers: the handler, i
   (`step_verbs.Verb`, so a verb with no forms fails type checking) and what it acts on, ("check",
   "your calendar") for "Checking your calendar" / "Checked your calendar". A `Step` adds `about`,
   a function of the call's arguments for who or what where cheap (the wording helpers are
-  `step_words`', such as `step_words.sent_email`), and `atlas_mailboxes`, the words for its step
-  in a campaign from Atlas mailboxes. The API puts them on every step the user sees
+  `step_words`', such as `step_words.sent_email`). The API puts them on every step the user sees
   (`step_words.step_words`, which asks `declarations.declaration`); a name that is no tool says
   "Working on your ask", never its name.
 
