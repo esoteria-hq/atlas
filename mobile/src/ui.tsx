@@ -220,6 +220,7 @@ export function Row({
   detail,
   icon: Icon,
   mark,
+  accessibilityLabel,
   unread,
   entry = false,
   onPress,
@@ -229,6 +230,7 @@ export function Row({
   detail?: string;
   icon?: LucideIcon;
   mark?: ReactNode;
+  accessibilityLabel?: string;
   unread?: boolean;
   entry?: boolean;
   onPress?: () => void;
@@ -265,6 +267,7 @@ export function Row({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       style={({ pressed }) => [style, { opacity: pressed ? 0.6 : 1 }]}
     >
@@ -330,7 +333,7 @@ export function Capsule({
             paddingRight: 14,
           }}
         >
-          <Orb size={24} voidGround />
+          <Orb size={24} monochrome />
           <Label
             style={{
               color: "#EDEBF0",
