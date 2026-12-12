@@ -124,3 +124,21 @@ test("feedback must belong to the final Atlas reply with no change to the earlie
     false,
   );
 });
+
+test("the iPhone drive distinguishes a changed rating from the always-visible thumb buttons", () => {
+  const button = {
+    label: "Helpful",
+    role: "button",
+    frame: [0.1, 0.4, 0.1, 0.1],
+  };
+  const caption = {
+    label: "Helpful",
+    role: "text",
+    frame: [0.3, 0.4, 0.2, 0.1],
+  };
+  assert.equal(target([button], "Helpful", "caption"), null);
+  assert.deepEqual(
+    target([button, caption], "Helpful", "caption"),
+    [0.4, 0.45],
+  );
+});
