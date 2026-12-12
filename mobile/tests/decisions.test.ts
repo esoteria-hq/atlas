@@ -100,3 +100,135 @@ test("browser edits preserve labels, and requests expose the full method, URL, a
       assert.ok(words.includes(field));
   }
 });
+
+import { choices, decide, receipt, pendingKey } from "../src/decisions/actions";
+import type { EngineClient } from "../src/engine";
+import { createStorage } from "../src/cache";
+import { EngineError } from "../../desktop/src/shared/engine-answers";
+
+const card: ApprovalCard = {
+  id: "mail",
+  session_id: "abc",
+  kind: "email.send",
+  body: reply,
+  account: "me@example.com",
+  place: "approvals",
+  summary: "Email Sam",
+  status: "pending",
+  lifecycle: { status: "pending" },
+  click_only: false,
+  edited: false,
+  category: "grow",
+  proposed_at: 123,
+  yes_word: "Send",
+  content_revision: 3,
+};
+function context(
+  request: (method: string, params: unknown) => Promise<unknown>,
+) {
+  return {
+    cache: createStorage(),
+    engine: { request } as Pick<EngineClient, "request">,
+  };
+}
+
+test("only awaiting cards can be acted upon and paid approvals need a passkey", () => {
+  const allowed = (changes: Partial<ApprovalCard>) =>
+    choices({ ...card, ...changes });
+  assert.deepEqual(
+    allowed({ status: "unknown", lifecycle: { status: "unknown" } }),
+    [],
+  );
+  assert.deepEqual(
+    allowed({ lifecycle: { status: "pending", set_aside_until: 123 } }),
+    ["back_now"],
+  );
+  assert.equal(allowed({ place: "chat" }).includes("not_now"), false);
+  assert.equal(
+    allowed({ review_problem: "Outdated" }).includes("approve"),
+    false,
+  );
+  assert.deepEqual(
+    allowed({
+      charge: { shop: "Store", method: "Card", amount: "USD 10.00" },
+      always_allow: true,
+    }),
+    ["dismiss", "not_now"],
+  );
+  assert.ok(
+    allowed({
+      status: "failed",
+      lifecycle: { status: "failed", stuck: true },
+    }).includes("try_again"),
+  );
+});
+
+test("a dropped answer keeps the decision ID across a second press and recovery is read only", async () => {
+  const calls: unknown[] = [];
+  const client = context(async (method, p) => {
+    calls.push([method, p]);
+    if (method === "approval.decide")
+      throw new EngineError(null, "Disconnected");
+    return { card: { ...card, status: "sending" } };
+  });
+  await assert.rejects(
+    decide(client, [card], "approve", "uuid", { body: "Edited" }),
+  );
+  await assert.rejects(decide(client, [card], "approve", "duplicate"));
+  assert.equal(client.cache.get(pendingKey(card.id)), "uuid");
+  assert.equal((await receipt(client, card.id))?.card?.status, "sending");
+  assert.equal(client.cache.get(pendingKey(card.id)), null);
+  assert.deepEqual(calls, [
+    [
+      "approval.decide",
+      {
+        decision_id: "uuid",
+        approval_id: "mail",
+        decision: "approve",
+        by: "pressed",
+        expected_revision: 3,
+        edits: { body: "Edited" },
+      },
+    ],
+    ["approval.decision_status", { decision_id: "uuid" }],
+  ]);
+});
+
+test("a refusal clears only that identity and a group addresses exactly the reviewed revisions", async () => {
+  const client = context(async (method, params) => {
+    if (method === "approval.decide")
+      throw new EngineError(-32602, "Review again");
+    assert.equal(method, "approval.decide_all");
+    assert.deepEqual(params, {
+      decision_id: "uuid",
+      decision: "approve",
+      cards: [
+        { approval_id: "mail", expected_revision: 3 },
+        { approval_id: "next", expected_revision: 1 },
+      ],
+    });
+    return {
+      cards: [card],
+      left: [{ approval_id: "next", problem: "Changed" }],
+    };
+  });
+  await assert.rejects(
+    decide(client, [card], "approve", "one"),
+    /Review again/,
+  );
+  assert.equal(client.cache.get(pendingKey(card.id)), null);
+  const group = [
+    { ...card, group: "g" },
+    { ...card, id: "next", group: "g", content_revision: 1 },
+  ];
+  const result = await decide(client, group, "approve", "uuid");
+  assert.deepEqual(result.left, [{ approval_id: "next", problem: "Changed" }]);
+  await assert.rejects(
+    decide(
+      client,
+      [group[0], { ...group[1], group: "other" }],
+      "approve",
+      "two",
+    ),
+  );
+});
