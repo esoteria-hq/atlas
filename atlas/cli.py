@@ -252,6 +252,7 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
             args.address,
             parser,
             new_token=args.new,
+            pair=args.pair,
             device_name=args.name,
             tailscale=args.tailscale,
             ssh=args.ssh,
@@ -660,6 +661,11 @@ def _add_token_and_connect_commands(commands: "CommandParsers") -> None:
         "--address",
         help="how that computer reaches this engine, such as http://192.168.1.20:8700 (default: "
         "the address the app on this computer uses)",
+    )
+    connect.add_argument(
+        "--pair",
+        action="store_true",
+        help="print a single-use phone code valid for five minutes (use --address https://...)",
     )
     connect.add_argument(
         "--new",

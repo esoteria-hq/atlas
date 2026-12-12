@@ -195,3 +195,40 @@ def test_connect_rejects_conflicting_flags_and_warns_when_listen_is_unset(
     said = capsys.readouterr().out
     assert "127.0.0.1 only" in said
     assert "--listen" in said or "-Listen" in said
+
+
+def test_connect_pair_generates_a_single_use_code_even_without_client_json(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["setup"])
+    paths.client_file().unlink()
+    capsys.readouterr()
+    main(["connect", "--pair", "--address", "https://atlas.example.com"])
+    output = capsys.readouterr().out
+    assert "atlas1_" not in output
+    code = next(word for word in output.split() if word.startswith("atlas_pair1_"))
+    body = json.loads(base64.urlsafe_b64decode(code.removeprefix("atlas_pair1_") + "=="))
+    assert body["server_url"] == "https://atlas.example.com"
+    assert "token" not in body
+    client = TestClient(create_app())
+    exchange = {"ticket": body["ticket"], "name": "My iPhone"}
+    paired = client.post("/pairing/exchange", json=exchange)
+    assert paired.status_code == 200
+    assert client.post("/pairing/exchange", json=exchange).status_code == 401
+    main(["token", "list"])
+    listed = capsys.readouterr().out
+    assert paired.json()["device_id"] in listed
+    assert "My iPhone" in listed
+    assert paired.json()["token"] not in listed
+
+
+def test_pair_refuses_unreachable_or_plain_remote_addresses(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["setup"])
+    capsys.readouterr()
+    for args in ([], ["--new"], ["--ssh"], ["--address", "http://192.168.1.1:8700"]):
+        with pytest.raises(SystemExit) as exc:
+            main(["connect", "--pair", *args])
+        assert exc.value.code == 2
+        assert "atlas" not in capsys.readouterr().out

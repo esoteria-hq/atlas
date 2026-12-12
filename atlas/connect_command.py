@@ -140,6 +140,7 @@ def run_command(
     parser: argparse.ArgumentParser,
     *,
     new_token: bool = False,
+    pair: bool = False,
     device_name: str | None = None,
     tailscale: bool = False,
     ssh: bool = False,
@@ -147,6 +148,11 @@ def run_command(
     """Prints the code with how the app reaches this engine: `address`, `--tailscale`, `--ssh`,
     else the address the app on this computer uses. With `--new`, mints a per-device token stored
     only as a hash in `tokens.json`."""
+    if pair:
+        if not address or new_token or device_name or ssh or tailscale:
+            parser.exit(2, "Use atlas connect --pair --address https://your-atlas.example.com\n")
+        _pair(address, parser)
+        return
     if sum(bool(flag) for flag in (address is not None, tailscale, ssh)) > 1:
         parser.exit(2, "atlas connect: use at most one of --address, --tailscale, or --ssh.\n")
     reached = web_address(address) if address is not None else None
@@ -231,3 +237,21 @@ def run_command(
             f"Re-run the installer with {listen_flag} <address> to accept network connections, "
             "put a local reverse proxy in front of 127.0.0.1, or use `atlas connect --ssh`.\n"
         )
+
+
+def _pair(address: str, parser: argparse.ArgumentParser) -> None:
+    from atlas import config_profile
+    from atlas.harness.wall_clock import utc_now
+
+    issuer = profile_tokens.primary_token_hash()
+    if not issuer or not config_profile.self_hosted():
+        parser.exit(1, "Run this on the computer running your self-hosted Atlas.\n")
+    try:
+        ticket = profile_tokens.pairing_code(address, utc_now(), issuer=issuer)
+    except ValueError:
+        parser.exit(2, "Use the HTTPS address your phone can reach.\n")
+    except PermissionError:
+        parser.exit(1, "The primary key changed. Run this command again.\n")
+    print("Paste this code in Atlas on your phone. Keep it private.")
+    print("It works once, for five minutes. A new code replaces this one.\n")
+    print(ticket)
