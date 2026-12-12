@@ -615,7 +615,7 @@ article + .sheet-card {
   height: 24px;
   object-fit: cover;
   border-radius: 5px;
-  border: 1px solid rgba(108, 133, 255, 0.55);
+  border: 1px solid color-mix(in srgb, var(--grow) 55%, transparent);
   flex: none;
 }
 
@@ -659,6 +659,6 @@ article + .sheet-card {
 }
 
 .sheet-point-input:focus {
-  border-color: var(--cobalt);
-  box-shadow: 0 0 0 2px rgba(108, 133, 255, 0.2);
+  border-color: var(--grow);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--grow) 22%, transparent);
 }

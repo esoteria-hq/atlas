@@ -272,14 +272,14 @@ html.capsule-shell #root {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: rgba(108, 133, 255, 0.2);
-  box-shadow: inset 0 0 0 1px rgba(108, 133, 255, 0.58);
+  background: color-mix(in srgb, var(--grow) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grow) 60%, transparent);
   color: var(--ink-on-void);
 }
 
 .capsule-point-key:hover,
 .capsule-point-key:focus-visible {
-  background: rgba(108, 133, 255, 0.32);
+  background: color-mix(in srgb, var(--grow) 34%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
