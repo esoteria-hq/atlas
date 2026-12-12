@@ -22,6 +22,7 @@ import {
   ChevronUp,
   type LucideIcon,
 } from "lucide-react-native";
+import { iconButton, type IconVariant } from "./icon-button";
 import { Orb } from "./brand";
 import { useColors } from "./theme";
 
@@ -118,15 +119,20 @@ export function Button({
 export function IconButton({
   label,
   icon: Icon,
+  variant = "toolbar",
+  selected,
   onPress,
   disabled = false,
 }: {
   label: string;
   icon: LucideIcon;
+  variant?: IconVariant;
+  selected?: boolean;
   onPress: () => void;
   disabled?: boolean;
 }) {
   const c = useColors();
+  const { target, size, tone } = iconButton(variant, selected);
   return (
     <Pressable
       accessibilityRole="button"
@@ -134,14 +140,13 @@ export function IconButton({
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => ({
-        width: 44,
-        height: 44,
+        ...target,
         alignItems: "center",
         justifyContent: "center",
         opacity: disabled ? 0.4 : pressed ? 0.65 : 1,
       })}
     >
-      <Icon size={21} color={c.ink} strokeWidth={1.7} />
+      <Icon size={size} color={c[tone]} strokeWidth={1.7} />
     </Pressable>
   );
 }
