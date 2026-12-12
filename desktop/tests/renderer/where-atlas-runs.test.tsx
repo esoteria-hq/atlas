@@ -3,6 +3,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
+import type { DeviceList } from "../../src/shared/phone-pairing";
 import type { AtlasPlace, Connected } from "../../src/shared/where-atlas-runs";
 import { eventually } from "./eventually";
 import { FakeSelfHosting } from "./fake-self-hosting";
@@ -30,12 +31,21 @@ function fakeWhere(place: AtlasPlace, connected: Connected = { ok: true }) {
   } satisfies NonNullable<AtlasBridge["whereAtlasRuns"]>;
 }
 
-async function openWhere(place: AtlasPlace, connected?: Connected, platform = "darwin") {
+async function openWhere(
+  place: AtlasPlace,
+  connected?: Connected,
+  platform = "darwin",
+  phonePairing?: AtlasBridge["phonePairing"],
+) {
   const where = fakeWhere(place, connected);
   const selfHosting = new FakeSelfHosting();
   const page = await openMainWindow({
     platform,
-    bridge: { whereAtlasRuns: where, selfHosting: selfHosting.bridge },
+    bridge: {
+      whereAtlasRuns: where,
+      selfHosting: selfHosting.bridge,
+      ...(phonePairing && { phonePairing }),
+    },
   });
   const reopen = vi.fn(async () => undefined);
   window.atlas.signIn = { ...window.atlas.signIn, reopen };
@@ -66,6 +76,7 @@ describe("Settings › Where Atlas runs", () => {
     await openWhere({ on: "esoteria", address: "https://atlas.esoteria.ai" });
 
     expect(section("Atlas runs on")).toHaveTextContent("Atlas Cloud");
+    expect(section("Connect a phone")).toHaveTextContent("same Atlas Cloud account");
     expect(screen.queryByRole("region", { name: "Connect to another computer" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Atlas Cloud" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Paste the connect code" })).toBeNull();
@@ -304,5 +315,99 @@ describe("Settings › Where Atlas runs saved computers", () => {
   it("hides real-time webhooks on Esoteria's server", async () => {
     await openWhere({ on: "esoteria", address: "https://atlas.esoteria.ai" });
     expect(screen.queryByRole("region", { name: "Real-time webhooks" })).toBeNull();
+  });
+});
+
+describe("Connect a phone", () => {
+  const local: AtlasPlace = { on: "this-computer", address: "http://127.0.0.1:8700" };
+  function phoneBridge(owner = true) {
+    return {
+      list: vi.fn(async (): Promise<DeviceList> =>
+        owner ? { canManage: true as const, devices: [] } : { canManage: false as const },
+      ),
+      issue: vi.fn(async (_address: string) => ({
+        code: "atlas_pair1_abc",
+        expiresAt: Date.now() + 300_000,
+      })),
+      revoke: vi.fn(async (_id: string) => undefined),
+    };
+  }
+
+  it("only generates a code for a reachable address and lets the user copy it", async () => {
+    const phone = phoneBridge();
+    const { user } = await openWhere(local, undefined, "darwin", phone);
+    const writeText = vi.fn(async (_text: string) => true);
+    window.atlas.clipboard = { writeText, readText: async () => "" };
+    const field = await screen.findByRole("textbox", { name: "Atlas HTTPS address" });
+    expect(field).toHaveValue("");
+    await user.type(field, "https://127.0.0.1:8700");
+    const show = screen.getByRole("button", { name: "Show QR code" });
+    expect(show).toBeDisabled();
+    expect(phone.issue).not.toHaveBeenCalled();
+    await user.clear(field);
+    await user.type(field, "https://mini.example/atlas");
+    await user.click(show);
+    expect(phone.issue).toHaveBeenCalledWith("https://mini.example/atlas");
+    expect(await screen.findByRole("img", { name: "Scan in Atlas on your phone" })).toBeVisible();
+    expect(screen.queryByText("atlas_pair1_abc")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Copy Connect code" }));
+    expect(writeText).toHaveBeenCalledWith("atlas_pair1_abc");
+    await user.click(screen.getByRole("button", { name: "Hide code" }));
+    expect(screen.queryByRole("img", { name: "Scan in Atlas on your phone" })).toBeNull();
+  });
+
+  it("directs a secondary user to the computer running Atlas", async () => {
+    const phone = phoneBridge(false);
+    await openWhere(MAC_MINI, undefined, "darwin", phone);
+    expect(await screen.findByText(/On the computer running Atlas/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Show QR code" })).toBeNull();
+    expect(phone.issue).not.toHaveBeenCalled();
+  });
+
+  it("replaces a scanned code with the connected device and asks before disconnecting it", async () => {
+    const phone = phoneBridge();
+    const { user } = await openWhere(
+      { ...MAC_MINI, address: "https://mini.example" },
+      undefined,
+      "darwin",
+      phone,
+    );
+    const show = await screen.findByRole("button", { name: "Show QR code" });
+    await user.click(show);
+    await screen.findByRole("img", { name: "Scan in Atlas on your phone" });
+    phone.list.mockResolvedValue({
+      canManage: true,
+      devices: [{ id: "abcdef012345", name: "Rin’s iPhone", createdAt: "2026-01-03T00:01:00Z" }],
+    });
+    const disconnect = await screen.findByRole(
+      "button",
+      { name: "Disconnect Rin’s iPhone" },
+      { timeout: 5000 },
+    );
+    expect(screen.queryByRole("img", { name: "Scan in Atlas on your phone" })).toBeNull();
+    await user.click(disconnect);
+    await user.click(screen.getByRole("button", { name: "Keep connected" }));
+    expect(phone.revoke).not.toHaveBeenCalled();
+    await user.click(disconnect);
+    phone.list.mockResolvedValue({ canManage: true, devices: [] });
+    await user.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(phone.revoke).toHaveBeenCalledWith("abcdef012345");
+    await waitFor(() => expect(disconnect).not.toBeInTheDocument());
+  });
+
+  it("hides expired codes and allows a new request with the same address", async () => {
+    const phone = phoneBridge();
+    phone.issue.mockResolvedValueOnce({ code: "atlas_pair1_abc", expiresAt: Date.now() - 1 });
+    const { user } = await openWhere(
+      { ...MAC_MINI, address: "https://mini.example" },
+      undefined,
+      "darwin",
+      phone,
+    );
+    await user.click(await screen.findByRole("button", { name: "Show QR code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This code expired.");
+    expect(screen.queryByRole("button", { name: "Copy Connect code" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show QR code" }));
+    expect(await screen.findByRole("button", { name: "Copy Connect code" })).toBeVisible();
   });
 });

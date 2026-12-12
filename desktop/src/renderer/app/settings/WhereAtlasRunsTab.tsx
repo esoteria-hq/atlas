@@ -13,6 +13,7 @@ import { useNavigator } from "../../store/nav";
 import type { AtlasPlace, SavedComputer } from "../../../shared/where-atlas-runs";
 import { ConnectByCode } from "../where-atlas-runs";
 import { WebhooksGroup } from "./BringingRouting";
+import { ConnectPhone } from "./ConnectPhone";
 import { SettingsFrame } from "./SettingsFrame";
 import {
   CARD,
@@ -65,6 +66,15 @@ export function WhereAtlasRunsTab() {
               />
             </ul>
             <p className={NOTE}>Your chats, what Atlas knows and your connections live there.</p>
+          </Group>
+          <Group title="Connect a phone">
+            {place.on === "esoteria" ? (
+              <p className={NOTE}>
+                Sign in to Atlas on your phone with the same Atlas Cloud account.
+              </p>
+            ) : window.atlas.phonePairing ? (
+              <ConnectPhone bridge={window.atlas.phonePairing} address={place.address} />
+            ) : null}
           </Group>
           {place.on !== "esoteria" && (
             <Group title="Connect to another computer">

@@ -673,6 +673,7 @@
         "src/renderer/api/chat-extras.ts",
         "src/renderer/api/documents.ts",
         "src/renderer/api/first-discovery.ts",
+        "src/renderer/api/phone-pairing.ts",
         "src/renderer/api/invite.ts",
         "src/renderer/api/plan.ts",
         "src/renderer/api/starters.ts",

@@ -168,6 +168,9 @@ const READS_AGAIN = {
   "src/renderer/api/chat-extras.ts": "follows the chats' marks, which change as Atlas works",
   "src/renderer/api/documents.ts": "follows the documents while Atlas writes briefs",
   "src/renderer/api/first-discovery.ts": "follows the first discovery until it ends",
+  // The engine does not name devices in pages.changed
+  // (docs/adr/2026-11-10-the-engine-tells-the-desktop-what-changed.md).
+  "src/renderer/api/phone-pairing.ts": "follows devices while a one-time phone code is on screen",
   "src/renderer/api/invite.ts": "follows who joins through the invite while it is shown",
   "src/renderer/api/plan.ts": "follows the Plan the gateway changes (a payment, a trial's end)",
   "src/renderer/api/starters.ts": "follows the starters while Atlas writes them",

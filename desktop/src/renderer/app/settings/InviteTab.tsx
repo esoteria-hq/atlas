@@ -1,7 +1,6 @@
 // Settings' Invite: the user's own invite link as a QR code and a link to copy, and who has joined
 // (docs/adr/2026-11-25-an-invite-link-gives-a-free-week-that-starts-in-the-app.md).
 import { useState } from "react";
-import { encode } from "uqr";
 import type { InvitedGuest, InviteView } from "../../../contract/generated";
 import { COULDNT_EMAIL_INVITE } from "../../../shared/gateway-answer";
 import { useInvite } from "../../api/invite";
@@ -10,6 +9,7 @@ import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { QrCode } from "./QrCode";
 import { SettingsFrame } from "./SettingsFrame";
 import { CARD, Group, NOTE, Row, ROWS, VALUE } from "./settings-parts";
 
@@ -132,34 +132,6 @@ function OnYourPhone({ phonePage }: { phonePage: string }) {
         </ul>
       )}
     </Group>
-  );
-}
-
-/** A link as a QR code: dark on white with a four-module margin, as a phone's camera needs. */
-function QrCode({
-  text,
-  label,
-  className = "size-[184px]",
-}: {
-  text: string;
-  label: string;
-  className?: string;
-}) {
-  const code = encode(text, { ecc: "M", border: 4 });
-  const dark = code.data.flatMap((row, y) =>
-    row.flatMap((on, x) => (on ? [`M${x} ${y}h1v1h-1z`] : [])),
-  );
-  return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox={`0 0 ${code.size} ${code.size}`}
-      shapeRendering="crispEdges"
-      className={`${className} flex-none rounded-inset`}
-    >
-      <rect width={code.size} height={code.size} fill="#ffffff" />
-      <path d={dark.join("")} fill="#000000" />
-    </svg>
   );
 }
 
