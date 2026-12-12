@@ -5,6 +5,7 @@ describes the file)."""
 import getpass
 import os
 import sys
+from dataclasses import dataclass
 
 from atlas import paths
 from atlas.config_file import load as _load
@@ -47,6 +48,63 @@ def self_hosted() -> bool:
     """Whether this Atlas is self-hosted: no gateway serves it (`routed_name`), so it runs on a
     computer of the user's own rather than on Esoteria's server."""
     return routed_name() is None
+
+
+@dataclass(frozen=True)
+class RuntimeCapabilities:
+    """What this deployment mode allows or turns on, decided in one place from `self_hosted()`."""
+
+    allow_loopback_endpoints: bool
+    local_folders: bool
+    local_stdio_mcp: bool
+    local_model_servers: bool
+    local_embeddings: bool
+    local_vault_key_management: bool
+    local_cookie_sign_out: bool
+    own_web_search_keys: bool
+    unrestricted_model_providers: bool
+    uncapped_rolodex_spend: bool
+    default_enable_optional_mcp: bool
+    public_file_shares: bool
+    self_hosted_copy: bool
+
+
+SELF_HOSTED_CAPABILITIES = RuntimeCapabilities(
+    allow_loopback_endpoints=True,
+    local_folders=True,
+    local_stdio_mcp=True,
+    local_model_servers=True,
+    local_embeddings=True,
+    local_vault_key_management=True,
+    local_cookie_sign_out=True,
+    own_web_search_keys=True,
+    unrestricted_model_providers=True,
+    uncapped_rolodex_spend=True,
+    default_enable_optional_mcp=True,
+    public_file_shares=False,
+    self_hosted_copy=True,
+)
+
+CLOUD_CAPABILITIES = RuntimeCapabilities(
+    allow_loopback_endpoints=False,
+    local_folders=False,
+    local_stdio_mcp=False,
+    local_model_servers=False,
+    local_embeddings=False,
+    local_vault_key_management=False,
+    local_cookie_sign_out=False,
+    own_web_search_keys=False,
+    unrestricted_model_providers=False,
+    uncapped_rolodex_spend=False,
+    default_enable_optional_mcp=False,
+    public_file_shares=True,
+    self_hosted_copy=False,
+)
+
+
+def capabilities() -> RuntimeCapabilities:
+    """The runtime capabilities for this profile's deployment mode (self-hosted vs Atlas Cloud)."""
+    return SELF_HOSTED_CAPABILITIES if self_hosted() else CLOUD_CAPABILITIES
 
 
 def routed_name() -> str | None:

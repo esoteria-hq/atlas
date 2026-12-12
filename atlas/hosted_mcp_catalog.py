@@ -77,7 +77,7 @@ def enabled(preset: HostedPreset) -> bool:
 
     if preset.starts_on:
         return not listed("disabled")
-    if config.self_hosted() and "enabled" not in choices:
+    if config.capabilities().default_enable_optional_mcp and "enabled" not in choices:
         return not listed("disabled")
     return listed("enabled")
 

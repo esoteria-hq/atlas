@@ -70,7 +70,7 @@ def listed(context: ToolContext) -> list[tuple[SavedMcp, str]]:
 
 def _status(connection: SavedMcp) -> str:
     if connection.transport == "stdio":
-        if not config.self_hosted():
+        if not config.capabilities().local_stdio_mcp:
             return "error"
         return "ready" if connection.state == "connected" else "needsAuth"
     try:

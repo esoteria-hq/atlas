@@ -71,6 +71,10 @@ from atlas.config_file import section as _section
 from atlas.config_proactivity import AttentionBudgetSettings as AttentionBudgetSettings
 from atlas.config_proactivity import ProactivitySettings as ProactivitySettings
 from atlas.config_proactivity import WritingFirst as WritingFirst
+from atlas.config_profile import CLOUD_CAPABILITIES as CLOUD_CAPABILITIES
+from atlas.config_profile import SELF_HOSTED_CAPABILITIES as SELF_HOSTED_CAPABILITIES
+from atlas.config_profile import RuntimeCapabilities as RuntimeCapabilities
+from atlas.config_profile import capabilities as capabilities
 from atlas.config_profile import link_name as link_name
 from atlas.config_profile import profile_name as profile_name
 from atlas.config_profile import routed_name as routed_name
@@ -206,7 +210,9 @@ def rolodex_settings() -> RolodexSettings:
     limit config.yaml doesn't set, as its user's own model pays for them."""
     section = _section(_load(paths.config_file()), "rolodex")
     defaults = (
-        RolodexSettings(first_fill_usd=None, daily_usd=None) if self_hosted() else RolodexSettings()
+        RolodexSettings(first_fill_usd=None, daily_usd=None)
+        if capabilities().uncapped_rolodex_spend
+        else RolodexSettings()
     )
     for key in ("first_fill_usd", "daily_usd"):
         value = section.get(key, getattr(defaults, key))

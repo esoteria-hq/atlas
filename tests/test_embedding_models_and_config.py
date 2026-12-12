@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from atlas import config_embeddings, embedding_models, local_embeddings
+from atlas import config_embeddings, config_profile, embedding_models, local_embeddings
 from atlas.embedding_models import (
     BGE_BASE,
     BGE_SMALL,
@@ -136,7 +136,7 @@ def test_config_embeddings_fallback_and_selection(
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
     # Self-hosted, nothing downloaded, no explicit choice -> static fallback (None)
-    monkeypatch.setattr(config_embeddings, "self_hosted", lambda: True)
+    monkeypatch.setattr(config_profile, "self_hosted", lambda: True)
     assert config_embeddings.active_embedding_model() is None
 
     # Even with OPENAI_API_KEY on self-hosted, unset stays static until user opts in or downloads
@@ -144,7 +144,7 @@ def test_config_embeddings_fallback_and_selection(
     assert config_embeddings.active_embedding_model() is None
 
     # Hosted (not self-hosted) without explicit config stays static (self-hosted feature)
-    monkeypatch.setattr(config_embeddings, "self_hosted", lambda: False)
+    monkeypatch.setattr(config_profile, "self_hosted", lambda: False)
     assert config_embeddings.active_embedding_model() is None
 
     # Explicit "off" keeps embeddings off even when a local model is on disk
@@ -153,7 +153,7 @@ def test_config_embeddings_fallback_and_selection(
     assert config_embeddings.active_embedding_model() is None
 
     # Explicit cloud model works on self-hosted when keyed, falls back to None when unkeyed
-    monkeypatch.setattr(config_embeddings, "self_hosted", lambda: True)
+    monkeypatch.setattr(config_profile, "self_hosted", lambda: True)
     config_embeddings.save_embedding_model(OPENAI_SMALL.id)
     assert config_embeddings.active_embedding_model() == OPENAI_SMALL
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)

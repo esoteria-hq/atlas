@@ -53,11 +53,11 @@ _CANT_OPEN_HERE = (
 
 
 def _not_set_up() -> str:
-    return _NOT_SET_UP_HERE if config.self_hosted() else _NOT_SET_UP
+    return _NOT_SET_UP_HERE if config.capabilities().local_vault_key_management else _NOT_SET_UP
 
 
 def _cant_open() -> str:
-    return _CANT_OPEN_HERE if config.self_hosted() else _CANT_OPEN
+    return _CANT_OPEN_HERE if config.capabilities().local_vault_key_management else _CANT_OPEN
 
 
 _NOT_ITS_KEY = f"{KEY_NAME} isn't the one the Vault was sealed with"

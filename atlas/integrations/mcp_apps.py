@@ -67,10 +67,9 @@ def own_address(app: App, typed: str) -> str:
     requires https on a public host."""
     given = typed.strip()
     address = given if "://" in given else f"https://{given}"
+    allow_loopback = config.capabilities().allow_loopback_endpoints
     refusal = (
-        local_or_public_address_refusal(address)
-        if config.self_hosted()
-        else address_refusal(address)
+        local_or_public_address_refusal(address) if allow_loopback else address_refusal(address)
     )
     if refusal is not None:
         raise AddressRefused(f"Atlas can't sign in to {app.name} at {given}: {refusal}")
@@ -79,9 +78,7 @@ def own_address(app: App, typed: str) -> str:
     if path and kept.endswith(path):
         kept = kept.removesuffix(path).rstrip("/")
     parts = urlsplit(kept)
-    scheme = (
-        parts.scheme.lower() if config.self_hosted() and parts.scheme.lower() == "http" else "https"
-    )
+    scheme = parts.scheme.lower() if allow_loopback and parts.scheme.lower() == "http" else "https"
     return f"{scheme}://{parts.netloc.lower()}{parts.path}"
 
 

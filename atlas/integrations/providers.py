@@ -630,7 +630,7 @@ class _CustomMcpTransport(httpx.AsyncBaseTransport):
         self._local: LocalOrPublic | None = None
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        if config.self_hosted():
+        if config.capabilities().allow_loopback_endpoints:
             if self._local is None:
                 self._local = LocalOrPublic()
             return await self._local.handle_async_request(request)

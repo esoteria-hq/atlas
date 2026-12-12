@@ -185,10 +185,40 @@ def test_a_link_names_the_profile_the_gateway_routes_or_nobody(
 def test_an_atlas_no_gateway_serves_is_self_hosted(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(config_profile, "_served_as", None)
     assert config.self_hosted()
+    assert config.capabilities() == config.SELF_HOSTED_CAPABILITIES
+    assert config.capabilities().allow_loopback_endpoints
+    assert not config.capabilities().public_file_shares
 
     config.serve_as("verify")
 
     assert not config.self_hosted()
+    assert config.capabilities() == config.CLOUD_CAPABILITIES
+    assert not config.capabilities().allow_loopback_endpoints
+    assert config.capabilities().public_file_shares
+
+
+def test_runtime_capabilities_split_self_hosted_and_cloud_cleanly() -> None:
+    self_hosted_caps = config.SELF_HOSTED_CAPABILITIES
+    cloud_caps = config.CLOUD_CAPABILITIES
+    assert self_hosted_caps != cloud_caps
+    assert not self_hosted_caps.public_file_shares
+    assert cloud_caps.public_file_shares
+    for field_name in (
+        "allow_loopback_endpoints",
+        "local_folders",
+        "local_stdio_mcp",
+        "local_model_servers",
+        "local_embeddings",
+        "local_vault_key_management",
+        "local_cookie_sign_out",
+        "own_web_search_keys",
+        "unrestricted_model_providers",
+        "uncapped_rolodex_spend",
+        "default_enable_optional_mcp",
+        "self_hosted_copy",
+    ):
+        assert getattr(self_hosted_caps, field_name) is True
+        assert getattr(cloud_caps, field_name) is False
 
 
 def test_the_engine_is_named_as_atlas_serve_profile_names_it_wherever_its_home_is(

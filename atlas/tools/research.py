@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from atlas import web_providers
 from atlas.browsing_place import where_atlas_browses
-from atlas.config_profile import self_hosted
+from atlas.config_profile import capabilities
 from atlas.integrations import plain_pages, search_providers, web_pictures
 from atlas.integrations.cloud_computer import cloud_computer_configured
 from atlas.integrations.tavily import Page as TavilyPage
@@ -79,7 +79,11 @@ def route() -> Route | None:
     free search in Atlas's Chrome; or the server's Tavily key (a hosted Atlas, or one that picked
     nothing). None when it has none of them."""
     picked = web_providers.chosen()
-    if picked is not None and self_hosted() and (key := web_providers.key(picked)) is not None:
+    if (
+        picked is not None
+        and capabilities().own_web_search_keys
+        and (key := web_providers.key(picked)) is not None
+    ):
         return OwnKey(picked, key)
     if picked == web_providers.FREE and _has_atlas_chrome():
         return "free"

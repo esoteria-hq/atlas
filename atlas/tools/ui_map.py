@@ -29,7 +29,7 @@ def _mapped() -> list[JsonObject]:
 
 
 def _surfaces() -> dict[str, JsonObject]:
-    self_hosted = config.self_hosted()
+    self_hosted = config.capabilities().self_hosted_copy
     return {
         surface["id"]: surface
         for surface in _mapped()
@@ -54,7 +54,7 @@ _CHECKED_ONLY = frozenset(
 
 
 def _said(entry: JsonObject, key: str) -> str:
-    if config.self_hosted() and f"self_hosted_{key}" in entry:
+    if config.capabilities().self_hosted_copy and f"self_hosted_{key}" in entry:
         return str(entry[f"self_hosted_{key}"])
     return str(entry[key])
 
@@ -64,7 +64,7 @@ def _about(entry: JsonObject) -> str:
 
 
 def _rows(surface: JsonObject) -> list[JsonObject]:
-    self_hosted = config.self_hosted()
+    self_hosted = config.capabilities().self_hosted_copy
     rows = cast(list[JsonObject], surface["rows"])
     return [
         _shown(row)

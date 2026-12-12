@@ -10,7 +10,7 @@ import httpx
 from jsonschema import Draft202012Validator
 
 from atlas.apps import APPS, McpRoute
-from atlas.config import finance_switched_on, self_hosted
+from atlas.config import capabilities, finance_switched_on
 from atlas.credential_values import contains
 from atlas.hosted_mcp_catalog import require_url
 from atlas.integrations import mcp, mcp_stdio
@@ -27,7 +27,8 @@ def endpoint(url: str) -> str:
     metadata addresses; hosted Atlas requires a public HTTPS endpoint."""
     parts = urlsplit(url.strip())
     plain = urlunsplit(parts._replace(query=""))
-    if self_hosted():
+    allow_loopback = capabilities().allow_loopback_endpoints
+    if allow_loopback:
         if local_or_public_address_refusal(plain) or parts.fragment:
             raise ValueError("Use an HTTP or HTTPS server URL without credentials or fragments.")
     elif address_refusal(plain) or parts.fragment:
@@ -74,7 +75,7 @@ def endpoint(url: str) -> str:
                 raise ValueError(
                     f"Atlas cannot connect {app.name} while its connector is switched off."
                 )
-    scheme = parts.scheme.lower() if self_hosted() and parts.scheme.lower() == "http" else "https"
+    scheme = parts.scheme.lower() if allow_loopback and parts.scheme.lower() == "http" else "https"
     return urlunsplit(parts._replace(scheme=scheme, netloc=parts.netloc.lower()))
 
 

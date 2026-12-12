@@ -11,7 +11,7 @@ import yaml
 
 from atlas import embedding_models, key_file, local_embeddings, paths
 from atlas.config_file import load
-from atlas.config_profile import self_hosted
+from atlas.config_profile import capabilities
 from atlas.config_text import replace_setting
 from atlas.embedding_models import (
     OFF,
@@ -64,7 +64,7 @@ def active_embedding_model() -> EmbeddingModel | None:
         return chosen if local_embeddings.on_disk(chosen) is not None else None
     if isinstance(chosen, CloudEmbeddingModel):
         return chosen if _has_embedding_key(chosen.key) else None
-    if not self_hosted():
+    if not capabilities().local_embeddings:
         return None
     for model in embedding_models.LOCAL:
         if local_embeddings.on_disk(model) is not None:

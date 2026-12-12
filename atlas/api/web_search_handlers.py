@@ -22,7 +22,7 @@ from atlas.api.contracts.web_search import (
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.browsing_place import where_atlas_browses
-from atlas.config_profile import self_hosted
+from atlas.config_profile import capabilities
 from atlas.integrations import search_providers
 from atlas.tools import research
 
@@ -36,7 +36,7 @@ async def get(_connection: RpcConnection, _: WebSearchGetParams) -> WebSearchVie
 
 
 def _require_self_hosted() -> None:
-    if not self_hosted():
+    if not capabilities().own_web_search_keys:
         raise RpcError(
             RpcErrorCode.INVALID_PARAMS,
             "Web search settings are only available on a self-hosted Atlas.",

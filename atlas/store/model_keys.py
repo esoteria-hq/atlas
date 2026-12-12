@@ -146,7 +146,7 @@ RUN_IT_YOURSELF = (
 
 
 def takes(chosen: Provider) -> bool:
-    return chosen.base_url is not None or config.self_hosted()
+    return chosen.base_url is not None or config.capabilities().unrestricted_model_providers
 
 
 def checked(provider_name: str, model: str, key: SecretStr) -> tuple[Provider, str, SecretStr]:

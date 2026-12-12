@@ -59,7 +59,7 @@ _POLICY = "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancest
 def _public_address(connection: Connection) -> str | None:
     """Where people other than the user open a share; None on a self-hosted Atlas, even one behind
     a proxy of the user's own, where no gateway proves who opens it (`VIEWER_HEADER`)."""
-    return None if config.self_hosted() else connection.public_address
+    return connection.public_address if config.capabilities().public_file_shares else None
 
 
 def _now(connection: Connection) -> float:
@@ -135,7 +135,11 @@ def add_share_routes(
     async def opened(link: str, request: Request) -> Response:
         """No share opens on a self-hosted Atlas: no gateway sets `VIEWER_HEADER` there, so the
         viewer a request names is nobody's word."""
-        share = None if config.self_hosted() else file_shares.by_token(database, link)
+        share = (
+            file_shares.by_token(database, link)
+            if config.capabilities().public_file_shares
+            else None
+        )
         now = clock().timestamp()
         if share is None or not share.opens_at(now):
             return _page("This share has ended", "Ask whoever sent it for a new one.", 404)

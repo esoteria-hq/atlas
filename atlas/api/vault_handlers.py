@@ -170,9 +170,10 @@ def _key_source(
     current = sys.platform if platform is None else platform
     if filed_key:
         return "key_file"
-    if env_key and current == "darwin" and config.self_hosted():
+    local_vault = config.capabilities().local_vault_key_management
+    if env_key and current == "darwin" and local_vault:
         return "keychain"
-    if os_key and config.self_hosted() and (not env_key or os_key[0] == env_key):
+    if os_key and local_vault and (not env_key or os_key[0] == env_key):
         source = os_key[1]
         if source in ("keychain", "secret_service", "credential_manager"):
             return source
@@ -185,9 +186,10 @@ async def status(connection: RpcConnection, _: VaultStatusParams) -> VaultStatus
     """Health, source, and non-secret SHA-256 prefix fingerprint of this profile's Vault key."""
     env_key = config.secret(vault.KEY_NAME)
     filed_key = key_file.values((vault.KEY_NAME,)).get(vault.KEY_NAME, "").strip() or None
+    local_vault = config.capabilities().local_vault_key_management
     os_key = (
         key_file.os_keychain_vault_key()
-        if (config.self_hosted() and not filed_key and sys.platform != "darwin")
+        if (local_vault and not filed_key and sys.platform != "darwin")
         else None
     )
     raw = env_key or filed_key or (os_key[0] if os_key else None)
@@ -203,9 +205,7 @@ async def status(connection: RpcConnection, _: VaultStatusParams) -> VaultStatus
         available = True
     except VaultUnavailable:
         available = False
-    backup_command = (
-        key_file.vault_backup_command(source) if config.self_hosted() and available else None
-    )
+    backup_command = key_file.vault_backup_command(source) if local_vault and available else None
     return VaultStatusResult(
         available=available,
         source=source,
