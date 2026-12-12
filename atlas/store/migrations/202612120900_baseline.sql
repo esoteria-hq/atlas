@@ -1,4 +1,4 @@
--- Squashed baseline schema for Atlas (replaces 575 pre-launch migrations and drops 56 retired tables).
+-- Squashed baseline schema for Atlas (replaces 586 pre-launch migrations and drops 66 retired tables).
 
 CREATE TABLE action_reviews (
     card_id TEXT PRIMARY KEY REFERENCES approvals(id) ON DELETE CASCADE,
@@ -452,6 +452,12 @@ CREATE TABLE canvas_images (
     PRIMARY KEY (canvas_id, name)
 );
 
+CREATE TABLE canvas_live_consents (
+    canvas_id TEXT PRIMARY KEY REFERENCES canvases(id) ON DELETE CASCADE,
+    sources_digest TEXT NOT NULL,
+    approved_at REAL NOT NULL
+);
+
 CREATE TABLE canvas_refreshes (
     canvas_id TEXT PRIMARY KEY REFERENCES canvases(id) ON DELETE CASCADE,
     at REAL NOT NULL
@@ -486,7 +492,7 @@ CREATE TABLE canvases (
     updated_at REAL NOT NULL,
     draft TEXT,
     draft_errors TEXT
-);
+, feedback TEXT, feedback_version INTEGER, feedback_at REAL);
 
 CREATE TABLE card_cancellations (
     card_id TEXT PRIMARY KEY REFERENCES approvals(id) ON DELETE CASCADE,
@@ -744,7 +750,7 @@ CREATE TABLE "connections" (
     settings TEXT NOT NULL DEFAULT '{}',
     notice TEXT,
     connected_by TEXT,
-    atlas_supplied INTEGER NOT NULL DEFAULT 0 CHECK (atlas_supplied IN (0, 1)),
+    atlas_supplied INTEGER NOT NULL DEFAULT 0 CHECK (atlas_supplied IN (0, 1)), sign_out_reason TEXT, signed_out_at REAL, last_revoked_at REAL, repeat_explained_at REAL, blocked_scopes TEXT NOT NULL DEFAULT '',
     UNIQUE (provider, account_key)
 );
 
@@ -979,6 +985,12 @@ CREATE TABLE discovery_threads (
  PRIMARY KEY(connection_id,thread_id)
 );
 
+CREATE TABLE disk_pressure_reminders (
+    episode_id TEXT PRIMARY KEY,
+    pressure TEXT NOT NULL,
+    reminded_at REAL NOT NULL
+);
+
 CREATE TABLE doc_versions (
     doc_id TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE,
     version INTEGER NOT NULL,
@@ -1161,7 +1173,7 @@ CREATE TABLE feedback (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     words TEXT NOT NULL,
     said_at REAL NOT NULL
-);
+, diagnostics_id TEXT);
 
 CREATE TABLE file_shares (
     id TEXT PRIMARY KEY,
@@ -2521,7 +2533,7 @@ CREATE TABLE "routines" (
     deliver_at REAL,
     follows_rep INTEGER NOT NULL DEFAULT 1, origin TEXT NOT NULL DEFAULT 'routine'
   CHECK (origin IN ('routine','task_continuation','atlas_initiated')), continues_task_id TEXT, chat_session_id TEXT, trigger_json TEXT NOT NULL DEFAULT '{}', ends_at REAL, converted_instruction TEXT, timing TEXT CHECK (timing IN ('exact', 'flexible')), early_minutes INTEGER CHECK (early_minutes >= 0), late_minutes INTEGER CHECK (late_minutes >= 0), description TEXT, description_tries INTEGER NOT NULL DEFAULT 0
-    CHECK (description_tries >= 0), round_work INTEGER NOT NULL DEFAULT 0,
+    CHECK (description_tries >= 0), round_work INTEGER NOT NULL DEFAULT 0, muted INTEGER NOT NULL DEFAULT 0, stop_reason TEXT, stop_note TEXT,
     CHECK (schedule IS NOT NULL OR next_at IS NOT NULL OR enabled=0
         OR requirements_json LIKE '%linear.issue:%'
         OR requirements_json LIKE '%custom.webhook%'
@@ -2599,10 +2611,10 @@ CREATE TABLE saved_login_rows (
     UNIQUE (session_id, tool_call_id)
 );
 
-CREATE TABLE screen_endings (
+CREATE TABLE "screen_endings" (
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
     ask TEXT NOT NULL,
-    ending TEXT NOT NULL CHECK(ending IN ('done', 'skipped', 'closed')),
+    ending TEXT NOT NULL CHECK(ending IN ('done', 'skipped', 'closed', 'expired')),
     ended_at REAL NOT NULL,
     PRIMARY KEY(session_id, ask)
 );
@@ -2612,7 +2624,7 @@ CREATE TABLE screen_hand_overs (
     holding INTEGER NOT NULL CHECK(holding IN (0, 1)),
     task_id TEXT,
     asks TEXT NOT NULL DEFAULT '[]'
-);
+, opened_at REAL NOT NULL DEFAULT 0);
 
 CREATE TABLE "secret_requests" (
     id TEXT PRIMARY KEY,
@@ -2697,6 +2709,18 @@ CREATE TABLE "sessions" (
     surface TEXT
 , title_tries INTEGER NOT NULL DEFAULT 0 CHECK (title_tries >= 0), area TEXT
     CHECK (area IN ('make', 'sales', 'marketing', 'finance', 'operations')), starter TEXT, area_from TEXT CHECK (area_from IN ('user', 'atlas')));
+
+CREATE TABLE sign_in_flows (
+    state_sha256 TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    verifier TEXT NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    started_at REAL NOT NULL,
+    expires_at REAL NOT NULL,
+    at TEXT,
+    settings_json TEXT NOT NULL DEFAULT '{}',
+    admin_link TEXT
+);
 
 CREATE TABLE sign_in_name (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -2998,7 +3022,7 @@ CREATE TABLE "tasks" (
     spend_cap_usd REAL CHECK (spend_cap_usd IS NULL OR spend_cap_usd >= 0),
     subagent_type TEXT CHECK (subagent_type IN (
         'executor', 'knowledgeWork', 'computerUse', 'userComputerUse',
-        'watchVideo', 'videoReview', 'listenAudio', 'clone',
+        'watchVideo', 'videoReview', 'listenAudio', 'clone', 'proactiveResearcher',
         'routineRun', 'openItemCheck', 'brief', 'financial'
     )),
     description TEXT NOT NULL DEFAULT '',
@@ -3132,6 +3156,21 @@ CREATE TABLE "usage" (
     created_at REAL NOT NULL,
     message_id INTEGER,
     call_id TEXT
+);
+
+CREATE TABLE user_references (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('link', 'file', 'text')),
+    title TEXT NOT NULL,
+    url TEXT,
+    content TEXT,
+    note TEXT NOT NULL DEFAULT '',
+    topics_json TEXT NOT NULL DEFAULT '[]',
+    file_name TEXT,
+    file_relpath TEXT,
+    bytes INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
 );
 
 CREATE TABLE vault_entries (
@@ -3398,6 +3437,8 @@ CREATE INDEX idx_model_setup_cards_session ON model_setup_cards(session_id, aske
 CREATE INDEX idx_model_setup_cards_waiting ON model_setup_cards(state, capability);
 
 CREATE INDEX idx_playbook_adoptions_playbook_id ON playbook_adoptions(playbook_id);
+
+CREATE INDEX idx_sign_in_flows_expires_at ON sign_in_flows (expires_at);
 
 CREATE INDEX info_card_ids_shown ON info_card_ids(session_id, shown_by);
 
