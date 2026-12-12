@@ -1,12 +1,12 @@
-"""The desktop app signing in through the user's browser (RFC 8252: the system browser, PKCE, a
-loopback address open only while the app waits).
+"""Atlas Cloud sign-in via the system browser (RFC 8252): PKCE bound to the desktop loopback
+address or the registered iPhone callback.
 
 `GET /desktop/authorize?challenge=&return=&state=&name=`: a browser not signed in to the website
-signs in first and comes back; then the user says yes for that computer. `POST
-/desktop/authorize` (from the website alone) sends the browser to the app's loopback `return`
+signs in first and comes back; then the user says yes for that device. `POST
+/desktop/authorize` (from the website alone) sends the browser to the app's `return`
 with a one-time code and the app's `state`. `POST /desktop/token` (the app, with `code`,
-`verifier` and `return`) trades it, once, within five minutes, for a desktop Device's key named
-for the computer (docs/adr/2026-10-17-accounts-and-a-key-per-device.md). An invited guest's
+`verifier` and `return`) trades it, once, within five minutes, for the app's Device key
+(docs/adr/2026-10-17-accounts-and-a-key-per-device.md). An invited guest's
 free week starts at that trade (`atlas.gateway.invites`).
 """
 
@@ -16,7 +16,7 @@ import html
 import re
 import secrets
 from collections.abc import Callable
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 from starlette.datastructures import Headers
 from starlette.requests import Request
@@ -29,6 +29,7 @@ from atlas.gateway.accounts import Accounts, DesktopCode, Device
 
 AUTHORIZE = "/desktop/authorize"
 TOKEN = "/desktop/token"
+_IPHONE = "ai.esoteria.atlas:/oauth/callback"
 _CHALLENGE = re.compile(r"[A-Za-z0-9_-]{43}")
 _LOOPBACK = re.compile(r"http://(127\.0\.0\.1|\[::1\]):(\d{1,5})(/[A-Za-z0-9._~/-]*)?")
 _FORM_BYTES = 4096
@@ -87,7 +88,7 @@ class DesktopSignIn:
             f"<input type='hidden' name='{k}' value='{html.escape(v)}'>" for k, v in asked.items()
         )
         return pages.page(
-            "Sign in on this computer",
+            "Sign in on iPhone" if asked["return"] == _IPHONE else "Sign in on this computer",
             f"<h1>Sign in to Atlas on {name}?</h1>"
             f"<p>The Atlas app on {name} will work as {who}.</p>"
             f"<form method='post' action='{AUTHORIZE}'>{hidden}"
@@ -119,7 +120,12 @@ class DesktopSignIn:
             or not secrets.compare_digest(_s256(verifier), made.challenge)
         ):
             return JSONResponse({"error": "invalid_grant"}, status_code=400)
-        device, key = self._accounts.add_device(made.account, "desktop", made.label)
+        device, key = self._accounts.add_device(
+            made.account,
+            "desktop",
+            made.label,
+            platform="ios" if made.return_to == _IPHONE else None,
+        )
         # An invited guest's free week starts at their first sign-in to the app.
         self._accounts.invites.start(made.account, self._most_users())
         return JSONResponse({"key": key, "device_id": device.id})
@@ -133,12 +139,10 @@ class DesktopSignIn:
 def _asked(fields: dict[str, list[str]]) -> dict[str, str] | None:
     """The app's ask as the link or form carries it; None when any part isn't the app's."""
     asked = {k: fields.get(k, [""])[0] for k in ("challenge", "return", "state", "name")}
-    back = _LOOPBACK.fullmatch(asked["return"])
+    loopback = _LOOPBACK.fullmatch(asked["return"])
     if (
         not _CHALLENGE.fullmatch(asked["challenge"])
-        or back is None
-        or not 1 <= int(back[2]) <= 65535
-        or urlsplit(asked["return"]).query
+        or (asked["return"] != _IPHONE and (loopback is None or not 1 <= int(loopback[2]) <= 65535))
         or not 1 <= len(asked["state"]) <= 200
         or not 1 <= len(asked["name"].strip()) <= 100
     ):

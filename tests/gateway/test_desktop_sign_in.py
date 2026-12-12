@@ -1,6 +1,5 @@
-"""The desktop app signing in through the user's browser (RFC 8252): the website signs the user in,
-the user says yes for that computer, the browser takes a one-time code to the app's loopback
-address, and the app trades it, with its PKCE verifier, for its own desktop Device's key."""
+"""Browser sign-in (RFC 8252): the browser takes a one-time code to the desktop or iPhone
+app. The app trades it, with its PKCE verifier, for its own Device key."""
 
 import base64
 import hashlib
@@ -10,8 +9,14 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
-from atlas.api.contracts.account import DesktopTokenResult
+from atlas import paths
+from atlas.api import auth
+from atlas.api.app import create_app
+from atlas.api.contracts.account import AccountView, DesktopTokenResult
+from tests.api.rpc import Rpc
+from tests.fakes.unix_server import serve_on_socket
 from tests.gateway.servers import WEBSITE, Server, account_id, bearer
 from tests.gateway.test_sign_in import sign_in
 
@@ -19,6 +24,7 @@ VERIFIER = "v" * 64
 CHALLENGE = (
     base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).rstrip(b"=").decode()
 )
+IPHONE = "ai.esoteria.atlas:/oauth/callback"
 BACK = "http://127.0.0.1:53111/atlas-signed-in"
 
 
@@ -153,14 +159,22 @@ def test_a_code_is_traded_within_five_minutes(signed_in: tuple[Server, TestClien
         "http://evil.example:53111/atlas-signed-in",
         "http://127.0.0.1.evil.example:53111/x",
         "http://localhost:53111/atlas-signed-in",
+        "ai.esoteria.atlas://oauth/callback",
+        "ai.esoteria.atlas:/oauth/callback?query",
+        "ai.esoteria.atlas:/oauth/callback#fragment",
+        "ai.esoteria.atlas:/oauth/callback/",
+        "ai.esoteria.another:/oauth/callback",
     ],
 )
-def test_only_the_apps_own_loopback_address_is_a_way_back(
+def test_only_loopback_or_the_exact_iphone_callback_is_a_way_back(
     signed_in: tuple[Server, TestClient], back: str
 ) -> None:
     _, browser = signed_in
 
-    assert browser.get(authorize_path(**{"return": back})).status_code == 400
+    fields = {"challenge": CHALLENGE, "return": back, "state": "s-2", "name": "iPhone"}
+    assert browser.get(authorize_path(**fields)).status_code == 400
+    refused = browser.post("/desktop/authorize", data=fields, headers={"Origin": WEBSITE})
+    assert refused.status_code == 400 and "location" not in refused.headers
 
 
 def test_saying_yes_from_another_site_is_refused(signed_in: tuple[Server, TestClient]) -> None:
@@ -189,3 +203,68 @@ def test_signing_in_on_the_way_lands_back_on_the_computers_yes(server: Server) -
 
     assert back.headers["location"] == authorize_path()
     assert "Sign in to Atlas on Priya" in browser.get(back.headers["location"]).text
+
+
+def phone_code(browser: TestClient) -> str:
+    fields = {"challenge": CHALLENGE, "return": IPHONE, "state": "s-2", "name": "iPhone"}
+    page = browser.get(authorize_path(**fields))
+    assert page.status_code == 200 and "Sign in to Atlas on iPhone?" in page.text
+    form = {
+        k: html.unescape(v) for k, v in re.findall(r"name='([^']+)' value='([^']*)'", page.text)
+    }
+    yes = browser.post("/desktop/authorize", data=form, headers={"Origin": WEBSITE})
+    assert yes.status_code == 303
+    back, _, query = yes.headers["location"].partition("?")
+    params = parse_qs(query)
+    assert back == IPHONE and params.keys() == {"state", "code"} and params["state"] == ["s-2"]
+    return params["code"][0]
+
+
+def test_an_iphone_signs_in_to_the_same_profile_and_can_be_revoked_alone(
+    signed_in: tuple[Server, TestClient],
+) -> None:
+    server, browser = signed_in
+    mac = trade(server, said_yes(browser)["code"]).json()["key"]
+    code = phone_code(browser)
+    traded = trade(server, code, back=IPHONE)
+    assert traded.status_code == 200
+    assert trade(server, code, back=IPHONE).status_code == 400
+    phone = DesktopTokenResult.model_validate(traded.json())
+    gateway = server.gateway()
+    seen = gateway.get("/whoami/device", headers=bearer(phone.key)).json()
+    assert (seen["profile"], seen["kind"], seen["device"]) == ("alice", "ios", phone.device_id)
+    view = AccountView.model_validate(gateway.get("/account", headers=bearer(mac)).json())
+    [listed] = [d for d in view.devices if d.id == phone.device_id]
+    assert listed.label == "iPhone" and not listed.here
+    with gateway.websocket_connect("/echo", subprotocols=[f"atlas-bearer.{phone.key}"]) as socket:
+        socket.send_text("hello")
+        assert socket.receive_text() == "alice: hello"
+        out = gateway.post(f"/account/devices/{phone.device_id}/sign-out", headers=bearer(mac))
+        assert out.json() == {"signed_out": 1}
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_text()
+    assert closed.value.code == 1008
+    assert gateway.get("/whoami", headers=bearer(phone.key)).status_code == 401
+    assert gateway.get("/whoami", headers=bearer(mac)).status_code == 200
+
+
+def test_the_iphone_and_mac_open_the_same_real_profile(server: Server) -> None:
+    auth.save_token("carol-token")
+    server.register({"carol": "old-shared-key"})
+    server.user("carol", "priya@acme.com")
+    browser = server.website()
+    sign_in(browser, server)
+    mac = trade(server, said_yes(browser)["code"]).json()["key"]
+    phone = trade(server, phone_code(browser), back=IPHONE).json()["key"]
+    gateway = server.gateway()
+
+    with (
+        serve_on_socket(create_app(), paths.profile_socket("carol", server.sockets)),
+        gateway.websocket_connect("/ws", subprotocols=[f"atlas-bearer.{mac}"]) as desktop,
+        gateway.websocket_connect("/ws", subprotocols=[f"atlas-bearer.{phone}"]) as ios,
+    ):
+        laptop, iphone = Rpc(desktop), Rpc(ios)
+        laptop.call("rep.rename", {"name": "Priya"})  # allow-word: rep
+        assert iphone.call("rep.get")["name"] == "Priya"  # allow-word: rep
+        iphone.call("rep.rename", {"name": "PJ"})  # allow-word: rep
+        assert laptop.call("rep.get")["name"] == "PJ"  # allow-word: rep

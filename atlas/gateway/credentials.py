@@ -55,7 +55,7 @@ def on_behalf(
     headers.append((b"authorization", f"Bearer {profile_token}".encode()))
     if device is not None:
         headers.append((DEVICE_HEADER.encode(), device.id.encode()))
-        headers.append((DEVICE_KIND_HEADER.encode(), device.kind.encode()))
+        headers.append((DEVICE_KIND_HEADER.encode(), (device.platform or device.kind).encode()))
     if account is not None and account.name:
         headers.append(account_name_header(account.name))
     if plan is not None:

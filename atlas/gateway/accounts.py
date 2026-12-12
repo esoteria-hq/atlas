@@ -27,7 +27,9 @@ from atlas.gateway.invites import Invites
 from atlas.gateway.jobs import Jobs
 from atlas.gateway.plans import Plans
 
+# "desktop" is the bearer credential class on /account, also used by native phones.
 type DeviceKind = Literal["website", "desktop"]
+type NativePlatform = Literal["ios"]
 
 DAY = 86_400.0
 WEBSITE_IDLE = 30 * DAY
@@ -214,6 +216,10 @@ CREATE TABLE feedback (
 ALTER TABLE plans ADD COLUMN runs_on TEXT NOT NULL DEFAULT 'atlas-key'
     CHECK (runs_on IN ('atlas-key', 'own-key'));
 """,
+    """
+ALTER TABLE devices ADD COLUMN platform TEXT
+    CHECK (platform IS NULL OR (kind = 'desktop' AND platform = 'ios'));
+""",
 )
 
 
@@ -225,6 +231,7 @@ class Device:
     label: str
     created_at: float
     last_seen_at: float
+    platform: NativePlatform | None = None
 
 
 @dataclass(frozen=True)
@@ -516,15 +523,22 @@ class Accounts:
             return None
         return DesktopCode(row["account"], row["challenge"], row["return_to"], row["label"])
 
-    def add_device(self, account_id: str, kind: DeviceKind, label: str) -> tuple[Device, str]:
+    def add_device(
+        self,
+        account_id: str,
+        kind: DeviceKind,
+        label: str,
+        *,
+        platform: NativePlatform | None = None,
+    ) -> tuple[Device, str]:
         """A new Device of the Account and its key, shown only here."""
         key = secrets.token_hex(32)
         now = self._now()
-        device = Device(f"dev_{secrets.token_hex(8)}", account_id, kind, label, now, now)
+        device = Device(f"dev_{secrets.token_hex(8)}", account_id, kind, label, now, now, platform)
         self._db.execute(
-            "INSERT INTO devices (id, account, kind, label, key_sha256, created_at, last_seen_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (device.id, account_id, kind, label, token_digest(key), now, now),
+            "INSERT INTO devices (id, account, kind, label, key_sha256, created_at, last_seen_at,"
+            " platform) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (device.id, account_id, kind, label, token_digest(key), now, now, platform),
         )
         return device, key
 
@@ -649,7 +663,13 @@ def _account(row: sqlite3.Row) -> Account:
 
 def _device(row: sqlite3.Row) -> Device:
     return Device(
-        row["id"], row["account"], row["kind"], row["label"], row["created_at"], row["last_seen_at"]
+        row["id"],
+        row["account"],
+        row["kind"],
+        row["label"],
+        row["created_at"],
+        row["last_seen_at"],
+        row["platform"],
     )
 
 
