@@ -1,5 +1,5 @@
 import type { IconName } from "../../src/renderer/components/icon";
-import { Orb } from "../../src/renderer/components/orb/Orb";
+import { Orb } from "./orb";
 import logo from "../../src/renderer/assets/brand/lockup-small-light.svg";
 import {
   type Content,
@@ -33,7 +33,7 @@ detail(
   "Settings",
   "more",
   <>
-    {row(avatar("DW"), "Dana Whitfield", "dana@northwind.example", "account")}
+    {row(avatar("HK"), "Hannah Kowalski", "hannah@sales.example", "account")}
     {label("General")}
     {settings(
       ["people", "Account", "account"],
@@ -70,7 +70,7 @@ setting(
   "account",
   "Account",
   <>
-    {row(avatar("DW"), "Dana Whitfield", "dana@northwind.example")}
+    {row(avatar("HK"), "Hannah Kowalski", "hannah@sales.example")}
     {label("Appearance")}
     {tabs(["System"], ["Light"], ["Dark"], ["Obsidian"])}
     {label("Notifications")}
@@ -78,7 +78,7 @@ setting(
     {label("Devices")}
     {list(
       row("phone", "This phone", "Active now", "permissions"),
-      row("computer", "Dana’s MacBook", "Connected", "where"),
+      row("computer", "Hannah’s MacBook", "Connected", "where"),
     )}
   </>,
   actions(btn("Sign out", "signedout")),
@@ -164,8 +164,8 @@ setting(
     {search("Search vault")}
     {label("Logins · 2")}
     {list(
-      row("lock", "Acme portal", "d•••@northwind.example"),
-      row("lock", "Travel desk", "d•••@northwind.example"),
+      row("lock", "Bennett portal", "h•••@sales.example"),
+      row("lock", "Travel desk", "h•••@sales.example"),
     )}
     {label("Manage")}
     {list(row("plus", "Add a login"), row("upload", "Import CSV"))}
@@ -183,8 +183,8 @@ setting(
   <>
     {intro("Connected to Atlas Cloud")}
     {list(
-      row("globe", "Northwind", "Online"),
-      row("computer", "Dana’s MacBook", "Available for Mac tasks"),
+      row("globe", "Sales team", "Online"),
+      row("computer", "Hannah’s MacBook", "Available for Mac tasks"),
     )}
     {label("Another computer")}
     {row("link", "Use a connect code", null, "connect")}
@@ -208,7 +208,7 @@ setting(
       row("grid", "Photos", "Selected photos only"),
     )}
     {label("Other devices")}
-    {row("computer", "Dana’s MacBook", "Manage local access on the Mac", "where")}
+    {row("computer", "Hannah’s MacBook", "Manage local access on the Mac", "where")}
   </>,
   actions(btn("Open phone settings", null, true, "out")),
 );
@@ -273,10 +273,10 @@ setting(
   "billing",
   "Billing",
   <>
-    {success("card", "Atlas Cloud", "Northwind · Dana Whitfield")}
+    {success("card", "Atlas Cloud", "Sales team · Hannah Kowalski")}
     {label("Your plan")}
     {list(
-      row("check", "Active", "Managed by Northwind"),
+      row("check", "Active", "Managed by Sales team"),
       row("out", "Manage plan", "Open billing in your browser", "plan"),
     )}
     {label("More")}
@@ -344,7 +344,7 @@ takeover(
 takeover(
   "welcome",
   "Welcome",
-  "Welcome to Atlas, Dana.",
+  "Welcome to Atlas, Hannah.",
   "Connect your mail and calendar so Atlas can prepare for your day.",
   <>
     {label("Choose an account")}
@@ -369,7 +369,7 @@ takeover(
       <Orb size={106} state="thinking" />
     </div>
     {list(
-      row("check", "Signed in", "dana@northwind.example"),
+      row("check", "Signed in", "hannah@sales.example"),
       row("reload", "Connecting Google"),
       row("clock", "Preparing your first brief"),
     )}
@@ -500,16 +500,19 @@ detail(
   "Cloud computer",
   "task",
   <>
-    {pill("Paused", "pause")}
-    {intro("Sign in to continue", "Atlas needs you to sign in to the Acme portal.")}
+    <div className="spread">
+      {pill("Paused", "pause")}
+      <small>Cloud computer · Connected</small>
+    </div>
+    {intro("Sign in to continue", "Atlas needs you to sign in to the Bennett portal.")}
     <div className="card">
       <small className="flex">
         <I n="lock" />
-        portal.acme.example
+        portal.bennett.example
       </small>
       <div className="success">
         {tile("browser")}
-        <h3>Acme supplier portal</h3>
+        <h3>Bennett supplier portal</h3>
         <small>Waiting for sign-in</small>
       </div>
     </div>
@@ -524,19 +527,22 @@ detail(
   "Private session",
   "screen",
   <>
-    {pill("You’re in control", "hand")}
-    {intro("Acme supplier portal")}
+    {pill("Private session", "lock")}
+    {intro("Bennett supplier portal")}
     <div className="card">
       <small className="flex">
         <I n="lock" />
-        portal.acme.example
+        portal.bennett.example
       </small>
-      {success("check", "Signed in", "Welcome, Dana. Your order forms are ready.")}
+      {success("check", "Signed in", "Welcome, Hannah. Your order forms are ready.")}
       <div className="rule">{row("file", "October order form", "PDF · 2 pages")}</div>
     </div>
     <p>Atlas is paused until you hand back control.</p>
   </>,
-  actions(btn("Hand back", "task", true)),
+  <>
+    <small className="center">Cloud computer · You’re in control</small>
+    {actions(btn("Hand back", "chats", true))}
+  </>,
 );
 section("Inbox states");
 detail(
@@ -548,7 +554,7 @@ detail(
     {label("Later today")}
     {list(row("clock", "Post in #deals", "Today at 2 pm · Slack", "slack"))}
     {label("Tomorrow")}
-    {list(row("mail", "Contoso pilot dates", "Tomorrow at 9 am", "second"))}
+    {list(row("mail", "Alvarez pilot dates", "Tomorrow at 9 am", "second"))}
     {label("No reminder")}
     {row("doc", "Review the sales deck", "Set aside yesterday", "piece")}
   </>,
@@ -561,11 +567,11 @@ detail(
     {intro("Done")}
     {label("Today")}
     {list(
-      row("check", "Sent email to Priya", "9:41 am · Gmail", "receipt"),
-      row("check", "Invited Marcus", "9:12 am · Calendar", "meeting"),
+      row("check", "Sent email to Claire", "9:41 am · Gmail", "receipt"),
+      row("check", "Invited David", "9:12 am · Calendar", "meeting"),
     )}
     {label("Yesterday")}
-    {row("check", "Updated the Acme deal", "5:13 pm · HubSpot", "deal")}
+    {row("check", "Updated the Bennett deal", "5:13 pm · HubSpot", "deal")}
     {row("check", "Shared Field notes", "4:15 pm · Make", "site")}
   </>,
 );
@@ -576,9 +582,9 @@ page(
   <>
     {success("check", "Nothing needs you", "Atlas will bring new decisions here.")}
     {label("Up next", "calendar", "Calendar")}
-    {slot("10:30 am", "Acme renewal", "Brief ready", "meeting")}
+    {slot("10:30 am", "Bennett renewal", "Brief ready", "meeting")}
     {label("Recent activity")}
-    {row("mail", "Sent pricing note to Priya", "9:41 am · Gmail", "receipt")}
+    {row("mail", "Sent pricing note to Claire", "9:41 am · Gmail", "receipt")}
     {row("sun", "Wrote your morning brief", "8:00 am · Routine", "brief")}
   </>,
   { right: key("layers", "activity") },

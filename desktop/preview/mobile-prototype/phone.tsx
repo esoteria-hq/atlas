@@ -8,6 +8,8 @@ import "./day";
 import "./work";
 import "./records";
 import "./preferences";
+import "./follow-up";
+import { VoidGround } from "./orb";
 import {
   type Design,
   I,
@@ -39,7 +41,7 @@ function Board({ name, android }: { name: string; android: boolean }) {
     <div className={"board " + (hero ? "cover" : "")}>
       <div className="spread boardTitle">
         <div className="flex">
-          <img src={logo} width="122" alt="Atlas" />
+          <img src={hero ? nightLogo : logo} width="122" alt="Atlas" />
           <span>{hero ? "On your phone" : name === "night" ? "Dark mode" : name}</span>
         </div>
         <small>{android ? "Android   /   412 × 892" : "iPhone   /   393 × 852"}</small>
@@ -90,73 +92,75 @@ function Phone({
   const focus = variant === "Focus" && id === "home";
   const nav = !back && !plain && !menu;
   return (
-    <article className={"phone " + (android ? "android" : "") + (night ? " night" : "")}>
-      <Status android={android} />
-      {!plain && (
-        <header>
-          {back ? (
+    <VoidGround.Provider value={!!night}>
+      <article className={"phone " + (android ? "android" : "") + (night ? " night" : "")}>
+        <Status android={android} />
+        {!plain && (
+          <header>
+            {back ? (
+              <>
+                {key(android ? "left" : "chevl", back, "Back")}
+                <h3>
+                  {["sales", "marketing", "ops", "make"].includes(id)
+                    ? "Work"
+                    : ["done", "aside"].includes(id)
+                      ? "Needs you"
+                      : title}
+                </h3>
+              </>
+            ) : (
+              <div className="flex">
+                {menu && key("menu", "more")}
+                {id === "home" ? (
+                  <img src={night ? nightLogo : logo} width="91" alt="Atlas" />
+                ) : (
+                  <h1>{title}</h1>
+                )}
+              </div>
+            )}
+            <div className="flex">
+              {right ??
+                (!back && (
+                  <>
+                    {key("search", "search")}
+                    {profile}
+                  </>
+                ))}
+            </div>
+          </header>
+        )}
+        <main key={id} data-screen={id}>
+          {focus ? (
             <>
-              {key(android ? "left" : "chevl", back, "Back")}
-              <h3>
-                {["sales", "marketing", "ops", "make"].includes(id)
-                  ? "Work"
-                  : ["done", "aside"].includes(id)
-                    ? "Needs you"
-                    : title}
-              </h3>
+              {label("Stopping Atlas", "needs", "All 6")}
+              {blocker}
+              {updates}
             </>
           ) : (
-            <div className="flex">
-              {menu && key("menu", "more")}
-              {id === "home" ? (
-                <img src={night ? nightLogo : logo} width="91" alt="Atlas" />
-              ) : (
-                <h1>{title}</h1>
-              )}
-            </div>
+            body
           )}
-          <div className="flex">
-            {right ??
-              (!back && (
-                <>
-                  {key("search", "search")}
-                  {profile}
-                </>
-              ))}
+        </main>
+        {(dock || focus) && (
+          <div key={"dock-" + id} className="dock">
+            {focus ? ask() : dock}
           </div>
-        </header>
-      )}
-      <main key={id} data-screen={id}>
-        {focus ? (
-          <>
-            {label("Stopping Atlas", "needs", "All 6")}
-            {blocker}
-            {updates}
-          </>
-        ) : (
-          body
         )}
-      </main>
-      {(dock || focus) && (
-        <div key={"dock-" + id} className="dock">
-          {focus ? ask() : dock}
-        </div>
-      )}
-      {nav && (
-        <nav>
-          {links.map(([icon, name, url]) => (
-            <button key={url} className={tab === url ? "current" : ""} onClick={() => go(url)}>
-              <span>
-                <I n={icon} />
-                {url === "needs" && id !== "empty" && <i>1</i>}
-              </span>
-              {name}
-            </button>
-          ))}
-        </nav>
-      )}
-      <div className="gesture" />
-    </article>
+        {nav && (
+          <nav>
+            {links.map(([icon, name, url]) => (
+              <button key={url} className={tab === url ? "current" : ""} onClick={() => go(url)}>
+                <span>
+                  <I n={icon} />
+                  {url === "needs" && id !== "empty" && <i>1</i>}
+                </span>
+                {name}
+              </button>
+            ))}
+          </nav>
+        )}
+        <div className="gesture" />
+      </article>
+    </VoidGround.Provider>
   );
 }
 function design(id: string) {

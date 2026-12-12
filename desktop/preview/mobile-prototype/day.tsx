@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "../../src/renderer/components/ui/button";
 import { atom } from "nanostores";
 import { useStore } from "@nanostores/react";
-import { Orb } from "../../src/renderer/components/orb/Orb";
+import { Orb } from "./orb";
 import {
   I,
   tile,
@@ -29,14 +29,14 @@ import {
   field,
   success,
   person,
-  acme,
+  renewal,
 } from "./parts";
 const greeting = (
   <div className="hero">
     <Orb size={58} />
-    <h2>Tuesday 9:41 AM · Ready, Dana</h2>
+    <h2>Tuesday 9:41 AM · Ready, Hannah</h2>
     <p>Atlas is stopped on 1 thing.</p>
-    <small>Acme renewal at 10:30 am</small>
+    <small>Bennett renewal at 10:30 am</small>
     <small>{worth("$5,000")} this month</small>
   </div>
 );
@@ -44,7 +44,7 @@ const prompt = (
   <>
     {ask()}
     {tabs(
-      ["Prep for Acme", "meeting"],
+      ["Prep for Bennett", "meeting"],
       ["Check my unread emails", "chat"],
       ["Summarize my open work", "result"],
     )}
@@ -62,7 +62,7 @@ page(
     {blocker}
     {updates}
     {label("Meetings · 2", "calendar", "Calendar")}
-    {row("cal", "Acme renewal", "10:30 am · 30 min", "meeting")}
+    {row("cal", "Bennett renewal", "10:30 am · 30 min", "meeting")}
     {row("cal", "Pipeline review", "2:00 pm · 45 min", "calendar")}
   </>,
 );
@@ -83,10 +83,10 @@ page(
     {blocker}
     {label("Today")}
     {list(
-      row("mail", "2 emails to send", "Priya Shah and Elena Ruiz", "review"),
-      row("cal", "Invite Priya to the follow-up", "Tomorrow at 9:00 am", "invite"),
+      row("mail", "2 emails to send", "Claire Bennett and Ben Alvarez", "review"),
+      row("cal", "Invite Claire to the follow-up", "Tomorrow at 9:00 am", "invite"),
       row("chat", "Which region should I use?", "Q4 territory research", "question"),
-      row("crm", "Update the Acme deal", "HubSpot · $48,000", "deal"),
+      row("crm", "Update the Bennett deal", "HubSpot · $48,000", "deal"),
     )}
   </>,
   { right: key("layers", "activity") },
@@ -99,7 +99,7 @@ page(
     {search()}
     {label("Your workspace")}
     {list(
-      row("cal", "Calendar", "Acme renewal at 10:30 am", "calendar"),
+      row("cal", "Calendar", "Bennett renewal at 10:30 am", "calendar"),
       row("people", "Rolodex", null, "people"),
       row("repeat", "Routines", "4 watching", "routines"),
       row("doc", "Documents", null, "documents"),
@@ -115,10 +115,10 @@ page(
   { right: profile },
 );
 const mail =
-  "Hi Priya,\n\nCan we use the first ten minutes today to confirm the seat count? I’ll bring both pricing options so you have the numbers for the board.\n\nDana";
+  "Hi Claire,\n\nCan we use the first ten minutes today to confirm the seat count? I’ll bring both pricing options so you have the numbers for the board.\n\nHannah";
 const subject = "Pricing for today’s review";
-const draft = atom({ to: "priya@acme.example", subject, mail });
-function Review() {
+const draft = atom({ to: "claire@bennett.example", subject, mail });
+export function Review({ pending = false }: { pending?: boolean }) {
   const { to, subject, mail } = useStore(draft);
   return (
     <>
@@ -127,16 +127,16 @@ function Review() {
           <I n="mail" />
           Gmail
         </small>
-        {pill("Needs approval")}
+        {pill(pending ? "Queued" : "Needs approval")}
       </div>
       {intro(subject)}
-      {info(["From", "dana@northwind.example"], ["To", to])}
+      {info(["From", "hannah@sales.example"], ["To", to])}
       <div className="card" style={{ whiteSpace: "pre-line", lineHeight: 1.55 }}>
         {mail}
       </div>
       {label("Behind this draft", "person", "History")}
-      {row("mail", "Priya asked for both options", "Today at 8:42 am", "person")}
-      {row("cal", "Acme renewal", "10:30 am · Google Calendar", "meeting")}
+      {row("mail", "Claire asked for both options", "Today at 8:42 am", "person")}
+      {row("cal", "Bennett renewal", "10:30 am · Google Calendar", "meeting")}
     </>
   );
 }
@@ -170,16 +170,12 @@ function Receipt() {
       {success("check", "Email sent", "Today at 9:41 am · Gmail")}
       <div className="card">
         <h3>{subject}</h3>
-        {info(
-          ["To", to],
-          ["From", "dana@northwind.example"],
-          ["Status", "Sent with your approval"],
-        )}
+        {info(["To", to], ["From", "hannah@sales.example"], ["Status", "Sent with your approval"])}
         <small className="rule">{mail.slice(0, 82)}…</small>
       </div>
       {label("Related")}
       {person}
-      {acme}
+      {renewal}
     </>
   );
 }
@@ -189,7 +185,7 @@ detail(
   "1 of 2 emails",
   "needs",
   <Review />,
-  actions(btn("Not now", "later"), btn("Edit", "edit", false, "pen"), btn("Send", "receipt", true)),
+  actions(btn("Not now", "later"), btn("Edit", "edit", false, "pen"), btn("Send", "undo", true)),
   key("more", "later"),
 );
 detail(
@@ -243,8 +239,8 @@ detail(
     </div>
     {label("Choose a region")}
     {list(
-      row("target", "Northeast only", "18 accounts", "task"),
-      row("globe", "Both regions", "34 accounts", "task"),
+      row("target", "Northeast only", "18 accounts", "running"),
+      row("globe", "Both regions", "34 accounts", "running"),
     )}
     {label("Source")}
     {row("doc", "Q4 sales plan", "Updated Monday", "documents")}
@@ -257,17 +253,17 @@ detail(
   "needs",
   <>
     {pill("Needs approval")}
-    {intro("Contoso pilot dates")}
-    {info(["From", "dana@northwind.example"], ["To", "Elena Ruiz · elena@contoso.example"])}
+    {intro("Alvarez pilot dates")}
+    {info(["From", "hannah@sales.example"], ["To", "Ben Alvarez · ben@alvarez.example"])}
     <div className="card">
-      Hi Elena,
+      Hi Ben,
       <br />
       <br />
       Would either Tuesday or Thursday work for a pilot kickoff? I can bring our implementation lead
       to walk through the first week.
       <br />
       <br />
-      Dana
+      Hannah
     </div>
     {label("Behind this draft")}
     {row("mail", "Pilot timeline", "Yesterday · Gmail")}
@@ -281,20 +277,18 @@ page(
   "chats",
   <>
     {search("Search chats")}
-    {label("Today")}
-    {row("chat", "Q4 territory research", "Waiting for your answer", "chat", pill("Question"))}
-    {row("chat", "Acme renewal prep", "Both options are ready.", "chat", <small>9:12</small>)}
-    {row(
-      "chat",
-      "Globex renewal terms",
-      "The terms changed on Monday.",
-      "chat",
-      <small>8:35</small>,
+    {label("In progress")}
+    {list(
+      row("chat", "Q4 territory research", "Which region should I use?", "chat", pill("Needs you")),
+      row("browser", "Supplier portal", "Waiting for sign-in", "screen", pill("Paused")),
     )}
+    {label("Today")}
+    {row("chat", "Bennett renewal prep", "Both options are ready.", "chat", <small>9:12</small>)}
+    {row("chat", "Park renewal terms", "The terms changed on Monday.", "chat", <small>8:35</small>)}
     {label("Yesterday")}
-    {row("chat", "Contoso pilot", "I drafted a note to Elena.", "second")}
-    {row("chat", "Fabrikam pilot nudge", "I set it aside until Wednesday.", "later")}
-    {row("chat", "Acme update for #deals", "Slack needs you to reconnect.", "slack")}
+    {row("chat", "Alvarez pilot", "I drafted a note to Ben.", "second")}
+    {row("chat", "Pilot reminder", "I set it aside until Wednesday.", "later")}
+    {row("chat", "Bennett update for #deals", "Slack needs you to reconnect.", "slack")}
     {label("Last week")}
     {row("chat", "Expenses and the SaaStr ticket", "Two receipts are still missing.", "finance")}
   </>,
@@ -312,13 +306,13 @@ detail(
       <Orb size={26} />
       <b>Atlas</b>
     </div>
+    {row("list", "2 of 4 steps · Waiting for you", null, "task")}
     <p className="answer">
       I found 34 accounts in the sales plan. Six have open deals and no follow-up scheduled.
     </p>
     <div className="sources">
       {row(tile("grid"), "Q4 sales plan", "Spreadsheet · 34 rows", "documents")}
     </div>
-    {row("list", "2 of 4 steps complete", null, "task", <small>View task</small>)}
     <div className="card">
       <small className="flex">
         <I n="chat" />
@@ -326,7 +320,7 @@ detail(
       </small>
       <h3>Which region should I use?</h3>
       <small>The plan covers the Northeast. The account list includes the Midwest too.</small>
-      {actions(btn("Northeast", "task"), btn("Both regions", "task", true))}
+      {actions(btn("Northeast", "running"), btn("Both regions", "running", true))}
     </div>
   </>,
   <Composer reply />,
@@ -340,21 +334,20 @@ detail(
   "Task",
   "chat",
   <>
-    {pill("Working", "spark")}
-    {intro("Q4 territory research", "Checking 34 accounts in both regions.")}
+    {pill("Waiting for you", "pause")}
+    {intro("Q4 territory research", "Choose a region before Atlas checks for recent replies.")}
     <progress aria-label="Steps" max="4" value="2" />
     {label("Steps · 2 of 4")}
     {list(
       row("check", "Read the sales plan", "34 accounts"),
       row("check", "Match contacts to deals", "6 open deals"),
-      row("reload", "Find recent conversations", "Gmail and Slack"),
+      row("clock", "Find recent conversations", "Gmail and Slack"),
       row("clock", "Rank accounts by next step"),
     )}
     {label("Working files")}
     {row("doc", "Q4 sales plan", "Spreadsheet · 34 rows", "documents")}
-    {row("browser", "Cloud computer", "Sign in to continue", "screen")}
   </>,
-  actions(btn("Stop"), btn("Open chat", "result", true)),
+  actions(btn("Stop"), btn("Answer question", "question", true)),
 );
 section("Ask Atlas");
 const inputText = atom("");
@@ -441,7 +434,7 @@ const starters = (
     </div>
     {label("Try asking")}
     {row("people", "Who needs a follow-up?", "From your open deals", "draft")}
-    {row("cal", "Prep for Acme", "Today at 10:30 am", "meeting")}
+    {row("cal", "Prep for Bennett", "Today at 10:30 am", "meeting")}
     {row("mail", "Check my unread emails", null, "chat")}
   </>
 );
@@ -449,7 +442,7 @@ const files = (
   <>
     {label("Recent in Atlas")}
     {row("grid", "Q4 sales plan", "Spreadsheet · Monday", "draft")}
-    {row("file", "Acme pricing", "PDF · Yesterday", "documents")}
+    {row("file", "Bennett pricing", "PDF · Yesterday", "documents")}
     {row("layers", "Pipeline review", "6 slides · Today", "piece")}
   </>
 );
@@ -544,16 +537,16 @@ detail(
       <b>Atlas</b>
     </div>
     <p className="answer">
-      Start with Acme and Contoso. Together they account for <b>$66,000</b> of the open pipeline.
+      Start with Bennett and Alvarez. Together they account for <b>$66,000</b> of the open pipeline.
       Neither has a follow-up scheduled.
     </p>
     <div className="card">
       <small>Open deals · Both regions</small>
       {(
         [
-          ["Acme", "$48,000", 100],
-          ["Contoso", "$18,000", 37.5],
-          ["Globex", "$12,000", 25],
+          ["Bennett", "$48,000", 100],
+          ["Alvarez", "$18,000", 37.5],
+          ["Park", "$12,000", 25],
         ] as const
       ).map(([name, value, width]) => (
         <div key={name} className="bar">

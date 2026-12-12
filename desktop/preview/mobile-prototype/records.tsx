@@ -1,4 +1,4 @@
-import { Orb } from "../../src/renderer/components/orb/Orb";
+import { Orb } from "./orb";
 import {
   type Content,
   I,
@@ -21,7 +21,7 @@ import {
   field,
   success,
   person,
-  acme,
+  renewal,
   slot,
   toggle,
   provider,
@@ -30,7 +30,7 @@ section("Calendar");
 const guests = (
   <>
     {person}
-    {row(avatar("ML"), "Marcus Lee", "Finance · Northwind")}
+    {row(avatar("DP"), "David Park", "Finance · Sales team")}
   </>
 );
 detail(
@@ -61,7 +61,7 @@ detail(
       )}
     </div>
     {label("Today · Tuesday 13", "find", "Find time")}
-    {slot("10:30 am", "Acme renewal", "30 min · Brief ready", "meeting")}
+    {slot("10:30 am", "Bennett renewal", "30 min · Brief ready", "meeting")}
     {slot("2:00 pm", "Pipeline review", "45 min · 6 guests", "piece")}
     {actions(btn("Record a meeting", "record", false, "mic"))}
   </>,
@@ -73,7 +73,7 @@ detail(
   "Meeting",
   "calendar",
   <>
-    {intro("Acme renewal", "Today, 10:30 to 11:00 am")}
+    {intro("Bennett renewal", "Today, 10:30 to 11:00 am")}
     {actions(btn("Record audio", "record", false, "mic"), btn("Join", null, true, "out"))}
     {label("Guests · 2")}
     {guests}
@@ -82,10 +82,10 @@ detail(
       <small>Prepared at 9:10 am</small>
       <h3>Confirm the seat count</h3>
       <p>
-        Priya wants to compare 40 and 50 seats before the board meets at 2 pm. Marcus has both
+        Claire wants to compare 40 and 50 seats before the board meets at 2 pm. David has both
         quotes.
       </p>
-      <div className="rule">{acme}</div>
+      <div className="rule">{renewal}</div>
     </div>
   </>,
   ask("Ask about this meeting"),
@@ -95,7 +95,7 @@ detail(
   "Find time",
   "calendar",
   <>
-    {intro("Meet with Priya")}
+    {intro("Meet with Claire")}
     {person}
     {label("Duration")}
     {tabs(["30 min"], ["15 min"], ["45 min"], ["1 hour"])}
@@ -119,7 +119,7 @@ detail(
   <>
     <div className="hero" style={{ marginTop: 40 }}>
       <Orb state="listening" size={88} />
-      <h2>Acme renewal</h2>
+      <h2>Bennett renewal</h2>
       <div className="wave">
         {Array.from({ length: 40 }, (_, i) => (
           <i
@@ -128,8 +128,11 @@ detail(
           />
         ))}
       </div>
-      <div className="metric">12:48</div>
-      <small>Recording audio</small>
+      <div className="metric">
+        <i className="recording" />
+        12:48
+      </div>
+      <small>Recording on Hannah’s MacBook</small>
     </div>
     <div className="note">Make sure everyone knows you’re recording.</div>
     {label("In this meeting")}
@@ -145,18 +148,18 @@ detail(
     {tabs(["Write-up"], ["Brief", "meeting"], ["Transcript", "transcript"])}
     {intro(
       "The board will review both quotes",
-      "Priya confirmed 40 seats today. She wants room for 10 more in January.",
+      "Claire confirmed 40 seats today. She wants room for 10 more in January.",
     )}
     {label("Next steps")}
     {list(
-      row("mail", "Send both quotes", "Dana · Before 2 pm", "review"),
+      row("mail", "Send both quotes", "Hannah · Before 2 pm", "review"),
       row("crm", "Update the seat count", "40 seats · HubSpot", "deal"),
     )}
     {label("Decisions")}
     <div className="card">
       <h3>Keep annual billing</h3>
-      <p>Marcus confirmed the budget covers the annual plan.</p>
-      {row("wave", "Hear this part", "12:18 · Marcus", "transcript")}
+      <p>David confirmed the budget covers the annual plan.</p>
+      {row("wave", "Hear this part", "12:18 · David", "transcript")}
     </div>
   </>,
   ask("Tell Atlas what to change"),
@@ -174,10 +177,10 @@ detail(
       <small>12:18</small>
     </div>
     {[
-      ["Priya Shah", "11:50", "We’re at forty right now. Could we add ten more in January?"],
-      ["Dana Whitfield", "12:01", "Yes. I’ll send both quotes before the board meets."],
-      ["Marcus Lee", "12:18", "We can stay on annual billing. It’s already in the budget."],
-      ["Priya Shah", "12:34", "Perfect. The board meets at two."],
+      ["Claire Bennett", "11:50", "We’re at forty right now. Could we add ten more in January?"],
+      ["Hannah Kowalski", "12:01", "Yes. I’ll send both quotes before the board meets."],
+      ["David Park", "12:18", "We can stay on annual billing. It’s already in the budget."],
+      ["Claire Bennett", "12:34", "Perfect. The board meets at two."],
     ].map(([n, t, s]) => (
       <div key={t} className="rule">
         <div className="spread">
@@ -196,15 +199,15 @@ detail(
   "New meeting",
   "calendar",
   <>
-    {field("Title", "Acme pricing follow-up")}
-    {field("Guests", "Priya Shah")}
+    {field("Title", "Bennett pricing follow-up")}
+    {field("Guests", "Claire Bennett")}
     {list(
       row("cal", "Wednesday, October 14"),
       row("clock", "9:00 to 9:30 am", "New York time", "find"),
       row("camera", "Add video call", null, null, <span className="switch on" />),
     )}
     {label("Calendar")}
-    {row("cal", "Northwind", "dana@northwind.example")}
+    {row("cal", "Sales team", "hannah@sales.example")}
     {field("Notes", "Review the board’s decision.", 3)}
   </>,
   actions(btn("Cancel", "calendar"), btn("Review invite", "invite", true)),
@@ -215,12 +218,12 @@ detail(
   "newmeeting",
   <>
     {pill("Needs approval")}
-    {intro("Acme pricing follow-up", "Wednesday, October 14 · 9:00 to 9:30 am")}
+    {intro("Bennett pricing follow-up", "Wednesday, October 14 · 9:00 to 9:30 am")}
     {label("Going to")}
     {person}
     {label("Details")}
     {list(
-      row("cal", "Northwind", "dana@northwind.example"),
+      row("cal", "Sales team", "hannah@sales.example"),
       row("camera", "Google Meet", "Video link included"),
     )}
     <div className="note">Review the board’s decision.</div>
@@ -234,21 +237,21 @@ detail(
   <>
     <div className="search">
       <I n="search" />
-      <input className="grow" aria-label="Search" defaultValue="Acme" />
+      <input className="grow" aria-label="Search" defaultValue="Bennett" />
       {key("x", "home")}
     </div>
-    {row("spark", "Ask Atlas about Acme", null, "compose")}
+    {row("spark", "Ask Atlas about Bennett", null, "compose")}
     {label("Rolodex")}
-    {list(row("ops", "Acme", "Company · 2 people", "company"), person, acme)}
+    {list(row("ops", "Bennett", "Company · 2 people", "company"), person, renewal)}
     {label("Calendar")}
-    {row("cal", "Acme renewal", "Today at 10:30 am", "meeting")}
+    {row("cal", "Bennett renewal", "Today at 10:30 am", "meeting")}
     {label("Chats and files")}
-    {row("chat", "Acme renewal prep", "Today at 9:12 am", "chat")}
-    {row("file", "Acme pricing", "PDF · Yesterday", "documents")}
+    {row("chat", "Bennett renewal prep", "Today at 9:12 am", "chat")}
+    {row("file", "Bennett pricing", "PDF · Yesterday", "documents")}
   </>,
 );
 section("Rolodex");
-const company = row(tile("ops"), "Acme", "Software · 2 contacts", "company");
+const company = row(tile("ops"), "Bennett", "Software · 2 contacts", "company");
 const topic = row("hash", "Annual pricing", "4 conversations", "topic");
 detail(
   "people",
@@ -259,10 +262,9 @@ detail(
     {tabs(["Everyone"], ["You owe"], ["Clients"], ["Prospects"], ["Going cold"])}
     {label("People · 34")}
     {person}
-    {row(avatar("AR"), "Ana Ruiz", "Fieldline")}
-    {row(avatar("CL"), "Cara Lin", "Harbor")}
-    {row(avatar("ER"), "Elena Ruiz", "Contoso", "second")}
-    {row(avatar("ML"), "Marcus Lee", "Northwind")}
+    {row(avatar("SP"), "Samir Patel", "Operations")}
+    {row(avatar("BA"), "Ben Alvarez", "Alvarez", "second")}
+    {row(avatar("DP"), "David Park", "Sales team")}
     {label("Explore")}
     {list(
       row("ops", "Companies · 12", null, "company"),
@@ -292,7 +294,7 @@ const record = (
       <div className="success" style={{ paddingTop: 10 }}>
         {mark}
         <h2>{name}</h2>
-        <small>{role}</small>
+        <small className={id === "deal" ? "amount" : ""}>{role}</small>
       </div>
       {actions(btn("Remind me", null, false, "bell"), btn("Ask Atlas", "compose", true))}
       {tabs(["Overview"], ["History & touches", "history"], ["Details & notes", "notes"])}
@@ -307,14 +309,14 @@ const record = (
 record(
   "person",
   "Person",
-  avatar("PS"),
-  "Priya Shah",
-  "VP Operations · Acme",
-  "About Priya",
-  "Priya leads the renewal. She needs a board-ready quote by 2 pm and prefers short emails with both options side by side.",
+  avatar("CB"),
+  "Claire Bennett",
+  "VP Operations · Bennett",
+  "About Claire",
+  "Claire leads the renewal. She needs a board-ready quote by 2 pm and prefers short emails with both options side by side.",
   <>
     {company}
-    {acme}
+    {renewal}
     {topic}
   </>,
 );
@@ -322,13 +324,13 @@ record(
   "company",
   "Company",
   tile("ops"),
-  "Acme",
+  "Bennett",
   "Software · New York",
   "About the company",
-  "Acme has 40 seats. Its operations team plans to add ten more in January. The annual plan comes up for renewal this month.",
+  "Bennett has 40 seats. Its operations team plans to add ten more in January. The annual plan comes up for renewal this month.",
   <>
     {person}
-    {acme}
+    {renewal}
     {topic}
   </>,
 );
@@ -337,7 +339,7 @@ record(
   "deal",
   "Deal",
   tile("crm"),
-  "Acme renewal",
+  "Bennett renewal",
   "$48,000 · Negotiation",
   "About the deal",
   <>
@@ -350,7 +352,7 @@ record(
   <>
     {person}
     {company}
-    {row("cal", "Acme renewal", "Today at 10:30 am", "meeting")}
+    {row("cal", "Bennett renewal", "Today at 10:30 am", "meeting")}
   </>,
 );
 record(
@@ -360,11 +362,11 @@ record(
   "Annual pricing",
   "4 conversations · 2 companies",
   "About the topic",
-  "Acme and Contoso both asked for an annual quote with the cost of adding seats midyear broken out separately.",
+  "Bennett and Alvarez both asked for an annual quote with the cost of adding seats midyear broken out separately.",
   <>
     {person}
     {company}
-    {acme}
+    {renewal}
   </>,
 );
 detail(
@@ -372,11 +374,11 @@ detail(
   "History & touches",
   "person",
   <>
-    {intro("Priya Shah")}
+    {intro("Claire Bennett")}
     {label("Today")}
     {list(
       row("mail", "Requested two quotes", "Gmail · 8:42 am", "review"),
-      row("cal", "Accepted Acme renewal", "Calendar · 8:30 am", "meeting"),
+      row("cal", "Accepted Bennett renewal", "Calendar · 8:30 am", "meeting"),
     )}
     {label("Monday, October 12")}
     {list(
@@ -384,9 +386,9 @@ detail(
       row("file", "Shared pricing options", "Drive · 1:15 pm", "documents"),
     )}
     {label("Last week")}
-    {acme}
+    {renewal}
   </>,
-  ask("Ask about Priya"),
+  ask("Ask about Claire"),
 );
 section("Documents and details");
 detail(
@@ -394,16 +396,16 @@ detail(
   "Details & notes",
   "person",
   <>
-    {intro("Priya Shah")}
+    {intro("Claire Bennett")}
     {list(
-      row("mail", "priya@acme.example", "Work"),
+      row("mail", "claire@bennett.example", "Work"),
       company,
       row("clock", "New York", "Local time · 9:41 am"),
     )}
     {label("Notes")}
     {field(
       "Only visible to you",
-      "Send the comparison in the email body. Priya reads it on her phone.",
+      "Send the comparison in the email body. Claire reads it on her phone.",
       4,
     )}
     {row("people", "Merge duplicate contacts")}
@@ -421,14 +423,14 @@ detail(
     {list(
       row("sun", "Morning brief", "8:00 am · Daily", "brief"),
       row("layers", "Pipeline review", "6 slides · Sales", "piece"),
-      row("doc", "Acme renewal", "Meeting brief · 9:10 am", "meeting"),
+      row("doc", "Bennett renewal", "Meeting brief · 9:10 am", "meeting"),
     )}
     {label("Yesterday")}
-    {row("file", "Acme pricing", "PDF · 2 pages", "deal")}
+    {row("file", "Bennett pricing", "PDF · 2 pages", "deal")}
     {row("grid", "Cash forecast", "Sheet · 13 weeks", "finance")}
     {row("globe", "Field notes", "Website · Version 2", "site")}
     {label("Last week")}
-    {row("doc", "Acme discovery call", "Write-up · 24 min", "writeup")}
+    {row("doc", "Bennett discovery call", "Write-up · 24 min", "writeup")}
   </>,
   ask("Ask about your documents"),
 );
@@ -440,19 +442,19 @@ detail(
     <small>Tuesday, October 13 · 8:00 am</small>
     {intro(
       "Two renewals need you by noon",
-      "Acme’s board meets at 2 pm. Contoso is waiting for pilot dates.",
+      "Bennett’s board meets at 2 pm. Alvarez is waiting for pilot dates.",
     )}
     {label("First up")}
     <div className="card">
       {worth("$48,000")}
-      <h3>Confirm Acme’s seats</h3>
+      <h3>Confirm Bennett’s seats</h3>
       <p>
         Bring pricing for 40 and 50 seats to your call. Send both quotes before the board meets.
       </p>
-      {row("cal", "Acme renewal", "10:30 am · Brief ready", "meeting")}
+      {row("cal", "Bennett renewal", "10:30 am · Brief ready", "meeting")}
     </div>
     {label("Also today")}
-    {row("mail", "Send Elena two dates", "Contoso · Draft ready", "second")}
+    {row("mail", "Send Ben two dates", "Alvarez · Draft ready", "second")}
     {row("layers", "Review the sales deck", "Pipeline review · 2 pm", "piece")}
   </>,
   ask("Ask about this brief"),
@@ -500,8 +502,8 @@ detail(
     </div>
     {label("What it can read")}
     {list(
-      row("mail", "Gmail", "dana@northwind.example", "connectors"),
-      row("cal", "Google Calendar", "Northwind", "connectors"),
+      row("mail", "Gmail", "hannah@sales.example", "connectors"),
+      row("cal", "Google Calendar", "Sales team", "connectors"),
     )}
     {label("Run history")}
     {row("check", "Two renewals need you by noon", "Today at 8:00 am", "brief")}
@@ -542,7 +544,7 @@ detail(
     </div>
     {tabs(["All"], ["Actions"], ["Written"], ["Dismissed"])}
     {label("Today")}
-    {row("mail", "Sent pricing note to Priya", "9:41 am · Gmail", "receipt")}
+    {row("mail", "Sent pricing note to Claire", "9:41 am · Gmail", "receipt")}
     {row("layers", "Made Pipeline review", "9:12 am · 6 slides", "piece")}
     {row("book", "Learned how you share prices", "8:42 am · From Gmail", "fact")}
     {row("sun", "Wrote your morning brief", "8:00 am · Routine", "brief")}
@@ -561,12 +563,12 @@ detail(
     {search("Search memory")}
     {label("Recently learned")}
     {list(
-      row("mail", "Put both prices in the email", "Priya Shah · Today", "fact"),
-      row("people", "Marcus reviews annual budgets", "Acme · Yesterday", "history"),
+      row("mail", "Put both prices in the email", "Claire Bennett · Today", "fact"),
+      row("people", "David reviews annual budgets", "Bennett · Yesterday", "history"),
     )}
     {label("About you")}
     {list(
-      row("people", "Context", "Northwind · Sales", "fact"),
+      row("people", "Context", "Sales team · Sales", "fact"),
       row("book", "Facts", "18 saved", "fact"),
       row("sales", "How you sell", "7 saved", "fact"),
       row("gear", "Preferences", "4 saved", "fact"),
@@ -584,16 +586,16 @@ detail(
     {pill("Preferences")}
     {intro(
       "Put both prices in the email",
-      "When sending renewal quotes to Priya, include both seat counts in the message itself.",
+      "When sending renewal quotes to Claire, include both seat counts in the message itself.",
     )}
     {label("Where this came from")}
-    {list(row("mail", "Acme pricing", "Gmail · Today at 8:42 am", "history"), person)}
+    {list(row("mail", "Bennett pricing", "Gmail · Today at 8:42 am", "history"), person)}
     {label("Evidence")}
     <div className="note">
       “Can you include both options in the email? I’m on my phone before the board meeting.”
     </div>
     {label("Used in")}
-    {row("doc", "Acme renewal brief", "Today at 9:10 am", "meeting")}
+    {row("doc", "Bennett renewal brief", "Today at 9:10 am", "meeting")}
   </>,
   actions(btn("Archive", "memory"), btn("Correct", "compose", true)),
 );
@@ -609,26 +611,22 @@ detail(
       row(
         tile("slack"),
         "Slack",
-        "Northwind · Sign in again",
+        "Sales team · Sign in again",
         "slack",
         pill("Reconnect", "alert", true),
       ),
     )}
-    {label("Connected")}
+    {tabs(["Connected 3"], ["Browse apps", "browse"])}
     {list(
       row(provider("google"), "Google", "Mail, calendar and files", "tools"),
       row(provider("microsoft"), "Microsoft", "Outlook and OneDrive", "tools"),
       row(tile("crm"), "HubSpot", "Contacts and deals", "tools"),
     )}
-    {label("Browse apps")}
-    {row("work", "Productivity")}
-    {row("sales", "Sales")}
-    {row("marketing", "Marketing")}
-    {row("eng", "Engineering")}
+    {label("More apps", "browse", "Browse")}
     {row("plus", "Add custom MCP")}
   </>,
   null,
-  key("plus", null, "Add connector"),
+  key("plus", "browse", "Add connector"),
 );
 detail(
   "slack",
@@ -638,14 +636,14 @@ detail(
     {success(
       "slack",
       "Reconnect Slack",
-      "Your sign-in expired. Sign in again to let Atlas resume work in Northwind.",
+      "Your sign-in expired. Sign in again to let Atlas resume work in the Sales team.",
     )}
     {label("Waiting on Slack")}
-    {list(row("chat", "Post in #deals", "Acme renewal · Nothing posted", "needs"))}
+    {list(row("chat", "Post in #deals", "Bennett renewal · Nothing posted", "needs"))}
     {label("Access")}
     {list(
       row("shield", "Manage tools", null, "tools"),
-      row("people", "Northwind", "dana@northwind.example"),
+      row("people", "Sales team", "hannah@sales.example"),
     )}
     <p>
       <small>Reconnect with the same account. You can review the post in Needs you.</small>
@@ -658,7 +656,7 @@ detail(
   "Manage tools",
   "connectors",
   <>
-    {intro("Google", "dana@northwind.example")}
+    {intro("Google", "hannah@sales.example")}
     {label("Mail")}
     {list(
       toggle("Search mail", true, "Always allow"),

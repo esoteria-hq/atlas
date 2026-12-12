@@ -19,7 +19,7 @@ import {
   detail,
   intro,
   person,
-  acme,
+  renewal,
 } from "./parts";
 section("Work");
 const area = (icon: IconName, title: string, sub: string, id: string = icon) => (
@@ -40,7 +40,7 @@ page(
     {ask("Ask about your work")}
     {label("Needs you · 6", "needs")}
     {list(
-      row("mail", "2 emails to send", "Acme and Contoso", "review"),
+      row("mail", "2 emails to send", "Bennett and Alvarez", "review"),
       row("slack", "Post in #deals", null, "slack", pill("Paused", "pause")),
     )}
     {label("Areas")}
@@ -67,12 +67,12 @@ detail(
   <>
     {intro("Sales", "Deals, outreach and buyer follow-ups.")}
     {label("Needs you · 3", "needs")}
-    {list(row("mail", "2 emails to send", "Priya Shah and Elena Ruiz", "review"), acme)}
+    {list(row("mail", "2 emails to send", "Claire Bennett and Ben Alvarez", "review"), renewal)}
     {label("Atlas noticed")}
     <div className="card">
       <small className="spread">Going cold {worth("$18,000")}</small>
-      <h3>No reply from Contoso in 12 days</h3>
-      <small>Elena asked about dates for a pilot.</small>
+      <h3>No reply from Alvarez in 12 days</h3>
+      <small>Ben asked about dates for a pilot.</small>
       {actions(btn("See draft", "second", true))}
     </div>
     {label("Pipeline", "people", "Rolodex")}
@@ -115,14 +115,14 @@ detail(
     )}
     {label("Recent replies")}
     {person}
-    {row(avatar("ER"), "Elena Ruiz", "Contoso", "second")}
+    {row(avatar("BA"), "Ben Alvarez", "Alvarez", "second")}
   </>,
   actions(btn("Pause"), btn("Review drafts", "review", true)),
 );
 section("Business areas");
 const art = (alt = false) => (
   <button className={"art " + (alt ? "alt" : "")} onClick={() => go(alt ? "site" : "piece")}>
-    <span>NORTHWIND</span>
+    <span>Q4</span>
     <strong>
       {alt ? "Field notes" : "Pipeline"}
       <br />
@@ -215,7 +215,7 @@ detail(
     {intro("Operations")}
     {label("Today", "calendar", "Calendar")}
     {list(
-      row("cal", "Acme renewal", "10:30 am · Brief ready", "meeting"),
+      row("cal", "Bennett renewal", "10:30 am · Brief ready", "meeting"),
       row("cal", "Pipeline review", "2:00 pm · 6 guests", "calendar"),
     )}
     {label("Still open")}
@@ -261,7 +261,7 @@ detail(
     </div>
     {label("Files")}
     {list(
-      row("doc", "Acme renewal brief", "Document · Yesterday", "brief"),
+      row("doc", "Bennett renewal brief", "Document · Yesterday", "brief"),
       row("grid", "Cash forecast", "Sheet · Monday", "finance"),
     )}
     {start(
@@ -285,12 +285,12 @@ detail(
     {actions(btn("Download", null, false, "download"), btn("Share", null, true, "upload"))}
     {label("Versions")}
     {list(
-      row("check", "Version 3", "Added Acme pricing · 9:12 am"),
+      row("check", "Version 3", "Added Bennett pricing · 9:12 am"),
       row("clock", "Version 2", "Revised pipeline totals · 8:45 am"),
       row("clock", "Version 1", "First draft · Yesterday"),
     )}
     {label("Sources")}
-    {acme}
+    {renewal}
   </>,
   ask("Say what to change"),
 );
@@ -305,7 +305,7 @@ detail(
       <h1>What buyers ask before they sign</h1>
       <p>
         We went back through 34 conversations. The most useful question came from an operations lead
-        at Acme.
+        at Bennett.
       </p>
     </div>
     <div className="note">“What will my team need to do in the first week?”</div>

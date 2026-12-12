@@ -18,6 +18,7 @@ export const key = (n: IconName, id: Target, label = id ?? n) => (
 export const btn = (text: string, id?: Target, dark = false, icon?: IconName) => (
   <Button variant={dark ? "primary" : "quiet"} onClick={() => go(id)}>
     {icon && <I n={icon} />}
+    {text === "Send" && <i className="dot" />}
     {text}
   </Button>
 );
@@ -58,7 +59,11 @@ export const row = (
     {typeof mark === "string" ? <I n={mark} /> : mark}
     <span className="grow">
       <b>{title}</b>
-      {note && <small>{note}</small>}
+      {note && (
+        <small className={typeof note === "string" && note.includes("$") ? "amount" : ""}>
+          {note}
+        </small>
+      )}
     </span>
     {end || (id && <I n="chev" />)}
   </button>
@@ -93,14 +98,14 @@ export const search = (text = "Search or ask") => (
   </button>
 );
 export const worth = (value: string, save = false) => (
-  <span>
+  <span className={save ? "book saving" : "book"}>
     <i className={"dot " + (save ? "orange" : "")} />
     {save ? "Save" : "Grow"} <b>{value}</b>
   </span>
 );
 export const profile = (
   <button className="icon" onClick={() => go("settings")}>
-    {avatar("DW")}
+    {avatar("HK")}
   </button>
 );
 export const blocker = (
@@ -112,7 +117,7 @@ export const blocker = (
       </small>
       {pill("Didn’t send", "alert", true)}
     </div>
-    <h3>Post the Acme renewal update</h3>
+    <h3>Post the Bennett renewal update</h3>
     <small>Slack needs you to reconnect. Nothing was posted.</small>
     {actions(btn("Not now", "later"), btn("Connect Slack", "slack", true))}
   </div>
@@ -130,9 +135,9 @@ export function page(id: string, title: string, tab: Target, body: Content, opti
 export const updates = (
   <>
     {label("Updates · 3", "activity")}
-    {row("sun", "Two renewals need you by noon", "Acme and Globex · Morning brief", "brief")}
+    {row("sun", "Two renewals need you by noon", "Bennett and Park · Morning brief", "brief")}
     {row("doc", "Your pipeline review is ready", "6 slides · Updated 9:12 am", "piece")}
-    {row("people", "Priya replied about pricing", "Acme · 8:42 am", "person")}
+    {row("people", "Claire replied about pricing", "Bennett · 8:42 am", "person")}
   </>
 );
 export const detail = (
@@ -176,14 +181,16 @@ export const success = (icon: IconName, title: string, sub: string) => (
     <p>{sub}</p>
   </div>
 );
-export const person = row(avatar("PS"), "Priya Shah", "VP Operations · Acme", "person");
-export const acme = row("crm", "Acme renewal", "Negotiation · $48,000", "deal");
+export const person = row(avatar("CB"), "Claire Bennett", "VP Operations · Bennett", "person");
+export const renewal = row("crm", "Bennett renewal", "Negotiation · $48,000", "deal");
 export const slot = (time: string, title: string, note: string, id: string) => (
   <button className="slot" onClick={() => go(id)}>
     <small>{time}</small>
     <div>
       <b>{title}</b>
-      <small>{note}</small>
+      <small className={typeof note === "string" && note.includes("$") ? "amount" : ""}>
+        {note}
+      </small>
     </div>
   </button>
 );

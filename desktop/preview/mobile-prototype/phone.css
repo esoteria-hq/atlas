@@ -1,14 +1,14 @@
 @font-face {
-  font-family: Atlas;
+  font-family: "Hanken Grotesk";
   src: url(../../src/renderer/assets/fonts/hanken-grotesk-400.woff2);
 }
 @font-face {
-  font-family: Atlas;
+  font-family: "Hanken Grotesk";
   font-weight: 500;
   src: url(../../src/renderer/assets/fonts/hanken-grotesk-500.woff2);
 }
 @font-face {
-  font-family: Atlas;
+  font-family: "Hanken Grotesk";
   font-weight: 700;
   src: url(../../src/renderer/assets/fonts/hanken-grotesk-700.woff2);
 }
@@ -20,13 +20,13 @@
   --ink: #121117;
   --grey: #65626d;
   --paper: #f3f2f4;
-  --edge: #12111720;
+  --edge: #e2e0e6;
   --line: #12111712;
   --tap: 44px;
   background: #e6e5ea;
   color: var(--ink);
   font:
-    16px/1.4 Atlas,
+    16px/1.4 "Hanken Grotesk",
     sans-serif;
 }
 button,
@@ -74,14 +74,14 @@ strong {
   letter-spacing: -0.02em;
 }
 h1 {
-  font-size: 30px;
-  letter-spacing: -0.04em;
+  font-size: 28px;
+  letter-spacing: -0.02em;
   line-height: 1.13;
 }
 h2 {
   font-size: 23px;
   line-height: 1.2;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.02em;
 }
 h3 {
   font-size: 18px;
@@ -147,7 +147,7 @@ p {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font: 600 16px Arial;
+  font: 600 16px "Hanken Grotesk";
   flex: none;
 }
 .status:before {
@@ -167,7 +167,7 @@ p {
 .android .status {
   height: 38px;
   padding: 0 23px;
-  font: 500 14px Arial;
+  font: 500 14px "Hanken Grotesk";
 }
 .android .status:before {
   width: 17px;
@@ -313,8 +313,8 @@ nav i {
 }
 .dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   background: #68c4ff;
   border-radius: 100%;
   margin-right: 5px;
@@ -347,7 +347,7 @@ small svg,
 .group,
 .ask {
   background: white;
-  border-radius: 17px;
+  border-radius: 14px;
   border: 1px solid var(--edge);
   box-shadow: 0 3px 8px -6px #12111722;
   overflow: hidden;
@@ -597,9 +597,9 @@ small svg,
   padding-top: 2px;
 }
 .metric {
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
 }
 .success {
   padding: 44px 6px 24px;
@@ -659,7 +659,7 @@ progress {
 .art {
   aspect-ratio: 1.75;
   border-radius: 12px;
-  background: #1f2336;
+  background: #121117;
   color: white;
   position: relative;
   overflow: hidden;
@@ -679,7 +679,7 @@ progress {
   position: absolute;
   inset: 20% -14% -62% 41%;
   border-radius: 100%;
-  background: repeating-radial-gradient(ellipse at center, #78caff 0 1px, transparent 2px 6px);
+  background: repeating-radial-gradient(ellipse at center, #68c4ff 0 1px, transparent 2px 6px);
   transform: rotate(-30deg) skew(15deg);
   z-index: -1;
 }
@@ -698,12 +698,12 @@ progress {
   letter-spacing: 0.08em;
 }
 .art.alt {
-  background: #ffbc83;
-  color: #291c16;
+  background: #edebf0;
+  color: #121117;
 }
 .alt:before,
 .alt:after {
-  background: repeating-radial-gradient(ellipse at center, #993819 0 1px, transparent 2px 6px);
+  background: repeating-radial-gradient(ellipse at center, #8e8b97 0 1px, transparent 2px 6px);
 }
 .art + b {
   display: block;
@@ -747,7 +747,7 @@ progress {
   height: 4px;
   width: 4px;
   border-radius: 50%;
-  background: #5b2a63;
+  background: #65626d;
   bottom: 1px;
 }
 .slot {
@@ -766,7 +766,7 @@ progress {
   flex: 1;
   background: var(--paper);
   border-radius: 0 12px 12px 0;
-  border-left: 3px solid #5b2a63;
+  border-left: 3px solid #65626d;
   padding: 12px;
 }
 .slot + .slot > div {
@@ -804,7 +804,7 @@ button {
 }
 .android .card,
 .android .group {
-  border-radius: 19px;
+  border-radius: 14px;
 }
 
 header .avatar {
@@ -873,7 +873,7 @@ main:has(> .grid) > .label {
   min-width: var(--tap);
 }
 .board {
-  background: linear-gradient(145deg, #f6f5f7, #e6e5ea);
+  background: #f3f2f4;
   width: 1500px;
   padding: 48px 56px 38px;
 }
@@ -881,7 +881,7 @@ main:has(> .grid) > .label {
   margin: 0 12px 50px;
 }
 .boardTitle span {
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 500;
   letter-spacing: -0.03em;
   border-left: 1px solid #bbb9c0;
@@ -905,9 +905,22 @@ main:has(> .grid) > .label {
   font-weight: 500;
 }
 .cover {
-  background:
-    radial-gradient(ellipse at 50% 70%, #d1dae9, transparent 65%),
-    linear-gradient(115deg, #f6f4f3, #ebe8f1 82%);
+  background: linear-gradient(
+    116.565deg,
+    #09090d 42%,
+    #ff8a3d 42.6%,
+    #fffcf8 43%,
+    #68c4ff 43.4%,
+    #f3f2f4 44%
+  );
+}
+.cover .boardTitle span {
+  color: #edebf0;
+  border-color: #272531;
+  letter-spacing: -0.035em;
+}
+.cover .boardTitle img {
+  mix-blend-mode: lighten;
 }
 .cover .devices {
   perspective: 2200px;
@@ -979,9 +992,7 @@ main:has(> .grid) > .label {
   background: #edebf0;
   color: #121117;
 }
-.night canvas {
-  filter: invert(1) hue-rotate(180deg);
-}
+
 .android header h3 {
   left: 64px;
   transform: none;
@@ -1146,4 +1157,110 @@ main[data-screen="spoken"] .hero .btn {
   .attached {
     max-height: 48px;
   }
+}
+
+.phone,
+input,
+textarea,
+button,
+.boardTitle {
+  font-variant-numeric: tabular-nums;
+}
+.amount,
+.book,
+.answer b,
+.card p b {
+  color: var(--ink);
+}
+.book {
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px #68c4ff47;
+  background: #68c4ff14;
+}
+.book.saving {
+  background: #ff8a3d14;
+  box-shadow: inset 0 0 0 1px #ff8a3d47;
+}
+.book .dot,
+.btn .dot {
+  margin: 0;
+}
+.recording {
+  display: inline-block;
+  background: #e23d28;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.undoBar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  padding: 14px 16px;
+  border-radius: 14px;
+}
+.undoBar progress {
+  display: block;
+  margin-top: 8px;
+}
+.night .note,
+.night .caption,
+.night .card p {
+  color: #c9c6d0;
+}
+.night .undoBar,
+.night .ask,
+.night .card,
+.night .group {
+  background: #181720;
+}
+.night .avatar,
+.night .tile {
+  color: #edebf0;
+}
+.night .attached .tile,
+.night .sources .tile {
+  background: #181720;
+  color: #edebf0;
+}
+.night .note {
+  color: #edebf0;
+}
+.night header img {
+  mix-blend-mode: lighten;
+}
+main[data-screen="running"] .group {
+  margin-top: 12px;
+}
+main[data-screen="home"] .hero h2 {
+  font-size: clamp(20px, 5.55vw, 22px);
+}
+main[data-screen="needs"] .label {
+  margin-top: 5px;
+}
+main[data-screen="chat"] .sources {
+  margin-bottom: 16px;
+}
+main[data-screen="chat"] > .row {
+  font-size: 14px;
+  color: var(--grey);
+  min-height: 44px;
+}
+main[data-screen="chats"] .row small {
+  font-size: 13px;
+}
+main[data-screen="chats"] .group {
+  margin-bottom: 12px;
+}
+main[data-screen="handoff"] + .dock .actions {
+  margin-top: 10px;
 }

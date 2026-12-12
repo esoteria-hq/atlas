@@ -10,10 +10,10 @@ On a narrow viewport the preview uses the whole window. Browser Back retraces yo
 
 ## Try it
 
-- Open Needs you, pick the two emails, edit the first and review it. Send shows a sample receipt.
+- Open Needs you, pick the two emails, edit the first and review it. Send offers Undo for five seconds before the sample receipt.
 - Open Chats and Q4 territory research. Follow the file or task, or start a chat with the pen.
   Type to switch the microphone to Send. The plus opens the attachment picker.
-- Open More, Calendar, then Acme renewal. Move between Brief, Write-up and Transcript.
+- Open More, Calendar, then Bennett renewal. Move between Brief, Write-up and Transcript.
 
 The screen picker includes alternate points in time, such as a paused task and its result.
 Controls illustrate placement. Only selected paths respond. Nothing connects to an account,
@@ -34,3 +34,8 @@ For three screens side by side, use the screen group name in the query, for exam
 [Conversations on iPhone](http://127.0.0.1:5180/preview/mobile-prototype/index.html?board=Conversations)
 or [Conversations on Android](http://127.0.0.1:5180/preview/mobile-prototype/index.html?board=Conversations&device=android).
 Use a wide browser window. The status area, gesture bar and frame are drawn for comparison.
+
+The boards use the release font. Set `ATLAS_SATOSHI_FONTS_DIR` to a local folder
+containing `satoshi-400.woff2`, `satoshi-500.woff2` and `satoshi-700.woff2` before
+starting the preview to reproduce the typography. The open-source checkout defaults to
+Hanken Grotesk. Keep the release font files out of the repository.
