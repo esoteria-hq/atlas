@@ -72,9 +72,9 @@ describe("Connect Google's notice", () => {
     );
     expect(drawer).toHaveTextContent(/Keeps itOn this (Mac|computer)/);
     expect(await whoGetsIt(drawer)).toEqual([
-      "DeepSeek, the AI Atlas runs on: everything Atlas reads, to do the work.",
+      "OpenAI, the AI Atlas runs on: everything Atlas reads, to do the work.",
     ]);
-    expect(drawer).toHaveTextContent("Change the AI in Settings › Language.");
+    expect(drawer).toHaveTextContent("Change the AI in Settings › Models › Language.");
     expect(drawer).toHaveTextContent(
       "You can disconnect any time, and choose then whether Atlas deletes what it read.",
     );
@@ -89,6 +89,67 @@ describe("Connect Google's notice", () => {
 
     await user.click(within(drawer).getByRole("button", { name: "Agree and continue to Google" }));
 
+    await waitFor(() => expect(openSignIn).toHaveBeenCalledTimes(1));
+    expect(starts(engine)).toHaveLength(1);
+  });
+
+  it("blocks Connect Google when a training-by-default provider is active", async () => {
+    const engine = new FakeEngine();
+    engine.offerBuiltInApp("google");
+    engine.modelKey.view = {
+      ...engine.modelKey.view,
+      recipients: [
+        {
+          name: "deepseek",
+          shown: "DeepSeek",
+          gets: EVERYTHING,
+          runs_atlas: true,
+          google_data: "blocked",
+        },
+      ],
+    };
+    const { drawer } = await openNotice(engine);
+
+    const alert = await within(drawer).findByRole("alert");
+    expect(alert).toHaveTextContent(/DeepSeek/);
+    expect(alert).toHaveTextContent(/Settings › Models › Language/);
+    expect(
+      within(drawer).getByRole("button", { name: "Agree and continue to Google" }),
+    ).toBeDisabled();
+  });
+
+  it("requires opt-out confirmation on a Claude or ChatGPT subscription before Agree unlocks", async () => {
+    const engine = new FakeEngine();
+    engine.offerBuiltInApp("google");
+    engine.modelKey.view = {
+      ...engine.modelKey.view,
+      use: "claude-subscription",
+      recipients: [
+        {
+          name: "anthropic",
+          shown: "Anthropic",
+          gets: EVERYTHING,
+          runs_atlas: true,
+          google_data: "confirm_opt_out",
+          opt_out_url: "https://claude.ai/settings/data-privacy-controls",
+        },
+      ],
+    };
+    const { user, drawer, opened, openSignIn } = await openNotice(engine);
+
+    const agree = await within(drawer).findByRole("button", {
+      name: "Agree and continue to Google",
+    });
+    expect(agree).toBeDisabled();
+
+    await user.click(within(drawer).getByRole("button", { name: "Claude privacy settings" }));
+    expect(opened).toEqual(["https://claude.ai/settings/data-privacy-controls"]);
+
+    const confirm = within(drawer).getByRole("checkbox", { name: /Help improve Claude/i });
+    await user.click(confirm);
+    expect(agree).toBeEnabled();
+
+    await user.click(agree);
     await waitFor(() => expect(openSignIn).toHaveBeenCalledTimes(1));
     expect(starts(engine)).toHaveLength(1);
   });
@@ -111,18 +172,27 @@ describe("Connect Google's notice", () => {
       ...engine.modelKey.view,
       use: "claude-subscription",
       recipients: [
-        { name: "anthropic", shown: "Anthropic", gets: EVERYTHING, runs_atlas: true },
+        {
+          name: "anthropic",
+          shown: "Anthropic",
+          gets: EVERYTHING,
+          runs_atlas: true,
+          google_data: "confirm_opt_out",
+          opt_out_url: "https://claude.ai/settings/data-privacy-controls",
+        },
         {
           name: "openai",
           shown: "OpenAI",
           gets: "Pictures, such as scanned PDF pages",
           runs_atlas: false,
+          google_data: "allowed",
         },
         {
           name: "typesafe",
           shown: "TypeSafe",
           gets: "Each new email and calendar or Drive change, to decide whether it needs you",
           runs_atlas: false,
+          google_data: "allowed",
         },
       ],
     };
@@ -143,7 +213,7 @@ describe("Connect Google's notice", () => {
 
     expect(
       await within(drawer).findByText(
-        "No AI yet. The one you choose in Settings › Language gets it all, to do the work.",
+        "No AI yet. The one you choose in Settings › Models › Language gets it all, to do the work.",
       ),
     ).toBeVisible();
     expect(within(drawer).queryByRole("list", { name: "Who gets it" })).toBeNull();

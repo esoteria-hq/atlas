@@ -163,6 +163,7 @@ type RecipientName = Literal[
     "deepseek",
     "kimi",
     "gemini",
+    "mistral",
     "xai",
     "bfl",
     "model-server",
@@ -172,6 +173,7 @@ type RecipientName = Literal[
     "perplexity",
     "langfuse",
 ]
+type GoogleDataRule = Literal["allowed", "confirm_opt_out", "blocked"]
 
 
 class DataRecipient(BaseModel):
@@ -185,6 +187,14 @@ class DataRecipient(BaseModel):
     shown: str
     gets: str
     runs_atlas: bool = Field(description="The AI Atlas runs on, which gets everything it reads.")
+    google_data: GoogleDataRule = Field(
+        default="allowed",
+        description="Whether Google Workspace data can go to this company under current settings.",
+    )
+    opt_out_url: str | None = Field(
+        default=None,
+        description="Privacy settings page where a subscription user turns off model training.",
+    )
 
 
 class ModelKeyView(BaseModel):

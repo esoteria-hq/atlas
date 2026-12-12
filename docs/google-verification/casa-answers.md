@@ -39,8 +39,12 @@ For 1.1, 1.2, 1.3, 2.2.2 and 3.3:
 
 For 2.3.1, 2.3.2 and 2.3.4:
 
-> The engine uses no cookies and issues no JWTs. It authenticates each request with a bearer token
-> in the Authorization header, or the WebSocket subprotocol for sockets.
+> The desktop app authenticates each request with a bearer token in the `Authorization` header, or
+> the WebSocket subprotocol for sockets, and issues no JWTs. For optional local browser access to
+> the self-hosted Web UI (`/sign-in` and `/app`), the engine sets one `atlas_token` cookie with
+> `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure` whenever served over HTTPS, and enforces
+> same-origin `Origin`/`Referer` checks on every cookie-authenticated WebSocket and mutating
+> request (`atlas/bearer.py`, `atlas/api/self_hosted_web.py`).
 
 ## 1 Authentication
 
@@ -146,8 +150,13 @@ revoke Gmail-scoped refresh tokens itself (Google's behaviour).
 
 ### 2.3 Session tokens (2.3.1 to 2.3.4)
 
-- **2.3.1, 2.3.2 Cookie flags: N/A.** The engine sets no cookies. Custom MCP clients are built
-  without cookies (`atlas/integrations/providers.py`, `custom_http`).
+- **2.3.1, 2.3.2 Cookie flags: Meets.** The desktop app uses no cookies. For optional local
+  browser access (`atlas/api/self_hosted_web.py`), `POST /sign-in` sets `atlas_token` with
+  `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure=True` whenever reached over HTTPS
+  (`_is_https()`). Over local `http://127.0.0.1` loopback, `Secure` is omitted so the local browser
+  accepts the cookie on loopback. Failed `POST /sign-in` attempts are throttled per client address
+  (10 failures per 60 seconds → HTTP 429 with `Retry-After`). Custom MCP clients are built without
+  cookies (`atlas/integrations/providers.py`, `custom_http`).
 - **2.3.3 Session tokens, not static keys: Meets, with the 2.2 answer.** The token is minted fresh at
   each setup (`secrets.token_urlsafe(32)`) and ends at Sign out. It is long-lived; see 2.2.
 - **2.3.4 JWT: N/A.** The engine issues no JWTs. It verifies Google's push JWTs on the hosted
@@ -189,12 +198,14 @@ Evidence:
   `/mac-route`) refuses no token and a wrong one. The only routes that answer without the token are
   the designed open routes below, each with its own check.
 - The designed open routes: `GET /` and `GET /oauth/callback` (state check in
-  `atlas/sign_in_return.py`, `atlas/api/sign_ins.py`); `GET /connect/{token}`
-  (`atlas/api/admin_links.py`, hashed, 7 days); `GET /shared/{link}` (`atlas/api/shares.py`, which
-  opens no share on a self-hosted engine); `POST /events/{provider}/{route}` (random route from
-  `atlas/source_event_route.py`, and each provider's signature checked with `hmac.compare_digest`
-  in `atlas/api/*_events.py` and `atlas/api/messaging_callbacks.py`); `POST /model-relay/...`
-  (`atlas/api/model_relay.py`).
+  `atlas/sign_in_return.py`, `atlas/api/sign_ins.py`; `GET /` redirects to `/app` when no OAuth
+  params are present and a self-hosted web bundle is installed); `GET /sign-in`, `POST /sign-in`
+  (throttled token sign-in page) and `GET /app` (redirects unauthenticated browsers to `/sign-in`)
+  in `atlas/api/self_hosted_web.py`; `GET /connect/{token}` (`atlas/api/admin_links.py`, hashed, 7
+  days); `GET /shared/{link}` (`atlas/api/shares.py`, which opens no share on a self-hosted
+  engine); `POST /events/{provider}/{route}` (random route from `atlas/source_event_route.py`, and
+  each provider's signature checked with `hmac.compare_digest` in `atlas/api/*_events.py` and
+  `atlas/api/messaging_callbacks.py`); `POST /model-relay/...` (`atlas/api/model_relay.py`).
 
 **3.1.2:** a self-hosted engine, which the Mac app's is, makes no share links and opens no share,
 so the viewer header that only Esoteria's hosted gateway sets is never read there. Share links are
@@ -212,21 +223,27 @@ Evidence: `atlas/api/recordings.py` (typed `UUID`), `atlas/store/message_files.p
 
 **3.1.5 CSRF:**
 
-> There are no cookies or other ambient credentials. The token travels in a header or WebSocket
-> subprotocol that a cross-site page can't set or read, which also rules out cross-site WebSocket
-> hijacking. The token-free routes each check their own one-time secret. Every HTTP answer carries
-> `Cross-Origin-Resource-Policy: same-origin`, so no other site can load it.
+> Desktop requests carry the bearer token in a header or WebSocket subprotocol that a cross-site
+> page cannot set or read. Optional browser Web UI sessions use an `HttpOnly`, `SameSite=Strict`
+> cookie (`atlas_token`), and `atlas/bearer.py` (`is_same_origin`) additionally enforces an exact
+> same-origin `Origin` header on every cookie-authenticated WebSocket and a matching `Origin` or
+> `Referer` on every mutating HTTP request. The token-free routes each check their own one-time
+> secret. Every HTTP answer carries `Cross-Origin-Resource-Policy: same-origin`, so no other site
+> can load it.
 
-Evidence: `atlas/bearer.py`; `atlas/api/answer_headers.py`.
+Evidence: `atlas/bearer.py`; `atlas/api/answer_headers.py`; `atlas/api/self_hosted_web.py`;
+`tests/api/test_self_hosted_web.py`.
 
-**3.1.6 Directory listing:** no static file mount exists in the engine (measured: the route list
-has none, and `/static/`, `/assets/` and `/.git/` answer 401).
+**3.1.6 Directory listing:** no directory listing exists in the engine. `/static/`, `/assets/` and
+`/.git/` answer 401; `/web/{asset_path:path}` requires authentication (`RequireProfileToken`), serves
+only individual files resolved strictly inside the built web bundle root, and refuses `..` or
+symlink escapes (`atlas/api/self_hosted_web.py`).
 
 ### 3.2 OAuth (3.2.1, 3.2.2): Meets
 
 > Atlas uses the OAuth 2.0 authorization code flow with PKCE (S256) for every provider that supports
 > it, Google included; no implicit or password grant exists. Each sign-in gets a fresh 256-bit random
-> state, held by the engine, accepted once, and expired after 10 minutes. The redirect URI is fixed
+> state, persisted by the engine, accepted once, and expired after 1 hour. The redirect URI is fixed
 > by the engine for each provider (for Google's desktop client, the RFC 8252 loopback address of
 > the engine on the user's Mac, `http://127.0.0.1:<port>`) and is never taken from a request. The
 > return page shows fixed text and never redirects onward. The app opens provider sign-in pages
@@ -235,9 +252,10 @@ has none, and `/static/`, `/assets/` and `/.git/` answer 401).
 Evidence: `pkce()` and `consent_url()` in `atlas/integrations/oauth.py` (verifier
 `secrets.token_urlsafe(64)`, `code_challenge_method` S256, `response_type` code); `mint_state()`
 and `loopback_return()` in `atlas/sign_in_return.py` (`v1.<profile>.<token_hex(32)>`); single use
-and 600-second expiry in `atlas/api/sign_ins.py`; the Google connector's `Loopback("127.0.0.1")` in
-`atlas/native_connectors.py`; the page's headers (`default-src 'none'`, its one style allowed by
-hash, `no-store`) in `atlas/sign_in_return.py`; the allow-list in `desktop/src/main/sign-in.ts`.
+and 3600-second expiry in `atlas/api/sign_ins.py` (`atlas/store/sign_in_flows.py`); the Google
+connector's `Loopback("127.0.0.1")` in `atlas/native_connectors.py`; the page's headers
+(`default-src 'none'`, its one style allowed by hash, `no-store`) in `atlas/sign_in_return.py`; the
+allow-list in `desktop/src/main/sign-in.ts`.
 
 `CHECK:` Slack's sign-in returns through a page on esoteria.ai (`atlas/native_connectors.py`). It
 must redirect only to `http://127.0.0.1:<port>/`. Not Google, but a lab reading 3.2.2 may ask.
@@ -399,9 +417,11 @@ The scanner's SSRF candidates, each answered:
 > `allow-same-origin` and `default-src 'none'`. Every HTTP answer of the engine carries
 > `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin` and a
 > `Permissions-Policy` that turns off camera, microphone and every other device feature, and
-> states its true content type. The engine's own pages (the sign-in return, the share and admin
-> link pages) run no script and allow only their own style, by its SHA-256 hash; no page allows
-> `'unsafe-inline'`. A Canvas page, which draws a chart or view the model wrote, runs only its own
+> states its true content type. The engine's own pages (the sign-in return, self-hosted `/sign-in`,
+> the share and admin link pages) run no script and allow only their own style, by its SHA-256 hash;
+> none allows `'unsafe-inline'`. The self-hosted `/app` page runs only `'self'` scripts with
+> `frame-ancestors 'none'` and `Referrer-Policy: same-origin`. A Canvas page, which draws a chart
+> or view the model wrote, runs only its own
 > two scripts and the style its runtime adds, by a nonce made for each answer, loads nothing from
 > any origin, is sandboxed to scripts alone with an opaque origin, may be framed only by the
 > engine's own pages, and is isolated from other sites' windows and resources
@@ -474,7 +494,7 @@ Evidence: `atlas/store/message_files.py`, `atlas/file_kinds.py`, `atlas/file_lim
 > critical, a CVSS v3 or v4 base score of 7.0 or more, or a malicious-package record. A daily run on
 > `main` looks every package up again, so an advisory published after a release is seen the day it
 > appears, and opens an issue. The attached output is from the release we submit: 0 high or
-> critical advisories in 636 shipped packages.
+> critical advisories in 639 shipped packages.
 
 Evidence: `scripts/check_advisories.py` and `scripts/cvss_scores.py`, run by `scripts/check` and
 daily by `.github/workflows/advisories.yml`; the advisory check's output in the evidence pack. The
@@ -497,10 +517,13 @@ Evidence: `_app()` in `atlas/api/app.py` (`docs_url`, `redoc_url` and `openapi_u
 
 ### 6.3 Origin header (6.3.1): Meets
 
-> The engine has no CORS layer and makes no decision on the Origin header. Browsers therefore refuse
-> every cross-origin read. Authentication is the bearer token alone.
+> The engine has no CORS middleware and never emits `Access-Control-Allow-Origin`, so browsers
+> refuse cross-origin reads. For optional cookie-authenticated Web UI requests, `atlas/bearer.py`
+> (`is_same_origin`) verifies that `Origin` (and `Referer` on mutating HTTP requests when `Origin`
+> is absent) strictly matches the server's own origin; cross-origin WebSockets and mutations are
+> refused with 401.
 
-Evidence: no `Origin` handling in `atlas/` (grep).
+Evidence: `is_same_origin()` in `atlas/bearer.py`; `tests/api/test_self_hosted_web.py`.
 
 ### 6.4 Subdomain takeover (6.4.1): Evidence owed
 
@@ -731,6 +754,12 @@ Decided for this assessment:
 - 2026-12-08: the Mac app's desktop client has a Google Cloud project of its own.
 - 2026-12-08: signing out of another computer's Atlas deletes this app's copy of this Mac's engine
   key and doesn't end it.
+- 2026-12-12: direct DeepSeek, direct Kimi and direct Gemini API keys are blocked for Google data;
+  OpenRouter enforces `data_collection: "deny"`; consumer Claude and ChatGPT subscriptions require
+  explicit opt-out confirmation before Connect Google opens.
+- 2026-12-12: self-hosted Web UI routes (`/sign-in`, `/app`, `/web/*`) hardened with SHA-256 hashed
+  style CSP (no `'unsafe-inline'`), CSP + `Referrer-Policy` on `/app`, and per-client `POST /sign-in`
+  failure throttling.
 
 What we promised (fill in from the lab's questions and our answers):
 

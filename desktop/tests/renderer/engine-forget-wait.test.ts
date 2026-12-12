@@ -94,6 +94,7 @@ it("waits past 30 seconds for the check of the user's own model server", async (
         shown: "Your model server",
         gets: "Everything Atlas reads, to do the work",
         runs_atlas: true,
+        google_data: "allowed",
       },
     ],
   } satisfies ModelKeyView;

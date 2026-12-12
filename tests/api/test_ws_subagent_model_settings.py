@@ -201,6 +201,8 @@ def test_provider_subagent_on_claude_subscription_reports_recipient_and_removes_
         "shown": "DeepSeek",
         "gets": data_recipients.HELPERS,
         "runs_atlas": False,
+        "google_data": "blocked",
+        "opt_out_url": None,
     }
 
     with closing(connect()) as db:
@@ -246,6 +248,8 @@ def test_local_model_server_subagent_on_claude_subscription_reports_notes_and_re
         "shown": "Your model server",
         "gets": data_recipients.HELPERS,
         "runs_atlas": False,
+        "google_data": "allowed",
+        "opt_out_url": None,
     }
 
     removed = rpc.call("model_key.remove_subagent", {})

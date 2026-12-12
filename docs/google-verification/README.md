@@ -25,28 +25,27 @@ none; there the user connects Google with their own Google app.
 
 ## Before you start
 
-Merge these to `main` first, or the video, the scope list and the lab's evidence won't match the
-app:
+All six verification prep branches (`google-fewer-scopes`, `google-connect-notice`,
+`sign-out-clears-the-app`, `self-hosted-sign-out`, `casa-engine-round-two`, and
+`casa-dependency-upgrades`) are merged on `main`, along with the Google-data AI training gate and
+`self_hosted_web.py` hardening:
 
-- `vivekvkashyap/google-fewer-scopes`: Connect Google asks for the nine scopes below and no others.
-  Contacts, Tasks, Meet and Forms are held back until Google approves the sign-in.
-- `vivekvkashyap/google-connect-notice`: the notice before Google's page, which names every company
-  that can get Google data; Disconnect's and Switch account's Keep it or Delete it; and the privacy
-  links in Settings › Privacy.
-- `vivekvkashyap/sign-out-clears-the-app` and `vivekvkashyap/self-hosted-sign-out`: Sign out shown
-  in the Mac app, and what it clears.
-- `vivekvkashyap/casa-engine-round-two` and `vivekvkashyap/casa-dependency-upgrades`: the engine
-  fixes, the secret scan's settings and the advisory check that
-  [casa-answers.md](casa-answers.md) cites.
+- Connect Google asks for the nine scopes below and no others; Contacts, Tasks, Meet and Forms are
+  held back until Google approves the sign-in.
+- The notice before Google's page names every company that can get Google data, blocks providers
+  whose standard API doesn't guarantee no model training (direct DeepSeek, direct Gemini, direct
+  Kimi), enforces OpenRouter `data_collection: "deny"`, and requires an opt-out confirmation
+  checkbox for consumer Claude and ChatGPT subscriptions.
+- Disconnect and Switch account offer Keep it or Delete it; Settings › Privacy links the privacy
+  policy and Delete your data; Sign out is shown in the Mac app and clears client storage.
 
-Then cut a signed Mac release from that `main`, so the video and the lab see the same build.
-
-One product decision is left, in [privacy-policy.md](privacy-policy.md): what Atlas does with AI
-providers that may train on what they're sent. It is marked `TODO(developer decision)`. Settle it
-before the policy goes live, because the notice in the app has to say the same thing.
+Cut a signed Mac release from that `main`, so the video and the lab see the same build.
 
 Sign out was decided on 2026-12-08: the Mac app shows it, so CASA's logout and clear-at-logout
-cases (2.2.1 and 6.6) meet.
+cases (2.2.1 and 6.6) meet. AI training was decided on 2026-12-12: direct DeepSeek, Gemini and Kimi
+are blocked for Google data, OpenRouter enforces `data_collection: "deny"`, and consumer Claude and
+ChatGPT subscriptions require the user to confirm model training is turned off before Connect Google
+opens.
 
 ## A Google Cloud project of its own for the Mac app
 

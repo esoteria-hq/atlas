@@ -10,6 +10,9 @@ import html
 import json
 import mimetypes
 import os
+import time
+from collections import deque
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 from urllib.parse import parse_qs, quote, urlparse
@@ -17,7 +20,7 @@ from urllib.parse import parse_qs, quote, urlparse
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 
-from atlas import paths
+from atlas import paths, sign_in_return
 from atlas.api import answer_headers, auth
 from atlas.bearer import AUTH_COOKIE, presented_token
 
@@ -26,14 +29,87 @@ APP_PATH = "/app"
 WEB_PREFIX = "/web/"
 _CONNECT_PREFIX = "atlas1_"
 _COOKIE_MAX_AGE = 30 * 24 * 3600
-_SIGN_IN_CSP = (
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self';"
-    " base-uri 'none'; frame-ancestors 'none'"
+_SIGN_IN_STYLE = (
+    "body{font-family:system-ui,-apple-system,sans-serif;max-width:26rem;margin:5rem auto;"
+    "padding:0 1.25rem;color:#1a1a1a;background:#fafafa}"
+    "h1{font-size:1.35rem;margin-bottom:.5rem}"
+    "p{color:#555;font-size:.95rem;line-height:1.45}"
+    "label{display:block;font-size:.85rem;font-weight:600;margin:1.25rem 0 .4rem}"
+    "input[type=password]{width:100%;box-sizing:border-box;padding:.65rem .75rem;"
+    "border:1px solid #d4d4d4;border-radius:8px;font-size:.95rem;background:#fff}"
+    "button{margin-top:1rem;width:100%;padding:.65rem 1rem;border:0;border-radius:8px;"
+    "background:#111;color:#fff;font-size:.95rem;font-weight:600;cursor:pointer}"
+    ".err{color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;padding:.6rem .75rem;"
+    "border-radius:8px}"
 )
+_SIGN_IN_CSP = (
+    f"default-src 'none'; style-src {sign_in_return.style_source(_SIGN_IN_STYLE)};"
+    " form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+)
+_SIGN_IN_WINDOW_SECONDS = 60.0
+_SIGN_IN_MAX_FAILURES = 10
 _APP_PERMISSIONS_POLICY = ", ".join(
     f"{feature}={('(self)' if feature == 'microphone' else '()')}"
     for feature in answer_headers.UNUSED_FEATURES
 )
+
+
+class _SignInThrottle:
+    """Sliding-window limiter for failed POST /sign-in attempts per client address."""
+
+    def __init__(
+        self,
+        # real clock: paces failed sign-in attempts per client address
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._clock = clock
+        self._failures: dict[str, deque[float]] = {}
+
+    def retry_after(self, client: str) -> int | None:
+        now = self._clock()
+        times = self._prune(client, now)
+        if len(times) < _SIGN_IN_MAX_FAILURES:
+            return None
+        wait = _SIGN_IN_WINDOW_SECONDS - (now - times[0])
+        return max(1, int(wait) + 1)
+
+    def record_failure(self, client: str) -> None:
+        now = self._clock()
+        self._prune(client, now).append(now)
+
+    def clear(self, client: str) -> None:
+        self._failures.pop(client, None)
+
+    def _prune(self, client: str, now: float) -> deque[float]:
+        times = self._failures.setdefault(client, deque())
+        cutoff = now - _SIGN_IN_WINDOW_SECONDS
+        while times and times[0] <= cutoff:
+            times.popleft()
+        return times
+
+
+def _app_csp(request: Request) -> str:
+    ws_scheme = "wss" if _is_https(request) else "ws"
+    host = (
+        request.headers.get("x-forwarded-host", "").split(",")[-1].strip()
+        or request.headers.get("host", "").strip()
+    )
+    connect = f"'self' {ws_scheme}://{host}" if host else "'self'"
+    return "; ".join(
+        (
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: blob:",
+            "media-src 'self' blob:",
+            "frame-src 'self' blob:",
+            "worker-src 'self' blob:",
+            f"connect-src {connect}",
+            "frame-ancestors 'none'",
+            "base-uri 'none'",
+            "form-action 'self'",
+        )
+    )
 
 
 def web_index_file(dist: Path) -> Path | None:
@@ -108,19 +184,7 @@ def _sign_in_page(next_path: str, error: str | None = None, status_code: int = 2
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
         "<title>Sign in to Atlas</title>"
-        "<style>"
-        "body{font-family:system-ui,-apple-system,sans-serif;max-width:26rem;margin:5rem auto;"
-        "padding:0 1.25rem;color:#1a1a1a;background:#fafafa}"
-        "h1{font-size:1.35rem;margin-bottom:.5rem}"
-        "p{color:#555;font-size:.95rem;line-height:1.45}"
-        "label{display:block;font-size:.85rem;font-weight:600;margin:1.25rem 0 .4rem}"
-        "input[type=password]{width:100%;box-sizing:border-box;padding:.65rem .75rem;"
-        "border:1px solid #d4d4d4;border-radius:8px;font-size:.95rem;background:#fff}"
-        "button{margin-top:1rem;width:100%;padding:.65rem 1rem;border:0;border-radius:8px;"
-        "background:#111;color:#fff;font-size:.95rem;font-weight:600;cursor:pointer}"
-        ".err{color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;padding:.6rem .75rem;"
-        "border-radius:8px}"
-        "</style></head><body>"
+        f"<style>{_SIGN_IN_STYLE}</style></head><body>"
         "<h1>Sign in to Atlas</h1>"
         "<p>Paste a connect code from <code>atlas connect</code> or your profile token.</p>"
         f"{error_html}"
@@ -137,6 +201,8 @@ def _sign_in_page(next_path: str, error: str | None = None, status_code: int = 2
         headers={
             "Content-Security-Policy": _SIGN_IN_CSP,
             "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "DENY",
         },
     )
@@ -165,8 +231,62 @@ async def _read_credentials(request: Request) -> tuple[str, str]:
     return token, next_path
 
 
+def _too_many_sign_ins(request: Request, wait: int) -> Response:
+    headers = {"Retry-After": str(wait)}
+    if "application/json" in request.headers.get("accept", "").lower():
+        return JSONResponse(
+            {"error": "Too many sign-in attempts. Wait a moment and try again."},
+            status_code=429,
+            headers=headers,
+        )
+    page = _sign_in_page(
+        APP_PATH,
+        error="Too many sign-in attempts. Wait a moment and try again.",
+        status_code=429,
+    )
+    page.headers["Retry-After"] = str(wait)
+    return page
+
+
+def _serve_web_app(request: Request) -> Response:
+    if not auth.is_profile_token(presented_token(request.scope)):
+        target = request.url.path
+        if request.url.query:
+            target = f"{target}?{request.url.query}"
+        return RedirectResponse(
+            url=f"{SIGN_IN_PATH}?next={quote(target, safe='')}", status_code=302
+        )
+    dist = web_dist_dir()
+    index_html = web_index_file(dist) if dist is not None else None
+    if index_html is None:
+        return HTMLResponse(
+            "<!doctype html><html><body><h1>Web UI not built</h1>"
+            "<p>Build the web UI with <code>bun run --cwd desktop web:build</code> "
+            "or open Atlas from the desktop app.</p></body></html>",
+            status_code=503,
+        )
+    raw_html = index_html.read_text(encoding="utf-8")
+    marker = '<meta name="atlas-self-hosted" content="1">'
+    if marker not in raw_html:
+        if "</head>" in raw_html:
+            raw_html = raw_html.replace("</head>", f"  {marker}\n  </head>", 1)
+        else:
+            raw_html = marker + raw_html
+    return HTMLResponse(
+        content=raw_html,
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": _app_csp(request),
+            "Permissions-Policy": _APP_PERMISSIONS_POLICY,
+            "Referrer-Policy": "same-origin",
+            "X-Frame-Options": "DENY",
+        },
+    )
+
+
 def add_self_hosted_web_routes(app: FastAPI) -> None:
     """Mount `/sign-in`, `/app`, and `/web/{asset_path:path}` for self-hosted browser access."""
+    throttle = _SignInThrottle()
 
     @app.get(SIGN_IN_PATH, response_model=None)
     async def sign_in_get(request: Request, next: str = APP_PATH) -> Response:
@@ -177,9 +297,13 @@ def add_self_hosted_web_routes(app: FastAPI) -> None:
 
     @app.post(SIGN_IN_PATH, response_model=None)
     async def sign_in_post(request: Request) -> Response:
+        client = request.client.host if request.client else "unknown"
+        if (wait := throttle.retry_after(client)) is not None:
+            return _too_many_sign_ins(request, wait)
         raw_token, safe = await _read_credentials(request)
         token = _extract_token(raw_token)
         if not auth.is_profile_token(token):
+            throttle.record_failure(client)
             if "application/json" in request.headers.get("accept", "").lower():
                 return JSONResponse(
                     {"error": "That token or connect code didn't work."}, status_code=401
@@ -189,6 +313,7 @@ def add_self_hosted_web_routes(app: FastAPI) -> None:
                 error="That token or connect code didn't work. Run `atlas connect` on the host.",
                 status_code=401,
             )
+        throttle.clear(client)
         response = RedirectResponse(url=safe, status_code=303)
         response.set_cookie(
             key=AUTH_COOKIE,
@@ -203,37 +328,7 @@ def add_self_hosted_web_routes(app: FastAPI) -> None:
 
     @app.get(APP_PATH, response_model=None)
     async def web_app(request: Request) -> Response:
-        if not auth.is_profile_token(presented_token(request.scope)):
-            target = request.url.path
-            if request.url.query:
-                target = f"{target}?{request.url.query}"
-            return RedirectResponse(
-                url=f"{SIGN_IN_PATH}?next={quote(target, safe='')}", status_code=302
-            )
-        dist = web_dist_dir()
-        index_html = web_index_file(dist) if dist is not None else None
-        if index_html is None:
-            return HTMLResponse(
-                "<!doctype html><html><body><h1>Web UI not built</h1>"
-                "<p>Build the web UI with <code>bun run --cwd desktop web:build</code> "
-                "or open Atlas from the desktop app.</p></body></html>",
-                status_code=503,
-            )
-        raw_html = index_html.read_text(encoding="utf-8")
-        marker = '<meta name="atlas-self-hosted" content="1">'
-        if marker not in raw_html:
-            if "</head>" in raw_html:
-                raw_html = raw_html.replace("</head>", f"  {marker}\n  </head>", 1)
-            else:
-                raw_html = marker + raw_html
-        return HTMLResponse(
-            content=raw_html,
-            headers={
-                "Cache-Control": "no-store",
-                "Permissions-Policy": _APP_PERMISSIONS_POLICY,
-                "X-Frame-Options": "DENY",
-            },
-        )
+        return _serve_web_app(request)
 
     @app.get("/web/{asset_path:path}", response_model=None)
     async def web_asset(asset_path: str) -> Response:

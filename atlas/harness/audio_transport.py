@@ -28,6 +28,7 @@ from atlas.harness.openai_transport import (
 )
 from atlas.harness.own_model import TransportContext
 from atlas.harness.request_size import usable_tokens as budget_tokens
+from atlas.model_providers import OPENROUTER_NO_TRAINING_PROVIDER
 from atlas.pictures import Picture
 from atlas.store import traces
 from atlas.store.sessions import Message
@@ -178,6 +179,8 @@ class _OpenAIAudioChatTransport:
             "messages": _chat_messages(request),
             "max_tokens": request.answer_tokens,
         }
+        if self._endpoint == _CHAT_ENDPOINTS["openrouter"]:
+            body["provider"] = dict(OPENROUTER_NO_TRAINING_PROVIDER)
         headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
         started = time.time()  # noqa: TID251 - measures how long a real model call took
         traced = traces.begin(

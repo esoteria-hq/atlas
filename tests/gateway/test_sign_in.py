@@ -211,8 +211,8 @@ def test_the_page_offers_each_provider_set_up(server: Server) -> None:
         assert f"<span>Continue with {provider}</span>" in page.text
     # Each provider's own mark on its button, as Google's and Microsoft's sign-in rules ask.
     assert page.text.count("class='provider-mark'") == 2
-    assert "href='https://esoteria.ai/terms.html'" in page.text
-    assert "href='https://esoteria.ai/privacy.html'" in page.text
+    assert "href='https://esoteria.ai/terms'" in page.text
+    assert "href='https://esoteria.ai/privacy'" in page.text
     # Anyone can start a plan, so nobody is sent to ask for access.
     assert "Request access" not in page.text
 

@@ -78,7 +78,7 @@ Note for the reviewer, with timestamps:
 > The video shows the Atlas Mac app (release build) connecting a test Google account and using each
 > scope.
 >
-> - [mm:ss] Settings › Model: the AI provider that receives what Atlas reads.
+> - [mm:ss] Settings › Models › Language: the AI provider that receives what Atlas reads.
 > - [mm:ss] Connectors › Google: Atlas's notice before Google's page (what it reads, drafts and
 >   sends, what it changes, where it keeps the data, every company that gets some of it, the privacy
 >   policy and delete-your-data links), and the user's "Agree and continue to Google".
@@ -155,24 +155,38 @@ Limited Use statement, as published in the policy and linked from the homepage:
 
 **Who else receives Google user data?**
 
-> The AI Atlas runs on, which the user chose in Settings › Model: everything Atlas reads, to do the
-> work. Calls that AI doesn't take (pictures while on a Claude or ChatGPT subscription, the safety
-> review off a subscription, helpers given a model of their own, videos when the user added a Gemini
-> key) go to the company of the user's own key, or of the model Atlas's settings name. Other
-> companies receive some of it only after the user adds that company's key to Atlas's key file:
-> TypeSafe (each new email or calendar or Drive change, to decide whether it needs the user),
-> Deepgram (the sound of videos, replies read aloud, and people's names to hear in dictation and
-> transcription), Tavily (web searches and pages read), Perplexity (web watches, and searches with
-> Tavily), Blitz (people and company lookups), OpenAI (pictures the user asks for) and Langfuse
-> (a copy of each AI call, at an address the user sets). Atlas's notice lists the ones live for that
-> user, with what each gets, before Google's consent page, and our privacy policy lists them all.
-> Apps the user connected receive what the user asks Atlas to put there.
+> The AI Atlas runs on, which the user chose in Settings › Models › Language: everything Atlas reads,
+> to do the work. Calls that AI doesn't take (pictures while on a Claude or ChatGPT subscription,
+> the safety review off a subscription, a configured background or helper model, audio or video
+> models) go to the company of the user's own key, or of the model Atlas's settings name. Other
+> companies receive some of it only after the user adds that company's key or enables them in
+> Settings: TypeSafe or a chosen ambient decision provider (each new email or calendar or Drive
+> change, to decide whether it needs the user), OpenAI cloud embeddings (past chats and Rolodex
+> pages when enabled; local ONNX embeddings stay on device), Deepgram (the sound of videos, replies
+> read aloud, and people's names to hear in dictation and transcription), Tavily (web searches and
+> pages read), Perplexity (web watches, and searches with Tavily), configured image providers
+> (OpenAI, xAI, Black Forest Labs, or OpenRouter), and Langfuse (a copy of each AI call, at an
+> address the user sets). Atlas's notice lists the ones live for that user, with what each gets,
+> before Google's consent page, and our privacy policy lists them all. Apps the user connected
+> receive what the user asks Atlas to put there.
 
 **Is Google user data used to train AI models?**
 
-> `TODO(developer decision):` the answer depends on the AI training decision in
-> [privacy-policy.md](privacy-policy.md). Esoteria never trains on it. Write here which providers
-> Atlas allows for Google data, or how it warns.
+> No. Esoteria never trains on Google user data. In code, Atlas blocks Connect Google whenever the
+> active configuration includes a direct AI provider whose standard API does not guarantee no model
+> training (direct DeepSeek, direct Kimi, or direct Gemini API), and enforces
+> `provider: {"data_collection": "deny"}` on every OpenRouter request so OpenRouter routes only to
+> non-training providers. OpenAI and Anthropic commercial API keys do not train on inputs by default
+> (with `store: false` on OpenAI Responses calls), and local model servers stay on the user's
+> computer. Users who choose their own Claude or ChatGPT subscription must check an explicit
+> confirmation before connecting Google that they turned off model training in their Anthropic or
+> OpenAI privacy settings (or use a commercial Team, Business, or Enterprise plan).
+
+Evidence: `GOOGLE_DATA_BLOCKED`, `SUBSCRIPTION_OPT_OUT_URLS`, `OPENROUTER_NO_TRAINING_PROVIDER` in
+`atlas/model_providers.py`; `google_blocked_reason()` in `atlas/api/data_recipients.py`;
+`_connection_start()` in `atlas/api/connection_handlers.py`; `AgreeKeys` in
+`desktop/src/renderer/app/connectors/data-notice.tsx`; `MessagesTransport` in
+`atlas/harness/messages_transport.py`.
 
 **How do you protect against prompt injection?** (The Workspace policy asks for it.)
 

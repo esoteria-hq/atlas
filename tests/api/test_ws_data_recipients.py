@@ -190,3 +190,128 @@ def test_the_chosen_image_provider_is_named_as_a_data_recipient(
             False,
         ),
     ]
+
+
+def _recipient_rules(rpc: Rpc) -> list[tuple[str, str, str | None]]:
+    return [
+        (each["name"], each["google_data"], each["opt_out_url"])
+        for each in rpc.call("model_key.get", {})["recipients"]
+    ]
+
+
+@pytest.mark.parametrize(
+    ("provider_name", "model", "key", "expected_rule"),
+    [
+        ("openai", "gpt-6-luna", "sk-openai-key", "allowed"),
+        ("anthropic", "claude-sonnet-5-5", CLAUDE_KEY, "allowed"),
+        ("openrouter", "anthropic/claude-sonnet-5.5", "sk-or-v1-key", "allowed"),
+        ("deepseek", "deepseek-flash", "sk-deepseek-key", "blocked"),
+        ("gemini", "gemini-3.5-flash-lite", "AIzaSy-gemini-key", "blocked"),
+        ("kimi", "kimi-k3.1-pro", "sk-kimi-key", "blocked"),
+    ],
+)
+def test_google_data_policy_marks_training_providers_blocked_and_zdr_providers_allowed(
+    rpc: Rpc,
+    provider_name: str,
+    model: str,
+    key: str,
+    expected_rule: str,
+) -> None:
+    fake = FakeProviders(keys={key})
+    own_model.use_http(fake)
+    try:
+        rpc.call("model_key.save", {"provider": provider_name, "model": model, "key": key})
+        assert _recipient_rules(rpc) == [(provider_name, expected_rule, None)]
+    finally:
+        own_model.use_http(None)
+
+
+@pytest.mark.parametrize(
+    ("model_setting", "expected_provider", "expected_url"),
+    [
+        (
+            "claude-subscription",
+            "anthropic",
+            "https://claude.ai/settings/data-privacy-controls",
+        ),
+        (
+            "chatgpt-subscription",
+            "openai",
+            "https://chatgpt.com/#settings/DataControls",
+        ),
+    ],
+)
+def test_subscriptions_require_opt_out_confirmation_for_google_data(
+    rpc: Rpc,
+    model_setting: str,
+    expected_provider: str,
+    expected_url: str,
+) -> None:
+    config.save_line("model", model_setting)
+
+    rules = _recipient_rules(rpc)
+    assert rules[0] == (expected_provider, "confirm_opt_out", expected_url)
+
+
+def test_background_decision_embeddings_and_mistral_audio_are_named_as_recipients(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FakeProviders(keys={CLAUDE_KEY})
+    own_model.use_http(fake)
+    try:
+        rpc.call(
+            "model_key.save_background",
+            {"provider": "anthropic", "model": "claude-haiku-5-5", "key": CLAUDE_KEY},
+        )
+        config.save_line("decision", "{provider: perplexity, model: sonar}")
+        monkeypatch.setenv("PERPLEXITY_API_KEY", "pplx-key")
+        config.save_line("embeddings", "{model: 'openai:text-embedding-3-small'}")
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-openai-emb")
+        config.save_line("audio_model", "mistral-voxtral-small-latest")
+        monkeypatch.setenv("MISTRAL_API_KEY", "mistral-key")
+
+        named = {name: gets for name, gets, _ in _recipients(rpc)}
+        assert "Background work" in named["Anthropic"]
+        assert "Each new email and calendar or Drive change" in named["Perplexity"]
+        assert named["Mistral"] == "Audio files it listens to"
+    finally:
+        own_model.use_http(None)
+
+
+def test_cloud_embeddings_alone_names_openai_as_recipient(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FakeProviders(keys={CLAUDE_KEY})
+    own_model.use_http(fake)
+    try:
+        rpc.call(
+            "model_key.save",
+            {"provider": "anthropic", "model": "claude-sonnet-5-5", "key": CLAUDE_KEY},
+        )
+        config.save_line("embeddings", "{model: 'openai:text-embedding-3-small'}")
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-openai-emb")
+
+        named = {name: gets for name, gets, _ in _recipients(rpc)}
+        assert "search and match skills" in named["OpenAI"].lower()
+    finally:
+        own_model.use_http(None)
+
+
+def test_google_connection_start_refuses_blocked_provider(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.api.rpc import RpcError
+
+    monkeypatch.setenv("GOOGLE_DESKTOP_CLIENT_ID", "google-desktop-id")
+    monkeypatch.setenv("GOOGLE_DESKTOP_CLIENT_SECRET", "google-desktop-secret")
+    fake = FakeProviders(keys={"sk-deepseek-key"})
+    own_model.use_http(fake)
+    try:
+        rpc.call(
+            "model_key.save",
+            {"provider": "deepseek", "model": "deepseek-flash", "key": "sk-deepseek-key"},
+        )
+        with pytest.raises(RpcError, match="DeepSeek"):
+            rpc.call("connection.start", {"provider": "google"})
+    finally:
+        own_model.use_http(None)

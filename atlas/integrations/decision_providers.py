@@ -14,6 +14,7 @@ import httpx
 
 from atlas.decision_models import DecisionProviderSpec
 from atlas.integrations.typesafe import Answers, Noul, Question, answers_of
+from atlas.model_providers import OPENROUTER_NO_TRAINING_PROVIDER
 
 _ANSWER_TOKENS = 800
 _FENCES = ("<<<STATE", "STATE>>>")
@@ -151,6 +152,8 @@ async def _call_openai_compatible(
     }
     if "perplexity.ai" not in base_url:
         body["response_format"] = {"type": "json_object"}
+    if "openrouter.ai" in base_url:
+        body["provider"] = dict(OPENROUTER_NO_TRAINING_PROVIDER)
     response = await client.post(f"{base_url}/chat/completions", headers=headers, json=body)
     response.raise_for_status()
     payload = cast(dict[str, Any], response.json())
