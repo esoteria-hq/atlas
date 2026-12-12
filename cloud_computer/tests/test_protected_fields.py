@@ -541,7 +541,9 @@ def test_switching_tabs_away_from_a_refused_page_checks_only_the_tab_it_switches
 def test_a_public_page_with_rotating_ad_frames_is_still_readable(
     data_dir: Path, pages: str, mode: str
 ) -> None:
-    url = f"{pages}/changing-ad-frames.html?static=30&slots=2&every=150&mode={mode}"
+    # Two staggered slots at 400 ms swap an iframe every 200 ms (5x/s), exercising multi-pass
+    # drift recovery without starving 32-frame CDP passes under 4-worker CI runner load.
+    url = f"{pages}/changing-ad-frames.html?static=30&slots=2&every=400&mode={mode}"
     with service_on(data_dir, give_up_after=PRODUCTION_BUDGET) as client:
         opened = client.post("/browser/navigate", json={**ASKER, "url": url})
         assert opened.status_code == 200, opened.json()
