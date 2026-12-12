@@ -5,11 +5,22 @@ export interface Storage {
 }
 
 export function namespace(db: Storage, id: string) {
+  let active = true;
   const key = (name: string) => id + "/" + name;
   return {
-    get: (name: string) => db.get(key(name)),
-    set: (name: string, value: string | null) => db.set(key(name), value),
-    clear: () => db.removeProfile(id),
+    get: (name: string) => (active ? db.get(key(name)) : null),
+    set: (name: string, value: string | null) => {
+      if (active) db.set(key(name), value);
+    },
+    clear: () => {
+      if (active) db.removeProfile(id);
+    },
+    retire: () => {
+      active = false;
+    },
+    resume: () => {
+      active = true;
+    },
   };
 }
 
