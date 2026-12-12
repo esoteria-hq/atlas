@@ -11,6 +11,8 @@ import {
   BookOpen,
   Bell,
   Server,
+  Cpu,
+  Vault,
 } from "lucide-react-native";
 import { Identity, Safety, Feedback, Privacy } from "../src/settings/general";
 import { Rules, Bringing } from "../src/settings/review";
@@ -83,7 +85,9 @@ export default function Settings() {
           />
         ))}
       </Card>
-      <Card>
+      <Card style={{ paddingVertical: 4, gap: 0 }}>
+        <Row title="Vault" icon={Vault} onPress={() => router.push("/vault")} />
+        <Row title="Models" icon={Cpu} onPress={() => router.push("/models")} />
         <Row
           icon={Server}
           title="Where Atlas runs"

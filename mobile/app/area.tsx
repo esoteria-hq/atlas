@@ -1,3 +1,4 @@
+import { Finances } from "../src/work/figures";
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
@@ -215,6 +216,7 @@ function AreaPage({ area, selected }: { area: Area; selected?: string }) {
       )}
       <NeedsList cards={work.waiting.filter((c) => c.area === id)} />
       <TaskList title="Under way" items={jobs} />
+      {id === "finance" && <Finances />}
       {id === "sales" && (
         <Card style={{ paddingVertical: 6 }}>
           <Row

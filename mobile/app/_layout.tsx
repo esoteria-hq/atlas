@@ -1,3 +1,4 @@
+import { PrivacyScreen } from "../src/privacy";
 import { useState } from "react";
 import { Stack } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -38,9 +39,11 @@ export default function Root() {
         save={(value) => storage?.set("appearance", value)}
       >
         {storage ? (
-          <AccountsProvider storage={storage}>
-            <Screens />
-          </AccountsProvider>
+          <PrivacyScreen storage={storage}>
+            <AccountsProvider storage={storage}>
+              <Screens />
+            </AccountsProvider>
+          </PrivacyScreen>
         ) : (
           <Page title="Atlas">
             <Label>

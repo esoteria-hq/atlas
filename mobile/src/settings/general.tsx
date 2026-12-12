@@ -1,3 +1,4 @@
+import { LockSetting } from "../privacy";
 import { useState } from "react";
 import { View, Linking, Platform } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -344,6 +345,7 @@ export function Privacy() {
   });
   return (
     <>
+      <LockSetting />
       <Card>
         <Label strong>Export your data</Label>
         <Label tone="muted">
@@ -360,8 +362,9 @@ export function Privacy() {
       <Card>
         <Label strong>Forget everything</Label>
         <Label tone="secondary">
-          Permanently remove personal history and memory across this Atlas.
-          People marked Left out stay excluded. This can’t be undone.
+          Permanently delete all chats, memory and your Rolodex from this Atlas.
+          Export first if you want a copy. People marked Left out stay excluded.
+          This can’t be undone.
         </Label>
         {confirmed && (
           <Field

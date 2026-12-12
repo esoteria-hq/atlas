@@ -972,3 +972,4 @@ its license in its own directory. Expo, React, React Native, React Native Web, R
 React Native Screens, Safe Area Context, NetInfo, TanStack Query and base64-js use the MIT
 license. The [Lucide icons license](mobile/licenses/lucide.txt) includes the Feather attribution.
 The Markdown reader uses [Marked](mobile/licenses/marked.txt) under the MIT license.
+Invite codes use [uqr](mobile/licenses/uqr.txt) under the MIT license.

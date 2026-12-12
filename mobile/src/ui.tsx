@@ -203,20 +203,15 @@ export function Row({
   end?: ReactNode;
 }) {
   const c = useColors();
-  return (
-    <Pressable
-      disabled={!onPress}
-      accessibilityRole={onPress ? "button" : undefined}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 50,
-        paddingVertical: 9,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-        opacity: pressed ? 0.6 : 1,
-      })}
-    >
+  const style: ViewStyle = {
+    minHeight: 50,
+    paddingVertical: 9,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  };
+  const content = (
+    <>
       {Icon && <Icon color={c.ink} size={20} strokeWidth={1.7} />}
       <View style={{ flex: 1, gap: 2 }}>
         <Label>{title}</Label>
@@ -227,6 +222,16 @@ export function Row({
         )}
       </View>
       {end ?? (onPress ? <ChevronRight size={17} color={c.muted} /> : null)}
+    </>
+  );
+  if (!onPress) return <View style={style}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [style, { opacity: pressed ? 0.6 : 1 }]}
+    >
+      {content}
     </Pressable>
   );
 }
