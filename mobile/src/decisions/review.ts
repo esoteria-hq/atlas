@@ -2,10 +2,11 @@ import type {
   ActionLine,
   ApprovalEdits,
   CardBody,
+  CalendarChange,
   CardFile,
 } from "../../../desktop/src/contract/generated";
 
-type Input = "text" | "long" | "addresses" | "count";
+type Input = "text" | "long" | "time" | "addresses" | "count";
 export type Line = {
   label: string;
   value: string;
@@ -19,6 +20,33 @@ type Review = {
   warnings: string[];
 };
 type Value = string | string[] | number | undefined | null;
+
+export function meetingTime(
+  value: string,
+  calendar: Pick<CalendarChange, "zone" | "all_day">,
+  end = false,
+) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return value;
+  if (end && calendar.all_day) date.setUTCDate(date.getUTCDate() - 1);
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      ...(calendar.all_day
+        ? { timeZone: "UTC" }
+        : {
+            timeZone: calendar.zone || undefined,
+            hour: "numeric",
+            minute: "2-digit",
+            timeZoneName: "short",
+          }),
+    }).format(date);
+  } catch {
+    return value;
+  }
+}
 
 export function review(body: CardBody): Review {
   const lines: Line[] = [];
@@ -59,8 +87,20 @@ export function review(body: CardBody): Review {
       const editable = c.action === "create" || c.action === "update";
       const field = (name: string) => (editable ? name : undefined);
       add("Meeting", c.title, field("title"), "text", c.before?.title);
-      add("Starts", c.start, field("start"), "text", c.before?.start);
-      add("Ends", c.end, field("end"), "text", c.before?.end);
+      add(
+        c.all_day ? "First day" : "Starts",
+        c.start,
+        field("start"),
+        "time",
+        c.before?.start,
+      );
+      add(
+        c.all_day ? "Last day" : "Ends",
+        c.end,
+        field("end"),
+        "time",
+        c.before?.end,
+      );
       add("Time zone", c.zone);
       add(
         "Location",

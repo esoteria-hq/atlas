@@ -1,10 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { review, editsFor, meetingTime } from "../src/decisions/review";
+import { choices, decide, receipt, pendingKey } from "../src/decisions/actions";
+import type { EngineClient } from "../src/engine";
+import { createStorage } from "../src/cache";
+import { EngineError } from "../../desktop/src/shared/engine-answers";
+import { partition, changed } from "../src/decisions/queue";
 import type {
   ApprovalCard,
   CardBody,
 } from "../../desktop/src/contract/generated";
-import { review, editsFor } from "../src/decisions/review";
 
 const reply: CardBody = {
   kind: "email.send",
@@ -100,11 +105,6 @@ test("browser edits preserve labels, and requests expose the full method, URL, a
       assert.ok(words.includes(field));
   }
 });
-
-import { choices, decide, receipt, pendingKey } from "../src/decisions/actions";
-import type { EngineClient } from "../src/engine";
-import { createStorage } from "../src/cache";
-import { EngineError } from "../../desktop/src/shared/engine-answers";
 
 const card: ApprovalCard = {
   id: "mail",
@@ -233,8 +233,6 @@ test("a refusal clears only that identity and a group addresses exactly the revi
   );
 });
 
-import { partition, changed } from "../src/decisions/queue";
-
 test("the queue keeps active chat approvals, set-aside cards and receipts separate", () => {
   const chat: ApprovalCard = { ...card, place: "chat" };
   const saved: ApprovalCard = {
@@ -258,4 +256,16 @@ test("the queue keeps active chat approvals, set-aside cards and receipts separa
   assert.equal(changed([chat], [{ ...chat, content_revision: 4 }]), true);
   assert.equal(changed([chat], [{ ...chat, id: "different" }]), true);
   assert.equal(changed([chat], [{ ...chat }]), false);
+});
+
+test("the queue uses the meeting’s zone, and an all-day event keeps its date", () => {
+  const at = "2027-01-02T03:30:00Z";
+  const local = meetingTime(at, { zone: "America/Los_Angeles" });
+  assert.match(local, /Jan 1/);
+  assert.match(local, /7:30/);
+  assert.match(
+    meetingTime(at, { zone: "America/Los_Angeles", all_day: true }),
+    /Jan 2/,
+  );
+  assert.equal(meetingTime("time pending", {}), "time pending");
 });

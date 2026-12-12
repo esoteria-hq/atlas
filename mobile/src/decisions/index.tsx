@@ -27,6 +27,7 @@ import {
 import { Button, Card, Capsule, Label, Page, Problem, Row } from "../ui";
 import { useColors } from "../theme";
 import { useAtlas } from "../runtime";
+import { meetingTime } from "./review";
 import { choices } from "./actions";
 import { useApprovals, usePress } from "./hooks";
 
@@ -48,11 +49,15 @@ function info(card: ApprovalCard) {
     return {
       icon: CalendarDays,
       subject: body.calendar.title,
-      preview: [body.calendar.start, body.calendar.location]
+      preview: [
+        meetingTime(body.calendar.start, body.calendar),
+        body.calendar.all_day ? "All day" : body.calendar.location,
+      ]
         .filter(Boolean)
         .join(" · "),
       source: card.account,
-      action: "Review invite",
+      action:
+        body.calendar.action === "create" ? "Review invite" : "Review change",
     };
   if (body.kind === "slack.send")
     return {
@@ -143,9 +148,11 @@ function Queue({ cards }: { cards: ApprovalCard[] }) {
     ? "Needs a fix"
     : card.charge
       ? "Payment"
-      : KIND_FACTS[card.kind]?.family === "draft"
-        ? "Draft ready"
-        : "Review";
+      : card.kind === "calendar.change"
+        ? "Calendar"
+        : KIND_FACTS[card.kind]?.family === "draft"
+          ? "Draft ready"
+          : "Review";
   const move = (step: number) =>
     select(cards[(index + step + cards.length) % cards.length].id);
   return (

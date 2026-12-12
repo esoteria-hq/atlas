@@ -12,7 +12,7 @@ import {
 import { useColors } from "../theme";
 import { useAtlas } from "../runtime";
 import { Card, Field, Label, Row, Button, Problem } from "../ui";
-import { review } from "./review";
+import { review, meetingTime } from "./review";
 
 export type Draft = { values: Record<string, string>; removed: number[] };
 export const initial: Draft = { values: {}, removed: [] };
@@ -151,6 +151,12 @@ export function Face({
         </Label>
       ))}
       {lines.map(({ label, value, key, input, before }, i) => {
+        const calendar =
+          card.body.kind === "calendar.change" ? card.body.calendar : null;
+        const show = (value: string) =>
+          input === "time" && calendar
+            ? meetingTime(value, calendar, label === "Last day")
+            : value;
         const text =
           key && Object.hasOwn(draft.values, key) ? draft.values[key] : value;
         if (!text && !before && !(edit && key) && !value) return null;
@@ -165,7 +171,9 @@ export function Face({
             key={i}
           >
             <Label tone="muted" size={14}>
-              {label}
+              {edit && input === "time" && calendar?.all_day && key === "end"
+                ? "Ends at midnight after the last day"
+                : label}
             </Label>
             {!!before && before !== text && (
               <Label
@@ -173,7 +181,7 @@ export function Face({
                 size={15}
                 style={{ textDecorationLine: "line-through" }}
               >
-                {before}
+                {show(before)}
               </Label>
             )}
             {edit && key ? (
@@ -196,7 +204,7 @@ export function Face({
                 }
               />
             ) : (
-              <Label selectable>{text || "Removed"}</Label>
+              <Label selectable>{show(text) || "Removed"}</Label>
             )}
           </View>
         );
