@@ -1,5 +1,6 @@
 import { stopMemo } from "./chat/memo-player";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import {
   ActivityIndicator,
   Alert,
@@ -50,15 +51,17 @@ export function Dictate({ onText }: { onText: (text: string) => void }) {
     }
     show("idle");
   }
-  useEffect(() => {
-    const app = AppState.addEventListener("change", (state) => {
-      if (state === "background") cancel();
-    });
-    return () => {
-      app.remove();
-      cancel();
-    };
-  }, [stream]);
+  useFocusEffect(
+    useCallback(() => {
+      const app = AppState.addEventListener("change", (state) => {
+        if (state === "background") cancel();
+      });
+      return () => {
+        app.remove();
+        cancel();
+      };
+    }, [stream]),
+  );
   async function begin() {
     if (Platform.OS !== "ios" || !stream) {
       Alert.alert(
