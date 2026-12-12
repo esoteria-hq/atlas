@@ -28,6 +28,11 @@ import { useConversation } from "../src/chat/conversation";
 import { ChatMessage, Parts } from "../src/chat/messages";
 import { Options } from "../src/chat/options";
 import { Question } from "../src/chat/question";
+import {
+  readingPosition,
+  type ScrollChange,
+  type ScrollPosition,
+} from "../src/chat/scroll";
 
 export default function ChatRoute() {
   const { id, text } = useLocalSearchParams<{ id?: string; text?: string }>();
@@ -95,7 +100,15 @@ function Conversation({ id }: { id: string }) {
   const [find, search] = useState<string | null>(null);
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [away, setAway] = useState(false);
+  const reading = useRef<ScrollPosition | null>(null);
+  const updateScroll = (change: ScrollChange) => {
+    reading.current = readingPosition(reading.current, change);
+    setAway(reading.current !== null);
+    if (!reading.current && !("offset" in change) && find === null)
+      list.current?.scrollToEnd({ animated: false });
+  };
   const jump = () => {
+    reading.current = null;
     setAway(false);
     list.current?.scrollToEnd();
   };
@@ -215,21 +228,18 @@ function Conversation({ id }: { id: string }) {
             onScroll={({
               nativeEvent: { contentOffset, layoutMeasurement, contentSize },
             }) =>
-              setAway(
-                contentSize.height -
-                  layoutMeasurement.height -
-                  contentOffset.y >
-                  120,
-              )
+              updateScroll({
+                contentHeight: contentSize.height,
+                viewportHeight: layoutMeasurement.height,
+                offset: contentOffset.y,
+              })
             }
-            onContentSizeChange={() => {
-              if (!away && find === null)
-                list.current?.scrollToEnd({ animated: false });
-            }}
-            onLayout={() => {
-              if (!away && find === null)
-                list.current?.scrollToEnd({ animated: false });
-            }}
+            onContentSizeChange={(_, contentHeight) =>
+              updateScroll({ contentHeight })
+            }
+            onLayout={({ nativeEvent: { layout } }) =>
+              updateScroll({ viewportHeight: layout.height })
+            }
             contentContainerStyle={{ padding: 18, gap: 18 }}
           >
             <Problem error={issue} retry={retry} />
