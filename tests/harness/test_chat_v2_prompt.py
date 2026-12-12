@@ -656,7 +656,9 @@ def test_repository_work_goes_to_a_coding_job_and_a_narrow_lookup_reads_github()
     # The full workflow manual (including the 4 synced static rules) lives in code-changes/SKILL.md
     skill = (paths.bundled_skills_dir() / "code-changes" / "SKILL.md").read_text(encoding="utf-8")
     assert "Keep repository checkouts (a clone, archive download, or any other fetch)" in skill
-    assert 'CodingAgent action "projects", never by searching their computer with Shell' in skill
+    assert (
+        'CodingAgent action "projects", never by searching the user\'s computer with Shell' in skill
+    )
     assert "The job commits its work and Atlas pushes it when the job ends" in skill
     assert (
         "the job's prompt says nothing of pushing, neither to push nor not to, even when" in skill
