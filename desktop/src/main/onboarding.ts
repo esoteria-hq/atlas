@@ -21,6 +21,7 @@ import {
   withAllowed,
   withGrantedAutomation,
 } from "./grants";
+import { startPermissionCoach } from "./permission-coach/window";
 import { showLostGrants } from "./windows";
 import type { Helper, ScreenRecordingObservation } from "./helper/commands";
 
@@ -229,6 +230,9 @@ export function startOnboarding(
   observations: Pick<Helper, "onScreenRecording" | "onAccessibilityDenied">,
   openedAtLogin = false,
 ): void {
+  const permissionCoach = startPermissionCoach(grants);
+  grants.coach = (key) => permissionCoach.start([key]);
+  grants.guide = (keys) => permissionCoach.start(keys);
   const ready = readDesktopState().then((saved) =>
     createOnboarding({
       grants,
