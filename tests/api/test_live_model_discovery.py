@@ -17,11 +17,35 @@ from atlas.harness import (
     own_model,
 )
 from tests.api.rpc import Rpc
-from tests.api.test_ws_model_key_programs import ON_MAX, _claude_says, _codex_installed
 from tests.api.test_ws_model_lists import KEYS
 from tests.fakes import provider_model_lists as lists
 from tests.fakes.fake_codex import FakeCodex
 from tests.fakes.fake_model_providers import FakeProviders
+
+ON_MAX: dict[str, object] = {
+    "loggedIn": True,
+    "authMethod": "claude.ai",
+    "apiProvider": "firstParty",
+    "email": "dana@example.com",
+    "subscriptionType": "max",
+    "planTier": "max_20x",
+}
+
+
+def _claude_says(folder: Path, status: dict[str, object]) -> None:
+    program = folder / "claude"
+    program.write_text(
+        f"#!/bin/sh\n[ \"$*\" = 'auth status --json' ] || exit 2\necho '{json.dumps(status)}'\n",
+        encoding="utf-8",
+    )
+    program.chmod(0o755)
+
+
+def _codex_installed(folder: Path) -> None:
+    program = folder / "codex"
+    program.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    program.chmod(0o755)
+
 
 CODEX_LIVE_MODELS: list[dict[str, Any]] = [
     {
@@ -178,7 +202,10 @@ def test_codex_write_models_clones_real_catalog_entry_from_models_cache(
                         "priority": 2,
                         "context_window": 272000,
                         "shell_type": "shell_command",
+                        "tool_mode": "code_mode_only",
+                        "model_messages": {"instructions_template": "You are Codex"},
                         "apply_patch_tool_type": "freeform",
+                        "experimental_supported_tools": ["clock", "multi_agent_v2_in_code_mode"],
                         "include_skills_usage_instructions": True,
                         "supports_search_tool": True,
                         "node_repl_disabled": False,
@@ -195,7 +222,10 @@ def test_codex_write_models_clones_real_catalog_entry_from_models_cache(
     assert entry["display_name"] == "GPT-6.2-Astra"
     assert entry["context_window"] == 272000
     assert entry["shell_type"] == "disabled"
+    assert "tool_mode" not in entry
+    assert "model_messages" not in entry
     assert entry["apply_patch_tool_type"] is None
+    assert entry["experimental_supported_tools"] == []
     assert entry["include_skills_usage_instructions"] is False
     assert entry["supports_search_tool"] is False
     assert entry["node_repl_disabled"] is True

@@ -65,18 +65,19 @@ def parse_sdk_models(raw: object) -> tuple[model_lists.ModelChoice, ...]:
     """Parse Claude Agent SDK's `get_server_info()["models"]` into ModelChoice items."""
     if not isinstance(raw, list):
         return ()
+    entries = [
+        cast(dict[str, object], item) for item in cast(list[object], raw) if isinstance(item, dict)
+    ]
     default_id: str | None = None
-    for item in raw:
-        if isinstance(item, dict) and item.get("value") == "default":
+    for item in entries:
+        if item.get("value") == "default":
             resolved = item.get("resolvedModel")
             if isinstance(resolved, str) and resolved.strip():
                 default_id = resolved.strip()
                 break
     by_id: dict[str, model_lists.ModelChoice] = {}
     order: list[str] = []
-    for item in raw:
-        if not isinstance(item, dict):
-            continue
+    for item in entries:
         value = item.get("value")
         resolved = item.get("resolvedModel")
         model_id = (
@@ -97,7 +98,7 @@ def parse_sdk_models(raw: object) -> tuple[model_lists.ModelChoice, ...]:
             else None
         )
         efforts = model_lists.map_efforts(item.get("supportedEffortLevels"))
-        recommended = model_id == default_id or value == "default"
+        recommended = bool(model_id == default_id or value == "default")
         existing = by_id.get(model_id)
         if existing is None:
             order.append(model_id)
@@ -129,6 +130,7 @@ async def models(
             return cached[1]
     from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, ClaudeSDKError
 
+    info: object = None
     try:
         with tempfile.TemporaryDirectory(prefix="atlas-claude-models-") as work:
             options = ClaudeAgentOptions(
@@ -144,7 +146,8 @@ async def models(
     except (OSError, TimeoutError, ClaudeSDKError) as error:
         logger.info("Claude Code couldn't be asked for its models: %s", type(error).__name__)
         return ()
-    listed = parse_sdk_models(info.get("models") if isinstance(info, dict) else None)
+    raw_models = cast(dict[str, object], info).get("models") if isinstance(info, dict) else None
+    listed = parse_sdk_models(raw_models)
     if listed:
         _models_cache[cache_key] = (now, listed)
     return listed

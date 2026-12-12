@@ -157,7 +157,7 @@ async def check(sign_in: SignInFolder) -> Checked:
     try:
         async with (
             asyncio.timeout(_WAIT_SECONDS),
-            codex_program.opened(codex, Path(folder.name), sign_in, catalog=False) as opened,
+            codex_program.opened_catalog(codex, Path(folder.name), sign_in) as opened,
         ):
             account, plan, version = opened.account, opened.plan, opened.version
             email = opened.email

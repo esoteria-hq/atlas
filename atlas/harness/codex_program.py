@@ -243,19 +243,25 @@ def arguments(
     return argv
 
 
-_ATLAS_ISOLATION: JsonObject = {
-    "shell_type": "disabled",
-    "visibility": "list",
-    "include_skills_usage_instructions": False,
-    "include_plugin_usage_instructions": False,
-    "include_apps_usage_instructions": False,
-    "apply_patch_tool_type": None,
-    "supports_search_tool": False,
-    "supports_experimental_context": False,
-    "node_repl_auto_review_required": True,
-    "node_repl_disabled": True,
-    "base_instructions": "Atlas gives its instructions with each thread.",
-}
+# Model-capability fields copied from Codex's own `models_cache.json` onto Atlas's isolated
+# `MODEL_ENTRY` so new models keep their real context window, reasoning levels, and display name
+# without ever pulling Codex's `tool_mode`, `model_messages`, or built-in tool flags into Atlas.
+_SAFE_CATALOG_FIELDS = (
+    "display_name",
+    "description",
+    "supported_reasoning_levels",
+    "context_window",
+    "max_context_window",
+    "effective_context_window_percent",
+    "comp_hash",
+    "input_modalities",
+    "support_verbosity",
+    "default_verbosity",
+    "supports_image_detail_original",
+    "supports_reasoning_effort_updates",
+    "use_responses_lite",
+    "truncation_policy",
+)
 
 
 def _codex_home(sign_in: SignInFolder) -> Path:
@@ -268,13 +274,15 @@ def _codex_home(sign_in: SignInFolder) -> Path:
 def _models_cache_entries(sign_in: SignInFolder) -> list[JsonObject]:
     cache_path = _codex_home(sign_in) / "models_cache.json"
     try:
-        raw = json.loads(cache_path.read_text(encoding="utf-8"))
+        raw: object = json.loads(cache_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    entries = raw.get("models") if isinstance(raw, dict) else None
+    entries = cast(dict[str, object], raw).get("models") if isinstance(raw, dict) else None
     if not isinstance(entries, list):
         return []
-    return [cast(JsonObject, item) for item in entries if isinstance(item, dict)]
+    return [
+        cast(JsonObject, item) for item in cast(list[object], entries) if isinstance(item, dict)
+    ]
 
 
 def cached_catalog_entry(slug: str, sign_in: SignInFolder = "program") -> JsonObject | None:
@@ -309,22 +317,25 @@ def cached_models(sign_in: SignInFolder = "program") -> tuple[model_lists.ModelC
 
 def parse_model_list(response: object) -> tuple[model_lists.ModelChoice, ...]:
     """Parse Codex app-server's `model/list` answer into visible ModelChoice entries."""
-    items = response.get("data") if isinstance(response, dict) else None
+    items = cast(dict[str, object], response).get("data") if isinstance(response, dict) else None
     if not isinstance(items, list):
         return ()
     choices: list[model_lists.ModelChoice] = []
     seen: set[str] = set()
-    for raw in items:
-        if not isinstance(raw, dict) or raw.get("hidden") is True:
+    for raw in cast(list[object], items):
+        if not isinstance(raw, dict):
             continue
-        slug = raw.get("id") or raw.get("model")
+        entry = cast(dict[str, object], raw)
+        if entry.get("hidden") is True:
+            continue
+        slug = entry.get("id") or entry.get("model")
         if not isinstance(slug, str) or not slug.strip() or slug in seen:
             continue
         seen.add(slug)
-        display = raw.get("displayName")
+        display = entry.get("displayName")
         shown = display.strip() if isinstance(display, str) and display.strip() else None
-        efforts = model_lists.map_efforts(raw.get("supportedReasoningEfforts"))
-        choices.append(model_lists.ModelChoice(slug, shown, bool(raw.get("isDefault")), efforts))
+        efforts = model_lists.map_efforts(entry.get("supportedReasoningEfforts"))
+        choices.append(model_lists.ModelChoice(slug, shown, bool(entry.get("isDefault")), efforts))
     return tuple(choices)
 
 
@@ -335,15 +346,16 @@ def write_models(
     *,
     sign_in: SignInFolder = "program",
 ) -> Path:
-    """The model entry Codex reads, written in `folder`: clones the model's real entry from
-    Codex's cache when present, keeping Atlas's isolation overrides."""
+    """The model entry Codex reads, written in `folder`: starts from Atlas's isolated `MODEL_ENTRY`
+    and overlays only safe capability metadata from Codex's `models_cache.json` when present."""
     models = folder / "models.json"
     slug = model(chosen_model)
-    base = cached_catalog_entry(slug, sign_in) or dict(MODEL_ENTRY)
+    cached = cached_catalog_entry(slug, sign_in) or {}
+    metadata: JsonObject = {key: cached[key] for key in _SAFE_CATALOG_FIELDS if key in cached}
     entry: JsonObject = {
-        **base,
+        **MODEL_ENTRY,
+        **metadata,
         "slug": slug,
-        **_ATLAS_ISOLATION,
         "default_reasoning_level": reasoning_effort(effort),
     }
     models.write_text(json.dumps({"models": [entry]}), encoding="utf-8")
@@ -421,24 +433,15 @@ async def start_thread(
 
 
 @asynccontextmanager
-async def opened(
-    codex: Path,
+async def _open_session(
+    argv: list[str],
     folder: Path,
     sign_in: SignInFolder,
     *,
-    chosen_model: str | None = None,
-    effort: Effort | None = None,
-    catalog: bool = True,
+    list_models: bool = False,
 ) -> AsyncGenerator[Opened]:
-    """The user's Codex started with its own tools off, its work folder an empty one in `folder`,
-    signed in from the folder `sign_in` names, and asked who it is signed in as; ended on leaving.
-    When `catalog` is False, Codex keeps its own model catalog and is asked for `model/list`.
-    Raises OSError when it can't be started and CodexBroke when it ends or refuses before it
-    answers."""
     work = folder / "work"
     work.mkdir(exist_ok=True)
-    models_path = write_models(folder, chosen_model, effort, sign_in=sign_in) if catalog else None
-    argv = arguments(codex, models_path, chosen_model, effort)
     server = await codex_app_server.start(argv, environment(sign_in), work)
     connection = Connection(server)
     try:
@@ -454,13 +457,45 @@ async def opened(
         account, plan, email = parse_account(found.get("account"))
         version = parse_version(hello.get("userAgent"))
         listed: tuple[model_lists.ModelChoice, ...] = ()
-        if not catalog and account == "chatgpt":
+        if list_models and account == "chatgpt":
             with suppress(CodexBroke):
                 listed = parse_model_list(await connection.request("model/list", {}))
         yield Opened(connection, work, account, plan, email, version, listed)
     finally:
         with suppress(OSError):
             await server.close()
+
+
+@asynccontextmanager
+async def opened(
+    codex: Path,
+    folder: Path,
+    sign_in: SignInFolder,
+    *,
+    chosen_model: str | None = None,
+    effort: Effort | None = None,
+) -> AsyncGenerator[Opened]:
+    """The user's Codex started with its own tools off, its work folder an empty one in `folder`,
+    signed in from the folder `sign_in` names, and asked who it is signed in as; ended on leaving.
+    Raises OSError when it can't be started and CodexBroke when it ends or refuses before it
+    answers."""
+    models_path = write_models(folder, chosen_model, effort, sign_in=sign_in)
+    argv = arguments(codex, models_path, chosen_model, effort)
+    async with _open_session(argv, folder, sign_in) as session:
+        yield session
+
+
+@asynccontextmanager
+async def opened_catalog(
+    codex: Path,
+    folder: Path,
+    sign_in: SignInFolder,
+) -> AsyncGenerator[Opened]:
+    """Open Codex keeping its own model catalog so `account/read` and `model/list` return the
+    live models available on this subscription."""
+    argv = arguments(codex, None)
+    async with _open_session(argv, folder, sign_in, list_models=True) as session:
+        yield session
 
 
 def parse_account(found: object) -> tuple[Account, str | None, str | None]:

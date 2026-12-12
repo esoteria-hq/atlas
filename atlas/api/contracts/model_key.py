@@ -342,6 +342,10 @@ class PlanAccountView(BaseModel):
     plan: str | None
 
 
+def _no_choices() -> list[ModelChoiceView]:
+    return []
+
+
 class SubscriptionProgramView(BaseModel):
     """A subscription's program on the engine's computer, as the program itself says: whether it
     is installed and signed in, and as whom, from its own sign-in (`account`, or the pasted token
@@ -357,7 +361,7 @@ class SubscriptionProgramView(BaseModel):
     install: str
     sign_in: str
     models: list[str] = Field(default_factory=list)
-    model_choices: list[ModelChoiceView] = Field(default_factory=list)
+    model_choices: list[ModelChoiceView] = Field(default_factory=_no_choices)
     models_listed: bool = False
 
 

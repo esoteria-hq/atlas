@@ -12,6 +12,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from typing import cast
 
 import httpx2
 from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
@@ -37,8 +38,12 @@ def map_efforts(levels: object) -> tuple[ReasoningEffort, ...] | None:
     if not isinstance(levels, list | tuple):
         return None
     mapped: list[ReasoningEffort] = []
-    for raw in levels:
-        token = raw.get("reasoningEffort") or raw.get("effort") if isinstance(raw, dict) else raw
+    for raw in cast(list[object] | tuple[object, ...], levels):
+        if isinstance(raw, dict):
+            entry = cast(dict[str, object], raw)
+            token = entry.get("reasoningEffort") or entry.get("effort")
+        else:
+            token = raw
         if not isinstance(token, str):
             continue
         lowered = token.strip().lower()
