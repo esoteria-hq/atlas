@@ -62,6 +62,9 @@ describe("Connect your mail and calendar", () => {
     expect(await screen.findByText("Step 1 of 3")).toBeVisible();
 
     await user.click(await within(rowOf("Claude")).findByRole("button", { name: "Continue" }));
+    await user.click(
+      within(rowOf("Claude")).getByRole("button", { name: "I understand, use Claude" }),
+    );
 
     expect(await heading("Connect your mail and calendar")).toBeVisible();
     expect(screen.getByText("Step 2 of 3")).toBeVisible();

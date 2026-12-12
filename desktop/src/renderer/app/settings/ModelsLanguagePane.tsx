@@ -19,6 +19,7 @@ import {
   PROGRAMS,
   programsQuery,
 } from "../../api/model-key";
+import { ClaudeRiskBadge, ClaudeRiskNotice } from "../../components/claude-risk";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -53,7 +54,7 @@ export function LanguagePane() {
       {showPlans && (
         <Group title="Subscriptions" anchor="plan">
           <div className={BOX}>
-            {(["claude", "chatgpt"] as const).map((name) => (
+            {(["chatgpt", "claude"] as const).map((name) => (
               <SubscriptionRow
                 key={name}
                 shown={shown}
@@ -254,9 +255,10 @@ function SubscriptionRow({
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
       >
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="flex items-center gap-2 text-body font-medium text-ink">
+          <span className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
             {plan}
             {active && <Chip tone="ok">Active</Chip>}
+            {name === "claude" && <ClaudeRiskBadge />}
           </span>
           <span className="truncate text-faint text-ink-3">{subtitle}</span>
         </span>
@@ -358,6 +360,7 @@ function SubscriptionForm({
         void apply(sent ? { token: sent } : { sign_in: "program" });
       }}
     >
+      {name === "claude" && <ClaudeRiskNotice />}
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
         <label className="flex flex-col gap-1">
           <span className="text-faint font-medium text-ink-3">Model</span>
