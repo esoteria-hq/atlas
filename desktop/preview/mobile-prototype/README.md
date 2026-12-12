@@ -1,0 +1,36 @@
+# Atlas on a phone
+
+This is a throwaway design prototype for portrait review. It uses Atlas’s font, orb,
+icons and buttons with sample data. It runs separately from the desktop and web apps.
+
+From the repository root, run `PREVIEW_PORT=5180 bun run --cwd desktop preview`.
+Open [the phone preview](http://127.0.0.1:5180/preview/mobile-prototype/index.html).
+On a desktop browser the controls below the phone switch platform, theme and screen.
+On a narrow viewport the preview uses the whole window. Browser Back retraces your steps.
+
+## Try it
+
+- Open Needs you, pick the two emails, edit the first and review it. Send shows a sample receipt.
+- Open Chats and Q4 territory research. Follow the file or task, or start a chat with the pen.
+  Type to switch the microphone to Send. The plus opens the attachment picker.
+- Open More, Calendar, then Acme renewal. Move between Brief, Write-up and Transcript.
+
+The screen picker includes alternate points in time, such as a paused task and its result.
+Controls illustrate placement. Only selected paths respond. Nothing connects to an account,
+records audio, moves money or sends a message. Draft text lasts only until reload.
+
+## Design choices
+
+Home compares three layouts. Tabs keeps the next meeting and first decision visible.
+Menu makes more space for updates but hides the other destinations. Focus keeps the
+composer close and drops the day summary. The draft uses Tabs.
+
+A detail replaces the list so a draft, record or transcript can use the full width.
+Decisions stay below the scrolling content. The badge counts blockers, while All counts
+the whole queue. Phone permissions live with the device. Mac shortcuts, updates and local
+access stay on the Mac.
+
+For three screens side by side, use the screen group name in the query, for example
+[Conversations on iPhone](http://127.0.0.1:5180/preview/mobile-prototype/index.html?board=Conversations)
+or [Conversations on Android](http://127.0.0.1:5180/preview/mobile-prototype/index.html?board=Conversations&device=android).
+Use a wide browser window. The status area, gesture bar and frame are drawn for comparison.
