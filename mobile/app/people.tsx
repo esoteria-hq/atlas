@@ -1,9 +1,18 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Plus, Users, History } from "lucide-react-native";
 import type { ListTab } from "../../desktop/src/contract/generated";
-import { Page, Label, Row, IconButton, Field, Card, Button } from "../src/ui";
+import {
+  Problem,
+  Page,
+  Label,
+  Row,
+  IconButton,
+  Field,
+  Card,
+  Button,
+} from "../src/ui";
 import { Add } from "../src/records/Add";
 import { tabs, nameOf, introduction } from "../src/records/model";
 import {
@@ -34,6 +43,11 @@ export default function People() {
         <Label tone="secondary">
           Ask someone you know for an introduction.
         </Label>
+        {read.isLoading && <ActivityIndicator />}
+        <Problem error={read.error} retry={() => void read.refetch()} />
+        {read.first && !read.first.within_reach_count && (
+          <Label>No suggestions yet.</Label>
+        )}
         {read.first?.within_reach.map(({ page, via }) => (
           <Card key={page.path}>
             <Row title={nameOf(page)} onPress={() => openRecord(page.path)} />
@@ -87,10 +101,17 @@ export default function People() {
       <Chips
         selected={filter}
         change={pick}
-        items={(Object.keys(tabs) as ListTab[]).map((id) => ({
-          id,
-          label: id === "all" && words.trim() ? "All results" : tabs[id],
-        }))}
+        items={(Object.keys(tabs) as ListTab[])
+          .filter(
+            (id) =>
+              id === "all" ||
+              id === filter ||
+              read.first?.counts.some((row) => row.tab === id && row.count > 0),
+          )
+          .map((id) => ({
+            id,
+            label: id === "all" && words.trim() ? "All results" : tabs[id],
+          }))}
       />
       {fill?.going_on && (
         <Label size={15}>

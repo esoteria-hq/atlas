@@ -174,3 +174,28 @@ export function segments(
   if (offset < markdown.length) parts.push({ text: markdown.slice(offset) });
   return parts;
 }
+
+export function matches(
+  entry: Pick<
+    RolodexPageEntry,
+    "name" | "title" | "company_name" | "emails" | "labels"
+  >,
+  words: string,
+) {
+  const fold = (text: string) =>
+    text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const text = fold(
+    [
+      entry.name,
+      entry.title,
+      entry.company_name,
+      ...entry.emails,
+      ...entry.labels,
+    ]
+      .filter(Boolean)
+      .join(" "),
+  );
+  return fold(words)
+    .split(/\s+/)
+    .every((word) => text.includes(word));
+}

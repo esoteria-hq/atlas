@@ -5,6 +5,7 @@ import {
   introduction,
   candidates,
   createFields,
+  matches,
 } from "../src/records/model";
 
 test("touches open the exact Atlas record and source, ignoring unsafe or external paths", () => {
@@ -62,4 +63,17 @@ test("switching record type keeps personal handles out of a company request", ()
     notes: "Notes",
     relationship: null,
   });
+});
+
+test("people already on screen remain findable by partial names without accents", () => {
+  const person = {
+    name: "Príya Shah",
+    title: null,
+    company_name: "Acme",
+    emails: ["sam@example.org"],
+    labels: [],
+  };
+  assert.ok(matches(person, "priy"));
+  assert.ok(matches(person, "acm"));
+  assert.ok(!matches(person, "ben"));
 });

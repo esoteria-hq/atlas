@@ -60,7 +60,10 @@ export function History({ path }: { path?: string }) {
           </Label>
           {chosen?.id === change.id ? (
             <>
-              <Label>Restore every file above to its previous version?</Label>
+              <Label>
+                Undo this change in every affected file, including linked
+                records?
+              </Label>
               <Problem error={undo.error} />
               <Button
                 title="Undo this change"

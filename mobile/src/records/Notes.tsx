@@ -1,5 +1,4 @@
-import { Text, View } from "react-native";
-import { ActivityIndicator } from "react-native";
+import { Text, View, ActivityIndicator } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import type { PageSection } from "../../../desktop/src/contract/generated";
 import { Label, Page, Problem, Section } from "../ui";

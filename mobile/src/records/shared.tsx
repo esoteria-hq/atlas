@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { Pressable, View, ScrollView, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   Building2,
   ChartNoAxesCombined,
@@ -11,12 +15,13 @@ import {
 import type {
   ListTab,
   RolodexPageEntry,
+  RolodexPagesResult,
   PageKind,
 } from "../../../desktop/src/contract/generated";
 import { useAtlas } from "../runtime";
 import { useColors } from "../theme";
 import { Button, Label, Problem } from "../ui";
-import { dealLine } from "./model";
+import { dealLine, matches } from "./model";
 
 export const openRecord = (path: string, view?: string) =>
   router.push({ pathname: "/record", params: { path, view } });
@@ -29,6 +34,7 @@ export function useRefresh() {
 
 export function usePages(tab: ListTab, search: string, reach = 0) {
   const { online, engine } = useAtlas();
+  const client = useQueryClient();
   const [words, set] = useState(search.trim());
   useEffect(() => {
     const timer = setTimeout(() => set(search.trim()), 220);
@@ -53,6 +59,17 @@ export function usePages(tab: ListTab, search: string, reach = 0) {
         : undefined,
   });
   const all = query.data?.pages.flatMap((page) => page.pages) ?? [];
+  if (words && !all.length && !query.isError) {
+    const listed = client.getQueryData<InfiniteData<RolodexPagesResult>>([
+      "rolodex",
+      "list",
+      tab,
+      "",
+      reach,
+    ]);
+    for (const result of listed?.pages ?? [])
+      all.push(...result.pages.filter((entry) => matches(entry, words)));
+  }
   const pages =
     words && tab !== "all" ? all.filter((p) => p.shown_on.includes(tab)) : all;
   return {
