@@ -5,6 +5,7 @@ import {
   attachedBytes,
   openFirst,
   waitsForUndo,
+  hold,
 } from "../src/decisions/details";
 import type { ThreadMessage } from "../../desktop/src/contract/generated";
 
@@ -97,4 +98,31 @@ test("only pressing approve on outbound drafts defers submission for five second
     assert.equal(waitsForUndo(kind, "try_again"), 0);
   }
   assert.equal(waitsForUndo("calendar.change", "approve"), 0);
+});
+
+test("Undo cancels the queued send and the expiry only submits once", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let sent = 0;
+  const ticks: number[] = [];
+  const cancel = hold(
+    5000,
+    () => sent++,
+    (n) => ticks.push(n),
+  );
+  t.mock.timers.tick(1000);
+  assert.deepEqual(ticks, [5, 4]);
+  cancel();
+  t.mock.timers.tick(5000);
+  assert.equal(sent, 0);
+  hold(
+    5000,
+    () => sent++,
+    () => {},
+  );
+  t.mock.timers.tick(4999);
+  assert.equal(sent, 0);
+  t.mock.timers.tick(1);
+  assert.equal(sent, 1);
+  t.mock.timers.tick(10000);
+  assert.equal(sent, 1);
 });

@@ -102,3 +102,16 @@ export async function attachedBytes(
     if (part.eof) return;
   }
 }
+
+export function hold(
+  delay: number,
+  send: () => void,
+  count: (seconds: number) => void,
+) {
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  count(Math.ceil(delay / 1000));
+  for (let ms = 1000; ms < delay; ms += 1000)
+    timers.push(setTimeout(() => count(Math.ceil((delay - ms) / 1000)), ms));
+  timers.push(setTimeout(send, delay));
+  return () => timers.forEach(clearTimeout);
+}

@@ -220,7 +220,10 @@ export function Reply({ card }: { card: ApprovalCard }) {
   const [open, show] = useState(false);
   const [thread, all] = useState((prior?.messages ?? 2) > 1);
   if (!email?.thread_id) return null;
-  const close = () => show(false);
+  const close = () => {
+    show(false);
+    all((prior?.messages ?? 2) > 1);
+  };
   return (
     <View
       style={{ backgroundColor: c.fill, borderRadius: 12, padding: 12, gap: 8 }}

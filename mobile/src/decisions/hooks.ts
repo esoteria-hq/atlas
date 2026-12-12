@@ -1,4 +1,13 @@
-import { useEffect, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useFocusEffect, useNavigation } from "expo-router";
+import { AppState } from "react-native";
+import { hold, waitsForUndo } from "./details";
 import { randomUUID } from "expo-crypto";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
@@ -32,7 +41,7 @@ type Press = {
   edits?: ApprovalEdits;
 };
 
-export function usePress() {
+export function usePress(changed = false) {
   const atlas = useAtlas();
   const client = useQueryClient();
   const active = useRef(false);
@@ -44,12 +53,58 @@ export function usePress() {
       active.current = false;
     },
   });
+  const navigation = useNavigation();
+  const waiting = useRef<(() => void) | null>(null);
+  const [seconds, count] = useState(0);
+  const undo = useCallback(() => {
+    if (!waiting.current) return;
+    waiting.current();
+    waiting.current = null;
+    active.current = false;
+    count(0);
+  }, []);
+  useLayoutEffect(() => {
+    if (changed || !atlas.online) undo();
+  }, [changed, atlas.online, undo]);
+  useFocusEffect(
+    useCallback(() => {
+      const listener = AppState.addEventListener("change", (state) => {
+        if (state !== "active") undo();
+      });
+      return () => {
+        listener.remove();
+        undo();
+      };
+    }, [undo]),
+  );
   return {
     ...mutation,
+    seconds,
+    undo,
     send: (press: Press) => {
-      if (!atlas.online || active.current) return;
+      if (!atlas.online || active.current || !press.cards.length) return;
+      const delay = waitsForUndo(press.cards[0].kind, press.decision);
+      if (delay && changed) return;
       active.current = true;
-      mutation.mutate(press);
+      if (!delay) {
+        mutation.mutate(press);
+        return;
+      }
+      waiting.current = hold(
+        delay,
+        () => {
+          if (
+            !navigation.isFocused() ||
+            AppState.currentState !== "active" ||
+            atlas.engine.state !== "open"
+          )
+            return undo();
+          waiting.current = null;
+          count(0);
+          mutation.mutate(press);
+        },
+        count,
+      );
     },
   };
 }

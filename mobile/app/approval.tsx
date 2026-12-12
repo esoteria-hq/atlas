@@ -36,7 +36,6 @@ function Decision({ id }: { id: string }) {
   const { online, engine } = useAtlas();
   const client = useQueryClient();
   const read = useApprovals();
-  const press = usePress();
   const confirmation = useConfirmation(id);
   const [snapshot, setSnapshot] = useState<ApprovalCard[]>();
   const [draft, setDraft] = useState(initial);
@@ -61,6 +60,7 @@ function Decision({ id }: { id: string }) {
   const stale =
     !!snapshot &&
     changed(snapshot, multiple ? group : current ? [current] : []);
+  const press = usePress(stale || !!read.error || confirmation.pending);
   const reset = () => {
     setSnapshot(undefined);
     setConfirm(undefined);
@@ -212,6 +212,28 @@ function Decision({ id }: { id: string }) {
     );
   };
   const dock = () => {
+    if (press.seconds)
+      return (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Label strong accessibilityLiveRegion="polite">
+              Sending{multiple ? " " + cards.length : ""} in {press.seconds} s
+            </Label>
+            <Label tone="muted" size={13}>
+              Leaving this screen cancels the send.
+            </Label>
+          </View>
+          <Button
+            title="Undo"
+            primary
+            icon={Undo2}
+            onPress={() => {
+              press.undo();
+              setConfirm(undefined);
+            }}
+          />
+        </View>
+      );
     if (press.isPending || revision.isPending) return <ActivityIndicator />;
     if (confirmation.pending)
       return (
@@ -296,6 +318,7 @@ function Decision({ id }: { id: string }) {
     !confirm &&
     !stale &&
     !confirmation.pending &&
+    !press.seconds &&
     !press.isPending &&
     !revision.isPending;
   return (
@@ -313,15 +336,25 @@ function Decision({ id }: { id: string }) {
         ) : undefined
       }
     >
-      {multiple && <Button title="Review individually" onPress={reset} />}
-      {cards.map((one) => (
-        <Face
-          key={one.id}
-          card={one}
-          draft={draft}
-          edit={editing && !stale && !revision.isPending ? setDraft : undefined}
-        />
-      ))}
+      {multiple && !press.seconds && !press.isPending && (
+        <Button title="Review individually" onPress={reset} />
+      )}
+      <View
+        style={{ gap: 14 }}
+        pointerEvents={press.seconds ? "none" : "auto"}
+        accessibilityElementsHidden={!!press.seconds}
+      >
+        {cards.map((one) => (
+          <Face
+            key={one.id}
+            card={one}
+            draft={draft}
+            edit={
+              editing && !stale && !revision.isPending ? setDraft : undefined
+            }
+          />
+        ))}
+      </View>
       {editing && !stale && (
         <View style={{ gap: 10 }}>
           <Label strong size={15}>
