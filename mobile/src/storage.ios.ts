@@ -5,7 +5,7 @@ import {
   setItem,
   WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 } from "expo-secure-store";
-import { getRandomBytes, randomUUID } from "expo-crypto";
+import { getRandomValues, randomUUID } from "expo-crypto";
 import { openDatabaseSync } from "expo-sqlite";
 import type { Storage } from "./cache";
 
@@ -13,7 +13,7 @@ export function openStorage(): Storage {
   const keyName = "atlas.mobile.database.v1";
   let key = getItem(keyName);
   if (!key) {
-    key = Array.from(getRandomBytes(32), (b) =>
+    key = Array.from(getRandomValues(new Uint8Array(32)), (b) =>
       b.toString(16).padStart(2, "0"),
     ).join("");
     setItem(keyName, key, {
