@@ -679,6 +679,8 @@ register(
         "- closes_item: when this card tells the user its Open item is over (done, not "
         "needed or dropped), say which: the item closes as the card is published. Publishing "
         f"ends this run, so a close can't come after it. {KEEPS_ITS_OWN}\n"
+        "- user_confirmed: with closes_item done, set true when the user explicitly confirmed "
+        "completion.\n"
         "- join_card: when what you found is news about something one of the item's live "
         "cards already asks, name that card here instead of making a second card for the "
         "same decision. Put the news in text (and evidence); title, category and reason "

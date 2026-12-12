@@ -22,8 +22,9 @@ type _Cards = Callable[[str], list[Card]]
 _MOVES = {"user": "user", "them": "them", "atlas": "atlas", "nobody": "none"}
 _MOVE_WORDS = {value: word for word, value in _MOVES.items()}
 _CLOSED = {"fulfilled": "done", "not_applicable": "not needed", "dropped": "dropped"}
-WRITTEN = ("Done when", "Deadline", "Opened", "People", "Whose move", "Tracking", "Next check")
+WRITTEN = ("Done when", "Deadline", "People", "Whose move", "Tracking", "Next check")
 KEPT = (
+    "Opened",
     "Live card",
     "Decisions asked",
     "Already told",
@@ -115,10 +116,24 @@ def block_of(
     return _block(database, row, ctx)
 
 
+def _steps_summary(database: sqlite3.Connection, item_id: str) -> str:
+    from atlas.store import open_item_health
+
+    steps = open_item_health.steps_of(database, item_id)
+    if not steps:
+        return ""
+    done = sum(1 for step in steps if step.status == "done")
+    blocked = sum(1 for step in steps if step.status == "blocked")
+    extra = f", {blocked} blocked" if blocked else ""
+    return f"steps: {done}/{len(steps)} done{extra}"
+
+
 def listed(
     database: sqlite3.Connection, *, now: float, marks: Mapping[str, str] | None = None
 ) -> str:
     """Every open item as one line, most recently updated first."""
+    from atlas.store import open_item_health
+
     zone = _zone()
     rows = database.execute(
         "SELECT id,text,waiting_on,deadline,check_at,monitoring,updated_at FROM open_items "
@@ -128,12 +143,22 @@ def listed(
         return "No Open items are open."
     lines = [f"{len(rows)} open items, most recently updated first:"]
     for item_id, text, waiting_on, deadline, check_at, monitoring, updated_at in rows:
+        steps = _steps_summary(database, item_id)
+        attention = open_item_health.attention_line(
+            database,
+            item_id,
+            deadline=deadline,
+            now=now,
+            fmt_when=lambda t: _when(t, zone),
+        )
         parts = [
             f"- {item_id}: {text}",
             *([marks[item_id]] if marks and item_id in marks else []),
             f"whose move: {_MOVE_WORDS.get(waiting_on, waiting_on)}",
             *([] if deadline is None else [f"deadline: {_when(deadline, zone)}"]),
             f"next check: {_when(check_at, zone) if check_at is not None else 'none'}",
+            *([steps] if steps else []),
+            *([f"ATTENTION: {attention}"] if attention else []),
             *([] if monitoring == "active" else [f"tracking: {monitoring}"]),
             *(["has a live card"] if _live_cards(database, item_id, now) else []),
             f"updated {_when(updated_at, zone)}",

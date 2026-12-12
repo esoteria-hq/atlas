@@ -32,6 +32,7 @@ from atlas.tools.registry import (
 from atlas.tools.second_items import (
     apply_progress,
     close_operation,
+    closed_matching,
     found_first,
     guard_write,
     hybrid_read,
@@ -84,7 +85,7 @@ def as_store_operation(args: JsonObject, context: ToolContext) -> JsonObject | s
             return hybrid_read(database, query, now, args)
         return _read_items(database, identifier, now, _reader(context), context.session_id)
     if action == "search_closed":
-        return json.dumps({"closed": _closed_matching(database, str(args.get("query", "")), now)})
+        return json.dumps({"closed": closed_matching(database, str(args.get("query", "")), now)})
     if action == "write":
         return _written(args, context, now)
     if action == "close":
@@ -318,12 +319,6 @@ def _identity(slug: str, refs: list[JsonObject]) -> str:
     if not keys:
         return slug
     return f"{slug}-{hashlib.sha256(chr(10).join(keys).encode()).hexdigest()[:10]}"
-
-
-def _closed_matching(database: sqlite3.Connection, query: str, now: float) -> list[str]:
-    terms = [term.lower() for term in query.split()]
-    blocks = open_items_file.render(database, now=now).closed_text.split("\n## ")[1:]
-    return ["## " + block for block in blocks if all(term in block.lower() for term in terms)][-20:]
 
 
 def maintain(
@@ -573,14 +568,14 @@ class UpdateOpenItemsParams(BaseModel):
     )
     block: str | None = Field(
         default=None,
-        max_length=6000,
+        max_length=16000,
         description=(
             "For write: the item's whole block, its lines in the order above, then its notes."
         ),
     )
     old_string: str | None = Field(
         default=None,
-        max_length=6000,
+        max_length=16000,
         description=(
             "For write instead of block: text that appears exactly once in the "
             "item's block as read gives it."
@@ -588,7 +583,7 @@ class UpdateOpenItemsParams(BaseModel):
     )
     new_string: str | None = Field(
         default=None,
-        max_length=6000,
+        max_length=16000,
         description="For write with old_string: the text to put in its place.",
     )
     version: int | None = Field(
@@ -663,12 +658,16 @@ class UpdateOpenItemsParams(BaseModel):
         default=None,
         max_length=30,
         description=(
-            "For write: structured multi-step checklist, preserved across edits when omitted."
+            "For write: structured checklist of objects "
+            '{title, status: "open"|"done"|"blocked", note?, step_id?}, preserved when omitted.'
         ),
     )
     attempt: dict[str, object] | None = Field(
         default=None,
-        description="For write: record one check or progress attempt on this item.",
+        description=(
+            "For write: one check or progress attempt "
+            '{summary, outcome: "progressed"|"no_progress"|"blocked"|"failed", evidence?}.'
+        ),
     )
     user_confirmed: bool | None = Field(
         default=None,

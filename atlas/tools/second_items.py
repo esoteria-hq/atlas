@@ -9,6 +9,9 @@ import re
 import sqlite3
 from typing import cast
 
+from atlas import config_embeddings
+from atlas.embedding_models import CloudEmbeddingModel
+from atlas.integrations import cloud_embeddings
 from atlas.source_refs import read_sources
 from atlas.store import (
     open_item_health,
@@ -29,6 +32,64 @@ _OBS_MAIL_SOURCES = frozenset({"mail.thread", "mail.changed", "graph.mail"})
 _CLOSING = {"done": "fulfilled", "not needed": "not_applicable", "dropped": "dropped"}
 
 
+def active_embedder() -> tuple[open_item_search.Embedder | None, str | None]:
+    """Return a sync cloud embedder when a cloud embedding model is configured and keyed; None
+    lets `open_item_search` use its local model or lexical fallback."""
+    active = config_embeddings.active_embedding_model()
+    if not isinstance(active, CloudEmbeddingModel):
+        return None, None
+    key = config_embeddings.embedding_key_value(active.key)
+    if key is None:
+        return None, None
+    return (
+        lambda texts, _is_query: cloud_embeddings.embed_cloud_sync(active, key, texts),
+        active.id,
+    )
+
+
+def closed_matching(database: sqlite3.Connection, query: str, now: float) -> list[str]:
+    """Find closed open items by hybrid semantic/lexical search plus exact fallback."""
+    cleaned = query.strip()
+    if not cleaned:
+        rows = database.execute(
+            "SELECT id FROM open_items WHERE status!='open' ORDER BY updated_at DESC,id LIMIT 20"
+        ).fetchall()
+        return [
+            block
+            for (item_id,) in rows
+            if (block := open_items_file.block_of(database, str(item_id), now=now))
+        ]
+    embedder, model_name = active_embedder()
+    hits = open_item_search.search(
+        database,
+        cleaned,
+        limit=50,
+        include_closed=True,
+        now=now,
+        embedder=embedder,
+        model_name=model_name,
+    )
+    ids: list[str] = [hit.item.id for hit in hits if hit.item.status != "open"]
+    seen = set(ids)
+    terms = [term.lower() for term in cleaned.split()]
+    for row in database.execute(
+        "SELECT id,text,done_when,inactive_reason,sources_json,notes FROM open_items "
+        "WHERE status!='open' ORDER BY updated_at DESC,id"
+    ).fetchall():
+        item_id = str(row[0])
+        if item_id in seen:
+            continue
+        blob = " ".join(str(part or "") for part in row).lower()
+        if all(term in blob for term in terms):
+            ids.append(item_id)
+            seen.add(item_id)
+    return [
+        block
+        for item_id in ids[:20]
+        if (block := open_items_file.block_of(database, item_id, now=now))
+    ]
+
+
 def guard_write(
     *raw: *tuple[JsonObject, ToolContext, document.Item | None, JsonObject, str, float, bool],
 ) -> str | None:
@@ -45,6 +106,7 @@ def guard_write(
             observed = open_item_sources.observed(database, task_id)
             refs = [*cast(list[JsonObject], values.get("source_refs") or []), *observed]
             separate = frozenset(cast(list[str], args.get("separate_from") or []))
+            embedder, model_name = active_embedder()
             dups = open_item_search.find_near_duplicates(
                 database,
                 text=str(values.get("text", "")),
@@ -54,6 +116,8 @@ def guard_write(
                 notes=str(values.get("notes", "")),
                 source_refs=refs,
                 separate_from=separate,
+                embedder=embedder,
+                model_name=model_name,
             )
             if dups:
                 return tool_error(
@@ -110,8 +174,15 @@ def hybrid_read(database: sqlite3.Connection, query: str, now: float, args: Json
     """Paraphrased hybrid lookup for `UpdateOpenItems` read with `query`."""
     limit = min(max(int(args.get("limit", 5)), 1), 50)
     include_closed = bool(args.get("include_closed", False))
+    embedder, model_name = active_embedder()
     hits = open_item_search.search(
-        database, query, limit=limit, include_closed=include_closed, now=now
+        database,
+        query,
+        limit=limit,
+        include_closed=include_closed,
+        now=now,
+        embedder=embedder,
+        model_name=model_name,
     )
     matches = [
         {

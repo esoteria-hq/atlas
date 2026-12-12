@@ -135,7 +135,14 @@ def test_exact_source_matching_returns_candidates_without_merging_distinct_oblig
     assert three["id"] not in {item["id"] for item in found["items"]}
     duplicate = perform(fake_openai, rpc, session, initial("payment-one", "thread-one"))
     assert (duplicate["item"]["id"], duplicate["item"]["revision"]) == (one["id"], 1)
-    other = perform(fake_openai, rpc, session, initial("payment-one", "different-thread"))
+    flagged = perform(fake_openai, rpc, session, initial("payment-one", "different-thread"))
+    assert one["id"] in flagged.get("found", [])
+    other = perform(
+        fake_openai,
+        rpc,
+        session,
+        {**initial("payment-one", "different-thread"), "separate_from": [one["id"]]},
+    )
     assert other["item"]["id"] != one["id"]
 
 

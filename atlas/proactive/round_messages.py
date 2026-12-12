@@ -15,6 +15,7 @@ from atlas.store import (
     heartbeat_file,
     last_looked,
     open_item_cards,
+    open_item_health,
     open_item_notes,
     open_items,
     rounds,
@@ -95,14 +96,17 @@ def _said(check: heartbeat_file.Check) -> str:
 
 
 def has_anything(database: sqlite3.Connection) -> bool:
-    """Whether a round has anything to go over: an app it goes over, a standing check, or an Open
-    item Atlas follows that no Next check will look at. With none, the round makes no model call."""
+    """Whether a round has anything to go over: an app it goes over, a standing check, an Open
+    item Atlas follows that no Next check will look at, or an escalated open item. With none, the
+    round makes no model call."""
     return (
         bool(heartbeat_file.checks())
         or any(round_products(database, each) for each in list_connections(database))
         or database.execute(
             "SELECT 1 FROM open_items WHERE status='open' AND monitoring='active' "
-            "AND check_at IS NULL LIMIT 1"
+            "AND (check_at IS NULL OR id IN ("
+            "SELECT item_id FROM open_item_watch_health WHERE escalated_at IS NOT NULL"
+            ")) LIMIT 1"
         ).fetchone()
         is not None
     )
@@ -181,19 +185,30 @@ def _item(
     check = f"check {on_rep_clock_at(item.check_at, zone)}" if item.check_at else "no check set"
     if item.monitoring != "active":
         check += f", monitoring {item.monitoring} ({item.inactive_reason})"
+    steps = open_item_health.steps_line(database, item.id)
+    attention = open_item_health.attention_line(
+        database,
+        item.id,
+        deadline=item.deadline,
+        now=now,
+        fmt_when=lambda t: on_rep_clock_at(t, zone),
+    )
     line = " · ".join(
         [
             f"- {item.id}: {item.text}",
             f"over when: {item.done_when}",
+            *([f"deadline: {on_rep_clock_at(item.deadline, zone)}"] if item.deadline else []),
             *([f"next: {item.next}"] if item.next.strip() else []),
             f"waiting_on: {item.waiting_on}",
             check,
+            *([f"steps: {steps}"] if steps else []),
         ]
     )
     cards = open_item_cards.line(database, item.id, now=now)
     unanswered = "; ".join(open_item_notes.unanswered(database, item.id))
     return (
         line
+        + (f"\n  ATTENTION: {attention}" if attention else "")
         + (f"\n  {cards}" if cards else "")
         + (f"\n  Its cards that went unanswered: {unanswered}" if unanswered else "")
     )
