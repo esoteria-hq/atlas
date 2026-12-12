@@ -42,6 +42,7 @@ CHATS_OWN = {
     "ShowInfoCards",
     "UpdateStandingChecks",
     "UpdateLessons",
+    "UpdateReference",
     "UpdateSkill",
     "SetWritingFirst",
     # Chat only (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).

@@ -18,11 +18,10 @@ Process a batch of items in parallel using subtasks, then aggregate results.
 ```python
 import asyncio
 
+
 @app.task
 async def process_batch(image_urls: list[str]) -> dict:
-    results = await asyncio.gather(
-        *[process_image(url) for url in image_urls]
-    )
+    results = await asyncio.gather(*[process_image(url) for url in image_urls])
     successful = sum(1 for r in results if r["success"])
     return {
         "total": len(image_urls),
@@ -30,6 +29,7 @@ async def process_batch(image_urls: list[str]) -> dict:
         "failed": len(image_urls) - successful,
         "results": list(results),
     }
+
 
 @app.task
 def process_image(url: str) -> dict:
@@ -75,13 +75,16 @@ async def etl_pipeline(source: str, destination: str) -> dict:
     result = await load(destination, transformed)
     return result
 
+
 @app.task
 def extract(source: str) -> dict:
     return {"records": []}
 
+
 @app.task
 def transform(data: dict) -> dict:
     return {"records": []}
+
 
 @app.task
 def load(destination: str, data: dict) -> dict:
@@ -128,6 +131,7 @@ Tasks with aggressive retry for unreliable external APIs.
 **Python:**
 ```python
 from render_sdk import Retry
+
 
 @app.task(retry=Retry(max_retries=5, wait_duration_ms=2000, backoff_scaling=2.0))
 def call_external_api(endpoint: str, payload: dict) -> dict:
@@ -208,10 +212,12 @@ Render Workflows do not have built-in scheduling. Use a Render cron job to trigg
 ```python
 from render_sdk import Render
 
+
 def main():
     render = Render()
     result = render.workflows.run_task("my-workflow/daily-cleanup", [])
     print(f"Cleanup completed: {result.status}")
+
 
 if __name__ == "__main__":
     main()
@@ -222,11 +228,13 @@ if __name__ == "__main__":
 import asyncio
 from render_sdk import RenderAsync
 
+
 async def main():
     render = RenderAsync()
     started = await render.workflows.start_task("my-workflow/daily-cleanup", [])
     finished = await started
     print(f"Cleanup completed: {finished.status}")
+
 
 asyncio.run(main())
 ```
@@ -254,6 +262,7 @@ A task in one workflow can trigger tasks in a **different** workflow using the S
 **Python:**
 ```python
 from render_sdk import RenderAsync
+
 
 @app.task
 async def orchestrate(data: dict) -> dict:

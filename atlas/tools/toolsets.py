@@ -597,10 +597,13 @@ _TOOLSETS["discussion"] = (
     WRITING_FIRST,
 )
 _TOOLSETS["brief_discussion"] = _TOOLSETS["discussion"]
+# Read-only toolset for bounded proactiveResearcher helpers: no subagents, no screen-driving,
+# no user-asking tools, no mutating tools.
+_TOOLSETS["proactive_researcher"] = _TOOLSETS["routine_dry_run"]
 # Proactive checks and wake-ups may dispatch up to 3 bounded read-only proactiveResearcher helpers.
 _PROACTIVE_DELEGATION = ("Task", "CheckSubagent", "StopSubagent")
-_TOOLSETS["proactive"] = (*_TOOLSETS["proactive"], *_PROACTIVE_DELEGATION)
-_TOOLSETS["wake_up"] = (*_TOOLSETS["wake_up"], *_PROACTIVE_DELEGATION)
+_TOOLSETS["proactive"] = tuple(dict.fromkeys((*_TOOLSETS["proactive"], *_PROACTIVE_DELEGATION)))
+_TOOLSETS["wake_up"] = tuple(dict.fromkeys((*_TOOLSETS["wake_up"], *_PROACTIVE_DELEGATION)))
 
 
 # A built-in brief gets a routine's tools

@@ -115,7 +115,7 @@ KINDS: tuple[RunKind, ...] = (
     ),
     RunKind(
         "proactiveResearcher",
-        "child",
+        "proactive_researcher",
         "proactiveResearcher",
         subagent=True,
         never_asks=True,

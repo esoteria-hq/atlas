@@ -225,7 +225,7 @@ token = connect_response.json()["token"]
 slack_response = requests.post(
     "https://slack.com/api/chat.postMessage",
     headers={"Authorization": f"Bearer {token}"},
-    json={"channel": "C1234567890", "text": "Hello from Vercel Connect!"}
+    json={"channel": "C1234567890", "text": "Hello from Vercel Connect!"},
 )
 ```
 

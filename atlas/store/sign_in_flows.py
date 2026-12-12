@@ -1,12 +1,42 @@
 """Pending OAuth sign-in flows kept across restarts, keyed only by each state's SHA-256."""
 
+import base64
+import binascii
 import hashlib
 import json
+import os
 import sqlite3
 from dataclasses import dataclass, field
 from typing import cast
 
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
 from atlas.store.db import transaction
+
+_NONCE = 12
+
+
+def _flow_key(state: str) -> bytes:
+    return hashlib.sha256(b"atlas-sign-in-flow:" + state.encode()).digest()
+
+
+def _seal_verifier(state: str, digest: str, verifier: str) -> str:
+    nonce = os.urandom(_NONCE)
+    ciphertext = AESGCM(_flow_key(state)).encrypt(nonce, verifier.encode(), digest.encode())
+    return base64.b64encode(nonce + ciphertext).decode("ascii")
+
+
+def _unseal_verifier(state: str, digest: str, stored: str) -> str | None:
+    try:
+        raw = base64.b64decode(stored.encode("ascii"))
+        if len(raw) <= _NONCE:
+            return None
+        return (
+            AESGCM(_flow_key(state)).decrypt(raw[:_NONCE], raw[_NONCE:], digest.encode()).decode()
+        )
+    except (ValueError, InvalidTag, binascii.Error):
+        return None
 
 
 @dataclass(frozen=True)
@@ -28,6 +58,7 @@ def digest_of(state: str) -> str:
 
 
 def save_flow(database: sqlite3.Connection, state: str, flow: SignInFlow) -> None:
+    digest = digest_of(state)
     with transaction(database):
         database.execute(
             "INSERT OR REPLACE INTO sign_in_flows"
@@ -35,9 +66,9 @@ def save_flow(database: sqlite3.Connection, state: str, flow: SignInFlow) -> Non
             " settings_json, admin_link)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                digest_of(state),
+                digest,
                 flow.provider,
-                flow.verifier,
+                _seal_verifier(state, digest, flow.verifier),
                 flow.redirect_uri,
                 flow.started_at,
                 flow.expires_at,
@@ -61,8 +92,20 @@ def consume_flow(database: sqlite3.Connection, state: str, *, now: float) -> Sig
         if row is None:
             return None
         database.execute("DELETE FROM sign_in_flows WHERE state_sha256 = ?", (digest,))
-    provider, verifier, redirect_uri, started_at, expires_at, at, settings_json, admin_link = row
+    (
+        provider,
+        sealed_verifier,
+        redirect_uri,
+        started_at,
+        expires_at,
+        at,
+        settings_json,
+        admin_link,
+    ) = row
     if expires_at < now:
+        return None
+    verifier = _unseal_verifier(state, digest, sealed_verifier)
+    if verifier is None:
         return None
     raw_settings: object = json.loads(settings_json)
     settings = (

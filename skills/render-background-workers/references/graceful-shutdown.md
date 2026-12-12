@@ -25,10 +25,12 @@ Configure **`maxShutdownDelaySeconds`** in the **Dashboard** (service settings) 
 import signal
 import sys
 
+
 def handle_sigterm(signum, frame):
     # set a flag; main loop checks it and stops dequeuing
     global shutting_down
     shutting_down = True
+
 
 signal.signal(signal.SIGTERM, handle_sigterm)
 ```

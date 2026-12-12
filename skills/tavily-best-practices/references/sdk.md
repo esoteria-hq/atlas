@@ -45,10 +45,9 @@ async_client = AsyncTavilyClient()
 
 # Parallel queries
 import asyncio
+
 responses = await asyncio.gather(
-    async_client.search("query 1"),
-    async_client.search("query 2"),
-    async_client.search("query 3")
+    async_client.search("query 1"), async_client.search("query 2"), async_client.search("query 3")
 )
 ```
 
@@ -59,16 +58,16 @@ responses = await asyncio.gather(
 ```python
 response = client.search(
     query="quantum computing breakthroughs",
-    search_depth="advanced",      # "basic" | "advanced"
-    topic="general",              # "general" | "news" | "finance"
-    max_results=10,               # 0-20
-    include_answer=False,         # bool | "basic" | "advanced"
-    include_raw_content=False,    # bool | "markdown" | "text"
+    search_depth="advanced",  # "basic" | "advanced"
+    topic="general",  # "general" | "news" | "finance"
+    max_results=10,  # 0-20
+    include_answer=False,  # bool | "basic" | "advanced"
+    include_raw_content=False,  # bool | "markdown" | "text"
     include_images=False,
-    time_range="week",            # "day" | "week" | "month" | "year"
+    time_range="week",  # "day" | "week" | "month" | "year"
     include_domains=["arxiv.org"],
     exclude_domains=["reddit.com"],
-    country="united states"
+    country="united states",
 )
 ```
 
@@ -77,11 +76,11 @@ response = client.search(
 ```python
 response = client.extract(
     urls=["https://example.com/page1", "https://example.com/page2"],
-    extract_depth="basic",        # "basic" | "advanced"
-    format="markdown",            # "markdown" | "text"
+    extract_depth="basic",  # "basic" | "advanced"
+    format="markdown",  # "markdown" | "text"
     include_images=False,
-    query="focus query",          # Reranks chunks by relevance
-    chunks_per_source=3           # 1-5, requires query
+    query="focus query",  # Reranks chunks by relevance
+    chunks_per_source=3,  # 1-5, requires query
 )
 ```
 
@@ -90,16 +89,16 @@ response = client.extract(
 ```python
 response = client.crawl(
     url="https://docs.example.com",
-    max_depth=2,                  # 1-5
+    max_depth=2,  # 1-5
     max_breadth=20,
     limit=50,
     instructions="Find API documentation",
-    chunks_per_source=3,          # 1-5, requires instructions
+    chunks_per_source=3,  # 1-5, requires instructions
     select_paths=["/docs/.*"],
     exclude_paths=["/blog/.*"],
     extract_depth="basic",
     format="markdown",
-    allow_external=True
+    allow_external=True,
 )
 ```
 
@@ -113,7 +112,7 @@ response = client.map(
     limit=50,
     instructions="Find all API pages",
     select_paths=["/api/.*"],
-    allow_external=False
+    allow_external=False,
 )
 ```
 
@@ -123,14 +122,15 @@ response = client.map(
 # Start research task
 result = client.research(
     input="Analyze competitive landscape for X",
-    model="pro",                  # "mini" | "pro" | "auto"
+    model="pro",  # "mini" | "pro" | "auto"
     stream=False,
-    output_schema=None,           # JSON schema for structured output
-    citation_format="numbered"    # "numbered" | "mla" | "apa" | "chicago"
+    output_schema=None,  # JSON schema for structured output
+    citation_format="numbered",  # "numbered" | "mla" | "apa" | "chicago"
 )
 
 # Poll for results
 import time
+
 response = client.get_research(result["request_id"])
 while response["status"] not in ["completed", "failed"]:
     time.sleep(10)
@@ -242,16 +242,12 @@ from tavily import AsyncTavilyClient
 
 client = AsyncTavilyClient()
 
+
 async def parallel_search():
-    queries = [
-        "AI trends 2025",
-        "machine learning best practices",
-        "LLM deployment strategies"
-    ]
+    queries = ["AI trends 2025", "machine learning best practices", "LLM deployment strategies"]
 
     responses = await asyncio.gather(
-        *(client.search(q, search_depth="advanced") for q in queries),
-        return_exceptions=True
+        *(client.search(q, search_depth="advanced") for q in queries), return_exceptions=True
     )
 
     for query, response in zip(queries, responses):
@@ -259,6 +255,7 @@ async def parallel_search():
             print(f"Failed: {query}")
         else:
             print(f"{query}: {len(response['results'])} results")
+
 
 asyncio.run(parallel_search())
 ```
@@ -298,16 +295,16 @@ hybrid_client = TavilyHybridClient(
     db_provider="mongodb",
     collection=db.get_collection("documents"),
     embeddings_field="embeddings",
-    content_field="content"
+    content_field="content",
 )
 
 # Search across web + local DB
 results = hybrid_client.search(
     query="quantum computing advances",
     max_results=10,
-    max_local=5,      # Results from local DB
-    max_foreign=5,    # Results from web
-    save_foreign=True # Store web results in DB
+    max_local=5,  # Results from local DB
+    max_foreign=5,  # Results from web
+    save_foreign=True,  # Store web results in DB
 )
 ```
 
@@ -325,19 +322,11 @@ results = hybrid_client.search(
 ```python
 {
     "query": str,
-    "results": [
-        {
-            "title": str,
-            "url": str,
-            "content": str,
-            "score": float,
-            "favicon": str
-        }
-    ],
+    "results": [{"title": str, "url": str, "content": str, "score": float, "favicon": str}],
     "response_time": float,
     "request_id": str,
-    "answer": str,      # if include_answer
-    "images": list      # if include_images
+    "answer": str,  # if include_answer
+    "images": list,  # if include_images
 }
 ```
 
@@ -345,19 +334,10 @@ results = hybrid_client.search(
 
 ```python
 {
-    "results": [
-        {
-            "url": str,
-            "raw_content": str,
-            "images": list,
-            "favicon": str
-        }
-    ],
-    "failed_results": [
-        {"url": str, "error": str}
-    ],
+    "results": [{"url": str, "raw_content": str, "images": list, "favicon": str}],
+    "failed_results": [{"url": str, "error": str}],
     "response_time": float,
-    "request_id": str
+    "request_id": str,
 }
 ```
 
@@ -366,16 +346,9 @@ results = hybrid_client.search(
 ```python
 {
     "base_url": str,
-    "results": [
-        {
-            "url": str,
-            "raw_content": str,
-            "images": list,
-            "favicon": str
-        }
-    ],
+    "results": [{"url": str, "raw_content": str, "images": list, "favicon": str}],
     "response_time": float,
-    "request_id": str
+    "request_id": str,
 }
 ```
 
@@ -386,7 +359,7 @@ results = hybrid_client.search(
     "base_url": str,
     "results": [str],  # List of URLs
     "response_time": float,
-    "request_id": str
+    "request_id": str,
 }
 ```
 

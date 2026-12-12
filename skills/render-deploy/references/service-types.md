@@ -96,7 +96,8 @@ startCommand: celery -A tasks worker --loglevel=info
 1. **Connect to message queue**:
 ```python
 import redis
-r = redis.from_url(os.environ['REDIS_URL'])
+
+r = redis.from_url(os.environ["REDIS_URL"])
 ```
 
 2. **Implement retry logic**: Handle failures gracefully

@@ -29,11 +29,12 @@ from tavily import TavilyClient
 # Uses TAVILY_API_KEY env var (recommended)
 client = TavilyClient()
 
-#With project tracking (for usage organization)
+# With project tracking (for usage organization)
 client = TavilyClient(project_id="your-project-id")
 
 # Async client for parallel queries
 from tavily import AsyncTavilyClient
+
 async_client = AsyncTavilyClient()
 ```
 
@@ -62,7 +63,7 @@ async_client = AsyncTavilyClient()
 response = client.search(
     query="quantum computing breakthroughs",  # Keep under 400 chars
     max_results=10,
-    search_depth="advanced"
+    search_depth="advanced",
 )
 print(response)
 ```
@@ -74,10 +75,7 @@ See **[references/search.md](references/search.md)** for complete search referen
 
 ```python
 # Simple one-step extraction
-response = client.extract(
-    urls=["https://docs.example.com"],
-    extract_depth="advanced"
-)
+response = client.extract(urls=["https://docs.example.com"], extract_depth="advanced")
 print(response)
 ```
 Key parameters: `urls` (max 20), `extract_depth`, `query`, `chunks_per_source` (1-5)
@@ -90,7 +88,7 @@ See **[references/extract.md](references/extract.md)** for complete extract refe
 response = client.crawl(
     url="https://docs.example.com",
     instructions="Find API documentation pages",  # Semantic focus
-    extract_depth="advanced"
+    extract_depth="advanced",
 )
 print(response)
 ```
@@ -101,9 +99,7 @@ See **[references/crawl.md](references/crawl.md)** for complete crawl reference.
 ### map() - URL Discovery
 
 ```python
-response = client.map(
-    url="https://docs.example.com"
-)
+response = client.map(url="https://docs.example.com")
 print(response)
 ```
 
@@ -115,7 +111,7 @@ import time
 # For comprehensive multi-topic research
 result = client.research(
     input="Analyze competitive landscape for X in SMB market",
-    model="pro"  # or "mini" for focused queries, "auto" when unsure
+    model="pro",  # or "mini" for focused queries, "auto" when unsure
 )
 request_id = result["request_id"]
 

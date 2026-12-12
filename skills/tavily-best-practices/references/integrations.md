@@ -59,10 +59,7 @@ if not os.environ.get("TAVILY_API_KEY"):
 ```python
 from langchain_tavily import TavilySearch
 
-tavily_search = TavilySearch(
-    max_results=5,
-    topic="general"
-)
+tavily_search = TavilySearch(max_results=5, topic="general")
 ```
 
 **Invoke directly with args**
@@ -85,12 +82,16 @@ agent = create_agent(
     tools=[tavily_search],
     system_prompt="You are a helpful research assistant. Use web search to find accurate, up-to-date information.",
 )
-response = agent.invoke({
-    "messages": [{
-        "role": "user",
-        "content": "What is the most popular sport in the world? Include only Wikipedia sources.",
-    }]
-})
+response = agent.invoke(
+    {
+        "messages": [
+            {
+                "role": "user",
+                "content": "What is the most popular sport in the world? Include only Wikipedia sources.",
+            }
+        ]
+    }
+)
 ```
 
 Tip: include today's date in the system prompt for time-aware queries.
@@ -109,9 +110,7 @@ tavily_extract = TavilyExtract(
     # include_images=False,
 )
 
-result = tavily_extract.invoke({
-    "urls": ["https://en.wikipedia.org/wiki/Lionel_Messi"]
-})
+result = tavily_extract.invoke({"urls": ["https://en.wikipedia.org/wiki/Lionel_Messi"]})
 ```
 
 ### Tavily Map/Crawl
@@ -121,10 +120,9 @@ from langchain_tavily import TavilyMap
 
 tavily_map = TavilyMap()
 
-result = tavily_map.invoke({
-    "url": "https://docs.example.com",
-    "instructions": "Find all documentation and tutorial pages"
-})
+result = tavily_map.invoke(
+    {"url": "https://docs.example.com", "instructions": "Find all documentation and tutorial pages"}
+)
 # Returns: {"base_url": ..., "results": [urls...], "response_time": ...}
 ```
 
@@ -133,10 +131,12 @@ from langchain_tavily import TavilyCrawl
 
 tavily_crawl = TavilyCrawl()
 
-result = tavily_crawl.invoke({
-    "url": "https://docs.example.com",
-    "instructions": "Extract API documentation and code examples"
-})
+result = tavily_crawl.invoke(
+    {
+        "url": "https://docs.example.com",
+        "instructions": "Extract API documentation and code examples",
+    }
+)
 # Returns: {"base_url": ..., "results": [{url, raw_content}...], "response_time": ...}
 ```
 
@@ -154,11 +154,13 @@ from langchain_tavily import TavilyResearch
 
 tavily_research = TavilyResearch()
 
-result = tavily_research.invoke({
-    "input": "Research the latest developments in AI and summarize key trends.",
-    "model": "mini",
-    "citation_format": "apa"
-})
+result = tavily_research.invoke(
+    {
+        "input": "Research the latest developments in AI and summarize key trends.",
+        "model": "mini",
+        "citation_format": "apa",
+    }
+)
 ```
 
 ### Tavily Get Research
@@ -285,10 +287,10 @@ from agno.tools.tavily import TavilyTools
 agent = Agent(
     tools=[
         TavilyTools(
-            search=True,             # Enable search functionality
-            max_tokens=8000,         # Increase max tokens for detailed results
-            search_depth="advanced", # Use advanced search for comprehensive results
-            format="markdown",       # Format results as markdown
+            search=True,  # Enable search functionality
+            max_tokens=8000,  # Increase max tokens for detailed results
+            search_depth="advanced",  # Use advanced search for comprehensive results
+            format="markdown",  # Format results as markdown
         )
     ],
     show_tool_calls=True,
@@ -344,34 +346,33 @@ import json
 openai_client = OpenAI()
 tavily_client = TavilyClient()
 
-tools = [{
-    "type": "function",
-    "function": {
-        "name": "WebSearch",
-        "description": "Search the web for current information",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "The search query"
-                }
+tools = [
+    {
+        "type": "function",
+        "function": {
+            "name": "WebSearch",
+            "description": "Search the web for current information",
+            "parameters": {
+                "type": "object",
+                "properties": {"query": {"type": "string", "description": "The search query"}},
+                "required": ["query"],
             },
-            "required": ["query"]
-        }
+        },
     }
-}]
+]
+
 
 def handle_tool_call(CallDynamicTool):
     if CallDynamicTool.function.name == "WebSearch":
         args = json.loads(CallDynamicTool.function.arguments)
         return tavily_client.search(args["query"])
 
+
 # Chat completion with tools
 response = openai_client.chat.completions.create(
     model="gpt-4",
     messages=[{"role": "user", "content": "What are the latest AI trends?"}],
-    tools=tools
+    tools=tools,
 )
 
 if response.choices[0].message.tool_calls:
@@ -382,12 +383,9 @@ if response.choices[0].message.tool_calls:
     messages = [
         {"role": "user", "content": "What are the latest AI trends?"},
         response.choices[0].message,
-        {"role": "tool", "tool_call_id": CallDynamicTool.id, "content": json.dumps(search_results)}
+        {"role": "tool", "tool_call_id": CallDynamicTool.id, "content": json.dumps(search_results)},
     ]
-    final = openai_client.chat.completions.create(
-        model="gpt-4",
-        messages=messages
-    )
+    final = openai_client.chat.completions.create(model="gpt-4", messages=messages)
 ```
 
 ---
@@ -464,6 +462,7 @@ tools = [
 def tavily_search(**kwargs):
     return tavily_client.search(**kwargs)
 
+
 def process_tool_call(name, args):
     if name == "tavily_search":
         return tavily_search(**args)
@@ -486,7 +485,8 @@ def chat_with_claude(user_message: str):
     # If Claude answers without tools, return text directly
     if initial_response.stop_reason != "tool_use":
         return "".join(
-            block.text for block in initial_response.content
+            block.text
+            for block in initial_response.content
             if getattr(block, "type", None) == "text"
         )
 
@@ -514,17 +514,18 @@ def chat_with_claude(user_message: str):
             {"role": "user", "content": tool_result_blocks},
             {
                 "role": "user",
-                "content": [{
-                    "type": "text",
-                    "text": "Please synthesize the final answer now based on the tool results above. Include 3-7 bullets and a Sources section with URLs.",
-                }],
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "Please synthesize the final answer now based on the tool results above. Include 3-7 bullets and a Sources section with URLs.",
+                    }
+                ],
             },
         ],
     )
 
     return "".join(
-        block.text for block in final_response.content
-        if getattr(block, "type", None) == "text"
+        block.text for block in final_response.content if getattr(block, "type", None) == "text"
     )
 ```
 
@@ -683,13 +684,13 @@ researcher = Agent(
     role="Research Analyst",
     goal="Find and analyze information on given topics",
     tools=[search_tool],
-    backstory="Expert at finding relevant information online"
+    backstory="Expert at finding relevant information online",
 )
 
 task = Task(
     description="Research the latest developments in quantum computing",
     expected_output="A comprehensive summary with sources",
-    agent=researcher
+    agent=researcher,
 )
 
 crew = Crew(agents=[researcher], tasks=[task])

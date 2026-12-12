@@ -51,8 +51,12 @@ class StorageClient:
         self._is_asleep = is_asleep
         self._wakes = wakes
         self._mark_asleep = mark_asleep
+        self._used = False
         self._policy: tuple[int, int] | None = None
         self.has_home_folder = True
+
+    def mark_used(self) -> None:
+        self._used = True
 
     async def configure(
         self, project_bytes: int, free_bytes: int, *, session_id: str | None = None
@@ -78,15 +82,15 @@ class StorageClient:
         return answer
 
     async def status(self) -> CloudStorageStatus | None:
-        if self._is_asleep():
+        if not self._used or self._is_asleep():
             return None
         wakes = self._wakes()
-        return await read_storage_status(
+        return await _read_storage_status(
             self._http, on_connect_error=lambda: self._mark_asleep(wakes)
         )
 
 
-async def read_storage_status(
+async def _read_storage_status(
     http: httpx.AsyncClient, *, on_connect_error: Callable[[], None]
 ) -> CloudStorageStatus | None:
     """Read GET /storage without waking a sleeping machine; None on timeout, error, or non-200."""

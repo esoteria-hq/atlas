@@ -6,7 +6,9 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.side_calls import is_compression_call
 
 LOADED_TWO = (
-    "Skills you loaded: prospecting, meeting-brief. Reload one with Skill before relying on it."
+    "Skills you loaded: prospecting, meeting-brief. "
+    "The summary may name or describe one, but that is not its text; "
+    "reload it with Skill before relying on it."
 )
 
 
@@ -77,5 +79,6 @@ def test_a_second_summary_keeps_the_skills_the_first_one_named_and_adds_new_load
     assert summary.count("Skills you loaded") == 1
     assert (
         "Skills you loaded: prospecting, meeting-brief, seller-context. "
-        "Reload one with Skill before relying on it.\n\n--- END OF SUMMARY ---"
+        "The summary may name or describe one, but that is not its text; "
+        "reload it with Skill before relying on it.\n\n--- END OF SUMMARY ---"
     ) in summary

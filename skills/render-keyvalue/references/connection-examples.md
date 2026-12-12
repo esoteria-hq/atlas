@@ -42,10 +42,10 @@ console.log(value)
 import os
 import redis
 
-r = redis.from_url(os.environ['REDIS_URL'])
+r = redis.from_url(os.environ["REDIS_URL"])
 
-r.set('key', 'value')
-print(r.get('key').decode())
+r.set("key", "value")
+print(r.get("key").decode())
 ```
 
 ## Python (Celery)
@@ -54,7 +54,8 @@ print(r.get('key').decode())
 import os
 from celery import Celery
 
-app = Celery('tasks', broker=os.environ['REDIS_URL'])
+app = Celery("tasks", broker=os.environ["REDIS_URL"])
+
 
 @app.task
 def add(x, y):

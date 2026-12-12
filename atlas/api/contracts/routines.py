@@ -2,7 +2,15 @@
 
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from atlas.api.contracts.events import JsonValue
 from atlas.api.contracts.request_keys import Keyed
@@ -171,6 +179,13 @@ class ScheduleTrigger(BaseModel):
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        dumped: dict[str, object] = handler(self)
+        if dumped.get("check_script") is None:
+            dumped.pop("check_script", None)
+        return dumped
 
 
 class OnceTrigger(BaseModel):

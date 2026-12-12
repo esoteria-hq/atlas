@@ -70,7 +70,7 @@ response = client.crawl(
     url="https://docs.example.com",
     max_depth=2,
     instructions="Find all documentation about authentication and security",
-    chunks_per_source=3  # Only top 3 relevant chunks per page
+    chunks_per_source=3,  # Only top 3 relevant chunks per page
 )
 ```
 
@@ -93,7 +93,7 @@ response = client.crawl(
 response = client.crawl(
     url="https://example.com",
     select_paths=["/docs/.*", "/api/.*", "/guides/.*"],
-    exclude_paths=["/blog/.*", "/changelog/.*", "/private/.*"]
+    exclude_paths=["/blog/.*", "/changelog/.*", "/private/.*"],
 )
 
 # Paginated content
@@ -101,7 +101,7 @@ response = client.crawl(
     url="https://example.com/blog",
     max_depth=2,
     select_paths=["/blog/.*", "/blog/page/.*"],
-    exclude_paths=["/blog/tag/.*"]
+    exclude_paths=["/blog/tag/.*"],
 )
 ```
 
@@ -110,15 +110,12 @@ response = client.crawl(
 ```python
 # Stay within subdomain
 response = client.crawl(
-    url="https://docs.example.com",
-    select_domains=["^docs.example.com$"],
-    max_depth=2
+    url="https://docs.example.com", select_domains=["^docs.example.com$"], max_depth=2
 )
 
 # Exclude specific domains
 response = client.crawl(
-    url="https://example.com",
-    exclude_domains=["^ads.example.com$", "^tracking.example.com$"]
+    url="https://example.com", exclude_domains=["^ads.example.com$", "^tracking.example.com$"]
 )
 ```
 
@@ -136,7 +133,7 @@ response = client.crawl(
     max_breadth=50,
     limit=200,
     select_paths=["/blog/.*", "/changelog/.*"],
-    exclude_paths=["/private/.*", "/admin/.*"]
+    exclude_paths=["/private/.*", "/admin/.*"],
 )
 ```
 
@@ -145,10 +142,7 @@ Documentation, changelogs, FAQs with nonstandard markup.
 
 ```python
 response = client.crawl(
-    url="https://docs.example.com",
-    max_depth=2,
-    extract_depth="advanced",
-    select_paths=["/docs/.*"]
+    url="https://docs.example.com", max_depth=2, extract_depth="advanced", select_paths=["/docs/.*"]
 )
 ```
 
@@ -160,7 +154,7 @@ response = client.crawl(
     url="https://example.com",
     max_depth=2,
     instructions="Find all documentation pages that link to API reference docs",
-    extract_depth="advanced"
+    extract_depth="advanced",
 )
 ```
 
@@ -168,11 +162,7 @@ response = client.crawl(
 API docs, product announcements, news sections.
 
 ```python
-response = client.crawl(
-    url="https://api.example.com",
-    max_depth=1,
-    max_breadth=100
-)
+response = client.crawl(url="https://api.example.com", max_depth=1, max_breadth=100)
 ```
 
 ### 5. RAG/Knowledge Base Integration
@@ -183,7 +173,7 @@ response = client.crawl(
     max_depth=2,
     extract_depth="advanced",
     include_images=True,
-    instructions="Extract all technical documentation and code examples"
+    instructions="Extract all technical documentation and code examples",
 )
 ```
 
@@ -197,7 +187,7 @@ response = client.crawl(
     max_breadth=100,
     limit=1000,
     extract_depth="advanced",
-    instructions="Find all mentions of GDPR and data protection policies"
+    instructions="Find all mentions of GDPR and data protection policies",
 )
 ```
 
@@ -209,7 +199,7 @@ response = client.crawl(
     url="https://example.com",
     max_depth=1,
     select_paths=["/docs/.*", "/api/.*", "/guides/.*"],
-    exclude_paths=["/private/.*", "/admin/.*"]
+    exclude_paths=["/private/.*", "/admin/.*"],
 )
 ```
 
@@ -227,9 +217,7 @@ Consider using Map before Crawl/Extract to plan your strategy:
 ```python
 # Step 1: Map to discover structure
 map_result = client.map(
-    url="https://docs.example.com",
-    max_depth=2,
-    instructions="Find all API docs and guides"
+    url="https://docs.example.com", max_depth=2, instructions="Find all API docs and guides"
 )
 
 # Step 2: Filter discovered URLs
@@ -243,7 +231,7 @@ response = client.extract(
     urls=target_urls[:20],  # Max 20 per extract call
     extract_depth="advanced",
     query="API endpoints and usage examples",
-    chunks_per_source=3
+    chunks_per_source=3,
 )
 ```
 
@@ -284,20 +272,10 @@ Each depth level increases crawl time exponentially:
 
 ```python
 # Conservative (start here)
-response = client.crawl(
-    url="https://example.com",
-    max_depth=1,
-    max_breadth=20,
-    limit=20
-)
+response = client.crawl(url="https://example.com", max_depth=1, max_breadth=20, limit=20)
 
 # Comprehensive (use carefully)
-response = client.crawl(
-    url="https://example.com",
-    max_depth=3,
-    max_breadth=100,
-    limit=500
-)
+response = client.crawl(url="https://example.com", max_depth=3, max_breadth=100, limit=500)
 ```
 
 ---

@@ -184,11 +184,7 @@ Provide the user with the connection details:
 import clickhouse_connect
 
 client = clickhouse_connect.get_client(
-    host='<cloud-host>',
-    port=8443,
-    username='default',
-    password='<password>',
-    secure=True
+    host="<cloud-host>", port=8443, username="default", password="<password>", secure=True
 )
 ```
 

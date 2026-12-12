@@ -31,7 +31,7 @@ _GZIP = b"\x1f\x8b"
 _VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}")
 
 
-class DeviceDiagnostics(BaseModel):
+class _DeviceDiagnostics(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     platform: str
@@ -46,16 +46,16 @@ class DeviceDiagnostics(BaseModel):
     display_scales: list[float] = Field(default_factory=list[float])
 
 
-class ClientFeedbackBody(BaseModel):
+class _ClientFeedbackBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     words: str = Field(max_length=MAX_WORDS)
     include_diagnostics: bool = False
-    diagnostics: DeviceDiagnostics | None = None
+    diagnostics: _DeviceDiagnostics | None = None
     desktop_log_gzip_b64: str | None = None
 
 
-class ClientFeedbackReceipt(BaseModel):
+class _ClientFeedbackReceipt(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kept: bool
@@ -67,7 +67,7 @@ def add_feedback_report_routes(
     app: FastAPI, database: sqlite3.Connection, clock: Callable[[], datetime]
 ) -> None:
     @app.post("/client/feedback")
-    async def send_feedback(request: Request) -> ClientFeedbackReceipt:
+    async def send_feedback(request: Request) -> _ClientFeedbackReceipt:
         raw = await _read_body(request)
         body = _parse_body(raw)
         words = body.words.strip()
@@ -79,7 +79,9 @@ def add_feedback_report_routes(
             logger.info(
                 "kept feedback note for profile %s without diagnostics", config.profile_name()
             )
-            return ClientFeedbackReceipt(kept=True, diagnostics_included=False, diagnostics_id=None)
+            return _ClientFeedbackReceipt(
+                kept=True, diagnostics_included=False, diagnostics_id=None
+            )
 
         gzipped_desktop = _decode_desktop_log(body.desktop_log_gzip_b64)
         version = request.headers.get(CLIENT_VERSION_HEADER, "")
@@ -96,7 +98,7 @@ def add_feedback_report_routes(
             config.profile_name(),
             diagnostics_id,
         )
-        return ClientFeedbackReceipt(
+        return _ClientFeedbackReceipt(
             kept=True, diagnostics_included=True, diagnostics_id=diagnostics_id
         )
 
@@ -112,7 +114,7 @@ async def _read_body(request: Request) -> bytes:
     return bytes(raw)
 
 
-def _parse_body(raw: bytes) -> ClientFeedbackBody:
+def _parse_body(raw: bytes) -> _ClientFeedbackBody:
     try:
         parsed: object = json.loads(raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -120,7 +122,7 @@ def _parse_body(raw: bytes) -> ClientFeedbackBody:
     if not isinstance(parsed, dict):
         raise HTTPException(400, "Feedback payload must be a JSON object.")
     try:
-        return ClientFeedbackBody.model_validate(parsed)
+        return _ClientFeedbackBody.model_validate(parsed)
     except ValidationError as error:
         raise HTTPException(400, "Feedback payload is not valid.") from error
 
@@ -140,7 +142,7 @@ def _decode_desktop_log(encoded: str | None) -> bytes | None:
 
 
 def _mask_diagnostics(
-    diagnostics: DeviceDiagnostics | None, key_file: Path
+    diagnostics: _DeviceDiagnostics | None, key_file: Path
 ) -> dict[str, object] | None:
     if diagnostics is None:
         return None
@@ -155,7 +157,7 @@ def _keep_diagnostics(
     *,
     now: datetime,
     version: str,
-    diagnostics: DeviceDiagnostics | None,
+    diagnostics: _DeviceDiagnostics | None,
     gzipped_desktop: bytes | None,
 ) -> str:
     places = debug_report.Places.here()

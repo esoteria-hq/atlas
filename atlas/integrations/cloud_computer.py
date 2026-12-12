@@ -784,6 +784,7 @@ class CloudComputer:
         waits_for: httpx.Timeout = TIMEOUT,
         before_dispatch: Callable[[], None] | None = None,
     ) -> httpx.Response:
+        self._storage.mark_used()
         return await send_request(
             self._http,
             self.wake_recovery,

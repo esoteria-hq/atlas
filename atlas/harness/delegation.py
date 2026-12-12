@@ -628,7 +628,7 @@ def _started(
     if handed := _hands_off_code(prompt, offered):
         return handed
     if readonly and subagent_type not in {"executor", "clone", "proactiveResearcher"}:
-        return "Only an executor, clone, or proactiveResearcher is started readonly."
+        return "Only an executor or clone is started readonly."
     full_prompt = _with_verification_criteria(prompt.strip(), subagent_type, criteria)
     return subagent_type, description.strip(), full_prompt, readonly
 

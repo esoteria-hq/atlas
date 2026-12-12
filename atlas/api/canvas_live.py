@@ -38,7 +38,7 @@ _KIND_NAMES: dict[str, str] = {
 type Read = Callable[[str, dict[str, Json]], Awaitable[str]]
 
 
-def connector_name(tool: str) -> str | None:
+def _connector_name(tool: str) -> str | None:
     """Human display name for the connector `tool` reads through."""
     needs = registry.needs_of(tool)
     if not isinstance(needs, registry.Account):
@@ -99,7 +99,7 @@ def views(
                 value=held.value if held and came is not None else source.snapshot,  # pyright: ignore[reportArgumentType] - the store's Json and the canvas source's Json are one shape, typed twice
                 as_of=came,
                 error=held.error if held else None,
-                connector=connector_name(source.tool)
+                connector=_connector_name(source.tool)
                 if source.kind == "connector" and source.tool
                 else None,
             )

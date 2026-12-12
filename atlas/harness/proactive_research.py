@@ -64,19 +64,13 @@ class LaunchCheck:
 
 def validate_launch(check: LaunchCheck) -> tuple[bool, str | None]:
     """Enforce proactive-researcher scoping, forced readonly, no resume, and the 3-per-wake cap."""
-    if check.parent.toolset in PROACTIVE_TOOLSETS:
-        if check.subagent_type != PROACTIVE_RESEARCHER:
-            return (
-                check.readonly,
-                "Proactive checks may only launch read-only proactiveResearcher helpers.",
-            )
-    elif check.subagent_type == PROACTIVE_RESEARCHER:
+    if check.subagent_type != PROACTIVE_RESEARCHER:
+        return check.readonly, None
+    if check.parent.toolset not in PROACTIVE_TOOLSETS:
         return (
             check.readonly,
             "proactiveResearcher runs only inside a proactive check or wake-up.",
         )
-    if check.subagent_type != PROACTIVE_RESEARCHER:
-        return check.readonly, None
     if check.args.get("resume") is not None:
         return True, (
             "proactiveResearcher helpers start fresh and cannot be resumed; start a new one "

@@ -119,13 +119,13 @@ import ai
 
 
 async def main() -> None:
-    model = ai.get_model(os.environ['AI_GATEWAY_MODEL'])
-    messages = [ai.user_message('Explain this project.')]
+    model = ai.get_model(os.environ["AI_GATEWAY_MODEL"])
+    messages = [ai.user_message("Explain this project.")]
 
     async with ai.stream(model, messages) as stream:
         async for event in stream:
             if isinstance(event, ai.events.TextDelta):
-                print(event.chunk, end='', flush=True)
+                print(event.chunk, end="", flush=True)
 
 
 asyncio.run(main())

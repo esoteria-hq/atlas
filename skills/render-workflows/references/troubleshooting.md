@@ -144,11 +144,13 @@ Common issues and fixes when developing with Render Workflows, sourced from the 
 ```python
 # Synchronous (Flask, Django, scripts)
 from render_sdk import Render
+
 render = Render()
 result = render.workflows.run_task("my-workflow/task", [42])
 
 # Asynchronous (FastAPI, async scripts)
 from render_sdk import RenderAsync
+
 render = RenderAsync()
 result = await render.workflows.run_task("my-workflow/task", [42])
 ```

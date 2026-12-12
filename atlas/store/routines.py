@@ -230,12 +230,16 @@ def users_routines(database: sqlite3.Connection) -> list[Routine]:
 
 
 def list_routines(database: sqlite3.Connection) -> list[Routine]:
-    return [
-        Routine(*row)
-        for row in database.execute(
+    try:
+        rows = database.execute(
             f"SELECT {_COLUMNS} FROM routines WHERE deleted=0 ORDER BY created_at DESC"
-        )
-    ]
+        ).fetchall()
+    except sqlite3.OperationalError:
+        base_columns = ",".join(col.strip() for col in _COLUMNS.split(",")[:-3])
+        rows = database.execute(
+            f"SELECT {base_columns} FROM routines WHERE deleted=0 ORDER BY created_at DESC"
+        ).fetchall()
+    return [Routine(*row) for row in rows]
 
 
 def save(

@@ -77,7 +77,7 @@ async def check(run: RunContext) -> DiskPressureReminder | None:
     status = await computer.storage_status()
     if status is None or status.pressure not in ("soft", "hard") or not status.episode_id:
         return None
-    if already_reminded(run.connection, status.episode_id):
+    if _already_reminded(run.connection, status.episode_id):
         return None
     return DiskPressureReminder(
         episode_id=status.episode_id,
@@ -86,7 +86,7 @@ async def check(run: RunContext) -> DiskPressureReminder | None:
     )
 
 
-def already_reminded(connection: sqlite3.Connection, episode_id: str) -> bool:
+def _already_reminded(connection: sqlite3.Connection, episode_id: str) -> bool:
     row = connection.execute(
         "SELECT 1 FROM disk_pressure_reminders WHERE episode_id=?", (episode_id,)
     ).fetchone()

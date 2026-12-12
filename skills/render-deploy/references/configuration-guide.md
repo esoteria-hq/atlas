@@ -170,9 +170,9 @@ from flask import Flask
 
 app = Flask(__name__)
 
-if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port)
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
 ```
 
 **Python / Django:**
@@ -180,7 +180,7 @@ if __name__ == '__main__':
 In `settings.py`:
 ```python
 # Django runs on port specified by environment
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = ["*"]
 ```
 
 Start command in render.yaml:
@@ -354,20 +354,16 @@ const pool = new Pool({
 ```python
 import psycopg2.pool
 
-pool = psycopg2.pool.SimpleConnectionPool(
-    minconn=1,
-    maxconn=20,
-    dsn=os.environ['DATABASE_URL']
-)
+pool = psycopg2.pool.SimpleConnectionPool(minconn=1, maxconn=20, dsn=os.environ["DATABASE_URL"])
 ```
 
 **Django Settings:**
 ```python
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'URL': os.environ['DATABASE_URL'],
-        'CONN_MAX_AGE': 600,  # Connection pooling
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "URL": os.environ["DATABASE_URL"],
+        "CONN_MAX_AGE": 600,  # Connection pooling
     }
 }
 ```
@@ -449,9 +445,9 @@ app.get('/health', (req, res) => {
 
 **Python / Flask:**
 ```python
-@app.route('/health')
+@app.route("/health")
 def health():
-    return {'status': 'ok'}, 200
+    return {"status": "ok"}, 200
 ```
 
 **Python / FastAPI:**

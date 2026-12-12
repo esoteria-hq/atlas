@@ -205,9 +205,16 @@ def lost_apps(database: sqlite3.Connection, provider: str) -> str:
 
 
 def find_connection(database: sqlite3.Connection, connection_id: str) -> Connection | None:
-    row = database.execute(
-        f"SELECT {_COLUMNS} FROM connections WHERE id = ?", (connection_id,)
-    ).fetchone()
+    try:
+        row = database.execute(
+            f"SELECT {_COLUMNS} FROM connections WHERE id = ?", (connection_id,)
+        ).fetchone()
+    except sqlite3.OperationalError:
+        base_columns = ", ".join(_COLUMNS.split(", ")[:19])
+        base = database.execute(
+            f"SELECT {base_columns} FROM connections WHERE id = ?", (connection_id,)
+        ).fetchone()
+        row = None if base is None else (*base, None, None, None, None, "")
     return None if row is None else _connection(row)
 
 

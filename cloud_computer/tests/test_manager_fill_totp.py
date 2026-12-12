@@ -72,7 +72,11 @@ async def test_manager_fill_detects_and_redacts_single_totp_code(
     )
     fake_send = _FakeSend()
     held = HeldFills()
-    monkeypatch.setattr(manager_fill, "UnloggedPage", lambda _s, _sid: fake_tab)
+
+    def _make_tab(_s: object, _sid: str) -> _FakeTab:
+        return fake_tab
+
+    monkeypatch.setattr(manager_fill, "UnloggedPage", _make_tab)
     monkeypatch.setattr(manager_fill, "_MENU_SECONDS", 0.0)
 
     async def mark_element(_ref: int, _key: str) -> str:
@@ -115,7 +119,11 @@ async def test_manager_fill_redacts_split_six_box_totp_codes(
     )
     fake_send = _FakeSend()
     held = HeldFills()
-    monkeypatch.setattr(manager_fill, "UnloggedPage", lambda _s, _sid: fake_tab)
+
+    def _make_tab(_s: object, _sid: str) -> _FakeTab:
+        return fake_tab
+
+    monkeypatch.setattr(manager_fill, "UnloggedPage", _make_tab)
     monkeypatch.setattr(manager_fill, "_MENU_SECONDS", 0.0)
 
     async def mark_element(_ref: int, _key: str) -> str:

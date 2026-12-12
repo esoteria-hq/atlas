@@ -64,9 +64,11 @@ app = Workflows(
     default_retry=Retry(max_retries=3, wait_duration_ms=1000, backoff_scaling=2.0),
 )
 
+
 @app.task
 def ping() -> str:
     return "pong"
+
 
 if __name__ == "__main__":
     app.start()

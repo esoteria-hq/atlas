@@ -23,7 +23,7 @@
 queries = [
     "Competitors of company ABC",
     "Financial performance of company ABC",
-    "Recent developments of company ABC"
+    "Recent developments of company ABC",
 ]
 responses = await asyncio.gather(*(client.search(q) for q in queries))
 ```
@@ -90,7 +90,7 @@ response = client.search(
     query="latest developments in quantum computing",
     max_results=10,
     search_depth="advanced",
-    chunks_per_source=5
+    chunks_per_source=5,
 )
 
 for result in response["results"]:
@@ -112,15 +112,11 @@ response = client.search(
 
 # Exclude specific domains
 response = client.search(
-    query="openai product reviews",
-    exclude_domains=["reddit.com", "quora.com"]
+    query="openai product reviews", exclude_domains=["reddit.com", "quora.com"]
 )
 
 # Restrict to LinkedIn profiles
-response = client.search(
-    query="CEO background at Google",
-    include_domains=["linkedin.com/in"]
-)
+response = client.search(query="CEO background at Google", include_domains=["linkedin.com/in"])
 ```
 
 ### By date
@@ -130,11 +126,7 @@ response = client.search(
 response = client.search(query="latest ML trends", time_range="month")
 
 # Specific date range
-response = client.search(
-    query="AI news",
-    start_date="2025-01-01",
-    end_date="2025-02-01"
-)
+response = client.search(query="AI news", start_date="2025-01-01", end_date="2025-02-01")
 ```
 
 ### By country
@@ -155,12 +147,15 @@ from tavily import AsyncTavilyClient
 # Initialize Tavily client
 tavily_client = AsyncTavilyClient("tvly-YOUR_API_KEY")
 
+
 async def fetch_and_gather():
     queries = ["latest AI trends", "future of quantum computing"]
 
     # Perform search and continue even if one query fails (using return_exceptions=True)
     try:
-        responses = await asyncio.gather(*(tavily_client.search(q) for q in queries), return_exceptions=True)
+        responses = await asyncio.gather(
+            *(tavily_client.search(q) for q in queries), return_exceptions=True
+        )
 
         # Handle responses and print
         for response in responses:
@@ -171,6 +166,7 @@ async def fetch_and_gather():
 
     except Exception as e:
         print(f"Error during search queries: {e}")
+
 
 # Run the function
 asyncio.run(fetch_and_gather())
@@ -236,9 +232,7 @@ sorted_results = sorted(results, key=lambda x: x["score"], reverse=True)
 
 # Top N above threshold
 top_relevant = sorted(
-    [r for r in results if r["score"] > 0.5],
-    key=lambda x: x["score"],
-    reverse=True
+    [r for r in results if r["score"] > 0.5], key=lambda x: x["score"], reverse=True
 )[:3]
 ```
 
@@ -253,6 +247,7 @@ Fast, deterministic filtering using pattern matching. Use for:
 
 ```python
 import re
+
 
 def regex_filter(result, criteria: dict) -> dict:
     """
@@ -284,15 +279,13 @@ def regex_filter(result, criteria: dict) -> dict:
     # Required terms check
     if "required_terms" in criteria:
         checks["required_found"] = all(
-            re.search(re.escape(term.lower()), full_text)
-            for term in criteria["required_terms"]
+            re.search(re.escape(term.lower()), full_text) for term in criteria["required_terms"]
         )
 
     # Excluded terms check
     if "excluded_terms" in criteria:
         checks["excluded_absent"] = not any(
-            re.search(re.escape(term.lower()), full_text)
-            for term in criteria["excluded_terms"]
+            re.search(re.escape(term.lower()), full_text) for term in criteria["excluded_terms"]
         )
 
     # Valid if all checks pass
@@ -307,7 +300,7 @@ def regex_filter(result, criteria: dict) -> dict:
 criteria = {
     "url_pattern": r"linkedin\.com/in/",  # Profile URL, not company page
     "required_terms": ["Jane Smith", "Acme Corp"],
-    "excluded_terms": ["job posting", "careers"]
+    "excluded_terms": ["job posting", "careers"],
 }
 
 for result in response["results"]:
@@ -322,7 +315,7 @@ for result in response["results"]:
 criteria = {
     "url_pattern": r"github\.com/[\w-]+/[\w-]+$",  # Repo URL, not file
     "required_terms": ["MIT License"],
-    "excluded_terms": ["archived", "deprecated"]
+    "excluded_terms": ["archived", "deprecated"],
 }
 ```
 
@@ -336,6 +329,7 @@ Semantic validation using an LLM. Use for:
 ```python
 from openai import OpenAI
 import json
+
 
 def llm_verify(result, target_description: str, validation_criteria: list[str]) -> dict:
     """
@@ -376,7 +370,7 @@ Respond with JSON only:
     response = client.chat.completions.create(
         model="gpt-4o-mini",
         messages=[{"role": "user", "content": prompt}],
-        response_format={"type": "json_object"}
+        response_format={"type": "json_object"},
     )
 
     return json.loads(response.choices[0].message.content)
@@ -392,8 +386,8 @@ result = llm_verify(
         "Name matches Jane Smith",
         "Currently works at Acme Corp (or recently)",
         "Role is software engineering related",
-        "Professional customer-facing experience"
-    ]
+        "Professional customer-facing experience",
+    ],
 )
 
 if result["is_match"] and result["confidence"] in ["high", "medium"]:

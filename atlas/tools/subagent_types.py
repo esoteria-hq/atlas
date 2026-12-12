@@ -262,13 +262,11 @@ def _user_computer_use(*, cloud_computer: bool, browser: bool) -> str:
 
 
 def offered_in(toolset: str) -> dict[SubagentType, str]:
-    """The types a run of `toolset` may start, with what each is for: proactive/wake-up runs get
-    only `proactiveResearcher`; other runs exclude `ONLY_IN_PROACTIVE`, keep `ONLY_IN_CHAT` in the
+    """The types a run of `toolset` may start, with what each is for: proactive/wake-up runs add
+    `proactiveResearcher`; other runs exclude `ONLY_IN_PROACTIVE`, keep `ONLY_IN_CHAT` in the
     user's chat alone, the video types only once their model has its key, listenAudio whenever
     Atlas can transcribe audio or has an active Audio model, and computerUse only while the
     profile has a browser for it to drive (its cloud computer's, or Atlas's Chrome)."""
-    if toolset in PROACTIVE_TOOLSETS:
-        return {"proactiveResearcher": OFFERED_TYPES["proactiveResearcher"]}
     videos, audio = watches_videos(), listens_to_audio()
     computer, browser = has_cloud_computer(), has_browser()
     said: dict[SubagentType, str] = {
@@ -282,7 +280,7 @@ def offered_in(toolset: str) -> dict[SubagentType, str]:
     return {
         name: text
         for name, text in said.items()
-        if name not in ONLY_IN_PROACTIVE
+        if (name not in ONLY_IN_PROACTIVE or toolset in PROACTIVE_TOOLSETS)
         and (kind_of(toolset).users_chat or name not in ONLY_IN_CHAT)
         and (videos or name not in VIDEO_TYPES)
         and (audio or name not in AUDIO_TYPES)

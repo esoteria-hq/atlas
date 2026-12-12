@@ -576,27 +576,13 @@ async def _checked(
     if call is not None and call.asks_approval:
         block = auto_review_blocks.awaiting_retry(context.database, task.id, name, arguments)
         if block is not None:
-            return await _retry_review(reviewed_call, block, context, holds, account)
+            return _card(block, context, holds, account)
     answer = await reviewer(reviewed_call, context)
     return (
         answer
         if not answer.blocked and not answer.failed
         else _blocked_review(name, arguments, context, answer, effect, account, site, holds)
     )
-
-
-async def _retry_review(
-    reviewed_call: ReviewedCall,
-    block: auto_review_blocks.Block,
-    context: ToolContext,
-    holds: Card | None,
-    account: str | None,
-) -> Review | ReviewAnswer:
-    reviewer = context.decision.auto_review or no_reviewer
-    retry_answer = await reviewer(reviewed_call, context)
-    if not retry_answer.blocked and not retry_answer.failed:
-        return retry_answer
-    return _card(block, context, holds, account)
 
 
 def _blocked_review(
@@ -629,16 +615,7 @@ def _blocked_review(
         now=context.clock().timestamp(),
     )
     if answer.failed:
-        return (
-            _card(block, context, holds, account)
-            if holds is not None or answer.verdict.get("failure") == "no_reviewer"
-            else Refused.because(
-                f"{answer.reason}\n\nAuto Review could not check this call right now. Retry once"
-                " normally or pick a safer path; only retry with request_approval: true if the"
-                " action still needs the user's card.",
-                category="auto_review_error",
-            )
-        )
+        return _card(block, context, holds, account)
     if holds is None and works_a_screen(name):
         return _card(block, context, holds, account, said=f"{answer.reason}\n\n{COMPUTER_WAITS}")
     if holds is not None and reaches_people(holds):

@@ -53,6 +53,15 @@ def _storage_requests(fake: FakeCloudComputer) -> list[Any]:
     return [req for req in fake.requests if req.path == "/storage"]
 
 
+def _warm_cloud_computer(fake_openai: FakeOpenAI, rpc: Rpc, session: str) -> None:
+    fake_openai.reply(
+        ToolCall("Read", {"path": "notes.txt"}),
+        when=lambda body: not is_side_call(body),
+    )
+    fake_openai.reply("Checked files.", when=lambda body: not is_side_call(body))
+    rpc.submit(session, "Read notes.txt on the cloud computer")
+
+
 def test_speaking_chat_injects_low_disk_reminder_once_per_episode_and_throttles(
     fake_openai: FakeOpenAI,
     rpc: Rpc,
@@ -60,9 +69,12 @@ def test_speaking_chat_injects_low_disk_reminder_once_per_episode_and_throttles(
     clock: MovableClock,
 ) -> None:
     name_cloud_computer()
+    session = rpc.call("session.create")["session_id"]
+    _warm_cloud_computer(fake_openai, rpc, session)
+
+    clock.now += timedelta(seconds=65)
     fake_cloud_computer.storage_status = _low_status("ep-low-1", pressure="soft")
     fake_openai.reply("Your cloud computer is running low on disk space.")
-    session = rpc.call("session.create")["session_id"]
 
     rpc.submit(session, "Hello")
 
@@ -122,8 +134,10 @@ def test_subagent_run_does_not_inject_low_disk_reminder(
     clock: MovableClock,
 ) -> None:
     name_cloud_computer()
-    fake_openai.reply("First chat done.", when=lambda body: not is_side_call(body))
     session = rpc.call("session.create")["session_id"]
+    _warm_cloud_computer(fake_openai, rpc, session)
+    clock.now += timedelta(seconds=65)
+    fake_openai.reply("First chat done.", when=lambda body: not is_side_call(body))
     rpc.submit(session, "Warm up")
     assert len(_storage_requests(fake_cloud_computer)) == 1
 

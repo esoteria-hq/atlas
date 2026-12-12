@@ -163,9 +163,9 @@ After (CORRECT):
 ```python
 import os
 
-if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port)
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
 ```
 
 **Python / Django:**
@@ -259,10 +259,7 @@ const pool = new Pool({
 ```python
 import psycopg2
 
-conn = psycopg2.connect(
-    os.environ['DATABASE_URL'],
-    sslmode='require'
-)
+conn = psycopg2.connect(os.environ["DATABASE_URL"], sslmode="require")
 ```
 
 **Step 3:** Add connection pooling
@@ -283,10 +280,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import QueuePool
 
 engine = create_engine(
-    os.environ['DATABASE_URL'],
-    poolclass=QueuePool,
-    pool_size=10,
-    max_overflow=20
+    os.environ["DATABASE_URL"], poolclass=QueuePool, pool_size=10, max_overflow=20
 )
 ```
 
@@ -396,9 +390,9 @@ app.get('/health', (req, res) => {
 
 **Python / Flask:**
 ```python
-@app.route('/health')
+@app.route("/health")
 def health():
-    return {'status': 'ok'}, 200
+    return {"status": "ok"}, 200
 ```
 
 **Python / FastAPI:**

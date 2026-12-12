@@ -93,8 +93,9 @@ stream.pipe(parser).on('data', processChunk);
 **Python:**
 ```python
 # Process data in chunks
-for chunk in pd.read_csv('large_file.csv', chunksize=1000):
+for chunk in pd.read_csv("large_file.csv", chunksize=1000):
     process(chunk)
+
 
 # Use generators instead of lists
 def process_items():

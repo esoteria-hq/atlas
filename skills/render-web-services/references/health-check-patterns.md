@@ -40,7 +40,7 @@ def health():
 
 ```python
 # urls.py
-path("health", lambda r: HttpResponse(status=200)),
+(path("health", lambda r: HttpResponse(status=200)),)
 ```
 
 ### Go (net/http)

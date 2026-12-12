@@ -159,12 +159,13 @@ app.listen(PORT, '0.0.0.0', () => {
 ```python
 # Before (WRONG)
 app.run(port=5000)
-app.run(host='localhost', port=5000)
+app.run(host="localhost", port=5000)
 
 # After (CORRECT)
 import os
-port = int(os.environ.get('PORT', 5000))
-app.run(host='0.0.0.0', port=port)
+
+port = int(os.environ.get("PORT", 5000))
+app.run(host="0.0.0.0", port=port)
 ```
 
 **Python / Django (gunicorn):**
@@ -429,9 +430,9 @@ app.get('/health', (req, res) => {
 
 **Python / Flask:**
 ```python
-@app.route('/health')
+@app.route("/health")
 def health():
-    return {'status': 'ok'}, 200
+    return {"status": "ok"}, 200
 ```
 
 **Step 2:** Configure in render.yaml
@@ -502,7 +503,7 @@ envVars:
 **Python - Optimize memory:**
 ```python
 # Process data in chunks
-for chunk in pd.read_csv('large_file.csv', chunksize=1000):
+for chunk in pd.read_csv("large_file.csv", chunksize=1000):
     process(chunk)
 ```
 

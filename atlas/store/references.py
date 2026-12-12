@@ -178,13 +178,13 @@ def remove_reference(database: sqlite3.Connection, ref_id: str) -> bool:
         cursor = database.execute("DELETE FROM user_references WHERE id = ?", (ref_id,))
         removed = cursor.rowcount > 0
     if removed and item.file_relpath:
-        path = reference_file_path(item)
+        path = _reference_file_path(item)
         if path is not None:
             path.unlink(missing_ok=True)
     return removed
 
 
-def reference_file_path(item: ReferenceItem) -> Path | None:
+def _reference_file_path(item: ReferenceItem) -> Path | None:
     """Resolved path under references_dir for an uploaded file, with traversal protection."""
     if not item.file_relpath:
         return None
@@ -207,7 +207,7 @@ def read_reference_content(item: ReferenceItem) -> ReferenceContent:
     if item.kind == "text":
         text = item.content or ""
         return ReferenceContent(content=text, is_binary=False, path=None, summary=text)
-    path = reference_file_path(item)
+    path = _reference_file_path(item)
     if path is None or not path.is_file():
         return ReferenceContent(
             content=None,

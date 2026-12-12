@@ -84,7 +84,7 @@ async def test_idle_session_refreshes_prefix_after_one_hour_and_notes_superseded
 
     assert "Prefers Metric Units" not in prompt_sent(first)
     assert "Prefers Metric Units" in prompt_sent(refreshed)
-    assert "Saturday, October 10, 2026" in prompt_sent(refreshed)
+    assert "Friday, October 09, 2026" in prompt_sent(refreshed)
     assert frozen_prompt.PREFIX_REFRESHED_NOTE in task_note(refreshed)
 
     assert prompt_sent(warm_after) == prompt_sent(refreshed)

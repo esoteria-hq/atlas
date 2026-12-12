@@ -528,39 +528,36 @@ function PointAskView({ label, thumbnail, sheetWidest, sheetTallest }: PointAsk)
           Pick again
         </button>
       </div>
-      <textarea
-        autoFocus
-        className="sheet-point-input"
-        aria-label="Ask Atlas about this selection"
-        placeholder="Ask Atlas about this…"
-        rows={2}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            submit();
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            window.atlas.capsule.act({ kind: "close" });
-          }
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
         }}
-      />
-      <div className="sheet-foot sheet-foot-card">
-        <span className="sheet-keys">
-          <CloseKey />
-          <button
-            type="button"
-            className="sheet-act"
-            data-main-key=""
-            disabled={trimmed.length === 0}
-            onClick={submit}
-          >
-            Ask
-          </button>
-        </span>
-        <Invite then="to speak" />
-      </div>
+      >
+        <input
+          type="text"
+          autoFocus
+          className="sheet-point-input"
+          aria-label="Ask Atlas about this selection"
+          placeholder="Ask Atlas about this…"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <div className="sheet-foot sheet-foot-card">
+          <span className="sheet-keys">
+            <CloseKey />
+            <button
+              type="submit"
+              className="sheet-act"
+              data-main-key=""
+              disabled={trimmed.length === 0}
+            >
+              Ask
+            </button>
+          </span>
+          <Invite then="to speak" />
+        </div>
+      </form>
     </SheetFrame>
   );
 }

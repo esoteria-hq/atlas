@@ -747,6 +747,7 @@ class Agent:
         from_atlas: bool = False,
     ) -> tuple[str, list[JsonObject], bool]:
         idle = frozen_prompt.idle_stale(self._connection, session_id, now)
+        before = frozen_prompt.frozen_system_prompt(self._connection, session_id) if idle else None
         prompt, tools = frozen_prompt.frozen(
             self._connection,
             session_id,
@@ -762,7 +763,11 @@ class Agent:
             from_atlas=from_atlas,
             devices=self._devices,
         )
-        return prompt, tools, subagent[0] != "clone" and idle
+        return (
+            prompt,
+            tools,
+            subagent[0] != "clone" and idle and before is not None and prompt != before,
+        )
 
     def _rebuilt_prompt(
         self,

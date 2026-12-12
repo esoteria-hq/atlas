@@ -122,7 +122,7 @@ async def _refreshed(
         return await refresh(app, http, tokens, now=now)
     except oauth.SignedOut as error:
         reason = classify_oauth_sign_out(app.provider, error.error, error.description)
-        logger.warning("%s needs reconnecting: %s (%s)", in_logs, error.error, reason)
+        logger.warning("%s needs reconnecting: %s", in_logs, error.error)
         raise ProviderError(
             "needs_reconnect",
             user_summary(name, reason, provider=app.provider),

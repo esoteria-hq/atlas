@@ -127,7 +127,7 @@ def classify_oauth_sign_out(provider: str, error: str, description: str = "") ->
 
 
 _USER_TEMPLATES: dict[SignOutReason, str] = {
-    "revoked": "{name} revoked Atlas's sign-in. Reconnect to restore access.",
+    "revoked": "{name} no longer accepts Atlas's sign-in.",
     "expired": "{name}'s sign-in expired. Reconnect to restore access.",
     "organization_policy": (
         "Your organization's security policy requires a fresh {name} sign-in. "

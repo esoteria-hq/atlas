@@ -506,14 +506,7 @@ class Reach:
                 status=error.status,
                 said=error.said,
             )
-        return ProviderError(
-            "not_allowed",
-            f"{error} An admin policy or consent screen may be blocking this access in "
-            f"{self.named}. Ask the user to reconnect {self.named} from Connectors settings "
-            "to request permissions again.",
-            status=error.status,
-            said=error.said,
-        )
+        return error
 
     def _needs_reconnect(
         self,
@@ -532,7 +525,6 @@ class Reach:
             parts.append(_RECONNECT)
         if repeat_note := repeat_google_revocation_note(repeat_google_revocation_mode(conn)):
             parts.append(repeat_note)
-        parts.append(UNVERIFIED_AFTER_SIGN_OUT)
         return " ".join(parts)
 
 

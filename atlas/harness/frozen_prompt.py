@@ -62,10 +62,14 @@ PREFIX_REFRESHED_NOTE = (
 
 
 def idle_stale(database: sqlite3.Connection, session_id: str, now: datetime) -> bool:
-    """Whether a stored non-clone session has been idle long enough for its prompt prefix to be
+    """Whether a stored user-chat session has been idle long enough for its prompt prefix to be
     re-rendered (once provider prompt caches have expired)."""
     session = find_session(database, session_id)
-    if session is None or frozen_system_prompt(database, session_id) is None:
+    if (
+        session is None
+        or session.source != "chat"
+        or frozen_system_prompt(database, session_id) is None
+    ):
         return False
     current = tasks.current(database, session_id)
     if current is not None and current.subagent_type == "clone":
@@ -241,7 +245,10 @@ def frozen(
         users_own=users_own,
         model=model,
     )
-    idle = now.timestamp() - session.last_activity_at >= IDLE_PREFIX_REFRESH_SECONDS
+    idle = (
+        session.source == "chat"
+        and now.timestamp() - session.last_activity_at >= IDLE_PREFIX_REFRESH_SECONDS
+    )
     _refreshed(
         database,
         session_id,
@@ -252,7 +259,6 @@ def frozen(
         parent_id=parent_id,
         subagent_type=subagent[0],
         users_own=users_own,
-        as_of=now if idle else None,
     )
     prompt = frozen_system_prompt(database, session_id)
     assert prompt is not None, "a stored session's prompt is frozen with it"
@@ -270,7 +276,6 @@ def _refreshed(
     parent_id: str | None,
     subagent_type: str | None,
     users_own: bool,
-    as_of: datetime | None = None,
 ) -> None:
     pinned = capability_names(
         frozen_tools(database, session_id), frozen_tool_catalog(database, session_id)
@@ -300,7 +305,7 @@ def _refreshed(
     set_session_model(database, session_id, model)
     if instructions is not None:
         set_session_instructions(database, session_id, instructions)
-    prompt = rebuilt(database, session_id, model=model, toolset=toolset, as_of=as_of)
+    prompt = rebuilt(database, session_id, model=model, toolset=toolset)
     freeze_system_prompt(database, session_id, prompt)
     set_prompt_version(database, session_id, prompt_version(size))
 
@@ -313,7 +318,6 @@ def rebuilt(
     parent_id: str | None = None,
     toolset: str | None = None,
     subagent: tuple[str | None, bool] = (None, False),
-    as_of: datetime | None = None,
 ) -> str:
     """The stored session's system prompt built afresh for `model`: memory and SOUL.md as they are
     now, the session's own start date and trigger instructions, its pinned tools' sections, and the
@@ -339,7 +343,7 @@ def rebuilt(
         parent_id=parent_id or (task.parent_id if task else None),
         from_atlas=False,
     )
-    moment = as_of or datetime.fromtimestamp(session.started_at, UTC)
+    moment = datetime.fromtimestamp(session.started_at, UTC)
     return build_system_prompt(
         kind=kind,
         trigger=session.source,

@@ -71,10 +71,10 @@ Multi-agent research suited for complex topics spanning multiple subtopics or do
 ```python
 result = client.research(
     input="Analyze the competitive landscape for ____ in the SMB market, "
-          "including key competitors, positioning, pricing models, customer "
-          "segments, recent product moves, and defensible advantages or risks "
-          "over the next 2-3 years.",
-    model="pro"
+    "including key competitors, positioning, pricing models, customer "
+    "segments, recent product moves, and defensible advantages or risks "
+    "over the next 2-3 years.",
+    model="pro",
 )
 ```
 
@@ -85,7 +85,7 @@ Optimized for targeted, efficient research. Best for narrow or well-scoped quest
 ```python
 result = client.research(
     input="What are the top 5 competitors to ____ in the SMB market, and how do they differentiate?",
-    model="mini"
+    model="mini",
 )
 ```
 
@@ -123,8 +123,7 @@ client = TavilyClient()
 
 # Step 1: Start research task
 result = client.research(
-    input="Latest developments in quantum computing and their practical applications",
-    model="pro"
+    input="Latest developments in quantum computing and their practical applications", model="pro"
 )
 request_id = result["request_id"]
 
@@ -155,14 +154,10 @@ sources = response["sources"]
 Enable real-time progress monitoring with `stream=True`.
 
 ```python
-stream = client.research(
-    input="Latest developments in quantum computing",
-    model="pro",
-    stream=True
-)
+stream = client.research(input="Latest developments in quantum computing", model="pro", stream=True)
 
 for chunk in stream:
-    print(chunk.decode('utf-8'))
+    print(chunk.decode("utf-8"))
 ```
 
 ### Event Types
@@ -212,30 +207,24 @@ Use `output_schema` to receive research in a predefined JSON structure.
 ```python
 schema = {
     "properties": {
-        "summary": {
-            "type": "string",
-            "description": "Executive summary of findings"
-        },
+        "summary": {"type": "string", "description": "Executive summary of findings"},
         "key_points": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "Main takeaways from the research"
+            "description": "Main takeaways from the research",
         },
         "metrics": {
             "type": "object",
             "properties": {
                 "market_size": {"type": "string", "description": "Total market size"},
-                "growth_rate": {"type": "number", "description": "Annual growth percentage"}
-            }
-        }
+                "growth_rate": {"type": "number", "description": "Annual growth percentage"},
+            },
+        },
     },
-    "required": ["summary", "key_points"]
+    "required": ["summary", "key_points"],
 }
 
-result = client.research(
-    input="Electric vehicle market analysis 2024",
-    output_schema=schema
-)
+result = client.research(input="Electric vehicle market analysis 2024", output_schema=schema)
 ```
 
 ### Schema Best Practices
@@ -259,14 +248,14 @@ stream = client.research(
     output_schema={
         "properties": {
             "summary": {"type": "string", "description": "Executive summary"},
-            "key_points": {"type": "array", "items": {"type": "string"}}
+            "key_points": {"type": "array", "items": {"type": "string"}},
         },
-        "required": ["summary", "key_points"]
-    }
+        "required": ["summary", "key_points"],
+    },
 )
 
 for chunk in stream:
-    data = chunk.decode('utf-8')
+    data = chunk.decode("utf-8")
     print(data)  # Content chunks will be structured JSON
 ```
 

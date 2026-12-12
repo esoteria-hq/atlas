@@ -20,9 +20,7 @@ Get search results and content in one call:
 
 ```python
 response = client.search(
-    query="AI healthcare applications",
-    include_raw_content=True,
-    max_results=5
+    query="AI healthcare applications", include_raw_content=True, max_results=5
 )
 ```
 
@@ -37,22 +35,16 @@ Two-step pattern for more control:
 
 ```python
 # Step 1: Search
-search_results = client.search(
-    query="Python async best practices",
-    max_results=10
-)
+search_results = client.search(query="Python async best practices", max_results=10)
 
 # Step 2: Filter by relevance score
-relevant_urls = [
-    r["url"] for r in search_results["results"]
-    if r["score"] > 0.5
-]
+relevant_urls = [r["url"] for r in search_results["results"] if r["score"] > 0.5]
 
 # Step 3: Extract with targeting
 extracted = client.extract(
     urls=relevant_urls[:20],
     query="async patterns and concurrency",  # Reranks chunks
-    chunks_per_source=3  # Prevents context explosion
+    chunks_per_source=3,  # Prevents context explosion
 )
 
 for item in extracted["results"]:
@@ -92,10 +84,10 @@ extracted = client.extract(
     urls=[
         "https://example.com/ml-healthcare",
         "https://example.com/ai-diagnostics",
-        "https://example.com/medical-ai"
+        "https://example.com/medical-ai",
     ],
     query="AI diagnostic tools accuracy",
-    chunks_per_source=2  # 2 most relevant chunks per URL
+    chunks_per_source=2,  # 2 most relevant chunks per URL
 )
 ```
 
@@ -122,10 +114,7 @@ extracted = client.extract(
 
 ```python
 # For complex pages
-extracted = client.extract(
-    urls=["https://example.com/complex-page"],
-    extract_depth="advanced"
-)
+extracted = client.extract(urls=["https://example.com/complex-page"], extract_depth="advanced")
 ```
 
 **Fallback strategy:** If `basic` fails, retry with `advanced`:
@@ -169,13 +158,10 @@ from tavily import AsyncTavilyClient
 
 client = AsyncTavilyClient()
 
+
 async def content_pipeline(topic):
     # 1. Search with sub-queries for breadth
-    queries = [
-        f"{topic} overview",
-        f"{topic} best practices",
-        f"{topic} recent developments"
-    ]
+    queries = [f"{topic} overview", f"{topic} best practices", f"{topic} recent developments"]
     responses = await asyncio.gather(
         *(client.search(q, search_depth="advanced", max_results=10) for q in queries)
     )
@@ -183,23 +169,20 @@ async def content_pipeline(topic):
     # 2. Filter and aggregate by score
     urls = []
     for response in responses:
-        urls.extend([
-            r['url'] for r in response['results']
-            if r['score'] > 0.5
-        ])
+        urls.extend([r["url"] for r in response["results"] if r["score"] > 0.5])
 
     # 3. Deduplicate
     urls = list(set(urls))[:20]
 
     # 4. Extract with error handling
     extracted = await asyncio.gather(
-        *(client.extract(urls=[url], query=topic, extract_depth="advanced")
-          for url in urls),
-        return_exceptions=True
+        *(client.extract(urls=[url], query=topic, extract_depth="advanced") for url in urls),
+        return_exceptions=True,
     )
 
     # 5. Filter successful extractions
     return [e for e in extracted if not isinstance(e, Exception)]
+
 
 asyncio.run(content_pipeline("machine learning in healthcare"))
 ```

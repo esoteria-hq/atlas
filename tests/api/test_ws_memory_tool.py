@@ -32,12 +32,13 @@ def test_the_model_is_offered_update_memory_and_recall_memory_in_their_shape(
     assert "memory" not in tools
     assert (update["type"], update["strict"]) == ("function", False)
     assert (
-        "write saves a fact (deduped); forget drops one line by its text, or a part of it no "
-        "other line holds (quotes and dashes may differ; find it with RecallMemory), so pair it "
-        "with a write to correct a fact. Save without asking and mention it in passing."
+        "write saves a fact (deduped); replace atomically updates one existing line in place "
+        "(give old_fact to locate the existing line and fact for the updated sentence); forget "
+        "drops one line by its text, or a part of it no other line holds (quotes and dashes may "
+        "differ; find it with RecallMemory). Save without asking and mention it in passing."
     ) in update["description"]
     assert update["parameters"]["required"] == ["action", "fact", "section"]
-    assert update["parameters"]["properties"]["action"]["enum"] == ["write", "forget"]
+    assert update["parameters"]["properties"]["action"]["enum"] == ["write", "replace", "forget"]
     assert update["parameters"]["properties"]["section"]["enum"] == [
         "Name",
         "What to call them",
@@ -264,8 +265,8 @@ def test_malformed_calls_say_what_to_send_and_change_nothing(
     )
 
     assert [result["error"] for result in results] == [
-        "'action' must be 'write' or 'forget'.",
-        "'action' must be 'write' or 'forget' (got 'append').",
+        "'action' must be 'write', 'replace' or 'forget'.",
+        "'action' must be 'write', 'replace' or 'forget' (got 'append').",
         "'section' must be one of: Name, What to call them, Timezone, Notes, Context, Facts, How "
         "you sell, Preferences.",
         "'fact' is required for 'write'.",
@@ -298,6 +299,6 @@ def test_a_call_to_the_old_memory_tool_is_refused_with_what_to_call_instead(
     assert len(outputs) == 2
     for output in outputs:
         assert "The memory tool is now UpdateMemory" in output
-        assert "correct a fact with a forget, then a write" in output
+        assert "'write', 'replace' or 'forget'" in output
     assert entries_on_disk(isolated_home, "USER.md") == []
     assert entries_on_disk(isolated_home, "MEMORY.md") == []
