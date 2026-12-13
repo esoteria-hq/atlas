@@ -119,9 +119,9 @@ for raw in sys.stdin:
 
 describe("open-source coding harness sandboxes and drivers", () => {
   it("validates custom ACP stateDirs and rejects protected roots", () => {
-    expect(isSafeHarnessStateDir(".config/goose")).toBe(true);
-    expect(isSafeHarnessStateDir(".cline")).toBe(true);
-    expect(isSafeHarnessStateDir(".kimi")).toBe(true);
+    for (const good of [".openhands", ".qwen", ".hermes", ".kimi", ".config/goose", ".cline"]) {
+      expect(isSafeHarnessStateDir(good), good).toBe(true);
+    }
     for (const bad of [
       "",
       "/etc",
@@ -131,6 +131,8 @@ describe("open-source coding harness sandboxes and drivers", () => {
       ".local",
       ".config/gh",
       ".config/git",
+      ".config/opencode",
+      ".local/share/opencode",
       ".claude",
       ".codex",
       ".pi",
@@ -140,10 +142,16 @@ describe("open-source coding harness sandboxes and drivers", () => {
     ]) {
       expect(isSafeHarnessStateDir(bad), bad).toBe(false);
     }
-    expect(safeHarnessStateDirs([".config/goose", ".ssh", ".config/goose", ".cline"])).toEqual([
-      ".config/goose",
-      ".cline",
-    ]);
+    expect(
+      safeHarnessStateDirs([
+        ".openhands",
+        ".config/opencode",
+        ".qwen",
+        ".ssh",
+        ".hermes",
+        ".openhands",
+      ]),
+    ).toEqual([".openhands", ".qwen", ".hermes"]);
   });
 
   it("isolates Pi and ACP folders on macOS and Linux sandboxes", () => {
@@ -223,6 +231,94 @@ describe("open-source coding harness sandboxes and drivers", () => {
     expect(acpLinuxArgs).not.toContain(`${linuxHome}/.pi`);
     expect(acpLinuxArgs).not.toContain(`${linuxHome}/.claude`);
     expect(acpLinuxArgs).not.toContain(`${linuxHome}/.ssh`);
+  });
+
+  it("passes expanded open-source env allowlist and mounts preset ACP stateDirs", () => {
+    const env = boxEnvironment(
+      {
+        PATH: "/usr/bin",
+        OPENHANDS_API_KEY: "sk-openhands",
+        OPENHANDS_MODEL: "anthropic/claude-sonnet-4-5",
+        LLM_API_KEY: "sk-llm",
+        QWEN_API_KEY: "sk-qwen",
+        QWEN_MODEL: "qwen3-coder",
+        DASHSCOPE_API_KEY: "sk-dashscope",
+        HERMES_API_KEY: "sk-hermes",
+        HERMES_PROFILE: "default",
+        MOONSHOT_API_KEY: "sk-moonshot",
+        OPENCODE_API_KEY: "sk-opencode",
+        OPENCODE_CONFIG: "/tmp/opencode.json",
+        GITHUB_TOKEN: "ghp_secret",
+        AWS_SECRET_ACCESS_KEY: "aws_secret",
+      },
+      "acp",
+      { state: "/tmp/s", temp: "/tmp/t", excludes: "/tmp/e" },
+      null,
+    );
+    expect(env["OPENHANDS_API_KEY"]).toBe("sk-openhands");
+    expect(env["OPENHANDS_MODEL"]).toBe("anthropic/claude-sonnet-4-5");
+    expect(env["LLM_API_KEY"]).toBe("sk-llm");
+    expect(env["QWEN_API_KEY"]).toBe("sk-qwen");
+    expect(env["QWEN_MODEL"]).toBe("qwen3-coder");
+    expect(env["DASHSCOPE_API_KEY"]).toBe("sk-dashscope");
+    expect(env["HERMES_API_KEY"]).toBe("sk-hermes");
+    expect(env["HERMES_PROFILE"]).toBe("default");
+    expect(env["MOONSHOT_API_KEY"]).toBe("sk-moonshot");
+    expect(env["OPENCODE_API_KEY"]).toBe("sk-opencode");
+    expect(env["OPENCODE_CONFIG"]).toBe("/tmp/opencode.json");
+    expect(env["GITHUB_TOKEN"]).toBeUndefined();
+    expect(env["AWS_SECRET_ACCESS_KEY"]).toBeUndefined();
+
+    const macHome = "/Users/dana";
+    const presetDirs = [".openhands", ".qwen", ".hermes"];
+    const macProfile = jobBoxProfile({
+      folder: `${macHome}/Atlas/coding-jobs/job-0123456789abcdef01234567`,
+      home: macHome,
+      accountHome: macHome,
+      atlasFolders: [`${macHome}/.atlas`],
+      programs: [],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "acp",
+      stateDirs: [...presetDirs, ".config/opencode", ".ssh"],
+    });
+    for (const dir of presetDirs) {
+      expect(macProfile).toContain(`(subpath "${macHome}/${dir}")`);
+    }
+    expect(macProfile).not.toContain(`(allow file-write* (subpath "${macHome}/.config/opencode"))`);
+    expect(macProfile).not.toContain(`(allow file-write* (subpath "${macHome}/.ssh"))`);
+
+    const linuxHome = "/home/dana";
+    const existing = new Set([
+      ...presetDirs.map((dir) => `${linuxHome}/${dir}`),
+      `${linuxHome}/.config/opencode`,
+      `${linuxHome}/.pi`,
+      `${linuxHome}/.ssh`,
+    ]);
+    const look: Look = {
+      found: (path) => (existing.has(path) ? { real: path, folder: true } : null),
+      names: () => [],
+    };
+    const linuxArgs = linuxBoxArgs(
+      {
+        folder: `${linuxHome}/Atlas/coding-jobs/job-0123456789abcdef01234567`,
+        home: linuxHome,
+        accountHome: linuxHome,
+        atlasFolders: [`${linuxHome}/.atlas`],
+        programs: [],
+        ownTemp: "/tmp/atlas-0123456789ab",
+        agent: "acp",
+        path: "/usr/bin",
+        stateDirs: [...presetDirs, ".config/opencode", ".ssh"],
+      },
+      look,
+    );
+    for (const dir of presetDirs) {
+      expect(linuxArgs).toContain(`${linuxHome}/${dir}`);
+    }
+    expect(linuxArgs).not.toContain(`${linuxHome}/.config/opencode`);
+    expect(linuxArgs).not.toContain(`${linuxHome}/.pi`);
+    expect(linuxArgs).not.toContain(`${linuxHome}/.ssh`);
   });
 
   it.runIf(process.platform !== "win32")(

@@ -11,6 +11,11 @@ from typing import Any, cast
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.coding_agent_kinds import (
+    OPEN_SOURCE_ACP_PRESETS,
+    AcpHarness,
+    validate_acp_harness,
+)
 from atlas.store import coding_agent_choices
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_system_prompt, frozen_tool_catalog
@@ -350,3 +355,256 @@ def test_coding_agent_schema_and_models_default_to_pi(
     assert (
         "Pi unless they chose another" in tool["parameters"]["properties"]["agent"]["description"]
     )
+
+
+def _save_preset(rpc: Rpc, presets_by_id: dict[str, Json], preset_id: str, **extra: Any) -> Json:
+    preset = presets_by_id[preset_id]
+    return rpc.call(
+        "coding_harness.save",
+        {
+            "id": preset["id"],
+            "name": preset["name"],
+            "command": preset["command"],
+            "args": preset["args"],
+            "state_dirs": preset["state_dirs"],
+            **extra,
+        },
+    )
+
+
+def test_acp_preset_catalog_validation_hints_and_single_probe(
+    client: TestClient,
+    rpc: Rpc,
+) -> None:
+    expected_order = ["opencode", "openhands", "qwen", "hermes", "kimi", "goose", "cline"]
+    initial = rpc.call("coding_harness.read")
+    presets_by_id = {each["id"]: each for each in initial["presets"]}
+    _save_preset(rpc, presets_by_id, "openhands")
+    _save_preset(rpc, presets_by_id, "qwen")
+    rpc.call(
+        "coding_harness.save",
+        {
+            "id": "custom-acp",
+            "name": "Custom ACP",
+            "command": "custom-cli",
+            "args": ["acp"],
+            "state_dirs": [".custom-acp"],
+        },
+    )
+
+    disconnected = rpc.call("coding_harness.read")
+    assert disconnected["computer_connected"] is False
+    assert [each["id"] for each in disconnected["presets"]] == expected_order
+    assert [each.id for each in OPEN_SOURCE_ACP_PRESETS] == expected_order
+    for preset in disconnected["presets"]:
+        spec = AcpHarness(
+            id=preset["id"],
+            name=preset["name"],
+            command=preset["command"],
+            args=tuple(preset["args"]),
+            state_dirs=tuple(preset["state_dirs"]),
+        )
+        assert validate_acp_harness(spec) is None
+        assert isinstance(preset["install_hint"], str) and preset["install_hint"].strip()
+        assert preset["installed"] is None
+    disconnected_items = {each["id"]: each for each in disconnected["harnesses"]}
+    assert disconnected_items["acp:openhands"]["installed"] is None
+    assert disconnected_items["acp:openhands"]["install_hint"]
+    assert disconnected_items["acp:qwen"]["installed"] is None
+    assert disconnected_items["acp:custom-acp"]["installed"] is None
+    assert disconnected_items["acp:custom-acp"]["install_hint"] is None
+
+    installed_cmds = {"opencode", "openhands", "goose", "custom-cli"}
+    check_calls: list[list[str]] = []
+
+    def device_handler(method: str, params: Json) -> Json:
+        if method == "coding.check":
+            cmds = list(params.get("commands", []))
+            check_calls.append(cmds)
+            return {"installed": {cmd: cmd in installed_cmds for cmd in cmds}}
+        raise AssertionError(f"unexpected device method {method}")
+
+    with (
+        mac_on_the_line(client, "mac_commands") as mac,
+        mac.serving(cast(Any, _DeviceResponder(device_handler))),
+    ):
+        connected = rpc.call("coding_harness.read")
+
+    assert connected["computer_connected"] is True
+    assert len(check_calls) == 1
+    assert set(check_calls[0]) == {
+        "opencode",
+        "openhands",
+        "qwen",
+        "hermes",
+        "kimi",
+        "goose",
+        "cline",
+        "custom-cli",
+    }
+    for preset in connected["presets"]:
+        assert preset["installed"] is (preset["command"] in installed_cmds)
+    connected_items = {each["id"]: each for each in connected["harnesses"]}
+    assert connected_items["acp:openhands"]["installed"] is True
+    assert connected_items["acp:qwen"]["installed"] is False
+    assert connected_items["acp:custom-acp"]["installed"] is True
+
+
+def test_new_acp_presets_cloud_computer_relay_without_leaking_vault_keys(
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+    for name, value in (
+        ("OPENAI_API_KEY", "sk-openai-vault"),
+        ("LLM_API_KEY", "sk-llm-vault"),
+        ("DASHSCOPE_API_KEY", "sk-dashscope-vault"),
+        ("MOONSHOT_API_KEY", "sk-moonshot-vault"),
+        ("STRIPE_TEST_KEY", "sk_test_unrelated"),
+    ):
+        rpc.call("secret.save", {"name": name, "value": value})
+
+    presets_by_id = {each["id"]: each for each in rpc.call("coding_harness.read")["presets"]}
+    preset_ids = ("openhands", "qwen", "hermes", "opencode")
+    for preset_id in preset_ids:
+        _save_preset(rpc, presets_by_id, preset_id)
+
+    session = rpc.call("session.create")["session_id"]
+    for preset_id in preset_ids:
+        fake_openai.reply(
+            coding_agent(
+                {**LAUNCH, "agent": f"acp:{preset_id}", "where": "cloud_computer"},
+                f"launch-cloud-{preset_id}",
+            )
+        )
+        fake_openai.reply(f"{preset_id} started.")
+        rpc.submit(session, f"Run {preset_id} on the cloud computer.")
+
+    starts = [r.body for r in fake_cloud_computer.requests if r.path == "/coding/start"]
+    assert len(starts) == len(preset_ids)
+    for preset_id, body in zip(preset_ids, starts, strict=True):
+        preset = presets_by_id[preset_id]
+        assert body["agent"] == "acp"
+        assert "model_relay" in body
+        assert body["harness"] == {
+            "id": preset["id"],
+            "name": preset["name"],
+            "command": preset["command"],
+            "args": preset["args"],
+            "state_dirs": preset["state_dirs"],
+        }
+        assert body.get("secrets") == {}
+
+
+def test_new_acp_presets_cloud_computer_explicit_provider_keys_skip_relay(
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+    cases = (
+        ("openhands", "LLM_API_KEY", "sk-llm-user-key"),
+        ("qwen", "DASHSCOPE_API_KEY", "sk-dashscope-user-key"),
+        ("hermes", "MOONSHOT_API_KEY", "sk-moonshot-user-key"),
+    )
+    for _, key_name, key_value in cases:
+        rpc.call("secret.save", {"name": key_name, "value": key_value})
+    rpc.call("secret.save", {"name": "STRIPE_TEST_KEY", "value": "sk_test_unrelated"})
+
+    presets_by_id = {each["id"]: each for each in rpc.call("coding_harness.read")["presets"]}
+    for preset_id, _, _ in cases:
+        _save_preset(rpc, presets_by_id, preset_id)
+
+    session = rpc.call("session.create")["session_id"]
+    for preset_id, key_name, _ in cases:
+        fake_openai.reply(
+            coding_agent(
+                {
+                    **LAUNCH,
+                    "agent": f"acp:{preset_id}",
+                    "where": "cloud_computer",
+                    "secret_names": [key_name],
+                },
+                f"launch-key-{preset_id}",
+            )
+        )
+        fake_openai.reply(f"{preset_id} started with key.")
+        rpc.submit(session, f"Run {preset_id} with {key_name}.")
+
+    starts = [r.body for r in fake_cloud_computer.requests if r.path == "/coding/start"]
+    assert len(starts) == len(cases)
+    for (preset_id, key_name, key_value), body in zip(cases, starts, strict=True):
+        assert body["agent"] == "acp"
+        assert body["harness"]["id"] == preset_id
+        assert "model_relay" not in body
+        assert body["secrets"][key_name] == key_value
+        assert "STRIPE_TEST_KEY" not in body["secrets"]
+
+
+def test_launching_openhands_and_opencode_on_mac_sends_exact_harness_and_relay(
+    client: TestClient,
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+) -> None:
+    presets_by_id = {each["id"]: each for each in rpc.call("coding_harness.read")["presets"]}
+    _save_preset(rpc, presets_by_id, "openhands", model="anthropic/claude-sonnet-4-5")
+    _save_preset(rpc, presets_by_id, "opencode")
+    seen_starts: list[Json] = []
+
+    def mac_handler(method: str, params: Json) -> Json:
+        if method == "coding.start":
+            seen_starts.append(params)
+            return {
+                "job_id": params["job_id"],
+                "state": "working",
+                "folder": f"~/Atlas/coding-jobs/{params['job_id']}",
+            }
+        raise AssertionError(f"unexpected device call {method}")
+
+    with (
+        mac_on_the_line(client, "mac_commands") as mac,
+        mac.serving(cast(Any, _DeviceResponder(mac_handler))),
+    ):
+        computers = rpc.call("mac_execution.list")["computers"]
+        rpc.call("mac_execution.set", {"device_id": computers[0]["device_id"], "mode": "always"})
+        session = rpc.call("session.create")["session_id"]
+
+        fake_openai.reply(
+            coding_agent({**LAUNCH, "agent": "acp:openhands", "where": "mac"}, "launch-openhands")
+        )
+        fake_openai.reply("OpenHands started.")
+        rpc.submit(session, "Run OpenHands on my computer.")
+
+        fake_openai.reply(
+            coding_agent({**LAUNCH, "agent": "acp:opencode", "where": "mac"}, "launch-opencode")
+        )
+        fake_openai.reply("OpenCode started.")
+        rpc.submit(session, "Run OpenCode on my computer.")
+
+    assert len(seen_starts) == 2
+    assert seen_starts[0]["agent"] == "acp"
+    assert seen_starts[0]["harness"] == {
+        "id": "openhands",
+        "name": "OpenHands",
+        "command": "openhands",
+        "args": ["acp"],
+        "state_dirs": [".openhands"],
+    }
+    assert seen_starts[0]["model"] == "anthropic/claude-sonnet-4-5"
+    assert seen_starts[0]["relay"] is not None
+    assert seen_starts[0]["relay"]["token"]
+
+    assert seen_starts[1]["agent"] == "acp"
+    assert seen_starts[1]["harness"] == {
+        "id": "opencode",
+        "name": "OpenCode",
+        "command": "opencode",
+        "args": ["acp"],
+        "state_dirs": [],
+    }
+    assert seen_starts[1]["model"] is None
+    assert seen_starts[1]["relay"] is not None
+    assert seen_starts[1]["relay"]["token"]
