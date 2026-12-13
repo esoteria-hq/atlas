@@ -132,7 +132,7 @@ async def drive_modified_since(
     )
     if response.is_error:
         raise provider_error("Google", response)
-    found = response.json() if response.content else {}
+    found: dict[str, Any] = response.json() if response.content else {}
     return [str(file["id"]) for file in found.get("files", [])], bool(found.get("nextPageToken"))
 
 

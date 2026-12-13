@@ -203,8 +203,8 @@ def test_a_persisted_promise_whose_raw_source_lacks_md_still_observes(
         page_file.read_text().replace("raw/2026/10/gm-1.md", "raw/2026/10/gm-1"),
         encoding="utf-8",
     )
+    keep(note("raw/2026/10/gm-other.md", "other"))
     rolodex_pages.rebuild_index()
-    promise_observations._SNAPSHOTS.clear()
 
     [observation] = pending(database)
 
@@ -224,8 +224,8 @@ def test_a_persisted_promise_with_an_unreadable_raw_source_does_not_crash(
         page_file.read_text().replace("raw/2026/10/gm-1.md", "raw/not-a-note"),
         encoding="utf-8",
     )
+    keep(note("raw/2026/10/gm-other.md", "other"))
     rolodex_pages.rebuild_index()
-    promise_observations._SNAPSHOTS.clear()
 
     [observation] = pending(database)
 

@@ -187,9 +187,11 @@ async def test_an_unexpected_envelope_read_error_backs_off_instead_of_hammering(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from types import SimpleNamespace
+    from typing import cast
 
     from atlas.api import rolodex_envelopes
     from atlas.connections import calendar_reading, mail_reading
+    from atlas.connections.reach import Using
     from atlas.store import connections
 
     now = NOW.timestamp()
@@ -202,9 +204,16 @@ async def test_an_unexpected_envelope_read_error_backs_off_instead_of_hammering(
         now=now,
     )
     reach = SimpleNamespace(connection=account)
-    monkeypatch.setattr(rolodex_envelopes, "reachable", lambda _using: [reach])
-    monkeypatch.setattr(mail_reading, "readable", lambda _reach: True)
-    monkeypatch.setattr(calendar_reading, "readable", lambda _reach: True)
+
+    def one_reach(_using: Using) -> list[Any]:
+        return [reach]
+
+    def always_readable(_reach: Any) -> bool:
+        return True
+
+    monkeypatch.setattr(rolodex_envelopes, "reachable", one_reach)
+    monkeypatch.setattr(mail_reading, "readable", always_readable)
+    monkeypatch.setattr(calendar_reading, "readable", always_readable)
 
     mail_calls = 0
     calendar_calls = 0
@@ -225,8 +234,8 @@ async def test_an_unexpected_envelope_read_error_backs_off_instead_of_hammering(
     monkeypatch.setattr(rolodex_envelopes.EnvelopeReader, "_mail", broken_mail)
     monkeypatch.setattr(rolodex_envelopes.EnvelopeReader, "_calendar", working_calendar)
 
-    using = SimpleNamespace(database=database_in_memory, clock=lambda: NOW)
-    reader = rolodex_envelopes.EnvelopeReader(using)  # type: ignore[arg-type]
+    using = cast(Using, SimpleNamespace(database=database_in_memory, clock=lambda: NOW))
+    reader = rolodex_envelopes.EnvelopeReader(using)
 
     await reader.look()
     await reader.look()
