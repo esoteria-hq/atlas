@@ -27,7 +27,7 @@ from atlas.harness.prompt_text import BATCH_REPORT_NOTE, TODO_REMINDER
 from atlas.harness.rep_time import decided_line
 from atlas.harness.task_context import child_blocker, worked_for
 from atlas.harness.task_note import task_note
-from atlas.memory.context import MEMORY_CHANGED, without_forgotten
+from atlas.memory.context import MEMORY_CHANGED, RECALLED_MEMORY, without_forgotten
 from atlas.source_evidence import ContextNote, context_of
 from atlas.store import reactions, subagent_reports, task_sources, tasks
 from atlas.store.approvals import take_outcomes, told_in
@@ -328,7 +328,14 @@ def forget_shown(connection: sqlite3.Connection, forgotten: Callable[[str], bool
     finishes its turn on the prompt it began with, and the next reads the new one."""
     rewrite_notes_holding(connection, MEMORY_CHANGED, lambda note: _without(note, forgotten))
     rewrite_notes_holding(
-        connection, lessons_note.HEADING, lambda note: _without_lessons(note, forgotten)
+        connection,
+        lessons_note.HEADING,
+        lambda note: _without_block(note, lessons_note.HEADING, forgotten),
+    )
+    rewrite_notes_holding(
+        connection,
+        RECALLED_MEMORY,
+        lambda note: _without_block(note, RECALLED_MEMORY, forgotten),
     )
     frozen_for = connection.execute(
         "SELECT id, model FROM sessions WHERE system_prompt_hash IS NOT NULL"
@@ -356,9 +363,9 @@ def _without(note: StoredNote, forgotten: Callable[[str], bool]) -> StoredNote:
     return replace(note, evidence=ContextNote(note.trusted, state, kept).evidence_text())
 
 
-def _without_lessons(note: StoredNote, forgotten: Callable[[str], bool]) -> StoredNote:
+def _without_block(note: StoredNote, heading: str, forgotten: Callable[[str], bool]) -> StoredNote:
     context = context_of(note.evidence)
-    at = context.find(lessons_note.HEADING)
+    at = context.find(heading)
     if at < 0:
         return note
     head = context[:at]

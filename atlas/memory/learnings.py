@@ -21,6 +21,7 @@ from atlas.memory.files import file_lock, path_of, read_raw, snapshot_lock
 from atlas.memory.layout import RULES, Line, Target
 from atlas.memory.matching import keyword_score, keywords
 from atlas.memory.old_files import lines_of
+from atlas.memory.threats import scan_for_threats
 
 type Logged = Sequence[tuple[str, str, str | None]]
 
@@ -342,6 +343,86 @@ def search(
             else _archived_fact(fact, indexed.by_learning)
             for fact in ranked
         ]
+
+
+def _cold_candidates(indexed: _Indexed, terms: set[str]) -> list[tuple[float, float, int]]:
+    bm25_hits = _fts_bm25(indexed, terms)
+    candidates: set[int] = set(bm25_hits)
+    for order, (fact_text, _, _, _) in enumerate(indexed.facts):
+        if order not in candidates and keyword_score(terms, fact_text) > 0:
+            candidates.add(order)
+    scored: list[tuple[float, float, int]] = []
+    for order in candidates:
+        fact_text, _, fact_obj, _ = indexed.facts[order]
+        if _is_active(indexed, fact_obj):
+            continue
+        fact_idf = _idf_keyword_score(indexed, terms, fact_text)
+        if fact_idf <= 0.0:
+            continue
+        bm25 = bm25_hits.get(order, 0.0)
+        scored.append((-((fact_idf * 4.0) + (-bm25 * 0.15)), bm25, order))
+    return sorted(scored)
+
+
+def _cold_item(
+    indexed: _Indexed,
+    fact: Learned | archive.Archived,
+    fact_text: str,
+    *,
+    forgotten: Callable[[str], bool],
+    exclude_words: Callable[[str], bool],
+) -> tuple[tuple[str, str, str], dict[str, Any]] | None:
+    if isinstance(fact, Learned):
+        in_archive = _stands(fact, indexed.archived, indexed.archived_words)
+        if fact.id in indexed.gone and not in_archive:
+            return None
+        target, section = fact.target, fact.section
+        item = _learned_fact(fact, archived=in_archive, removed=False)
+    else:
+        target, section = fact.line.target, fact.line.section
+        item = _archived_fact(fact, indexed.by_learning)
+    if (
+        _forgotten(fact, forgotten)
+        or exclude_words(fact_text)
+        or scan_for_threats(fact_text, scope="memory")
+    ):
+        return None
+    return (target, section, " ".join(fact_text.casefold().split())), item
+
+
+def cold_recall(
+    query: str,
+    *,
+    limit: int = 5,
+    max_chars: int = 900,
+    forgotten: Callable[[str], bool],
+    exclude_words: Callable[[str], bool] = lambda _: False,
+) -> list[dict[str, Any]]:
+    """Fast pre-turn recall of non-active archived or historical facts matching `query` in their
+    concise fact text, strictly filtered by `forgotten`, `exclude_words`, and threat scans."""
+    terms = keywords(query)
+    if not terms or limit <= 0 or max_chars <= 0:
+        return []
+    with _CACHE_LOCK:
+        indexed = _index_locked()
+        results: list[dict[str, Any]] = []
+        seen: set[tuple[str, str, str]] = set()
+        used_chars = 0
+        for _, _, order in _cold_candidates(indexed, terms):
+            fact_text, _, fact, _ = indexed.facts[order]
+            built = _cold_item(
+                indexed, fact, fact_text, forgotten=forgotten, exclude_words=exclude_words
+            )
+            if built is None or built[0] in seen:
+                continue
+            if used_chars + len(fact_text) > max_chars and results:
+                break
+            seen.add(built[0])
+            used_chars += len(fact_text)
+            results.append(built[1])
+            if len(results) >= limit:
+                break
+        return results
 
 
 def _stands(fact: Learned, ids: frozenset[str], words: frozenset[tuple[str, str]]) -> bool:
