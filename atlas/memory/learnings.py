@@ -3,7 +3,9 @@ a learning in the day's daily file (`atlas.memory.daily`) and ends with evidence
 (`atlas.memory.evidence`); `evidence_of` answers "why do you think that?" for one line, and
 `search`, `RecallMemory`'s, finds learnings and the lines in Archived memory by their words."""
 
+import math
 import sqlite3
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
@@ -15,7 +17,7 @@ from atlas.forgotten_topics import EMPTY_WORDS, stem
 from atlas.memory import archive, daily, log
 from atlas.memory.daily import Learned, Said
 from atlas.memory.evidence import EARLIER_KEPT, Evidence, by_of, day_words, parse, said_words
-from atlas.memory.files import path_of, read_raw
+from atlas.memory.files import file_lock, path_of, read_raw, snapshot_lock
 from atlas.memory.layout import RULES, Line, Target
 from atlas.memory.matching import keyword_score, keywords
 from atlas.memory.old_files import lines_of
@@ -99,7 +101,10 @@ def evidence_of(line: Line) -> dict[str, Any]:
 class _Indexed:
     fingerprint: tuple[tuple[str, int, int], ...]
     conn: sqlite3.Connection
-    facts: tuple[tuple[str, Learned | archive.Archived, date | None], ...]
+    facts: tuple[tuple[str, str, Learned | archive.Archived, date | None], ...]
+    doc_freq: dict[str, int]
+    active_ids: frozenset[str]
+    active_words: frozenset[tuple[str, str]]
     archived: frozenset[str]
     archived_words: frozenset[tuple[str, str]]
     gone: frozenset[str]
@@ -107,6 +112,7 @@ class _Indexed:
 
 
 _cache: _Indexed | None = None
+_CACHE_LOCK = threading.RLock()
 
 
 def _stat_key(path: Path) -> tuple[str, int, int]:
@@ -130,31 +136,43 @@ def _fingerprint() -> tuple[tuple[str, int, int], ...]:
     return tuple(_stat_key(each) for each in tracked)
 
 
-def _index() -> _Indexed:
+def _index_locked() -> _Indexed:
+    """Build or reuse the in-memory FTS5 index. Caller must hold `_CACHE_LOCK`."""
     global _cache
     fp = _fingerprint()
     if _cache is not None and _cache.fingerprint == fp:
         return _cache
-    moved = list(reversed(archive.held()))
-    archived = frozenset(
-        evidence.learning for each in moved if (evidence := parse(each.line.evidence))
-    )
-    archived_words = frozenset((each.target, each.line.text) for each in moved)
-    removed = _removed_by_the_user()
-    all_daily = list(daily.newest_first())
-    by_learning = {each.id: each for each in all_daily}
-    learned = [
-        each
-        for each in all_daily
-        if each.said.status not in _NEVER_SEARCHED and (each.target, each.learning) not in removed
-    ]
-    gone = frozenset(_no_longer_held())
+    with file_lock(snapshot_lock()):
+        fp = _fingerprint()
+        if _cache is not None and _cache.fingerprint == fp:
+            return _cache
+        moved = list(reversed(archive.held()))
+        archived = frozenset(
+            evidence.learning for each in moved if (evidence := parse(each.line.evidence))
+        )
+        archived_words = frozenset((each.target, each.line.text) for each in moved)
+        held_now = _held()
+        active_ids = frozenset(
+            evidence.learning for _, line in held_now if (evidence := parse(line.evidence))
+        )
+        active_words = frozenset((target, line.text) for target, line in held_now)
+        removed = _removed_by_the_user(held_now)
+        all_daily = list(daily.newest_first())
+        by_learning = {each.id: each for each in all_daily}
+        learned = [
+            each
+            for each in all_daily
+            if each.said.status not in _NEVER_SEARCHED
+            and (each.target, each.learning) not in removed
+        ]
+        gone = frozenset(_no_longer_held(held_now))
     kept = {each.id for each in learned}
-    facts: list[tuple[str, Learned | archive.Archived, date | None]] = [
-        *((f"{each.learning} {each.said.words}", each, each.said.at.date()) for each in learned),
+    facts: list[tuple[str, str, Learned | archive.Archived, date | None]] = [
+        *((each.learning, each.said.words, each, each.said.at.date()) for each in learned),
         *(
             (
                 each.line.text,
+                "",
                 each,
                 evidence.on if (evidence := parse(each.line.evidence)) is not None else None,
             )
@@ -162,14 +180,22 @@ def _index() -> _Indexed:
             if (evidence := parse(each.line.evidence)) is None or evidence.learning not in kept
         ),
     ]
+    doc_freq: dict[str, int] = {}
+    for fact_text, context_text, _, _ in facts:
+        for term in keywords(f"{fact_text} {context_text}"):
+            key = stem(term) if len(term) > 2 else term
+            doc_freq[key] = doc_freq.get(key, 0) + 1
     conn = sqlite3.connect(":memory:", check_same_thread=False)
     conn.execute(
         "CREATE VIRTUAL TABLE learnings_fts USING fts5("
-        "text, tokenize='porter unicode61 remove_diacritics 2')"
+        "fact, context, tokenize='porter unicode61 remove_diacritics 2')"
     )
     conn.executemany(
-        "INSERT INTO learnings_fts(rowid, text) VALUES (?, ?)",
-        [(order, text) for order, (text, _, _) in enumerate(facts)],
+        "INSERT INTO learnings_fts(rowid, fact, context) VALUES (?, ?, ?)",
+        [
+            (order, fact_text, context_text)
+            for order, (fact_text, context_text, _, _) in enumerate(facts)
+        ],
     )
     if _cache is not None:
         _cache.conn.close()
@@ -177,6 +203,9 @@ def _index() -> _Indexed:
         fingerprint=fp,
         conn=conn,
         facts=tuple(facts),
+        doc_freq=doc_freq,
+        active_ids=active_ids,
+        active_words=active_words,
         archived=archived,
         archived_words=archived_words,
         gone=gone,
@@ -185,7 +214,9 @@ def _index() -> _Indexed:
     return _cache
 
 
-def _fts_hits(indexed: _Indexed, terms: set[str]) -> list[tuple[float, float, int]]:
+def _fts_bm25(indexed: _Indexed, terms: set[str]) -> dict[int, float]:
+    """FTS5 BM25 scores keyed by `order` (negative floats, lower = better). Fact column is
+    weighted 10x over raw source quote context."""
     fts_terms = [
         term
         for term in sorted(terms)
@@ -193,22 +224,36 @@ def _fts_hits(indexed: _Indexed, terms: set[str]) -> list[tuple[float, float, in
     ]
     quoted = [f'"{term.replace(chr(34), "")}"' for term in fts_terms if term]
     if not quoted:
-        return []
+        return {}
     or_expr = " OR ".join(quoted)
     try:
         rows = indexed.conn.execute(
-            "SELECT rowid, bm25(learnings_fts) FROM learnings_fts WHERE learnings_fts MATCH ?",
+            "SELECT rowid, bm25(learnings_fts, 10.0, 1.0) "
+            "FROM learnings_fts WHERE learnings_fts MATCH ?",
             (or_expr,),
         ).fetchall()
     except sqlite3.OperationalError:
-        return []
-    scored: list[tuple[float, float, int]] = []
-    for rowid, rank in rows:
-        order = int(rowid)
-        text = indexed.facts[order][0]
-        kw = keyword_score(terms, text)
-        scored.append((-kw, 0.0 if kw > 0 else float(rank), order))
-    return scored
+        return {}
+    return {int(rowid): float(rank) for rowid, rank in rows}
+
+
+def _idf_keyword_score(indexed: _Indexed, terms: set[str], text: str) -> float:
+    """Sum of IDF weights for query terms matched in `text`, rewarding rare distinctive words
+    over ubiquitous words like the user's name or product name."""
+    total_docs = max(len(indexed.facts), 1)
+    score = 0.0
+    for term in terms:
+        if keyword_score({term}, text) > 0:
+            key = stem(term) if len(term) > 2 else term
+            df = indexed.doc_freq.get(key, 0)
+            score += math.log(1.0 + total_docs / (1.0 + df))
+    return score
+
+
+def _is_active(indexed: _Indexed, fact: Learned | archive.Archived) -> bool:
+    if isinstance(fact, archive.Archived):
+        return False
+    return fact.id in indexed.active_ids or (fact.target, fact.learning) in indexed.active_words
 
 
 def search(
@@ -219,49 +264,75 @@ def search(
     since: date | None = None,
     until: date | None = None,
 ) -> list[dict[str, Any]]:
-    """At most `limit` facts holding the query's distinctive words, ranked by FTS5 BM25 and
-    distinctive-word overlap, then newest first: every day's learnings, then lines in Archived
-    memory that no learning stands for. A learning whose line memory no longer holds is marked
-    `removed`. Never a heard learning the user hasn't kept, nor anything `forgotten`."""
-    indexed = _index()
+    """At most `limit` facts holding the query's distinctive words, ranked by fact-weighted FTS5
+    BM25 and IDF-weighted keyword match (active facts boosted over superseded ones, deduplicated
+    by normalized fact text), then newest first. Never returns a heard learning the user hasn't
+    kept, nor anything `forgotten`."""
     terms = keywords(query)
-    scored: list[tuple[float, float, int]] = []
-    if terms:
-        by_order = {order: (kw_neg, rank) for kw_neg, rank, order in _fts_hits(indexed, terms)}
-        for order, (text, _, _) in enumerate(indexed.facts):
-            kw = keyword_score(terms, text)
-            if kw > 0:
-                by_order[order] = (-kw, 0.0)
-        scored = [(kw_neg, rank, order) for order, (kw_neg, rank) in by_order.items()]
-    if not scored:
-        needle = query.strip().casefold()
-        if needle:
-            scored = [
-                (0.0, 0.0, order)
-                for order, (text, _, _) in enumerate(indexed.facts)
-                if needle in text.casefold()
-            ]
-    ranked: list[Learned | archive.Archived] = []
-    for _, _, order in sorted(scored, key=lambda item: (item[0], item[1], item[2])):
-        _, fact, when = indexed.facts[order]
-        if since is not None and (when is None or when < since):
-            continue
-        if until is not None and (when is None or when > until):
-            continue
-        if not _forgotten(fact, forgotten):
+    with _CACHE_LOCK:
+        indexed = _index_locked()
+        scored: list[tuple[float, float, int, int]] = []
+        if terms:
+            bm25_hits = _fts_bm25(indexed, terms)
+            candidates: set[int] = set(bm25_hits)
+            for order, (fact_text, context_text, _, _) in enumerate(indexed.facts):
+                if order in candidates:
+                    continue
+                if keyword_score(terms, fact_text) > 0 or keyword_score(terms, context_text) > 0:
+                    candidates.add(order)
+            for order in candidates:
+                fact_text, context_text, fact_obj, _ = indexed.facts[order]
+                fact_idf = _idf_keyword_score(indexed, terms, fact_text)
+                ctx_idf = _idf_keyword_score(indexed, terms, context_text)
+                bm25 = bm25_hits.get(order, 0.0)
+                active_bonus = 0.15 if _is_active(indexed, fact_obj) else 0.0
+                # Primary relevance weights concise-fact IDF heavily (4x) over noisy raw source
+                # context (0.15x), combined with column-weighted FTS5 BM25 (-bm25 >= 0).
+                relevance = (fact_idf * 4.0) + (ctx_idf * 0.15) + (-bm25 * 0.15) + active_bonus
+                scored.append((-relevance, bm25, 0 if active_bonus else 1, order))
+        if not scored:
+            needle = query.strip().casefold()
+            if needle:
+                for order, (fact_text, context_text, fact_obj, _) in enumerate(indexed.facts):
+                    in_fact = needle in fact_text.casefold()
+                    in_ctx = not in_fact and needle in context_text.casefold()
+                    if in_fact or in_ctx:
+                        active_rank = 0 if _is_active(indexed, fact_obj) else 1
+                        scored.append((0.0 if in_fact else 1.0, 0.0, active_rank, order))
+        ranked: list[Learned | archive.Archived] = []
+        seen_facts: set[tuple[str, str, str, str]] = set()
+        for _, _, _, order in sorted(scored):
+            fact_text, context_text, fact, when = indexed.facts[order]
+            if since is not None and (when is None or when < since):
+                continue
+            if until is not None and (when is None or when > until):
+                continue
+            if _forgotten(fact, forgotten):
+                continue
+            target = fact.target if isinstance(fact, Learned) else fact.line.target
+            section = fact.section if isinstance(fact, Learned) else fact.line.section
+            dedupe_key = (
+                target,
+                section,
+                " ".join(fact_text.casefold().split()),
+                " ".join(context_text.casefold().split()),
+            )
+            if dedupe_key in seen_facts:
+                continue
+            seen_facts.add(dedupe_key)
             ranked.append(fact)
             if len(ranked) >= limit:
                 break
-    return [
-        _learned_fact(
-            fact,
-            archived=(in_archive := _stands(fact, indexed.archived, indexed.archived_words)),
-            removed=fact.id in indexed.gone and not in_archive,
-        )
-        if isinstance(fact, Learned)
-        else _archived_fact(fact, indexed.by_learning)
-        for fact in ranked
-    ]
+        return [
+            _learned_fact(
+                fact,
+                archived=(in_archive := _stands(fact, indexed.archived, indexed.archived_words)),
+                removed=fact.id in indexed.gone and not in_archive,
+            )
+            if isinstance(fact, Learned)
+            else _archived_fact(fact, indexed.by_learning)
+            for fact in ranked
+        ]
 
 
 def _stands(fact: Learned, ids: frozenset[str], words: frozenset[tuple[str, str]]) -> bool:
@@ -275,11 +346,11 @@ def _forgotten(fact: Learned | archive.Archived, forgotten: Callable[[str], bool
     return any(forgotten(words) for words in (fact.learning, said.words, said.heard_from or ""))
 
 
-_NEVER_SEARCHED = frozenset({"heard", "dismissed"})
+_NEVER_SEARCHED = frozenset({"heard", "dismissed", "taken_by_upkeep"})
 
 
-def _no_longer_held() -> set[str]:
-    held = _held()
+def _no_longer_held(held: list[tuple[Target, Line]] | None = None) -> set[str]:
+    held = _held() if held is None else held
     current = {evidence.learning for _, line in held if (evidence := parse(line.evidence))}
     words = {(target, line.text) for target, line in held}
     return {
@@ -360,13 +431,14 @@ def _held() -> list[tuple[Target, Line]]:
     ]
 
 
-def _removed_by_the_user() -> set[tuple[Target, str]]:
+def _removed_by_the_user(held: list[tuple[Target, Line]] | None = None) -> set[tuple[Target, str]]:
+    held = _held() if held is None else held
     removed: set[tuple[Target, str]] = {
         (each.target, each.text)
         for each in log.read() or []
         if each.op == "remove" and each.source == "forgotten"
     }
-    return removed - {(target, line.text) for target, line in _held()}
+    return removed - {(target, line.text) for target, line in held}
 
 
 def _shown(learned: Learned) -> dict[str, Any]:

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from atlas.config import save_rep_timezone
+from atlas.memory.layout import CHAR_LIMIT
 from tests.api.memory_calls import Json, call_memory, write_entries
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
@@ -62,14 +63,14 @@ def test_a_line_moved_to_archived_memory_is_found_once_saying_so(
         session,
         {"action": "write", "section": "Facts", "fact": "Globex renews every spring."},
     )
-    old = "Old pricing: " + "p" * 3_980
+    old = "Old pricing: " + "p" * (CHAR_LIMIT - 20)
     write_entries(isolated_home, "USER.md", old)
     call_memory(
         fake_openai,
         rpc,
         session,
         {"action": "write", "section": "Notes", "fact": "Covers the Nordics."},
-        {"action": "write", "section": "Facts", "fact": "Initech pays " + "q" * 3_960},
+        {"action": "write", "section": "Facts", "fact": "Initech pays " + "q" * (CHAR_LIMIT - 40)},
     )
 
     pricing, globex = (
