@@ -89,8 +89,13 @@ async def test_research_http_and_youtube_handle_empty_200_body() -> None:
             == {}
         )
         found = await youtube.search(http, "key", "nothing", "video", 5, None)
+        missing = await youtube.detail(http, "key", "video", "dQw4w9WgXcQ")
+        empty_playlist = await youtube.playlist(http, "key", "PL1234567890", 5, None)
 
-    assert found == {"items": [], "next_cursor": None}
+    assert found["items"] == []
+    assert found["next_cursor"] is None
+    assert missing["availability"] == "unavailable"
+    assert empty_playlist["items"] == []
 
 
 @pytest.mark.anyio

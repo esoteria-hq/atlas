@@ -71,7 +71,7 @@ async def read_json(
                     raise ProviderError(
                         "failed", "Research provider returned more than the read limit."
                     )
-            return json.loads(body)
+            return json.loads(body) if body.strip() else {}
     except (httpx.HTTPError, ValueError, TimeoutError):
         raise ProviderError(
             "failed", "Research provider did not return readable data; try again later."

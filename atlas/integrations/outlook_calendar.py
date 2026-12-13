@@ -174,9 +174,7 @@ async def create(
         body["transactionId"] = request_id
     if stamp:
         body["singleValueExtendedProperties"] = graph_stamps.stamped(stamp)
-    created = await _call(
-        http, access_token, "POST", "/me/events", params={"$select": "id"}, body=body
-    )
+    created = await _call(http, access_token, "POST", "/me/events", body=body)
     return str(created["id"])
 
 

@@ -266,13 +266,22 @@ async def test_microsoft_graph_select_masks_and_lightweight_reply_to() -> None:
 
     assert reply.in_reply_to == "m1"
     assert reply.subject == "Re: Proposal"
-    assert all("$select" in req.url.params for req in seen)
+    select_unsupported = [
+        req
+        for req in seen
+        if req.method in ("POST", "PATCH")
+        or req.url.path.endswith("/calendarView/delta")
+        or "/attachments/" in req.url.path
+    ]
+    select_supported = [req for req in seen if req not in select_unsupported]
+    assert select_unsupported and all("$select" not in req.url.params for req in select_unsupported)
+    assert select_supported and all("$select" in req.url.params for req in select_supported)
     assert not any(req.url.path.endswith("/attachments") for req in seen)
 
     drive_binding = Binding("c1", "drives/d1/root", "drive", "s", "sub", 1, "https://a.test", 0.0)
     cal_binding = Binding("c1", "me/events", "calendar", "s", "sub", 1, "https://a.test", 0.0)
     assert graph_delta_recovery.start(drive_binding, 1000.0)[1]["$select"] == "id"
-    assert graph_delta_recovery.start(cal_binding, 1000.0)[1]["$select"] == "id"
+    assert "$select" not in graph_delta_recovery.start(cal_binding, 1000.0)[1]
 
 
 @pytest.mark.anyio

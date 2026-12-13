@@ -99,7 +99,7 @@ from atlas.integrations.providers import Provider
 from atlas.integrations.tokens import Tokens
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import Hold
-from tests.fakes.gmail_listing import history_page, in_window, message_page
+from tests.fakes.gmail_listing import gmail_masked, history_page, in_window, message_page
 from tests.fakes.gmail_quota import GmailQuota, rate_limited
 from tests.fakes.gmail_send_refusals import SendRefusals
 from tests.fakes.google_calendar import (
@@ -562,7 +562,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             return _error(status, "backendError", "Backend Error")
         mailbox = self.mailbox(address)
         if path == "/messages":
-            return _gmail_masked(
+            return gmail_masked(
                 message_page(mailbox, request.url.params), request.url.params.get("fields")
             )
         if path == "/history":
@@ -581,7 +581,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
                 {"id": thread_id, "snippet": mailbox.thread(thread_id)[-1].text[:100]}
                 for thread_id in found[:limit]
             ]
-            return _gmail_masked(
+            return gmail_masked(
                 {"threads": threads} if threads else {}, request.url.params.get("fields")
             )
         if path.startswith("/messages/") and "/attachments/" in path:
@@ -793,29 +793,3 @@ def _oauth_error(error: str, description: str = "") -> httpx.Response:
 def _error(status: int, reason: str, message: str) -> httpx.Response:
     body = {"error": {"code": status, "message": message, "errors": [{"reason": reason}]}}
     return httpx.Response(status, json=body)
-
-
-def _top_fields(fields: str) -> list[str]:
-    names: list[str] = []
-    depth = 0
-    start = 0
-    for index, char in enumerate(fields):
-        if char == "(":
-            depth += 1
-        elif char == ")":
-            depth = max(0, depth - 1)
-        elif char == "," and depth == 0:
-            names.append(fields[start:index])
-            start = index + 1
-    names.append(fields[start:])
-    return [part.split("(")[0].split("/")[0].strip() for part in names if part.strip()]
-
-
-def _gmail_masked(payload: Json, fields: str | None) -> httpx.Response:
-    if not fields:
-        return httpx.Response(200, json=payload)
-    requested = set(_top_fields(fields))
-    kept = {key: value for key, value in payload.items() if key in requested and value != []}
-    if not kept:
-        return httpx.Response(200, content=b"")
-    return httpx.Response(200, json=kept)

@@ -84,3 +84,30 @@ def history_page(mailbox: Mailbox, params: httpx.QueryParams) -> httpx.Response:
 def _error(status: int, reason: str, message: str) -> httpx.Response:
     body = {"error": {"code": status, "message": message, "errors": [{"reason": reason}]}}
     return httpx.Response(status, json=body)
+
+
+def _top_fields(fields: str) -> list[str]:
+    names: list[str] = []
+    depth = 0
+    start = 0
+    for index, char in enumerate(fields):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(0, depth - 1)
+        elif char == "," and depth == 0:
+            names.append(fields[start:index])
+            start = index + 1
+    names.append(fields[start:])
+    return [part.split("(")[0].split("/")[0].strip() for part in names if part.strip()]
+
+
+def gmail_masked(payload: Json, fields: str | None) -> httpx.Response:
+    """Return 0 bytes when a Discovery `fields` mask strips every populated key, as Gmail does."""
+    if not fields:
+        return httpx.Response(200, json=payload)
+    requested = set(_top_fields(fields))
+    kept = {key: value for key, value in payload.items() if key in requested and value != []}
+    if not kept:
+        return httpx.Response(200, content=b"")
+    return httpx.Response(200, json=kept)
