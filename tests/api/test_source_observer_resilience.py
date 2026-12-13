@@ -11,6 +11,7 @@ import pytest
 from atlas.api import google_observers, source_observers
 from atlas.connections.reach import Using
 from atlas.store import connections, source_positions
+from tests.waits import HANG_GUARD
 
 
 def test_dedup_item_versions_do_not_pin_source_observer_wait_to_half_a_second(
@@ -90,7 +91,7 @@ async def test_a_crashing_promise_observer_does_not_orphan_account_observation(
         source_observers._produce(using, None)  # pyright: ignore[reportPrivateUsage] - drives producer loop directly
     )
     try:
-        await asyncio.wait_for(second_done.wait(), timeout=2.0)
+        await asyncio.wait_for(second_done.wait(), timeout=HANG_GUARD)
     finally:
         runner.cancel()
         await asyncio.gather(runner, return_exceptions=True)
