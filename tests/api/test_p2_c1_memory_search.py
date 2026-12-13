@@ -96,7 +96,7 @@ def test_recall_memory_ranks_rare_fact_terms_above_common_words_and_deduplicates
         MemoryStore(said=lambda s=noise_said: s, clock=lambda: d2).add(
             "memory", f"Vivek wants Atlas button {i} aligned cleanly.", "Facts"
         )
-    # Exact duplicate daily note for the same fact and source words.
+    # Exact duplicate Daily file entry for the same fact and source words.
     daily.append(
         [
             daily.learned(

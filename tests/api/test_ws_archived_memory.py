@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from atlas.memory import archive, learnings
-from atlas.memory.layout import CHAR_LIMIT, RULES, Line, used
+from atlas.memory.layout import CHAR_LIMIT, RULES, Line, Section, used
 from atlas.store import memory_upkeep
 from atlas.store.db import connect
 from tests.api.memory_calls import call_memory, entries_on_disk, write_entries
@@ -26,9 +26,9 @@ from tests.fakes.side_calls import is_memory_upkeep_call
 from tests.waits import HANG_GUARD
 
 
-def _filling(section: str, fmt: Callable[[int], str], cap: int) -> list[str]:
+def _filling(section: Section, fmt: Callable[[int], str], cap: int) -> list[str]:
     lines: list[str] = []
-    while used("memory", [Line(section, text) for text in [*lines, fmt(len(lines))]]) <= cap:  # type: ignore[arg-type]
+    while used("memory", [Line(section, text) for text in [*lines, fmt(len(lines))]]) <= cap:
         lines.append(fmt(len(lines)))
     return lines
 

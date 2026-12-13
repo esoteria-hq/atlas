@@ -256,6 +256,42 @@ def _is_active(indexed: _Indexed, fact: Learned | archive.Archived) -> bool:
     return fact.id in indexed.active_ids or (fact.target, fact.learning) in indexed.active_words
 
 
+def _score_candidates(
+    indexed: _Indexed, query: str, terms: set[str]
+) -> list[tuple[float, float, int, int]]:
+    scored: list[tuple[float, float, int, int]] = []
+    if terms:
+        bm25_hits = _fts_bm25(indexed, terms)
+        candidates: set[int] = set(bm25_hits)
+        for order, (fact_text, context_text, _, _) in enumerate(indexed.facts):
+            if order in candidates:
+                continue
+            if keyword_score(terms, fact_text) > 0 or keyword_score(terms, context_text) > 0:
+                candidates.add(order)
+        for order in candidates:
+            fact_text, context_text, fact_obj, _ = indexed.facts[order]
+            fact_idf = _idf_keyword_score(indexed, terms, fact_text)
+            ctx_idf = _idf_keyword_score(indexed, terms, context_text)
+            bm25 = bm25_hits.get(order, 0.0)
+            active_bonus = 0.15 if _is_active(indexed, fact_obj) else 0.0
+            # Primary relevance weights concise-fact IDF heavily (4x) over noisy raw source
+            # context (0.15x), combined with column-weighted FTS5 BM25 (-bm25 >= 0).
+            relevance = (fact_idf * 4.0) + (ctx_idf * 0.15) + (-bm25 * 0.15) + active_bonus
+            scored.append((-relevance, bm25, 0 if active_bonus else 1, order))
+    if scored:
+        return scored
+    needle = query.strip().casefold()
+    if not needle:
+        return scored
+    for order, (fact_text, context_text, fact_obj, _) in enumerate(indexed.facts):
+        in_fact = needle in fact_text.casefold()
+        in_ctx = not in_fact and needle in context_text.casefold()
+        if in_fact or in_ctx:
+            active_rank = 0 if _is_active(indexed, fact_obj) else 1
+            scored.append((0.0 if in_fact else 1.0, 0.0, active_rank, order))
+    return scored
+
+
 def search(
     query: str,
     limit: int,
@@ -271,34 +307,7 @@ def search(
     terms = keywords(query)
     with _CACHE_LOCK:
         indexed = _index_locked()
-        scored: list[tuple[float, float, int, int]] = []
-        if terms:
-            bm25_hits = _fts_bm25(indexed, terms)
-            candidates: set[int] = set(bm25_hits)
-            for order, (fact_text, context_text, _, _) in enumerate(indexed.facts):
-                if order in candidates:
-                    continue
-                if keyword_score(terms, fact_text) > 0 or keyword_score(terms, context_text) > 0:
-                    candidates.add(order)
-            for order in candidates:
-                fact_text, context_text, fact_obj, _ = indexed.facts[order]
-                fact_idf = _idf_keyword_score(indexed, terms, fact_text)
-                ctx_idf = _idf_keyword_score(indexed, terms, context_text)
-                bm25 = bm25_hits.get(order, 0.0)
-                active_bonus = 0.15 if _is_active(indexed, fact_obj) else 0.0
-                # Primary relevance weights concise-fact IDF heavily (4x) over noisy raw source
-                # context (0.15x), combined with column-weighted FTS5 BM25 (-bm25 >= 0).
-                relevance = (fact_idf * 4.0) + (ctx_idf * 0.15) + (-bm25 * 0.15) + active_bonus
-                scored.append((-relevance, bm25, 0 if active_bonus else 1, order))
-        if not scored:
-            needle = query.strip().casefold()
-            if needle:
-                for order, (fact_text, context_text, fact_obj, _) in enumerate(indexed.facts):
-                    in_fact = needle in fact_text.casefold()
-                    in_ctx = not in_fact and needle in context_text.casefold()
-                    if in_fact or in_ctx:
-                        active_rank = 0 if _is_active(indexed, fact_obj) else 1
-                        scored.append((0.0 if in_fact else 1.0, 0.0, active_rank, order))
+        scored = _score_candidates(indexed, query, terms)
         ranked: list[Learned | archive.Archived] = []
         seen_facts: set[tuple[str, str, str, str]] = set()
         for _, _, _, order in sorted(scored):

@@ -77,15 +77,7 @@ def _dedupe_strings(values: list[str]) -> list[str]:
     return out
 
 
-def create_page(
-    params: RolodexCreateParams,
-    today: date,
-) -> tuple[str, Commit]:
-    name = params.name.strip()
-    if not name:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Name is required.")
-    folder = "people" if params.kind == "person" else "companies"
-    path = _unique_path(folder, name)
+def _build_create_top(params: RolodexCreateParams, name: str, today: date) -> dict[str, Any]:
     top: dict[str, Any] = {"kind": params.kind, "name": name}
     if params.kind == "person":
         handles = _dedupe_strings(params.handles)
@@ -96,8 +88,6 @@ def create_page(
         company_stem = _resolve_company_stem(params.company)
         if company_stem:
             top["company"] = company_stem
-        if params.relationship:
-            top["relationship"] = params.relationship
     else:
         domains = _dedupe_strings([d.lower() for d in params.domains])
         if domains:
@@ -106,9 +96,22 @@ def create_page(
             top["website"] = params.website.strip()
         if params.industry and params.industry.strip():
             top["industry"] = params.industry.strip()
-        if params.relationship:
-            top["relationship"] = params.relationship
+    if params.relationship:
+        top["relationship"] = params.relationship
     top["updated"] = today.isoformat()
+    return top
+
+
+def create_page(
+    params: RolodexCreateParams,
+    today: date,
+) -> tuple[str, Commit]:
+    name = params.name.strip()
+    if not name:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Name is required.")
+    folder = "people" if params.kind == "person" else "companies"
+    path = _unique_path(folder, name)
+    top = _build_create_top(params, name, today)
     notes = (params.notes or "").strip()
     body = f"# {name}\n\n{notes}" if notes else f"# {name}"
     text = _render_page(top, body)
