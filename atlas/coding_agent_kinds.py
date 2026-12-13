@@ -110,6 +110,41 @@ class AcpHarness:
 
 OPEN_SOURCE_ACP_PRESETS: tuple[AcpHarness, ...] = (
     AcpHarness(
+        id="opencode",
+        name="OpenCode",
+        command="opencode",
+        args=("acp",),
+        state_dirs=(),
+    ),
+    AcpHarness(
+        id="openhands",
+        name="OpenHands",
+        command="openhands",
+        args=("acp",),
+        state_dirs=(".openhands",),
+    ),
+    AcpHarness(
+        id="qwen",
+        name="Qwen Code",
+        command="qwen",
+        args=("--acp",),
+        state_dirs=(".qwen",),
+    ),
+    AcpHarness(
+        id="hermes",
+        name="Hermes",
+        command="hermes",
+        args=("acp",),
+        state_dirs=(".hermes",),
+    ),
+    AcpHarness(
+        id="kimi",
+        name="Kimi CLI",
+        command="kimi",
+        args=("acp",),
+        state_dirs=(".kimi",),
+    ),
+    AcpHarness(
         id="goose",
         name="Goose",
         command="goose",
@@ -122,13 +157,6 @@ OPEN_SOURCE_ACP_PRESETS: tuple[AcpHarness, ...] = (
         command="cline",
         args=("--acp",),
         state_dirs=(".cline",),
-    ),
-    AcpHarness(
-        id="kimi",
-        name="Kimi CLI",
-        command="kimi",
-        args=("acp",),
-        state_dirs=(".kimi",),
     ),
 )
 
@@ -290,6 +318,9 @@ OPEN_SOURCE_SECRETS: tuple[str, ...] = (
     "MISTRAL_API_KEY",
     "XAI_API_KEY",
     "PI_API_KEY",
+    "LLM_API_KEY",
+    "DASHSCOPE_API_KEY",
+    "MOONSHOT_API_KEY",
     "OPENAI_BASE_URL",
     "ANTHROPIC_BASE_URL",
 )

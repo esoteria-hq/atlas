@@ -3257,6 +3257,8 @@ export interface CodingHarnessItem {
   place?: CodingJobPlace | null;
   /** Whether the CLI is installed on the connected computer; null if unchecked. */
   installed?: boolean | null;
+  /** Optional one-line install command shown when the CLI is not found. */
+  install_hint?: string | null;
   builtin: boolean;
   removable: boolean;
 }
@@ -3269,6 +3271,9 @@ export interface CodingHarnessPreset {
   args?: string[];
   state_dirs?: string[];
   description: string;
+  install_hint?: string | null;
+  /** Whether the preset CLI is installed on the connected computer; null if unchecked. */
+  installed?: boolean | null;
 }
 
 /** Read the coding harnesses available in Settings. */
