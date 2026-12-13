@@ -505,4 +505,11 @@ TABLES: dict[str, Fate] = {
     "message_embeddings": Forgotten("search embeddings"),
     "rolodex_embeddings": Forgotten("search embeddings"),
     "user_references": Forgotten("references"),
+    **_all(
+        Forgotten("self-improvement history"),
+        "draft_revisions",
+        "attribution_events",
+        "refinement_ledger",
+        "harness_entry_outcomes",
+    ),
 }
