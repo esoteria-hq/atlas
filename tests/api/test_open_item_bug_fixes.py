@@ -21,7 +21,7 @@ from atlas.store import (
     open_items_file,
     routines,
 )
-from atlas.store.db import connect, transaction
+from atlas.store.db import connect
 from tests.api.google_accounts import connect_google
 from tests.api.open_item_steps import perform
 from tests.api.rpc import Rpc
@@ -125,7 +125,7 @@ def test_unverified_email_alias_is_refused(
             "action": "write",
             "block": _block(
                 "Fabricated thread item",
-                sources=f"email · {ACCOUNT} · never-read-thread",
+                sources="email · never-read-thread",
             ),
             "evidence": "Trying an unverified email alias.",
         },
@@ -497,13 +497,13 @@ def test_open_items_md_filters_expired_live_cards_and_lists_all_live_cards() -> 
         assert t3.id not in content
 
 
-def test_open_item_notes_does_not_write_file_on_rolled_back_transaction() -> None:
+def test_open_item_notes_writes_atomically_without_leaving_temp_files() -> None:
     with closing(connect()) as database:
         item = open_items.add(
             database,
             {
-                "goal_key": "rollback-test",
-                "text": "Rollback test",
+                "goal_key": "atomic-notes-test",
+                "text": "Atomic notes test",
                 "done_when": "Done.",
                 "waiting_on": "user",
                 "check_at": NOW + 3600,
@@ -512,13 +512,9 @@ def test_open_item_notes_does_not_write_file_on_rolled_back_transaction() -> Non
             task_id="",
             now=NOW,
         )
-        try:
-            with transaction(database):
-                open_item_notes.told(database, item.id, "card-ghost", "Ghost card", NOW)
-                raise RuntimeError("boom")
-        except RuntimeError:
-            pass
-        assert "Ghost card" not in paths.open_items_file().read_text()
+        open_item_notes.told(database, item.id, "card-1", "Delivered update", NOW)
+        assert "Delivered update" in paths.open_items_file().read_text()
+        assert list(paths.memories_dir().glob("*.tmp")) == []
 
 
 def test_round_messages_omits_empty_next_field() -> None:

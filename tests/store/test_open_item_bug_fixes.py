@@ -190,7 +190,7 @@ def test_email_alias_source_routes_through_source_ids_for_verification() -> None
         "- Whose move: them\n"
         "- Tracking: active\n"
         "- Next check: none (waiting for reply)\n"
-        "- Sources: email · vivek@gmail.com · 1a1a7d63fecc7969\n"
+        "- Sources: email · 1a1a7d63fecc7969\n"
     )
     parsed = open_items_file.parse(block, now=NOW)
     assert parsed.values["source_refs"] == []
