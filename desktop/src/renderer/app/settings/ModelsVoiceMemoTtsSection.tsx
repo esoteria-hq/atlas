@@ -253,7 +253,7 @@ function LocalTtsServerRow({
           <span className="truncate text-faint text-ink-3">
             {connected
               ? `${server.model} · ${server.voice ?? "alloy"} · ${server.address}`
-              : "Voicebox, Qwen3-TTS or OpenAI-compatible"}
+              : "Voicebox, Qwen3-TTS or local speech server"}
           </span>
         </span>
         <span className="flex flex-none items-center gap-2.5">

@@ -132,14 +132,9 @@ def _has_deepgram_key() -> bool:
     return bool(key_file.values({name}).get(name) or os.environ.get(name))
 
 
-def tts_choice(*, has_deepgram: bool | None = None) -> TtsChoice:
-    """The active TTS backend and voice for voice memos: explicit `voice.tts_model` wins;
-    otherwise a saved voice or server picks its backend, a profile with a Deepgram key keeps
-    Deepgram Aura-2, and every other self-hosted profile speaks locally with Kokoro-82M ONNX."""
-    explicit_model = configured_tts_model()
-    saved_voice = configured_tts_voice()
-    server = configured_tts_server()
-
+def _explicit_tts_choice(
+    explicit_model: str | None, saved_voice: str | None, server: TtsServerConfig | None
+) -> TtsChoice | None:
     if explicit_model == DEFAULT_LOCAL.id:
         voice = (
             saved_voice
@@ -156,14 +151,23 @@ def tts_choice(*, has_deepgram: bool | None = None) -> TtsChoice:
             else _default_deepgram_voice()
         )
         return DeepgramTtsChoice(voice=voice)
+    return None
 
+
+def tts_choice(*, has_deepgram: bool | None = None) -> TtsChoice:
+    """The active TTS backend and voice for voice memos: explicit `voice.tts_model` wins;
+    otherwise a saved voice or server picks its backend, a profile with a Deepgram key keeps
+    Deepgram Aura-2, and every other self-hosted profile speaks locally with Kokoro-82M ONNX."""
+    saved_voice = configured_tts_voice()
+    server = configured_tts_server()
+    if (explicit := _explicit_tts_choice(configured_tts_model(), saved_voice, server)) is not None:
+        return explicit
     if saved_voice and tts_models.local_voice(saved_voice):
         return LocalTtsChoice(model=DEFAULT_LOCAL, voice=saved_voice)
     if saved_voice and tts_models.deepgram_voice(saved_voice):
         return DeepgramTtsChoice(voice=saved_voice)
     if server is not None:
         return ServerTtsChoice(address=server.address, model=server.model, voice=server.voice)
-
     keyed = _has_deepgram_key() if has_deepgram is None else has_deepgram
     if keyed:
         return DeepgramTtsChoice(voice=_default_deepgram_voice())

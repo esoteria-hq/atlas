@@ -16513,8 +16513,8 @@ export interface RpcMethods {
   /** Disconnect the configured local TTS server and remove any saved server API key. */
   "speech.tts_remove_server": { params: TtsRemoveServerParams; result: SpeechView };
   /**
-   * Verify an OpenAI-compatible local TTS server (such as Voicebox or Qwen3-TTS) with a short probe
-   * and save it as the active voice-memo engine.
+   * Verify a local TTS server (such as Voicebox or Qwen3-TTS) with a short probe and save it as the
+   * active voice-memo engine.
    */
   "speech.tts_save_server": { params: TtsSaveServerParams; result: TtsServerResult };
   /**

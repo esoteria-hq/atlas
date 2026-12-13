@@ -75,6 +75,13 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
         1,
         "an embedding model's download",
     ),
+    # A local voice-memo TTS model's download, one at a time per model, which Settings › Models ›
+    # Audio's Cancel and Delete stop (`LocalTtsDownloads.cancel`)
+    # (docs/adr/2026-12-13-atlas-speaks-voice-memos-locally-by-default.md).
+    ("atlas/local_tts.py", "LocalTtsDownloads.start"): (
+        1,
+        "a local TTS model's download",
+    ),
     # A keyed request's own work, awaited (shielded) by the request and any repeat of its key.
     ("atlas/api/request_keys.py", "RequestsGoing.start"): (1, "a keyed request's work"),
     # A chat's run forwarded to its clients; the session that holds it stops it.

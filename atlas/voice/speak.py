@@ -56,7 +56,8 @@ def media_type_of(audio: bytes) -> str:
 
 
 def cache_voice_key(choice: TtsChoice) -> str:
-    """Stable cache key for `voice_memo_audio.voice`, keeping Deepgram keys backward-compatible."""
+    """Stable cache key for `voice_memo_audio.voice`, preserving plain Aura-2 voice ids
+    (docs/adr/2026-12-13-atlas-speaks-voice-memos-locally-by-default.md)."""
     match choice:
         case DeepgramTtsChoice(voice=voice):
             return voice

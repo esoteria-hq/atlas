@@ -9,7 +9,6 @@ from atlas.model_providers import AddressRefused, server_address
 
 _CHECK_TIMEOUT = 20.0
 _SPEAK_TIMEOUT = 60.0
-_AUDIO_TYPES = ("audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg", "audio/opus")
 
 
 @dataclass(frozen=True)
@@ -51,23 +50,27 @@ def _headers(key: str | None) -> dict[str, str]:
     return {}
 
 
+_MEDIA_ALIASES: dict[str, str] = {
+    "audio/mpeg": "audio/mpeg",
+    "audio/mp3": "audio/mpeg",
+    "audio/wav": "audio/wav",
+    "audio/x-wav": "audio/wav",
+    "audio/ogg": "audio/ogg",
+    "audio/opus": "audio/opus",
+}
+
+
 def _detect_media_type(content_type: str, body: bytes) -> str | None:
     cleaned = content_type.split(";")[0].strip().lower()
-    if cleaned in _AUDIO_TYPES:
-        if cleaned == "audio/mp3":
-            return "audio/mpeg"
-        if cleaned == "audio/x-wav":
-            return "audio/wav"
-        return cleaned
+    if cleaned in _MEDIA_ALIASES:
+        return _MEDIA_ALIASES[cleaned]
     if body.startswith(b"RIFF") and body[8:12] == b"WAVE":
         return "audio/wav"
     if body.startswith(b"OggS"):
         return "audio/ogg"
     if body.startswith(b"ID3") or body[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
         return "audio/mpeg"
-    if cleaned.startswith("audio/"):
-        return cleaned
-    return None
+    return cleaned if cleaned.startswith("audio/") else None
 
 
 async def check_server(

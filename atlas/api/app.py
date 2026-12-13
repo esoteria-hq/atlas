@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from openai import AsyncOpenAI
 
-from atlas import config, credential_logging, tts_models
+from atlas import config, credential_logging
 from atlas.api import (
     chat_approvals,
     chat_wakes,
@@ -79,7 +79,6 @@ from atlas.integrations.route_broker import RouteBroker, route_broker_from_confi
 from atlas.integrations.tavily import Tavily, tavily_from_config
 from atlas.integrations.typesafe import Decider
 from atlas.local_models import LocalModels
-from atlas.local_tts import LocalTtsDownloads
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.side_model import SideModel
@@ -259,7 +258,6 @@ def _mount_routes(
         engine.devices,
         mac_route_timing,
     )
-    engine.sessions.set_voice_memo_hook(lambda: _prefetch_local_tts(engine.tts_downloads))
     accounts = _accounts(app, engine.sign_ins, engine.side, engine)
     add_model_relay_routes(
         app, using.database, transport, engine.language_model.effort.run, profile, clock
@@ -372,12 +370,6 @@ def _sign_ins(
         on_connected=connected,
         one_offs=one_offs,
     )
-
-
-def _prefetch_local_tts(downloads: LocalTtsDownloads) -> None:
-    choice = config.tts_choice()
-    if isinstance(choice, tts_models.LocalTtsChoice):
-        downloads.prefetch(choice.model)
 
 
 def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engine) -> Accounts:

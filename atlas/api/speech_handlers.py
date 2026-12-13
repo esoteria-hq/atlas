@@ -505,7 +505,7 @@ SPEECH_ANSWERS = (
         "speech.tts_save_server",
         tts_save_server,
         (
-            "Verify an OpenAI-compatible local TTS server (such as Voicebox or Qwen3-TTS)"
+            "Verify a local TTS server (such as Voicebox or Qwen3-TTS)"
             " with a short probe and save it as the active voice-memo engine."
         ),
     ),

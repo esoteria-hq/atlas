@@ -159,13 +159,11 @@ class LiveSession:
         shown_in_its_session: Callable[[ApprovalCard], None] = _shown_nowhere,
         approval_requested: Callable[[ApprovalCard], None] | None = None,
         approvals_updated: Callable[[list[ApprovalCard]], None] | None = None,
-        on_voice_memo: Callable[[], None] | None = None,
     ) -> None:
         self.id = session_id
         self._proposed = proposed
         self._approval_requested = approval_requested
         self._approvals_updated = approvals_updated
-        self._on_voice_memo = on_voice_memo
         self._shown_in_its_session = shown_in_its_session
         self._app_shown = app_shown
         self._connect_asked = connect_asked
@@ -545,12 +543,6 @@ class LiveSession:
                     self.publish(payload)
                     if self._ended:
                         self.tell_turn()
-                if (
-                    isinstance(event, MessageSent)
-                    and event.message.voice_memo
-                    and self._on_voice_memo is not None
-                ):
-                    self._on_voice_memo()
                 if isinstance(event, MessageSent) and (
                     cards := message_cards(event.call_id, event.message)
                 ):
@@ -616,13 +608,11 @@ class LiveSessions:
         app_shown: AppShown = _none_for_call,
         secret_asked: SecretAsked = _none_for_call,
         turn_facts: FactsOf = _no_chat,
-        on_voice_memo: Callable[[], None] | None = None,
         clock: Clock = utc_now,
     ) -> None:
         self._approvals: CardPublications | None = None
         self.buffers = buffers or EventBuffers()
         self._turn_facts = turn_facts
-        self._on_voice_memo = on_voice_memo
         self._clock = clock
         self._numbers = numbers
         self._proposed = proposed
@@ -661,13 +651,6 @@ class LiveSessions:
         card = self.connect_card(session_id, call_id)
         if card is not None and card.state == "waiting":
             self.publish(session_id, ConnectCardPayload(card=card))
-
-    def set_voice_memo_hook(self, hook: Callable[[], None] | None) -> None:
-        self._on_voice_memo = hook
-
-    def _notify_voice_memo(self) -> None:
-        if self._on_voice_memo is not None:
-            self._on_voice_memo()
 
     def _update_approvals(self, cards: list[ApprovalCard]) -> None:
         if self._approvals is not None:
@@ -783,7 +766,6 @@ class LiveSessions:
             shown_in_its_session=lambda card: self.open(card.session_id).show_card(card),
             approval_requested=self._request_approval,
             approvals_updated=self._update_approvals,
-            on_voice_memo=self._notify_voice_memo,
         )
         self._sessions[session_id] = session
         self._drop_idle(keep=session)
