@@ -54,25 +54,34 @@ def forget_holding(forgotten: Callable[[str], bool]) -> None:
     """Remove lines matching `forgotten` from YOUR_VOICE.md and the user's word on it."""
     voice_path = paths.your_voice_file()
     word_path = paths.your_voice_word_file()
+    first_error: Exception | None = None
     with file_lock(voice_path), file_lock(word_path):
         if voice_path.exists():
-            raw = voice_path.read_text(encoding="utf-8")
-            lines = raw.splitlines()
-            kept = [line for line in lines if not forgotten(voice_line(line))]
-            if kept != lines:
-                if kept:
-                    _write(kept, learned_at() or 0.0)
-                else:
-                    with suppress(FileNotFoundError):
-                        voice_path.unlink()
+            try:
+                raw = voice_path.read_text(encoding="utf-8")
+                lines = raw.splitlines()
+                kept = [line for line in lines if not forgotten(voice_line(line))]
+                if kept != lines:
+                    if kept:
+                        _write(kept, learned_at() or 0.0)
+                    else:
+                        with suppress(FileNotFoundError):
+                            voice_path.unlink()
+            except (OSError, UnicodeDecodeError) as exc:
+                first_error = exc
         if word_path.exists():
-            word = _read_word_strict()
-            kept_word = {
-                "kept": [line for line in word["kept"] if not forgotten(line)],
-                "not_me": [line for line in word["not_me"] if not forgotten(line)],
-            }
-            if kept_word != word:
-                _write_at_once(word_path, json.dumps(kept_word, ensure_ascii=False))
+            try:
+                word = _read_word_strict()
+                kept_word = {
+                    "kept": [line for line in word["kept"] if not forgotten(line)],
+                    "not_me": [line for line in word["not_me"] if not forgotten(line)],
+                }
+                if kept_word != word:
+                    _write_at_once(word_path, json.dumps(kept_word, ensure_ascii=False))
+            except (OSError, UnicodeDecodeError, ValueError) as exc:
+                first_error = first_error or exc
+    if first_error is not None:
+        raise first_error
 
 
 def holding(forgotten: Callable[[str], bool]) -> bool:

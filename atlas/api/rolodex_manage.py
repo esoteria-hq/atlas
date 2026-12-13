@@ -144,9 +144,12 @@ def _index_addition(
     if f"[[{stem}]]" in index.text:
         return None
     heading = "## People" if kind == "person" else "## Companies"
-    detail_parts = [str(top[k]) for k in ("title", "industry", "relationship") if top.get(k)]
+    safe_name = " ".join(name.split())
+    detail_parts = [
+        " ".join(str(top[k]).split()) for k in ("title", "industry", "relationship") if top.get(k)
+    ]
     detail = f", {', '.join(detail_parts)}" if detail_parts else ""
-    entry = f"- [[{stem}]]: {name}{detail} (updated {today.isoformat()})"
+    entry = f"- [[{stem}]]: {safe_name}{detail} (updated {today.isoformat()})"
     lines = index.text.splitlines()
     if heading in lines:
         insert_at = lines.index(heading) + 1
@@ -305,13 +308,16 @@ def merge_pages(
     new_top = _merge_top(keep.top.fields, merged_src.top.fields, today)
     _, keep_body = split_page(keep.text)
     _, src_body = split_page(merged_src.text)
+    keep_without_touches, keep_touches = touch_section.split(keep_body)
     src_without_touches, _ = touch_section.split(src_body)
     extra_body = _TOP_HEADING.sub("", src_without_touches).strip()
-    combined_body = keep_body.strip()
+    combined_body = keep_without_touches.strip()
     if extra_body and extra_body not in combined_body:
         section = f"## Merged from {merged_src.top.name}\n\n{extra_body}"
         combined_body = f"{combined_body}\n\n{section}" if combined_body else section
     combined_body = _rewrite_wikilinks(combined_body, old_stem, new_stem)
+    if keep_touches:
+        combined_body = touch_section.joined(combined_body, keep_touches)
     keep_text = _render_page(new_top, combined_body)
 
     changes: list[Change] = [

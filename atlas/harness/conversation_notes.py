@@ -372,7 +372,8 @@ def _without_lessons(note: StoredNote, forgotten: Callable[[str], bool]) -> Stor
     ]
     if kept_lines == lines:
         return note
-    kept = head + "\n".join(kept_lines) + rest
+    has_items = any(line.lstrip().startswith("- ") for line in kept_lines)
+    kept = head + "\n".join(kept_lines) + rest if has_items else (head.rstrip("\n") + rest).strip()
     state = json.loads(note.evidence)["atlas_context_evidence"]["task_state"]
     return replace(note, evidence=ContextNote(note.trusted, state, kept).evidence_text())
 

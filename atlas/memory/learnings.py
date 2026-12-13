@@ -302,8 +302,8 @@ def search(
 ) -> list[dict[str, Any]]:
     """At most `limit` facts holding the query's distinctive words, ranked by fact-weighted FTS5
     BM25 and IDF-weighted keyword match (active facts boosted over superseded ones, deduplicated
-    by normalized fact text), then newest first. Never returns a heard learning the user hasn't
-    kept, nor anything `forgotten`."""
+    by target, section, normalized fact, and normalized context), then newest first. Never returns
+    a heard learning the user hasn't kept, nor anything `forgotten`."""
     terms = keywords(query)
     with _CACHE_LOCK:
         indexed = _index_locked()
@@ -355,7 +355,7 @@ def _forgotten(fact: Learned | archive.Archived, forgotten: Callable[[str], bool
     return any(forgotten(words) for words in (fact.learning, said.words, said.heard_from or ""))
 
 
-_NEVER_SEARCHED = frozenset({"heard", "dismissed", "taken_by_upkeep"})
+_NEVER_SEARCHED = frozenset({"heard", "dismissed"})
 
 
 def _no_longer_held(held: list[tuple[Target, Line]] | None = None) -> set[str]:

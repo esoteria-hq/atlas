@@ -152,5 +152,8 @@ def test_rolodex_create_updates_index_and_merge_strips_duplicate_touches(rpc: Rp
     assert merged is not None
     assert merged.text.count("## Touches from mail and calendar") == 1
     assert "Met at demo day." in merged.text
+    assert merged.text.index("## Merged from Dana P.") < merged.text.index(
+        "## Touches from mail and calendar"
+    )
     assert merged.top is not None
     assert merged.top.handles == ("+14155550199", "dana@example.com")

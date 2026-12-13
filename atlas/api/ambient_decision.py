@@ -546,7 +546,13 @@ def rules(memory: Path | None = None) -> str:
     safe_lines = [
         line for line in cleaned.splitlines() if not scan_for_threats(line, scope="memory")
     ]
-    return "\n".join(safe_lines).strip()
+    joined = "\n".join(safe_lines).strip()
+    unbulleted = "\n".join(line.lstrip("- \t") for line in safe_lines).strip()
+    if joined and (
+        scan_for_threats(joined, scope="memory") or scan_for_threats(unbulleted, scope="memory")
+    ):
+        return ""
+    return joined
 
 
 def _record(
