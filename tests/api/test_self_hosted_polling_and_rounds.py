@@ -331,11 +331,16 @@ def test_untold_microsoft_calendar_and_onedrive_poll_incrementally_and_pass_fres
     assert drive_health is not None and drive_health.state == "interrupted"
 
 
-def _linear_provider(issues_in_window: list[dict[str, Any]]) -> Provider:
+def _linear_provider(
+    issues_in_window: list[dict[str, Any]],
+    captured_filters: list[dict[str, Any]] | None = None,
+) -> Provider:
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         query = str(body["query"])
         if "AtlasStartupIssues" in query:
+            if captured_filters is not None:
+                captured_filters.append(dict(body["variables"]["filter"]))
             return httpx.Response(
                 200,
                 json={
@@ -447,3 +452,50 @@ def test_untold_linear_issues_poll_incrementally_and_pass_fresh_read(
     assert linear_event_context.bound(database, obs) is True
     fresh = asyncio.run(linear_event_context.read(using, task, obs, None))
     assert fresh.context["current_issue"]["issue"]["identifier"] == "ENG-42"
+
+
+def test_untold_linear_extracts_member_id_from_workspace_account_key(
+    database: sqlite3.Connection,
+) -> None:
+    clock = MovableClock(NOW)
+    linear_account = _account(
+        database,
+        "linear",
+        ("read",),
+        address="dana@acme.com",
+        key="org-1:member-1",
+        workspace=Workspace("org-1", "Acme", "acme"),
+    )
+    empty_member = _account(
+        database,
+        "linear",
+        ("read",),
+        address="empty@acme.com",
+        key="org-1:",
+        workspace=Workspace("org-1", "Acme", "acme"),
+    )
+    bound = linear_startup.untold_binding(linear_account)
+    assert bound is not None and bound.member_id == "member-1"
+    assert linear_startup.untold_binding(empty_member) is None
+
+    save_tokens(
+        linear_account.id,
+        Tokens(
+            access_token="lin-tok",
+            refresh_token="lin-ref",
+            expires_at=NOW_TS + 86400,
+            scopes=("read",),
+        ),
+    )
+    captured_filters: list[dict[str, Any]] = []
+    issues_in_window: list[dict[str, Any]] = []
+    using = Using(database, Providers(_linear_provider(issues_in_window, captured_filters)), clock)
+    reach = reach_by_id(using, linear_account.id)
+    assert reach is not None
+
+    asyncio.run(linear_startup.collect(reach))
+    clock.now = NOW + timedelta(minutes=10)
+    asyncio.run(linear_startup.collect(reach))
+
+    assert len(captured_filters) == 1
+    assert captured_filters[0]["or"][0]["assignee"]["id"]["eq"] == "member-1"
