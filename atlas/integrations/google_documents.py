@@ -29,26 +29,6 @@ _APPS: tuple[tuple[str, str, str, str], ...] = (
 # A Google link's file id: docs.google.com/<app>/d/<id>/…, drive.google.com/file/d/<id>/…, or
 # …?id=<id>.
 _LINKED = re.compile(r"^https?://(?:docs|drive)\.google\.com/.*?(?:/d/|[?&]id=)([\w-]+)")
-_DOC_PARA = "paragraph(paragraphStyle/namedStyleType,elements/textRun/content)"
-_DOC_BODY = (
-    f"content({_DOC_PARA},"
-    f"table/tableRows/tableCells/content({_DOC_PARA},"
-    f"table/tableRows/tableCells/content({_DOC_PARA})))"
-)
-_DOC_TAB = f"tabProperties/title,documentTab/body({_DOC_BODY})"
-_DOC_FIELDS = f"body({_DOC_BODY}),tabs({_DOC_TAB},childTabs({_DOC_TAB},childTabs({_DOC_TAB})))"
-_SLIDE_TEXT = "text/textElements/textRun/content"
-_SLIDE_LEAF = f"shape({_SLIDE_TEXT}),table/tableRows/tableCells({_SLIDE_TEXT})"
-_SLIDE_GROUP = (
-    f"elementGroup/children({_SLIDE_LEAF},"
-    f"elementGroup/children({_SLIDE_LEAF},"
-    f"elementGroup/children({_SLIDE_LEAF})))"
-)
-_SLIDE_NOTES = (
-    "slideProperties/notesPage("
-    f"notesProperties/speakerNotesObjectId,pageElements(objectId,shape({_SLIDE_TEXT})))"
-)
-_SLIDES_FIELDS = f"slides(pageElements({_SLIDE_LEAF},{_SLIDE_GROUP}),{_SLIDE_NOTES})"
 
 
 def file_id(named: str) -> str:
@@ -62,7 +42,9 @@ async def item(http: httpx.AsyncClient, access_token: str, file_id: str) -> File
     """The file as Docs, Sheets or Slides knows it, asking each in turn; None when none of them
     has it (or lets the user see it). Raises ProviderError for any other refusal."""
     for app, url, fields, mime_type in _APPS:
-        found = await _read(http, access_token, f"{url}/{segment(file_id)}", {"fields": fields})
+        found = await _read(
+            http, access_token, f"{url}/{segment(file_id)}", {"fields": fields}, probing=True
+        )
         if found is None:
             continue
         properties = cast(Json, found.get("properties") or {})
@@ -76,9 +58,7 @@ async def doc_text(http: httpx.AsyncClient, access_token: str, doc_id: str) -> s
     """A Doc's words, every tab's: headings marked with #, a table's rows as | cells |. Raises
     ProviderError."""
     url = f"https://docs.googleapis.com/v1/documents/{segment(doc_id)}"
-    found = await _read(
-        http, access_token, url, {"includeTabsContent": "true", "fields": _DOC_FIELDS}
-    )
+    found = await _read(http, access_token, url, {"includeTabsContent": "true"})
     if found is None:
         raise ProviderError("not_found", "Google has no such document.")
     tabs = _tabs(cast(list[Json], found.get("tabs") or []))
@@ -93,7 +73,7 @@ async def slides_text(http: httpx.AsyncClient, access_token: str, deck_id: str) 
     """A Slides file's words, slide by slide: its text boxes, tables and speaker notes. Raises
     ProviderError."""
     url = f"https://slides.googleapis.com/v1/presentations/{segment(deck_id)}"
-    found = await _read(http, access_token, url, {"fields": _SLIDES_FIELDS})
+    found = await _read(http, access_token, url, {})
     if found is None:
         raise ProviderError("not_found", "Google has no such presentation.")
     slides: list[str] = []
@@ -105,16 +85,24 @@ async def slides_text(http: httpx.AsyncClient, access_token: str, deck_id: str) 
     return "\n\n".join(slides)
 
 
-async def _read(http: httpx.AsyncClient, access_token: str, url: str, params: Json) -> Json | None:
-    """The app's answer; None when it has no such file, or one of another app's kind (400) or one
-    the user can't see (a 403 giving no reason). A 403 that gives one, such as the API being off
-    for the Google Cloud app Atlas signs in with, is an error in Google's words."""
+async def _read(
+    http: httpx.AsyncClient,
+    access_token: str,
+    url: str,
+    params: Json,
+    *,
+    probing: bool = False,
+) -> Json | None:
+    """The app's answer; None when it has no such file, when probing finds one of another app's
+    kind (400), or when it is one the user can't see (a 403 giving no reason). A 403 that gives
+    one, such as the API being off for the Google Cloud app Atlas signs in with, is an error in
+    Google's words."""
     bearer = {"Authorization": f"Bearer {access_token}"}
     response = await http.get(url, params=params, headers=bearer)
     if not response.is_error:
-        return cast(Json, response.json())
+        return cast(Json, response.json()) if response.content else {}
     error = provider_refusal("Google", response)
-    if error.kind == "not_found" or error.kind == "failed" and error.status == 400:
+    if error.kind == "not_found" or (probing and error.kind == "failed" and error.status == 400):
         return None
     if error.kind == "failed" and error.status == 403:
         if not reasons(response):

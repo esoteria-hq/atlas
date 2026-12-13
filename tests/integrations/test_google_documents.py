@@ -93,11 +93,11 @@ async def test_slides_text_avoids_invalid_slash_fields_and_reads_nested_groups()
         seen.append(request)
         if (invalid := _one_platform_invalid_fields(request)) is not None:
             return invalid
-        leaf = {"shape": {"text": {"textElements": [{"textRun": {"content": "Deep box"}}]}}}
-        nested = {"elementGroup": {"children": [leaf]}}
+        leaf: Json = {"shape": {"text": {"textElements": [{"textRun": {"content": "Deep box"}}]}}}
+        nested: Json = {"elementGroup": {"children": [leaf]}}
         for _ in range(3):
             nested = {"elementGroup": {"children": [nested]}}
-        slide = {
+        slide: Json = {
             "pageElements": [nested],
             "slideProperties": {
                 "notesPage": {

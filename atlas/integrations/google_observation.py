@@ -29,7 +29,7 @@ async def request(
     )
     if response.is_error:
         raise provider_error("Google", response)
-    return response.json() if response.content else {} if response.content else {}
+    return response.json() if response.content else {}
 
 
 # Mail Gmail never tells Atlas of: spam and the bin; promotions are told, and the Decision model

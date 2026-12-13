@@ -115,9 +115,9 @@ def _google_handler(seen: list[httpx.Request], request: httpx.Request) -> httpx.
             200, json={"sendAs": [{"sendAsEmail": "dan@acme.com", "isPrimary": True}]}
         )
     if "/v1/documents/" in path:
-        return httpx.Response(200, json={"body": {"content": []}})
+        return httpx.Response(200, json={"title": "Doc"})
     if "/v1/presentations/" in path:
-        return httpx.Response(200, json={"slides": []})
+        return httpx.Response(200, json={"title": "Deck"})
     if path.endswith(("/youtube/v3/search", "/youtube/v3/videos", "/youtube/v3/playlistItems")):
         return httpx.Response(200, json={"items": []})
     raise AssertionError(f"Unexpected request: {request.method} {request.url}")
@@ -147,14 +147,15 @@ async def test_google_partial_response_fields_masks() -> None:
         await gmail.send_as_addresses(http, "tok")
         await gmail.signature(http, "tok", "dan@acme.com")
         await gmail.history_id(http, "tok")
-        await google_documents.doc_text(http, "tok", "doc-1")
-        await google_documents.slides_text(http, "tok", "deck-1")
+        await google_documents.item(http, "tok", "doc-1")
         await youtube.search(http, "key", "atlas", "video", 5, None)
         await youtube.detail(http, "key", "video", "dQw4w9WgXcQ")
         await youtube.playlist(http, "key", "PL1234567890", 5, None)
 
-    assert len(seen) >= 20
+    assert len(seen) >= 19
     assert all("fields" in req.url.params for req in seen)
+    one_platform = {"docs.googleapis.com", "slides.googleapis.com", "sheets.googleapis.com"}
+    assert all("/" not in req.url.params["fields"] for req in seen if req.url.host in one_platform)
 
 
 @pytest.mark.anyio
