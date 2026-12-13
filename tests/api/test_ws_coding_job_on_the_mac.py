@@ -125,7 +125,7 @@ def test_always_allow_reviews_the_launch_once_and_the_jobs_end_over_the_line_wak
         launched = output(fake_openai, "launch")
         assert launched["job_id"] == job_id
         assert "Rowan's MacBook Pro" in launched["message"]
-        assert (start["agent"], start["repo"], start["prompt"]) == ("atlas", "acme/private", FIX)
+        assert (start["agent"], start["repo"], start["prompt"]) == ("pi", "acme/private", FIX)
         assert start["work_branch"] == f"atlas/{job_id}"
         brief = start["brief"]
         assert f"atlas/{job_id}" in brief and "amended or rebased commits included" in brief
@@ -621,7 +621,7 @@ def test_a_linux_app_with_commands_on_takes_the_job_and_is_a_place_for_one(
         session, job_id, start = launched_always(client, rpc, fake_openai, computer)
 
     assert (start["agent"], start["repo"], start["work_branch"]) == (
-        "atlas",
+        "pi",
         "acme/private",
         f"atlas/{job_id}",
     )

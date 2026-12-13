@@ -6,7 +6,7 @@ serve a job (`NoModel`); and the limits a job runs under wherever it runs. A lea
 nothing of Atlas."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -20,6 +20,7 @@ type Place = Literal["cloud_computer", "mac"]
 ATLAS: Literal["atlas"] = "atlas"
 PI: Literal["pi"] = "pi"
 ACP: Literal["acp"] = "acp"
+DEFAULT_AGENT: BuiltInAgent = PI
 USERS: tuple[UsersAgent, ...] = ("claude_code", "codex")
 WIRE_AGENTS: tuple[WireCodingAgent, ...] = ("atlas", "pi", "claude_code", "codex", "acp")
 CLOUD_COMPUTER: Place = "cloud_computer"
@@ -355,9 +356,31 @@ def kind_of(agent: str | None) -> Kind | None:
     return None
 
 
-def is_relayed(agent: str) -> bool:
-    """Whether `agent`'s model calls go through Atlas's model relay."""
+def can_relay(agent: str) -> bool:
+    """Whether `agent`'s model calls may go through Atlas's model relay."""
+    return agent in (ATLAS, PI) or is_acp_agent(agent)
+
+
+def requires_relay(agent: str) -> bool:
+    """Whether `agent` has no key of its own and can only run through Atlas's model relay."""
     return agent == ATLAS
+
+
+def is_relayed(agent: str) -> bool:
+    """Whether `agent` requires Atlas's model relay."""
+    return requires_relay(agent)
+
+
+def has_provider_api_key(secret_names: Iterable[str]) -> bool:
+    """Whether any secret name looks like a model provider API key (`*_API_KEY`)."""
+    return any(name.endswith("_API_KEY") for name in secret_names)
+
+
+def wants_relay(agent: str, secret_names: Iterable[str] = ()) -> bool:
+    """Whether a job for `agent` with `secret_names` should receive a model relay token."""
+    if requires_relay(agent):
+        return True
+    return can_relay(agent) and not has_provider_api_key(secret_names)
 
 
 def coding_agent(agent: str | None) -> CodingAgentName | None:

@@ -8,9 +8,11 @@ from atlas import files_computer
 from atlas.coding_agent_kinds import (
     ATLAS,
     CLOUD_COMPUTER,
+    DEFAULT_AGENT,
     KINDS,
     MAC,
     OPEN_SOURCE_SECRETS,
+    PI,
     CodingAgentName,
     Place,
     coding_agent,
@@ -142,7 +144,10 @@ def chosen(args: JsonObject, context: ToolContext) -> Chosen | str:
         coding_agent_choices.remember_place(
             context.database, resolved, named, now=context.clock().timestamp()
         )
-    runs = named or choices.place(resolved) or (None if cloud_computer_configured() else MAC)
+    fallback_place = (
+        _default_place() if resolved == PI else (None if cloud_computer_configured() else MAC)
+    )
+    runs = named or choices.place(resolved) or fallback_place
     if runs is None:
         computer = files_computer.coding_computer()
         if resolved in ASK_WHERE:
@@ -161,7 +166,7 @@ def chosen(args: JsonObject, context: ToolContext) -> Chosen | str:
 
 def _default(choices: coding_agent_choices.Choices) -> CodingAgentName:
     return (
-        ATLAS
+        DEFAULT_AGENT
         if switched_off(choices.default) or choices.default not in offered()
         else choices.default
     )

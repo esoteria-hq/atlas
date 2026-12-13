@@ -22,7 +22,7 @@ from atlas.api.contracts.mac_coding_jobs import CodingDiffParams, CodingOpenFold
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
-from atlas.coding_agent_kinds import LONGEST_JOB, MAC, is_relayed
+from atlas.coding_agent_kinds import LONGEST_JOB, MAC, requires_relay, wants_relay
 from atlas.coding_job_results import ENDED
 from atlas.connections.reach import Using
 from atlas.devices.devices import NotAnswered, Refused
@@ -30,7 +30,7 @@ from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_coding import ModelRelay
 from atlas.integrations.cloud_computer_config import whole_cloud_computer
 from atlas.integrations.cloud_computer_types import Asker
-from atlas.integrations.coding_agents import FollowUp, driver, model_relay_address
+from atlas.integrations.coding_agents import FollowUp, driver, model_relay_address, relay_wire_of
 from atlas.integrations.errors import ProviderError
 from atlas.store import cloud_secrets, coding_job_tokens, coding_jobs, tasks
 from atlas.store.coding_jobs import Job
@@ -145,12 +145,19 @@ async def _reply_on_mac(
     now: float,
 ) -> CodingJobReplyResult:
     relay: dict[str, str] | None = None
-    if is_relayed(job.agent):
-        address = await model_relay_address() or model_relay_route.path(config.profile_name())
-        token = coding_job_tokens.mint(
-            connection.database, job_id=job.job_id, task_id=task.id, now=now
-        )
-        relay = {"url": address, "token": token, "wire": "responses"}
+    if wants_relay(job.agent, job.secret_names):
+        wire = relay_wire_of(connection.accounts.coding_wire)
+        if wire is None:
+            if requires_relay(job.agent):
+                raise RpcError(
+                    RpcErrorCode.UNAVAILABLE, "Atlas's model relay isn't ready right now."
+                )
+        else:
+            address = await model_relay_address() or model_relay_route.path(config.profile_name())
+            token = coding_job_tokens.mint(
+                connection.database, job_id=job.job_id, task_id=task.id, now=now
+            )
+            relay = {"base_url": address, "token": token, "wire": wire}
     payload: dict[str, Any] = {
         "job_id": job.job_id,
         "prompt": params.text.strip(),
@@ -206,14 +213,19 @@ async def reply(connection: RpcConnection, params: CodingJobReplyParams) -> Codi
         raise RpcError(RpcErrorCode.UNAVAILABLE, "Atlas can't reach that coding job right now.")
     relay_obj: ModelRelay | None = None
     token: str | None = None
-    if is_relayed(job.agent):
-        address = await model_relay_address()
-        if address is None:
-            raise RpcError(RpcErrorCode.UNAVAILABLE, "Atlas's model relay isn't ready right now.")
-        token = coding_job_tokens.mint(
-            connection.database, job_id=job.job_id, task_id=task.id, now=now
-        )
-        relay_obj = ModelRelay(address, token, wire="responses")
+    if wants_relay(job.agent, job.secret_names):
+        wire = relay_wire_of(connection.accounts.coding_wire)
+        address = await model_relay_address() if wire is not None else None
+        if wire is None or address is None:
+            if requires_relay(job.agent):
+                raise RpcError(
+                    RpcErrorCode.UNAVAILABLE, "Atlas's model relay isn't ready right now."
+                )
+        else:
+            token = coding_job_tokens.mint(
+                connection.database, job_id=job.job_id, task_id=task.id, now=now
+            )
+            relay_obj = ModelRelay(address, token, wire=wire)
     asker = Asker(runs_as.session_id, runs_as.trigger, runs_as.id, runs_as.epoch)
     follow_up = FollowUp(text, params.mode, relay_obj, secrets=secrets or None)
     try:

@@ -187,6 +187,7 @@ class CodingJobs:
         attachments: Attachments = NOTHING_ATTACHED,
         model: str | None = None,
         harness: dict[str, Any] | None = None,
+        relay: ModelRelay | None = None,
     ) -> CodingJobReceipt:
         """Start the job with a non-Atlas coding agent (`pi`, `claude_code`, `codex`, or `acp`),
         its model calls its provider's under the user's own sign-in or key: a key among `secrets`
@@ -206,6 +207,8 @@ class CodingJobs:
             body["model"] = model
         if harness is not None:
             body["harness"] = harness
+        if relay is not None:
+            body["model_relay"] = relay.fields()
         return _receipt(await self._post("/coding/start", asker, body))
 
     async def sign_in(self, agent: str, command_id: str, asker: Asker) -> dict[str, Any]:

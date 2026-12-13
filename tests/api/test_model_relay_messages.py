@@ -116,6 +116,37 @@ def test_a_wrong_token_gets_nothing(browser: TestClient, claude_key: FakeProvide
     assert claude_key.requests == []
 
 
+def test_the_relay_accepts_x_api_key_header_and_rejects_invalid_key(
+    browser: TestClient,
+    claude_key: FakeProviders,
+    database: sqlite3.Connection,
+    job_task: tasks.Task,
+) -> None:
+    token = coding_job_tokens.mint(database, job_id="job-pi-xkey", task_id=job_task.id, now=NOW)
+    claude_key.reply("Relayed ", "via x-api-key.")
+    body = {
+        "model": "coding",
+        "max_tokens": 32_000,
+        "messages": [{"role": "user", "content": "Fix the login bug in app.py"}],
+        "tools": [BASH],
+        "stream": True,
+    }
+    url = f"/model-relay/{config.profile_name()}/v1/messages"
+
+    ok = browser.post(url, json=body, headers={"x-api-key": f"  {token}  "})
+    assert ok.status_code == 200, ok.text
+    events = streamed_events(ok)
+    said = [e["delta"]["text"] for e in events if e["type"] == "content_block_delta"]
+    assert "".join(said) == "Relayed via x-api-key."
+    assert len(claude_key.requests) == 1
+
+    bad = browser.post(url, json=body, headers={"x-api-key": "wrong-token"})
+    assert bad.status_code == 401
+    blank = browser.post(url, json=body, headers={"x-api-key": "   "})
+    assert blank.status_code == 401
+    assert len(claude_key.requests) == 1
+
+
 def test_a_job_on_the_responses_api_goes_on_the_key_files_key_beside_an_anthropic_key(
     browser: TestClient,
     fake_openai: FakeOpenAI,

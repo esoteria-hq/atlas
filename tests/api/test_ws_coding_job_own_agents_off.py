@@ -171,11 +171,11 @@ def test_choose_and_models_refuse_an_agent_switched_off_and_its_sign_in_is_not_o
     assert (chose["error"], models["error"]) == (OFF["codex"], OFF["codex"])
     assert "'sign_in' is not one of" in signed["error"]
     with connect() as database:
-        assert coding_agent_choices.read(database).default == "atlas"
+        assert coding_agent_choices.read(database).default == "pi"
     assert not [r for r in fake_cloud_computer.requests if "codex" in json.dumps(r.body)]
 
 
-def test_a_default_kept_while_its_agent_was_on_goes_to_atlass_coding_agent_once_it_is_off(
+def test_a_default_kept_while_its_agent_was_on_goes_to_default_agent_once_it_is_off(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     with connect() as database:
@@ -184,9 +184,9 @@ def test_a_default_kept_while_its_agent_was_on_goes_to_atlass_coding_agent_once_
 
     started = _call(fake_openai, rpc, session, LAUNCH, "launch")
 
-    assert started["agent"] == "Atlas's coding agent"
+    assert started["agent"] == "Pi"
     [start] = _starts(fake_cloud_computer)
-    assert start.get("agent", "atlas") == "atlas" and "model_relay" in start
+    assert start["agent"] == "pi" and "model_relay" in start
 
 
 def test_a_job_whose_agent_is_switched_off_since_still_reads_but_takes_no_more_work(

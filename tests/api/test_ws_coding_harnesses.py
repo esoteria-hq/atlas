@@ -4,6 +4,7 @@ cloud computer (`/coding/start`)."""
 
 from __future__ import annotations
 
+import base64
 import json
 from typing import Any, cast
 
@@ -47,10 +48,10 @@ def test_coding_harness_rpc_lifecycle_and_device_probe(client: TestClient, rpc: 
         mac.serving(cast(Any, _DeviceResponder(device_handler))),
     ):
         initial = rpc.call("coding_harness.read")
-        assert initial["default_agent"] == "atlas"
+        assert initial["default_agent"] == "pi"
         assert initial["computer_connected"] is True
         ids = [each["id"] for each in initial["harnesses"]]
-        assert ids == ["atlas", "pi"]
+        assert ids == ["pi", "atlas"]
         pi_entry = next(each for each in initial["harnesses"] if each["id"] == "pi")
         assert pi_entry["installed"] is True
         assert any(preset["id"] == "goose" for preset in initial["presets"])
@@ -81,7 +82,7 @@ def test_coding_harness_rpc_lifecycle_and_device_probe(client: TestClient, rpc: 
         assert chosen["default_place"] == "mac"
 
         removed = rpc.call("coding_harness.remove", {"id": "goose"})
-        assert removed["default_agent"] == "atlas"
+        assert removed["default_agent"] == "pi"
         assert all(each["id"] != "acp:goose" for each in removed["harnesses"])
 
 
@@ -207,3 +208,116 @@ def test_launching_pi_on_mac_sends_wire_agent_pi_and_acp_sends_harness(
     with connect() as db:
         assert coding_agent_choices.read(db).place("pi") == "mac"
         assert coding_agent_choices.read(db).place("acp:goose") == "mac"
+    assert seen_starts[0]["relay"] is not None
+    assert seen_starts[0]["relay"]["token"]
+    assert seen_starts[1]["relay"] is not None
+    assert seen_starts[1]["relay"]["token"]
+
+
+def test_default_pi_launches_without_asking_where_and_skips_relay_with_provider_key(
+    client: TestClient,
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+    rpc.call("secret.save", {"name": "OPENAI_API_KEY", "value": "sk-proj-user-own-key"})
+    rpc.call("secret.save", {"name": "STRIPE_TEST_KEY", "value": "sk_test_non_provider"})
+    rpc.call(
+        "coding_harness.save",
+        {
+            "id": "goose",
+            "name": "Goose",
+            "command": "goose",
+            "args": ["acp"],
+            "state_dirs": [".config/goose"],
+        },
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    # Default Pi launches directly on the cloud computer without returning needs: "where".
+    fake_openai.reply(coding_agent(LAUNCH, "launch-default-pi"))
+    fake_openai.reply("Default Pi started.")
+    rpc.submit(session, "Fix the bug.")
+    default_out = output(fake_openai, "launch-default-pi")
+    assert "needs" not in default_out
+    assert default_out["agent"] == "Pi"
+
+    # Explicit provider key skips relay on cloud for both Pi and ACP.
+    fake_openai.reply(
+        coding_agent(
+            {**LAUNCH, "agent": "pi", "secret_names": ["OPENAI_API_KEY"]},
+            "launch-pi-ownkey",
+        )
+    )
+    fake_openai.reply("Pi with key started.")
+    rpc.submit(session, "Run Pi with my OpenAI key.")
+
+    fake_openai.reply(
+        coding_agent(
+            {
+                **LAUNCH,
+                "agent": "acp:goose",
+                "where": "cloud_computer",
+                "secret_names": ["OPENAI_API_KEY"],
+            },
+            "launch-goose-ownkey",
+        )
+    )
+    fake_openai.reply("Goose with key started.")
+    rpc.submit(session, "Run Goose with my OpenAI key.")
+
+    # Non-provider secret still mints relay for ACP.
+    fake_openai.reply(
+        coding_agent(
+            {
+                **LAUNCH,
+                "agent": "acp:goose",
+                "where": "cloud_computer",
+                "secret_names": ["STRIPE_TEST_KEY"],
+            },
+            "launch-goose-relay",
+        )
+    )
+    fake_openai.reply("Goose with relay started.")
+    rpc.submit(session, "Run Goose with Stripe test key.")
+
+    starts = [r.body for r in fake_cloud_computer.requests if r.path == "/coding/start"]
+    assert len(starts) == 4
+    assert starts[0]["agent"] == "pi" and "model_relay" in starts[0]
+    assert starts[1]["agent"] == "pi" and "model_relay" not in starts[1]
+    assert starts[2]["agent"] == "acp" and "model_relay" not in starts[2]
+    assert starts[3]["agent"] == "acp" and "model_relay" in starts[3]
+
+    # On Mac, passing a provider API key also skips the relay.
+    mac_starts: list[Json] = []
+
+    def mac_handler(method: str, params: Json) -> Json:
+        if method == "coding.start":
+            mac_starts.append(params)
+            return {
+                "job_id": params["job_id"],
+                "state": "working",
+                "folder": f"~/Atlas/coding-jobs/{params['job_id']}",
+            }
+        raise AssertionError(f"unexpected device call {method}")
+
+    with (
+        mac_on_the_line(client, "mac_commands") as mac,
+        mac.serving(cast(Any, _DeviceResponder(mac_handler))),
+    ):
+        computers = rpc.call("mac_execution.list")["computers"]
+        rpc.call("mac_execution.set", {"device_id": computers[0]["device_id"], "mode": "always"})
+        fake_openai.reply(
+            coding_agent(
+                {**LAUNCH, "agent": "pi", "where": "mac", "secret_names": ["OPENAI_API_KEY"]},
+                "launch-pi-mac-ownkey",
+            )
+        )
+        fake_openai.reply("Pi on Mac with own key.")
+        rpc.submit(session, "Run Pi on Mac with my key.")
+
+    assert len(mac_starts) == 1
+    assert mac_starts[0]["agent"] == "pi"
+    assert mac_starts[0]["relay"] is None

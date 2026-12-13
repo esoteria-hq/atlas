@@ -258,7 +258,7 @@ def _mount_routes(
         engine.devices,
         mac_route_timing,
     )
-    accounts = _accounts(app, engine.sign_ins, engine.side, engine)
+    accounts = _accounts(app, engine.sign_ins, engine.side, engine, transport)
     add_model_relay_routes(
         app, using.database, transport, engine.language_model.effort.run, profile, clock
     )
@@ -372,7 +372,13 @@ def _sign_ins(
     )
 
 
-def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engine) -> Accounts:
+def _accounts(
+    app: FastAPI,
+    sign_ins: SignIns,
+    rolodex: SideModel,
+    engine: Engine,
+    transport: openai_transport.OpenAITransport,
+) -> Accounts:
     using, instant, hosted = engine.using, engine.instant, engine.hosted
     source_routes(app, using, instant)
     app.add_middleware(RemembersSignInName, database=using.database)
@@ -402,6 +408,7 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
         speech_downloads=engine.speech_downloads,
         embedding_downloads=engine.embedding_downloads,
         tts_downloads=engine.tts_downloads,
+        coding_wire=lambda messages: transport.coding_wire(messages=messages),
     )
 
 

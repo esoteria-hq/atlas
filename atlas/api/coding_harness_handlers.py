@@ -23,6 +23,7 @@ from atlas.api.rpc_errors import RpcError
 from atlas.coding_agent_kinds import (
     ATLAS,
     CLOUD_COMPUTER,
+    DEFAULT_AGENT,
     KINDS,
     MAC,
     OPEN_SOURCE_ACP_PRESETS,
@@ -96,6 +97,21 @@ def _builtin_items(
 ) -> list[CodingHarnessItem]:
     items: list[CodingHarnessItem] = [
         CodingHarnessItem(
+            id=PI,
+            slug=None,
+            kind="pi",
+            name=KINDS[PI].name,
+            summary="Open-source Pi coding harness (pi --mode rpc) with isolated ~/.pi state.",
+            command="pi",
+            args=["--mode", "rpc"],
+            state_dirs=[".pi"],
+            model=None,
+            place=choices.place(PI),
+            installed=True,
+            builtin=True,
+            removable=False,
+        ),
+        CodingHarnessItem(
             id=ATLAS,
             slug=None,
             kind="atlas",
@@ -107,21 +123,6 @@ def _builtin_items(
             model=None,
             place=CLOUD_COMPUTER if has_cloud else MAC,
             installed=True,
-            builtin=True,
-            removable=False,
-        ),
-        CodingHarnessItem(
-            id=PI,
-            slug=None,
-            kind="pi",
-            name=KINDS[PI].name,
-            summary="Open-source Pi coding harness (pi --mode rpc) with isolated ~/.pi state.",
-            command="pi",
-            args=["--mode", "rpc"],
-            state_dirs=[".pi"],
-            model=None,
-            place=choices.place(PI),
-            installed=installed_map.get("pi") if connected else None,
             builtin=True,
             removable=False,
         ),
@@ -199,10 +200,9 @@ async def _view(connection: RpcConnection) -> CodingHarnessesView:
     enabled_closed = users_coding_agents_on()
     acp_list = configured_acp_harnesses()
     offered = set(offered_coding_agents())
-    default_agent = choices.default if choices.default in offered else ATLAS
+    default_agent = choices.default if choices.default in offered else DEFAULT_AGENT
 
     commands_to_check = [
-        PI,
         *(each.command for each in acp_list),
         *("claude" if closed == "claude_code" else "codex" for closed in enabled_closed),
     ]

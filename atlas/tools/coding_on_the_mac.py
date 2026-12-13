@@ -22,6 +22,7 @@ computer."""
 
 import hashlib
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import cast
 
@@ -33,8 +34,7 @@ from atlas.coding_agent_kinds import (
     MAC,
     TAKES_CODING_JOBS,
     CodingAgentName,
-    NoModel,
-    is_relayed,
+    wants_relay,
     wire_agent,
 )
 from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
@@ -43,8 +43,7 @@ from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
 from atlas.connections.reach import NotConnected
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
-from atlas.integrations.coding_agents import model_relay_address
-from atlas.model_providers import ModelWire
+from atlas.integrations.coding_agents import model_relay_address, relay_wire_of
 from atlas.store import coding_job_tokens, coding_jobs, mac_execution
 from atlas.store.coding_jobs import Job
 from atlas.tools import coding_attachments
@@ -256,7 +255,7 @@ async def launch(
     job_id = "job-" + hashlib.sha256(f"{task.id}\0{call_id}".encode()).hexdigest()[:24]
     branch = f"atlas/{job_id}"
     now = context.clock().timestamp()
-    relay = await _relay(agent, job_id, task.id, context, now)
+    relay = await _relay(agent, job_id, task.id, context, now, secrets or ())
     prompt = text(args, "prompt") or ""
     title = text(args, "title") or title_of(prompt)
     sent, kept_as, folder = _placed(place, args, job_id)
@@ -493,7 +492,7 @@ async def reply(job: Job, args: JsonObject, context: ToolContext) -> str:
     if isinstance(attachments, str):
         return attachments
     now = context.clock().timestamp()
-    relay = await _relay(job.agent, job.job_id, task.id, context, now)
+    relay = await _relay(job.agent, job.job_id, task.id, context, now, job.secret_names)
     saved = saved_secrets(context) if job.secret_names else {}
     params: JsonObject = {
         "job_id": job.job_id,
@@ -653,16 +652,18 @@ def _held(computer: Device, context: ToolContext) -> str | None:
 
 
 async def _relay(
-    agent: CodingAgentName, job_id: str, task_id: str, context: ToolContext, now: float
+    agent: CodingAgentName,
+    job_id: str,
+    task_id: str,
+    context: ToolContext,
+    now: float,
+    secret_names: Iterable[str] = (),
 ) -> JsonObject | None:
-    if not is_relayed(agent):
+    if not wants_relay(agent, secret_names):
+        return None
+    wire = relay_wire_of(context.services.coding_wire)
+    if wire is None:
         return None
     address = await model_relay_address() or model_relay_route.path(config.profile_name())
     token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task_id, now=now)
-    wire = (
-        context.services.coding_wire(True)
-        if context.services.coding_wire is not None
-        else "responses"
-    )
-    sent: ModelWire = "responses" if isinstance(wire, NoModel) else wire
-    return {"base_url": address, "token": token, "wire": sent}
+    return {"base_url": address, "token": token, "wire": wire}

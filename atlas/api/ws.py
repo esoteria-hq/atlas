@@ -91,6 +91,7 @@ from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent, Clock
 from atlas.harness.control import CorrectionRefused
 from atlas.integrations.cloud_computer import CloudComputer
+from atlas.integrations.coding_agents import CodingWireLookup
 from atlas.integrations.providers import Providers
 from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.webhook_config import WebhookSettings
@@ -140,6 +141,8 @@ class Accounts:
     embedding_downloads: LocalEmbeddingDownloads = field(default_factory=LocalEmbeddingDownloads)
     # This engine's built-in local TTS downloads, for voice memos and Settings › Models › Audio.
     tts_downloads: LocalTtsDownloads = field(default_factory=LocalTtsDownloads)
+    # Resolves the API wire (`"messages"` or `"responses"`) for coding job model relay calls.
+    coding_wire: CodingWireLookup | None = None
 
 
 @dataclass

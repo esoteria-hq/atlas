@@ -128,7 +128,7 @@ class _Relay:
     ) -> tuple[Holder, dict[str, Any]] | Response:
         if named != self._profile:
             return _refused(404, "There is no model relay here.")
-        token = presented_token(request.scope)
+        token = presented_token(request.scope) or _api_key_header(request)
         held = coding_job_tokens.holder(self._database, token, now=self.now()) if token else None
         if held is None:
             return _refused(401, "This coding job's token isn't valid.")
@@ -470,6 +470,15 @@ def _passed_on(status: int | None) -> tuple[int, str]:
     if status is not None and 400 <= status < 500:
         return status, "The model refused the call."
     return 502, "The model didn't answer."
+
+
+def _api_key_header(request: Request) -> str | None:
+    """The `x-api-key` header sent by Anthropic-wire coding agents, stripped; None when empty."""
+    key = request.headers.get("x-api-key")
+    if key is None:
+        return None
+    stripped = key.strip()
+    return stripped or None
 
 
 def _refused(status: int, message: str) -> JSONResponse:

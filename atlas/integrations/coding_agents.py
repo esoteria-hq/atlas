@@ -4,6 +4,7 @@ the cloud computer (`cloud_computer_coding`), its model calls going to the engin
 the user's own Claude Code and Codex run there too (`UsersCodingAgent`), their model calls their
 provider's."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
@@ -13,6 +14,7 @@ from atlas.coding_agent_kinds import (
     ATLAS,
     PI,
     AcpHarness,
+    NoModel,
     acp_slug,
     is_acp_agent,
     kind_of,
@@ -27,11 +29,13 @@ from atlas.integrations.cloud_computer_coding import (
     CodingJobReceipt,
     CodingJobs,
     ModelRelay,
+    ModelWire,
     ReplyMode,
     TakenFrom,
 )
 from atlas.integrations.cloud_computer_types import Asker
 from atlas.integrations.route_broker import NotRouted, RouteBroker, route_broker_from_config
+from atlas.model_providers import ModelWire as ProviderModelWire
 
 
 @dataclass(frozen=True)
@@ -280,6 +284,7 @@ class UsersCodingAgent(AtlasCodingAgent):
             attachments=launch.attachments,
             model=launch.model,
             harness=harness_payload,
+            relay=launch.relay,
         )
 
     async def reply(self, job_id: str, follow_up: FollowUp, asker: Asker) -> CodingJobReceipt:
@@ -288,6 +293,7 @@ class UsersCodingAgent(AtlasCodingAgent):
             follow_up.text,
             asker,
             mode=follow_up.mode,
+            relay=follow_up.relay,
             attachments=follow_up.attachments,
             taken_from=follow_up.taken_from,
             secrets={**self._secrets, **(follow_up.secrets or {})},
@@ -315,6 +321,21 @@ def driver(
     if agent == PI or users(agent) is not None or is_acp_agent(agent):
         return UsersCodingAgent(computer.coding_jobs, agent, secrets or {})
     return None
+
+
+type CodingWireLookup = Callable[[bool], ProviderModelWire | NoModel]
+
+
+def relay_wire_of(coding_wire: CodingWireLookup | None) -> ModelWire | None:
+    """Resolve the relay wire (`"messages"` or `"responses"`), or None when `coding_wire` reports
+    `NoModel` (no usable API key for the relay). Defaults to `"responses"` when `coding_wire` is
+    not provided."""
+    if coding_wire is None:
+        return "responses"
+    wire = coding_wire(True)
+    if isinstance(wire, NoModel):
+        return None
+    return "messages" if wire == "messages" else "responses"
 
 
 async def model_relay_address(broker: RouteBroker | None = None) -> str | None:

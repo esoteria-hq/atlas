@@ -1,10 +1,11 @@
 """How a coding job the free week's used-up Model allowance stopped ends: its end says why, and
 how to carry on (docs/adr/2026-11-25-the-builder-enforces-a-free-weeks-model-allowance.md)."""
 
+import json
 import sqlite3
 from typing import Final
 
-from atlas.coding_agent_kinds import ATLAS
+from atlas.coding_agent_kinds import wants_relay
 from atlas.coding_job_results import Result
 from atlas.config import model_allowance_used_up
 
@@ -24,5 +25,10 @@ def said_at_the_end(
 
 
 def _on_the_relay(database: sqlite3.Connection, job_id: str) -> bool:
-    row = database.execute("SELECT agent FROM coding_jobs WHERE job_id=?", (job_id,)).fetchone()
-    return row is not None and row[0] == ATLAS
+    row = database.execute(
+        "SELECT agent, secret_names FROM coding_jobs WHERE job_id=?", (job_id,)
+    ).fetchone()
+    if row is None:
+        return False
+    secret_names = tuple(json.loads(row[1])) if row[1] else ()
+    return wants_relay(str(row[0]), secret_names)

@@ -4,7 +4,14 @@ import contextlib
 import json
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import LONGEST_JOB, MAC, CodingAgentName, NoModel, is_relayed
+from atlas.coding_agent_kinds import (
+    LONGEST_JOB,
+    MAC,
+    CodingAgentName,
+    NoModel,
+    requires_relay,
+    wants_relay,
+)
 from atlas.coding_job_results import ENDED, Result
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import REPOSITORY_NAME, NotMade, NotPushed
@@ -22,6 +29,7 @@ from atlas.integrations.coding_agents import (
     FollowUp,
     driver,
     model_relay_address,
+    relay_wire_of,
 )
 from atlas.integrations.errors import ProviderError
 from atlas.store import coding_job_repositories, coding_job_tokens, coding_jobs, task_folders, tasks
@@ -112,7 +120,7 @@ def without_a_model(
     for Atlas's coding agent now (on a subscription with no key); None for a coding agent it
     doesn't serve, or when it can."""
     del on_the_mac
-    if not is_relayed(agent) or context.services.coding_wire is None:
+    if not requires_relay(agent) or context.services.coding_wire is None:
         return None
     wire = context.services.coding_wire(True)
     return tool_error(f"{nothing} {wire.said}") if isinstance(wire, NoModel) else None
@@ -148,31 +156,29 @@ async def reply(args: JsonObject, context: ToolContext) -> str:
     attachments = await coding_attachments.handed(*named, context)
     if isinstance(attachments, str):
         return attachments
-    relayed = is_relayed(job.agent)
-    relay = await model_relay_address() if relayed else None
-    if relayed and relay is None:
+    relay_wire = (
+        relay_wire_of(context.services.coding_wire)
+        if wants_relay(job.agent, job.secret_names)
+        else None
+    )
+    relay = await model_relay_address() if relay_wire is not None else None
+    if requires_relay(job.agent) and relay is None:
         return tool_error(NO_RELAY)
     now = context.clock().timestamp()
     ended = job.result is not None or job.state in ENDED
     held = tasks.find(context.database, job.runs_as) if ended and job.runs_as != task.id else None
     taken_from = TakenFrom(held.id, held.session_id) if held else None
     token = None
-    if relay is not None:
+    if relay is not None and relay_wire is not None:
         token = coding_job_tokens.mint(
             context.database, job_id=job.job_id, task_id=task.id, now=now
         )
     saved = saved_secrets(context) if job.secret_names else {}
-    wire = (
-        context.services.coding_wire(True)
-        if context.services.coding_wire is not None
-        else "responses"
-    )
-    relay_wire = "messages" if wire == "messages" else "responses"
     follow_up = FollowUp(
         prompt,
         mode,
         ModelRelay(relay, token, wire=relay_wire)
-        if relay is not None and token is not None
+        if relay is not None and token is not None and relay_wire is not None
         else None,
         attachments,
         taken_from,
