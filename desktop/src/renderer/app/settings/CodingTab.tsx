@@ -1,60 +1,82 @@
-// Settings › Coding: single unified harness picker with inline run location and quick-add drawer.
+// Settings › Coding: default harness selector, inline run location, and open-source ACP catalog.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type {
   CodingHarnessesView,
   CodingHarnessItem,
+  CodingHarnessKind,
   CodingHarnessPreset,
   CodingJobPlace,
 } from "../../../contract/generated";
 import type { AlreadyDone } from "../../../shared/engine-client";
 import { CODING_HARNESSES, codingHarnessesQuery } from "../../api/coding-harnesses";
 import { useEngine } from "../../api/engine-context";
-import { Drawer } from "../../components/drawer";
+import { Icon, type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Chip } from "../../components/ui/chip";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
+import {
+  CodingHarnessDrawer,
+  type DraftHarness,
+  draftFromHarness,
+  draftFromPreset,
+  EMPTY_DRAFT,
+  slugifyHarnessId,
+} from "./CodingHarnessDrawer";
 import { SettingsFrame } from "./SettingsFrame";
 import {
-  BOX,
+  Commands,
   Confirm,
-  FIELD,
   Group,
   NotReady,
   notSaved,
-  Row,
   ROWS,
   Segmented,
   StatusDot,
   useOneChange,
 } from "./settings-parts";
 
-interface DraftHarness {
-  editing: boolean;
-  id: string;
-  name: string;
-  command: string;
-  args: string;
-  stateDirs: string;
-  model: string;
-}
-
-const EMPTY_DRAFT: DraftHarness = {
-  editing: false,
-  id: "",
-  name: "",
-  command: "",
-  args: "",
-  stateDirs: "",
-  model: "",
-};
-
 const PLACE_OPTIONS: readonly { value: CodingJobPlace; label: string }[] = [
   { value: "mac", label: "Local" },
   { value: "cloud_computer", label: "Cloud" },
 ];
+
+const HARNESS_ICON: Record<CodingHarnessKind, IconName> = {
+  atlas: "spark",
+  pi: "term",
+  acp: "term",
+  claude_code: "computer",
+  codex: "computer",
+};
+
+function harnessChips(item: CodingHarnessItem): string[] {
+  switch (item.kind) {
+    case "pi":
+      return ["Auto-installed", "Model relay"];
+    case "atlas":
+      return ["Built-in", "Model relay"];
+    case "acp":
+      return item.model ? ["ACP", item.model] : ["ACP"];
+    case "claude_code":
+    case "codex":
+      return ["Local CLI"];
+    default: {
+      const _exhaustive: never = item.kind;
+      return _exhaustive;
+    }
+  }
+}
+
+function commandLine(command: string, args?: string[]): string {
+  return [command, ...(args ?? [])].filter(Boolean).join(" ");
+}
+
+function installHintWords(hint: string): string {
+  return hint.includes("`") ? `Install: ${hint}` : `Install: \`${hint}\``;
+}
 
 function parseSpaceList(text: string): string[] {
   return text.trim().split(/\s+/).filter(Boolean);
@@ -67,12 +89,159 @@ function parseCommaList(text: string): string[] {
     .filter(Boolean);
 }
 
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
+function ConfiguredHarnessRow({
+  item,
+  isDefault,
+  locked,
+  onSelect,
+  onEdit,
+  onRemove,
+}: {
+  item: CodingHarnessItem;
+  isDefault: boolean;
+  locked: boolean;
+  onSelect: (id: string) => void;
+  onEdit: (item: CodingHarnessItem) => void;
+  onRemove: (item: CodingHarnessItem) => void;
+}) {
+  const chips = harnessChips(item);
+  const cmd = commandLine(item.command, item.args);
+  return (
+    <li
+      aria-current={isDefault ? "true" : undefined}
+      className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-5 py-3.5"
+    >
+      <button
+        data-raw="row"
+        type="button"
+        role="radio"
+        aria-checked={isDefault}
+        aria-label={`Use ${item.name} as default`}
+        disabled={locked}
+        onClick={() => !isDefault && onSelect(item.id)}
+        className="flex min-w-[220px] flex-1 items-center gap-3.5 border-0 bg-transparent p-0 text-left disabled:opacity-60"
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex size-4 flex-none items-center justify-center rounded-full border-[1.5px] transition-colors",
+            isDefault ? "border-ink" : "border-ink-4",
+          )}
+        >
+          {isDefault && <span className="size-2 rounded-full bg-ink" />}
+        </span>
+        <span className="grid size-9 flex-none place-items-center rounded-inset bg-paper-3 text-ink-2">
+          <Icon name={HARNESS_ICON[item.kind]} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-body font-medium text-ink">{item.name}</span>
+            {chips.map((label) => (
+              <Chip key={label}>{label}</Chip>
+            ))}
+          </span>
+          {item.summary && <span className="text-faint text-ink-3">{item.summary}</span>}
+          {cmd && <span className="truncate font-mono text-faint text-ink-3">{cmd}</span>}
+          {item.installed === false && item.install_hint && (
+            <span className="text-faint text-ink-2">
+              <Commands words={installHintWords(item.install_hint)} />
+            </span>
+          )}
+        </span>
+      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        {item.installed === true && <StatusDot tone="ok">Ready</StatusDot>}
+        {item.installed === false && <StatusDot tone="muted">Not found</StatusDot>}
+        {isDefault && (
+          <span className="flex items-center gap-1 text-meta font-medium text-ink">
+            <Icon name="check" size="s" />
+            In use
+          </span>
+        )}
+        {item.removable && (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Edit ${item.name}`}
+              disabled={locked}
+              onClick={() => onEdit(item)}
+            >
+              Edit
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Remove ${item.name}`}
+              disabled={locked}
+              onClick={() => onRemove(item)}
+            >
+              Remove
+            </Button>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function CatalogPresetRow({
+  preset,
+  locked,
+  onCustomize,
+  onAdd,
+}: {
+  preset: CodingHarnessPreset;
+  locked: boolean;
+  onCustomize: (preset: CodingHarnessPreset) => void;
+  onAdd: (preset: CodingHarnessPreset) => void;
+}) {
+  const cmd = commandLine(preset.command, preset.args);
+  return (
+    <li className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-5 py-3.5">
+      <div className="flex min-w-[220px] flex-1 items-center gap-3.5">
+        <span className="grid size-9 flex-none place-items-center rounded-inset bg-paper-3 text-ink-2">
+          <Icon name="plug" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-body font-medium text-ink">{preset.name}</span>
+            <Chip>ACP</Chip>
+            {preset.installed === true && <StatusDot tone="ok">Installed</StatusDot>}
+          </div>
+          {preset.description && (
+            <span className="text-faint text-ink-3">{preset.description}</span>
+          )}
+          {cmd && <span className="truncate font-mono text-faint text-ink-3">{cmd}</span>}
+          {preset.installed !== true && preset.install_hint && (
+            <span className="text-faint text-ink-3">
+              <Commands words={installHintWords(preset.install_hint)} />
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={`Customize ${preset.name}`}
+          disabled={locked}
+          onClick={() => onCustomize(preset)}
+        >
+          Customize
+        </Button>
+        <Button
+          size="sm"
+          variant="quiet"
+          aria-label={`Add ${preset.name}`}
+          disabled={locked}
+          onClick={() => onAdd(preset)}
+        >
+          Add
+        </Button>
+      </div>
+    </li>
+  );
 }
 
 export function CodingTab() {
@@ -118,36 +287,39 @@ export function CodingTab() {
     setDraft(EMPTY_DRAFT);
   };
 
-  const fillPreset = (preset: CodingHarnessPreset) => {
+  const openPreset = (preset: CodingHarnessPreset) => {
     setDraftError(null);
-    setDraft({
-      editing: false,
-      id: preset.id,
-      name: preset.name,
-      command: preset.command,
-      args: (preset.args ?? []).join(" "),
-      stateDirs: (preset.state_dirs ?? []).join(", "),
-      model: "",
-    });
+    setDraft(draftFromPreset(preset));
   };
 
   const openEdit = (item: CodingHarnessItem) => {
     setDraftError(null);
-    setDraft({
-      editing: true,
-      id: item.slug ?? item.id.replace(/^acp:/, ""),
-      name: item.name,
-      command: item.command,
-      args: (item.args ?? []).join(" "),
-      stateDirs: (item.state_dirs ?? []).join(", "),
-      model: item.model ?? "",
-    });
+    setDraft(draftFromHarness(item));
+  };
+
+  const quickAddPreset = async (preset: CodingHarnessPreset) => {
+    const res = await one(
+      engine.once("coding_harness.save", {
+        id: preset.id,
+        name: preset.name,
+        command: preset.command,
+        args: preset.args ?? [],
+        state_dirs: preset.state_dirs ?? [],
+        model: null,
+      }),
+    );
+    if (!res.ok) {
+      toast(notSaved(res.error, { refusals: true }));
+      return;
+    }
+    updateView(res.value);
+    toast(`Added ${preset.name}.`);
   };
 
   const saveDraft = async () => {
     if (!draft) return;
     setDraftError(null);
-    const id = (draft.id || slugify(draft.name)).trim();
+    const id = (draft.id || slugifyHarnessId(draft.name)).trim();
     const res = await one(
       engine.once("coding_harness.save", {
         id,
@@ -218,71 +390,19 @@ export function CodingTab() {
       }
     >
       <Group title="Default harness">
-        <div className={BOX}>
-          {harnesses.map((item) => {
-            const isDefault = item.id === data.default_agent;
-            const detail = item.model || item.command || item.summary;
-            return (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-              >
-                <button
-                  data-raw="row"
-                  type="button"
-                  role="radio"
-                  aria-checked={isDefault}
-                  aria-label={`Use ${item.name} as default`}
-                  disabled={locked}
-                  onClick={() => !isDefault && void setDefault(item.id)}
-                  className="flex min-w-0 flex-1 items-center gap-3 border-0 bg-transparent p-0 text-left disabled:opacity-60"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "flex size-4 flex-none items-center justify-center rounded-full border-[1.5px]",
-                      isDefault ? "border-ink" : "border-ink-4",
-                    )}
-                  >
-                    {isDefault && <span className="size-2 rounded-full bg-ink" />}
-                  </span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-body font-medium text-ink">{item.name}</span>
-                    {detail && (
-                      <span className="truncate font-mono text-faint text-ink-3">{detail}</span>
-                    )}
-                  </span>
-                </button>
-                <div className="flex items-center gap-2">
-                  {item.installed === true && <StatusDot tone="ok">Ready</StatusDot>}
-                  {item.installed === false && <StatusDot tone="muted">Not found</StatusDot>}
-                  {item.removable && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Edit ${item.name}`}
-                        disabled={locked}
-                        onClick={() => openEdit(item)}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Remove ${item.name}`}
-                        disabled={locked}
-                        onClick={() => setRemoving(item)}
-                      >
-                        Remove
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <ul role="radiogroup" aria-label="Default coding harness" className={ROWS}>
+          {harnesses.map((item) => (
+            <ConfiguredHarnessRow
+              key={item.id}
+              item={item}
+              isDefault={item.id === data.default_agent}
+              locked={locked}
+              onSelect={(id) => void setDefault(id)}
+              onEdit={openEdit}
+              onRemove={setRemoving}
+            />
+          ))}
+        </ul>
         {!data.computer_connected && (
           <div className="flex items-center justify-between gap-2 px-1">
             <span className="text-faint text-ink-3">
@@ -295,134 +415,36 @@ export function CodingTab() {
         )}
       </Group>
 
-      {draft && (
-        <Drawer
-          title={draft.editing ? `Edit ${draft.name || draft.id}` : "Add coding harness"}
-          onClose={() => setDraft(null)}
-          foot={
-            <>
-              <Button onClick={() => setDraft(null)}>Cancel</Button>
-              <Button variant="primary" disabled={locked} onClick={() => void saveDraft()}>
-                Save harness
-              </Button>
-            </>
-          }
+      {availablePresets.length > 0 && (
+        <Group
+          title="More coding agents"
+          sub="Open-source ACP agents that work with Atlas's model or your own keys."
         >
-          <div className="flex flex-col gap-4">
-            {!draft.editing && availablePresets.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-faint font-medium text-ink-3">Quick fill:</span>
-                {availablePresets.map((preset) => (
-                  <Button
-                    key={preset.id}
-                    type="button"
-                    size="sm"
-                    variant="quiet"
-                    onClick={() => fillPreset(preset)}
-                  >
-                    {preset.name}
-                  </Button>
-                ))}
-              </div>
-            )}
-            <ul className={ROWS}>
-              <Row title="Name">
-                <input
-                  aria-label="Harness name"
-                  className={FIELD}
-                  placeholder="Goose"
-                  value={draft.name}
-                  disabled={locked}
-                  onChange={(event) => {
-                    const nextName = event.target.value;
-                    setDraft((current) =>
-                      current
-                        ? {
-                            ...current,
-                            name: nextName,
-                            id: current.editing ? current.id : current.id || slugify(nextName),
-                          }
-                        : null,
-                    );
-                  }}
-                />
-              </Row>
-              <Row title="ID">
-                <input
-                  aria-label="Harness ID"
-                  className={FIELD}
-                  placeholder="goose"
-                  value={draft.id}
-                  disabled={locked || draft.editing}
-                  onChange={(event) =>
-                    setDraft((current) => (current ? { ...current, id: event.target.value } : null))
-                  }
-                />
-              </Row>
-              <Row title="Command">
-                <input
-                  aria-label="Harness command"
-                  className={FIELD}
-                  placeholder="goose"
-                  value={draft.command}
-                  disabled={locked}
-                  onChange={(event) =>
-                    setDraft((current) =>
-                      current ? { ...current, command: event.target.value } : null,
-                    )
-                  }
-                />
-              </Row>
-              <Row title="Arguments">
-                <input
-                  aria-label="Harness arguments"
-                  className={FIELD}
-                  placeholder="acp"
-                  value={draft.args}
-                  disabled={locked}
-                  onChange={(event) =>
-                    setDraft((current) =>
-                      current ? { ...current, args: event.target.value } : null,
-                    )
-                  }
-                />
-              </Row>
-              <Row title="State folders">
-                <input
-                  aria-label="Harness state folders"
-                  className={FIELD}
-                  placeholder=".config/goose"
-                  value={draft.stateDirs}
-                  disabled={locked}
-                  onChange={(event) =>
-                    setDraft((current) =>
-                      current ? { ...current, stateDirs: event.target.value } : null,
-                    )
-                  }
-                />
-              </Row>
-              <Row title="Default model">
-                <input
-                  aria-label="Harness default model"
-                  className={FIELD}
-                  placeholder="Optional"
-                  value={draft.model}
-                  disabled={locked}
-                  onChange={(event) =>
-                    setDraft((current) =>
-                      current ? { ...current, model: event.target.value } : null,
-                    )
-                  }
-                />
-              </Row>
-            </ul>
-            {draftError && (
-              <p role="alert" className="m-0 px-1 text-meta text-ink-2">
-                {draftError}
-              </p>
-            )}
-          </div>
-        </Drawer>
+          <ul className={ROWS}>
+            {availablePresets.map((preset) => (
+              <CatalogPresetRow
+                key={preset.id}
+                preset={preset}
+                locked={locked}
+                onCustomize={openPreset}
+                onAdd={(picked) => void quickAddPreset(picked)}
+              />
+            ))}
+          </ul>
+        </Group>
+      )}
+
+      {draft && (
+        <CodingHarnessDrawer
+          draft={draft}
+          availablePresets={availablePresets}
+          locked={locked}
+          error={draftError}
+          onChange={setDraft}
+          onPickPreset={openPreset}
+          onSave={() => void saveDraft()}
+          onClose={() => setDraft(null)}
+        />
       )}
 
       {removing && (

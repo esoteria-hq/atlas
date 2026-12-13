@@ -1,5 +1,6 @@
-// Settings > Coding (coding_harness.read, set_default, save, remove): view built-in OpenCode and
-// Pi, add an open-source ACP harness from a preset, set it as default, and remove it.
+// Settings > Coding (coding_harness.read, set_default, save, remove): view Pi and Atlas's
+// built-in harnesses, browse the open-source ACP catalog, add/edit/remove harnesses, and pick the
+// default run location.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -7,19 +8,87 @@ import { FakeSettings } from "./fake-settings";
 import { openMainWindow, settingsTo } from "./open-main-window";
 
 describe("Settings > Coding", () => {
-  it("lists OpenCode and Pi, configures an ACP preset, sets default, and removes it", async () => {
+  it("shows Pi as default and lists the 7-agent open-source ACP catalog with status and hints", async () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine, sources: new FakeSettings().sources });
     const section = await settingsTo(user, "Coding");
 
-    const atlasRadio = await within(section).findByRole("radio", {
-      name: "Use Atlas's coding agent as default",
+    const defaultGroup = await within(section).findByRole("radiogroup", {
+      name: "Default coding harness",
     });
-    expect(atlasRadio).toHaveAttribute("aria-checked", "true");
-    expect(within(section).getByText("Pi")).toBeInTheDocument();
-    expect(within(section).getByText("Not found")).toBeInTheDocument();
+    const piRadio = within(defaultGroup).getByRole("radio", { name: "Use Pi as default" });
+    expect(piRadio).toHaveAttribute("aria-checked", "true");
+    expect(
+      within(defaultGroup).getByRole("radio", { name: "Use Atlas's coding agent as default" }),
+    ).toHaveAttribute("aria-checked", "false");
+    expect(within(defaultGroup).getAllByText("Ready")).toHaveLength(2);
 
-    await user.click(within(section).getByRole("button", { name: "Add harness" }));
+    const catalog = within(section).getByRole("region", { name: "More coding agents" });
+    for (const name of [
+      "OpenCode",
+      "OpenHands",
+      "Qwen Code",
+      "Hermes",
+      "Kimi CLI",
+      "Goose",
+      "Cline",
+    ]) {
+      expect(within(catalog).getByText(name)).toBeInTheDocument();
+    }
+    expect(within(catalog).getAllByText("Installed")).toHaveLength(2);
+    expect(within(catalog).getByText("brew install block-goose-cli")).toBeInTheDocument();
+    expect(within(catalog).getByText("npm install -g cline")).toBeInTheDocument();
+  });
+
+  it("adds OpenHands in one click, sets it as default, edits its model, and removes it", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMainWindow({ engine, sources: new FakeSettings().sources });
+    const section = await settingsTo(user, "Coding");
+
+    await user.click(await within(section).findByRole("button", { name: "Add OpenHands" }));
+
+    const defaultGroup = within(section).getByRole("radiogroup", {
+      name: "Default coding harness",
+    });
+    const openHandsRadio = await within(defaultGroup).findByRole("radio", {
+      name: "Use OpenHands as default",
+    });
+    const catalog = within(section).getByRole("region", { name: "More coding agents" });
+    expect(within(catalog).queryByRole("button", { name: "Add OpenHands" })).toBeNull();
+
+    await user.click(openHandsRadio);
+    await waitFor(() => {
+      expect(openHandsRadio).toHaveAttribute("aria-checked", "true");
+    });
+
+    await user.click(within(section).getByRole("button", { name: "Edit OpenHands" }));
+    const editDrawer = await screen.findByRole("dialog", { name: "Edit OpenHands" });
+    const modelInput = within(editDrawer).getByLabelText("Harness default model");
+    await user.type(modelInput, "claude-sonnet-4-5");
+    await user.click(within(editDrawer).getByRole("button", { name: "Save harness" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Edit OpenHands" })).toBeNull();
+    });
+    expect(within(defaultGroup).getByText("claude-sonnet-4-5")).toBeInTheDocument();
+
+    await user.click(within(section).getByRole("button", { name: "Remove OpenHands" }));
+    const confirmDialog = await screen.findByRole("dialog", { name: "Remove OpenHands?" });
+    await user.click(within(confirmDialog).getByRole("button", { name: "Remove harness" }));
+
+    await waitFor(() => {
+      expect(
+        within(defaultGroup).getByRole("radio", { name: "Use Pi as default" }),
+      ).toHaveAttribute("aria-checked", "true");
+    });
+    expect(within(section).getByRole("button", { name: "Add OpenHands" })).toBeInTheDocument();
+  });
+
+  it("supports adding Goose via the Add harness drawer with Quick fill", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMainWindow({ engine, sources: new FakeSettings().sources });
+    const section = await settingsTo(user, "Coding");
+
+    await user.click(await within(section).findByRole("button", { name: "Add harness" }));
     const drawer = await screen.findByRole("dialog", { name: "Add coding harness" });
     await user.click(within(drawer).getByRole("button", { name: "Goose" }));
     expect(within(drawer).getByLabelText("Harness name")).toHaveValue("Goose");
@@ -33,24 +102,42 @@ describe("Settings > Coding", () => {
       expect(screen.queryByRole("dialog", { name: "Add coding harness" })).toBeNull();
     });
 
-    const gooseRadio = await within(section).findByRole("radio", {
-      name: "Use Goose as default",
+    const defaultGroup = within(section).getByRole("radiogroup", {
+      name: "Default coding harness",
     });
-    await user.click(gooseRadio);
-    await waitFor(() => {
-      expect(gooseRadio).toHaveAttribute("aria-checked", "true");
-    });
+    expect(
+      await within(defaultGroup).findByRole("radio", { name: "Use Goose as default" }),
+    ).toBeInTheDocument();
+    expect(within(defaultGroup).getByText("Not found")).toBeInTheDocument();
+    expect(within(defaultGroup).getByText("brew install block-goose-cli")).toBeInTheDocument();
 
-    const removeButton = within(section).getByRole("button", { name: "Remove Goose" });
-    await user.click(removeButton);
-    const confirmDialog = await screen.findByRole("dialog", { name: "Remove Goose?" });
-    await user.click(within(confirmDialog).getByRole("button", { name: "Remove harness" }));
+    await user.click(within(section).getByRole("button", { name: "Customize Cline" }));
+    const customizeDrawer = await screen.findByRole("dialog", { name: "Add coding harness" });
+    expect(within(customizeDrawer).getByLabelText("Harness name")).toHaveValue("Cline");
+    expect(within(customizeDrawer).getByLabelText("Harness command")).toHaveValue("cline");
+    expect(within(customizeDrawer).getByLabelText("Harness arguments")).toHaveValue("--acp");
+    await user.click(within(customizeDrawer).getByRole("button", { name: "Cancel" }));
+  });
 
-    await waitFor(() => {
-      expect(
-        within(section).getByRole("radio", { name: "Use Atlas's coding agent as default" }),
-      ).toHaveAttribute("aria-checked", "true");
+  it("shows Local | Cloud segmented control when a cloud computer is configured", async () => {
+    const engine = new FakeEngine();
+    engine.codingHarnesses.hasCloudComputer = true;
+    const { user } = await openMainWindow({ engine, sources: new FakeSettings().sources });
+    const section = await settingsTo(user, "Coding");
+
+    const placeGroup = await within(section).findByRole("radiogroup", {
+      name: "Default run location",
     });
+    const localRadio = within(placeGroup).getByRole("radio", { name: "Local" });
+    const cloudRadio = within(placeGroup).getByRole("radio", { name: "Cloud" });
+    expect(localRadio).toHaveAttribute("aria-checked", "true");
+    expect(cloudRadio).toHaveAttribute("aria-checked", "false");
+
+    await user.click(cloudRadio);
+    await waitFor(() => {
+      expect(cloudRadio).toHaveAttribute("aria-checked", "true");
+    });
+    expect(engine.codingHarnesses.defaultPlace).toBe("cloud_computer");
   });
 
   it("shows Open Connectors shortcut when Commands is not connected", async () => {
