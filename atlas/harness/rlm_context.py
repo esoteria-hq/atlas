@@ -2,6 +2,8 @@
 by storing large user prompts and large tool outputs inside the session's persistent RLM workspace
 and projecting only constant-size metadata into the root request."""
 
+import hashlib
+import re
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import replace
@@ -14,6 +16,7 @@ from atlas.store.sessions import Message, find_session
 
 _HEAD_PREVIEW_CHARS = 350
 _TAIL_PREVIEW_CHARS = 180
+_ADDRESSED_PREFIX = re.compile(r"^(\[t\d+u\]\s+)")
 
 RLM_SYSTEM_INSTRUCTIONS = """\
 ## Recursive Language Model (RLM) Execution Mode
@@ -135,11 +138,13 @@ def offload_history(
 ) -> tuple[list[Message], int]:
     """Project oversized user messages into `workspace.ctx` / `contexts` without mutating DB rows.
 
-    Returns `(projected_history, total_offloaded_chars)`.
+    Strips Atlas's `[t<id>u] ` reaction address prefix from `ctx` (preserving it on the pointer)
+    and keys each offloaded message by content hash so compaction never shifts REPL keys and
+    repeated turns never clobber model edits to `ctx`.
     """
     projected: list[Message] = []
     offloaded_chars = 0
-    for idx, message in enumerate(history):
+    for message in history:
         if message.role != "user" or message.summary:
             projected.append(message)
             continue
@@ -147,14 +152,20 @@ def offload_history(
         if len(raw) < policy.offload_user_chars:
             projected.append(message)
             continue
-        key = f"user_{idx}"
-        workspace.put_context(key, raw)
-        offloaded_chars += len(raw)
-        pointer = format_offloaded_pointer(
+        address = ""
+        if match := _ADDRESSED_PREFIX.match(raw):
+            address = match.group(1)
+        clean = message.content if message.content else raw[len(address) :]
+        digest = hashlib.sha256(clean.encode("utf-8")).hexdigest()[:10]
+        key = f"u_{digest}"
+        if not workspace.has_context(key):
+            workspace.put_context(key, clean)
+        offloaded_chars += len(clean)
+        pointer = address + format_offloaded_pointer(
             var_name="ctx",
             secondary=f"also `contexts[{key!r}]`",
             kind_label="User Context",
-            raw_text=raw,
+            raw_text=clean,
         )
         projected.append(replace(message, api_content=pointer))
     return projected, offloaded_chars

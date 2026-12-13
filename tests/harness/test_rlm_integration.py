@@ -486,3 +486,66 @@ async def test_rlm_session_messages_reads_precompacted_history(fake_openai: Fake
 
     last_in = _request_input_text(fake_openai.requests[-1])
     assert "ARCHIVE_FACT_77=blue-whale" in last_in
+
+
+async def test_rlm_strips_reaction_prefix_from_json_ctx_and_blocks_card_ptc(
+    fake_openai: FakeOpenAI,
+) -> None:
+    clear_all_workspaces()
+    _enable_rlm("rlm:\n  offload_user_chars: 500\n")
+    json_payload = json.dumps({"records": [{"id": i, "v": "payload"} for i in range(40)]})
+
+    fake_openai.reply(
+        ToolCall(
+            "RLMExecute",
+            {
+                "code": (
+                    "import json\n"
+                    "data = json.loads(ctx)\n"
+                    "blocked = atlas_tool('DraftExternalMessage', channel='email', "
+                    "to=['a@example.com'], subject='Hi', body='Test')\n"
+                    "print('PARSED:', len(data['records']), 'CARD_BLOCKED:', 'error' in blocked)"
+                ),
+            },
+        )
+    )
+    fake_openai.reply(
+        ToolCall(
+            "SendToUser",
+            {"type": "text", "content": "Parsed cleanly.", "end_turn": True},
+        )
+    )
+
+    with closing(connect()) as connection:
+        agent = Agent(
+            connection,
+            fake_openai.client(),
+            language_model=_model(),
+            profile="dana",
+            clock=lambda: NOW,
+        )
+        run = agent.run("rlm-json-1", json_payload, trigger="chat", toolset="chat")
+        async for _ in run.events:
+            pass
+        await agent.aclose()
+
+    last_in = _request_input_text(fake_openai.requests[-1])
+    assert "PARSED: 40 CARD_BLOCKED: True" in last_in
+
+
+def test_send_stream_parser_suppresses_rlm_var_placeholder() -> None:
+    from atlas.harness.send_stream import SendStreamParser
+
+    parser = SendStreamParser()
+    raw = '{"type":"text","content":"Report:\\n{{rlm_var:_answer}}","end_turn":true}'
+    emitted: list[str] = []
+    retracted = False
+    for idx in range(0, len(raw), 5):
+        upd = parser.feed(raw[idx : idx + 5])
+        if upd.delta:
+            emitted.append(upd.delta)
+        if upd.retract:
+            retracted = True
+            emitted.clear()
+    assert retracted is True or "{{rlm_var:" not in "".join(emitted)
+    assert not parser.emitted

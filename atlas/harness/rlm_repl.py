@@ -8,6 +8,7 @@ external capabilities enter only through explicitly injected host callbacks.
 
 import ast
 import builtins
+import concurrent.futures
 import ctypes
 import io
 import json
@@ -20,7 +21,7 @@ from dataclasses import dataclass
 from types import ModuleType
 from typing import Any, cast
 
-# Pure computation stdlib modules allowed inside RLM cells.
+# Audited pure-computation stdlib modules that expose zero os/sys/io/builtins references.
 ALLOWED_MODULES: frozenset[str] = frozenset(
     {
         "base64",
@@ -28,34 +29,48 @@ ALLOWED_MODULES: frozenset[str] = frozenset(
         "collections",
         "copy",
         "csv",
-        "dataclasses",
         "datetime",
         "decimal",
         "difflib",
-        "enum",
-        "fractions",
         "functools",
         "hashlib",
         "heapq",
-        "io",
         "itertools",
         "json",
         "math",
-        "operator",
-        "pprint",
-        "random",
         "re",
-        "statistics",
-        "string",
         "textwrap",
-        "typing",
         "unicodedata",
         "urllib.parse",
     }
 )
 
+_BLOCKED_ATTR_NAMES: frozenset[str] = frozenset(
+    {
+        "ag_code",
+        "ag_frame",
+        "cr_code",
+        "cr_frame",
+        "f_back",
+        "f_builtins",
+        "f_code",
+        "f_globals",
+        "f_locals",
+        "format",
+        "format_map",
+        "gi_code",
+        "gi_frame",
+        "gi_yieldfrom",
+        "mro",
+        "subclasses",
+        "tb_frame",
+        "tb_next",
+    }
+)
+
 _BLOCKED_CALL_NAMES: frozenset[str] = frozenset(
     {
+        "BaseException",
         "__import__",
         "breakpoint",
         "compile",
@@ -154,6 +169,10 @@ _RESERVED_WORKSPACE_KEYS: frozenset[str] = frozenset(
 )
 
 
+class _CellTimeout(BaseException):
+    """Private uncatchable timeout injected into a runaway REPL worker thread."""
+
+
 class RlmSecurityError(ValueError):
     """Raised when generated RLM Python attempts a blocked import or sandbox escape."""
 
@@ -209,10 +228,12 @@ def _check_ast_node(node: ast.AST) -> None:
                 "Use atlas_tool(...) for external access or pure stdlib modules."
             )
         return
-    if isinstance(node, ast.Attribute) and node.attr.startswith("__") and node.attr.endswith("__"):
-        raise RlmSecurityError(
-            f"Dunder attribute access '{node.attr}' is blocked in the RLM sandbox."
-        )
+    if isinstance(node, ast.Attribute) and (
+        node.attr.startswith("_") or node.attr in _BLOCKED_ATTR_NAMES
+    ):
+        raise RlmSecurityError(f"Attribute access '{node.attr}' is blocked in the RLM sandbox.")
+    if isinstance(node, ast.ExceptHandler) and node.type is None:
+        raise RlmSecurityError("Bare 'except:' is blocked; catch a specific Exception subclass.")
     if isinstance(node, ast.Name) and node.id in _BLOCKED_CALL_NAMES:
         raise RlmSecurityError(f"Identifier '{node.id}' is blocked in the RLM sandbox.")
 
@@ -247,7 +268,7 @@ def _safe_import(
 
 
 def _safe_getattr(obj: object, name: object, *default: object) -> object:
-    if not isinstance(name, str) or name.startswith("_"):
+    if not isinstance(name, str) or name.startswith("_") or name in _BLOCKED_ATTR_NAMES:
         raise RlmSecurityError(f"Attribute access '{name}' is blocked in the RLM sandbox.")
     if default:
         return getattr(obj, name, default[0])
@@ -255,7 +276,7 @@ def _safe_getattr(obj: object, name: object, *default: object) -> object:
 
 
 def _safe_hasattr(obj: object, name: object) -> bool:
-    if not isinstance(name, str) or name.startswith("_"):
+    if not isinstance(name, str) or name.startswith("_") or name in _BLOCKED_ATTR_NAMES:
         return False
     return hasattr(obj, name)
 
@@ -315,6 +336,8 @@ class RlmWorkspace:
         self._state_lock = threading.Lock()
         self._io_lock = threading.Lock()
         self._io_depth = 0
+        self._active_futures: set[concurrent.futures.Future[Any]] = set()
+        self._timed_out_event = threading.Event()
         self._out_counter = 0
         self._namespace: dict[str, Any] = {
             "__name__": "__rlm__",
@@ -340,9 +363,28 @@ class RlmWorkspace:
             with self._io_lock:
                 self._io_depth = max(0, self._io_depth - 1)
 
-    def _in_host_io(self) -> bool:
+    def register_future(self, future: concurrent.futures.Future[Any]) -> None:
         with self._io_lock:
-            return self._io_depth > 0
+            self._active_futures.add(future)
+
+    def unregister_future(self, future: concurrent.futures.Future[Any]) -> None:
+        with self._io_lock:
+            self._active_futures.discard(future)
+
+    def cancel_active_futures(self) -> None:
+        self._timed_out_event.set()
+        with self._io_lock:
+            pending = list(self._active_futures)
+        for fut in pending:
+            fut.cancel()
+
+    def is_cancelled(self) -> bool:
+        return self._timed_out_event.is_set()
+
+    def has_context(self, key: str) -> bool:
+        with self._state_lock:
+            contexts = self._namespace.get("contexts")
+            return isinstance(contexts, dict) and key in contexts
 
     def bind_callbacks(self, callbacks: Mapping[str, Callable[..., Any]]) -> None:
         with self._state_lock:
@@ -443,6 +485,10 @@ class RlmWorkspace:
                 ast.fix_missing_locations(tree)
         return compile(tree, "<rlm_cell>", "exec")
 
+    def _in_host_io(self) -> bool:
+        with self._io_lock:
+            return self._io_depth > 0
+
     def _wait_for_worker(
         self,
         thread: threading.Thread,
@@ -461,8 +507,11 @@ class RlmWorkspace:
             if not self._in_host_io():
                 compute_spent += dt
             if compute_spent >= timeout_seconds or (now - started) >= max_wall_seconds:
-                _raise_in_thread(thread.ident, TimeoutError)
-                done_event.wait(timeout=1.0)
+                self.cancel_active_futures()
+                for _ in range(20):
+                    _raise_in_thread(thread.ident, _CellTimeout)
+                    if done_event.wait(timeout=0.05):
+                        break
                 return True
         return False
 
@@ -503,7 +552,7 @@ class RlmWorkspace:
                 last_expr = self._namespace.pop("_last_expr", None)
                 if last_expr is not None:
                     stdout_buf.write(repr(last_expr) + "\n")
-            except TimeoutError:
+            except (_CellTimeout, TimeoutError):
                 error_holder.append(
                     f"TimeoutError: Python cell exceeded {timeout_seconds:g}s compute limit. "
                     "Avoid brute-force loops; slice/filter quickly or delegate semantic work "
@@ -516,6 +565,7 @@ class RlmWorkspace:
                 done_event.set()
 
         with self._exec_lock:
+            self._timed_out_event.clear()
             thread = threading.Thread(
                 target=_worker, name=f"rlm-cell-{self.session_id[:8]}", daemon=True
             )

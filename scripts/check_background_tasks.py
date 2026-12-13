@@ -33,6 +33,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     ("atlas/harness/tool_batches.py", "together"): (1, _AWAITED),
     # docs/adr/2026-12-13-rlm-engine-mode-and-sync-repl-bridge.md
     ("atlas/harness/rlm_runtime.py", "RlmRuntime._sync_bridge"): (1, _AWAITED),
+    ("atlas/harness/rlm_runtime.py", "RlmRuntime._stream_once"): (2, _AWAITED),
     ("atlas/harness/claude_turns.py", "_Turn.events"): (1, _AWAITED),
     ("atlas/devices/devices.py", "_within"): (2, _AWAITED),
     ("atlas/proactive/worker.py", "Worker._run_held"): (2, _AWAITED),

@@ -3,13 +3,14 @@ shared tool dispatch (`atlas.tools.registry.dispatch`), recursive sub-LM calls (
 `llm_batch`, `rlm_query`), budget guardrails, and per-run empirical telemetry."""
 
 import asyncio
+import concurrent.futures
 import json
 import logging
-import threading
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any, Literal, cast
+from contextlib import aclosing, suppress
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any, cast
 
 from atlas.config import Effort
 from atlas.config_rlm import RlmPolicy, rlm_policy
@@ -17,11 +18,32 @@ from atlas.harness import rlm_context
 from atlas.harness.events import MessageComplete, RunEvent, ToolComplete, ToolWaiting
 from atlas.harness.openai_transport import ModelError, ModelReply, ModelRequest
 from atlas.harness.rlm_context import format_offloaded_pointer
+from atlas.harness.rlm_metrics import (
+    RlmBudget as RlmBudget,
+)
+from atlas.harness.rlm_metrics import (
+    RlmMetrics as RlmMetrics,
+)
+from atlas.harness.rlm_metrics import (
+    RlmSubcallKind as RlmSubcallKind,
+)
+from atlas.harness.rlm_metrics import (
+    RlmSubcallRecord as RlmSubcallRecord,
+)
+from atlas.harness.rlm_metrics import (
+    clear_metrics as clear_metrics,
+)
+from atlas.harness.rlm_metrics import (
+    last_metrics as last_metrics,
+)
+from atlas.harness.rlm_metrics import (
+    save_metrics as _save_metrics,
+)
 from atlas.harness.rlm_repl import RlmWorkspace, workspace_for
 from atlas.harness.rolodex_index import index_block
 from atlas.harness.tool_call import run_call
 from atlas.memory.store import prompt_blocks
-from atlas.store import tasks, traces
+from atlas.store import runs, tasks, traces
 from atlas.store.sessions import Message
 from atlas.store.usage import Usage, record_usage
 from atlas.text_security import redact
@@ -32,6 +54,7 @@ from atlas.tools.registry import (
     ToolOutcome,
     capability_names,
     concrete_call,
+    declared_now,
     parse_arguments,
 )
 
@@ -53,99 +76,6 @@ The context is stored in REPL variable `ctx`. Use `RLMExecute` to inspect, filte
 Prefer `llm_batch` for parallel semantic chunks. Never brute-force semantic problems in Python."""
 
 
-type RlmSubcallKind = Literal["llm_query", "rlm_query"]
-
-
-@dataclass(frozen=True)
-class RlmSubcallRecord:
-    """Telemetry for a single sub-LM or recursive child RLM call."""
-
-    kind: RlmSubcallKind
-    depth: int
-    model: str
-    prompt_chars: int
-    response_chars: int
-    usage: Usage
-    elapsed_ms: float
-    error: str | None = None
-
-
-@dataclass
-class RlmBudget:
-    """Thread-safe shared resource guardrails across a run's entire recursion tree."""
-
-    max_subcalls: int
-    max_cost_usd: float
-    max_depth: int
-    max_concurrency: int
-    _lock: threading.Lock = field(default_factory=threading.Lock)
-    subcalls_used: int = 0
-    recursive_calls: int = 0
-    max_depth_reached: int = 0
-    total_usage: Usage = field(default_factory=Usage)
-    records: list[RlmSubcallRecord] = field(default_factory=list[RlmSubcallRecord])
-
-    def reserve_call(self, *, depth: int, recursive: bool = False) -> str | None:
-        """Reserve one sub-LM slot or return an error string if a guardrail is hit."""
-        with self._lock:
-            if self.subcalls_used >= self.max_subcalls:
-                return (
-                    f"RLM subcall budget reached ({self.max_subcalls} calls). "
-                    "Synthesize from data already collected in your REPL variables."
-                )
-            if self.total_usage.cost_usd >= self.max_cost_usd:
-                return (
-                    f"RLM subcall cost cap reached (${self.total_usage.cost_usd:.4f} / "
-                    f"${self.max_cost_usd:.2f}). Synthesize from existing REPL variables."
-                )
-            self.subcalls_used += 1
-            if recursive:
-                self.recursive_calls += 1
-            if depth > self.max_depth_reached:
-                self.max_depth_reached = depth
-            return None
-
-    def record(self, rec: RlmSubcallRecord) -> None:
-        with self._lock:
-            self.total_usage = self.total_usage + rec.usage
-            self.records.append(rec)
-
-
-@dataclass
-class RlmMetrics:
-    """Per-run RLM execution metrics exposed for empirical A/B benchmarking and inspection."""
-
-    session_id: str
-    repl_cells: int = 0
-    repl_errors: int = 0
-    repl_elapsed_ms: float = 0.0
-    offloaded_user_chars: int = 0
-    offloaded_tool_chars: int = 0
-    ptc_tool_calls: int = 0
-    ptc_errors: int = 0
-    subcalls: int = 0
-    recursive_calls: int = 0
-    max_depth_reached: int = 0
-    subcall_usage: Usage = field(default_factory=Usage)
-    subcall_elapsed_ms: float = 0.0
-    subcall_records: list[RlmSubcallRecord] = field(default_factory=list[RlmSubcallRecord])
-
-
-_METRICS_LOCK = threading.Lock()
-_LAST_METRICS: dict[str, RlmMetrics] = {}
-
-
-def last_metrics(session_id: str) -> RlmMetrics | None:
-    """Return the most recent RlmMetrics snapshot recorded for `session_id`."""
-    with _METRICS_LOCK:
-        return _LAST_METRICS.get(session_id)
-
-
-def _save_metrics(session_id: str, metrics: RlmMetrics) -> None:
-    with _METRICS_LOCK:
-        _LAST_METRICS[session_id] = metrics
-
-
 class RlmRuntime:
     """Active RLM runtime attached to one `RunContext` during a run."""
 
@@ -161,6 +91,8 @@ class RlmRuntime:
         )
         self.metrics = RlmMetrics(session_id=run.session_id)
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._run_record: runs.Running | None = None
+        self._outer_call_id: str = ""
         self._ptc_seq = 0
         self.pending_ends_run: bool = False
         self.pending_parks: bool = False
@@ -169,17 +101,19 @@ class RlmRuntime:
     def attach(self) -> None:
         """Bind RLM callbacks onto the session workspace and record initial metrics."""
         self._loop = asyncio.get_running_loop()
+        self._run_record = runs.current.get()
         self._bind_workspace(self.workspace, depth=0)
         _save_metrics(self._run.session_id, self.metrics)
 
     def snapshot_metrics(self) -> RlmMetrics:
-        """Sync budget counters into metrics and publish the latest snapshot."""
-        self.metrics.subcalls = self.budget.subcalls_used
-        self.metrics.recursive_calls = self.budget.recursive_calls
-        self.metrics.max_depth_reached = self.budget.max_depth_reached
-        self.metrics.subcall_usage = self.budget.total_usage
-        self.metrics.subcall_records = list(self.budget.records)
-        self.metrics.subcall_elapsed_ms = sum(r.elapsed_ms for r in self.budget.records)
+        """Sync budget counters under lock into metrics and publish the latest snapshot."""
+        subcalls, recursive, max_depth, usage, records = self.budget.snapshot()
+        self.metrics.subcalls = subcalls
+        self.metrics.recursive_calls = recursive
+        self.metrics.max_depth_reached = max_depth
+        self.metrics.subcall_usage = usage
+        self.metrics.subcall_records = records
+        self.metrics.subcall_elapsed_ms = sum(r.elapsed_ms for r in records)
         _save_metrics(self._run.session_id, self.metrics)
         return self.metrics
 
@@ -188,13 +122,14 @@ class RlmRuntime:
 
     async def execute_cell(self, code: str, description: str, context: ToolContext) -> str:
         """Execute one `RLMExecute` tool call from the root model and return compact JSON."""
-        del context  # Active run context is owned by this RlmRuntime.
         self._loop = asyncio.get_running_loop()
+        self._run_record = runs.current.get() or self._run_record
+        self._outer_call_id = context.run_state.tool_call_id or f"cell_{self.metrics.repl_cells}"
         self._bind_workspace(self.workspace, depth=0)
         self.pending_ends_run = False
         self.pending_parks = False
         self.pending_card_summary = ""
-        before_subcalls = self.budget.subcalls_used
+        before_subcalls = self.budget.snapshot()[0]
         result = await asyncio.to_thread(
             self.workspace.execute,
             code,
@@ -214,8 +149,8 @@ class RlmRuntime:
             "truncated": result.truncated,
             "variables": result.variables,
             "answer_set": result.answer_set,
-            "subcalls_this_cell": self.budget.subcalls_used - before_subcalls,
-            "subcalls_remaining": max(0, self.budget.max_subcalls - self.budget.subcalls_used),
+            "subcalls_this_cell": self.metrics.subcalls - before_subcalls,
+            "subcalls_remaining": max(0, self.budget.max_subcalls - self.metrics.subcalls),
             "elapsed_ms": round(result.elapsed_ms, 1),
         }
         if description:
@@ -323,11 +258,30 @@ class RlmRuntime:
         loop = self._loop
         if loop is None:
             raise RuntimeError("RLM runtime has no active event loop.")
-        if self._run.control.stop_requested:
+        if self._run.control.stop_requested or workspace.is_cancelled():
             raise RuntimeError("Run was stopped by the user.")
         with workspace.host_io_wait():
             future = asyncio.run_coroutine_threadsafe(coro, loop)
-            return future.result(timeout=240.0)
+            workspace.register_future(future)
+            deadline = time.monotonic() + 240.0  # real clock: a timeout
+            try:
+                while True:
+                    if self._run.control.stop_requested or workspace.is_cancelled():
+                        future.cancel()
+                        raise TimeoutError("RLM host call cancelled.")
+                    remaining = deadline - time.monotonic()  # real clock: a timeout
+                    if remaining <= 0:
+                        future.cancel()
+                        raise TimeoutError("RLM host call timed out.")
+                    try:
+                        return future.result(timeout=min(0.25, remaining))
+                    except concurrent.futures.TimeoutError:
+                        continue
+            except BaseException:
+                future.cancel()
+                raise
+            finally:
+                workspace.unregister_future(future)
 
     async def _async_llm_query(
         self,
@@ -605,28 +559,47 @@ class RlmRuntime:
         except (ValueError, TypeError):
             return outcome.output
 
-    async def _async_atlas_tool(self, name: str, kwargs: dict[str, Any]) -> Any:
-        """Programmatic Tool Calling (PTC) through Atlas's shared action decision path."""
+    def _ptc_refusal(self, name: str, offered: frozenset[str]) -> dict[str, Any] | None:
         if name in _FORBIDDEN_PTC_TOOLS:
             return {"error": f"Tool '{name}' cannot be called via atlas_tool; call it directly."}
-        offered = capability_names(self._run.tools, self._run.tool_context.catalog.tool_catalog)
         if name not in offered:
             return {
                 "error": f"Tool '{name}' is not offered in this run.",
                 "offered": sorted(offered),
             }
+        decl = declared_now(name)
+        if decl is not None and (
+            decl.governance.effects.makes_card
+            or decl.governance.effects.review is not None
+            or decl.lifecycle.ends_run is not False
+        ):
+            return {
+                "error": (
+                    f"Tool '{name}' creates a user card, asks the user, or ends the turn and must "
+                    "be invoked directly as a top-level tool call rather than via atlas_tool."
+                )
+            }
+        return None
+
+    async def _async_atlas_tool(self, name: str, kwargs: dict[str, Any]) -> Any:
+        """Programmatic Tool Calling (PTC) through Atlas's shared action decision path."""
+        offered = capability_names(self._run.tools, self._run.tool_context.catalog.tool_catalog)
+        if blocked := self._ptc_refusal(name, offered):
+            return blocked
         self._ptc_seq += 1
-        call_id = f"rlm_ptc_{self._ptc_seq}"
+        prefix = self._outer_call_id or "rlm"
+        call_id = f"{prefix}:ptc:{self._ptc_seq}"
         arguments = json.dumps(kwargs, ensure_ascii=False)
         concrete_name, concrete_args = concrete_call(name, arguments)
-        task = self._run.tool_context.run_state.task
-        if task:
-            tasks.start_step(self._run.connection, task, call_id, concrete_name, concrete_args)
         if refusal := self._run.guard.before(concrete_name, concrete_args):
             self.metrics.ptc_tool_calls += 1
             self.metrics.ptc_errors += 1
             return {"error": refusal.output}
-
+        task = self._run.tool_context.run_state.task
+        if task and not tasks.start_step(
+            self._run.connection, task, call_id, concrete_name, concrete_args
+        ):
+            return {"error": "Step already ran or task ownership changed."}
         if self._run.tool_answers is not None:
             outcome = self._run.tool_answers(concrete_name, concrete_args)
         else:
@@ -673,13 +646,36 @@ class RlmRuntime:
         )
 
     async def _stream_once(self, request: ModelRequest) -> ModelReply:
-        reply: ModelReply | None = None
-        async for part in self._run.transport.stream(request, heard=self._run.control.heard):
-            if isinstance(part, ModelReply):
-                reply = part
-        if reply is None:
-            raise ModelError("Sub-LM stream ended without a reply.")
-        return reply
+        token = runs.current.set(self._run_record) if self._run_record is not None else None
+
+        async def _collect() -> ModelReply:
+            reply: ModelReply | None = None
+            async with aclosing(self._run.transport.stream(request, heard=None)) as parts:
+                async for part in parts:
+                    if self._run.control.stop_requested:
+                        raise ModelError("Sub-LM stopped by user.")
+                    if isinstance(part, ModelReply):
+                        reply = part
+            if reply is None:
+                raise ModelError("Sub-LM stream ended without a reply.")
+            return reply
+
+        try:
+            stream_task: asyncio.Task[ModelReply] = asyncio.create_task(_collect())
+            stop_task: asyncio.Task[bool] = asyncio.create_task(self._run.control.stopped.wait())
+            done, pending = await asyncio.wait(
+                {stream_task, stop_task}, return_when=asyncio.FIRST_COMPLETED
+            )
+            for leftover in pending:
+                leftover.cancel()
+                with suppress(asyncio.CancelledError, Exception):
+                    await leftover
+            if stop_task in done and not stream_task.done():
+                raise ModelError("Sub-LM stopped by user.")
+            return stream_task.result()
+        finally:
+            if token is not None:
+                runs.current.reset(token)
 
     def _record_subcall_usage(self, reply: ModelReply) -> None:
         record_usage(

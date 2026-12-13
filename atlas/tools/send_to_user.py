@@ -257,6 +257,10 @@ def _expand_rlm_vars(
             f"RLM variable(s) not found: {', '.join(missing)}. "
             "Store the text via set_answer(...) or a named variable in RLMExecute first."
         )
+    if message.type == "text" and not resolved.strip():
+        return tool_error(
+            "Expanded RLM variable produced empty content. Populate the variable before sending."
+        )
     return replace(message, content=resolved), resolved
 
 

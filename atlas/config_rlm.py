@@ -17,7 +17,9 @@ class RlmPolicy(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    offload_user_chars: int = Field(default=8_000, ge=256, le=2_000_000)
+    # Empirical crossover on Atlas's ~46K-token prompt (W2/W3/W4/W6): offloading <40K semantic
+    # prompts adds multi-turn root overhead; >48K corpora win on cost, peak context, and speed.
+    offload_user_chars: int = Field(default=48_000, ge=256, le=2_000_000)
     offload_tool_chars: int = Field(default=2_500, ge=256, le=500_000)
     stdout_max_chars: int = Field(default=6_000, ge=512, le=100_000)
     cell_timeout_seconds: float = Field(default=20.0, gt=0.5, le=180.0)
@@ -26,7 +28,6 @@ class RlmPolicy(BaseModel):
     max_subcall_cost_usd: float = Field(default=1.50, gt=0.01, le=50.0)
     max_concurrency: int = Field(default=8, ge=1, le=32)
     subcall_effort: Effort = "low"
-    subcall_model: str | None = None
     offload_memory_and_rolodex: bool = True
 
 

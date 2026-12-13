@@ -14,6 +14,7 @@ from atlas.store.db import transaction
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall, add_message
 from atlas.tools.registry import (
     RLM_EXECUTE,
+    SEND_TO_USER,
     ToolOutcome,
     concrete_call,
     from_others,
@@ -85,7 +86,7 @@ def save_result(
 def _bounded_result(
     run: "RunContext", call: ToolCall, outcome: ToolOutcome, name: str
 ) -> str | None:
-    if run.rlm is not None and name != RLM_EXECUTE:
+    if run.rlm is not None and name not in {RLM_EXECUTE, SEND_TO_USER}:
         offloaded = rlm_context.offload_tool_output(
             call.call_id, name, outcome.output, run.rlm.workspace, run.rlm.policy
         )

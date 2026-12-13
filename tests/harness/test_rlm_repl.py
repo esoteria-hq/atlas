@@ -41,7 +41,7 @@ def test_workspace_persists_variables_and_auto_prints_trailing_expression() -> N
     assert r2.ok is True
     assert r2.stdout.strip() == "120"
 
-    r3 = ws.execute("import json, re, statistics\nstatistics.mean(x)")
+    r3 = ws.execute("import json, re, math\nmath.floor(sum(x) / len(x))")
     assert r3.ok is True
     assert r3.stdout.strip() == "20"
 
@@ -63,6 +63,16 @@ def test_workspace_persists_variables_and_auto_prints_trailing_expression() -> N
         "locals()",
         "getattr(str, '__subclasses__')",
         "getattr([], '_secret')",
+        "import io\nio.open('/etc/hostname').read()",
+        "import typing\ntyping.sys.modules['os']",
+        "import random\nrandom._os.getpid()",
+        "import operator\noperator.attrgetter('__class__')(set_answer)",
+        "import string\nstring.Formatter()",
+        "'{0.__class__}'.format(set_answer)",
+        "'{x.__class__}'.format_map({'x': set_answer})",
+        "def g():\n    yield 1\ng().gi_frame",
+        "try:\n    x = 1\nexcept:\n    pass",
+        "try:\n    x = 1\nexcept BaseException:\n    pass",
     ],
 )
 def test_sandbox_blocks_imports_builtins_and_dunder_escapes(malicious_code: str) -> None:
@@ -89,6 +99,40 @@ def test_infinite_loop_hits_compute_timeout_and_recovers() -> None:
     follow_up = ws.execute("print('recovered')")
     assert follow_up.ok is True
     assert "recovered" in follow_up.stdout
+
+
+def test_timeout_cannot_be_caught_by_except_timeout_error() -> None:
+    ws = RlmWorkspace(session_id="sess-zombie")
+    code = (
+        "zombie = False\n"
+        "try:\n"
+        "    while True:\n"
+        "        pass\n"
+        "except TimeoutError:\n"
+        "    zombie = True\n"
+    )
+    result = ws.execute(code, timeout_seconds=0.2)
+    assert result.ok is False
+    assert result.error is not None
+    assert "TimeoutError" in result.error
+    assert ws.read_var("zombie") == "false"
+
+
+def test_allowed_modules_expose_no_os_sys_io_or_builtins() -> None:
+    import importlib
+    import types
+
+    from atlas.harness.rlm_repl import ALLOWED_MODULES
+
+    forbidden = {"os", "sys", "io", "builtins", "subprocess", "socket", "ctypes", "pathlib"}
+    for mod_name in ALLOWED_MODULES:
+        mod = importlib.import_module(mod_name)
+        for attr in dir(mod):
+            if attr.startswith("_"):
+                continue
+            val = getattr(mod, attr, None)
+            if isinstance(val, types.ModuleType):
+                assert val.__name__.split(".")[0] not in forbidden, f"{mod_name}.{attr}"
 
 
 def test_host_io_wait_pauses_compute_timeout() -> None:

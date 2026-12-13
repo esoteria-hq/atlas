@@ -26,9 +26,10 @@ event loop.
 
 ## Consequences
 
-- `RlmRuntime._sync_bridge` is listed in `scripts/check_background_tasks.py:EXCEPTIONS` with count 1
-  because every bridged coroutine is immediately awaited by the calling cell thread and bounded by
-  the active run's lifecycle and `RunControl.stop_requested`.
+- `RlmRuntime._sync_bridge` (count 1) and `RlmRuntime._stream_once` (count 2) are listed in
+  `scripts/check_background_tasks.py:EXCEPTIONS` because every bridged coroutine and stop-race task
+  is immediately awaited/cancelled by the calling cell and bounded by the active run's lifecycle
+  and `RunControl.stop_requested`.
 - All SQLite reads/writes, `traces`, `usage`, and `OpenAITransport.stream()` calls stay strictly on
   the event-loop thread.
 - When `token_trials.rlm_engine` is off, none of these paths run.
