@@ -628,28 +628,35 @@ _INTERNAL_FIELDS = frozenset(
 )
 
 
-def _diff_fields(
-    proposed: approvals.JsonObject, payload: approvals.JsonObject
-) -> tuple[dict[str, object], dict[str, object]]:
+def _diff_text(proposed: approvals.JsonObject, payload: approvals.JsonObject) -> tuple[str, str]:
     all_keys = set(proposed) | set(payload)
     editable = all_keys & _EDITABLE_FIELDS
-    if editable and any(proposed.get(key) != payload.get(key) for key in editable):
-        keys = editable
+    changed = {key for key in editable if proposed.get(key) != payload.get(key)}
+    if changed:
+        text_keys = all_keys & set(_TEXT_FIELDS)
+        keys = (text_keys | changed) if text_keys else editable
     else:
         keys = all_keys - _INTERNAL_FIELDS
     if not keys:
-        return dict(proposed), dict(payload)
-    return (
-        {key: proposed.get(key) for key in keys},
-        {key: payload.get(key) for key in keys},
-    )
+        return _words(proposed), _words(payload)
+
+    def _render(data: approvals.JsonObject) -> str:
+        parts: list[str] = []
+        for key in sorted(keys):
+            val = data.get(key)
+            if isinstance(val, str):
+                parts.append(val)
+            elif val is not None:
+                parts.append(json.dumps(val, sort_keys=True, ensure_ascii=False))
+        return "\n".join(parts)
+
+    return _render(proposed), _render(payload)
 
 
 def _edited(card: approvals.Card) -> float | None:
     if card.proposed_payload is None:
         return None
-    before_fields, after_fields = _diff_fields(card.proposed_payload, card.payload)
-    before, after = _words(before_fields), _words(after_fields)
+    before, after = _diff_text(card.proposed_payload, card.payload)
     return round(1 - difflib.SequenceMatcher(None, before, after, autojunk=False).ratio(), 2)
 
 
