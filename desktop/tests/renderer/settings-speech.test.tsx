@@ -68,7 +68,7 @@ describe("Settings › Models › Speech", () => {
     await waitFor(() => expect(engine.speech.chosen).toBe("groq:whisper-large-v3"));
   });
 
-  it("saves speech language and voice memo voice preferences", async () => {
+  it("saves speech language and local voice memo voice preferences", async () => {
     const { user, engine, section } = await openSpeech();
     const prefs = await section.findByRole("region", { name: "Voice and language" });
 
@@ -79,9 +79,37 @@ describe("Settings › Models › Speech", () => {
     expect(language).toHaveValue("es");
 
     const voice = within(prefs).getByLabelText("Voice memo voice");
-    expect(voice).toHaveValue("aura-2-thalia-en");
-    await user.selectOptions(voice, "aura-2-apollo-en");
-    await waitFor(() => expect(engine.speech.voice).toBe("aura-2-apollo-en"));
-    expect(voice).toHaveValue("aura-2-apollo-en");
+    expect(voice).toHaveValue("af_heart");
+    await user.selectOptions(voice, "bf_emma");
+    await waitFor(() => expect(engine.speech.voice).toBe("bf_emma"));
+    expect(voice).toHaveValue("bf_emma");
+  });
+
+  it("downloads local Kokoro TTS and connects a local TTS server", async () => {
+    const { user, engine, section } = await openSpeech();
+    const tts = await section.findByRole("region", { name: /Voice memos/ });
+    expect(within(tts).getByText("Kokoro 82M")).toBeVisible();
+    expect(within(tts).getByText("Local TTS server")).toBeVisible();
+    expect(within(tts).getByText("Deepgram Aura-2")).toBeVisible();
+
+    await user.click(within(tts).getByRole("button", { name: "Download" }));
+    engine.speech.received("kokoro-82m-onnx", 66_589_052);
+    expect(await within(tts).findByText("50%")).toBeVisible();
+    engine.speech.received("kokoro-82m-onnx", 133_178_105);
+    expect(await within(tts).findByRole("button", { name: "Delete" })).toBeVisible();
+
+    await user.click(within(tts).getByRole("button", { name: /Local TTS server/ }));
+    await user.selectOptions(within(tts).getByLabelText("Local TTS model"), "qwen3-tts");
+    const voiceInput = within(tts).getByLabelText("Local TTS voice");
+    await user.clear(voiceInput);
+    await user.type(voiceInput, "narrator");
+    await user.click(within(tts).getByRole("button", { name: "Connect" }));
+
+    await waitFor(() => expect(engine.speech.ttsChosen).toBe("tts-server"));
+    expect(engine.speech.ttsServer.model).toBe("qwen3-tts");
+    expect(engine.speech.ttsServer.voice).toBe("narrator");
+
+    await user.click(within(tts).getByRole("button", { name: "Use local" }));
+    await waitFor(() => expect(engine.speech.ttsChosen).toBe("kokoro-82m-onnx"));
   });
 });

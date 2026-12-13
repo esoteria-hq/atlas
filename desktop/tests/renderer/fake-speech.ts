@@ -1,12 +1,15 @@
 // The fake engine's Settings › Speech (speech.*): Parakeet v3 on this computer and chosen, Parakeet
-// v2 to download, and two cloud services without keys, kept as the engine keeps them. A download
-// stays at its start until a test moves it (`received`); a key is taken when it is `GOOD_KEY`.
+// v2 to download, two cloud services without keys, and voice-memo TTS (local Kokoro-82M ONNX
+// default, optional local TTS server, and Deepgram Aura-2).
 import type {
   CloudSpeechModelView,
   LocalSpeechModelView,
+  LocalTtsModelView,
+  LocalTtsServerView,
   SpeechKeyResult,
   SpeechProviderId,
   SpeechView,
+  TtsBackendId,
 } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
@@ -43,16 +46,38 @@ const cloud = (id: string, name: string, provider: SpeechProviderId, title: stri
 export class FakeSpeech {
   chosen = "parakeet-tdt-0.6b-v3";
   language = "auto";
-  voice = "aura-2-thalia-en";
+  voice = "af_heart";
+  ttsChosen: TtsBackendId = "kokoro-82m-onnx";
   readonly languages = [
     { code: "auto", name: "Auto-detect (multilingual)" },
     { code: "en", name: "English" },
     { code: "es", name: "Spanish" },
   ];
-  readonly voices = [
+  readonly localVoices = [
+    { id: "af_heart", name: "Heart", note: "Warm, natural · US English" },
+    { id: "bf_emma", name: "Emma", note: "Warm, polished · UK English" },
+  ];
+  readonly cloudVoices = [
     { id: "aura-2-thalia-en", name: "Thalia", note: "Clear, warm · English" },
     { id: "aura-2-apollo-en", name: "Apollo", note: "Confident, casual · English" },
   ];
+  readonly localTts: LocalTtsModelView = {
+    id: "kokoro-82m-onnx",
+    name: "Kokoro 82M",
+    summary: "Free · Private · English (US & UK)",
+    bytes: 133_178_105,
+    state: "missing",
+    received: null,
+    total: null,
+    voices: this.localVoices,
+  };
+  readonly ttsServer: LocalTtsServerView = {
+    address: null,
+    model: null,
+    voice: null,
+    models: ["tts-1", "qwen3-tts", "kokoro"],
+    key_from: null,
+  };
   readonly local: LocalSpeechModelView[] = [
     local("parakeet-tdt-0.6b-v2", "Parakeet v2", "english", "missing"),
     local("parakeet-tdt-0.6b-v3", "Parakeet v3", "multilingual", "installed"),
@@ -73,6 +98,12 @@ export class FakeSpeech {
     | "speech.test_key"
     | "speech.remove_key"
     | "speech.set_preferences"
+    | "speech.tts_choose"
+    | "speech.tts_download"
+    | "speech.tts_cancel"
+    | "speech.tts_delete"
+    | "speech.tts_save_server"
+    | "speech.tts_remove_server"
   > = {
     "speech.get": (_params, { answer }) => answer(this.view()),
     "speech.choose": ({ model }, { answer, refuse }) => {
@@ -124,11 +155,78 @@ export class FakeSpeech {
       this.keyed(provider, null);
       if (this.cloud.some((each) => each.id === this.chosen && each.provider.id === provider))
         this.chosen = "parakeet-tdt-0.6b-v3";
+      if (provider === "deepgram" && this.ttsChosen === "deepgram-aura-2") {
+        this.ttsChosen = "kokoro-82m-onnx";
+        this.voice = "af_heart";
+      }
       answer(this.view());
     },
     "speech.set_preferences": ({ language, voice }, { answer }) => {
       if (language) this.language = language;
-      if (voice) this.voice = voice;
+      if (voice) {
+        this.voice = voice;
+        if (this.cloudVoices.some((v) => v.id === voice)) this.ttsChosen = "deepgram-aura-2";
+        else if (this.localVoices.some((v) => v.id === voice)) this.ttsChosen = "kokoro-82m-onnx";
+      }
+      answer(this.view());
+    },
+    "speech.tts_choose": ({ model }, { answer, refuse }) => {
+      if (model === "tts-server" && !this.ttsServer.address)
+        return refuse({ code: INVALID_PARAMS, message: "Connect your local TTS server first." });
+      if (model === "deepgram-aura-2" && this.provider("deepgram")?.key_from == null)
+        return refuse({ code: INVALID_PARAMS, message: "Add your Deepgram key first." });
+      if (model === "kokoro-82m-onnx" || model === "tts-server" || model === "deepgram-aura-2") {
+        this.ttsChosen = model;
+        if (model === "kokoro-82m-onnx" && !this.localVoices.some((v) => v.id === this.voice))
+          this.voice = "af_heart";
+        if (model === "deepgram-aura-2" && !this.cloudVoices.some((v) => v.id === this.voice))
+          this.voice = "aura-2-thalia-en";
+        if (model === "tts-server" && this.ttsServer.voice) this.voice = this.ttsServer.voice;
+        return answer(this.view());
+      }
+      refuse({ code: INVALID_PARAMS, message: "Unknown TTS engine." });
+    },
+    "speech.tts_download": (_params, { answer }) => {
+      Object.assign(this.localTts, {
+        state: "downloading",
+        received: 0,
+        total: this.localTts.bytes,
+      });
+      answer(this.view());
+    },
+    "speech.tts_cancel": (_params, { answer }) => {
+      Object.assign(this.localTts, { state: "missing", received: null, total: null });
+      answer(this.view());
+    },
+    "speech.tts_delete": (_params, { answer }) => {
+      Object.assign(this.localTts, { state: "missing", received: null, total: null });
+      answer(this.view());
+    },
+    "speech.tts_save_server": ({ address, model, voice, key }, { answer }) => {
+      const works = address.startsWith("http://") || address.startsWith("https://");
+      if (works) {
+        this.ttsServer.address = address.replace(/\/$/, "");
+        this.ttsServer.model = model;
+        this.ttsServer.voice = voice;
+        if (key) this.ttsServer.key_from = "key_file";
+        this.ttsChosen = "tts-server";
+        this.voice = voice;
+      }
+      answer({
+        works,
+        said: works ? `Connected local TTS server (${model}).` : "Enter a valid http(s) address.",
+        speech: this.view(),
+      });
+    },
+    "speech.tts_remove_server": (_params, { answer }) => {
+      this.ttsServer.address = null;
+      this.ttsServer.model = null;
+      this.ttsServer.voice = null;
+      this.ttsServer.key_from = null;
+      if (this.ttsChosen === "tts-server") {
+        this.ttsChosen = "kokoro-82m-onnx";
+        this.voice = "af_heart";
+      }
       answer(this.view());
     },
   };
@@ -136,10 +234,17 @@ export class FakeSpeech {
   /** A download moves on: `received` bytes of its total are here; at the total it is installed. */
   received(model: string, bytes: number): void {
     const row = this.local.find((each) => each.id === model);
-    if (!row) return;
-    if (bytes >= (row.total ?? row.bytes))
-      Object.assign(row, { state: "installed", received: null, total: null });
-    else row.received = bytes;
+    if (row) {
+      if (bytes >= (row.total ?? row.bytes))
+        Object.assign(row, { state: "installed", received: null, total: null });
+      else row.received = bytes;
+      return;
+    }
+    if (model === this.localTts.id) {
+      if (bytes >= (this.localTts.total ?? this.localTts.bytes))
+        Object.assign(this.localTts, { state: "installed", received: null, total: null });
+      else this.localTts.received = bytes;
+    }
   }
 
   private at(model: string, change: Partial<LocalSpeechModelView>): void {
@@ -162,6 +267,7 @@ export class FakeSpeech {
   }
 
   private view(): SpeechView {
+    const voices = this.ttsChosen === "deepgram-aura-2" ? this.cloudVoices : this.localVoices;
     return structuredClone({
       chosen: this.chosen,
       local: this.local,
@@ -169,7 +275,19 @@ export class FakeSpeech {
       language: this.language,
       voice: this.voice,
       languages: this.languages,
-      voices: this.voices,
+      voices,
+      tts: {
+        chosen: this.ttsChosen,
+        voice: this.voice,
+        local: this.localTts,
+        server: this.ttsServer,
+        cloud: {
+          id: "deepgram-aura-2",
+          name: "Deepgram Aura-2",
+          available: this.provider("deepgram")?.key_from != null,
+          voices: this.cloudVoices,
+        },
+      },
     });
   }
 }

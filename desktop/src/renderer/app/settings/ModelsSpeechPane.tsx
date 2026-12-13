@@ -18,6 +18,7 @@ import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
 import { AudioUnderstandingSection } from "./ModelsAudioUnderstandingSection";
+import { VoiceMemoTtsSection } from "./ModelsVoiceMemoTtsSection";
 import { BOX, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
 
 function formatBytes(bytes: number): string {
@@ -87,6 +88,16 @@ export function SpeechPane() {
         }
       />
 
+      {view.tts && (
+        <VoiceMemoTtsSection
+          tts={view.tts}
+          offline={offline}
+          busy={busy}
+          onAct={act}
+          onUpdate={settle}
+        />
+      )}
+
       <Group title="On this computer" sub="Free · Private" anchor="on-this-computer">
         <div className={BOX}>
           {view.local.map((model) => (
@@ -150,6 +161,18 @@ function VoiceAndLanguageSection({
   onSaveLanguage: (language: string, label: string) => void;
   onSaveVoice: (voice: string, label: string) => void;
 }) {
+  const ttsChosen = view.tts?.chosen;
+  const voiceSubtitle =
+    ttsChosen === "tts-server"
+      ? `Spoken through your local TTS server (${view.tts?.server.model ?? "custom"}).`
+      : ttsChosen === "deepgram-aura-2"
+        ? "Spoken with Deepgram Aura-2."
+        : "Spoken locally on this computer with Kokoro 82M (free & private).";
+  const voiceOptions =
+    ttsChosen === "deepgram-aura-2"
+      ? (view.tts?.cloud.voices ?? view.voices ?? [])
+      : (view.tts?.local.voices ?? view.voices ?? []);
+
   return (
     <Group title="Voice and language" anchor="voice-and-language">
       <div className={BOX}>
@@ -186,28 +209,32 @@ function VoiceAndLanguageSection({
             <label htmlFor="speech-voice-select" className="text-body font-medium text-ink">
               Voice memo voice
             </label>
-            <span className="text-faint text-ink-3">
-              The Deepgram Aura-2 voice Atlas uses when speaking voice memos.
-            </span>
+            <span className="text-faint text-ink-3">{voiceSubtitle}</span>
           </div>
-          <select
-            id="speech-voice-select"
-            aria-label="Voice memo voice"
-            className={cn(MODEL_SELECT, "w-56 flex-none")}
-            value={view.voice ?? "aura-2-thalia-en"}
-            disabled={offline || busy === "prefs-voice"}
-            onChange={(event) => {
-              const next = event.target.value;
-              const label = view.voices?.find((item) => item.id === next)?.name ?? next;
-              onSaveVoice(next, label);
-            }}
-          >
-            {(view.voices ?? []).map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} · {item.note.split(" · ")[0]}
-              </option>
-            ))}
-          </select>
+          {ttsChosen === "tts-server" ? (
+            <span className="truncate font-mono text-faint text-ink-2">
+              {view.tts?.server.voice ?? view.voice}
+            </span>
+          ) : (
+            <select
+              id="speech-voice-select"
+              aria-label="Voice memo voice"
+              className={cn(MODEL_SELECT, "w-56 flex-none")}
+              value={view.voice ?? "af_heart"}
+              disabled={offline || busy === "prefs-voice"}
+              onChange={(event) => {
+                const next = event.target.value;
+                const label = voiceOptions.find((item) => item.id === next)?.name ?? next;
+                onSaveVoice(next, label);
+              }}
+            >
+              {voiceOptions.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} · {item.note.split(" · ")[0]}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
     </Group>

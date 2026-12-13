@@ -8,7 +8,8 @@ import type { EngineClient } from "../../shared/engine-client";
 export const SPEECH_KEY = ["speech"] as const;
 
 const downloading = (view: SpeechView | undefined) =>
-  view?.local.some((model) => model.state === "downloading") ?? false;
+  (view?.local.some((model) => model.state === "downloading") ?? false) ||
+  view?.tts?.local.state === "downloading";
 
 export const speechQuery = (engine: EngineClient) =>
   queryOptions({
