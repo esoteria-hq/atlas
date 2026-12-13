@@ -18,7 +18,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 LOG_PATH = Path("/var/log/atlas-supervisor.log")
+SUPERVISOR_PID_FILE = Path("/run/atlas-supervisor.pid")
 SERVE_PID_FILE = Path("/run/cloud-computer-serve.pid")
+SCREEN_SOCKET = Path("/run/cloud-computer-screen/screen.sock")
+TERMINAL_SOCKET = Path("/run/cloud-computer-terminal/terminal.sock")
+XAUTH_FILE = Path("/run/cloud-computer-screen/Xauthority")
 DEFAULT_GATEWAY = "100.96.0.1"
 _START_TIME = time.monotonic()  # real clock: supervisor log elapsed timestamps
 
@@ -41,7 +45,7 @@ _DATA_DIRS: tuple[tuple[str, str, str, int], ...] = (
 
 @dataclass
 class _State:
-    shutdown: bool = False
+    stop_signal: int = 0
     reload_requested: bool = False
 
 
@@ -58,10 +62,13 @@ class _Service:
     pid_file: Path | None = None
     proc: subprocess.Popen[bytes] | None = None
     restarts: int = 0
+    started_at: float = 0.0
 
     def start(self) -> None:
+        if self.name == "xvnc":
+            cleanup_xvnc_stale_files(SCREEN_SOCKET, Path("/tmp"))
         log_path = Path(f"/var/log/atlas-{self.name}.log")
-        preexec = None if self.user == "root" else _make_preexec(self)
+        preexec = _make_preexec(self)
         with log_path.open("ab") as log_file:
             self.proc = subprocess.Popen(
                 self.cmd,
@@ -72,8 +79,9 @@ class _Service:
                 preexec_fn=preexec,
                 close_fds=True,
             )
+        self.started_at = time.monotonic()  # real clock: restart backoff window
         if self.pid_file is not None:
-            self.pid_file.write_text(f"{self.proc.pid}\n", encoding="utf-8")
+            _write_pid_atomic(self.pid_file, self.proc.pid)
         _log(f"started {self.name} (pid={self.proc.pid})")
 
 
@@ -85,6 +93,26 @@ def parse_default_gateway(route_output: str) -> str:
         if idx + 1 < len(parts):
             return parts[idx + 1]
     return DEFAULT_GATEWAY
+
+
+def restart_backoff_s(consecutive_restarts: int) -> float:
+    """Bounded backoff in seconds for rapid service crash restarts."""
+    steps = (0.2, 0.5, 1.0, 2.0)
+    idx = max(0, min(consecutive_restarts - 1, len(steps) - 1))
+    return steps[idx]
+
+
+def cleanup_xvnc_stale_files(screen_socket: Path, tmp_dir: Path) -> None:
+    """Remove stale X11 lock and RFB socket files left behind by an unclean Xvnc exit."""
+    for stale in (screen_socket, tmp_dir / ".X1-lock", tmp_dir / ".X11-unix" / "X1"):
+        with contextlib.suppress(OSError):
+            stale.unlink(missing_ok=True)
+
+
+def _write_pid_atomic(path: Path, pid: int) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(f"{pid}\n", encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def _log(message: str) -> None:
@@ -111,6 +139,8 @@ def _ensure_dir(path: Path, owner: str, group: str, mode: int) -> None:
 
 
 def _make_preexec(svc: _Service) -> Callable[[], None]:
+    if svc.user == "root":
+        return os.setsid
     uid = _uid_of(svc.user)
     gid = _gid_of(svc.group)
     gids = [gid]
@@ -186,17 +216,11 @@ def _prepare_runtime() -> None:
         os.chmod(cap_limits, 0o640)
 
     _ensure_dir(Path("/run/tinyproxy"), "tinyproxy", "tinyproxy", 0o755)
-    _ensure_dir(Path("/run/cloud-computer-screen"), "cc-browser", "cc-browser", 0o700)
-    _ensure_dir(Path("/run/cloud-computer-terminal"), "cc-terminal", "cc-shared", 0o750)
+    _ensure_dir(SCREEN_SOCKET.parent, "cc-browser", "cc-browser", 0o700)
+    _ensure_dir(TERMINAL_SOCKET.parent, "cc-terminal", "cc-shared", 0o750)
 
-    for stale in (
-        Path("/run/cloud-computer-screen/screen.sock"),
-        Path("/run/cloud-computer-screen/Xauthority"),
-        Path("/run/cloud-computer-terminal/terminal.sock"),
-        Path("/tmp/.X1-lock"),
-        Path("/tmp/.X11-unix/X1"),
-        SERVE_PID_FILE,
-    ):
+    cleanup_xvnc_stale_files(SCREEN_SOCKET, Path("/tmp"))
+    for stale in (XAUTH_FILE, TERMINAL_SOCKET, SERVE_PID_FILE):
         with contextlib.suppress(OSError):
             stale.unlink(missing_ok=True)
 
@@ -217,14 +241,14 @@ def _prepare_runtime() -> None:
     os.chmod(key_hash_file, 0o640)
 
     cookie = subprocess.check_output(["/usr/bin/mcookie"], text=True).strip()
-    xauth_file = Path("/run/cloud-computer-screen/Xauthority")
     subprocess.run(
-        ["/usr/bin/xauth", "-q", "-f", str(xauth_file), "add", ":1", ".", cookie],
+        ["/usr/bin/xauth", "-q", "-f", str(XAUTH_FILE), "add", ":1", ".", cookie],
         check=True,
     )
-    os.chown(xauth_file, _uid_of("cc-browser"), _gid_of("cc-browser"))
-    os.chmod(xauth_file, 0o600)
+    os.chown(XAUTH_FILE, _uid_of("cc-browser"), _gid_of("cc-browser"))
+    os.chmod(XAUTH_FILE, 0o600)
     _apply_nftables()
+    _write_pid_atomic(SUPERVISOR_PID_FILE, os.getpid())
 
 
 def _base_env() -> dict[str, str]:
@@ -250,13 +274,13 @@ def _screen_services(base: dict[str, str], browser_display: dict[str, str]) -> l
                 "/usr/bin/Xvnc",
                 ":1",
                 "-auth",
-                "/run/cloud-computer-screen/Xauthority",
+                str(XAUTH_FILE),
                 "-nolisten",
                 "tcp",
                 "-rfbport",
                 "-1",
                 "-rfbunixpath",
-                "/run/cloud-computer-screen/screen.sock",
+                str(SCREEN_SOCKET),
                 "-rfbunixmode",
                 "0600",
                 "-SecurityTypes",
@@ -295,7 +319,7 @@ def _atlas_services(base: dict[str, str], browser_display: dict[str, str]) -> li
                 "/opt/cloud-computer/current/.venv/bin/cloud-computer",
                 "terminal-runner",
                 "--socket",
-                "/run/cloud-computer-terminal/terminal.sock",
+                str(TERMINAL_SOCKET),
                 "--work",
                 "/data/work",
                 "--sandbox",
@@ -330,9 +354,9 @@ def _atlas_services(base: dict[str, str], browser_display: dict[str, str]) -> li
                 "--browser-limit",
                 "auto",
                 "--terminal-socket",
-                "/run/cloud-computer-terminal/terminal.sock",
+                str(TERMINAL_SOCKET),
                 "--screen-socket",
-                "/run/cloud-computer-screen/screen.sock",
+                str(SCREEN_SOCKET),
                 "--release-file",
                 "/opt/cloud-computer/current/RELEASE",
             ],
@@ -352,19 +376,34 @@ def _build_services() -> list[_Service]:
         **base,
         "HOME": "/var/lib/cc-browser",
         "DISPLAY": ":1",
-        "XAUTHORITY": "/run/cloud-computer-screen/Xauthority",
+        "XAUTHORITY": str(XAUTH_FILE),
     }
     return [*_screen_services(base, browser_display), *_atlas_services(base, browser_display)]
 
 
-def _wait_for_socket(path: Path, label: str, timeout_s: float = 15.0) -> None:
+def _apply_wallpaper(openbox: _Service) -> None:
+    wallpaper = Path("/opt/cloud-computer/infra/desktop/wallpaper.png")
+    if wallpaper.is_file():
+        subprocess.Popen(
+            ["/usr/bin/display", "-window", "root", str(wallpaper)],
+            env=openbox.env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            preexec_fn=_make_preexec(openbox),
+            close_fds=True,
+        )
+
+
+def _wait_for_socket(path: Path, owner: _Service, timeout_s: float = 15.0) -> None:
     deadline = time.monotonic() + timeout_s  # real clock: boot wait timeout
     while time.monotonic() < deadline:  # real clock: boot wait timeout
-        if path.exists():
-            _log(f"socket ready: {label}")
+        if path.is_socket():
+            _log(f"socket ready: {owner.name}")
             return
+        if owner.proc is not None and owner.proc.poll() is not None:
+            raise RuntimeError(f"{owner.name} exited with rc={owner.proc.returncode} before ready")
         time.sleep(0.02)
-    raise RuntimeError(f"Timed out waiting for socket {label}: {path}")
+    raise RuntimeError(f"Timed out waiting for socket {owner.name}: {path}")
 
 
 def _reap_children() -> dict[int, int]:
@@ -378,28 +417,67 @@ def _reap_children() -> dict[int, int]:
     return exited
 
 
+def _signal_service(svc: _Service, sig: int) -> None:
+    if svc.proc is None or svc.proc.poll() is not None:
+        return
+    try:
+        os.killpg(svc.proc.pid, sig)
+    except OSError:
+        with contextlib.suppress(OSError):
+            svc.proc.send_signal(sig)
+
+
+def _stop_service_group(svc: _Service, timeout_s: float = 3.0) -> None:
+    _signal_service(svc, signal.SIGTERM)
+    deadline = time.monotonic() + timeout_s  # real clock: graceful stop timeout
+    while time.monotonic() < deadline:  # real clock: graceful stop timeout
+        if svc.proc is None or svc.proc.poll() is not None:
+            return
+        time.sleep(0.05)
+    _signal_service(svc, signal.SIGKILL)
+
+
 def _stop_services(services: list[_Service]) -> None:
     for svc in reversed(services):
-        if svc.proc is not None and svc.proc.poll() is None:
-            with contextlib.suppress(OSError):
-                svc.proc.terminate()
+        _signal_service(svc, signal.SIGTERM)
     deadline = time.monotonic() + 5.0  # real clock: graceful stop timeout
     while time.monotonic() < deadline:  # real clock: graceful stop timeout
         if all(s.proc is None or s.proc.poll() is not None for s in services):
             break
         time.sleep(0.05)
     for svc in reversed(services):
-        if svc.proc is not None and svc.proc.poll() is None:
-            with contextlib.suppress(OSError):
-                svc.proc.kill()
+        _signal_service(svc, signal.SIGKILL)
+    for pid_file in (SERVE_PID_FILE, SUPERVISOR_PID_FILE):
+        with contextlib.suppress(OSError):
+            pid_file.unlink(missing_ok=True)
+
+
+def _restart_service(svc: _Service, *, xvnc: _Service, openbox: _Service) -> None:
+    now = time.monotonic()  # real clock: restart backoff window
+    if now - svc.started_at >= 10.0:
+        svc.restarts = 1
+    else:
+        svc.restarts += 1
+    delay = restart_backoff_s(svc.restarts)
+    _log(f"service {svc.name} exited (restart #{svc.restarts}, wait {delay:.1f}s)")
+    time.sleep(delay)
+    if svc is openbox:
+        with contextlib.suppress(RuntimeError):
+            _wait_for_socket(SCREEN_SOCKET, xvnc, timeout_s=5.0)
+    svc.start()
+    if svc is xvnc:
+        with contextlib.suppress(RuntimeError):
+            _wait_for_socket(SCREEN_SOCKET, xvnc, timeout_s=5.0)
+            _apply_wallpaper(openbox)
+    elif svc is openbox:
+        _apply_wallpaper(openbox)
 
 
 def _run_supervisor() -> int:
     state = _State()
 
     def _on_stop(signum: int, _frame: object) -> None:
-        _log(f"received signal {signum}, shutting down")
-        state.shutdown = True
+        state.stop_signal = signum
 
     def _on_reload(_signum: int, _frame: object) -> None:
         state.reload_requested = True
@@ -415,31 +493,19 @@ def _run_supervisor() -> int:
     tinyproxy.start()
     xvnc.start()
     terminal.start()
-    _wait_for_socket(Path("/run/cloud-computer-screen/screen.sock"), "screen")
+    _wait_for_socket(SCREEN_SOCKET, xvnc)
     openbox.start()
-
-    wallpaper = Path("/opt/cloud-computer/infra/desktop/wallpaper.png")
-    if wallpaper.is_file():
-        subprocess.Popen(
-            ["/usr/bin/display", "-window", "root", str(wallpaper)],
-            env=openbox.env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            preexec_fn=_make_preexec(openbox),
-            close_fds=True,
-        )
-
-    _wait_for_socket(Path("/run/cloud-computer-terminal/terminal.sock"), "terminal")
+    _apply_wallpaper(openbox)
+    _wait_for_socket(TERMINAL_SOCKET, terminal)
     serve.start()
     _log("all 5 services launched")
 
-    while not state.shutdown:
+    while not state.stop_signal:
         if state.reload_requested:
             state.reload_requested = False
+            _log("reload requested via SIGHUP")
             _apply_nftables()
-            if serve.proc is not None and serve.proc.poll() is None:
-                with contextlib.suppress(OSError):
-                    serve.proc.terminate()
+            _stop_service_group(serve, timeout_s=3.0)
         exited = _reap_children()
         for svc in services:
             if svc.proc is None:
@@ -449,13 +515,11 @@ def _run_supervisor() -> int:
                 svc.proc.returncode = rc
             elif svc.proc.poll() is not None:
                 rc = svc.proc.returncode
-            if rc is not None and not state.shutdown:
-                svc.restarts += 1
-                _log(f"service {svc.name} exited rc={rc} (restart #{svc.restarts})")
-                time.sleep(0.2)
-                svc.start()
+            if rc is not None and not state.stop_signal:
+                _restart_service(svc, xvnc=xvnc, openbox=openbox)
         time.sleep(0.2)
 
+    _log(f"received signal {state.stop_signal}, shutting down")
     _stop_services(services)
     _log("supervisor stopped")
     return 0

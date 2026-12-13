@@ -57,6 +57,7 @@ update() {
   keep_provisioning
   desktop
   extensions
+  has_systemd || ensure_loop_devices
   python3 "$HERE/project_storage.py" "$(cat "$DATA/project-capacity" 2>/dev/null || echo 10737418240)"
   service "$source"
   document_runtime
@@ -66,6 +67,8 @@ update() {
     install -m 0644 "$HERE"/systemd/*.service /etc/systemd/system/
     hibernation_units
     systemctl daemon-reload
+  elif [ -f "$OPT/infra/smolvm/entrypoint.py" ]; then
+    chmod 0755 "$OPT/infra/smolvm/entrypoint.py"
   fi
 }
 
@@ -385,12 +388,17 @@ hibernation_units() {
 }
 
 set_key_hash() {
-  local hash="$1"
+  local hash="$1" tmp
   [[ "$hash" =~ ^[0-9a-f]{64}$ ]] || { echo "not a SHA-256 in hex: $hash" >&2; exit 2; }
-  install -m 0640 -g cc-browser /dev/null "$ETC/key.sha256"
-  printf '%s\n' "$hash" >"$ETC/key.sha256"
+  tmp="$(mktemp "$ETC/.key.sha256.XXXXXX")"
+  printf '%s\n' "$hash" >"$tmp"
+  chgrp cc-browser "$tmp"
+  chmod 0640 "$tmp"
+  mv -f "$tmp" "$ETC/key.sha256"
   if has_systemd; then
     systemctl restart cloud-computer
+  elif [ -r /run/atlas-supervisor.pid ]; then
+    kill -HUP "$(cat /run/atlas-supervisor.pid)" 2>/dev/null || true
   elif [ -r /run/cloud-computer-serve.pid ]; then
     kill -TERM "$(cat /run/cloud-computer-serve.pid)" 2>/dev/null || true
   fi
