@@ -79,9 +79,11 @@ def _executor(*, cloud_computer: bool, browser: bool) -> str:
         "The prompt must be self-contained: the goal, the specifics, relevant conversation "
         "context, any memories or user preferences that matter, explicit success criteria, and "
         f"what to report back. {_PASS_READONLY} It runs headless and cannot talk to the "
-        "user; it reports its result back to you, and you deliver it. It has no browser, "
-        "desktop, skill, document or Subagent tools, so decks, spreadsheets and documents go to "
-        f"knowledgeWork{browser_work}."
+        "user; it reports its result back to you, and you deliver it. It cannot send messages, "
+        "invite others, spend, or show approval cards to the user: handle those directly, or call "
+        "the tool yourself with any draft it brings back instead of retrying it. It has no "
+        "browser, desktop, skill, document or Subagent tools, so decks, spreadsheets and "
+        f"documents go to knowledgeWork{browser_work}."
     )
 
 

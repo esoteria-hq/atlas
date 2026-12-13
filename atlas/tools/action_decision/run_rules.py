@@ -18,8 +18,9 @@ ROUND_SUBAGENT = (
 )
 
 _DRAFT_BACK = (
-    "Nothing was sent or changed: a subagent doesn't send, spend or ask the user for approval. "
-    "Bring back this exact draft in your report; Atlas puts it on a card for the user."
+    "Nothing was sent or changed: a subagent doesn't send, spend or show approval cards to the "
+    "user. Return this exact draft in your report and tell the parent agent to call the tool "
+    "directly so the user sees the card (do not retry this in a subagent)."
 )
 
 
