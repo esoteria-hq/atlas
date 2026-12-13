@@ -9,9 +9,11 @@ import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from atlas import file_locks, paths
+from atlas.instruction_security import instruction_problem
+from atlas.skills import security
 from atlas.skills.catalog import (
     MAX_FILE,
     MAX_FILES,
@@ -20,6 +22,8 @@ from atlas.skills.catalog import (
     members,
     package_version,
     parse,
+    playbook_spec,
+    string_list,
 )
 
 _NAME_LIMIT = 100
@@ -141,6 +145,10 @@ def install(files: dict[str, str], *, expected_version: str | None = None) -> st
                 destination.write_bytes(content)
                 os.chmod(destination, 0o600)
             members(temporary)
+            if problem := instruction_problem(_metadata_text(data)):
+                raise ValueError(problem)
+            if problem := security.problem(decoded, origin="personal"):
+                raise ValueError(problem)
             if target.exists():
                 os.replace(target, backup)
             try:
@@ -154,6 +162,35 @@ def install(files: dict[str, str], *, expected_version: str | None = None) -> st
         finally:
             shutil.rmtree(temporary, ignore_errors=True)
     return "personal:" + name
+
+
+def _metadata_text(data: dict[str, Any]) -> str:
+    spec = playbook_spec(data.get("playbook"))
+    playbook_text = (
+        [
+            spec.default_schedule or "",
+            *spec.needs,
+            *spec.preferences,
+            *spec.never,
+            spec.getting_started,
+        ]
+        if spec is not None
+        else []
+    )
+    include_tools = data.get("include_tools")
+    include_text = (
+        [include_tools] if isinstance(include_tools, str) else list(string_list(include_tools))
+    )
+    return "\n".join(
+        [
+            str(data["name"]),
+            str(data["description"]),
+            *string_list(data.get("requires_tools", [])),
+            *string_list(data.get("packages", [])),
+            *include_text,
+            *playbook_text,
+        ]
+    )
 
 
 def remove(identity: str, *, expected_version: str | None = None) -> None:

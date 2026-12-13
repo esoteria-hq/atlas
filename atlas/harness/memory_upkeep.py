@@ -4,7 +4,7 @@
 import json
 import logging
 import sqlite3
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -317,7 +317,7 @@ class MemoryUpkeep:
             clock=self._clock,
             forgotten=forgotten,
         )
-        _update_now_focus([learning for _, learning in kept], now=self._clock())
+        _update_now_focus([learning for _, learning in kept], outcomes=outcomes, now=self._clock())
         logger.info(
             "memory upkeep: %d message(s) and %d Glance(s) read, learnings %s",
             len(read),
@@ -524,19 +524,24 @@ def _answered(text: str) -> list[dict[str, Any]]:
     ]
 
 
-def _update_now_focus(learnings: list[Learning], *, now: datetime) -> None:
-    """Route short-term `this_project` and `this_once` learnings into cached NOW.md without
-    changing the memory upkeep wire schema or spending an extra model call."""
-    active = [
-        learning.line
-        for learning in learnings
-        if learning.scope == "this_project" and learning.change != "retire"
+_NOW_FOCUS_OUTCOMES: frozenset[upkeep.Outcome] = frozenset({"noted", "added", "updated"})
+
+
+def _update_now_focus(
+    learnings: list[Learning],
+    *,
+    outcomes: Sequence[upkeep.Outcome],
+    now: datetime,
+) -> None:
+    """Route accepted short-term `this_project` and `this_once` learnings into cached NOW.md
+    without changing the memory upkeep wire schema or spending an extra model call."""
+    admitted = [
+        learning
+        for learning, outcome in zip(learnings, outcomes, strict=True)
+        if outcome in _NOW_FOCUS_OUTCOMES and learning.change != "retire"
     ]
-    handled = [
-        learning.line
-        for learning in learnings
-        if learning.scope == "this_once" and learning.change != "retire"
-    ]
+    active = [learning.line for learning in admitted if learning.scope == "this_project"]
+    handled = [learning.line for learning in admitted if learning.scope == "this_once"]
     if active or handled:
         now_focus.merge(active=active, handled=handled, now=now)
 

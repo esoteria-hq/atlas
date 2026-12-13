@@ -10,7 +10,7 @@ Proves:
    archive reconciliation (protecting unparsed user content from clobbering).
 4. If a file still holds forgotten text and `_purge_file` refuses to rewrite it (e.g. outside
    text or failed reconcile), `still_holding` never reports the forget clean.
-5. Any held memory store (USER.md, MEMORY.md, backup copies, archive, daily, log, lessons)
+5. Any held memory store (USER.md, MEMORY.md, backup copies, archive, daily, log, lessons, NOW.md)
    prevents `still_holding` from returning clean.
 6. `forget_all` refuses to empty either USER.md or MEMORY.md unless both files are readable.
 
@@ -42,10 +42,11 @@ def purgeFileRewrites (readable hasOutside reconcileOk anyLineHeld : Bool) : Boo
 
 /-- Mirrors `still_holding == []`: clean only when no store or backup copy holds or is unreadable. -/
 def stillHoldingClean
-    (userHolds userCopiesHold memHolds memCopiesHold archiveHolds dailyHolds logHolds lessonsHolds : Bool) :
+    (userHolds userCopiesHold memHolds memCopiesHold archiveHolds dailyHolds logHolds lessonsHolds
+      nowHolds : Bool) :
     Bool :=
   !(userHolds || userCopiesHold || memHolds || memCopiesHold ||
-    archiveHolds || dailyHolds || logHolds || lessonsHolds)
+    archiveHolds || dailyHolds || logHolds || lessonsHolds || nowHolds)
 
 /-- Mirrors `forget_all`: empties USER.md and MEMORY.md only when both are readable. -/
 def forgetAllEmpties (userReadable memReadable : Bool) : Bool :=
@@ -67,19 +68,19 @@ theorem outsideTextOrFailedReconcileNeverClobbered
     simp_all [purgeFileRewrites]
 
 theorem unpurgedHoldingFileNeverReportedClean
-    (readable hasOutside reconcileOk uc mh mc ar da lg ls : Bool)
+    (readable hasOutside reconcileOk uc mh mc ar da lg ls nw : Bool)
     (hNotPurged : purgeFileRewrites readable hasOutside reconcileOk true = false) :
-    stillHoldingClean (fileHolds readable true) uc mh mc ar da lg ls = false := by
+    stillHoldingClean (fileHolds readable true) uc mh mc ar da lg ls nw = false := by
   cases readable <;> cases hasOutside <;> cases reconcileOk <;>
     simp_all [purgeFileRewrites, fileHolds, stillHoldingClean]
 
 theorem anyHeldStorePreventsCleanForget
-    (u uc m mc ar da lg ls : Bool)
+    (u uc m mc ar da lg ls nw : Bool)
     (h : u = true ∨ uc = true ∨ m = true ∨ mc = true ∨
-         ar = true ∨ da = true ∨ lg = true ∨ ls = true) :
-    stillHoldingClean u uc m mc ar da lg ls = false := by
+         ar = true ∨ da = true ∨ lg = true ∨ ls = true ∨ nw = true) :
+    stillHoldingClean u uc m mc ar da lg ls nw = false := by
   cases u <;> cases uc <;> cases m <;> cases mc <;>
-    cases ar <;> cases da <;> cases lg <;> cases ls <;>
+    cases ar <;> cases da <;> cases lg <;> cases ls <;> cases nw <;>
     simp_all [stillHoldingClean]
 
 theorem forgetAllNeverPartiallyEmpties

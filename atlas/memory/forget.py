@@ -13,14 +13,20 @@ from pathlib import Path
 from typing import Literal
 
 from atlas.forgotten_topics import Topic, topic_of
-from atlas.memory import archive, daily, layout, lessons, log
+from atlas.memory import archive, daily, layout, lessons, log, now_focus
 from atlas.memory.evidence import parse as parse_evidence
 from atlas.memory.files import file_lock, path_of, read_raw, snapshot_lock, write_file
 from atlas.memory.layout import SECTIONS, SELLING_LABELS, Line, Target, value_of
 from atlas.memory.old_files import convert_unlocked, lines_of
 
 type Store = Literal[
-    "USER.md", "MEMORY.md", "Archived memory", "daily files", "memory log", "LESSONS.md"
+    "USER.md",
+    "MEMORY.md",
+    "Archived memory",
+    "daily files",
+    "memory log",
+    "LESSONS.md",
+    "NOW.md",
 ]
 _FILE_NAMES: dict[Target, Store] = {"user": "USER.md", "memory": "MEMORY.md"}
 _TARGETS: tuple[Target, ...] = ("memory", "user")
@@ -110,6 +116,7 @@ def purge(forgetting: Forgetting, *, now: float) -> None:
             daily.forget_holding(forgetting.holds, learnings)
             log.forget_holding(forgetting.holds)
         lessons.forget_holding(forgetting.holds)
+        now_focus.forget_holding(forgetting.holds)
 
 
 def still_holding(forgetting: Forgetting) -> list[Store]:
@@ -128,6 +135,8 @@ def still_holding(forgetting: Forgetting) -> list[Store]:
             held.append("memory log")
         if lessons.holding(forgetting.holds):
             held.append("LESSONS.md")
+        if now_focus.holding(forgetting.holds):
+            held.append("NOW.md")
     return held
 
 
@@ -237,4 +246,5 @@ def forget_all() -> bool:
         archive.forget_all()
         daily.forget_all()
         held = lessons.forget_all() or held
+        held = now_focus.forget_all() or held
     return held

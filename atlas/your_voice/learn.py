@@ -96,7 +96,7 @@ class YourVoice:
 
     def refresh_if_due(self) -> None:
         """Start learning beside whatever runs when no voice is learned or it is 30 days old and
-        the user has a mail connection. Call it on an event loop."""
+        the user has a mail connection or edited drafts. Call it on an event loop."""
         if not self._learns:
             return
         now = self._using.clock().timestamp()
@@ -107,7 +107,7 @@ class YourVoice:
             return
         if self._tried_at is not None and now - self._tried_at < _RETRY_AFTER.total_seconds():
             return
-        if not any(reach.allows("mail") for reach in reachable(self._using)):
+        if not self._has_voice_source():
             return
         self._start()
 
@@ -122,10 +122,15 @@ class YourVoice:
         if self._learning is not None and not self._learning.done():
             self._again = True
             return "already_running"
-        if not any(reach.allows("mail") for reach in reachable(self._using)):
+        if not self._has_voice_source():
             return "no_mail"
         self._start()
         return "started"
+
+    def _has_voice_source(self) -> bool:
+        return any(reach.allows("mail") for reach in reachable(self._using)) or bool(
+            self._edited_drafts()
+        )
 
     def connected(self, connection_id: str) -> None:
         """A connection was added. A mail account is new mail to learn from, so learn now however
@@ -187,10 +192,14 @@ class YourVoice:
             call_id=reply.call_id,
             now=now,
         )
+        if not forget_hold.free():
+            return
         try:
             lines = self._safe_habits(_habits(parsed(reply.text).get("lines")))
         except UnreadableAnswer as error:
             logger.warning("the user's voice came back unreadable: %s", error)
+            return
+        if not forget_hold.free():
             return
         if lines:
             your_voice.save("\n".join(lines), at=now)
@@ -246,7 +255,11 @@ def _before_and_after(card: Card) -> tuple[str, str]:
 
 
 def _words(card: Card, payload: JsonObject) -> str:
-    text = slack_sends.shown(payload) if card.kind == "slack.send" else str(payload["body"])
+    if card.kind == "slack.send":
+        return slack_sends.shown(payload).strip()[:_MESSAGE_CHARS]
+    body = str(payload.get("body") or "").strip()
+    subject = str(payload.get("subject") or "").strip()
+    text = f"Subject: {subject}\n{body}" if subject else body
     return text.strip()[:_MESSAGE_CHARS]
 
 
