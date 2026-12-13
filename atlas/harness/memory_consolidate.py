@@ -7,6 +7,7 @@ import json
 import logging
 import sqlite3
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
 from typing import Any, cast
@@ -92,10 +93,10 @@ def _parse_plan(text: str) -> ConsolidationPlan:
         if not isinstance(raw, dict):
             continue
         item = cast("dict[str, object]", raw)
-        rep = item.get("replace")
+        replaced = item.get("replace")
         into = item.get("into")
-        if isinstance(rep, list) and isinstance(into, str) and into.strip():
-            lines = tuple(s.strip() for s in cast("list[object]", rep) if isinstance(s, str))
+        if isinstance(replaced, list) and isinstance(into, str) and into.strip():
+            lines = tuple(s.strip() for s in cast("list[object]", replaced) if isinstance(s, str))
             if len(lines) >= 2:
                 merges.append(MergeOp(lines, into.strip()))
     archives: list[ArchiveOp] = []
@@ -107,6 +108,15 @@ def _parse_plan(text: str) -> ConsolidationPlan:
         if isinstance(line, str) and line.strip():
             archives.append(ArchiveOp(line.strip()))
     return ConsolidationPlan(tuple(merges), tuple(archives))
+
+
+@dataclass(frozen=True)
+class _ConsolidateRun:
+    database: sqlite3.Connection
+    transport: OpenAITransport
+    effort: Effort
+    clock: Callable[[], datetime]
+    job_run_id: int
 
 
 async def maybe_consolidate(
@@ -122,12 +132,11 @@ async def maybe_consolidate(
     counts: dict[str, int] = {}
     if not forget_hold.free() or vault.saved_details(database) is None:
         return counts
+    run = _ConsolidateRun(database, transport, effort, clock, job_run_id)
     for target in cast("tuple[Target, ...]", ("user", "memory")):
         if not jobs.still_running(database, job_run_id):
             break
-        result = await _consolidate_target(
-            database, transport, target, effort=effort, clock=clock, job_run_id=job_run_id
-        )
+        result = await _consolidate_target(run, target)
         if result is None:
             continue
         counts["consolidated_merged"] = counts.get("consolidated_merged", 0) + result.merged
@@ -139,15 +148,10 @@ async def maybe_consolidate(
 
 
 async def _consolidate_target(
-    database: sqlite3.Connection,
-    transport: OpenAITransport,
+    run: _ConsolidateRun,
     target: Target,
-    *,
-    effort: Effort,
-    clock: Callable[[], datetime],
-    job_run_id: int,
 ) -> consolidate.ConsolidationResult | None:
-    now = clock().timestamp()
+    now = run.clock().timestamp()
     lines = read_lines(target)
     if lines is None or holds_text_outside(target):
         return None
@@ -168,34 +172,35 @@ async def _consolidate_target(
     request = ModelRequest(
         INSTRUCTIONS,
         [Message("user", payload)],
-        effort,
+        run.effort,
         _ANSWER_TOKENS,
         output=FORMAT,
         cache_scope="memory_consolidate",
         runs_own=False,
     )
     try:
-        reply = await transport.reply(request)
+        reply = await run.transport.reply(request)
         record_usage(
-            database,
+            run.database,
             None,
             task="memory_upkeep",
             model=reply.model,
             usage=reply.usage,
             call_id=reply.call_id,
-            now=clock().timestamp(),
+            now=run.clock().timestamp(),
         )
-        if not jobs.still_running(database, job_run_id):
+        if not jobs.still_running(run.database, run.job_run_id):
             return None
         plan = _parse_plan(reply.text)
         result = consolidate.apply_plan(
             target,
             plan,
-            kept_out=partial(vault.memory_refusal, database),
-            now=clock().timestamp(),
+            kept_out=partial(vault.memory_refusal, run.database),
+            now=run.clock().timestamp(),
         )
-        consolidate.record_consolidated(target, now=clock().timestamp())
-        return result
+        consolidate.record_consolidated(target, now=run.clock().timestamp())
     except Exception as error:  # noqa: BLE001 - consolidation is best-effort and never blocks upkeep
         logger.warning("memory consolidate (%s) skipped: %s", target, error)
         return None
+    else:
+        return result

@@ -70,7 +70,7 @@ def test_a_write_saves_the_fact_in_its_section_and_reports_usage_but_not_the_ent
         "success": True,
         "done": True,
         "target": "user",
-        "usage": "0% — 24/12,000 chars",
+        "usage": "0% — 24/4,000 chars",
         "entry_count": 1,
         "message": "Entry added.",
         "note": SAVED,
@@ -105,7 +105,7 @@ def test_facts_are_lines_of_the_section_named_and_an_existing_one_is_not_added_t
 def test_a_write_past_the_cap_moves_the_oldest_line_to_archived_memory_and_says_so(
     fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, isolated_home: Path
 ) -> None:
-    long_entry = "n" * 11_985
+    long_entry = "n" * 3_985
     write_entries(isolated_home, "USER.md", long_entry)
 
     [result] = call_memory(
@@ -124,7 +124,7 @@ def test_a_write_past_the_cap_moves_the_oldest_line_to_archived_memory_and_says_
 def test_a_fact_too_long_to_fit_alone_is_refused_and_nothing_changes(
     fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, isolated_home: Path
 ) -> None:
-    fact = "Territory: " + "n" * 11_984
+    fact = "Territory: " + "n" * 3_984
     saved, refused = call_memory(
         fake_openai,
         rpc,
@@ -134,7 +134,7 @@ def test_a_fact_too_long_to_fit_alone_is_refused_and_nothing_changes(
     )
 
     assert saved["success"] is True
-    assert saved["usage"] == "100% — 12,000/12,000 chars"
+    assert saved["usage"] == "100% — 4,000/4,000 chars"
     assert refused["success"] is False
     assert refused["error"].endswith("Shorten the entry, then retry.")
     assert entries_on_disk(isolated_home, "USER.md") == [fact]

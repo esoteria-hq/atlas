@@ -90,7 +90,7 @@ def test_apply_plan_merges_duplicates_archives_stale_and_protects_preferences(
     assert "Show before-and-after visual previews before Atlas UI changes." in entries
     assert "Scoped ticket 123 for one-day CSS tweak." not in entries
     assert [a.line.text for a in archive.held()] == ["Scoped ticket 123 for one-day CSS tweak."]
-    # Archived line remains auto-recallable in cold memory!
+    # Archived line remains auto-recallable from Archived memory!
     recalled = learnings.cold_recall("ticket 123 CSS", forgotten=lambda _: False)
     assert [hit["fact"] for hit in recalled] == ["Scoped ticket 123 for one-day CSS tweak."]
 
