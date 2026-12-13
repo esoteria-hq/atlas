@@ -216,14 +216,26 @@ def test_already_handled_dismiss_reason_clears_cooldown_and_reopens_topic(
     assert rpc.call("execution.attention", {"task_id": card_id, "action": "dismiss"})["accepted"]
 
     with closing(connect()) as database:
-        before = attention_budget.check_offer(
+        same_cat = attention_budget.check_offer(
             database,
-            topic_key="topic:other-topic",
+            topic_key="topic:other-billing-topic",
+            category="billing",
             now=(clock.now + timedelta(hours=1)).timestamp(),
             zone=NY,
             policy=attention_budget.policy_from_config(),
         )
-        assert not before.allow and before.reason == "declined_cooldown"
+        assert not same_cat.allow and same_cat.reason == "category_cooldown"
+
+        # Unrelated categories are never frozen by a billing dismissal.
+        other_cat = attention_budget.check_offer(
+            database,
+            topic_key="topic:aws-server-silent",
+            category="ops_infra",
+            now=(clock.now + timedelta(hours=1)).timestamp(),
+            zone=NY,
+            policy=attention_budget.policy_from_config(),
+        )
+        assert other_cat.allow and other_cat.reason == "allowed"
 
     assert rpc.call(
         "trail.dismiss_reason",
@@ -233,7 +245,8 @@ def test_already_handled_dismiss_reason_clears_cooldown_and_reopens_topic(
     with closing(connect()) as database:
         after = attention_budget.check_offer(
             database,
-            topic_key="topic:other-topic",
+            topic_key="topic:other-billing-topic",
+            category="billing",
             now=(clock.now + timedelta(hours=1)).timestamp(),
             zone=NY,
             policy=attention_budget.policy_from_config(),
@@ -246,7 +259,7 @@ def test_already_handled_dismiss_reason_clears_cooldown_and_reopens_topic(
             (clock.now + timedelta(hours=1)).timestamp(),
             now=(clock.now + timedelta(hours=1)).timestamp(),
         )
-        assert "declined_cooldown" not in opening.text
+        assert "Throttled categories" not in opening.text
 
     assert rpc.call(
         "trail.dismiss_reason",
@@ -256,12 +269,13 @@ def test_already_handled_dismiss_reason_clears_cooldown_and_reopens_topic(
     with closing(connect()) as database:
         re_declined = attention_budget.check_offer(
             database,
-            topic_key="topic:other-topic",
+            topic_key="topic:other-billing-topic",
+            category="billing",
             now=(clock.now + timedelta(hours=2)).timestamp(),
             zone=NY,
             policy=attention_budget.policy_from_config(),
         )
-        assert not re_declined.allow and re_declined.reason == "declined_cooldown"
+        assert not re_declined.allow and re_declined.reason == "category_cooldown"
         assert [t.topic_key for t in attention_budget.suppressed_topics(database)] == [
             "topic:deepseek-top-up-is-unconfirmed"
         ]

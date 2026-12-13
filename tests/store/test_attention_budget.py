@@ -442,9 +442,104 @@ def test_topic_derivation_and_config_settings_validation() -> None:
     default_policy = policy_from_settings(ProactivitySettings(), WritingFirst())
     assert default_policy.enabled is True
     assert default_policy.max_unsolicited_per_24h is None
+    assert default_policy.cooldown_scope == "category"
     assert default_policy.unanswered_cooldown_days == 7
     assert default_policy.declined_cooldown_days == 7
     assert default_policy.respect_working_hours is False
     assert config.proactivity_settings().attention.max_unsolicited_per_24h == 2
     assert AttentionBudgetSettings().unanswered_cooldown_days == 7
     assert attention_budget.DAY_SECONDS == 86400.0
+
+
+def test_category_cooldown_throttles_only_declined_category_and_allows_unrelated() -> None:
+    clock = MovableClock(_at_ny(5, 10, 0).astimezone(UTC))
+    policy = AttentionPolicy(
+        max_unsolicited_per_24h=4,
+        declined_cooldown_days=7,
+        unanswered_cooldown_days=7,
+        cooldown_scope="category",
+    )
+    with closing(connect()) as database:
+        record_offer(
+            database,
+            "task-ci-1",
+            topic_key="topic:pr-912-lint",
+            topic_label="PR #912 CI lint",
+            category="ci_notifications",
+            now=clock().timestamp(),
+        )
+        declined_at = clock().timestamp() + 300
+        mark_declined(
+            database,
+            "task-ci-1",
+            now=declined_at,
+            suppress_topic=True,
+            category="ci_notifications",
+            reason="not_useful",
+        )
+
+        # Another CI notification in the same category is throttled.
+        clock.now = _at_ny(6, 11, 0).astimezone(UTC)
+        same_cat = check_offer(
+            database,
+            topic_key="topic:pr-915-lint",
+            category="ci_notifications",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not same_cat.allow
+        assert same_cat.reason == "category_cooldown"
+        assert same_cat.next_allowed_at == declined_at + 7 * 86400.0
+
+        # An unrelated category (e.g. billing or ops) is allowed immediately!
+        other_cat = check_offer(
+            database,
+            topic_key="topic:aws-server-silent",
+            category="ops_infra",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert other_cat.allow and other_cat.reason == "allowed"
+
+        # Status & prompt report throttled categories without freezing unrelated offers.
+        snap = status(database, now=clock().timestamp(), zone=NY, policy=policy)
+        assert snap.can_offer_now is True
+        assert [c.category for c in snap.throttled_categories] == ["ci_notifications"]
+        prompt = format_for_prompt(database, now=clock().timestamp(), zone=NY, policy=policy)
+        assert "Throttled categories" in prompt
+        assert "ci_notifications" in prompt
+        assert "never blocks urgent or unrelated" in prompt
+
+        # clear_cooldown lifts the category throttle too.
+        assert clear_cooldown(database, now=clock().timestamp()) == 1
+        after_clear = check_offer(
+            database,
+            topic_key="topic:pr-915-lint",
+            category="ci_notifications",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert after_clear.allow and after_clear.reason == "allowed"
+
+
+def test_category_for_card_classifies_ci_newsletters_and_sources() -> None:
+    now = _at_ny(5, 10, 0).timestamp()
+    at_utc = _at_ny(5, 10, 0).astimezone(UTC)
+    cases = (
+        ("GitHub CI lint failure on PR #912", "ci_notifications"),
+        ("Weekly newsletter digest from Substack", "newsletters"),
+        ("AWS invoice payment declined", "billing"),
+        ("Follow up with Akash", "general"),
+    )
+    tasks_made = [(work("chat", title, at_utc), title, expected) for title, expected in cases]
+    with closing(connect()) as database:
+        for task, title, expected in tasks_made:
+            database.execute(
+                "INSERT INTO execution_cards(task_id,routine_id,title,scheduled_at,origin_kind,"
+                "origin_id) VALUES(?,NULL,?,?,'event','obs')",
+                (task.id, title, now),
+            )
+            assert attention_budget.category_for_card(database, task.id) == expected

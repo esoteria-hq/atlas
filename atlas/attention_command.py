@@ -52,6 +52,7 @@ def _print_status(database: db.sqlite3.Connection, *, now: float) -> None:
     policy = attention_budget.policy_from_config()
     snap = attention_budget.status(database, now=now, zone=zone, policy=policy)
     print(f"enabled: {'yes' if snap.enabled else 'no'}")
+    print(f"cooldown_scope: {snap.cooldown_scope}")
     print(f"timezone: {zone.key if zone is not None else 'unset'}")
     print(f"in_working_hours: {'yes' if snap.in_working_hours else 'no'}")
     ceiling = (
@@ -65,6 +66,10 @@ def _print_status(database: db.sqlite3.Connection, *, now: float) -> None:
         print(f"block_reason: {snap.block_reason}")
     if snap.cooldown_reason is not None and snap.cooldown_until is not None:
         print(f"cooldown: {snap.cooldown_reason} until {_fmt(snap.cooldown_until, zone)}")
+    if snap.throttled_categories:
+        print("throttled_categories:")
+        for cat in snap.throttled_categories:
+            print(f"  - {cat.category} ({cat.reason} until {_fmt(cat.until, zone)})")
     if snap.next_allowed_at is not None:
         print(f"next_allowed_at: {_fmt(snap.next_allowed_at, zone)}")
     if not snap.suppressed_topics:

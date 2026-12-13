@@ -12,7 +12,6 @@ Urgent items and user-requested replies are never blocked by this gate."""
 
 from __future__ import annotations
 
-import re
 import sqlite3
 import uuid
 from dataclasses import dataclass
@@ -21,7 +20,19 @@ from typing import Literal, Required, TypedDict, Unpack
 from zoneinfo import ZoneInfo
 
 from atlas import config
-from atlas.config_proactivity import Hours, ProactivitySettings, WritingFirst
+from atlas.config_proactivity import CooldownScope, Hours, ProactivitySettings, WritingFirst
+from atlas.store.attention_categories import (
+    category_for_card as category_for_card,
+)
+from atlas.store.attention_categories import (
+    normalize_category as normalize_category,
+)
+from atlas.store.attention_categories import (
+    normalize_topic_key as normalize_topic_key,
+)
+from atlas.store.attention_categories import (
+    topic_for_card as topic_for_card,
+)
 from atlas.store.db import transaction
 from atlas.store.forgetting import Forgetting, Phase, Step
 
@@ -31,13 +42,16 @@ DAY_SECONDS = 86400.0
 type OfferOutcome = Literal["unanswered", "acted", "declined"]
 type CooldownReason = Literal["unanswered_cooldown", "declined_cooldown"]
 type BlockReason = (
-    Literal["topic_declined", "unknown_timezone", "outside_working_hours", "daily_ceiling"]
+    Literal[
+        "topic_declined",
+        "category_cooldown",
+        "unknown_timezone",
+        "outside_working_hours",
+        "daily_ceiling",
+    ]
     | CooldownReason
 )
 type DecisionReason = Literal["allowed", "urgent_bypass", "disabled"] | BlockReason
-
-_SLUG_RE = re.compile(r"[^a-z0-9]+")
-_KNOWN_PREFIXES = ("item:", "opp:", "topic:", "task:")
 
 
 @dataclass(frozen=True)
@@ -45,6 +59,7 @@ class AttentionPolicy:
     """Pure policy configuration for unsolicited offer gating."""
 
     enabled: bool = True
+    cooldown_scope: CooldownScope = "global"
     max_unsolicited_per_24h: int | None = 1
     unanswered_cooldown_days: int = 7
     declined_cooldown_days: int = 7
@@ -53,6 +68,15 @@ class AttentionPolicy:
     working_hours: Hours | None = None
     fallback_start_hour: int = 8
     fallback_end_hour: int = 20
+
+
+@dataclass(frozen=True)
+class ThrottledCategory:
+    """A category temporarily throttled after a declined or unanswered unsolicited offer."""
+
+    category: str
+    reason: CooldownReason
+    until: float
 
 
 @dataclass(frozen=True)
@@ -90,6 +114,8 @@ class AttentionStatus:
     can_offer_now: bool
     block_reason: BlockReason | None
     suppressed_topics: tuple[SuppressedTopic, ...]
+    throttled_categories: tuple[ThrottledCategory, ...] = ()
+    cooldown_scope: CooldownScope = "global"
 
 
 def policy_from_settings(
@@ -102,9 +128,14 @@ def policy_from_settings(
     settings = proactivity.attention
     strict = settings.strict if strict_override is None else strict_override
     ceiling_set = "max_unsolicited_per_24h" in settings.model_fields_set
+    scope_set = "cooldown_scope" in settings.model_fields_set
     max_24h = settings.max_unsolicited_per_24h if (strict or ceiling_set) else None
+    scope: CooldownScope = (
+        settings.cooldown_scope if scope_set else ("global" if strict else "category")
+    )
     return AttentionPolicy(
         enabled=settings.enabled,
+        cooldown_scope=scope,
         max_unsolicited_per_24h=max_24h,
         unanswered_cooldown_days=settings.unanswered_cooldown_days,
         declined_cooldown_days=settings.declined_cooldown_days,
@@ -125,66 +156,12 @@ def policy_from_config(*, strict_override: bool | None = None) -> AttentionPolic
     )
 
 
-def normalize_topic_key(raw: str) -> str:
-    """Canonical lowercase key for matching declined topics across runs."""
-    text = raw.strip().lower()
-    if not text:
-        return ""
-    for prefix in _KNOWN_PREFIXES:
-        if text.startswith(prefix):
-            slug = _slug(text[len(prefix) :])
-            return f"{prefix}{slug}" if slug else ""
-    slug = _slug(text)
-    return f"topic:{slug}" if slug else ""
-
-
-def _slug(value: str) -> str:
-    return _SLUG_RE.sub("-", value.strip().lower()).strip("-")
-
-
-def topic_for_card(database: sqlite3.Connection, task_id: str) -> tuple[str, str]:
-    """Derive a stable `(topic_key, topic_label)` for an unsolicited card or Comeback."""
-    card = database.execute(
-        "SELECT title, open_item_id FROM execution_cards WHERE task_id=?", (task_id,)
-    ).fetchone()
-    title = str(card[0] or "").strip() if card else ""
-    item_id = str(card[1]) if card and card[1] else None
-    if item_id is None:
-        from atlas.store import comebacks
-
-        item_id = comebacks.item_of(database, task_id)
-    if item_id is not None:
-        item = database.execute(
-            "SELECT goal_key, text FROM open_items WHERE id=?", (item_id,)
-        ).fetchone()
-        if item is not None:
-            goal_key = str(item[0] or "").strip()
-            item_text = str(item[1] or "").strip()
-            label = title or item_text
-            if goal_key:
-                key = normalize_topic_key(f"item:{goal_key}")
-                if key:
-                    return key, label
-            return f"item:{_slug(item_id) or item_id}", label
-    opportunity = database.execute(
-        "SELECT opportunity_key FROM execution_attention WHERE task_id=?", (task_id,)
-    ).fetchone()
-    if opportunity and opportunity[0]:
-        opp_key = normalize_topic_key(f"opp:{opportunity[0]}")
-        if opp_key:
-            return opp_key, title
-    if title:
-        key = normalize_topic_key(f"topic:{title}")
-        if key:
-            return key, title
-    return f"task:{task_id}", ""
-
-
 class _CheckOfferOptions(TypedDict, total=False):
     topic_key: Required[str | None]
     now: Required[float]
     zone: Required[ZoneInfo | None]
     policy: Required[AttentionPolicy]
+    category: str | None
     urgent: bool
 
 
@@ -212,8 +189,24 @@ def _working_hours_block(
 
 
 def _cooldown_block(
-    database: sqlite3.Connection, *, now: float, policy: AttentionPolicy
+    database: sqlite3.Connection,
+    *,
+    category: str,
+    now: float,
+    policy: AttentionPolicy,
 ) -> AttentionDecision | None:
+    if policy.cooldown_scope == "category":
+        if not category:
+            return None
+        throttled = _category_cooldown(database, category=category, now=now, policy=policy)
+        if throttled is None:
+            return None
+        return AttentionDecision(
+            allow=False,
+            reason="category_cooldown",
+            next_allowed_at=throttled.until,
+            detail=f"Category {category!r} is throttled after a {throttled.reason}.",
+        )
     cooldown = _active_cooldown(database, now=now, policy=policy)
     if cooldown is None:
         return None
@@ -260,6 +253,7 @@ def check_offer(
     now = options["now"]
     zone = options["zone"]
     policy = options["policy"]
+    category = normalize_category(options.get("category"))
     urgent = options.get("urgent", False)
     if not policy.enabled:
         return AttentionDecision(allow=True, reason="disabled")
@@ -277,7 +271,7 @@ def check_offer(
 
     blocked = (
         _working_hours_block(now, zone, policy)
-        or _cooldown_block(database, now=now, policy=policy)
+        or _cooldown_block(database, category=category, now=now, policy=policy)
         or _daily_ceiling_block(database, now=now, policy=policy)
     )
     if blocked is not None:
@@ -285,22 +279,31 @@ def check_offer(
     return AttentionDecision(allow=True, reason="allowed")
 
 
+class _RecordOfferOptions(TypedDict, total=False):
+    topic_key: Required[str]
+    now: Required[float]
+    topic_label: str
+    category: str
+
+
 def record_offer(
     database: sqlite3.Connection,
     task_id: str,
-    *,
-    topic_key: str,
-    topic_label: str = "",
-    now: float,
+    **options: Unpack[_RecordOfferOptions],
 ) -> bool:
     """Record a surfaced unsolicited offer (idempotent per `task_id`). Returns True if inserted."""
+    topic_key = options["topic_key"]
+    now = options["now"]
+    topic_label = options.get("topic_label", "")
+    category = options.get("category", "")
     normalized = normalize_topic_key(topic_key) or f"task:{task_id}"
+    resolved_category = normalize_category(category) or category_for_card(database, task_id)
     with transaction(database):
         changed = database.execute(
             "INSERT OR IGNORE INTO attention_offers"
-            "(id, task_id, topic_key, topic_label, offered_at, outcome) "
-            "VALUES(?, ?, ?, ?, ?, 'unanswered')",
-            (uuid.uuid4().hex, task_id, normalized, topic_label.strip(), now),
+            "(id, task_id, topic_key, topic_label, category, offered_at, outcome) "
+            "VALUES(?, ?, ?, ?, ?, ?, 'unanswered')",
+            (uuid.uuid4().hex, task_id, normalized, topic_label.strip(), resolved_category, now),
         ).rowcount
     return changed > 0
 
@@ -322,6 +325,7 @@ class _MarkDeclinedOptions(TypedDict, total=False):
     suppress_topic: bool
     topic_key: str | None
     topic_label: str | None
+    category: str | None
     reason: str
 
 
@@ -335,21 +339,28 @@ def mark_declined(
     suppress_topic = options.get("suppress_topic", True)
     topic_key = options.get("topic_key")
     topic_label = options.get("topic_label")
+    category = normalize_category(options.get("category"))
     reason = options.get("reason", "")
     with transaction(database):
         existing = database.execute(
-            "SELECT topic_key, topic_label FROM attention_offers WHERE task_id=?", (task_id,)
+            "SELECT topic_key, topic_label, category FROM attention_offers WHERE task_id=?",
+            (task_id,),
         ).fetchone()
         if existing is not None:
             resolved_key = normalize_topic_key(topic_key) if topic_key else str(existing[0])
             resolved_label = (
                 topic_label.strip() if topic_label is not None else str(existing[1] or "")
             )
+            resolved_category = (
+                category
+                or normalize_category(str(existing[2] or ""))
+                or category_for_card(database, task_id)
+            )
             database.execute(
                 "UPDATE attention_offers "
-                "SET outcome='declined', resolved_at=?, reason=?, cooldown_cleared_at=NULL "
-                "WHERE task_id=?",
-                (now, reason, task_id),
+                "SET outcome='declined', resolved_at=?, reason=?, category=?, "
+                "cooldown_cleared_at=NULL WHERE task_id=?",
+                (now, reason, resolved_category, task_id),
             )
         else:
             if topic_key and topic_label is not None:
@@ -359,11 +370,21 @@ def mark_declined(
                 derived_key, derived_label = topic_for_card(database, task_id)
                 resolved_key = normalize_topic_key(topic_key) if topic_key else derived_key
                 resolved_label = topic_label.strip() if topic_label is not None else derived_label
+            resolved_category = category or category_for_card(database, task_id)
             database.execute(
                 "INSERT INTO attention_offers"
-                "(id, task_id, topic_key, topic_label, offered_at, outcome, resolved_at, reason) "
-                "VALUES(?, ?, ?, ?, ?, 'declined', ?, ?)",
-                (uuid.uuid4().hex, task_id, resolved_key, resolved_label, now, now, reason),
+                "(id, task_id, topic_key, topic_label, category, offered_at, outcome, "
+                "resolved_at, reason) VALUES(?, ?, ?, ?, ?, ?, 'declined', ?, ?)",
+                (
+                    uuid.uuid4().hex,
+                    task_id,
+                    resolved_key,
+                    resolved_label,
+                    resolved_category,
+                    now,
+                    now,
+                    reason,
+                ),
             )
         if suppress_topic and resolved_key:
             database.execute(
@@ -488,7 +509,16 @@ def status(
     else:
         in_hours = True
     recent = _offers_in_last_24h(database, now=now)
-    cooldown = _active_cooldown(database, now=now, policy=policy)
+    throttled = (
+        _active_category_cooldowns(database, now=now, policy=policy)
+        if policy.cooldown_scope == "category"
+        else ()
+    )
+    cooldown = (
+        None
+        if policy.cooldown_scope == "category"
+        else _active_cooldown(database, now=now, policy=policy)
+    )
     decision = check_offer(database, topic_key=None, now=now, zone=zone, policy=policy)
     block: BlockReason | None = None
     if not decision.allow and decision.reason not in ("allowed", "urgent_bypass", "disabled"):
@@ -505,6 +535,8 @@ def status(
         can_offer_now=decision.allow,
         block_reason=block,
         suppressed_topics=suppressed_topics(database),
+        throttled_categories=throttled,
+        cooldown_scope=policy.cooldown_scope,
     )
 
 
@@ -523,6 +555,7 @@ def format_for_prompt(
     constrained = (
         not current.can_offer_now
         or current.cooldown_reason is not None
+        or bool(current.throttled_categories)
         or bool(current.suppressed_topics)
         or current.max_unsolicited_per_24h is not None
     )
@@ -545,6 +578,15 @@ def format_for_prompt(
         )
     else:
         lines.append("- Unsolicited offers allowed now.")
+    if current.throttled_categories:
+        listed_cats = ", ".join(
+            f"{each.category} (until {_format_time(each.until, zone)})"
+            for each in current.throttled_categories[:10]
+        )
+        lines.append(
+            f"- Throttled categories (do not bring unless urgent): {listed_cats}. "
+            "A throttle in one category never blocks urgent or unrelated categories."
+        )
     if current.suppressed_topics:
         listed = ", ".join(
             f"{each.topic_label or each.topic_key} ({each.topic_key})"
@@ -608,6 +650,54 @@ def _working_hours_window(
         local.date() + timedelta(days=1), time(policy.fallback_start_hour), zone
     )
     return False, tomorrow_start.timestamp()
+
+
+def _active_category_cooldowns(
+    database: sqlite3.Connection, *, now: float, policy: AttentionPolicy
+) -> tuple[ThrottledCategory, ...]:
+    best_by_cat: dict[str, tuple[CooldownReason, float]] = {}
+    if policy.unanswered_cooldown_days > 0:
+        unanswered_before = now - policy.unanswered_after_hours * HOUR_SECONDS
+        cooldown_window_start = now - policy.unanswered_cooldown_days * DAY_SECONDS
+        rows = database.execute(
+            "SELECT category, MAX(offered_at) FROM attention_offers "
+            "WHERE category<>'' AND outcome='unanswered' AND cooldown_cleared_at IS NULL "
+            "AND offered_at<=? AND offered_at>? GROUP BY category",
+            (unanswered_before, cooldown_window_start),
+        ).fetchall()
+        for raw_cat, offered_at in rows:
+            cat = normalize_category(str(raw_cat))
+            until = float(offered_at) + policy.unanswered_cooldown_days * DAY_SECONDS
+            if cat and until > now:
+                best_by_cat[cat] = ("unanswered_cooldown", until)
+    if policy.declined_cooldown_days > 0:
+        cooldown_window_start = now - policy.declined_cooldown_days * DAY_SECONDS
+        rows = database.execute(
+            "SELECT category, MAX(COALESCE(resolved_at, offered_at)) FROM attention_offers "
+            "WHERE category<>'' AND outcome='declined' AND cooldown_cleared_at IS NULL "
+            "AND COALESCE(resolved_at, offered_at)<=? "
+            "AND COALESCE(resolved_at, offered_at)>? GROUP BY category",
+            (now, cooldown_window_start),
+        ).fetchall()
+        for raw_cat, at in rows:
+            cat = normalize_category(str(raw_cat))
+            until = float(at) + policy.declined_cooldown_days * DAY_SECONDS
+            prev = best_by_cat.get(cat)
+            if cat and until > now and (prev is None or until >= prev[1]):
+                best_by_cat[cat] = ("declined_cooldown", until)
+    return tuple(
+        ThrottledCategory(category=cat, reason=reason, until=until)
+        for cat, (reason, until) in sorted(best_by_cat.items(), key=lambda kv: (-kv[1][1], kv[0]))
+    )
+
+
+def _category_cooldown(
+    database: sqlite3.Connection, *, category: str, now: float, policy: AttentionPolicy
+) -> ThrottledCategory | None:
+    for each in _active_category_cooldowns(database, now=now, policy=policy):
+        if each.category == category:
+            return each
+    return None
 
 
 def _active_cooldown(
