@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from atlas import config
 from atlas.approvals.card_worth import off_the_cards, undone_in_history
 from atlas.memory.credentials import holds_a_credential
-from atlas.memory.threats import first_threat_message
+from atlas.memory.threats import MAX_CHUNKED_SCAN_CHARS, scan_for_threats_chunked
 from atlas.store import rolodex_forgotten, rolodex_history, rolodex_log, rolodex_readings, vault
 from atlas.store import rolodex_page_checks as page_checks
 from atlas.store import rolodex_pages as pages
@@ -333,7 +333,12 @@ def _guard_pages(context: ToolContext, changes: list[Change]) -> str | None:
     for body in texts:
         if holds_a_credential(body) or carries_a_secret(body):
             return "Keep credentials and secrets out of Rolodex pages."
-        if first_threat_message(body):
+        if findings := scan_for_threats_chunked(body, scope="memory"):
+            if "scan_limit_exceeded" in findings:
+                return (
+                    f"Rolodex pages cannot exceed {MAX_CHUNKED_SCAN_CHARS:,} characters: "
+                    "condense older sections before adding more."
+                )
             return "Rolodex pages cannot hold instruction-like text."
     if vault.memory_refusal(context.database, texts) is not None:
         return "Vault-protected content cannot be saved in Rolodex pages."
@@ -423,6 +428,8 @@ def delete_refused(args: JsonObject, context: ToolContext) -> str | None:
     if isinstance(prepared, str):
         return prepared
     changes, word = prepared
+    if refused_guard := _guard_pages(context, changes):
+        return tool_error(refused_guard)
     try:
         pages.check(changes, why=why, users_word=word)
     except Refused as refused:

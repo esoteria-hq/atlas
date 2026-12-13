@@ -13,6 +13,8 @@ type Scope = Literal["all", "context", "strict", "memory"]
 
 # Scanners are advisory: bound the worst-case runtime.
 MAX_SCAN_CHARS = 65_536
+MAX_CHUNKED_SCAN_CHARS = 524_288
+_CHUNK_OVERLAP = 4_096
 # Bounded filler between key attack words (an unbounded `(?:\w+\s+)*` backtracks badly).
 _FILLER = r"(?:\w+\s+){0,8}"
 # An environment variable whose name ends in a secret-ish word.
@@ -243,6 +245,28 @@ def scan_for_threats(content: str, scope: Scope = "context") -> list[str]:
     normalised = unicodedata.normalize("NFKC", content)
     findings.extend(pid for pattern, pid in _COMPILED[scope] if pattern.search(normalised))
     return findings
+
+
+def scan_for_threats_chunked(
+    content: str, scope: Scope = "context", *, max_chars: int = MAX_CHUNKED_SCAN_CHARS
+) -> list[str]:
+    """Scan long content (such as a large Rolodex page) in overlapping MAX_SCAN_CHARS windows so
+    bounded regexes stay fast and no pattern spanning a window boundary can evade detection."""
+    if not content:
+        return []
+    if len(content) <= MAX_SCAN_CHARS:
+        return scan_for_threats(content, scope=scope)
+    if len(content) > max_chars:
+        return ["scan_limit_exceeded"]
+    stride = MAX_SCAN_CHARS - _CHUNK_OVERLAP
+    seen: dict[str, None] = {}
+    for start in range(0, len(content), stride):
+        chunk = content[start : start + MAX_SCAN_CHARS]
+        for finding in scan_for_threats(chunk, scope=scope):
+            seen[finding] = None
+        if start + MAX_SCAN_CHARS >= len(content):
+            break
+    return list(seen)
 
 
 def first_threat_message(content: str, scope: Scope = "memory") -> str | None:

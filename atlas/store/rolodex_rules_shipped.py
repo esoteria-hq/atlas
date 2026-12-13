@@ -26,5 +26,6 @@ SHIPPED_BEFORE = frozenset(
         "0d14d3a547a636ce979e3242cf2508fd51926872",
         "71fcadf5d7515807c33268ccc14d7c8ee875047f",
         "8a36dd4b2136b93558ad68015b1a16d09f058ac3",
+        "2cbbf74b33d3f8a22569e1d5c421e064860a0f97",
     }
 )
