@@ -472,3 +472,26 @@ def test_run_passes_now_to_offered_so_expired_undo_cooldown_can_update(
     assert result == {"requests": 2, "saved": 1, "not_saved": 0}
     saved = (isolated_home / "skills" / "weekly-pipeline" / "SKILL.md").read_text()
     assert "New with close dates." in saved
+
+
+def test_forget_held_cuts_off_in_flight_skill_review_job(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.api import forgetting
+    from atlas.store import memory_upkeep as upkeep_records
+
+    now = NOW.timestamp()
+    jobs.add_job(
+        database,
+        skill_review.JOB,
+        skill_review.JOB,
+        every_seconds=7 * 86_400,
+        next_run_at=now,
+    )
+    claimed = jobs.claim_due_job(database, now=now, leases={skill_review.JOB: 300.0})
+    assert claimed is not None
+    assert jobs.still_running(database, claimed.run_id)
+
+    skill_review.cut_off(database, now=now + 1, error=upkeep_records.FORGOTTEN_DURING)
+    assert not jobs.still_running(database, claimed.run_id)
+    assert "skill_review.cut_off" in Path(forgetting.__file__).read_text(encoding="utf-8")
