@@ -290,7 +290,7 @@ layers = [
     # The base: small modules that import nothing of Atlas outside this layer.
     """apollo_scopes : app_sites : apps_entry : authority : bearer : browser_state : card_kinds : \
     coding_agent_kinds : coding_job_results : computer_lifecycle : config_file : \
-    config_briefs : config_profile : config_proactivity : config_text : connection_problems : connector_tiles : \
+    config_briefs : config_profile : config_proactivity : config_rlm : config_text : connection_problems : connector_tiles : \
     credential_shapes : \
     credential_values : crm_account : document_models : embedding_models : file_kinds : \
     file_limits : file_locks : files_computer : folder_delete : forgotten_topics : home_paths : \

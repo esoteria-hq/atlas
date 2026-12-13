@@ -6,6 +6,7 @@ See docs/adr/2026-11-07-info-cards-show-by-id.md."""
 
 import json
 import re
+from dataclasses import replace
 from difflib import SequenceMatcher
 from pathlib import PurePosixPath
 from typing import Annotated, Literal, cast
@@ -48,11 +49,13 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.sent_message import (
+    EXPANDED_CONTENT,
     JOBS_SHOWN,
     MAC_PATHS,
     MOST_JOBS,
     STORYBOARD_SENT,
     SentFile,
+    SentMessage,
     ends_turn,
     read_sent,
 )
@@ -77,6 +80,7 @@ _NO_CLOUD_FILES = (
     "(with WriteDocument, yours or a Subagent's) by its id instead."
 )
 _FILE_ID = re.compile(r"^[0-9a-f]{32}$")
+_RLM_VAR_RE = re.compile(r"\{\{rlm_var:([A-Za-z_][A-Za-z0-9_]*)\}\}")
 _NOT_THIS_WORK = (
     "that file was made in other work than this chat's. Attach a file you or a Subagent of this "
     "chat made."
@@ -231,6 +235,31 @@ SCHEMA: JsonObject = schema_from_model(
 )
 
 
+def _expand_rlm_vars(
+    message: SentMessage, context: ToolContext
+) -> tuple[SentMessage, str | None] | str:
+    reader = context.decision.rlm_read_var
+    if reader is None or "{{rlm_var:" not in message.content:
+        return message, None
+    missing: list[str] = []
+
+    def _replace_var(match: re.Match[str]) -> str:
+        var_name = match.group(1)
+        value = reader(var_name)
+        if value is None:
+            missing.append(var_name)
+            return match.group(0)
+        return value
+
+    resolved = _RLM_VAR_RE.sub(_replace_var, message.content)
+    if missing:
+        return tool_error(
+            f"RLM variable(s) not found: {', '.join(missing)}. "
+            "Store the text via set_answer(...) or a named variable in RLMExecute first."
+        )
+    return replace(message, content=resolved), resolved
+
+
 async def send_to_user(args: JsonObject, context: ToolContext) -> str:
     message = read_sent(args)
     if isinstance(message, str):
@@ -239,6 +268,10 @@ async def send_to_user(args: JsonObject, context: ToolContext) -> str:
         if asked_already(context):
             return tool_error(ONE_AT_A_TIME)
         return json.dumps({"message": ASKED, "turn": "ended"})
+    expanded = _expand_rlm_vars(message, context)
+    if isinstance(expanded, str):
+        return expanded
+    message, expanded_content = expanded
     if _is_audio(message.attachment) and voice_memo_sent(context):
         return tool_error(AUDIO_AFTER_VOICE_MEMO)
     if message.type == "text" and _repeats_this_turn(context, message.content):
@@ -308,6 +341,8 @@ async def send_to_user(args: JsonObject, context: ToolContext) -> str:
         named[JOBS_SHOWN] = list(jobs)
     if spelled:
         named[MAC_PATHS] = dict(spelled)
+    if expanded_content is not None:
+        named[EXPANDED_CONTENT] = expanded_content
     if not left:
         ended = {"turn": "ended"} if message.end_turn and not plans else {}
         return json.dumps({"sent": True, **named, **ended})

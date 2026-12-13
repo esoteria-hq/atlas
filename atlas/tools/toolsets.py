@@ -33,6 +33,7 @@ READS_CODING_TOOL_SETUP = "FetchConnectedActivity"
 CODING_AGENT = "CodingAgent"
 GET_DYNAMIC_TOOLS = "GetDynamicTools"
 CALL_DYNAMIC_TOOL = "CallDynamicTool"
+RLM_EXECUTE = "RLMExecute"
 
 ROLODEX_READS = (
     "ReadRolodexIndex",
@@ -103,6 +104,7 @@ _CHAT = (
     "UpdateSkill",
     "RunSkillHelper",
     "TodoWrite",
+    RLM_EXECUTE,
     "UpdateOpenItems",
     "GetConnectorStatus",
     "SetConnectorInstructions",

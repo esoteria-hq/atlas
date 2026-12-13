@@ -42,6 +42,7 @@ SOURCES: tuple[str, ...] = (
     "atlas.harness.rolodex_kept",
     "atlas.harness.rolodex_index",
     "atlas.harness.rep_time",
+    "atlas.harness.rlm_context",
     "atlas.harness.session_context",
     "atlas.tools.instruction_parts",
     "atlas.tools.description_cut",

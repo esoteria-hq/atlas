@@ -11,9 +11,10 @@ from zoneinfo import ZoneInfo
 from atlas.audio_models import listens_to_audio
 from atlas.config import capabilities, rep_name, token_trials
 from atlas.config_coding_agents import configured_acp_harnesses, users_coding_agents_on
+from atlas.config_rlm import RLM_TRIAL, rlm_policy
 from atlas.harness import chat_sections as text
 from atlas.harness import nobody_asked_sections as nobody_asked
-from atlas.harness import session_context
+from atlas.harness import rlm_context, session_context
 from atlas.harness.background_run_text import ROUTINE_RUN
 from atlas.harness.computer_sections import SELF_HOSTED, your_computer
 from atlas.harness.delegating_prompt import delegating, delegating_for_chat
@@ -160,8 +161,11 @@ def build(
         *your_computer(cloud_computer),
         _subagent_types() if live or "Task" in names else "",
     ]
+    rlm_on = RLM_TRIAL in token_trials()
+    rlm_offloads = rlm_on and rlm_policy().offload_memory_and_rolodex
     blocks = [
         task_note_terms(),
+        rlm_context.RLM_SYSTEM_INSTRUCTIONS if rlm_on else "",
         agent_skills_block(names, model=model, connected=connected, with_rules=False),
         tool_catalog(names, facts, kind.toolset),
         text.CLOSING if live else text.TOOL_USE_CLOSING,
@@ -171,8 +175,13 @@ def build(
         text.shell_starts(task_folder) if cloud_computer else "",
         text.connector_instructions(list(facts.connector_notes)),
         references_block(facts.reference_topics),
-        text.memory_context(memory),
-        rolodex_index,
+        "" if rlm_offloads else text.memory_context(memory),
+        (
+            "[Memory and Rolodex are externalized in RLM mode; call memory_read(), "
+            "rolodex_index(), or rolodex_search(query) inside RLMExecute when needed.]"
+            if rlm_offloads
+            else rolodex_index
+        ),
         instructions or "",
     ]
     return session_context.appended(
