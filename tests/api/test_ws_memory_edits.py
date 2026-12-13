@@ -167,16 +167,16 @@ def test_a_line_added_lands_in_the_chosen_section_once(rpc: Rpc, isolated_home: 
 def test_a_full_file_makes_room_for_an_add_and_an_undo_and_refuses_a_line_too_long_to_fit(
     rpc: Rpc, isolated_home: Path
 ) -> None:
-    write_entries(isolated_home, "MEMORY.md", "a" * 1_500, "b" * 1_500)
-    undo = rpc.call("memory.remove_line", {"file": "business", "text": "b" * 1_500})["undo"]
-    rpc.call("memory.add_line", {"file": "business", "text": "c" * 2_400})
+    write_entries(isolated_home, "MEMORY.md", "a" * 4_500, "b" * 4_500)
+    undo = rpc.call("memory.remove_line", {"file": "business", "text": "b" * 4_500})["undo"]
+    rpc.call("memory.add_line", {"file": "business", "text": "c" * 7_400})
 
     rpc.call("memory.add_line", {"file": "business", "text": "d" * 100})
-    assert entries_on_disk(isolated_home, "MEMORY.md") == ["c" * 2_400, "d" * 100]
+    assert entries_on_disk(isolated_home, "MEMORY.md") == ["c" * 7_400, "d" * 100]
     rpc.call("memory.restore", {"undo": undo})
-    assert entries_on_disk(isolated_home, "MEMORY.md") == ["b" * 1_500, "d" * 100]
-    assert refusal(rpc, "memory.add_line", {"file": "business", "text": "e" * 4_001}) == "full"
-    assert entries_on_disk(isolated_home, "MEMORY.md") == ["b" * 1_500, "d" * 100]
+    assert entries_on_disk(isolated_home, "MEMORY.md") == ["b" * 4_500, "d" * 100]
+    assert refusal(rpc, "memory.add_line", {"file": "business", "text": "e" * 12_001}) == "full"
+    assert entries_on_disk(isolated_home, "MEMORY.md") == ["b" * 4_500, "d" * 100]
 
 
 def test_words_that_are_not_one_line_or_say_the_same_are_refused_as_one_sentence(

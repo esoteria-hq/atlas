@@ -36,6 +36,7 @@ class SectionRule:
     field: bool = False
     single: bool = False
     stays: bool = False
+    max_chars: int | None = None
 
 
 # Every section, in the order the files hold them.
@@ -49,12 +50,12 @@ SECTIONS: tuple[SectionRule, ...] = (
     SectionRule("context", "user", "Context"),
     SectionRule("facts", "memory", "Facts"),
     SectionRule("how_you_sell", "memory", "How you sell"),
-    SectionRule("preferences", "memory", "Preferences", stays=True),
+    SectionRule("preferences", "memory", "Preferences", stays=True, max_chars=6_000),
 )
 RULES: dict[Section, SectionRule] = {rule.key: rule for rule in SECTIONS}
 # Where a line goes when its words name no section: USER.md's Notes, MEMORY.md's Facts.
 DEFAULT_SECTION: dict[Target, Section] = {"user": "notes", "memory": "facts"}
-CHAR_LIMIT = 4_000
+CHAR_LIMIT = 12_000
 
 # How you sell's fields in the page's order, each with its line's label (carried to generated.ts).
 SELLING_LABELS: dict[str, str] = {
@@ -222,11 +223,27 @@ def render(target: Target, lines: list[Line], *, evidence: Shown = "kept") -> st
 
 
 def used(target: Target, lines: list[Line]) -> int:
-    """How many of the file's 4,000 characters its lines take: what they add to the empty
+    """How many of the file's characters its lines take: what they add to the empty
     template, evidence left out."""
     return len(render(target, lines, evidence="left_out")) - len(
         render(target, [], evidence="left_out")
     )
+
+
+def section_used(target: Target, lines: list[Line], section: Section) -> int:
+    """Characters used by lines belonging to one `section`."""
+    return used(target, [line for line in lines if line.section == section])
+
+
+def over_section_cap(target: Target, before: list[Line], after: list[Line]) -> SectionRule | None:
+    """First capped section that grew past its `max_chars` limit, or None."""
+    for rule in SECTIONS:
+        if rule.target != target or rule.max_chars is None:
+            continue
+        after_used = section_used(target, after, rule.key)
+        if after_used > rule.max_chars and after_used > section_used(target, before, rule.key):
+            return rule
+    return None
 
 
 def ordered(lines: list[Line]) -> list[Line]:

@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from atlas.memory import heard, learnings, lessons, stated_name
 from atlas.memory.how_much import only_how_much
-from atlas.memory.layout import SECTIONS, SectionRule
+from atlas.memory.layout import CHAR_LIMIT, RULES, SECTIONS, SectionRule
 from atlas.memory.store import NOT_THEIRS, Result, Target
 from atlas.store import rolodex_forgotten, vault
 from atlas.store import rolodex_pages as pages
@@ -194,11 +194,13 @@ def _update_schema(*, forget: bool) -> JsonObject:
         "(SaveVaultEntry), even when the user asks you to remember one: memory may say only "
         "where one is ('The user's email is saved in the Vault'). A prospect's or customer's "
         "email or phone may be kept here.\n\n"
-        "IF FULL: each file holds 4,000 characters. A write past that still succeeds: to make "
+        f"IF FULL: each file holds {CHAR_LIMIT:,} characters (Preferences holds up to "
+        f"{RULES['preferences'].max_chars:,} so Facts always keep room). A write past the file cap "
+        "still succeeds: to make "
         "room, older lines move to Archived memory (inferred ones before the user's own words, "
         "the oldest first), named in the result's 'archived'; RecallMemory still finds them. "
-        "Preferences and the one-value fields never move, so a write that fits only by moving "
-        "one is refused"
+        "Preferences and the one-value fields never move, so a write past Preferences' cap is "
+        "refused"
         + (": ask the user which rule to forget." if forget else ".")
         + (
             "\n\nReturns whether it was saved, replaced or forgotten, the file's usage and, when "

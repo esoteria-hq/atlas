@@ -70,7 +70,7 @@ def test_a_memory_write_reaches_the_next_call_without_changing_the_frozen_prefix
     assert CHANGED in task_note(fake_openai.requests[2])
     assert "Covers the Nordics." in task_note(fake_openai.requests[2])
     assert (
-        f"{RULE}\nUSER.md (who the user is) [0% — 24/4,000 chars]\n{BACKGROUND}\n{RULE}\n"
+        f"{RULE}\nUSER.md (who the user is) [0% — 24/12,000 chars]\n{BACKGROUND}\n{RULE}\n"
         f"# USER.md\n{USER_GUIDANCE}\n- **Name:**\n- **What to call them:**\n- **Timezone:**\n"
         f"- **Notes:**\n  - Covers the Nordics. (you said in chat, Oct 9, 2026)\n## Context\n"
         f"{CONTEXT_GUIDANCE}\n</memory_context>"
@@ -86,12 +86,12 @@ def test_the_user_block_then_the_memory_block_fill_the_chats_memory_context(
     prompt = new_session_prompt(fake_openai, rpc)
 
     assert (
-        f"\n<memory_context>\n{RULE}\nUSER.md (who the user is) [0% — 6/4,000 chars]\n"
+        f"\n<memory_context>\n{RULE}\nUSER.md (who the user is) [0% — 6/12,000 chars]\n"
         f"{BACKGROUND}\n{RULE}\n"
         f"# USER.md\n{USER_GUIDANCE}\n- **Name:** Dana.\n- **What to call them:**\n"
         f"- **Timezone:**\n- **Notes:**\n## Context\n{CONTEXT_GUIDANCE}"
         f"\n\n{RULE}\nMEMORY.md (facts, how the user sells, their preferences) "
-        f"[1% — 53/4,000 chars]\n{BACKGROUND}\n{RULE}\n"
+        f"[0% — 53/12,000 chars]\n{BACKGROUND}\n{RULE}\n"
         f"# MEMORY.md\n{MEMORY_GUIDANCE}\n## Facts\n- Sells Atlas Cloud.\n"
         "- Pricing starts at $40 a seat.\n## How you sell\n## Preferences\n</memory_context>\n"
     ) in prompt

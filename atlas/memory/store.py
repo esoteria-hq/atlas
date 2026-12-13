@@ -509,7 +509,7 @@ class MemoryStore:
                 now = self._clock().timestamp()
                 lines, moved = _room_made(target, before, lines, now)
                 if moved is None:
-                    return self._consolidation_failure(_too_long(target, lines))
+                    return self._consolidation_failure(_too_long(target, before, lines))
                 _keep_learnings(learned)
                 archive.keep(moved)
                 archive.prepare(target, lines, outcome.logged)
@@ -625,6 +625,8 @@ def _drift_copy(target: Target, raw: str) -> str:
 def _room_made(
     target: Target, before: list[Line], after: list[Line], now: float
 ) -> tuple[list[Line], list[archive.Archived] | None]:
+    if layout.over_section_cap(target, before, after) is not None:
+        return after, None
     if any(used(target, [line]) > CHAR_LIMITS[target] for line in after if line not in before):
         return after, None
     kept, moved = archive.making_room(target, before, after, now=now)
@@ -650,7 +652,15 @@ def _moved_extra(moved: list[archive.Archived]) -> Result:
     }
 
 
-def _too_long(target: Target, lines: list[Line]) -> Result:
+def _too_long(target: Target, before: list[Line], lines: list[Line]) -> Result:
+    if over := layout.over_section_cap(target, before, lines):
+        assert over.max_chars is not None
+        now_used = layout.section_used(target, before, over.key)
+        return _error(
+            f"{over.title} in {path_of(target).name} is full ({now_used:,}/{over.max_chars:,} "
+            f"chars). Consolidate or forget an older rule in {over.title} first, then retry.",
+            usage=_usage(target, before),
+        )
     return _error(
         f"This would put {path_of(target).name} at {_usage(target, lines)} chars even with every "
         "line that can leave moved to Archived memory. Shorten the entry, then retry.",

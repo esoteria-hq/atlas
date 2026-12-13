@@ -41,7 +41,7 @@ def test_files_read_user_md_as_about_you_and_context_and_memory_md_as_its_three_
         }
     ]
     assert [line["text"] for line in files["context"]] == ["Closing Acme this quarter."]
-    assert files["about"]["cap"] == 4_000
+    assert files["about"]["cap"] == 12_000
     assert files["about"]["used"] == 58
     assert [line["text"] for line in files["preferences"]] == ["Short replies."]
     assert files["selling"] == [
