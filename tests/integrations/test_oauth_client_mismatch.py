@@ -12,7 +12,6 @@ from atlas.integrations import dataverse_oauth, gmail, oauth
 from atlas.integrations.access import Access
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.google import google_app
-from atlas.integrations.mail_types import SearchFields
 from atlas.integrations.oauth import OAuthApp, OAuthError, SignedOut
 from atlas.integrations.providers import Provider, Providers
 from atlas.integrations.sign_out_reasons import user_summary
@@ -163,7 +162,7 @@ async def test_google_unauthorized_client_marks_connection_needs_reconnect_end_t
     assert reach is not None
     http = reach.http
     with pytest.raises(ProviderError) as caught:
-        await reach.call(lambda token: gmail.search(http, token, SearchFields(), zone=UTC, limit=1))
+        await reach.call(lambda token: gmail.history_id(http, token))
     await providers.aclose()
 
     assert caught.value.kind == "needs_reconnect"

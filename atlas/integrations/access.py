@@ -65,11 +65,13 @@ class Access:
         already did. Raises ProviderError (`needs_reconnect`: the user must connect again)."""
         async with self._locks.setdefault(connection_id, asyncio.Lock()):
             tokens = _stored(connection_id)
+            _require_matching_client(tokens, app, in_logs=in_logs)
             if _usable(tokens, now=now, refused=refused):
                 return tokens.access_token
             async with self._held(connection_id):
                 # Another process may have refreshed them while this one waited for the lock.
                 tokens = _stored(connection_id)
+                _require_matching_client(tokens, app, in_logs=in_logs)
                 if _usable(tokens, now=now, refused=refused):
                     return tokens.access_token
                 check_sealing()
@@ -100,6 +102,19 @@ def _stored(connection_id: str) -> Tokens:
     if tokens is None:
         raise ProviderError("needs_reconnect", "Atlas has no sign-in for it on file.")
     return tokens
+
+
+def _require_matching_client(tokens: Tokens, app: OAuthApp, *, in_logs: str) -> None:
+    if tokens.client_id and app.client_id and tokens.client_id != app.client_id:
+        logger.warning(
+            "%s needs reconnecting: token client differs from configured OAuth client",
+            in_logs,
+        )
+        raise ProviderError(
+            "needs_reconnect",
+            user_summary(app.name, "client_invalid", provider=app.provider),
+            sign_out_reason="client_invalid",
+        )
 
 
 def _usable(tokens: Tokens, *, now: float, refused: str | None) -> bool:

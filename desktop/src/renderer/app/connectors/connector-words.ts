@@ -155,7 +155,7 @@ export function signOutLine(c: Connector): string | null {
     case "account_disabled":
       return "account is disabled or suspended. Restore the account, then reconnect.";
     case "client_invalid":
-      return "rejected Atlas's app credentials. Check the app configuration or reconnect.";
+      return "needs a fresh sign-in because Atlas's app connection changed. Reconnect to restore access.";
     case "account_restricted":
       return "restricted this account from using Atlas. Check your account status before trying again.";
     case "provider_unavailable":

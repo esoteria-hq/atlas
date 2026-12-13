@@ -144,7 +144,8 @@ _USER_TEMPLATES: dict[SignOutReason, str] = {
         "This {name} account is disabled or suspended. Restore the account, then reconnect."
     ),
     "client_invalid": (
-        "{name} rejected Atlas's app credentials. Check the app configuration or reconnect."
+        "{name} needs a fresh sign-in because Atlas's app connection changed. "
+        "Reconnect to restore access."
     ),
     "account_restricted": (
         "{name} restricted this account from using Atlas. Check your account status in {name} "
