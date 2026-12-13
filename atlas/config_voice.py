@@ -7,9 +7,23 @@ import os
 from dataclasses import dataclass
 from typing import Any, cast
 
-from atlas import paths, speech_models
+from atlas import key_file, paths, speech_models, tts_models
 from atlas.config_file import load, section
 from atlas.speech_models import SpeechModel
+from atlas.tts_models import (
+    DEEPGRAM_AURA_2,
+    DEFAULT_DEEPGRAM_VOICE,
+    DEFAULT_LOCAL,
+    DEFAULT_LOCAL_VOICE,
+    SERVER_DEFAULT_MODEL,
+    SERVER_DEFAULT_VOICE,
+    SERVER_ID,
+    DeepgramTtsChoice,
+    LocalTtsChoice,
+    ServerTtsChoice,
+    TtsChoice,
+    TtsServerConfig,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -31,13 +45,8 @@ SPEECH_LANGUAGE_OPTIONS: tuple[tuple[str, str], ...] = (
     ("zh", "Chinese"),
 )
 
-SPEECH_VOICE_OPTIONS: tuple[tuple[str, str, str], ...] = (
-    ("aura-2-thalia-en", "Thalia", "Clear, warm · English"),
-    ("aura-2-andromeda-en", "Andromeda", "Expressive, casual · English"),
-    ("aura-2-helena-en", "Helena", "Calm, professional · English"),
-    ("aura-2-apollo-en", "Apollo", "Confident, casual · English"),
-    ("aura-2-arcas-en", "Arcas", "Natural, smooth · English"),
-    ("aura-2-orion-en", "Orion", "Approachable, calm · English"),
+SPEECH_VOICE_OPTIONS: tuple[tuple[str, str, str], ...] = tuple(
+    (voice.id, voice.name, voice.note) for voice in DEEPGRAM_AURA_2.voices
 )
 
 
@@ -83,9 +92,82 @@ def configured_voice_language() -> str:
 
 
 def configured_tts_voice() -> str | None:
-    """The user's chosen Deepgram Aura-2 voice under `voice: tts_voice:`, or None when unset."""
+    """The user's chosen voice-memo voice under `voice: tts_voice:`, or None when unset."""
     voice = _voice().get("tts_voice")
     return voice.strip() if isinstance(voice, str) and voice.strip() else None
+
+
+def configured_tts_model() -> str | None:
+    """The explicit TTS backend id under `voice: tts_model:`, or None when left automatic."""
+    model = _voice().get("tts_model")
+    return model.strip() if isinstance(model, str) and model.strip() else None
+
+
+def configured_tts_server() -> TtsServerConfig | None:
+    """The user's configured OpenAI-compatible local TTS server under `voice: tts_server:`, or
+    None when unset."""
+    raw = _voice().get("tts_server")
+    if not isinstance(raw, dict):
+        return None
+    data = cast(dict[str, Any], raw)
+    address = data.get("address")
+    if not isinstance(address, str) or not address.strip():
+        return None
+    model = data.get("model")
+    voice = data.get("voice")
+    return TtsServerConfig(
+        address=address.strip(),
+        model=model.strip() if isinstance(model, str) and model.strip() else SERVER_DEFAULT_MODEL,
+        voice=voice.strip() if isinstance(voice, str) and voice.strip() else SERVER_DEFAULT_VOICE,
+    )
+
+
+def _default_deepgram_voice() -> str:
+    voice = section(load(paths.models_file()), "tts").get("voice")
+    return voice if isinstance(voice, str) and voice.strip() else DEFAULT_DEEPGRAM_VOICE
+
+
+def _has_deepgram_key() -> bool:
+    name = DEEPGRAM_AURA_2.key
+    return bool(key_file.values({name}).get(name) or os.environ.get(name))
+
+
+def tts_choice(*, has_deepgram: bool | None = None) -> TtsChoice:
+    """The active TTS backend and voice for voice memos: explicit `voice.tts_model` wins;
+    otherwise a saved voice or server picks its backend, a profile with a Deepgram key keeps
+    Deepgram Aura-2, and every other self-hosted profile speaks locally with Kokoro-82M ONNX."""
+    explicit_model = configured_tts_model()
+    saved_voice = configured_tts_voice()
+    server = configured_tts_server()
+
+    if explicit_model == DEFAULT_LOCAL.id:
+        voice = (
+            saved_voice
+            if saved_voice and tts_models.local_voice(saved_voice)
+            else DEFAULT_LOCAL_VOICE
+        )
+        return LocalTtsChoice(model=DEFAULT_LOCAL, voice=voice)
+    if explicit_model == SERVER_ID and server is not None:
+        return ServerTtsChoice(address=server.address, model=server.model, voice=server.voice)
+    if explicit_model == DEEPGRAM_AURA_2.id:
+        voice = (
+            saved_voice
+            if saved_voice and tts_models.deepgram_voice(saved_voice)
+            else _default_deepgram_voice()
+        )
+        return DeepgramTtsChoice(voice=voice)
+
+    if saved_voice and tts_models.local_voice(saved_voice):
+        return LocalTtsChoice(model=DEFAULT_LOCAL, voice=saved_voice)
+    if saved_voice and tts_models.deepgram_voice(saved_voice):
+        return DeepgramTtsChoice(voice=saved_voice)
+    if server is not None:
+        return ServerTtsChoice(address=server.address, model=server.model, voice=server.voice)
+
+    keyed = _has_deepgram_key() if has_deepgram is None else has_deepgram
+    if keyed:
+        return DeepgramTtsChoice(voice=_default_deepgram_voice())
+    return LocalTtsChoice(model=DEFAULT_LOCAL, voice=DEFAULT_LOCAL_VOICE)
 
 
 def explicit_speech_model() -> SpeechModel | None:
