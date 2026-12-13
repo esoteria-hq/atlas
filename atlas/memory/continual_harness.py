@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 EntryKind = Literal["harness_note", "voice_rule", "skill_overlay", "skill_trigger"]
 EntryScope = Literal["candidate", "global", "archived"]
 EditAction = Literal["create", "update", "delete", "promote", "archive"]
-LedgerStatus = Literal["pending_eval", "confirmed", "rejected", "rolled_back"]
+LedgerStatus = Literal["pending_eval", "confirmed", "rejected", "rolled_back", "pruned"]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind)
 ENTRY_SCOPES: tuple[EntryScope, ...] = get_args(EntryScope)
