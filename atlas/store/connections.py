@@ -78,6 +78,18 @@ class Connection:
         return self.workspace.name if self.workspace else self.address
 
     @property
+    def member_id(self) -> str:
+        """The provider member id inside `account_key`, stripping any leading `<workspace_id>:`."""
+        key = self.account_key.strip()
+        if self.workspace is not None:
+            prefix = f"{self.workspace.id}:"
+            if key.startswith(prefix):
+                return key.removeprefix(prefix).strip()
+        if ":" in key:
+            return key.rsplit(":", 1)[1].strip()
+        return key
+
+    @property
     def workspace_address(self) -> str:
         """The provider workspace's address (acme.slack.com, lowercase as Slack's sign-in gave it);
         empty for any other connection."""

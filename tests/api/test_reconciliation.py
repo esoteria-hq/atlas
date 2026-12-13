@@ -101,6 +101,78 @@ def test_a_step_that_only_read_a_page_is_read_again_rather_than_asked_about() ->
         assert not step_reconciliation.has_uncertain_steps(database, task.id)
 
 
+@pytest.mark.parametrize(
+    ("tool_name", "arguments"),
+    [
+        ("SearchPastChats", '{"query": "data room", "limit": 5}'),
+        (
+            "CallDynamicTool",
+            '{"namespace": "linear", "toolName": "SearchLinear", "arguments": {"query": "ESO"}}',
+        ),
+        ("UpdateOpenItems", '{"action": "read"}'),
+    ],
+)
+def test_interrupted_pure_read_steps_reconcile_without_waiting_on_the_user(
+    tool_name: str, arguments: str
+) -> None:
+    with closing(connect()) as database:
+        sessions.create_session(database, "read-one", source="job", model="gpt-6-luna", now=1)
+        message = sessions.add_message(
+            database, "read-one", sessions.Message("user", "Check activity"), now=1
+        )
+        task = tasks.begin(
+            database,
+            session_id="read-one",
+            message_id=message,
+            instruction="Check activity",
+            trigger="job",
+            toolset="child",
+            owner="before",
+            now=1,
+            subagent_type="executor",
+            readonly=True,
+        )
+        tasks.start_step(database, task, "read-call", tool_name, arguments)
+
+        assert asyncio.run(reconcile(database, task, None, now=3)) is None
+        assert not step_reconciliation.has_uncertain_steps(database, task.id)
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "arguments"),
+    [
+        (
+            "CallDynamicTool",
+            '{"namespace": "linear", "toolName": "CreateLinearComment", '
+            '"arguments": {"issueId": "1", "body": "hi"}}',
+        ),
+        ("UpdateOpenItems", '{"action": "write", "id": "item-1"}'),
+    ],
+)
+def test_interrupted_mutating_steps_still_wait_for_reconciliation(
+    tool_name: str, arguments: str
+) -> None:
+    with closing(connect()) as database:
+        sessions.create_session(database, "write-one", source="job", model="gpt-6-luna", now=1)
+        message = sessions.add_message(
+            database, "write-one", sessions.Message("user", "Update item"), now=1
+        )
+        task = tasks.begin(
+            database,
+            session_id="write-one",
+            message_id=message,
+            instruction="Update item",
+            trigger="job",
+            toolset="wake_up",
+            owner="before",
+            now=1,
+        )
+        tasks.start_step(database, task, "write-call", tool_name, arguments)
+
+        assert asyncio.run(reconcile(database, task, None, now=3)) == "reconciliation"
+        assert step_reconciliation.has_uncertain_steps(database, task.id)
+
+
 def test_a_subagent_start_cut_off_while_waited_for_answers_with_the_subagent_it_started() -> None:
     with closing(connect()) as database:
         sessions.create_session(database, "one", source="chat", model="gpt-6-luna", now=1)

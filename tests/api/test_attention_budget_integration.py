@@ -206,6 +206,67 @@ def test_dismiss_suppresses_topic_and_bring_back_reopens_and_approve_clears_unan
         assert decision.allow and decision.reason == "allowed"
 
 
+def test_already_handled_dismiss_reason_clears_cooldown_and_reopens_topic(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    config.save_rep_timezone("America/New_York")
+    clock.now = _at_ny(5, 10, 0).astimezone(UTC)
+
+    card_id, _ = _unasked_card(clock.now, "DeepSeek top-up is unconfirmed")
+    assert rpc.call("execution.attention", {"task_id": card_id, "action": "dismiss"})["accepted"]
+
+    with closing(connect()) as database:
+        before = attention_budget.check_offer(
+            database,
+            topic_key="topic:other-topic",
+            now=(clock.now + timedelta(hours=1)).timestamp(),
+            zone=NY,
+            policy=attention_budget.policy_from_config(),
+        )
+        assert not before.allow and before.reason == "declined_cooldown"
+
+    assert rpc.call(
+        "trail.dismiss_reason",
+        {"card": "atlas", "ids": [card_id], "reason": "already_handled"},
+    )["accepted"]
+
+    with closing(connect()) as database:
+        after = attention_budget.check_offer(
+            database,
+            topic_key="topic:other-topic",
+            now=(clock.now + timedelta(hours=1)).timestamp(),
+            zone=NY,
+            policy=attention_budget.policy_from_config(),
+        )
+        assert after.allow and after.reason == "allowed"
+        assert attention_budget.suppressed_topics(database) == ()
+        opening = round_messages.opening(
+            database,
+            None,
+            (clock.now + timedelta(hours=1)).timestamp(),
+            now=(clock.now + timedelta(hours=1)).timestamp(),
+        )
+        assert "declined_cooldown" not in opening.text
+
+    assert rpc.call(
+        "trail.dismiss_reason",
+        {"card": "atlas", "ids": [card_id], "reason": "not_useful"},
+    )["accepted"]
+
+    with closing(connect()) as database:
+        re_declined = attention_budget.check_offer(
+            database,
+            topic_key="topic:other-topic",
+            now=(clock.now + timedelta(hours=2)).timestamp(),
+            zone=NY,
+            policy=attention_budget.policy_from_config(),
+        )
+        assert not re_declined.allow and re_declined.reason == "declined_cooldown"
+        assert [t.topic_key for t in attention_budget.suppressed_topics(database)] == [
+            "topic:deepseek-top-up-is-unconfirmed"
+        ]
+
+
 def test_rounds_and_coordinator_prompts_include_attention_budget_status() -> None:
     paths.config_file().write_text(
         "timezone: America/New_York\n"

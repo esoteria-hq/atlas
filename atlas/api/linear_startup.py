@@ -33,11 +33,12 @@ def key(route: str) -> str:
 
 def untold_binding(account: connections.Connection) -> linear_events.Binding | None:
     """Synthetic ambient binding for untold self-hosted Linear issue cursor polling."""
+    member_id = account.member_id
     if (
         account.provider != "linear"
         or account.state != "connected"
         or "read" not in account.scopes
-        or not account.account_key
+        or not member_id
     ):
         return None
     return linear_events.Binding(
@@ -48,7 +49,7 @@ def untold_binding(account: connections.Connection) -> linear_events.Binding | N
         actions=("create", "update"),
         secret="",
         ambient=True,
-        member_id=account.account_key,
+        member_id=member_id,
     )
 
 

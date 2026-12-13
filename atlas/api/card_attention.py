@@ -222,9 +222,18 @@ async def dismiss_reason(
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     if params.reason == "stop_bringing" and not _stop_bringing(connection, owners):
         return TrailDismissReasonResult(accepted=False)
+    now = connection.accounts.clock().timestamp()
     with transaction(database):
         for card_id in params.ids:
             card_dismissals.give_reason(database, card_id, params.reason)
+        if params.reason == "already_handled":
+            for owner in owners:
+                attention_budget.recall_offer(database, owner.task_id, now=now)
+        elif params.reason == "not_useful":
+            for owner in owners:
+                attention_budget.mark_declined(
+                    database, owner.task_id, now=now, suppress_topic=True, reason="not_useful"
+                )
     return TrailDismissReasonResult(accepted=True)
 
 

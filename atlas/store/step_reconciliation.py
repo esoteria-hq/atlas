@@ -23,6 +23,19 @@ def pending_steps(database: sqlite3.Connection, task_id: str) -> list[tuple[str,
     ]
 
 
+def pending_step_calls(database: sqlite3.Connection, task_id: str) -> list[tuple[str, str, str]]:
+    return [
+        (str(call_id), str(name), str(arguments or ""))
+        for call_id, name, arguments in database.execute(
+            (
+                "SELECT call_id,name,arguments FROM task_steps WHERE task_id=? AND status IN"
+                " ('started','uncertain')"
+            ),
+            (task_id,),
+        )
+    ]
+
+
 _REPEATABLE_STEPS = ("CheckSubagent", *old_names("CheckSubagent"))
 
 

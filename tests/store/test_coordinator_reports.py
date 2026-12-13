@@ -129,6 +129,61 @@ def test_a_coordinator_run_waiting_on_the_user_has_ended(wait: str) -> None:
         assert coordinator_reports.ended(database) == [(coordinator_id, "waiting")]
 
 
+def test_a_round_waiting_on_a_child_stuck_in_user_wait_does_not_block_coordinator() -> None:
+    with closing(connect()) as database:
+        parent_session = uuid.uuid4().hex
+        sessions.create_session(
+            database, parent_session, source="round", model="gpt-6-luna", now=NOW
+        )
+        parent_msg = sessions.add_message(
+            database, parent_session, sessions.Message("user", "Round"), now=NOW
+        )
+        round_task = tasks.begin(
+            database,
+            session_id=parent_session,
+            message_id=parent_msg,
+            instruction="Hourly round",
+            trigger="round",
+            toolset="round",
+            owner="engine",
+            now=NOW,
+        )
+        database.execute(
+            "UPDATE tasks SET status='waiting',wait_reason='children' WHERE id=?",
+            (round_task.id,),
+        )
+        child_session = uuid.uuid4().hex
+        sessions.create_session(database, child_session, source="job", model="gpt-6-luna", now=NOW)
+        child_msg = sessions.add_message(
+            database, child_session, sessions.Message("user", "Subagent"), now=NOW
+        )
+        child = tasks.begin(
+            database,
+            session_id=child_session,
+            message_id=child_msg,
+            instruction="Check activity",
+            trigger="job",
+            toolset="child",
+            owner="engine",
+            now=NOW,
+            parent_id=round_task.id,
+            subagent_type="executor",
+        )
+        assert coordinator_reports.working(database)
+
+        database.execute(
+            "UPDATE tasks SET status='waiting',wait_reason='reconciliation' WHERE id=?",
+            (child.id,),
+        )
+        assert not coordinator_reports.working(database)
+
+        database.execute(
+            "UPDATE tasks SET status='waiting',wait_reason='command' WHERE id=?",
+            (child.id,),
+        )
+        assert coordinator_reports.working(database)
+
+
 def test_a_shown_run_that_later_fails_or_sticks_waits_for_the_coordinator_again() -> None:
     blocker = routine_stuck.Stuck("Atlas couldn't finish this.", "try_again", None)
     signed_out = routine_stuck.Stuck("HubSpot refused Atlas's sign-in.", "take_over", None)

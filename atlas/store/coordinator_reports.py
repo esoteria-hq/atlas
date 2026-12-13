@@ -5,7 +5,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Literal
 
-from atlas.store import coordinator_runs, routine_stuck
+from atlas.store import coordinator_runs, routine_stuck, waits
 from atlas.store.forgetting import Phase, Step
 from atlas.store.lifecycles import COORDINATOR_REPORTS, TASKS
 from atlas.store.lifecycles import CoordinatorReportStatus as Status
@@ -178,14 +178,24 @@ def held_because(database: sqlite3.Connection, task_id: str) -> str | None:
     return "it waits for the Coordinator"
 
 
+_ROUND_AT_WORK = sorted(waits.AT_WORK - {waits.CHILDREN})
+
+
 def working(database: sqlite3.Connection) -> bool:
     """Whether a Coordinator run is going, deciding on reports or doing its round: only one ever
-    is. One waiting on the user (a question a round was left with, a Coordinator run paused)
-    isn't going."""
-    return bool(coordinator_runs.going(database)) or (
+    is. One waiting on the user (a question a round was left with, a Coordinator run paused, or a
+    round whose subagent is waiting on the user) isn't going."""
+    if coordinator_runs.going(database):
+        return True
+    marks = ",".join("?" for _ in _ROUND_AT_WORK)
+    return (
         database.execute(
-            "SELECT 1 FROM tasks WHERE toolset='round' AND parent_id IS NULL AND "
-            f"(status IN {TASKS.sql('going')} OR (status='waiting' AND wait_reason='children'))"
+            f"SELECT 1 FROM tasks t WHERE t.status IN {TASKS.sql('unfinished')} "
+            f"AND (t.status<>'waiting' OR t.wait_reason IN ({marks})) "
+            "AND ((t.toolset='round' AND t.parent_id IS NULL) "
+            "OR EXISTS(SELECT 1 FROM tasks p WHERE p.id=t.parent_id "
+            "AND p.toolset='round' AND p.parent_id IS NULL)) LIMIT 1",
+            _ROUND_AT_WORK,
         ).fetchone()
         is not None
     )
