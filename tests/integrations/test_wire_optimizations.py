@@ -115,9 +115,9 @@ def _google_handler(seen: list[httpx.Request], request: httpx.Request) -> httpx.
             200, json={"sendAs": [{"sendAsEmail": "dan@acme.com", "isPrimary": True}]}
         )
     if "/v1/documents/" in path:
-        return httpx.Response(200, json={"body": {"content": []}})
+        return httpx.Response(200, json={"title": "Doc"})
     if "/v1/presentations/" in path:
-        return httpx.Response(200, json={"slides": []})
+        return httpx.Response(200, json={"title": "Deck"})
     if path.endswith(("/youtube/v3/search", "/youtube/v3/videos", "/youtube/v3/playlistItems")):
         return httpx.Response(200, json={"items": []})
     raise AssertionError(f"Unexpected request: {request.method} {request.url}")
@@ -147,14 +147,15 @@ async def test_google_partial_response_fields_masks() -> None:
         await gmail.send_as_addresses(http, "tok")
         await gmail.signature(http, "tok", "dan@acme.com")
         await gmail.history_id(http, "tok")
-        await google_documents.doc_text(http, "tok", "doc-1")
-        await google_documents.slides_text(http, "tok", "deck-1")
+        await google_documents.item(http, "tok", "doc-1")
         await youtube.search(http, "key", "atlas", "video", 5, None)
         await youtube.detail(http, "key", "video", "dQw4w9WgXcQ")
         await youtube.playlist(http, "key", "PL1234567890", 5, None)
 
-    assert len(seen) >= 20
+    assert len(seen) >= 19
     assert all("fields" in req.url.params for req in seen)
+    one_platform = {"docs.googleapis.com", "slides.googleapis.com", "sheets.googleapis.com"}
+    assert all("/" not in req.url.params["fields"] for req in seen if req.url.host in one_platform)
 
 
 @pytest.mark.anyio
@@ -265,13 +266,22 @@ async def test_microsoft_graph_select_masks_and_lightweight_reply_to() -> None:
 
     assert reply.in_reply_to == "m1"
     assert reply.subject == "Re: Proposal"
-    assert all("$select" in req.url.params for req in seen)
+    select_unsupported = [
+        req
+        for req in seen
+        if req.method in ("POST", "PATCH")
+        or req.url.path.endswith("/calendarView/delta")
+        or "/attachments/" in req.url.path
+    ]
+    select_supported = [req for req in seen if req not in select_unsupported]
+    assert select_unsupported and all("$select" not in req.url.params for req in select_unsupported)
+    assert select_supported and all("$select" in req.url.params for req in select_supported)
     assert not any(req.url.path.endswith("/attachments") for req in seen)
 
     drive_binding = Binding("c1", "drives/d1/root", "drive", "s", "sub", 1, "https://a.test", 0.0)
     cal_binding = Binding("c1", "me/events", "calendar", "s", "sub", 1, "https://a.test", 0.0)
     assert graph_delta_recovery.start(drive_binding, 1000.0)[1]["$select"] == "id"
-    assert graph_delta_recovery.start(cal_binding, 1000.0)[1]["$select"] == "id"
+    assert "$select" not in graph_delta_recovery.start(cal_binding, 1000.0)[1]
 
 
 @pytest.mark.anyio

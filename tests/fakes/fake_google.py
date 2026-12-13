@@ -99,7 +99,7 @@ from atlas.integrations.providers import Provider
 from atlas.integrations.tokens import Tokens
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import Hold
-from tests.fakes.gmail_listing import history_page, in_window, message_page
+from tests.fakes.gmail_listing import gmail_masked, history_page, in_window, message_page
 from tests.fakes.gmail_quota import GmailQuota, rate_limited
 from tests.fakes.gmail_send_refusals import SendRefusals
 from tests.fakes.google_calendar import (
@@ -562,7 +562,9 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             return _error(status, "backendError", "Backend Error")
         mailbox = self.mailbox(address)
         if path == "/messages":
-            return httpx.Response(200, json=message_page(mailbox, request.url.params))
+            return gmail_masked(
+                message_page(mailbox, request.url.params), request.url.params.get("fields")
+            )
         if path == "/history":
             return history_page(mailbox, request.url.params)
         if path == "/settings/sendAs":
@@ -579,7 +581,9 @@ class FakeGoogle(httpx.AsyncBaseTransport):
                 {"id": thread_id, "snippet": mailbox.thread(thread_id)[-1].text[:100]}
                 for thread_id in found[:limit]
             ]
-            return httpx.Response(200, json={"threads": threads} if threads else {})
+            return gmail_masked(
+                {"threads": threads} if threads else {}, request.url.params.get("fields")
+            )
         if path.startswith("/messages/") and "/attachments/" in path:
             return self._attachment(mailbox, path)
         if (draft := draft_answer(mailbox, "GET", path, {}, 0)) is not None:
@@ -756,6 +760,12 @@ class FakeGoogle(httpx.AsyncBaseTransport):
     def _editors(self, request: httpx.Request, recorded: Recorded, path: str) -> httpx.Response:
         if (address := self._owner_of(request)) is None:
             return _error(401, "authError", "Request had invalid authentication credentials.")
+        if "/" in (request.url.params.get("fields") or ""):
+            return _error(
+                400,
+                "INVALID_ARGUMENT",
+                "Invalid field selection: Docs, Sheets and Slides use dots, not slashes.",
+            )
         if request.method == "GET" and request.url.host == "sheets.googleapis.com":
             return sheets_answer(self.drive(address), request, path)
         return edit_answer(

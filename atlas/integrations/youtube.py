@@ -126,6 +126,16 @@ _PLAYLIST_FIELDS = (
 )
 
 
+def _items(raw: dict[str, Any], failure: str) -> list[Any]:
+    # Partial-response `fields` masks omit `items` (and can leave an empty body) on 0 results.
+    found = raw.get("items")
+    if found is None:
+        return []
+    if not isinstance(found, list):
+        raise ProviderError("failed", failure)
+    return cast(list[Any], found)
+
+
 async def search(
     http: httpx.AsyncClient, key: str, query: str, kind: str, limit: int, cursor: str | None
 ) -> dict[str, Any]:
@@ -145,11 +155,10 @@ async def search(
         http, "https://www.googleapis.com/youtube/v3/search", params=params, refusals=refusals()
     )
     raw = mapping(raw)
-    if not isinstance(raw.get("items"), list):
-        raise ProviderError("failed", "YouTube did not return a readable search page.")
+    raw_items = _items(raw, "YouTube did not return a readable search page.")
     items: list[dict[str, Any]] = []
     problems: list[str] = []
-    for entry in raw["items"][:limit]:
+    for entry in raw_items[:limit]:
         try:
             if not isinstance(entry, dict):
                 raise ValueError("Malformed YouTube search item.")
@@ -185,9 +194,8 @@ async def detail(http: httpx.AsyncClient, key: str, kind: str, value: str) -> di
         refusals=refusals(),
     )
     raw = mapping(raw)
-    if not isinstance(raw.get("items"), list):
-        raise ProviderError("failed", "YouTube did not return public metadata.")
-    if not raw["items"]:
+    raw_items = _items(raw, "YouTube did not return public metadata.")
+    if not raw_items:
         return {
             "availability": "unavailable",
             "id": value,
@@ -196,9 +204,9 @@ async def detail(http: httpx.AsyncClient, key: str, kind: str, value: str) -> di
                 "The item may be private, deleted or unavailable; absence does not prove which."
             ),
         }
-    if len(raw["items"]) != 1 or not isinstance(raw["items"][0], dict):
+    if len(raw_items) != 1 or not isinstance(raw_items[0], dict):
         raise ProviderError("failed", "YouTube returned inconsistent source identity.")
-    entry: dict[str, Any] = raw["items"][0]
+    entry: dict[str, Any] = cast(dict[str, Any], raw_items[0])
     result = item(entry, kind)
     if result["id"] != value:
         raise ProviderError("failed", "YouTube returned inconsistent source identity.")
@@ -241,11 +249,10 @@ async def playlist(
             refusals=refusals(),
         )
     )
-    if not isinstance(raw.get("items"), list):
-        raise ProviderError("failed", "YouTube did not return a playlist page.")
+    raw_items = _items(raw, "YouTube did not return a playlist page.")
     results: list[dict[str, Any]] = []
     problems: list[str] = []
-    for entry in raw["items"][:limit]:
+    for entry in raw_items[:limit]:
         try:
             entry = mapping(entry)
             snippet, details = mapping(entry.get("snippet")), mapping(entry.get("contentDetails"))

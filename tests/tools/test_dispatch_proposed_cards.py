@@ -179,6 +179,24 @@ async def test_a_subagents_card_is_withheld_and_settles_not_waiting(
     assert _status(database, card.id) == "dismissed"
 
 
+async def test_a_withheld_subagent_card_is_never_queued_for_financial_valuation(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.store import financial
+
+    desk = RecordingDesk()
+    task = _task(database, parent=_task(database))
+
+    await _dispatched(TOOL, _context(database, desk, task=task))
+
+    card = _only_card(database)
+    queued = financial.request(database, f"approval:{card.id}")
+    assert queued is not None
+    assert queued["state"] == "ignored"
+    assert queued["eligible"] == 0
+    assert financial.due(database, 1_800_000_000.0) == []
+
+
 async def test_a_held_calls_card_its_review_proposed_is_decided_too(
     database: sqlite3.Connection,
 ) -> None:

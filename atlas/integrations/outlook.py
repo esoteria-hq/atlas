@@ -217,7 +217,7 @@ async def attachment_info(
         http,
         access_token,
         f"/me/messages/{segment(message_id)}/attachments/{segment(attachment_id)}",
-        {"$select": "id,name,size,contentType"},
+        {},
     )
     return Attachment(
         name=str(found.get("name", "")),
@@ -299,20 +299,18 @@ async def create_draft(http: httpx.AsyncClient, access_token: str, email: Outgoi
             http,
             access_token,
             "POST",
-            f"/me/messages/{segment(email.in_reply_to)}/createReply?$select=id",
+            f"/me/messages/{segment(email.in_reply_to)}/createReply",
         )
         draft_id = str(reply["id"])
         await _call(
             http,
             access_token,
             "PATCH",
-            f"/me/messages/{segment(draft_id)}?$select=id",
+            f"/me/messages/{segment(draft_id)}",
             content,
         )
     else:
-        draft_id = str(
-            (await _call(http, access_token, "POST", "/me/messages?$select=id", content))["id"]
-        )
+        draft_id = str((await _call(http, access_token, "POST", "/me/messages", content))["id"])
     return draft_id
 
 

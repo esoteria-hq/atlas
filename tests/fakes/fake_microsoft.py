@@ -377,21 +377,31 @@ class FakeMicrosoft(httpx.AsyncBaseTransport):
             return throttled
         if self.refuse_sends and request.method == "POST" and path.endswith("/send"):
             return _error(400, "ErrorInvalidRecipients", "At least one recipient isn't valid.")
-        if request.method == "GET" and path.removeprefix(_GRAPH) in self._text_answers:
+        graph_path = path.removeprefix(_GRAPH)
+        if "$select" in request.url.params:
+            if request.method in ("POST", "PATCH"):
+                return _error(400, "InvalidRequest", "$select is not supported on write requests.")
+            if graph_path == "/me/calendarView/delta":
+                return _error(
+                    400, "InvalidRequest", "$select is not supported on calendarView/delta."
+                )
+            if "/attachments/" in graph_path:
+                return _error(
+                    400, "InvalidRequest", "$select is not supported on single attachment reads."
+                )
+        if request.method == "GET" and graph_path in self._text_answers:
             return httpx.Response(
                 200,
-                text=self._text_answers[path.removeprefix(_GRAPH)],
+                text=self._text_answers[graph_path],
                 headers={"content-type": "text/vtt"},
             )
-        page = self._page_answers.get(
-            (path.removeprefix(_GRAPH), request.url.params.get("$skiptoken", ""))
-        )
+        page = self._page_answers.get((graph_path, request.url.params.get("$skiptoken", "")))
         if request.method == "GET" and page is not None:
             return httpx.Response(page[0], json=page[1])
-        scripted = self._answers.get((request.method, path.removeprefix(_GRAPH)))
+        scripted = self._answers.get((request.method, graph_path))
         if scripted is not None:
             return httpx.Response(scripted[0], json=scripted[1])
-        return self._graph(request, recorded, address, path.removeprefix(_GRAPH))
+        return self._graph(request, recorded, address, graph_path)
 
     def _throttle(self, path: str) -> httpx.Response | None:
         if not self._throttled[0] or self._throttled_only not in path:

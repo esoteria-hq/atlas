@@ -9,7 +9,7 @@ from atlas.authority import AuthorityChanged
 from atlas.connections.reach import Using
 from atlas.integrations.providers import Providers
 from atlas.store import approvals as approvals_store
-from atlas.store import requested_actions, sales_receipts, sends_not_made_again, sessions
+from atlas.store import financial, requested_actions, sales_receipts, sends_not_made_again, sessions
 from atlas.store.approvals import Card, find_card, finish
 from atlas.store.db import transaction
 from atlas.tools import receipt_execution
@@ -147,6 +147,7 @@ async def _withdraw(withdrawn: Withdraws, context: ToolContext) -> None:
         approvals_store.forget_unseen(context.database, current.id)
         return
     dismissed = approvals.dismiss(context.database, withdrawn.card.id, now=now, by=None)
+    financial.never_shown(context.database, dismissed.id)
     if isinstance(context.services.providers, Providers):
         await approvals.release(
             dismissed,

@@ -94,5 +94,5 @@ def save(reach: Reach, key: str, page: graph_mail_recovery.RecoveryPage, now: fl
             digest,
             None,
             now,
-            again_at=now,
+            again_at=source_positions.UNTIL_WOKEN,
         )

@@ -84,7 +84,15 @@ def collect(reach: Reach) -> None:
                 ),
                 now,
             )
-            source_positions.save(database, account.id, key, identifier, None, now, again_at=now)
+            source_positions.save(
+                database,
+                account.id,
+                key,
+                identifier,
+                None,
+                now,
+                again_at=source_positions.UNTIL_WOKEN,
+            )
 
 
 async def current(reach: Reach, observation: observations.Observation) -> dict[str, object] | None:

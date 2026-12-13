@@ -110,7 +110,7 @@ async def calendar_page(
         return {"expired": True}
     if response.is_error:
         raise provider_error("Google", response)
-    return response.json()
+    return response.json() if response.content else {}
 
 
 async def drive_modified_since(
@@ -132,7 +132,7 @@ async def drive_modified_since(
     )
     if response.is_error:
         raise provider_error("Google", response)
-    found = response.json()
+    found: dict[str, Any] = response.json() if response.content else {}
     return [str(file["id"]) for file in found.get("files", [])], bool(found.get("nextPageToken"))
 
 
@@ -160,4 +160,4 @@ async def drive_page(
         return {"expired": True}
     if response.is_error:
         raise provider_error("Google", response)
-    return response.json()
+    return response.json() if response.content else {}

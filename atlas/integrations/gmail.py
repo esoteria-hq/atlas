@@ -581,7 +581,7 @@ async def _post(
     )
     if response.is_error:
         raise provider_error("Google", response)
-    return response.json()
+    return response.json() if response.content else {}
 
 
 async def _put(
@@ -597,7 +597,7 @@ async def _put(
     )
     if response.is_error:
         raise provider_error("Google", response)
-    return response.json()
+    return response.json() if response.content else {}
 
 
 def _encoded(message: bytes) -> str:
@@ -610,7 +610,7 @@ async def _get(http: httpx.AsyncClient, access_token: str, path: str, params: Js
     )
     if response.is_error:
         raise provider_error("Google", response)
-    return response.json()
+    return response.json() if response.content else {}
 
 
 def _received(thread: Json) -> list[Json]:

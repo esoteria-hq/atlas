@@ -238,7 +238,7 @@ def _hit(context: ToolContext, zone: tzinfo, match: MessageMatch, *, full: bool)
     view = messages_around(database, match.session_id, anchor, window=_HIT_WINDOW)
     start: Sequence[PastMessage] = ()
     end: Sequence[PastMessage] = ()
-    if full:
+    if full and view.messages:
         window = [m for m in view.messages if m.id == anchor or m.role in _SEARCHED_ROLES]
         start, end = bookends(
             database,

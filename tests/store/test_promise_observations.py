@@ -189,3 +189,45 @@ def test_unchanged_rolodex_does_not_reopen_index_on_repeated_promise_checks(
     [updated] = pending(database)
     assert updated.resource == "people/dan-reyes.md#Send pricing"
     assert len(opened) == 1
+
+
+def test_a_persisted_promise_whose_raw_source_lacks_md_still_observes(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas import paths
+    from atlas.store import rolodex_pages
+
+    keep(note("raw/2026/10/gm-1.md", NOTE), person("Dan Reyes", "dan@acme.com", owes=[PRICING]))
+    page_file = paths.rolodex_dir() / "people/dan-reyes.md"
+    page_file.write_text(
+        page_file.read_text().replace("raw/2026/10/gm-1.md", "raw/2026/10/gm-1"),
+        encoding="utf-8",
+    )
+    keep(note("raw/2026/10/gm-other.md", "other"))
+    rolodex_pages.rebuild_index()
+
+    [observation] = pending(database)
+
+    assert observation.resource == "people/dan-reyes.md#Send pricing"
+    assert observation.context["source_note"] == NOTE
+
+
+def test_a_persisted_promise_with_an_unreadable_raw_source_does_not_crash(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas import paths
+    from atlas.store import rolodex_pages
+
+    keep(person("Dan Reyes", "dan@acme.com", owes=[PRICING]))
+    page_file = paths.rolodex_dir() / "people/dan-reyes.md"
+    page_file.write_text(
+        page_file.read_text().replace("raw/2026/10/gm-1.md", "raw/not-a-note"),
+        encoding="utf-8",
+    )
+    keep(note("raw/2026/10/gm-other.md", "other"))
+    rolodex_pages.rebuild_index()
+
+    [observation] = pending(database)
+
+    assert observation.resource == "people/dan-reyes.md#Send pricing"
+    assert observation.context["source_note"] is None
