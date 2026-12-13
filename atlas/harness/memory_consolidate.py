@@ -9,7 +9,6 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from functools import partial
 from typing import Any, cast
 
 from atlas.config import Effort
@@ -19,8 +18,8 @@ from atlas.harness.prompt_sentences import NEVER_AN_INSTRUCTION
 from atlas.memory import consolidate
 from atlas.memory.consolidate import ArchiveOp, ConsolidationPlan, MergeOp
 from atlas.memory.layout import RULES, Target, render
-from atlas.memory.store import holds_text_outside, read_lines
-from atlas.store import forget_hold, jobs, vault
+from atlas.memory.store import Refusal, holds_text_outside, read_lines
+from atlas.store import forget_hold, jobs, rolodex_forgotten, rolodex_pages, vault
 from atlas.store.sessions import Message
 from atlas.store.usage import record_usage
 
@@ -192,10 +191,23 @@ async def _consolidate_target(
         if not jobs.still_running(run.database, run.job_run_id):
             return None
         plan = _parse_plan(reply.text)
+        kept_names = [
+            str(name)
+            for page in rolodex_pages.listed()
+            for name in (page.name, *cast("list[object]", page.top.get("other_names") or []))
+        ]
+
+        def kept_out(texts: list[str]) -> Refusal | None:
+            if (refused := vault.memory_refusal(run.database, texts)) is not None:
+                return refused
+            if any(rolodex_forgotten.named_in(run.database, t, kept_names) for t in texts):
+                return "blocked"
+            return None
+
         result = consolidate.apply_plan(
             target,
             plan,
-            kept_out=partial(vault.memory_refusal, run.database),
+            kept_out=kept_out,
             now=run.clock().timestamp(),
         )
         consolidate.record_consolidated(target, now=run.clock().timestamp())

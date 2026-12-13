@@ -2,6 +2,7 @@
 after the history (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
 
 import json
+import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import replace
@@ -363,6 +364,17 @@ def _without(note: StoredNote, forgotten: Callable[[str], bool]) -> StoredNote:
     return replace(note, evidence=ContextNote(note.trusted, state, kept).evidence_text())
 
 
+_RECALLED_SUFFIX = re.compile(r"\s+\([^()]*\)$")
+
+
+def _line_forgotten(line: str, forgotten: Callable[[str], bool]) -> bool:
+    if not line.lstrip().startswith("- "):
+        return False
+    body = line.lstrip()[2:]
+    stripped = _RECALLED_SUFFIX.sub("", body)
+    return forgotten(body) or (stripped != body and forgotten(stripped))
+
+
 def _without_block(note: StoredNote, heading: str, forgotten: Callable[[str], bool]) -> StoredNote:
     context = context_of(note.evidence)
     at = context.find(heading)
@@ -374,9 +386,7 @@ def _without_block(note: StoredNote, heading: str, forgotten: Callable[[str], bo
     block = parts[0]
     rest = f"\n\n{parts[1]}" if len(parts) > 1 else ""
     lines = block.splitlines()
-    kept_lines = [
-        line for line in lines if not (line.lstrip().startswith("- ") and forgotten(line[2:]))
-    ]
+    kept_lines = [line for line in lines if not _line_forgotten(line, forgotten)]
     if kept_lines == lines:
         return note
     has_items = any(line.lstrip().startswith("- ") for line in kept_lines)

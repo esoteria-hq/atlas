@@ -170,6 +170,7 @@ class RepChange:
     logged: Logged
     learnings: dict[str, str] = field(default_factory=dict[str, str])
     stays: tuple[str, ...] = ()
+    archived: tuple[archive.Archived, ...] = ()
 
 
 def change_for_rep(
@@ -234,7 +235,7 @@ def change_for_rep(
                 if any(text not in {line.text for line in changed} for text in outcome.stays):
                     raise MemoryRefused("full")
                 _keep_learnings(learned)
-                archive.keep(moved)
+                archive.keep([*moved, *outcome.archived])
             archive.prepare(target, changed, outcome.logged)
             if changed != lines:
                 write_file(path, layout.render(target, changed))

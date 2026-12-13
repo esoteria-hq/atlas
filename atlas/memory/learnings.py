@@ -167,7 +167,7 @@ def _index_locked() -> _Indexed:
             and (each.target, each.learning) not in removed
         ]
         gone = frozenset(_no_longer_held(held_now))
-    kept = {each.id for each in learned}
+    kept_text = {each.id: (each.target, each.learning) for each in learned}
     facts: list[tuple[str, str, Learned | archive.Archived, date | None]] = [
         *((each.learning, each.said.words, each, each.said.at.date()) for each in learned),
         *(
@@ -178,7 +178,8 @@ def _index_locked() -> _Indexed:
                 evidence.on if (evidence := parse(each.line.evidence)) is not None else None,
             )
             for each in moved
-            if (evidence := parse(each.line.evidence)) is None or evidence.learning not in kept
+            if (evidence := parse(each.line.evidence)) is None
+            or kept_text.get(evidence.learning) != (each.line.target, each.line.text)
         ),
     ]
     doc_freq: dict[str, int] = {}
@@ -374,10 +375,10 @@ def _cold_item(
 ) -> tuple[tuple[str, str, str], dict[str, Any]] | None:
     if isinstance(fact, Learned):
         in_archive = _stands(fact, indexed.archived, indexed.archived_words)
-        if fact.id in indexed.gone and not in_archive:
+        if not in_archive:
             return None
         target, section = fact.target, fact.section
-        item = _learned_fact(fact, archived=in_archive, removed=False)
+        item = _learned_fact(fact, archived=True, removed=False)
     else:
         target, section = fact.line.target, fact.line.section
         item = _archived_fact(fact, indexed.by_learning)

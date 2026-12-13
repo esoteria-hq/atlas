@@ -56,7 +56,7 @@ from atlas.harness.subagent_routing import TurnRouter
 from atlas.harness.titles import TitleListener, Titler
 from atlas.harness.vision import Looker
 from atlas.harness.wall_clock import utc_now
-from atlas.memory.context import MEMORY_CHANGED
+from atlas.memory.context import MEMORY_CHANGED, RECALLED_MEMORY
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
@@ -279,11 +279,10 @@ class Agent:
         return len(controls)
 
     def rebuild_prompts(self) -> None:
-        """Every stored session's frozen prompt built again from what Atlas holds now (Forget
-        everything: none keeps a copy of the memory or the Rolodex's index it forgot), and every
-        Task note's copy of changed memory dropped, as a kept session (a brief's) may hold one."""
+        """Rebuild frozen prompts and drop cached memory and recall notes on Forget everything."""
         frozen_prompt.rebuild_every(self._connection)
         drop_notes_holding(self._connection, MEMORY_CHANGED)
+        drop_notes_holding(self._connection, RECALLED_MEMORY)
 
     def steer(self, task_id: str, text: str) -> Correction | None:
         """Hand the run of `task_id` going in this engine `text` before its next model call, as the

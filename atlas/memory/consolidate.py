@@ -119,6 +119,7 @@ def _plan_merges(
 ) -> tuple[dict[int, Line | None], list[tuple[Operation, str, str | None]], int]:
     edits: dict[int, Line | None] = {}
     logged: list[tuple[Operation, str, str | None]] = []
+    seen_outputs: set[tuple[Section, str]] = set()
     merged_groups = 0
     for op in merges:
         if len(op.replace) < 2:
@@ -127,24 +128,44 @@ def _plan_merges(
         if indices is None:
             continue
         matched = [lines[i] for i in indices]
-        sections: set[Section] = {line.section for line in matched}
-        if len(sections) != 1:
-            continue
         section = matched[0].section
-        if RULES[section].single:
+        if any(line.section != section for line in matched) or RULES[section].single:
             continue
         placed = layout.place(target, op.into, RULES[section].title)
         if isinstance(placed, str) or len(placed.text) >= sum(len(m.text) for m in matched):
             continue
-        evidence = _merged_evidence(matched)
-        edits[indices[0]] = Line(section, placed.text, evidence)
+        if _collides(lines, indices, section, placed.text, seen_outputs):
+            continue
+        edits[indices[0]] = Line(section, placed.text, _merged_evidence(matched))
         logged.append(("replace", placed.text, matched[0].text))
         for extra_idx, extra_line in zip(indices[1:], matched[1:], strict=True):
             edits[extra_idx] = None
             logged.append(("remove", extra_line.text, None))
         used_indices.update(indices)
+        seen_outputs.add((section, placed.text))
         merged_groups += 1
     return edits, logged, merged_groups
+
+
+def _collides(
+    lines: Sequence[Line],
+    replacing: Sequence[int],
+    section: Section,
+    text: str,
+    seen_outputs: set[tuple[Section, str]],
+) -> bool:
+    if (section, text) in seen_outputs:
+        return True
+    replacing_set = set(replacing)
+    selling_key = layout.selling_key(text) if section == "how_you_sell" else None
+    for i, line in enumerate(lines):
+        if i in replacing_set or line.section != section:
+            continue
+        if line.text == text:
+            return True
+        if selling_key is not None and layout.selling_key(line.text) == selling_key:
+            return True
+    return False
 
 
 def _match_verbatim(
@@ -175,7 +196,6 @@ def apply_plan(
     lines, never expands character usage, and archives retired non-protected lines with Undo."""
     if not plan.merges and not plan.archive:
         return ConsolidationResult()
-    archived_records: list[archive.Archived] = []
     outcome = [ConsolidationResult()]
 
     def change(lines: list[Line]) -> RepChange:
@@ -195,9 +215,10 @@ def apply_plan(
             if idx is None or RULES[lines[idx].section].stays:
                 continue
             line = lines[idx]
+            section_pos = sum(1 for prev in lines[:idx] if prev.section == line.section)
             edits[idx] = None
             used_indices.add(idx)
-            to_archive.append(archive.Archived(line, at=idx, moved_at=now))
+            to_archive.append(archive.Archived(line, at=section_pos, moved_at=now))
             logged.append(("archive", line.text, None))
         if not edits:
             return RepChange(lines, [])
@@ -207,13 +228,12 @@ def apply_plan(
         after_chars = layout.used(target, updated)
         if after_chars >= before_chars:
             return RepChange(lines, [])
-        archived_records[:] = to_archive
         outcome[0] = ConsolidationResult(
             merged=merged_groups,
             archived=len(to_archive),
             chars_saved=before_chars - after_chars,
         )
-        return RepChange(updated, logged)
+        return RepChange(updated, logged, archived=tuple(to_archive))
 
     change_for_rep(
         target,
@@ -221,6 +241,5 @@ def apply_plan(
         source=None,
         kept_out=kept_out,
         now=now,
-        then=lambda: archive.keep(archived_records) if archived_records else None,
     )
     return outcome[0]

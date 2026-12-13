@@ -217,6 +217,17 @@ def _forgotten(learning: Learning, forgotten: Forgotten) -> bool:
     return forgotten(f"{learning.line}\n{learning.said.words}")
 
 
+def _gated_preference(learning: Learning, section: Section, target: Target) -> Outcome | None:
+    if section != "preferences" or not (learning.said.where == "glance" or learning.said.inferred):
+        return None
+    if learning.change == "retire":
+        return "left"
+    result = heard.hear(
+        target, learning.line, RULES[section].title, replace(learning.said, status="heard")
+    )
+    return "heard" if result.get("success") else "refused"
+
+
 def _apply(
     learning: Learning, section: Section, forgotten: Forgotten, kept_out: KeptOut, now: float
 ) -> Outcome:
@@ -236,17 +247,8 @@ def _apply(
             return "left"
         _note(learning.line, target, section, said)
         return "noted"
-    if (
-        section == "preferences"
-        and learning.change == "add"
-        and (said.where == "glance" or said.inferred)
-    ):
-        # Passive Glance observations and inferred habits never silently take un-evictable
-        # Preferences slots; stage them in Heard, not yet kept for explicit Keep or Dismiss.
-        result = heard.hear(
-            target, learning.line, RULES[section].title, replace(said, status="heard")
-        )
-        return "heard" if result.get("success") else "refused"
+    if (staged := _gated_preference(learning, section, target)) is not None:
+        return staged
     if section in stated_name.NAMED and (
         said.inferred or not stated_name.states(learning.line, said.words)
     ):
