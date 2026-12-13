@@ -12,6 +12,7 @@ from atlas.harness import subagent_prompt_text as text
 from atlas.harness import subagent_type_text as types
 from atlas.harness.computer_sections import ATLAS_CHROME
 from atlas.harness.rep_time import CURRENT_TIME, conversation_started
+from atlas.memory import continual_harness
 
 _OWN_PROMPTS = {
     "watchVideo": types.WATCH_VIDEO,
@@ -19,6 +20,7 @@ _OWN_PROMPTS = {
     "listenAudio": types.LISTEN_AUDIO,
     "proactiveResearcher": types.PROACTIVE_RESEARCHER,
 }
+_MEDIA_ONLY_TYPES = frozenset({"watchVideo", "videoReview", "listenAudio"})
 _COORDINATOR_TYPES = frozenset({"coordinator", "coordinatorRound"})
 
 
@@ -49,7 +51,12 @@ def build(
         CURRENT_TIME,
         cloud_computer=cloud_computer,
     )
-    own_context = [f"{conversation_started(started_at, zone)}.", *context, assignment]
+    own_context = [
+        f"{conversation_started(started_at, zone)}.",
+        *context,
+        _harness_digest(subagent_type, assignment, started_at),
+        assignment,
+    ]
     if subagent_type in _COORDINATOR_TYPES:
         v2 = coordinator_prompt.build(subagent_type, names, user=user, time=time)
         parts = [*v2, *map(_v2_level, [*sections, task_note])]
@@ -87,6 +94,13 @@ def build(
     ]
     parts = [*base, *sections, task_note]
     return session_context.appended(_joined(parts), own_context)
+
+
+def _harness_digest(subagent_type: str, assignment: str, started_at: datetime) -> str:
+    if subagent_type in _MEDIA_ONLY_TYPES:
+        return ""
+    digest, _ = continual_harness.render_digest(query=assignment, now=started_at.timestamp())
+    return digest
 
 
 def _joined(parts: Collection[str]) -> str:

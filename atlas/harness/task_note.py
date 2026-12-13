@@ -15,6 +15,7 @@ from atlas.harness.prompt_text import BATCH_REPORT_NOTE, TASK_NOTE_TERMS, TODO_R
 from atlas.harness.rolodex_index import PAGES_ADDED, pages_added
 from atlas.harness.skill_loads import skill_loads
 from atlas.harness.task_context import instructions as task_instructions
+from atlas.memory import continual_harness
 from atlas.memory.context import (
     MEMORY_CHANGED,
     RECALLED_MEMORY,
@@ -38,6 +39,8 @@ SKILLS_CHANGED = (
 )
 # Compared by package version (docs/adr/2026-10-17-skill-admission-binds-the-bytes-used.md).
 RELOAD = "Changed since you loaded it in this chat (reload it with Skill before relying on it): "
+HARNESS_NOTES_HEADING = "[Learned harness notes"
+_HARNESS_NOTES_CLOSE = "</learned_harness_notes>"
 
 
 def task_note(
@@ -102,6 +105,7 @@ def task_note(
             if _reads_memory(task, frozen_prompt)
             else "",
             _recalled_memory(database, task, frozen_prompt, history, told),
+            _harness_notes_context(database, task, frozen_prompt, history, as_of),
             lessons,
             pages_added(frozen_prompt, _told(history, PAGES_ADDED)),
             skill_changes(skill_note, frozen_prompt, history),
@@ -187,6 +191,14 @@ def _reads_memory(task: tasks.Task | None, frozen_prompt: str) -> bool:
     return not without or holds_memory(frozen_prompt)
 
 
+def _kept_rolodex_names() -> list[str]:
+    return [
+        str(name)
+        for page in rolodex_pages.listed()
+        for name in (page.name, *cast("list[object]", page.top.get("other_names") or []))
+    ]
+
+
 def _recalled_memory(
     database: sqlite3.Connection,
     task: tasks.Task | None,
@@ -200,14 +212,99 @@ def _recalled_memory(
     shown = newest.display_metadata
     if newest.role != "user" or shown.hidden or shown.from_atlas or not newest.content.strip():
         return ""
-    kept_names = [
-        str(name)
-        for page in rolodex_pages.listed()
-        for name in (page.name, *cast("list[object]", page.top.get("other_names") or []))
-    ]
+    kept_names = _kept_rolodex_names()
     already = "\n".join([frozen_prompt, *told, *_told(history, RECALLED_MEMORY)])
     return recalled_memory_context(
         newest.content,
         forgotten=lambda text: bool(rolodex_forgotten.named_in(database, text, kept_names)),
         already_shown=already,
     )
+
+
+def _harness_query(task: tasks.Task | None, history: Sequence[Message]) -> str:
+    for message in reversed(history):
+        shown = message.display_metadata
+        if (
+            message.role == "user"
+            and not message.summary
+            and not shown.hidden
+            and not shown.from_atlas
+            and message.content.strip()
+        ):
+            return message.content.strip()
+    return task.instruction.strip() if task is not None and task.instruction else ""
+
+
+def _filter_forgotten_digest(database: sqlite3.Connection, digest: str) -> str:
+    named = rolodex_forgotten.naming(database, _kept_rolodex_names())
+    raw_lines = digest.splitlines()
+    if len(raw_lines) < 3:
+        return digest
+    header: list[str] = []
+    entries: list[list[str]] = []
+    footer: list[str] = []
+    for line in raw_lines:
+        if line == _HARNESS_NOTES_CLOSE or footer:
+            footer.append(line)
+        elif line.startswith("- "):
+            entries.append([line])
+        elif entries:
+            entries[-1].append(line)
+        else:
+            header.append(line)
+    kept_entries = ["\n".join(group) for group in entries if not named("\n".join(group))]
+    if not kept_entries:
+        return ""
+    return "\n".join([*header, *kept_entries, *footer])
+
+
+def _extract_harness_section(context: str) -> str:
+    at = context.find(HARNESS_NOTES_HEADING)
+    if at < 0:
+        return ""
+    end = context.find(_HARNESS_NOTES_CLOSE, at)
+    if end < 0:
+        return context[at:]
+    return context[at : end + len(_HARNESS_NOTES_CLOSE)]
+
+
+def _digest_entries(section: str) -> frozenset[str]:
+    start = section.find("<learned_harness_notes>")
+    if start < 0:
+        return frozenset()
+    end = section.find(_HARNESS_NOTES_CLOSE, start)
+    body = section[start:end] if end >= 0 else section[start:]
+    entries: list[list[str]] = []
+    for line in body.splitlines():
+        if line.startswith("- "):
+            entries.append([line])
+        elif entries:
+            entries[-1].append(line)
+    return frozenset("\n".join(group) for group in entries)
+
+
+def _harness_notes_context(
+    database: sqlite3.Connection,
+    task: tasks.Task | None,
+    frozen_prompt: str,
+    history: Sequence[Message],
+    as_of: datetime,
+) -> str:
+    if not _reads_memory(task, frozen_prompt):
+        return ""
+    query = _harness_query(task, history)
+    digest, fp = continual_harness.render_digest(query=query, now=as_of.timestamp())
+    if not digest:
+        return ""
+    digest = _filter_forgotten_digest(database, digest)
+    if not digest:
+        return ""
+    marker = f"{HARNESS_NOTES_HEADING} fp={fp[:12]}]"
+    told = _told(history, HARNESS_NOTES_HEADING)
+    if told:
+        last = _extract_harness_section(told[-1])
+        if marker in last and _digest_entries(last) == _digest_entries(digest):
+            return ""
+    elif digest in frozen_prompt:
+        return ""
+    return f"{marker}\n{digest}"
