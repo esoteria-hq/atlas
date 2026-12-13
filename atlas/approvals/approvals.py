@@ -192,7 +192,7 @@ def dismiss(
     return dismissed
 
 
-def bring_back(database: sqlite3.Connection, card_id: str) -> Card:
+def bring_back(database: sqlite3.Connection, card_id: str, *, now: float) -> Card:
     """The user's dismissed card waits for their yes again (or returns as a stuck failed card
     when it was dismissed after failing). Raises CardRefused when it isn't dismissed, its work
     was stopped or changed since, or what it held was let go."""
@@ -215,7 +215,7 @@ def bring_back(database: sqlite3.Connection, card_id: str) -> Card:
     back = cards.undismiss(database, card_id)
     if back is None:
         raise CardRefused("This card isn't dismissed.")
-    attention_budget.record_approval_outcome(database, card_id, outcome="recalled", now=0.0)
+    attention_budget.record_approval_outcome(database, card_id, outcome="recalled", now=now)
     return back
 
 

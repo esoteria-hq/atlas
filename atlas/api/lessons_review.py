@@ -102,10 +102,12 @@ INSTRUCTIONS = "\n\n".join(
         "- One card, or cards on one thread, is never a pattern.\n"
         "- Never a lesson that goes against a Preference or a Standing check, however often the"
         " user left those cards alone. When a line of LESSONS.md goes against one, remove it.\n"
-        "- Never a lesson about a buyer or a deal, money, a deadline, or anything the user asked"
-        ' Atlas to watch, however the cards went: never "Draft replies to dana@northwind.io:'
-        ' keep bringing them quietly" (Dana is a buyer), nor a line naming a buyer, their'
-        " company or their deal. Code refuses an edit citing any such card.\n"
+        "- Never a bring_less lesson about a buyer or a deal, money, a deadline, or anything the"
+        ' user asked Atlas to watch, however the cards went: never "Draft replies to'
+        ' dana@northwind.io: bring them quietly" (Dana is a buyer). Code refuses any bring_less'
+        " edit citing such a card. By contrast, keep_bringing and how_to_bring lessons on those"
+        " cards are encouraged when repeated acted-on or edited patterns show what the user values"
+        " or how they want drafts shaped.\n"
         "- Never bring a line the user removed back unless cards after the removal show it"
         " again.\n"
         "- Update a line when fresh cards show it still holds, and remove it when they show it no"

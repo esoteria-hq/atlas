@@ -402,12 +402,30 @@ def mark_declined(
 
 
 def recall_offer(database: sqlite3.Connection, task_id: str, *, now: float) -> None:
-    """Undo a decline on `task_id` when the user brings it back or a stuck card is recalled."""
+    """Undo a decline on `task_id` without reopening the card as pending (for example, when the
+    user marks a dismissed card as already handled or wrong time)."""
     with transaction(database):
         database.execute(
             "UPDATE attention_offers SET outcome='acted', resolved_at=?, cooldown_cleared_at=? "
             "WHERE task_id=? AND outcome='declined'",
             (now, now, task_id),
+        )
+        database.execute(
+            "UPDATE attention_suppressed_topics SET reopened_at=? "
+            "WHERE source_task_id=? AND reopened_at IS NULL",
+            (now, task_id),
+        )
+
+
+def reopen_offer(database: sqlite3.Connection, task_id: str, *, now: float) -> None:
+    """Return a declined offer to pending (`unanswered`) when its card is brought back or recalled,
+    lifting its decline cooldown and topic suppression without falsely marking it acted."""
+    with transaction(database):
+        database.execute(
+            "UPDATE attention_offers "
+            "SET outcome='unanswered', resolved_at=NULL, reason='', cooldown_cleared_at=NULL "
+            "WHERE task_id=? AND outcome='declined'",
+            (task_id,),
         )
         database.execute(
             "UPDATE attention_suppressed_topics SET reopened_at=? "
@@ -438,7 +456,7 @@ def record_approval_outcome(
     elif outcome == "declined":
         mark_declined(database, owner.task_id, now=now, suppress_topic=True, reason=reason)
     else:
-        recall_offer(database, owner.task_id, now=now)
+        reopen_offer(database, owner.task_id, now=now)
 
 
 def drop_unrung_offer(database: sqlite3.Connection, task_id: str) -> None:
@@ -652,6 +670,15 @@ def _working_hours_window(
     return False, tomorrow_start.timestamp()
 
 
+_SEEN_OFFER_SQL = (
+    "(EXISTS (SELECT 1 FROM card_seen cs "
+    "WHERE cs.card_id = attention_offers.task_id AND cs.card = 'atlas') "
+    "OR EXISTS (SELECT 1 FROM action_reviews ar "
+    "JOIN card_seen cs ON cs.card_id = ar.card_id AND cs.card = 'approval' "
+    "WHERE ar.task_id = attention_offers.task_id))"
+)
+
+
 def _active_category_cooldowns(
     database: sqlite3.Connection, *, now: float, policy: AttentionPolicy
 ) -> tuple[ThrottledCategory, ...]:
@@ -662,7 +689,7 @@ def _active_category_cooldowns(
         rows = database.execute(
             "SELECT category, MAX(offered_at) FROM attention_offers "
             "WHERE category<>'' AND outcome='unanswered' AND cooldown_cleared_at IS NULL "
-            "AND offered_at<=? AND offered_at>? GROUP BY category",
+            f"AND offered_at<=? AND offered_at>? AND {_SEEN_OFFER_SQL} GROUP BY category",
             (unanswered_before, cooldown_window_start),
         ).fetchall()
         for raw_cat, offered_at in rows:
@@ -710,7 +737,7 @@ def _active_cooldown(
         row = database.execute(
             "SELECT MAX(offered_at) FROM attention_offers "
             "WHERE outcome='unanswered' AND cooldown_cleared_at IS NULL "
-            "AND offered_at<=? AND offered_at>?",
+            f"AND offered_at<=? AND offered_at>? AND {_SEEN_OFFER_SQL}",
             (unanswered_before, cooldown_window_start),
         ).fetchone()
         if row is not None and row[0] is not None:

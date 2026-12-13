@@ -319,3 +319,77 @@ def test_acted_on_counts_only_the_seen_cards_that_asked_something() -> None:
 
     assert week.by_fate["answered"] == 1 and week.by_fate["acted as written"] == 2
     assert (week.seen, week.seen_asking, week.acted_on, week.acted_on_rate) == (2, 1, 1, 1.0)
+
+
+def test_full_body_rewrite_measures_high_edit_ratio_despite_internal_metadata() -> None:
+    work = wake_up("pricing")
+    card_id = draft(work)
+    proposed = {
+        "connection_id": "conn-very-long-internal-connection-id-1234567890",
+        "from_account": "rowan.ellington@enterprise-acme.example.com",
+        "thread_id": "thread-gmail-9876543210abcdef9876543210abcdef",
+        "replying_to": "msg-gmail-1234567890abcdef1234567890abcdef",
+        "message_id": "<cafebabe-1234-5678-90ab-cdef12345678@mail.gmail.com>",
+        "draft_id": "draft-abcdef1234567890",
+        "account": "rowan.ellington@enterprise-acme.example.com",
+        "provider": "google",
+        "original": "On Monday Dana wrote: "
+        + ("Please send over the enterprise pricing deck. " * 25),
+        "to": ["dana@globex.com"],
+        "cc": [],
+        "bcc": [],
+        "subject": "Re: Pricing",
+        "body": (
+            "Hi Dana,\n\n"
+            "Thank you so much for reaching out about our Q4 enterprise pricing tiers. "
+            "I have attached the standard breakdown with volume discounts for 50 seats. "
+            "Please let me know what time next week works best to review.\n\n"
+            "Best regards,\nRowan"
+        ),
+    }
+    rewritten = {
+        **proposed,
+        "body": "Dana -- skip the deck, we can do $36k flat if signed by Friday. Confirm?",
+    }
+    with closing(connect()) as database:
+        database.execute(
+            "UPDATE approvals SET payload=? WHERE id=?",
+            (__import__("json").dumps(proposed, sort_keys=True), card_id),
+        )
+        approvals.start_sending(database, card_id, rewritten, now=NOW + 60, by="pressed")
+        approvals.finish(database, card_id, "sent", result_id="sent-rewrite")
+        database.commit()
+
+    edited = line_of(card_id)
+    assert edited.fate == "acted after edits"
+    assert edited.edited is not None and edited.edited >= 0.70, f"got {edited.edited}"
+
+
+def test_working_and_cant_tell_cards_never_count_as_acted() -> None:
+    sending_card = draft(wake_up("pricing"))
+    seen(sending_card, "approval", at=NOW + 60)
+    unknown_card = draft(wake_up("renewal"))
+    seen(unknown_card, "approval", at=NOW + 60)
+    with closing(connect()) as database:
+        sending_obj = approvals.find_card(database, sending_card)
+        unknown_obj = approvals.find_card(database, unknown_card)
+        assert sending_obj is not None and unknown_obj is not None
+        approvals.start_sending(
+            database, sending_card, sending_obj.payload, now=NOW + 120, by="pressed"
+        )
+        approvals.start_sending(
+            database, unknown_card, unknown_obj.payload, now=NOW + 120, by="pressed"
+        )
+        approvals.finish(database, unknown_card, "unknown", problem="Timed out.")
+        database.commit()
+
+    in_flight = line_of(sending_card, until=NOW + 2 * DAY)
+    assert in_flight.fate == "waiting"
+    assert in_flight.after is None
+
+    uncertain = line_of(unknown_card, until=NOW + 2 * DAY)
+    assert uncertain.fate == "failed"
+    assert uncertain.after == "can't tell if it went"
+
+    week = cards_log.numbers(log(until=NOW + 2 * DAY), days=7)
+    assert week.acted_on == 0

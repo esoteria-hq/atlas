@@ -590,10 +590,66 @@ def _after(
     return "no reply" if work.until - went >= REPLY_WITHIN else "no reply yet"
 
 
+_EDITABLE_FIELDS = frozenset(
+    {
+        "subject",
+        "body",
+        "text",
+        "content",
+        "message",
+        "comment",
+        "to",
+        "cc",
+        "bcc",
+        "recipients",
+        "title",
+        "summary",
+        "description",
+        "start",
+        "end",
+        "notes",
+        "fields",
+        "amount",
+        "destination",
+    }
+)
+_INTERNAL_FIELDS = frozenset(
+    {
+        "connection_id",
+        "from_account",
+        "thread_id",
+        "replying_to",
+        "message_id",
+        "draft_id",
+        "account",
+        "holds",
+        "provider",
+    }
+)
+
+
+def _diff_fields(
+    proposed: approvals.JsonObject, payload: approvals.JsonObject
+) -> tuple[dict[str, object], dict[str, object]]:
+    all_keys = set(proposed) | set(payload)
+    editable = all_keys & _EDITABLE_FIELDS
+    if editable and any(proposed.get(key) != payload.get(key) for key in editable):
+        keys = editable
+    else:
+        keys = all_keys - _INTERNAL_FIELDS
+    if not keys:
+        return dict(proposed), dict(payload)
+    return (
+        {key: proposed.get(key) for key in keys},
+        {key: payload.get(key) for key in keys},
+    )
+
+
 def _edited(card: approvals.Card) -> float | None:
     if card.proposed_payload is None:
         return None
-    before, after = _words(card.proposed_payload), _words(card.payload)
+    before_fields, after_fields = _diff_fields(card.proposed_payload, card.payload)
+    before, after = _words(before_fields), _words(after_fields)
     return round(1 - difflib.SequenceMatcher(None, before, after, autojunk=False).ratio(), 2)
 
 

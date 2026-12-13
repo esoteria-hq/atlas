@@ -135,29 +135,34 @@ def _three_threads_one_handled_elsewhere() -> list[Line]:
 
 @pytest.mark.parametrize("section", ["bring_less", "how_to_bring"])
 @pytest.mark.parametrize(
-    ("seeded", "reason"),
+    ("seeded", "bring_less_reason", "how_to_bring_reason"),
     [
-        (_one_thread_in_a_minute, "acted_on"),
-        (lambda: [card(1 + n / 24, "podcast-1") for n in range(4)], "too_few_threads"),
-        (lambda: [card(1 + n / 24, f"t{n}") for n in range(4)], "too_few_days"),
-        (_three_threads_one_handled_elsewhere, "acted_on"),
-        (lambda: [card(ago, f"t{ago}") for ago in (1, 2, 3)], "too_few_cards"),
+        (_one_thread_in_a_minute, "acted_on", "handled_elsewhere"),
+        (
+            lambda: [card(1 + n / 24, "podcast-1") for n in range(4)],
+            "too_few_threads",
+            "too_few_threads",
+        ),
+        (lambda: [card(1 + n / 24, f"t{n}") for n in range(4)], "too_few_days", "too_few_days"),
+        (_three_threads_one_handled_elsewhere, "acted_on", "handled_elsewhere"),
+        (lambda: [card(ago, f"t{ago}") for ago in (1, 2, 3)], "too_few_cards", "too_few_cards"),
     ],
     ids=["one-thread-one-minute", "one-thread", "one-day", "handled-elsewhere", "three-cards"],
 )
 def test_a_line_that_can_quieten_a_kind_meets_one_bar_whichever_section_it_names(
-    section: Section, seeded: Any, reason: str
+    section: Section, seeded: Any, bring_less_reason: str, how_to_bring_reason: str
 ) -> None:
     lines = seeded()
     material = lesson_rules.prepare(lines, Lessons(), (), zone=UTC, now=NOW)
     words = "Podcast guest invitations: bring them quietly; the user left them."
+    expected = bring_less_reason if section == "bring_less" else how_to_bring_reason
 
     judged = lesson_rules.judged(
         material, [Proposed("add", section, "", words, tuple(material.cards), "Left alone.")]
     )
 
     assert judged.kept == ()
-    assert [each.reason for each in judged.refused] == [reason]
+    assert [each.reason for each in judged.refused] == [expected]
 
 
 def test_keep_bringing_crystallizes_from_two_acted_cards_across_two_threads() -> None:
@@ -179,3 +184,75 @@ def test_keep_bringing_crystallizes_from_two_acted_cards_across_two_threads() ->
     )
     assert len(judged.kept) == 1
     assert judged.refused == ()
+
+
+@pytest.mark.parametrize(
+    ("bound", "refusal"),
+    [
+        ("buyer", "about_a_buyer"),
+        ("money", "about_money"),
+        ("watched", "watched"),
+        ("deadline", "has_deadline"),
+    ],
+)
+def test_never_bounds_block_bring_less_but_allow_keep_bringing_and_how_to_bring(
+    bound: lesson_rules.Never, refusal: str
+) -> None:
+    seen_lines = [card(ago, f"deal-{ago}") for ago in (1, 2, 3, 4)]
+    acted_lines = [
+        replace(card(ago, f"deal-{ago}"), fate="acted after edits") for ago in (1, 2, 3, 4)
+    ]
+    never_seen: dict[str, lesson_rules.Never] = {seen_lines[0].card_id or "": bound}
+    never_acted: dict[str, lesson_rules.Never] = {acted_lines[0].card_id or "": bound}
+
+    bring_less_mat = lesson_rules.prepare(
+        seen_lines, Lessons(), (), zone=UTC, now=NOW, never=never_seen
+    )
+    blocked = lesson_rules.judged(
+        bring_less_mat,
+        [
+            Proposed(
+                "add",
+                "bring_less",
+                "",
+                "Buyer renewal drafts: bring them quietly.",
+                tuple(bring_less_mat.cards),
+                "Left alone.",
+            )
+        ],
+    )
+    assert blocked.kept == ()
+    assert [each.reason for each in blocked.refused] == [refusal]
+
+    acted_mat = lesson_rules.prepare(
+        acted_lines, Lessons(), (), zone=UTC, now=NOW, never=never_acted
+    )
+    keep_res = lesson_rules.judged(
+        acted_mat,
+        [
+            Proposed(
+                "add",
+                "keep_bringing",
+                "",
+                "Buyer renewal drafts: keep bringing them; the user sent four.",
+                tuple(acted_mat.cards)[:2],
+                "Acted on.",
+            )
+        ],
+    )
+    assert len(keep_res.kept) == 1 and keep_res.refused == ()
+
+    how_res = lesson_rules.judged(
+        acted_mat,
+        [
+            Proposed(
+                "add",
+                "how_to_bring",
+                "",
+                "Buyer renewal drafts: keep them under three sentences; the user shortened four.",
+                tuple(acted_mat.cards),
+                "Edited repeatedly.",
+            )
+        ],
+    )
+    assert len(how_res.kept) == 1 and how_res.refused == ()

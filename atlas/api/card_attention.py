@@ -224,20 +224,40 @@ async def dismiss_reason(
         return TrailDismissReasonResult(accepted=False)
     now = connection.accounts.clock().timestamp()
     with transaction(database):
-        for card_id in params.ids:
-            card_dismissals.give_reason(database, card_id, params.reason)
-        if params.reason == "already_handled":
-            now_dt = connection.accounts.clock()
-            for owner in owners:
-                attention_budget.recall_offer(database, owner.task_id, now=now)
-                if owner.title:
-                    now_focus.record_handled(owner.title, now=now_dt)
-        elif params.reason == "not_useful":
-            for owner in owners:
-                attention_budget.mark_declined(
-                    database, owner.task_id, now=now, suppress_topic=True, reason="not_useful"
-                )
+        _record_dismiss_reasons(database, params)
+        _apply_dismiss_reason_budget(connection, params.reason, owners, now)
     return TrailDismissReasonResult(accepted=True)
+
+
+def _record_dismiss_reasons(database: sqlite3.Connection, params: TrailDismissReasonParams) -> None:
+    for card_id in params.ids:
+        card_dismissals.give_reason(database, card_id, params.reason)
+        if params.card == "atlas":
+            for child_id in card_dismissals.taken_with(database, card_id):
+                card_dismissals.give_reason(database, child_id, params.reason)
+
+
+def _apply_dismiss_reason_budget(
+    connection: RpcConnection,
+    reason: card_dismissals.DismissReason,
+    owners: list[execution_cards.Card],
+    now: float,
+) -> None:
+    database = connection.database
+    if reason == "already_handled":
+        now_dt = connection.accounts.clock()
+        for owner in owners:
+            attention_budget.recall_offer(database, owner.task_id, now=now)
+            if owner.title:
+                now_focus.record_handled(owner.title, now=now_dt)
+    elif reason == "wrong_time":
+        for owner in owners:
+            attention_budget.recall_offer(database, owner.task_id, now=now)
+    elif reason == "not_useful":
+        for owner in owners:
+            attention_budget.mark_declined(
+                database, owner.task_id, now=now, suppress_topic=True, reason="not_useful"
+            )
 
 
 def _dismissed_own(

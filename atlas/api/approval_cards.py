@@ -570,7 +570,9 @@ class ApprovalDesk:
     def bring_back(self, card_id: str) -> ApprovalCard:
         """The user's dismissed card waits for them again. Raises approvals.CardRefused."""
         with transaction(self._using.database):
-            card = approvals.bring_back(self._using.database, card_id)
+            card = approvals.bring_back(
+                self._using.database, card_id, now=self._using.clock().timestamp()
+            )
             card_dismissals.forget(self._using.database, card_id)
         return self._changed(card)
 
