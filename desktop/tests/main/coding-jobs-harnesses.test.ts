@@ -481,8 +481,10 @@ describe("open-source coding harness sandboxes and drivers", () => {
     async () => {
       const tempRoot = mkdtempSync(join(tmpdir(), "atlas-pi-relay-e2e-"));
       const receivedAuth: string[] = [];
+      const receivedUrls: string[] = [];
       const relayServer = createServer((req, res) => {
         receivedAuth.push(req.headers.authorization ?? "");
+        receivedUrls.push(req.url ?? "");
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true }));
       });
@@ -600,6 +602,7 @@ for raw in sys.stdin:
         expect(check.argv).toContain("--provider");
         expect(check.argv).toContain("--offline");
         expect(receivedAuth).toEqual(["Bearer real-engine-token-secret"]);
+        expect(receivedUrls).toEqual(["/v1/responses"]);
 
         const transcript = await jobs.handlers["coding.transcript"]({ job_id: jobId });
         expect(
@@ -620,8 +623,10 @@ for raw in sys.stdin:
     async () => {
       const tempRoot = mkdtempSync(join(tmpdir(), "atlas-acp-relay-e2e-"));
       const receivedAuth: string[] = [];
+      const receivedUrls: string[] = [];
       const relayServer = createServer((req, res) => {
         receivedAuth.push(req.headers.authorization ?? "");
+        receivedUrls.push(req.url ?? "");
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true }));
       });
@@ -747,7 +752,7 @@ for raw in sys.stdin:
           model: "claude-sonnet-4",
           harness: { id: "goose", name: "Goose", command: acpPath, args: [], state_dirs: [] },
           relay: {
-            base_url: `http://127.0.0.1:${port}`,
+            base_url: `http://127.0.0.1:${port}/model-relay/prof/v1`,
             token: "real-acp-relay-token",
             wire: "messages",
           },
@@ -769,6 +774,7 @@ for raw in sys.stdin:
         expect(relayEnv.ANTHROPIC_API_KEY).toBeTruthy();
         expect(relayEnv.ANTHROPIC_API_KEY).not.toBe("real-acp-relay-token");
         expect(receivedAuth).toEqual(["Bearer real-acp-relay-token"]);
+        expect(receivedUrls).toEqual(["/model-relay/prof/v1/messages"]);
 
         const relayTranscript = await jobs.handlers["coding.transcript"]({ job_id: relayJobId });
         expect(
