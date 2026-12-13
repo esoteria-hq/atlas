@@ -5,6 +5,7 @@ staging (docs/adr/2026-10-30-memory-is-two-files.md).
 
 import hashlib
 import logging
+import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -295,6 +296,7 @@ class MemoryStore:
         self._said = said
         self._removed: Line | None = None
         self._removing: Line | None = None
+        self._lock = threading.RLock()
 
     def entries(self, target: Target) -> list[str]:
         """The target's lines on disk now, each as its words."""
@@ -334,18 +336,23 @@ class MemoryStore:
             return _error(line)
         if blocked := _refusal(line.text):
             return _error(blocked)
-        was = self._removed if self._removed and self._removed.section == line.section else None
+        with self._lock:
+            was = self._removed if self._removed and self._removed.section == line.section else None
 
-        def change(lines: list[Line]) -> Result | _Change:
-            if any(held.text == line.text for held in lines):
-                return self._success(target, lines, "Entry already exists (no duplicate added).")
-            added = ordered([*lines, line])
-            if problem := layout.check(target, added):
-                return _error(problem)
-            logged: Logged = [("replace", line.text, was.text) if was else ("add", line.text, None)]
-            return _Change(added, "Entry added.", logged=logged)
+            def change(lines: list[Line]) -> Result | _Change:
+                if any(held.text == line.text for held in lines):
+                    return self._success(
+                        target, lines, "Entry already exists (no duplicate added)."
+                    )
+                added = ordered([*lines, line])
+                if problem := layout.check(target, added):
+                    return _error(problem)
+                logged: Logged = (
+                    [("replace", line.text, was.text)] if was else [("add", line.text, None)]
+                )
+                return _Change(added, "Entry added.", logged=logged)
 
-        return self._mutate(target, change, corrected=was)
+            return self._mutate(target, change, corrected=was)
 
     def replace(
         self, target: Target, old_text: str, new_content: str, section: str | None = None
@@ -357,15 +364,19 @@ class MemoryStore:
             return _error("old_text cannot be empty.")
         if not new_content.strip():
             return _error("new_content cannot be empty. Use 'remove' to delete entries.")
-        return self._mutate(target, self._editing(target, old_text.strip(), new_content, section))
+        with self._lock:
+            return self._mutate(
+                target, self._editing(target, old_text.strip(), new_content, section)
+            )
 
     def remove(self, target: Target, old_text: str) -> Result:
         """Remove the active or archived line `old_text` uniquely identifies."""
         if not old_text.strip():
             return _error("old_text cannot be empty.")
-        result = self._mutate(target, self._editing(target, old_text.strip(), None, None))
-        self._removed = self._removing if result.get("success") else None
-        return result
+        with self._lock:
+            result = self._mutate(target, self._editing(target, old_text.strip(), None, None))
+            self._removed = self._removing if result.get("success") else None
+            return result
 
     def apply_batch(self, target: Target, operations: Sequence[object]) -> Result:
         """Apply add/replace/remove operations all-or-nothing, checking the layout on the result
@@ -419,7 +430,8 @@ class MemoryStore:
                 logged,
             )
 
-        return self._mutate(target, change)
+        with self._lock:
+            return self._mutate(target, change)
 
     def _editing(
         self, target: Target, old_text: str, new_content: str | None, section: str | None

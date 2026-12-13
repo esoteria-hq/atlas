@@ -56,21 +56,17 @@ def forget_holding(forgotten: Callable[[str], bool]) -> None:
     word_path = paths.your_voice_word_file()
     with file_lock(voice_path), file_lock(word_path):
         if voice_path.exists():
-            try:
-                raw = voice_path.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                raw = None
-            if raw is not None:
-                lines = raw.splitlines()
-                kept = [line for line in lines if not forgotten(voice_line(line))]
-                if kept != lines:
-                    if kept:
-                        _write(kept, learned_at() or 0.0)
-                    else:
-                        with suppress(FileNotFoundError):
-                            voice_path.unlink()
+            raw = voice_path.read_text(encoding="utf-8")
+            lines = raw.splitlines()
+            kept = [line for line in lines if not forgotten(voice_line(line))]
+            if kept != lines:
+                if kept:
+                    _write(kept, learned_at() or 0.0)
+                else:
+                    with suppress(FileNotFoundError):
+                        voice_path.unlink()
         if word_path.exists():
-            word = _read_word()
+            word = _read_word_strict()
             kept_word = {
                 "kept": [line for line in word["kept"] if not forgotten(line)],
                 "not_me": [line for line in word["not_me"] if not forgotten(line)],
@@ -89,8 +85,14 @@ def holding(forgotten: Callable[[str], bool]) -> bool:
             return True
         if any(forgotten(voice_line(line)) for line in raw.splitlines()):
             return True
-    word = _read_word()
-    return any(forgotten(line) for line in (*word["kept"], *word["not_me"]))
+    word_path = paths.your_voice_word_file()
+    if word_path.exists():
+        try:
+            word = _read_word_strict()
+        except (OSError, ValueError, KeyError, TypeError):
+            return True
+        return any(forgotten(line) for line in (*word["kept"], *word["not_me"]))
+    return False
 
 
 def learned_at() -> float | None:
@@ -113,13 +115,18 @@ def save(text: str, *, at: float) -> None:
         _write(lines, at)
 
 
-def add(line: str, *, at: float) -> bool:
-    """Keep a writing rule the user added themselves in YOUR_VOICE.md and preserve it across future
-    voice refreshes. False when the voice already has that line (case-insensitively)."""
+def validate(line: str) -> None:
+    """Raise MemoryRefused if `line` holds a threat or service credential."""
     if first_threat_message(line):
         raise MemoryRefused("blocked")
     if holds_a_credential(line):
         raise MemoryRefused("credential")
+
+
+def add(line: str, *, at: float) -> bool:
+    """Keep a writing rule the user added themselves in YOUR_VOICE.md and preserve it across future
+    voice refreshes. False when the voice already has that line (case-insensitively)."""
+    validate(line)
     path = paths.your_voice_file()
     with file_lock(path):
         lines = _lines()
@@ -222,10 +229,14 @@ def _merged(lines: list[str], more: Sequence[str], less: Sequence[str]) -> list[
     return kept + [line for line in more if line.casefold() not in {k.casefold() for k in kept}]
 
 
+def _read_word_strict() -> _Word:
+    word = json.loads(paths.your_voice_word_file().read_text(encoding="utf-8"))
+    return {"kept": list(word["kept"]), "not_me": list(word["not_me"])}
+
+
 def _read_word() -> _Word:
     try:
-        word = json.loads(paths.your_voice_word_file().read_text(encoding="utf-8"))
-        return {"kept": list(word["kept"]), "not_me": list(word["not_me"])}
+        return _read_word_strict()
     except (OSError, ValueError, KeyError, TypeError):
         return {"kept": [], "not_me": []}
 
@@ -241,11 +252,18 @@ def _write(lines: list[str], at: float) -> None:
 def _write_at_once(path: Path, text: str, *, at: float | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=".your-voice-")
-    with os.fdopen(descriptor, "w", encoding="utf-8") as file:
-        file.write(text)
-    if at is not None:
-        os.utime(temporary, (at, at))
-    Path(temporary).replace(path)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
+        if at is not None:
+            os.utime(temporary, (at, at))
+        Path(temporary).replace(path)
+    except BaseException:
+        with suppress(OSError):
+            Path(temporary).unlink()
+        raise
 
 
 def _read() -> str:

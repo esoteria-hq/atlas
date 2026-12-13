@@ -16,6 +16,7 @@ from atlas.harness import (
     disk_pressure,
     frozen_prompt,
     github_event_news,
+    lessons_note,
 )
 from atlas.harness.approval_outcomes import outcome_lines
 from atlas.harness.budget import CLOSING_REQUESTS
@@ -326,6 +327,9 @@ def forget_shown(connection: sqlite3.Connection, forgotten: Callable[[str], bool
     as a compaction builds it (`frozen_prompt.rebuilt`): its history and its run stay, a run going
     finishes its turn on the prompt it began with, and the next reads the new one."""
     rewrite_notes_holding(connection, MEMORY_CHANGED, lambda note: _without(note, forgotten))
+    rewrite_notes_holding(
+        connection, lessons_note.HEADING, lambda note: _without_lessons(note, forgotten)
+    )
     frozen_for = connection.execute(
         "SELECT id, model FROM sessions WHERE system_prompt_hash IS NOT NULL"
     ).fetchall()
@@ -348,6 +352,27 @@ def _without(note: StoredNote, forgotten: Callable[[str], bool]) -> StoredNote:
     kept = without_forgotten(context, forgotten)
     if kept == context:
         return note
+    state = json.loads(note.evidence)["atlas_context_evidence"]["task_state"]
+    return replace(note, evidence=ContextNote(note.trusted, state, kept).evidence_text())
+
+
+def _without_lessons(note: StoredNote, forgotten: Callable[[str], bool]) -> StoredNote:
+    context = context_of(note.evidence)
+    at = context.find(lessons_note.HEADING)
+    if at < 0:
+        return note
+    head = context[:at]
+    tail = context[at:]
+    parts = tail.split("\n\n", 1)
+    block = parts[0]
+    rest = f"\n\n{parts[1]}" if len(parts) > 1 else ""
+    lines = block.splitlines()
+    kept_lines = [
+        line for line in lines if not (line.lstrip().startswith("- ") and forgotten(line[2:]))
+    ]
+    if kept_lines == lines:
+        return note
+    kept = head + "\n".join(kept_lines) + rest
     state = json.loads(note.evidence)["atlas_context_evidence"]["task_state"]
     return replace(note, evidence=ContextNote(note.trusted, state, kept).evidence_text())
 

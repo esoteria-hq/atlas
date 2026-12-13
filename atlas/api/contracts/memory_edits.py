@@ -23,6 +23,7 @@ type ForgetStore = Literal[
     "daily files",
     "memory log",
     "LESSONS.md",
+    "YOUR_VOICE.md",
     "Rolodex",
     "Rolodex notes",
     "Glances",

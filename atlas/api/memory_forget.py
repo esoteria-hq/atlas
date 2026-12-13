@@ -72,7 +72,7 @@ async def forget(connection: RpcConnection, params: MemoryForgetParams) -> Memor
     brief_notes.forget_holding(database, forgetting.holds)
     try:
         your_voice.forget_holding(forgetting.holds)
-    except OSError as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         logger.warning("Forget: YOUR_VOICE couldn't be rewritten: %s", error)
     glances.forget_holding(database, forgetting.mentioned_in, words=_stems(forgetting))
     suggestion_events.forget_holding(database, _named_by(forgetting))
@@ -90,6 +90,8 @@ def _still_in(connection: RpcConnection, forgetting: Forgetting) -> list[ForgetS
         held.append("Rolodex")
     if rolodex_notes.holding(connection.database, forgetting.holds):
         held.append("Rolodex notes")
+    if your_voice.holding(forgetting.holds):
+        held.append("YOUR_VOICE.md")
     if glances.holding(connection.database, forgetting.mentioned_in, words=_stems(forgetting)):
         held.append("Glances")
     return held

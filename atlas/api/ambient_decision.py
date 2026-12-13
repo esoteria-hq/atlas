@@ -532,13 +532,21 @@ def _asked_for(database: sqlite3.Connection, item: open_items.Item) -> bool:
 
 def rules(memory: Path | None = None) -> str:
     """MEMORY.md's Preferences section (this profile's, or the file `memory`): every rule the
-    user gave for how Atlas works."""
+    user gave for how Atlas works, with threat-matching lines omitted."""
+    from atlas.memory.threats import scan_for_threats
+
     try:
         text = (memory or paths.memory_file()).read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return ""
     found = re.search(r"^## Preferences\s*$(?P<body>.*?)(?=^## |\Z)", text, re.M | re.S)
-    return re.sub(r"<!--.*?-->", "", found["body"], flags=re.S).strip() if found else ""
+    if not found:
+        return ""
+    cleaned = re.sub(r"<!--.*?-->", "", found["body"], flags=re.S)
+    safe_lines = [
+        line for line in cleaned.splitlines() if not scan_for_threats(line, scope="memory")
+    ]
+    return "\n".join(safe_lines).strip()
 
 
 def _record(

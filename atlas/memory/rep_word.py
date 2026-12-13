@@ -106,6 +106,8 @@ def add_lines(file: AddableFile, texts: Sequence[str], *, at: datetime, kept_out
     if file == "voice":
         if words and (refusal := kept_out(words)) is not None:
             raise MemoryRefused(refusal)
+        for each in words:
+            your_voice.validate(each)
         added_voice = False
         for each in words:
             if your_voice.add(each, at=at.timestamp()):
