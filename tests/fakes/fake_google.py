@@ -756,6 +756,12 @@ class FakeGoogle(httpx.AsyncBaseTransport):
     def _editors(self, request: httpx.Request, recorded: Recorded, path: str) -> httpx.Response:
         if (address := self._owner_of(request)) is None:
             return _error(401, "authError", "Request had invalid authentication credentials.")
+        if "/" in (request.url.params.get("fields") or ""):
+            return _error(
+                400,
+                "INVALID_ARGUMENT",
+                "Invalid field selection: Docs, Sheets and Slides use dots, not slashes.",
+            )
         if request.method == "GET" and request.url.host == "sheets.googleapis.com":
             return sheets_answer(self.drive(address), request, path)
         return edit_answer(
