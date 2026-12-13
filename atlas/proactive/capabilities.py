@@ -159,7 +159,7 @@ def round_products(database: sqlite3.Connection, account: Connection) -> tuple[s
         )
         return () if has_slack_binding else ("Messages",)
     if provider == "linear":
-        if "read" in account.scopes and account.account_key:
+        if "read" in account.scopes and account.member_id:
             return ()
         has_linear_binding = any(
             bound.ambient and bound.member_id

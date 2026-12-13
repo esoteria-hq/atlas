@@ -11,22 +11,31 @@ from atlas.store.db import transaction
 from atlas.store.sessions import DisplayMetadata, Message, add_message
 from atlas.store.waits import Wait
 from atlas.tool_names import current_name
+from atlas.tools.registry import concrete_call, parallel_safe, parse_arguments
 
 _READS_ONLY = frozenset(
     {"OpenUrl", "ReadPageElements", "ScrollPage", "GoBack", "ManageBrowserTabs"}
 )
 
 
+def _is_pure_read(name: str, arguments: str) -> bool:
+    if name in _READS_ONLY:
+        return True
+    concrete, raw = concrete_call(name, arguments)
+    parsed = parse_arguments(raw)
+    return parsed is not None and parallel_safe(concrete, parsed)
+
+
 async def reconcile(
     database: sqlite3.Connection, task: tasks.Task, computer: CloudComputer | None, now: float
 ) -> Wait | None:
     """Return the remaining wait, or None once every interrupted step has a known outcome."""
-    for call_id, name in step_reconciliation.pending_steps(database, task.id):
+    for call_id, name, arguments in step_reconciliation.pending_step_calls(database, task.id):
         result: dict[str, object] | None = None
         if task.toolset == "financial" and current_name(name) == "SubmitFinancialFindings":
             result = _findings(database, task)
-        elif name in _READS_ONLY or task.toolset == "financial":
-            result = {"error": "A restart cut this off; it only reads the page, so read it again."}
+        elif _is_pure_read(name, arguments) or task.toolset == "financial":
+            result = {"error": "A restart cut this off; it only reads, so read it again."}
         elif current_name(name) == "Task":
             result = _started(database, task, call_id)
         elif current_name(name) == "Shell" and (whole := whole_cloud_computer(computer)):
