@@ -89,7 +89,15 @@ def as_store_operation(args: JsonObject, context: ToolContext) -> JsonObject | s
     if action == "write":
         return _written(args, context, now)
     if action == "close":
-        return close_operation(database, args, _MERGED)
+        task = context.run_state.task
+        attach_read_mail = task is not None and task.trigger != "chat"
+        return close_operation(
+            database,
+            args,
+            _MERGED,
+            session_id=context.session_id,
+            attach_read_mail=attach_read_mail,
+        )
     return args if action in _OLD_READS else tool_error(_FILE_ACTIONS_ONLY)
 
 

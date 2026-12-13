@@ -347,6 +347,11 @@ def _tracking(text: str, values: dict[str, Any], zone: tzinfo) -> list[str]:
 def _next_check(text: str, values: dict[str, Any], zone: tzinfo, now: float) -> list[str]:
     found = re.fullmatch(r"(?P<when>[^(]+?)\s*\((?P<why>.+)\)", text)
     if found is None:
+        bare = _moment(text.strip(), zone)
+        if bare is not None:
+            values["check_reason"] = "scheduled follow-up"
+            values["check_at"] = bare if bare > now else DUE_NOW
+            return []
         return [f"Next check is a time ({_WHEN}) with its reason in brackets, or none (why)."]
     when, why = found["when"].strip(), found["why"].strip()
     values["check_reason"] = why

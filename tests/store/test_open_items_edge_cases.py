@@ -4,7 +4,7 @@ Rounds surfacing, hybrid/cloud embeddings, and near-duplicate detection."""
 import base64
 import json
 from contextlib import closing
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import numpy as np
@@ -13,13 +13,17 @@ import pytest
 from atlas.embedding_models import OPENAI_SMALL
 from atlas.integrations import cloud_embeddings
 from atlas.proactive import round_messages
+from atlas.source_refs import SourceRef
 from atlas.store import (
     open_item_health,
     open_item_search,
     open_items,
     open_items_file,
+    sessions,
 )
 from atlas.store.db import connect
+from atlas.tools import open_items as oi_tool
+from atlas.tools import second_items
 from tests.store.work_origins import NOW
 
 FUTURE = NOW + 86_400.0
@@ -88,6 +92,7 @@ def _seed(database: Any, goal_key: str, text: str, **extra: Any) -> open_items.I
         ({"tracking": "paused"}, "inactive_reason", "paused by the user"),
         ({"next_check": "now (reply arrived)"}, "check_at", "now"),
         ({"next_check": "none (waiting on reply)"}, "check_at", None),
+        ({"next_check": "2027-01-20 09:00"}, "check_reason", "scheduled follow-up"),
         (
             {"next_check": "2027-01-20 09:00 (check (urgent) reply)"},
             "check_reason",
@@ -125,7 +130,7 @@ def test_parse_valid_block_variants(
         ({"deadline": "tomorrow"}, "Deadline"),
         ({"move": "someone"}, "Whose move"),
         ({"tracking": "muted"}, "Tracking"),
-        ({"next_check": "2027-01-20 09:00"}, "brackets"),
+        ({"next_check": "none"}, "brackets"),
         ({"next_check": f"2027-01-20 09:00 ({'a' * 301})"}, "300"),
         ({"next_check": "someday (reason)"}, "Next check"),
         ({"sources": "a · b · c · d"}, "Sources"),
@@ -403,3 +408,154 @@ def test_embed_cloud_sync_base64_and_error_handling() -> None:
         pytest.raises(cloud_embeddings.CloudEmbeddingError, match="HTTP 503"),
     ):
         cloud_embeddings.embed_cloud_sync(OPENAI_SMALL, "sk-test", ["hello"], http=client)
+
+
+def test_find_recently_closed_catches_shared_source_and_near_dup_and_respects_boundaries() -> None:
+    with closing(connect()) as database:
+        closed = _seed(
+            database,
+            "acme-17-acceptance",
+            "ACME-17 customer acceptance",
+            done_when="Acme confirms acceptance of pilot quote ACME-17.",
+            source_refs=[
+                {
+                    "source": "mail.thread",
+                    "connection_id": "g-1",
+                    "resource": "different-customer-thread",
+                }
+            ],
+        )
+        open_items.change(
+            database,
+            closed.id,
+            closed.revision,
+            {},
+            evidence="Buyer approved ACME-17.",
+            task_id="",
+            now=NOW,
+            resolution="fulfilled",
+        )
+
+        # Same source on a new item matches with reason="source".
+        by_source = open_item_search.find_recently_closed(
+            database,
+            now=NOW + 60.0,
+            text="ACME-17 pilot quote accepted",
+            source_refs=[
+                {
+                    "source": "mail.thread",
+                    "connection_id": "g-1",
+                    "resource": "different-customer-thread",
+                }
+            ],
+        )
+        assert len(by_source) == 1 and by_source[0].item.id == closed.id
+        assert by_source[0].reason == "source"
+
+        # Different source but same topic & ID matches lexically.
+        by_text = open_item_search.find_recently_closed(
+            database,
+            now=NOW + 60.0,
+            text="ACME-17 customer acceptance",
+            done_when="Acme confirms acceptance of pilot quote ACME-17.",
+            source_refs=[
+                {"source": "linear.issue", "connection_id": "lin-1", "resource": "ENG-42"}
+            ],
+        )
+        assert len(by_text) == 1 and by_text[0].item.id == closed.id
+
+        # Conflicting ID (ACME-18) is NOT blocked.
+        other_id = open_item_search.find_recently_closed(
+            database,
+            now=NOW + 60.0,
+            text="ACME-18 customer acceptance",
+            done_when="Acme confirms acceptance of pilot quote ACME-18.",
+        )
+        assert other_id == []
+
+        # Passing separate_from bypasses the guard.
+        separated = open_item_search.find_recently_closed(
+            database,
+            now=NOW + 60.0,
+            text="ACME-17 pilot quote accepted",
+            source_refs=[
+                {
+                    "source": "mail.thread",
+                    "connection_id": "g-1",
+                    "resource": "different-customer-thread",
+                }
+            ],
+            separate_from=frozenset({closed.id}),
+        )
+        assert separated == []
+
+        # Older than 7 days is outside the window.
+        expired = open_item_search.find_recently_closed(
+            database,
+            now=NOW + 8 * 86_400.0,
+            text="ACME-17 customer acceptance",
+            source_refs=[
+                {
+                    "source": "mail.thread",
+                    "connection_id": "g-1",
+                    "resource": "different-customer-thread",
+                }
+            ],
+        )
+        assert expired == []
+
+
+def test_background_close_attaches_read_email_threads_only() -> None:
+    with closing(connect()) as database:
+        item = _seed(
+            database,
+            "acme-close-mail",
+            "ACME-17 customer acceptance",
+            source_refs=[
+                {"source": "linear.issue", "connection_id": "lin-1", "resource": "ENG-42"}
+            ],
+        )
+        sessions.create_session(database, "s-bg", source="event", model="test", now=NOW)
+        sessions.add_message(
+            database,
+            "s-bg",
+            sessions.Message(
+                role="tool",
+                content="ok",
+                source_refs=(
+                    SourceRef(
+                        tool="ReadEmailThread",
+                        connection_id="g-1",
+                        resource="different-customer-thread",
+                    ),
+                    SourceRef(
+                        tool="SearchEmailThreads",
+                        connection_id="g-1",
+                        resource="unrelated-search-hit",
+                    ),
+                ),
+            ),
+            now=NOW,
+        )
+
+        bg_op = second_items.close_operation(
+            database,
+            {"id": item.id, "why": "done", "evidence": "Approved."},
+            oi_tool._MERGED,  # pyright: ignore[reportPrivateUsage] - tests close_operation directly
+            session_id="s-bg",
+            attach_read_mail=True,
+        )
+        assert isinstance(bg_op, dict)
+        refs_out = cast(list[dict[str, str]], bg_op["source_refs"])
+        resources = [r["resource"] for r in refs_out]
+        assert "ENG-42" in resources and "different-customer-thread" in resources
+        assert "unrelated-search-hit" not in resources
+
+        chat_op = second_items.close_operation(
+            database,
+            {"id": item.id, "why": "done", "evidence": "Approved."},
+            oi_tool._MERGED,  # pyright: ignore[reportPrivateUsage] - tests close_operation directly
+            session_id="s-bg",
+            attach_read_mail=False,
+        )
+        assert isinstance(chat_op, dict) and "source_refs" not in chat_op

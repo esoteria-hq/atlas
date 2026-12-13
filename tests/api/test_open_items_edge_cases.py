@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from atlas import config_embeddings, paths
 from atlas.embedding_models import OPENAI_SMALL
+from atlas.harness import run_surface_text
 from atlas.integrations import cloud_embeddings
 from atlas.store import open_items
 from atlas.store.db import connect
@@ -443,3 +444,80 @@ def test_publish_result_card_closes_item_with_user_confirmed(
         after = open_items.get(database, item)
     assert after is not None and after.status == "fulfilled"
     assert item in paths.closed_items_file().read_text()
+
+
+def test_bare_next_check_timestamp_and_recently_closed_duplicate_guard(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    created = perform(
+        fake_openai,
+        rpc,
+        session,
+        {
+            "action": "write",
+            "block": _block(
+                "ACME-17 customer acceptance",
+                done_when="Acme confirms acceptance of pilot quote ACME-17.",
+                next_check="2027-01-20 09:00",
+                sources="file · saved/acme-17-quote.txt",
+            ),
+            "evidence": "Sent quote ACME-17.",
+        },
+    )
+    assert "error" not in created, created
+    item_id = created["item"]["id"]
+    assert "2027-01-20 09:00 (scheduled follow-up)" in created["block"]
+
+    closed = perform(
+        fake_openai,
+        rpc,
+        session,
+        {
+            "action": "close",
+            "id": item_id,
+            "why": "done",
+            "user_confirmed": True,
+            "evidence": "Buyer confirmed ACME-17.",
+        },
+    )
+    assert closed["item"]["status"] == "fulfilled"
+
+    # Re-creating a near-duplicate on a different source shortly after close is refused.
+    refused = perform(
+        fake_openai,
+        rpc,
+        session,
+        {
+            "action": "write",
+            "block": _block(
+                "ACME-17 customer acceptance",
+                done_when="Acme confirms acceptance of pilot quote ACME-17.",
+                next_check="2027-01-22 09:00",
+                sources="file · saved/acme-17-reply.txt",
+            ),
+            "evidence": "Late arrival on reply thread.",
+        },
+    )
+    assert "error" in refused and "recently closed" in refused["error"]
+    assert item_id in refused.get("found", [])
+
+    # Passing separate_from allows genuine new follow-up work.
+    allowed = perform(
+        fake_openai,
+        rpc,
+        session,
+        {
+            "action": "write",
+            "block": _block(
+                "ACME-17 customer acceptance",
+                done_when="Acme confirms acceptance of pilot quote ACME-17.",
+                next_check="2027-01-22 09:00",
+                sources="file · saved/acme-17-reply.txt",
+            ),
+            "separate_from": [item_id],
+            "evidence": "Explicit separate follow-up.",
+        },
+    )
+    assert "error" not in allowed and allowed["item"]["id"] != item_id
+    assert "ATTENTION" in run_surface_text.ROUND_WORK and "stuck" in run_surface_text.ROUND_WORK

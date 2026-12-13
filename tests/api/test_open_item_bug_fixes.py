@@ -5,10 +5,11 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from atlas import paths
-from atlas.proactive import round_messages
+from atlas.proactive import next_check_wakes, round_messages
 from atlas.store import (
     approvals,
     card_moments,
@@ -314,8 +315,12 @@ def test_merge_transfers_routines_notes_sources_steps_and_attempts(
 
 
 def test_no_block_write_preserves_past_check_and_kept_snippet_edit_is_refused(
-    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
+    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    def _no_wakes(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    monkeypatch.setattr(next_check_wakes, "start_due", _no_wakes)
     session = rpc.call("session.create")["session_id"]
     now = clock().timestamp()
     soon = datetime.fromtimestamp(now + 60, UTC).strftime("%Y-%m-%d %H:%M")
@@ -332,7 +337,7 @@ def test_no_block_write_preserves_past_check_and_kept_snippet_edit_is_refused(
     item_id = created["item"]["id"]
     original_check = created["item"]["check_at"]
 
-    # Advance clock past the item's check_at.
+    # Advance clock past the item's check_at without a background Comeback mutating the revision.
     clock.now += timedelta(minutes=10)
     updated = perform(
         fake_openai,

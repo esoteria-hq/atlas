@@ -90,6 +90,60 @@ def closed_matching(database: sqlite3.Connection, query: str, now: float) -> lis
     ]
 
 
+def _add_duplicate_error(
+    database: sqlite3.Connection,
+    args: JsonObject,
+    values: JsonObject,
+    *,
+    task_id: str,
+    now: float,
+) -> str | None:
+    goal_key = str(values.get("goal_key", ""))
+    existing = database.execute("SELECT 1 FROM open_items WHERE goal_key=?", (goal_key,)).fetchone()
+    if existing is not None:
+        return None
+    observed = open_item_sources.observed(database, task_id)
+    refs = [*cast(list[JsonObject], values.get("source_refs") or []), *observed]
+    separate = frozenset(cast(list[str], args.get("separate_from") or []))
+    embedder, model_name = active_embedder()
+    text = str(values.get("text", ""))
+    done_when = str(values.get("done_when", ""))
+    people = cast(list[str], values.get("people") or [])
+    notes = str(values.get("notes", ""))
+    dups = open_item_search.find_near_duplicates(
+        database,
+        text=text,
+        goal_key=goal_key,
+        done_when=done_when,
+        people=people,
+        notes=notes,
+        source_refs=refs,
+        separate_from=separate,
+        embedder=embedder,
+        model_name=model_name,
+    )
+    if dups:
+        return tool_error(near_duplicate(database, dups, now), found=[dup.item.id for dup in dups])
+    closed = open_item_search.find_recently_closed(
+        database,
+        now=now,
+        text=text,
+        goal_key=goal_key,
+        done_when=done_when,
+        people=people,
+        notes=notes,
+        source_refs=refs,
+        separate_from=separate,
+        embedder=embedder,
+        model_name=model_name,
+    )
+    if closed:
+        return tool_error(
+            near_duplicate_closed(database, closed, now), found=[dup.item.id for dup in closed]
+        )
+    return None
+
+
 def guard_write(
     *raw: *tuple[JsonObject, ToolContext, document.Item | None, JsonObject, str, float, bool],
 ) -> str | None:
@@ -98,31 +152,7 @@ def guard_write(
     action = args.get("action")
     database = context.database
     if action == "add":
-        goal_key = str(values.get("goal_key", ""))
-        existing = database.execute(
-            "SELECT 1 FROM open_items WHERE goal_key=? AND status='open'", (goal_key,)
-        ).fetchone()
-        if existing is None:
-            observed = open_item_sources.observed(database, task_id)
-            refs = [*cast(list[JsonObject], values.get("source_refs") or []), *observed]
-            separate = frozenset(cast(list[str], args.get("separate_from") or []))
-            embedder, model_name = active_embedder()
-            dups = open_item_search.find_near_duplicates(
-                database,
-                text=str(values.get("text", "")),
-                goal_key=goal_key,
-                done_when=str(values.get("done_when", "")),
-                people=cast(list[str], values.get("people") or []),
-                notes=str(values.get("notes", "")),
-                source_refs=refs,
-                separate_from=separate,
-                embedder=embedder,
-                model_name=model_name,
-            )
-            if dups:
-                return tool_error(
-                    near_duplicate(database, dups, now), found=[dup.item.id for dup in dups]
-                )
+        return _add_duplicate_error(database, args, values, task_id=task_id, now=now)
     if action in {"edit", "advance"} and before is not None:
         candidate = {**document.view(before), **values}
         if problem := open_item_health.orphan_clear_problem(database, before, candidate, now=now):
@@ -216,6 +246,27 @@ def near_duplicate(
     )
 
 
+def near_duplicate_closed(
+    database: sqlite3.Connection, matches: list[open_item_search.NearDuplicate], now: float
+) -> str:
+    """The refusal of a new item when a recently closed item already tracked this outcome."""
+    found = [
+        f'Closed item {match.item.id} ("{match.item.text}", version {match.item.revision}, '
+        f"{match.reason} match {match.similarity:.2f}) reads:\n\n"
+        f"{open_items_file.block_of(database, match.item.id, now=now)}"
+        for match in matches
+    ]
+    ids = ", ".join(f'"{match.item.id}"' for match in matches)
+    return (
+        "Nothing was added: a recently closed item already tracked this outcome or cites its "
+        "source.\n\n"
+        + "\n\n".join(found)
+        + "\nDo not recreate an already-closed outcome. Reopen it with its id and version only if "
+        "real new news arrived, or if yours is genuinely separate follow-up work, write again with "
+        f"separate_from: [{ids}]."
+    )
+
+
 def found_first(database: sqlite3.Connection, shared: document.SharesASource, now: float) -> str:
     """The refusal of a second item: each open item citing one of its sources, as it reads now,
     to write onto, and how to add it anyway when it is really another thing."""
@@ -265,8 +316,29 @@ def key(ref: JsonObject) -> tuple[str, str, str]:
     return (str(ref.get("source")), str(ref.get("connection_id")), str(ref.get("resource")))
 
 
+def _closing_sources(
+    database: sqlite3.Connection,
+    item: document.Item,
+    session_id: str,
+    *,
+    attach_read_mail: bool,
+) -> list[JsonObject]:
+    if not attach_read_mail or not session_id:
+        return []
+    read_refs = _read_mail_threads(database, session_id)
+    if not read_refs:
+        return []
+    held: list[JsonObject] = json.loads(item.sources_json or "[]")
+    return [*held, *read_refs]
+
+
 def close_operation(
-    database: sqlite3.Connection, args: JsonObject, merged_re: re.Pattern[str]
+    database: sqlite3.Connection,
+    args: JsonObject,
+    merged_re: re.Pattern[str],
+    *,
+    session_id: str = "",
+    attach_read_mail: bool = False,
 ) -> JsonObject | str:
     item = document.get(database, str(args.get("id", "")))
     why = str(args.get("why", "")).strip().lower()
@@ -281,12 +353,14 @@ def close_operation(
             return tool_error(
                 f"Cannot merge into {merged['id']}: name another open item's id from the list."
             )
+    extra_refs = _closing_sources(database, item, session_id, attach_read_mail=attach_read_mail)
     return {
         "action": "resolve",
         "id": item.id,
         "expected_revision": item.revision,
         "resolution": "dropped" if merged else _CLOSING[why],
         "evidence": args.get("evidence", ""),
+        **({"source_refs": extra_refs} if extra_refs else {}),
         **({"inactive_reason": f"merged into {merged['id']}"} if merged else {}),
         **({"user_confirmed": bool(args["user_confirmed"])} if "user_confirmed" in args else {}),
     }
@@ -338,6 +412,25 @@ def _parse_snippet_block(
             "old_string/new_string."
         )
     return block
+
+
+def _read_mail_threads(database: sqlite3.Connection, session_id: str) -> list[JsonObject]:
+    """Email threads explicitly opened with ReadEmailThread in `session_id` (not broad search
+    results), so closing a background item keeps the thread that proved completion."""
+    read: dict[str, JsonObject] = {}
+    rows = database.execute(
+        "SELECT source_refs FROM messages WHERE session_id=? AND source_refs IS NOT NULL",
+        (session_id,),
+    ).fetchall()
+    for (raw,) in rows:
+        for ref in read_sources(raw):
+            if ref.resource and ref.connection_id and current_name(ref.tool) == "ReadEmailThread":
+                read[ref.resource] = {
+                    "source": "mail.thread",
+                    "connection_id": ref.connection_id,
+                    "resource": ref.resource,
+                }
+    return list(read.values())
 
 
 def _session_mail_threads(database: sqlite3.Connection, session_id: str) -> dict[str, JsonObject]:
