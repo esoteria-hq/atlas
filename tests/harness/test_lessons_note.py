@@ -130,4 +130,5 @@ def test_a_session_never_told_anything_hears_nothing_of_balanced_or_an_empty_fil
     trusted, reference = _note(_wake_up(), [])
 
     assert trusted == READING
+    assert "Keep bringing" in trusted
     assert reference == ""

@@ -70,7 +70,7 @@ class Bar:
 
 BARS: dict[Section, Bar] = {
     "bring_less": Bar("seen", 4, threads=3, days=3, forbids=ACTED_ON | _HANDLED),
-    "keep_bringing": Bar("acted", 3, threads=2),
+    "keep_bringing": Bar("acted", 2, threads=2),
     "how_to_bring": Bar("seen", 4, threads=3, days=3, forbids=_HANDLED),
 }
 
@@ -107,11 +107,16 @@ class Material:
     misses: int
     zone: tzinfo
     today: date
+    acted: int = 0
     never: Mapping[str, Never] = field(default_factory=dict[str, Never])
 
     @property
     def worth_a_call(self) -> bool:
-        return self.seen >= FEWEST_SEEN or self.misses > 0
+        return (
+            self.seen >= FEWEST_SEEN
+            or self.acted >= BARS["keep_bringing"].fewest
+            or self.misses > 0
+        )
 
 
 @dataclass(frozen=True)
@@ -160,6 +165,7 @@ def prepare(
         lapsed=tuple(Remove(line.words, LAPSED) for line in stale),
         removed=tuple(removed),
         seen=sum(line.card is not None and line.seen_at is not None for line in lines),
+        acted=sum(line.fate in ACTED_ON for line in lines),
         misses=sum(line.fate == "missed" for line in lines),
         zone=zone,
         today=today,

@@ -67,7 +67,9 @@ INSTRUCTIONS = "\n\n".join(
         " outrank every lesson.\n"
         "- removed_by_the_user: lines the user took out, and when.",
         "## What the fates mean\n"
-        "- acted as written, acted after edits, answered: the user used the card.\n"
+        "- acted as written, acted after edits, answered: the user used the card. Look actively"
+        " for repeated acted-on kinds (two or more across distinct threads) and capture them under"
+        " keep_bringing so Atlas learns what to bring more of, not only what to quiet.\n"
         "- seen and left: the user saw it and did nothing. Only this, over many cards, says to"
         " bring a kind less or more quietly.\n"
         "- dismissed: the user said no to this one card; with a reason, that reason.\n"
