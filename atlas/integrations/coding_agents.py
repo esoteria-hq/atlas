@@ -4,7 +4,6 @@ the cloud computer (`cloud_computer_coding`), its model calls going to the engin
 the user's own Claude Code and Codex run there too (`UsersCodingAgent`), their model calls their
 provider's."""
 
-from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
@@ -323,7 +322,8 @@ def driver(
     return None
 
 
-type CodingWireLookup = Callable[[bool], ProviderModelWire | NoModel]
+class CodingWireLookup(Protocol):
+    def __call__(self, *, messages: bool) -> ProviderModelWire | NoModel: ...
 
 
 def relay_wire_of(coding_wire: CodingWireLookup | None) -> ModelWire | None:
@@ -332,7 +332,7 @@ def relay_wire_of(coding_wire: CodingWireLookup | None) -> ModelWire | None:
     not provided."""
     if coding_wire is None:
         return "responses"
-    wire = coding_wire(True)
+    wire = coding_wire(messages=True)
     if isinstance(wire, NoModel):
         return None
     return "messages" if wire == "messages" else "responses"

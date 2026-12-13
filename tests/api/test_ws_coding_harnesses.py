@@ -214,8 +214,7 @@ def test_launching_pi_on_mac_sends_wire_agent_pi_and_acp_sends_harness(
     assert seen_starts[1]["relay"]["token"]
 
 
-def test_default_pi_launches_without_asking_where_and_skips_relay_with_provider_key(
-    client: TestClient,
+def test_default_pi_launches_without_asking_where_and_skips_cloud_relay_with_provider_key(
     rpc: Rpc,
     fake_openai: FakeOpenAI,
     fake_cloud_computer: FakeCloudComputer,
@@ -236,7 +235,6 @@ def test_default_pi_launches_without_asking_where_and_skips_relay_with_provider_
     )
     session = rpc.call("session.create")["session_id"]
 
-    # Default Pi launches directly on the cloud computer without returning needs: "where".
     fake_openai.reply(coding_agent(LAUNCH, "launch-default-pi"))
     fake_openai.reply("Default Pi started.")
     rpc.submit(session, "Fix the bug.")
@@ -244,7 +242,6 @@ def test_default_pi_launches_without_asking_where_and_skips_relay_with_provider_
     assert "needs" not in default_out
     assert default_out["agent"] == "Pi"
 
-    # Explicit provider key skips relay on cloud for both Pi and ACP.
     fake_openai.reply(
         coding_agent(
             {**LAUNCH, "agent": "pi", "secret_names": ["OPENAI_API_KEY"]},
@@ -268,7 +265,6 @@ def test_default_pi_launches_without_asking_where_and_skips_relay_with_provider_
     fake_openai.reply("Goose with key started.")
     rpc.submit(session, "Run Goose with my OpenAI key.")
 
-    # Non-provider secret still mints relay for ACP.
     fake_openai.reply(
         coding_agent(
             {
@@ -290,7 +286,16 @@ def test_default_pi_launches_without_asking_where_and_skips_relay_with_provider_
     assert starts[2]["agent"] == "acp" and "model_relay" not in starts[2]
     assert starts[3]["agent"] == "acp" and "model_relay" in starts[3]
 
-    # On Mac, passing a provider API key also skips the relay.
+
+def test_mac_pi_skips_relay_when_provider_api_key_secret_passed(
+    client: TestClient,
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+    rpc.call("secret.save", {"name": "OPENAI_API_KEY", "value": "sk-proj-user-own-key"})
+    session = rpc.call("session.create")["session_id"]
     mac_starts: list[Json] = []
 
     def mac_handler(method: str, params: Json) -> Json:

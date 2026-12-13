@@ -255,7 +255,7 @@ async def launch(
     job_id = "job-" + hashlib.sha256(f"{task.id}\0{call_id}".encode()).hexdigest()[:24]
     branch = f"atlas/{job_id}"
     now = context.clock().timestamp()
-    relay = await _relay(agent, job_id, task.id, context, now, secrets or ())
+    relay = await _relay(agent, job_id, context, now, secrets or ())
     prompt = text(args, "prompt") or ""
     title = text(args, "title") or title_of(prompt)
     sent, kept_as, folder = _placed(place, args, job_id)
@@ -492,7 +492,7 @@ async def reply(job: Job, args: JsonObject, context: ToolContext) -> str:
     if isinstance(attachments, str):
         return attachments
     now = context.clock().timestamp()
-    relay = await _relay(job.agent, job.job_id, task.id, context, now, job.secret_names)
+    relay = await _relay(job.agent, job.job_id, context, now, job.secret_names)
     saved = saved_secrets(context) if job.secret_names else {}
     params: JsonObject = {
         "job_id": job.job_id,
@@ -654,7 +654,6 @@ def _held(computer: Device, context: ToolContext) -> str | None:
 async def _relay(
     agent: CodingAgentName,
     job_id: str,
-    task_id: str,
     context: ToolContext,
     now: float,
     secret_names: Iterable[str] = (),
@@ -664,6 +663,8 @@ async def _relay(
     wire = relay_wire_of(context.services.coding_wire)
     if wire is None:
         return None
+    task = context.run_state.task
+    assert task is not None
     address = await model_relay_address() or model_relay_route.path(config.profile_name())
-    token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task_id, now=now)
+    token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task.id, now=now)
     return {"base_url": address, "token": token, "wire": wire}

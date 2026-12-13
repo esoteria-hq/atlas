@@ -38,7 +38,8 @@ export function agentNameOf(agent: MacCodingAgent, harness?: CodingHarnessSpec |
   return PROGRAMS[agent].name;
 }
 
-/** Resolves the coding agent executable for `agent` (OpenCode, managed Pi, or user-installed harness). */
+/** Resolves the coding agent executable for `agent` (OpenCode, managed Pi, or user-installed
+ * harness). */
 export async function resolveAgentBinary(
   run: Run,
   home: string,

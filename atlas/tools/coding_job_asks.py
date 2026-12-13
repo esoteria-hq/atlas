@@ -122,7 +122,7 @@ def without_a_model(
     del on_the_mac
     if not requires_relay(agent) or context.services.coding_wire is None:
         return None
-    wire = context.services.coding_wire(True)
+    wire = context.services.coding_wire(messages=True)
     return tool_error(f"{nothing} {wire.said}") if isinstance(wire, NoModel) else None
 
 

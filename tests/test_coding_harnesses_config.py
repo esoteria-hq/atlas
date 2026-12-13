@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -185,10 +186,22 @@ def test_coding_agent_choices_migration_allows_pi_and_acp_harnesses(
 
 
 def test_relay_wire_of_resolves_messages_responses_and_no_model() -> None:
+    def _responses(*, messages: bool) -> Literal["responses"]:
+        del messages
+        return "responses"
+
+    def _messages(*, messages: bool) -> Literal["messages"]:
+        del messages
+        return "messages"
+
+    def _no_model(*, messages: bool) -> NoModel:
+        del messages
+        return NoModel("needs key")
+
     assert relay_wire_of(None) == "responses"
-    assert relay_wire_of(lambda _messages: "responses") == "responses"
-    assert relay_wire_of(lambda _messages: "messages") == "messages"
-    assert relay_wire_of(lambda _messages: NoModel("needs key")) is None
+    assert relay_wire_of(_responses) == "responses"
+    assert relay_wire_of(_messages) == "messages"
+    assert relay_wire_of(_no_model) is None
 
 
 def test_without_a_model_only_blocks_atlas(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -196,13 +209,17 @@ def test_without_a_model_only_blocks_atlas(monkeypatch: pytest.MonkeyPatch, tmp_
     from atlas.tools.coding_job_asks import without_a_model
     from atlas.tools.tool_context import ServiceContext, ToolContext
 
+    def _no_model(*, messages: bool) -> NoModel:
+        del messages
+        return NoModel("Add an API key.")
+
     monkeypatch.setenv("ATLAS_HOME", str(tmp_path))
     with connect() as db:
         context = ToolContext(
             session_id="s-1",
             memory=MemoryStore(),
             database=db,
-            services=ServiceContext(coding_wire=lambda _messages: NoModel("Add an API key.")),
+            services=ServiceContext(coding_wire=_no_model),
         )
         assert without_a_model(ATLAS, context, "Nothing started.") is not None
         assert without_a_model(PI, context, "Nothing started.") is None

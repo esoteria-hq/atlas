@@ -408,7 +408,7 @@ def _accounts(
         speech_downloads=engine.speech_downloads,
         embedding_downloads=engine.embedding_downloads,
         tts_downloads=engine.tts_downloads,
-        coding_wire=lambda messages: transport.coding_wire(messages=messages),
+        coding_wire=transport.coding_wire,
     )
 
 
@@ -537,7 +537,7 @@ def _desk(
         services=ServiceContext(
             providers=using.providers,
             devices=devices,
-            coding_wire=lambda messages: transport.coding_wire(messages=messages),
+            coding_wire=transport.coding_wire,
             cloud_computer=using.cloud_computer,
         ),
         decision=DecisionContext(routine_control=routine_control),

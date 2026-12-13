@@ -90,7 +90,7 @@ def _seed_job(
 def _register_cloud_job(
     fake_cloud_computer: FakeCloudComputer, session_id: str, task_id: str, job_id: str
 ) -> None:
-    fake_cloud_computer._coding_owners[job_id] = (session_id, task_id)  # pyright: ignore[reportPrivateUsage]
+    fake_cloud_computer._coding_owners[job_id] = (session_id, task_id)  # pyright: ignore[reportPrivateUsage] - seeds an owned cloud job for the reply test
     fake_cloud_computer.coding_attachments[job_id] = []
     fake_cloud_computer.coding_jobs[job_id] = {
         "job_id": job_id,
@@ -212,27 +212,28 @@ def test_coding_job_diff_open_folder_and_direct_reply(client: TestClient, rpc: R
         rpc.call("coding_job.open_folder", {"job_id": cloud_job})
 
 
-def test_coding_job_reply_resolves_messages_wire_on_mac_and_cloud_and_respects_provider_keys(
-    client: TestClient,
-    rpc: Rpc,
-    fake_cloud_computer: FakeCloudComputer,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def _configure_anthropic_messages_relay(monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
     relay_url = "https://atlas.example.com/model-relay/dana/v1"
     name_cloud_computer()
     with paths.config_file().open("a") as written:
         written.write(f"model_relay: {relay_url}\n")
-
     claude_key = "sk-ant-api03-reply-wire-test-key"
-    fake = FakeProviders(keys={claude_key})
-    own_model.use_http(fake)
-    try:
-        with connect() as conn:
-            model_keys.save(
-                conn, "anthropic", "claude-sonnet-5-5", SecretStr(claude_key), now=time.time()
-            )
+    own_model.use_http(FakeProviders(keys={claude_key}))
+    with connect() as conn:
+        model_keys.save(
+            conn, "anthropic", "claude-sonnet-5-5", SecretStr(claude_key), now=time.time()
+        )
+    return relay_url
 
+
+def test_coding_job_reply_resolves_messages_wire_on_mac(
+    client: TestClient,
+    rpc: Rpc,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    relay_url = _configure_anthropic_messages_relay(monkeypatch)
+    try:
         mac_seen: list[Json] = []
 
         def handler(method: str, params: Json) -> Json:
@@ -272,7 +273,17 @@ def test_coding_job_reply_resolves_messages_wire_on_mac_and_cloud_and_respects_p
         assert mac_seen[0]["relay"]["base_url"] == relay_url
         assert mac_seen[0]["relay"]["wire"] == "messages"
         assert mac_seen[0]["relay"]["token"]
+    finally:
+        own_model.use_http(None)
 
+
+def test_coding_job_reply_resolves_messages_wire_on_cloud_and_respects_provider_keys(
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    relay_url = _configure_anthropic_messages_relay(monkeypatch)
+    try:
         pi_task = _seed_job(
             session_id="chat-cloud-pi",
             job_id="job-e2222222e2222222",
@@ -317,7 +328,6 @@ def test_coding_job_reply_resolves_messages_wire_on_mac_and_cloud_and_respects_p
         assert replies[0]["model_relay"]["token"]
         assert "model_relay" not in replies[1]
 
-        # Without a model relay address, optional Pi reply succeeds without relay while Atlas fails.
         real_setting = config.setting
 
         def _without_model_relay(name: str) -> object:

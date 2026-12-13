@@ -425,16 +425,18 @@ def _tool_result_text(result: Any) -> str:
         return result.strip()
     if isinstance(result, dict):
         payload = cast(dict[str, Any], result)
-        if text := _message_text(payload):
-            return text
-        for key in ("text", "output"):
-            val = payload.get(key)
-            if isinstance(val, str) and val.strip():
-                return val.strip()
-        return json.dumps(payload, ensure_ascii=False) if payload else ""
+        text = _message_text(payload) or next(
+            (
+                val.strip()
+                for key in ("text", "output")
+                if isinstance(val := payload.get(key), str) and val.strip()
+            ),
+            "",
+        )
+        return text or (json.dumps(payload, ensure_ascii=False) if payload else "")
     if isinstance(result, list):
         raw_list = cast(list[Any], result)
-        if text := _message_text({"content": raw_list}):
-            return text
-        return json.dumps(raw_list, ensure_ascii=False) if raw_list else ""
+        return _message_text({"content": raw_list}) or (
+            json.dumps(raw_list, ensure_ascii=False) if raw_list else ""
+        )
     return str(result).strip()

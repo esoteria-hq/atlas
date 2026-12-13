@@ -155,7 +155,8 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error))
     except Stopped:
         return tool_error(STOPPED)
-    relayed = _build_relay(relay, relay_wire, job_id, task.id, context, now)
+    relay_target = (relay, relay_wire) if relay is not None and relay_wire is not None else None
+    relayed = _build_relay(relay_target, job_id, task.id, context, now)
     brief = _BRIEF.format(branch=branch) + (_PUSHED if place.repository else _STAYS)
     launched = Launch(
         job_id,
@@ -187,15 +188,15 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
 
 
 def _build_relay(
-    relay: str | None,
-    relay_wire: ModelWire | None,
+    target: tuple[str, ModelWire] | None,
     job_id: str,
     task_id: str,
     context: ToolContext,
     now: float,
 ) -> ModelRelay | None:
-    if relay is None or relay_wire is None:
+    if target is None:
         return None
+    relay, relay_wire = target
     token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task_id, now=now)
     return ModelRelay(relay, token, wire=relay_wire)
 

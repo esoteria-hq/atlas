@@ -7,7 +7,7 @@ import pkg from "../../../../cloud_computer/pi/package.json";
 import lockfile from "../../../../cloud_computer/pi/package-lock.json";
 import { isRecord } from "../../shared/narrow";
 
-export interface PiInstallPorts {
+interface PiInstallPorts {
   folder: string;
   /** Runs `npm ci --omit=dev --no-audit --no-fund --loglevel=error` in `into`. */
   install(into: string): Promise<void>;
