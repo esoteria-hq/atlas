@@ -290,8 +290,8 @@ def _sources(text: str, values: dict[str, Any]) -> list[str]:
                 continue
             ref = source_ref(entry)
             if ref is not None and (
-                (ref["source"] == "mail.thread" and ref["connection_id"] == OWN)
-                or ref["source"].lower() in _EMAIL_ALIASES
+                ref["connection_id"] == OWN
+                and (ref["source"] == "mail.thread" or ref["source"].lower() in _EMAIL_ALIASES)
             ):
                 ids.append(ref["resource"])
             elif ref is not None:

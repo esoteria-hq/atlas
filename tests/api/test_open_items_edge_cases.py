@@ -483,7 +483,7 @@ def test_bare_next_check_timestamp_and_recently_closed_duplicate_guard(
     )
     assert closed["item"]["status"] == "fulfilled"
 
-    # Re-creating a near-duplicate on a different source shortly after close is refused.
+    # Re-creating a near-duplicate on a shared source shortly after close is refused.
     refused = perform(
         fake_openai,
         rpc,
@@ -491,12 +491,12 @@ def test_bare_next_check_timestamp_and_recently_closed_duplicate_guard(
         {
             "action": "write",
             "block": _block(
-                "ACME-17 customer acceptance",
+                "ACME-17 pilot quote accepted",
                 done_when="Acme confirms acceptance of pilot quote ACME-17.",
                 next_check="2027-01-22 09:00",
-                sources="file · saved/acme-17-reply.txt",
+                sources="file · saved/acme-17-quote.txt",
             ),
-            "evidence": "Late arrival on reply thread.",
+            "evidence": "Late arrival on same thread.",
         },
     )
     assert "error" in refused and "recently closed" in refused["error"]
@@ -510,10 +510,10 @@ def test_bare_next_check_timestamp_and_recently_closed_duplicate_guard(
         {
             "action": "write",
             "block": _block(
-                "ACME-17 customer acceptance",
+                "ACME-17 pilot quote accepted",
                 done_when="Acme confirms acceptance of pilot quote ACME-17.",
                 next_check="2027-01-22 09:00",
-                sources="file · saved/acme-17-reply.txt",
+                sources="file · saved/acme-17-quote.txt",
             ),
             "separate_from": [item_id],
             "evidence": "Explicit separate follow-up.",

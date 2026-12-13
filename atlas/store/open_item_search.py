@@ -617,8 +617,9 @@ def find_recently_closed(
     window_seconds: float = _RECENT_CLOSED_SECONDS,
     **options: Unpack[_NearDuplicateOptions],
 ) -> list[NearDuplicate]:
-    """Detect items closed within `window_seconds` that share a source or nearly match a new
-    item, so late news on an already-closed outcome does not silently recreate it."""
+    """Detect items closed within `window_seconds` that share a source with and closely match a
+    new item, so late news on an already-closed outcome does not silently recreate it while
+    allowing unrelated new work on the same thread or recurring outcomes on new sources."""
     separate_from = options.get("separate_from", frozenset())
     limit = options.get("limit", 3)
     cols = ",".join(open_items.Item.__dataclass_fields__)
@@ -630,14 +631,16 @@ def find_recently_closed(
     candidates = [item for row in rows if (item := open_items.Item(*row)).id not in separate_from]
     if not candidates or not options["text"].strip():
         return []
-    ctx = _duplicate_context(database, candidates, options, min_semantic=0.85, min_lexical=0.72)
+    tuned: _NearDuplicateOptions = {
+        **options,
+        "semantic_threshold": options.get("semantic_threshold", 0.80),
+        "lexical_threshold": options.get("lexical_threshold", 0.35),
+    }
+    ctx = _duplicate_context(database, candidates, tuned)
     found: list[NearDuplicate] = []
     for item in candidates:
-        if _conflicting_ids(ctx.text, item.text) or _conflicting_subjects(item, ctx):
-            continue
         existing_sources = _source_keys(json.loads(item.sources_json or "[]"))
-        if ctx.new_sources and existing_sources and (ctx.new_sources & existing_sources):
-            found.append(NearDuplicate(item=item, similarity=1.0, reason="source"))
+        if not (ctx.new_sources and existing_sources and (ctx.new_sources & existing_sources)):
             continue
         if (dup := _score_duplicate(item, ctx)) is not None:
             found.append(dup)

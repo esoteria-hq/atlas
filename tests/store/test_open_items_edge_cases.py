@@ -104,9 +104,9 @@ def _seed(database: Any, goal_key: str, text: str, **extra: Any) -> open_items.I
             "source_refs",
             [{"source": "rolodex", "connection_id": "atlas", "resource": "people/dana.md"}],
         ),
-        ({"sources": "email · user@acme.com · th-1"}, "source_ids", ["th-1"]),
-        ({"sources": "gmail · user@acme.com · th-2"}, "source_ids", ["th-2"]),
-        ({"sources": "outlook · user@acme.com · th-3"}, "source_ids", ["th-3"]),
+        ({"sources": "email · th-1"}, "source_ids", ["th-1"]),
+        ({"sources": "gmail · th-2"}, "source_ids", ["th-2"]),
+        ({"sources": "outlook · th-3"}, "source_ids", ["th-3"]),
         ({"sources": "mail.thread · th-4"}, "source_ids", ["th-4"]),
         ({"sources": "th-5"}, "source_ids", ["th-5"]),
         (
@@ -411,19 +411,16 @@ def test_embed_cloud_sync_base64_and_error_handling() -> None:
 
 
 def test_find_recently_closed_catches_shared_source_and_near_dup_and_respects_boundaries() -> None:
+    thread_ref = [
+        {"source": "mail.thread", "connection_id": "g-1", "resource": "different-customer-thread"}
+    ]
     with closing(connect()) as database:
         closed = _seed(
             database,
             "acme-17-acceptance",
             "ACME-17 customer acceptance",
             done_when="Acme confirms acceptance of pilot quote ACME-17.",
-            source_refs=[
-                {
-                    "source": "mail.thread",
-                    "connection_id": "g-1",
-                    "resource": "different-customer-thread",
-                }
-            ],
+            source_refs=thread_ref,
         )
         open_items.change(
             database,
@@ -436,73 +433,66 @@ def test_find_recently_closed_catches_shared_source_and_near_dup_and_respects_bo
             resolution="fulfilled",
         )
 
-        # Same source on a new item matches with reason="source".
         by_source = open_item_search.find_recently_closed(
             database,
             now=NOW + 60.0,
             text="ACME-17 pilot quote accepted",
-            source_refs=[
-                {
-                    "source": "mail.thread",
-                    "connection_id": "g-1",
-                    "resource": "different-customer-thread",
-                }
-            ],
+            done_when="Acme confirms pilot quote ACME-17.",
+            source_refs=thread_ref,
         )
         assert len(by_source) == 1 and by_source[0].item.id == closed.id
-        assert by_source[0].reason == "source"
 
-        # Different source but same topic & ID matches lexically.
-        by_text = open_item_search.find_recently_closed(
-            database,
-            now=NOW + 60.0,
-            text="ACME-17 customer acceptance",
-            done_when="Acme confirms acceptance of pilot quote ACME-17.",
-            source_refs=[
-                {"source": "linear.issue", "connection_id": "lin-1", "resource": "ENG-42"}
-            ],
+        assert (
+            open_item_search.find_recently_closed(
+                database,
+                now=NOW + 60.0,
+                text="Book flights to Lisbon offsite",
+                done_when="Tickets booked.",
+                source_refs=thread_ref,
+            )
+            == []
         )
-        assert len(by_text) == 1 and by_text[0].item.id == closed.id
-
-        # Conflicting ID (ACME-18) is NOT blocked.
-        other_id = open_item_search.find_recently_closed(
-            database,
-            now=NOW + 60.0,
-            text="ACME-18 customer acceptance",
-            done_when="Acme confirms acceptance of pilot quote ACME-18.",
+        assert (
+            open_item_search.find_recently_closed(
+                database,
+                now=NOW + 60.0,
+                text="ACME-17 customer acceptance",
+                done_when="Acme confirms acceptance of pilot quote ACME-17.",
+                source_refs=[
+                    {"source": "linear.issue", "connection_id": "lin-1", "resource": "ENG-42"}
+                ],
+            )
+            == []
         )
-        assert other_id == []
-
-        # Passing separate_from bypasses the guard.
-        separated = open_item_search.find_recently_closed(
-            database,
-            now=NOW + 60.0,
-            text="ACME-17 pilot quote accepted",
-            source_refs=[
-                {
-                    "source": "mail.thread",
-                    "connection_id": "g-1",
-                    "resource": "different-customer-thread",
-                }
-            ],
-            separate_from=frozenset({closed.id}),
+        assert (
+            open_item_search.find_recently_closed(
+                database,
+                now=NOW + 60.0,
+                text="ACME-18 customer acceptance",
+                done_when="Acme confirms acceptance of pilot quote ACME-18.",
+                source_refs=thread_ref,
+            )
+            == []
         )
-        assert separated == []
-
-        # Older than 7 days is outside the window.
-        expired = open_item_search.find_recently_closed(
-            database,
-            now=NOW + 8 * 86_400.0,
-            text="ACME-17 customer acceptance",
-            source_refs=[
-                {
-                    "source": "mail.thread",
-                    "connection_id": "g-1",
-                    "resource": "different-customer-thread",
-                }
-            ],
+        assert (
+            open_item_search.find_recently_closed(
+                database,
+                now=NOW + 60.0,
+                text="ACME-17 pilot quote accepted",
+                source_refs=thread_ref,
+                separate_from=frozenset({closed.id}),
+            )
+            == []
         )
-        assert expired == []
+        assert (
+            open_item_search.find_recently_closed(
+                database,
+                now=NOW + 8 * 86_400.0,
+                text="ACME-17 customer acceptance",
+                source_refs=thread_ref,
+            )
+            == []
+        )
 
 
 def test_background_close_attaches_read_email_threads_only() -> None:

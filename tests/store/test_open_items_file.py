@@ -101,7 +101,7 @@ def test_a_bad_block_is_refused_naming_every_problem() -> None:
         "- People: Kush\n"
         "- Whose move: maybe\n"
         "- Tracking: active\n"
-        "- Next check: 2026-11-02 09:00\n"
+        "- Next check: none\n"
         "- Live card: card-12345678\n"
     )
     with pytest.raises(ValueError) as refused:

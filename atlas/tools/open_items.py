@@ -40,6 +40,7 @@ from atlas.tools.second_items import (
     parse_written_block,
     replayed_note,
     resolve_mail_ids,
+    upgrade_mail_aliases,
 )
 from atlas.tools.second_items import key as _key
 from atlas.tools.second_items import shown as _shown
@@ -228,7 +229,13 @@ def _sources_written(
         )
         if isinstance(resolved, str):
             return resolved
-        written = [*cast(list[JsonObject], values["source_refs"]), *resolved]
+        upgraded = upgrade_mail_aliases(
+            context.database,
+            context,
+            cast(list[JsonObject], values["source_refs"]),
+            held=held,
+        )
+        written = [*upgraded, *resolved]
         values["source_refs"] = [*held, *written]
     removed = _removed(args.get("remove_sources")) if item is not None else None
     if isinstance(removed, str):

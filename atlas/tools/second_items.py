@@ -466,6 +466,31 @@ def _known_mail_threads(
     return read | _session_mail_threads(database, context.session_id)
 
 
+def upgrade_mail_aliases(
+    database: sqlite3.Connection,
+    context: ToolContext,
+    refs: list[JsonObject],
+    *,
+    held: list[JsonObject] | None = None,
+) -> list[JsonObject]:
+    """Upgrade 3-part `email`/`mail`/`gmail`/`outlook` refs to canonical `mail.thread` refs when
+    the thread is known from this conversation, leaving unknown 3-part refs intact."""
+    if not refs:
+        return refs
+    aliases = {"email", "mail", "gmail", "outlook"}
+    if not any(str(ref.get("source") or "").lower() in aliases for ref in refs):
+        return refs
+    known = _known_mail_threads(database, context, held)
+    upgraded: list[JsonObject] = []
+    for ref in refs:
+        resource = str(ref.get("resource") or "")
+        if str(ref.get("source") or "").lower() in aliases and resource in known:
+            upgraded.append(known[resource])
+        else:
+            upgraded.append(ref)
+    return upgraded
+
+
 def resolve_mail_ids(
     database: sqlite3.Connection,
     context: ToolContext,
