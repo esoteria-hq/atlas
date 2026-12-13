@@ -8,7 +8,7 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from atlas import config
+from atlas import config, paths
 from atlas.approvals.card_worth import off_the_cards, undone_in_history
 from atlas.memory.credentials import holds_a_credential
 from atlas.memory.threats import MAX_CHUNKED_SCAN_CHARS, scan_for_threats_chunked
@@ -311,7 +311,8 @@ def _write(changes: list[Change], why: str, args: JsonObject, context: ToolConte
         )
     except Refused as refused:
         return tool_error(str(refused))
-    rolodex_forgotten.mark(context.database, stopped, now=context.clock().timestamp())
+    if stopped and paths.ROLODEX_HELD.get() is None:
+        rolodex_forgotten.mark(context.database, stopped, now=context.clock().timestamp())
     written = {c.path: (pages.read(c.path) if c.text is not None else None) for c in changes}
     versions = {path: page.version for path, page in written.items() if page is not None}
     message = f"Saved {', '.join(commit.paths)}." + (_NOT_AGAIN if stopped else "")

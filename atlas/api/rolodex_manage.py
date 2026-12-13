@@ -20,8 +20,9 @@ from atlas.api.contracts.rolodex_pages import (
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.rpc_errors import RpcError
 from atlas.store import rolodex_pages as pages
-from atlas.store.rolodex_pages import Change, Commit, Refused
-from atlas.store.rolodex_top_block import is_page_path, split_page
+from atlas.store import rolodex_touch_section as touch_section
+from atlas.store.rolodex_pages import INDEX, Change, Commit, Refused
+from atlas.store.rolodex_top_block import is_page_path, normal_handle, split_page
 
 _NON_SLUG = re.compile(r"[^a-z0-9]+")
 _TOP_HEADING = re.compile(r"\A\s*#\s+[^\n]*\n*")
@@ -111,9 +112,13 @@ def create_page(
     notes = (params.notes or "").strip()
     body = f"# {name}\n\n{notes}" if notes else f"# {name}"
     text = _render_page(top, body)
+    changes: list[Change] = [Change(path, text, None)]
+    index_change = _index_addition(path, params.kind, name, top, today)
+    if index_change is not None:
+        changes.append(index_change)
     try:
         commit = pages.write(
-            [Change(path, text, None)],
+            changes,
             by="user",
             why=f"Added {name}",
             users_word=f"Added {name} to Rolodex",
@@ -123,6 +128,35 @@ def create_page(
     except Refused as refused:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, refused.to_user or str(refused)) from refused
     return path, commit
+
+
+def _index_addition(
+    path: str, kind: str, name: str, top: dict[str, Any], today: date
+) -> Change | None:
+    pages.ensure_folder()
+    index = pages.read(INDEX)
+    if index is None:
+        return None
+    stem = path.removesuffix(".md")
+    if f"[[{stem}]]" in index.text:
+        return None
+    heading = "## People" if kind == "person" else "## Companies"
+    detail_parts = [str(top[k]) for k in ("title", "industry", "relationship") if top.get(k)]
+    detail = f", {', '.join(detail_parts)}" if detail_parts else ""
+    entry = f"- [[{stem}]]: {name}{detail} (updated {today.isoformat()})"
+    lines = index.text.splitlines()
+    if heading in lines:
+        insert_at = lines.index(heading) + 1
+        while insert_at < len(lines) and not lines[insert_at].startswith("## "):
+            insert_at += 1
+        while insert_at > 0 and lines[insert_at - 1] == "":
+            insert_at -= 1
+        lines.insert(insert_at, entry)
+        updated = "\n".join(lines) + "\n"
+    else:
+        base = index.text.rstrip("\n")
+        updated = f"{base}\n\n{heading}\n\n{entry}\n" if base else f"{heading}\n\n{entry}\n"
+    return Change(INDEX, updated, index.version)
 
 
 def _rewrite_wikilinks(body: str, old_stem: str, new_stem: str) -> str:
@@ -193,9 +227,17 @@ def _merge_top(
         merged["other_names"] = deduped_aliases
 
     for list_key in ("handles", "labels", "domains", "members", "people", "companies"):
-        combined = _dedupe_strings(
-            [*_str_list(keep_top.get(list_key)), *_str_list(merge_top.get(list_key))]
-        )
+        raw_items = [*_str_list(keep_top.get(list_key)), *_str_list(merge_top.get(list_key))]
+        if list_key == "handles":
+            seen_h: set[str] = set()
+            combined: list[str] = []
+            for item in raw_items:
+                norm = normal_handle(item)
+                if norm and norm not in seen_h:
+                    seen_h.add(norm)
+                    combined.append(item.strip())
+        else:
+            combined = _dedupe_strings(raw_items)
         if combined:
             merged[list_key] = combined
 
@@ -260,7 +302,8 @@ def merge_pages(
     new_top = _merge_top(keep.top.fields, merged_src.top.fields, today)
     _, keep_body = split_page(keep.text)
     _, src_body = split_page(merged_src.text)
-    extra_body = _TOP_HEADING.sub("", src_body).strip()
+    src_without_touches, _ = touch_section.split(src_body)
+    extra_body = _TOP_HEADING.sub("", src_without_touches).strip()
     combined_body = keep_body.strip()
     if extra_body and extra_body not in combined_body:
         section = f"## Merged from {merged_src.top.name}\n\n{extra_body}"

@@ -46,7 +46,9 @@ def hour_due(
     at = datetime.combine(local.date(), starts, local.tzinfo).timestamp()
     done = next(iter(rolodex_readings.recent_completed(database, "nightly", 1)), None)
     days = local.timestamp() >= at and (done is None or done < at)
-    if days and any(not from_envelopes(each.provider) for each in read):
+    day_start = datetime.combine(local.date(), time.min, local.tzinfo).timestamp()
+    ran_today_before_lint = done is not None and day_start <= done < at
+    if days and (any(not from_envelopes(each.provider) for each in read) or ran_today_before_lint):
         return True
     if fill_next:
         return None

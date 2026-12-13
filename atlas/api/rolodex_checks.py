@@ -61,8 +61,8 @@ class RolodexChecks:
                 return True
             if not self._applying.cancelled() and self._applying.exception() is None:
                 task, applied = self._applying.result()
-                if applied is not None and applied.kept_real:
-                    self.clashed[task] = set(applied.kept_real)
+                if applied is not None and (applied.kept_real or applied.refused):
+                    self.clashed[task] = set(applied.kept_real) | set(applied.refused)
             self._applying, self._landing = None, None
         copies = rolodex_held.readings()
         if not copies:

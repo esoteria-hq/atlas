@@ -59,6 +59,13 @@ def keep_out(
 
     rolodex_notes.forget_holding(database, forgotten)
     suggestion_events.forget_holding(database, suggested)
+    if paths:
+        placeholders = ",".join("?" * len(paths))
+        with database:
+            database.execute(
+                f"DELETE FROM rolodex_embeddings WHERE page_path IN ({placeholders})",
+                tuple(paths),
+            )
 
 
 _MOST_SAID = 10

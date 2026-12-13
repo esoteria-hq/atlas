@@ -299,6 +299,14 @@ def test_a_forget_of_a_person_takes_the_suggestions_naming_them_by_first_name(
             day="2026-11-18",
             now=1.0,
         )
+    from atlas.store import search_embeddings
+
+    with closing(connect()) as database:
+        search_embeddings.save_rolodex_vectors(
+            database,
+            "test-model",
+            [("people/tom-reed.md", "h1", b"\x00\x00\x80\x3f")],
+        )
     (held,) = run(
         fake_openai,
         rpc,
@@ -319,3 +327,8 @@ def test_a_forget_of_a_person_takes_the_suggestions_naming_them_by_first_name(
     with closing(connect()) as database:
         labels = database.execute("SELECT label FROM suggestion_events").fetchall()
         assert labels == [("Look up Tomsk",)]
+        emb = database.execute(
+            "SELECT page_path FROM rolodex_embeddings WHERE page_path = ?",
+            ("people/tom-reed.md",),
+        ).fetchall()
+        assert emb == []

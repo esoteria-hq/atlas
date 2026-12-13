@@ -1,12 +1,11 @@
 """A Rolodex reading's held copy: its changes kept apart from the Rolodex until its check ends
 (docs/adr/2026-11-25-a-rolodex-readings-changes-are-checked-before-they-land.md)."""
 
-import shutil
 import sqlite3
 import subprocess
 import tempfile
 from collections.abc import Generator
-from contextlib import AbstractContextManager, contextmanager, nullcontext, suppress
+from contextlib import AbstractContextManager, closing, contextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -31,6 +30,7 @@ from atlas.store.rolodex_pages import (
     text_in,
     version_of,
 )
+from atlas.store.rolodex_top_block import is_page_path
 from atlas.store.tasks import Task
 
 _BRANCH = "held/"
@@ -99,7 +99,7 @@ def hold(reading: str) -> Path:
                 git(real, "branch", "-D", _BRANCH + stray)
             git(real, "worktree", "add", "-q", "-b", _BRANCH + reading, str(there), "main")
             if paths.rolodex_index().is_file():
-                shutil.copyfile(paths.rolodex_index(), _index(reading))
+                _copy_sqlite(paths.rolodex_index(), _index(reading))
     return there
 
 
@@ -146,7 +146,7 @@ def drop(reading: str) -> None:
             git(real, "worktree", "prune")
             with suppress(subprocess.CalledProcessError):
                 git(real, "branch", "-D", _BRANCH + reading)
-        _index(reading).unlink(missing_ok=True)
+        _unlink_sqlite(_index(reading))
 
 
 def drop_all() -> None:
@@ -235,6 +235,12 @@ def _written(
     except Refused:
         if len(changes) == 1:
             return [], [changes[0].path]
+        # Never split an atomic merge (a page delete paired with a page write): partial
+        # fallback could delete one page after failing to write its handles onto the other.
+        has_page_delete = any(c.text is None and is_page_path(c.path) for c in changes)
+        has_page_write = any(c.text is not None and is_page_path(c.path) for c in changes)
+        if has_page_delete and has_page_write:
+            return [], [c.path for c in changes]
     done: list[Commit] = []
     left_out: list[str] = []
     for change in sorted(changes, key=lambda c: (not c.path.startswith("raw/"), c.path)):
@@ -243,6 +249,18 @@ def _written(
         except Refused:
             left_out.append(change.path)
     return done, left_out
+
+
+def _copy_sqlite(source: Path, dest: Path) -> None:
+    """Copy a WAL-mode SQLite file consistently so uncheckpointed frames are preserved."""
+    _unlink_sqlite(dest)
+    with closing(sqlite3.connect(source)) as src, closing(sqlite3.connect(dest)) as dst:
+        src.backup(dst)
+
+
+def _unlink_sqlite(path: Path) -> None:
+    for suffix in ("", "-wal", "-shm"):
+        Path(f"{path}{suffix}").unlink(missing_ok=True)
 
 
 def _three_way(

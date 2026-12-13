@@ -13,7 +13,7 @@ from typing import Any, Required, TypedDict, Unpack, cast
 
 import numpy as np
 
-from atlas import config_embeddings, local_embeddings
+from atlas import config_embeddings, local_embeddings, paths
 from atlas.embedding_models import CloudEmbeddingModel, EmbeddingModel, LocalEmbeddingModel
 from atlas.integrations import cloud_embeddings
 from atlas.store import rolodex_pages as pages
@@ -363,7 +363,7 @@ async def hybrid_search_rolodex(
 
     cleaned = words.strip()
     model = config_embeddings.active_embedding_model()
-    if not cleaned or model is None:
+    if not cleaned or model is None or paths.ROLODEX_HELD.get() is not None:
         return fts_found
 
     with pages.one_read():

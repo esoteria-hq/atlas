@@ -136,8 +136,11 @@ async def follow(writer: Writer) -> None:
         head = pages.head()
         if head != handled:
             path = await asyncio.to_thread(_next_waiting, writer.clock().timestamp())
-            if path is not None and await write(writer, path):
-                continue
+            if path is not None:
+                await write(writer, path)
+                next_path = await asyncio.to_thread(_next_waiting, writer.clock().timestamp())
+                if next_path is not None and next_path != path:
+                    continue
             handled = head
         await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
@@ -183,7 +186,10 @@ async def write(writer: Writer, path: str) -> bool:
         logger.exception("writing a Rolodex page's overview failed")
         return False
     if overview is None or not _saved(path, overview):
+        _asked.discard(asked)
+        _failed_at[asked] = writer.clock().timestamp()
         return False
+    _asked.discard(asked)
     writer.written()
     return True
 
