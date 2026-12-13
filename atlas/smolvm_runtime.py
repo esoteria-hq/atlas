@@ -230,6 +230,30 @@ def _find_extracted_binary(staging: Path, executable_name: str) -> Path:
     raise SmolvmUnavailable(f"Archive did not contain `{executable_name}` after extraction.")
 
 
+def find_installed_smolvm(
+    *,
+    which: Callable[[str], str | None] = shutil.which,
+    probe: PlatformProbe | None = None,
+) -> Path | None:
+    """Locate an already-installed `smolvm` executable without preflight or network downloads."""
+    override = os.environ.get(_ENV_BIN, "").strip()
+    if override:
+        override_path = Path(override)
+        return override_path if _is_executable(override_path) else None
+
+    host = probe or PlatformProbe()
+    os_name, _ = _normalize_platform(host.system, host.machine)
+    exe_name = "smolvm.exe" if os_name == "windows" else "smolvm"
+    on_path = which(exe_name)
+    if on_path:
+        return Path(on_path)
+
+    release = RUNTIMES.get(_normalize_platform(host.system, host.machine))
+    if release is None:
+        return None
+    return _installed_binary(release)
+
+
 def ensure_smolvm(
     *,
     say: Say | None = None,
@@ -246,13 +270,9 @@ def ensure_smolvm(
             raise SmolvmUnavailable(f"{_ENV_BIN}={override} is not an executable file.")
         return override_path
 
-    on_path = which(release.executable_name)
-    if on_path:
-        return Path(on_path)
-
-    cached = _installed_binary(release)
-    if cached is not None:
-        return cached
+    existing = find_installed_smolvm(which=which, probe=probe)
+    if existing is not None:
+        return existing
 
     root = paths.smolvm_dir()
     root.mkdir(parents=True, exist_ok=True)

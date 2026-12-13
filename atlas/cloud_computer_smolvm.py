@@ -38,7 +38,8 @@ SOURCE_PARTS = ("cloud_computer", "infra/cloud-computer")
 SKIPPED = frozenset({".venv", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache"})
 _CHECKPOINT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _WORKLOAD_SCRIPT = (
-    "while [ ! -x /opt/cloud-computer/infra/smolvm/entrypoint.py ]; do sleep 0.2; done; "
+    f"while [ ! -f {SET_UP} ] || [ ! -x /opt/cloud-computer/infra/smolvm/entrypoint.py ]; "
+    "do sleep 0.2; done; "
     "exec /usr/bin/python3 /opt/cloud-computer/infra/smolvm/entrypoint.py"
 )
 _SMOLVM_ENV_PASSTHROUGH = ("SMOLVM_MAX_IMAGE_BYTES", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY")
@@ -102,12 +103,7 @@ def _validate_options(options: SmolvmOptions) -> str:
     return f"http://127.0.0.1:{options.port}"
 
 
-def _make_runner(say: Say | None) -> Smolvm:
-    try:
-        binary = smolvm_runtime.ensure_smolvm(say=say)
-    except smolvm_runtime.SmolvmUnavailable as unavailable:
-        raise SetupError(str(unavailable)) from unavailable
-
+def _runner_for_binary(binary: Path) -> Smolvm:
     env = paths.program_environment()
     for name in ("HOME", "PATH", *_SMOLVM_ENV_PASSTHROUGH):
         value = os.environ.get(name)
@@ -131,6 +127,23 @@ def _make_runner(say: Say | None) -> Smolvm:
         return done.stdout.decode(errors="replace").strip()
 
     return _run
+
+
+def _make_runner(say: Say | None) -> Smolvm:
+    try:
+        binary = smolvm_runtime.ensure_smolvm(say=say)
+    except smolvm_runtime.SmolvmUnavailable as unavailable:
+        raise SetupError(str(unavailable)) from unavailable
+    return _runner_for_binary(binary)
+
+
+def _make_readonly_runner() -> Smolvm | None:
+    if not _state_dir().is_dir():
+        return None
+    binary = smolvm_runtime.find_installed_smolvm()
+    if binary is None:
+        return None
+    return _runner_for_binary(binary)
 
 
 def _service_answers(address: str, key: str) -> bool:
@@ -240,6 +253,17 @@ def _exec(smolvm: Smolvm, command: Sequence[str], stdin: bytes | None = None) ->
         argv.append("-i")
     argv.extend(["--", *command])
     return smolvm(argv, stdin)
+
+
+def _supervisor_alive(smolvm: Smolvm) -> bool:
+    check_cmd = (
+        '[ -r /run/cloud-computer-serve.pid ] && kill -0 "$(cat /run/cloud-computer-serve.pid)"'
+    )
+    try:
+        _exec(smolvm, ["/bin/sh", "-c", check_cmd])
+    except SetupError:
+        return False
+    return True
 
 
 def _set_up_with(smolvm: Smolvm) -> str | None:
@@ -367,20 +391,27 @@ def run_in_smolvm(
             _start_machine(runner, created=False, port=opts.port)
 
     digest = source_digest(repo)
-    if _set_up_with(runner) != digest:
+    provisioned_now = _set_up_with(runner) != digest
+    if provisioned_now:
         tell("Setting up Atlas inside the smolvm microVM (about two minutes the first time)...")
         _provision(runner, repo, digest)
         if not created:
             tell("Restarting the smolvm cloud computer so it runs the new code...")
             runner(["machine", "stop", "--state-dir", str(_state_dir()), "--name", NAME], None)
             _start_machine(runner, created=False, port=opts.port)
+    elif existing is not None and existing.is_running and not _supervisor_alive(runner):
+        tell("Restarting the smolvm cloud computer because its service stopped...")
+        runner(["machine", "stop", "--state-dir", str(_state_dir()), "--name", NAME], None)
+        _start_machine(runner, created=False, port=opts.port)
 
     return _rotate_key_and_connect(runner, address, answers=check_answers, tell=tell)
 
 
 def smolvm_status(smolvm: Smolvm | None = None) -> MachineSummary | None:
     """Current summary of Atlas's smolvm cloud computer, or None if not created yet."""
-    runner = smolvm or _make_runner(None)
+    runner = smolvm or _make_readonly_runner()
+    if runner is None:
+        return None
     return _inspect(runner)
 
 
@@ -477,7 +508,9 @@ def smolvm_rewind(
 
 def smolvm_remove(smolvm: Smolvm | None = None) -> None:
     """Stop (if running) and delete Atlas's smolvm cloud computer."""
-    runner = smolvm or _make_runner(None)
+    runner = smolvm or _make_readonly_runner()
+    if runner is None:
+        return
     existing = _inspect(runner)
     if existing is None:
         return

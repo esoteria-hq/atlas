@@ -34,6 +34,7 @@ class FakeSmolvm:
         set_up: bool = False,
         host_port: int = 18790,
         port_taken: bool = False,
+        supervisor_alive: bool = True,
     ) -> None:
         self.exists = exists
         self.running = running
@@ -42,6 +43,7 @@ class FakeSmolvm:
         self.image = "debian:13-slim"
         self.set_up_with = source_digest(paths.checkout()) if set_up else ""
         self.port_taken = port_taken
+        self.supervisor_alive = supervisor_alive
         self.key_hash: str | None = None
         self.calls: list[tuple[str, ...]] = []
         self.failing: str | None = None
@@ -76,6 +78,7 @@ class FakeSmolvm:
                 raise SetupError("address already in use")
             self.running = True
             self.paused = False
+            self.supervisor_alive = True
             return ""
         if call[:2] == ("machine", "stop"):
             self.running = False
@@ -112,6 +115,10 @@ class FakeSmolvm:
             if len(cmd) >= 3 and cmd[1] == "set-key-hash":
                 self.key_hash = cmd[2]
                 return ""
+            if len(cmd) == 3 and cmd[0] == "/bin/sh" and "cloud-computer-serve.pid" in cmd[2]:
+                if not self.supervisor_alive:
+                    raise SetupError("supervisor not running")
+                return ""
             return ""
         return ""
 
@@ -144,6 +151,7 @@ def test_first_run_creates_provisions_and_connects_engine() -> None:
     assert "--block-private" in created
     assert "18790:8790" in created
     assert "30" in created
+    assert any("/etc/cloud-computer/self-hosted" in arg for arg in created)
     started = next(call for call in smolvm.calls if call[:2] == ("machine", "start"))
     assert "--branchable" in started
     assert len(smolvm.installs()) == 1
@@ -340,6 +348,29 @@ def test_cli_dispatches_smolvm_commands(
         ("rewind", ("snap1", 18796)),
     ]
     out = capsys.readouterr().out
+    assert out
     assert "http://127.0.0.1:18795" in out
     assert "snap1" in out
     assert "http://127.0.0.1:18796" in out
+
+
+def test_running_vm_with_dead_supervisor_restarts_automatically() -> None:
+    smolvm = FakeSmolvm(exists=True, running=True, set_up=True, supervisor_alive=False)
+
+    address = run_in_smolvm(smolvm, answers=_answers)
+
+    assert address == "http://127.0.0.1:18790"
+    assert smolvm.did("machine", "stop")
+    assert smolvm.did("machine", "start")
+    assert smolvm.installs() == []
+
+
+def test_status_and_remove_without_state_dir_skip_download_and_preflight(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("ensure_smolvm must not be called for absent state dir")
+
+    monkeypatch.setattr("atlas.smolvm_runtime.ensure_smolvm", boom)
+    assert smolvm_status() is None
+    smolvm_remove()

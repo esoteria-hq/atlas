@@ -14,6 +14,7 @@ from atlas.smolvm_runtime import (
     PlatformProbe,
     SmolvmUnavailable,
     ensure_smolvm,
+    find_installed_smolvm,
     preflight_platform,
 )
 
@@ -191,3 +192,15 @@ def test_ensure_smolvm_rejects_path_traversal_in_archive(
             which=lambda _name: None,
             probe=PlatformProbe(system="Windows", machine="x86_64"),
         )
+
+
+def test_find_installed_smolvm_returns_none_without_kvm_or_download(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ATLAS_SMOLVM_BIN", raising=False)
+    missing_kvm = tmp_path / "no-kvm"
+    found = find_installed_smolvm(
+        which=lambda _name: None,
+        probe=PlatformProbe(system="Linux", machine="x86_64", kvm_device=missing_kvm),
+    )
+    assert found is None

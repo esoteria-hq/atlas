@@ -12,6 +12,7 @@ import stat
 import subprocess
 import sys
 import time
+import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -393,8 +394,7 @@ def _stop_services(services: list[_Service]) -> None:
                 svc.proc.kill()
 
 
-def main() -> int:
-    """Start and supervise the five Atlas cloud-computer daemons inside smolvm."""
+def _run_supervisor() -> int:
     state = _State()
 
     def _on_stop(signum: int, _frame: object) -> None:
@@ -459,6 +459,15 @@ def main() -> int:
     _stop_services(services)
     _log("supervisor stopped")
     return 0
+
+
+def main() -> int:
+    """Start and supervise the five Atlas cloud-computer daemons inside smolvm."""
+    try:
+        return _run_supervisor()
+    except Exception:  # noqa: BLE001 - top-level supervisor logs fatal errors before exiting
+        _log("fatal supervisor error:\n" + traceback.format_exc().rstrip())
+        return 1
 
 
 if __name__ == "__main__":
