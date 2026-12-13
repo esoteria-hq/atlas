@@ -64,6 +64,7 @@ const { values: flags, positionals } = parseArgs({
     in: { type: "string" },
     nth: { type: "string" },
     undo: { type: "string" },
+    "undo-in": { type: "string" },
     "over-app": { type: "string" },
     gone: { type: "boolean", default: false },
     right: { type: "boolean", default: false },
@@ -596,7 +597,7 @@ switch (command) {
   case "click-undo":
     needTarget();
     await withMain(readState(), (page) =>
-      undoAfter(page, () => target(page, role, name).click(), flags.undo),
+      undoAfter(page, () => target(page, role, name).click(), flags.undo, flags["undo-in"], fail),
     );
     console.log(`clicked ${role} "${name}"; pressed "${flags.undo ?? "Undo"}"`);
     break;
@@ -715,7 +716,7 @@ switch (command) {
       fail("--over-app needs the exact front app name");
     await withMain(readState(), async (page) => {
       const say = async () => console.log(await sayToWindow(page, words, flags["over-app"]));
-      if (command === "say-undo") await undoAfter(page, say, flags.undo);
+      if (command === "say-undo") await undoAfter(page, say, flags.undo, flags["undo-in"], fail);
       else await say();
     });
     if (command === "say-undo")

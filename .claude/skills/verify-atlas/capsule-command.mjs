@@ -62,7 +62,7 @@ export async function capsuleCommand({ state, args, withMain, evidencePath, fail
     );
     console.log(`holds ${arg}`);
   } else if (what === "press") {
-    // A key in the capsule's sheet, pressed by its name as the user clicks it (`Send`, `Close`).
+    // A key in the capsule's sheet, pressed by its name as the user clicks it (`Close`, `Insert in <App>`).
     const name = args.slice(1).join(" ");
     if (!name) fail("capsule press needs a key's name");
     const { browser, page } = await capsulePage();

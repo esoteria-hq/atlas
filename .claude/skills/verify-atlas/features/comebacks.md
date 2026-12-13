@@ -176,8 +176,9 @@ Cases:
   the first Comeback says `Still holding both for you…`; `fixture comeback-due` on the same item
   again (no new message from the user): the row reads `done, nothing`, no new notice.
 - **Cards in the chat** (`comeback-cards`, after `fixture connect`). `draft the email`: the
-  chat shows the email card (`Send`, `Save draft`, `Discard`) and `The email to the Harbour waits
-  for your Send.`; `rpc execution.list` `cards: []`. `comment on the issue`: the approval card
+  chat shows the email card (`Send`, `Save to Gmail Drafts` — `Save to Outlook Drafts` for
+  Outlook, `Save to Drafts` fallback — and `Discard`) and `The email to the Harbour waits for your
+  Send.`; `rpc execution.list` `cards: []`. `comment on the issue`: the approval card
   `Allow Atlas to comment on Pilot in Linear?` (`Deny`, `Allow`); after `Deny` the chat shows the
   denied line and `Okay, that's settled.`. `ask me`: `The Harbour dropped to €180 a night.` and
   the widget `Which hotel should I hold?`; pick `Harbour` and the chat reads `Holding that one for
@@ -207,12 +208,15 @@ Cases:
   comebacks` lists the item (its text the user's own words), `origin` `task_continuation`, `goes`
   `Wake-up`. Made due: a row of `kind` `event` waiting on `answer`, and Needs you shows `Atlas's
   check` `Should Atlas follow this up now?`; no chat is added.
-- **Opened in a card's discussion** (A9, after `fixture connect`). `fixture cards`, then `fixture
+- **Opened from a card's Ask Atlas** (A9, after `fixture connect`). `fixture cards`, then `fixture
   own-result` and `fixture settle` (without `cards` first the Wake-up has no scripted answer and
-  fails). On Home open `Globex renewed for another year, new`, press `Ask Atlas`, then `$V fill
-  textbox "Ask Atlas about this result" "Find me a flight to Porto on 12 May. Check back in 30
-  minutes."`, `$V press Enter`: the card's discussion shows the question; the item's `goes` reads
-  `Wake-up`. Made due: as A7, a Wake-up with its `Atlas's check` card on Needs you.
+  fails). On Home open `Globex renewed for another year, new` and press `Ask Atlas`: it opens a new
+  chat (`Ask Atlas about this`) with the card attached rather than an inline discussion box. `$V
+  fill textbox "Message Atlas" "Find me a flight to Porto on 12 May. Check back in 30 minutes."`
+  (placeholder `Ask Atlas about this…`), `$V press Enter`, `see "Which should I go with?"`: this
+  creates a normal user chat (`source='chat'`) linked to the card (`executions.link_chat`), so the
+  item's `origin` is `task_continuation` and `goes` reads `Comeback in chat <id>` (not `Wake-up`).
+  Made due: a Comeback in that chat (`kind` `comeback`), with no `Atlas's check` card on Needs you.
 - **Who wrote it first** (A11, A12). A12: a chat with `Check back in`, then `fixture
   wake-up-writes '{"item":"<chat item>"}'` and `seed-overdue-items.py 1`; the history shows a
   `chat` revision then an `event` one, `origin` stays `task_continuation`, and the item made due
@@ -325,5 +329,6 @@ news in the chat).
 - The toast lasts a few seconds: click its `Open` in the next command after `see`.
 - Not driven yet: a notification outside `writing_first.hours` (`fixture writing-first`, E4); a
   chat deleted while its Comeback runs (D8, `take your time` holds one); a draft's Send after a
-  Comeback (C18); What Atlas did (H4); a meeting's ask box (A8, no meeting in the container); two
-  items of one chat, and two chats, due together (A14, A15: `fixture comeback-due` with no item makes them all due).
+  Comeback (C18); Activity (H4, formerly `What Atlas did`); a meeting's ask box (A8, no meeting in
+  the container); two items of one chat, and two chats, due together (A14, A15: `fixture
+  comeback-due` with no item makes them all due).

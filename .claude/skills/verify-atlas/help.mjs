@@ -3,7 +3,7 @@ import { FAULT_NAMES } from "./faults.mjs";
 
 export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command but up acts on the latest run)
 
-  up [--no-build] [--onboarding] [--fixture productivity|first-discovery|hosted-mcp|four-apis|nine-apis|own-key|image|own-app|built-in|own-slack|live-productivity|live-first-look|live-crm|live-briefs|live-suggestions|two-macs|switched-off-computer|money-apps]   start a throwaway Atlas:
+  up [--no-build] [--onboarding] [--fixture productivity|first-discovery|hosted-mcp|four-apis|nine-apis|own-key|image|own-app|built-in|own-slack|rolodex|live-productivity|live-first-look|live-crm|live-briefs|live-suggestions|two-macs|switched-off-computer|money-apps]   start a throwaway Atlas:
                                 profile, engine, built desktop app; --onboarding opens it on onboarding, as a
                                 computer that hasn't onboarded; --fixture runs the engine on scripted model and
                                 supplier transports (productivity: proactive cards;
@@ -32,8 +32,8 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
                                 a release quits when started with the debugging port the driver needs
   up --installed <profile>      the app on a profile scripts/install.sh made (its ATLAS_HOME), against the
                                 engine its service runs; starts no engine, and down keeps the profile
-  up --first-launch             the app on a profile never set up and no engine: Welcome, and Run on
-                                this Mac runs scripts/install.sh into the run's profile
+  up --first-launch             the app on a profile never set up and no engine: Welcome, and Get started
+                                runs scripts/install.sh into the run's profile
                                 (ATLAS_INSTALL_FROM names the code's folder); down uninstalls what it
                                 set up. Only in a throwaway place: a container with systemd, or a Mac
                                 with no Atlas installed
@@ -41,7 +41,7 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
   title                         the main window's title and address
   click <role> <name> [--exact] [--right]   --right right-clicks (a chat row's menu in the rail)
   disclose <words> [--in <role>:<name>]   open a disclosure (<details>) by its summary's exact words
-  click-undo <role> <name> [--exact] [--undo <name>]   click, then its exact Undo in one attachment
+  click-undo <role> <name> [--exact] [--undo <name>] [--undo-in <role>:<name>]   click, then its exact Undo in one attachment
   fill <role> <name> <value> [--exact] [--label]  --label uses the associated input label
   select <role> <name> <option label> [--exact]   choose a native select option by visible label
   press <key>                   a key on the main window (Playwright names: Enter, Escape, Meta+k)
@@ -62,15 +62,18 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
   rpc <method> [<params-json>]  one JSON-RPC call on the engine's /ws, as the desktop makes it
   say <words> [--over-app <name>]   a finished Compose press over Atlas, or capture of this exact front app
                                   with --over-app (no key, no microphone); prints what the words did
-  say-undo <words> [--undo <name>]   say, then its exact Undo in the same page attachment
-  menu <item id> [<answers>]    chooses the app menu's item by id as a click would (help-debug-report);
-                                the menu bar is out of CDP's reach. Its dialogs take chat=include|words|logs|cancel,
+  say-undo <words> [--undo <name>] [--undo-in <role>:<name>]   say, then its exact Undo in the same page attachment
+  menu <item id> [<answers>]    chooses the app menu's item by id as a click would (help-debug-report,
+                                help-send-feedback, view-*, nav-*); the menu bar is out of CDP's reach.
+                                help-debug-report dialogs take chat=include|words|logs|cancel,
                                 save=<evidence name>|cancel, then=done|show|issue. Verify runs only
   capsule show <state>          the capsule window shows a plain view (listening, listening-bead, working,
                                 answer, notice, hidden) as a press would; prints its state. Verify runs only
   capsule state                 the capsule window's bounds, opacity, view, work area and press timings
   capsule screenshot <f>/<s>    the capsule's own page over CDP, transparent background, into evidence/
   capsule pressing on|off       tells Atlas's window the Compose key is down or up, as a press over it does
+  capsule holds on|off          tells Atlas's window whether the capsule holds questions (hiding say hints)
+  capsule press <key>           clicks a named button inside the capsule window (e.g. Close)
   upload <label> <path>         choose a file through its accessible native input
   fixture evidence [<path>]     a fixture run's scripted model calls and supplier requests -> evidence/<path>.json
   fixture settle                a fixture run waits until no task is ready or running
@@ -88,9 +91,9 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
   reload                        reload the main window, so it reads again what was seeded under it
   restart engine|app            stop the engine (same port) or the app (new DevTools port) and start it
                                 again on the same profile; not for --keep or --cloud-binding
-  seed                          the sample world: seed-contacts.csv through rolodex.upload_csv (as a drop on
-                                Connectors makes it), its people and companies as Rolodex pages
-                                (seed-rolodex.py), seed-world.py's cards, then reload
+  seed                          the sample world: writes seed-contacts.csv's people, companies, deal and
+                                topic pages directly (seed-rolodex.py) and records the file read, adds
+                                seed-world.py's cards, then reloads
   explore [--time-limit 10m]    Bombadil clicks, types and reloads through the main window at random,
                                 checking explore/atlas.ts's rules at every step; a scripted fixture run on
                                 Linux only (infra/verify-linux/verify explore); exits 2 when a rule broke
@@ -109,4 +112,6 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
                                 the rail), when a name appears twice on the page
   --nth <n>                     the nth action match (0 first), when two elements share a name and a place
   --undo <name>                 exact Undo button name for click-undo/say-undo (default: Undo); --in and
-                                --nth apply to the action, while Undo must be unique on the page`;
+                                --nth apply to the action, while Undo searches the whole page unless scoped
+  --undo-in <role>:<name>       scope Undo lookup for click-undo/say-undo (e.g. --undo-in "region:Post in #deals"
+                                when both a card and Ready for your yes show an Undo button)`;

@@ -24,10 +24,10 @@ send it or close a longer outcome.
 
 - Needs you in the rail holds the question card. A question stops Atlas, so Home's `Stopping Atlas` lists it too (row `Which pricing should the pilot proposal use?, needs your answer`, with `All 1`).
 - A question card has its options as buttons, the last `Something else…` (it opens textbox `Your answer`), then `Not now` and `Stop`, with `Answer` only once `Something else…` is open (a pick answers on its own); no `Dismiss` (the card system's question card; [Atlas cards](./cards.md)). `AskUserQuestion` asks only with options since 2026-11-02, so a new card has no `Files for this question`; a question stored before then that asked for a file still shows it.
-- A result is a row in Home's `Today` (`Pilot proposal ready, new`) that opens its result card in place.
+- A result is a row in Home's `Updates` (or `Since you were last here` when showing older unseen items; `Pilot proposal ready, new`) that opens its result card in place.
 - Private outcome checks stay in Atlas's working document; user-facing questions and results stay on cards.
-- A card Atlas withdraws itself leaves Home and waits in What Atlas did's Dismissed list with `Withdrawn by Atlas: <reason>` under its heading and `Bring back`.
-- A Wake-up the hourly round started shows in What Atlas did under `Behind the scenes` with `Started by the hourly round: <the round's reason>`.
+- A card Atlas withdraws itself leaves Home and waits in Activity's Dismissed list (`button "account and settings" --in navigation:Atlas` › `menuitem "Activity"`) with `Withdrawn by Atlas: <reason>` under its heading and `Bring back`.
+- A Wake-up the hourly round started shows in Activity under `Behind the scenes` with `Started by the hourly round: <the round's reason>`.
 
 ## Driving it with atlas-verify
 
@@ -52,8 +52,9 @@ Preconditions:
 - **Every row ends visibly**. After any scenario and `fixture settle`,
   `verify exec uv run atlas trace proactive --since 2h` prints each kept change with its end and
   run. After `quiet`, ENG-42's rows read `done, nothing: PRIVATE: no useful change; quiet is
-  allowed.`; after `own-ask`, `done, asked: an answer to its question`, and once Needs you's
-  `Next month` and `Answer` carry it on, `done, did it: Make a Linear issue: SSO plan for the Acme
+  allowed.`; after `own-ask`, `done, asked: an answer to its question`, and once clicking Needs
+  you's `Next month` (single-choice answers directly after the 5 s `Undo` countdown, with no
+  `Answer` button) carries it on, `done, did it: Make a Linear issue: SSO plan for the Acme
   pilot…`; after `own-result`, `done, told: its card was shown`. The connections' own looks read
   `done, nothing: Connected source assessed quietly.` Driven 2026-11-15, runs
   `2026-11-14-23-15-10-20` (quiet), `2026-11-14-23-15-55-20` (own-ask) and
@@ -86,12 +87,15 @@ Preconditions:
   `Undo`. Wait for the region to go before `fixture settle`. Driven 2026-12-06, Linux run
   `2026-12-06-18-23-46-35`; before it, on main, run `2026-12-06-18-16-02-35` (the click only
   pressed the option and lit `Answer`).
-  Then `$V click button Home --exact --in navigation:Atlas`: region `Today` (`Today 1`, `All`)
-  holds row `Pilot proposal ready, new`; clicked, its card opens in place: the row reads its tag
-  `Answer`, then `Linear · ENG-42`, link `Open in Linear` (`Open`), `Prepared at your current list
-  price for 12 seats. Ready for your review; nothing sent. Customer acceptance remains open.`,
-  groups `Why` and `Task details`, keys `More` (menu: `Stop bringing these`), `Not now`, `Dismiss`,
-  `Pause`, `Stop`, `Ask Atlas` (it opens textbox `Ask Atlas about this result` with `Ask`).
+  Then `$V click button Home --exact --in navigation:Atlas`: region `Updates` (`Updates 1`, `All`;
+  or `Since you were last here` for older unseen items) holds row `Pilot proposal ready, new`;
+  clicked, its card opens in place: the row reads its tag `Answer`, then `Linear · ENG-42`, link
+  `Open in Linear` (`Open`), `Prepared at your current list price for 12 seats. Ready for your
+  review; nothing sent. Customer acceptance remains open.`, `Task details` (plus a `Details`
+  disclosure only when the card carries a figure or valuation assessment; no `Why` group), and
+  top-level keys `More` (menu: `Not now`, `Pause`, `Stop`, `Stop bringing these`), `Dismiss`, and
+  `Ask Atlas` (opens a new chat with the card attached; or `Open chat` once a chat is started from
+  it).
   Before the answer, Home read `Atlas is stopped on 1 thing.` with the question under `Stopping
   Atlas`; after it, `Nothing needs you right now.` Driven 2026-11-13, run
   `2026-11-13-11-08-38-19` (Linux container, scripted), the question card's names too.
@@ -118,20 +122,23 @@ Preconditions:
   after all no-chat evidence is saved; it is not needed for normal UI proof. Driven 2026-11-07,
   run `2026-11-06-20-15-59-21696` (scripted).
 - **Open items, the card's buttons (proactivity rebuild).** In a fresh run, `fixture own-result`,
-  `fixture settle`: Home's `Today` row `Globex renewed for another year` opens its card, top line `Linear · ENG-42`, `Open`,
-  `Answer`, `Nothing new was asked; the renewal stands as it was.`, `Task details`, keys `More`
-  (`Stop bringing these` in it since the redesign, as on `Pilot proposal ready` 2026-11-13), `Not now`, `Dismiss`, `Pause`, `Stop`, `Ask Atlas` (Pause and Stop only on a card whose
-  Open item is open and followed; `Resume` and `Stop` once paused, `Resume` once stopped, none once
-  the item closed). Until 2026-11-11 it showed `Resume` instead (its item read `Tracking: stopped
-  (The owning goal was stopped.)` right after the Wake-up), fixed with
+  `fixture settle`: Home's `Updates` row `Globex renewed for another year` opens its card, top line `Linear · ENG-42`, `Open`,
+  `Answer`, `Nothing new was asked; the renewal stands as it was.`, `Task details`, top-level keys
+  `More` (menu: `Not now`, `Pause`, `Stop`, `Stop bringing these`), `Dismiss`, and `Ask Atlas`
+  (`Pause` and `Stop` appear in `More` only on a card whose Open item is open and followed;
+  `Resume` and `Stop` once paused, `Resume` once stopped, none once the item closed). Until
+  2026-11-11 it showed `Resume` instead (its item read `Tracking: stopped (The owning goal was
+  stopped.)` right after the Wake-up), fixed with
   `docs/adr/2026-11-11-every-open-item-gets-its-check.md`; driven 2026-11-11, run
   `2026-11-11-10-37-18-20` (scripted).
   `home/memories/OPEN_ITEMS.md` holds its block (`Already told: <day> card: Globex renewed for
   another year`, `Live card: card-… (result, expires …)`). `Stop bringing these` toasts
-  `Got it. Atlas will bring fewer cards like this.` and MEMORY.md gains `Bring me fewer cards like
-  "Globex renewed for another year".`; `Pause` toasts `Paused. …`, the block reads `Tracking:
-  paused (The user paused it.)` and `Next check: none (waiting for news)`, its check routine off;
-  `Stop` reads `Tracking: stopped (The user stopped it.)`. Driven 2026-11-01, run
+  `Got it. Atlas won't bring cards like this.` and MEMORY.md gains `Stop bringing me cards like
+  "Globex renewed for another year". (via linear.issue)` (or `Stop bringing me cards like "<title>".`
+  plus origin details when available); `Pause` toasts `Paused. …`, the block reads `Tracking:
+  paused (The user paused it.)` and `Next check: none (waiting for news)` (`open_items.monitoring`
+  set to `paused`, so no due Next check wakes it); `Stop` reads `Tracking: stopped (The user
+  stopped it.)`. Driven 2026-11-01, run
   `2026-11-01-14-46-53-60510` (scripted: real engine and UI).
 - **Writing first** (`proactive-writing-first`, *live model*, plain run). Ask from Home `You check
   in too much.`, then `What's 15% of 240? Oh, and not before 9am please.`, then `Stop pinging me so
@@ -143,12 +150,12 @@ Preconditions:
   urgent, while routines and follow-ups the user set up still notify within their hours (the
   reply's `notifications_a_day` is null with nothing saved, `default_notifications_a_day` apart,
   and at 0 its `at_zero` line tells Atlas to say both). Outside the hours and at 0, the user's ask
-  in the discussion of an Atlas card that then waits on them is still claimed at once: make a
-  Finding straight in the profile (an `event` session, `tasks.begin` with trigger `event`, an
-  `execution_cards` row with origin `event` and a `communication`, the task finished completed),
-  open it on Home's `Today`, `Ask Atlas`, fill `Ask Atlas about this result` with `Before
-  you do anything, ask me whether this should go to Dana or to Priya.`, `Ask`, then go to another
-  chat at once (a window on the discussion settles its notice): the run waits on `answer` and
+  on an Atlas card that then waits on them is still claimed at once: make a Finding straight in
+  the profile (an `event` session, `tasks.begin` with trigger `event`, an `execution_cards` row
+  with origin `event` and a `communication`, the task finished completed), open it on Home's
+  `Updates`, click `Ask Atlas` (opens a new chat with the card attached), ask `Before you do
+  anything, ask me whether this should go to Dana or to Priya.`, then switch to another chat at
+  once (staying on the chat settles its notice): the run waits on `answer` and
   `task_notifications` has its `question` notice with `unasked` 0, `writes_first` 0, `device_id`
   set and `delivered` 1. Driven 2026-11-09, run `2026-11-09-15-39-44-55158` (DeepSeek; the reply
   at 0 without `at_zero` left the routines out or said "no routine pings at all", runs
@@ -159,13 +166,15 @@ Preconditions:
   Driven 2026-11-10, run `2026-11-09-19-45-26-33527` (DeepSeek, three fresh chats and one with 3
   set; before those lines, run `2026-11-09-19-25-12-8211` named the default 1 time in 3 and once
   said routines count). Ask for hours that
-  leave out now (`only between 9pm and 11pm`). Rounds and Atlas's upkeep still run then: track an
-  Open item from the chat with a check, strand its check (`routines.enabled=0,next_at=NULL`,
-  `open_items.check_at` in the past, as `tests/api/test_rounds_close_the_day.strand`), append
-  `proactivity:` / `rounds:` / `every_minutes: 5`, `day_start_hour: 0`, `day_end_hour: 24` to
-  `home/config.yaml`, and within one pass `routine_runs` (`sqlite3 -readonly
-  .verify/<run>/home/atlas.db`) has a `rearm:<slot>` run of its check routine (`trigger` `job`,
-  `toolset` `proactive`). For the notice, make a routine run's stuck card straight in the profile
+  leave out now (`only between 9pm and 11pm`). Rounds and due Open-item checks still run then:
+  track an Open item with a check, set its check overdue (`open_items.check_at` in the past, as
+  `tests/api/test_rounds_close_the_day.strand` does), append `proactivity:` / `rounds:` /
+  `every_minutes: 5`, `day_start_hour: 0`, `day_end_hour: 24` to `home/config.yaml`, and within
+  one pass `next_check_wakes.start_due` dispatches an `atlas.check` observation in
+  `proactive_observations` (`sqlite3 -readonly .verify/<run>/home/atlas.db`)—as a Comeback hidden
+  turn in its chat for a chat-owned item, or a Wake-up (`trigger` `event`, `toolset` `wake_up`,
+  `origin_kind` `check`) for other items, with no `open_item_checks` or `routine_runs` row. For
+  the notice, make a routine run's stuck card straight in the profile
   (a script: `routines.save`, a `job` session and `tasks.begin`, an `execution_cards` row with
   origin `routine`, then `watched_stuck_cards.stick(..., TRY_AGAIN, ...)`), stay on a chat page
   (Home and Needs you show the card, and a card on screen settles its notice): `task_notifications`
@@ -194,7 +203,7 @@ Preconditions:
   `toolset` `wake_up` waiting on `answer` and a visible card of `origin_kind` `check` on its item;
   `open_item_checks` and `coordinator_reports` stay empty. Opening a card on Home shows `Atlas's
   check` and its question. `fixture clock '{"minutes": 1500}'` ends the three cards unanswered;
-  What Atlas did › Dismissed › `Bring back` on one shows the toast `Atlas is looking at … again`
+  Activity › Dismissed › `Bring back` on one shows the toast `Atlas is looking at … again`
   and a fourth row for that item (its why `The user brought back …`), its Wake-up waiting on a
   fresh card. Driven 2026-11-15, run `2026-11-14-22-49-22-20`.
 - **A check outlives a stall** (`proactive-next-check-stall`, *scripted*, `up --fixture
@@ -233,11 +242,13 @@ Preconditions:
   `trigger` `event`, `toolset` `wake_up` (run `surface` `wake`), and `coordinator_reports` stays
   empty. The Wake-up's card shows on Needs you and in Home's `Stopping Atlas` (then named `Holding Atlas's work up`); the next
   round's first message (`messages.api_content` of its session) carries `Wake-ups the rounds started
-  that began, ended or changed since the last round` with the item, the why and where it stands. After the card's answer, What
-  Atlas did › `Behind the scenes` has the result row `Started by the hourly round: <the why>`. A
-  check set for a later time ("set its next check for 7:44pm") runs then as an Open item check
-  (`trigger` `job`, `toolset` `proactive`) and shows in the next round's `Other Wake-ups and Open
-  item checks`. Driven 2026-11-05, run `2026-11-05-13-53-24-25034` (setup chat in run
+  that began, ended or changed since the last round` with the item, the why and where it stands.
+  After the card's answer, Activity › `Behind the scenes` has the result row `Started by the
+  hourly round: <the why>`. A check set for a later time ("set its next check for 7:44pm") is
+  dispatched when due by `next_check_wakes.start_due` as an `atlas.check` observation—a Comeback
+  hidden turn for a chat-owned item or a Wake-up (`trigger` `event`, `toolset` `wake_up`,
+  `origin_kind` `check`) for other items, with no `open_item_checks` or `routine_runs` row—and
+  shows in the next round's `Other Wake-ups and Open item checks`. Driven 2026-11-05, run `2026-11-05-13-53-24-25034` (setup chat in run
   `2026-11-05-13-51-19-23119`), DeepSeek: all of it; the check ended quietly, so its report to the
   Coordinator wasn't seen.
 - **A restart counts a source's 15 quiet minutes again.** `fixture connect`, `fixture settle`,
@@ -299,7 +310,7 @@ Preconditions:
   .claude/skills/verify-atlas/seed-cards-log.py` (eight Wake-ups of Atlas's own work started by
   emails, each holding a draft, a Finding `Wingtip raised a Series B`, and an email left asleep
   that the user answered: a miss) and `reload`. Home shows `Stopping Atlas` with three of the
-  eight drafts and `Today` with the Finding: a few seconds later `verify exec sqlite3 -readonly
+  eight drafts and `Updates` with the Finding: a few seconds later `verify exec sqlite3 -readonly
   .verify/linux/<run>/home/atlas.db 'select card, card_id from card_seen'` holds exactly those four.
   Needs you opens the first draft with four rows under it: two more are seen, the half-shown row
   isn't. `Discard` in `region:Email priya@acme.com`, then `Not now` in the next open card (each
@@ -312,9 +323,10 @@ Preconditions:
   `tests/store/test_cards_log.py`.
 - **Acted on counts only seen cards that asked** (`proactive-cards-log`). `up --fixture
   productivity`, `verify exec uv run python .claude/skills/verify-atlas/seed-acted-on.py` (a draft
-  seen and sent, a Finding seen and discussed, a draft sent never seen), `reload`, Settings ›
-  `What Atlas brings you`: region `This week` reads `Atlas brought 3 cards; you saw 2 and acted on
-  1.` and `atlas trace cards --days 1` `Acted on 1 of 1 seen that asked something (100%)`. Before
+  seen and sent, a Finding seen and discussed, a draft sent never seen), `reload`: `rpc
+  bringing.read`'s `week` reads `brought: 3, seen: 2, acted_on: 1` (Settings › `What Atlas brings`
+  no longer renders a `This week` region) and `atlas trace cards --days 1` reads `Acted on 1 of 1
+  seen that asked something (100%)`. Before
   the fix it read `acted on 3` and `(300%)`. Driven 2026-11-21, runs `2026-11-21-17-25-56-24`
   (before) and `2026-11-21-17-34-32-20` (Linux container, scripted).
 - **Stop bringing these when memory refuses the rule.** In the same run, `verify exec uv run python
@@ -360,10 +372,10 @@ Preconditions:
   "select status, summary from job_runs where job_id='lessons.review'"` reads `ok` with `"asked":
   1, "kept": 1`, `home/memories/LESSONS.md` holds the line under `## Bring less or quietly` with
   `seen=5 acted=0` and the five real card ids (code's count, not the model's), and
-  `lessons.jsonl` one `add` by `review`. What Atlas did's header reads `Nothing new today.` (the
+  `lessons.jsonl` one `add` by `review`. Activity's header reads `Nothing new today.` (the
   review is learned, never an action; before 2026-11-25 it read `Today Atlas took 1 action.`) and
   its `Behind the scenes · 1` opens to `Atlas went over what it brought this week: 1 lesson
-  added`, which opens Settings › What Atlas brings you; `rpc trail.list` reads `today.did` 0 and
+  added`, which opens Settings › `What Atlas brings`; `rpc trail.list` reads `today.did` 0 and
   one `learned` record linking `settings`, tab `bringing`. Home and Needs you show only the five
   drafts, and no notice was made. Driven 2026-11-25, runs `2026-11-25-12-51-44-35` (before) and
   `2026-11-25-12-53-35-35` (after). A second `atlas lessons review` asks again, gets the fixture's
@@ -375,12 +387,14 @@ Preconditions:
   MemoryStore().add('memory', 'Wants Atlas to be more proactive and flag more on its own.',
   'preferences')"` (an old general ask for more, saved before such a save was refused) and
   `verify restart engine`. Needs you shows one `lessons.offer` card, `You asked me: "Wants Atlas
-  to be more proactive and flag more on its own." Bring you more, on Eager?`, its body `Sets What
-  Atlas brings you`, `Eager`, `Nothing changes until you press it. Your Preference leaves, since
-  the level says it.`, keys `Not now` and `Set to Eager`; the level stays Balanced and the line in
-  Preferences. Another `restart engine` makes no second card. `Set to Eager`: `home/config.yaml`
-  reads `bringing: "eager"`, Preferences is empty, Settings › What Atlas brings you ticks Eager
-  (20 a day), and What Atlas did lists `Set what Atlas brings you to Eager` on your yes. `Not now`
+  to be more proactive and flag more on its own." Bring you more, on Eager?`, its body `Sets` /
+  `What Atlas brings you`, `Eager`, and `Your Preference leaves, since the level says it.` (no
+  `Nothing changes until you press it.` line), keys `Not now` and `Set to Eager`; the level stays
+  Balanced and the line in Preferences. Another `restart engine` makes no second card. `Set to
+  Eager`: `home/config.yaml` reads `bringing: "eager"`, Preferences is empty, Settings › `What
+  Atlas brings` selects `Eager` in the `Cadence` control (`Quiet` / `Balanced` / `Eager`, with
+  the daily cap in the separate `Hours & daily cap` row: `aria-label="Notifications a day"` +
+  `/day`), and Activity lists `Set what Atlas brings you to Eager` on your yes. `Not now`
   instead, then `restart engine`: no offer again, the level Balanced, the line kept. A level saved
   in `config.yaml` (even Balanced) gets no offer. Driven 2026-11-25, runs
   `2026-11-25-12-53-35-35` (offer, a second start, yes) and `2026-11-25-12-57-26-35` (Not now,
@@ -406,9 +420,10 @@ Preconditions:
   mail from GitHub: bring it quietly.","what":"CI failure mail from GitHub"}}'`. Needs you shows no
   offer until `verify exec uv run atlas lessons review`; then one card (`rpc approval.list`, kind
   `lessons.offer`) whose heading says what Atlas noticed and what the yes does ("You sent my last
-  8 emails to Dana Lee as I wrote them. Send emails to Dana Lee without asking me?"), its body the
-  exact words and where they go, `Nothing changes until you press it.`, its yes `Allow without
-  asking` or `Stop bringing` (after a yes: `Allowed without asking`, `Stopped bringing`). The yes adds `Send emails from me@example.com to dana@globex.com
+  8 emails to Dana Lee as I wrote them. Send emails to Dana Lee without asking me?"), its body
+  where the change goes and the exact words (no `Nothing changes until you press it.` line), its
+  yes `Allow without asking` or `Stop bringing` (after a yes: `Allowed without asking`, `Stopped
+  bringing`). The yes adds `Send emails from me@example.com to dana@globex.com
   without a draft card` to `rpc auto_review.read`'s `allow_automatically` (source `card`), or
   writes `Stop bringing me cards like "CI failure mail from GitHub".` under Preferences in
   `home/memories/MEMORY.md` and empties `LESSONS.md` (`lessons.jsonl`: a `remove` by `offer`). No
@@ -430,7 +445,7 @@ Preconditions:
   Then `fixture dana-again` (Dana writes on a new thread;
   its scripted Wake-up calls DraftExternalMessage and Auto Review allows it, citing the rule) and
   `fixture settle`: `rpc approval.list` holds no card, the draft's row in `approvals` is `sent`
-  with no `decided_by`, and Home's `Today 1` reads `Emailed dana@northwind.io: Re: Pilot, one more
+  with no `decided_by`, and Home's `Updates 1` reads `Emailed dana@northwind.io: Re: Pilot, one more
   question` with `Allowed by your rule “Send emails from …”`. Without the rule (a fresh run,
   `fixture connect`, `fixture dana-again`) the draft waits on Needs you and its notice rings
   (`task_notifications`). Driven 2026-11-20, runs `2026-11-19-19-17-27-20` and
@@ -528,8 +543,9 @@ Preconditions:
   rep.forget '{"request_key":"forget-1"}'` leaves no `proactive_observations` row holding them. <!-- allow-word: rep -->
   Before, the case said `the store keeps them a day` and carried no words (same runs).
 - **A lapsed lesson is off the page.** `fixture lapsed-lesson` writes a fresh CI lesson and a
-  Recruiter one last checked 40 days ago; Settings › `What Atlas brings you` lists only the CI
-  line under `What Atlas noticed`, while `home/memories/LESSONS.md` still holds both. Driven
+  Recruiter one last checked 40 days ago; Settings › `What Atlas brings` lists only the CI line
+  under `Learned` (the inner list's `aria-label` is `What Atlas noticed`), while
+  `home/memories/LESSONS.md` still holds both. Driven
   2026-11-21, run `2026-11-21-18-11-51-19`; before, both showed (run `2026-11-21-18-05-56-20`).
 - **A Comeback is told the user went back to Balanced** ([Comebacks](comebacks.md)): a chat's
   `Find me a hotel in Lisbon. Check back in 30 minutes. When you come back, tell me the news and
@@ -590,7 +606,7 @@ Preconditions:
   requests name it).
 - Driven 2026-11-07, run `2026-11-06-20-15-59-21696` (scripted: real engine and UI, no live-model
   judgment): the pricing question of options on Needs you, the answer, `Pilot proposal ready` in
-  Home's `Today` (then `Today's output`), and completion; the question, Home's `Stopping Atlas` and
+  Home's `Updates` (then `Today's output` / `Today`), and completion; the question, Home's `Stopping Atlas` and
   the result card again 2026-11-13, run `2026-11-13-11-08-38-19`; quiet last driven 2026-11-03, run
   `2026-11-03-06-07-21-43335`. The file question it replaced was last driven 2026-10-25, run
   `2026-10-25-15-05-38-63349`.

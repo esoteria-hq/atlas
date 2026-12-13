@@ -10,7 +10,7 @@ card says `This didn't send. Slack is back.` and `Send now` posts it once.
 ## Cases
 
 - `lost-returned` the Globex send Slack refused waits again: `approval.list` shows it `pending`
-  with `failed_before.connection_id` the synthetic Slack connection; no card is `failed`;
+  with `lifecycle.failed_before.connection_id` the synthetic Slack connection; no card is `failed`;
   `fixture evidence` shows one post attempt and no posts.
 - `lost-one-blocker` Needs you shows `Slack stopped letting Atlas in` with both Slack cards (the
   Acme draft never pressed and the Globex returned card) right under it. The rail's and the
@@ -33,7 +33,10 @@ card says `This didn't send. Slack is back.` and `Send now` posts it once.
   first.`; the card stays `pending` and the post attempts stay at one.
 - `lost-chat-reconnected` after `--reconnect` the row reads `Slack connected` with the account and
   workspace, nothing wakes (no new task), and the draft says `This didn't send. Slack is back.`
-- `lost-chat-send-now` `say "send now"` sends it: the card `sent`, one post in `C0DEALS`.
+- `lost-chat-send-now` on a fresh run (fewer than 3 prior spoken `slack.send` approvals),
+  `say "send now"` on the aimed chat card asks to confirm (`asked: confirming on the card; the
+  capsule closed`, `Send it to #deals?`) without sending; a second spoken yes (`say "yes"` within
+  30 s) sends it: the card `sent`, one post in `C0DEALS`.
 
 ## Drive
 
@@ -64,8 +67,11 @@ engine and built app, synthetic Slack, no live-model judgment, no real Slack tra
    with `--chat "verify chat lost slack"` added signs Slack in, refusing posts, and makes the next
    chat carrying those words draft a post to #deals. Say the words into a new chat, press the
    draft's `Send` (`click button Send --exact --nth 0`: the follow-up box's send key shares the
-   name), and say `send it`. Then `--reconnect` as in step 6, wait two minutes from the refused
-   try, and `say "send now"`.
+   name), and say `send it`. Then `--reconnect` as in step 6 and wait two minutes from the refused
+   try. If you `reload` after `--reconnect`, click the chat draft card to aim it again (reloading
+   clears aim and causes `say "send now"` to refuse with `This one needs a click.`). Then
+   `say "send now"` (prints `asked: confirming on the card; the capsule closed` on a fresh run)
+   followed within 30 s by `say "yes"` to send it.
 8. `down`.
 
 ## Gotchas
@@ -81,3 +87,7 @@ engine and built app, synthetic Slack, no live-model judgment, no real Slack tra
   window passes; that is the look-first check, not a hang.
 - The sample world's other Slack rows act through a connection that doesn't exist, so the lost
   Slack holds only the seed's two cards.
+- In the chat cases, `reload` clears the card aim, so `say "send now"` refuses with `This one
+  needs a click.` until the draft card is clicked again; and on a fresh run (fewer than 3 prior
+  spoken `slack.send` approvals), the first `say "send now"` only opens spoken confirmation (`Send
+  it to #deals?`) and requires a second spoken yes (`say "yes"` within 30 s) to send.

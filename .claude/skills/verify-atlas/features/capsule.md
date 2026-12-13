@@ -1,18 +1,17 @@
 # The capsule
 
-The capsule is the small floating panel the Compose key and the Dictate key open over every app: a void bar with the orb, the wave while Atlas listens, one line while it works or when something went wrong, and a chalk sheet above it when there is an answer to read, a card to decide or questions to answer. It never takes focus and is hidden from screen recordings.
+The capsule is the small floating panel the Compose key and the Dictate key open over every app: a void bar with the orb, the wave while Atlas listens, one line while it works or when something went wrong, and a chalk sheet above it when there is an answer to read, a card to decide or questions to answer. It stays non-focusable except in Point and Chat (`point-ask`), where it takes focus so the user can type into the capsule prompt, and is hidden from screen recordings by default.
 
 ## Sub-features
 
 - `capsule-show` a view handed to the real capsule window as a press would show it (listening, the bead, working, an answer, a notice, hidden): the window sizes to what its renderer draws, its foot on the work area's foot, centred.
 - `capsule-state` the window's bounds, opacity, view and its display's work area, read without changing anything.
 - `capsule-picture` the capsule's own page over CDP.
-- `capsule-lab` every state the capsule can show, in the capsule lab, over six drawn backdrops at four display widths (the pass's `tools/pill/capture.mjs`).
 
 ## How to get to it (user POV)
 
-- Hold the Compose key (⌥Space by default) or the Dictate key (fn) over any app, or choose Talk to Atlas or Dictate in the menu bar.
-- In a verify run, `$V say` hands words to Compose over Atlas's window. With `--over-app "<name>"` it captures that exact front app. The key and microphone are not driven. `$V capsule show` hands the capsule window a view. Words that would go anywhere as the user's own wait in the capsule for Send (`docs/adr/2026-11-17-what-a-press-heard-waits-for-the-users-send.md`): `say` then prints `review: “<words>” waits in the capsule for Send`, and `$V capsule press Send` (or `Close`) presses that key in the capsule as the user clicks it.
+- Hold the Compose key (⌥Space by default on macOS, Alt+Shift+Space on Windows) or the Dictate key (fn) over any app, or choose `Compose`, `Start dictation (fn)` / `Start dictation` (changing to `Stop Compose` / `Finishing Compose…` and `Stop dictation` / `Finishing dictation…` while active), or `Point and Chat…` in the tray, macOS Voice menu, or Dock menu (`Talk to Atlas` is only used in Settings › Shortcuts and in-window UI).
+- In a verify run, `$V say` hands words to Compose over Atlas's window. With `--over-app "<name>"` it captures that exact front app. The key and microphone are not driven. `$V capsule show` hands the capsule window a view. Words go straight to Compose with no Send gate: an ordinary Compose press over another app prints `press: ran as an ordinary Compose press`, and a press on a card requiring first-3 spoken confirmation prints `asked: confirming on the card; the capsule closed` (a second spoken yes acts). `$V capsule press <name>` presses a named button in the capsule's sheet (for example `Close` or `Insert in <App>`) as the user clicks it.
 
 ## Driving it with atlas-verify
 
@@ -23,25 +22,36 @@ Preconditions: a run from `$V up` (any fixture; nothing here calls the model), `
 - **Read it.** `$V capsule state` prints the same without changing anything. Its `press` is the last bead's timing: `sentAfterPressMs`, `paintedAfterSentMs`, and `fromKey`, true when it counts from the moment the real key went down (the helper's `at_ns`), false when from main's call (every `capsule show listening-bead`).
 - **The window while the capsule holds the words.** `$V capsule holds on|off` tells Atlas's window what questions standing in the capsule tell it: with it on, a lit card's `[data-card-say]` and the page's say lines compute `visibility: hidden` and nothing moves.
 - **Picture it.** `$V capsule screenshot capsule/<step>` saves the capsule page's own screenshot (transparent background) under `evidence/`. It is the page as its renderer draws it, not the window: content protection keeps the capsule out of the operating system's captures (unless Settings' `Show the capsule in recordings` is on), never out of CDP's, so the picture shows; a parked capsule is a blank picture because its renderer draws nothing then, whatever the window's opacity.
-- **Every state.** The capsule lab (pass folder `tools/pill/capture.mjs <label>`, then `metrics.mjs <label>`) mounts the real capsule renderer with a stand-in bridge and a tone for a microphone, captures each state on white, black, a page of text, a photograph and a dark editor at 1280, 1440, 1920 and 2560 wide, and measures sizes, words, contrast, the halo's dots and the exit's timing. It never asks for a real microphone: the mount throws unless the lab's own getUserMedia is in place.
 
 ## To type or to read (V11)
 
-`capsule-to-type`: Tab offers to type an answer only when the answer said it is text to put
-somewhere. In the scripted productivity fixture (real engine and built app, no live-model
-judgment), on Linux:
+`capsule-to-type`: Tab offers to insert an answer only when the answer is text to put somewhere
+(`to_type` not false) and the press captured an insert target (`capture.targets?.insert`). In the
+scripted productivity fixture (real engine and built app, no live-model judgment), on Linux:
 
-1. `up --fixture productivity`, `doctor`; `echo 'Verify Notes' > .verify/<run>/front-app`, so
+1. `up --fixture productivity`, `doctor`. In a Linux container run, `.verify/<run>/` lives inside
+   the container's volume, so write `front-app` via `infra/verify-linux/verify exec`:
+   `$V exec --run <run> sh -c "echo 'Verify Notes' > .verify/<run>/front-app"`, so
    `say --over-app "Verify Notes"` is a press over another app ([press failures](./press-failures.md)).
 2. For each case, `fixture press-answers '{"words":"<the press's words>","answer":"<what the model
-   writes>"}'`, then `say "<words>" --over-app "Verify Notes"`. The capsule shows `review`
-   (the heard words wait for Send): `capsule press Send`, then `capsule state` (`"view":"answer"`)
-   and `capsule screenshot v11/<case>`.
-   - A reply, `"[to type]\nThursday works for me."`: the sheet shows `Thursday works for me.` and
-     `Tab puts it in Verify Notes`.
-   - A lookup, `"[to read]\nThe total is **$4,200**."`: `The total is $4,200.` with no Tab, and
-     the foot invites `Hold ⌥ Space to ask more`.
-   - No tag, `"Friday is better for me."`: Tab shows, today's rule.
+   writes>"}'`, then `say "<words>" --over-app "Verify Notes"` (sends straight to Compose with no
+   Send gate and prints `press: ran as an ordinary Compose press`), then `capsule state`
+   (`"view":"answer"`) and `capsule screenshot v11/<case>`.
+   - Answer view shows a top bar with `Esc to dismiss`, Copy, and Close (there is no `Hold ⌥ Space
+     to ask more` footer). When `insertable` is true, the sheet shows a button labeled
+     `Insert in Verify Notes` with a `Tab` keycap (`Insert` + `Tab` if no app name).
+   - **Linux stand-in helper caveat:** `ComposeController.finish()` requires an insert target
+     (`capture.targets?.insert !== undefined`) for `insertable` to be true, and the stand-in helper
+     (`.claude/skills/verify-atlas/key-helper.mjs`) answers `capture` with
+     `{"ok":false,"error":"helper_missing"}`. On Linux with the stand-in helper, `insertable` is
+     therefore always `false` and no `Insert in Verify Notes` button renders; the sheet still proves
+     the stripped answer text for all three cases:
+     - A reply, `"[to type]\nThursday works for me."`: `Thursday works for me.` (`to_type` true;
+       shows `Insert in Verify Notes` + `Tab` when a real capture supplies an insert target).
+     - A lookup, `"[to read]\nThe total is **$4,200**."`: `The total is $4,200.` (`to_type` false;
+       never shows the Insert button).
+     - No tag, `"Friday is better for me."`: `Friday is better for me.` (`to_type` null; insertable
+       when a real capture supplies an insert target).
 3. The engine's side: the Compose session's id from the profile's `sessions` (`source =
    'compose'`), `rpc session.resume` for its epoch, then `rpc session.events.since` with
    `last_seen` 0: each `message.complete` carries `to_type` true, false and null. Its `messages`
@@ -141,10 +151,10 @@ a held press isn't driven there.
 ## Gotchas
 
 - The window opens on the developer's screen like the main window; a view shown stays until hidden or replaced (a notice hides itself after a few seconds).
-- At launch a run without the native helper shows a key-trouble notice in the capsule on its own (`Atlas's keys aren't armed: helper_missing` in `desktop.log`); a picture taken in the first seconds can catch it instead of the view you showed. Take it again.
+- At launch a run without the native helper logs `Atlas's keys aren't armed: helper_missing` in `desktop.log` and updates `KeysHealth` for Settings and the tray, but it does not open a notice in the capsule on its own (`KeyWatch` never calls `capsule.show`, and `CapsuleWindow.show()` drops unprompted non-meeting notices while the capsule is hidden).
 - The real key and microphone, the capsule's behaviour over other apps (focus, Tab typing into another app), VoiceOver reading it, and a second display stay a person's to check on a Mac and Windows: no verify run there presses the key or opens the microphone. On Linux, Dictate's backup key and a virtual microphone are driven (above).
 - Not driven yet: the bead's key-to-paint timing, the lit card's brighten while a press is down (`capsule pressing`), the press token.
 - Atlas's window taking focus while a card waits in the capsule can be driven in the Linux container. Main's focus follows the X input focus there: map another X window and `XSetInputFocus` it (Atlas's window loses focus), bring a card into the capsule, then `XSetInputFocus` Atlas's window (its `_NET_WM_NAME` ends `· Atlas`): `browser-window-focus` fires and the capsule hides with the card still pending. Read the focus in main, never with `document.hasFocus()`: Playwright turns on focus emulation in every page it attaches to, so that reads true whatever has focus. `window.atlas.clipboard.writeText(…)` answers false unless main's `isFocused()` is true. Driven 2026-11-13, run `2026-11-13-15-29-41-20`.
-- In the container every real X mouse press on the capsule passes through to the window behind, on the sheet as well as on the glass: the capsule learns that the pointer reached the sheet from moves `setIgnoreMouseEvents(true, { forward: true })` forwards, and Electron forwards them only on macOS and Windows. Click the capsule's keys over CDP there; the first click through the glass, and the sheet keeping its click, stay a Mac check (run `2026-11-13-15-29-41-20`).
+- On Linux (including the container), Electron does not support `setIgnoreMouseEvents(true, { forward: true })`, so `capsuleMouseMode()` (`desktop/src/main/capsule.ts`) skips `forward` on Linux and returns `accept` (`setIgnoreMouseEvents(false)`) on pressable views—real X mouse clicks on pressable views are accepted directly rather than passing through (non-pressable views use `ignore`). Because Linux does not forward pointer moves over transparent glass, the macOS/Windows behavior of clicking through the glass while the sheet captures clicks stays a macOS/Windows check (historical run `2026-11-13-15-29-41-20` predated Linux `accept` mode).
 - A follow-up over an answer alone uses `say --over-app "<name>"` with that app in front. Without the option, Atlas's window takes the words and an answer alone does not hold the key. A waiting card still holds the key. Follow [Compose privacy](./compose-privacy.md) for the capture cases.
 - A click on the sheet's keys (× included) proves nothing over CDP: CDP skips the window's mouse pass-through. On the Mac, post real mouse events (a CGEvent move onto the key, a pause so the forwarded move tells the page the pointer reached the sheet, then down and up) and read the front app with `lsappinfo front`. × closed the answer and the questions sheet that way on 2026-11-17 (runs `2026-11-17-12-20-36-61243`, `2026-11-17-13-13-12-73464`). macOS makes Atlas the active app at that mouse-up; main then gives the front back to the app that was in front within about 600 ms, unless the key opened Atlas's window, System Settings or a link (`desktop/src/main/capsule-front.ts`). So read the front app once that time has passed: Atlas for a moment, then the user's app again (about 60 to 85 ms after mouse-up, run `2026-11-18-11-28-50-12366`).

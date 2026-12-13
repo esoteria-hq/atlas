@@ -58,14 +58,17 @@ a plain request can't read.
   beside its title, with no stage (never `Cloud computer · Awake`), and the side pane stays
   closed until the user opens it from there.
 - `chrome-names`: nothing in the app names where Atlas browses as the cloud computer: the side
-  pane is `complementary "Atlas's browser"`, the working line says `is using its browser`
-  while Atlas browses (#258's words), an ask card's top line names `Atlas's browser`, and a chat reopened after
-  launch never shows `Cloud computer` on its entry first. On a Mac, Connectors has no
-  `Browsing through this Mac` tile. Driven 2026-12-07 on Linux, live model, Atlas's Chrome's
+  pane is `complementary "Atlas's browser"`, the fallback working line for browsing (`is using its
+  browser`) displays as `Using its browser` (with animated dots) and `aria-label="Atlas is using
+  its browser"`, an ask card's top line names `Atlas's browser`, and a chat reopened after launch
+  never shows `Cloud computer` on its entry first. On a Mac, Connectors has no `Browsing through
+  this Mac` tile. Status lines are owned by `StatusLineDirector` (async side-model authoring;
+  `SetStatus` no longer exists), and once an authored status line is published, starting a browser
+  tool keeps that authored line rather than replacing it with the fallback — asking the main model
+  not to set a status has no effect. Driven 2026-12-07 on Linux, live model, Atlas's Chrome's
   service started by hand with a `--no-sandbox` Chrome: runs `2026-12-07-19-14-48-2499712`
   and `2026-12-07-19-16-27-2518195`; on main, run `2026-12-07-19-17-32-2526009` read
-  `complementary "Screen"` and `On its cloud computer`. The working line shows only while Atlas
-  sets no status of its own, so the prompt asks it not to.
+  `complementary "Screen"` and `On its cloud computer`.
 - `chrome-live`: opened from the entry, the pane is a plain browser on the task's page, live:
   `toolbar "Browser"` with `Back`, `Forward`, `Reload` (disabled) and `textbox "Address"` (the
   shown tab's address, read-only), the page filling the pane to its foot at a readable size (laid
@@ -125,8 +128,12 @@ Only in a throwaway place, as the First launch recipe ([Onboarding and
 takeovers](./onboarding-and-takeovers.md)) runs: a container with systemd, a user of its own,
 `--network host`, and the host's virtual screen (`DISPLAY`), so a shown window has somewhere to
 open. The live model needs the developer's Claude plan lent in. Then: `up --first-launch`,
-Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` on My Claude plan,
-`Open Atlas`.
+`Get started`, `wait button Next --exact --timeout 600000`, `Next`, then on `Choose your AI` click
+`Continue` on the signed-in `Claude` row (or `Configure` to pick a model/effort) and confirm with
+`I understand, use Claude`. If mail offers appear, `Skip for now` (or `Continue`); on Linux
+onboarding then finishes automatically (no `Open Atlas` button unless finishing fails), while on a
+Mac `Let Atlas in on this Mac.` shows `Skip for now` until all required grants are granted (then
+`Open Atlas`).
 
 - Search: `click button "Start a new chat" --exact`, `fill textbox "Message Atlas" "Search the web for the
   latest news about Anthropic"`, `press Enter`, then wait for the answer; the engine's journal has
@@ -209,7 +216,7 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   `https://httpbin.org/cookies` reads `atlas_proof: kept`, and its Chrome goes a minute after its
   release.
 
-- Plain page reads (`chrome-plain-pages`, scripted, no installer): `infra/verify-linux/verify up --fixture productivity`, `fixture free-search` (`free_search.py`: the pretend cloud computer stands in for Atlas's Chrome, DuckDuckGo's results page and a synthetic Northwind pricing page the plain request reaches), `click button "Start a new chat" --exact`, ask `Search the web for Northwind's partner pricing`, and see `The team tier is $42 a seat a month from January.` The chat names `Atlas's browser` beside its title and nothing else: no pane, no `Awake`. `fixture evidence` shows the browser asked only `/browser/navigate` and `/browser/find` (the search), and the WebFetch answer's page names `a plain web request`; on the start branch the same chat also asks `/browser/navigate` and `/browser/read` for the page. Driven 2026-12-07, run `2026-12-07-10-02-56-35` (after) against `2026-12-07-09-55-05-35` (start branch), `free-search/answer.png`. Each `fixture free-search` queues one chat's answers: a second chat asked without it ends `Didn't finish`.
+- Plain page reads (`chrome-plain-pages`, scripted, no installer): `infra/verify-linux/verify up --fixture productivity`, `fixture free-search` (`free_search.py`: the pretend cloud computer stands in for Atlas's Chrome, DuckDuckGo's results page and a synthetic Northwind pricing page the plain request reaches), `click button "Start a new chat" --exact`, ask `Search the web for Northwind's partner pricing`, and see `The team tier is $42 a seat a month from January.` Because `WebSearch` and `WebFetch` run on an isolated `:web-search` background session and are not screen-showing steps, a search/fetch-only chat shows no `Atlas's browser` entry beside its title (no pane, no `Awake`). `fixture evidence` shows the browser asked only `/browser/navigate` and `/browser/find` (the search), and the WebFetch answer's page names `a plain web request`; on the start branch the same chat also asks `/browser/navigate` and `/browser/read` for the page. Driven 2026-12-07, run `2026-12-07-10-02-56-35` (after) against `2026-12-07-09-55-05-35` (start branch), `free-search/answer.png`. Each `fixture free-search` queues one chat's answers: a second chat asked without it ends `Didn't finish`.
 
 ## Gotchas
 
@@ -220,12 +227,12 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   call fails as a server error. Give its `chrome_sandbox` to root with the setuid bit, as
   `chrome-sandbox` beside `chrome`, as the container's root, then restart `atlas-chrome.service`;
   that step is the test machine's, not the product's.
-- The line above the picture names the page Atlas's own last browser call returned, so while the
-  user holds the page it keeps naming that page after they open another (a popup included) until
-  Atlas browses again.
-- A chat asked to open a page and say what it shows ends its run before anyone watches, so its
-  Chrome closes within a minute and the pane opened afterwards says it is closed: open the pane
-  first, then have Atlas browse.
+- For Atlas's Chrome (`picture === "page"`), the pane renders a live tab strip and browser bar
+  whose address (`textbox "Address"`) updates live from `PageShown` frames as the user navigates or
+  opens popups (the static header line above the picture is only rendered for the cloud computer).
+- Opening the pane after a task's Chrome has closed restarts Chrome headless on its saved page and
+  form; it only reports `Atlas's browser is closed. It opens again when Atlas browses.` when there
+  is no saved page to reopen (or when capacity is full / memory is low).
 - A container without `unzip` unpacks the fetched Chrome with Atlas's own Python.
 - "Search or ask" from a chat may open an earlier chat of the same title, whose `Good answer`
   button already shows: start each question with `New chat`.
@@ -237,7 +244,8 @@ On a Mac without the installer: `up`, `ATLAS_HOME=<run home> .venv/bin/atlas chr
 <free port>`, start `cloud_computer/.venv/bin/cloud-computer serve --this-computer --data-dir
 <home>/atlas-chrome --key-hash-file <home>/atlas-chrome/key.sha256 --port <that port> --chrome
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`, `restart engine`, and Settings ›
-Model › `Use it` on the Claude subscription. Close the shown window as the user does by closing
+Models › Language › under `Subscriptions`, expand `Claude` and click `Connect` (or `Save` if
+already active; `Use it` only appears for an already-signed-in Atlas-only account). Close the shown window as the user does by closing
 its tabs over its own debugging port (`DevToolsActivePort` in the task's `browser-profile`,
 `/json/close/<id>`), and picture only that window (`screencapture -l <window id>`), never the
 whole screen. `chrome-entry`, `chrome-show` and the closed window driven 2026-12-07 this way:

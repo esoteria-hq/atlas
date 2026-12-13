@@ -1,7 +1,7 @@
 # First look, live
 
 The user connects a mailbox that already holds a month of mail. First discovery reads it in
-batches of four conversations and brings up to three findings to Home's `Today` (named `Today's output` until the redesign; renamed here from the scripted first-discovery run 2026-11-13, not driven live since); the
+batches of four conversations and brings up to three findings to Home's `Updates` (or `Since you were last here` when returning with earlier items and nothing today; formerly `Today`, and `Today's output` until the redesign); the
 Rolodex's first fill reads the people on it and gives each a page or a `not kept` heading. This
 recipe runs both on the configured model's live judgment over the live-productivity fixture's
 synthetic Google (`live-first-look-engine.py`), so report it as **live model; synthetic
@@ -9,7 +9,7 @@ providers**.
 
 ## Sub-features
 
-- `first-look-findings`: findings land in Home's `Today`, each publish call answered with a
+- `first-look-findings`: findings land in Home's `Updates`, each publish call answered with a
   card or a refusal that names the batch's conversations and why; a citation near enough (a
   conversation of the month outside the batch, a quote across a hard line break) is put right
   and said back in `put_right`.
@@ -38,7 +38,7 @@ the Northwind pilot review with Priya and Rahul Mehta, her COO, who never writes
 - Wait about five minutes, then read the profile (read-only) for the findings, every
   `PublishFirstDiscovery` call with its answer, the batches with their tasks' status, and
   `rolodex_to_read`'s outcomes and tries. `rpc discovery.status '{}'` gives the finding times;
-  `screenshot first-look/home` shows Home's `Today`.
+  `screenshot first-look/home` shows Home's `Updates`.
 - To compare with `main`, check out main's `atlas/` in this worktree before `up`, and restore
   it after `down`.
 - A held model (`first-look-time`): export a wrong `DEEPSEEK_API_KEY` in the shell before `up`
