@@ -681,3 +681,140 @@ def test_m12_rolodex_uploads_preserves_earlier_and_enforces_total_size(
             continues=True,
             now=4.0,
         )
+
+
+def test_upkeep_drains_reply_backlog_to_reach_user_messages_and_caches_rolodex_names(
+    isolated_profile: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    from atlas.store import jobs, runs
+
+    monkeypatch.setattr(upkeep_runner, "READ_AT_ONCE", 120)
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    with closing(db.connect()) as database:
+        sessions.create_session(database, "s-chat", source="chat", model="m", now=now.timestamp())
+        with db.transaction(database):
+            database.execute(
+                "INSERT INTO tasks (id, session_id, message_id, instruction, trigger, toolset,"
+                " status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    "t-chat",
+                    "s-chat",
+                    "m-1",
+                    "hi",
+                    "chat",
+                    "chat",
+                    "completed",
+                    now.timestamp(),
+                    now.timestamp(),
+                ),
+            )
+        # Two long Atlas replies fill the 120-char budget before the user's message.
+        sessions.add_message(
+            database,
+            "s-chat",
+            sessions.Message(role="assistant", content="A" * 80),
+            now=now.timestamp() + 1,
+        )
+        sessions.add_message(
+            database,
+            "s-chat",
+            sessions.Message(role="assistant", content="B" * 80),
+            now=now.timestamp() + 2,
+        )
+        user_msg_id = sessions.add_message(
+            database,
+            "s-chat",
+            sessions.Message(role="user", content="I love Kannada music on Spotify"),
+            now=now.timestamp() + 3,
+        )
+        jobs.add_job(
+            database,
+            "memory.upkeep",
+            "memory.upkeep",
+            every_seconds=3600.0,
+            next_run_at=now.timestamp(),
+        )
+        leased = jobs.claim_due_job(
+            database, now=now.timestamp() + 4, leases={"memory.upkeep": 300.0}
+        )
+        assert leased is not None
+        response = json.dumps(
+            {
+                "learnings": [
+                    {
+                        "kind": "about_user",
+                        "section": "context",
+                        "scope": "always",
+                        "change": "add",
+                        "line": "Listens to Kannada music on Spotify.",
+                        "replaces": None,
+                        "words": "I love Kannada music on Spotify",
+                        "message_id": user_msg_id,
+                        "inferred": False,
+                        "about": None,
+                        "about_kind": None,
+                    }
+                ]
+            }
+        )
+        transport = _FixedTransport([response])
+        listed_calls = 0
+        orig_listed = rolodex_pages.listed
+
+        def counting_listed() -> list[Any]:
+            nonlocal listed_calls
+            listed_calls += 1
+            return orig_listed()
+
+        monkeypatch.setattr(rolodex_pages, "listed", counting_listed)
+        runner = upkeep_runner.MemoryUpkeep(
+            database,
+            cast(OpenAITransport, transport),
+            effort="low",
+            clock=lambda: now,
+        )
+        token = runs.job.set(runs.InJob(database, leased.run_id, leased.job_id))
+        try:
+            counts = asyncio.run(runner.run())
+        finally:
+            runs.job.reset(token)
+
+    assert counts.get("learnings") == 1
+    assert listed_calls == 1
+    assert "Listens to Kannada music on Spotify." in MemoryStore().entries("user")
+
+
+def test_submit_user_fact_forgotten_check_honors_rolodex_other_names(
+    isolated_profile: Path,
+) -> None:
+    from atlas.tools import memory_you_said
+
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    rolodex_pages.ensure_folder()
+    rolodex_pages.write(
+        [
+            Change(
+                "people/priya-shah.md",
+                "---\nkind: person\nname: Priya Shah\nother_names: [P. Shah]\n"
+                "handles: [priya@northwind.com]\nupdated: 2026-12-13\n---\n\n"
+                "# Priya Shah\n\nUncertainties: none.\n",
+            )
+        ],
+        by="atlas",
+        why="seed",
+    )
+    with closing(db.connect()) as database:
+        rolodex_forgotten.mark(
+            database,
+            [rolodex_forgotten.Forgotten(("P. Shah",), (), "person")],
+            now=now.timestamp(),
+        )
+        ctx = ToolContext(
+            session_id="s-1",
+            memory=MemoryStore(),
+            database=database,
+            clock=lambda: now,
+        )
+        assert memory_you_said._forgotten(ctx, "P. Shah asked for pricing") is False  # pyright: ignore[reportPrivateUsage] - tests alias exemption

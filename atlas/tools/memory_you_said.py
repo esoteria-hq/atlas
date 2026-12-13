@@ -4,7 +4,7 @@ handed to the memory upkeep (docs/adr/2026-11-05-both-hourly-jobs-read-glances.m
 import json
 from datetime import UTC, datetime
 from email.utils import getaddresses, parseaddr, parsedate_to_datetime
-from typing import Literal
+from typing import Literal, cast
 
 import httpx
 from pydantic import BaseModel, Field
@@ -165,7 +165,11 @@ def _whom(to: str) -> str | None:
 
 
 def _forgotten(context: ToolContext, words: str) -> bool:
-    kept = [page.name for page in pages.listed()]
+    kept = [
+        str(name)
+        for page in pages.listed()
+        for name in (page.name, *cast("list[object]", page.top.get("other_names") or []))
+    ]
     return bool(rolodex_forgotten.named_in(context.database, words, kept))
 
 

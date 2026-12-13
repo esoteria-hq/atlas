@@ -64,14 +64,25 @@ INSTRUCTIONS = "\n\n".join(
         " the input shows those closest to the messages.\n"
         "- Don't relearn: the topics the user had Atlas forget.",
         "## What to keep\n"
-        "Memory is not a transcript, transaction log, or work ledger. Keep what will matter"
-        " beyond the task at hand: who the user is, lasting facts of their work and their life"
-        " outside it, and how they want Atlas to work.\n"
+        "Memory is not a transcript, transaction log, or work ledger. Keep a rich, accurate picture"
+        " of everything that will still matter beyond the task at hand: who the user is, their"
+        " roles, projects, tools, accounts, subscriptions, tastes, hobbies, interests, close family"
+        " or co-founder ties, lasting facts of their work and life outside it, and standing rules"
+        " for how they want Atlas to work.\n"
         "- Leave memory unchanged when nothing worth retaining has changed: answer with no"
         " learnings. Skip what memory already says.\n"
+        "- Update and consolidate an existing memory line (`change: update`, `replaces: its words`)"
+        " when newer words refine, expand or supersede it instead of adding a near-duplicate.\n"
         "- Leave reusable procedures and multi-step workflows to skills, not memory: a short"
-        " preference like 'keep replies concise' belongs in preferences, while a repeatable"
+        " standing rule like 'keep replies concise' belongs in preferences, while a repeatable"
         " step-by-step process belongs in a skill.\n"
+        "- In Glances of coding editors or other AI agents (such as Orca, Cursor, or Claude Code),"
+        " distinguish durable facts about the user or general cross-task rules from one-off"
+        " feature, UI, or PR instructions typed for a single ticket: a ticket-specific instruction"
+        " is `this_project` or `this_once`, never a standing `preference` for Atlas.\n"
+        "- When the user states a close personal tie in chat (such as 'he is my brother' or 'my"
+        " co-founder'), keep both the `about_someone_else` handover for the Rolodex and a concise"
+        " `about_user` line in `notes` or `context` when it isn't in USER.md yet.\n"
         "- When newer words are about an Archived memory line, update it (change: update,"
         " replaces: its words) instead of adding it again: the update brings it back into"
         " memory.\n"
@@ -115,8 +126,9 @@ INSTRUCTIONS = "\n\n".join(
         "- words: the user's exact words it rests on, copied from one of their messages.\n"
         "- message_id: that message's id (for words from their own email or Slack, its id"
         " there; for words the user typed in a Glance, the Glance's id).\n"
-        "- inferred: false when the user said it outright; true when you read it from how they"
-        " work or what they asked for.\n"
+        "- inferred: false when the user said or requested it directly (including a direct"
+        " correction or style refinement in chat, such as 'make it more flowy' or 'check Gmail"
+        " first'); true only when you infer an unstated habit or fact indirectly from context.\n"
         "- about: for about_someone_else, whom it is about (their name, or their Rolodex page's"
         " path); otherwise null. about_kind: person, company or group for about_someone_else;"
         " otherwise null. It reaches their Rolodex page as what the user said.",
@@ -208,16 +220,17 @@ class MemoryUpkeep:
 
     async def _pass_once(self, job_run_id: int) -> tuple[dict[str, int], bool]:
         database = self._database
-        read = memory_upkeep.new_messages(
+        read, more_messages = memory_upkeep.new_messages_batch(
             database, DISCUSSIONS, budget=READ_AT_ONCE, reply_chars=_REPLY_CHARS
         )
         read_to = {message.session_id: message.id for message in read}
         handed = handover.waiting(handovers.HANDED_AT_ONCE)
+        more_handed = len(handed) >= handovers.HANDED_AT_ONCE
         mark = memory_upkeep.glances_read_to(database)
         seen = glances.since(database, mark, chars=GLANCES_AT_ONCE)
         if not handed and not seen.glances and not any(message.by == "user" for message in read):
             memory_upkeep.mark_read(database, read_to, self._clock().timestamp())
-            return {"read": len(read)}, False
+            return {"read": len(read)}, more_messages
         user, memory = read_lines("user"), read_lines("memory")
         if user is None or memory is None:
             logger.warning("memory upkeep: a memory file can't be read; the next pass tries")
@@ -272,10 +285,12 @@ class MemoryUpkeep:
             {each.id: each for each in handed},
             {glance.id: glance for glance in seen.glances},
         )
+        kept_names = self._kept_names()
+        forgotten = partial(self._forgotten_with, kept_names)
         kept = [
             (answered, learning)
             for answered in _answered(reply.text)
-            if (learning := self._learning(answered, sources)) is not None
+            if (learning := self._learning(answered, sources, forgotten)) is not None
         ]
         kept_out = partial(vault.memory_refusal, database)
         handovers.leave_notes(database, kept, kept_out=kept_out, now=self._clock().timestamp())
@@ -283,7 +298,7 @@ class MemoryUpkeep:
             [learning for _, learning in kept],
             kept_out=kept_out,
             clock=self._clock,
-            forgotten=self._forgotten,
+            forgotten=forgotten,
         )
         logger.info(
             "memory upkeep: %d message(s) and %d Glance(s) read, learnings %s",
@@ -291,7 +306,16 @@ class MemoryUpkeep:
             len(seen.glances),
             outcomes,
         )
-        return self._finish_pass(database, read, handed, seen, read_to, kept, outcomes)
+        return self._finish_pass(
+            database,
+            read,
+            handed,
+            seen,
+            read_to,
+            kept,
+            outcomes,
+            more=seen.more or more_messages or more_handed,
+        )
 
     def _finish_pass(
         self,
@@ -302,6 +326,8 @@ class MemoryUpkeep:
         read_to: Mapping[str, int],
         kept: list[tuple[dict[str, Any], Learning]],
         outcomes: list[upkeep.Outcome],
+        *,
+        more: bool = False,
     ) -> tuple[dict[str, int], bool]:
         done = {
             "read": len(read),
@@ -318,9 +344,14 @@ class MemoryUpkeep:
         now = self._clock().timestamp()
         memory_upkeep.mark_read(database, read_to, now)
         memory_upkeep.mark_glances_read(database, seen.read_to, now)
-        return done, seen.more
+        return done, more
 
-    def _learning(self, answered: dict[str, Any], sources: "_Sources") -> Learning | None:
+    def _learning(
+        self,
+        answered: dict[str, Any],
+        sources: "_Sources",
+        forgotten: Callable[[str], bool],
+    ) -> Learning | None:
         words = str(answered["words"]).strip()
         named = _named(answered["message_id"], sources)
         if isinstance(named, str) and named in sources.glances:
@@ -335,7 +366,7 @@ class MemoryUpkeep:
             logger.info("memory upkeep: a learning whose words aren't the user's was left out")
             return None
         line = str(answered["line"]).strip()
-        if self._forgotten("\n".join([line, words, str(answered["about"] or "")])):
+        if forgotten("\n".join([line, words, str(answered["about"] or "")])):
             return None
         learning = Learning(
             answered["kind"],
@@ -392,12 +423,14 @@ class MemoryUpkeep:
             url=glance.url,
         )
 
-    def _forgotten(self, text: str) -> bool:
-        kept = [
+    def _kept_names(self) -> list[str]:
+        return [
             str(name)
             for page in pages.listed()
             for name in (page.name, *cast("list[object]", page.top.get("other_names") or []))
         ]
+
+    def _forgotten_with(self, kept: list[str], text: str) -> bool:
         return bool(rolodex_forgotten.named_in(self._database, text, kept))
 
     def _shown(self, message: NewMessage) -> dict[str, Any]:

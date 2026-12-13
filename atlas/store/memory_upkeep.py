@@ -78,6 +78,15 @@ def new_messages(
 ) -> list[NewMessage]:
     """Oldest first, each of Atlas's replies cut to `reply_chars`. Stops once the words pass
     `budget` characters, after a whole message."""
+    messages, _ = new_messages_batch(database, discussions, budget=budget, reply_chars=reply_chars)
+    return messages
+
+
+def new_messages_batch(
+    database: sqlite3.Connection, discussions: Collection[str], *, budget: int, reply_chars: int
+) -> tuple[list[NewMessage], bool]:
+    """Oldest first, each of Atlas's replies cut to `reply_chars`. Returns `(messages, more)`
+    where `more` is True when additional unread messages remain past `budget`."""
     marks = ",".join("?" * len(discussions))
     rows = database.execute(
         "WITH own AS ("
@@ -99,6 +108,7 @@ def new_messages(
     )
     found: list[NewMessage] = []
     used = 0
+    more = False
     with closing(rows):
         for id_, session_id, role, said, at, source, discussion in rows:
             by: Literal["user", "atlas"] = "user" if role == "user" else "atlas"
@@ -106,13 +116,14 @@ def new_messages(
                 continue
             words = said if by == "user" else said[:reply_chars]
             if found and used + len(words) > budget:
+                more = True
                 break
             used += len(words)
             where: Where = (
                 "card_discussion" if discussion else "compose" if source == "compose" else "chat"
             )
             found.append(NewMessage(int(id_), str(session_id), by, words, float(at), where))
-    return found
+    return found, more
 
 
 def exists(database: sqlite3.Connection, message_id: int) -> bool:
