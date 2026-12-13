@@ -20,8 +20,16 @@ from atlas.integrations.mail_types import MailThread, SearchFields
 from atlas.memory import your_voice
 from atlas.memory.credentials import holds_a_credential
 from atlas.memory.threats import first_threat_message
-from atlas.store import approvals, forget_hold, rolodex_forgotten, rolodex_pages, vault
+from atlas.store import (
+    approvals,
+    draft_revisions,
+    forget_hold,
+    rolodex_forgotten,
+    rolodex_pages,
+    vault,
+)
 from atlas.store.approvals import Card, JsonObject
+from atlas.store.draft_revisions import DraftRevision
 from atlas.store.sessions import Message
 from atlas.store.usage import record_usage
 from atlas.strict_json import UnreadableAnswer, one_line, parsed, strict_object, text
@@ -32,7 +40,8 @@ INSTRUCTIONS = (
     "You describe how one person writes, so a writer can draft new emails and messages that sound"
     " like them. The input is emails they sent, numbered, with quoted replies removed: their own"
     " words only. After them may come drafts an assistant wrote for them that they edited before"
-    " sending, each as the assistant wrote it and as they sent it.\n"
+    " sending, each as the assistant wrote it and as they sent it, as well as draft revisions"
+    " showing the user's own revision instructions alongside the draft before and after.\n"
     "\n"
     "Describe, one short line each: how they open, how they sign off, how long their emails run,"
     " their tone and formality, their sentence style, punctuation and capitalisation habits, and"
@@ -60,12 +69,15 @@ FORMAT = OutputSchema(
     strict_object(lines={"type": "array", "items": text()}, note=text(nullable=True)),
 )
 REFRESH_AFTER = timedelta(days=30)
+INCREMENTAL_REVISION_THRESHOLD = 3
+INCREMENTAL_MIN_INTERVAL = timedelta(hours=6)
 _RETRY_AFTER = timedelta(hours=1)
 _THREADS = 15
 _MESSAGES = 20
 _MESSAGE_CHARS = 1500
 _EDITED_READ = 30
 _EDITED = 10
+_REVISIONS = 10
 _ANSWER_TOKENS = 600
 _NO_SESSION = "your-voice"
 # A reply's quoted history: Gmail's "On … wrote:" (maybe wrapped), a quote mark, Outlook's header.
@@ -95,13 +107,13 @@ class YourVoice:
         self._loop = loop
 
     def refresh_if_due(self) -> None:
-        """Start learning beside whatever runs when no voice is learned or it is 30 days old and
-        the user has a mail connection or edited drafts. Call it on an event loop."""
+        """Start learning beside whatever runs when no voice is learned, it is 30 days old, or
+        enough new draft revisions/edits have accumulated since the last refresh (past the minimum
+        interval) and the user has a voice source. Call it on an event loop."""
         if not self._learns:
             return
         now = self._using.clock().timestamp()
-        learned = your_voice.learned_at()
-        if learned is not None and now - learned < REFRESH_AFTER.total_seconds():
+        if not self._needs_refresh(now):
             return
         if self._learning is not None and not self._learning.done():
             return
@@ -110,6 +122,30 @@ class YourVoice:
         if not self._has_voice_source():
             return
         self._start()
+
+    def _needs_refresh(self, now: float) -> bool:
+        learned = your_voice.learned_at()
+        if learned is None:
+            return True
+        elapsed = now - learned
+        if elapsed >= REFRESH_AFTER.total_seconds():
+            return True
+        if elapsed < INCREMENTAL_MIN_INTERVAL.total_seconds():
+            return False
+        if draft_revisions.count_unconsumed(self._using.database) >= INCREMENTAL_REVISION_THRESHOLD:
+            return True
+        return self._newly_edited_drafts_since(learned) >= INCREMENTAL_REVISION_THRESHOLD
+
+    def _newly_edited_drafts_since(self, since: float) -> int:
+        cards = approvals.sent_after_edits(
+            self._using.database, ("email.send", "slack.send"), limit=_EDITED_READ
+        )
+        return sum(
+            1
+            for card in cards
+            if (card.decided_at if card.decided_at is not None else card.created_at) > since
+            and _before_and_after(card)[0] != _before_and_after(card)[1]
+        )
 
     def refresh_now(
         self,
@@ -128,8 +164,10 @@ class YourVoice:
         return "started"
 
     def _has_voice_source(self) -> bool:
-        return any(reach.allows("mail") for reach in reachable(self._using)) or bool(
-            self._edited_drafts()
+        return (
+            any(reach.allows("mail") for reach in reachable(self._using))
+            or bool(self._edited_drafts())
+            or bool(self._draft_revisions())
         )
 
     def connected(self, connection_id: str) -> None:
@@ -166,7 +204,9 @@ class YourVoice:
 
     async def _learn(self) -> None:
         try:
-            material = "\n\n".join(await self._sent_words() + self._edited_drafts())
+            material = "\n\n".join(
+                await self._sent_words() + self._edited_drafts() + self._draft_revisions()
+            )
             if not material:
                 return
             request = ModelRequest(
@@ -248,6 +288,24 @@ class YourVoice:
             for n, (before, after) in enumerate(pairs[:_EDITED], 1)
         ]
 
+    def _draft_revisions(self) -> list[str]:
+        revisions = draft_revisions.recent(self._using.database, limit=_REVISIONS)
+        return [_revision_block(n, rev) for n, rev in enumerate(revisions, 1)]
+
+
+def _revision_block(index: int, revision: DraftRevision) -> str:
+    before = _payload_words(revision.card_kind, revision.before_payload)
+    after = _payload_words(revision.card_kind, revision.after_payload)
+    parts = [
+        f"--- Draft revision {index} ({revision.card_kind}) ---",
+        f"User revision instruction: {revision.words}",
+    ]
+    if before:
+        parts.append(f"Before:\n{before}")
+    if after:
+        parts.append(f"After:\n{after}")
+    return "\n\n".join(parts)
+
 
 def _before_and_after(card: Card) -> tuple[str, str]:
     assert card.proposed_payload is not None
@@ -255,12 +313,18 @@ def _before_and_after(card: Card) -> tuple[str, str]:
 
 
 def _words(card: Card, payload: JsonObject) -> str:
-    if card.kind == "slack.send":
+    return _payload_words(card.kind, payload)
+
+
+def _payload_words(kind: str, payload: JsonObject) -> str:
+    if kind == "slack.send":
         return slack_sends.shown(payload).strip()[:_MESSAGE_CHARS]
     body = str(payload.get("body") or "").strip()
     subject = str(payload.get("subject") or "").strip()
-    text = f"Subject: {subject}\n{body}" if subject else body
-    return text.strip()[:_MESSAGE_CHARS]
+    if subject or body:
+        text = f"Subject: {subject}\n{body}" if subject else body
+        return text.strip()[:_MESSAGE_CHARS]
+    return str(payload.get("text") or "").strip()[:_MESSAGE_CHARS]
 
 
 def _theirs(thread: MailThread, reach: Reach) -> list[str]:
