@@ -233,14 +233,7 @@ def _base_env() -> dict[str, str]:
     }
 
 
-def _build_services() -> list[_Service]:
-    base = _base_env()
-    browser_display = {
-        **base,
-        "HOME": "/var/lib/cc-browser",
-        "DISPLAY": ":1",
-        "XAUTHORITY": "/run/cloud-computer-screen/Xauthority",
-    }
+def _screen_services(base: dict[str, str], browser_display: dict[str, str]) -> list[_Service]:
     return [
         _Service(
             name="tinyproxy",
@@ -290,6 +283,11 @@ def _build_services() -> list[_Service]:
             supp_groups=("cc-browser",),
             env=browser_display,
         ),
+    ]
+
+
+def _atlas_services(base: dict[str, str], browser_display: dict[str, str]) -> list[_Service]:
+    return [
         _Service(
             name="terminal-runner",
             cmd=[
@@ -345,6 +343,17 @@ def _build_services() -> list[_Service]:
             pid_file=SERVE_PID_FILE,
         ),
     ]
+
+
+def _build_services() -> list[_Service]:
+    base = _base_env()
+    browser_display = {
+        **base,
+        "HOME": "/var/lib/cc-browser",
+        "DISPLAY": ":1",
+        "XAUTHORITY": "/run/cloud-computer-screen/Xauthority",
+    }
+    return [*_screen_services(base, browser_display), *_atlas_services(base, browser_display)]
 
 
 def _wait_for_socket(path: Path, label: str, timeout_s: float = 15.0) -> None:

@@ -8,7 +8,7 @@ import contextlib
 import faulthandler
 import importlib
 import sys
-from collections.abc import Awaitable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -384,9 +384,20 @@ def _say_line(line: str) -> None:
     print(line, flush=True)
 
 
-def _cloud_computer_smolvm(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+def _print_smolvm_status() -> None:
+    from atlas.cloud_computer_smolvm import smolvm_status
+
+    summary = smolvm_status()
+    if summary is None:
+        print("Atlas's smolvm cloud computer has not been created yet.")
+        return
+    label = "running" if summary.is_running else "paused" if summary.is_paused else "stopped"
+    addr = f"http://127.0.0.1:{summary.host_port}" if summary.host_port else "none"
+    print(f"smolvm cloud computer: {label} (address={addr}, image={summary.image})")
+
+
+def _run_smolvm_action(args: argparse.Namespace) -> None:
     from atlas.cloud_computer_smolvm import (
-        SetupError,
         SmolvmOptions,
         run_in_smolvm,
         smolvm_checkpoint,
@@ -394,50 +405,44 @@ def _cloud_computer_smolvm(args: argparse.Namespace, parser: argparse.ArgumentPa
         smolvm_remove,
         smolvm_resume,
         smolvm_rewind,
-        smolvm_status,
         smolvm_stop,
     )
 
     sub = args.smolvm_action or "up"
+    simple: dict[str, tuple[Callable[[], None], str]] = {
+        "stop": (smolvm_stop, "Atlas's smolvm cloud computer is stopped."),
+        "pause": (smolvm_pause, "Atlas's smolvm cloud computer is paused."),
+        "resume": (smolvm_resume, "Atlas's smolvm cloud computer is resumed."),
+        "remove": (smolvm_remove, "Removed Atlas's smolvm cloud computer."),
+    }
+    if sub in simple:
+        fn, message = simple[sub]
+        fn()
+        print(message)
+        return
+    if sub == "status":
+        _print_smolvm_status()
+        return
+    if sub == "checkpoint":
+        output = smolvm_checkpoint(args.checkpoint_name, say=_say_line)
+        print(f"Saved smolvm checkpoint `{args.checkpoint_name}` at {output}.")
+        return
+    if sub == "rewind":
+        address = smolvm_rewind(args.checkpoint_name, port=args.port, say=_say_line)
+        print(f"Rewound smolvm cloud computer to `{args.checkpoint_name}` at {address}.")
+        print("Restart atlas serve if it is running, so it connects.")
+        return
+    opts = SmolvmOptions(port=args.port, image=args.image, storage_gb=args.storage)
+    address = run_in_smolvm(options=opts, say=_say_line)
+    print(f"Atlas's cloud computer runs in smolvm at {address}, and this profile uses it.")
+    print("Restart atlas serve if it is running, so it connects.")
+
+
+def _cloud_computer_smolvm(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    from atlas.cloud_computer_smolvm import SetupError
+
     try:
-        if sub == "up":
-            opts = SmolvmOptions(port=args.port, image=args.image, storage_gb=args.storage)
-            address = run_in_smolvm(options=opts, say=_say_line)
-            print(f"Atlas's cloud computer runs in smolvm at {address}, and this profile uses it.")
-            print("Restart atlas serve if it is running, so it connects.")
-        elif sub == "status":
-            summary = smolvm_status()
-            if summary is None:
-                print("Atlas's smolvm cloud computer has not been created yet.")
-            else:
-                label = (
-                    "running"
-                    if summary.is_running
-                    else "paused"
-                    if summary.is_paused
-                    else "stopped"
-                )
-                addr = f"http://127.0.0.1:{summary.host_port}" if summary.host_port else "none"
-                print(f"smolvm cloud computer: {label} (address={addr}, image={summary.image})")
-        elif sub == "stop":
-            smolvm_stop()
-            print("Atlas's smolvm cloud computer is stopped.")
-        elif sub == "pause":
-            smolvm_pause()
-            print("Atlas's smolvm cloud computer is paused.")
-        elif sub == "resume":
-            smolvm_resume()
-            print("Atlas's smolvm cloud computer is resumed.")
-        elif sub == "checkpoint":
-            output = smolvm_checkpoint(args.checkpoint_name, say=_say_line)
-            print(f"Saved smolvm checkpoint `{args.checkpoint_name}` at {output}.")
-        elif sub == "rewind":
-            address = smolvm_rewind(args.checkpoint_name, port=args.port, say=_say_line)
-            print(f"Rewound smolvm cloud computer to `{args.checkpoint_name}` at {address}.")
-            print("Restart atlas serve if it is running, so it connects.")
-        elif sub == "remove":
-            smolvm_remove()
-            print("Removed Atlas's smolvm cloud computer.")
+        _run_smolvm_action(args)
     except SetupError as failed:
         parser.exit(1, f"atlas cloud-computer smolvm: {failed}\n")
 

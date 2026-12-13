@@ -71,6 +71,16 @@ type Fetcher = Callable[[str, Path], None]
 type Say = Callable[[str], None]
 
 
+@dataclass(frozen=True)
+class PlatformProbe:
+    """Host platform facts used by preflight and discovery (injectable in tests)."""
+
+    system: str | None = None
+    machine: str | None = None
+    kvm_device: Path = _KVM_DEVICE
+    kvm_access: Callable[[Path, int], bool] | None = None
+
+
 class SmolvmUnavailable(RuntimeError):
     """This computer cannot run smolvm, or the runtime download failed; message is user-facing."""
 
@@ -101,28 +111,23 @@ def pinned_release(*, system: str | None = None, machine: str | None = None) -> 
     return release
 
 
-def preflight_platform(
-    *,
-    system: str | None = None,
-    machine: str | None = None,
-    kvm_device: Path = _KVM_DEVICE,
-    kvm_access: Callable[[Path, int], bool] | None = None,
-) -> PinnedRelease:
+def preflight_platform(probe: PlatformProbe | None = None) -> PinnedRelease:
     """Check OS/architecture support and Linux `/dev/kvm` access before launching smolvm."""
-    release = pinned_release(system=system, machine=machine)
-    os_name, _ = _normalize_platform(system, machine)
+    host = probe or PlatformProbe()
+    release = pinned_release(system=host.system, machine=host.machine)
+    os_name, _ = _normalize_platform(host.system, host.machine)
     if os_name != "linux":
         return release
-    if not kvm_device.exists():
+    if not host.kvm_device.exists():
         raise SmolvmUnavailable(
-            f"{kvm_device} is not available on this Linux computer (KVM is disabled or nested "
+            f"{host.kvm_device} is not available on this Linux computer (KVM is disabled or nested "
             "virtualization is unavailable). Use `atlas cloud-computer docker` or Atlas's Chrome "
             "instead."
         )
-    can_access = kvm_access or _default_access
-    if not can_access(kvm_device, os.R_OK | os.W_OK):
+    can_access = host.kvm_access or _default_access
+    if not can_access(host.kvm_device, os.R_OK | os.W_OK):
         raise SmolvmUnavailable(
-            f"This user cannot read and write {kvm_device}. "
+            f"This user cannot read and write {host.kvm_device}. "
             "Add your user to the `kvm` group (`sudo usermod -aG kvm $USER`), log out and back "
             "in, and run this command again."
         )
@@ -230,15 +235,10 @@ def ensure_smolvm(
     say: Say | None = None,
     fetcher: Fetcher | None = None,
     which: Callable[[str], str | None] = shutil.which,
-    system: str | None = None,
-    machine: str | None = None,
-    kvm_device: Path = _KVM_DEVICE,
-    kvm_access: Callable[[Path, int], bool] | None = None,
+    probe: PlatformProbe | None = None,
 ) -> Path:
     """Locate or download the verified `smolvm` executable after checking platform readiness."""
-    release = preflight_platform(
-        system=system, machine=machine, kvm_device=kvm_device, kvm_access=kvm_access
-    )
+    release = preflight_platform(probe)
     override = os.environ.get(_ENV_BIN, "").strip()
     if override:
         override_path = Path(override)

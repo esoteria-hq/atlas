@@ -9,7 +9,13 @@ from pathlib import Path
 import pytest
 
 from atlas import smolvm_runtime
-from atlas.smolvm_runtime import PinnedRelease, SmolvmUnavailable, ensure_smolvm, preflight_platform
+from atlas.smolvm_runtime import (
+    PinnedRelease,
+    PlatformProbe,
+    SmolvmUnavailable,
+    ensure_smolvm,
+    preflight_platform,
+)
 
 
 def _make_tar_gz(path: Path, entries: dict[str, bytes]) -> tuple[int, str]:
@@ -41,34 +47,38 @@ def _make_zip(path: Path, entries: dict[str, bytes]) -> tuple[int, str]:
 )
 def test_preflight_rejects_unsupported_platforms(system: str, machine: str) -> None:
     with pytest.raises(SmolvmUnavailable, match="no prebuilt runtime"):
-        preflight_platform(system=system, machine=machine)
+        preflight_platform(PlatformProbe(system=system, machine=machine))
 
 
 def test_preflight_accepts_apple_silicon_without_kvm() -> None:
-    release = preflight_platform(system="Darwin", machine="arm64")
+    release = preflight_platform(PlatformProbe(system="Darwin", machine="arm64"))
     assert "darwin-arm64" in release.archive_name
 
 
 def test_preflight_requires_kvm_on_linux(tmp_path: Path) -> None:
     missing = tmp_path / "kvm"
     with pytest.raises(SmolvmUnavailable, match="not available"):
-        preflight_platform(system="Linux", machine="x86_64", kvm_device=missing)
+        preflight_platform(PlatformProbe(system="Linux", machine="x86_64", kvm_device=missing))
 
     present = tmp_path / "kvm"
     present.write_bytes(b"")
     with pytest.raises(SmolvmUnavailable, match="usermod -aG kvm"):
         preflight_platform(
-            system="Linux",
-            machine="x86_64",
-            kvm_device=present,
-            kvm_access=lambda _p, _m: False,
+            PlatformProbe(
+                system="Linux",
+                machine="x86_64",
+                kvm_device=present,
+                kvm_access=lambda _p, _m: False,
+            )
         )
 
     release = preflight_platform(
-        system="Linux",
-        machine="x86_64",
-        kvm_device=present,
-        kvm_access=lambda _p, _m: True,
+        PlatformProbe(
+            system="Linux",
+            machine="x86_64",
+            kvm_device=present,
+            kvm_access=lambda _p, _m: True,
+        )
     )
     assert "linux-x86_64" in release.archive_name
 
@@ -80,15 +90,16 @@ def test_ensure_smolvm_prefers_env_override_and_path(
     override.write_text("#!/bin/sh\n", encoding="utf-8")
     override.chmod(0o755)
     monkeypatch.setenv("ATLAS_SMOLVM_BIN", str(override))
+    mac = PlatformProbe(system="Darwin", machine="arm64")
 
-    found = ensure_smolvm(system="Darwin", machine="arm64", which=lambda _name: None)
+    found = ensure_smolvm(probe=mac, which=lambda _name: None)
     assert found == override
 
     monkeypatch.delenv("ATLAS_SMOLVM_BIN")
     on_path = tmp_path / "path-smolvm"
     on_path.write_text("#!/bin/sh\n", encoding="utf-8")
     on_path.chmod(0o755)
-    found_path = ensure_smolvm(system="Darwin", machine="arm64", which=lambda _name: str(on_path))
+    found_path = ensure_smolvm(probe=mac, which=lambda _name: str(on_path))
     assert found_path == on_path
 
 
@@ -107,6 +118,7 @@ def test_ensure_smolvm_downloads_verifies_and_caches_tar_gz(
     )
     monkeypatch.setitem(smolvm_runtime.RUNTIMES, ("darwin", "arm64"), pin)
     monkeypatch.delenv("ATLAS_SMOLVM_BIN", raising=False)
+    mac = PlatformProbe(system="Darwin", machine="arm64")
 
     fetches: list[str] = []
 
@@ -119,19 +131,13 @@ def test_ensure_smolvm_downloads_verifies_and_caches_tar_gz(
         say=messages.append,
         fetcher=fake_fetch,
         which=lambda _name: None,
-        system="Darwin",
-        machine="arm64",
+        probe=mac,
     )
     assert first.is_file()
     assert len(fetches) == 1
     assert any("Downloading smolvm" in m for m in messages)
 
-    second = ensure_smolvm(
-        fetcher=fake_fetch,
-        which=lambda _name: None,
-        system="Darwin",
-        machine="arm64",
-    )
+    second = ensure_smolvm(fetcher=fake_fetch, which=lambda _name: None, probe=mac)
     assert second == first
     assert len(fetches) == 1
 
@@ -157,8 +163,7 @@ def test_ensure_smolvm_rejects_corrupted_checksum(
         ensure_smolvm(
             fetcher=copy_archive,
             which=lambda _name: None,
-            system="Darwin",
-            machine="arm64",
+            probe=PlatformProbe(system="Darwin", machine="arm64"),
         )
 
 
@@ -184,6 +189,5 @@ def test_ensure_smolvm_rejects_path_traversal_in_archive(
         ensure_smolvm(
             fetcher=copy_archive,
             which=lambda _name: None,
-            system="Windows",
-            machine="x86_64",
+            probe=PlatformProbe(system="Windows", machine="x86_64"),
         )
