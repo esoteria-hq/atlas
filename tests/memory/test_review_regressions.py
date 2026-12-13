@@ -66,12 +66,19 @@ def test_a_daily_record_alone_does_not_make_an_interrupted_memory_write_complete
     assert len(daily.day(SAID.at.date())) == 1
 
 
+def _seed_full_preferences(rules: list[str] = BOARD_RULES) -> None:
+    from atlas import paths
+    from atlas.memory.layout import Line, render
+
+    paths.memory_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.memory_file().write_text(
+        render("memory", [Line("preferences", rule) for rule in rules]), encoding="utf-8"
+    )
+
+
 def test_undo_cannot_remove_the_only_archived_copy_when_protected_rules_fill_the_file() -> None:
     store = MemoryStore()
-    assert store.apply_batch(
-        "memory",
-        [{"action": "add", "content": rule, "section": "Preferences"} for rule in BOARD_RULES],
-    )["success"]
+    _seed_full_preferences()
     assert store.add("memory", NEW_FACT)["success"]
     [moved] = archive.held()
 
@@ -128,11 +135,9 @@ def test_an_archived_new_value_does_not_complete_a_failed_replacement(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     held = MemoryStore()
-    assert held.apply_batch(
-        "memory",
-        [{"action": "add", "content": rule, "section": "Preferences"} for rule in BOARD_RULES],
-    )["success"]
+    _seed_full_preferences()
     assert held.add("memory", "Lives in Pune.")["success"]
+    assert "Lives in Pune." in held.entries("memory")
     correction = Learning(
         "fact",
         "always",
@@ -179,11 +184,7 @@ def test_retry_finishes_removing_the_old_archived_value_after_the_new_value_was_
 
 
 def test_repeating_a_refused_archived_update_never_deletes_the_original() -> None:
-    held = MemoryStore()
-    assert held.apply_batch(
-        "memory",
-        [{"action": "add", "content": rule, "section": "Preferences"} for rule in BOARD_RULES],
-    )["success"]
+    _seed_full_preferences()
     archive.keep([archive.Archived(Line("facts", "Lives in Pune."), 0, 1)])
     found = Learning(
         "fact",

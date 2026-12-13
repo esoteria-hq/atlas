@@ -2,6 +2,7 @@
 after the history (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
 
 import json
+import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import replace
@@ -16,6 +17,7 @@ from atlas.harness import (
     disk_pressure,
     frozen_prompt,
     github_event_news,
+    lessons_note,
 )
 from atlas.harness.approval_outcomes import outcome_lines
 from atlas.harness.budget import CLOSING_REQUESTS
@@ -26,7 +28,7 @@ from atlas.harness.prompt_text import BATCH_REPORT_NOTE, TODO_REMINDER
 from atlas.harness.rep_time import decided_line
 from atlas.harness.task_context import child_blocker, worked_for
 from atlas.harness.task_note import task_note
-from atlas.memory.context import MEMORY_CHANGED, without_forgotten
+from atlas.memory.context import MEMORY_CHANGED, RECALLED_MEMORY, without_forgotten
 from atlas.source_evidence import ContextNote, context_of
 from atlas.store import reactions, subagent_reports, task_sources, tasks
 from atlas.store.approvals import take_outcomes, told_in
@@ -326,6 +328,16 @@ def forget_shown(connection: sqlite3.Connection, forgotten: Callable[[str], bool
     as a compaction builds it (`frozen_prompt.rebuilt`): its history and its run stay, a run going
     finishes its turn on the prompt it began with, and the next reads the new one."""
     rewrite_notes_holding(connection, MEMORY_CHANGED, lambda note: _without(note, forgotten))
+    rewrite_notes_holding(
+        connection,
+        lessons_note.HEADING,
+        lambda note: _without_block(note, lessons_note.HEADING, forgotten),
+    )
+    rewrite_notes_holding(
+        connection,
+        RECALLED_MEMORY,
+        lambda note: _without_block(note, RECALLED_MEMORY, forgotten),
+    )
     frozen_for = connection.execute(
         "SELECT id, model FROM sessions WHERE system_prompt_hash IS NOT NULL"
     ).fetchall()
@@ -348,6 +360,37 @@ def _without(note: StoredNote, forgotten: Callable[[str], bool]) -> StoredNote:
     kept = without_forgotten(context, forgotten)
     if kept == context:
         return note
+    state = json.loads(note.evidence)["atlas_context_evidence"]["task_state"]
+    return replace(note, evidence=ContextNote(note.trusted, state, kept).evidence_text())
+
+
+_RECALLED_SUFFIX = re.compile(r"\s+\([^()]*\)$")
+
+
+def _line_forgotten(line: str, forgotten: Callable[[str], bool]) -> bool:
+    if not line.lstrip().startswith("- "):
+        return False
+    body = line.lstrip()[2:]
+    stripped = _RECALLED_SUFFIX.sub("", body)
+    return forgotten(body) or (stripped != body and forgotten(stripped))
+
+
+def _without_block(note: StoredNote, heading: str, forgotten: Callable[[str], bool]) -> StoredNote:
+    context = context_of(note.evidence)
+    at = context.find(heading)
+    if at < 0:
+        return note
+    head = context[:at]
+    tail = context[at:]
+    parts = tail.split("\n\n", 1)
+    block = parts[0]
+    rest = f"\n\n{parts[1]}" if len(parts) > 1 else ""
+    lines = block.splitlines()
+    kept_lines = [line for line in lines if not _line_forgotten(line, forgotten)]
+    if kept_lines == lines:
+        return note
+    has_items = any(line.lstrip().startswith("- ") for line in kept_lines)
+    kept = head + "\n".join(kept_lines) + rest if has_items else (head.rstrip("\n") + rest).strip()
     state = json.loads(note.evidence)["atlas_context_evidence"]["task_state"]
     return replace(note, evidence=ContextNote(note.trusted, state, kept).evidence_text())
 

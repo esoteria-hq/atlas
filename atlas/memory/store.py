@@ -5,6 +5,7 @@ staging (docs/adr/2026-10-30-memory-is-two-files.md).
 
 import hashlib
 import logging
+import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -169,6 +170,7 @@ class RepChange:
     logged: Logged
     learnings: dict[str, str] = field(default_factory=dict[str, str])
     stays: tuple[str, ...] = ()
+    archived: tuple[archive.Archived, ...] = ()
 
 
 def change_for_rep(
@@ -233,7 +235,7 @@ def change_for_rep(
                 if any(text not in {line.text for line in changed} for text in outcome.stays):
                     raise MemoryRefused("full")
                 _keep_learnings(learned)
-                archive.keep(moved)
+                archive.keep([*moved, *outcome.archived])
             archive.prepare(target, changed, outcome.logged)
             if changed != lines:
                 write_file(path, layout.render(target, changed))
@@ -295,6 +297,7 @@ class MemoryStore:
         self._said = said
         self._removed: Line | None = None
         self._removing: Line | None = None
+        self._lock = threading.RLock()
 
     def entries(self, target: Target) -> list[str]:
         """The target's lines on disk now, each as its words."""
@@ -334,18 +337,23 @@ class MemoryStore:
             return _error(line)
         if blocked := _refusal(line.text):
             return _error(blocked)
-        was = self._removed if self._removed and self._removed.section == line.section else None
+        with self._lock:
+            was = self._removed if self._removed and self._removed.section == line.section else None
 
-        def change(lines: list[Line]) -> Result | _Change:
-            if any(held.text == line.text for held in lines):
-                return self._success(target, lines, "Entry already exists (no duplicate added).")
-            added = ordered([*lines, line])
-            if problem := layout.check(target, added):
-                return _error(problem)
-            logged: Logged = [("replace", line.text, was.text) if was else ("add", line.text, None)]
-            return _Change(added, "Entry added.", logged=logged)
+            def change(lines: list[Line]) -> Result | _Change:
+                if any(held.text == line.text for held in lines):
+                    return self._success(
+                        target, lines, "Entry already exists (no duplicate added)."
+                    )
+                added = ordered([*lines, line])
+                if problem := layout.check(target, added):
+                    return _error(problem)
+                logged: Logged = (
+                    [("replace", line.text, was.text)] if was else [("add", line.text, None)]
+                )
+                return _Change(added, "Entry added.", logged=logged)
 
-        return self._mutate(target, change, corrected=was)
+            return self._mutate(target, change, corrected=was)
 
     def replace(
         self, target: Target, old_text: str, new_content: str, section: str | None = None
@@ -357,15 +365,19 @@ class MemoryStore:
             return _error("old_text cannot be empty.")
         if not new_content.strip():
             return _error("new_content cannot be empty. Use 'remove' to delete entries.")
-        return self._mutate(target, self._editing(target, old_text.strip(), new_content, section))
+        with self._lock:
+            return self._mutate(
+                target, self._editing(target, old_text.strip(), new_content, section)
+            )
 
     def remove(self, target: Target, old_text: str) -> Result:
         """Remove the active or archived line `old_text` uniquely identifies."""
         if not old_text.strip():
             return _error("old_text cannot be empty.")
-        result = self._mutate(target, self._editing(target, old_text.strip(), None, None))
-        self._removed = self._removing if result.get("success") else None
-        return result
+        with self._lock:
+            result = self._mutate(target, self._editing(target, old_text.strip(), None, None))
+            self._removed = self._removing if result.get("success") else None
+            return result
 
     def apply_batch(self, target: Target, operations: Sequence[object]) -> Result:
         """Apply add/replace/remove operations all-or-nothing, checking the layout on the result
@@ -419,7 +431,8 @@ class MemoryStore:
                 logged,
             )
 
-        return self._mutate(target, change)
+        with self._lock:
+            return self._mutate(target, change)
 
     def _editing(
         self, target: Target, old_text: str, new_content: str | None, section: str | None
@@ -509,7 +522,7 @@ class MemoryStore:
                 now = self._clock().timestamp()
                 lines, moved = _room_made(target, before, lines, now)
                 if moved is None:
-                    return self._consolidation_failure(_too_long(target, lines))
+                    return self._consolidation_failure(_too_long(target, before, lines))
                 _keep_learnings(learned)
                 archive.keep(moved)
                 archive.prepare(target, lines, outcome.logged)
@@ -625,6 +638,8 @@ def _drift_copy(target: Target, raw: str) -> str:
 def _room_made(
     target: Target, before: list[Line], after: list[Line], now: float
 ) -> tuple[list[Line], list[archive.Archived] | None]:
+    if layout.over_section_cap(target, before, after) is not None:
+        return after, None
     if any(used(target, [line]) > CHAR_LIMITS[target] for line in after if line not in before):
         return after, None
     kept, moved = archive.making_room(target, before, after, now=now)
@@ -650,7 +665,15 @@ def _moved_extra(moved: list[archive.Archived]) -> Result:
     }
 
 
-def _too_long(target: Target, lines: list[Line]) -> Result:
+def _too_long(target: Target, before: list[Line], lines: list[Line]) -> Result:
+    if over := layout.over_section_cap(target, before, lines):
+        assert over.max_chars is not None
+        now_used = layout.section_used(target, before, over.key)
+        return _error(
+            f"{over.title} in {path_of(target).name} is full ({now_used:,}/{over.max_chars:,} "
+            f"chars). Consolidate or forget an older rule in {over.title} first, then retry.",
+            usage=_usage(target, before),
+        )
     return _error(
         f"This would put {path_of(target).name} at {_usage(target, lines)} chars even with every "
         "line that can leave moved to Archived memory. Shorten the entry, then retry.",

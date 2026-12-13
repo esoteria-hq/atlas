@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from atlas.memory import archive, learnings
-from atlas.memory.layout import Line
+from atlas.memory.layout import CHAR_LIMIT, RULES, Line, Section, used
 from atlas.store import memory_upkeep
 from atlas.store.db import connect
 from tests.api.memory_calls import call_memory, entries_on_disk, write_entries
@@ -25,13 +25,25 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.side_calls import is_memory_upkeep_call
 from tests.waits import HANG_GUARD
 
-FACTS = [f"Account {n:03} renews in March of next year, worth about $40k." for n in range(64)]
+
+def _filling(section: Section, fmt: Callable[[int], str], cap: int) -> list[str]:
+    lines: list[str] = []
+    while used("memory", [Line(section, text) for text in [*lines, fmt(len(lines))]]) <= cap:
+        lines.append(fmt(len(lines)))
+    return lines
+
+
+FACTS = _filling(
+    "facts", lambda n: f"Account {n:03} renews in March of next year, worth about $40k.", CHAR_LIMIT
+)
 KIDS = "Has two kids, Mira and Leo, who both start at the Oslo international school next autumn."
 GLOBEX = "Globex renewed for three years at $90k a year, with a price review each spring."
 NEW_FACT = "Northwind signed a two-year deal worth $120k in October."
-BOARD_RULES = [
-    f"Never email account {n:03}'s board; I write to them myself, always." for n in range(59)
-]
+BOARD_RULES = _filling(
+    "preferences",
+    lambda n: f"Never email account {n:03}'s board; I write to them myself, always.",
+    RULES["preferences"].max_chars or CHAR_LIMIT,
+)
 
 
 @pytest.fixture
@@ -97,7 +109,7 @@ def test_a_new_rule_on_what_atlas_knows_never_moves_an_older_rule_out(
 ) -> None:
     write_entries(isolated_home, "MEMORY.md", *(Line("preferences", r) for r in BOARD_RULES))
 
-    rule = "Never email the board; anything for them goes via me."
+    rule = "Never email the board; anything for them goes via me first, always."
 
     assert refusal(rpc, "memory.add_line", {"file": "preferences", "text": rule}) == "full"
     assert entries_on_disk(isolated_home, "MEMORY.md") == BOARD_RULES

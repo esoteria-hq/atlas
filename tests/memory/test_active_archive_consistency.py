@@ -307,12 +307,19 @@ def test_older_words_cannot_replace_a_newer_archived_selling_answer() -> None:
     assert archive.held() == [moved]
 
 
+def _seed_full_preferences() -> None:
+    from atlas import paths
+    from atlas.memory.layout import render
+
+    paths.memory_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.memory_file().write_text(
+        render("memory", [Line("preferences", rule) for rule in BOARD_RULES]), encoding="utf-8"
+    )
+
+
 def test_a_selling_update_that_stays_archived_still_replaces_its_old_answer() -> None:
     store = MemoryStore()
-    assert store.apply_batch(
-        "memory",
-        [{"action": "add", "content": rule, "section": "Preferences"} for rule in BOARD_RULES],
-    )["success"]
+    _seed_full_preferences()
     archive.keep([archive.Archived(Line("how_you_sell", "What we sell: Legacy software"), 0, 1)])
     new = "What we sell: Logistics software for global freight forwarders and regional carriers."
 
@@ -323,10 +330,7 @@ def test_a_selling_update_that_stays_archived_still_replaces_its_old_answer() ->
 
 def test_a_batch_intermediate_answer_cannot_retire_its_final_archived_answer() -> None:
     store = MemoryStore()
-    assert store.apply_batch(
-        "memory",
-        [{"action": "add", "content": rule, "section": "Preferences"} for rule in BOARD_RULES],
-    )["success"]
+    _seed_full_preferences()
     old = "Who buys it: Banks"
     new = "Who buys it: Large private hospitals and clinics worldwide"
     archive.keep([archive.Archived(Line("how_you_sell", old), 0, 1)])

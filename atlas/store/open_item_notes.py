@@ -2,7 +2,7 @@
 user and what they were already told, one short line each."""
 
 import sqlite3
-from datetime import datetime
+from datetime import UTC, datetime
 
 from atlas import config
 from atlas.store import open_items_file
@@ -174,12 +174,12 @@ def _clipped(words: str, most: int) -> str:
 
 
 def _day(moment: float) -> str:
-    zone = config.rep_timezone()
+    zone = config.rep_timezone() or UTC
     return datetime.fromtimestamp(moment, zone).strftime("%d %b")
 
 
 def _moment(moment: float) -> str:
-    return datetime.fromtimestamp(moment, config.rep_timezone()).strftime("%d %b %H:%M")
+    return datetime.fromtimestamp(moment, config.rep_timezone() or UTC).strftime("%d %b %H:%M")
 
 
 def _marks(keys: list[str]) -> str:

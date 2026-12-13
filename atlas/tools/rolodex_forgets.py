@@ -41,7 +41,12 @@ def keep_out(
     suggestions kept (`suggestion_events.forget_holding`)."""
     rolodex_forgotten.mark(database, marks, now=now)
     gone = {path.removesuffix(".md") for path in paths}
-    kept = [page.name for page in pages.listed()]
+    kept: list[str] = []
+    for page in pages.listed():
+        kept.append(page.name)
+        aliases = page.top.get("other_names")
+        if isinstance(aliases, list):
+            kept.extend(alias for alias in cast("list[object]", aliases) if isinstance(alias, str))
     named = rolodex_forgotten.naming(database, kept)
     first_names = [
         whole_words(name.split()[0])
@@ -59,6 +64,19 @@ def keep_out(
 
     rolodex_notes.forget_holding(database, forgotten)
     suggestion_events.forget_holding(database, suggested)
+    has_word_marks = any(mark.kind == "words" for mark in marks)
+    if has_word_marks:
+        # Line-level forgets can scrub text out of any page; drop cached page vectors so stale
+        # semantic chunks never linger until the next hybrid search re-embeds modified pages.
+        with database:
+            database.execute("DELETE FROM rolodex_embeddings")
+    elif paths:
+        placeholders = ",".join("?" * len(paths))
+        with database:
+            database.execute(
+                f"DELETE FROM rolodex_embeddings WHERE page_path IN ({placeholders})",
+                tuple(paths),
+            )
 
 
 _MOST_SAID = 10

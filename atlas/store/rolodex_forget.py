@@ -111,7 +111,7 @@ def forget(
         commit_all(folder, by="user", why=f"{_FORGOT}: {' '.join(why.split())}")
         _rewrite_history(folder, dropped, what)
         _keep_left_out(folder, kept, why="Kept Left out by address after a forget", today=today)
-        paths.rolodex_index().unlink(missing_ok=True)
+        _unlink_index(paths.rolodex_index())
     rebuild_index()
     return len(kept)
 
@@ -127,7 +127,7 @@ def forget_everything(today: datetime.date) -> int:
             if top.left_out is not None and top.handles
         ]
         delete_folder(paths.rolodex_dir())
-        paths.rolodex_index().unlink(missing_ok=True)
+        _unlink_index(paths.rolodex_index())
     if not kept:
         return 0
     folder = ensure_folder()
@@ -137,6 +137,11 @@ def forget_everything(today: datetime.date) -> int:
         )
     rebuild_index()
     return len(kept)
+
+
+def _unlink_index(path: Path) -> None:
+    for suffix in ("", "-wal", "-shm"):
+        Path(f"{path}{suffix}").unlink(missing_ok=True)
 
 
 def exported_files() -> list[tuple[str, str]]:

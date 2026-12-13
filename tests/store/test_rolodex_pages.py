@@ -504,7 +504,7 @@ def test_a_page_ending_with_the_bare_touches_heading_keeps_one_section() -> None
     assert after.text.endswith(TOUCHES) and after.text.count("## Touches") == 1
 
 
-RULES_ATLAS_SHIPS = "2cbbf74b33d3f8a22569e1d5c421e064860a0f97"
+RULES_ATLAS_SHIPS = "7491ddf029398e5a02b0cd4931b8cbd34ffda74d"
 
 
 def test_a_change_to_the_rules_atlas_ships_lists_the_rules_it_shipped_before() -> None:

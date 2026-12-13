@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from atlas import paths
 from atlas.memory import learnings, log
 from atlas.memory.daily import Said
-from atlas.memory.layout import CHAR_LIMIT, Line, Section, used
+from atlas.memory.layout import CHAR_LIMIT, RULES, Line, Section, used
 from atlas.memory.store import MemoryStore, prompt_blocks
 
 
@@ -117,8 +117,15 @@ def test_a_preference_stays_in_view_however_old_while_a_fact_moves_out() -> None
 
 
 def test_a_save_that_fits_only_by_moving_a_preference_out_is_refused_as_full() -> None:
+    pref_cap = RULES["preferences"].max_chars or CHAR_LIMIT
+    rules: list[str] = []
+    while True:
+        candidate = f"Never email account {len(rules):03}'s board; I write to them myself, always."
+        if used("memory", [Line("preferences", text) for text in [*rules, candidate]]) > pref_cap:
+            break
+        rules.append(candidate)
     assert _said("2026-09-01").apply_batch(
-        "memory", [{"action": "add", "content": r, "section": "Preferences"} for r in BOARD_RULES]
+        "memory", [{"action": "add", "content": r, "section": "Preferences"} for r in rules]
     )["success"]
 
     rule = "Never email the board; anything for them goes through me first."
@@ -126,7 +133,9 @@ def test_a_save_that_fits_only_by_moving_a_preference_out_is_refused_as_full() -
     fact = _said("2026-10-30").add("memory", NEW_FACT)
 
     assert refused["success"] is False
-    assert "even with every line that can leave moved to Archived memory" in refused["error"]
-    assert fact["archived"] == [NEW_FACT]
-    assert MemoryStore().entries("memory") == BOARD_RULES
+    assert "Preferences" in refused["error"]
+    assert fact["success"] is True
+    assert "archived" not in fact
+    assert NEW_FACT in MemoryStore().entries("memory")
+    assert _archived("Northwind") == []
     assert _archived("board") == []

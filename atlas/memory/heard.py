@@ -78,7 +78,7 @@ def keep(learning_id: str, *, now: float, kept_out: KeptOut) -> None:
         evidence = Evidence(
             on=said.at.date(),
             where=said.where,
-            by="heard",
+            by="you" if said.where in ("chat", "compose", "card_discussion", "glance") else "heard",
             learning=heard.id,
             message=said.message_id,
             heard_from=sender(said.heard_from),

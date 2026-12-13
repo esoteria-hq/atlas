@@ -17,12 +17,14 @@ from atlas.harness.skill_loads import skill_loads
 from atlas.harness.task_context import instructions as task_instructions
 from atlas.memory.context import (
     MEMORY_CHANGED,
+    RECALLED_MEMORY,
     current_memory_context,
     holds_memory,
+    recalled_memory_context,
     shown_memory,
 )
 from atlas.source_evidence import ContextNote, context_of
-from atlas.store import rolodex_forgotten, subagent_reports, tasks
+from atlas.store import rolodex_forgotten, rolodex_pages, subagent_reports, tasks
 from atlas.store.sessions import JsonObject, Message
 from atlas.tools.registry import (
     SEND_TO_USER,
@@ -89,6 +91,7 @@ def task_note(
             )
             if _reads_memory(task, frozen_prompt)
             else "",
+            _recalled_memory(database, task, frozen_prompt, history, told),
             lessons,
             pages_added(frozen_prompt, _told(history, PAGES_ADDED)),
             skill_changes(skill_note, frozen_prompt, history),
@@ -179,3 +182,29 @@ def _told(history: Sequence[Message], heading: str) -> list[str]:
 def _reads_memory(task: tasks.Task | None, frozen_prompt: str) -> bool:
     without = task is not None and (task.subagent_type is not None or task.toolset == "tidy_up")
     return not without or holds_memory(frozen_prompt)
+
+
+def _recalled_memory(
+    database: sqlite3.Connection,
+    task: tasks.Task | None,
+    frozen_prompt: str,
+    history: Sequence[Message],
+    told: Sequence[str],
+) -> str:
+    if not _reads_memory(task, frozen_prompt) or not history:
+        return ""
+    newest = history[-1]
+    shown = newest.display_metadata
+    if newest.role != "user" or shown.hidden or shown.from_atlas or not newest.content.strip():
+        return ""
+    kept_names = [
+        str(name)
+        for page in rolodex_pages.listed()
+        for name in (page.name, *cast("list[object]", page.top.get("other_names") or []))
+    ]
+    already = "\n".join([frozen_prompt, *told, *_told(history, RECALLED_MEMORY)])
+    return recalled_memory_context(
+        newest.content,
+        forgotten=lambda text: bool(rolodex_forgotten.named_in(database, text, kept_names)),
+        already_shown=already,
+    )

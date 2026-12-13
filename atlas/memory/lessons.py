@@ -379,7 +379,11 @@ def holding(holds: Callable[[str], bool]) -> bool:
         lines, outside = _parse(raw)
         texts = [line.words for line in lines] + outside
         for copy in _copies():
-            texts += [_words_of(t) for t in copy.read_text("utf-8", errors="replace").split("\n")]
+            try:
+                copy_lines = copy.read_text("utf-8", errors="replace").split("\n")
+            except OSError:
+                return True
+            texts += [_words_of(t) for t in copy_lines]
         for record in records(log_raw):
             texts += [str(v) for k, v in _fields(record).items() if k in _WORDED]
         return any(holds(text) for text in texts if text.strip())
@@ -463,14 +467,17 @@ def _commit(before: Lessons, lines: list[Lesson], changes: list[Change]) -> Less
             f"LESSONS.md would pass its {CAP:,} characters: merge or remove lines to make room.",
         )
     try:
+        write_file(paths.lessons_file(), _render(after.lines))
+    except OSError as error:
+        raise LessonsRefused("unreadable", "LESSONS.md can't be written.") from error
+    try:
         append_records(
             paths.lessons_log_file(),
             "".join(json.dumps(_record(c), ensure_ascii=False) + "\n" for c in changes),
             synced=True,
         )
     except OSError as error:
-        raise LessonsRefused("unreadable", "The lessons' log can't be written.") from error
-    write_file(paths.lessons_file(), _render(after.lines))
+        logger.warning("LESSONS.md updated but lessons.jsonl append failed: %s", error)
     return after
 
 

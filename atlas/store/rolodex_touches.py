@@ -47,14 +47,14 @@ def refresh(database: sqlite3.Connection) -> int:
     if not changes:
         return 0
     try:
-        pages.write(changes, by="atlas", why=_WHY, touches=True)
+        pages.write(changes, by="atlas", why=_WHY, touches=True, from_code=True)
         return len(changes)
     except Refused:
         pass
     written = 0
     for change in changes:
         try:
-            pages.write([change], by="atlas", why=_WHY, touches=True)
+            pages.write([change], by="atlas", why=_WHY, touches=True, from_code=True)
             written += 1
         except Refused as refused:
             logger.warning("the Touches of %s weren't written: %s", change.path, refused)
