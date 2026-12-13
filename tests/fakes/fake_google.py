@@ -562,7 +562,9 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             return _error(status, "backendError", "Backend Error")
         mailbox = self.mailbox(address)
         if path == "/messages":
-            return httpx.Response(200, json=message_page(mailbox, request.url.params))
+            return _gmail_masked(
+                message_page(mailbox, request.url.params), request.url.params.get("fields")
+            )
         if path == "/history":
             return history_page(mailbox, request.url.params)
         if path == "/settings/sendAs":
@@ -579,7 +581,9 @@ class FakeGoogle(httpx.AsyncBaseTransport):
                 {"id": thread_id, "snippet": mailbox.thread(thread_id)[-1].text[:100]}
                 for thread_id in found[:limit]
             ]
-            return httpx.Response(200, json={"threads": threads} if threads else {})
+            return _gmail_masked(
+                {"threads": threads} if threads else {}, request.url.params.get("fields")
+            )
         if path.startswith("/messages/") and "/attachments/" in path:
             return self._attachment(mailbox, path)
         if (draft := draft_answer(mailbox, "GET", path, {}, 0)) is not None:
@@ -789,3 +793,29 @@ def _oauth_error(error: str, description: str = "") -> httpx.Response:
 def _error(status: int, reason: str, message: str) -> httpx.Response:
     body = {"error": {"code": status, "message": message, "errors": [{"reason": reason}]}}
     return httpx.Response(status, json=body)
+
+
+def _top_fields(fields: str) -> list[str]:
+    names: list[str] = []
+    depth = 0
+    start = 0
+    for index, char in enumerate(fields):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(0, depth - 1)
+        elif char == "," and depth == 0:
+            names.append(fields[start:index])
+            start = index + 1
+    names.append(fields[start:])
+    return [part.split("(")[0].split("/")[0].strip() for part in names if part.strip()]
+
+
+def _gmail_masked(payload: Json, fields: str | None) -> httpx.Response:
+    if not fields:
+        return httpx.Response(200, json=payload)
+    requested = set(_top_fields(fields))
+    kept = {key: value for key, value in payload.items() if key in requested and value != []}
+    if not kept:
+        return httpx.Response(200, content=b"")
+    return httpx.Response(200, json=kept)
