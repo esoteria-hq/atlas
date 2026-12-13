@@ -30,7 +30,7 @@ from atlas.api.method_answers import after_the_answer
 from atlas.api.routines import Connection, RoutineAccounts
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals.approvals import CardRefused
-from atlas.memory import rep_word
+from atlas.memory import now_focus, rep_word
 from atlas.memory.store import MemoryRefused
 from atlas.store import (
     action_reviews,
@@ -227,8 +227,11 @@ async def dismiss_reason(
         for card_id in params.ids:
             card_dismissals.give_reason(database, card_id, params.reason)
         if params.reason == "already_handled":
+            now_dt = connection.accounts.clock()
             for owner in owners:
                 attention_budget.recall_offer(database, owner.task_id, now=now)
+                if owner.title:
+                    now_focus.record_handled(owner.title, now=now_dt)
         elif params.reason == "not_useful":
             for owner in owners:
                 attention_budget.mark_declined(
