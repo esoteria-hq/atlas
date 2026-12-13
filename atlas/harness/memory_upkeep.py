@@ -11,6 +11,7 @@ from functools import partial
 from typing import Any, cast
 
 from atlas.config import Effort, rep_timezone
+from atlas.harness import memory_consolidate
 from atlas.harness import memory_handovers as handovers
 from atlas.harness.chat_sections import NEVER_INVENT, SAFETY_PREAMBLE
 from atlas.harness.openai_transport import ModelRequest, OpenAITransport, OutputSchema
@@ -218,6 +219,20 @@ class MemoryUpkeep:
                 counts[name] = counts.get(name, 0) + count
             if not more:
                 break
+        if (
+            not counts.get("deferred")
+            and not counts.get("forgotten_during")
+            and jobs.still_running(self._database, in_job.job_run_id)
+        ):
+            consolidated = await memory_consolidate.maybe_consolidate(
+                self._database,
+                self._transport,
+                effort=self._effort,
+                clock=self._clock,
+                job_run_id=in_job.job_run_id,
+            )
+            for name, count in consolidated.items():
+                counts[name] = counts.get(name, 0) + count
         return counts
 
     async def _pass_once(self, job_run_id: int) -> tuple[dict[str, int], bool]:
