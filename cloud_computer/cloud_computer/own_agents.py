@@ -11,6 +11,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any, ClassVar, Literal, Protocol, cast
 
+from cloud_computer.contracts_coding import ModelRelay
 from cloud_computer.opencode import SKILLS
 
 NOT_INSTALLED = {"type": "atlas", "subtype": "not_installed"}
@@ -84,6 +85,7 @@ class Program(Protocol):
         brief: str,
         model: str | None = None,
         harness: dict[str, Any] | None = None,
+        relay: ModelRelay | None = None,
     ) -> str:
         """The terminal command of the job's process in `directory`: told the lines of the inbox
         files `inbox` names (`inbox_reader`), starting `session` or taking it up again (`resume`),
@@ -106,7 +108,12 @@ class Program(Protocol):
         ...
 
     def tell(
-        self, said: list[Line], number: int, text: str, shown: list[Shown]
+        self,
+        said: list[Line],
+        number: int,
+        text: str,
+        shown: list[Shown],
+        model: str | None = None,
     ) -> list[Line] | None:
         """The lines telling it `text` and the images `shown` now, the process having said `said`:
         a new turn when it is idle, else a steer into the running turn. `number` names this

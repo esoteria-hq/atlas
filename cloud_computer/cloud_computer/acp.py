@@ -7,10 +7,12 @@ import json
 import shlex
 from typing import Any, ClassVar, cast
 
+from cloud_computer.contracts_coding import ModelRelay
 from cloud_computer.own_agents import NOT_INSTALLED, Line, Outcome, Shown, Trouble, inbox_reader
 
 _INIT = "init-1"
 _SESSION = "sess-1"
+_MODEL = "model-1"
 _TURN_PREFIX = "turn-"
 
 _SECRETS = (
@@ -84,8 +86,9 @@ class Acp:
         brief: str,
         model: str | None = None,
         harness: dict[str, Any] | None = None,
+        relay: ModelRelay | None = None,
     ) -> str:
-        del session, resume, brief, model
+        del session, resume, brief, model, relay
         assert harness is not None, "ACP coding jobs require a harness specification"
         cmd = str(harness["command"])
         raw_args = harness.get("args")
@@ -148,7 +151,12 @@ class Acp:
         ]
 
     def tell(
-        self, said: list[Line], number: int, text: str, shown: list[Shown]
+        self,
+        said: list[Line],
+        number: int,
+        text: str,
+        shown: list[Shown],
+        model: str | None = None,
     ) -> list[Line] | None:
         session_id = _session_id(said)
         if session_id is None:
@@ -162,14 +170,23 @@ class Acp:
                     "mimeType": each.media_type,
                 }
             )
-        return [
-            {
-                "jsonrpc": "2.0",
-                "id": f"{_TURN_PREFIX}{number}",
-                "method": "session/prompt",
-                "params": {"sessionId": session_id, "prompt": blocks},
-            }
-        ]
+        prompt: Line = {
+            "jsonrpc": "2.0",
+            "id": f"{_TURN_PREFIX}{number}",
+            "method": "session/prompt",
+            "params": {"sessionId": session_id, "prompt": blocks},
+        }
+        if number == 1 and model:
+            return [
+                {
+                    "jsonrpc": "2.0",
+                    "id": _MODEL,
+                    "method": "session/set_model",
+                    "params": {"sessionId": session_id, "modelId": model},
+                },
+                prompt,
+            ]
+        return [prompt]
 
     def interrupt(self, said: list[Line], number: int) -> list[Line]:
         del number
@@ -327,6 +344,8 @@ class Acp:
                             "input": raw_input if isinstance(raw_input, dict) else {},
                         },
                     }
+                    if output := _tool_output(update):
+                        part["state"]["output"] = output
                     tools.append(part)
                     tool_by_id[call_id] = part
                 elif kind == "tool_call_update":
@@ -337,6 +356,8 @@ class Acp:
                             existing["tool"] = str(update["title"])
                         if update.get("status"):
                             existing["state"]["status"] = str(update["status"])
+                        if output := _tool_output(update):
+                            existing["state"]["output"] = output
             elif "method" not in event and str(event.get("id") or "").startswith(_TURN_PREFIX):
                 flush()
         flush()
@@ -421,3 +442,48 @@ def _chunk_text(update: dict[str, Any]) -> str:
     if isinstance(update.get("text"), str):
         return str(update["text"])
     return ""
+
+
+def _tool_output(update: dict[str, Any]) -> str:
+    for key in ("rawOutput", "output", "content"):
+        if key in update and update[key] is not None:
+            extracted = _extract_output(update[key])
+            if extracted.strip():
+                return extracted
+    return ""
+
+
+def _extract_output(value: Any) -> str:
+    if isinstance(value, str):
+        return value if value.strip() else ""
+    if isinstance(value, dict):
+        item = cast(dict[str, Any], value)
+        text = item.get("text")
+        if isinstance(text, str) and text.strip():
+            return text
+        inner = item.get("content")
+        if inner is not None:
+            extracted = _extract_output(inner)
+            if extracted.strip():
+                return extracted
+        return json.dumps(item, ensure_ascii=False) if item else ""
+    if isinstance(value, list):
+        raw_list = cast(list[Any], value)
+        chunks: list[str] = []
+        for each in raw_list:
+            if isinstance(each, str):
+                if each.strip():
+                    chunks.append(each)
+            elif isinstance(each, dict):
+                block = cast(dict[str, Any], each)
+                if isinstance(block.get("text"), str):
+                    if block["text"].strip():
+                        chunks.append(block["text"])
+                elif block.get("content") is not None:
+                    extracted = _extract_output(block["content"])
+                    if extracted.strip():
+                        chunks.append(extracted)
+        if chunks:
+            return "\n".join(chunks)
+        return json.dumps(raw_list, ensure_ascii=False) if raw_list else ""
+    return str(value)

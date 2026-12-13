@@ -11,6 +11,7 @@ from pathlib import PurePosixPath
 from typing import Any, ClassVar, cast
 
 from cloud_computer import cli_logins
+from cloud_computer.contracts_coding import ModelRelay
 from cloud_computer.opencode import RELEASE
 from cloud_computer.own_agents import (
     NOT_INSTALLED,
@@ -61,8 +62,9 @@ class ClaudeCode:
         brief: str,
         model: str | None = None,
         harness: dict[str, Any] | None = None,
+        relay: ModelRelay | None = None,
     ) -> str:
-        del harness
+        del harness, relay
         assert session is not None, "Claude Code's sessions are named before their first turn"
         pinned = installed_in(HOME_FOLDER, self.install.version)
         config = f'"$HOME/{HOME_FOLDER}/config"'
@@ -93,7 +95,15 @@ class ClaudeCode:
     ) -> list[Line]:
         return []
 
-    def tell(self, said: list[Line], number: int, text: str, shown: list[Shown]) -> list[Line]:
+    def tell(
+        self,
+        said: list[Line],
+        number: int,
+        text: str,
+        shown: list[Shown],
+        model: str | None = None,
+    ) -> list[Line]:
+        del model
         return [told(text, shown)]
 
     def interrupt(self, said: list[Line], number: int) -> list[Line]:
