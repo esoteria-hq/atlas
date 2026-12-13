@@ -39,6 +39,7 @@ from atlas.approvals.approvals import (
     waiting_card,
 )
 from atlas.card_kinds import CardKind
+from atlas.store import attribution, draft_revisions
 from atlas.store.approvals import Card
 
 if TYPE_CHECKING:
@@ -101,14 +102,33 @@ async def revise(connection: RpcConnection, params: ApprovalReviseParams) -> App
             raise CardRefused(revision.reason or revising.UNUSABLE)
         after = revision.fields
         edits = _checked(card.kind, revising.changed(started, before, after))
-        return ApprovalReviseResult(
-            card=desk.revise(
-                card.id,
-                edits,
-                expected_revision=card.content_revision,
-                users=users,
-            )
+        revised_card = desk.revise(
+            card.id,
+            edits,
+            expected_revision=card.content_revision,
+            users=users,
         )
+        now = connection.accounts.clock().timestamp()
+        if params.words.strip():
+            draft_revisions.record(
+                database,
+                card_id=card.id,
+                card_kind=card.kind,
+                words=params.words,
+                before_payload=before,
+                after_payload=after,
+                now=now,
+            )
+        attribution.record(
+            database,
+            surface="approval.revise",
+            outcome="revised",
+            card_id=card.id,
+            card_kind=card.kind,
+            session_id=card.session_id,
+            now=now,
+        )
+        return ApprovalReviseResult(card=revised_card)
     except Changed as error:
         told_as_it_stands(connection, params.approval_id)
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
