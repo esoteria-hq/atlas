@@ -17,17 +17,22 @@ controlled evidence. It does not establish genuine provider subscriptions or cus
 
 ## How to get to it (user POV)
 
-- Needs you (rail button `Needs you`) holds waiting questions and approvals; Home's `Today`
-  lists results as rows that open their result card in place, and `Stopping Atlas` lists what Atlas
-  is stopped on (names as the scripted run read them 2026-11-13, run `2026-11-13-11-08-38-19`; not
-  driven live since the redesign). Needs you reads `Nothing is stopping Atlas.` when nothing does. Normal
-  chat stays separate.
-- Before an app change wakes Atlas, the Decision model (TypeSafe's Jev,
-  `atlas/api/ambient_decision.py`) is asked whether it should; with no `TYPESAFE_API_KEY` every
-  change wakes Atlas, unless the run was started with `VERIFY_DECISION_MODEL=stand-in` (below). A change it wakes for starts its Wake-up directly, a root run whose card shows
-  when it ends (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md); the Coordinator never
-  sees app changes and has no Open items tool, so every item comes from the Wake-up or the item's
-  check.
+- Needs you (rail button `Needs you`) holds waiting questions and approvals; Home's `Updates`
+  (or `Since you were last here` when only earlier unseen results exist) lists results as rows that
+  open their result card in place, `Stopping Atlas` lists what Atlas is stopped on, and `Meetings`
+  lists upcoming meetings (no Home section is labeled `Today`). Needs you reads
+  `Nothing is stopping Atlas.` when nothing does. Normal chat stays separate.
+- Before an app change wakes Atlas, the Decision model (`atlas/api/ambient_decision.py`,
+  `atlas/config_decision.py`) is asked whether it should. `config/models.yaml` sets
+  `llm.decision.provider: auto`: with `TYPESAFE_API_KEY` set, TypeSafe's Jev decides; without it
+  (and without `VERIFY_DECISION_MODEL=stand-in`, below), `atlas/api/own_work.py` falls back to the
+  built-in `LLMDecider` (`atlas/api/llm_decider.py`) on the configured `SideModel` rather than
+  waking every change unconditionally. Dedicated decision providers (`openai`, `anthropic`,
+  `perplexity`, `openrouter`, `gemini`, `deepseek`, `local`) are also supported, and only
+  `decision.provider: off` disables the Decision model. A change it wakes for starts its Wake-up
+  directly, a root run whose card shows when it ends
+  (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md); the Coordinator never sees app
+  changes and has no Open items tool, so every item comes from the Wake-up or the item's check.
 - A connected Google/Linear pair is synthetic in this run. The callback is the ordinary signed
   public Linear ingress, not a direct task or card insertion.
 - The user can inspect the useful card and its source link, or see that nothing needs them.
@@ -40,12 +45,19 @@ Preconditions:
   when no desktop source changed after that build. The configured model's key
   (`DEEPSEEK_API_KEY` for the default `deepseek-flash`) comes from the shell or, when the shell has
   none, from `~/.atlas/keys.env` (`up` prints `keys from ~/.atlas/keys.env: DEEPSEEK_API_KEY`);
-  never print it. Without it the fixture engine refuses to start. With `TYPESAFE_API_KEY` exported, Jev
-  itself decides each app change, and `fixture evidence` doesn't record its calls. Without it, no
-  Decision model runs and every change wakes Atlas (what the quote, Granola and 70k cases expect),
-  unless `up` runs as `VERIFY_DECISION_MODEL=stand-in $V up ...`: then the configured model stands
-  in for Jev on Jev's rubric, for the automated-mail cases below. `decision_model` in the evidence
-  says which (`jev`, `stand-in: <model>` or `none`).
+  never print it. Without it the fixture engine refuses to start. With `TYPESAFE_API_KEY` exported,
+  Jev itself decides each app change (`decision_model: "jev"`), and `fixture evidence` doesn't
+  record its calls. Without `TYPESAFE_API_KEY`, starting `up` as
+  `VERIFY_DECISION_MODEL=stand-in $V up ...` runs `StandInDecider` (the configured model standing
+  in for Jev on Jev's rubric, `decision_model: "stand-in: <model>"`, used for the automated-mail
+  cases below). With neither `TYPESAFE_API_KEY` nor `VERIFY_DECISION_MODEL=stand-in`, the fixture
+  passes `decider=None` and still stamps `decision_model: "none"` in `fixture evidence`, but the
+  engine (`atlas/api/own_work.py`) falls back to `llm_decider.decider_from_config` under
+  `config/models.yaml`'s `llm.decision.provider: auto`, running built-in `LLMDecider`
+  (`atlas/api/llm_decider.py`) on the configured `SideModel` instead of waking every change
+  unconditionally. Dedicated decision providers (`openai`, `anthropic`, `perplexity`, `openrouter`,
+  `gemini`, `deepseek`, `local`) are also supported (`atlas/config_decision.py`), and only
+  `decision.provider: off` disables the Decision model.
 - This mode keeps the live key; every decision, title and scope judgment uses the default configured
   model. No FakeOpenAI, queued replies, canned cards, preset goal IDs or private outcome writes.
 - Fresh run-owned profiles only; Files remains off, provider transports are synthetic, and all
@@ -163,9 +175,12 @@ Use a **fresh run** for mail no person wrote (`automated_mail.py`,
   (`content LIKE '%Nothing was written: no person wrote%'`) and expect no Open item whose Sources
   name `sentry-alert`. Driven 2026-11-11 in runs `2026-11-11-12-31-28-63048` and
   `2026-11-11-12-41-35-80440`: four Wake-ups tried one and were refused, each went on without it.
-- No `TYPESAFE_API_KEY` on this Mac, so with `VERIFY_DECISION_MODEL=stand-in` the configured model
-  plays the Decision model on Jev's own rubric and state (`StandInDecider`; `fixture evidence` names it in `decision_model`). That is
-  live judgment of the rubric, not Jev's: with the key exported, Jev itself decides. Show main's
+- No `TYPESAFE_API_KEY` on this Mac, so with `VERIFY_DECISION_MODEL=stand-in` the fixture injects
+  `StandInDecider` (the configured model playing the Decision model on Jev's own rubric and state;
+  `fixture evidence` names it in `decision_model`). That is live judgment of the rubric, not Jev's:
+  with `TYPESAFE_API_KEY` exported, Jev itself decides; without either, `fixture evidence` stamps
+  `decision_model: "none"` while the engine falls back to built-in `LLMDecider` on `SideModel`
+  under `llm.decision.provider: auto` (only `decision.provider: off` disables it). Show main's
   behaviour by checking out main's `atlas/api/ambient_decision.py` before `up`.
 - Driven 2026-11-11 (deepseek-flash standing in for Jev): main's rubric, run
   `2026-11-11-07-21-46-66483`: all four emails woke Atlas; the CI mail made a Finding "PR #512:
@@ -189,8 +204,9 @@ Use a **fresh run** for mail no person wrote (`automated_mail.py`,
   metadata is current. Reuse the two fresh profiles above so unrelated outcomes cannot be merged.
 - A failed task, missing outcome, noisy setup card or unsupported claim is a failure to investigate;
   live model judgment is not made passing by a successful callback status or settled worker.
-- Results are rows in Home's `Today`; Needs you shows pending decisions. Private future
-  checks are not Routines.
+- Results are rows in Home's `Updates` (or `Since you were last here` when only earlier unseen
+  results exist; upcoming meetings are in `Meetings`, and no Home section is labeled `Today`);
+  Needs you shows pending decisions. Private future checks are not Routines.
 - No real sign-in, production provider subscription/renewal, actual email/CRM effect, overnight
   firing, physical keys/microphone or OS notification permission is established here.
 - Driven 2026-10-20, run `2026-10-20-05-27-39-47887` (live model; synthetic providers): after
@@ -348,9 +364,11 @@ Use a **fresh run** for mail no person wrote (`automated_mail.py`,
 - **The hourly Round** (`live_rounds.py`): start the run with `VERIFY_ROUNDS=on $V up --fixture
   live-productivity` (other runs have no Round, so their cases stay what they deliver). `fixture
   quiet-item` keeps an Open item waiting on Priya for the Acme renewal quote Atlas sent a week ago,
-  due yesterday, with no Next check; `fixture round-now` makes the user's current hour the Round's
-  day, one slot, so the real Round starts on the next pass. Read `rounds` (its note), `round_slots`
-  (a skip and why) and `trace_tool_calls` for `StartWakeUp`. Before the fix (a user with Gmail and
+  due yesterday, with no Next check; `fixture round-now` writes `every_minutes: 5` across the
+  user's current hour (`day_start_hour: hour`, `day_end_hour: hour + 1`), creating 5-minute slots
+  so a fresh Round slot starts within five minutes (changed from a single one-hour slot, which
+  settled as empty on the first pass before anything was planted). Read `rounds` (its note),
+  `round_slots` (a skip and why) and `trace_tool_calls` for `StartWakeUp`. Before the fix (a user with Gmail and
   Linear alone had no Round), run `2026-11-16-17-52-37-24655` skipped "nothing for the round to go
   over"; after, `2026-11-16-18-14-22-45926`: the Round saw the confirm-by date pass with no reply,
   started a Wake-up on the item, which drafted "Nudge Priya to confirm the $48,000 Acme renewal",

@@ -16,6 +16,9 @@ const UNDOING = { approve: "Approving", dismiss: "Dismissing" };
 export function saidLine(said) {
   switch (said.went) {
     case "window": {
+      if (said.outcome.kind === "asked") {
+        return `asked: ${said.notice ?? "confirming on the card; the capsule closed"}`;
+      }
       const into = SENT_INTO[said.outcome.to] ?? said.outcome.to;
       return `${said.outcome.kind}: ${said.notice ?? `into ${into}; the capsule closed`}`;
     }

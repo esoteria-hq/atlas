@@ -37,8 +37,9 @@ export async function disclose(page, words, flags, fail) {
 }
 
 /** Press exactly this action's Undo without paying another CDP attachment's latency. */
-export async function undoAfter(page, action, undoName = "Undo") {
-  const undo = page.getByRole("button", { name: undoName, exact: true });
+export async function undoAfter(page, action, undoName = "Undo", undoIn, fail) {
+  const root = undoIn ? scopeOf(page, { in: undoIn }, fail) : page;
+  const undo = root.getByRole("button", { name: undoName, exact: true });
   if (await undo.isVisible())
     throw new Error(`Undo "${undoName}" is already visible; settle it before another action.`);
   await action();

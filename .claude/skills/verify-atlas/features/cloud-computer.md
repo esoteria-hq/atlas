@@ -13,8 +13,9 @@ Take over only where a form can't do it; after Take over the user hands back bef
   straight into the page). Take over comes last: single sign-on, a passkey, an approval on another
   device, a QR code, a bank or card check, a captcha Atlas tried and couldn't pass, a page that
   refused the Secure Form, or a user who prefers it. Take over blocks automation and capture until
-  the user hands back, with one of three endings: done (`I'm done` or `Hand back`), skipped
-  (`Skip`) or closed (closing the Screen while holding it).
+  the user hands back, with one of four endings: done (`I'm done` or `Hand back`), skipped
+  (`Skip`), closed (closing the Screen while holding it) or expired (24 hours passing without
+  handing back).
 - `cloud-apps`: the default dock opens Chrome, Terminal, Files and Editor. Native office apps remain available on explicit request; document conversion stays installed.
 - `cloud-wake`: a sleeping machine wakes through the broker and reconciles current task authority.
 - `cloud-sleep-seen`: a sleep the broker decides itself (root's sleep now, or its idle sleep)
@@ -44,16 +45,21 @@ tile on the Research shelf, [Connectors](./connectors.md) `connectors-mac-route`
   description adds `Atlas is using its cloud computer right now` (on Atlas's Chrome it is
   [Atlas's browser](./atlas-chrome.md); with no browser there is no key). A click opens the Screen (or hides
   it while shown), watching only: it never wakes the machine. It stays after the work ends, after
-  the Screen is closed and after a reload. Replies carry no compact computer card. The Status line
-  reads `On its cloud computer…` while Atlas or a helper it handed browsing to is on it. When Atlas asks
+  the Screen is closed and after a reload. Replies carry no compact computer card. While Atlas or a
+  helper it handed browsing to is on the computer, the Status line falls back to `On its cloud
+  computer` (without a trailing `…`, followed by animated working dots; `aria-label` `Atlas is on
+  its cloud computer`) only when no side-model authored status line is already published; if an
+  authored line exists, it keeps that text while setting `on_cloud_computer: true`. When Atlas asks
   the user for a step there, the newest reply carries an ask card: a region named by its
   title (`Atlas needs you to sign in`, `Atlas needs you to verify it's you`, `Atlas needs you for a
   step only you can do`), Atlas's instruction under it, a live preview (button `Take over the cloud
   computer`) and the keys `Skip`, `I'm done` and `Take over` from the start. Handed back, it settles
-  to `Cloud computer · Done · <instruction>` (`Skipped`, or `Closed` when the Screen was closed while
-  held) with `Open computer`. A helper's own sign-in card is the same card, its title from the
-  purpose and its line the request's reason, else what the helper is doing (from source, not driven
-  since).
+  to `Cloud computer · Done · <instruction>` (`Skipped`, `Closed` when the Screen was closed while
+  held, or `Expired` when 24 hours pass without handing back) with `Open computer`. A helper's own
+  sign-in card is the same card, taking its title from `human_control.purpose` (defaulting to
+  `sign-in` when absent) and its line from `human_control.reason` (the `RequestTakeOver`
+  instruction, empty when absent — no fallback to the helper's job description; from source, not
+  driven since).
 - A Secure Form sits under the reply that asked for it (a background run's is a card on
   Needs you, with `Not now`). One with a secret field is a row, `Opens a secure form` with `Open`,
   whose `Open` shows the form in a panel with `Cancel` and `Submit`, and for a login the Vault can
@@ -61,8 +67,9 @@ tile on the Research shelf, [Connectors](./connectors.md) `connectors-mac-route`
   `Submit` in place. No Screen key. The panel's `Cancel` declines: in a chat the settled line's
   pill reads `Cancelled`, the chat shows the answer `Not now.` and Atlas carries on (`fixture_vault.py`'s
   `FORM`: `see "I didn't sign in to Acme widgets"`); on Needs you the row goes and its work carries
-  on; `secure_forms` holds the form `declined`. Escape only closes the panel and the form still
-  waits. Driven 2026-12-01, run `2026-12-01-00-39-26-35` (scripted, both places); before, run
+  on; `secure_forms` holds the form `declined`. Escape (or a click outside) only closes the panel
+  while idle (neither `Submit` nor `Cancel` in flight), and the form still waits; while `Submit` or
+  `Cancel` is in flight, closing is blocked until the request settles. Driven 2026-12-01, run `2026-12-01-00-39-26-35` (scripted, both places); before, run
   `2026-12-01-00-38-18-35` on main, where Cancel left the row `Open` and the form `waiting`. Logins the Vault holds are managed in Settings › Vault
   ([Settings](./settings.md) `settings-vault`).
 - A routine stuck on a sign-in offers `Take over` on its own Routines card, which opens
@@ -195,10 +202,13 @@ Preconditions:
   and region `Atlas needs you for a step only you can do`, its line `Sign in to Sales Navigator and
   approve the code on your phone, then hand back.`; `Take over` in it shows `You're in control`,
   and `I'm done` or `Skip` brings `Done: I read it.` and the settled line with `Open computer`.
-  Driven 2026-11-16, runs `2026-11-16-18-15-50-20` and `2026-11-16-18-21-43-19`: the waiting card
-  is 560 px wide, its preview 528 × 330, in the 760 px column at 1280 × 800 and 1728 × 1080. Its
-  settled line is the helper's sign-in card: titled `Atlas needs you to sign in`, its words the
-  helper's job, not the instruction.
+  Its settled card keeps `human_control` from `RequestTakeOver` (`reason: "other"` → `purpose:
+  "manual"`): titled `Atlas needs you for a step only you can do` with the instruction (`Sign in to
+  Sales Navigator and approve the code on your phone, then hand back.`), not `Atlas needs you to
+  sign in` with the helper's job (from source; driven 2026-11-16, runs `2026-11-16-18-15-50-20`
+  and `2026-11-16-18-21-43-19`: the waiting card was 560 px wide, its preview 528 × 330, in the
+  760 px column at 1280 × 800 and 1728 × 1080, when settling still fell back to `Atlas needs you
+  to sign in` and the helper's job).
   Two chats browse, each on its own task: from Home, `$V fill textbox "Ask Atlas" "Open example.com
   and tell me its heading"`, `$V press Enter`; the reply is `Its heading is “Example Domain”.`, the
   Screen opens beside it, and the rail names the chat `Example.com heading` (chat A). Again from
@@ -370,28 +380,40 @@ Preconditions:
 **A Secure Form's fill that answers late** (`cloud-private-login`; scripted: real engine and UI,
 no live-model judgment; `fixture_vault.py`'s `WORK_LOGIN` and `STATEMENTS`, on the pretend cloud
 computer). The user's answer carries the work on only while the work still waits on its form
-(`sign_in_answers.carry_on`, formal/sign_ins). `up --fixture productivity`, then:
+(`sign_in_answers.carry_on`, formal/sign_ins). Since commit `171ea6648`, `SecureFormPanel`
+(`desktop/src/renderer/app/cards/SecureFormCard.tsx`) sets `busy = submit.busy || cancel.busy` and
+blocks closing the dialog while busy, so pressing `Escape` (or clicking outside) while `Submit` is
+held (`Filling…`, fields and `Cancel` disabled) is ignored and no longer closes the panel. To
+exercise the late-fill engine checks while the fill stays held without hitting the guarded dialog
+(from source, not re-driven since `171ea6648`), submit the waiting form over a separate background
+`$V rpc secure_form.submit` call while keeping the UI panel closed. `up --fixture productivity`,
+then:
 
 - In a chat: `New chat`, `Message Atlas` `Sign in to Acme widgets so I can read my statements`,
-  `Send`, `wait button Open`. `fixture hold-private-fill`, then `Open` (`--in "region:Sign in to
-  Acme widgets"`), fill `Email` and `Password`, `Submit` (the fields and `Cancel` go disabled: the
-  fill is held), `press Escape`. Write `Use my work login instead` and `Send`: `see "with your work login"`, a
-  second form. `fixture release-private-fill`. Expect the first form `Filled` and the second still
-  `Open`; open it, fill and `Submit`: `see "Signed in with what you typed in “Sign in to Acme
-  widgets with your work login”."`, and `rpc secure_form.list` has both `filled`. Before the fix
-  the release carried the chat on with the first form's receipt (`Filled in the form.`, `Signed in
-  with what you typed in “Sign in to Acme widgets”.`) and the second form's `Submit` ended it
-  (`No longer needed`, state `ended`).
+  `Send`, `wait button Open`. `fixture hold-private-fill`, read the waiting form's `id` (`$V rpc
+  secure_form.list '{"session_id": "<id>"}'`), and start `$V rpc secure_form.submit '{"form_id":
+  "<id>", "values": {"username": "...", "password": "..."}}'` in a separate background shell so its
+  socket stays open (driving `Open`, fill, `Submit` in the UI instead leaves the panel locked open
+  with `Filling…`, disabled fields/`Cancel`, and ignores `press Escape`). Write `Use my work login
+  instead` and `Send`: `see "with your work login"`, a second form. `fixture release-private-fill`.
+  Expect the first form `Filled` and the second still `Open`; open it, fill and `Submit`: `see
+  "Signed in with what you typed in “Sign in to Acme widgets with your work login”."`, and `rpc
+  secure_form.list` has both `filled`. Before the fix the release carried the chat on with the
+  first form's receipt (`Filled in the form.`, `Signed in with what you typed in “Sign in to Acme
+  widgets”.`) and the second form's `Submit` ended it (`No longer needed`, state `ended`).
 - A login card's work: `rpc routine.save` a routine named and instructed `Download the Acme widgets
   statements` (any schedule) and `rpc routine.run` it; Needs you › `Continue` on `Sign in to
   app.acme-widgets.example for Download the Acme widgets statements` leaves the row `Sign in to
   Acme widgets for the statements` with `Not now`, `Stop` and `Open`. `fixture hold-private-fill`,
-  `Open`, fill, `Submit`, `press Escape`: the row reads `The fill outcome is unknown. The page may already
-  hold what you typed.` and keeps `Not now`, `Stop` and `Open` (the form reads `uncertain` while its
-  fill is held). Press `Stop` (`--exact --in "region:Sign in to Acme widgets for the statements"`):
-  the row goes and Needs you reads `Nothing is stopping Atlas.`; then `fixture
-  release-private-fill`. Expect `task.list` to stay `stopped` (`stop_requested` true), the form
-  `filled`, and `fixture evidence` to hold no model request after the release (the count of
+  read the waiting form's `id` from `execution.list`, start `$V rpc secure_form.submit` for it in a
+  separate background shell, and `$V reload` the window (only the window's socket reconnects,
+  leaving the background fill held; driving `Open`, fill, `Submit` in the UI instead keeps the
+  dialog locked open and ignores `press Escape`): the row reads `The fill outcome is unknown. The
+  page may already hold what you typed.` and keeps `Not now`, `Stop` and `Open` (the form reads
+  `uncertain` while its fill is held). Press `Stop` (`--exact --in "region:Sign in to Acme widgets
+  for the statements"`): the row goes and Needs you reads `Nothing is stopping Atlas.`; then
+  `fixture release-private-fill`. Expect `task.list` to stay `stopped` (`stop_requested` true), the
+  form `filled`, and `fixture evidence` to hold no model request after the release (the count of
   `requests` unchanged, none told the receipt `Filled 2 of 2 fields`). Before the sign-ins fix the
   work went `ready`, then `completed`, its run told the receipt.
 - **A login card's Stop while its form waits** (`cloud-private-login`). The same routine and
@@ -402,7 +424,8 @@ computer). The user's answer carries the work on only while the work still waits
   off for a day). The stopped card's form still reads `waiting` in `execution.list`; a Submit on it
   would be refused, as its task no longer waits.
 
-The late fill driven 2026-11-19 on Linux directly (Xvfb, no container): before the sign-ins fix (its
+The late fill driven 2026-11-19 on Linux directly (Xvfb, no container; before commit `171ea6648`
+guarded `Escape` mid-submit): before the sign-ins fix (its
 `atlas/` change taken back) run `2026-11-19-07-01-09-9462`, after it run
 `2026-11-19-07-03-36-13878`; evidence `sign-ins/before/*` and `sign-ins/after/*` (screens,
 `chat-forms.json`, `card-task-after-release.json`, `card-after-release-model.json`). The login

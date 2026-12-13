@@ -39,13 +39,35 @@ Do not treat the model's statement alone as proof that no picture was sent.
 
 ## Screen Recording
 
-With the person's permission, start with Screen Recording allowed for this development app,
-withdraw it in macOS Settings, and bring Atlas's window forward. Save the lost-permission
-line with `$V screenshot compose-privacy/lost-screen-recording`. Repeat over an ordinary fixture
-window with `say --over-app` to exercise the existing key-down preflight request and capture
-denial. Verify that repeated denials do not duplicate the notice, Not now dismisses it, and
-restoring the grant clears the warning. Record the macOS version, the process named in Settings,
-whether preflight changed before capture, and whether a restart was required.
+With the person's permission, start with Screen Recording allowed for this development app. Wait
+past the initial launch lapse check (4 s) or run one successful `$V say` capture with
+`--over-app` first, because `$V up` writes `desktop-state.json` with `grants_seen: []` and Atlas
+only alerts on a lost grant after recording `"screen_recording"` as allowed.
+
+Withdraw Screen Recording in macOS Settings. Focusing Atlas's window checks for lost grants at
+most once every 60 s and confirms a newly lost switch across two reads 2.5 s apart, so bringing
+Atlas forward within 60 s of launch will not trigger the takeover on focus alone. Either wait
+past the 60 s focus throttle plus the 2.5 s confirmation read, or run `$V say` with `--over-app`
+over an ordinary fixture window to exercise the key-down preflight and capture denial
+immediately.
+
+Losing Screen Recording does not render a banner line in the main window; it navigates the main
+window to the full-window `Let Atlas back in.` takeover (route `grants`, title
+`Permissions · Atlas`, footer button `Not now`). Save it with
+`$V screenshot compose-privacy/lost-screen-recording`. In the capsule itself, a denied press
+shows the one-time working line `Can't see your screen. Going by your words.` and an answer look
+row `Atlas couldn't see <name>.` with `Allow`.
+
+Verify that repeated denials do not duplicate the takeover or repeat the one-time capsule line.
+To verify that restoring the grant clears the warning, re-enable Screen Recording before clicking
+`Not now`: the checklist polls every 3 s (and on focus), switches the row to `Allowed`, displays
+`All set. Atlas can hear you and work in any app.`, and changes the footer button from `Not now`
+to `Done` without auto-navigating away. Verify `Not now` separately: clicking `Not now`
+immediately clears the lost list, removes `"screen_recording"` from `grants_seen`, and navigates
+to `Home`, leaving no warning for a later restore to clear (restoring afterwards only re-records
+`"screen_recording"` on a later capture or read so a future revocation alerts again). Record the
+macOS version, the process named in Settings, whether preflight changed before capture, and
+whether a restart was required.
 
 An unavailable browser, an OS grant the person has not changed, and the physical key or
 microphone each remain a named unmet precondition. Keep synthetic conformance results separate.

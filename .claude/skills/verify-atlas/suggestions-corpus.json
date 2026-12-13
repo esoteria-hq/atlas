@@ -49,7 +49,7 @@
     {
      "click": [
       "button",
-      "New chat"
+      "Start a new chat"
      ],
      "in": "navigation:Atlas",
      "exact": true
@@ -75,10 +75,16 @@
     {
      "click": [
       "button",
-      "Make"
+      "Work"
      ],
      "in": "navigation:Atlas",
      "exact": true
+    },
+    {
+     "click": [
+      "menuitem",
+      "Make"
+     ]
     }
    ],
    "facts": [
@@ -87,13 +93,7 @@
    "wrong": [
     "starts that fit no seller"
    ],
-   "pair": "make",
-   "capture": [
-    [
-     "region",
-     "Atlas noticed"
-    ]
-   ]
+   "pair": "make"
   },
   {
    "id": "s-sales",
@@ -104,10 +104,16 @@
     {
      "click": [
       "button",
-      "Sales"
+      "Work"
      ],
      "in": "navigation:Atlas",
      "exact": true
+    },
+    {
+     "click": [
+      "menuitem",
+      "Sales"
+     ]
     }
    ],
    "facts": [
@@ -140,10 +146,16 @@
     {
      "click": [
       "button",
-      "Marketing"
+      "Work"
      ],
      "in": "navigation:Atlas",
      "exact": true
+    },
+    {
+     "click": [
+      "menuitem",
+      "Marketing"
+     ]
     }
    ],
    "facts": [
@@ -168,10 +180,16 @@
     {
      "click": [
       "button",
-      "Finance"
+      "Work"
      ],
      "in": "navigation:Atlas",
      "exact": true
+    },
+    {
+     "click": [
+      "menuitem",
+      "Finance"
+     ]
     }
    ],
    "facts": [
@@ -200,10 +218,16 @@
     {
      "click": [
       "button",
-      "Operations"
+      "Work"
      ],
      "in": "navigation:Atlas",
      "exact": true
+    },
+    {
+     "click": [
+      "menuitem",
+      "Operations"
+     ]
     }
    ],
    "facts": [
@@ -849,22 +873,28 @@
    "capture": [
     [
      "region",
-     "Suggested by Atlas"
+     "Suggested for you"
     ]
    ]
   },
   {
    "id": "s-trail",
    "user": "seller",
-   "page": "What Atlas did",
+   "page": "Activity",
    "kind": "trail",
    "steps": [
     {
      "click": [
       "button",
-      "What Atlas did"
+      "account and settings"
      ],
-     "in": "navigation:Atlas",
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
+      "Activity"
+     ],
      "exact": true
     }
    ],
@@ -886,10 +916,15 @@
     {
      "click": [
       "button",
-      "Connectors"
+      "account and settings"
      ],
-     "in": "navigation:Atlas",
-     "exact": true
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
+      "Connectors"
+     ]
     }
    ],
    "facts": [
@@ -910,9 +945,15 @@
     {
      "click": [
       "button",
+      "account and settings"
+     ],
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
       "Settings"
      ],
-     "in": "navigation:Atlas",
      "exact": true
     },
     {
@@ -950,9 +991,15 @@
     {
      "click": [
       "button",
+      "account and settings"
+     ],
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
       "Settings"
      ],
-     "in": "navigation:Atlas",
      "exact": true
     }
    ],
@@ -1151,7 +1198,7 @@
     {
      "click": [
       "button",
-      "New chat"
+      "Start a new chat"
      ],
      "in": "navigation:Atlas",
      "exact": true
@@ -1175,10 +1222,16 @@
     {
      "click": [
       "button",
-      "Make"
+      "Work"
      ],
      "in": "navigation:Atlas",
      "exact": true
+    },
+    {
+     "click": [
+      "menuitem",
+      "Make"
+     ]
     }
    ],
    "facts": [
@@ -1187,13 +1240,7 @@
    "wrong": [
     "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
    ],
-   "pair": "make",
-   "capture": [
-    [
-     "region",
-     "Atlas noticed"
-    ]
-   ]
+   "pair": "make"
   },
   {
    "id": "f-sales",
@@ -1204,10 +1251,16 @@
     {
      "click": [
       "button",
-      "Sales"
+      "Work"
      ],
      "in": "navigation:Atlas",
      "exact": true
+    },
+    {
+     "click": [
+      "menuitem",
+      "Sales"
+     ]
     }
    ],
    "facts": [
@@ -1234,10 +1287,16 @@
     {
      "click": [
       "button",
-      "Operations"
+      "Work"
      ],
      "in": "navigation:Atlas",
      "exact": true
+    },
+    {
+     "click": [
+      "menuitem",
+      "Operations"
+     ]
     }
    ],
    "facts": [
@@ -1581,22 +1640,28 @@
    "capture": [
     [
      "region",
-     "Suggested by Atlas"
+     "Suggested for you"
     ]
    ]
   },
   {
    "id": "f-trail",
    "user": "founder",
-   "page": "What Atlas did",
+   "page": "Activity",
    "kind": "trail",
    "steps": [
     {
      "click": [
       "button",
-      "What Atlas did"
+      "account and settings"
      ],
-     "in": "navigation:Atlas",
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
+      "Activity"
+     ],
      "exact": true
     }
    ],
@@ -1617,10 +1682,15 @@
     {
      "click": [
       "button",
-      "Connectors"
+      "account and settings"
      ],
-     "in": "navigation:Atlas",
-     "exact": true
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
+      "Connectors"
+     ]
     }
    ],
    "facts": [
@@ -1640,9 +1710,15 @@
     {
      "click": [
       "button",
+      "account and settings"
+     ],
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
       "Settings"
      ],
-     "in": "navigation:Atlas",
      "exact": true
     },
     {
@@ -1679,9 +1755,15 @@
     {
      "click": [
       "button",
+      "account and settings"
+     ],
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
       "Settings"
      ],
-     "in": "navigation:Atlas",
      "exact": true
     }
    ],
@@ -1784,10 +1866,16 @@
     {
      "click": [
       "button",
-      "Finance"
+      "Work"
      ],
      "in": "navigation:Atlas",
      "exact": true
+    },
+    {
+     "click": [
+      "menuitem",
+      "Finance"
+     ]
     }
    ],
    "facts": [
@@ -1812,9 +1900,15 @@
     {
      "click": [
       "button",
+      "account and settings"
+     ],
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
       "Settings"
      ],
-     "in": "navigation:Atlas",
      "exact": true
     },
     {
@@ -1861,9 +1955,15 @@
     {
      "click": [
       "button",
+      "account and settings"
+     ],
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
       "Settings"
      ],
-     "in": "navigation:Atlas",
      "exact": true
     },
     {
