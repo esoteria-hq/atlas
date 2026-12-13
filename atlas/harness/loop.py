@@ -687,7 +687,6 @@ async def _relevant_skills(
         newest.message.role != "user"
         or newest.message.summary
         or shown.hidden
-        or shown.from_atlas
         or (run.noted and run.note_on == newest.id)
     ):
         return ""
@@ -696,14 +695,29 @@ async def _relevant_skills(
         if offered is not None
         else capability_names(run.tools, run.tool_context.catalog.tool_catalog)
     )
+    context = replace(run.tool_context, catalog=replace(run.tool_context.catalog, offered=names))
     return await relevant_skills_note(
-        replace(
-            run.tool_context,
-            catalog=replace(run.tool_context.catalog, offered=names),
-        ),
-        newest.message.content,
-        tool_names=names,
-        skills=skills,
+        context, newest.message.content, tool_names=names, skills=skills
+    )
+
+
+async def refresh_turn_skills(
+    run: RunContext, *, offered: frozenset[str], grace: bool = False
+) -> None:
+    """Populate `run.skill_note` and `run.relevant_skills` for the next
+    `conversation_notes.write`."""
+    snapshot: SkillSnapshot | None = None
+    if conversation_notes.will_write_note(run, grace=grace):
+        if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim":
+            run.skill_note = ""
+        else:
+            snapshot = SkillSnapshot()
+            context = replace(
+                run.tool_context, catalog=replace(run.tool_context.catalog, offered=offered)
+            )
+            run.skill_note = await skill_context_prompt(context, snapshot=snapshot)
+    run.relevant_skills = await _relevant_skills(
+        run, grace=grace, offered=offered, skills=snapshot.skills if snapshot is not None else None
     )
 
 
@@ -711,25 +725,7 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
     for taken in await take_corrections(run, cut=None):
         yield taken
     offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
-    snapshot: SkillSnapshot | None = None
-    if conversation_notes.will_write_note(run, grace=grace):
-        if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim":
-            run.skill_note = ""
-        else:
-            snapshot = SkillSnapshot()
-            run.skill_note = await skill_context_prompt(
-                replace(
-                    run.tool_context,
-                    catalog=replace(run.tool_context.catalog, offered=offered),
-                ),
-                snapshot=snapshot,
-            )
-    run.relevant_skills = await _relevant_skills(
-        run,
-        grace=grace,
-        offered=offered,
-        skills=snapshot.skills if snapshot is not None else None,
-    )
+    await refresh_turn_skills(run, offered=offered, grace=grace)
     conversation_notes.write(run, grace)
     task = run.tool_context.run_state.task
     if grace and task:

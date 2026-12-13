@@ -1,20 +1,32 @@
 """Tests for compact <agent_skills> prompt and per-turn <relevant_skills> injection."""
 
+from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
 
 from atlas import config_embeddings
 from atlas.embedding_models import OPENAI_PROVIDER, CloudEmbeddingModel
-from atlas.harness import conversation_notes, task_note
+from atlas.harness import conversation_notes, loop, task_note
+from atlas.harness.compression import Compressor
+from atlas.harness.control import RunControl
+from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport, StreamPart
 from atlas.harness.prompt import build_system_prompt
+from atlas.memory.store import MemoryStore
 from atlas.store import db
 from atlas.store.run_kind import kind_of
-from atlas.store.sessions import Message
+from atlas.store.sessions import DisplayMetadata, Message, add_message, create_session
+from atlas.store.usage import Usage
 from atlas.tools import instruction_parts, skill_guides, skill_retrieval
-from atlas.tools.registry import RETRIEVED_PER_TURN, assemble_tools, capability_names
+from atlas.tools.registry import (
+    RETRIEVED_PER_TURN,
+    ToolContext,
+    assemble_tools,
+    capability_names,
+)
 
 
 def _test_model() -> CloudEmbeddingModel:
@@ -209,5 +221,226 @@ async def test_task_note_attaches_relevant_skills_in_trusted_section(
         assert "<relevant_skills>" in note.trusted
         assert "- stakeholder-map:" in note.trusted
         assert conversation_notes is not None
+    finally:
+        conn.close()
+
+
+def test_skill_list_changes_surfaces_newly_connected_bundled_connector_guides_in_semantic_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tools, catalog_tools = assemble_tools("chat")
+    names = capability_names(tools, catalog_tools)
+    monkeypatch.setattr(config_embeddings, "active_embedding_model", _test_model)
+    compact_prompt = build_system_prompt(
+        kind=kind_of("chat", None),
+        trigger="chat",
+        model="deepseek-flash",
+        started_at=datetime(2026, 12, 9, 15, tzinfo=UTC),
+        zone=None,
+        tool_names=names,
+        connected=(),
+    )
+    assert "- using-hubspot:" not in compact_prompt
+    assert "- using-google:" not in compact_prompt
+    assert "- using-connected-apps:" not in compact_prompt
+
+    live = [
+        {
+            "id": "bundled:using-hubspot",
+            "name": "using-hubspot",
+            "description": "Use when working with HubSpot CRM contacts, companies, and deals",
+            "origin": "bundled",
+        },
+        {
+            "id": "bundled:using-google",
+            "name": "using-google",
+            "description": "Use when working with Gmail, Google Calendar, or Drive",
+            "origin": "bundled",
+        },
+        {
+            "id": "bundled:using-connected-apps",
+            "name": "using-connected-apps",
+            "description": "Use when discovering or calling connected apps",
+            "origin": "bundled",
+        },
+        {
+            "id": "bundled:notion-find",
+            "name": "notion-find",
+            "description": "Search Notion pages and databases",
+            "origin": "bundled",
+        },
+        {
+            "id": "bundled:account-tiering",
+            "name": "account-tiering",
+            "description": "Scores and tiers accounts",
+            "origin": "bundled",
+        },
+        {
+            "id": "personal:my-custom-workflow",
+            "name": "my-custom-workflow",
+            "description": "Custom personal workflow added later",
+            "origin": "personal",
+        },
+    ]
+    added, _ = instruction_parts.skill_list_changes(live, compact_prompt)
+
+    assert any(line.startswith("- using-hubspot:") for line in added)
+    assert any(line.startswith("- using-google:") for line in added)
+    assert any(line.startswith("- using-connected-apps:") for line in added)
+    assert any(line.startswith("- my-custom-workflow:") for line in added)
+    assert not any("notion-find" in line for line in added)
+    assert not any("account-tiering" in line for line in added)
+
+
+class _RecordingTransport:
+    model = "test-model"
+    reports_events = False
+
+    def __init__(self) -> None:
+        self.requests: list[ModelRequest] = []
+
+    def uses_background_model(self) -> bool:
+        return True
+
+    def uses_subagent_model(self) -> bool:
+        return False
+
+    def usable_tokens(self, _answer: int, _reasoning: int) -> int:
+        return 200_000
+
+    async def stream(
+        self, request: ModelRequest, *, heard: Any = None
+    ) -> AsyncIterator[StreamPart]:
+        self.requests.append(request)
+        yield ModelReply(
+            text="Done.",
+            tool_calls=[],
+            usage=Usage(input_tokens=10, output_tokens=5),
+            model=self.model,
+        )
+
+
+def _make_run(
+    conn: Any,
+    session_id: str,
+    instructions: str,
+    transport: _RecordingTransport,
+) -> loop.RunContext:
+    tools, catalog_tools = assemble_tools("chat")
+    now = datetime(2026, 12, 9, 15, tzinfo=UTC)
+    tool_context = ToolContext(session_id, MemoryStore(), conn)
+    tool_context = replace(
+        tool_context,
+        catalog=replace(tool_context.catalog, tool_catalog=catalog_tools),
+    )
+    compressor = Compressor(
+        conn,
+        cast(OpenAITransport, transport),
+        threshold_tokens=200_000,
+        effort="low",
+        rebuild_prompt=lambda _sid: instructions,
+        clock=lambda: now,
+    )
+    return loop.RunContext(
+        connection=conn,
+        transport=cast(OpenAITransport, transport),
+        session_id=session_id,
+        instructions=instructions,
+        tools=tools,
+        effort="low",
+        clock=lambda: now,
+        zone=None,
+        tool_context=tool_context,
+        control=RunControl(),
+        compressor=compressor,
+    )
+
+
+@pytest.mark.anyio
+async def test_proactive_from_atlas_turn_attaches_relevant_skills_while_guards_hold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    conn = db.connect()
+    try:
+        monkeypatch.setattr(config_embeddings, "active_embedding_model", _test_model)
+
+        async def fake_embed(
+            model: Any, texts: list[str], *, is_query: bool = False
+        ) -> np.ndarray[Any, Any]:
+            rows = [
+                [1.0, 0.0, 0.0]
+                if "stage-gate" in t.lower() or "stage gate" in t.lower()
+                else [0.0, 1.0, 0.0]
+                for t in texts
+            ]
+            return np.asarray(rows, dtype=np.float32)
+
+        monkeypatch.setattr(skill_retrieval, "_embed", fake_embed)
+        instructions = f"<agent_skills>\n{RETRIEVED_PER_TURN}\n</agent_skills>"
+        now = datetime(2026, 12, 9, 15, tzinfo=UTC).timestamp()
+
+        create_session(conn, "s-proactive", source="job", model="test-model", now=now)
+        add_message(
+            conn,
+            "s-proactive",
+            Message(
+                "user",
+                "Run the weekly stage gate audit for Acme deals",
+                display_metadata=DisplayMetadata(from_atlas=True),
+            ),
+            now=now,
+        )
+        transport = _RecordingTransport()
+        run = _make_run(conn, "s-proactive", instructions, transport)
+        _ = [event async for event in loop.run_turns(run)]
+        assert len(transport.requests) == 1
+        notes = [note.trusted for msg in transport.requests[0].history for note in msg.notes]
+        assert any("<relevant_skills>" in text and "- stage-gate-audit:" in text for text in notes)
+
+        for sid, message in (
+            (
+                "s-hidden",
+                Message(
+                    "user",
+                    "Hidden stage gate instruction",
+                    display_metadata=DisplayMetadata(from_atlas=True, hidden=True),
+                ),
+            ),
+            (
+                "s-summary",
+                Message("user", "Summary of stage gate discussion", summary=True),
+            ),
+            (
+                "s-assistant",
+                Message("assistant", "Previous stage gate reply"),
+            ),
+        ):
+            create_session(conn, sid, source="job", model="test-model", now=now)
+            add_message(conn, sid, message, now=now)
+            guarded_transport = _RecordingTransport()
+            guarded_run = _make_run(conn, sid, instructions, guarded_transport)
+            _ = [event async for event in loop.run_turns(guarded_run)]
+            guarded_notes = [
+                note.trusted for msg in guarded_transport.requests[0].history for note in msg.notes
+            ]
+            assert not any("<relevant_skills>" in text for text in guarded_notes), sid
+
+        create_session(conn, "s-noted", source="job", model="test-model", now=now)
+        msg_id = add_message(
+            conn,
+            "s-noted",
+            Message(
+                "user",
+                "Already noted stage gate audit",
+                display_metadata=DisplayMetadata(from_atlas=True),
+            ),
+            now=now,
+        )
+        noted_transport = _RecordingTransport()
+        noted_run = _make_run(conn, "s-noted", instructions, noted_transport)
+        noted_run.noted = True
+        noted_run.note_on = msg_id
+        _ = [event async for event in loop.run_turns(noted_run)]
+        assert noted_run.relevant_skills == ""
     finally:
         conn.close()

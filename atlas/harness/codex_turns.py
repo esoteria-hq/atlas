@@ -30,7 +30,7 @@ from atlas.harness.codex_app_server import CodexBroke, Connection
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComplete
-from atlas.harness.loop import compress_due, deliver_reply, wrap_up
+from atlas.harness.loop import compress_due, deliver_reply, refresh_turn_skills, wrap_up
 from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
@@ -42,7 +42,7 @@ from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
 from atlas.store.usage import Usage, record_usage
 from atlas.text_security import redact
-from atlas.tools.registry import from_others, skill_context_prompt
+from atlas.tools.registry import from_others
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -113,12 +113,11 @@ async def codex_turns(
     while True:
         async for compacted in compress_due(run):
             yield compacted
-        run.skill_note = await skill_context_prompt(
-            replace(run.tool_context, catalog=replace(run.tool_context.catalog, offered=offered))
-        )
         for taken in await take_corrections(run, cut=None):
             yield taken
+        await refresh_turn_skills(run, offered=offered)
         conversation_notes.write(run, grace=False)
+        run.relevant_skills = ""
         sync_instruction_revision(run)
         spent = _steps_left(run) <= 0
         if not spent:
@@ -238,14 +237,6 @@ class _Turn:
                         if _steps_left(self._run) <= 0:
                             self.spent = True
                             break
-                        self._run.skill_note = await skill_context_prompt(
-                            replace(
-                                self._run.tool_context,
-                                catalog=replace(
-                                    self._run.tool_context.catalog, offered=self._offered
-                                ),
-                            )
-                        )
                         taken, prompt = await self._next_follow_up(request)
                         for event in taken:
                             yield event
@@ -286,7 +277,9 @@ class _Turn:
         taken = await take_corrections(self._run, cut=None)
         if not taken:
             return [], None
+        await refresh_turn_skills(self._run, offered=self._offered)
         conversation_notes.write(self._run, grace=False)
+        self._run.relevant_skills = ""
         sync_instruction_revision(self._run)
         after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
         return taken, follow_up(after[before:])
