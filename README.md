@@ -234,8 +234,7 @@ and picks the right one for the job:
 - **Your apps:** how to get the most out of HubSpot, Figma, Canva, Atlassian, Glean, Airtable and
   more.
 
-Browse, enable, disable or add your own skills in **Settings → Skills**, or ask Atlas in chat to
-turn a workflow into a reusable skill.
+Ask Atlas in chat to turn a workflow into a reusable skill.
 
 ## Private and safe by design
 
