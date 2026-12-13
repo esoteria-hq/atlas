@@ -247,13 +247,23 @@ def meeting_context(
 
 
 def _open_context(each: Owed) -> dict[str, object]:
-    note = rolodex_pages.read(each.source) if each.source.startswith("raw/") else None
+    note = _source_note(each.source)
     return {
         "event": "quoted_promise.changed",
         "promise": {**asdict(each), "state": "open"},
         "source_note": note.text if note else None,
         "purpose": _PURPOSE,
     }
+
+
+def _source_note(source: str) -> rolodex_pages.Page | None:
+    if not source.startswith("raw/"):
+        return None
+    candidate = source if source.endswith(".md") else f"{source}.md"
+    try:
+        return rolodex_pages.read(candidate)
+    except rolodex_pages.Refused:
+        return None
 
 
 def _closed_context(resource: str) -> dict[str, object]:

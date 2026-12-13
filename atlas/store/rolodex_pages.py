@@ -27,17 +27,18 @@ from atlas.store.rolodex_page_index import IndexedPage
 from atlas.store.rolodex_rules_shipped import SHIPPED_BEFORE
 from atlas.store.rolodex_top_block import (
     FOLDERS,
+    RAW_PATH,
     TopBlock,
     TopBlockProblem,
     is_page_path,
     normal_handle,
     parse_top_block,
+    source_problems,
 )
 
 RULES = "RULES.md"
 INDEX = "index.md"
 LOG = "log.md"
-_RAW_PATH = re.compile(r"raw/[0-9]{4}/[0-9]{2}/[a-z0-9][a-z0-9._-]*\.md")
 # A file's name is 255 bytes at most on the user's disk, and `_put` writes each as <name>.writing.
 _LONGEST_NAME = 255 - len(".writing")
 _FIRST_INDEX = "# Rolodex\n\n## People\n\n## Companies\n\n## Groups\n"
@@ -506,9 +507,12 @@ def _top(change: Change) -> TopBlock | None:
     if change.text is None:
         return None
     try:
-        return parse_top_block(change.text, change.path)
+        top = parse_top_block(change.text, change.path)
     except TopBlockProblem as problem:
         raise Refused(f"{change.path}: {problem}") from problem
+    if problems := source_problems(top):
+        raise Refused(f"{change.path}: {'; '.join(problems)}")
+    return top
 
 
 def _old_top(existing: str | None, path: str) -> TopBlock | None:
@@ -635,7 +639,7 @@ def _kept(index: sqlite3.Connection, top: TopBlock) -> list[str]:
 
 
 def allowed(path: str) -> None:
-    if not (path in (RULES, INDEX, LOG) or is_page_path(path) or _RAW_PATH.fullmatch(path)):
+    if not (path in (RULES, INDEX, LOG) or is_page_path(path) or RAW_PATH.fullmatch(path)):
         raise Refused(
             f"{path!r} is not a Rolodex file: {', '.join(f'{f}/<slug>.md' for f in FOLDERS)},"
             " raw/<yyyy>/<mm>/<id>.md, RULES.md, index.md or log.md (slugs: a-z, 0-9 and -)"

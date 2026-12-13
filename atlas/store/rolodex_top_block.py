@@ -22,6 +22,7 @@ FOLDERS: dict[str, Kind] = {
     "topics": "topic",
 }
 PAGE_LINK = rf"(?:{'|'.join(FOLDERS)})/[a-z0-9][a-z0-9-]*"
+RAW_PATH = re.compile(r"raw/[0-9]{4}/[0-9]{2}/[a-z0-9][a-z0-9._-]*\.md")
 
 RELATIONSHIPS = frozenset(
     {
@@ -389,6 +390,28 @@ def _check_person(fields: dict[str, Any]) -> list[str]:
         ):
             problems.append(f"owes[{i}] is {{who: user|them, what, due: <date>?, source}}")
     return problems
+
+
+def source_problems(top: TopBlock) -> list[str]:
+    """Raw source-note paths in a written person top block must carry `.md` (`RAW_PATH`); kept
+    apart from `parse_top_block` so older pages already on disk still index and read."""
+    if top.kind != "person":
+        return []
+    problems: list[str] = []
+    left_out = _as_map(top.fields.get("left_out"))
+    if left_out is not None and isinstance(left_out.get("source"), str):
+        problems += _raw_source_problems(left_out["source"], "left_out.source")
+    for i, item in enumerate(_as_list(top.fields.get("owes")) or ()):
+        owed = _as_map(item)
+        if owed is not None and isinstance(owed.get("source"), str):
+            problems += _raw_source_problems(owed["source"], f"owes[{i}].source")
+    return problems
+
+
+def _raw_source_problems(source: str, where: str) -> list[str]:
+    if source.startswith("raw/") and not RAW_PATH.fullmatch(source):
+        return [f"{where} is a source note path (raw/<yyyy>/<mm>/<id>.md)"]
+    return []
 
 
 def _check_group(fields: dict[str, Any]) -> list[str]:
