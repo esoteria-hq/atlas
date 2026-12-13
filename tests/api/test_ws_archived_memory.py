@@ -109,7 +109,7 @@ def test_a_new_rule_on_what_atlas_knows_never_moves_an_older_rule_out(
 ) -> None:
     write_entries(isolated_home, "MEMORY.md", *(Line("preferences", r) for r in BOARD_RULES))
 
-    rule = "Never email the board; anything for them goes via me."
+    rule = "Never email the board; anything for them goes via me first, always."
 
     assert refusal(rpc, "memory.add_line", {"file": "preferences", "text": rule}) == "full"
     assert entries_on_disk(isolated_home, "MEMORY.md") == BOARD_RULES

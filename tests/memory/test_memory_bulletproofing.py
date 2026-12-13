@@ -264,3 +264,62 @@ def test_forget_shown_scrubs_forgotten_lines_from_lessons_task_notes(
         updated = context_of(sessions.StoredNote.read(str(row[0])).evidence)
         assert "Acme" not in updated
         assert "CI failure mail" in updated
+
+
+def test_glance_and_inferred_preferences_stage_in_heard_while_explicit_chat_rules_save(
+    isolated_profile: Path,
+) -> None:
+    from atlas.memory import heard, layout, upkeep
+    from atlas.memory.daily import Said
+
+    assert layout.CHAR_LIMIT == 4_000
+    assert layout.RULES["preferences"].max_chars == 2_000
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    glance_pref = upkeep.Learning(
+        "preference",
+        "always",
+        "add",
+        "Show UI mockups before implementing frontend changes.",
+        "preferences",
+        None,
+        Said("glance", "show mockups first", "g-1", None, now, inferred=False, app="Orca"),
+    )
+    inferred_pref = upkeep.Learning(
+        "preference",
+        "always",
+        "add",
+        "Prefers concise bullet summaries.",
+        "preferences",
+        None,
+        Said("chat", "keep it short next time", "m-2", "s-1", now, inferred=True),
+    )
+    explicit_pref = upkeep.Learning(
+        "preference",
+        "always",
+        "add",
+        "Check Gmail before opening a browser for subscription dates.",
+        "preferences",
+        None,
+        Said("chat", "always check my gmail first", "m-3", "s-1", now, inferred=False),
+    )
+
+    outcomes = upkeep.apply(
+        [glance_pref, inferred_pref, explicit_pref],
+        kept_out=lambda _: None,
+        clock=lambda: now,
+    )
+
+    assert outcomes == ["heard", "heard", "added"]
+    assert MemoryStore().entries("memory") == [
+        "Check Gmail before opening a browser for subscription dates."
+    ]
+    waiting = [item.learning for item in heard.waiting()]
+    assert "Show UI mockups before implementing frontend changes." in waiting
+    assert "Prefers concise bullet summaries." in waiting
+
+    # Explicit user Keep promotes the staged preference into MEMORY.md.
+    target_id = next(
+        item.id for item in heard.waiting() if item.learning == "Prefers concise bullet summaries."
+    )
+    heard.keep(target_id, now=now.timestamp(), kept_out=lambda _: None)
+    assert "Prefers concise bullet summaries." in MemoryStore().entries("memory")

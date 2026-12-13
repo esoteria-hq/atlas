@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from atlas import paths
 from atlas.memory import learnings, log
 from atlas.memory.daily import Said
-from atlas.memory.layout import CHAR_LIMIT, Line, Section, used
+from atlas.memory.layout import CHAR_LIMIT, RULES, Line, Section, used
 from atlas.memory.store import MemoryStore, prompt_blocks
 
 
@@ -117,7 +117,7 @@ def test_a_preference_stays_in_view_however_old_while_a_fact_moves_out() -> None
 
 
 def test_a_save_that_fits_only_by_moving_a_preference_out_is_refused_as_full() -> None:
-    pref_cap = 6_000
+    pref_cap = RULES["preferences"].max_chars or CHAR_LIMIT
     rules: list[str] = []
     while True:
         candidate = f"Never email account {len(rules):03}'s board; I write to them myself, always."

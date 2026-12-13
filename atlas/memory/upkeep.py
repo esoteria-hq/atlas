@@ -236,6 +236,17 @@ def _apply(
             return "left"
         _note(learning.line, target, section, said)
         return "noted"
+    if (
+        section == "preferences"
+        and learning.change == "add"
+        and (said.where == "glance" or said.inferred)
+    ):
+        # Passive Glance observations and inferred habits never silently take un-evictable
+        # Preferences slots; stage them in Heard, not yet kept for explicit Keep or Dismiss.
+        result = heard.hear(
+            target, learning.line, RULES[section].title, replace(said, status="heard")
+        )
+        return "heard" if result.get("success") else "refused"
     if section in stated_name.NAMED and (
         said.inferred or not stated_name.states(learning.line, said.words)
     ):

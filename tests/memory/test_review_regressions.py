@@ -135,7 +135,7 @@ def test_an_archived_new_value_does_not_complete_a_failed_replacement(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     held = MemoryStore()
-    _seed_full_preferences([*BOARD_RULES[:-1], "Never email press directly."])
+    _seed_full_preferences()
     assert held.add("memory", "Lives in Pune.")["success"]
     assert "Lives in Pune." in held.entries("memory")
     correction = Learning(

@@ -50,12 +50,12 @@ SECTIONS: tuple[SectionRule, ...] = (
     SectionRule("context", "user", "Context"),
     SectionRule("facts", "memory", "Facts"),
     SectionRule("how_you_sell", "memory", "How you sell"),
-    SectionRule("preferences", "memory", "Preferences", stays=True, max_chars=6_000),
+    SectionRule("preferences", "memory", "Preferences", stays=True, max_chars=2_000),
 )
 RULES: dict[Section, SectionRule] = {rule.key: rule for rule in SECTIONS}
 # Where a line goes when its words name no section: USER.md's Notes, MEMORY.md's Facts.
 DEFAULT_SECTION: dict[Target, Section] = {"user": "notes", "memory": "facts"}
-CHAR_LIMIT = 12_000
+CHAR_LIMIT = 4_000
 
 # How you sell's fields in the page's order, each with its line's label (carried to generated.ts).
 SELLING_LABELS: dict[str, str] = {
