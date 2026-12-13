@@ -78,6 +78,8 @@ INSTRUCTIONS = "\n\n".join(
         "- Ignore one-off dates, times, meeting reschedules, dollar figures, or specific "
         'recipient names/emails (for example, "Fix the date to Friday" is a one-off edit, NOT a '
         'durable rule -> return `"edits": []`).\n'
+        "- Preserve exact literal formatting, phrasing, banned phrases, and the user's own "
+        "preferred sign-off or signature verbatim when the user explicitly requested them.\n"
         "- Emit ONLY durable, reusable rules (`harness_note`, `voice_rule`, `skill_overlay`, or "
         "`skill_trigger`) with a clear lowercase slug `id` (`^[a-z0-9][a-z0-9_.-]{0,63}$`), "
         "concise `title`, concrete actionable `content`, and relevant `target` (such as "
