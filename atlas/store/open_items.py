@@ -302,7 +302,7 @@ def add(
         item = get(database, identifier)
         assert item is not None
         _record(database, item, evidence, task_id, now)
-    open_items_file.write(database)
+    open_items_file.write(database, now=now)
     _sync_embedding(database, item, now)
     return item
 
@@ -349,7 +349,13 @@ def change(
                 raise ValueError("Choose fulfilled, dropped or not_applicable.")
             candidate["status"], candidate["check_at"] = resolution, None
 
-        _validate(candidate, now, evidence=evidence)
+        _validate(
+            candidate,
+            now,
+            evidence=evidence,
+            check_at_unchanged="check_at" not in values
+            and candidate.get("check_at") == old.check_at,
+        )
         database.execute(
             (
                 "UPDATE open_items SET "
@@ -392,7 +398,7 @@ def change(
             left = open_item_cards.leave_with(database, identifier, task_id, now)
             if stopped is not None:
                 stopped.extend(left)
-    open_items_file.write(database)
+    open_items_file.write(database, now=now)
     _sync_embedding(database, item, now)
     return item
 
@@ -436,7 +442,13 @@ def reopen(
             (old.goal_key, identifier),
         ).fetchone():
             raise ValueError("This item is open again under another block; edit that one.")
-        _validate(candidate, now, evidence=evidence)
+        _validate(
+            candidate,
+            now,
+            evidence=evidence,
+            check_at_unchanged="check_at" not in values
+            and candidate.get("check_at") == old.check_at,
+        )
         where = "WHERE id=? AND revision=?" if expected_revision is not None else "WHERE id=?"
         params: tuple[Any, ...] = (
             candidate["text"],
@@ -466,7 +478,7 @@ def reopen(
         item = get(database, identifier)
         assert item is not None
         _record(database, item, evidence, task_id, now, before=old)
-    open_items_file.write(database)
+    open_items_file.write(database, now=now)
     _sync_embedding(database, item, now)
     return item
 
@@ -556,6 +568,7 @@ def _made_meanwhile(
     if task is None:
         return []
     root = tasks.root(database, task)
+    since = open_item_sources.meanwhile_since(database, root.id, root.created_at)
     seen = {
         str(item)
         for (item,) in database.execute(
@@ -567,14 +580,14 @@ def _made_meanwhile(
     for row in database.execute(
         f"SELECT {_COLUMNS} FROM open_items WHERE status='open' AND id IN "
         "(SELECT item_id FROM open_item_history WHERE at>?) ORDER BY created_at,id",
-        (root.created_at,),
+        (since,),
     ).fetchall():
         item = Item(*row)
         if item.id in seen:
             continue
         authors = database.execute(
             "SELECT task_id FROM open_item_history WHERE item_id=? AND at>?",
-            (item.id, root.created_at),
+            (item.id, since),
         ).fetchall()
         if any(_root_of(database, str(author or "")) != root.id for (author,) in authors):
             found.append(item)
@@ -692,7 +705,13 @@ def _time_problem(value: object, now: float, *, active: bool) -> str | None:
     return None
 
 
-def _validate(values: dict[str, Any], now: float, *, evidence: str | None = None) -> None:
+def _validate(
+    values: dict[str, Any],
+    now: float,
+    *,
+    evidence: str | None = None,
+    check_at_unchanged: bool = False,
+) -> None:
     open_item_sources.normalize(values.get("source_refs", []))
     problems = [_text_problem(values.get(name), name, 1000) for name in ("text", "done_when")]
     if not isinstance(values.get("next", ""), str) or len(values.get("next", "")) > 1000:
@@ -727,7 +746,11 @@ def _validate(values: dict[str, Any], now: float, *, evidence: str | None = None
             _time_problem(
                 values.get("check_at"),
                 now,
-                active=values.get("status", "open") == "open" and monitoring == "active",
+                active=(
+                    not check_at_unchanged
+                    and values.get("status", "open") == "open"
+                    and monitoring == "active"
+                ),
             )
         )
     if monitoring in OPEN_ITEM_MONITORING.group("inactive"):

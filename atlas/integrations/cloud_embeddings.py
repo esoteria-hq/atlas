@@ -49,6 +49,29 @@ class KeyCheck:
     said: str
 
 
+def _parse_response(
+    model: CloudEmbeddingModel, response: httpx.Response, expected: int
+) -> np.ndarray[Any, Any]:
+    if response.status_code != 200:
+        raise CloudEmbeddingError(
+            f"{model.provider.name} embeddings returned HTTP {response.status_code}."
+        )
+    payload = cast(dict[str, Any], response.json())
+    items = sorted(
+        cast(list[dict[str, Any]], payload.get("data", [])),
+        key=lambda item: int(item.get("index", 0)),
+    )
+    if len(items) != expected:
+        raise CloudEmbeddingError(
+            f"{model.provider.name} returned {len(items)} embeddings for {expected} texts."
+        )
+    arr = np.vstack([_decode_embedding(item["embedding"]) for item in items]).astype(
+        np.float32, copy=False
+    )
+    norms = np.linalg.norm(arr, axis=1, keepdims=True)
+    return (arr / np.clip(norms, 1e-12, None)).astype(np.float32)
+
+
 async def embed_cloud(
     model: CloudEmbeddingModel,
     key: str,
@@ -68,25 +91,33 @@ async def embed_cloud(
             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
             json={"model": model.model, "input": batch, "encoding_format": "base64"},
         )
-        if response.status_code != 200:
-            raise CloudEmbeddingError(
-                f"{model.provider.name} embeddings returned HTTP {response.status_code}."
-            )
-        payload = cast(dict[str, Any], response.json())
-        items = sorted(
-            cast(list[dict[str, Any]], payload.get("data", [])),
-            key=lambda item: int(item.get("index", 0)),
-        )
-        if len(items) != len(batch):
-            raise CloudEmbeddingError(
-                f"{model.provider.name} returned {len(items)} embeddings for {len(batch)} texts."
-            )
-        arr = np.vstack([_decode_embedding(item["embedding"]) for item in items]).astype(
-            np.float32, copy=False
-        )
-        norms = np.linalg.norm(arr, axis=1, keepdims=True)
-        chunks.append((arr / np.clip(norms, 1e-12, None)).astype(np.float32))
+        chunks.append(_parse_response(model, response, len(batch)))
     return np.vstack(chunks)
+
+
+def embed_cloud_sync(
+    model: CloudEmbeddingModel,
+    key: str,
+    texts: list[str],
+    *,
+    http: httpx.Client | None = None,
+) -> np.ndarray[Any, Any]:
+    """Synchronous cloud embedding for store search/dedup callers outside an async loop."""
+    if not texts:
+        return np.zeros((0, model.dimensions), dtype=np.float32)
+    chunks: list[np.ndarray[Any, Any]] = []
+    if http is not None:
+        for offset in range(0, len(texts), _BATCH_SIZE):
+            batch = texts[offset : offset + _BATCH_SIZE]
+            response = http.post(
+                _OPENAI_URL,
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json={"model": model.model, "input": batch, "encoding_format": "base64"},
+            )
+            chunks.append(_parse_response(model, response, len(batch)))
+        return np.vstack(chunks)
+    with httpx.Client(timeout=_TIMEOUT, limits=_LIMITS) as client:
+        return embed_cloud_sync(model, key, texts, http=client)
 
 
 async def check_key(

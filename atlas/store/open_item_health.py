@@ -3,6 +3,7 @@ multi-step progress, attempt logging, and stuck or overdue escalation."""
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
@@ -18,6 +19,18 @@ type AttemptOutcome = Literal["progressed", "no_progress", "blocked", "failed"]
 
 STUCK_CHECK_THRESHOLD = 3
 _DEFAULT_HEAL_DELAY = 86_400.0
+_REARM_FALLBACK_REASON = "the last check left no reason to look again"
+_PASSIVE_SOURCES = frozenset(
+    {
+        "file",
+        "rolodex",
+        "glance",
+        "atlas.round",
+        "connection.ready",
+        "connection.discovery",
+        "atlas.check",
+    }
+)
 _MAX_STEPS = 30
 _MAX_STEP_TITLE = 300
 _MAX_STEP_NOTE = 500
@@ -127,7 +140,13 @@ class _CloseGateOptions(TypedDict, total=False):
     user_directed: bool
 
 
-def _evidence_problem(cleaned: str, *, user_confirmed: bool, has_sources: bool) -> str | None:
+_SENT_OR_CONFIRMED = re.compile(
+    r"\b(?:sent|delivered|approved|confirmed|received|paid|signed|merged|cleared|completed)\b",
+    re.IGNORECASE,
+)
+
+
+def _evidence_problem(cleaned: str, *, user_confirmed: bool) -> str | None:
     if not cleaned:
         return (
             "Cannot close as done without evidence: cite a grounded source or card outcome, "
@@ -135,7 +154,7 @@ def _evidence_problem(cleaned: str, *, user_confirmed: bool, has_sources: bool) 
         )
     if user_confirmed:
         return None
-    if _DRAFT_ONLY.search(cleaned):
+    if _DRAFT_ONLY.search(cleaned) and not _SENT_OR_CONFIRMED.search(cleaned):
         return (
             "Cannot close as done on draft-only work: saving or preparing a draft does not "
             "complete the outcome. Keep it open until the reply is sent and verified, or pass "
@@ -147,7 +166,7 @@ def _evidence_problem(cleaned: str, *, user_confirmed: bool, has_sources: bool) 
             "or pass user_confirmed=true after the user confirms completion."
         )
     normalized = re.sub(r"[.!?\s]+$", "", cleaned.lower()).strip()
-    if normalized in _BARE_FILLER and not has_sources:
+    if normalized in _BARE_FILLER:
         return (
             "Cannot close as done with bare ungrounded evidence: explain what verified "
             "completion and cite a source, settled card outcome, or pass user_confirmed=true."
@@ -165,9 +184,7 @@ def close_gate_problem(
     source_refs = options["source_refs"]
     user_confirmed = options.get("user_confirmed", False)
     user_directed = options.get("user_directed", False)
-    problem = _evidence_problem(
-        evidence.strip(), user_confirmed=user_confirmed, has_sources=bool(source_refs)
-    )
+    problem = _evidence_problem(evidence.strip(), user_confirmed=user_confirmed)
     if problem is not None:
         return problem
     if (
@@ -190,7 +207,7 @@ def _has_settled_card_outcome(database: sqlite3.Connection, item_id: str) -> boo
         "AND NOT EXISTS ("
         "SELECT 1 FROM approvals a WHERE a.session_id=t.session_id AND a.status='pending'"
         ") "
-        "AND (t.status='completed' OR c.visible=1) LIMIT 1",
+        "AND t.status='completed' LIMIT 1",
         (item_id,),
     ).fetchone()
     return row is not None
@@ -218,6 +235,21 @@ def _has_active_work_card(database: sqlite3.Connection, item_id: str, now: float
     return row is not None
 
 
+def _has_event_source_refs(refs: object) -> bool:
+    if not isinstance(refs, list):
+        return False
+    for entry in cast(list[object], refs):
+        if isinstance(entry, dict):
+            source = cast(dict[str, object], entry).get("source")
+            if isinstance(source, str) and source and source not in _PASSIVE_SOURCES:
+                return True
+    return False
+
+
+def _has_event_source(item: open_items.Item) -> bool:
+    return _has_event_source_refs(json.loads(item.sources_json or "[]"))
+
+
 def orphan_clear_problem(
     database: sqlite3.Connection,
     before: open_items.Item,
@@ -225,13 +257,19 @@ def orphan_clear_problem(
     *,
     now: float,
 ) -> str | None:
-    """Refusal reason when an edit clears `check_at` on an active open item with no live card or
-    active routine; None when the transition is safe."""
-    if before.status != "open" or candidate.get("status", "open") != "open":
+    """Refusal reason when an edit clears `check_at` on an active open item with no live card,
+    active routine, or event-capable source; None when the transition is safe."""
+    clearing_active = (
+        before.status == "open"
+        and candidate.get("status", "open") == "open"
+        and before.monitoring == "active"
+        and candidate.get("monitoring", before.monitoring) == "active"
+        and before.check_at is not None
+        and candidate.get("check_at") is None
+    )
+    if not clearing_active:
         return None
-    if before.monitoring != "active" or candidate.get("monitoring", before.monitoring) != "active":
-        return None
-    if before.check_at is None or candidate.get("check_at") is not None:
+    if _has_event_source_refs(candidate.get("source_refs")) or _has_event_source(before):
         return None
     if _has_active_work_card(database, before.id, now) or _has_active_routine(database, before.id):
         return None
@@ -243,10 +281,13 @@ def orphan_clear_problem(
 
 
 def find_orphans(database: sqlite3.Connection, now: float) -> list[open_items.Item]:
-    """Open, actively monitored items with no `check_at`, no live card, and no active routine."""
+    """Open, actively monitored items with no `check_at`, no event-capable source, no live card,
+    and no active routine."""
     orphans: list[open_items.Item] = []
     for item in open_items.open_now(database):
         if item.monitoring != "active" or item.check_at is not None:
+            continue
+        if _has_event_source(item):
             continue
         if execution_cards.live_cards(database, item.id, now=now):
             continue
@@ -254,6 +295,21 @@ def find_orphans(database: sqlite3.Connection, now: float) -> list[open_items.It
             continue
         orphans.append(item)
     return orphans
+
+
+def _heal_target(
+    database: sqlite3.Connection, item: open_items.Item, now: float, default_delay: float
+) -> float | None:
+    row = database.execute("SELECT check_ends_at FROM open_items WHERE id=?", (item.id,)).fetchone()
+    ends_at = float(row[0]) if row and row[0] is not None else None
+    if ends_at is not None and ends_at <= now:
+        return None
+    target = now + default_delay
+    if item.deadline is not None and now < item.deadline < target:
+        target = max(now + 60.0, item.deadline - 1800.0)
+    if ends_at is not None and target >= ends_at:
+        target = now + (ends_at - now) / 2.0
+    return target
 
 
 def heal_orphans(
@@ -271,18 +327,26 @@ def heal_orphans(
     if not orphans:
         return healed
     for item in orphans:
-        open_items.change(
-            database,
-            item.id,
-            item.revision,
-            {
-                "check_at": now + default_delay,
-                "check_reason": item.check_reason or "automatic follow-up for active open item",
-            },
-            evidence="Scheduled default follow-up check so active item does not drift.",
-            task_id=item.origin_task_id or "",
-            now=now,
+        target = _heal_target(database, item, now, default_delay)
+        if target is None:
+            continue
+        reason = (
+            "automatic follow-up for active open item"
+            if not item.check_reason or item.check_reason == _REARM_FALLBACK_REASON
+            else item.check_reason
         )
+        try:
+            open_items.change(
+                database,
+                item.id,
+                item.revision,
+                {"check_at": target, "check_reason": reason},
+                evidence="Scheduled default follow-up check so active item does not drift.",
+                task_id="",
+                now=now,
+            )
+        except ValueError:
+            continue
         healed.append(item.id)
     return healed
 
@@ -519,11 +583,23 @@ def escalations_due(database: sqlite3.Connection, now: float) -> list[Escalation
 
 
 def mark_escalations(database: sqlite3.Connection, now: float) -> list[Escalation]:
-    """Record escalation timestamps and reasons in `open_item_watch_health` for due items."""
+    """Record escalation timestamps and reasons in `open_item_watch_health` for due items, and
+    clear stale escalations for items no longer due."""
     due = escalations_due(database, now)
-    if not due:
-        return due
+    due_ids = {esc.item_id for esc in due}
     with transaction(database):
+        if due_ids:
+            marks = ",".join("?" * len(due_ids))
+            database.execute(
+                "UPDATE open_item_watch_health SET escalated_at=NULL,escalation_reason='' "
+                f"WHERE escalated_at IS NOT NULL AND item_id NOT IN ({marks})",
+                tuple(sorted(due_ids)),
+            )
+        else:
+            database.execute(
+                "UPDATE open_item_watch_health SET escalated_at=NULL,escalation_reason='' "
+                "WHERE escalated_at IS NOT NULL"
+            )
         for esc in due:
             reason = "; ".join(esc.reasons)
             database.execute(
@@ -579,6 +655,15 @@ def attention_line(
         parts.append(f"stuck ({health.checks_without_progress} checks without progress)")
     if deadline is not None and now is not None and deadline < now:
         parts.append(f"overdue (deadline {fmt_when(deadline)})")
-    elif not parts and health and health.escalated_at is not None and health.escalation_reason:
+    elif (
+        not parts
+        and health
+        and health.escalated_at is not None
+        and health.escalation_reason
+        and (
+            "overdue" not in health.escalation_reason
+            or (deadline is not None and (now is None or deadline < now))
+        )
+    ):
         parts.append(health.escalation_reason)
     return "; ".join(parts)

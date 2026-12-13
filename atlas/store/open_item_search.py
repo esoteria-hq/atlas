@@ -125,7 +125,7 @@ class SearchHit:
 class NearDuplicate:
     item: open_items.Item
     similarity: float
-    reason: Literal["semantic", "lexical"]
+    reason: Literal["semantic", "lexical", "source"]
 
 
 def _item_embed_text(item: open_items.Item) -> str:
@@ -529,10 +529,13 @@ def _conflicting_subjects(item: open_items.Item, ctx: _DuplicateContext) -> bool
 
 def _score_duplicate(item: open_items.Item, ctx: _DuplicateContext) -> NearDuplicate | None:
     existing_sources = _source_keys(json.loads(item.sources_json or "[]"))
-    if ctx.new_sources and existing_sources and ctx.new_sources.isdisjoint(existing_sources):
-        return None
+    disjoint = bool(
+        ctx.new_sources and existing_sources and ctx.new_sources.isdisjoint(existing_sources)
+    )
     if _conflicting_ids(ctx.text, item.text) or _conflicting_subjects(item, ctx):
         return None
+    sem_threshold = max(ctx.semantic_threshold, 0.85) if disjoint else ctx.semantic_threshold
+    lex_threshold = max(ctx.lexical_threshold, 0.72) if disjoint else ctx.lexical_threshold
     best_sim = 0.0
     reason: Literal["semantic", "lexical"] | None = None
     if (
@@ -541,15 +544,50 @@ def _score_duplicate(item: open_items.Item, ctx: _DuplicateContext) -> NearDupli
         and vec.shape == ctx.q_vec.shape
     ):
         cos = float(np.dot(ctx.q_vec, vec))
-        if cos >= ctx.semantic_threshold:
+        if cos >= sem_threshold:
             best_sim = cos
             reason = "semantic"
     lex = _lexical_duplicate_score(ctx.new_title_tokens, ctx.new_full_tokens, item)
-    if lex >= ctx.lexical_threshold and lex > best_sim:
+    if lex >= lex_threshold and lex > best_sim:
         best_sim = lex
         reason = "lexical"
     return (
         NearDuplicate(item=item, similarity=best_sim, reason=reason) if reason is not None else None
+    )
+
+
+def _duplicate_context(
+    database: sqlite3.Connection,
+    candidates: Sequence[open_items.Item],
+    options: _NearDuplicateOptions,
+    *,
+    min_semantic: float = 0.0,
+    min_lexical: float = 0.0,
+) -> _DuplicateContext:
+    text = options["text"]
+    done_when = options.get("done_when", "")
+    people = options.get("people", ())
+    notes = options.get("notes", "")
+    new_full = " | ".join(
+        part for part in (text.strip(), done_when.strip(), ", ".join(people), notes.strip()) if part
+    )
+    vectors, q_vec = _duplicate_vectors(
+        database,
+        candidates,
+        new_full,
+        _resolve_embedder(options.get("embedder"), options.get("model_name")),
+    )
+    return _DuplicateContext(
+        text=text,
+        goal_key_tokens=frozenset(_canonical_tokens(options.get("goal_key", ""))),
+        new_sources=_source_keys(options.get("source_refs", ())),
+        new_title_tokens=_canonical_tokens(text),
+        new_done_tokens=_canonical_tokens(done_when),
+        new_full_tokens=_canonical_tokens(new_full),
+        vectors=vectors,
+        q_vec=q_vec,
+        semantic_threshold=max(options.get("semantic_threshold", 0.80), min_semantic),
+        lexical_threshold=max(options.get("lexical_threshold", 0.65), min_lexical),
     )
 
 
@@ -558,42 +596,55 @@ def find_near_duplicates(
     **options: Unpack[_NearDuplicateOptions],
 ) -> list[NearDuplicate]:
     """Detect existing open items that are semantic or lexical near-duplicates of a new item."""
-    text = options["text"]
-    goal_key = options.get("goal_key", "")
-    done_when = options.get("done_when", "")
-    people = options.get("people", ())
-    notes = options.get("notes", "")
-    source_refs = options.get("source_refs", ())
     separate_from = options.get("separate_from", frozenset())
     limit = options.get("limit", 3)
-    semantic_threshold = options.get("semantic_threshold", 0.80)
-    lexical_threshold = options.get("lexical_threshold", 0.65)
-    embedder = options.get("embedder")
-    model_name = options.get("model_name")
-
     candidates = [item for item in open_items.open_now(database) if item.id not in separate_from]
-    if not candidates or not text.strip():
+    if not candidates or not options["text"].strip():
         return []
-    new_full = " | ".join(
-        part for part in (text.strip(), done_when.strip(), ", ".join(people), notes.strip()) if part
-    )
-    vectors, q_vec = _duplicate_vectors(
-        database, candidates, new_full, _resolve_embedder(embedder, model_name)
-    )
-    ctx = _DuplicateContext(
-        text=text,
-        goal_key_tokens=frozenset(_canonical_tokens(goal_key)),
-        new_sources=_source_keys(source_refs),
-        new_title_tokens=_canonical_tokens(text),
-        new_done_tokens=_canonical_tokens(done_when),
-        new_full_tokens=_canonical_tokens(new_full),
-        vectors=vectors,
-        q_vec=q_vec,
-        semantic_threshold=semantic_threshold,
-        lexical_threshold=lexical_threshold,
-    )
+    ctx = _duplicate_context(database, candidates, options)
     found = [dup for item in candidates if (dup := _score_duplicate(item, ctx)) is not None]
     found.sort(key=lambda dup: (-dup.similarity, dup.item.created_at, dup.item.id))
+    return found[:limit]
+
+
+_RECENT_CLOSED_SECONDS = 7 * 86_400.0
+
+
+def find_recently_closed(
+    database: sqlite3.Connection,
+    *,
+    now: float,
+    window_seconds: float = _RECENT_CLOSED_SECONDS,
+    **options: Unpack[_NearDuplicateOptions],
+) -> list[NearDuplicate]:
+    """Detect items closed within `window_seconds` that share a source with and closely match a
+    new item, so late news on an already-closed outcome does not silently recreate it while
+    allowing unrelated new work on the same thread or recurring outcomes on new sources."""
+    separate_from = options.get("separate_from", frozenset())
+    limit = options.get("limit", 3)
+    cols = ",".join(open_items.Item.__dataclass_fields__)
+    rows = database.execute(
+        f"SELECT {cols} FROM open_items WHERE status!='open' AND updated_at>=? "
+        "ORDER BY updated_at DESC,id",
+        (now - window_seconds,),
+    ).fetchall()
+    candidates = [item for row in rows if (item := open_items.Item(*row)).id not in separate_from]
+    if not candidates or not options["text"].strip():
+        return []
+    tuned: _NearDuplicateOptions = {
+        **options,
+        "semantic_threshold": options.get("semantic_threshold", 0.80),
+        "lexical_threshold": options.get("lexical_threshold", 0.35),
+    }
+    ctx = _duplicate_context(database, candidates, tuned)
+    found: list[NearDuplicate] = []
+    for item in candidates:
+        existing_sources = _source_keys(json.loads(item.sources_json or "[]"))
+        if not (ctx.new_sources and existing_sources and (ctx.new_sources & existing_sources)):
+            continue
+        if (dup := _score_duplicate(item, ctx)) is not None:
+            found.append(dup)
+    found.sort(key=lambda dup: (-dup.similarity, -dup.item.updated_at, dup.item.id))
     return found[:limit]
 
 

@@ -16,6 +16,7 @@ from atlas.api.contracts.open_items import (
 from atlas.api.method_answers import rpc
 from atlas.store import open_item_list, open_item_search
 from atlas.store.open_items import Owner
+from atlas.tools.second_items import active_embedder
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -38,11 +39,14 @@ async def list_open_items(
 async def _search_open_items(
     connection: RpcConnection, params: OpenItemSearchParams
 ) -> OpenItemSearchResult:
+    embedder, model_name = active_embedder()
     found = open_item_search.search(
         connection.database,
         params.query,
         limit=params.limit,
         include_closed=params.include_closed,
+        embedder=embedder,
+        model_name=model_name,
     )
     described = {
         one.item.id: one

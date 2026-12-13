@@ -16,13 +16,16 @@ from atlas.store import (
     open_item_checks,
     open_item_routines,
     open_item_runs,
+    open_item_search,
     open_items,
+    open_items_file,
     task_directions,
     tasks,
 )
 from atlas.store.db import transaction
 from atlas.tools.open_items import as_store_operation, maintain
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
+from atlas.tools.second_items import active_embedder
 from atlas.tools.untrusted import carries_a_secret
 
 
@@ -49,6 +52,7 @@ async def invoke(
         result = _invoke(operation, context, stopped, left)
     except ValueError as error:
         return tool_error(str(error))
+    _sync_cloud_embedding(operation, result, context)
     await item_cards.let_go(agent, accounts, context.database, left)
     connection = ToolConnection(context.database, agent, accounts)
     for routine in stopped:
@@ -110,6 +114,26 @@ def _invoke(
         return result
 
 
+def _sync_cloud_embedding(operation: JsonObject, result: str, context: ToolContext) -> None:
+    if operation.get("action") in {"read", "search", "get"}:
+        return
+    embedder, model_name = active_embedder()
+    if embedder is None:
+        return
+    parsed = json.loads(result)
+    if not isinstance(parsed.get("item"), dict):
+        return
+    item = open_items.get(context.database, str(parsed["item"]["id"]))
+    if item is not None:
+        open_item_search.sync_embedding(
+            context.database,
+            item,
+            now=context.clock().timestamp(),
+            embedder=embedder,
+            model_name=model_name,
+        )
+
+
 def _stop_routines(
     result: str, context: ToolContext, stopped: list[open_item_routines.Stopped]
 ) -> str:
@@ -118,6 +142,11 @@ def _stop_routines(
         return result
     item = open_items.get(context.database, parsed["item"]["id"])
     assert item is not None
+    into = open_items_file.merged_into(item.status, item.inactive_reason)
+    target = open_items.get(context.database, into) if into else None
+    if target is not None and target.status == "open":
+        parsed["stopped_routines"] = []
+        return json.dumps(parsed, ensure_ascii=False)
     stopped.extend(
         open_item_routines.stop_for(
             context.database, item, context.run_state.task, context.clock().timestamp()

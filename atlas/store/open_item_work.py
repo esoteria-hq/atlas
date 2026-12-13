@@ -147,9 +147,9 @@ def _run(
 def _ending(database: sqlite3.Connection, root: str, status: str, waiting: list[str]) -> str:
     if status in TASKS.group("going"):
         return "still working"
-    if any(kind in _DRAFTS for kind in waiting):
+    if status == "waiting" and any(kind in _DRAFTS for kind in waiting):
         return "draft waiting"
-    if any(waiting):
+    if status == "waiting" and any(waiting):
         return "approval waiting"
     outcome = database.execute(
         "SELECT outcome FROM runs WHERE task_id=? AND outcome IS NOT NULL "

@@ -76,10 +76,18 @@ async def email_search(args: JsonObject, context: ToolContext) -> str:
         f"{reach.account}: {threads}" for reach, threads in searched if isinstance(threads, str)
     ]
     zone = rep_timezone()
+    shown = found[:limit]
+    for reach, thread in shown:
+        record_source(
+            connection_id=reach.connection.id,
+            provider=reach.connection.provider,
+            account=reach.account,
+            resource=thread.thread_id,
+        )
     result: dict[str, Any] = {
-        "threads": [_listed(reach, thread, zone) for reach, thread in found[:limit]],
+        "threads": [_listed(reach, thread, zone) for reach, thread in shown],
         "times_in": mail_times.times_in(zone),
-        "message": _found(len(found[:limit])),
+        "message": _found(len(shown)),
     }
     if problems:
         result["problems"] = problems

@@ -22,8 +22,9 @@ type _Cards = Callable[[str], list[Card]]
 _MOVES = {"user": "user", "them": "them", "atlas": "atlas", "nobody": "none"}
 _MOVE_WORDS = {value: word for word, value in _MOVES.items()}
 _CLOSED = {"fulfilled": "done", "not_applicable": "not needed", "dropped": "dropped"}
-WRITTEN = ("Done when", "Deadline", "Opened", "People", "Whose move", "Tracking", "Next check")
+WRITTEN = ("Done when", "Deadline", "People", "Whose move", "Tracking", "Next check")
 KEPT = (
+    "Opened",
     "Live card",
     "Decisions asked",
     "Already told",
@@ -115,10 +116,24 @@ def block_of(
     return _block(database, row, ctx)
 
 
+def _steps_summary(database: sqlite3.Connection, item_id: str) -> str:
+    from atlas.store import open_item_health
+
+    steps = open_item_health.steps_of(database, item_id)
+    if not steps:
+        return ""
+    done = sum(1 for step in steps if step.status == "done")
+    blocked = sum(1 for step in steps if step.status == "blocked")
+    extra = f", {blocked} blocked" if blocked else ""
+    return f"steps: {done}/{len(steps)} done{extra}"
+
+
 def listed(
     database: sqlite3.Connection, *, now: float, marks: Mapping[str, str] | None = None
 ) -> str:
     """Every open item as one line, most recently updated first."""
+    from atlas.store import open_item_health
+
     zone = _zone()
     rows = database.execute(
         "SELECT id,text,waiting_on,deadline,check_at,monitoring,updated_at FROM open_items "
@@ -128,12 +143,22 @@ def listed(
         return "No Open items are open."
     lines = [f"{len(rows)} open items, most recently updated first:"]
     for item_id, text, waiting_on, deadline, check_at, monitoring, updated_at in rows:
+        steps = _steps_summary(database, item_id)
+        attention = open_item_health.attention_line(
+            database,
+            item_id,
+            deadline=deadline,
+            now=now,
+            fmt_when=lambda t: _when(t, zone),
+        )
         parts = [
             f"- {item_id}: {text}",
             *([marks[item_id]] if marks and item_id in marks else []),
             f"whose move: {_MOVE_WORDS.get(waiting_on, waiting_on)}",
             *([] if deadline is None else [f"deadline: {_when(deadline, zone)}"]),
             f"next check: {_when(check_at, zone) if check_at is not None else 'none'}",
+            *([steps] if steps else []),
+            *([f"ATTENTION: {attention}"] if attention else []),
             *([] if monitoring == "active" else [f"tracking: {monitoring}"]),
             *(["has a live card"] if _live_cards(database, item_id, now) else []),
             f"updated {_when(updated_at, zone)}",
@@ -159,9 +184,10 @@ def closed_listed(database: sqlite3.Connection, most: int = 50) -> str:
     )
 
 
-def write(database: sqlite3.Connection) -> Document:
-    """Replace both files on disk, each in one step, as stored with no clock read."""
-    document = stored(database)
+def write(database: sqlite3.Connection, *, now: float | None = None) -> Document:
+    """Replace both files on disk, each in one step; when `now` is given, expired cards leave
+    Live card."""
+    document = render(database, now=now) if now is not None else stored(database)
     for path, text in (
         (paths.open_items_file(), document.open_text),
         (paths.closed_items_file(), document.closed_text),
@@ -173,7 +199,7 @@ def write(database: sqlite3.Connection) -> Document:
     return document
 
 
-def parse(text: str, *, now: float) -> Block:
+def parse(text: str, *, now: float, allow_after_deadline: bool = False) -> Block:
     """One block as Atlas wrote it, checked: ValueError naming every problem at once. Code's own
     lines (`KEPT`) are passed over, whatever they say."""
     lines = text.strip().splitlines()
@@ -203,7 +229,7 @@ def parse(text: str, *, now: float) -> Block:
             "the item is in a few words, and put the rest in the notes below the lines."
         )
     if all(name in fields for name in WRITTEN):
-        problems += _values(fields, values, now)
+        problems += _values(fields, values, now, allow_after_deadline=allow_after_deadline)
     if SOURCES in fields:
         problems += _sources(fields[SOURCES], values)
     if problems:
@@ -211,7 +237,13 @@ def parse(text: str, *, now: float) -> Block:
     return Block(heading["id"] or None, values)
 
 
-def _values(fields: dict[str, str], values: dict[str, Any], now: float) -> list[str]:
+def _values(
+    fields: dict[str, str],
+    values: dict[str, Any],
+    now: float,
+    *,
+    allow_after_deadline: bool = False,
+) -> list[str]:
     zone, problems = _zone(), list[str]()
     values["done_when"] = fields["Done when"]
     deadline = fields["Deadline"]
@@ -228,6 +260,8 @@ def _values(fields: dict[str, str], values: dict[str, Any], now: float) -> list[
     values["waiting_on"] = _MOVES.get(move, move)
     problems += _tracking(fields["Tracking"], values, zone)
     problems += _next_check(fields["Next check"], values, zone, now)
+    if allow_after_deadline:
+        return problems
     return problems + _after_the_deadline(values, now)
 
 
@@ -244,6 +278,9 @@ def _after_the_deadline(values: dict[str, Any], now: float) -> list[str]:
     return [AFTER_THE_DEADLINE] if now < deadline < check else []
 
 
+_EMAIL_ALIASES = frozenset({"email", "mail", "gmail", "outlook"})
+
+
 def _sources(text: str, values: dict[str, Any]) -> list[str]:
     refs: list[dict[str, str]] = []
     ids: list[str] = []
@@ -252,7 +289,10 @@ def _sources(text: str, values: dict[str, Any]) -> list[str]:
             if not entry:
                 continue
             ref = source_ref(entry)
-            if ref is not None and ref["source"] == "mail.thread" and ref["connection_id"] == OWN:
+            if ref is not None and (
+                ref["connection_id"] == OWN
+                and (ref["source"] == "mail.thread" or ref["source"].lower() in _EMAIL_ALIASES)
+            ):
                 ids.append(ref["resource"])
             elif ref is not None:
                 refs.append(ref)
@@ -307,6 +347,11 @@ def _tracking(text: str, values: dict[str, Any], zone: tzinfo) -> list[str]:
 def _next_check(text: str, values: dict[str, Any], zone: tzinfo, now: float) -> list[str]:
     found = re.fullmatch(r"(?P<when>[^(]+?)\s*\((?P<why>.+)\)", text)
     if found is None:
+        bare = _moment(text.strip(), zone)
+        if bare is not None:
+            values["check_reason"] = "scheduled follow-up"
+            values["check_at"] = bare if bare > now else DUE_NOW
+            return []
         return [f"Next check is a time ({_WHEN}) with its reason in brackets, or none (why)."]
     when, why = found["when"].strip(), found["why"].strip()
     values["check_reason"] = why
@@ -411,8 +456,11 @@ def _kept(
     def fmt(at: float) -> str:
         return _when(at, ctx.zone)
 
+    live_line = (
+        "; ".join(_live_card(database, card.task_id, ctx.zone) for card in live) if live else "none"
+    )
     entries: list[tuple[str, str]] = [
-        ("Live card", _live_card(database, live[0].task_id, ctx.zone) if live else "none"),
+        ("Live card", live_line),
         ("Decisions asked", notes["asked"]),
         ("Already told", notes["told"]),
         ("Work so far", work.line(fmt)),

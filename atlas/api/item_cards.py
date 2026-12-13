@@ -143,16 +143,12 @@ async def withdraw(
         )
     if carries_a_secret(reason):
         return tool_error("Keep credentials out of the reason.")
-    named = str(args.get("card", ""))
     own = execution_cards.owning_card(database, task.id)
-    card = execution_cards.find(database, named)
-    if card is None and (draft := approvals.find_card(database, named)) is not None:
-        card = _waiting_only_on(database, accounts.desk, draft, str(args.get("id", "")), own, now)
-        if card is None:
-            return _withdraw_draft(
-                database, accounts.desk, draft, str(args.get("id", "")), reason.strip()
-            )
-    refused = one_card.takes_news(database, card, str(args.get("id", "")), own, now=now)
+    target = _resolve_withdraw_target(context, accounts.desk, args, own, reason.strip())
+    if isinstance(target, str):
+        return target
+    card, item_id = target
+    refused = one_card.takes_news(database, card, item_id, own, now=now)
     if refused:
         return tool_error(refused)
     assert card is not None
@@ -210,6 +206,36 @@ async def let_go_replaced(
     ]
     await let_go(agent, accounts, database, stopped)
     return json.dumps({"card": card_id, "let_go": stopped})
+
+
+def _resolve_withdraw_target(
+    context: ToolContext,
+    desk: ApprovalDesk,
+    args: JsonObject,
+    own: str | None,
+    reason: str,
+) -> tuple[execution_cards.Card | None, str] | str:
+    database, now = context.database, context.clock().timestamp()
+    named = str(args.get("card", ""))
+    card = execution_cards.find(database, named)
+    item_id = str(args.get("id") or "")
+    if not item_id and card is not None and card.open_item_id:
+        item_id = card.open_item_id
+    if card is None and (draft := approvals.find_card(database, named)) is not None:
+        item_id = item_id or _draft_item_id(database, draft)
+        card = _waiting_only_on(database, desk, draft, item_id, own, now)
+        if card is None:
+            return _withdraw_draft(database, desk, draft, item_id, reason)
+    return card, item_id
+
+
+def _draft_item_id(database: sqlite3.Connection, draft: approvals.Card) -> str:
+    proposer = action_reviews.task_for(database, draft.id)
+    work = (
+        execution_cards.owning_card(database, proposer.id, discussions=False) if proposer else None
+    )
+    owner = execution_cards.find(database, work) if work else None
+    return owner.open_item_id if owner and owner.open_item_id else ""
 
 
 def _waiting_only_on(

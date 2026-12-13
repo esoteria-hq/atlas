@@ -23,6 +23,9 @@ def a_card_on_its_item(clock: MovableClock) -> tuple[str, str]:
                 "done_when": "PR #94 is merged or dropped",
                 "waiting_on": "them",
                 "check_at": None,
+                "source_refs": [
+                    {"source": "github.pr", "connection_id": "acme-gh", "resource": "pr-94"}
+                ],
             },
             evidence="Sasha asked for a review.",
             task_id="",

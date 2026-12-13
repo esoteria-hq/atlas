@@ -21,6 +21,7 @@ from atlas.store import (
     one_card,
     open_item_notes,
     open_items,
+    open_items_file,
     routine_stuck,
     stuck_cards,
     tasks,
@@ -92,11 +93,12 @@ async def _close_first(args: JsonObject, context: ToolContext) -> str | None:
         return None
     if context.decision.routine_control is None:
         return tool_error("An Open item can't be closed here.")
-    closing = {
+    closing: JsonObject = {
         "action": "close",
         "id": found.id,
         "why": args["closes_item"],
         "evidence": str(args["text"])[:_CLOSING_EVIDENCE_CHARS],
+        **({"user_confirmed": bool(args["user_confirmed"])} if "user_confirmed" in args else {}),
     }
     closed = await context.decision.routine_control("UpdateOpenItems", closing, context)
     return closed if "error" in json.loads(closed) else None
@@ -224,10 +226,12 @@ def _publish(
         card_estimates.keep(context.database, card.task_id, estimate)
         useful_until.keep(context.database, card, root_id, moment)
         card_arrival.keep(context.database, card.task_id, arrival, now)
+        wrote_note = False
         if item := item or card.open_item_id:
             execution_cards.belong(context.database, card.task_id, item)
             if show:
                 open_item_notes.told(context.database, item, card.task_id, title, now)
+                wrote_note = True
         replaced = (
             card_redos.replace(context.database, card.task_id, now)
             if show and not reconnect
@@ -235,6 +239,8 @@ def _publish(
         )
         if isinstance(stuck_reason, str) and not reconnect:
             _report_stuck(args, context, task, stuck_reason, now)
+    if wrote_note:
+        open_items_file.write(context.database, now=now)
     if reconnect:
         return json.dumps({"message": _WAITS_FOR_RECONNECT})
     held = _held(context.database, card.task_id, show=show, now=now)
@@ -554,6 +560,10 @@ class PublishResultCardParams(BaseModel):
         description="When the card tells the user its Open item is over: why, and the item "
         "closes as the card is published.",
     )
+    user_confirmed: bool | None = Field(
+        default=None,
+        description="With closes_item done: true when the user explicitly confirmed completion.",
+    )
     useful_until: str | None = Field(
         default=None, max_length=_USEFUL_UNTIL_MAX, description=_USEFUL_UNTIL_DESC
     )
@@ -669,6 +679,8 @@ register(
         "- closes_item: when this card tells the user its Open item is over (done, not "
         "needed or dropped), say which: the item closes as the card is published. Publishing "
         f"ends this run, so a close can't come after it. {KEEPS_ITS_OWN}\n"
+        "- user_confirmed: with closes_item done, set true when the user explicitly confirmed "
+        "completion.\n"
         "- join_card: when what you found is news about something one of the item's live "
         "cards already asks, name that card here instead of making a second card for the "
         "same decision. Put the news in text (and evidence); title, category and reason "

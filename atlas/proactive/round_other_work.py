@@ -123,7 +123,11 @@ def _change(database: sqlite3.Connection, change: other_work.Change, zone: ZoneI
     made = other_work.made_by(database, change.task_id) if change.task_id else None
     by = f"{_WORK[made[0]]} (task {made[1]})" if made else "the user"
     status = str(change.snapshot.get("status", "open"))
-    stands = f"next: {change.snapshot.get('next', '')}" if status == "open" else f"now {status}"
+    nxt = str(change.snapshot.get("next", "") or "").strip()
+    if status == "open":
+        stands = f"next: {nxt}" if nxt else f"waiting_on: {change.snapshot.get('waiting_on', '')}"
+    else:
+        stands = f"now {status}"
     at = on_rep_clock_at(change.at, zone)
     return (
         f"- {change.item_id} revision {change.revision}, {at}, by {by}: "

@@ -44,7 +44,7 @@ class TidyUp:
         open_items_cleanup.report(self._database, now)
         open_item_health.heal_orphans(self._database, now)
         if open_item_health.mark_escalations(self._database, now):
-            open_items_file.write(self._database)
+            open_items_file.write(self._database, now=now)
         if config.proactivity_settings().enabled:
             if open_items_cleanup.due(self._database):
                 _clean_up_once(self._agent, self._database, now)

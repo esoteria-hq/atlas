@@ -71,7 +71,7 @@ def yes_failed(
             f"yes, {_moment(approved_at)}; {came_of_it}",
         ),
     )
-    open_items_file.write(database)
+    open_items_file.write(database, now=approved_at)
 
 
 def went_unanswered(
@@ -92,7 +92,7 @@ def went_unanswered(
     ).rowcount
     if not marked:
         _card_asked(database, item_id, card, kind, ended)
-    open_items_file.write(database)
+    open_items_file.write(database, now=ended)
 
 
 def _card_asked(
@@ -165,7 +165,7 @@ def _note(
         "ON CONFLICT(item_id,kind,key) DO UPDATE SET line=excluded.line",
         (item_id, kind, key, now, line),
     )
-    open_items_file.write(database)
+    open_items_file.write(database, now=now)
 
 
 def _clipped(words: str, most: int) -> str:

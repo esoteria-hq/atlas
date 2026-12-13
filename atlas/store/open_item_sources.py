@@ -89,7 +89,12 @@ def of_change(
     """The source a change names, as an item cites it: an email as its thread (an Outlook email
     as its message), anything else as itself; [] for a signed webhook, first discovery's batch and
     an item's own Next check."""
-    if not connection or source in ("connection.discovery", "atlas.check"):
+    if not connection or source in (
+        "connection.discovery",
+        "atlas.check",
+        "atlas.round",
+        "connection.ready",
+    ):
         return []
     if source == "mail.changed":
         header = cast(dict[str, Any], context.get("message") or {})
@@ -98,3 +103,24 @@ def of_change(
     return [
         {"source": source, "connection_id": connection, "resource": resource, "version": version}
     ]
+
+
+def meanwhile_since(database: sqlite3.Connection, root_id: str, created_at: float) -> float:
+    """When `root_id` first began executing or last listed all open items, whichever is later."""
+    since = float(created_at)
+    first_run = database.execute(
+        "SELECT MIN(started_at) FROM runs WHERE task_id=?", (root_id,)
+    ).fetchone()
+    if first_run and first_run[0] is not None:
+        since = max(since, float(first_run[0]))
+    last_list = database.execute(
+        "SELECT MAX(tc.started_at) FROM trace_tool_calls tc "
+        "JOIN runs r ON r.id=tc.run_id "
+        "WHERE r.task_id=? AND tc.name='UpdateOpenItems' AND tc.ok=1 "
+        "AND json_extract(tc.arguments,'$.action')='read' "
+        "AND coalesce(json_extract(tc.arguments,'$.id'),'')=''",
+        (root_id,),
+    ).fetchone()
+    if last_list and last_list[0] is not None:
+        since = max(since, float(last_list[0]))
+    return since

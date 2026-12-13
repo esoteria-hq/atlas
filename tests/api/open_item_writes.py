@@ -53,6 +53,7 @@ def _as_file(arguments: Json) -> Json:
         "action": "write",
         "block": block(arguments, current),
         **({"version": current.revision} if current else {}),
+        **({"separate_from": arguments["separate_from"]} if "separate_from" in arguments else {}),
         "evidence": arguments.get("evidence", ""),
     }
 
