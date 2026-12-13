@@ -93,6 +93,7 @@ def _came_back(database: sqlite3.Connection, task_id: str, now: float) -> None:
             task_id,
             topic_key=topic_key,
             topic_label=topic_label or _heading(said),
+            category=attention_budget.category_for_card(database, task_id),
             now=now,
         )
 
@@ -281,6 +282,7 @@ def _tell(
             owner,
             topic_key=topic_key,
             topic_label=topic_label or said,
+            category=attention_budget.category_for_card(database, owner),
             now=now,
         )
 
@@ -303,6 +305,7 @@ def may_ring(database: sqlite3.Connection, owner: str, now: float) -> bool:
     decision = attention_budget.check_offer(
         database,
         topic_key=topic_key,
+        category=attention_budget.category_for_card(database, owner),
         now=now,
         zone=zone,
         policy=attention_budget.policy_from_config(),

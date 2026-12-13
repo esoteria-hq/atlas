@@ -314,6 +314,12 @@ def lessons_log_file() -> Path:
     return atlas_home() / "memories" / "lessons.jsonl"
 
 
+def now_file() -> Path:
+    """memories/NOW.md: cached active focus and already-handled / in-flight suppression list
+    refreshed by memory upkeep (`atlas.memory.now_focus`)."""
+    return atlas_home() / "memories" / "NOW.md"
+
+
 def forget_everything_lock() -> Path:
     """forget-everything.lock: the process-held fence that keeps new work from starting while
     Forget everything runs (`store.forget_hold`)."""

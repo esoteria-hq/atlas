@@ -7,6 +7,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from typing import Literal
 
+from atlas.memory import now_focus
 from atlas.store import jobs
 from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
@@ -165,6 +166,7 @@ def forget_all(database: sqlite3.Connection, *, now: float) -> None:
     with transaction(database):
         database.execute("DELETE FROM memory_upkeep_read")
     release(database, now=now)
+    now_focus.forget_all()
 
 
 FORGETTING = (

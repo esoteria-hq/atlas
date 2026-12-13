@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from atlas.config import rep_timezone
 from atlas.devices.devices import Devices
 from atlas.harness.rep_time import on_rep_clock_at
-from atlas.proactive import round_other_work
+from atlas.proactive import recent_activity, round_other_work
 from atlas.proactive.capabilities import round_products
 from atlas.store import (
     attention_budget,
@@ -65,6 +65,7 @@ def opening(
         attention_budget.format_for_prompt(
             database, now=now, zone=zone, policy=attention_budget.policy_from_config()
         ),
+        recent_activity.for_prompt(database, now=now, zone=zone),
         connected,
         _standing_checks(),
         _items(database, zone, now),

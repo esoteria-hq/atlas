@@ -98,3 +98,15 @@ closing lines are SendToUser's turn rules. Who you are's principal lines, Where 
 Delegating, Proactivity, Routines and briefs, v2's Skills, the cloud computer's two sections,
 Connector custom instructions and the per-turn blocks other than `<memory_context>` are the
 chat's: the round keeps today's Delegating and Skills, and the standing job replaces Proactivity.
+
+## 2026-12-13: Personal + work Chief of Staff, cross-medium bridge, and one-card-per-issue restraint
+
+- **Standing job (`STANDING_JOB`, `ROUND_STANDING_JOB`)**: widened from business-only ("Keep the
+  user's business moving") to whole-life work and personal follow-through ("Keep the user's work
+  and personal life moving"), added explicit cross-medium synthesis and suppression against recent
+  24h Glances/chats/NOW.md, and added the one-issue-at-most-one-card restraint (no splitting one
+  problem into separate draft/script/checklist cards, no generic agendas for recurring calls).
+- **Why**: empirical 36-case blinded evaluation across `deepseek-flash` and `gpt-5.2` (684 runs)
+  showed that combining 24h cross-medium context, per-category attention budgets, two-sided taste,
+  and one-card-per-issue restraint significantly improved net value and recall on both model
+  families while lowering quiet-day false positives.

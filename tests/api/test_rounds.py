@@ -471,7 +471,10 @@ def test_a_rounds_request_carries_the_standing_job_and_v2s_sections_and_no_turn_
     instructions = prompt_sent(_round_requests(fake_openai)[0])
     assert instructions.index("## Doing rounds") < instructions.index("## Your standing job")
     assert "WriteRoundNote" in instructions and "brings no card" in instructions
-    assert "Keep the user's business moving. While you go over their work" in instructions
+    assert "Keep the user's work and personal life moving. While you go over their work" in (
+        instructions
+    )
+    assert "One issue gets at most one card" in instructions
     assert "is work for its Open item: start a Wake-up for it with why" in instructions
     assert "Next check as now" not in instructions and "check now" not in instructions
     assert "Paused is not dismissed" in instructions

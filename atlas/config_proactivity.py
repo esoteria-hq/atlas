@@ -38,20 +38,26 @@ class RoundSettings(BaseModel):
         return self
 
 
+type CooldownScope = Literal["category", "global"]
+
+
 class AttentionBudgetSettings(BaseModel):
     """config.yaml's `proactivity.attention:` keys: deterministic anti-annoyance brake for
     unsolicited offers.
 
     Always active when `enabled` is true: declined topics stay suppressed until reopened, and an
     ignored (`unanswered_after_hours`) or declined offer puts unsolicited offers into a quiet
-    cooldown (`unanswered_cooldown_days`, `declined_cooldown_days`). Setting `strict: true` (or
-    explicitly setting `max_unsolicited_per_24h`) also enforces the rolling 24-hour ceiling and
-    fail-closed working-hours gate (falling back to `proactivity.rounds` hours when
-    `writing_first.hours` is unset)."""
+    cooldown (`unanswered_cooldown_days`, `declined_cooldown_days`). By default
+    (`cooldown_scope: category`), cooldowns throttle only the declined or unanswered category so
+    urgent or unrelated categories stay unblocked. Setting `strict: true` (or explicitly setting
+    `cooldown_scope: global` / `max_unsolicited_per_24h`) enforces global cooldowns, the rolling
+    24-hour ceiling, and the fail-closed working-hours gate (falling back to `proactivity.rounds`
+    hours when `writing_first.hours` is unset)."""
 
     model_config = ConfigDict(extra="forbid")
     enabled: bool = True
     strict: bool = False
+    cooldown_scope: CooldownScope = "category"
     max_unsolicited_per_24h: int = Field(default=1, ge=0, le=100)
     unanswered_cooldown_days: int = Field(default=7, ge=0, le=90)
     declined_cooldown_days: int = Field(default=7, ge=0, le=90)

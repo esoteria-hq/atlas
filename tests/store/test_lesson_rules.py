@@ -158,3 +158,24 @@ def test_a_line_that_can_quieten_a_kind_meets_one_bar_whichever_section_it_names
 
     assert judged.kept == ()
     assert [each.reason for each in judged.refused] == [reason]
+
+
+def test_keep_bringing_crystallizes_from_two_acted_cards_across_two_threads() -> None:
+    lines = [
+        replace(card(ago, f"deal-{ago}", heading="Competitor move"), fate="acted as written")
+        for ago in (1, 3)
+    ]
+    material = lesson_rules.prepare(lines, Lessons(), (), zone=UTC, now=NOW)
+    assert material.acted == 2
+    assert material.worth_a_call is True
+
+    words = (
+        "Competitor pricing moves: keep bringing them with impact summaries; "
+        "the user acted on both."
+    )
+    judged = lesson_rules.judged(
+        material,
+        [Proposed("add", "keep_bringing", "", words, tuple(material.cards), "Acted on two.")],
+    )
+    assert len(judged.kept) == 1
+    assert judged.refused == ()

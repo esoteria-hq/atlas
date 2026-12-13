@@ -27,11 +27,12 @@ _WHAT_LESSONS_ARE = (
     "Atlas to watch."
 )
 READING = (
-    f"{_WHAT_LESSONS_ARE} A lesson can make you skip a marginal card or bring it quietly, nothing "
-    "else. Bring a card quietly only when a lesson below or the user's Quiet level says to: set "
-    "quiet, with the reason, on the call that makes it (a result, a question, a draft or any card "
-    "that waits for the user); with neither, quiet is refused. A card whose call didn't set it "
-    "rings as usual."
+    f"{_WHAT_LESSONS_ARE} Lean into Keep bringing lessons: prioritize bringing those kinds with "
+    "ready preparation when they arise. A Bring less lesson can make you skip a marginal card or "
+    "bring it quietly, nothing else. Bring a card quietly only when a lesson below or the user's "
+    "Quiet level says to: set quiet, with the reason, on the call that makes it (a result, a "
+    "question, a draft or any card that waits for the user); with neither, quiet is refused. A "
+    "card whose call didn't set it rings as usual."
 )
 _CLEARLY_NEEDS = (
     "a buyer or a deal, money, an Open item with a deadline, something they asked Atlas to watch, "
@@ -49,7 +50,9 @@ BAR: dict[Bringing, str] = {
     "eager": _EAGER,
 }
 WITHOUT_QUIET: tuple[str, dict[Bringing, str]] = (
-    f"{_WHAT_LESSONS_ARE} A lesson can make you skip a marginal card, nothing else.",
+    f"{_WHAT_LESSONS_ARE} Lean into Keep bringing lessons: prioritize bringing those kinds with "
+    "ready preparation when they arise. A Bring less lesson can make you skip a marginal card, "
+    "nothing else.",
     {
         "quiet": (
             "The user set Atlas to Quiet: bring a card only for what clearly needs them, which is "

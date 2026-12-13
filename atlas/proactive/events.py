@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from atlas.config import decision_model, execution_policy, rep_timezone
 from atlas.harness.agent import Agent
-from atlas.proactive import event_messages
+from atlas.proactive import event_messages, recent_activity, urgent_signals
 from atlas.store import (
     first_discovery,
     heartbeat_file,
@@ -127,12 +127,22 @@ def _start(
         rep_timezone(),
     )
     snapshot = observations.context_of(observation)
-    look = event_messages.first_look(snapshot, rep_timezone()) + event_messages.checked_sender(
-        snapshot
+    zone = rep_timezone()
+    look = (
+        event_messages.first_look(snapshot, zone)
+        + event_messages.checked_sender(snapshot)
+        + urgent_signals.prompt_line(snapshot)
     )
+    activity = recent_activity.for_prompt(
+        database,
+        now=observation.occurred_at,
+        zone=zone,
+        max_chars=recent_activity.WAKE_UP_MAX_CHARS,
+    )
+    activity_part = f"\n\n{activity}" if activity else ""
     return _Start(
         heading,
-        heading + "\n" + look + _item_hint(database, receipt),
+        heading + "\n" + look + _item_hint(database, receipt) + activity_part,
         observation.origin,
         _citing_item(database, observation),
     )

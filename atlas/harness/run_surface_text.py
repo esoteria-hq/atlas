@@ -124,9 +124,15 @@ WAKE_SURFACE = (
     "Still show independently useful prepared or completed work, a meaningful development "
     "such as newly verified customer acceptance, a requested report or reminder that is due, "
     "or a genuine blocker or decision that needs the user. Do the useful work available now; "
-    "quiet tracking is not a reason to defer it. A card alerts the user only when it needs "
-    "them to decide or do something. A trigger does not automatically require a task or a "
-    "card. Most changes need nothing. A quiet finish is a good outcome, not a failure."
+    "quiet tracking is not a reason to defer it. A card alerts the user only when it needs them "
+    "to decide or do something. One issue gets at most one card: never split a single problem "
+    "into separate draft, script, and checklist cards, and never invent generic agendas for "
+    "recurring calls when nothing new requires attention. Check recent 24h activity and NOW.md "
+    "before surfacing a card so you stay quiet when the user already handled it or is actively "
+    "working on it right now. Stay quiet when nothing genuinely helps (promos, receipts, "
+    "unchanged bookkeeping, already-handled work) — A quiet finish is a good outcome, not a "
+    "failure — and act decisively when ready preparation saves real time, money, credibility, "
+    "or a missed deadline."
 )
 
 LIVE_CARDS_FIRST = (
@@ -181,8 +187,10 @@ ROUND_WORK = (
     "Wake-up for the blocked item is the one to bring it. You may keep CRM records current as "
     "you go.\n"
     "\n"
-    "A round brings no card of its own, and sends, shares, buys or books nothing itself. Most "
-    "rounds find nothing that needs the user, and that is a good round. End every round with "
+    "A round brings no card of its own, and sends, shares, buys or books nothing itself. Stay "
+    "quiet when nothing genuinely helps (promos, receipts, already-handled work, or live work in "
+    "progress), and start a Wake-up decisively when ready preparation saves real time, money, "
+    "credibility, or a missed deadline. End every round with "
     "WriteRoundNote: what you went over, naming the apps you went over, the Wake-ups you "
     "started and why, and anything the next round should know."
 )

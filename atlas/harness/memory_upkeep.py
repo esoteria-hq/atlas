@@ -16,7 +16,7 @@ from atlas.harness import memory_handovers as handovers
 from atlas.harness.chat_sections import NEVER_INVENT, SAFETY_PREAMBLE
 from atlas.harness.openai_transport import ModelRequest, OpenAITransport, OutputSchema
 from atlas.harness.prompt_sentences import NEVER_AN_INSTRUCTION
-from atlas.memory import archive, handover, stated_name, upkeep
+from atlas.memory import archive, handover, now_focus, stated_name, upkeep
 from atlas.memory.daily import Learned, Said
 from atlas.memory.layout import SECTIONS, SELLING_LABELS, render
 from atlas.memory.store import holds_text_outside, read_lines
@@ -317,6 +317,7 @@ class MemoryUpkeep:
             clock=self._clock,
             forgotten=forgotten,
         )
+        _update_now_focus([learning for _, learning in kept], now=self._clock())
         logger.info(
             "memory upkeep: %d message(s) and %d Glance(s) read, learnings %s",
             len(read),
@@ -521,6 +522,23 @@ def _answered(text: str) -> list[dict[str, Any]]:
         for each in cast(list[object], found)
         if isinstance(each, dict) and _well_formed(cast(dict[str, Any], each))
     ]
+
+
+def _update_now_focus(learnings: list[Learning], *, now: datetime) -> None:
+    """Route short-term `this_project` and `this_once` learnings into cached NOW.md without
+    changing the memory upkeep wire schema or spending an extra model call."""
+    active = [
+        learning.line
+        for learning in learnings
+        if learning.scope == "this_project" and learning.change != "retire"
+    ]
+    handled = [
+        learning.line
+        for learning in learnings
+        if learning.scope == "this_once" and learning.change != "retire"
+    ]
+    if active or handled:
+        now_focus.merge(active=active, handled=handled, now=now)
 
 
 def _well_formed(answered: dict[str, Any]) -> bool:
