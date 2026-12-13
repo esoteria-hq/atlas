@@ -1,0 +1,456 @@
+#!/usr/bin/env python3
+"""Systemd-free supervisor for Atlas's cloud computer inside a smolvm microVM."""
+
+from __future__ import annotations
+
+import contextlib
+import grp
+import os
+import pwd
+import signal
+import stat
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+LOG_PATH = Path("/var/log/atlas-supervisor.log")
+SERVE_PID_FILE = Path("/run/cloud-computer-serve.pid")
+DEFAULT_GATEWAY = "100.96.0.1"
+_START_TIME = time.monotonic()  # real clock: supervisor log elapsed timestamps
+
+_DATA_DIRS: tuple[tuple[str, str, str, int], ...] = (
+    ("/data", "cc-browser", "cc-browser", 0o751),
+    ("/data/browser-profile", "cc-browser", "cc-browser", 0o700),
+    ("/data/browser-use", "cc-browser", "cc-browser", 0o700),
+    ("/data/sign-ins", "cc-browser", "cc-browser", 0o700),
+    ("/data/password-managers", "cc-browser", "cc-browser", 0o700),
+    ("/data/downloads", "cc-browser", "cc-shared", 0o2770),
+    ("/data/work", "cc-terminal", "cc-shared", 0o2770),
+    ("/data/tasks", "cc-terminal", "cc-shared", 0o2770),
+    ("/data/home", "cc-terminal", "cc-shared", 0o2770),
+    ("/data/commands", "cc-terminal", "cc-shared", 0o2770),
+    ("/data/projects", "cc-terminal", "cc-shared", 0o2770),
+    ("/data/repository-transfers", "cc-terminal", "cc-shared", 0o2770),
+    ("/data/cli-logins", "cc-terminal", "cc-terminal", 0o700),
+)
+
+
+@dataclass
+class _State:
+    shutdown: bool = False
+    reload_requested: bool = False
+
+
+@dataclass
+class _Service:
+    name: str
+    cmd: list[str]
+    user: str
+    group: str
+    supp_groups: tuple[str, ...]
+    env: dict[str, str]
+    cwd: str | None = None
+    umask_val: int | None = None
+    pid_file: Path | None = None
+    proc: subprocess.Popen[bytes] | None = None
+    restarts: int = 0
+
+    def start(self) -> None:
+        log_path = Path(f"/var/log/atlas-{self.name}.log")
+        preexec = None if self.user == "root" else _make_preexec(self)
+        with log_path.open("ab") as log_file:
+            self.proc = subprocess.Popen(
+                self.cmd,
+                env=self.env,
+                cwd=self.cwd,
+                stdout=log_file,
+                stderr=log_file,
+                preexec_fn=preexec,
+                close_fds=True,
+            )
+        if self.pid_file is not None:
+            self.pid_file.write_text(f"{self.proc.pid}\n", encoding="utf-8")
+        _log(f"started {self.name} (pid={self.proc.pid})")
+
+
+def parse_default_gateway(route_output: str) -> str:
+    """Extract the IPv4 gateway from `ip route show default`, falling back to smolvm's default."""
+    parts = route_output.strip().split()
+    if "via" in parts:
+        idx = parts.index("via")
+        if idx + 1 < len(parts):
+            return parts[idx + 1]
+    return DEFAULT_GATEWAY
+
+
+def _log(message: str) -> None:
+    elapsed = time.monotonic() - _START_TIME  # real clock: supervisor log elapsed timestamps
+    line = f"[{elapsed:7.3f}s] {message}\n"
+    sys.stderr.write(line)
+    sys.stderr.flush()
+    with contextlib.suppress(OSError), LOG_PATH.open("a", encoding="utf-8") as handle:
+        handle.write(line)
+
+
+def _uid_of(name: str) -> int:
+    return pwd.getpwnam(name).pw_uid
+
+
+def _gid_of(name: str) -> int:
+    return grp.getgrnam(name).gr_gid
+
+
+def _ensure_dir(path: Path, owner: str, group: str, mode: int) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    os.chown(path, _uid_of(owner), _gid_of(group))
+    os.chmod(path, mode)
+
+
+def _make_preexec(svc: _Service) -> Callable[[], None]:
+    uid = _uid_of(svc.user)
+    gid = _gid_of(svc.group)
+    gids = [gid]
+    for extra in svc.supp_groups:
+        extra_gid = _gid_of(extra)
+        if extra_gid not in gids:
+            gids.append(extra_gid)
+    umask_val = svc.umask_val
+
+    def _drop_privileges() -> None:
+        os.setsid()
+        if umask_val is not None:
+            os.umask(umask_val)
+        os.setgroups(gids)
+        os.setgid(gid)
+        os.setuid(uid)
+
+    return _drop_privileges
+
+
+def _ensure_loop_devices() -> None:
+    if not Path("/dev/loop-control").exists():
+        with contextlib.suppress(OSError):
+            os.mknod("/dev/loop-control", 0o660 | stat.S_IFCHR, os.makedev(10, 237))
+    for index in range(4):
+        dev = Path(f"/dev/loop{index}")
+        if not dev.exists():
+            with contextlib.suppress(OSError):
+                os.mknod(str(dev), 0o660 | stat.S_IFBLK, os.makedev(7, index))
+
+
+def _apply_nftables() -> None:
+    rules_src = Path("/opt/cloud-computer/infra/cloud-computer.nft")
+    rules_gen = Path("/opt/cloud-computer/infra/network_rules.py")
+    if not (rules_src.is_file() and rules_gen.is_file()):
+        return
+    try:
+        route = subprocess.check_output(["/usr/sbin/ip", "route", "show", "default"], text=True)
+        gateway = parse_default_gateway(route)
+        rendered = subprocess.check_output(
+            ["/usr/bin/python3", str(rules_gen), str(rules_src), gateway],
+            text=True,
+        )
+        nft_dst = Path("/etc/nftables.d/cloud-computer.nft")
+        nft_dst.parent.mkdir(parents=True, exist_ok=True)
+        nft_dst.write_text(rendered, encoding="utf-8")
+        subprocess.run(["/usr/sbin/nft", "-f", str(nft_dst)], check=True)
+        _log(f"nftables policy loaded (server={gateway})")
+    except (OSError, subprocess.SubprocessError) as exc:
+        _log(f"warn: nftables setup failed: {exc}")
+
+
+def _prepare_runtime() -> None:
+    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    _ensure_loop_devices()
+
+    project_script = Path("/opt/cloud-computer/infra/project_storage.py")
+    if Path("/data/.project-storage/volume.img").is_file() and project_script.is_file():
+        capacity_file = Path("/data/project-capacity")
+        capacity = (
+            capacity_file.read_text(encoding="utf-8").strip()
+            if capacity_file.is_file()
+            else "10737418240"
+        )
+        subprocess.run(["/usr/bin/python3", str(project_script), capacity], check=True)
+
+    for folder, owner, group, mode in _DATA_DIRS:
+        _ensure_dir(Path(folder), owner, group, mode)
+
+    cap_limits = Path("/data/capability-limits.json")
+    if cap_limits.is_file():
+        os.chown(cap_limits, _uid_of("cc-browser"), _gid_of("cc-shared"))
+        os.chmod(cap_limits, 0o640)
+
+    _ensure_dir(Path("/run/tinyproxy"), "tinyproxy", "tinyproxy", 0o755)
+    _ensure_dir(Path("/run/cloud-computer-screen"), "cc-browser", "cc-browser", 0o700)
+    _ensure_dir(Path("/run/cloud-computer-terminal"), "cc-terminal", "cc-shared", 0o750)
+
+    for stale in (
+        Path("/run/cloud-computer-screen/screen.sock"),
+        Path("/run/cloud-computer-screen/Xauthority"),
+        Path("/run/cloud-computer-terminal/terminal.sock"),
+        Path("/tmp/.X1-lock"),
+        Path("/tmp/.X11-unix/X1"),
+        SERVE_PID_FILE,
+    ):
+        with contextlib.suppress(OSError):
+            stale.unlink(missing_ok=True)
+
+    os.chmod(Path("/tmp"), 0o1777)
+    x11_unix = Path("/tmp/.X11-unix")
+    x11_unix.mkdir(parents=True, exist_ok=True)
+    os.chmod(x11_unix, 0o1777)
+
+    etc_dir = Path("/etc/cloud-computer")
+    _ensure_dir(etc_dir, "root", "cc-browser", 0o750)
+    key_hash_file = etc_dir / "key.sha256"
+    env_hash = os.environ.get("ATLAS_API_KEY_HASH", "").strip()
+    if env_hash:
+        key_hash_file.write_text(env_hash + "\n", encoding="utf-8")
+    elif not key_hash_file.exists():
+        key_hash_file.write_text("", encoding="utf-8")
+    os.chown(key_hash_file, 0, _gid_of("cc-browser"))
+    os.chmod(key_hash_file, 0o640)
+
+    cookie = subprocess.check_output(["/usr/bin/mcookie"], text=True).strip()
+    xauth_file = Path("/run/cloud-computer-screen/Xauthority")
+    subprocess.run(
+        ["/usr/bin/xauth", "-q", "-f", str(xauth_file), "add", ":1", ".", cookie],
+        check=True,
+    )
+    os.chown(xauth_file, _uid_of("cc-browser"), _gid_of("cc-browser"))
+    os.chmod(xauth_file, 0o600)
+    _apply_nftables()
+
+
+def _base_env() -> dict[str, str]:
+    return {
+        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "LANG": "C.UTF-8",
+    }
+
+
+def _build_services() -> list[_Service]:
+    base = _base_env()
+    browser_display = {
+        **base,
+        "HOME": "/var/lib/cc-browser",
+        "DISPLAY": ":1",
+        "XAUTHORITY": "/run/cloud-computer-screen/Xauthority",
+    }
+    return [
+        _Service(
+            name="tinyproxy",
+            cmd=["/usr/bin/tinyproxy", "-d", "-c", "/etc/tinyproxy/tinyproxy.conf"],
+            user="root",
+            group="root",
+            supp_groups=(),
+            env=base,
+        ),
+        _Service(
+            name="xvnc",
+            cmd=[
+                "/usr/bin/Xvnc",
+                ":1",
+                "-auth",
+                "/run/cloud-computer-screen/Xauthority",
+                "-nolisten",
+                "tcp",
+                "-rfbport",
+                "-1",
+                "-rfbunixpath",
+                "/run/cloud-computer-screen/screen.sock",
+                "-rfbunixmode",
+                "0600",
+                "-SecurityTypes",
+                "None",
+                "-geometry",
+                "1920x1200",
+                "-depth",
+                "24",
+                "-AlwaysShared",
+                "-AcceptSetDesktopSize=0",
+                "-SendCutText=0",
+                "-AcceptCutText=0",
+                "-MaxCutText=262144",
+            ],
+            user="cc-browser",
+            group="cc-browser",
+            supp_groups=("cc-browser",),
+            env={**base, "HOME": "/var/lib/cc-browser"},
+        ),
+        _Service(
+            name="openbox",
+            cmd=["/usr/bin/openbox"],
+            user="cc-browser",
+            group="cc-browser",
+            supp_groups=("cc-browser",),
+            env=browser_display,
+        ),
+        _Service(
+            name="terminal-runner",
+            cmd=[
+                "/opt/cloud-computer/current/.venv/bin/cloud-computer",
+                "terminal-runner",
+                "--socket",
+                "/run/cloud-computer-terminal/terminal.sock",
+                "--work",
+                "/data/work",
+                "--sandbox",
+            ],
+            user="cc-terminal",
+            group="cc-shared",
+            supp_groups=("cc-shared", "cc-terminal"),
+            env={
+                **base,
+                "HOME": "/data/home",
+                "http_proxy": "http://127.0.0.1:8888",
+                "https_proxy": "http://127.0.0.1:8888",
+                "HTTP_PROXY": "http://127.0.0.1:8888",
+                "HTTPS_PROXY": "http://127.0.0.1:8888",
+            },
+            cwd="/data/home",
+            umask_val=0o007,
+        ),
+        _Service(
+            name="cloud-computer",
+            cmd=[
+                "/opt/cloud-computer/current/.venv/bin/cloud-computer",
+                "serve",
+                "--data-dir",
+                "/data",
+                "--key-hash-file",
+                "/etc/cloud-computer/key.sha256",
+                "--host",
+                "0.0.0.0",
+                "--port",
+                "8790",
+                "--browser-limit",
+                "auto",
+                "--terminal-socket",
+                "/run/cloud-computer-terminal/terminal.sock",
+                "--screen-socket",
+                "/run/cloud-computer-screen/screen.sock",
+                "--release-file",
+                "/opt/cloud-computer/current/RELEASE",
+            ],
+            user="cc-browser",
+            group="cc-browser",
+            supp_groups=("cc-browser", "cc-shared"),
+            env=browser_display,
+            umask_val=0o007,
+            pid_file=SERVE_PID_FILE,
+        ),
+    ]
+
+
+def _wait_for_socket(path: Path, label: str, timeout_s: float = 15.0) -> None:
+    deadline = time.monotonic() + timeout_s  # real clock: boot wait timeout
+    while time.monotonic() < deadline:  # real clock: boot wait timeout
+        if path.exists():
+            _log(f"socket ready: {label}")
+            return
+        time.sleep(0.02)
+    raise RuntimeError(f"Timed out waiting for socket {label}: {path}")
+
+
+def _reap_children() -> dict[int, int]:
+    exited: dict[int, int] = {}
+    with contextlib.suppress(ChildProcessError):
+        while True:
+            pid, status = os.waitpid(-1, os.WNOHANG)
+            if pid <= 0:
+                break
+            exited[pid] = os.waitstatus_to_exitcode(status)
+    return exited
+
+
+def _stop_services(services: list[_Service]) -> None:
+    for svc in reversed(services):
+        if svc.proc is not None and svc.proc.poll() is None:
+            with contextlib.suppress(OSError):
+                svc.proc.terminate()
+    deadline = time.monotonic() + 5.0  # real clock: graceful stop timeout
+    while time.monotonic() < deadline:  # real clock: graceful stop timeout
+        if all(s.proc is None or s.proc.poll() is not None for s in services):
+            break
+        time.sleep(0.05)
+    for svc in reversed(services):
+        if svc.proc is not None and svc.proc.poll() is None:
+            with contextlib.suppress(OSError):
+                svc.proc.kill()
+
+
+def main() -> int:
+    """Start and supervise the five Atlas cloud-computer daemons inside smolvm."""
+    state = _State()
+
+    def _on_stop(signum: int, _frame: object) -> None:
+        _log(f"received signal {signum}, shutting down")
+        state.shutdown = True
+
+    def _on_reload(_signum: int, _frame: object) -> None:
+        state.reload_requested = True
+
+    signal.signal(signal.SIGTERM, _on_stop)
+    signal.signal(signal.SIGINT, _on_stop)
+    signal.signal(signal.SIGHUP, _on_reload)
+
+    _prepare_runtime()
+    tinyproxy, xvnc, openbox, terminal, serve = _build_services()
+    services = [tinyproxy, xvnc, openbox, terminal, serve]
+
+    tinyproxy.start()
+    xvnc.start()
+    terminal.start()
+    _wait_for_socket(Path("/run/cloud-computer-screen/screen.sock"), "screen")
+    openbox.start()
+
+    wallpaper = Path("/opt/cloud-computer/infra/desktop/wallpaper.png")
+    if wallpaper.is_file():
+        subprocess.Popen(
+            ["/usr/bin/display", "-window", "root", str(wallpaper)],
+            env=openbox.env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            preexec_fn=_make_preexec(openbox),
+            close_fds=True,
+        )
+
+    _wait_for_socket(Path("/run/cloud-computer-terminal/terminal.sock"), "terminal")
+    serve.start()
+    _log("all 5 services launched")
+
+    while not state.shutdown:
+        if state.reload_requested:
+            state.reload_requested = False
+            _apply_nftables()
+            if serve.proc is not None and serve.proc.poll() is None:
+                with contextlib.suppress(OSError):
+                    serve.proc.terminate()
+        exited = _reap_children()
+        for svc in services:
+            if svc.proc is None:
+                continue
+            rc = exited.get(svc.proc.pid)
+            if rc is not None:
+                svc.proc.returncode = rc
+            elif svc.proc.poll() is not None:
+                rc = svc.proc.returncode
+            if rc is not None and not state.shutdown:
+                svc.restarts += 1
+                _log(f"service {svc.name} exited rc={rc} (restart #{svc.restarts})")
+                time.sleep(0.2)
+                svc.start()
+        time.sleep(0.2)
+
+    _stop_services(services)
+    _log("supervisor stopped")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

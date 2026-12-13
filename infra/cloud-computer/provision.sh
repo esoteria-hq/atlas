@@ -16,6 +16,18 @@ ETC=/etc/cloud-computer
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KEPT_RELEASES=3
 
+has_systemd() {
+  [ -d /run/systemd/system ]
+}
+
+ensure_loop_devices() {
+  [ -e /dev/loop-control ] || mknod -m 0660 /dev/loop-control c 10 237 2>/dev/null || true
+  local idx
+  for idx in 0 1 2 3; do
+    [ -e "/dev/loop$idx" ] || mknod -m 0660 "/dev/loop$idx" b 7 "$idx" 2>/dev/null || true
+  done
+}
+
 provision() {
   local source="$1" server="${2:-}"
   packages
@@ -27,6 +39,7 @@ provision() {
   keep_provisioning
   desktop
   extensions
+  has_systemd || ensure_loop_devices
   python3 "$HERE/project_storage.py" "${3:-10737418240}"
   service "$source"
   document_runtime
@@ -49,9 +62,11 @@ update() {
   document_runtime
   proxy
   firewall "$(cat "$ETC/server" 2>/dev/null || true)"
-  install -m 0644 "$HERE"/systemd/*.service /etc/systemd/system/
-  hibernation_units
-  systemctl daemon-reload
+  if has_systemd; then
+    install -m 0644 "$HERE"/systemd/*.service /etc/systemd/system/
+    hibernation_units
+    systemctl daemon-reload
+  fi
 }
 
 remember_server() {
@@ -321,8 +336,10 @@ service() {
 proxy() {
   install -m 0644 "$HERE/tinyproxy.conf" /etc/tinyproxy/tinyproxy.conf
   install -m 0644 "$HERE/package-sources" /etc/tinyproxy/package-sources
-  systemctl enable tinyproxy >/dev/null
-  systemctl restart tinyproxy
+  if has_systemd; then
+    systemctl enable tinyproxy >/dev/null
+    systemctl restart tinyproxy
+  fi
 }
 
 firewall() {
@@ -331,21 +348,29 @@ firewall() {
   python3 "$HERE/network_rules.py" "$HERE/cloud-computer.nft" "$server" >/etc/nftables.d/cloud-computer.nft
   grep -q 'include "/etc/nftables.d/\*.nft"' /etc/nftables.conf \
     || echo 'include "/etc/nftables.d/*.nft"' >>/etc/nftables.conf
-  systemctl enable nftables >/dev/null
-  systemctl restart nftables
+  if has_systemd; then
+    systemctl enable nftables >/dev/null
+    systemctl restart nftables
+  elif command -v nft >/dev/null; then
+    nft -f /etc/nftables.d/cloud-computer.nft
+  fi
 }
 
 units() {
   install -d -m 0750 -g cc-browser "$ETC"
   [ -f "$ETC/key.sha256" ] || install -m 0640 -g cc-browser /dev/null "$ETC/key.sha256"
-  install -m 0644 "$HERE"/systemd/*.service /etc/systemd/system/
-  hibernation_units
-  systemctl daemon-reload
-  systemctl enable cloud-computer-data cloud-computer-release >/dev/null
-  systemctl enable cloud-computer-screen cloud-computer-desktop cloud-computer-terminal \
-    cloud-computer >/dev/null
-  systemctl restart cloud-computer-screen cloud-computer-desktop cloud-computer-terminal \
-    cloud-computer
+  if has_systemd; then
+    install -m 0644 "$HERE"/systemd/*.service /etc/systemd/system/
+    hibernation_units
+    systemctl daemon-reload
+    systemctl enable cloud-computer-data cloud-computer-release >/dev/null
+    systemctl enable cloud-computer-screen cloud-computer-desktop cloud-computer-terminal \
+      cloud-computer >/dev/null
+    systemctl restart cloud-computer-screen cloud-computer-desktop cloud-computer-terminal \
+      cloud-computer
+  elif [ -f "$OPT/infra/smolvm/entrypoint.py" ]; then
+    chmod 0755 "$OPT/infra/smolvm/entrypoint.py"
+  fi
 }
 
 hibernation_units() {
@@ -364,7 +389,11 @@ set_key_hash() {
   [[ "$hash" =~ ^[0-9a-f]{64}$ ]] || { echo "not a SHA-256 in hex: $hash" >&2; exit 2; }
   install -m 0640 -g cc-browser /dev/null "$ETC/key.sha256"
   printf '%s\n' "$hash" >"$ETC/key.sha256"
-  systemctl restart cloud-computer
+  if has_systemd; then
+    systemctl restart cloud-computer
+  elif [ -r /run/cloud-computer-serve.pid ]; then
+    kill -TERM "$(cat /run/cloud-computer-serve.pid)" 2>/dev/null || true
+  fi
 }
 
 
