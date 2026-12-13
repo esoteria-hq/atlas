@@ -371,10 +371,75 @@ def _cloud_computer(args: argparse.Namespace, parser: argparse.ArgumentParser) -
         print(f"Atlas's cloud computer runs in Docker at {address}, and this profile uses it.")
         print("Restart atlas serve if it is running, so it connects.")
         return
+    if args.action == "smolvm":
+        _cloud_computer_smolvm(args, parser)
+        return
     try:
         save_cloud_computer(args.address, sys.stdin.readline().strip())
     except ValueError as refused:
         parser.exit(2, f"atlas cloud-computer set: {refused}\n")
+
+
+def _say_line(line: str) -> None:
+    print(line, flush=True)
+
+
+def _cloud_computer_smolvm(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    from atlas.cloud_computer_smolvm import (
+        SetupError,
+        SmolvmOptions,
+        run_in_smolvm,
+        smolvm_checkpoint,
+        smolvm_pause,
+        smolvm_remove,
+        smolvm_resume,
+        smolvm_rewind,
+        smolvm_status,
+        smolvm_stop,
+    )
+
+    sub = args.smolvm_action or "up"
+    try:
+        if sub == "up":
+            opts = SmolvmOptions(port=args.port, image=args.image, storage_gb=args.storage)
+            address = run_in_smolvm(options=opts, say=_say_line)
+            print(f"Atlas's cloud computer runs in smolvm at {address}, and this profile uses it.")
+            print("Restart atlas serve if it is running, so it connects.")
+        elif sub == "status":
+            summary = smolvm_status()
+            if summary is None:
+                print("Atlas's smolvm cloud computer has not been created yet.")
+            else:
+                label = (
+                    "running"
+                    if summary.is_running
+                    else "paused"
+                    if summary.is_paused
+                    else "stopped"
+                )
+                addr = f"http://127.0.0.1:{summary.host_port}" if summary.host_port else "none"
+                print(f"smolvm cloud computer: {label} (address={addr}, image={summary.image})")
+        elif sub == "stop":
+            smolvm_stop()
+            print("Atlas's smolvm cloud computer is stopped.")
+        elif sub == "pause":
+            smolvm_pause()
+            print("Atlas's smolvm cloud computer is paused.")
+        elif sub == "resume":
+            smolvm_resume()
+            print("Atlas's smolvm cloud computer is resumed.")
+        elif sub == "checkpoint":
+            output = smolvm_checkpoint(args.checkpoint_name, say=_say_line)
+            print(f"Saved smolvm checkpoint `{args.checkpoint_name}` at {output}.")
+        elif sub == "rewind":
+            address = smolvm_rewind(args.checkpoint_name, port=args.port, say=_say_line)
+            print(f"Rewound smolvm cloud computer to `{args.checkpoint_name}` at {address}.")
+            print("Restart atlas serve if it is running, so it connects.")
+        elif sub == "remove":
+            smolvm_remove()
+            print("Removed Atlas's smolvm cloud computer.")
+    except SetupError as failed:
+        parser.exit(1, f"atlas cloud-computer smolvm: {failed}\n")
 
 
 def _atlas_chrome(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
@@ -607,6 +672,31 @@ def _add_cloud_computer_command(commands: "CommandParsers") -> None:
     docker.add_argument(
         "--publish", default="127.0.0.1", help="the address it is published on (this computer's)"
     )
+    smolvm = cloud_actions.add_parser(
+        "smolvm",
+        help="a self-hosted Atlas's cloud computer in a hardware-isolated smolvm microVM, no "
+        "Docker or AWS: makes or starts it, gives it a new key and points this profile at it",
+    )
+    smolvm.add_argument("--port", type=int, default=18790, help="the localhost port it listens on")
+    smolvm.add_argument(
+        "--image", default="debian:13-slim", help="base OCI image or local tar archive"
+    )
+    smolvm.add_argument(
+        "--storage", type=int, default=30, help="microVM storage disk size in GiB (minimum 10)"
+    )
+    smolvm_actions = smolvm.add_subparsers(dest="smolvm_action")
+    smolvm_actions.add_parser("status", help="show the smolvm cloud computer's current state")
+    smolvm_actions.add_parser("stop", help="stop the running smolvm cloud computer")
+    smolvm_actions.add_parser("pause", help="save RAM and disk durably and stop the microVM")
+    smolvm_actions.add_parser("resume", help="resume a paused smolvm cloud computer")
+    smolvm_actions.add_parser("remove", help="stop and delete the smolvm cloud computer")
+    ckpt = smolvm_actions.add_parser("checkpoint", help="save a named incremental checkpoint")
+    ckpt.add_argument("checkpoint_name", help="checkpoint name (letters, digits, ., _, -)")
+    rewind = smolvm_actions.add_parser(
+        "rewind", help="restore from a named checkpoint, rotate its key and reconnect"
+    )
+    rewind.add_argument("checkpoint_name", help="checkpoint name to restore")
+    rewind.add_argument("--port", type=int, default=18790, help="the localhost port it listens on")
     chrome = commands.add_parser(
         "chrome", help="Atlas's Chrome: a self-hosted Atlas's own browser on this computer"
     )
