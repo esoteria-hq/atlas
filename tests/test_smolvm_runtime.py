@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import os
 import tarfile
 import zipfile
 from pathlib import Path
@@ -19,14 +20,30 @@ from atlas.smolvm_runtime import (
 )
 
 
-def _make_tar_gz(path: Path, entries: dict[str, bytes]) -> tuple[int, str]:
+def _make_tar_gz(
+    path: Path,
+    entries: dict[str, bytes],
+    *,
+    symlinks: dict[str, str] | None = None,
+    hardlinks: dict[str, str] | None = None,
+) -> tuple[int, str]:
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         for name, data in entries.items():
             info = tarfile.TarInfo(name=name)
             info.size = len(data)
-            info.mode = 0o755
+            info.mode = 0o644
             tar.addfile(info, io.BytesIO(data))
+        for name, target in (symlinks or {}).items():
+            info = tarfile.TarInfo(name=name)
+            info.type = tarfile.SYMTYPE
+            info.linkname = target
+            tar.addfile(info)
+        for name, target in (hardlinks or {}).items():
+            info = tarfile.TarInfo(name=name)
+            info.type = tarfile.LNKTYPE
+            info.linkname = target
+            tar.addfile(info)
     payload = buf.getvalue()
     path.write_bytes(payload)
     return len(payload), hashlib.sha256(payload).hexdigest()
@@ -104,12 +121,39 @@ def test_ensure_smolvm_prefers_env_override_and_path(
     assert found_path == on_path
 
 
-def test_ensure_smolvm_downloads_verifies_and_caches_tar_gz(
+def test_ensure_smolvm_rejects_non_executable_windows_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bad = tmp_path / "README.txt"
+    bad.write_text("not an exe", encoding="utf-8")
+    bad.chmod(0o755)
+    monkeypatch.setenv("ATLAS_SMOLVM_BIN", str(bad))
+
+    with pytest.raises(SmolvmUnavailable, match="not an executable file"):
+        ensure_smolvm(probe=PlatformProbe(system="Windows", machine="x86_64"))
+
+
+def test_ensure_smolvm_extracts_guest_rootfs_absolute_symlinks_and_marks_binaries(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     archive_src = tmp_path / "release.tar.gz"
     size, digest = _make_tar_gz(
-        archive_src, {"smolvm-1.41.1-darwin-arm64/smolvm": b"#!/bin/sh\necho ok\n"}
+        archive_src,
+        {
+            "smolvm-1.41.1-darwin-arm64/smolvm": b"#!/bin/sh\necho ok\n",
+            "smolvm-1.41.1-darwin-arm64/smolvm-bin": b"binary",
+            "smolvm-1.41.1-darwin-arm64/agent-rootfs/bin/busybox": b"busybox",
+            "smolvm-1.41.1-darwin-arm64/agent-rootfs/bin/smolvm": b"decoy",
+        },
+        symlinks={
+            "smolvm-1.41.1-darwin-arm64/agent-rootfs/bin/arch": "/bin/busybox",
+            "smolvm-1.41.1-darwin-arm64/agent-rootfs/etc/ssl/cert.pem": "/etc/ssl/certs/ca.pem",
+        },
+        hardlinks={
+            "smolvm-1.41.1-darwin-arm64/agent-rootfs/bin/sh": (
+                "smolvm-1.41.1-darwin-arm64/agent-rootfs/bin/busybox"
+            )
+        },
     )
     pin = PinnedRelease(
         archive_name="smolvm-1.41.1-darwin-arm64.tar.gz",
@@ -135,12 +179,45 @@ def test_ensure_smolvm_downloads_verifies_and_caches_tar_gz(
         probe=mac,
     )
     assert first.is_file()
+    assert "agent-rootfs" not in first.parts
+    assert os.access(first, os.X_OK)
+    assert os.access(first.parent / "smolvm-bin", os.X_OK)
+    assert (first.parent / "agent-rootfs" / "bin" / "arch").is_symlink()
     assert len(fetches) == 1
     assert any("Downloading smolvm" in m for m in messages)
 
     second = ensure_smolvm(fetcher=fake_fetch, which=lambda _name: None, probe=mac)
     assert second == first
     assert len(fetches) == 1
+
+
+def test_ensure_smolvm_rejects_escape_symlink_outside_agent_rootfs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive_src = tmp_path / "escape.tar.gz"
+    size, digest = _make_tar_gz(
+        archive_src,
+        {"smolvm": b"#!/bin/sh\n"},
+        symlinks={"evil-link": "/etc/passwd"},
+    )
+    pin = PinnedRelease(
+        archive_name="smolvm-1.41.1-darwin-arm64.tar.gz",
+        url="https://example.invalid/smolvm.tar.gz",
+        size=size,
+        sha256=digest,
+    )
+    monkeypatch.setitem(smolvm_runtime.RUNTIMES, ("darwin", "arm64"), pin)
+    monkeypatch.delenv("ATLAS_SMOLVM_BIN", raising=False)
+
+    def copy_archive(_url: str, dest: Path) -> None:
+        dest.write_bytes(archive_src.read_bytes())
+
+    with pytest.raises(SmolvmUnavailable, match="unsafe archive path"):
+        ensure_smolvm(
+            fetcher=copy_archive,
+            which=lambda _name: None,
+            probe=PlatformProbe(system="Darwin", machine="arm64"),
+        )
 
 
 def test_ensure_smolvm_rejects_corrupted_checksum(

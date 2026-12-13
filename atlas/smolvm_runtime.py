@@ -26,6 +26,7 @@ _CHUNK_BYTES = 256 * 1024
 _DOWNLOAD_TIMEOUT_S = 180.0
 _KVM_DEVICE = Path("/dev/kvm")
 _ENV_BIN = "ATLAS_SMOLVM_BIN"
+_WINDOWS_EXEC_SUFFIXES = frozenset({".exe", ".cmd", ".bat", ".com"})
 
 
 @dataclass(frozen=True)
@@ -138,21 +139,27 @@ def _install_dir() -> Path:
     return paths.smolvm_dir() / "runtime" / f"v{SMOLVM_VERSION}"
 
 
-def _installed_binary(release: PinnedRelease) -> Path | None:
-    root = _install_dir()
+def _find_binary_shallow(root: Path, executable_name: str, *, os_name: str) -> Path | None:
     if not root.is_dir():
         return None
-    direct = root / release.executable_name
-    if _is_executable(direct):
+    direct = root / executable_name
+    if _is_executable(direct, os_name=os_name):
         return direct
-    for candidate in sorted(root.rglob(release.executable_name)):
-        if candidate.is_file() and _is_executable(candidate):
+    for child in sorted(root.iterdir()):
+        if not child.is_dir() or child.name == "agent-rootfs":
+            continue
+        candidate = child / executable_name
+        if _is_executable(candidate, os_name=os_name):
             return candidate
     return None
 
 
-def _is_executable(path: Path) -> bool:
-    return path.is_file() and os.access(path, os.X_OK)
+def _is_executable(path: Path, *, os_name: str) -> bool:
+    if not path.is_file():
+        return False
+    if os_name == "windows":
+        return path.suffix.lower() in _WINDOWS_EXEC_SUFFIXES
+    return os.access(path, os.X_OK)
 
 
 def _default_access(path: Path, mode: int) -> bool:
@@ -169,7 +176,7 @@ def _download_http(url: str, destination: Path) -> None:
             with destination.open("wb") as handle:
                 for chunk in response.iter_bytes(_CHUNK_BYTES):
                     handle.write(chunk)
-    except httpx.HTTPError as failed:
+    except (httpx.HTTPError, OSError) as failed:
         raise SmolvmUnavailable(f"Couldn't download smolvm from {url}: {failed}") from failed
 
 
@@ -199,21 +206,33 @@ def _ensure_within(destination: Path, member_name: str) -> Path:
     return target
 
 
+def _in_guest_rootfs(member_name: str) -> bool:
+    return "agent-rootfs" in Path(member_name).parts
+
+
 def _extract_tar(archive: Path, destination: Path) -> None:
-    with tarfile.open(archive, "r:*") as tar:
-        for member in tar.getmembers():
-            _ensure_within(destination, member.name)
-            if member.issym() or member.islnk():
-                link_target = Path(member.name).parent / member.linkname
-                _ensure_within(destination, str(link_target))
-        tar.extractall(destination, filter="tar")
+    try:
+        with tarfile.open(archive, "r:*") as tar:
+            for member in tar.getmembers():
+                _ensure_within(destination, member.name)
+                if member.islnk():
+                    _ensure_within(destination, member.linkname)
+                elif member.issym() and not _in_guest_rootfs(member.name):
+                    link_target = Path(member.name).parent / member.linkname
+                    _ensure_within(destination, str(link_target))
+            tar.extractall(destination, filter="tar")
+    except (tarfile.TarError, OSError) as failed:
+        raise SmolvmUnavailable(f"Couldn't extract {archive.name}: {failed}") from failed
 
 
 def _extract_zip(archive: Path, destination: Path) -> None:
-    with zipfile.ZipFile(archive, "r") as zf:
-        for info in zf.infolist():
-            _ensure_within(destination, info.filename)
-        zf.extractall(destination)
+    try:
+        with zipfile.ZipFile(archive, "r") as zf:
+            for info in zf.infolist():
+                _ensure_within(destination, info.filename)
+            zf.extractall(destination)
+    except (zipfile.BadZipFile, OSError) as failed:
+        raise SmolvmUnavailable(f"Couldn't extract {archive.name}: {failed}") from failed
 
 
 def _extract_archive(archive: Path, destination: Path) -> None:
@@ -223,11 +242,16 @@ def _extract_archive(archive: Path, destination: Path) -> None:
         _extract_tar(archive, destination)
 
 
-def _find_extracted_binary(staging: Path, executable_name: str) -> Path:
-    for candidate in sorted(staging.rglob(executable_name)):
-        if candidate.is_file():
-            return candidate
-    raise SmolvmUnavailable(f"Archive did not contain `{executable_name}` after extraction.")
+def _mark_executables(staging: Path, executable_name: str, *, os_name: str) -> Path:
+    if os_name != "windows":
+        for name in (executable_name, "smolvm-bin", "virgl_render_server"):
+            for candidate in (staging / name, *(p / name for p in staging.iterdir() if p.is_dir())):
+                if candidate.is_file() and candidate.parent.name != "agent-rootfs":
+                    candidate.chmod(candidate.stat().st_mode | 0o755)
+    found = _find_binary_shallow(staging, executable_name, os_name=os_name)
+    if found is None:
+        raise SmolvmUnavailable(f"Archive did not contain `{executable_name}` after extraction.")
+    return found
 
 
 def find_installed_smolvm(
@@ -236,22 +260,24 @@ def find_installed_smolvm(
     probe: PlatformProbe | None = None,
 ) -> Path | None:
     """Locate an already-installed `smolvm` executable without preflight or network downloads."""
+    host = probe or PlatformProbe()
+    os_name, arch = _normalize_platform(host.system, host.machine)
     override = os.environ.get(_ENV_BIN, "").strip()
     if override:
         override_path = Path(override)
-        return override_path if _is_executable(override_path) else None
+        return override_path if _is_executable(override_path, os_name=os_name) else None
 
-    host = probe or PlatformProbe()
-    os_name, _ = _normalize_platform(host.system, host.machine)
+    release = RUNTIMES.get((os_name, arch))
+    if release is not None:
+        cached = _find_binary_shallow(_install_dir(), release.executable_name, os_name=os_name)
+        if cached is not None:
+            return cached
+
     exe_name = "smolvm.exe" if os_name == "windows" else "smolvm"
     on_path = which(exe_name)
     if on_path:
         return Path(on_path)
-
-    release = RUNTIMES.get(_normalize_platform(host.system, host.machine))
-    if release is None:
-        return None
-    return _installed_binary(release)
+    return None
 
 
 def ensure_smolvm(
@@ -262,48 +288,58 @@ def ensure_smolvm(
     probe: PlatformProbe | None = None,
 ) -> Path:
     """Locate or download the verified `smolvm` executable after checking platform readiness."""
-    release = preflight_platform(probe)
+    host = probe or PlatformProbe()
+    os_name, _ = _normalize_platform(host.system, host.machine)
+    release = preflight_platform(host)
+
     override = os.environ.get(_ENV_BIN, "").strip()
     if override:
         override_path = Path(override)
-        if not _is_executable(override_path):
+        if not _is_executable(override_path, os_name=os_name):
             raise SmolvmUnavailable(f"{_ENV_BIN}={override} is not an executable file.")
         return override_path
 
-    existing = find_installed_smolvm(which=which, probe=probe)
+    existing = find_installed_smolvm(which=which, probe=host)
     if existing is not None:
         return existing
 
     root = paths.smolvm_dir()
     root.mkdir(parents=True, exist_ok=True)
     with file_locks.held(root / "install.lock"):
-        cached = _installed_binary(release)
+        cached = _find_binary_shallow(_install_dir(), release.executable_name, os_name=os_name)
         if cached is not None:
             return cached
-        return _download_and_extract(release, say=say, fetcher=fetcher or _download_http)
+        return _download_and_extract(
+            release, os_name=os_name, say=say, fetcher=fetcher or _download_http
+        )
 
 
-def _download_and_extract(release: PinnedRelease, *, say: Say | None, fetcher: Fetcher) -> Path:
+def _download_and_extract(
+    release: PinnedRelease, *, os_name: str, say: Say | None, fetcher: Fetcher
+) -> Path:
     if say is not None:
         size_mb = release.size / (1024 * 1024)
         say(f"Downloading smolvm v{SMOLVM_VERSION} ({size_mb:.1f} MiB)...")
     target_dir = _install_dir()
     target_dir.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=target_dir.parent, prefix=".smolvm-dl-") as tmp:
-        tmp_dir = Path(tmp)
-        archive = tmp_dir / release.archive_name
-        fetcher(release.url, archive)
-        _verify_archive(archive, release)
-        staging = tmp_dir / "extracted"
-        staging.mkdir()
-        _extract_archive(archive, staging)
-        binary = _find_extracted_binary(staging, release.executable_name)
-        if not release.executable_name.endswith(".exe"):
-            binary.chmod(binary.stat().st_mode | 0o755)
-        if target_dir.exists():
-            shutil.rmtree(target_dir)
-        shutil.move(str(staging), str(target_dir))
-    installed = _installed_binary(release)
+    try:
+        with tempfile.TemporaryDirectory(dir=target_dir.parent, prefix=".smolvm-dl-") as tmp:
+            tmp_dir = Path(tmp)
+            archive = tmp_dir / release.archive_name
+            fetcher(release.url, archive)
+            _verify_archive(archive, release)
+            staging = tmp_dir / "extracted"
+            staging.mkdir()
+            _extract_archive(archive, staging)
+            _mark_executables(staging, release.executable_name, os_name=os_name)
+            if target_dir.exists():
+                shutil.rmtree(target_dir)
+            shutil.move(str(staging), str(target_dir))
+    except OSError as failed:
+        raise SmolvmUnavailable(
+            f"Couldn't install smolvm v{SMOLVM_VERSION} into {target_dir}: {failed}"
+        ) from failed
+    installed = _find_binary_shallow(target_dir, release.executable_name, os_name=os_name)
     if installed is None:
         raise SmolvmUnavailable(f"smolvm v{SMOLVM_VERSION} extracted without an executable binary.")
     return installed
