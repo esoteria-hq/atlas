@@ -614,6 +614,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
           const boxed = ports.box?.around(
             boxedJob(params.job_id, params.agent, {
               project: null,
+              path: undefined,
               stateDirs: params.harness?.state_dirs,
               relayed: params.agent === "pi" && Boolean(params.relay) && !params.model,
             }),

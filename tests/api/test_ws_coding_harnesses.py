@@ -284,9 +284,9 @@ def test_default_pi_launches_without_asking_where_and_skips_cloud_relay_with_pro
     assert starts[0]["agent"] == "pi" and "model_relay" in starts[0]
     assert "OPENAI_API_KEY" not in (starts[0].get("secrets") or {})
     assert starts[1]["agent"] == "pi" and "model_relay" not in starts[1]
-    assert (starts[1].get("secrets") or {}).get("OPENAI_API_KEY") == "sk-proj-user-own-key"
+    assert starts[1]["secrets"]["OPENAI_API_KEY"] == "sk-proj-user-own-key"
     assert starts[2]["agent"] == "acp" and "model_relay" not in starts[2]
-    assert (starts[2].get("secrets") or {}).get("OPENAI_API_KEY") == "sk-proj-user-own-key"
+    assert starts[2]["secrets"]["OPENAI_API_KEY"] == "sk-proj-user-own-key"
     assert starts[3]["agent"] == "acp" and "model_relay" in starts[3]
     assert starts[3].get("secrets") == {"STRIPE_TEST_KEY": "sk_test_non_provider"}
 

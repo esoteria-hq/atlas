@@ -72,7 +72,7 @@ def test_with_the_defaults_only_open_source_coding_agents_are_offered() -> None:
     said = json.dumps(tool)
     for own in ("claude_code", "codex", "Claude Code", "Codex", "Pro or Max", "OPENAI_API_KEY"):
         assert own not in said, own
-    assert "atlas (Atlas's coding agent), pi (Pi)." in _agent(tool)
+    assert "pi (Pi), atlas (Atlas's coding agent)." in _agent(tool)
     assert "sign_in" not in _actions(tool)
     assert {"choose", "models"} <= set(_actions(tool))
     changes = _code_changes()
@@ -86,7 +86,7 @@ def test_switched_on_the_users_claude_code_alone_is_offered_beside_open_source()
 
     tool = _offered()
 
-    assert "atlas (Atlas's coding agent), pi (Pi), or the user's own claude_code, only" in _agent(
+    assert "pi (Pi), atlas (Atlas's coding agent), or the user's own claude_code, only" in _agent(
         tool
     )
     assert {"choose", "models"} <= set(_actions(tool)) and "sign_in" not in _actions(tool)
