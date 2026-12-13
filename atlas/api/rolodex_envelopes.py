@@ -98,6 +98,14 @@ class EnvelopeReader:
             # A page token can expire: the read back starts again from how far it reached.
             envelopes.problem(database, reach.connection.id, part, words, restart_page=True)
             self._next[key] = self._using.clock().timestamp() + 60
+        except Exception:
+            logger.exception(
+                "reading %s envelopes for the Rolodex failed; the next pass retries", part
+            )
+            envelopes.problem(
+                database, reach.connection.id, part, "reading envelopes failed", restart_page=True
+            )
+            self._next[key] = self._using.clock().timestamp() + 60
 
     async def _own_addresses(self, reach: Reach, now: float) -> set[str]:
         connected_at = reach.connection.connected_at

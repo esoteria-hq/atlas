@@ -40,4 +40,4 @@ async def test_empty_body_google_responses_return_empty_results() -> None:
         assert await google_observation.drive_page(http, "access", "tok") == {}
         changed = await google_calendar_reading.changes(http, "access", "tok", page_token=None)
         assert changed is not None and changed.meetings == []
-        assert await google_drive.list_files(http, "access", query=None, limit=10) == []
+        assert await google_drive.search(http, "access", "trashed = false", limit=10) == []

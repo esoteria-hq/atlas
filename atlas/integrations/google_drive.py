@@ -282,7 +282,7 @@ async def _json(http: httpx.AsyncClient, access_token: str, url: str, params: Js
     )
     if response.is_error:
         raise provider_error("Google", response)
-    return response.json()
+    return response.json() if response.content else {}
 
 
 async def _bytes(http: httpx.AsyncClient, access_token: str, url: str, params: Json) -> bytes:

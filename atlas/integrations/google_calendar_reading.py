@@ -96,7 +96,7 @@ async def changes(
         return None
     if response.is_error:
         raise provider_error("Google", response)
-    found: Json = response.json()
+    found: Json = response.json() if response.content else {}
     return Changes(
         _meetings(found), _text(found.get("nextPageToken")), _text(found.get("nextSyncToken"))
     )
@@ -168,4 +168,4 @@ async def _get(
     )
     if response.is_error:
         raise provider_error("Google", response)
-    return response.json()
+    return response.json() if response.content else {}
