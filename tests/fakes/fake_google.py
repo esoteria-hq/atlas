@@ -472,7 +472,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
                     await self.refresh_hold.reach()
                 if self._refresh_failure is not None:
                     return httpx.Response(self._refresh_failure, text="Service Unavailable")
-                return self._refresh(form.get("refresh_token", ""))
+                return self._refresh(form.get("refresh_token", ""), form.get("client_id", ""))
             case _:
                 return _oauth_error("unsupported_grant_type")
 
@@ -497,11 +497,13 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             },
         )
 
-    def _refresh(self, refresh: str) -> httpx.Response:
+    def _refresh(self, refresh: str, client_id: str = "") -> httpx.Response:
         with self._lock:
             grant = self._refresh_tokens.get(refresh)
             if grant is None or refresh in self._dead:
                 return _oauth_error("invalid_grant", "Token has been expired or revoked.")
+            if client_id and client_id != CLIENT_ID:
+                return _oauth_error("unauthorized_client", "Unauthorized")
             access = f"google-access-{next(self._ids)}"
             self._tokens[access] = grant
         return httpx.Response(

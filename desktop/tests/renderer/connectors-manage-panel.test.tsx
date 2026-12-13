@@ -327,4 +327,24 @@ describe("engine-backed OAuth sign-out reasons and blocked scopes in Manage", ()
       "Not granted on last sign-in: Calendar.",
     );
   });
+
+  it("explains client_invalid in plain language in both banner and Manage", async () => {
+    const engine = new FakeEngine();
+    const google = engine.connect("dana@acme.com", ["Gmail"]);
+    google.state = "needs_reconnect";
+    google.sign_out_reason = "client_invalid";
+
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, /^Connectors/);
+    const expected =
+      "Google needs a fresh sign-in because Atlas's app connection changed. Reconnect to restore access.";
+    const banner = await screen.findByRole("region", { name: "Google stopped working" });
+    expect(banner).toHaveTextContent(expected);
+
+    const connected = screen.getByRole("region", { name: "Connected" });
+    const card = within(connected).getByRole("article", { name: /^Google/ });
+    await user.click(within(card).getByRole("button", { name: "Manage Google" }));
+    const drawer = screen.getByRole("dialog", { name: "Google" });
+    expect(within(drawer).getByRole("alert")).toHaveTextContent(expected);
+  });
 });

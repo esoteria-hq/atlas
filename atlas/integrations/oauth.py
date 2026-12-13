@@ -62,8 +62,12 @@ class SignedOut(OAuthError):
     back. Any other refusal (the provider failing, Atlas's own client) may pass."""
 
 
-# The refusals of a refresh that mean the user's sign-in is gone.
-_SIGNED_OUT = frozenset({"invalid_grant", "interaction_required", "consent_required"})
+# The refusals of a refresh that mean the user's sign-in is gone. `unauthorized_client` is
+# what Google returns when a refresh token was minted by an older OAuth client; `invalid_client`
+# stays out so a transient bad client secret doesn't sign users out.
+_SIGNED_OUT = frozenset(
+    {"invalid_grant", "interaction_required", "consent_required", "unauthorized_client"}
+)
 
 
 @dataclass(frozen=True)
@@ -132,6 +136,7 @@ async def exchange_code(
         refresh_token=refresh,
         expires_at=lasting(answer.get("expires_in"), now=now),
         scopes=tuple(str(answer.get("scope", "")).split()),
+        client_id=app.client_id,
     )
 
 
@@ -158,6 +163,7 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
         refresh_token=refreshed if isinstance(refreshed, str) else tokens.refresh_token,
         expires_at=lasting(answer.get("expires_in"), now=now),
         scopes=tuple(scopes) if scopes else tokens.scopes,
+        client_id=app.client_id,
     )
 
 

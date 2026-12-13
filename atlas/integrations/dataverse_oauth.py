@@ -117,8 +117,11 @@ async def exchange_code(
         )
     )
     settings = cast(dict[str, str], json.loads(at or "{}"))
-    return _tokens(
-        answer, now=now, domain=environment(settings["environment"]), tenant=settings["tenant"]
+    return replace(
+        _tokens(
+            answer, now=now, domain=environment(settings["environment"]), tenant=settings["tenant"]
+        ),
+        client_id=app.client_id,
     )
 
 
@@ -143,10 +146,18 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
             )
         )
     except OAuthError as error:
-        if error.error in {"invalid_grant", "interaction_required", "consent_required"}:
+        if error.error in {
+            "invalid_grant",
+            "interaction_required",
+            "consent_required",
+            "unauthorized_client",
+        }:
             raise SignedOut(error.error, error.description) from error
         raise
-    return _tokens(answer, now=now, domain=tokens.api_domain, tenant=tokens.company, before=tokens)
+    return replace(
+        _tokens(answer, now=now, domain=tokens.api_domain, tenant=tokens.company, before=tokens),
+        client_id=app.client_id,
+    )
 
 
 def _tokens(
