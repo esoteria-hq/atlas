@@ -9072,6 +9072,7 @@ export type ForgetStore =
   | "memory log"
   | "LESSONS.md"
   | "NOW.md"
+  | "HARNESS_STATE.json"
   | "YOUR_VOICE.md"
   | "Rolodex"
   | "Rolodex notes"

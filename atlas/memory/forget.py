@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Literal
 
 from atlas.forgotten_topics import Topic, topic_of
-from atlas.memory import archive, daily, layout, lessons, log, now_focus
+from atlas.memory import archive, continual_harness, daily, layout, lessons, log, now_focus
 from atlas.memory.evidence import parse as parse_evidence
 from atlas.memory.files import file_lock, path_of, read_raw, snapshot_lock, write_file
 from atlas.memory.layout import SECTIONS, SELLING_LABELS, Line, Target, value_of
@@ -27,6 +27,7 @@ type Store = Literal[
     "memory log",
     "LESSONS.md",
     "NOW.md",
+    "HARNESS_STATE.json",
 ]
 _FILE_NAMES: dict[Target, Store] = {"user": "USER.md", "memory": "MEMORY.md"}
 _TARGETS: tuple[Target, ...] = ("memory", "user")
@@ -117,6 +118,7 @@ def purge(forgetting: Forgetting, *, now: float) -> None:
             log.forget_holding(forgetting.holds)
         lessons.forget_holding(forgetting.holds)
         now_focus.forget_holding(forgetting.holds)
+        continual_harness.forget_holding(forgetting.holds, now=now)
 
 
 def still_holding(forgetting: Forgetting) -> list[Store]:
@@ -137,6 +139,8 @@ def still_holding(forgetting: Forgetting) -> list[Store]:
             held.append("LESSONS.md")
         if now_focus.holding(forgetting.holds):
             held.append("NOW.md")
+        if continual_harness.holding(forgetting.holds):
+            held.append("HARNESS_STATE.json")
     return held
 
 
@@ -247,4 +251,5 @@ def forget_all() -> bool:
         daily.forget_all()
         held = lessons.forget_all() or held
         held = now_focus.forget_all() or held
+        held = continual_harness.forget_all() or held
     return held
