@@ -185,7 +185,9 @@ async def write(writer: Writer, path: str) -> bool:
         _failed_at[asked] = writer.clock().timestamp()
         logger.exception("writing a Rolodex page's overview failed")
         return False
-    if overview is None or not _saved(path, overview):
+    if overview is None:
+        return False
+    if not _saved(path, overview):
         _asked.discard(asked)
         _failed_at[asked] = writer.clock().timestamp()
         return False

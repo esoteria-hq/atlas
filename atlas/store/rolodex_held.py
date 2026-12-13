@@ -5,15 +5,15 @@ import sqlite3
 import subprocess
 import tempfile
 from collections.abc import Generator
-from contextlib import AbstractContextManager, closing, contextmanager, nullcontext, suppress
+from contextlib import AbstractContextManager, contextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 from atlas import paths
 from atlas.folder_delete import delete_folder
+from atlas.store import db, rolodex_readings
 from atlas.store import rolodex_pages as pages
-from atlas.store import rolodex_readings
 from atlas.store.rolodex_lock import one_change_at_a_time
 from atlas.store.rolodex_pages import (
     ASK,
@@ -254,8 +254,7 @@ def _written(
 def _copy_sqlite(source: Path, dest: Path) -> None:
     """Copy a WAL-mode SQLite file consistently so uncheckpointed frames are preserved."""
     _unlink_sqlite(dest)
-    with closing(sqlite3.connect(source)) as src, closing(sqlite3.connect(dest)) as dst:
-        src.backup(dst)
+    db.backup_database(source, dest)
 
 
 def _unlink_sqlite(path: Path) -> None:

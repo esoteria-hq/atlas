@@ -199,6 +199,7 @@ def nothing_asked_for_an_overview(monkeypatch: pytest.MonkeyPatch) -> None:
     """Each test starts with no Rolodex page's words asked about, as a new engine does: pytest cuts
     a test's folder name to 30 characters and gives a passing test's deleted folder to the next."""
     monkeypatch.setattr(rolodex_overviews, "_asked", set[tuple[str, str, str]]())
+    monkeypatch.setattr(rolodex_overviews, "_failed_at", dict[tuple[str, str, str], float]())
 
 
 @pytest.fixture(autouse=True)

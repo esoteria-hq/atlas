@@ -55,7 +55,7 @@ def _stamp_path() -> Path:
     return paths.memory_file().with_name(".consolidated.json")
 
 
-def last_consolidated(target: Target) -> float:
+def _last_consolidated(target: Target) -> float:
     raw = read_raw(_stamp_path())
     if not raw:
         return 0.0
@@ -94,7 +94,7 @@ def needs_consolidation(target: Target, lines: Sequence[Line], *, now: float) ->
         return False
     if layout.used(target, list(lines)) < CONSOLIDATE_AT:
         return False
-    return (now - last_consolidated(target)) >= COOLDOWN_SECONDS
+    return (now - _last_consolidated(target)) >= COOLDOWN_SECONDS
 
 
 def _merged_evidence(matched: Sequence[Line]) -> str:

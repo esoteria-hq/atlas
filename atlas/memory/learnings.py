@@ -405,7 +405,10 @@ def cold_recall(
     if not terms or limit <= 0 or max_chars <= 0:
         return []
     with _CACHE_LOCK:
-        indexed = _index_locked()
+        try:
+            indexed = _index_locked()
+        except OSError:
+            return []
         results: list[dict[str, Any]] = []
         seen: set[tuple[str, str, str]] = set()
         used_chars = 0
