@@ -46,6 +46,6 @@ def duplicate(
             json.dumps({"digest": digest, "task_id": task.id}),
             None,
             using.clock().timestamp(),
-            again_at=using.clock().timestamp(),
+            again_at=source_positions.UNTIL_WOKEN,
         )
     return False

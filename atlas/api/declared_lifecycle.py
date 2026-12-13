@@ -77,7 +77,9 @@ def collect(reach: Reach) -> None:
                     ),
                     now,
                 )
-            source_positions.save(database, account.id, key, digest, None, now, again_at=now)
+            source_positions.save(
+                database, account.id, key, digest, None, now, again_at=source_positions.UNTIL_WOKEN
+            )
 
 
 def current(using: Using, observation: observations.Observation) -> dict[str, object] | None:

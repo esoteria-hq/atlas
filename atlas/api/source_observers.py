@@ -135,13 +135,22 @@ async def _produce(using: Using, devices: Devices | None, discover_mail: bool = 
             if not config.proactivity_settings().enabled:
                 quiet_sources.not_reading(using.database)
             else:
-                await asyncio.gather(
+                outcomes = await asyncio.gather(
                     receive_promises(using),
                     *(
                         _observe_account(using, account, slots, discover_mail)
                         for account in connections.list_connections(using.database)
                     ),
+                    return_exceptions=True,
                 )
+                for outcome in outcomes:
+                    if isinstance(outcome, BaseException) and not isinstance(outcome, Exception):
+                        raise outcome
+                    if isinstance(outcome, Exception):
+                        logger.error(
+                            "Source collection failed; the next bounded pass will retry",
+                            exc_info=outcome,
+                        )
         except Exception:
             logger.exception("Source collection failed; the next bounded pass will retry")
         background_loops.passed()

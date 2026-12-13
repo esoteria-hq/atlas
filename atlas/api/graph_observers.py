@@ -385,7 +385,7 @@ async def _observe(
                 digest,
                 None,
                 now,
-                again_at=now,
+                again_at=source_positions.UNTIL_WOKEN,
             )
 
 

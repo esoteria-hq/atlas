@@ -504,7 +504,9 @@ def _keep_versions(
     database: sqlite3.Connection, connection_id: str, keys: list[str], version: str, now: float
 ) -> None:
     for key in keys:
-        source_positions.save(database, connection_id, key, version, None, now, again_at=now)
+        source_positions.save(
+            database, connection_id, key, version, None, now, again_at=source_positions.UNTIL_WOKEN
+        )
 
 
 async def _calendar_change(
