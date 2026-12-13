@@ -109,7 +109,9 @@ describe("Settings > Coding", () => {
       await within(defaultGroup).findByRole("radio", { name: "Use Goose as default" }),
     ).toBeInTheDocument();
     expect(within(defaultGroup).getByText("Not found")).toBeInTheDocument();
-    expect(within(defaultGroup).getByText("brew install block-goose-cli")).toBeInTheDocument();
+    const gooseHint = within(defaultGroup).getByText("brew install block-goose-cli");
+    expect(gooseHint).toBeInTheDocument();
+    expect(gooseHint.closest("button")).toBeNull();
 
     await user.click(within(section).getByRole("button", { name: "Customize Cline" }));
     const customizeDrawer = await screen.findByRole("dialog", { name: "Add coding harness" });
@@ -149,5 +151,24 @@ describe("Settings > Coding", () => {
     expect(
       await within(section).findByRole("button", { name: "Open Connectors" }),
     ).toBeInTheDocument();
+  });
+
+  it("auto-slugifies Harness ID while typing Name until the user edits ID manually", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMainWindow({ engine, sources: new FakeSettings().sources });
+    const section = await settingsTo(user, "Coding");
+
+    await user.click(await within(section).findByRole("button", { name: "Add harness" }));
+    const drawer = await screen.findByRole("dialog", { name: "Add coding harness" });
+    const nameInput = within(drawer).getByLabelText("Harness name");
+    const idInput = within(drawer).getByLabelText("Harness ID");
+
+    await user.type(nameInput, "My Agent");
+    expect(idInput).toHaveValue("my-agent");
+
+    await user.clear(idInput);
+    await user.type(idInput, "custom-slug");
+    await user.type(nameInput, " Pro");
+    expect(idInput).toHaveValue("custom-slug");
   });
 });

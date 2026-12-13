@@ -15485,8 +15485,7 @@ export interface RpcMethods {
    */
   "coding_harness.read": { params: CodingHarnessesReadParams; result: CodingHarnessesView };
   /**
-   * Remove a user-configured ACP coding harness and revert the default to Atlas's coding agent if
-   * it was selected.
+   * Remove a user-configured ACP coding harness and revert the default to Pi if it was selected.
    */
   "coding_harness.remove": { params: CodingHarnessRemoveParams; result: CodingHarnessesView };
   /** Validate and save (create or update) a user-configured open-source ACP coding harness. */

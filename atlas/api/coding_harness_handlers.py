@@ -329,8 +329,8 @@ CODING_HARNESS_ANSWERS = (
         "coding_harness.remove",
         remove,
         (
-            "Remove a user-configured ACP coding harness and revert the default to Atlas's"
-            " coding agent if it was selected."
+            "Remove a user-configured ACP coding harness and revert the default to Pi if it was"
+            " selected."
         ),
     ),
 )

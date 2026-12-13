@@ -6,6 +6,7 @@ import { FIELD, Row, ROWS } from "./settings-parts";
 
 export interface DraftHarness {
   editing: boolean;
+  idTouched: boolean;
   id: string;
   name: string;
   command: string;
@@ -16,6 +17,7 @@ export interface DraftHarness {
 
 export const EMPTY_DRAFT: DraftHarness = {
   editing: false,
+  idTouched: false,
   id: "",
   name: "",
   command: "",
@@ -35,6 +37,7 @@ export function slugifyHarnessId(name: string): string {
 export function draftFromPreset(preset: CodingHarnessPreset): DraftHarness {
   return {
     editing: false,
+    idTouched: true,
     id: preset.id,
     name: preset.name,
     command: preset.command,
@@ -47,6 +50,7 @@ export function draftFromPreset(preset: CodingHarnessPreset): DraftHarness {
 export function draftFromHarness(item: CodingHarnessItem): DraftHarness {
   return {
     editing: true,
+    idTouched: true,
     id: item.slug ?? item.id.replace(/^acp:/, ""),
     name: item.name,
     command: item.command,
@@ -78,10 +82,14 @@ export function CodingHarnessDrawer({
   return (
     <Drawer
       title={draft.editing ? `Edit ${draft.name || draft.id}` : "Add coding harness"}
-      onClose={onClose}
+      onClose={() => {
+        if (!locked) onClose();
+      }}
       foot={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button disabled={locked} onClick={onClose}>
+            Cancel
+          </Button>
           <Button variant="primary" disabled={locked} onClick={onSave}>
             Save harness
           </Button>
@@ -119,7 +127,7 @@ export function CodingHarnessDrawer({
                 onChange({
                   ...draft,
                   name: nextName,
-                  id: draft.editing ? draft.id : draft.id || slugifyHarnessId(nextName),
+                  id: draft.editing || draft.idTouched ? draft.id : slugifyHarnessId(nextName),
                 });
               }}
             />
@@ -131,7 +139,7 @@ export function CodingHarnessDrawer({
               placeholder="goose"
               value={draft.id}
               disabled={locked || draft.editing}
-              onChange={(event) => onChange({ ...draft, id: event.target.value })}
+              onChange={(event) => onChange({ ...draft, id: event.target.value, idTouched: true })}
             />
           </Row>
           <Row title="Command">

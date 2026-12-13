@@ -108,79 +108,82 @@ function ConfiguredHarnessRow({
   const cmd = commandLine(item.command, item.args);
   return (
     <li
+      role="none"
       aria-current={isDefault ? "true" : undefined}
-      className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-5 py-3.5"
+      className="flex min-h-[60px] flex-col gap-2 px-5 py-3.5"
     >
-      <button
-        data-raw="row"
-        type="button"
-        role="radio"
-        aria-checked={isDefault}
-        aria-label={`Use ${item.name} as default`}
-        disabled={locked}
-        onClick={() => !isDefault && onSelect(item.id)}
-        className="flex min-w-[220px] flex-1 items-center gap-3.5 border-0 bg-transparent p-0 text-left disabled:opacity-60"
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex size-4 flex-none items-center justify-center rounded-full border-[1.5px] transition-colors",
-            isDefault ? "border-ink" : "border-ink-4",
-          )}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <button
+          data-raw="row"
+          type="button"
+          role="radio"
+          aria-checked={isDefault}
+          aria-label={`Use ${item.name} as default`}
+          disabled={locked}
+          onClick={() => !isDefault && onSelect(item.id)}
+          className="flex min-w-[220px] flex-1 items-center gap-3.5 border-0 bg-transparent p-0 text-left disabled:opacity-60"
         >
-          {isDefault && <span className="size-2 rounded-full bg-ink" />}
-        </span>
-        <span className="grid size-9 flex-none place-items-center rounded-inset bg-paper-3 text-ink-2">
-          <Icon name={HARNESS_ICON[item.kind]} />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="text-body font-medium text-ink">{item.name}</span>
-            {chips.map((label) => (
-              <Chip key={label}>{label}</Chip>
-            ))}
+          <span
+            aria-hidden="true"
+            className={cn(
+              "flex size-4 flex-none items-center justify-center rounded-full border-[1.5px] transition-colors",
+              isDefault ? "border-ink" : "border-ink-4",
+            )}
+          >
+            {isDefault && <span className="size-2 rounded-full bg-ink" />}
           </span>
-          {item.summary && <span className="text-faint text-ink-3">{item.summary}</span>}
-          {cmd && <span className="truncate font-mono text-faint text-ink-3">{cmd}</span>}
-          {item.installed === false && item.install_hint && (
-            <span className="text-faint text-ink-2">
-              <Commands words={installHintWords(item.install_hint)} />
+          <span className="grid size-9 flex-none place-items-center rounded-inset bg-paper-3 text-ink-2">
+            <Icon name={HARNESS_ICON[item.kind]} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="text-body font-medium text-ink">{item.name}</span>
+              {chips.map((label) => (
+                <Chip key={label}>{label}</Chip>
+              ))}
+            </span>
+            {item.summary && <span className="text-faint text-ink-3">{item.summary}</span>}
+            {cmd && <span className="truncate font-mono text-faint text-ink-3">{cmd}</span>}
+          </span>
+        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {item.installed === true && <StatusDot tone="ok">Ready</StatusDot>}
+          {item.installed === false && <StatusDot tone="muted">Not found</StatusDot>}
+          {isDefault && (
+            <span className="flex items-center gap-1 text-meta font-medium text-ink">
+              <Icon name="check" size="s" />
+              In use
             </span>
           )}
-        </span>
-      </button>
-      <div className="flex flex-wrap items-center gap-2">
-        {item.installed === true && <StatusDot tone="ok">Ready</StatusDot>}
-        {item.installed === false && <StatusDot tone="muted">Not found</StatusDot>}
-        {isDefault && (
-          <span className="flex items-center gap-1 text-meta font-medium text-ink">
-            <Icon name="check" size="s" />
-            In use
-          </span>
-        )}
-        {item.removable && (
-          <>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={`Edit ${item.name}`}
-              disabled={locked}
-              onClick={() => onEdit(item)}
-            >
-              Edit
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={`Remove ${item.name}`}
-              disabled={locked}
-              onClick={() => onRemove(item)}
-            >
-              Remove
-            </Button>
-          </>
-        )}
+          {item.removable && (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Edit ${item.name}`}
+                disabled={locked}
+                onClick={() => onEdit(item)}
+              >
+                Edit
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Remove ${item.name}`}
+                disabled={locked}
+                onClick={() => onRemove(item)}
+              >
+                Remove
+              </Button>
+            </>
+          )}
+        </div>
       </div>
+      {item.installed === false && item.install_hint && (
+        <div className="pl-[68px] text-faint text-ink-2 [overflow-wrap:anywhere]">
+          <Commands words={installHintWords(item.install_hint)} />
+        </div>
+      )}
     </li>
   );
 }
@@ -214,7 +217,7 @@ function CatalogPresetRow({
           )}
           {cmd && <span className="truncate font-mono text-faint text-ink-3">{cmd}</span>}
           {preset.installed !== true && preset.install_hint && (
-            <span className="text-faint text-ink-3">
+            <span className="text-faint text-ink-3 [overflow-wrap:anywhere]">
               <Commands words={installHintWords(preset.install_hint)} />
             </span>
           )}
@@ -443,7 +446,9 @@ export function CodingTab() {
           onChange={setDraft}
           onPickPreset={openPreset}
           onSave={() => void saveDraft()}
-          onClose={() => setDraft(null)}
+          onClose={() => {
+            if (!locked) setDraft(null);
+          }}
         />
       )}
 
