@@ -303,9 +303,48 @@ def _platform_chrome_candidates() -> list[Path]:
     return []
 
 
+def _probe_cloud_computer(address: str) -> Check:
+    key_path = paths.cloud_computer_key()
+    if not key_path.is_file():
+        return Check(
+            name="browser",
+            status="warn",
+            detail=f"Cloud computer configured at {address}, but its key file is missing.",
+            fix=(
+                "Run `atlas cloud-computer smolvm` or `atlas cloud-computer docker` to issue a key."
+            ),
+        )
+    try:
+        key = key_path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return Check(
+            name="browser",
+            status="warn",
+            detail=f"Cloud computer configured at {address}, but its key file cannot be read.",
+            fix="Check permissions on credentials/cloud-computer.key or re-run setup.",
+        )
+    req = Request(f"{address.rstrip('/')}/activity", headers={"Authorization": f"Bearer {key}"})
+    try:
+        with urlopen(req, timeout=1.5) as resp:
+            if getattr(resp, "status", 200) == 200:
+                return Check(
+                    name="browser",
+                    status="ok",
+                    detail=f"Cloud computer reachable at {address}.",
+                )
+    except (URLError, OSError, ValueError):
+        pass
+    return Check(
+        name="browser",
+        status="warn",
+        detail=f"Cloud computer configured at {address} is not currently reachable.",
+        fix="Start it with `atlas cloud-computer smolvm` or `atlas cloud-computer docker`.",
+    )
+
+
 def _check_browser() -> Check:
-    if config.secret("CLOUD_COMPUTER_URL"):
-        return Check(name="browser", status="ok", detail="Cloud computer URL configured.")
+    if address := config.cloud_computer_address():
+        return _probe_cloud_computer(address)
     if atlas_chrome := browsing_place.atlas_chrome_address():
         return Check(
             name="browser",
@@ -324,7 +363,7 @@ def _check_browser() -> Check:
     if sys.platform == "linux" and machine in ("aarch64", "arm64"):
         fix = (
             "Install system Chromium (not a snap), e.g. `sudo apt install chromium`, "
-            "or configure CLOUD_COMPUTER_URL."
+            "or run `atlas cloud-computer smolvm` / `atlas cloud-computer docker`."
         )
     else:
         fix = "Install Google Chrome or run the Atlas installer to set up Atlas's Chrome."
