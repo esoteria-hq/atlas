@@ -16,9 +16,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import log_lines, paths, trace_view
+from atlas import config, local_tts, log_lines, paths, trace_view
 from atlas.api.voice_memos import segments
-from atlas.integrations import deepgram_speak
+from atlas.integrations import deepgram_speak, tts_server
 from atlas.integrations.providers import Providers
 from atlas.proactive import run_metrics, trace_copy
 from atlas.proactive.worker import Worker
@@ -255,3 +255,80 @@ def test_a_memo_is_spoken_in_stretches() -> None:
     assert all(len(stretch) > 1_500 - len(sentence) for stretch in cut[1:])
     assert " ".join(cut) == " ".join(long.split())[: len(" ".join(cut))]
     assert segments("Short and sweet.") == (["Short and sweet."], False)
+
+
+def test_playing_a_memo_without_deepgram_key_speaks_locally_for_free(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    spoken_calls: list[tuple[str, str]] = []
+
+    async def fake_local_speak(text: str, voice_id: str, model: Any, downloads: Any) -> bytes:
+        spoken_calls.append((text, voice_id))
+        return f"ID3-local:{voice_id}:{text}".encode()
+
+    def _noop_prefetch(_self: local_tts.LocalTtsDownloads, _model: Any) -> None:
+        return None
+
+    monkeypatch.setattr(local_tts, "speak", fake_local_speak)
+    monkeypatch.setattr(local_tts.LocalTtsDownloads, "prefetch", _noop_prefetch)
+    fake_openai.reply(memo())
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Send me a voice note summarising my day")
+    named = {"session_id": session, "tool_call_id": "memo"}
+
+    first = rpc.call("voice_memo.audio", {**named, "segment": 0})
+    again = rpc.call("voice_memo.audio", {**named, "segment": 0})
+
+    assert first == again
+    assert first["media_type"] == "audio/mpeg"
+    assert base64.b64decode(first["data"]) == f"ID3-local:af_heart:{MEMO}".encode()
+    assert spoken_calls == [(MEMO, "af_heart")]
+    with closing(connect()) as database:
+        rows = database.execute(
+            "SELECT actual_usd FROM call_allowances WHERE task_id IS NULL"
+        ).fetchall()
+        [speech] = traces.side_calls(database)
+    assert rows == []
+    assert speech.usage.cost_usd == 0.0
+    assert speech.status == "answered"
+
+
+def test_playing_a_memo_through_local_tts_server_returns_server_audio(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    config.save_tts_server("http://127.0.0.1:8000", model="qwen3-tts", voice="narrator")
+    seen: list[httpx.Request] = []
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200,
+            content=b"RIFF\x24\x00\x00\x00WAVEfmt -voicebox",
+            headers={"content-type": "audio/wav"},
+        )
+
+    monkeypatch.setattr(
+        tts_server,
+        "http_client",
+        lambda timeout=60.0: httpx.AsyncClient(transport=httpx.MockTransport(serve)),
+    )
+    fake_openai.reply(memo())
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Send me a voice note summarising my day")
+    named = {"session_id": session, "tool_call_id": "memo"}
+
+    first = rpc.call("voice_memo.audio", {**named, "segment": 0})
+    again = rpc.call("voice_memo.audio", {**named, "segment": 0})
+
+    assert first == again
+    assert first["media_type"] == "audio/wav"
+    assert base64.b64decode(first["data"]).startswith(b"RIFF")
+    assert len(seen) == 1
+    assert json.loads(seen[0].content) == {
+        "model": "qwen3-tts",
+        "input": MEMO,
+        "voice": "narrator",
+        "response_format": "mp3",
+    }

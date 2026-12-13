@@ -232,26 +232,36 @@ def test_cloud_speech_saves_and_switches_custom_model_without_repasting_key(
 
 def test_speech_preferences_save_language_and_voice_and_reset_to_multilingual_auto(
     rpc: Rpc,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from atlas import config
     from atlas.config_voice import speech_to_text, voice_language
 
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
     initial = rpc.call("speech.get", {})
     assert initial["language"] == "auto"
-    assert initial["voice"] == "aura-2-thalia-en"
+    assert initial["voice"] == "af_heart"
+    assert initial["tts"]["chosen"] == "kokoro-82m-onnx"
+    assert initial["tts"]["voice"] == "af_heart"
     assert any(item["code"] == "auto" for item in initial["languages"])
-    assert any(item["id"] == "aura-2-apollo-en" for item in initial["voices"])
+    assert any(item["id"] == "bf_emma" for item in initial["voices"])
     assert voice_language() is None
     assert speech_to_text().language == "multi"
 
     updated = rpc.call(
         "speech.set_preferences",
-        {"language": "es", "voice": "aura-2-apollo-en"},
+        {"language": "es", "voice": "bf_emma"},
     )
     assert updated["language"] == "es"
-    assert updated["voice"] == "aura-2-apollo-en"
+    assert updated["voice"] == "bf_emma"
+    assert updated["tts"]["chosen"] == "kokoro-82m-onnx"
     assert voice_language() == "es"
     assert speech_to_text().language == "es"
+    assert config.speech_voice() == "bf_emma"
+
+    cloud_voice = rpc.call("speech.set_preferences", {"voice": "aura-2-apollo-en"})
+    assert cloud_voice["voice"] == "aura-2-apollo-en"
+    assert cloud_voice["tts"]["chosen"] == "deepgram-aura-2"
     assert config.speech_voice() == "aura-2-apollo-en"
 
     auto_again = rpc.call("speech.set_preferences", {"language": "auto"})
@@ -264,3 +274,48 @@ def test_speech_preferences_save_language_and_voice_and_reset_to_multilingual_au
         rpc.call("speech.set_preferences", {"language": "klingon"})
     with pytest.raises(RpcError, match="doesn't know that voice"):
         rpc.call("speech.set_preferences", {"voice": "not-a-voice"})
+
+
+def test_tts_server_and_backend_switching_over_ws(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas.integrations import tts_server
+
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    with pytest.raises(RpcError, match="Add your Deepgram key"):
+        rpc.call("speech.tts_choose", {"model": "deepgram-aura-2"})
+    with pytest.raises(RpcError, match="Connect your local TTS server"):
+        rpc.call("speech.tts_choose", {"model": "tts-server"})
+
+    def ok(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"ID3-probe", headers={"content-type": "audio/mpeg"})
+
+    monkeypatch.setattr(
+        tts_server,
+        "http_client",
+        lambda timeout=20.0: httpx.AsyncClient(transport=httpx.MockTransport(ok)),
+    )
+    saved = rpc.call(
+        "speech.tts_save_server",
+        {
+            "address": "http://127.0.0.1:8000",
+            "model": "qwen3-tts",
+            "voice": "narrator",
+            "key": "tts-secret-key-1234",
+        },
+    )
+    assert saved["works"] is True
+    assert "tts-secret-key-1234" not in str(saved)
+    assert saved["speech"]["tts"]["chosen"] == "tts-server"
+    assert saved["speech"]["tts"]["server"]["address"] == "http://127.0.0.1:8000"
+    assert saved["speech"]["tts"]["server"]["model"] == "qwen3-tts"
+    assert saved["speech"]["tts"]["server"]["voice"] == "narrator"
+    assert saved["speech"]["tts"]["server"]["key_from"] == "key_file"
+
+    back_local = rpc.call("speech.tts_choose", {"model": "kokoro-82m-onnx"})
+    assert back_local["tts"]["chosen"] == "kokoro-82m-onnx"
+
+    removed = rpc.call("speech.tts_remove_server", {})
+    assert removed["tts"]["server"]["address"] is None
+    assert removed["tts"]["server"]["key_from"] is None
+    assert removed["tts"]["chosen"] == "kokoro-82m-onnx"

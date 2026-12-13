@@ -13075,6 +13075,10 @@ export type SpeechLanguages = "english" | "multilingual";
 
 export type LocalSpeechState = "installed" | "downloading" | "missing" | "failed" | "unsupported";
 
+export type LocalTtsState = "installed" | "downloading" | "missing" | "failed";
+
+export type TtsBackendId = "kokoro-82m-onnx" | "tts-server" | "deepgram-aura-2";
+
 export type SpeechProviderId =
   "deepgram" | "openai" | "groq" | "elevenlabs" | "assemblyai" | "mistral" | "gemini";
 
@@ -13123,11 +13127,49 @@ export interface SpeechLanguageOption {
   name: string;
 }
 
-/** One selectable Deepgram Aura-2 voice for Atlas's voice memos. */
+/** One selectable voice for Atlas's voice memos. */
 export interface SpeechVoiceOption {
   id: string;
   name: string;
   note: string;
+}
+
+/** Built-in local ONNX voice-memo TTS model and its download state. */
+export interface LocalTtsModelView {
+  id: string;
+  name: string;
+  summary: string;
+  bytes: number;
+  state: LocalTtsState;
+  received?: number | null;
+  total?: number | null;
+  voices?: SpeechVoiceOption[];
+}
+
+/** Optional OpenAI-compatible local TTS server (such as Voicebox or Qwen3-TTS). */
+export interface LocalTtsServerView {
+  address?: string | null;
+  model?: string | null;
+  voice?: string | null;
+  models?: string[];
+  key_from?: ProviderKeyFrom | null;
+}
+
+/** Cloud Deepgram Aura-2 TTS backend for voice memos. */
+export interface CloudTtsView {
+  id: string;
+  name: string;
+  available: boolean;
+  voices?: SpeechVoiceOption[];
+}
+
+/** Active voice-memo speaking backend, voice, and available local/server/cloud backends. */
+export interface TtsView {
+  chosen: TtsBackendId;
+  voice: string;
+  local: LocalTtsModelView;
+  server: LocalTtsServerView;
+  cloud: CloudTtsView;
 }
 
 /**
@@ -13144,6 +13186,7 @@ export interface SpeechView {
   voice?: string;
   languages?: SpeechLanguageOption[];
   voices?: SpeechVoiceOption[];
+  tts?: TtsView | null;
 }
 
 /**
@@ -13186,6 +13229,33 @@ export interface SpeechProviderParams {
  * "Your Groq key works.", or why not.
  */
 export interface SpeechKeyResult {
+  works: boolean;
+  said: string;
+  speech: SpeechView;
+}
+
+/** The TTS backend or local TTS model a choose, download, cancel, or delete call is for. */
+export interface TtsModelParams {
+  request_key?: string | null;
+  model: string;
+}
+
+/** Address, model, voice, and optional API key for an OpenAI-compatible local TTS server. */
+export interface TtsSaveServerParams {
+  request_key?: string | null;
+  address: string;
+  model: string;
+  voice: string;
+  key?: string | null;
+}
+
+/** Disconnect the configured local TTS server. */
+export interface TtsRemoveServerParams {
+  request_key?: string | null;
+}
+
+/** Whether the local TTS server answered with audio and the updated SpeechView. */
+export interface TtsServerResult {
   works: boolean;
   said: string;
   speech: SpeechView;
@@ -16401,7 +16471,8 @@ export interface RpcMethods {
   "speech.download": { params: SpeechModelParams; result: SpeechView };
   /**
    * Every speech model Atlas can hear the user with, local ones with their downloads and cloud ones
-   * with whether their provider's key is there, and the one chosen. Never a key.
+   * with whether their provider's key is there, and the one chosen, plus the voice-memo speaking
+   * backend and voice. Never a key.
    */
   "speech.get": { params: SpeechGetParams; result: SpeechView };
   /**
@@ -16417,7 +16488,7 @@ export interface RpcMethods {
   "speech.save_key": { params: SpeechSaveKeyParams; result: SpeechKeyResult };
   /**
    * Save the user's speech recognition language (`auto` for multilingual auto-detect) and/or
-   * Deepgram Aura-2 voice-memo voice. Holds from the next take or memo on.
+   * voice-memo voice. Holds from the next take or memo on.
    */
   "speech.set_preferences": { params: SpeechPreferencesParams; result: SpeechView };
   /**
@@ -16425,6 +16496,27 @@ export interface RpcMethods {
    * Keeps nothing.
    */
   "speech.test_key": { params: SpeechProviderParams; result: SpeechKeyResult };
+  /** Stop an in-progress local voice-memo TTS download. */
+  "speech.tts_cancel": { params: TtsModelParams; result: SpeechView };
+  /**
+   * Speak voice memos with the chosen backend (`kokoro-82m-onnx`, `tts-server`, or
+   * `deepgram-aura-2`).
+   */
+  "speech.tts_choose": { params: TtsModelParams; result: SpeechView };
+  /** Delete the downloaded local voice-memo TTS weights from this computer. */
+  "speech.tts_delete": { params: TtsModelParams; result: SpeechView };
+  /**
+   * Start downloading the built-in local voice-memo TTS model in the background; speech.get reports
+   * its progress.
+   */
+  "speech.tts_download": { params: TtsModelParams; result: SpeechView };
+  /** Disconnect the configured local TTS server and remove any saved server API key. */
+  "speech.tts_remove_server": { params: TtsRemoveServerParams; result: SpeechView };
+  /**
+   * Verify an OpenAI-compatible local TTS server (such as Voicebox or Qwen3-TTS) with a short probe
+   * and save it as the active voice-memo engine.
+   */
+  "speech.tts_save_server": { params: TtsSaveServerParams; result: TtsServerResult };
   /**
    * What an empty new chat offers from the user's day and to try, as Atlas wrote them ahead: at
    * once, never waiting on the model; `preparing` while Atlas writes new ones.
