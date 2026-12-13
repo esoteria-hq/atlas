@@ -117,14 +117,26 @@ _DISMISSALS = (
     "user from their answers and the cards they decided, not from silence; still, don't repeat an "
     "unasked item that went unanswered unless new evidence makes it useful again."
 )
-_KEEP_IT_MOVING = "Keep the user's business moving."
+_KEEP_IT_MOVING = "Keep the user's work and personal life moving."
+_ONE_CARD_PER_ISSUE = (
+    "One issue gets at most one card: never split a single problem into separate draft, script, "
+    "and checklist cards, and never invent generic agendas for recurring calls when nothing new "
+    "needs attention."
+)
+_CROSS_MEDIUM = (
+    "Use connected apps together with recent 24h cross-medium activity (Glances, chats, NOW.md) "
+    "to spot collisions, blockers, and follow-through across work and personal life (clients, "
+    "engineering, finances, travel, legal/visa, health, family), and stay quiet when 24h activity "
+    "or NOW.md shows the user already handled it or is actively working on it right now."
+)
 
 STANDING_JOB = (
     "## Your standing job\n"
-    f"{_KEEP_IT_MOVING} In every report, {_NOTICE}. {TRUST_THE_FRESHEST}\n"
+    f"{_KEEP_IT_MOVING} In every report, {_NOTICE}. {_CROSS_MEDIUM} {TRUST_THE_FRESHEST}\n"
     "A card is worth the user's attention when it clears the bar (found money, a promise or "
     "deadline at risk, a decision only the user can make) and comes with the private preparation "
-    f"done: the draft written, the card prepared. {LEAD_WITH_THE_MOST_VALUABLE} "
+    f"done: the draft written, the card prepared. {_ONE_CARD_PER_ISSUE} "
+    f"{LEAD_WITH_THE_MOST_VALUABLE} "
     f"{NO_WORK_TO_LOOK_BUSY} A report shows what its run found; what it "
     "doesn't say, such as the next step after finished work, is not yours to add.\n"
     f"{_DISMISSALS.format(ask_once='show it once and say why now')}\n"
@@ -146,12 +158,12 @@ ROUND_STANDING_JOB = (
     "## Your standing job\n"
     f"{_KEEP_IT_MOVING} While you go over their work, {_NOTICE}{_FOLLOWS} Look "
     "where the work already takes you, and check the connected sources that bear on it (mail, "
-    "calendar, CRM, chat apps, documents, meeting notes, Open items and memory). "
-    f"{TRUST_THE_FRESHEST}\n"
+    "calendar, CRM, chat apps, documents, meeting notes, Open items, recent 24h Glances/NOW.md "
+    f"and memory). {_CROSS_MEDIUM} {TRUST_THE_FRESHEST}\n"
     "What clears the bar (found money, a promise or deadline at risk, a decision only the user "
     "can make) is work for its Open item: start a Wake-up for it with why, and the Wake-up does "
     "the private preparation (the draft written, the card prepared) and brings the card. "
-    f"{NO_WORK_TO_LOOK_BUSY}\n"
+    f"{_ONE_CARD_PER_ISSUE} {NO_WORK_TO_LOOK_BUSY}\n"
     f"{_DISMISSALS.format(ask_once='its Wake-up asks once and says why now')}\n"
     "For example:\n"
     "- Today's calendar has a demo with Priya, and her thread shows she asked for the security "

@@ -668,7 +668,8 @@ def test_the_coordinators_request_carries_its_standing_job_and_v2s_sections_and_
 
     instructions = prompt_sent(_coordinator_runs(fake_openai)[0])
     assert instructions.index("## Deciding") < instructions.index("## Your standing job")
-    assert "Keep the user's business moving. In every report," in instructions
+    assert "Keep the user's work and personal life moving. In every report," in instructions
+    assert "One issue gets at most one card" in instructions
     assert "found money, a promise or deadline at risk, a decision only the user can make" in (
         instructions
     )
