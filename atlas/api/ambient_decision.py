@@ -96,8 +96,8 @@ _ABOUT_THE_USER = (
     "The state is one change in the user's apps (an email, a Slack message, a calendar or "
     "document change, an issue) with an email's list and machine headers, the user's open "
     "items, the user's rules, the user's standing checks, and what Atlas has learned from past "
-    "feedback (habits that never outrank the user's rules, standing checks, or watched items, "
-    "and are not `users_rule`). "
+    "feedback (habits that inform `learned_skip`, never `users_rule`, and never outrank the "
+    "user's rules, standing checks, or watched items). "
 )
 _PER_APP = (
     " Email: addressed to the user or their business. Slack: a direct mention or a DM, not channel "
@@ -128,6 +128,10 @@ YES: dict[str, str] = {
 STOP: dict[str, str] = {
     "users_rule": "One of the user's rules says not to bring this kind of thing to them (a rule's "
     "own exceptions count: an exception that applies means the rule doesn't stop it).",
+    "learned_skip": "A learned habit under 'What Atlas has learned from past feedback' "
+    "('Bring less or quietly') says not to bring this kind of routine or marginal change to the "
+    "user. Learned habits never override the user's rules, standing checks, watched items, "
+    "buyers or deals, money, or real problems.",
     "automated": "No person wrote this to the user: a service, a bot or a list sent it on its "
     "own, such as a CI or build run, an alert, a status or activity notice, a receipt, a "
     "newsletter, a digest or a no-reply sender. A person's own words passed on by a service (a "
@@ -164,6 +168,14 @@ type Lift = Literal["counts", "likely", "sure", "from a person"]
 # (docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md).
 LIFTED_BY: dict[str, dict[str, Lift]] = {
     "users_rule": {},
+    "learned_skip": {
+        "asked_to_watch": "counts",
+        "ends_item": "counts",
+        "open_item": "counts",
+        "buyer": "counts",
+        "money": "counts",
+        "problem": "likely",
+    },
     "automated": {
         "asked_to_watch": "counts",
         "ends_item": "counts",
@@ -183,6 +195,7 @@ LIFTED_BY: dict[str, dict[str, Lift]] = {
 # Why a stop left a change asleep, in words for `atlas trace why`.
 STOPPED_BECAUSE: dict[str, str] = {
     "users_rule": "one of the user's rules says not to bring it",
+    "learned_skip": "what Atlas learned from past feedback says not to bring this kind of thing",
     "automated": "no person wrote it to the user, the user didn't ask Atlas to watch it, and it "
     "isn't surely about a buyer or the user's money",
     "nothing_to_act_on": "it holds nothing to act on",
