@@ -634,6 +634,14 @@ def test_acp_relay_messages_wire_set_model_32601_and_redaction(tmp_path: Path) -
         assert len(record_files) == 1
         assert RELAY_TOKEN not in record_files[0].read_text()
 
+        dumped = client.post("/coding/dump", json={**OWNER, "job_id": "job-acp-msg"})
+        assert dumped.status_code == 200, dumped.text
+        dumped_text = (data / "home" / dumped.json()["path"].removeprefix("~/")).read_text()
+        assert "1 passed" in dumped_text
+        assert RELAY_TOKEN not in dumped_text
+        raw_jsonl = (data / "home" / "coding-jobs" / "job-acp-msg.acp.jsonl").read_text()
+        assert RELAY_TOKEN not in raw_jsonl
+
 
 def test_acp_relay_responses_wire_and_user_secret_override(tmp_path: Path) -> None:
     fake_acp = _write_script(tmp_path / "fake-acp-resp", FAKE_ACP_RELAY)

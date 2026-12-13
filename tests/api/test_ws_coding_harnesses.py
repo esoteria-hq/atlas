@@ -282,9 +282,13 @@ def test_default_pi_launches_without_asking_where_and_skips_cloud_relay_with_pro
     starts = [r.body for r in fake_cloud_computer.requests if r.path == "/coding/start"]
     assert len(starts) == 4
     assert starts[0]["agent"] == "pi" and "model_relay" in starts[0]
+    assert "OPENAI_API_KEY" not in (starts[0].get("secrets") or {})
     assert starts[1]["agent"] == "pi" and "model_relay" not in starts[1]
+    assert (starts[1].get("secrets") or {}).get("OPENAI_API_KEY") == "sk-proj-user-own-key"
     assert starts[2]["agent"] == "acp" and "model_relay" not in starts[2]
+    assert (starts[2].get("secrets") or {}).get("OPENAI_API_KEY") == "sk-proj-user-own-key"
     assert starts[3]["agent"] == "acp" and "model_relay" in starts[3]
+    assert starts[3].get("secrets") == {"STRIPE_TEST_KEY": "sk_test_non_provider"}
 
 
 def test_mac_pi_skips_relay_when_provider_api_key_secret_passed(
@@ -326,3 +330,23 @@ def test_mac_pi_skips_relay_when_provider_api_key_secret_passed(
     assert len(mac_starts) == 1
     assert mac_starts[0]["agent"] == "pi"
     assert mac_starts[0]["relay"] is None
+
+
+def test_coding_agent_schema_and_models_default_to_pi(
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    fake_openai.reply(coding_agent({"action": "models"}, "models-default"))
+    fake_openai.reply("Listed models.")
+    rpc.submit(session, "Which models are available?")
+
+    assert output(fake_openai, "models-default")["agent"] == "Pi"
+    with connect() as db:
+        [tool] = [
+            each for each in frozen_tool_catalog(db, session) if each["name"] == "CodingAgent"
+        ]
+    assert "Pi unless they chose another" in tool["description"]
+    assert (
+        "Pi unless they chose another" in tool["parameters"]["properties"]["agent"]["description"]
+    )

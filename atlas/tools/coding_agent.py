@@ -24,7 +24,17 @@ from typing import Literal, cast
 from pydantic import BaseModel, Field
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import KINDS, MAC, PI, PLACES, USERS, AcpHarness, Place, UsersAgent
+from atlas.coding_agent_kinds import (
+    ATLAS,
+    KINDS,
+    MAC,
+    PI,
+    PLACES,
+    USERS,
+    AcpHarness,
+    Place,
+    UsersAgent,
+)
 from atlas.config_coding_agents import (
     agent_display_name,
     configured_acp_harnesses,
@@ -102,15 +112,19 @@ class Action:
 
 
 def _launch_said(own: Own, acp: tuple[AcpHarness, ...] = ()) -> str:
-    extra = [KINDS[PI].name, *(each.name for each in acp), *(KINDS[agent].name for agent in own)]
+    extra = [
+        KINDS[ATLAS].name,
+        *(each.name for each in acp),
+        *(KINDS[agent].name for agent in own),
+    ]
     uses = " or ".join(f'"use {name}"' for name in extra)
     their_own = (
-        " With no agent, the user's default coding agent does the job (Atlas's coding agent"
-        " unless they chose another in Settings or with choose); name agent only when the user"
-        f" does ({uses} is that job's alone): the job sets the coding agent up itself, so never"
-        " look for it or run it yourself first. Where a non-Atlas coding agent runs is asked once"
-        " in the chat (or set in Settings) and remembered: pass where only when the user says"
-        " where."
+        " With no agent, the user's default coding agent does the job (Pi unless they chose"
+        " another in Settings or with choose); name agent only when the user does"
+        f" ({uses} is that job's alone): the job sets the coding agent up itself, so never"
+        " look for it or run it yourself first. Where a non-default coding agent runs is asked"
+        " once in the chat (or set in Settings) and remembered: pass where only when the user"
+        " says where."
     )
     model = " Pass model only when the user explicitly asked for one (models lists them)."
     yours = files_computer.coding_word()
@@ -180,8 +194,8 @@ def _choose_said(own: Own, acp: tuple[AcpHarness, ...] = ()) -> str:
     return (
         "keep the user's word on coding agents without starting a job. With agent and default:"
         " true, that coding agent does every job that names none until the user says otherwise"
-        f' ("always use {sample}"; agent atlas goes back to Atlas\'s coding'
-        " agent). With where, where a non-Atlas coding agent runs from now on."
+        f' ("always use {sample}"; agent pi goes back to Pi).'
+        " With where, where a non-Atlas coding agent runs from now on."
     )
 
 
@@ -525,8 +539,8 @@ def _schema(own: Own, acp: tuple[AcpHarness, ...] = ()) -> JsonObject:
     )
     sample = KINDS[own[0]].name if own else (acp[0].name if acp else KINDS[PI].name)
     agent = (
-        f"Which coding agent does the job: atlas (Atlas's coding agent), {open_desc}"
-        f"{closed_desc}. Omitted: the user's default (Atlas's coding agent unless they chose"
+        f"Which coding agent does the job: {open_desc}, atlas (Atlas's coding agent)"
+        f"{closed_desc}. Omitted: the user's default (Pi unless they chose"
         " another in Settings or with choose). For choose and models, the coding agent it is about."
     )
     parameters = parameters_from_model(CodingAgentParams)

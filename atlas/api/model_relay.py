@@ -79,7 +79,9 @@ _MESSAGES_PASSED = (
 )
 # What a plain tool may say on the Messages API: the coding agent's own, nothing the provider runs
 # (its web search, code execution or MCP servers).
-_PLAIN_TOOL = frozenset({"type", "name", "description", "input_schema", "cache_control"})
+_PLAIN_TOOL = frozenset(
+    {"type", "name", "description", "input_schema", "cache_control", "eager_input_streaming"}
+)
 # A call asking to stream is answered in server-sent events.
 _STREAMED_OR_NOT: dict[int | str, dict[str, object]] = {200: {"content": {"text/event-stream": {}}}}
 
@@ -426,7 +428,12 @@ def _plain_tools(asked: dict[str, object]) -> bool:
         return False
     for tool in cast(list[object], tools):
         fields = cast(dict[str, object], tool) if isinstance(tool, dict) else {}
-        if fields.get("type", "custom") != "custom" or not fields.keys() <= _PLAIN_TOOL:
+        eager = fields.get("eager_input_streaming")
+        if (
+            fields.get("type", "custom") != "custom"
+            or not fields.keys() <= _PLAIN_TOOL
+            or (eager is not None and not isinstance(eager, bool))
+        ):
             return False
     choice = asked.get("tool_choice", {"type": "auto"})
     kind = cast(dict[str, object], choice).get("type") if isinstance(choice, dict) else None

@@ -147,8 +147,7 @@ class OwnAgentJobs:
 
     async def dump(self, request: CodingJobRequest) -> CodingDump:
         """Write the job's full transcript as it stands to the home folder."""
-        messages = self._messages(self._receipts.owned(request))
-        return self._receipts.dump(request, messages)
+        return self._receipts.dump(request, self._messages(self._receipts.owned(request)))
 
     async def diff(self, request: CodingJobRequest) -> CodingDiff:
         return await self._receipts.diff(request)
@@ -491,6 +490,10 @@ class OwnAgentJobs:
                     folder=record["folder"],
                     coding_job="codex",
                 )
+        folder = self._workspaces.home() / FOLDER
+        stem = f"{record['job_id']}.{_records(self.program)}"
+        self._receipts.scrub_file(held.job_id, folder, f"{stem}.jsonl")
+        self._receipts.scrub_file(held.job_id, folder, f"{stem}.log")
         await self._receipts.end(record, state, self._messages(record), error=error)
 
     def _own(self, secrets: dict[str, str]) -> dict[str, str]:

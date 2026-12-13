@@ -190,30 +190,52 @@ export function piRelayModelsConfig(relay: CodingRelay): Record<string, unknown>
   };
 }
 
+function findPendingTool(
+  pending: readonly { id: string | null; item: ReturnType<typeof step> }[],
+  callId: string | null,
+  tool: string,
+): number {
+  if (callId !== null) {
+    for (let i = pending.length - 1; i >= 0; i -= 1) {
+      if (pending[i]?.id === callId) return i;
+    }
+  }
+  for (let i = pending.length - 1; i >= 0; i -= 1) {
+    const current = pending[i]?.item;
+    if (current && current.tool === tool && current.status === "running") return i;
+  }
+  return -1;
+}
+
 function piEntries(said: Line[]): CodingTranscriptEntry[] {
   const kept: Said[] = [];
-  let pendingTools: ReturnType<typeof step>[] = [];
+  let pendingTools: { id: string | null; item: ReturnType<typeof step> }[] = [];
   for (const event of said) {
     const kind = event["type"];
     if (kind === "tool_execution_start") {
       const tool = String(event["toolName"] ?? event["tool"] ?? "tool");
       const args = isRecord(event["args"]) ? event["args"] : {};
-      pendingTools.push(step(tool, "running", target(args) || tool));
+      const callId =
+        typeof event["toolCallId"] === "string" && event["toolCallId"] ? event["toolCallId"] : null;
+      pendingTools.push({ id: callId, item: step(tool, "running", target(args) || tool) });
     } else if (kind === "tool_execution_end") {
       const tool = String(event["toolName"] ?? event["tool"] ?? "tool");
+      const callId =
+        typeof event["toolCallId"] === "string" && event["toolCallId"] ? event["toolCallId"] : null;
       const failed = Boolean(event["isError"]);
       const output = piToolOutput(event["result"]);
-      for (let i = pendingTools.length - 1; i >= 0; i -= 1) {
-        const current = pendingTools[i];
-        if (current && current.tool === tool && current.status === "running") {
-          pendingTools[i] = step(
-            current.tool,
+      const matchedIndex = findPendingTool(pendingTools, callId, tool);
+      const matched = matchedIndex >= 0 ? pendingTools[matchedIndex] : undefined;
+      if (matched) {
+        pendingTools[matchedIndex] = {
+          id: matched.id,
+          item: step(
+            matched.item.tool,
             failed ? "error" : "completed",
-            current.title,
-            output ?? current.output ?? undefined,
-          );
-          break;
-        }
+            matched.item.title,
+            output ?? matched.item.output ?? undefined,
+          ),
+        };
       }
     } else if (kind === "message_end" && isRecord(event["message"])) {
       const msg = event["message"];
@@ -223,13 +245,13 @@ function piEntries(said: Line[]): CodingTranscriptEntry[] {
         kept.push(message("user", text));
       } else if (role === "assistant") {
         const entry = message("assistant", text);
-        entry.tools.push(...pendingTools);
+        entry.tools.push(...pendingTools.map((each) => each.item));
         pendingTools = [];
         if (entry.texts.length > 0 || entry.tools.length > 0) kept.push(entry);
       }
     } else if (piAgentEnded(event) && pendingTools.length > 0) {
       const entry = message("assistant");
-      entry.tools.push(...pendingTools);
+      entry.tools.push(...pendingTools.map((each) => each.item));
       pendingTools = [];
       kept.push(entry);
     }

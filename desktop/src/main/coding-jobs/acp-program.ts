@@ -127,9 +127,13 @@ function extractItemText(item: unknown): string {
   if (item === null || item === undefined) return "";
   if (typeof item === "string") return item.trim();
   if (!isRecord(item)) return String(item);
-  if (typeof item["text"] === "string") return item["text"].trim();
+  if (typeof item["text"] === "string") {
+    const trimmed = item["text"].trim();
+    if (trimmed) return trimmed;
+  }
   if (isRecord(item["content"]) && typeof item["content"]["text"] === "string") {
-    return item["content"]["text"].trim();
+    const trimmed = item["content"]["text"].trim();
+    if (trimmed) return trimmed;
   }
   return Object.keys(item).length > 0 ? JSON.stringify(item) : "";
 }
@@ -142,9 +146,13 @@ function extractText(raw: unknown): string {
     return raw.map(extractItemText).filter(Boolean).join("\n").trim();
   }
   if (isRecord(raw)) {
-    if (typeof raw["text"] === "string") return raw["text"].trim();
+    if (typeof raw["text"] === "string") {
+      const trimmed = raw["text"].trim();
+      if (trimmed) return trimmed;
+    }
     if (isRecord(raw["content"]) && typeof raw["content"]["text"] === "string") {
-      return raw["content"]["text"].trim();
+      const trimmed = raw["content"]["text"].trim();
+      if (trimmed) return trimmed;
     }
     if (Array.isArray(raw["content"])) return extractText(raw["content"]);
     if (Object.keys(raw).length > 0) return JSON.stringify(raw);

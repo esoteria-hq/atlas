@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { jobBoxProfile } from "../../src/main/coding-jobs/box";
+import { boxEnvironment, jobBoxProfile } from "../../src/main/coding-jobs/box";
 import { localCodingJobs } from "../../src/main/coding-jobs/jobs";
 import { linuxBoxArgs } from "../../src/main/coding-jobs/linux-box";
 import type { Look } from "../../src/main/coding-jobs/look";
@@ -56,6 +56,68 @@ describe("managed Pi sandbox and loopback Model Relay for local harnesses", () =
     expect(bindIndex).toBeGreaterThanOrEqual(0);
     expect(args).toContain(linuxPiDir);
     expect(args).not.toContain(linuxUserData);
+    expect(args).toContain(`${linuxHome}/.pi`);
+  });
+
+  it("isolates relayed local Pi from ~/.pi and host provider API keys while preserving them for unrelayed Pi", () => {
+    const home = "/Users/dana";
+    const userData = `${home}/Library/Application Support/Atlas`;
+    const folder = `${home}/Atlas/coding-jobs/job-0123456789abcdef01234567`;
+
+    const relayedMac = jobBoxProfile({
+      folder,
+      home,
+      accountHome: home,
+      atlasFolders: [userData, `${home}/.atlas`],
+      programs: [`${userData}/pi`],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "pi",
+      relayed: true,
+    });
+    expect(relayedMac).toMatch(/deny file-read\*.*\.\[pP\]\[iI\]/);
+    expect(relayedMac).not.toMatch(new RegExp(`allow file-write\\*[^\\n]*${home}/\\.pi`));
+
+    const linuxHome = "/home/dana";
+    const linuxPiDir = `${linuxHome}/.config/Atlas/pi`;
+    const existing = new Set([linuxPiDir, `${linuxHome}/.pi`]);
+    const look: Look = {
+      found: (path) => (existing.has(path) ? { real: path, folder: true } : null),
+      names: () => [],
+    };
+    const relayedLinux = linuxBoxArgs(
+      {
+        folder: `${linuxHome}/Atlas/coding-jobs/job-0123456789abcdef01234567`,
+        home: linuxHome,
+        accountHome: linuxHome,
+        atlasFolders: [`${linuxHome}/.config/Atlas`, `${linuxHome}/.atlas`],
+        programs: [linuxPiDir],
+        ownTemp: "/tmp/atlas-0123456789ab",
+        agent: "pi",
+        path: "/usr/bin",
+        relayed: true,
+      },
+      look,
+    );
+    expect(relayedLinux).not.toContain(`${linuxHome}/.pi`);
+
+    const hostEnv = {
+      HOME: home,
+      PATH: "/usr/bin",
+      OPENAI_API_KEY: "sk-host-secret",
+      ANTHROPIC_API_KEY: "sk-ant-host-secret",
+      PI_API_KEY: "pi-host-secret",
+    };
+    const places = { state: `${folder}/state`, temp: "/tmp/t", excludes: `${folder}/excludes` };
+    const relayedEnv = boxEnvironment(hostEnv, "pi", places, null, true);
+    expect(relayedEnv.OPENAI_API_KEY).toBeUndefined();
+    expect(relayedEnv.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(relayedEnv.PI_API_KEY).toBeUndefined();
+
+    const directEnv = boxEnvironment(hostEnv, "pi", places, null, false);
+    expect(directEnv.OPENAI_API_KEY).toBe("sk-host-secret");
+    expect(directEnv.ANTHROPIC_API_KEY).toBe("sk-ant-host-secret");
+    expect(directEnv.PI_API_KEY).toBe("pi-host-secret");
   });
 
   it.runIf(process.platform !== "win32")(

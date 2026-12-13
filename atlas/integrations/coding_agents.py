@@ -235,7 +235,7 @@ _TROUBLE: dict[str, dict[str, str]] = {
 }
 _OFFER = (
     ". Tell the user so plainly, and offer to hand the job to Atlas's coding agent instead"
-    " (launch again without agent)"
+    " (launch again with agent atlas)"
 )
 _PUT_RIGHT: dict[str, str] = {
     "claude_code": ", or to save a working key with RequestSecret (name ANTHROPIC_API_KEY)",
@@ -271,12 +271,19 @@ class UsersCodingAgent(AtlasCodingAgent):
                 "args": list(launch.harness.args),
                 "state_dirs": list(launch.harness.state_dirs),
             }
+        # Relayed Pi/ACP jobs use Atlas's model relay instead of saved provider Vault keys, so
+        # only explicit per-job secrets are forwarded when a relay is attached.
+        sent_secrets = (
+            dict(launch.secrets or {})
+            if launch.relay is not None
+            else {**self._secrets, **(launch.secrets or {})}
+        )
         return await self._jobs.start_own(
             launch.job_id,
             agent=self._wire,
             directory=launch.directory,
             prompt=launch.prompt,
-            secrets={**self._secrets, **(launch.secrets or {})},
+            secrets=sent_secrets,
             asker=asker,
             brief=launch.brief,
             work_branch=launch.work_branch,
@@ -287,6 +294,11 @@ class UsersCodingAgent(AtlasCodingAgent):
         )
 
     async def reply(self, job_id: str, follow_up: FollowUp, asker: Asker) -> CodingJobReceipt:
+        sent_secrets = (
+            dict(follow_up.secrets or {})
+            if follow_up.relay is not None
+            else {**self._secrets, **(follow_up.secrets or {})}
+        )
         return await self._jobs.reply(
             job_id,
             follow_up.text,
@@ -295,7 +307,7 @@ class UsersCodingAgent(AtlasCodingAgent):
             relay=follow_up.relay,
             attachments=follow_up.attachments,
             taken_from=follow_up.taken_from,
-            secrets={**self._secrets, **(follow_up.secrets or {})},
+            secrets=sent_secrets,
         )
 
     def result(self, receipt: CodingJobReceipt) -> Result:

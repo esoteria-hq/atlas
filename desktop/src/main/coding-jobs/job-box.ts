@@ -14,6 +14,8 @@ export interface BoxedJob {
   project: ProjectGit | null;
   path: string | undefined;
   stateDirs?: readonly string[] | undefined;
+  /** True when a Pi job runs on Atlas's model relay and needs neither `~/.pi` nor shell keys. */
+  relayed?: boolean | undefined;
 }
 
 export interface Command {

@@ -42,7 +42,6 @@ import {
   EXCLUDES,
   jobTemp,
   makeTemp,
-  type ProjectGit,
   removeTemp,
   REPOSITORY,
   STATE,
@@ -221,30 +220,21 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     renameSync(`${file}.new`, file);
   };
   const run = (command: string, cwd: string) => collected(ports.shell(command), cwd, env);
+  const isRelayedPi = (kept: Kept) =>
+    kept.agent === "pi" && kept.relay_url !== null && kept.model === null;
   const boxedJob = (
     id: string,
     agent: MacCodingAgent,
-    project: ProjectGit | null,
-    path?: string,
-    stateDirs?: readonly string[],
-  ) =>
-    ({
-      folder: folderOf(id),
-      agent,
-      temp: tempOf(id),
-      project,
-      path,
-      stateDirs,
-    }) satisfies BoxedJob;
+    opts: Omit<BoxedJob, "folder" | "agent" | "temp">,
+  ): BoxedJob => ({ folder: folderOf(id), agent, temp: tempOf(id), ...opts });
   const boxedCommand = async (kept: Kept, command: string) => {
     const path = (await boxEnvOf(kept)).PATH;
-    const job = boxedJob(
-      kept.job_id,
-      kept.agent,
-      projectGit(kept.project),
+    const job = boxedJob(kept.job_id, kept.agent, {
+      project: projectGit(kept.project),
       path,
-      kept.harness?.state_dirs,
-    );
+      stateDirs: kept.harness?.state_dirs,
+      relayed: isRelayedPi(kept),
+    });
     return inBox(ports.box, job, (ports.boxShell ?? ports.shell)(command));
   };
   /** What the job left working outside its process group ends with it, unless its box ended it. */
@@ -258,7 +248,10 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       temp: tempOf(kept.job_id),
       excludes: join(folderOf(kept.job_id), EXCLUDES),
     };
-    return { ...boxEnvironment(await login, kept.agent, places, kept.identity ?? null), ...added };
+    return {
+      ...boxEnvironment(await login, kept.agent, places, kept.identity ?? null, isRelayedPi(kept)),
+      ...added,
+    };
   };
 
   const readerOf =
@@ -619,7 +612,11 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
         if (already) return report(already);
         const pending = (async (): Promise<CodingJobOnTheMac> => {
           const boxed = ports.box?.around(
-            boxedJob(params.job_id, params.agent, null, undefined, params.harness?.state_dirs),
+            boxedJob(params.job_id, params.agent, {
+              project: null,
+              stateDirs: params.harness?.state_dirs,
+              relayed: params.agent === "pi" && Boolean(params.relay) && !params.model,
+            }),
           );
           if (boxed && "refused" in boxed) throw new DeviceRefused("failed", boxed.refused);
           if (

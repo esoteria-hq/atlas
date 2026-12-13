@@ -299,4 +299,79 @@ describe("ACP and Pi protocol enhancements for Coding Phase 1", () => {
       },
     ]);
   });
+
+  it("correlates out-of-order Pi tool completions by toolCallId and falls back past empty ACP text fields", () => {
+    const piSaid = [
+      {
+        type: "tool_execution_start",
+        toolCallId: "c1",
+        toolName: "bash",
+        args: { command: "first" },
+      },
+      {
+        type: "tool_execution_start",
+        toolCallId: "c2",
+        toolName: "bash",
+        args: { command: "second" },
+      },
+      {
+        type: "tool_execution_end",
+        toolCallId: "c2",
+        toolName: "bash",
+        isError: false,
+        result: { content: [{ type: "text", text: "out-2" }] },
+      },
+      {
+        type: "tool_execution_end",
+        toolCallId: "c1",
+        toolName: "bash",
+        isError: false,
+        result: { content: [{ type: "text", text: "out-1" }] },
+      },
+      {
+        type: "message_end",
+        message: { role: "assistant", content: [{ type: "text", text: "Both finished." }] },
+      },
+    ];
+    expect(PROGRAMS.pi.entries(piSaid)).toEqual([
+      {
+        role: "assistant",
+        text: "Both finished.",
+        tools: [
+          { tool: "bash", status: "completed", title: "first", output: "out-1" },
+          { tool: "bash", status: "completed", title: "second", output: "out-2" },
+        ],
+      },
+    ]);
+
+    const acpSaid = [
+      ...sessionReady,
+      {
+        jsonrpc: "2.0",
+        method: "session/update",
+        params: {
+          sessionId: "acp-s-1",
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "tc-empty-text",
+            title: "Read",
+            status: "completed",
+            rawInput: { path: "f.ts" },
+            text: "",
+            content: [
+              { type: "content", text: "", content: { type: "text", text: "nested body" } },
+            ],
+          },
+        },
+      },
+      { jsonrpc: "2.0", id: "turn-1", result: { stopReason: "end_turn" } },
+    ];
+    expect(PROGRAMS.acp.entries(acpSaid)).toEqual([
+      {
+        role: "assistant",
+        text: "",
+        tools: [{ tool: "Read", status: "completed", title: "f.ts", output: "nested body" }],
+      },
+    ]);
+  });
 });

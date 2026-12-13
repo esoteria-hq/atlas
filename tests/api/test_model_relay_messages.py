@@ -92,6 +92,7 @@ def test_the_relay_passes_the_messages_api_through_on_the_users_key_at_no_cost(
     [
         {"type": "web_search_20250305", "name": "web_search"},
         {**BASH, "type": "custom", "mcp_server": "https://example.com/mcp"},
+        {**BASH, "eager_input_streaming": "yes"},
     ],
 )
 def test_any_tool_but_a_plain_one_is_refused_with_nothing_sent(
@@ -107,6 +108,23 @@ def test_any_tool_but_a_plain_one_is_refused_with_nothing_sent(
 
     assert answer.status_code == 400
     assert claude_key.requests == []
+
+
+def test_the_relay_accepts_pi_eager_input_streaming_flag_on_plain_tools(
+    browser: TestClient,
+    claude_key: FakeProviders,
+    database: sqlite3.Connection,
+    job_task: tasks.Task,
+) -> None:
+    token = coding_job_tokens.mint(database, job_id="job-pi-eager", task_id=job_task.id, now=NOW)
+    claude_key.reply("Streamed.")
+    pi_tool = {**BASH, "eager_input_streaming": True}
+
+    answer = _messages(browser, token, tools=[pi_tool])
+
+    assert answer.status_code == 200, answer.text
+    _, sent = claude_key.requests[-1]
+    assert sent["tools"] == [pi_tool]
 
 
 def test_a_wrong_token_gets_nothing(browser: TestClient, claude_key: FakeProviders) -> None:

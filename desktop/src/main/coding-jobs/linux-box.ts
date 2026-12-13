@@ -44,7 +44,7 @@ export function linuxJobBox(
 ): JobBox {
   const { filter, arch, ...fixed } = computer;
   return {
-    around: ({ folder, agent, temp, project, path, stateDirs }) => {
+    around: ({ folder, agent, temp, project, path, stateDirs, relayed }) => {
       const program = socketFilter(arch);
       if (!program) {
         return {
@@ -55,7 +55,16 @@ export function linuxJobBox(
       const found = ready();
       if ("refused" in found) return found;
       keep(filter, program);
-      const places = { ...fixed, folder, agent, ownTemp: temp, project, path, stateDirs };
+      const places = {
+        ...fixed,
+        folder,
+        agent,
+        ownTemp: temp,
+        project,
+        path,
+        stateDirs,
+        relayed,
+      };
       return {
         program: "/bin/sh",
         args: [
@@ -192,7 +201,10 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
   const fromPath = (places.path ?? "")
     .split(":")
     .filter((place) => place.startsWith("/") && homes.some((each) => within(each, place)));
-  const own = AGENTS_OWN[places.agent];
+  const own =
+    places.relayed && places.agent === "pi"
+      ? { folders: [], files: null }
+      : AGENTS_OWN[places.agent];
   const acpStateDirs = places.agent === "acp" ? safeHarnessStateDirs(places.stateDirs) : [];
   const wanted: { at: string; show: "read" | "write" }[] = [
     ...fromPath.map((at) => ({ at, show: "read" as const })),

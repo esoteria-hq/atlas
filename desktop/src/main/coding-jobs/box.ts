@@ -53,6 +53,8 @@ export interface JobBoxPlaces {
   project?: ProjectGit | null;
   /** Validated relative dotfolders under HOME for a custom ACP harness (`agent === "acp"`). */
   stateDirs?: readonly string[] | undefined;
+  /** True when Pi runs through Atlas's Model Relay (isolated from `~/.pi` and user env keys). */
+  relayed?: boolean | undefined;
 }
 
 /** A Mac's box for coding jobs: sandbox-exec with the job's profile (`jobBoxProfile`), or the
@@ -62,7 +64,7 @@ export function macJobBox(
   sandboxed: () => boolean = hasSandboxExec,
 ): JobBox {
   return {
-    around: ({ folder, agent, temp, project, stateDirs }) =>
+    around: ({ folder, agent, temp, project, stateDirs, relayed }) =>
       sandboxed()
         ? {
             program: SANDBOX_EXEC,
@@ -76,6 +78,7 @@ export function macJobBox(
                 agent,
                 project,
                 stateDirs,
+                relayed,
               }),
             ],
           }
@@ -152,6 +155,7 @@ const OUTSIDE_XPC = ["com.apple.WorkflowKit.BackgroundShortcutRunner"];
 
 export function jobBoxProfile(places: JobBoxPlaces): string {
   const { folder, home, temp, agent } = places;
+  const agentState = places.relayed && agent === "pi" ? [] : AGENTS_STATE[agent];
   const acpStateDirs = agent === "acp" ? safeHarnessStateDirs(places.stateDirs) : [];
   const writable = [
     join(folder, REPOSITORY),
@@ -160,7 +164,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     "/private/tmp",
     "/private/var/tmp",
     "/dev",
-    ...[...CACHES, ...AGENTS_STATE[agent], ...acpStateDirs].map((place) => join(home, place)),
+    ...[...CACHES, ...agentState, ...acpStateDirs].map((place) => join(home, place)),
   ];
   const ownFiles =
     agent === "claude_code" ? ` (regex #"^${escapeRegex(home)}/${OWN_FILES.source.slice(1)}")` : "";
@@ -177,7 +181,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     .join(" ");
   const homes = [...new Set([home, places.accountHome])];
   const otherAgentFolders = Object.entries(AGENTS_STATE)
-    .filter(([each]) => each !== agent)
+    .filter(([each]) => each !== agent || (places.relayed && agent === "pi"))
     .flatMap(([, folders]) => homes.flatMap((each) => folders.map((place) => join(each, place))));
   const otherClaudeFiles =
     agent === "claude_code"
@@ -336,8 +340,9 @@ export function boxEnvironment(
   agent: MacCodingAgent,
   places: { state: string; temp: string; excludes: string },
   identity: Identity | null,
+  relayed = false,
 ): Record<string, string> {
-  const own = AGENTS_OWN[agent];
+  const own = relayed && agent === "pi" ? null : AGENTS_OWN[agent];
   const kept = Object.entries(user).flatMap(([name, value]): [string, string][] =>
     value !== undefined && (SHARED.test(name) || own?.test(name)) ? [[name, value]] : [],
   );
