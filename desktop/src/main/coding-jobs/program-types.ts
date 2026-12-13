@@ -1,6 +1,7 @@
 // Shared types and shell-quoting helper for Mac coding-job agent drivers.
 import type {
   CodingHarnessSpec,
+  CodingRelay,
   CodingTranscriptEntry,
   MacCodingTrouble,
 } from "../../contract/generated";
@@ -25,6 +26,8 @@ export interface SessionSpec {
   model: string | null;
   /** The ACP harness specification when `agent === "acp"`. */
   harness?: CodingHarnessSpec | null;
+  /** Loopback model relay forwarded for Pi/ACP jobs when the engine provides one. */
+  relay?: CodingRelay | null;
 }
 
 /** The job's process as it is run: its shell command line, which anyone listing processes can
@@ -65,7 +68,13 @@ export interface Program {
   /** The lines telling it `text` and `shown` now, the process having said `said`: a new turn when
    * it is idle, else a steer into the running one. `number` names this telling among the
    * process's. Null while it can't be told yet. */
-  tell(said: Line[], number: number, text: string, shown: Shown[]): Line[] | null;
+  tell(
+    said: Line[],
+    number: number,
+    text: string,
+    shown: Shown[],
+    model?: string | null,
+  ): Line[] | null;
   /** The lines that stop its running turn, keeping its session; none when no turn runs. */
   interrupt(said: Line[], number: number): Line[];
   /** Its own requests not yet `answered`, each with the line answering it: the job runs it

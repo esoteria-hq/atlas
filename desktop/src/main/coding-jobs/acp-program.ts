@@ -16,6 +16,7 @@ import { asEntries, type Said, said as message, step, target } from "./transcrip
 const NOT_INSTALLED = { type: "atlas", subtype: "not_installed" };
 const INIT = "init-1";
 const SESSION = "sess-1";
+const MODEL = "model-1";
 const TURN_PREFIX = "turn-";
 
 const AUTH_HINTS = [
@@ -122,6 +123,43 @@ function chunkText(update: Record<string, unknown>): string {
   return "";
 }
 
+function extractItemText(item: unknown): string {
+  if (item === null || item === undefined) return "";
+  if (typeof item === "string") return item.trim();
+  if (!isRecord(item)) return String(item);
+  if (typeof item["text"] === "string") return item["text"].trim();
+  if (isRecord(item["content"]) && typeof item["content"]["text"] === "string") {
+    return item["content"]["text"].trim();
+  }
+  return Object.keys(item).length > 0 ? JSON.stringify(item) : "";
+}
+
+function extractText(raw: unknown): string {
+  if (raw === null || raw === undefined) return "";
+  if (typeof raw === "string") return raw.trim();
+  if (typeof raw === "number" || typeof raw === "boolean") return String(raw);
+  if (Array.isArray(raw)) {
+    return raw.map(extractItemText).filter(Boolean).join("\n").trim();
+  }
+  if (isRecord(raw)) {
+    if (typeof raw["text"] === "string") return raw["text"].trim();
+    if (isRecord(raw["content"]) && typeof raw["content"]["text"] === "string") {
+      return raw["content"]["text"].trim();
+    }
+    if (Array.isArray(raw["content"])) return extractText(raw["content"]);
+    if (Object.keys(raw).length > 0) return JSON.stringify(raw);
+  }
+  return "";
+}
+
+function acpToolOutput(update: Record<string, unknown>): string | undefined {
+  for (const field of ["rawOutput", "output", "content"] as const) {
+    const text = extractText(update[field]);
+    if (text) return text;
+  }
+  return undefined;
+}
+
 function acpEntries(said: Line[]): CodingTranscriptEntry[] {
   const kept: Said[] = [];
   let textBuf: string[] = [];
@@ -159,7 +197,7 @@ function acpEntries(said: Line[]): CodingTranscriptEntry[] {
               ? "completed"
               : "running";
         const idx = tools.length;
-        tools.push(step(toolName, status, target(rawInput) || toolName));
+        tools.push(step(toolName, status, target(rawInput) || toolName, acpToolOutput(update)));
         toolById.set(callId, idx);
       } else if (kind === "tool_call_update") {
         const callId = String(update["toolCallId"] ?? "");
@@ -176,7 +214,8 @@ function acpEntries(said: Line[]): CodingTranscriptEntry[] {
               : update["status"] === "completed"
                 ? "completed"
                 : existing.status;
-          tools[idx] = { ...existing, tool: nextTool, status: nextStatus };
+          const nextOutput = acpToolOutput(update) ?? existing.output ?? undefined;
+          tools[idx] = step(nextTool, nextStatus, existing.title, nextOutput);
         }
       }
     } else if (
@@ -241,21 +280,30 @@ export const acpProgram: Program = {
       },
     ];
   },
-  tell: (said: Line[], number: number, text: string, shown: Shown[]) => {
+  tell: (said: Line[], number: number, text: string, shown: Shown[], model?: string | null) => {
     const sessionId = sessionIdOf(said);
     if (!sessionId) return null;
     const prompt: Record<string, unknown>[] = [{ type: "text", text }];
     for (const each of shown) {
       prompt.push({ type: "image", data: each.data, mimeType: each.mediaType });
     }
-    return [
-      {
+    const lines: Line[] = [];
+    const modelId = model?.trim();
+    if (number === 1 && modelId) {
+      lines.push({
         jsonrpc: "2.0",
-        id: `${TURN_PREFIX}${number}`,
-        method: "session/prompt",
-        params: { sessionId, prompt },
-      },
-    ];
+        id: MODEL,
+        method: "session/set_model",
+        params: { sessionId, modelId },
+      });
+    }
+    lines.push({
+      jsonrpc: "2.0",
+      id: `${TURN_PREFIX}${number}`,
+      method: "session/prompt",
+      params: { sessionId, prompt },
+    });
+    return lines;
   },
   interrupt: (said: Line[]) => {
     const sessionId = sessionIdOf(said);
@@ -369,6 +417,9 @@ export const acpProgram: Program = {
     for (const event of said) {
       if (!("error" in event) || "method" in event) continue;
       const id = typeof event["id"] === "string" ? event["id"] : "";
+      // Errors on optional `session/set_model` (`model-1`, e.g. -32601 Method not found) are
+      // non-fatal and must not abort the turn.
+      if (id === MODEL) continue;
       if (id === INIT || id === SESSION || id.startsWith(TURN_PREFIX)) {
         const err = rpcError(event["error"]);
         const trouble = troubleOf(err.code, err.message);
