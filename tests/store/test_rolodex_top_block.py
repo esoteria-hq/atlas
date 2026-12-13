@@ -98,3 +98,39 @@ def test_an_amount_that_is_no_sum_of_money_is_refused(amount: str) -> None:
 
     with pytest.raises(Refused, match=r"deals\[0\].amount is a number"):
         write([Change("companies/northwind.md", _company(deal))], by="atlas", why="reading")
+
+
+@pytest.mark.parametrize(
+    ("extra", "field"),
+    [
+        (
+            "owes:\n  - {who: user, what: reply, source: raw/2026/12/1a26bddffd326454}\n",
+            r"owes\[0\]\.source",
+        ),
+        (
+            "left_out: {by: them, source: raw/2026/12/1a26bddffd326454}\n",
+            r"left_out\.source",
+        ),
+    ],
+    ids=["owes source", "left_out source"],
+)
+def test_a_raw_source_without_md_is_refused(extra: str, field: str) -> None:
+    with pytest.raises(Refused, match=rf"{field}.*raw/<yyyy>/<mm>/<id>\.md"):
+        write([Change("people/priya-shah.md", _person(extra))], by="atlas", why="reading")
+
+    assert read("people/priya-shah.md") is None
+
+
+def test_a_valid_raw_source_and_a_non_raw_source_are_both_accepted() -> None:
+    extra = (
+        "left_out: {by: them, source: chat}\n"
+        "owes:\n"
+        "  - {who: user, what: reply, source: raw/2026/12/1a26bddffd326454.md}\n"
+        "  - {who: them, what: confirm, source: chat}\n"
+    )
+
+    write([Change("people/priya-shah.md", _person(extra))], by="atlas", why="reading")
+
+    page = read("people/priya-shah.md")
+    assert page is not None and page.top is not None
+    assert page.top.fields["owes"][0]["source"] == "raw/2026/12/1a26bddffd326454.md"
