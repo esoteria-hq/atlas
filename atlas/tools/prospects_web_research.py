@@ -309,41 +309,30 @@ def _answer(result: dict[str, Any], message: str) -> str:
 
 
 class ResearchProspectListParams(BaseModel):
-    list_ref: str = Field(alias="list", description="Required. The list's id or name.")
-    question: str = Field(
-        description="Required. Plain-English question to answer for each unique company."
-    )
+    list_ref: str = Field(alias="list", description="List id or name.")
+    question: str = Field(description="Question to answer per unique company.")
     rows: list[Annotated[int, Field(ge=1)]] | None = Field(
         default=None,
         min_length=1,
-        description="Optional. Only research these kept row numbers; default every kept row"
-        " waiting for this question.",
+        description="Optional kept row numbers.",
     )
     count: int | None = Field(
         default=None,
         ge=1,
         le=_MAX_COMPANIES,
-        description=(
-            f"Optional. Maximum unique companies to research; default {_DEFAULT_COMPANIES}."
-        ),
+        description=f"Max unique companies; default {_DEFAULT_COMPANIES}.",
     )
     sample_rows: int | None = Field(
         default=None,
         ge=1,
-        description="Optional. Preview by researching only the first N unique companies (e.g. 1).",
+        description="Preview first N companies (e.g. 1).",
     )
-    fresh: bool = Field(
-        default=False,
-        description="Optional. Bypass cached web search results.",
-    )
+    fresh: bool = Field(default=False, description="Bypass cached search results.")
 
 
 _SCHEMA: JsonObject = schema_from_model(
-    "Research each unique company on a prospect list against any plain-English question using"
-    " Atlas's built-in web search and structured extraction at $0 Clay credit cost. Deduplicates"
-    " multiple people at the same company into one search and writes cited answers"
-    " (question, answer, why, source) onto every matching row's Signal column. Supports"
-    " sample_rows (e.g. 1) for a 1-company preview and count cap (default 25 companies).",
+    "Research each unique company on a prospect list via web search (no Clay needed) and write"
+    " cited answers to the Signal column. Deduplicates people by company.",
     ResearchProspectListParams,
 )
 
@@ -352,6 +341,7 @@ register(
     _SCHEMA,
     research_prospect_list,
     needs=None,
+    spends_credits=True,
     namespace="atlas",
     step=("research", "prospect companies on the web"),
     status="prospecting",

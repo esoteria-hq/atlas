@@ -215,38 +215,29 @@ def _answer(result: dict[str, Any], message: str) -> str:
 
 
 class EnrichProspectListParams(BaseModel):
-    list_ref: str = Field(alias="list", description="Required. The list's id or name.")
+    list_ref: str = Field(alias="list", description="List id or name.")
     providers: list[str] | None = Field(
         default=None,
-        description="Optional. Ordered list of provider ids to chain (e.g. ['hunter', 'prospeo',"
-        " 'apollo']). Defaults to connected providers in standard waterfall order.",
+        description="Optional ordered provider ids (e.g. ['hunter', 'prospeo', 'apollo']).",
     )
     rows: list[Annotated[int, Field(ge=1)]] | None = Field(
         default=None,
         min_length=1,
-        description="Optional. Only enrich these kept row numbers; default every kept row missing"
-        " an email.",
+        description="Optional kept row numbers.",
     )
-    count: int | None = Field(
-        default=None,
-        ge=1,
-        description="Optional. How many waiting rows to enrich; default all of them.",
-    )
+    count: int | None = Field(default=None, ge=1, description="Max waiting rows to enrich.")
     sample_rows: int | None = Field(
         default=None,
         ge=1,
-        description="Optional. Preview on only the first N rows (for example 1) before spending"
-        " credits on the full list.",
+        description="Preview first N rows (e.g. 1) first.",
     )
 
 
 _SCHEMA: JsonObject = schema_from_model(
-    "Run a multi-provider email enrichment waterfall across whichever people-finder providers the"
-    " user connected (Hunter, Prospeo, Tomba, Icypeas, Blitz, Apollo). Cascades only still-missing"
-    " rows to each next provider, writes found emails onto the prospect list, and marks remaining"
-    " misses as not_found so retries are idempotent. "
+    "Multi-provider email waterfall across connected finders (Hunter, Prospeo, Tomba, Icypeas,"
+    " Blitz, Apollo); cascades misses to each next provider. "
     + USES_CREDITS
-    + " Supports sample_rows (e.g. 1) to test a single row before enriching the full list.",
+    + " Supports sample_rows (e.g. 1) to test before enriching all rows.",
     EnrichProspectListParams,
 )
 

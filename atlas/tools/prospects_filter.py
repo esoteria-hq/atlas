@@ -402,35 +402,25 @@ def _answer(result: JsonObject, message: str) -> str:
 
 
 class FilterProspectListParams(BaseModel):
-    list_ref: str = Field(alias="list", description="Required. The list's id or name.")
-    icp: str = Field(
-        description="Required. Plain-English ICP criteria every kept prospect should match."
-    )
-    dry_run: bool = Field(
-        default=False,
-        description="Optional. Preview which rows would be kept or dropped without modifying"
-        " the list.",
-    )
+    list_ref: str = Field(alias="list", description="List id or name.")
+    icp: str = Field(description="Plain-English ICP criteria.")
+    dry_run: bool = Field(default=False, description="Preview without dropping rows.")
     rows: list[Annotated[int, Field(ge=1)]] | None = Field(
         default=None,
         min_length=1,
-        description="Optional. Only evaluate these row numbers; default every kept row.",
+        description="Optional row numbers to evaluate.",
     )
     threshold: float | None = Field(
         default=None,
         ge=0.0,
         le=1.0,
-        description="Optional. Minimum fit score (0 to 1) when using a probability classifier;"
-        " default 0.5.",
+        description="Min fit score (0-1); default 0.5.",
     )
 
 
 _SCHEMA: JsonObject = schema_from_model(
-    "Filter kept rows on a prospect list against plain-English ICP criteria before spending"
-    " enrichment credits. Uses Atlas's Decision model or fast side model to drop poor fits"
-    " (unless dry_run=true) and reports kept/dropped counts, reasons, and estimated credit"
-    " savings. Spends zero enrichment credits. Not for hard string/column filtering"
-    " (EditProspectList does exact text filters).",
+    "Pre-enrichment ICP filter: drop poor-fit rows on a prospect list before spending credits"
+    " (use dry_run=true to preview; EditProspectList for exact text filters).",
     FilterProspectListParams,
 )
 
