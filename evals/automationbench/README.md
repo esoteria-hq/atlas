@@ -16,13 +16,13 @@ every change (`tests/evals/test_automationbench.py`, on the fake OpenAI).
 ## How it works
 
 - `world.py` starts atlas-bench's world in its own Python 3.13 project and talks to it.
-- Each run gets a throwaway profile. Google, Salesforce and Slack are connected the way a user
-  connects them, through the tests' fakes. After that, the providers' data calls go to the world
-  (`transport.py`). AutomationBench simulates the real APIs at their real addresses, but in its
-  own shapes, so one module per app translates each way: `gmail.py`, `google_calendar.py`,
-  `google_files.py` (Sheets, Drive), `salesforce.py` and `slack.py`. Account bookkeeping that it
-  doesn't simulate is answered in place, such as Gmail's profile and Salesforce's organization and
-  stages.
+- Each run gets a throwaway profile. Google, HubSpot, Salesforce and Slack are connected the way a
+  user connects them, through the tests' fakes. After that, the providers' data calls go to the
+  world (`transport.py`). AutomationBench simulates the real APIs at their real addresses, but in
+  its own shapes, so one module per app translates each way: `gmail.py`, `google_calendar.py`,
+  `google_files.py` (Sheets, Drive), `hubspot.py`, `salesforce.py` and `slack.py`. Account
+  bookkeeping that it doesn't simulate is answered in place, such as Gmail's profile, HubSpot's
+  account/owners/pipelines, and Salesforce's organization and stages.
 - `run_task.py`:
   - The request goes into a new chat. AutomationBench's own system rules ("list only what you
     acted on", "don't ask") go in front of it, unless `--without-rules` is given.
@@ -85,8 +85,9 @@ PYTHONPATH=. uv run python evals/automationbench/run.py --task 3001 --task 3073
   `--task-usd` and `--task-calls` cap each task.
 
 Only tasks whose apps are all ones Atlas can be pointed at are run: Gmail, Calendar, Sheets,
-Drive, Salesforce and Slack. That is 136 of the 300 sales and simple tasks. HubSpot would add 13
-more; the rest need Zoom, LinkedIn, Calendly or DocuSign.
+Drive, HubSpot, Salesforce and Slack. That is 389 of 800 tasks on `automationbench` (v1.0.6: 279
+domain + 110 simple) and 121 of 230 tasks on `automationbench_v150` (v1.5.0: 11 domain + 110
+simple). Adding QuickBooks and Xero would unlock 22 more domain tasks on v1.0.6.
 
 ## What it doesn't test
 

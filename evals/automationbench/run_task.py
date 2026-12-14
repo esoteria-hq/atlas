@@ -8,6 +8,8 @@ import os
 import sqlite3
 import tempfile
 import time
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -15,13 +17,15 @@ from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 import httpx
+import yaml
 from fastapi.testclient import TestClient
 from openai import AsyncOpenAI
 
-from evals.automationbench.calls import App, json_object
+from evals.automationbench.calls import json_object
 from evals.automationbench.gmail import Gmail
 from evals.automationbench.google_calendar import GoogleCalendar
 from evals.automationbench.google_files import GoogleFiles
+from evals.automationbench.hubspot import HubSpot, connect_hubspot
 from evals.automationbench.salesforce import Salesforce
 from evals.automationbench.slack import Slack
 from evals.automationbench.transport import BenchTransport, Call
@@ -33,6 +37,7 @@ from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Rpc
 from tests.api.slack_chat import connect_slack
 from tests.fakes.fake_google import FakeGoogle
+from tests.fakes.fake_hubspot import FakeHubSpot
 from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.fake_salesforce import FakeSalesforce, SalesforceUser
 from tests.fakes.fake_slack import FakeSlack
@@ -41,7 +46,7 @@ from tests.fakes.slack_content import SlackMember, SlackWorkspace
 type Json = dict[str, Any]
 
 SUPPORTED = frozenset(
-    {"gmail", "google_calendar", "google_sheets", "google_drive", "salesforce", "slack"}
+    {"gmail", "google_calendar", "google_sheets", "google_drive", "hubspot", "salesforce", "slack"}
 )
 _GOOGLE = frozenset({"gmail", "google_calendar", "google_sheets", "google_drive"})
 _BENCH_MEMBER = SlackMember("UBENCH0USER", "", "Bench User", handle="bench")
@@ -80,6 +85,27 @@ def timezone_for(now: datetime) -> str:
     """IANA timezone name from `now` when it carries one, else UTC."""
     key = getattr(now.tzinfo, "key", None)
     return key if isinstance(key, str) and key else "UTC"
+
+
+@contextmanager
+def task_models_file(home: Path, model: str) -> Generator[None]:
+    """Point `paths.models_file()` at a throwaway copy with `model` as both main and reviewer
+    model so `data_recipients` and Auto Review match the evaluated `--model`."""
+    from atlas import paths
+
+    original = paths.models_file
+    shipped = original()
+    settings = yaml.safe_load(shipped.read_text())
+    settings["llm"]["model"] = model
+    if isinstance(settings["llm"].get("reviewer"), dict):
+        settings["llm"]["reviewer"]["model"] = model
+    override = home / "models.yaml"
+    override.write_text(yaml.safe_dump(settings))
+    paths.models_file = lambda: override
+    try:
+        yield
+    finally:
+        paths.models_file = original
 
 
 def export_trace(trace_out: Path, task: Task, outcome: Outcome, db_path: Path) -> None:
@@ -160,27 +186,35 @@ def run_task(
     def clock() -> datetime:
         return task.now + timedelta(seconds=time.monotonic() - started)
 
-    with tempfile.TemporaryDirectory(prefix="atlas-automationbench-") as home:
+    with (
+        tempfile.TemporaryDirectory(prefix="atlas-automationbench-") as home,
+        task_models_file(Path(home), model),
+    ):
         os.environ["ATLAS_HOME"] = home
         os.environ["ATLAS_VAULT_KEY"] = vault_key()
-        paths.config_file().write_text(f"timezone: {timezone_for(task.now)}\n")
-        google, salesforce, slack = FakeGoogle(), FakeSalesforce(clock), FakeSlack(clock)
+        tz = timezone_for(task.now)
+        paths.config_file().write_text(f"timezone: {tz}\n")
+        google, hubspot, salesforce, slack = (
+            FakeGoogle(),
+            FakeHubSpot(clock),
+            FakeSalesforce(clock),
+            FakeSlack(clock),
+        )
         user = task.user_address
-        google_apps: list[App] = [Gmail(user), GoogleCalendar(user), GoogleFiles()]
         benches = [
-            (google, google.provider(), BenchTransport(google, world, google_apps)),
-            (salesforce, salesforce.provider(), BenchTransport(salesforce, world, [Salesforce()])),
             (
-                slack,
-                slack.provider(),
-                BenchTransport(slack, world, [Slack(_BENCH_MEMBER.member_id)]),
+                google.provider(),
+                BenchTransport(google, world, [Gmail(user), GoogleCalendar(user), GoogleFiles()]),
             ),
+            (hubspot.provider(), BenchTransport(hubspot, world, [HubSpot(user, time_zone=tz)])),
+            (salesforce.provider(), BenchTransport(salesforce, world, [Salesforce()])),
+            (slack.provider(), BenchTransport(slack, world, [Slack(_BENCH_MEMBER.member_id)])),
         ]
         app = create_app(
             openai=openai,
             clock=clock,
             providers=Providers(
-                *(Provider(p.app, httpx.AsyncClient(transport=b)) for _, p, b in benches),
+                *(Provider(p.app, httpx.AsyncClient(transport=b)) for p, b in benches),
                 FakeMicrosoft().provider(),
             ),
             learn_your_voice=False,
@@ -194,14 +228,8 @@ def run_task(
         ):
             rpc = Rpc(socket)
             routines_off(rpc)
-            if _GOOGLE & set(task.apps):
-                connect_google(rpc, browser, google, user)
-            if "salesforce" in task.apps:
-                _connect_salesforce(rpc, browser, salesforce, user)
-            if "slack" in task.apps:
-                workspace = SlackWorkspace("TBENCH0001", "Bench", "bench")
-                connect_slack(rpc, browser, slack, workspace, replace(_BENCH_MEMBER, email=user))
-            for _, _, bench in benches:
+            _connect_apps(rpc, browser, task.apps, user, google, hubspot, salesforce, slack)
+            for _, bench in benches:
                 bench.on = True
             session = rpc.call("session.create")["session_id"]
             request = f"{task.rules}\n\n{task.request}" if with_rules else task.request
@@ -217,12 +245,33 @@ def run_task(
                 {k: card.get(k) for k in ("kind", "status", "summary", "title")}
                 for card in rpc.call("approval.list")["cards"]
             ]
-            outcome.calls = [call for _, _, bench in benches for call in bench.calls]
+            outcome.calls = [call for _, bench in benches for call in bench.calls]
             outcome.score = world.score()
             outcome.seconds = round(time.monotonic() - started, 1)
         if trace_out is not None:
             export_trace(trace_out, task, outcome, paths.database())
         return outcome
+
+
+def _connect_apps(
+    rpc: Rpc,
+    browser: TestClient,
+    apps: list[str],
+    user: str,
+    google: FakeGoogle,
+    hubspot: FakeHubSpot,
+    salesforce: FakeSalesforce,
+    slack: FakeSlack,
+) -> None:
+    if _GOOGLE & set(apps):
+        connect_google(rpc, browser, google, user)
+    if "hubspot" in apps:
+        connect_hubspot(rpc, browser, hubspot, user)
+    if "salesforce" in apps:
+        _connect_salesforce(rpc, browser, salesforce, user)
+    if "slack" in apps:
+        workspace = SlackWorkspace("TBENCH0001", "Bench", "bench")
+        connect_slack(rpc, browser, slack, workspace, replace(_BENCH_MEMBER, email=user))
 
 
 def _connect_salesforce(rpc: Rpc, browser: TestClient, fake: FakeSalesforce, address: str) -> None:
