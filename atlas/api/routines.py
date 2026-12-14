@@ -155,6 +155,7 @@ def shown(
             "timezone": routine.timezone,
             "enabled": routine.enabled,
             "muted": bool(routine.muted),
+            "mode": routine.mode,
             "stop_reason": routine.stop_reason,
             "stop_note": routine.stop_note,
             "run_count": run_count,
@@ -348,6 +349,7 @@ def save_definition(
                 ends_at=params.ends_at,
                 follows_rep=named is None,
                 timing=timing,
+                mode=params.mode,
             )
             routine_edits.synchronize(
                 connection.database,

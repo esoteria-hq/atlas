@@ -26,6 +26,7 @@ class Owner:
     revision: int
     goal: str | None
     filters: Filters | None = None
+    observe: bool = False
 
 
 def capture(
@@ -58,6 +59,7 @@ def capture(
                     "revision": routine.revision,
                     "goal": automation.subject if automation else None,
                     "filters": _stored(_filters(trigger, source)),
+                    "observe": routine.mode == "observe",
                 }
             )
     database.execute(
@@ -95,6 +97,7 @@ def _owner(item: dict[str, Any]) -> Owner:
         )
         if filters
         else None,
+        bool(item.get("observe", False)),
     )
 
 
@@ -207,6 +210,12 @@ def owners(database: sqlite3.Connection, receipt_id: str) -> list[Owner]:
         "SELECT owners_json FROM observation_owners WHERE observation_id=?", (receipt_id,)
     ).fetchone()
     return [_owner(item) for item in json.loads(row[0])] if row else []
+
+
+def has_active_owner(database: sqlite3.Connection, receipt_id: str) -> bool:
+    """Whether any non-observe routine owns `receipt_id`; shadow `observe` routines never block
+    ambient decision or ambient wake-ups."""
+    return any(not owner.observe for owner in owners(database, receipt_id))
 
 
 def taken_by(database: sqlite3.Connection, receipt_id: str, taking: list[Owner]) -> None:

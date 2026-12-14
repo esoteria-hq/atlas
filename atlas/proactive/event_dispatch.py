@@ -6,7 +6,7 @@ import sqlite3
 from atlas.config import rep_timezone
 from atlas.harness.agent import Agent
 from atlas.proactive import event_choice_questions, event_messages, events, scheduler
-from atlas.store import event_ownership, observations, routines, tasks
+from atlas.store import event_ownership, observations, routine_observe, routines, tasks
 from atlas.store.db import transaction
 
 # The label of a job that only waits for the user's choice; no model reads it.
@@ -28,14 +28,15 @@ def enqueue(
         if receipt.admitted:
             return receipt.task_id or receipt.id
         captured = event_ownership.owners(database, receipt.id)
-        if not captured:
+        active_captured = _handle_observe_owners(database, observation, receipt.id, captured, now)
+        if not active_captured:
             return _queued(
                 database, observation, events.enqueue(agent, database, observation, now), now
             )
-        current = [routines.find(database, owner.routine_id) for owner in captured]
+        current = [routines.find(database, owner.routine_id) for owner in active_captured]
         if any(
             routine is None or routine.deleted or routine.revision != owner.revision
-            for owner, routine in zip(captured, current, strict=True)
+            for owner, routine in zip(active_captured, current, strict=True)
         ):
             observations.cancel(
                 database, observation, why="the routine watching it was deleted or changed"
@@ -43,7 +44,7 @@ def enqueue(
             return receipt.id
         live = [
             (owner, routine)
-            for owner, routine in zip(captured, current, strict=True)
+            for owner, routine in zip(active_captured, current, strict=True)
             if routine and routine.enabled
         ]
         if not live:
@@ -82,6 +83,56 @@ def enqueue(
             )
             return None
         return _queued(database, observation, admission.task_id, now)
+
+
+def _handle_observe_owners(
+    database: sqlite3.Connection,
+    observation: observations.Observation,
+    receipt_id: str,
+    captured: list[event_ownership.Owner],
+    now: float,
+) -> list[event_ownership.Owner]:
+    """Record shadow-mode audit rows for `observe` owners without interfering with sibling active
+    routines or ambient work; returns only non-observe owners."""
+    active: list[event_ownership.Owner] = []
+    for owner in captured:
+        if not owner.observe:
+            active.append(owner)
+            continue
+        routine = routines.find(database, owner.routine_id)
+        if routine is None or routine.deleted or routine.revision != owner.revision:
+            revision = routine.revision if routine is not None else owner.revision
+            routine_observe.record(
+                database,
+                routine_observe.ObserveRecord(
+                    routine_id=owner.routine_id,
+                    revision=revision,
+                    occurrence="observation:" + receipt_id,
+                    source=observation.source,
+                    resource=observation.resource,
+                    decision="cancelled_revision_changed",
+                    reason=(
+                        f"captured at revision {owner.revision}, now revision {revision}"
+                        + (" (deleted)" if routine is None or routine.deleted else "")
+                    ),
+                ),
+                now=now,
+            )
+        elif routine.enabled and routine.mode == "observe":
+            routine_observe.record(
+                database,
+                routine_observe.ObserveRecord(
+                    routine_id=routine.id,
+                    revision=routine.revision,
+                    occurrence="observation:" + receipt_id,
+                    source=observation.source,
+                    resource=observation.resource,
+                    decision="would_run",
+                    reason=watched(database, observation),
+                ),
+                now=now,
+            )
+    return active
 
 
 def _queued(

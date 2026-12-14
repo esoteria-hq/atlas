@@ -248,6 +248,7 @@ TABLES: dict[str, Fate] = {
         "dismissed cards", keeps="a dismissal of a card that stays, on What Atlas did"
     ),
     "routine_proposals": Forgotten("routine proposals"),
+    "routine_observe_log": Forgotten("routine observe log"),
     "linear_event_receipts": Scrubbed(
         "handled Linear deliveries",
         keeps="each delivery's hash, so a replay is refused; one still to handle, whole",

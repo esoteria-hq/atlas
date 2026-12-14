@@ -11,6 +11,8 @@ from atlas.store.lifecycles import COORDINATOR_REPORTS, TASKS
 from atlas.store.lifecycles import CoordinatorReportStatus as Status
 
 type Decision = Literal["show", "drop", "stuck"]
+type ReportState = Literal["ready", "blocked", "failed", "dropped"]
+_VALID_REPORT_STATES = frozenset({"ready", "blocked", "failed", "dropped"})
 
 _NEWER_NEWS_REOPENS = (
     "claimed_by=CASE WHEN decision IS NULL THEN claimed_by END,"
@@ -29,12 +31,56 @@ class Report:
     number: int
 
 
+@dataclass(frozen=True)
+class StructuredReport:
+    state: ReportState
+    human_action: str | None = None
+    evidence_summary: str | None = None
+
+
 def report(database: sqlite3.Connection, task_id: str, status: Status, now: float) -> None:
     """In the caller's transaction: this run's work waits for the Coordinator, once."""
     database.execute(
         "INSERT OR IGNORE INTO coordinator_reports(task_id,status,reported_at) VALUES(?,?,?)",
         (task_id, status, now),
     )
+
+
+def report_structured(
+    database: sqlite3.Connection,
+    task_id: str,
+    structured: StructuredReport,
+    *,
+    status: Status = "done",
+    now: float,
+) -> None:
+    """In the caller's transaction: record or attach closed structured worker report fields
+    (`ready | blocked | failed | dropped`, optional explicit `human_action` and `evidence_summary`)
+    to `task_id`'s coordinator report."""
+    if structured.state not in _VALID_REPORT_STATES:
+        raise ValueError(f"Unknown report_state: {structured.state!r}")
+    action = (structured.human_action or "").strip() or None
+    evidence = (structured.evidence_summary or "").strip() or None
+    database.execute(
+        "INSERT INTO coordinator_reports"
+        "(task_id,status,reported_at,report_state,human_action,evidence_summary) "
+        "VALUES(?,?,?,?,?,?) ON CONFLICT(task_id) DO UPDATE SET "
+        "report_state=excluded.report_state,human_action=excluded.human_action,"
+        "evidence_summary=excluded.evidence_summary",
+        (task_id, status, now, structured.state, action, evidence),
+    )
+
+
+def structured_of(database: sqlite3.Connection, task_id: str) -> StructuredReport | None:
+    """The closed structured report metadata for `task_id`, or None when not set."""
+    row = database.execute(
+        "SELECT report_state,human_action,evidence_summary "
+        "FROM coordinator_reports WHERE task_id=?",
+        (task_id,),
+    ).fetchone()
+    if row is None or row[0] not in _VALID_REPORT_STATES:
+        return None
+    return StructuredReport(state=row[0], human_action=row[1], evidence_summary=row[2])
 
 
 def stuck(
@@ -160,7 +206,10 @@ def shown(database: sqlite3.Connection, task_id: str) -> bool:
 
 
 def forget_reasons(database: sqlite3.Connection) -> None:
-    database.execute("UPDATE coordinator_reports SET reason='' WHERE reason!=''")
+    database.execute(
+        "UPDATE coordinator_reports SET reason='',human_action=NULL,evidence_summary=NULL "
+        "WHERE reason!='' OR human_action IS NOT NULL OR evidence_summary IS NOT NULL"
+    )
 
 
 def held_because(database: sqlite3.Connection, task_id: str) -> str | None:
