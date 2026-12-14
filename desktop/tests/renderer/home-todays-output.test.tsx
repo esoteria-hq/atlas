@@ -279,7 +279,7 @@ describe("Home's Today's output", () => {
     holdUp(engine);
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
-    expect(await screen.findByRole("region", { name: "Stopping Atlas" })).toBeVisible();
+    expect(await screen.findByRole("region", { name: "Needs you" })).toBeVisible();
     const region = await output();
     await within(region).findByRole("button", { name: actOf("Updated company 0") });
     await eventually(() => expect(rowsOf(region)).toHaveLength(3));
@@ -305,7 +305,7 @@ describe("Home's Today's output", () => {
     );
     holdUp(engine);
     await openMainWindow({ engine, served: { meetings: "engine" } });
-    expect(await screen.findByRole("region", { name: "Stopping Atlas" })).toBeVisible();
+    expect(await screen.findByRole("region", { name: "Needs you" })).toBeVisible();
     const region = await output();
     await within(region).findByRole("button", { name: actOf("Updated company 0") });
     await eventually(() => expect(rowsOf(region)).toHaveLength(1));
@@ -348,7 +348,7 @@ describe("Home's Today's output", () => {
     holdUp(engine);
     await openMainWindow({ engine, served: { meetings: "engine" } });
 
-    expect(await screen.findByRole("region", { name: "Stopping Atlas" })).toBeVisible();
+    expect(await screen.findByRole("region", { name: "Needs you" })).toBeVisible();
     const region = await output();
     const brief = await within(region).findByRole("button", { description: /^Morning brief/ });
     expect(brief).toHaveAccessibleName(/, unread$/);

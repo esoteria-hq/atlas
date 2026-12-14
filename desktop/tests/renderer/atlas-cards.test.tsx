@@ -239,7 +239,7 @@ describe("a result card", () => {
       { status: "waiting", wait_reason: "connect" },
     );
     const { user } = await openMainWindow({ engine });
-    const needs = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const needs = await screen.findByRole("region", { name: "Needs you" });
     const output = await screen.findByRole("region", { name: "Updates" });
     expect(
       within(needs).getByRole("region", {
@@ -656,7 +656,7 @@ describe("Approvals", () => {
     expect(
       await rail().findByRole("button", { name: "Needs you, 1 stopping Atlas, 2 in all" }),
     ).toBeInTheDocument();
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     expect(within(held).getByRole("button", { name: "All 2" })).toBeVisible();
     expect(within(held).queryByRole("region", { name: PRICING_DRAFT.summary })).toBeNull();
   });

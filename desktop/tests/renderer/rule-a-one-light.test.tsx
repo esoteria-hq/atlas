@@ -62,7 +62,7 @@ function world(engine: FakeEngine, { invite = false } = {}) {
   });
 }
 
-const stopping = () => screen.findByRole("region", { name: "Stopping Atlas" });
+const stopping = () => screen.findByRole("region", { name: "Needs you" });
 const finding = () =>
   screen.findByRole("button", { name: actOf("Wingtip is hiring 40 sales reps") }); // allow-word: rep
 

@@ -470,7 +470,7 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
       const engine = new FakeEngine();
       engine.cards.set(card.id, { ...structuredClone(card), place: "approvals", ...stuck });
       await openMainWindow({ engine });
-      const held = await screen.findByRole("region", { name: cardOf("Stopping Atlas") });
+      const held = await screen.findByRole("region", { name: cardOf("Needs you") });
       const shown = await within(held).findByRole("region", { name: cardOf(card.summary) });
       expect(pillOf(shown)).toMatchObject({
         words: kind.failed,
@@ -658,7 +658,7 @@ describe("Atlas's paused work", () => {
       { status: "failed" },
     );
     await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: cardOf("Stopping Atlas") });
+    const held = await screen.findByRole("region", { name: cardOf("Needs you") });
     const shown = await within(held).findByRole("region", {
       name: cardOf("Atlas can't read the pilot thread"),
     });

@@ -454,7 +454,7 @@ it("Home shows a routine's blocker as holding Atlas's work up and its finished r
     { result: "Three quiet deals." },
   );
   await openMainWindow({ engine });
-  const needs = within(await screen.findByRole("region", { name: "Stopping Atlas" }));
+  const needs = within(await screen.findByRole("region", { name: "Needs you" }));
   expect(await needs.findByRole("region", { name: "CRM sign-in needed" })).toBeVisible();
   expect(screen.getByText(/^Atlas is stopped on 1 thing\./)).toBeInTheDocument();
   const output = within(screen.getByRole("region", { name: "Updates" }));

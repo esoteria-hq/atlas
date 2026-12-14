@@ -110,7 +110,7 @@ describe("a Result opened on Home", () => {
       },
     };
     await act(async () => engine.publish(stuck.session_id, "approval.request", { card: stuck }));
-    await screen.findByRole("region", { name: "Stopping Atlas" });
+    await screen.findByRole("region", { name: "Needs you" });
 
     const row = within(await output()).getByRole("button", { name: actOf(PRIYA_TEXT) });
     expect(await openedUnder(row)).toHaveTextContent("Subject Acme pilot: security review notes");
