@@ -91,7 +91,7 @@ def _propose_waterfall_card(
     primary = plan.steps[0]
     chain_label = " → ".join(step.name for step in plan.steps)
     action_label = (
-        f"Email waterfall ({chain_label}) — {wanted}-row test run"
+        f"Email waterfall ({chain_label}), {wanted}-row test run"
         if sample_rows is not None
         else f"Email waterfall ({chain_label})"
     )
