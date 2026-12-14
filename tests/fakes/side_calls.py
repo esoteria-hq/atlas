@@ -27,6 +27,7 @@ from atlas.harness.memory_upkeep import INSTRUCTIONS as MEMORY_UPKEEP_INSTRUCTIO
 from atlas.harness.status_lines import STATUS_LINE_PROMPT
 from atlas.harness.titles import TITLE_PROMPT
 from atlas.harness.vision import REP_PICTURE_INSTRUCTIONS, VISION_INSTRUCTIONS
+from atlas.tools.prospects_filter import INSTRUCTIONS as PROSPECT_FILTER_INSTRUCTIONS
 from atlas.your_voice.learn import INSTRUCTIONS as YOUR_VOICE_INSTRUCTIONS
 
 
@@ -178,6 +179,11 @@ def is_coordinator_call(body: dict[str, Any]) -> bool:
     return instructions.startswith(COORDINATOR_OPENING)
 
 
+def is_prospect_filter_call(body: dict[str, Any]) -> bool:
+    """Evaluating prospect rows against ICP criteria on the side model."""
+    return body.get("instructions") == PROSPECT_FILTER_INSTRUCTIONS
+
+
 def is_side_call(body: dict[str, Any]) -> bool:
     """A model call the engine makes beside a run: titles, the memory upkeep, the skill review,
     the Lessons review,
@@ -213,6 +219,7 @@ def is_side_call(body: dict[str, Any]) -> bool:
         or is_routine_rewrite_call(body)
         or is_routine_description_call(body)
         or is_auto_review_call(body)
+        or is_prospect_filter_call(body)
     )
 
 

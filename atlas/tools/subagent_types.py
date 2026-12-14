@@ -354,7 +354,9 @@ _MONEY = frozenset(
         "RunClayResearch",
     }
 )
-_PROSPECT_CHANGES = frozenset({"FindApolloProspects", "SaveAppProspects", "EditProspectList"})
+_PROSPECT_CHANGES = frozenset(
+    {"FindApolloProspects", "SaveAppProspects", "EditProspectList", "FilterProspectList"}
+)
 _KEEPS_ATLAS = frozenset(
     {
         "UpdateMemory",
