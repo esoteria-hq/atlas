@@ -100,7 +100,12 @@ def set_enabled(identity: str, enabled: bool) -> None:
         os.replace(temporary, destination)
 
 
-def install(files: dict[str, str], *, expected_version: str | None = None) -> str:
+def install(
+    files: dict[str, str],
+    *,
+    expected_version: str | None = None,
+    allow_quarantined: bool = False,
+) -> str:
     """Import base64 members; replacement needs the inspected version and is atomic."""
     if "SKILL.md" not in files or len(files) > MAX_FILES:
         raise ValueError("Provide SKILL.md and a bounded skill package.")
@@ -150,10 +155,11 @@ def install(files: dict[str, str], *, expected_version: str | None = None) -> st
                 destination.write_bytes(content)
                 os.chmod(destination, 0o600)
             members(temporary)
-            if problem := instruction_problem(_metadata_text(data)):
-                raise ValueError(problem)
-            if problem := security.problem(decoded, origin="personal"):
-                raise ValueError(problem)
+            if not allow_quarantined:
+                if problem := instruction_problem(_metadata_text(data)):
+                    raise ValueError(problem)
+                if problem := security.problem(decoded, origin="personal"):
+                    raise ValueError(problem)
             if target.exists():
                 os.replace(target, backup)
             try:

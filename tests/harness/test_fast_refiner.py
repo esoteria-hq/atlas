@@ -27,6 +27,7 @@ from atlas.harness.openai_transport import (
 from atlas.memory import continual_harness as ch
 from atlas.store import attribution, db, draft_revisions, forget_hold, rolodex_forgotten, vault
 from atlas.store.usage import Usage
+from tests.waits import HANG_GUARD
 
 NOW = 1_765_700_000.0
 
@@ -467,7 +468,7 @@ def test_in_flight_and_cooldown_guards(isolated_home: Path, database: sqlite3.Co
                 cooldown_seconds=300.0,
             )
         )
-        await asyncio.wait_for(started.wait(), timeout=2.0)
+        await asyncio.wait_for(started.wait(), timeout=HANG_GUARD)
         second = await run_fast_refinement(
             database,
             cast(OpenAITransport, transport),

@@ -14,7 +14,7 @@ from atlas.store.db import transaction
 _COLUMNS = "id, card_id, card_kind, words, before_payload, after_payload, created_at, consumed_at"
 
 
-class RevisionParams(TypedDict):
+class _RevisionParams(TypedDict):
     card_id: str
     card_kind: str
     words: str
@@ -48,7 +48,7 @@ def _row_to_revision(row: tuple[Any, ...]) -> DraftRevision:
     )
 
 
-def record(database: sqlite3.Connection, **params: Unpack[RevisionParams]) -> DraftRevision:
+def record(database: sqlite3.Connection, **params: Unpack[_RevisionParams]) -> DraftRevision:
     """Persist one successful draft revision with its before and after editable fields."""
     cleaned = params["words"].strip()
     if not cleaned:

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-import importlib
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 from typing import Any, cast
 
 from evals.self_improvement.common import (
@@ -193,11 +193,8 @@ def _c_proactive() -> CheckResult:
     )
 
 
-def _make_turn_check(mod_name: str) -> Callable[[], CheckResult]:
-    short = mod_name.rsplit(".", 1)[-1]
-
+def _make_turn_check(short: str, mod: ModuleType) -> Callable[[], CheckResult]:
     def _check() -> CheckResult:
-        mod = importlib.import_module(mod_name)
         src = Path(str(mod.__file__)).read_text(encoding="utf-8")
         wired = "relevant_skills" in src
         return CheckResult(
@@ -239,17 +236,19 @@ def _c_connector_guides() -> CheckResult:
 
 
 def run_scenario_2_skill_retrieval() -> list[CheckResult]:
+    from atlas.harness import claude_turns, codex_turns
+
     return [
         run_check("2_skill_retrieval", "proactive_runs_receive_relevant_skills", _c_proactive),
         run_check(
             "2_skill_retrieval",
             "claude_turns_wires_relevant_skills",
-            _make_turn_check("atlas.harness.claude_turns"),
+            _make_turn_check("claude_turns", claude_turns),
         ),
         run_check(
             "2_skill_retrieval",
             "codex_turns_wires_relevant_skills",
-            _make_turn_check("atlas.harness.codex_turns"),
+            _make_turn_check("codex_turns", codex_turns),
         ),
         run_check(
             "2_skill_retrieval",

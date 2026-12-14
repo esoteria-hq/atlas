@@ -144,7 +144,7 @@ class FastRefinementOutcome:
     consumed_revisions: int
 
 
-class FastRefinementOptions(TypedDict, total=False):
+class _FastRefinementOptions(TypedDict, total=False):
     """Typed keyword options accepted by `run_fast_refinement`."""
 
     now: Required[float]
@@ -474,7 +474,7 @@ def _commit_plan(
 async def run_fast_refinement(
     database: sqlite3.Connection,
     transport: OpenAITransport,
-    **kwargs: Unpack[FastRefinementOptions],
+    **kwargs: Unpack[_FastRefinementOptions],
 ) -> FastRefinementOutcome:
     """Run one fast continual-harness refinement pass over unconsumed draft revisions and recent
     actionable attribution signals, persisting candidate edits to `HARNESS_STATE.json`."""

@@ -216,7 +216,7 @@ class RefinementRecord:
     applied_count: int
 
 
-class CommitOptions(TypedDict, total=False):
+class _CommitOptions(TypedDict, total=False):
     """Typed keyword arguments accepted by `commit_refinement`."""
 
     trigger: Required[str]
@@ -473,7 +473,7 @@ def _parse_edits_json(raw: str) -> tuple[dict[str, Any], ...]:
 
 
 def commit_refinement(
-    database: sqlite3.Connection, **kwargs: Unpack[CommitOptions]
+    database: sqlite3.Connection, **kwargs: Unpack[_CommitOptions]
 ) -> CommitResult:
     """Validate and apply refinement edits via two-phase CAS, persisting state and ledger."""
     trigger, rationale, expected = (

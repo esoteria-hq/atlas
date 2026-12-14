@@ -46,7 +46,7 @@ _DISMISS_REASON_MAP: dict[str, NonPickReason] = {
 }
 
 
-class AttributionParams(TypedDict, total=False):
+class _AttributionParams(TypedDict, total=False):
     surface: Required[str]
     outcome: Required[str]
     now: Required[float]
@@ -129,7 +129,7 @@ def classify_non_pick(
     return "superseded"
 
 
-def record(database: sqlite3.Connection, **params: Unpack[AttributionParams]) -> AttributionEvent:
+def record(database: sqlite3.Connection, **params: Unpack[_AttributionParams]) -> AttributionEvent:
     """Persist one attribution event linking work surfaces, skills, and outcomes."""
     event = AttributionEvent(
         id=f"attr_{uuid.uuid4().hex[:12]}",
