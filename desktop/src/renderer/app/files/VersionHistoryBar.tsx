@@ -3,7 +3,7 @@ import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 
-export interface VersionItem {
+interface VersionItem {
   readonly version: number;
   readonly updated_at: number;
 }

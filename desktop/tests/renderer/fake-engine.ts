@@ -439,17 +439,14 @@ export class FakeEngine extends FakeWorkEngine {
     });
   }
 
-  /** The Canvases `canvas.get` answers at their newest version, by its file or an earlier
-   * version's (`canvasFiles`: file id to Canvas id). */
+  /** Canvases `canvas.get` / `.versions` / `.diff` answer, by file or Canvas id. */
   canvases: CanvasView[] = [];
   readonly canvasFiles = new Map<string, string>();
-  /** Optional version history per Canvas id (`canvas.versions`, `canvas.get(version)`, `canvas.diff`). */
   readonly canvasHistory = new Map<string, CanvasView[]>();
   /** What `canvas.refresh` answers; else the Canvas's sources as `canvas.get` holds them. */
   canvasRefresh: (() => CanvasRefreshResult) | null = null;
-  /** The Docs `doc.get` answers, by any of their files' ids, and the saves `doc.save` took. */
+  /** Docs `doc.get` / `.versions` / `.diff` answer, by file or Doc id, and `doc.save` calls. */
   readonly docs = new Map<string, DocView>();
-  /** Optional version history per Doc id (`doc.versions`, `doc.get(version)`, `doc.diff`). */
   readonly docHistory = new Map<string, DocView[]>();
   readonly docSaves: { file_id: string; version: number; body: string }[] = [];
   /** The pictures `canvas.image` answers, by `<canvas id>/<name>`. */
@@ -786,9 +783,7 @@ export class FakeEngine extends FakeWorkEngine {
     if (waiter) waiter(run);
     else this.runs.push(run);
   }
-
   private knows = (sessionId: string) => this.sessions.has(sessionId) || this.stored.has(sessionId);
-
   setStatusLine(sessionId: string, text: string | null, onCloudComputer = false): void {
     this.liveSession(sessionId);
     this.statusLines.set(sessionId, text, onCloudComputer);

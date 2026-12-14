@@ -429,7 +429,7 @@ function Framed({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      {versionBar}
+      {versionBar && <div className={cn(tools && "px-sheet pt-2.5")}>{versionBar}</div>}
       {!showingDiff && live.hasSources && (
         <LiveBar
           live={live.live}
@@ -460,7 +460,7 @@ function Framed({
           Click any block on the Canvas to pin a comment.
         </span>
       )}
-      {showingDiff && diffView}
+      {showingDiff && <div className={cn(tools && "px-sheet pb-3")}>{diffView}</div>}
       <div
         ref={slot}
         className={cn(
@@ -472,20 +472,24 @@ function Framed({
         {!loaded && <Outline over />}
       </div>
       {!showingDiff && !isOlder && pendingComment !== null && (
-        <CommentDraftBox
-          targetLabel={pendingTargetLabel}
-          snippet={pendingComment.text}
-          onAdd={addComment}
-          onCancel={cancelComment}
-        />
+        <div className={cn(tools && "px-sheet")}>
+          <CommentDraftBox
+            targetLabel={pendingTargetLabel}
+            snippet={pendingComment.text}
+            onAdd={addComment}
+            onCancel={cancelComment}
+          />
+        </div>
       )}
-      {!showingDiff && !isOlder && (
-        <ReviewCommentsTray
-          comments={comments}
-          onRemove={onRemoveComment}
-          onClear={onClearComments}
-          onApply={applyComments}
-        />
+      {!showingDiff && !isOlder && comments.length > 0 && (
+        <div className={cn(tools && "px-sheet pb-2")}>
+          <ReviewCommentsTray
+            comments={comments}
+            onRemove={onRemoveComment}
+            onClear={onClearComments}
+            onApply={applyComments}
+          />
+        </div>
       )}
       {!showingDiff && <FeedbackBar feedback={feedback} saving={savingFeedback} onRate={rate} />}
     </div>

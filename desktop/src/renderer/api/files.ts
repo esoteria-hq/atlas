@@ -141,7 +141,8 @@ export interface FilesApi {
   fileSheets(id: string): Promise<SheetsRead>;
   /** The file itself, to show or play. */
   fileBytes(id: string): Promise<Uint8Array>;
-  /** The Canvas a Canvas's file card names, at its newest or a specific version; null when it isn't kept. */
+  /** The Canvas a Canvas's file card names, at its newest or a requested version; null when it
+   * isn't kept. */
   canvas(fileId: string, version?: number): Promise<CanvasView | null>;
   /** Saved compiled versions of a Canvas, oldest first. */
   canvasVersions(fileId: string): Promise<CanvasVersionsResult>;
@@ -159,7 +160,8 @@ export interface FilesApi {
   ): Promise<CanvasFeedbackResult>;
   /** One picture a Canvas holds, as base64; null fields when it holds none of that name. */
   canvasImage(canvasId: string, name: string): Promise<CanvasImageResult>;
-  /** The Doc a Doc's file card names, at its newest or a specific version; null when it isn't kept. */
+  /** The Doc a Doc's file card names, at its newest or a requested version; null when it isn't
+   * kept. */
   doc(fileId: string, version?: number): Promise<DocView | null>;
   /** Saved versions of a Doc, oldest first. */
   docVersions(fileId: string): Promise<DocVersionsResult>;
