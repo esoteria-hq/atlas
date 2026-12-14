@@ -12,6 +12,9 @@ from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
 from atlas.store.lifecycles import TASKS
 
+type RoutineMode = Literal["active", "observe"]
+_VALID_MODES = frozenset({"active", "observe"})
+
 
 @dataclass(frozen=True)
 class Routine:
@@ -38,6 +41,7 @@ class Routine:
     muted: bool = False
     stop_reason: str | None = None
     stop_note: str | None = None
+    mode: RoutineMode = "active"
 
     @property
     def saved_timing(self) -> "Timing":
@@ -235,7 +239,7 @@ def list_routines(database: sqlite3.Connection) -> list[Routine]:
             f"SELECT {_COLUMNS} FROM routines WHERE deleted=0 ORDER BY created_at DESC"
         ).fetchall()
     except sqlite3.OperationalError:
-        base_columns = ",".join(col.strip() for col in _COLUMNS.split(",")[:-3])
+        base_columns = ",".join(col.strip() for col in _COLUMNS.split(",")[:-4])
         rows = database.execute(
             f"SELECT {base_columns} FROM routines WHERE deleted=0 ORDER BY created_at DESC"
         ).fetchall()
@@ -259,19 +263,22 @@ def save(
     follows_rep: bool = True,
     timing: Timing | None = None,
     description: str | None = None,
+    mode: RoutineMode | None = None,
 ) -> Routine:
     """Save the routine (a new one when `routine_id` is new), a further revision of it otherwise. A
     save that gives no `timing` keeps the routine's (exact for a new routine); one that gives no
     `description` keeps it while the instruction stays, and clears it when the instruction
-    changed."""
+    changed. Giving no `mode` keeps the routine's existing mode (`active` for a new routine)."""
+    if mode is not None and mode not in _VALID_MODES:
+        raise ValueError(f"Unknown routine mode: {mode!r}")
     routine_id = routine_id or uuid.uuid4().hex
     with transaction(database):
         database.execute(
             "INSERT INTO routines "
             "(id,name,instruction,schedule,timezone,enabled,next_at,deleted,created_at,"
             "max_delay_seconds,trigger_json,ends_at,follows_rep,requirements_json,"
-            "timing,early_minutes,late_minutes,description)"
-            " VALUES (?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?) "
+            "timing,early_minutes,late_minutes,description,mode)"
+            " VALUES (?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?,COALESCE(?,'active')) "
             "ON CONFLICT(id) DO UPDATE SET name=excluded.name,instruction=excluded.instruction,"
             "schedule=excluded.schedule,timezone=excluded.timezone,enabled=excluded.enabled,"
             "next_at=excluded.next_at,max_delay_seconds=excluded.max_delay_seconds,"
@@ -288,7 +295,8 @@ def save(
             "=excluded.instruction THEN routines.description END,"
             "description_tries=CASE WHEN excluded.description IS NOT NULL OR "
             "COALESCE(routines.converted_instruction,routines.instruction)<>excluded.instruction "
-            "THEN 0 ELSE routines.description_tries END",
+            "THEN 0 ELSE routines.description_tries END,"
+            "mode=CASE WHEN ? IS NOT NULL THEN ? ELSE routines.mode END",
             (
                 routine_id,
                 name,
@@ -307,6 +315,9 @@ def save(
                 timing and timing.early_minutes,
                 timing and timing.late_minutes,
                 description,
+                mode,
+                mode,
+                mode,
             ),
         )
         task_folders.of_routine(database, routine_id, name, now=now)
@@ -367,6 +378,22 @@ def set_muted(
         changed = database.execute(
             "UPDATE routines SET muted=?,revision=revision+1 WHERE id=? AND deleted=0",
             (int(muted), routine_id),
+        ).rowcount
+    return find(database, routine_id) if changed else None
+
+
+def set_mode(
+    database: sqlite3.Connection, routine_id: str, *, mode: RoutineMode, now: float
+) -> Routine | None:
+    """Switch a routine safely between `observe` ("would-act" shadow mode) and `active`, bumping
+    its revision so any in-flight event captured under the previous mode is fenced."""
+    if mode not in _VALID_MODES:
+        raise ValueError(f"Unknown routine mode: {mode!r}")
+    _ = now
+    with transaction(database):
+        changed = database.execute(
+            "UPDATE routines SET mode=?,revision=revision+1 WHERE id=? AND deleted=0",
+            (mode, routine_id),
         ).rowcount
     return find(database, routine_id) if changed else None
 

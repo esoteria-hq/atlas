@@ -328,6 +328,7 @@ type RoutineTrigger = Annotated[
 
 
 type RoutineCheckOutcome = Literal["quiet", "reported"]
+type RoutineMode = Literal["active", "observe"]
 type RoutineLifecycle = Literal["active", "paused", "stopped", "completed", "expired"]
 # Why switching a routine on can't make it run again: a one-off that ran is finished, a goal
 # that was stopped, expired or completed is ended.
@@ -383,6 +384,7 @@ class RoutineSaveParams(Keyed):
             "trigger sources did not change."
         ),
     )
+    mode: RoutineMode | None = None
 
 
 class SkippedOccurrence(BaseModel):
@@ -518,6 +520,7 @@ class RoutineView(BaseModel):
     )
     enabled: bool
     muted: bool = False
+    mode: RoutineMode = "active"
     stop_reason: RoutineStopReason | None = None
     stop_note: str | None = None
     run_count: int = 0
@@ -649,7 +652,7 @@ class RoutineActionResult(BaseModel):
 
 
 type RoutineRunStatus = Literal[
-    "started", "running", "attached", "off", "saturated", "deduplicated", "nothing"
+    "started", "running", "attached", "off", "saturated", "deduplicated", "nothing", "observed"
 ]
 
 

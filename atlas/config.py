@@ -616,6 +616,10 @@ class ExecutionPolicy(BaseModel):
 TOKEN_TRIALS = (
     "task_note_definitions_in_prompt",
     "browser_history_compaction",
+    "e4_grounding_strict",
+    "e4_grounding_recall_safe",
+    "e4_structured_reports",
+    "e4_observe_mode",
 )
 
 

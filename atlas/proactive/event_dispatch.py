@@ -6,7 +6,7 @@ import sqlite3
 from atlas.config import rep_timezone
 from atlas.harness.agent import Agent
 from atlas.proactive import event_choice_questions, event_messages, events, scheduler
-from atlas.store import event_ownership, observations, routines, tasks
+from atlas.store import event_ownership, observations, routine_observe, routines, tasks
 from atlas.store.db import transaction
 
 # The label of a job that only waits for the user's choice; no model reads it.
@@ -37,6 +37,13 @@ def enqueue(
             routine is None or routine.deleted or routine.revision != owner.revision
             for owner, routine in zip(captured, current, strict=True)
         ):
+            _record_observe_revision_change(
+                database,
+                observation,
+                receipt.id,
+                list(zip(captured, current, strict=True)),
+                now,
+            )
             observations.cancel(
                 database, observation, why="the routine watching it was deleted or changed"
             )
@@ -61,10 +68,16 @@ def enqueue(
             return _queued(
                 database, observation, events.enqueue(agent, database, observation, now), now
             )
-        owners = [owner for owner, _ in live]
+        active_live = _record_observe_matches(database, observation, receipt.id, live, now)
+        if not active_live:
+            observations.cancel(
+                database, observation, why="routine in observe mode recorded would-run"
+            )
+            return None
+        owners = [owner for owner, _ in active_live]
         if len(owners) > 1 and not event_ownership.compatible(database, owners):
             return _decision(agent, database, observation, receipt.id, now)
-        routine = live[0][1]
+        routine = active_live[0][1]
         admission = scheduler.enqueue(
             agent,
             database,
@@ -82,6 +95,60 @@ def enqueue(
             )
             return None
         return _queued(database, observation, admission.task_id, now)
+
+
+def _record_observe_revision_change(
+    database: sqlite3.Connection,
+    observation: observations.Observation,
+    receipt_id: str,
+    pairs: list[tuple[event_ownership.Owner, routines.Routine | None]],
+    now: float,
+) -> None:
+    for owner, routine in pairs:
+        if routine is not None and routine.mode == "observe":
+            routine_observe.record(
+                database,
+                routine_observe.ObserveRecord(
+                    routine_id=routine.id,
+                    revision=routine.revision,
+                    occurrence="observation:" + receipt_id,
+                    source=observation.source,
+                    resource=observation.resource,
+                    decision="cancelled_revision_changed",
+                    reason=(
+                        f"captured at revision {owner.revision}, now revision {routine.revision}"
+                    ),
+                ),
+                now=now,
+            )
+
+
+def _record_observe_matches(
+    database: sqlite3.Connection,
+    observation: observations.Observation,
+    receipt_id: str,
+    live: list[tuple[event_ownership.Owner, routines.Routine]],
+    now: float,
+) -> list[tuple[event_ownership.Owner, routines.Routine]]:
+    active_live: list[tuple[event_ownership.Owner, routines.Routine]] = []
+    for owner, routine in live:
+        if routine.mode == "observe":
+            routine_observe.record(
+                database,
+                routine_observe.ObserveRecord(
+                    routine_id=routine.id,
+                    revision=routine.revision,
+                    occurrence="observation:" + receipt_id,
+                    source=observation.source,
+                    resource=observation.resource,
+                    decision="would_run",
+                    reason=watched(database, observation),
+                ),
+                now=now,
+            )
+        else:
+            active_live.append((owner, routine))
+    return active_live
 
 
 def _queued(

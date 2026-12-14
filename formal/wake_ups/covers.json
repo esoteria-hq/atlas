@@ -1,5 +1,5 @@
 {
-  "sync": "4e539ee2b4ccf1e985128677da1e3be473943582",
+  "sync": "60ce3905be7366a8b2c987512d9a9ebb9d184932",
   "skill": "formal-wake-ups",
   "covers": {
     "atlas/proactive/next_check_wakes.py": {
@@ -60,7 +60,7 @@
       "_start_run": "bce3a1ab90a21533"
     },
     "atlas/proactive/event_dispatch.py": {
-      "enqueue": "1757ccde819a9d94"
+      "enqueue": "587b29acbf7937fd"
     },
     "atlas/proactive/events.py": {
       "enqueue": "0cfef4030ffd13f1"

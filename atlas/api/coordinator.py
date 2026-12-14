@@ -77,27 +77,34 @@ class Coordinator:
                 else:
                     coordinator_reports.give_back(database, coordinator_id)
             self._run_fixed(now)
-            if coordinator_reports.working(database):
-                return
-            reports = coordinator_reports.waiting_reports(database)
-            if (
-                not reports
-                or coordinator_reports.failed_lately(database, now)
-                or tasks.queued_count(database) >= config.execution_policy().queued_tasks
-            ):
-                return
-            task = self._agent.admit(
-                uuid.uuid4().hex,
-                "Background work to decide",
-                trigger="job",
-                toolset="coordinator",
-                model_text=opening(database, reports, now=now),
-                surface="coordinator",
-            )
-            coordinator_reports.claim(database, task.id, reports)
-            database.execute(
-                "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-            )
+            self._admit_waiting(now)
+
+    def _admit_waiting(self, now: float) -> None:
+        database = self._database
+        if coordinator_reports.working(database):
+            return
+        reports = coordinator_reports.waiting_reports(database)
+        if (
+            not reports
+            or coordinator_reports.failed_lately(database, now)
+            or tasks.queued_count(database) >= config.execution_policy().queued_tasks
+        ):
+            return
+        reports = _apply_fast_drops(database, reports, now)
+        if not reports:
+            return
+        task = self._agent.admit(
+            uuid.uuid4().hex,
+            "Background work to decide",
+            trigger="job",
+            toolset="coordinator",
+            model_text=opening(database, reports, now=now),
+            surface="coordinator",
+        )
+        coordinator_reports.claim(database, task.id, reports)
+        database.execute(
+            "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
+        )
 
     def _run_fixed(self, now: float) -> None:
         database = self._database
@@ -119,9 +126,95 @@ class Coordinator:
                 routine_stuck.ran(database, routine_id)
 
 
+def _apply_fast_drops(
+    database: sqlite3.Connection,
+    reports: list[coordinator_reports.Report],
+    now: float,
+) -> list[coordinator_reports.Report]:
+    if "e4_structured_reports" not in config.token_trials():
+        return reports
+    remaining: list[coordinator_reports.Report] = []
+    for each in reports:
+        can_drop, reason = fast_drop_check(database, each)
+        if can_drop:
+            coordinator_reports.decide(database, each.task_id, "drop", reason, now)
+            run_outcomes.redecided(database, each.task_id, now=now)
+        else:
+            remaining.append(each)
+    return [
+        coordinator_reports.Report(each.task_id, each.status, idx)
+        for idx, each in enumerate(remaining, 1)
+    ]
+
+
+def _pending_approval_summary(database: sqlite3.Connection, task_id: str) -> str | None:
+    for card_id in execution_cards.reviews(database, task_id):
+        draft = approvals.find_card(database, card_id)
+        if draft is not None and draft.status == "pending":
+            return draft.summary
+    return None
+
+
+def _fast_drop_guard_reason(
+    database: sqlite3.Connection,
+    report: coordinator_reports.Report,
+    structured: coordinator_reports.StructuredReport,
+) -> str | None:
+    task = tasks.find(database, report.task_id)
+    pending = _pending_approval_summary(database, report.task_id)
+    guards: tuple[tuple[bool, str], ...] = (
+        (report.status != "done", f"report status is '{report.status}', not 'done'"),
+        (
+            coordinator_reports.blocker(database, report.task_id) is not None,
+            "a stuck/failed blocker is attached",
+        ),
+        (
+            coordinator_reports.answer_of(database, report.task_id) is not None,
+            "the user's answer waits to be written into the routine",
+        ),
+        (
+            bool(structured.human_action),
+            f"explicit human_action is present ({structured.human_action})",
+        ),
+        (
+            task is not None and task.status == "waiting",
+            f"task is still waiting ({(task.wait_reason if task else None) or 'pending input'})",
+        ),
+        (bool(_asked(database, report.task_id)), "an unanswered user question is attached"),
+        (pending is not None, f"pending approval card exists ({pending})"),
+    )
+    return next((reason for tripped, reason in guards if tripped), None)
+
+
+def fast_drop_check(
+    database: sqlite3.Connection, report: coordinator_reports.Report
+) -> tuple[bool, str]:
+    """Check whether a closed structured `dropped` report can bypass the Coordinator LLM safely.
+
+    Returns `(True, drop_reason)` ONLY when `report_state == 'dropped'` AND every deterministic
+    safety guard passes. Returns `(False, override_reason)` when the worker claimed `dropped` but
+    a safety guard blocked fast-drop, or `(False, '')` when not a structured `dropped` report."""
+    structured = coordinator_reports.structured_of(database, report.task_id)
+    if structured is None or structured.state != "dropped":
+        return (False, "")
+    if blocked := _fast_drop_guard_reason(database, report, structured):
+        return (False, blocked)
+    reason = structured.evidence_summary or "Structured worker report: dropped (no action needed)."
+    return (True, reason)
+
+
 def opening(
-    database: sqlite3.Connection, reports: list[coordinator_reports.Report], *, now: float
+    database: sqlite3.Connection,
+    reports: list[coordinator_reports.Report],
+    *,
+    now: float,
+    include_structured: bool | None = None,
 ) -> str:
+    structured_on = (
+        include_structured
+        if include_structured is not None
+        else "e4_structured_reports" in config.token_trials()
+    )
     parts = [
         f"{len(reports)} report{'s' if len(reports) != 1 else ''} from the user's background work "
         "wait for your decision."
@@ -139,6 +232,20 @@ def opening(
         routine = routines.find(database, card.routine_id) if card and card.routine_id else None
         task = tasks.find(database, each.task_id)
         lines = [f"## Report {each.number}: {each.status}"]
+        if structured_on and (
+            structured := coordinator_reports.structured_of(database, each.task_id)
+        ):
+            lines.append(f"Structured worker state: {structured.state}")
+            if structured.human_action:
+                lines.append(f"Requested human action: {structured.human_action}")
+            if structured.evidence_summary:
+                lines.append(f"Evidence summary: {structured.evidence_summary}")
+            if structured.state == "dropped":
+                _, override_reason = fast_drop_check(database, each)
+                if override_reason:
+                    lines.append(
+                        f"Safety guard override: worker marked dropped, but {override_reason}."
+                    )
         if blocker := coordinator_reports.blocker(database, each.task_id):
             app = connections.lost_apps(database, blocker.connector) if blocker.connector else ""
             fix = _FIXES[blocker.fix].format(

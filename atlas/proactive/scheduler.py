@@ -23,6 +23,7 @@ from atlas.store import (
     open_item_checks,
     round_started,
     routine_memory,
+    routine_observe,
     routine_stuck,
     routines,
     sessions,
@@ -36,7 +37,9 @@ from atlas.store.db import transaction
 
 @dataclass(frozen=True)
 class Admission:
-    status: Literal["started", "running", "attached", "off", "saturated", "deduplicated"]
+    status: Literal[
+        "started", "running", "attached", "off", "saturated", "deduplicated", "observed"
+    ]
     task_id: str | None = None
 
 
@@ -69,17 +72,17 @@ def enqueue(
             ).fetchone()
             if previous is not None:
                 return Admission("deduplicated", previous[0])
-        if dry_run:
-            if routine.deleted:
-                return Admission("off")
-        elif (
-            not routine.enabled
-            or routine.deleted
-            or _past_its_end(routine, now)
-            or routine_stuck.find(database, routine.id) is not None
-        ):
+        if _cannot_run(database, routine, now, dry_run=dry_run):
             return Admission("off")
         what_changed = _what_changed(occurrence, payload, change, now)
+        if not dry_run and routine.mode == "observe":
+            return _enqueue_observe(
+                database,
+                routine,
+                occurrence or f"observe:{now}",
+                what_changed or _because(occurrence, event),
+                now=now,
+            )
         if event and what_changed and (waiting := routines.attachable(database, routine.id)):
             routines.attach(
                 database,
@@ -128,6 +131,44 @@ def enqueue(
         work_area_rules.routine_run(database, routine.id, session_id)
         routines.record_start(database, task.id, because, what_changed)
         return Admission("started", task.id)
+
+
+def _cannot_run(
+    database: sqlite3.Connection, routine: routines.Routine, now: float, *, dry_run: bool
+) -> bool:
+    if dry_run:
+        return routine.deleted
+    return (
+        not routine.enabled
+        or routine.deleted
+        or _past_its_end(routine, now)
+        or routine_stuck.find(database, routine.id) is not None
+    )
+
+
+def _enqueue_observe(
+    database: sqlite3.Connection,
+    routine: routines.Routine,
+    obs_occurrence: str,
+    reason: str,
+    *,
+    now: float,
+) -> Admission:
+    if routine_observe.recorded_for_occurrence(database, routine.id, obs_occurrence):
+        return Admission("deduplicated", None)
+    routine_observe.record(
+        database,
+        routine_observe.ObserveRecord(
+            routine_id=routine.id,
+            revision=routine.revision,
+            occurrence=obs_occurrence,
+            source="schedule",
+            decision="would_run",
+            reason=reason,
+        ),
+        now=now,
+    )
+    return Admission("observed", None)
 
 
 def first_message(database: sqlite3.Connection, task: tasks.Task, now: float) -> None:
