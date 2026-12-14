@@ -12,6 +12,7 @@ import { answerOf, reason } from "../../api";
 import { MCP_KEY, finishMcpSignIn, useCustomMcp, useMcpCatalog } from "../../api/custom-mcp";
 import type { EngineClient } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
+import { toast } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 
 export type McpSetupTarget =
@@ -117,37 +118,39 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
       return settle();
     }
     attemptRef.current = answer.attempt_id;
-    setSetup(answer);
     if (!answer.ready) {
+      setSetup(answer);
       const finished = await attempt(finishMcpSignIn(engine, answer, controllerRef.current.signal));
       if (!finished.ok) return failed(finished.error);
       answer = finished.value;
       if (!activeRef.current) return settle();
-      setSetup(answer);
     }
     setToken("");
     setEnvText("");
-    setSelected(answer.tools.filter((t) => t.enabled).map((t) => t.name));
+    const defaults = answer.tools.filter((t) => t.enabled).map((t) => t.name);
+    if (preset) {
+      const done = await saveMcpConnection(engine, queries, answer.attempt_id, defaults);
+      if (!done.ok) return failed(done.error);
+      attemptRef.current = null;
+      toast(`${name.trim() || preset.name} connected.`);
+      onClose();
+      return settle();
+    }
+    setSetup(answer);
+    setSelected(defaults);
     settle();
   };
   const connect = async () => {
     if (!setup) return;
     setBusy(true);
     setError(null);
-    const failed = (err: unknown) => {
-      setError(reason(err));
+    const done = await saveMcpConnection(engine, queries, setup.attempt_id, selected);
+    if (!done.ok) {
+      setError(reason(done.error));
       setBusy(false);
-    };
-    const connected = await attempt(
-      engine.once("mcp.connect", {
-        attempt_id: setup.attempt_id,
-        selected_tools: selected,
-      }),
-    );
-    if (!connected.ok) return failed(connected.error);
+      return;
+    }
     attemptRef.current = null;
-    const reread = await attempt(queries.invalidateQueries({ queryKey: MCP_KEY }));
-    if (!reread.ok) return failed(reread.error);
     onClose();
     setBusy(false);
   };
@@ -182,6 +185,19 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
     inspect,
     connect,
   };
+}
+
+function saveMcpConnection(
+  engine: EngineClient,
+  queries: ReturnType<typeof useQueryClient>,
+  attemptId: string,
+  selectedTools: string[],
+) {
+  return attempt(
+    engine
+      .once("mcp.connect", { attempt_id: attemptId, selected_tools: selectedTools })
+      .then(() => queries.invalidateQueries({ queryKey: MCP_KEY })),
+  );
 }
 
 function formatCommandArgs(args: readonly string[]): string {
