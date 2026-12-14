@@ -384,14 +384,24 @@ def test_a_resumed_subagent_keeps_its_readonly_setting(fake_openai: FakeOpenAI, 
     answered.release()
     rpc.events_until_complete(session_id=session)
     [first] = [task for task in _settled(rpc) if task["parent_id"]]
-    again = _start("Now Globex.", "again", resume=first["id"], readonly=True)
+    database = connect()
+    database.execute("UPDATE tasks SET readonly = 1 WHERE id = ?", (first["id"],))
+    database.commit()
+    database.close()
+    again = _start("Now Globex.", "again", resume=first["id"])
     fake_openai.reply(again, when=_parent)
+    fake_openai.reply(
+        ToolCall("WriteFile", {"path": "x.txt", "content": "nope"}, call_id="write"),
+        when=_child,
+    )
+    fake_openai.reply("Globex: 1 June.", when=_child)
 
-    rpc.submit(session, "And Globex, without changing anything?")
+    rpc.submit(session, "And Globex?")
     listed = _settled(rpc)
 
-    assert "keeps its readonly setting" in _output(fake_openai, "again")["error"]
-    assert len([task for task in listed if task["parent_id"]]) == 1
+    assert _output(fake_openai, "again")["readonly"] is True
+    assert "changes nothing" in _output(fake_openai, "write")["error"]
+    assert len([task for task in listed if task["parent_id"]]) == 2
 
 
 def _calls(body: Json) -> dict[str, Json]:

@@ -249,32 +249,33 @@ def test_clone_refuses_send_to_user_task_and_ask_user_question_at_call_time(
     assert "Leaked directly to user!" not in json.dumps(history)
 
 
-def test_clone_supports_readonly_and_resume(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+def test_clone_supports_resume_with_shared_cache_prefix(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
     session_id = rpc.call("session.create")["session_id"]
 
-    # Turn 1: launch readonly clone; it tries WriteFile (refused), then answers.
     first_hold = Hold()
     fake_openai.reply(
         ToolCall(
             "Task",
             {
                 "subagent_type": "clone",
-                "description": "Readonly audit",
-                "prompt": "Audit without editing.",
-                "readonly": True,
+                "description": "Audit check",
+                "prompt": "Audit part 1 and report back.",
             },
         )
     )
-    fake_openai.reply(tell("Started readonly clone."))
+    fake_openai.reply(tell("Started clone."))
     fake_openai.reply(
         first_hold,
-        ToolCall("WriteFile", {"path": "x.txt", "content": "nope"}),
+        ToolCall(
+            "DraftExternalMessage",
+            {"channel": "email", "to": ["priya@acme.com"], "body": "Hi"},
+        ),
         when=_is_clone_request,
     )
     fake_openai.reply("Audit part 1 complete.", when=_is_clone_request)
     fake_openai.reply(tell("Part 1 done."))
 
-    rpc.submit(session_id, "Run a readonly clone audit.")
+    rpc.submit(session_id, "Run a clone audit.")
     first_hold.wait_reached()
     first_hold.release()
     rpc.events_until_complete()
@@ -283,41 +284,31 @@ def test_clone_supports_readonly_and_resume(fake_openai: FakeOpenAI, rpc: Rpc) -
     assert len(clone_tasks) == 1
     clone_id = clone_tasks[0]["id"]
 
-    # Turn 2: try resuming with readonly=False (must fail), then resume with readonly=True.
     second_hold = Hold()
     fake_openai.reply(
         ToolCall(
             "Task",
             {
                 "subagent_type": "clone",
-                "description": "Readonly audit",
-                "prompt": "Try changing readonly.",
-                "resume": clone_id,
-                "readonly": False,
-            },
-        )
-    )
-    fake_openai.reply(
-        ToolCall(
-            "Task",
-            {
-                "subagent_type": "clone",
-                "description": "Readonly audit",
+                "description": "Audit check",
                 "prompt": "Part 2 follow-up check.",
                 "resume": clone_id,
             },
         )
     )
-    fake_openai.reply(tell("Resumed readonly clone."))
+    fake_openai.reply(tell("Resumed clone."))
     fake_openai.reply(
         second_hold,
-        ToolCall("WriteFile", {"path": "y.txt", "content": "still nope"}),
+        ToolCall(
+            "DraftExternalMessage",
+            {"channel": "email", "to": ["priya@acme.com"], "body": "Hi again"},
+        ),
         when=_is_clone_request,
     )
     fake_openai.reply("Audit part 2 complete.", when=_is_clone_request)
     fake_openai.reply(tell("Part 2 done."))
 
-    rpc.submit(session_id, "Resume the readonly clone for part 2.")
+    rpc.submit(session_id, "Resume the clone for part 2.")
     second_hold.wait_reached()
     second_hold.release()
     rpc.events_until_complete()
@@ -330,13 +321,12 @@ def test_clone_supports_readonly_and_resume(fake_openai: FakeOpenAI, rpc: Rpc) -
     assert (
         clone_requests[2]["input"][: len(clone_requests[1]["input"])] == clone_requests[1]["input"]
     )
-    # WriteFile was refused in BOTH initial run and resumed run.
     part2_outputs = [
         item["output"]
         for item in clone_requests[3]["input"]
         if item.get("type") == "function_call_output"
     ]
-    assert sum("changes nothing" in out for out in part2_outputs) == 2
+    assert sum("under the user's name" in out for out in part2_outputs) == 2
 
 
 def _run_before_vs_after_trial(

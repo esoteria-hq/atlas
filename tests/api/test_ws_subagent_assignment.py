@@ -2,14 +2,13 @@
 the engine adds where the work came from."""
 
 import json
-import time
 
 from atlas.harness.session_fork import CLONE_DIRECTIVE
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.side_calls import is_side_call
-from tests.waits import HANG_GUARD, until
+from tests.waits import until
 
 
 def _child(body: Json) -> bool:
@@ -31,7 +30,7 @@ def test_the_starting_tool_asks_for_a_title_a_prompt_and_a_type(
     parameters = start["parameters"]
     assert set(parameters["required"]) == {"description", "prompt", "subagent_type"}
     assert {"executor", "computerUse"} <= set(parameters["properties"]["subagent_type"]["enum"])
-    assert not {"job", "bring_back", "tools"} & set(parameters["properties"])
+    assert not {"job", "bring_back", "tools", "readonly"} & set(parameters["properties"])
     criteria_schema = parameters["properties"]["verification_criteria"]
     assert criteria_schema["type"] == "string"
     assert "concrete checks the executor should run and prove" in criteria_schema["description"]
@@ -104,73 +103,105 @@ def test_a_start_without_a_prompt_title_or_known_type_is_refused_and_starts_noth
     assert _children(rpc) == []
 
 
-def test_a_readonly_executor_gets_no_changing_tool_and_is_told_so(
-    fake_openai: FakeOpenAI, rpc: Rpc
+def test_chat_executor_can_use_app_and_google_tools_while_sends_and_proactive_researcher_stay_safe(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    browser: object,
+    fake_google: object,
+    fake_hunter: object,
 ) -> None:
-    from contextlib import closing
+    from fastapi.testclient import TestClient
 
-    from atlas.store import devices
-    from atlas.store.db import connect
+    from atlas.tools.call_refusals import subagent_manifest
+    from tests.api.app_sign_ins import connect_app
+    from tests.api.google_accounts import connect_google
+    from tests.api.test_ws_apps_api_call import CREATE_ANNA, PRIYA
+    from tests.fakes.fake_google import EARLIER_SCOPES, FakeGoogle
+    from tests.fakes.fake_mcp_vendor import FakeMcpVendor
+    from tests.fakes.mcp_vendors import serve_hunter_tools
 
-    with closing(connect()) as database:
-        devices.seen(
-            database,
-            "mac-1",
-            name="Studio Mac",
-            platform="macos",
-            connectors=["mac_commands"],
-            now=time.time(),
-        )
+    assert isinstance(browser, TestClient)
+    assert isinstance(fake_google, FakeGoogle)
+    assert isinstance(fake_hunter, FakeMcpVendor)
+
+    account = "rowan@example.com"
+    connect_google(rpc, browser, fake_google, account, scopes=EARLIER_SCOPES)
+    fake_google.answer(
+        "GET",
+        "meet.googleapis.com",
+        "/v2/conferenceRecords/c1/transcripts",
+        {"transcripts": [{"name": "conferenceRecords/c1/transcripts/t1"}]},
+    )
+    serve_hunter_tools(fake_hunter)
+    fake_hunter.add_tool("Tag-Lead", {"data": {"tagged": True}})
+    connect_app(rpc, browser, fake_hunter, PRIYA)
+
+    tag_anna = {"app": "hunter", "action": "Tag-Lead", "arguments": {"id": "9", "tag": "Berlin"}}
+    email_priya = {"to": ["priya@acme.com"], "subject": "Renewal", "body": "Hi Priya"}
+
     fake_openai.reply(
         ToolCall(
             "Task",
             {
                 "subagent_type": "executor",
-                "description": "Acme's renewal",
-                "prompt": "Find Acme's renewal date and report it.",
+                "description": "Inspect Meet and CRM",
+                "prompt": "Read Meet transcripts, create Anna's lead, tag Anna, and email Priya.",
                 "readonly": True,
             },
+            call_id="start-exec",
         ),
+        when=lambda body: not _child(body) and not is_side_call(body),
+    )
+    fake_openai.reply(
         ToolCall(
-            "Task",
+            "RunGoogleMethod",
             {
-                "subagent_type": "computerUse",
-                "description": "Acme's site",
-                "prompt": "Open acme.com and report its heading.",
-                "readonly": True,
+                "method": "meet.conferenceRecords.transcripts.list",
+                "parameters": {"parent": "conferenceRecords/c1"},
             },
-            call_id="readonly-browser",
+            call_id="google-read",
         ),
+        ToolCall("RunAppAction", CREATE_ANNA, call_id="app-create"),
+        ToolCall("RunAppAction", tag_anna, call_id="app-draft"),
+        ToolCall("SendEmail", email_priya, call_id="send-email"),
+        when=_child,
     )
-    fake_openai.reply("Renewal: 1 March.", when=_child)
+    fake_openai.reply("Read transcript, created lead, returned drafts.", when=_child)
     fake_openai.fallback_reply(
-        "Acme renews on 1 March.", when=lambda body: not _child(body) and not is_side_call(body)
+        "Done.", when=lambda body: not _child(body) and not is_side_call(body)
     )
-    session = rpc.call("session.create")["session_id"]
-    rpc.submit(session, "When does Acme renew? Don't change anything.")
-    deadline = time.monotonic() + HANG_GUARD
-    listed = rpc.call("task.list")["tasks"]
-    while not all(task["status"] == "completed" for task in listed):
-        assert time.monotonic() < deadline, [(t["status"], t["wait_reason"]) for t in listed]
-        time.sleep(0.05)
-        listed = rpc.call("task.list")["tasks"]
 
-    child = next(r for r in fake_openai.requests if _child(r))
-    names = {tool["name"] for tool in child["tools"]}
-    assert "SearchEmailThreads" in names
-    assert not names & {"EditCrmRecord", "EditCalendarEvent", "SaveEmailDraft"}
-    assert "Shell" in names
-    assert "Operate in readonly mode: do not modify anything." in prompt_sent(child)
-    assert "## Irreversible and externally visible actions" in prompt_sent(child)
-    assert "An ordinary edit the user asked for" not in prompt_sent(child)
-    refused = next(
-        json.loads(item["output"])
-        for body in fake_openai.requests
-        for item in conversation(body)
-        if item.get("call_id") == "readonly-browser" and item["type"] == "function_call_output"
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Check Meet transcripts, create Anna's lead, tag Anna, and email Priya.")
+    _wait_all_completed(rpc)
+
+    parent_request = next(r for r in fake_openai.requests if not _child(r) and not is_side_call(r))
+    task_tool = next(t for t in parent_request["tools"] if t["name"] == "Task")
+    assert "readonly" not in task_tool["parameters"]["properties"]
+
+    started = _result(fake_openai, "start-exec")
+    assert started["readonly"] is False
+
+    child_request = next(r for r in fake_openai.requests if _child(r))
+    assert "Operate in readonly mode: do not modify anything." not in prompt_sent(child_request)
+
+    google_out = _result(fake_openai, "google-read")
+    assert google_out["response"]["transcripts"] == [
+        {"name": "conferenceRecords/c1/transcripts/t1"}
+    ]
+    assert _result(fake_openai, "app-create")["message"].startswith("Done: Create-Lead")
+    assert ("Create-Lead", {"email": "anna@werk1.de"}) in fake_hunter.tool_calls
+    assert _result(fake_openai, "app-draft")["not_run"] is True
+    assert ("Tag-Lead", tag_anna["arguments"]) not in fake_hunter.tool_calls
+    assert "error" in _result(fake_openai, "send-email")
+    assert fake_google.sent(account) == []
+    assert rpc.call("approval.list")["cards"] == []
+
+    researcher = subagent_manifest("proactiveResearcher", readonly=False)
+    assert (
+        not {"Shell", "AwaitShell", "RunAppAction", "RunGoogleMethod", "SendEmail"}
+        & researcher.gives
     )
-    assert "Only an executor or clone is started readonly." in refused["error"]
-    assert len(_children(rpc)) == 1
 
 
 def _result(fake_openai: FakeOpenAI, call_id: str) -> Json:
