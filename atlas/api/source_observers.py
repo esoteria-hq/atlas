@@ -45,7 +45,7 @@ from atlas.integrations.errors import (
 )
 from atlas.integrations.mail_types import MailHeaders, MailThread
 from atlas.integrations.typesafe import Decider
-from atlas.proactive import event_dispatch
+from atlas.proactive import champion_departure, event_dispatch
 from atlas.side_model import SideModel
 from atlas.store import (
     connections,
@@ -63,6 +63,7 @@ from atlas.store import (
     source_wakes,
 )
 from atlas.store.db import transaction
+from atlas.store.proactive_lifecycles import WAKE_UPS
 
 logger = logging.getLogger(__name__)
 
@@ -384,8 +385,30 @@ def _admit_one(
         observations.cancel(using.database, observation, why=refused)
     elif _ambient(using, observation) and slack_startup.covered(using.database, observation):
         observations.cancel(using.database, observation, why=slack_startup.COVERED)
+    elif _admit_champion_departure(using, observation):
+        return
     else:
         event_dispatch.enqueue(agent, using.database, observation, using.clock().timestamp())
+
+
+def _admit_champion_departure(using: Using, observation: observations.Observation) -> bool:
+    if observation.source not in champion_departure.MAIL_SOURCES:
+        return False
+    if not _ambient(using, observation):
+        return False
+    receipt = observations.receipt_id(using.database, observation)
+    if receipt is None or observations.stage(using.database, receipt) not in WAKE_UPS.group(
+        "unadmitted"
+    ):
+        return False
+    alert = champion_departure.raise_alert_if_matched(
+        using.database, observation, now=using.clock().timestamp()
+    )
+    if alert is None:
+        return False
+    with transaction(using.database):
+        observations.admit(using.database, receipt, alert.task_id)
+    return True
 
 
 def _ambient(using: Using, observation: observations.Observation) -> bool:
