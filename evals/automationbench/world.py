@@ -7,7 +7,7 @@ import threading
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
 
@@ -66,13 +66,16 @@ class World:
 
     def load(self, domain: str, example_id: int) -> Task:
         loaded = self._post("/load", {"domain": domain, "example_id": example_id})
+        now = datetime.fromisoformat(str(loaded["current_time"]))
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=UTC)
         return Task(
             domain,
             example_id,
             str(loaded["task_name"]),
             str(loaded["system"]),
             str(loaded["request"]),
-            datetime.fromisoformat(str(loaded["current_time"])),
+            now,
             [str(app) for app in loaded["apps"]],
             str(loaded["user_address"]),
         )

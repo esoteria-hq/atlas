@@ -219,3 +219,22 @@ def test_infra_waits_mark_outcome_and_budget_defaults_give_headroom() -> None:
     defaults = build_parser("gpt-6-luna").parse_args([])
     assert float(defaults.task_usd) >= 15.0
     assert defaults.task_calls >= 150
+
+
+def test_world_load_normalizes_naive_current_time_to_utc() -> None:
+    import httpx
+
+    from evals.automationbench.world import World
+
+    payload = {
+        "task_name": "marketing.naive_time",
+        "system": "rules",
+        "request": "do it",
+        "current_time": "2026-01-27T09:00:00",
+        "apps": ["google_calendar"],
+        "user_address": USER,
+    }
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=payload))
+    world = World("http://bench.test", transport=transport)
+    loaded = world.load("marketing", 1008)
+    assert loaded.now == datetime(2026, 1, 27, 9, 0, tzinfo=UTC)
