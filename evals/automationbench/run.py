@@ -26,6 +26,7 @@ from typing import Any
 import httpx
 import openai
 
+from evals.automationbench.calls import json_object, json_objects
 from evals.automationbench.run_task import SUPPORTED, Outcome, run_task
 from evals.automationbench.transport import Call
 from evals.automationbench.world import BENCH_REPO, started
@@ -33,6 +34,8 @@ from evals.automationbench.world import BENCH_REPO, started
 type Json = dict[str, Any]
 
 DOMAINS = ["sales", "marketing", "operations", "support", "finance", "hr", "simple"]
+SPLITS = ("smoke", "dev", "test", "test_v150")
+DEFAULT_SPLIT_FILE = Path("splits/automationbench-v1.json")
 _TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
     httpx.HTTPError,
     TimeoutError,
@@ -41,13 +44,37 @@ _TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
     openai.InternalServerError,
     openai.RateLimitError,
 )
-_SHARD_FIELDS = ("model", "with_rules", "world", "atlas_commit")
+_SHARD_FIELDS = ("model", "with_rules", "world", "atlas_commit", "split", "split_sha256")
+
+
+class _ExplicitWorld(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Any,
+        option_string: str | None = None,
+    ) -> None:
+        setattr(namespace, self.dest, values)
+        namespace.world_explicit = True
 
 
 def build_parser(default_model: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--domain", action="append", choices=DOMAINS, dest="domains")
     parser.add_argument("--task", action="append", type=int, dest="tasks", help="example_id")
+    parser.add_argument(
+        "--split",
+        choices=SPLITS,
+        default=None,
+        help="frozen task split from --split-file (smoke, dev, test, test_v150)",
+    )
+    parser.add_argument(
+        "--split-file",
+        type=Path,
+        default=None,
+        help="split JSON path (defaults to <bench-repo>/splits/automationbench-v1.json)",
+    )
     parser.add_argument("--limit", type=int, help="run only the first N chosen tasks")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--model", default=default_model)
@@ -58,7 +85,12 @@ def build_parser(default_model: str) -> argparse.ArgumentParser:
     parser.add_argument("--task-calls", type=int, default=80)
     parser.add_argument("--task-seconds", type=float, default=900)
     parser.add_argument("--bench-repo", type=Path, default=BENCH_REPO)
-    parser.add_argument("--world", default="automationbench", help="world folder under worlds/")
+    parser.add_argument(
+        "--world",
+        default="automationbench",
+        action=_ExplicitWorld,
+        help="world folder under worlds/",
+    )
     parser.add_argument(
         "--save-traces", type=Path, default=None, help="directory for per-run trace JSON files"
     )
@@ -75,6 +107,39 @@ def build_parser(default_model: str) -> argparse.ArgumentParser:
     return parser
 
 
+def load_split(split_path: Path, name: str) -> tuple[str, str, set[tuple[str, int]]]:
+    """Return `(world_name, split_sha256, {(domain, example_id), ...})` for a named split."""
+    if not split_path.is_file():
+        raise FileNotFoundError(f"split file not found: {split_path}")
+    document = json_object(json.loads(split_path.read_text())) or {}
+    splits = json_object(document.get("splits")) or {}
+    if name not in splits:
+        raise ValueError(f"unknown split {name!r} in {split_path}; available: {sorted(splits)}")
+    spec = json_object(splits[name]) or {}
+    world_name = str(spec.get("world") or "automationbench")
+    sha = str(document.get("split_sha256") or "")
+    keys = {(str(t["domain"]), int(t["example_id"])) for t in json_objects(spec.get("tasks"))}
+    return world_name, sha, keys
+
+
+def resolve_split(
+    args: argparse.Namespace,
+) -> tuple[str, str | None, str, set[tuple[str, int]] | None]:
+    """Resolve effective `(world_name, split_name, split_sha256, allowed_keys)` from CLI args."""
+    split_name: str | None = getattr(args, "split", None)
+    world_arg: str = str(getattr(args, "world", None) or "automationbench")
+    world_explicit = bool(getattr(args, "world_explicit", False))
+    if not split_name:
+        return world_arg, None, "", None
+    split_path = getattr(args, "split_file", None) or (args.bench_repo / DEFAULT_SPLIT_FILE)
+    expected_world, split_sha, keys = load_split(split_path, split_name)
+    if world_explicit and world_arg != expected_world:
+        raise ValueError(
+            f"--split {split_name!r} requires --world {expected_world!r}, got {world_arg!r}"
+        )
+    return expected_world, split_name, split_sha, keys
+
+
 def main() -> None:
     from atlas import config
     from atlas.harness.model_apis import api_of
@@ -85,18 +150,24 @@ def main() -> None:
         combine(args)
         return
 
-    with started(args.bench_repo, world=args.world) as world:
+    world_name, split_name, split_sha, split_keys = resolve_split(args)
+    args.world = world_name
+    if split_name and not args.label:
+        args.label = split_name
+    with started(args.bench_repo, world=world_name) as world:
         world_meta = world.meta()
         chosen = [
             t
             for t in world.tasks(args.domains or DOMAINS)
-            if set(t["apps"]) <= SUPPORTED and (not args.tasks or t["example_id"] in args.tasks)
+            if set(t["apps"]) <= SUPPORTED
+            and (split_keys is None or (str(t["domain"]), int(t["example_id"])) in split_keys)
+            and (not args.tasks or t["example_id"] in args.tasks)
         ][: args.limit]
         if args.shard:
             index, count = args.shard
             chosen = chosen[index - 1 :: count]
             args.label = "+".join(filter(None, [args.label, f"shard{index}of{count}"]))
-        print(f"{len(chosen)} tasks, {args.repeats} run(s) each, on {args.model} ({args.world})")
+        print(f"{len(chosen)} tasks, {args.repeats} run(s) each, on {args.model} ({world_name})")
         api = api_of(args.model)
         cases: list[Json] = []
         spent = 0.0
@@ -151,7 +222,7 @@ def main() -> None:
                 )
             if runs:
                 cases.append({**listed, "request": request, "runs": runs})
-        _write(args, cases, spent, world_meta=world_meta)
+        _write(args, cases, spent, world_meta=world_meta, split=split_name, split_sha256=split_sha)
 
 
 def _infra_outcome(error: str) -> Outcome:
@@ -284,8 +355,8 @@ def shard(given: str) -> tuple[int, int]:
 def _shard_value(report: Json, field: str) -> Any:
     if field == "world":
         return report.get("world", "automationbench")
-    if field == "atlas_commit":
-        return report.get("atlas_commit", "")
+    if field in {"atlas_commit", "split_sha256"}:
+        return report.get(field, "")
     return report.get(field)
 
 
@@ -312,6 +383,8 @@ def combine(args: argparse.Namespace) -> None:
         world_meta=dict(first.get("world_meta") or {}),
         atlas_commit=_shard_value(first, "atlas_commit"),
         bench_commit=str(first.get("bench_commit") or ""),
+        split=_shard_value(first, "split"),
+        split_sha256=_shard_value(first, "split_sha256"),
     )
 
 
@@ -337,6 +410,8 @@ def _write(
     world_meta: Json | None = None,
     atlas_commit: str | None = None,
     bench_commit: str | None = None,
+    split: str | None = None,
+    split_sha256: str = "",
 ) -> Path:
     world_name = str(getattr(args, "world", "automationbench") or "automationbench")
     report: Json = {
@@ -345,6 +420,8 @@ def _write(
         "with_rules": not args.without_rules,
         "world": world_name,
         "world_meta": world_meta if world_meta is not None else {},
+        "split": split,
+        "split_sha256": split_sha256,
         "atlas_commit": (
             atlas_commit
             if atlas_commit is not None

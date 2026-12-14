@@ -53,15 +53,20 @@ Atlas's mistake.
 ## Running it
 
 ```sh
-PYTHONPATH=. uv run python evals/automationbench/run.py --domain simple --limit 5   # the configured model's key set
-PYTHONPATH=. uv run python evals/automationbench/run.py --domain sales --repeats 3 --label main
-PYTHONPATH=. uv run python evals/automationbench/run.py --world automationbench_v150 --save-traces /tmp/traces --limit 5
+PYTHONPATH=. uv run python evals/automationbench/run.py --split smoke --model gpt-6-luna
+PYTHONPATH=. uv run python evals/automationbench/run.py --split dev --repeats 3 --model gpt-6-luna --save-traces /tmp/traces
+PYTHONPATH=. uv run python evals/automationbench/run.py --split test_v150 --repeats 3 --model gpt-6-luna
 PYTHONPATH=. uv run python evals/automationbench/run.py --task 3001 --task 3073
 ```
 
+- `--split <smoke|dev|test|test_v150>` runs a frozen stratified task split from
+  `splits/automationbench-v1.json` in `--bench-repo` (override with `--split-file`), automatically
+  picking `automationbench_v150` for `test_v150` and recording `split` and `split_sha256` in the
+  report.
 - `--world <name>` selects `worlds/<name>/world_server.py` inside `--bench-repo` (default
   `automationbench`, e.g. `automationbench_v150`). Reports record `atlas_commit`, `bench_commit`,
-  `world`, and `world_meta`, and are written to `results/<world>/<date>-<model>[+label].json`.
+  `world`, `world_meta`, `split`, and `split_sha256`, and are written to
+  `results/<world>/<date>-<model>[+label].json`.
 - `--save-traces <dir>` exports a raw JSON trace per run (task, outcome, score, `world_calls`, and
   read-only `atlas.db` tables `runs`, `trace_calls`, `trace_tool_calls`, `trace_texts`) before the
   throwaway profile is deleted.

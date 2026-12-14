@@ -109,3 +109,69 @@ def test_task_models_file_applies_evaluated_model_and_restores(tmp_path: Path) -
         assert config.language_model().model == "gpt-6-luna"
         assert config.reviewer_model().model == "gpt-6-luna"
     assert paths.models_file() == before_path
+
+
+def test_resolve_split_selects_world_and_rejects_mismatched_world(tmp_path: Path) -> None:
+    import argparse
+
+    import pytest
+
+    from evals.automationbench.run import combine, resolve_split
+
+    split_file = tmp_path / "splits" / "automationbench-v1.json"
+    split_file.parent.mkdir(parents=True)
+    split_file.write_text(
+        json.dumps(
+            {
+                "split_sha256": "abc123",
+                "splits": {
+                    "dev": {
+                        "world": "automationbench",
+                        "tasks": [{"domain": "sales", "example_id": 501}],
+                    },
+                    "test_v150": {
+                        "world": "automationbench_v150",
+                        "tasks": [{"domain": "sales", "example_id": 1129}],
+                    },
+                },
+            }
+        )
+    )
+
+    args = argparse.Namespace(bench_repo=tmp_path, split="test_v150", split_file=None, world=None)
+    world_name, split_name, sha, keys = resolve_split(args)
+    assert (world_name, split_name, sha, keys) == (
+        "automationbench_v150",
+        "test_v150",
+        "abc123",
+        {("sales", 1129)},
+    )
+
+    bad = argparse.Namespace(
+        bench_repo=tmp_path,
+        split="test_v150",
+        split_file=None,
+        world="automationbench",
+        world_explicit=True,
+    )
+    with pytest.raises(ValueError, match="requires --world 'automationbench_v150'"):
+        resolve_split(bad)
+
+    s1 = tmp_path / "s1.json"
+    s2 = tmp_path / "s2.json"
+    base: Json = {
+        "model": "gpt-6-luna",
+        "with_rules": True,
+        "world": "automationbench",
+        "atlas_commit": "aaa",
+        "split": "dev",
+        "split_sha256": "abc123",
+        "spent_usd": 1.0,
+        "cases": [],
+    }
+    s1.write_text(json.dumps(base))
+    s2.write_text(json.dumps({**base, "split": "test"}))
+    with pytest.raises(ValueError, match="shard mismatch on split"):
+        combine(
+            argparse.Namespace(combine=[s1, s2], bench_repo=tmp_path, label="merged", world=None)
+        )
