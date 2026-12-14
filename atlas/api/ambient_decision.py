@@ -34,7 +34,7 @@ from atlas.api import drive_changes, drive_comments
 from atlas.connections.reach import Using
 from atlas.integrations.typesafe import Answers, Choice, Decider, Noul, Question
 from atlas.memory import lessons
-from atlas.proactive import event_messages
+from atlas.proactive import champion_departure, event_messages
 from atlas.store import (
     event_ownership,
     heartbeat_file,
@@ -90,8 +90,9 @@ MAX_DECISION_ITEMS = 40
 # How long a decision is kept for an Admin, never the change's words.
 KEPT_FOR = 90 * 86400.0
 # The model a kept decision names when code woke Atlas without asking the Decision model
-# (`watched`); its scores are None.
+# (`watched`, or a matched champion departure); its scores are None.
 WATCHED_ITEM = "watched item"
+CHAMPION_DEPARTURE = "champion departure"
 _ABOUT_THE_USER = (
     "The state is one change in the user's apps (an email, a Slack message, a calendar or "
     "document change, an issue) with an email's list and machine headers, the user's open "
@@ -312,6 +313,20 @@ async def _decide(using: Using, decider: Decider, observation: observations.Obse
     )
     if cited is not None:
         _record(using, observation, True, None, cited.id, WATCHED_ITEM)
+        return
+    if (
+        news
+        and (departed := champion_departure.match_observation(database, observation)) is not None
+    ):
+        item_id = departed.open_items[0].id if departed.open_items else None
+        _record(
+            using,
+            observation,
+            awake=True,
+            scores=None,
+            item=item_id,
+            model=CHAMPION_DEPARTURE,
+        )
         return
     items = _select_items(database, observation, open_items.open_now(database))
     asked = questions(observation.source, items)
