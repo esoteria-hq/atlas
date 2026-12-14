@@ -43,6 +43,24 @@ def newest(database: sqlite3.Connection, doc_id: str) -> Version | None:
     return Version(*row) if row else None
 
 
+def version(database: sqlite3.Connection, doc_id: str, number: int) -> Version | None:
+    row = database.execute(
+        "SELECT d.id,d.title,v.version,v.body,v.by,v.created_at FROM docs d "
+        "JOIN doc_versions v ON v.doc_id=d.id WHERE d.id=? AND v.version=?",
+        (doc_id, number),
+    ).fetchone()
+    return Version(*row) if row else None
+
+
+def versions(database: sqlite3.Connection, doc_id: str) -> list[Version]:
+    rows = database.execute(
+        "SELECT d.id,d.title,v.version,v.body,v.by,v.created_at FROM docs d "
+        "JOIN doc_versions v ON v.doc_id=d.id WHERE d.id=? ORDER BY v.version ASC",
+        (doc_id,),
+    ).fetchall()
+    return [Version(*row) for row in rows]
+
+
 def of_file(database: sqlite3.Connection, file_id: str) -> str | None:
     row = database.execute(
         "SELECT doc_id FROM doc_versions WHERE file_id=? LIMIT 1", (file_id,)

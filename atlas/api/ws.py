@@ -75,6 +75,7 @@ from atlas.api.live_sessions import LiveSession, LiveSessions
 from atlas.api.method_answers import answered_by_name, answering, rpc
 from atlas.api.on_screen import as_heard
 from atlas.api.recordings import RecordingProcessor
+from atlas.api.review_comments import as_commented
 from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.rpc_errors import RpcError, invalid_params_message
 from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session
@@ -194,7 +195,10 @@ def _model_words(
 ) -> str | None:
     heard = as_heard(connection.database, params.text, params.on_screen)
     selected = as_selected(connection.database, heard or params.text, params.canvas_selection)
-    return executions.with_card(selected or heard, params.text, card_context)
+    commented = as_commented(
+        connection.database, selected or heard or params.text, params.review_comments
+    )
+    return executions.with_card(commented or selected or heard, params.text, card_context)
 
 
 async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> PromptSubmitResult:
