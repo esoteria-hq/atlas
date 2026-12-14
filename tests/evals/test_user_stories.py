@@ -286,3 +286,20 @@ def test_run_suite_respects_limit_and_report_ingests_into_scorecard(
     metrics = ingest_report("user_stories", report_path)
     assert (metrics.tasks, metrics.runs, metrics.pass_rate) == (1, 1, 1.0)
     assert metrics.raw["grading_scope"] == "mechanical_rules_only_until_phase3_rubric"
+
+
+def test_run_suite_handles_fresh_chat_case_without_4004_no_session(
+    fake_openai: FakeOpenAI,
+) -> None:
+    run = module("run")
+    doc = run.load_cases()
+    arc = doc["arcs"][0]
+    fresh_case = {**arc["cases"][0], "fresh_chat": True}
+    trimmed = {**doc, "arcs": [{**arc, "cases": [fresh_case]}]}
+    fake_openai.reply(say("Ready for ARC01."))
+    fake_openai.reply(say("Thanks for reaching out; we will review this Tuesday."))
+
+    [result] = run.run_suite("gpt-6-luna", trimmed, openai=fake_openai.client())
+
+    assert result["passed"] is True
+    assert result["messages"] == ["Thanks for reaching out; we will review this Tuesday."]

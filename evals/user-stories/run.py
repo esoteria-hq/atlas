@@ -29,7 +29,7 @@ from evals.engine import recorded_steps, routines_off
 from evals.runner import task_models_file, trial_switches, vault_key, write_report
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rep_client import rep_client
-from tests.api.rpc import Rpc
+from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft
@@ -174,12 +174,31 @@ def _collect_events(
 
 
 def _history_snapshot(client: _RpcSession, session: str) -> tuple[set[int], dict[int, str | None]]:
-    messages = client.call("session.history", {"session_id": session})["messages"]
+    try:
+        messages = client.call("session.history", {"session_id": session})["messages"]
+    except RpcError as exc:
+        if exc.code == 4004:
+            return set(), {}
+        raise
     ids = {int(msg["id"]) for msg in messages}
     reactions = {
         int(msg["id"]): msg.get("reaction") for msg in messages if msg.get("role") == "user"
     }
     return ids, reactions
+
+
+def _waiting_answer_tasks(client: _RpcSession, session: str) -> set[str]:
+    try:
+        tasks = client.call("task.list", {"session_id": session})["tasks"]
+    except RpcError as exc:
+        if exc.code == 4004:
+            return set()
+        raise
+    return {
+        str(task["id"])
+        for task in tasks
+        if task["status"] == "waiting" and task.get("wait_reason") == "answer"
+    }
 
 
 def _recover_truncated_events(
@@ -364,11 +383,7 @@ def run_arc(
         if chain[0].get("fresh_chat"):
             session, epoch, last_seen = _new_session(client)
         before_ids, before_reactions = _history_snapshot(client, session)
-        waiting_before = {
-            str(task["id"])
-            for task in client.call("task.list", {"session_id": session})["tasks"]
-            if task["status"] == "waiting" and task.get("wait_reason") == "answer"
-        }
+        waiting_before = _waiting_answer_tasks(client, session)
         before = len(recorded_steps(session))
         for case in chain:
             files = [attach(client, session, name) for name in case["files"]]
