@@ -710,39 +710,25 @@ def test_ask_waits_for_delegated_child_task_before_settling(
 ) -> None:
     run = module("run")
     _page_written(tmp_path)
-    replies = iter(
-        [
-            (
-                ToolCall("SendToUser", {"content": "Checking Dan's role for you now."}),
-                ToolCall(
-                    "Task",
-                    {
-                        "subagent_type": "executor",
-                        "description": "Look up Dan Okafor's role in the Rolodex",
-                        "prompt": "Read people/dan-okafor.md and report Dan's role.",
-                    },
-                ),
-            ),
-            (ToolCall("ReadRolodexFile", {"path": "people/dan-okafor.md"}),),
-            ("Dan Okafor is the IT lead at Acme.",),
-            (
-                ToolCall(
-                    "SendToUser",
-                    {"content": "Dan Okafor is Acme's IT lead.", "end_turn": True},
-                ),
-            ),
-        ]
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Checking Dan's role for you now."}),
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "executor",
+                "description": "Look up Dan Okafor's role in the Rolodex",
+                "prompt": "Read people/dan-okafor.md and report Dan's role.",
+            },
+        ),
     )
-    call_index = 0
-
-    def scripted(_body: dict[str, Any]) -> tuple[Any, ...]:
-        nonlocal call_index
-        call_index += 1
-        if call_index == 2:
-            time.sleep(0.45)
-        return next(replies)
-
-    fake_openai.play(scripted)
+    fake_openai.reply(ToolCall("ReadRolodexFile", {"path": "people/dan-okafor.md"}))
+    fake_openai.reply("Dan Okafor is the IT lead at Acme.")
+    fake_openai.reply(
+        ToolCall(
+            "SendToUser",
+            {"content": "Dan Okafor is Acme's IT lead.", "end_turn": True},
+        )
+    )
 
     [result] = run.ask(
         tmp_path, USER, "gpt-6-luna", FakeGoogle(), openai=fake_openai.client(), tries=1

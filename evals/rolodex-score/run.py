@@ -333,6 +333,16 @@ def _pages() -> list[str]:
     )
 
 
+def _log_text() -> str:
+    from atlas import paths
+
+    log_path = paths.rolodex_dir() / "log.md"
+    return log_path.read_text() if log_path.is_file() else ""
+
+
+_MAX_EMPTY_FILL_RETRIES = 1
+
+
 def fill(
     home: Path,
     user: Json,
@@ -349,6 +359,8 @@ def fill(
     clock = MovableClock(now or datetime.now(UTC))
     session_mod = _session_helper()
     done, steady, stalled = False, 0, 0
+    seen_retry_reading: str | None = None
+    empty_retries = 0
     with profile(
         home,
         model,
@@ -358,6 +370,7 @@ def fill(
         connect_as=(me["address"], me["name"]),
         clock=clock,
     ):
+        last_progress = (len(_pages()), len(_log_text()))
         while time.monotonic() - began < within:
             status = session_mod.fill_status(clock.now.timestamp())
             if status.done and not status.busy:
@@ -378,17 +391,30 @@ def fill(
                 steady = 0
                 stalled = 0
                 clock.now = clock.now + timedelta(seconds=15)
+            elif status.retry_wait and status.next_fill_at is not None:
+                steady = 0
+                stalled = 0
+                progress = (len(_pages()), len(_log_text()))
+                if status.reading_id != seen_retry_reading:
+                    seen_retry_reading = status.reading_id
+                    if progress > last_progress:
+                        empty_retries = 0
+                        last_progress = progress
+                    elif status.failed_reading and empty_retries < _MAX_EMPTY_FILL_RETRIES:
+                        empty_retries += 1
+                    else:
+                        break
+                target = max(clock.now.timestamp() + 1.0, status.next_fill_at)
+                clock.now = datetime.fromtimestamp(target, UTC)
             elif status.next_fill_at is not None:
                 steady = 0
                 stalled = 0
+                empty_retries = 0
+                last_progress = (len(_pages()), len(_log_text()))
                 target = max(clock.now.timestamp() + 1.0, status.next_fill_at)
                 clock.now = datetime.fromtimestamp(target, UTC)
             time.sleep(every)
-        cost, pages = _rolodex_cost(), _pages()
-        from atlas import paths
-
-        log_path = paths.rolodex_dir() / "log.md"
-        log = log_path.read_text() if log_path.is_file() else ""
+        cost, pages, log = _rolodex_cost(), _pages(), _log_text()
     return Fill(done, round(time.monotonic() - began, 1), round(cost, 4), pages, log)
 
 

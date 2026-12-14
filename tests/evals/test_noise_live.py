@@ -235,15 +235,14 @@ def test_noise_live_configures_rep_timezone_for_rounds(
 
     fake = FakeOpenAI()
     fake.play(lambda _body: ("Nothing needs attention.",))
-    observed_zones: list[object] = []
-    engine_mod = live._load_fixture_engine()
-    real_application = engine_mod.application
+    saved_zones: list[str] = []
+    real_save = config.save_rep_timezone
 
-    def capture_zone(*args: Any, **kwargs: Any) -> Any:
-        observed_zones.append(config.rep_timezone())
-        return real_application(*args, **kwargs)
+    def capture_zone(name: str) -> Any:
+        saved_zones.append(name)
+        return real_save(name)
 
-    monkeypatch.setattr(engine_mod, "application", capture_zone)
+    monkeypatch.setattr(config, "save_rep_timezone", capture_zone)
     scenario = Scenario(
         "round-zone-check", [], env={"VERIFY_ROUNDS": "on"}, cards_at_most=0, items_at_most=0
     )
@@ -257,4 +256,4 @@ def test_noise_live_configures_rep_timezone_for_rounds(
         longest=15.0,
     )
     assert "error" not in result
-    assert observed_zones and observed_zones[0] is not None
+    assert saved_zones == ["UTC"]

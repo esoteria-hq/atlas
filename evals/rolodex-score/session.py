@@ -17,8 +17,13 @@ type Json = dict[str, Any]
 MAX_RECONNECT_ATTEMPTS = 10
 POLL_EVERY = 0.1
 TURN_TIMEOUT = 300.0
-# Matches atlas.api.rolodex_reading_due._BETWEEN_FILLS (1 minute between first-fill batches).
+# Matches atlas.api.rolodex_reading_due wait intervals between first-fill batches.
 BETWEEN_FILLS_SECONDS = 60.0
+AFTER_A_FAILURE_SECONDS = 3600.0
+AFTER_NO_PROGRESS_SECONDS = 86400.0
+_ACTIVE_WAIT_REASONS = frozenset(
+    {"children", "command", "background-command", "coding-job", "capacity", "provider"}
+)
 
 
 class RpcSession:
@@ -70,6 +75,9 @@ class FillStatus:
     envelope_problem: bool
     next_fill_at: float | None
     stalled: bool
+    retry_wait: bool = False
+    failed_reading: bool = False
+    reading_id: str | None = None
 
 
 def fill_status(now: float) -> FillStatus:
@@ -99,18 +107,20 @@ def fill_status(now: float) -> FillStatus:
         if done or busy or not envelopes_done or envelope_problem:
             return FillStatus(done, busy, envelopes_done, envelope_problem, None, False)
         last = database.execute(
-            "SELECT r.started_at, t.status, r.owed, r.mac_on_line FROM rolodex_readings r"
+            "SELECT r.id, r.started_at, t.status, r.owed, r.mac_on_line FROM rolodex_readings r"
             " LEFT JOIN tasks t ON t.id = r.task_id WHERE r.kind = 'first_fill'"
             " ORDER BY r.started_at DESC LIMIT 1"
         ).fetchone()
         if last is None:
             return FillStatus(False, False, True, False, now + 1.0, False)
-        started, status, owed_then, mac_then = last
+        reading_id, started, status, owed_then, mac_then = last
         settings = config.rolodex_settings()
         least = least_reserved(config.language_model().model, RUN_ANSWER_TOKENS)
         spent = rolodex_readings.spent(database, "first_fill")
         fill_left = rolodex_readings.left_of(settings.first_fill_usd, spent)
         can_pay = rolodex_readings.pays(database, fill_left, least, "first_fill")
+        if not can_pay:
+            return FillStatus(False, False, True, False, None, True, reading_id=str(reading_id))
         owed_now = json.dumps(
             [
                 *(
@@ -125,10 +135,37 @@ def fill_status(now: float) -> FillStatus:
             ]
         )
         no_progress = owed_then == owed_now and not bool(mac_then)
-        if not can_pay or status == "failed" or no_progress:
-            return FillStatus(False, False, True, False, None, True)
+        if status == "failed":
+            return FillStatus(
+                False,
+                False,
+                True,
+                False,
+                float(started) + AFTER_A_FAILURE_SECONDS + 1.0,
+                False,
+                retry_wait=True,
+                failed_reading=True,
+                reading_id=str(reading_id),
+            )
+        if no_progress:
+            return FillStatus(
+                False,
+                False,
+                True,
+                False,
+                float(started) + AFTER_NO_PROGRESS_SECONDS + 1.0,
+                False,
+                retry_wait=True,
+                reading_id=str(reading_id),
+            )
         return FillStatus(
-            False, False, True, False, float(started) + BETWEEN_FILLS_SECONDS + 1.0, False
+            False,
+            False,
+            True,
+            False,
+            float(started) + BETWEEN_FILLS_SECONDS + 1.0,
+            False,
+            reading_id=str(reading_id),
         )
 
 
@@ -194,7 +231,11 @@ def settled(
             batch = client.rpc.received()
             last_seen = _collect_events(batch, collected, session=session, last_seen=last_seen)
             tasks = client.rpc.call("task.list", {"session_id": session})["tasks"]
-            working = any(task["status"] in {"ready", "running"} for task in tasks)
+            working = any(
+                task["status"] in {"ready", "running"}
+                or (task["status"] == "waiting" and task.get("wait_reason") in _ACTIVE_WAIT_REASONS)
+                for task in tasks
+            )
             has_complete = any(event["type"] == "message.complete" for event in collected)
             consecutive_disconnects = 0
         except WebSocketDisconnect:

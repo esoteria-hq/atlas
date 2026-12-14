@@ -643,6 +643,7 @@ def run(
             os.environ.update(scenario.env)
             engine_mod = _load_fixture_engine()
             engine_mod.write_ups_only()
+            config.save_rep_timezone("UTC")
             fixture = engine_mod.LiveFixture(
                 key or "sk-eval-synthetic", upstream=upstream, base_url=api.base_url
             )
