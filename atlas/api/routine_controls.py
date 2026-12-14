@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 
 from atlas.api import (
     brief_chat,
+    handback_control,
     item_cards,
     open_items_control,
     playbooks,
@@ -86,6 +87,12 @@ async def _start_wake_up(
     return round_wake_ups.start(agent, args, context)
 
 
+async def _handback_observation(
+    agent: Agent, accounts: Accounts, tool: str, args: JsonObject, context: ToolContext
+) -> str:
+    return handback_control.handback(agent, args, context)
+
+
 CONTROLS: dict[str, Control] = {
     "GetConnectorStatus": _connector_status,
     "UpdateOpenItems": _open_items,
@@ -93,6 +100,7 @@ CONTROLS: dict[str, Control] = {
     "card_join": _card_join,
     "card_let_go": _card_let_go,
     "StartWakeUp": _start_wake_up,
+    "HandbackObservation": _handback_observation,
     "rolodex_undone": rolodex_undone.control,
     **{name: brief_chat.invoke for name in brief_chat.CONTROLS},
 }

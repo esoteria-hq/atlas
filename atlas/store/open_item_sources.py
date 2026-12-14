@@ -124,3 +124,21 @@ def meanwhile_since(database: sqlite3.Connection, root_id: str, created_at: floa
     if last_list and last_list[0] is not None:
         since = max(since, float(last_list[0]))
     return since
+
+
+def handed_back_from(database: sqlite3.Connection, task_id: str) -> frozenset[str]:
+    """Open item ids that handed back the observation triggering `task_id`."""
+    if not task_id:
+        return frozenset()
+    task = tasks.find(database, task_id)
+    root_id = tasks.root(database, task).id if task is not None else task_id
+    rows = database.execute(
+        "SELECT json_extract(context_json, '$.handed_back_from_item') "
+        "FROM proactive_observations WHERE task_id = ?",
+        (root_id,),
+    ).fetchall()
+    return frozenset(
+        str(row[0])
+        for row in rows
+        if isinstance(row[0], str) and row[0] and row[0] != "__unscoped__"
+    )

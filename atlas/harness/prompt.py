@@ -105,6 +105,7 @@ from atlas.harness.run_surface_text import (
     WAKE_ASKS,
     WAKE_LEAVES,
     WAKE_SURFACE,
+    WARM_WAKE_SURFACE,
 )
 from atlas.harness.sending_prompt import (
     SENDING,
@@ -377,6 +378,7 @@ def _wake(request: _Request) -> str:
             WAKE_SURFACE.replace(
                 "{blocked}", WAKE_ASKS if ASK_USER_QUESTION in names else WAKE_LEAVES
             ),
+            WARM_WAKE_SURFACE if "HandbackObservation" in names else "",
             LIVE_CARDS_FIRST if {"UpdateOpenItems", "PublishResultCard"} <= names else "",
             coordinator_prompt.OWN_WORK,
             _bigger_jobs(names, delegates="Task" in names, level="##"),

@@ -63,7 +63,7 @@
       "enqueue": "1757ccde819a9d94"
     },
     "atlas/proactive/events.py": {
-      "enqueue": "0cfef4030ffd13f1"
+      "enqueue": "2e80d3c763ebe86f"
     },
     "atlas/store/observations.py": {
       "receive": "04d637d17ec85fda",
@@ -71,8 +71,8 @@
       "cancel": "7ed173a4d22c120a"
     },
     "atlas/api/ambient_decision.py": {
-      "check": "e5f9ac6e3e51181e",
-      "_decide": "0dc44f04d38915e3"
+      "check": "69b9038695b3fefe",
+      "_decide": "687ea935c499141e"
     },
     "atlas/api/round_wake_ups.py": {
       "start": "dc96922dccb508e3",

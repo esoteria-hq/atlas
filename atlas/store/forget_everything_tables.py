@@ -218,6 +218,9 @@ TABLES: dict[str, Fate] = {
         "open_item_attempts",
         "open_item_embeddings",
         "open_item_watch_health",
+        "open_item_context_sources",
+        "open_item_context_updates",
+        "observation_handbacks",
         "failed_yeses",
     ),
     "proactive_observations": Thinned(

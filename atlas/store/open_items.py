@@ -267,6 +267,8 @@ def add(
                     "read and edit its current revision."
                 )
             return current
+        if atlas_started and (handed := open_item_sources.handed_back_from(database, task_id)):
+            separate_from = separate_from | handed
         if atlas_started and (found := _sharing(database, refs, task_id, observed, separate_from)):
             raise SharesASource(found)
         if atlas_started and (meanwhile := _made_meanwhile(database, task_id, separate_from)):
@@ -773,6 +775,9 @@ def forget_all(database: sqlite3.Connection) -> None:
     with transaction(database):
         for table in (
             "failed_yeses",
+            "open_item_context_updates",
+            "open_item_context_sources",
+            "observation_handbacks",
             "open_item_steps",
             "open_item_attempts",
             "open_item_embeddings",

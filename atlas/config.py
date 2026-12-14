@@ -616,10 +616,10 @@ class ExecutionPolicy(BaseModel):
 TOKEN_TRIALS = (
     "task_note_definitions_in_prompt",
     "browser_history_compaction",
-    "e4_grounding_strict",
     "e4_grounding_recall_safe",
     "e4_structured_reports",
     "e4_observe_mode",
+    "warm_open_item_smart",
 )
 
 
@@ -628,6 +628,11 @@ def token_trials() -> frozenset[str]:
     ignored, and so is any value but on."""
     switches = _section(_load(paths.config_file()), "token_trials")
     return frozenset(name for name in TOKEN_TRIALS if switches.get(name) is True)
+
+
+def warm_open_items_enabled() -> bool:
+    """Whether the E1 smart warm Open-item worker trial flag is switched on."""
+    return "warm_open_item_smart" in token_trials()
 
 
 def execution_policy() -> ExecutionPolicy:

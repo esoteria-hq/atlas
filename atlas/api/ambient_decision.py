@@ -34,7 +34,7 @@ from atlas.api import drive_changes, drive_comments
 from atlas.connections.reach import Using
 from atlas.integrations.typesafe import Answers, Choice, Decider, Noul, Question
 from atlas.memory import lessons
-from atlas.proactive import event_messages
+from atlas.proactive import event_messages, warm_workers
 from atlas.store import (
     event_ownership,
     heartbeat_file,
@@ -258,7 +258,7 @@ async def check(
     """Decide each ambient app change in `batch`, side by side, before any is admitted: the ones
     the Decision model leaves asleep never become work. Without a decider every change wakes
     Atlas."""
-    if decider is None:
+    if decider is None and not warm_workers.enabled():
         return
     due = [observation for observation in batch if _decided_here(using, observation)]
     await asyncio.gather(*(_decide(using, decider, observation) for observation in due))
@@ -299,21 +299,34 @@ def _select_items(
     return [*watched_items, *cited_items, *rest][:limit]
 
 
-async def _decide(using: Using, decider: Decider, observation: observations.Observation) -> None:
+async def _decide(
+    using: Using, decider: Decider | None, observation: observations.Observation
+) -> None:
     database, setting = using.database, config.decision_model()
     news = observation.context.get("from_user") is not True
+    handed_back_from = warm_workers.handed_back_from_item(observation)
     cited = next(
         (
             item
             for item in (open_items.all_citing_change(database, observation) if news else [])
-            if watched(database, item)
+            if item.id != handed_back_from and watched(database, item)
         ),
         None,
     )
     if cited is not None:
         _record(using, observation, True, None, cited.id, WATCHED_ITEM)
         return
-    items = _select_items(database, observation, open_items.open_now(database))
+    warm_mode = warm_workers.mode()
+    if (
+        warm_mode != "off"
+        and handed_back_from is None
+        and _handled_by_warm_routing(using, observation, warm_mode)
+    ):
+        return
+    if decider is None:
+        return
+    open_list = [item for item in open_items.open_now(database) if item.id != handed_back_from]
+    items = _select_items(database, observation, open_list)
     asked = questions(observation.source, items)
     try:
         answers = await decider.decide(
@@ -325,11 +338,76 @@ async def _decide(using: Using, decider: Decider, observation: observations.Obse
         return
     answers = settled(observation, answers)
     picked = answers.picked.get("which_item")
-    matched = open_items.get(database, picked) if picked and news else None
+    if picked == handed_back_from:
+        picked = "none"
+    matched = open_items.get(database, picked) if picked and picked != "none" and news else None
     awake = woke(answers, setting) or (matched is not None and watched(database, matched))
     _record(using, observation, awake, answers.yes, picked, answers.model)
     if not awake:
         observations.cancel(database, observation, why=asleep_because(answers, setting))
+
+
+def _record_warm(
+    using: Using,
+    observation: observations.Observation,
+    item_id: str,
+    model: str,
+    *,
+    awake: bool,
+) -> None:
+    _record(using, observation, awake, None, item_id, model)
+
+
+def _route_context_only(using: Using, observation: observations.Observation) -> bool:
+    database = using.database
+    subscribers = warm_workers.active_context_subscribers(database, observation)
+    if not subscribers:
+        return False
+    decision = warm_workers.noise_filter_decision(observation)
+    if (
+        decision.action != "drop"
+        and (receipt := observations.receipt_id(database, observation)) is not None
+    ):
+        warm_workers.record_context_updates(
+            database, observation, receipt, subscribers, now=using.clock().timestamp()
+        )
+    _record_warm(
+        using, observation, subscribers[0].id, warm_workers.CONTEXT_ONLY_MODEL, awake=False
+    )
+    observations.cancel(
+        database,
+        observation,
+        why=f"Context-only update recorded for Open item {subscribers[0].id}",
+    )
+    return True
+
+
+def _handled_by_warm_routing(
+    using: Using, observation: observations.Observation, warm_mode: warm_workers.WarmMode
+) -> bool:
+    """Handle trial E1 warm pass-through, smart noise pre-filter, and context-only secondary
+    subscriptions. Returns True when the observation is decided here (skipping Jev)."""
+    if warm_mode == "smart" and observation.context.get("from_user") is True:
+        return False
+    database = using.database
+    active_citing = warm_workers.active_citing_items(database, observation)
+    if not active_citing:
+        return warm_mode == "smart" and _route_context_only(using, observation)
+    target = active_citing[0]
+    if warm_mode == "naive":
+        _record_warm(using, observation, target.id, warm_workers.PASS_THROUGH_MODEL, awake=True)
+        return True
+    decision = warm_workers.noise_filter_decision(observation)
+    if decision.action == "drop":
+        _record_warm(using, observation, target.id, warm_workers.SMART_FILTER_MODEL, awake=False)
+        observations.cancel(
+            database, observation, why=f"Warm smart filter dropped noise: {decision.reason}"
+        )
+        return True
+    if decision.action == "pass":
+        _record_warm(using, observation, target.id, warm_workers.PASS_THROUGH_MODEL, awake=True)
+        return True
+    return False
 
 
 _ITS_OWN_ACTIVITY = frozenset({"ci_activity"})
