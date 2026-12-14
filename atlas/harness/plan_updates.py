@@ -91,7 +91,7 @@ async def installed_version(
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             env=env,
-            cwd=Path.home(),
+            cwd=program.parent,
         )
     except OSError:
         return None
