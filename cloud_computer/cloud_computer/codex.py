@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar, cast
 
 from cloud_computer import cli_logins
+from cloud_computer.contracts_coding import ModelRelay
 from cloud_computer.opencode import RELEASE
 from cloud_computer.own_agents import (
     NOT_INSTALLED,
@@ -78,8 +79,9 @@ class Codex:
         brief: str,
         model: str | None = None,
         harness: dict[str, Any] | None = None,
+        relay: ModelRelay | None = None,
     ) -> str:
-        del harness
+        del harness, relay
         codex = f'"{self.installed()}/node_modules/.bin/codex"'
         signed_in = shlex.quote(
             json.dumps({"type": "atlas", "subtype": _SIGNED_IN, "by": "sign_in"})
@@ -141,8 +143,14 @@ class Codex:
         return [{"id": _THREAD, "method": "thread/start", "params": params}]
 
     def tell(
-        self, said: list[Line], number: int, text: str, shown: list[Shown]
+        self,
+        said: list[Line],
+        number: int,
+        text: str,
+        shown: list[Shown],
+        model: str | None = None,
     ) -> list[Line] | None:
+        del model
         thread = _thread(said)
         if thread is None:
             return None

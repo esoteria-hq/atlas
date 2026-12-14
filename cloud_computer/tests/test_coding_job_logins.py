@@ -49,8 +49,14 @@ class _Looking:
         return []
 
     def tell(
-        self, said: list[dict[str, Any]], number: int, text: str, shown: object
+        self,
+        said: list[dict[str, Any]],
+        number: int,
+        text: str,
+        shown: object,
+        model: str | None = None,
     ) -> list[dict[str, Any]]:
+        del model
         return []
 
     def interrupt(self, said: list[dict[str, Any]], number: int) -> list[dict[str, Any]]:

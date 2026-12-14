@@ -183,6 +183,10 @@ class Targeted:
     found: object
 
 
+class CodingWireLookup(Protocol):
+    def __call__(self, *, messages: bool) -> ModelWire | NoModel: ...
+
+
 @dataclass(frozen=True)
 class ServiceContext:
     """External service ports a tool call may reach (providers, cloud computer, web, devices)."""
@@ -195,7 +199,7 @@ class ServiceContext:
     look_at: Look | None = None
     # The API a new coding job's calls go through the model relay on; None where nothing asks before
     # a launch.
-    coding_wire: Callable[[bool], ModelWire | NoModel] | None = None
+    coding_wire: CodingWireLookup | None = None
 
 
 @dataclass(frozen=True)

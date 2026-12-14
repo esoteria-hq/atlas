@@ -29,7 +29,6 @@ export type SettingsTab =
   | "decision"
   | "embeddings"
   | "coding"
-  | "skills"
   | "safety"
   | "vault"
   | "privacy"
@@ -50,7 +49,6 @@ export const TAB_GROUP: Readonly<Partial<Record<SettingsTab, SettingsGroup>>> = 
   model: "AI & Tools",
   search: "AI & Tools",
   coding: "AI & Tools",
-  skills: "AI & Tools",
   safety: "Security",
   vault: "Security",
   privacy: "Security",
@@ -86,7 +84,6 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["model", "Models", "bolt"],
   ["search", "Search", "search"],
   ["coding", "Coding", "term"],
-  ["skills", "Skills", "book"],
   ["safety", "Safety & spend", "stop"],
   ["vault", "Vault", "lock"],
   ["privacy", "Privacy", "eye"],

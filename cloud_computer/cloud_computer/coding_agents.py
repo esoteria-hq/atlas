@@ -42,11 +42,17 @@ class CodingSetup:
     quiet: float = 30.0
     claude_code: Install | None = None
     codex: Install | None = None
-    pi_binary: str = "pi"
+    pi: Install | None = None
+    pi_binary: str | None = None
 
     def agents(self, terminal: Terminal, workspaces: Workspaces, data_dir: Path) -> "CodingAgents":
+        pi_program = (
+            Pi(binary=self.pi_binary, install=self.pi)
+            if self.pi is not None
+            else Pi(binary=self.pi_binary)
+        )
         own = (
-            Pi(self.pi_binary),
+            pi_program,
             Acp(),
             ClaudeCode(self.claude_code) if self.claude_code else ClaudeCode(),
             codex.Codex(self.codex) if self.codex else codex.Codex(),

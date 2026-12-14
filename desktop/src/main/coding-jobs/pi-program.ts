@@ -1,6 +1,11 @@
 // Pi (`pi --mode rpc`) open-source coding harness driver for local macOS and Linux coding jobs.
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { CodingTranscriptEntry, MacCodingTrouble } from "../../contract/generated";
+import type {
+  CodingRelay,
+  CodingTranscriptEntry,
+  MacCodingTrouble,
+} from "../../contract/generated";
 import { isRecord } from "../../shared/narrow";
 import { COMPUTER } from "../computer-word";
 import { STATE } from "./box";
@@ -133,24 +138,104 @@ function piTrouble(text: string): MacCodingTrouble | null {
   return null;
 }
 
+function piToolOutput(raw: unknown): string | undefined {
+  if (raw === null || raw === undefined) return undefined;
+  if (typeof raw === "string") return raw.trim() || undefined;
+  if (typeof raw === "number" || typeof raw === "boolean") return String(raw);
+  if (Array.isArray(raw)) {
+    const parts: string[] = [];
+    for (const item of raw) {
+      if (typeof item === "string") {
+        if (item.trim()) parts.push(item.trim());
+      } else if (isRecord(item) && typeof item["text"] === "string") {
+        if (item["text"].trim()) parts.push(item["text"].trim());
+      } else if (isRecord(item) && Object.keys(item).length > 0) {
+        parts.push(JSON.stringify(item));
+      }
+    }
+    const joined = parts.join("\n").trim();
+    return joined || undefined;
+  }
+  if (isRecord(raw)) {
+    const fromContent = piMessageText(raw);
+    if (fromContent) return fromContent;
+    if (typeof raw["text"] === "string" && raw["text"].trim()) return raw["text"].trim();
+    if (typeof raw["output"] === "string" && raw["output"].trim()) return raw["output"].trim();
+    if (Object.keys(raw).length > 0) return JSON.stringify(raw);
+  }
+  return undefined;
+}
+
+/** Builds Pi's `models.json` pointing provider `atlas` at Atlas's loopback model relay. */
+export function piRelayModelsConfig(relay: CodingRelay): Record<string, unknown> {
+  const isMessages = relay.wire === "messages";
+  return {
+    providers: {
+      atlas: {
+        baseUrl: isMessages ? relay.base_url.replace(/\/v1\/?$/, "") : relay.base_url,
+        api: isMessages ? "anthropic-messages" : "openai-responses",
+        apiKey: "CODING_JOB_TOKEN",
+        models: [
+          {
+            id: "coding",
+            name: "Atlas's model",
+            reasoning: true,
+            input: ["text", "image"],
+            contextWindow: 128_000,
+            maxTokens: 32_000,
+          },
+        ],
+      },
+    },
+  };
+}
+
+function findPendingTool(
+  pending: readonly { id: string | null; item: ReturnType<typeof step> }[],
+  callId: string | null,
+  tool: string,
+): number {
+  if (callId !== null) {
+    for (let i = pending.length - 1; i >= 0; i -= 1) {
+      if (pending[i]?.id === callId) return i;
+    }
+  }
+  for (let i = pending.length - 1; i >= 0; i -= 1) {
+    const current = pending[i]?.item;
+    if (current && current.tool === tool && current.status === "running") return i;
+  }
+  return -1;
+}
+
 function piEntries(said: Line[]): CodingTranscriptEntry[] {
   const kept: Said[] = [];
-  let pendingTools: ReturnType<typeof step>[] = [];
+  let pendingTools: { id: string | null; item: ReturnType<typeof step> }[] = [];
   for (const event of said) {
     const kind = event["type"];
     if (kind === "tool_execution_start") {
       const tool = String(event["toolName"] ?? event["tool"] ?? "tool");
       const args = isRecord(event["args"]) ? event["args"] : {};
-      pendingTools.push(step(tool, "running", target(args) || tool));
+      const callId =
+        typeof event["toolCallId"] === "string" && event["toolCallId"] ? event["toolCallId"] : null;
+      pendingTools.push({ id: callId, item: step(tool, "running", target(args) || tool) });
     } else if (kind === "tool_execution_end") {
       const tool = String(event["toolName"] ?? event["tool"] ?? "tool");
+      const callId =
+        typeof event["toolCallId"] === "string" && event["toolCallId"] ? event["toolCallId"] : null;
       const failed = Boolean(event["isError"]);
-      for (let i = pendingTools.length - 1; i >= 0; i -= 1) {
-        const current = pendingTools[i];
-        if (current && current.tool === tool && current.status === "running") {
-          pendingTools[i] = { ...current, status: failed ? "error" : "completed" };
-          break;
-        }
+      const output = piToolOutput(event["result"]);
+      const matchedIndex = findPendingTool(pendingTools, callId, tool);
+      const matched = matchedIndex >= 0 ? pendingTools[matchedIndex] : undefined;
+      if (matched) {
+        pendingTools[matchedIndex] = {
+          id: matched.id,
+          item: step(
+            matched.item.tool,
+            failed ? "error" : "completed",
+            matched.item.title,
+            output ?? matched.item.output ?? undefined,
+          ),
+        };
       }
     } else if (kind === "message_end" && isRecord(event["message"])) {
       const msg = event["message"];
@@ -160,13 +245,13 @@ function piEntries(said: Line[]): CodingTranscriptEntry[] {
         kept.push(message("user", text));
       } else if (role === "assistant") {
         const entry = message("assistant", text);
-        entry.tools.push(...pendingTools);
+        entry.tools.push(...pendingTools.map((each) => each.item));
         pendingTools = [];
         if (entry.texts.length > 0 || entry.tools.length > 0) kept.push(entry);
       }
     } else if (piAgentEnded(event) && pendingTools.length > 0) {
       const entry = message("assistant");
-      entry.tools.push(...pendingTools);
+      entry.tools.push(...pendingTools.map((each) => each.item));
       pendingTools = [];
       kept.push(entry);
     }
@@ -194,15 +279,32 @@ export const piProgram: Program = {
   process: (spec: SessionSpec) => {
     const marker = quoted(JSON.stringify(NOT_INSTALLED));
     const check = `[ -x ${quoted(spec.binary)} ] || { echo ${marker} >>${quoted(spec.output)}; exit 3; }; `;
-    const sessionDir = join(dirname(spec.repository), STATE, `pi-${spec.session ?? "default"}`);
-    const flags = ["--mode", "rpc", "--session-dir", sessionDir];
+    const jobFolder = dirname(spec.repository);
+    const sessionDir = join(jobFolder, STATE, `pi-${spec.session ?? "default"}`);
+    const flags = ["--mode", "rpc", "--session-dir", sessionDir, "--offline"];
+    const env: Record<string, string> = { PI_TELEMETRY: "0" };
     if (spec.resume) flags.push("--continue");
-    if (spec.model) flags.push("--model", spec.model);
+    if (spec.relay && !spec.model) {
+      const relayDir = join(jobFolder, STATE, "pi-relay");
+      mkdirSync(relayDir, { recursive: true, mode: 0o700 });
+      writeFileSync(
+        join(relayDir, "models.json"),
+        `${JSON.stringify(piRelayModelsConfig(spec.relay), null, 2)}\n`,
+        { mode: 0o600 },
+      );
+      flags.push("--provider", "atlas", "--model", "coding");
+      env["PI_CODING_AGENT_DIR"] = relayDir;
+      env["CODING_JOB_TOKEN"] = spec.relay.token;
+      env["PI_OFFLINE"] = "1";
+    } else if (spec.model) {
+      flags.push("--model", spec.model);
+    }
+    if (spec.skills) flags.push("--skill", join(spec.skills, "skills"));
     if (spec.brief) flags.push("--append-system-prompt", spec.brief);
     const command =
       check +
       `mkdir -p ${quoted(sessionDir)} && cd ${quoted(spec.repository)} && exec ${quoted(spec.binary)} ${flags.map(quoted).join(" ")}`;
-    return { command, env: {} };
+    return { command, env };
   },
   opening: () => [],
   tell: (said: Line[], number: number, text: string, shown: Shown[]) => {

@@ -27,6 +27,7 @@ from cloud_computer.contracts_coding import (
     CodingJobRequest,
     CodingJobStart,
     CodingTranscript,
+    ModelRelay,
     ReplyMode,
 )
 from cloud_computer.files import Artifact, Conflict, FileRefusal, NoSuchFile
@@ -75,6 +76,7 @@ class OwnAgentJobs:
         )
         self._poll = poll
         self._keys: dict[str, dict[str, str]] = {}
+        self._relays: dict[str, ModelRelay] = {}
         self._locks = JobLocks()
 
     def holds(self, job_id: str) -> bool:
@@ -87,6 +89,10 @@ class OwnAgentJobs:
             "brief": request.brief,
             "model": request.model,
             "harness": request.harness.model_dump() if request.harness is not None else None,
+            "relay_base_url": request.model_relay.base_url
+            if request.model_relay is not None
+            else None,
+            "relay_wire": request.model_relay.wire if request.model_relay is not None else None,
             "session": None,
             "resumable": False,
             "served": 0,
@@ -102,6 +108,9 @@ class OwnAgentJobs:
 
         async def first(record: dict[str, Any], handed: list[Delivered]) -> None:
             self._keys[request.job_id] = self._own(request.secrets)
+            if request.model_relay is not None:
+                self._relays[request.job_id] = request.model_relay
+                self._receipts.hide(request.job_id, [request.model_relay.token])
             try:
                 before = await self._receipts.prepare(record)
             except FileRefusal as refused:
@@ -128,14 +137,17 @@ class OwnAgentJobs:
 
     async def transcript(self, request: CodingJobRequest) -> CodingTranscript:
         record = self._receipts.owned(request)
-        messages = self._messages(record)
+        messages = (
+            self._receipts.kept_transcript(record["job_id"])
+            if record["state"] in ENDED
+            else self._messages(record)
+        )
         diff = await self._receipts.transcript_diff(record)
         return self._receipts.transcript(request, messages, diff=diff)
 
     async def dump(self, request: CodingJobRequest) -> CodingDump:
         """Write the job's full transcript as it stands to the home folder."""
-        messages = self._messages(self._receipts.owned(request))
-        return self._receipts.dump(request, messages)
+        return self._receipts.dump(request, self._messages(self._receipts.owned(request)))
 
     async def diff(self, request: CodingJobRequest) -> CodingDiff:
         return await self._receipts.diff(request)
@@ -157,6 +169,11 @@ class OwnAgentJobs:
                 )
             kept = self._keys.get(request.job_id, {})
             self._keys[request.job_id] = {**kept, **self._own(request.secrets)}
+            if request.model_relay is not None:
+                self._relays[request.job_id] = request.model_relay
+                self._receipts.hide(request.job_id, [request.model_relay.token])
+                record["relay_base_url"] = request.model_relay.base_url
+                record["relay_wire"] = request.model_relay.wire
             message = self._message(
                 request.text, receipts.handed(request, Path(record["directory"]))
             )
@@ -218,8 +235,14 @@ class OwnAgentJobs:
     async def _started(self, held: Held, record: dict[str, Any]) -> bool:
         program = self.program
         job_id = held.job_id
-        secrets = self._keys.get(job_id, {})
-        self._receipts.hide(job_id, secrets.values())
+        relay = self._relays.get(job_id)
+        secrets = _with_relay_secrets(
+            program.agent, self._keys.get(job_id, {}), relay, record.get("model")
+        )
+        hidden = list(secrets.values())
+        if relay is not None:
+            hidden.append(relay.token)
+        self._receipts.hide(job_id, hidden)
         if program.needs_key and program.key not in secrets:
             record["trouble"] = "not_signed_in"
             error = f"No key reached {program.name}: the user's {program.key} isn't saved."
@@ -280,6 +303,7 @@ class OwnAgentJobs:
                         brief=record["brief"],
                         model=record.get("model"),
                         harness=harness,
+                        relay=relay,
                     ),
                 ),
                 timeout=3600,
@@ -395,7 +419,11 @@ class OwnAgentJobs:
     def _tell(self, record: dict[str, Any], message: _Kept) -> bool:
         said = self._process_said(record)
         told = self.program.tell(
-            said, record["told"] + 1, str(message["text"]), self._shown(record, message)
+            said,
+            record["told"] + 1,
+            str(message["text"]),
+            self._shown(record, message),
+            model=record.get("model"),
         )
         if told is None:
             return False
@@ -445,6 +473,7 @@ class OwnAgentJobs:
         self, held: Held, record: dict[str, Any], state: str, *, error: str | None = None
     ) -> None:
         self._keys.pop(held.job_id, None)
+        self._relays.pop(held.job_id, None)
         record["pending"] = []
         unexplained = record.get("trouble") in (None, "not_installed") and record["served"]
         if state == "failed" and unexplained and (tail := self._log_tail(record)):
@@ -461,6 +490,10 @@ class OwnAgentJobs:
                     folder=record["folder"],
                     coding_job="codex",
                 )
+        folder = self._workspaces.home() / FOLDER
+        stem = f"{record['job_id']}.{_records(self.program)}"
+        self._receipts.scrub_file(held.job_id, folder, f"{stem}.jsonl")
+        self._receipts.scrub_file(held.job_id, folder, f"{stem}.log")
         await self._receipts.end(record, state, self._messages(record), error=error)
 
     def _own(self, secrets: dict[str, str]) -> dict[str, str]:
@@ -532,3 +565,27 @@ def _records(program: Program) -> str:
 
 def _in_home(path: str) -> str:
     return "$HOME/" + path.removeprefix("~/")
+
+
+def _with_relay_secrets(
+    agent: str,
+    secrets: dict[str, str],
+    relay: ModelRelay | None,
+    model: str | None,
+) -> dict[str, str]:
+    merged = dict(secrets)
+    if relay is None:
+        return merged
+    if agent == "pi" and model is None:
+        merged["CODING_JOB_TOKEN"] = relay.token
+    elif agent == "acp":
+        if relay.wire == "messages":
+            if "ANTHROPIC_API_KEY" not in merged:
+                merged["ANTHROPIC_API_KEY"] = relay.token
+                merged.setdefault(
+                    "ANTHROPIC_BASE_URL", relay.base_url.rstrip("/").removesuffix("/v1")
+                )
+        elif relay.wire == "responses" and "OPENAI_API_KEY" not in merged:
+            merged["OPENAI_API_KEY"] = relay.token
+            merged.setdefault("OPENAI_BASE_URL", relay.base_url)
+    return merged

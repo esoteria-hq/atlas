@@ -20,6 +20,8 @@ BUILD_INPUTS = (
     "desktop",
     "cloud_computer/coding_agent/package-lock.json",
     "cloud_computer/coding_agent/package.json",
+    "cloud_computer/pi/package-lock.json",
+    "cloud_computer/pi/package.json",
     ".gitignore",
     ".github/actions/desktop-packages",
     ".claude/skills/verify-atlas",

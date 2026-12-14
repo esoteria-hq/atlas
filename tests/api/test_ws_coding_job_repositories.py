@@ -109,7 +109,7 @@ def test_a_done_jobs_work_branch_lands_on_github_and_its_pull_request_opens_with
     assert (github.pr["head"]["ref"], github.pr["base"]["ref"]) == (branch, "main")
     assert github.pr["title"] == "Fix the login"
     assert SUMMARY in github.pr["body"]
-    assert github.pr["body"].endswith(f"Made by Atlas's coding agent (coding job {job_id}).")
+    assert github.pr["body"].endswith(f"Made by Pi (coding job {job_id}).")
     assert github.pr["draft"] is True
     assert f"Pull request: {URL}" in task_note(fake_openai.requests[-1])
     assert _cards(rpc, told) == []
@@ -164,7 +164,7 @@ def test_the_screenshots_and_recording_its_report_names_go_in_its_pull_request(
         assert served.status_code == 200
         assert served.content == content
     assert "draft.png" not in body
-    assert body.endswith(f"Made by Atlas's coding agent (coding job {job_id}).")
+    assert body.endswith(f"Made by Pi (coding job {job_id}).")
     note = task_note(fake_openai.requests[-1])
     assert f"~/coding-jobs/{job_id}/atlas-artifacts/signed-in.png" in note
     assert f"~/coding-jobs/{job_id}/atlas-artifacts/login.mp4" in note

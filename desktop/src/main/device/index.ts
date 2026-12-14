@@ -37,6 +37,8 @@ import { CODING_JOBS_FOLDER, localCodingJobs } from "../coding-jobs/jobs";
 import { codingSkillsFolder } from "../coding-jobs/skills";
 import { savedFiles } from "../coding-jobs/saved-files";
 import { installedOpenCode, thisMachine } from "../coding-jobs/opencode-install";
+import { installedPi } from "../coding-jobs/pi-install";
+import { collected } from "../coding-jobs/push";
 import {
   computerName,
   helloOf,
@@ -126,13 +128,15 @@ export async function startDeviceLine({
   // Coding jobs, on a Mac and on Linux: each one long-running job in an Atlas folder of its own
   // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md), a Project folder's in a
   // side copy of it.
-  const openCodeFolder = join(app.getPath("userData"), "coding-agent");
+  const userData = realOrAsIs(app.getPath("userData"));
+  const openCodeFolder = join(userData, "coding-agent");
+  const piFolder = join(userData, "pi");
   // What a job's box hides and binds back on either system, where each really is.
   const jobBoxPlaces = {
     home,
     accountHome,
-    atlasFolders: [app.getPath("userData"), atlasHome()].map(realOrAsIs),
-    programs: [realOrAsIs(openCodeFolder)],
+    atlasFolders: [userData, realOrAsIs(atlasHome())],
+    programs: [realOrAsIs(openCodeFolder), realOrAsIs(piFolder)],
   };
   const codingJobs =
     process.platform === "darwin" || process.platform === "linux"
@@ -147,6 +151,11 @@ export async function startDeviceLine({
               machine: thisMachine(),
               fetch: (url) => net.fetch(url),
               untar,
+            }),
+          pi: () =>
+            installedPi({
+              folder: piFolder,
+              install: (into) => installPiPackages(shellOf(process.platform), into),
             }),
           box:
             process.platform === "linux"
@@ -401,4 +410,23 @@ function untar(archive: string, into: string): Promise<void> {
       error ? reject(error) : resolve(),
     );
   });
+}
+
+async function installPiPackages(
+  shell: (command: string) => { program: string; args: string[] },
+  into: string,
+): Promise<void> {
+  const ran = await collected(
+    shell("npm ci --omit=dev --no-audit --no-fund --loglevel=error"),
+    into,
+    process.env,
+  );
+  if (ran.code !== 0) {
+    const detail = ran.output.trim();
+    throw new Error(
+      detail
+        ? `npm ci failed (${ran.code ?? "signal"}): ${detail}`
+        : `npm ci failed (${ran.code ?? "signal"}).`,
+    );
+  }
 }

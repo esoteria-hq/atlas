@@ -559,7 +559,7 @@ class Agent:
                 transcriber=self._transcriber,
                 look_at=self._looker.for_session(task.session_id),
                 devices=self._devices,
-                coding_wire=lambda messages: self._transport.coding_wire(messages=messages),
+                coding_wire=self._transport.coding_wire,
             ),
             run_state=ToolRunContext(trigger=task.trigger, stopped=control.stopped, task=task),
             decision=DecisionContext(

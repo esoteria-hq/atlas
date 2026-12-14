@@ -130,7 +130,7 @@ _TELL = ". Tell the user so plainly, and offer to "
 _ON_THE_CLOUD_COMPUTER = (
     "run the job on the cloud computer instead (launch again with where: cloud_computer) or to "
 )
-_TO_ATLAS = "hand it to Atlas's coding agent (without agent)"
+_TO_ATLAS = "hand it to Atlas's coding agent (with agent atlas)"
 
 
 def from_the_mac(agent: str, said: Mapping[str, Any], *, cloud_computer: bool) -> Result:

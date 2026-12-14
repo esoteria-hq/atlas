@@ -35,6 +35,10 @@ class CodingHarnessItem(BaseModel):
         default=None,
         description="Whether the CLI is installed on the connected computer; null if unchecked.",
     )
+    install_hint: str | None = Field(
+        default=None,
+        description="Optional one-line install command shown when the CLI is not found.",
+    )
     builtin: bool
     removable: bool
 
@@ -50,6 +54,13 @@ class CodingHarnessPreset(BaseModel):
     args: list[str] = Field(default_factory=list[str])
     state_dirs: list[str] = Field(default_factory=list[str])
     description: str
+    install_hint: str | None = None
+    installed: bool | None = Field(
+        default=None,
+        description=(
+            "Whether the preset CLI is installed on the connected computer; null if unchecked."
+        ),
+    )
 
 
 class CodingHarnessesReadParams(BaseModel):

@@ -38,18 +38,23 @@ export function agentNameOf(agent: MacCodingAgent, harness?: CodingHarnessSpec |
   return PROGRAMS[agent].name;
 }
 
-/** Resolves the coding agent executable for `agent` (OpenCode or user-installed harness). */
+/** Resolves the coding agent executable for `agent` (OpenCode, managed Pi, or user-installed
+ * harness). */
 export async function resolveAgentBinary(
   run: Run,
   home: string,
   openCode: () => Promise<string>,
   agent: MacCodingAgent,
   harness?: CodingHarnessSpec | null,
+  pi?: () => Promise<string>,
 ): Promise<string | null> {
   if (agent === "atlas") return openCode();
   const cmd = agent === "acp" ? harness?.command : PROGRAMS[agent].command;
   if (!cmd) return null;
-  return foundBy(run, home, cmd);
+  const found = await foundBy(run, home, cmd);
+  if (found) return found;
+  if (agent === "pi" && pi) return pi();
+  return null;
 }
 
 /** Probes a bounded list of coding harness executables on PATH or by absolute path. */

@@ -7,10 +7,12 @@ import json
 import shlex
 from typing import Any, ClassVar, cast
 
+from cloud_computer.contracts_coding import ModelRelay
 from cloud_computer.own_agents import NOT_INSTALLED, Line, Outcome, Shown, Trouble, inbox_reader
 
 _INIT = "init-1"
 _SESSION = "sess-1"
+_MODEL = "model-1"
 _TURN_PREFIX = "turn-"
 
 _SECRETS = (
@@ -84,8 +86,9 @@ class Acp:
         brief: str,
         model: str | None = None,
         harness: dict[str, Any] | None = None,
+        relay: ModelRelay | None = None,
     ) -> str:
-        del session, resume, brief, model
+        del session, resume, brief, model, relay
         assert harness is not None, "ACP coding jobs require a harness specification"
         cmd = str(harness["command"])
         raw_args = harness.get("args")
@@ -148,7 +151,12 @@ class Acp:
         ]
 
     def tell(
-        self, said: list[Line], number: int, text: str, shown: list[Shown]
+        self,
+        said: list[Line],
+        number: int,
+        text: str,
+        shown: list[Shown],
+        model: str | None = None,
     ) -> list[Line] | None:
         session_id = _session_id(said)
         if session_id is None:
@@ -162,14 +170,23 @@ class Acp:
                     "mimeType": each.media_type,
                 }
             )
-        return [
-            {
-                "jsonrpc": "2.0",
-                "id": f"{_TURN_PREFIX}{number}",
-                "method": "session/prompt",
-                "params": {"sessionId": session_id, "prompt": blocks},
-            }
-        ]
+        prompt: Line = {
+            "jsonrpc": "2.0",
+            "id": f"{_TURN_PREFIX}{number}",
+            "method": "session/prompt",
+            "params": {"sessionId": session_id, "prompt": blocks},
+        }
+        if number == 1 and model:
+            return [
+                {
+                    "jsonrpc": "2.0",
+                    "id": _MODEL,
+                    "method": "session/set_model",
+                    "params": {"sessionId": session_id, "modelId": model},
+                },
+                prompt,
+            ]
+        return [prompt]
 
     def interrupt(self, said: list[Line], number: int) -> list[Line]:
         del number
@@ -247,22 +264,23 @@ class Acp:
                 code, message = _rpc_error(reply["error"])
                 return Outcome("failed", message, trouble=_trouble_of(code, message))
         last_turn = _last_turn_reply(said)
-        if last_turn is not None:
-            if "error" in last_turn:
-                code, message = _rpc_error(last_turn["error"])
-                return Outcome("failed", message, trouble=_trouble_of(code, message))
-            result = last_turn.get("result")
-            stop_reason = (
-                str(cast(dict[str, Any], result).get("stopReason") or "")
-                if isinstance(result, dict)
-                else ""
+        if last_turn is None:
+            return (
+                Outcome("stopped", session=_session_id(said))
+                if stopped
+                else Outcome("failed", "The ACP coding harness ended before finishing its turn.")
             )
-            if stop_reason == "cancelled" or stopped:
-                return Outcome("stopped", session=_session_id(said))
-            return Outcome("done", session=_session_id(said))
-        if stopped:
-            return Outcome("stopped", session=_session_id(said))
-        return Outcome("failed", "The ACP coding harness ended before finishing its turn.")
+        if "error" in last_turn:
+            code, message = _rpc_error(last_turn["error"])
+            return Outcome("failed", message, trouble=_trouble_of(code, message))
+        result = last_turn.get("result")
+        stop_reason = (
+            str(cast(dict[str, Any], result).get("stopReason") or "")
+            if isinstance(result, dict)
+            else ""
+        )
+        state = "stopped" if (stop_reason == "cancelled" or stopped) else "done"
+        return Outcome(state, session=_session_id(said))
 
     def refused(self, said: list[Line]) -> Trouble | None:
         for event in said:
@@ -283,7 +301,6 @@ class Acp:
         tool_by_id: dict[str, dict[str, Any]] = {}
 
         def flush() -> None:
-            nonlocal text_buf, thought_buf, tools, tool_by_id
             parts: list[dict[str, Any]] = []
             if thought_buf:
                 parts.append({"type": "reasoning", "text": "".join(thought_buf)})
@@ -292,55 +309,84 @@ class Acp:
                 parts.append({"type": "text", "text": "".join(text_buf)})
             if parts:
                 collected.append({"info": {"role": "assistant"}, "parts": parts})
-            text_buf = []
-            thought_buf = []
-            tools = []
-            tool_by_id = {}
+            text_buf.clear()
+            thought_buf.clear()
+            tools.clear()
+            tool_by_id.clear()
 
         for event in said:
-            if event.get("method") == "session/update":
-                params = event.get("params")
-                if not isinstance(params, dict):
-                    continue
-                raw_update = cast(dict[str, Any], params).get("update")
-                if not isinstance(raw_update, dict):
-                    continue
-                update = cast(dict[str, Any], raw_update)
-                kind = str(update.get("sessionUpdate") or update.get("type") or "")
-                if kind == "agent_message_chunk":
-                    chunk = _chunk_text(update)
-                    if chunk:
-                        text_buf.append(chunk)
-                elif kind == "agent_thought_chunk":
-                    chunk = _chunk_text(update)
-                    if chunk:
-                        thought_buf.append(chunk)
-                elif kind == "tool_call":
-                    call_id = str(update.get("toolCallId") or f"call-{len(tools) + 1}")
-                    tool_name = str(update.get("title") or update.get("kind") or "tool")
-                    raw_input = update.get("rawInput")
-                    part: dict[str, Any] = {
-                        "type": "tool",
-                        "tool": tool_name,
-                        "state": {
-                            "status": str(update.get("status") or "running"),
-                            "input": raw_input if isinstance(raw_input, dict) else {},
-                        },
-                    }
-                    tools.append(part)
-                    tool_by_id[call_id] = part
-                elif kind == "tool_call_update":
-                    call_id = str(update.get("toolCallId") or "")
-                    existing = tool_by_id.get(call_id)
-                    if existing is not None:
-                        if update.get("title"):
-                            existing["tool"] = str(update["title"])
-                        if update.get("status"):
-                            existing["state"]["status"] = str(update["status"])
+            if (update := _session_update(event)) is not None:
+                _apply_update(update, text_buf, thought_buf, tools, tool_by_id)
             elif "method" not in event and str(event.get("id") or "").startswith(_TURN_PREFIX):
                 flush()
         flush()
         return collected
+
+
+def _session_update(event: Line) -> dict[str, Any] | None:
+    if event.get("method") != "session/update":
+        return None
+    params = event.get("params")
+    if not isinstance(params, dict):
+        return None
+    raw_update = cast(dict[str, Any], params).get("update")
+    return cast(dict[str, Any], raw_update) if isinstance(raw_update, dict) else None
+
+
+def _apply_tool_call(
+    update: dict[str, Any],
+    tools: list[dict[str, Any]],
+    tool_by_id: dict[str, dict[str, Any]],
+) -> None:
+    call_id = str(update.get("toolCallId") or f"call-{len(tools) + 1}")
+    raw_input = update.get("rawInput")
+    part: dict[str, Any] = {
+        "type": "tool",
+        "tool": str(update.get("title") or update.get("kind") or "tool"),
+        "state": {
+            "status": str(update.get("status") or "running"),
+            "input": raw_input if isinstance(raw_input, dict) else {},
+        },
+    }
+    if output := _tool_output(update):
+        part["state"]["output"] = output
+    tools.append(part)
+    tool_by_id[call_id] = part
+
+
+def _apply_tool_call_update(
+    update: dict[str, Any],
+    tool_by_id: dict[str, dict[str, Any]],
+) -> None:
+    existing = tool_by_id.get(str(update.get("toolCallId") or ""))
+    if existing is None:
+        return
+    if update.get("title"):
+        existing["tool"] = str(update["title"])
+    if update.get("status"):
+        existing["state"]["status"] = str(update["status"])
+    if output := _tool_output(update):
+        existing["state"]["output"] = output
+
+
+def _apply_update(
+    update: dict[str, Any],
+    text_buf: list[str],
+    thought_buf: list[str],
+    tools: list[dict[str, Any]],
+    tool_by_id: dict[str, dict[str, Any]],
+) -> None:
+    kind = str(update.get("sessionUpdate") or update.get("type") or "")
+    if kind == "agent_message_chunk":
+        if chunk := _chunk_text(update):
+            text_buf.append(chunk)
+    elif kind == "agent_thought_chunk":
+        if chunk := _chunk_text(update):
+            thought_buf.append(chunk)
+    elif kind == "tool_call":
+        _apply_tool_call(update, tools, tool_by_id)
+    elif kind == "tool_call_update":
+        _apply_tool_call_update(update, tool_by_id)
 
 
 def _answer(said: list[Line], request_id: str) -> Line | None:
@@ -421,3 +467,48 @@ def _chunk_text(update: dict[str, Any]) -> str:
     if isinstance(update.get("text"), str):
         return str(update["text"])
     return ""
+
+
+def _tool_output(update: dict[str, Any]) -> str:
+    for key in ("rawOutput", "output", "content"):
+        if key in update and update[key] is not None:
+            extracted = _extract_output(update[key])
+            if extracted.strip():
+                return extracted
+    return ""
+
+
+def _extract_output(value: Any) -> str:
+    if isinstance(value, str):
+        return value if value.strip() else ""
+    if isinstance(value, dict):
+        item = cast(dict[str, Any], value)
+        text = item.get("text")
+        if isinstance(text, str) and text.strip():
+            return text
+        inner = item.get("content")
+        if inner is not None:
+            extracted = _extract_output(inner)
+            if extracted.strip():
+                return extracted
+        return json.dumps(item, ensure_ascii=False) if item else ""
+    if isinstance(value, list):
+        raw_list = cast(list[Any], value)
+        chunks: list[str] = []
+        for each in raw_list:
+            if isinstance(each, str):
+                if each.strip():
+                    chunks.append(each)
+            elif isinstance(each, dict):
+                block = cast(dict[str, Any], each)
+                if isinstance(block.get("text"), str):
+                    if block["text"].strip():
+                        chunks.append(block["text"])
+                elif block.get("content") is not None:
+                    extracted = _extract_output(block["content"])
+                    if extracted.strip():
+                        chunks.append(extracted)
+        if chunks:
+            return "\n".join(chunks)
+        return json.dumps(raw_list, ensure_ascii=False) if raw_list else ""
+    return str(value)

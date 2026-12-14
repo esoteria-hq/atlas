@@ -838,6 +838,17 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## badlogic/pi-mono (@mariozechner/pi-coding-agent)
+
+Atlas's default coding agent is Pi (`@mariozechner/pi-coding-agent`), installed from npm at the
+version and SHA-512 integrity `cloud_computer/pi/package-lock.json` pins on each cloud computer
+and on a user's computer on its first Pi coding job, and run unchanged as an RPC subprocess
+(`cloud_computer/cloud_computer/pi.py`, `desktop/src/main/coding-jobs/pi-install.ts`). No Pi
+source code is copied into this repository. Source: https://github.com/badlogic/pi-mono.
+
+- License: [MIT License](https://github.com/badlogic/pi-mono/blob/main/LICENSE), copyright Mario
+  Zechner and contributors.
+
 ## Official API schemas and documentation for the nine-connector batch
 
 The runtime catalogs in `atlas/integrations/catalogues/` adapt endpoint,

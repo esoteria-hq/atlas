@@ -5,6 +5,7 @@ import contextlib
 import json
 import sqlite3
 from dataclasses import dataclass, field
+from typing import Literal
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ValidationError
@@ -91,6 +92,7 @@ from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent, Clock
 from atlas.harness.control import CorrectionRefused
 from atlas.integrations.cloud_computer import CloudComputer
+from atlas.integrations.coding_agents import CodingWireLookup
 from atlas.integrations.providers import Providers
 from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.webhook_config import WebhookSettings
@@ -112,6 +114,11 @@ from atlas.store import sessions as stored
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 from atlas.your_voice.learn import YourVoice
+
+
+def _default_coding_wire(*, messages: bool) -> Literal["responses"]:
+    del messages
+    return "responses"
 
 
 @dataclass(frozen=True)
@@ -140,6 +147,8 @@ class Accounts:
     embedding_downloads: LocalEmbeddingDownloads = field(default_factory=LocalEmbeddingDownloads)
     # This engine's built-in local TTS downloads, for voice memos and Settings › Models › Audio.
     tts_downloads: LocalTtsDownloads = field(default_factory=LocalTtsDownloads)
+    # Resolves the API wire (`"messages"` or `"responses"`) for coding job model relay calls.
+    coding_wire: CodingWireLookup = _default_coding_wire
 
 
 @dataclass

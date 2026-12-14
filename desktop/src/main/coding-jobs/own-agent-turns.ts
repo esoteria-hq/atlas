@@ -1,8 +1,17 @@
 // The user's own coding agent (Claude Code or Codex) taking a coding job's turns on this Mac.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { jsonLines, type Line, type Outcome, type OwnAgent, PROGRAMS } from "./programs";
+import type { CodingRelay } from "../../contract/generated";
+import {
+  jsonLines,
+  type Line,
+  type Outcome,
+  type OwnAgent,
+  PROGRAMS,
+  type SessionSpec,
+} from "./programs";
 import { REPOSITORY } from "./box";
+import { forwardRelay } from "./relay";
 import { giveSkills } from "./skills";
 import {
   type Ask,
@@ -53,6 +62,25 @@ async function ownProcess(
   state: Live,
   binary: string,
 ): Promise<{ outcome: Outcome; died: boolean; told: number }> {
+  const forwarder =
+    (agent === "pi" || agent === "acp") && ports.relayOf(kept) !== null
+      ? await forwardRelay(() => ports.relayOf(kept))
+      : null;
+  try {
+    return await ownProcessWithRelay(ports, kept, agent, state, binary, forwarder?.relay ?? null);
+  } finally {
+    await forwarder?.close();
+  }
+}
+
+async function ownProcessWithRelay(
+  ports: TurnPorts,
+  kept: Kept,
+  agent: OwnAgent,
+  state: Live,
+  binary: string,
+  relay: CodingRelay | null,
+): Promise<{ outcome: Outcome; died: boolean; told: number }> {
   const folder = ports.folderOf(kept.job_id);
   const program = PROGRAMS[agent];
   const output = join(folder, "events.jsonl");
@@ -62,7 +90,7 @@ async function ownProcess(
   const resume = kept.session !== null && kept.resumable;
   if (!resume) kept.session = program.newSession();
   ports.keep(kept);
-  const spec = {
+  const spec: SessionSpec = {
     binary,
     repository: join(folder, REPOSITORY),
     output: "/dev/stdout",
@@ -73,10 +101,13 @@ async function ownProcess(
     skills: giveSkills(ports.skills, folder, agent),
     model: kept.model,
     harness: kept.harness,
+    relay,
   };
   const { command, env: added } = program.process(spec);
+  const jobSecrets = ports.secretsOf(kept.job_id);
+  const acpRelayEnv = agent === "acp" && relay ? acpRelayEnvironment(relay, jobSecrets) : {};
   const merged =
-    agent === "pi" || agent === "acp" ? { ...ports.secretsOf(kept.job_id), ...added } : added;
+    agent === "pi" || agent === "acp" ? { ...acpRelayEnv, ...jobSecrets, ...added } : added;
   const child = await ports.spawnBoxed({ kept, command, added: merged, told: true, output, log });
   state.child = child;
   let gone = false;
@@ -148,6 +179,24 @@ async function ownProcess(
   return { outcome, died, told: session.told };
 }
 
+function acpRelayEnvironment(
+  relay: CodingRelay,
+  secrets: Record<string, string> | undefined,
+): Record<string, string> {
+  if (relay.wire === "messages") {
+    if (secrets?.["ANTHROPIC_API_KEY"]) return {};
+    return {
+      ANTHROPIC_BASE_URL: relay.base_url.replace(/\/v1\/?$/, ""),
+      ANTHROPIC_API_KEY: relay.token,
+    };
+  }
+  if (secrets?.["OPENAI_API_KEY"]) return {};
+  return {
+    OPENAI_BASE_URL: relay.base_url,
+    OPENAI_API_KEY: relay.token,
+  };
+}
+
 /** Tells the user's own coding agent `ask` now, its files put in the repository first; whether
  * it could be told yet. */
 export function tellOwn(
@@ -160,7 +209,7 @@ export function tellOwn(
   if (kept.agent === "atlas") return false;
   const program = PROGRAMS[kept.agent];
   // Codex takes nothing before its thread is open; nothing is handed over until it can be told.
-  if (program.tell(said, session.told + 1, "", []) === null) return false;
+  if (program.tell(said, session.told + 1, "", [], kept.model) === null) return false;
   if (session.told > 0) kept.turns += 1;
   const { text, shown } = ports.take(kept, ask);
   const promptText =
@@ -168,7 +217,7 @@ export function tellOwn(
       ? `${kept.brief}\n\n${text}`
       : text;
   session.told += 1;
-  session.write(program.tell(said, session.told, promptText, shown) ?? []);
+  session.write(program.tell(said, session.told, promptText, shown, kept.model) ?? []);
   return true;
 }
 

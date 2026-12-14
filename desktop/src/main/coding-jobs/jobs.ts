@@ -42,7 +42,6 @@ import {
   EXCLUDES,
   jobTemp,
   makeTemp,
-  type ProjectGit,
   removeTemp,
   REPOSITORY,
   STATE,
@@ -128,6 +127,7 @@ export interface CodingJobPorts {
   boxShell?: (command: string) => { program: string; args: string[] };
   env: Record<string, string | undefined>;
   openCode(): Promise<string>;
+  pi?: () => Promise<string>;
   box?: JobBox;
   offLimits(real: string): boolean;
   paths?: CodingJobPaths;
@@ -220,30 +220,21 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     renameSync(`${file}.new`, file);
   };
   const run = (command: string, cwd: string) => collected(ports.shell(command), cwd, env);
+  const isRelayedPi = (kept: Kept) =>
+    kept.agent === "pi" && kept.relay_url !== null && kept.model === null;
   const boxedJob = (
     id: string,
     agent: MacCodingAgent,
-    project: ProjectGit | null,
-    path?: string,
-    stateDirs?: readonly string[],
-  ) =>
-    ({
-      folder: folderOf(id),
-      agent,
-      temp: tempOf(id),
-      project,
-      path,
-      stateDirs,
-    }) satisfies BoxedJob;
+    opts: Omit<BoxedJob, "folder" | "agent" | "temp">,
+  ): BoxedJob => ({ folder: folderOf(id), agent, temp: tempOf(id), ...opts });
   const boxedCommand = async (kept: Kept, command: string) => {
     const path = (await boxEnvOf(kept)).PATH;
-    const job = boxedJob(
-      kept.job_id,
-      kept.agent,
-      projectGit(kept.project),
+    const job = boxedJob(kept.job_id, kept.agent, {
+      project: projectGit(kept.project),
       path,
-      kept.harness?.state_dirs,
-    );
+      stateDirs: kept.harness?.state_dirs,
+      relayed: isRelayedPi(kept),
+    });
     return inBox(ports.box, job, (ports.boxShell ?? ports.shell)(command));
   };
   /** What the job left working outside its process group ends with it, unless its box ended it. */
@@ -257,7 +248,10 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       temp: tempOf(kept.job_id),
       excludes: join(folderOf(kept.job_id), EXCLUDES),
     };
-    return { ...boxEnvironment(await login, kept.agent, places, kept.identity ?? null), ...added };
+    return {
+      ...boxEnvironment(await login, kept.agent, places, kept.identity ?? null, isRelayedPi(kept)),
+      ...added,
+    };
   };
 
   const readerOf =
@@ -353,7 +347,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   };
 
   const binaryOf = (agent: MacCodingAgent, harness?: CodingHarnessSpec | null) =>
-    resolveAgentBinary(run, ports.home, ports.openCode, agent, harness);
+    resolveAgentBinary(run, ports.home, ports.openCode, agent, harness, ports.pi);
 
   const spawnBoxed = async ({ kept, command, added, told = false, output, log }: Spawned) => {
     const environment = await boxEnvOf(kept, added);
@@ -484,10 +478,11 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     try {
       binary = await binaryOf(kept.agent, kept.harness);
     } catch (error) {
-      console.warn(`[coding-jobs] ${kept.job_id}: installing OpenCode failed: ${String(error)}`);
+      const name = agentNameOf(kept.agent, kept.harness);
+      console.warn(`[coding-jobs] ${kept.job_id}: installing ${name} failed: ${String(error)}`);
       return finish(kept, {
         state: "failed",
-        error: `Atlas's coding agent couldn't be installed on this ${COMPUTER}. Check that it's online and try again.`,
+        error: `${name} couldn't be installed on this ${COMPUTER}. Check that it's online and try again.`,
       });
     }
     if (!binary) {
@@ -617,10 +612,19 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
         if (already) return report(already);
         const pending = (async (): Promise<CodingJobOnTheMac> => {
           const boxed = ports.box?.around(
-            boxedJob(params.job_id, params.agent, null, undefined, params.harness?.state_dirs),
+            boxedJob(params.job_id, params.agent, {
+              project: null,
+              path: undefined,
+              stateDirs: params.harness?.state_dirs,
+              relayed: params.agent === "pi" && Boolean(params.relay) && !params.model,
+            }),
           );
           if (boxed && "refused" in boxed) throw new DeviceRefused("failed", boxed.refused);
-          if (params.agent !== "atlas" && !(await binaryOf(params.agent, params.harness))) {
+          if (
+            params.agent !== "atlas" &&
+            !(params.agent === "pi" && ports.pi) &&
+            !(await binaryOf(params.agent, params.harness))
+          ) {
             const name = agentNameOf(params.agent, params.harness);
             throw new DeviceRefused(
               "not_found",

@@ -110,7 +110,7 @@ def test_use_my_claude_code_is_that_jobs_alone_and_always_makes_it_the_default(
 
     once, after = _starts(fake_cloud_computer)
     assert once["agent"] == "claude_code"
-    assert "agent" not in after and after["model_relay"]
+    assert after["agent"] == "pi" and after["model_relay"]
 
     fake_openai.reply(coding_agent({"action": "choose", "agent": "claude_code", "default": True}))
     fake_openai.reply("From now on your Claude Code takes your coding jobs.")
