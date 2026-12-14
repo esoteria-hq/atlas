@@ -1,5 +1,5 @@
 {
-  "sync": "6f2ff221d66de29c084aedafa8c8061ffa746a62",
+  "sync": "60ce3905be7366a8b2c987512d9a9ebb9d184932",
   "skill": "formal-task-runs",
   "covers": {
     "atlas/store/lifecycles.py": {
@@ -14,9 +14,9 @@
       "owned": "7e010f6940255754",
       "same_execution": "3ae3ab5bf1c13c45",
       "heartbeat": "88d088c5babc7da4",
-      "finish": "f4c5fc8bf8f28b14",
-      "fail": "52d29832ae83030c",
-      "stop": "595295ffbc1f0fbb",
+      "finish": "280fc01edfccba00",
+      "fail": "d01f8a7f58224d29",
+      "stop": "625a2225f901f0f1",
       "continue_task": "c32158f4505f0e6b",
       "requeue": "fa401a146beb2eac"
     },

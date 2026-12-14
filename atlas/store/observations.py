@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import sqlite3
 import uuid
 from dataclasses import dataclass
@@ -11,13 +12,18 @@ from atlas.store import app_items, event_ownership, github_events, linear_events
 from atlas.store.connections import Connection
 from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
+from atlas.store.lifecycle import Expression
 from atlas.store.lifecycles import TASKS
 from atlas.store.proactive_lifecycles import WAKE_UPS, WakeUpStage
+
+logger = logging.getLogger(__name__)
 
 KEEP_DAYS = 90
 DAY = 86400.0
 MISS_WITHIN = 3 * DAY
 ASLEEP_WORDS_KEPT = MISS_WITHIN
+MAX_UNREAD_RELEASES = 3
+UNREAD_RELEASE_ENABLED = True
 
 _IMMUTABLE_CONTEXT_KEYS = (
     "account_grants",
@@ -272,6 +278,64 @@ def admit(database: sqlite3.Connection, receipt_id: str, task_id: str) -> bool:
 def taken_over(database: sqlite3.Connection, receipt_id: str, task_id: str) -> bool:
     """In the caller's transaction."""
     return _move(database, receipt_id, "admitted", task_id=task_id, sources=("admitted",))
+
+
+_RELEASE_SETS: dict[str, object] = {
+    "admitted": 0,
+    "task_id": None,
+    "waiting_reason": None,
+    "waiting_since": None,
+    "held_owners": None,
+    "closed_reason": None,
+    "release_count": Expression("release_count + 1"),
+}
+
+
+def release_unread(
+    database: sqlite3.Connection, task_id: str, *, max_releases: int | None = None
+) -> list[str]:
+    """Return joined observations to `pending` when `task_id` ended stopped or failed before any
+    model run began; already-read, completed, origin, and cap-exhausted observations stay put."""
+    if not UNREAD_RELEASE_ENABLED:
+        return []
+    cap = MAX_UNREAD_RELEASES if max_releases is None else max_releases
+    released: list[str] = []
+    with transaction(database):
+        row = database.execute("SELECT status FROM tasks WHERE id=?", (task_id,)).fetchone()
+        if row is None or row[0] not in ("stopped", "failed"):
+            return []
+        if database.execute("SELECT 1 FROM runs WHERE task_id=? LIMIT 1", (task_id,)).fetchone():
+            return []
+        joined_rows = database.execute(
+            "SELECT o.id,o.release_count FROM proactive_observations o "
+            "WHERE o.task_id=? AND o.stage='admitted' AND ("
+            "EXISTS(SELECT 1 FROM execution_cards c WHERE c.task_id=o.task_id "
+            "AND c.origin_id IS NOT NULL AND o.id<>c.origin_id) OR "
+            "EXISTS(SELECT 1 FROM routine_run_changes rc WHERE rc.task_id=o.task_id "
+            "AND rc.occurrence='observation:'||o.id)) ORDER BY o.received_at,o.rowid",
+            (task_id,),
+        ).fetchall()
+        for obs_id, count in joined_rows:
+            if int(count) >= cap:
+                logger.warning("observation %s hit unread release cap (%d)", obs_id, cap)
+                continue
+            moved = WAKE_UPS.move(
+                database,
+                str(obs_id),
+                "pending",
+                sources=("admitted",),
+                sets=_RELEASE_SETS,
+                where="task_id=? AND release_count<?",
+                args=(task_id, cap),
+            )
+            if not moved:
+                continue
+            database.execute(
+                "DELETE FROM routine_run_changes WHERE task_id=? AND occurrence=?",
+                (task_id, "observation:" + str(obs_id)),
+            )
+            released.append(str(obs_id))
+    return released
 
 
 def stage(database: sqlite3.Connection, receipt_id: str) -> WakeUpStage | None:

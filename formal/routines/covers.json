@@ -1,5 +1,5 @@
 {
-  "sync": "6f2ff221d66de29c084aedafa8c8061ffa746a62",
+  "sync": "60ce3905be7366a8b2c987512d9a9ebb9d184932",
   "skill": "formal-routines",
   "covers": {
     "atlas/store/routine_states.py": {
@@ -33,7 +33,7 @@
     },
     "atlas/api/task_recovery.py": {
       "_take_up": "f81c99651b96fe97",
-      "_held": "e68b3f640f970422",
+      "_held": "8d281737049c9b4a",
       "_prepared": "3c081c08fea5efb1"
     },
     "atlas/api/event_choices.py": {
@@ -41,7 +41,7 @@
     },
     "atlas/store/tasks.py": {
       "claim": "4675e76b3326a3a1",
-      "stop": "595295ffbc1f0fbb",
+      "stop": "625a2225f901f0f1",
       "continue_task": "c32158f4505f0e6b"
     },
     "atlas/api/task_methods.py": {

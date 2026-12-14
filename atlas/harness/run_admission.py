@@ -39,18 +39,33 @@ def not_started(
     forgetting = not forget_hold.free()
     active_tasks = execution_policy().active_tasks
     running_total = task_counts.running(connection, now=now, excluding=task.id)
+    human = (
+        task_counts.is_human_priority(connection, task.id)
+        if host_load.HUMAN_WAKE_PRIORITY_ENABLED
+        else (task.parent_id is None and task.trigger in host_load.INTERACTIVE_TRIGGERS)
+    )
     background_blocked = (
         task.parent_id is None
-        and task.trigger not in host_load.INTERACTIVE_TRIGGERS
+        and not human
         and host_load.background_held(
             running_total,
             task_counts.running(connection, now=now, excluding=task.id, background=True),
             active_tasks,
         )
     )
+    burst_slot = (
+        running_total >= active_tasks
+        and human
+        and host_load.human_wake_burst_allowed(
+            running_total,
+            task_counts.running_human_priority(connection, now=now, excluding=task.id),
+            active_tasks,
+        )
+    )
     if not forgetting and (
         resumed
         or task.parent_id is not None
+        or burst_slot
         or (running_total < active_tasks and not background_blocked)
     ):
         return None

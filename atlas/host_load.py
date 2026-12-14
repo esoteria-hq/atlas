@@ -15,6 +15,8 @@ type Pressure = Literal["normal", "elevated", "high"]
 
 INTERACTIVE_TRIGGERS = frozenset(("chat", "compose"))
 RESERVED_INTERACTIVE = 2
+HUMAN_WAKE_BURST = 1
+HUMAN_WAKE_PRIORITY_ENABLED = True
 
 _ELEVATED_LOAD_RATIO = 1.25
 _HIGH_LOAD_RATIO = 2.0
@@ -137,8 +139,23 @@ def background_held(
     *,
     pressure: Pressure | None = None,
 ) -> bool:
-    """Whether a background root task should wait so interactive work and the host stay smooth."""
+    """Whether a background task should wait so interactive work and the host stay smooth."""
     level = current_pressure() if pressure is None else pressure
     if level == "high" and active_tasks > 1 and running_total > running_background:
         return True
     return running_background >= background_slots(active_tasks, pressure=level)
+
+
+def human_wake_burst_allowed(
+    running_total: int,
+    running_human: int,
+    active_tasks: int,
+    *,
+    burst: int | None = None,
+) -> bool:
+    """Whether a ready human-priority wake may claim the bounded +1 burst slot when all normal
+    slots are held by background work and no human-priority task is running yet."""
+    limit = HUMAN_WAKE_BURST if burst is None else burst
+    if not HUMAN_WAKE_PRIORITY_ENABLED or limit <= 0 or active_tasks <= 1:
+        return False
+    return running_human == 0 and running_total < active_tasks + limit

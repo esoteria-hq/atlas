@@ -12,6 +12,7 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS, TaskStatus
 from atlas.store.mac_shell_jobs import drop as drop_mac_shell_jobs
 from atlas.store.notifications import record as record_notice
+from atlas.store.task_counts import ready_order_sql, release_unread
 from atlas.store.task_steps import read_skill as read_skill
 from atlas.store.task_steps import steps as steps
 
@@ -290,8 +291,10 @@ def finish(
             from atlas.store import next_checks
 
             next_checks.completed(database, task.id, now)
-        elif changed and status == "failed" and _ended_failed(database, task, result, now):
-            return changed
+        elif changed and status in ("failed", "stopped"):
+            release_unread(database, task.id)
+            if status == "failed" and _ended_failed(database, task, result, now):
+                return changed
         record_notice(database, task.id, now)
     return changed
 
@@ -319,6 +322,7 @@ def fail(database: sqlite3.Connection, task_id: str, result: str, *, now: float)
             database, task_id, "failed", sets={**failed, "lease_until": 0, "updated_at": now}
         ):
             return
+        release_unread(database, task_id)
         if not _ended_failed(database, task, result, now):
             record_notice(database, task_id, now)
 
@@ -422,6 +426,7 @@ def stop(
             f"{proposed_by('tasks.id', ('sending',))})",
             [(now, each) for each in ids],
         )
+        release_unread(database, *ids)
         subagent_reports.mark_reported(database, held_hand_overs.ended_under(tree, kept))
         if cancel_routines:
             from atlas.store import routine_automation
@@ -563,8 +568,7 @@ def ready(database: sqlite3.Connection, *, now: float) -> list[Task]:
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM tasks WHERE stop_requested=0 AND "
         "(status='ready' OR (status='running' AND lease_until<=?)) "
-        "ORDER BY CASE WHEN created_at<? OR trigger IN ('chat','compose') "
-        "THEN 0 ELSE 1 END,queue_order,created_at,rowid",
+        f"ORDER BY {ready_order_sql()}",
         (now, now - 300),
     )
     return [Task(*row) for row in rows]

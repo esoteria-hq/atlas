@@ -24,9 +24,10 @@ WAKE_UPS = Lifecycle[WakeUpStage, WakeUpGroup](
         # Set aside again, or its reason to wait changed (it stays held for its routines);
         # starts work once one of them changed; never becomes work.
         "held": ("held", "admitted", "cancelled"),
-        # The routine the user chose takes it over (`observations.taken_over`, `event_choices`).
-        # A cancel never reaches it: the work it woke went ahead.
-        "admitted": ("admitted",),
+        # The routine the user chose takes it over (`observations.taken_over`, `event_choices`), or
+        # a joined observation whose task stopped or failed before any run returns to `pending`
+        # (`observations.release_unread`). A cancel never reaches an admitted change.
+        "admitted": ("admitted", "pending"),
         "cancelled": (),
     },
     groups={

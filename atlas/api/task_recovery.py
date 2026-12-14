@@ -234,15 +234,9 @@ def _held(agent: Agent, database: sqlite3.Connection, task: tasks.Task, now: flo
         or comebacks.behind_the_user(database, task)
     ):
         return True
-    active_tasks = config.execution_policy().active_tasks
-    running_count = task_counts.running(database, now=now)
-    if task.status == "ready" and running_count >= active_tasks:
+    if _slot_held(database, task, now):
         return True
     if not task.parent_id:
-        if task.status == "ready" and task.trigger not in host_load.INTERACTIVE_TRIGGERS:
-            running_background = task_counts.running(database, now=now, background=True)
-            if host_load.background_held(running_count, running_background, active_tasks):
-                return True
         return open_item_runs.held_by(database, task, now=now, owner=agent.owner) is not None
     parent = tasks.find(database, task.parent_id)
     if parent is None or parent.stop_requested:
@@ -250,6 +244,33 @@ def _held(agent: Agent, database: sqlite3.Connection, task: tasks.Task, now: flo
         return True
     active_children = task_counts.running(database, now=now, subagents=True)
     return active_children >= config.execution_policy().active_children and task.status == "ready"
+
+
+def _slot_held(database: sqlite3.Connection, task: tasks.Task, now: float) -> bool:
+    if task.status != "ready":
+        return False
+    active_tasks = config.execution_policy().active_tasks
+    running_count = task_counts.running(database, now=now)
+    human = (
+        task_counts.is_human_priority(database, task.id)
+        if host_load.HUMAN_WAKE_PRIORITY_ENABLED
+        else (task.parent_id is None and task.trigger in host_load.INTERACTIVE_TRIGGERS)
+    )
+    if running_count >= active_tasks:
+        running_human = task_counts.running_human_priority(database, now=now) if human else 1
+        return not (
+            human and host_load.human_wake_burst_allowed(running_count, running_human, active_tasks)
+        )
+    if human or (
+        task.parent_id
+        and (
+            not host_load.HUMAN_WAKE_PRIORITY_ENABLED
+            or task_counts.root_is_human_priority(database, task.parent_id)
+        )
+    ):
+        return False
+    running_background = task_counts.running(database, now=now, background=True)
+    return host_load.background_held(running_count, running_background, active_tasks)
 
 
 def _reviews(
