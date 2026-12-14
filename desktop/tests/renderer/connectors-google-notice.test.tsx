@@ -255,7 +255,6 @@ describe("Disconnect Google", () => {
   }
 
   it("asks whether to keep what Atlas read or delete it, keeping it unless the user picks Delete", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     const engine = new FakeEngine();
     const google = engine.connect("priya@acme.com");
     const { user, confirm } = await confirmFor(engine);
@@ -271,12 +270,7 @@ describe("Disconnect Google", () => {
 
     await user.click(remove);
     await user.click(within(confirm).getByRole("button", { name: "Disconnect" }));
-    expect(
-      screen.getByRole("button", {
-        name: "Undo: Disconnecting Google and deleting what Atlas read. It goes in 30 seconds",
-      }),
-    ).toBeInTheDocument();
-    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    expect(screen.queryByRole("button", { name: /Undo: Disconnecting/ })).toBeNull();
 
     await waitFor(() =>
       expect(removes(engine)).toEqual([{ connection_id: google.id, forget: true }]),
@@ -289,13 +283,11 @@ describe("Disconnect Google", () => {
   });
 
   it("keeping sends no delete, and says nothing was deleted", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     const engine = new FakeEngine();
     const google = engine.connect("priya@acme.com");
     const { user, confirm } = await confirmFor(engine);
 
     await user.click(within(confirm).getByRole("button", { name: "Disconnect" }));
-    await act(() => vi.advanceTimersByTimeAsync(31_000));
 
     await waitFor(() => expect(removes(engine)).toEqual([{ connection_id: google.id }]));
     expect(
