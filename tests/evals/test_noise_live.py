@@ -1,8 +1,18 @@
 """The live noise eval scores the tag the user sees and Home's In play, not the work's own card."""
 
+import json
+import os
+from pathlib import Path
 from typing import Any
 
+import pytest
+
+from atlas import config
+from atlas.integrations.typesafe import Answers
+from evals.noise import live
 from evals.noise.live import Scenario, cards_seen, scored
+from evals.scorecard.ingestors import ingest_report
+from tests.fakes.fake_openai import FakeOpenAI
 
 
 def _work(card_id: str, category: str, financial: str | None = None) -> dict[str, Any]:
@@ -130,3 +140,87 @@ def test_a_change_that_wakes_atlas_more_often_than_allowed_is_noise() -> None:
     ]
 
     assert scored(typo, seen)["noise"] == ["woke 2 times for 'Northwind pilot proposal', at most 1"]
+
+
+def test_noise_live_runs_in_process_with_model_wiring_and_vault_key() -> None:
+    class QuietDecider:
+        async def decide(self, *args: object, **kwargs: object) -> Answers:
+            return Answers({}, {}, "test-decider")
+
+    fake = FakeOpenAI()
+    fake.play(lambda _body: ("Nothing needs attention.",))
+
+    previous_home = os.environ.get("ATLAS_HOME")
+    previous_vault = os.environ.get("ATLAS_VAULT_KEY")
+    previous_model = config.language_model().model
+    scenario = Scenario("smoke-empty", [], cards_at_most=0, items_at_most=0)
+    result = live.run(
+        scenario,
+        model="gpt-5.6-luna",
+        upstream=fake,
+        decider=QuietDecider(),
+        quiet_looks=1,
+        look_every=0.05,
+        longest=15.0,
+    )
+    assert "error" not in result
+    assert result["id"] == "smoke-empty"
+    assert result["still_busy"] == 0
+    assert result["misses"] == []
+    assert result["noise"] == []
+    assert result["passed"] is True
+    assert result["model"] == "gpt-5.6-luna"
+    assert fake.requests
+    assert all(req["model"] == "gpt-5.6-luna" for req in fake.requests)
+    assert os.environ.get("ATLAS_HOME") == previous_home
+    assert os.environ.get("ATLAS_VAULT_KEY") == previous_vault
+    assert config.language_model().model == previous_model
+
+
+def test_noise_live_main_wires_model_creates_results_dir_and_matches_scorecard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recorded_models: list[str] = []
+
+    def fake_run(
+        scenario: Scenario,
+        *,
+        model: str = "gpt-6-luna",
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        recorded_models.append(model)
+        return {
+            "id": scenario.id,
+            "model": model,
+            "run": "2026-12-14-test",
+            "still_busy": 0,
+            "misses": [],
+            "noise": [],
+            "passed": True,
+            "seen": _seen([], []),
+        }
+
+    monkeypatch.setenv("TYPESAFE_API_KEY", "ts-test-key")
+    monkeypatch.setattr(live, "run", fake_run)
+    out = tmp_path / "nested" / "results" / "live-test.json"
+    code = live.main(
+        [
+            "--model",
+            "gpt-6-luna",
+            "--scenario",
+            "expected-reply-then-done",
+            "--out",
+            str(out),
+        ]
+    )
+    assert code == 0
+    assert recorded_models == ["gpt-6-luna"]
+    assert out.is_file()
+    payload = json.loads(out.read_text())
+    assert payload["model"] == "gpt-6-luna"
+    assert payload["summary"]["passed"] == 1
+    metrics = ingest_report("noise_live", out)
+    assert metrics.tasks == 1
+    assert metrics.runs == 1
+    assert metrics.pass_rate == 1.0
+    assert metrics.infra_error_rate == 0.0
