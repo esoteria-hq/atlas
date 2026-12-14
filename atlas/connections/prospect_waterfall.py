@@ -286,17 +286,15 @@ async def _lookup_blitz(
     return found, tried, float(len(found))
 
 
-async def _lookup_apollo(
+async def _apollo_by_id(
     reach: Reach, rows: Sequence[ProspectRow]
 ) -> tuple[dict[int, Prospect], int, float | None]:
     found: dict[int, Prospect] = {}
     tried = 0
     spent = 0.0
     all_reported = True
-
-    with_id = [row for row in rows if row.prospect.apollo_id]
-    for start in range(0, len(with_id), apollo_emails.PER_MATCH):
-        batch = with_id[start : start + apollo_emails.PER_MATCH]
+    for start in range(0, len(rows), apollo_emails.PER_MATCH):
+        batch = rows[start : start + apollo_emails.PER_MATCH]
         tried += len(batch)
         matched = await apollo_emails.match_emails(reach, [row.prospect for row in batch])
         if matched.credits is None:
@@ -311,23 +309,36 @@ async def _lookup_apollo(
                     email=entry.email,
                     email_status=entry.status,
                 )
+    return found, tried, (spent if all_reported else None)
 
-    without_id = [row for row in rows if not row.prospect.apollo_id]
-    named_candidates: list[tuple[ProspectRow, dict[str, str]]] = []
-    for row in without_id:
+
+def _apollo_named_details(rows: Sequence[ProspectRow]) -> list[tuple[ProspectRow, dict[str, str]]]:
+    candidates: list[tuple[ProspectRow, dict[str, str]]] = []
+    for row in rows:
         first, last = _split_name(row.prospect.name)
         domain = _clean_domain(row.prospect.website)
         company = row.prospect.company.strip()
-        if first and last and (domain or company):
-            detail: dict[str, str] = {"first_name": first, "last_name": last}
-            if domain:
-                detail["domain"] = domain
-            if company:
-                detail["organization_name"] = company
-            named_candidates.append((row, detail))
+        if not (first and last and (domain or company)):
+            continue
+        detail: dict[str, str] = {"first_name": first, "last_name": last}
+        if domain:
+            detail["domain"] = domain
+        if company:
+            detail["organization_name"] = company
+        candidates.append((row, detail))
+    return candidates
 
-    for start in range(0, len(named_candidates), apollo_emails.PER_MATCH):
-        chunk = named_candidates[start : start + apollo_emails.PER_MATCH]
+
+async def _apollo_by_name(
+    reach: Reach, rows: Sequence[ProspectRow]
+) -> tuple[dict[int, Prospect], int, float | None]:
+    found: dict[int, Prospect] = {}
+    tried = 0
+    spent = 0.0
+    all_reported = True
+    candidates = _apollo_named_details(rows)
+    for start in range(0, len(candidates), apollo_emails.PER_MATCH):
+        chunk = candidates[start : start + apollo_emails.PER_MATCH]
         tried += len(chunk)
         answer = await reach.apollo().call(
             reach,
@@ -339,20 +350,28 @@ async def _lookup_apollo(
             spent += float(raw_credits)
         else:
             all_reported = False
-        matches = json_list(answer.get("matches"))
-        for (row, _), raw_match in zip(chunk, matches, strict=False):
+        for (row, _), raw_match in zip(chunk, json_list(answer.get("matches")), strict=False):
             match = json_object(raw_match)
-            email = _clean_email(match.get("email"))
-            if email:
-                status = _status_word(match.get("email_status"))
+            if email := _clean_email(match.get("email")):
                 person = prospect_of(match)
                 found[row.row] = replace(
                     person,
                     name=person.name or row.prospect.name,
                     email=email,
-                    email_status=status,
+                    email_status=_status_word(match.get("email_status")),
                 )
     return found, tried, (spent if all_reported else None)
+
+
+async def _lookup_apollo(
+    reach: Reach, rows: Sequence[ProspectRow]
+) -> tuple[dict[int, Prospect], int, float | None]:
+    with_id = [row for row in rows if row.prospect.apollo_id]
+    without_id = [row for row in rows if not row.prospect.apollo_id]
+    found_id, tried_id, spent_id = await _apollo_by_id(reach, with_id)
+    found_name, tried_name, spent_name = await _apollo_by_name(reach, without_id)
+    spent = None if (spent_id is None or spent_name is None) else spent_id + spent_name
+    return {**found_id, **found_name}, tried_id + tried_name, spent
 
 
 PROVIDERS: dict[str, WaterfallProvider] = {

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import dataclass
 from typing import Annotated, Any, cast
 
 from pydantic import BaseModel, Field
@@ -13,6 +14,7 @@ from atlas.approvals.spent import dropped_first
 from atlas.connections.clay_research import Company, companies
 from atlas.integrations.tavily import WebError
 from atlas.store.prospects import (
+    ProspectList,
     Research,
     drop_left_out,
     find_list,
@@ -33,6 +35,7 @@ from atlas.tools.registry import (
     schema_from_model,
     tool_error,
 )
+from atlas.tools.services import StructuredRequest
 
 _DEFAULT_COMPANIES = 25
 _MAX_COMPANIES = 100
@@ -57,21 +60,36 @@ _SYNTHESIS_SCHEMA: JsonObject = strict_object(
 )
 
 
-async def research_prospect_list(args: JsonObject, context: ToolContext) -> str:
+@dataclass(frozen=True)
+class _ResearchRequest:
+    listed: ProspectList
+    question: str
+    chosen: list[int]
+
+
+def _parse_research_request(args: JsonObject, context: ToolContext) -> _ResearchRequest | str:
     named, question = text(args, "list"), text(args, "question")
     if named is None:
-        return tool_error("Say which list: its id or name.")
+        return "Say which list: its id or name."
     if question is None:
-        return tool_error("Say what to find out about each company, as a question.")
+        return "Say what to find out about each company, as a question."
     listed = find_list(context.database, named)
     if listed is None:
-        return tool_error(no_list_named(context, named))
+        return no_list_named(context, named)
     chosen = _selected_rows(args)
     if chosen is None:
-        return tool_error("Choose nonempty positive row numbers, or omit rows for every kept row.")
+        return "Choose nonempty positive row numbers, or omit rows for every kept row."
+    return _ResearchRequest(listed, question, chosen)
+
+
+async def research_prospect_list(args: JsonObject, context: ToolContext) -> str:
+    parsed_req = _parse_research_request(args, context)
+    if isinstance(parsed_req, str):
+        return tool_error(parsed_req)
+    listed, question = parsed_req.listed, parsed_req.question
     left_out = len(drop_left_out(context.database, listed.id))
     dropped = f" {dropped_first(left_out)}" if left_out else ""
-    waiting = rows_to_research(context.database, listed.id, question, rows=chosen)
+    waiting = rows_to_research(context.database, listed.id, question, rows=parsed_req.chosen)
     found, nameless = companies(waiting)
     unnamed = f" {nameless:,} row(s) name no company and were skipped." if nameless else ""
     if not found:
@@ -158,8 +176,7 @@ def _collect_results(
                 }
             )
             continue
-        for row_num in company.rows:
-            row_writes.append((row_num, found_research))
+        row_writes.extend((row_num, found_research) for row_num in company.rows)
         summaries.append(
             {
                 "company": company.name,
@@ -214,13 +231,15 @@ async def _synthesize(
         prompt = _synthesis_prompt(company, question, hits)
         try:
             raw, _ = await context.services.side_ask(
-                instructions=INSTRUCTIONS,
-                prompt=prompt,
-                schema_name="prospect_web_research",
-                schema=_SYNTHESIS_SCHEMA,
-                cache_scope="prospect_web_research",
-                task="rolodex",
-                answer_tokens=600,
+                StructuredRequest(
+                    instructions=INSTRUCTIONS,
+                    prompt=prompt,
+                    schema_name="prospect_web_research",
+                    schema=_SYNTHESIS_SCHEMA,
+                    cache_scope="prospect_web_research",
+                    task="rolodex",
+                    answer_tokens=600,
+                )
             )
             data = parsed(raw)
             answer = one_line(data.get("answer"))

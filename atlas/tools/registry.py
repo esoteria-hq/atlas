@@ -114,6 +114,7 @@ from atlas.tools.services import CloudComputerAccess as CloudComputerAccess
 from atlas.tools.services import DeviceLine as DeviceLine
 from atlas.tools.services import ProviderAccess as ProviderAccess
 from atlas.tools.services import StructuredAsk as StructuredAsk
+from atlas.tools.services import StructuredRequest as StructuredRequest
 from atlas.tools.services import Transcriber as Transcriber
 from atlas.tools.services import WebSearch as WebSearch
 from atlas.tools.skill_guides import connected_connectors as connected_connectors

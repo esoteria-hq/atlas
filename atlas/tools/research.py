@@ -107,8 +107,6 @@ async def search_hits(
     context: ToolContext,
     *,
     limit: int = _RESULTS,
-    time_range: Literal["day", "week", "month", "year"] | None = None,
-    news: bool = False,
     fresh: bool = False,
 ) -> list[SearchHit]:
     """Run one web search through the profile's active route (`OwnKey`, free Chrome, or server
@@ -116,7 +114,7 @@ async def search_hits(
     fails."""
     via = route()
     if via == "free":
-        found = await web_in_the_browser.search(query, limit, time_range, context)
+        found = await web_in_the_browser.search(query, limit, None, context)
         return [SearchHit(each.title, each.url, each.snippet) for each in found]
     if isinstance(via, OwnKey):
         try:
@@ -125,9 +123,9 @@ async def search_hits(
                 via.key,
                 query,
                 limit=limit,
-                time_range=time_range,
+                time_range=None,
                 now=context.clock(),
-                news=news,
+                news=False,
                 pictures=False,
                 fresh=fresh,
             )
@@ -138,13 +136,13 @@ async def search_hits(
         except WebError:
             if not _has_atlas_chrome():
                 raise
-            found = await web_in_the_browser.search(query, limit, time_range, context)
+            found = await web_in_the_browser.search(query, limit, None, context)
             return [SearchHit(each.title, each.url, each.snippet) for each in found]
     web = context.services.web
     if web is None:
         raise WebError(_NOT_SET_UP)
     evidence = await web.search_evidence(
-        query, limit=limit, time_range=time_range, news=news, fresh=fresh, pictures=False
+        query, limit=limit, time_range=None, news=False, fresh=fresh, pictures=False
     )
     return [
         SearchHit(each.title, each.url, each.snippet, each.published) for each in evidence.results

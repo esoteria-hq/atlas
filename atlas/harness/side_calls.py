@@ -4,13 +4,12 @@ made at its configured effort and recorded in usage under its task, with no sess
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
 
 from atlas.config import Effort
 from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport, OutputSchema
 from atlas.store.sessions import Message
 from atlas.store.usage import Task, record_usage
-from atlas.tools.registry import StructuredAsk
+from atlas.tools.registry import StructuredAsk, StructuredRequest
 
 
 @dataclass(frozen=True)
@@ -42,29 +41,20 @@ async def ask(asking: Asking, request: ModelRequest, task: Task) -> ModelReply:
 def structured_ask(asking: Callable[[], Asking]) -> StructuredAsk:
     """Port for tools needing a strict JSON answer from the profile's side model."""
 
-    async def call(
-        *,
-        instructions: str,
-        prompt: str,
-        schema_name: str,
-        schema: dict[str, Any],
-        cache_scope: str,
-        task: Task = "ambient_decision",
-        answer_tokens: int = 1200,
-    ) -> tuple[str, str]:
+    async def call(request: StructuredRequest) -> tuple[str, str]:
         current = asking()
         reply = await ask(
             current,
             ModelRequest(
-                instructions,
-                [Message("user", prompt)],
+                request.instructions,
+                [Message("user", request.prompt)],
                 current.effort,
-                answer_tokens,
-                output=OutputSchema(schema_name, schema),
-                cache_scope=cache_scope,
+                request.answer_tokens,
+                output=OutputSchema(request.schema_name, request.schema),
+                cache_scope=request.cache_scope,
                 runs_own=False,
             ),
-            task,
+            request.task,
         )
         return reply.text, reply.model
 

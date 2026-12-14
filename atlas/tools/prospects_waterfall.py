@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from typing import Annotated, Any, cast
 
 from pydantic import BaseModel, Field
@@ -14,10 +15,11 @@ from atlas.approvals.spent import dropped_first
 from atlas.connections.prospect_waterfall import (
     CREDITS_PER_EMAIL,
     DEFAULT_ORDER,
+    WaterfallStep,
     plan_waterfall,
     provider_balance,
 )
-from atlas.store.prospects import drop_left_out, find_list, rows_without_email
+from atlas.store.prospects import ProspectList, drop_left_out, find_list, rows_without_email
 from atlas.tools.action_words import USES_CREDITS
 from atlas.tools.arguments import count, text
 from atlas.tools.connected import using
@@ -34,65 +36,60 @@ from atlas.tools.registry import (
 )
 
 
-async def enrich_prospect_list(args: JsonObject, context: ToolContext) -> str:
+@dataclass(frozen=True)
+class _WaterfallPlan:
+    listed: ProspectList
+    chosen: list[int]
+    steps: list[WaterfallStep]
+    left_out: int
+    waiting: int
+
+
+def _prepare_waterfall(args: JsonObject, context: ToolContext) -> _WaterfallPlan | str:
     named = text(args, "list")
     if named is None:
-        return tool_error("Say which list: its id or name.")
+        return "Say which list: its id or name."
     listed = find_list(context.database, named)
     if listed is None:
-        return tool_error(no_list_named(context, named))
+        return no_list_named(context, named)
     chosen = _selected_rows(args)
     if chosen is None:
-        return tool_error("Choose nonempty positive row numbers, or omit rows for every kept row.")
-    preferred = _preferred_providers(args)
+        return "Choose nonempty positive row numbers, or omit rows for every kept row."
     left_out = len(drop_left_out(context.database, listed.id))
-    dropped = f" {dropped_first(left_out)}" if left_out else ""
     waiting = len(rows_without_email(context.database, listed.id, rows=chosen))
-    if not waiting:
-        return _answer(
-            {"list_id": listed.id, "list": listed.name},
-            f"Every kept row on “{listed.name}” has an email or was looked up already, so"
-            f" there's nothing to spend credits on.{dropped}",
-        )
-    steps, missing = plan_waterfall(using(context), preferred=preferred)
+    steps, missing = plan_waterfall(using(context), preferred=_preferred_providers(args))
     if missing:
-        return tool_error(
+        return (
             f"Provider(s) not connected or unsupported for email waterfall: {', '.join(missing)}."
             f" Supported providers: {', '.join(DEFAULT_ORDER)}."
         )
-    if not steps:
-        return tool_error(
+    if waiting and not steps:
+        return (
             "No email-finder provider is connected. Ask the user to connect one or more of"
             f" {', '.join(DEFAULT_ORDER)} on the Connectors page."
         )
-    primary = steps[0]
-    scoped = await within_scope(
-        "EnrichProspectList",
-        {**args, "account": primary.reach.account or primary.name},
-        context,
-    )
-    if isinstance(scoped, str):
-        return tool_error(scoped)
-    context = scoped
+    return _WaterfallPlan(listed, chosen, steps, left_out, waiting)
 
+
+async def _combined_balance(steps: list[WaterfallStep]) -> float | None:
     balances = [await provider_balance(step) for step in steps]
-    combined_balance: float | None = (
-        sum(b for b in balances if b is not None)
-        if balances and all(b is not None for b in balances)
-        else None
-    )
-    if combined_balance is not None and combined_balance < CREDITS_PER_EMAIL:
-        return _answer(
-            {"list_id": listed.id, "list": listed.name, "balance": combined_balance},
-            "The connected email-finder providers report no credits left, so no card was proposed.",
-        )
+    if balances and all(b is not None for b in balances):
+        return sum(b for b in balances if b is not None)
+    return None
 
-    wanted = count(args, "count", waiting, at_most=waiting)
+
+def _propose_waterfall_card(
+    plan: _WaterfallPlan,
+    args: JsonObject,
+    context: ToolContext,
+    combined_balance: float | None,
+) -> str:
+    wanted = count(args, "count", plan.waiting, at_most=plan.waiting)
     sample_rows = _sample_rows(args)
     if sample_rows is not None:
-        wanted = min(wanted, sample_rows, waiting)
-
-    chain_label = " → ".join(step.name for step in steps)
+        wanted = min(wanted, sample_rows, plan.waiting)
+    primary = plan.steps[0]
+    chain_label = " → ".join(step.name for step in plan.steps)
     action_label = (
         f"Email waterfall ({chain_label}) — {wanted}-row test run"
         if sample_rows is not None
@@ -102,23 +99,23 @@ async def enrich_prospect_list(args: JsonObject, context: ToolContext) -> str:
         "app": chain_label,
         "action": action_label,
         "work": "prospects.waterfall",
-        "list_id": listed.id,
-        "prospect_list": listed.name,
-        "rows": chosen,
+        "list_id": plan.listed.id,
+        "prospect_list": plan.listed.name,
+        "rows": plan.chosen,
         "count": wanted,
-        "most": waiting,
+        "most": plan.waiting,
         "unit": "people",
         "credits_each": CREDITS_PER_EMAIL,
         "estimated_credits": wanted * CREDITS_PER_EMAIL,
         "balance": combined_balance,
-        "left_out": left_out,
+        "left_out": plan.left_out,
         "providers": [
             {
                 "provider": step.provider_id,
                 "name": step.name,
                 "connection_id": step.reach.connection.id,
             }
-            for step in steps
+            for step in plan.steps
         ],
     }
     if sample_rows is not None:
@@ -130,28 +127,57 @@ async def enrich_prospect_list(args: JsonObject, context: ToolContext) -> str:
         reach=primary.reach,
         kind="credits.spend",
         payload=payload,
-        summary=f"Enrich emails ({chain_label}) for “{listed.name}”",
+        summary=f"Enrich emails ({chain_label}) for “{plan.listed.name}”",
         now=context.clock().timestamp(),
         account=primary.reach.account or primary.name,
     )
+    dropped = f" {dropped_first(plan.left_out)}" if plan.left_out else ""
     has = (
         "one or more providers didn't report a credit balance"
         if combined_balance is None
         else f"the user has {credits(combined_balance)} combined credits"
     )
     said = (
-        f"Proposed: enriching {wanted:,} people on “{listed.name}” via {chain_label} (up to"
+        f"Proposed: enriching {wanted:,} people on “{plan.listed.name}” via {chain_label} (up to"
         f" {credits(wanted * CREDITS_PER_EMAIL)} credits; {has}) is waiting for the user's approval"
         f" in Atlas. No credits have been spent.{dropped}"
     )
     result: dict[str, Any] = {
         "approval_id": card.id,
-        "list_id": listed.id,
-        "providers": [step.provider_id for step in steps],
+        "list_id": plan.listed.id,
+        "providers": [step.provider_id for step in plan.steps],
     }
     if warnings := cost_cards.warnings(payload):
         result["warnings"] = warnings
     return proposes(ProposedCard(card.id), _answer(result, said))
+
+
+async def enrich_prospect_list(args: JsonObject, context: ToolContext) -> str:
+    plan = _prepare_waterfall(args, context)
+    if isinstance(plan, str):
+        return tool_error(plan)
+    if not plan.waiting:
+        dropped = f" {dropped_first(plan.left_out)}" if plan.left_out else ""
+        return _answer(
+            {"list_id": plan.listed.id, "list": plan.listed.name},
+            f"Every kept row on “{plan.listed.name}” has an email or was looked up already, so"
+            f" there's nothing to spend credits on.{dropped}",
+        )
+    primary = plan.steps[0]
+    scoped = await within_scope(
+        "EnrichProspectList",
+        {**args, "account": primary.reach.account or primary.name},
+        context,
+    )
+    if isinstance(scoped, str):
+        return tool_error(scoped)
+    combined_balance = await _combined_balance(plan.steps)
+    if combined_balance is not None and combined_balance < CREDITS_PER_EMAIL:
+        return _answer(
+            {"list_id": plan.listed.id, "list": plan.listed.name, "balance": combined_balance},
+            "The connected email-finder providers report no credits left, so no card was proposed.",
+        )
+    return _propose_waterfall_card(plan, args, scoped, combined_balance)
 
 
 def _selected_rows(args: JsonObject) -> list[int] | None:

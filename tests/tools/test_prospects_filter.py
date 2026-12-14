@@ -18,6 +18,7 @@ from atlas.store.left_out import leave_out
 from atlas.store.prospects import Prospect, list_rows, make_list
 from atlas.tools import prospects_filter
 from atlas.tools.registry import ToolContext
+from atlas.tools.services import StructuredRequest
 from atlas.tools.tool_context import ServiceContext
 from tests.fakes.fake_typesafe import FakeTypeSafe
 
@@ -135,10 +136,10 @@ def test_filter_falls_back_to_side_ask_when_typesafe_is_unkeyed(
 ) -> None:
     list_id = _seed_list(database)
     monkeypatch.setattr(prospects_filter, "typesafe_from_config", lambda: None)
-    seen: list[dict[str, Any]] = []
+    seen: list[StructuredRequest] = []
 
-    async def fake_side_ask(**kwargs: Any) -> tuple[str, str]:
-        seen.append(kwargs)
+    async def fake_side_ask(request: StructuredRequest) -> tuple[str, str]:
+        seen.append(request)
         payload = {
             "decisions": [
                 {"row": 1, "keep": True, "reason": "VP of Sales at B2B cloud company."},
@@ -157,7 +158,7 @@ def test_filter_falls_back_to_side_ask_when_typesafe_is_unkeyed(
     result: Json = json.loads(raw)
 
     assert len(seen) == 1
-    assert seen[0]["schema_name"] == "icp_filter_batch"
+    assert seen[0].schema_name == "icp_filter_batch"
     assert result["model"] == "gpt-5-mini"
     assert (result["kept"], result["dropped"]) == (2, 1)
     assert result["dropped_rows"][0]["reason"] == "Local bakery office manager, not SaaS."

@@ -8,26 +8,30 @@ through `cloud_computer_asks.computer_client`, the one place it is narrowed to i
 import asyncio
 import sqlite3
 from collections.abc import AsyncIterable, Awaitable, Sequence
+from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from atlas.store.usage import Task
 
 
-class StructuredAsk(Protocol):
-    """Asks the profile's side model for a strict JSON object matching `schema`, recording usage
-    under `task`. Returns `(raw_json_text, model_name)`."""
+@dataclass(frozen=True)
+class StructuredRequest:
+    """Parameters for a strict-JSON side-model call made by a tool."""
 
-    async def __call__(
-        self,
-        *,
-        instructions: str,
-        prompt: str,
-        schema_name: str,
-        schema: dict[str, Any],
-        cache_scope: str,
-        task: Task = "ambient_decision",
-        answer_tokens: int = 1200,
-    ) -> tuple[str, str]: ...
+    instructions: str
+    prompt: str
+    schema_name: str
+    schema: dict[str, Any]
+    cache_scope: str
+    task: Task = "ambient_decision"
+    answer_tokens: int = 1200
+
+
+class StructuredAsk(Protocol):
+    """Asks the profile's side model for a strict JSON object matching `request.schema`, recording
+    usage under `request.task`. Returns `(raw_json_text, model_name)`."""
+
+    async def __call__(self, request: StructuredRequest) -> tuple[str, str]: ...
 
 
 class ProviderAccess(Protocol):

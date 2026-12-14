@@ -37,7 +37,7 @@ from atlas.tools.registry import (
     schema_from_model,
     tool_error,
 )
-from atlas.tools.services import StructuredAsk
+from atlas.tools.services import StructuredAsk, StructuredRequest
 
 _DECIDER_BATCH = 20
 _SIDE_BATCH = 25
@@ -88,31 +88,53 @@ class RowDecision:
         return entry
 
 
-async def filter_prospect_list(args: JsonObject, context: ToolContext) -> str:
+@dataclass(frozen=True)
+class _FilterRequest:
+    listed_id: str
+    listed_name: str
+    icp: str
+    chosen: list[int]
+    dry_run: bool
+    threshold: float
+
+
+def _parse_filter_request(args: JsonObject, context: ToolContext) -> _FilterRequest | str:
     named, icp = text(args, "list"), text(args, "icp")
     if named is None:
-        return tool_error("Say which list: its id or name.")
+        return "Say which list: its id or name."
     if icp is None:
-        return tool_error("Say the ICP criteria to filter the list against.")
+        return "Say the ICP criteria to filter the list against."
     listed = find_list(context.database, named)
     if listed is None:
-        return tool_error(no_list_named(context, named))
+        return no_list_named(context, named)
     chosen = _selected_rows(args)
     if chosen is None:
-        return tool_error("Choose nonempty positive row numbers, or omit rows for every kept row.")
-    dry_run = flag(args, "dry_run")
-    threshold = _threshold(args)
-    left_out = len(drop_left_out(context.database, listed.id))
-    candidates = list_rows(context.database, listed.id, kept=True, limit=-1).rows
-    if chosen:
-        wanted = set(chosen)
+        return "Choose nonempty positive row numbers, or omit rows for every kept row."
+    return _FilterRequest(
+        listed_id=listed.id,
+        listed_name=listed.name,
+        icp=icp,
+        chosen=chosen,
+        dry_run=flag(args, "dry_run"),
+        threshold=_threshold(args),
+    )
+
+
+async def filter_prospect_list(args: JsonObject, context: ToolContext) -> str:
+    parsed_req = _parse_filter_request(args, context)
+    if isinstance(parsed_req, str):
+        return tool_error(parsed_req)
+    left_out = len(drop_left_out(context.database, parsed_req.listed_id))
+    candidates = list_rows(context.database, parsed_req.listed_id, kept=True, limit=-1).rows
+    if parsed_req.chosen:
+        wanted = set(parsed_req.chosen)
         candidates = [row for row in candidates if row.row in wanted]
     if not candidates:
         return _answer(
             {
-                "list_id": listed.id,
-                "list": listed.name,
-                "dry_run": dry_run,
+                "list_id": parsed_req.listed_id,
+                "list": parsed_req.listed_name,
+                "dry_run": parsed_req.dry_run,
                 "evaluated": 0,
                 "kept": 0,
                 "dropped": 0,
@@ -120,36 +142,38 @@ async def filter_prospect_list(args: JsonObject, context: ToolContext) -> str:
                 "estimated_credits_saved": 0,
                 "savings_pct": 0.0,
             },
-            f"No kept rows on “{listed.name}” to evaluate.{_dropped_note(left_out)}",
+            f"No kept rows on “{parsed_req.listed_name}” to evaluate.{_dropped_note(left_out)}",
         )
     try:
-        decisions, model = await _evaluate(candidates, icp, threshold, context)
+        decisions, model = await _evaluate(
+            candidates, parsed_req.icp, parsed_req.threshold, context
+        )
     except RuntimeError as error:
         return tool_error(str(error))
     kept_rows = [d for d in decisions if d.keep]
     dropped_rows = [d for d in decisions if not d.keep]
-    if not dry_run and dropped_rows:
+    if not parsed_req.dry_run and dropped_rows:
         choose(
             context.database,
-            listed.id,
+            parsed_req.listed_id,
             Choice(rows=tuple(d.row for d in dropped_rows)),
             "drop",
         )
     evaluated = len(decisions)
     saved = len(dropped_rows)
     savings_pct = round(100.0 * saved / evaluated, 1) if evaluated else 0.0
-    verb = "Would keep" if dry_run else "Kept"
-    drop_verb = "would drop" if dry_run else "dropped"
+    verb = "Would keep" if parsed_req.dry_run else "Kept"
+    drop_verb = "would drop" if parsed_req.dry_run else "dropped"
     message = (
         f"{verb} {len(kept_rows):,} and {drop_verb} {saved:,} of {evaluated:,} prospects on"
-        f" “{listed.name}” using {model} (estimated credit savings: {saved:,} credits,"
+        f" “{parsed_req.listed_name}” using {model} (estimated credit savings: {saved:,} credits,"
         f" {savings_pct:g}%).{_dropped_note(left_out)}"
     )
     return _answer(
         {
-            "list_id": listed.id,
-            "list": listed.name,
-            "dry_run": dry_run,
+            "list_id": parsed_req.listed_id,
+            "list": parsed_req.listed_name,
+            "dry_run": parsed_req.dry_run,
             "model": model,
             "evaluated": evaluated,
             "kept": len(kept_rows),
@@ -178,32 +202,33 @@ async def _evaluate(
     )
 
 
-def _resolve_decider(database: sqlite3.Connection) -> Decider | None:
-    setting = config.decision_model()
-    if setting.provider in ("typesafe", "auto"):
-        if (jev := typesafe_from_config()) is not None:
-            return jev
-        if setting.provider == "typesafe":
-            return None
-    spec = decision_models.spec_of(setting.provider)
-    if spec is None or spec.id == "typesafe":
+def _local_decider(
+    database: sqlite3.Connection,
+    setting: config.DecisionModel,
+    spec: decision_models.DecisionProviderSpec,
+) -> Decider | None:
+    base_url = decision_models.valid_local_url(setting.base_url)
+    if base_url is None:
+        saved = model_keys.saved(database)
+        if saved is not None and saved.server is not None:
+            base_url = decision_models.valid_local_url(saved.server.address)
+    if base_url is None:
         return None
-    if spec.is_local:
-        base_url = decision_models.valid_local_url(setting.base_url)
-        if base_url is None:
-            saved = model_keys.saved(database)
-            if saved is not None and saved.server is not None:
-                base_url = decision_models.valid_local_url(saved.server.address)
-        if base_url is None:
-            return None
-        return ProviderDecider(
-            spec,
-            ProviderDeciderConfig(
-                model=setting.model or spec.default_model,
-                base_url=base_url,
-                within=setting.llm_within,
-            ),
-        )
+    return ProviderDecider(
+        spec,
+        ProviderDeciderConfig(
+            model=setting.model or spec.default_model,
+            base_url=base_url,
+            within=setting.llm_within,
+        ),
+    )
+
+
+def _keyed_decider(
+    database: sqlite3.Connection,
+    setting: config.DecisionModel,
+    spec: decision_models.DecisionProviderSpec,
+) -> Decider | None:
     api_key = decision_models.key_for(spec)
     if api_key is None and spec.language_provider_id is not None:
         opened = model_keys.opened(database)
@@ -219,6 +244,21 @@ def _resolve_decider(database: sqlite3.Connection) -> Decider | None:
             within=setting.llm_within,
         ),
     )
+
+
+def _resolve_decider(database: sqlite3.Connection) -> Decider | None:
+    setting = config.decision_model()
+    if setting.provider in ("typesafe", "auto"):
+        if (jev := typesafe_from_config()) is not None:
+            return jev
+        if setting.provider == "typesafe":
+            return None
+    spec = decision_models.spec_of(setting.provider)
+    if spec is None or spec.id == "typesafe":
+        return None
+    if spec.is_local:
+        return _local_decider(database, setting, spec)
+    return _keyed_decider(database, setting, spec)
 
 
 async def _evaluate_with_decider(
@@ -276,13 +316,15 @@ async def _evaluate_with_side_ask(
         prompt = _format_batch(batch, icp)
         try:
             raw, model = await side_ask(
-                instructions=INSTRUCTIONS,
-                prompt=prompt,
-                schema_name="icp_filter_batch",
-                schema=_BATCH_SCHEMA,
-                cache_scope="prospect_icp_filter",
-                task="ambient_decision",
-                answer_tokens=1600,
+                StructuredRequest(
+                    instructions=INSTRUCTIONS,
+                    prompt=prompt,
+                    schema_name="icp_filter_batch",
+                    schema=_BATCH_SCHEMA,
+                    cache_scope="prospect_icp_filter",
+                    task="ambient_decision",
+                    answer_tokens=1600,
+                )
             )
             body = parsed(raw)
         except (UnreadableAnswer, RuntimeError, ValueError, httpx.HTTPError, TimeoutError) as error:
