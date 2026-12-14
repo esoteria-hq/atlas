@@ -52,7 +52,8 @@ describe("a Result opened on Home", () => {
     expect(card).toHaveTextContent("Hi Priya, here are the notes from Tuesday's security review.");
     await eventually(() => expect(engine.trail.read).toContain("card:priya"));
 
-    await user.click(within(card).getByRole("button", { name: "Open the record" }));
+    expect(within(card).queryByRole("button", { name: "Open the record" })).toBeNull();
+    await user.click(within(await output()).getByRole("button", { name: "All" }));
     await screen.findByRole("heading", { level: 1, name: "Activity" });
     vi.setSystemTime(new Date(2026, 10, 4, 12, 1));
     await user.click(screen.getByRole("button", { name: "Home" }));
@@ -164,15 +165,17 @@ describe("a Result opened on Home", () => {
     expect(row.textContent?.split(RULE).length).toBe(2);
   });
 
-  it("says the user asked for it, with nothing about going without asking", async () => {
+  it("says the user asked for it, with nothing about going without asking and no footer buttons without a link", async () => {
     const engine = new FakeEngine();
-    engine.trail.records = [{ ...priya(), by: { kind: "asked", name: null } }];
+    engine.trail.records = [{ ...priya(), by: { kind: "asked", name: null }, opens: null }];
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
     const card = await openResult(user, PRIYA_TEXT);
     expect(within(card).getByRole("region", { name: "You asked for this" })).toBeVisible();
     expect(card).not.toHaveTextContent(/without asking/i);
     expect(within(card).queryByRole("button", { name: "Ask me first next time" })).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Open the record" })).toBeNull();
+    expect(within(card).queryByRole("button", { name: /^Open in/ })).toBeNull();
   });
 
   it("offers no Edit rule when Settings has no rule in those words", async () => {
@@ -220,7 +223,7 @@ describe("a Result opened on Home", () => {
     expect(rule).toHaveFocus();
   });
 
-  it("keys Ask me first next time at the left, Open the record, and Open in its app last", async () => {
+  it("keys Ask me first next time at the left and Open in its app last, with no Open the record", async () => {
     const engine = new FakeEngine();
     engine.trail.records = [priya()];
     const opened: string[] = [];
@@ -235,26 +238,22 @@ describe("a Result opened on Home", () => {
       within(card)
         .getAllByRole("button")
         .map((key) => key.textContent)
-        .slice(-3),
-    ).toEqual(["Ask me first next time", "Open the record", "Open in Gmail"]);
+        .slice(-2),
+    ).toEqual(["Ask me first next time", "Open in Gmail"]);
+    expect(within(card).queryByRole("button", { name: "Open the record" })).toBeNull();
     await user.click(within(card).getByRole("button", { name: "Open in Gmail" }));
     expect(opened).toEqual(["https://mail.google.com/mail/u/0/#sent/abc"]);
-
-    await user.click(within(card).getByRole("button", { name: "Open the record" }));
-    await screen.findByRole("heading", { level: 1, name: "Activity" });
-    expect(
-      await screen.findByRole("button", { name: new RegExp(`^${PRIYA_TEXT}`), current: true }),
-    ).toBeVisible();
   });
 
-  it("with no link in its app, has no Open in key", async () => {
+  it("with no link in its app, has no Open in or Open the record key", async () => {
     const engine = new FakeEngine();
     engine.trail.records = [{ ...priya(), opens: null }];
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
     const card = await openResult(user, PRIYA_TEXT);
     expect(within(card).queryByRole("button", { name: /^Open in/ })).toBeNull();
-    expect(within(card).getByRole("button", { name: "Open the record" })).toBeVisible();
+    expect(within(card).queryByRole("button", { name: "Open the record" })).toBeNull();
+    expect(within(card).getByRole("button", { name: "Ask me first next time" })).toBeVisible();
   });
 
   it("Ask me first next time saves an Ask first rule naming the action and recipient, with Undo", async () => {
