@@ -24,7 +24,13 @@ from atlas.harness import plan_sign_outs
 from atlas.memory import forget as memory_forget
 from atlas.memory import your_voice
 from atlas.proactive.schedules import clock_zone
-from atlas.store import forget_for_next_tester, forget_hold, lessons_review, memory_upkeep
+from atlas.store import (
+    forget_for_next_tester,
+    forget_hold,
+    lessons_review,
+    memory_upkeep,
+    skill_review,
+)
 from atlas.store.forget_everything import LeftOnDisk, forget_everything, off_the_disk
 
 
@@ -89,6 +95,7 @@ async def forget_held(engine: Engine, *, next_tester: bool) -> RepForgetResult:
     try:
         now = engine.accounts.clock().timestamp()
         lessons_review.cut_off(engine.database, now=now, error=memory_upkeep.FORGOTTEN_DURING)
+        skill_review.cut_off(engine.database, now=now, error=memory_upkeep.FORGOTTEN_DURING)
         with memory_upkeep.cut_off(engine.database, now=now):
             async with engine.loops.paused():
                 await engine.your_voice.aclose()

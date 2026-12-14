@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from atlas import config, paths
-from atlas.store import attention_budget, notifications
+from atlas.store import attention_budget, card_seen, notifications
 from atlas.store.attention_budget import AttentionPolicy
 from atlas.store.db import connect
 from tests.api.document_records import work
@@ -254,6 +254,7 @@ def _run_simulation(*, enable_attention_budget: bool) -> SimulationReport:
                     reason="dismissed",
                 )
             elif candidate.user_action == "ignore" and candidate.day == 1:
+                card_seen.mark(database, [(task.id, "atlas")], now=now + 60)
                 cooldown_windows.append((now + 86400.0, now + 7 * 86400.0))
 
     return SimulationReport(

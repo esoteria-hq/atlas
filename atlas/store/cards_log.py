@@ -590,10 +590,78 @@ def _after(
     return "no reply" if work.until - went >= REPLY_WITHIN else "no reply yet"
 
 
+_EDITABLE_FIELDS = frozenset(
+    {
+        "subject",
+        "body",
+        "text",
+        "content",
+        "message",
+        "comment",
+        "to",
+        "cc",
+        "bcc",
+        "recipients",
+        "title",
+        "summary",
+        "description",
+        "start",
+        "end",
+        "notes",
+        "fields",
+        "amount",
+        "destination",
+    }
+)
+_INTERNAL_FIELDS = frozenset(
+    {
+        "connection_id",
+        "from_account",
+        "thread_id",
+        "replying_to",
+        "message_id",
+        "draft_id",
+        "account",
+        "holds",
+        "provider",
+    }
+)
+
+
+def _diff_text(proposed: approvals.JsonObject, payload: approvals.JsonObject) -> tuple[str, str]:
+    all_keys = set(proposed) | set(payload)
+    editable = all_keys & _EDITABLE_FIELDS
+    changed = {key for key in editable if proposed.get(key) != payload.get(key)}
+    if changed:
+        text_keys = all_keys & set(_TEXT_FIELDS)
+        keys = (text_keys | changed) if text_keys else editable
+    else:
+        keys = all_keys - _INTERNAL_FIELDS
+    if not keys:
+        return _words(proposed), _words(payload)
+
+    def _render(data: approvals.JsonObject) -> str:
+        parts: list[str] = []
+        for key in sorted(keys):
+            val = data.get(key)
+            if isinstance(val, str):
+                parts.append(val)
+            elif val is not None:
+                parts.append(json.dumps(val, sort_keys=True, ensure_ascii=False))
+        return "\n".join(parts)
+
+    return _render(proposed), _render(payload)
+
+
+def edit_ratio(card: approvals.Card) -> float | None:
+    """Prose-weighted edit ratio between Atlas's proposed payload and the user's final payload."""
+    return _edited(card)
+
+
 def _edited(card: approvals.Card) -> float | None:
     if card.proposed_payload is None:
         return None
-    before, after = _words(card.proposed_payload), _words(card.payload)
+    before, after = _diff_text(card.proposed_payload, card.payload)
     return round(1 - difflib.SequenceMatcher(None, before, after, autojunk=False).ratio(), 2)
 
 

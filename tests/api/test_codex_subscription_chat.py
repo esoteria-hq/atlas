@@ -599,3 +599,47 @@ def test_a_codex_turn_that_fails_after_sending_records_the_error_not_the_message
             "SELECT ending, detail FROM runs WHERE session_id = ?", (session,)
         ).fetchone()
     assert row == ("failed", OWN_TOOL)
+
+
+def test_codex_turn_attaches_relevant_skills_when_embeddings_active(
+    rpc: Rpc, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import numpy as np
+
+    from atlas import config_embeddings
+    from atlas.embedding_models import OPENAI_PROVIDER, CloudEmbeddingModel
+    from atlas.tools import skill_retrieval
+    from atlas.tools.registry import RETRIEVED_PER_TURN
+
+    model = CloudEmbeddingModel(
+        id="openai:test-3d",
+        name="Test 3D",
+        provider=OPENAI_PROVIDER,
+        model="test-3d",
+        dimensions=3,
+        floor=0.25,
+    )
+    monkeypatch.setattr(config_embeddings, "active_embedding_model", lambda: model)
+
+    async def fake_embed(
+        _model: Any, texts: list[str], *, is_query: bool = False
+    ) -> np.ndarray[Any, Any]:
+        rows = [
+            [1.0, 0.0, 0.0]
+            if "stage-gate" in text.lower() or "stage gate" in text.lower()
+            else [0.0, 1.0, 0.0]
+            for text in texts
+        ]
+        return np.asarray(rows, dtype=np.float32)
+
+    monkeypatch.setattr(skill_retrieval, "_embed", fake_embed)
+    fake_codex.turn(Step(_said("Audited the stage gates.")))
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Audit the Acme deal stage gates")
+
+    [codex] = fake_codex.runs
+    assert codex.thread is not None
+    assert RETRIEVED_PER_TURN in codex.thread["baseInstructions"]
+    assert "<relevant_skills>" in codex.prompt
+    assert "- stage-gate-audit:" in codex.prompt

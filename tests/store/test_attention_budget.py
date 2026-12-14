@@ -11,7 +11,15 @@ from atlas.config_proactivity import (
     ProactivitySettings,
     WritingFirst,
 )
-from atlas.store import attention_budget, open_items
+from atlas.store import (
+    action_reviews,
+    approvals,
+    attention_budget,
+    card_seen,
+    open_items,
+    sessions,
+    tasks,
+)
 from atlas.store.attention_budget import (
     AttentionPolicy,
     check_offer,
@@ -24,7 +32,9 @@ from atlas.store.attention_budget import (
     policy_from_config,
     policy_from_settings,
     recall_offer,
+    record_approval_outcome,
     record_offer,
+    reopen_offer,
     reopen_topic,
     status,
     suppressed_topics,
@@ -184,6 +194,7 @@ def test_ignored_offer_triggers_seven_day_unanswered_cooldown_with_movable_clock
             topic_label="Quarterly review",
             now=offered_at,
         )
+        card_seen.mark(database, [("task-ignored", "atlas")], now=offered_at + 60)
 
         for day_offset in range(1, 7):
             clock.now = _at_ny(5 + day_offset, 11, 0).astimezone(UTC)
@@ -543,3 +554,178 @@ def test_category_for_card_classifies_ci_newsletters_and_sources() -> None:
                 (task.id, title, now),
             )
             assert attention_budget.category_for_card(database, task.id) == expected
+
+
+def test_unseen_unanswered_offer_never_triggers_global_or_category_cooldown() -> None:
+    clock = MovableClock(_at_ny(5, 10, 0).astimezone(UTC))
+    global_policy = AttentionPolicy(
+        max_unsolicited_per_24h=1,
+        unanswered_cooldown_days=7,
+        unanswered_after_hours=24.0,
+        cooldown_scope="global",
+    )
+    cat_policy = AttentionPolicy(
+        max_unsolicited_per_24h=4,
+        unanswered_cooldown_days=7,
+        unanswered_after_hours=24.0,
+        cooldown_scope="category",
+    )
+    with closing(connect()) as database:
+        offered_at = clock().timestamp()
+        record_offer(
+            database,
+            "task-unseen",
+            topic_key="topic:unseen-digest",
+            topic_label="Unseen digest",
+            category="newsletters",
+            now=offered_at,
+        )
+
+        clock.now = _at_ny(6, 12, 0).astimezone(UTC)
+        assert check_offer(
+            database,
+            topic_key="topic:other",
+            category="newsletters",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=global_policy,
+        ).allow
+        assert check_offer(
+            database,
+            topic_key="topic:other",
+            category="newsletters",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=cat_policy,
+        ).allow
+
+
+def test_seen_approval_card_activates_unanswered_cooldown() -> None:
+    clock = MovableClock(_at_ny(5, 10, 0).astimezone(UTC))
+    global_policy = AttentionPolicy(
+        max_unsolicited_per_24h=1,
+        unanswered_cooldown_days=7,
+        unanswered_after_hours=24.0,
+        cooldown_scope="global",
+    )
+    cat_policy = AttentionPolicy(
+        max_unsolicited_per_24h=4,
+        unanswered_cooldown_days=7,
+        unanswered_after_hours=24.0,
+        cooldown_scope="category",
+    )
+    with closing(connect()) as database:
+        offered_at = clock().timestamp()
+        clock.now = _at_ny(6, 12, 0).astimezone(UTC)
+        sessions.create_session(
+            database, "s-seen-approval", source="event", model="gpt", now=offered_at
+        )
+        msg = sessions.add_message(
+            database, "s-seen-approval", sessions.Message("user", "Look"), now=offered_at
+        )
+        task = tasks.begin(
+            database,
+            session_id="s-seen-approval",
+            message_id=msg,
+            instruction="Draft reply",
+            trigger="event",
+            toolset="proactive",
+            owner="atlas",
+            now=offered_at,
+        )
+        card = approvals.create_card(
+            database,
+            session_id="s-seen-approval",
+            tool_call_id="call-1",
+            connection_id=None,
+            account="user@example.com",
+            kind="email.send",
+            payload={"to": ["a@b.com"], "subject": "Hi", "body": "Hello"},
+            summary="Email a@b.com",
+            now=offered_at,
+        )
+        action_reviews.bind(database, card.id, task)
+        record_offer(
+            database,
+            task.id,
+            topic_key="topic:approval-ignored",
+            topic_label="Approval ignored",
+            category="ci_notifications",
+            now=offered_at,
+        )
+        # Still unseen -> no cooldown.
+        assert check_offer(
+            database,
+            topic_key="topic:another-ci",
+            category="ci_notifications",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=cat_policy,
+        ).allow
+
+        card_seen.mark(database, [(card.id, "approval")], now=offered_at + 120)
+        cat_blocked = check_offer(
+            database,
+            topic_key="topic:another-ci",
+            category="ci_notifications",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=cat_policy,
+        )
+        assert not cat_blocked.allow and cat_blocked.reason == "category_cooldown"
+        global_blocked = check_offer(
+            database,
+            topic_key="topic:other",
+            category="general",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=global_policy,
+        )
+        assert not global_blocked.allow and global_blocked.reason == "unanswered_cooldown"
+
+
+def test_reopen_offer_restores_pending_unanswered_state_without_marking_acted() -> None:
+    clock = MovableClock(_at_ny(5, 10, 0).astimezone(UTC))
+    policy = AttentionPolicy(max_unsolicited_per_24h=4, declined_cooldown_days=7)
+    with closing(connect()) as database:
+        offered_at = clock().timestamp()
+        record_offer(
+            database,
+            "task-reopen",
+            topic_key="topic:reopen-me",
+            topic_label="Reopen me",
+            category="billing",
+            now=offered_at,
+        )
+        mark_declined(
+            database,
+            "task-reopen",
+            now=offered_at + 60,
+            suppress_topic=True,
+            reason="dismissed",
+        )
+        reopen_at = offered_at + 120
+        reopen_offer(database, "task-reopen", now=reopen_at)
+
+        row = database.execute(
+            "SELECT outcome, resolved_at, reason, cooldown_cleared_at FROM attention_offers "
+            "WHERE task_id=?",
+            ("task-reopen",),
+        ).fetchone()
+        assert row == ("unanswered", None, "", None)
+        assert suppressed_topics(database) == ()
+        reopened_at = database.execute(
+            "SELECT reopened_at FROM attention_suppressed_topics WHERE topic_key=?",
+            ("topic:reopen-me",),
+        ).fetchone()[0]
+        assert reopened_at == reopen_at
+        assert check_offer(
+            database,
+            topic_key="topic:reopen-me",
+            category="billing",
+            now=offered_at + 180,
+            zone=NY,
+            policy=policy,
+        ).allow
+        assert mark_acted(database, "task-reopen", now=offered_at + 240)
+        assert record_approval_outcome is not None

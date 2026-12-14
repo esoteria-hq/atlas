@@ -18,6 +18,7 @@ from atlas.proactive import round_messages
 from atlas.store import (
     action_reviews,
     attention_budget,
+    card_seen,
     coordinator_reports,
     notifications,
     sessions,
@@ -43,27 +44,37 @@ def _unasked_card(
     *,
     waiting_question: str | None = None,
     with_approval: bool = False,
+    origin_kind: str = "event",
 ) -> tuple[str, str | None]:
     now = at.timestamp()
     approval_id: str | None = None
     with closing(connect()) as database, transaction(database):
         session = uuid.uuid4().hex
-        sessions.create_session(database, session, source="event", model="gpt", now=now)
+        session_source = "event" if origin_kind == "event" else "round"
+        sessions.create_session(database, session, source=session_source, model="gpt", now=now)
         message = sessions.add_message(database, session, sessions.Message("user", "Look"), now=now)
         task = tasks.begin(
             database,
             session_id=session,
             message_id=message,
             instruction=f"Investigate {title}",
-            trigger="event",
+            trigger=session_source,
             toolset="proactive",
             owner="atlas",
             now=now,
         )
         database.execute(
             "INSERT INTO execution_cards(task_id,routine_id,title,scheduled_at,origin_kind,"
-            "origin_id,visible,communication,shown_at) VALUES(?,NULL,?,?,'event','obs',1,?,?)",
-            (task.id, title, now, f"Found update for {title}.", now),
+            "origin_id,visible,communication,shown_at) VALUES(?,NULL,?,?,?,?,1,?,?)",
+            (
+                task.id,
+                title,
+                now,
+                origin_kind,
+                "obs" if origin_kind == "event" else "",
+                f"Found update for {title}.",
+                now,
+            ),
         )
         if waiting_question is not None:
             call_id = uuid.uuid4().hex
@@ -128,6 +139,7 @@ def test_strict_attention_budget_gates_notifications_and_urgent_bypasses(
         claimed = notifications.claim(database, "mac", None, clock().timestamp())
         assert [str(n["task_id"]) for n in claimed] == [first_id]
         notifications.acknowledge(database, "mac", [str(n["id"]) for n in claimed])
+        card_seen.mark(database, [(first_id, "atlas")], now=clock().timestamp() + 60)
 
     # Two hours later: rolling 24h ceiling blocks second unsolicited offer.
     clock.now = _at_ny(6, 12, 0).astimezone(UTC)
@@ -349,3 +361,90 @@ def test_cli_attention_status_reopen_and_clear_cooldown(
     after = capsys.readouterr().out
     assert "enabled: yes" in after
     assert "suppressed_topics: none" in after
+
+
+def test_wrong_time_dismiss_reason_clears_cooldown_and_reopens_topic(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    config.save_rep_timezone("America/New_York")
+    clock.now = _at_ny(5, 10, 0).astimezone(UTC)
+
+    card_id, _ = _unasked_card(clock.now, "AWS invoice payment declined")
+    assert rpc.call("execution.attention", {"task_id": card_id, "action": "dismiss"})["accepted"]
+
+    with closing(connect()) as database:
+        blocked = attention_budget.check_offer(
+            database,
+            topic_key="topic:other-billing",
+            category="billing",
+            now=(clock.now + timedelta(hours=1)).timestamp(),
+            zone=NY,
+            policy=attention_budget.policy_from_config(),
+        )
+        assert not blocked.allow and blocked.reason == "category_cooldown"
+        assert [t.topic_key for t in attention_budget.suppressed_topics(database)] == [
+            "topic:aws-invoice-payment-declined"
+        ]
+
+    assert rpc.call(
+        "trail.dismiss_reason",
+        {"card": "atlas", "ids": [card_id], "reason": "wrong_time"},
+    )["accepted"]
+
+    with closing(connect()) as database:
+        assert attention_budget.suppressed_topics(database) == ()
+        after = attention_budget.check_offer(
+            database,
+            topic_key="topic:aws-invoice-payment-declined",
+            category="billing",
+            now=(clock.now + timedelta(hours=1)).timestamp(),
+            zone=NY,
+            policy=attention_budget.policy_from_config(),
+        )
+        assert after.allow and after.reason == "allowed"
+        # Even 48h later, wrong_time never triggers an unanswered cooldown.
+        later = attention_budget.check_offer(
+            database,
+            topic_key="topic:other-billing",
+            category="billing",
+            now=(clock.now + timedelta(days=2)).timestamp(),
+            zone=NY,
+            policy=attention_budget.AttentionPolicy(),
+        )
+        assert later.allow and later.reason == "allowed"
+
+
+def test_bring_back_approval_card_records_real_reopen_timestamp_and_pending_outcome(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    config.save_rep_timezone("America/New_York")
+    clock.now = _at_ny(5, 10, 0).astimezone(UTC)
+
+    task_id, approval_id = _unasked_card(
+        clock.now, "Acme contract follow-up", with_approval=True, origin_kind="check"
+    )
+    assert approval_id is not None
+
+    rpc.call("approval.decide", {"approval_id": approval_id, "decision": "dismiss"})
+    with closing(connect()) as database:
+        assert [t.topic_key for t in attention_budget.suppressed_topics(database)] == [
+            "topic:acme-contract-follow-up"
+        ]
+
+    clock.now = _at_ny(5, 11, 30).astimezone(UTC)
+    expected_reopen = clock.now.timestamp()
+    assert rpc.call("trail.bring_back", {"card": "approval", "id": approval_id})["accepted"]
+
+    with closing(connect()) as database:
+        row = database.execute(
+            "SELECT outcome, resolved_at, cooldown_cleared_at FROM attention_offers "
+            "WHERE task_id=?",
+            (task_id,),
+        ).fetchone()
+        assert row == ("unanswered", None, None)
+        reopened_at = database.execute(
+            "SELECT reopened_at FROM attention_suppressed_topics WHERE source_task_id=?",
+            (task_id,),
+        ).fetchone()[0]
+        assert reopened_at == expected_reopen
+        assert reopened_at > 0.0

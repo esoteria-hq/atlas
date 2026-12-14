@@ -4,7 +4,7 @@ See docs/adr/2026-10-09-jobs-are-rows-not-timers.md."""
 
 from datetime import timedelta
 
-from atlas.api import engine_work
+from atlas.api import engine_work, self_improvement_hooks
 from atlas.api.background_loops import passed
 from atlas.api.engine_clock import GLANCE, EngineClock
 from atlas.api.engine_work import Concern, Every
@@ -37,8 +37,13 @@ STALLS_AFTER = LONGEST_RUN.total_seconds() + 5 * 60
 def memory_upkeep(using: Using, upkeep: MemoryUpkeep) -> Worker:
     """The memory upkeep's worker, running its job every hour."""
 
-    async def run(_: Using) -> Counts:
-        return await upkeep.run()
+    async def run(job_using: Using) -> Counts:
+        counts = dict(await upkeep.run())
+        hook_counts = await self_improvement_hooks.run_upkeep_pass(
+            job_using.database, upkeep, now=job_using.clock().timestamp()
+        )
+        counts.update(hook_counts)
+        return counts
 
     kind = JobKind(run, LONGEST_RUN, lease=_LEASE, every=lambda: UPKEEP_EVERY)
     return _worker(using, upkeep_records.JOB, kind)

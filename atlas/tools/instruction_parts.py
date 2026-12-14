@@ -454,6 +454,11 @@ def skill_list_changes(
     frozen = frozen_skill_lines(frozen_prompt)
     left_out = OMITTED in frozen_prompt
     retrieved = RETRIEVED_PER_TURN in frozen_prompt
+    guides: Collection[str] = ()
+    if retrieved:
+        from atlas.tools.skill_guides import connector_guides
+
+        guides = connector_guides()
     added: list[str] = []
     for skill in live:
         key = next((k for k in (skill.get("id"), skill.get("name")) if k in frozen), None)
@@ -461,7 +466,7 @@ def skill_list_changes(
             if skill.get("subagent_only"):
                 continue
             if retrieved:
-                if skill.get("origin") != "bundled":
+                if skill.get("origin") != "bundled" or skill.get("name") in guides:
                     added.append(skill_line(skill))
             elif not left_out or skill.get("origin") == "bundled":
                 added.append(skill_line(skill))

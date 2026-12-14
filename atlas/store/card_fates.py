@@ -85,7 +85,7 @@ class NothingBrought:
 
 type Facts = ApprovalFacts | AtlasFacts | NothingBrought
 
-_WENT: frozenset[OutcomeState] = frozenset({"went", "handed_back", "saved", "working", "cant_tell"})
+_WENT: frozenset[OutcomeState] = frozenset({"went", "handed_back", "saved"})
 
 
 def fate(facts: Facts, *, now: float) -> Fate:
@@ -106,8 +106,10 @@ def _approval(facts: ApprovalFacts, now: float) -> Fate:
         if facts.result:
             return "went by itself"
         return "acted after edits" if facts.edited else "acted as written"
-    if state == "failed":
+    if state in ("failed", "cant_tell"):
         return "failed"
+    if state == "working":
+        return "waiting"
     if state in THE_USERS_NO:
         return "dismissed"
     if facts.user_wrote_while_open or facts.owner_withdrawn == "moved on":

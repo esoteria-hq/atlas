@@ -170,7 +170,12 @@ def _install(payload: JsonObject) -> _Saved:
         identity = management.install(_encoded(files), expected_version=version)
     except (ValueError, OSError) as refused:
         logger.warning("skill save: %s", refused)
-        return _Saved(problem=CHANGED if version is not None else REFUSED)
+        changed = (
+            version is not None
+            and isinstance(refused, ValueError)
+            and any(phrase in str(refused).lower() for phrase in ("changed", "no longer present"))
+        )
+        return _Saved(problem=CHANGED if changed else REFUSED)
     return _Saved(identity=identity, kept={"saved_version": version_of(name), "replaced": replaced})
 
 
