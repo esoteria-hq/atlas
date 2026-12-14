@@ -4,6 +4,7 @@ Chrome starting again; the user's input reaches the page only while they hold th
 the pane, and Hand back gives Atlas its own pixel ratio on the tab the user left
 (docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md)."""
 
+import asyncio
 import io
 import json
 import logging
@@ -41,6 +42,7 @@ from cloud_computer.page_screen_frames import (
     decode_to_viewer,
     encode,
 )
+from cloud_computer.page_screen_lens import PageLens
 from tests.conftest import KEY, local_proxy
 from tests.test_browser_process_recovery import kill_task_chrome
 from tests.test_idle_browsers_close import MINUTE, Checks, Machine, closed, task
@@ -580,6 +582,39 @@ def test_a_popup_the_user_opens_shows_and_atlas_carries_on_in_the_tab_they_left(
 
     assert again.status_code == 200, again.text
     assert again.json()["url"] == f"{pages}/painted.html?paint=blue"
+
+
+def test_a_crisp_frame_from_a_previous_tab_is_never_sent_after_a_popup_opens(
+    data_dir: Path, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capturing = threading.Event()
+    release = threading.Event()
+    captured_once = False
+    orig_capture = PageLens.capture_crisp
+
+    async def held_capture(self: PageLens) -> bytes | None:
+        nonlocal captured_once
+        png = await orig_capture(self)
+        if not captured_once and png is not None:
+            captured_once = True
+            capturing.set()
+            await asyncio.to_thread(release.wait, 10)
+        return png
+
+    monkeypatch.setattr(PageLens, "capture_crisp", held_capture)
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html?paint=red").status_code == 200
+        with watching(service) as viewer:
+            take_over(service)
+            layout_becomes(data_dir, "here", "900x600@1.5")
+            assert capturing.wait(10)
+
+            press_on(viewer, data_dir, "here", "popup")
+            viewer.painted("blue")
+            release.set()
+
+            crisp = viewer.until(CrispFrame, seconds=10)
+            assert paint_of(crisp) == "blue"
 
 
 def test_text_goes_in_at_the_caret_and_copy_reads_the_selection_but_never_a_password(
