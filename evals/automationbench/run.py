@@ -25,6 +25,7 @@ from typing import Any
 
 import httpx
 import openai
+from starlette.websockets import WebSocketDisconnect
 
 from evals.automationbench.calls import json_object, json_objects
 from evals.automationbench.run_task import SUPPORTED, Outcome, run_task
@@ -43,6 +44,7 @@ _TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
     openai.APITimeoutError,
     openai.InternalServerError,
     openai.RateLimitError,
+    WebSocketDisconnect,
 )
 _SHARD_FIELDS = ("model", "with_rules", "world", "atlas_commit", "split", "split_sha256")
 

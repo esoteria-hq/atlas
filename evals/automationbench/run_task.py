@@ -3,6 +3,7 @@ are connected the way a user connects them, then pointed at the task's world; th
 in a new chat; every card approved with a click, as the user would; scored by the task's checks.
 """
 
+import contextlib
 import json
 import os
 import sqlite3
@@ -17,6 +18,7 @@ from urllib.parse import parse_qsl, urlsplit
 import httpx
 from fastapi.testclient import TestClient
 from openai import AsyncOpenAI
+from starlette.websockets import WebSocketDisconnect
 
 from evals.automationbench.calls import json_object
 from evals.automationbench.gmail import Gmail
@@ -59,6 +61,7 @@ _INFRA_WAITS = frozenset({"model", "provider-exhausted", "plan-limit"})
 _CARD_GOING = frozenset({"approved", "pending", "sending"})
 QUIET_LOOKS_IN_A_ROW = 8
 LOOK_EVERY = 0.5
+_MAX_RECONNECT_ATTEMPTS = 10
 _TRACE_TABLES = ("runs", "trace_calls", "trace_tool_calls", "trace_texts")
 
 
@@ -208,27 +211,28 @@ def run_task(
         )
         with (
             rep_client(app) as desktop,
-            desktop.websocket_connect("/ws") as socket,
+            _RpcSession(desktop) as client,
             browser_beside(desktop) as browser,
         ):
-            rpc = Rpc(socket)
-            routines_off(rpc)
-            _connect_apps(rpc, browser, task.apps, user, google, hubspot, salesforce, slack)
+            routines_off(client.rpc)
+            _connect_apps(client.rpc, browser, task.apps, user, google, hubspot, salesforce, slack)
             for _, bench in benches:
                 bench.on = True
-            session = rpc.call("session.create")["session_id"]
+            created = client.rpc.call("session.create")
+            session, epoch = str(created["session_id"]), str(created["epoch"])
             request = f"{task.rules}\n\n{task.request}" if with_rules else task.request
-            rpc.call("prompt.submit", {"session_id": session, "text": request})
+            client.rpc.call("prompt.submit", {"session_id": session, "text": request})
             outcome = _drive(
-                rpc,
+                client,
                 session,
+                epoch=epoch,
                 deadline=started + limit_seconds,
                 every=look_every,
                 quiet_looks=quiet_looks,
             )
             outcome.cards_left = [
                 {k: card.get(k) for k in ("kind", "status", "summary", "title")}
-                for card in rpc.call("approval.list")["cards"]
+                for card in _remaining_cards(client, session, epoch)
             ]
             outcome.calls = [call for _, bench in benches for call in bench.calls]
             outcome.score = world.score()
@@ -279,47 +283,164 @@ def _connect_salesforce(rpc: Rpc, browser: TestClient, fake: FakeSalesforce, add
     browser.get("/oauth/callback", params={"code": "bench-code", "state": query["state"]})
 
 
+class _RpcSession:
+    """One `/ws` client that reconnects and replays missed session events after a disconnect."""
+
+    def __init__(self, desktop: TestClient) -> None:
+        self._desktop = desktop
+        self._stack = contextlib.ExitStack()
+        self.rpc = self._open()
+
+    def _open(self) -> Rpc:
+        return Rpc(self._stack.enter_context(self._desktop.websocket_connect("/ws")))
+
+    def __enter__(self) -> "_RpcSession":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._stack.close()
+
+    def reconnect(self, session: str, epoch: str, last_seen: int) -> tuple[list[Json], bool, int]:
+        self._stack.close()
+        self._stack = contextlib.ExitStack()
+        self.rpc = self._open()
+        caught_up = self.rpc.call(
+            "session.events.since",
+            {"session_id": session, "epoch": epoch, "last_seen": last_seen},
+        )
+        events = list(caught_up.get("events") or [])
+        truncated = bool(caught_up.get("truncated"))
+        latest_seq = int(caught_up.get("latest_seq") or last_seen)
+        return events, truncated, latest_seq
+
+
+def _remaining_cards(client: _RpcSession, session: str, epoch: str) -> list[Json]:
+    try:
+        return list(client.rpc.call("approval.list")["cards"])
+    except WebSocketDisconnect:
+        client.reconnect(session, epoch, 0)
+        return list(client.rpc.call("approval.list")["cards"])
+
+
+def _reconnect_and_sync(
+    client: _RpcSession,
+    session: str,
+    epoch: str,
+    last_seen: int,
+    outcome: Outcome,
+    cards: dict[str, Json],
+    pending_approvals: dict[str, Json],
+) -> int:
+    replayed, truncated, latest_seq = client.reconnect(session, epoch, last_seen)
+    last_seen = _read_events(replayed, outcome, cards, session=session, last_seen=last_seen)
+    if truncated:
+        last_seen = max(last_seen, latest_seq)
+        history = client.rpc.call("session.history", {"session_id": session})["messages"]
+        stored_answers = [
+            str(msg["text"]) for msg in history if msg.get("role") == "atlas" and msg.get("text")
+        ]
+        # Drain live events delivered before history completed so they are not re-appended.
+        last_seen = _read_events(
+            client.rpc.received(), outcome, cards, session=session, last_seen=last_seen
+        )
+        if stored_answers and (not outcome.answers or len(stored_answers) >= len(outcome.answers)):
+            outcome.answers = stored_answers
+    listed = client.rpc.call("approval.list", {"include_recent": True})["cards"]
+    by_id = {str(card["id"]): card for card in listed}
+    for cid, entry in list(pending_approvals.items()):
+        current = by_id.get(cid)
+        if current is not None and current["status"] != "pending":
+            entry["status"] = str(current["status"])
+            cards[cid] = entry
+            outcome.cards.append(entry)
+        pending_approvals.pop(cid, None)
+    for cid, entry in cards.items():
+        if (current := by_id.get(cid)) is not None:
+            entry["status"] = str(current["status"])
+    return last_seen
+
+
 def _drive(
-    rpc: Rpc,
+    client: _RpcSession,
     session: str,
     *,
+    epoch: str,
     deadline: float,
     every: float,
     quiet_looks: int = QUIET_LOOKS_IN_A_ROW,
 ) -> Outcome:
     outcome = Outcome({}, "running", None, 0)
     cards: dict[str, Json] = {}
+    pending_approvals: dict[str, Json] = {}
+    last_seen = 0
     quiet = 0
+    consecutive_disconnects = 0
+    needs_reconnect = False
     while True:
-        events = rpc.received()
-        _read_events(events, outcome, cards)
-        new = False
-        for card in rpc.call("approval.list")["cards"]:
-            if card["id"] not in cards and card["status"] == "pending":
-                new = True
-                cards[card["id"]] = {"kind": card["kind"], "summary": card["summary"]}
-                cards[card["id"]]["status"] = "approved"
-                outcome.cards.append(cards[card["id"]])
-                rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
-        tasks = rpc.call("task.list", {"session_id": session})["tasks"]
-        outcome.spent_usd = round(sum(float(t["spent_usd"]) for t in tasks), 4)
-        roots = [t for t in tasks if not t["parent_id"]]
-        root = max(roots, key=_created) if roots else None
-        outcome.turns = len(roots)
-        # No tool events in a chat (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
-        outcome.tools = [str(s["name"]) for t in sorted(roots, key=_created) for s in t["steps"]]
-        settled = root is not None
-        if root is not None:
-            outcome.status, outcome.wait_reason = root["status"], root["wait_reason"]
-            if root["status"] == "waiting" and root["wait_reason"] == "answer":
-                if len(outcome.questions) >= ANSWERS:
-                    return outcome
-                _answer(rpc, root["id"], outcome)
-                new = True
-            settled = root["status"] not in _WORKING and not (
-                root["status"] == "waiting"
-                and root["wait_reason"] in _WAITS_ON_ITS_OWN | {"approval", "answer"}
-            )
+        try:
+            if needs_reconnect:
+                last_seen = _reconnect_and_sync(
+                    client,
+                    session,
+                    epoch,
+                    last_seen,
+                    outcome,
+                    cards,
+                    pending_approvals,
+                )
+                needs_reconnect = False
+            events = client.rpc.received()
+            last_seen = _read_events(events, outcome, cards, session=session, last_seen=last_seen)
+            new = False
+            for card in client.rpc.call("approval.list")["cards"]:
+                if card["id"] not in cards and card["status"] == "pending":
+                    new = True
+                    entry: Json = {
+                        "kind": card["kind"],
+                        "summary": card["summary"],
+                        "status": "approved",
+                    }
+                    pending_approvals[card["id"]] = entry
+                    client.rpc.call(
+                        "approval.decide", {"approval_id": card["id"], "decision": "approve"}
+                    )
+                    pending_approvals.pop(card["id"], None)
+                    cards[card["id"]] = entry
+                    outcome.cards.append(entry)
+            tasks = client.rpc.call("task.list", {"session_id": session})["tasks"]
+            outcome.spent_usd = round(sum(float(t["spent_usd"]) for t in tasks), 4)
+            roots = [t for t in tasks if not t["parent_id"]]
+            root = max(roots, key=_created) if roots else None
+            outcome.turns = len(roots)
+            # No tool events in a chat
+            # (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+            outcome.tools = [
+                str(s["name"]) for t in sorted(roots, key=_created) for s in t["steps"]
+            ]
+            settled = root is not None
+            if root is not None:
+                outcome.status, outcome.wait_reason = root["status"], root["wait_reason"]
+                if root["status"] == "waiting" and root["wait_reason"] == "answer":
+                    if len(outcome.questions) >= ANSWERS:
+                        return outcome
+                    _answer(client.rpc, root["id"], outcome)
+                    new = True
+                settled = root["status"] not in _WORKING and not (
+                    root["status"] == "waiting"
+                    and root["wait_reason"] in _WAITS_ON_ITS_OWN | {"approval", "answer"}
+                )
+            consecutive_disconnects = 0
+        except WebSocketDisconnect:
+            consecutive_disconnects += 1
+            if consecutive_disconnects > _MAX_RECONNECT_ATTEMPTS:
+                raise
+            if time.monotonic() > deadline:
+                outcome.timed_out = True
+                return outcome
+            needs_reconnect = True
+            quiet = 0
+            time.sleep(min(every, 0.05))
+            continue
         going = any(c["status"] in _CARD_GOING for c in cards.values())
         quiet = quiet + 1 if settled and not going and not new and not events else 0
         if quiet >= quiet_looks:
@@ -338,16 +459,30 @@ def _created(task: Json) -> float:
 
 def _answer(rpc: Rpc, task_id: str, outcome: Outcome) -> None:
     asked = rpc.call("task.questions", {"task_id": task_id})
-    outcome.questions.append(" / ".join(str(q.get("question", q)) for q in asked["questions"]))
+    question_text = " / ".join(str(q.get("question", q)) for q in asked["questions"])
     params = {"task_id": task_id, "question_id": asked["question_id"], "text": NO_QUESTIONS}
     rpc.call("task.answer", params)
+    outcome.questions.append(question_text)
 
 
-def _read_events(events: list[Json], outcome: Outcome, cards: dict[str, Json]) -> None:
+def _read_events(
+    events: list[Json],
+    outcome: Outcome,
+    cards: dict[str, Json],
+    *,
+    session: str,
+    last_seen: int,
+) -> int:
     for event in events:
+        seq = event.get("seq")
+        if event.get("session_id") == session and isinstance(seq, int):
+            if seq <= last_seen:
+                continue
+            last_seen = seq
         payload = json_object(event.get("payload")) or {}
         card = json_object(payload.get("card")) or {}
         if event["type"] == "approval.update" and str(card.get("id")) in cards:
             cards[str(card["id"])]["status"] = str(card.get("status"))
         elif event["type"] == "message.complete" and payload.get("text"):
             outcome.answers.append(str(payload["text"]))
+    return last_seen
