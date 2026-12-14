@@ -2,6 +2,7 @@
 scripted reviewer."""
 
 import json
+import sqlite3
 from contextlib import closing
 from typing import Any
 
@@ -10,8 +11,22 @@ import pytest
 import atlas.tools
 from atlas import files_computer
 from atlas.files_computer import FilesComputers
-from atlas.store import reviewed_calls, sessions
+from atlas.store import (
+    approvals,
+    coding_job_repositories,
+    coding_jobs,
+    meetings,
+    page_asks,
+    requested_actions,
+    reviewed_calls,
+    routines,
+    sessions,
+    tasks,
+)
+from atlas.store.coding_job_repositories import JobRepository
+from atlas.store.coding_jobs import Job
 from atlas.store.db import connect
+from atlas.store.requested_actions import ASKED
 from atlas.store.reviewed_calls import LetGo, on_the_cloud_computer
 from atlas.tools import declarations
 from atlas.tools.registry import AsItRuns
@@ -20,6 +35,7 @@ from tests.api.routine_tool_calls import READ_THE_SKILL
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import browse
 from tests.crm_week.hubspot import MAYAS_RECORDS
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_hubspot import FakeHubSpot
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
@@ -79,10 +95,10 @@ def _receipts(rpc: Rpc) -> list[Json]:
     return [record for record in records if not record["answer"]]
 
 
-def test_one_runs_actions_on_a_website_are_one_receipt_naming_auto_review(
+def test_one_runs_actions_on_a_website_from_chat_are_one_receipt_linked_to_the_chat(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    browse(
+    chat_id = browse(
         fake_openai,
         rpc,
         "Save Priya's new title on this CRM record",
@@ -95,8 +111,262 @@ def test_one_runs_actions_on_a_website_are_one_receipt_naming_auto_review(
     [receipt] = _receipts(rpc)
     assert receipt["text"] == "Acted on crm.test on the cloud computer"
     assert receipt["detail"] == "2 steps"
+    assert receipt["by"] == {"kind": "asked", "name": None}
+    assert (receipt["out"], receipt["went_without_card"]) == (False, False)
+    assert receipt["link"] == {"to": "session", "id": chat_id, "tab": None}
+    assert rpc.call("trail.list", {"unseen_results": True})["records"] == []
+
+
+def _seed_task(
+    database: sqlite3.Connection,
+    *,
+    session_id: str,
+    source: sessions.Source,
+    trigger: str,
+    parent_id: str | None = None,
+    now: float = NOW,
+) -> tasks.Task:
+    sessions.create_session(database, session_id, source=source, model="gpt-6-luna", now=now)
+    message_id = sessions.add_message(
+        database, session_id, sessions.Message(role="user", content="Handle this"), now=now
+    )
+    task = tasks.begin(
+        database,
+        session_id=session_id,
+        message_id=message_id,
+        instruction="Handle this",
+        trigger=trigger,
+        toolset="chat",
+        owner="test",
+        now=now,
+        parent_id=parent_id,
+    )
+    tasks.finish(database, task, "completed", now=now)
+    return task
+
+
+def _record_cloud_action(
+    database: sqlite3.Connection, task: tasks.Task, *, now: float = NOW
+) -> None:
+    reviewed_calls.record(
+        database,
+        session_id=task.session_id,
+        task_id=task.id,
+        tool="ClickElement",
+        about=None,
+        url=LEADS,
+        let_go=LetGo("auto_review"),
+        now=now,
+    )
+
+
+def test_a_multi_hop_subagents_cloud_action_links_to_the_root_chat(rpc: Rpc) -> None:
+    with closing(connect()) as database:
+        root = _seed_task(database, session_id="chat-root", source="chat", trigger="chat")
+        executor = _seed_task(
+            database, session_id="job-exec", source="job", trigger="job", parent_id=root.id
+        )
+        browser = _seed_task(
+            database, session_id="job-cu", source="job", trigger="job", parent_id=executor.id
+        )
+        _record_cloud_action(database, browser)
+
+    [receipt] = _receipts(rpc)
+    assert receipt["by"] == {"kind": "asked", "name": None}
+    assert (receipt["out"], receipt["went_without_card"]) == (False, False)
+    assert receipt["link"] == {"to": "session", "id": "chat-root", "tab": None}
+
+
+def test_a_meeting_ask_subagents_cloud_action_links_to_the_meeting(rpc: Rpc) -> None:
+    with closing(connect()) as database:
+        meetings.save_meeting(
+            database,
+            {"id": "meeting-1", "title": "Acme sync", "start": "2026-10-09T14:00:00Z"},
+            connection_id=None,
+        )
+        root = _seed_task(database, session_id="meeting-chat", source="chat", trigger="chat")
+        meetings.bind_chat(database, "meeting-1", root.session_id)
+        browser = _seed_task(
+            database, session_id="job-cu", source="job", trigger="job", parent_id=root.id
+        )
+        _record_cloud_action(database, browser)
+
+    [receipt] = _receipts(rpc)
+    assert receipt["by"] == {"kind": "asked", "name": None}
+    assert (receipt["out"], receipt["went_without_card"]) == (False, False)
+    assert receipt["link"] == {"to": "meeting", "id": "meeting-1", "tab": None}
+
+
+def test_a_document_ask_subagents_cloud_action_links_to_the_document(rpc: Rpc) -> None:
+    with closing(connect()) as database:
+        root = _seed_task(database, session_id="doc-chat", source="chat", trigger="chat")
+        page_asks.bind(database, "document", "brief-1", root.session_id)
+        browser = _seed_task(
+            database, session_id="job-cu", source="job", trigger="job", parent_id=root.id
+        )
+        _record_cloud_action(database, browser)
+
+    [receipt] = _receipts(rpc)
+    assert receipt["by"] == {"kind": "asked", "name": None}
+    assert (receipt["out"], receipt["went_without_card"]) == (False, False)
+    assert receipt["link"] == {"to": "document", "id": "brief-1", "tab": None}
+
+
+@pytest.mark.parametrize(("source", "trigger"), [("job", "job"), ("event", "event")])
+def test_a_routine_or_event_subagents_cloud_action_keeps_auto_review_and_stays_off_home(
+    rpc: Rpc, clock: MovableClock, source: sessions.Source, trigger: str
+) -> None:
+    now = clock().timestamp()
+    with closing(connect()) as database:
+        root = _seed_task(database, session_id="bg-root", source=source, trigger=trigger, now=now)
+        browser = _seed_task(
+            database,
+            session_id="job-cu",
+            source="job",
+            trigger="job",
+            parent_id=root.id,
+            now=now,
+        )
+        _record_cloud_action(database, browser, now=now)
+
+    trail = rpc.call("trail.list", {"kind": "did"})
+    [receipt] = [record for record in trail["records"] if not record["answer"]]
     assert receipt["by"] == {"kind": "auto_review", "name": None}
-    assert (receipt["out"], receipt["went_without_card"]) == (True, True)
+    assert receipt["link"] is None
+    assert (receipt["out"], receipt["went_without_card"]) == (False, False)
+    assert trail["month"] == []
+    assert rpc.call("trail.list", {"unseen_results": True})["records"] == []
+
+
+def test_a_card_proposed_in_a_chat_subagent_links_to_the_parent_chat(rpc: Rpc) -> None:
+    with closing(connect()) as database:
+        root = _seed_task(database, session_id="chat-root", source="chat", trigger="chat")
+        child = _seed_task(
+            database, session_id="job-child", source="job", trigger="job", parent_id=root.id
+        )
+        payload = {"to": ["sam@acme.com"], "subject": "Hello", "body": "Hi Sam."}
+        card = approvals.create_card(
+            database,
+            session_id=child.session_id,
+            tool_call_id="call-1",
+            connection_id=None,
+            account="rowan@example.com",
+            kind="email.send",
+            payload=payload,
+            summary="Email Sam",
+            now=NOW,
+        )
+        requested_actions.record(database, card.id, child.id, ASKED)
+        approvals.start_sending(database, card.id, payload, now=NOW)
+        approvals.finish(database, card.id, "sent")
+
+    records = rpc.call("trail.list", {"kind": "did"})["records"]
+    [receipt] = [r for r in records if r["id"] == f"card:{card.id}"]
+    assert receipt["link"] == {"to": "session", "id": "chat-root", "tab": None}
+
+
+def test_a_coding_job_from_a_chat_subagent_links_to_the_parent_chat_and_is_asked(
+    rpc: Rpc,
+) -> None:
+    with closing(connect()) as database:
+        root = _seed_task(database, session_id="chat-root", source="chat", trigger="chat")
+        child = _seed_task(
+            database, session_id="job-child", source="job", trigger="job", parent_id=root.id
+        )
+        coding_jobs.started(
+            database,
+            Job(
+                job_id="job-1",
+                task_id=child.id,
+                agent="pi",
+                place="cloud_computer",
+                repo="acme/private",
+                title="Fix the login",
+                work_branch="atlas/job-1",
+                started_at=NOW,
+                result=None,
+            ),
+            give_up_at=NOW + 3600,
+        )
+        repo = JobRepository(
+            job_id="job-1",
+            task_id=child.id,
+            connection_id="gh-1",
+            repository_id=1,
+            full_name="acme/private",
+            base_branch="main",
+            base_commit="a" * 40,
+            draft=False,
+            made_at=NOW,
+        )
+        coding_job_repositories.keep(database, repo)
+        coding_job_repositories.opened(
+            database, repo, number=9, url="https://github.com/acme/private/pull/9", now=NOW + 10
+        )
+
+    by_id = {record["id"]: record for record in _receipts(rpc)}
+    assert by_id["coding:job-1"]["link"] == {"to": "session", "id": "chat-root", "tab": None}
+    assert by_id["coding-pr:job-1"]["link"] == {"to": "session", "id": "chat-root", "tab": None}
+    assert by_id["coding-pr:job-1"]["by"] == {"kind": "asked", "name": None}
+
+
+def test_a_coding_job_from_a_routine_subagent_names_the_routine(rpc: Rpc) -> None:
+    with closing(connect()) as database:
+        routine = routines.save(
+            database,
+            routine_id="routine-1",
+            name="Site health",
+            instruction="Fix site bugs",
+            schedule="0 9 * * 1",
+            timezone="UTC",
+            enabled=True,
+            next_at=None,
+            now=NOW,
+        )
+        root = _seed_task(database, session_id="routine-run", source="job", trigger="job")
+        database.execute(
+            "INSERT INTO routine_runs(routine_id, task_id, scheduled_at, occurrence) "
+            "VALUES (?, ?, ?, ?)",
+            (routine.id, root.id, NOW, "scheduled:1"),
+        )
+        database.commit()
+        child = _seed_task(
+            database, session_id="job-child", source="job", trigger="job", parent_id=root.id
+        )
+        coding_jobs.started(
+            database,
+            Job(
+                job_id="job-2",
+                task_id=child.id,
+                agent="pi",
+                place="cloud_computer",
+                repo="acme/private",
+                title="Fix the header",
+                work_branch="atlas/job-2",
+                started_at=NOW,
+                result=None,
+            ),
+            give_up_at=NOW + 3600,
+        )
+        repo = JobRepository(
+            job_id="job-2",
+            task_id=child.id,
+            connection_id="gh-1",
+            repository_id=1,
+            full_name="acme/private",
+            base_branch="main",
+            base_commit="b" * 40,
+            draft=False,
+            made_at=NOW,
+        )
+        coding_job_repositories.keep(database, repo)
+        coding_job_repositories.opened(
+            database, repo, number=10, url="https://github.com/acme/private/pull/10", now=NOW + 10
+        )
+
+    by_id = {record["id"]: record for record in _receipts(rpc)}
+    assert by_id["coding-pr:job-2"]["by"] == {"kind": "routine", "name": "Site health"}
+    assert by_id["coding-pr:job-2"]["link"] is None
 
 
 def test_pages_atlas_only_opened_leave_no_line_and_are_no_result(
@@ -191,6 +461,26 @@ def test_a_start_kept_before_starts_went_unreviewed_still_reads_started_on(rpc: 
 
     assert receipt["text"] == "Started on “Find Acme's pricing page”"
     assert receipt["origin"] == "subagent"
+
+
+def test_a_cloud_action_whose_task_row_is_gone_falls_back_to_its_session(rpc: Rpc) -> None:
+    with closing(connect()) as database:
+        sessions.create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=NOW)
+        reviewed_calls.record(
+            database,
+            session_id="chat-1",
+            task_id="missing-task",
+            tool="ClickElement",
+            about=None,
+            url=LEADS,
+            let_go=LetGo("auto_review"),
+            now=NOW,
+        )
+
+    [receipt] = _receipts(rpc)
+    assert receipt["by"] == {"kind": "asked", "name": None}
+    assert (receipt["out"], receipt["went_without_card"]) == (False, False)
+    assert receipt["link"] == {"to": "session", "id": "chat-1", "tab": None}
 
 
 def test_new_direction_kept_before_it_went_unreviewed_still_reads_gave_new_direction(
