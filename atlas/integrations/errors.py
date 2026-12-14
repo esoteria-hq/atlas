@@ -20,24 +20,33 @@ type ProblemKind = Literal[
 
 def observe_problem(error: "ProviderError", connection: str) -> None:
     """Record a terminal refusal after bounded recovery; successful retries record nothing."""
-    category = {
-        "token_refused": "reconnect_required",
-        "needs_reconnect": "reconnect_required",
-        "not_allowed": "access_denied",
-        "rate_limited": "transient_failure",
-        "not_found": "not_found",
-        "failed": "provider_failure",
-    }[error.kind]
+    invalid_request = error.kind == "failed" and error.status in (400, 422)
+    category = (
+        "invalid_request"
+        if invalid_request
+        else {
+            "token_refused": "reconnect_required",
+            "needs_reconnect": "reconnect_required",
+            "not_allowed": "access_denied",
+            "rate_limited": "transient_failure",
+            "not_found": "not_found",
+            "failed": "provider_failure",
+        }[error.kind]
+    )
+    next_step = {
+        "reconnect_required": "Reconnect this account; do not bypass through a browser.",
+        "access_denied": "Resolve access with the user; do not bypass through a browser.",
+        "invalid_request": (
+            "Inspect the error and object schema (for example describe_object), fix the query or "
+            "parameters, and retry."
+        ),
+    }.get(category, "Report the failure; use bounded recovery.")
     record_problem(
         {
             "category": category,
             "connection": connection,
             "message": str(error),
-            "next_step": "Reconnect this account; do not bypass through a browser."
-            if category == "reconnect_required"
-            else "Resolve access with the user; do not bypass through a browser."
-            if category == "access_denied"
-            else "Report the failure; use bounded recovery.",
+            "next_step": next_step,
         }
     )
 
@@ -212,6 +221,22 @@ def retry_after(response: httpx.Response) -> float | None:
         return None
 
 
+def _first_object(body: object) -> dict[str, Any] | None:
+    if isinstance(body, list):
+        items = cast(list[object], body)
+        body = items[0] if items else None
+    return cast(dict[str, Any], body) if isinstance(body, dict) else None
+
+
+def _at_path(record: dict[str, Any], path: str) -> object:
+    current: object = record
+    for part in path.split("."):
+        if not isinstance(current, dict):
+            return None
+        current = cast(dict[object, object], current).get(part)
+    return current
+
+
 def said_in(response: httpx.Response) -> str:
     """What the provider said of its refusal in `response`, wherever its answer puts it, spaces
     made single and cut short; empty when it said nothing Atlas can read."""
@@ -220,10 +245,14 @@ def said_in(response: httpx.Response) -> str:
     except ValueError:
         text = " ".join(redact(response.text).split())
         return text[:_SAID_CHARS] if text and not text.startswith("<") else ""
+    record = _first_object(body)
+    if record is None:
+        return ""
+    code, msg = record.get("errorCode"), record.get("message")
+    if isinstance(code, str) and code.strip() and isinstance(msg, str) and msg.strip():
+        return _cut_short(" ".join(redact(f"{code.strip()}: {msg.strip()}").split()))
     for path in _SAID_AT:
-        found: object = body
-        for part in path.split("."):
-            found = cast(dict[str, Any], found).get(part) if isinstance(found, dict) else None
+        found = _at_path(record, path)
         if isinstance(found, str) and found.strip():
             return _cut_short(" ".join(redact(found).split()))
     return ""
