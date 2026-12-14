@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from atlas import ocr_models
 from atlas.integrations import file_text
 from atlas.pictures import Picture
 from atlas.tools.registry import JsonObject, Look, LookFailed, ToolContext
@@ -14,12 +15,17 @@ from atlas.tools.wording import counted
 
 MOST_SCANNED = 20
 _LOOKS_AT_ONCE = 4
+_OUTLINE_MIN_PAGES = 5
+_OUTLINE_MIN_CHARS = 15_000
+_OCR_MIN_CHARS = 16
+_OCR_MIN_CONFIDENCE = 0.65
+
 PAGES: JsonObject = {
     "type": "string",
     "description": (
         "For a PDF: the pages to read, such as 7, 21-40 or 21- (21 to the end); default all."
-        " Scanned pages, which hold no text of their own, are read by looking at them, at most"
-        f" {MOST_SCANNED} a read."
+        " Printed scanned pages are read locally with OCR when available; handwriting, charts,"
+        f" and pages without local OCR are read by looking at them, at most {MOST_SCANNED} a read."
     ),
 }
 _READ_PAGE = (
@@ -53,15 +59,54 @@ async def picture_words(
 
 @dataclass(frozen=True)
 class FileWords:
-    """The words a read gives, and `said`: what its message adds after "Read <file>." ("" when
-    nothing), counts for the user and how to read on for the model."""
+    """The words a read gives, `said` (appended after "Read <file>."), and an optional compact
+    PDF `outline` for long multi-page documents."""
 
     text: str
     said: str = ""
+    outline: str = ""
+
+
+@dataclass(frozen=True)
+class _ReadSummary:
+    covered: range
+    total: int
+    ocr_count: int
+    looked: list[bool]
+    remaining_scanned: list[int]
+    left: list[int]
 
 
 class BadPages(ValueError):
     """A `pages` argument that isn't one, or names none of the PDF's pages."""
+
+
+def _outline_for(read: file_text.Extraction, pages: str | None, tool: str) -> tuple[str, str]:
+    if pages is not None or not read.outline:
+        return "", ""
+    if len(read.pages) < _OUTLINE_MIN_PAGES and len(read.text) <= _OUTLINE_MIN_CHARS:
+        return "", ""
+    hint = (
+        f" An outline of this {counted(len(read.pages), 'page')} PDF is in outline;"
+        f' use {tool} with pages (such as "1-5") to read a section.'
+    )
+    return read.outline, hint
+
+
+async def _read_with_local_ocr(content: bytes, scanned: list[int]) -> dict[int, str]:
+    if not scanned:
+        return {}
+    tessdata_dir = await asyncio.to_thread(ocr_models.ensure_tessdata)
+    if tessdata_dir is None:
+        return {}
+    raw = await asyncio.to_thread(
+        file_text.ocr_pdf_pages, content, scanned, tessdata_dir=tessdata_dir
+    )
+    accepted: dict[int, str] = {}
+    for page, (text, confidence) in raw.items():
+        if len("".join(text.split())) >= _OCR_MIN_CHARS and confidence >= _OCR_MIN_CONFIDENCE:
+            accepted[page] = f"[Page {page}, read with local OCR]\n{text}"
+    return accepted
 
 
 async def file_words(
@@ -69,31 +114,52 @@ async def file_words(
 ) -> FileWords:
     """The words of `content`, a file the reader reads as `kind`; `pages` (a PDF's: "7", "21-40",
     "21-") as the model gave it, `tool` the tool that reads on. Raises ValueError, saying why, when
-    the file can't be read, and BadPages when `pages` names none of its pages. Scanned pages are
-    read through `context.look_at`; with no look, or no poppler, here, each is marked unread."""
+    the file can't be read, and BadPages when `pages` names none of its pages. Printed scanned
+    pages try local CPU OCR first when available; handwriting, low-confidence scans, and runs
+    without local OCR fall back to `context.look_at`."""
     read = await asyncio.to_thread(file_text.extract, content, kind)
-    if kind != file_text.PDF or read.status == "failed" or (not read.scanned and pages is None):
+    if kind != file_text.PDF or read.status == "failed":
         return FileWords(file_text.interactive_text(read))
+    outline, outline_hint = _outline_for(read, pages, tool)
+    if not read.scanned and pages is None:
+        return FileWords(file_text.interactive_text(read), outline_hint, outline=outline)
+
     wanted = _wanted(pages, len(read.pages))
     scanned = [page for page in read.scanned if page in wanted]
-    can_look = context.services.look_at is not None and bool(scanned) and file_text.renders_pages()
-    looked_at = scanned[:MOST_SCANNED] if can_look else []
-    left = scanned[MOST_SCANNED:] if can_look else []
+    ocr_words = await _read_with_local_ocr(content, scanned)
+    need_vision = [page for page in scanned if page not in ocr_words]
+    can_look = (
+        context.services.look_at is not None and bool(need_vision) and file_text.renders_pages()
+    )
+    looked_at = need_vision[:MOST_SCANNED] if can_look else []
+    left = need_vision[MOST_SCANNED:] if can_look else []
     covered = range(wanted.start, left[0] if left else wanted.stop)
-    words = await _read_by_looking(content, looked_at, context.services.look_at)
+    vision_words = await _read_by_looking(content, looked_at, context.services.look_at)
+
     parts: list[str] = []
     for page in covered:
-        if page in words:
-            parts.append(words[page][0])
-        elif page in scanned:
+        if page in ocr_words:
+            parts.append(ocr_words[page])
+        elif page in vision_words:
+            parts.append(vision_words[page][0])
+        elif page in need_vision:
             parts.append(f"[Page {page} is scanned, and Atlas can't read scanned pages here]")
         elif text := read.pages[page - 1].strip():
             parts.append(text)
-    said = _said(covered, len(read.pages), [ok for _, ok in words.values()], scanned, left)
+
+    summary = _ReadSummary(
+        covered=covered,
+        total=len(read.pages),
+        ocr_count=sum(1 for p in covered if p in ocr_words),
+        looked=[ok for _, ok in vision_words.values()],
+        remaining_scanned=need_vision,
+        left=left,
+    )
+    said = _said(summary) + outline_hint
     if left:
         last = "" if wanted.stop > len(read.pages) else str(wanted.stop - 1)
         said += f' Read on with {tool} and pages "{left[0]}-{last}".'
-    return FileWords("\n\n".join(parts), said)
+    return FileWords("\n\n".join(parts), said, outline=outline)
 
 
 def _wanted(pages: str | None, total: int) -> range:
@@ -133,30 +199,33 @@ async def _read_by_looking(
     return dict(zip(pages, read_each, strict=True))
 
 
-def _said(
-    covered: range, total: int, looked: list[bool], scanned: list[int], left: list[int]
-) -> str:
+def _said(summary: _ReadSummary) -> str:
     said: list[str] = []
-    first, last = covered.start, covered.stop - 1
-    if len(covered) < total:
+    first, last = summary.covered.start, summary.covered.stop - 1
+    if len(summary.covered) < summary.total:
         said.append(
-            f"This is page {first} of {total}."
+            f"This is page {first} of {summary.total}."
             if first == last
-            else f"These are pages {first}–{last} of {total}."
+            else f"These are pages {first}–{last} of {summary.total}."
         )
-    if read := looked.count(True):
+    if summary.ocr_count:
+        said.append(f"{counted(summary.ocr_count, 'scanned page')} read locally with OCR.")
+    if read := summary.looked.count(True):
         said.append(f"{counted(read, 'scanned page')} read by looking at {_them(read)}.")
-    if failed := looked.count(False):
+    if failed := summary.looked.count(False):
         said.append(f"Atlas couldn't read {counted(failed, 'scanned page')}.")
-    if unread := len(scanned) - len(looked) - len(left):
+    if unread := len(summary.remaining_scanned) - len(summary.looked) - len(summary.left):
         were = "was" if unread == 1 else "were"
         said.append(
             f"Atlas can't read scanned pages here, so {counted(unread, 'scanned page')}"
             f" {were} not read."
         )
-    if left:
-        more = counted(len(left), "more scanned page")
-        said.append(f"{more} {'remains' if len(left) == 1 else 'remain'}, from page {left[0]}.")
+    if summary.left:
+        more = counted(len(summary.left), "more scanned page")
+        said.append(
+            f"{more} {'remains' if len(summary.left) == 1 else 'remain'},"
+            f" from page {summary.left[0]}."
+        )
     return "".join(" " + each for each in said)
 
 

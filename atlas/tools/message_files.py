@@ -118,7 +118,14 @@ async def _read(
         return tool_error(f"Atlas couldn't read {name}: {error}")
     shown = kept(context, key, read.text, _TEXT_CHARS)
     message = f"Read {name}.{read.said}" + (_LONG if len(read.text) > _TEXT_CHARS else "")
-    result = {"name": name, "type": kind_word, "text": shown.text, "note": FROM_OTHERS}
+    result: JsonObject = {
+        "name": name,
+        "type": kind_word,
+        "text": shown.text,
+        "note": FROM_OTHERS,
+    }
+    if read.outline:
+        result["outline"] = read.outline
     return json.dumps({**result, **shown.saved, "message": message}, ensure_ascii=False)
 
 

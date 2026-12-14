@@ -217,7 +217,8 @@ async def read_on_mac(args: JsonObject, context: ToolContext) -> str:
     if "error" in paged:
         return tool_error(str(paged["error"]))
     paged["message"] = f"{paged['message']}{read.said}"
-    return json.dumps({**head, **paged, "untrusted": FROM_OTHERS}, ensure_ascii=False)
+    extra: JsonObject = {"outline": read.outline} if read.outline else {}
+    return json.dumps({**head, **paged, **extra, "untrusted": FROM_OTHERS}, ensure_ascii=False)
 
 
 def _answer(answered: DeviceAnswer, result: dict[str, Any]) -> str:

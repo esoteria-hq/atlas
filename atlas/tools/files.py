@@ -138,7 +138,13 @@ async def connected_file_read(args: JsonObject, context: ToolContext) -> str:
     if len(words.text) > _TEXT_CHARS:
         message += " It is long, so its start and end are here"
         message += "." if posted else "; for a sheet, read one with sheet."
-    result = {"name": name, "type": _TYPES.get(mime_type, mime_type), "text": shown.text}
+    result: dict[str, Any] = {
+        "name": name,
+        "type": _TYPES.get(mime_type, mime_type),
+        "text": shown.text,
+    }
+    if words.outline:
+        result["outline"] = words.outline
     return json.dumps({**where, **result, **shown.saved, "message": message}, ensure_ascii=False)
 
 
