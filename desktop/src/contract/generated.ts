@@ -2875,6 +2875,8 @@ export type CanvasLiveConsent = "none" | "needed" | "changed" | "allowed";
 
 export type CanvasFeedbackRating = "good" | "bad";
 
+export type CanvasTheme = "light" | "dark";
+
 /**
  * A live source's value as the Canvas draws it: the last read or set, else its snapshot
  * (`as_of` null); `error` says why its last read failed, its value kept.
@@ -2991,6 +2993,33 @@ export interface CanvasRefreshResult {
 
 export interface CanvasGetResult {
   canvas: CanvasView | null;
+}
+
+/** One live source value fed into an offscreen Canvas render. */
+export interface CanvasRenderSource {
+  value: JsonValue;
+  asOf?: number | null;
+}
+
+/** Render a compiled Canvas module offscreen on the connected desktop app and return its PNG. */
+export interface CanvasRenderParams {
+  module: string;
+  theme?: CanvasTheme | null;
+  width?: number;
+  height?: number;
+  sources?: { [key: string]: CanvasRenderSource };
+  pictures?: { [key: string]: string };
+}
+
+/** Captured PNG of a Canvas rendered in a hidden, sandboxed desktop window. */
+export interface CanvasRenderResult {
+  media_type: "image/png";
+  data: string;
+  width: number;
+  height: number;
+  content_height: number;
+  theme: CanvasTheme;
+  error?: string | null;
 }
 
 // atlas.api.contracts.card_decisions: Look up an acknowledged or unacknowledged card decision
@@ -5458,7 +5487,8 @@ export type DeviceMethod =
   | "screen.scroll"
   | "screen.key"
   | "screen.type"
-  | "screen.hit_test";
+  | "screen.hit_test"
+  | "canvas.render";
 
 export type DeviceParams =
   | ObsidianSearchParams
@@ -5523,7 +5553,8 @@ export type DeviceParams =
   | AppsActionParams
   | AppsFocusParams
   | AppsWaitParams
-  | ScreenDeviceParams;
+  | ScreenDeviceParams
+  | CanvasRenderParams;
 
 export type DeviceResult =
   | ObsidianSearchResult
@@ -5577,7 +5608,8 @@ export type DeviceResult =
   | AppActed
   | AppsFocusResult
   | AppsWaitResult
-  | ScreenDeviceResult;
+  | ScreenDeviceResult
+  | CanvasRenderResult;
 
 /**
  * What the Device found or did for the ask with this id; the engine checks `result` against
@@ -16941,6 +16973,8 @@ export interface DeviceMethods {
   "apps.type": { params: AppsTypeParams; result: AppActed };
   /** Pause up to three seconds before the next ask. */
   "apps.wait": { params: AppsWaitParams; result: AppsWaitResult };
+  /** Render a compiled Canvas module offscreen in a hidden sandboxed window and return its PNG. */
+  "canvas.render": { params: CanvasRenderParams; result: CanvasRenderResult };
   /**
    * Send up to 1 MiB of a screenshot or recording a coding job on a computer with no Files (Linux)
    * saved in its repository's atlas-artifacts/, as files.read sends a file; anything else, a link

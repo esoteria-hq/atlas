@@ -40,7 +40,7 @@ export const CONNECTOR_NAMES: Record<DeviceConnector, string> = {
   mac_glances: "Glances",
 };
 
-export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
+export const CONNECTOR_OF: Partial<Record<DeviceMethod, DeviceConnector>> = {
   "obsidian.search": "obsidian",
   "obsidian.read": "obsidian",
   "obsidian.write": "obsidian",
@@ -124,6 +124,8 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "screen.hit_test": "mac_screen_control",
 };
 
+const BUILTIN_METHODS = new Set<DeviceMethod>(["canvas.render"]);
+
 const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>([
   "coding.stop",
   "commands.stop",
@@ -132,15 +134,21 @@ const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>([
 ]);
 
 /** Answers asks with `handlers`, refusing any for an app not in `switchedOn()` at that moment
- * (`ALLOWED_WHEN_SWITCHED_OFF` aside). */
+ * (`BUILTIN_METHODS` and `ALLOWED_WHEN_SWITCHED_OFF` aside). */
 export function answerer(
   switchedOn: () => readonly DeviceConnector[],
   handlers: Partial<DeviceHandlers>,
   platform: NodeJS.Platform = process.platform,
 ): (ask: DeviceAsk, signal?: AbortSignal) => Promise<DeviceResult> {
   return async (ask, signal) => {
+    const handled = handlerFor(handlers, ask.method);
+    if (BUILTIN_METHODS.has(ask.method)) {
+      if (!handled) {
+        throw new DeviceRefused("bad_request", `This computer can't do ${ask.method}.`);
+      }
+      return handled(ask.params, signal);
+    }
     const connector = CONNECTOR_OF[ask.method];
-    const handled = connector ? handlerFor(handlers, ask.method) : undefined;
     if (!connector || !handled) {
       throw new DeviceRefused("bad_request", `This computer can't do ${ask.method}.`);
     }

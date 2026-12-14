@@ -221,3 +221,12 @@ class DeviceLine(Protocol):
         changes: bool = True,
         any_switch: bool = False,
     ) -> DeviceAnswer: ...
+
+    async def ask_any_desktop(
+        self,
+        method: str,
+        params: dict[str, Any],
+        *,
+        within_s: float,
+        stopped: asyncio.Event | None = None,
+    ) -> DeviceAnswer: ...
