@@ -183,8 +183,8 @@
         },
         {
           "anchor": "holding-up",
-          "label": "Stopping Atlas",
-          "path": "Home › Stopping Atlas",
+          "label": "Needs you",
+          "path": "Home › Needs you",
           "about": "What only the user can unblock right now: a card, a question, a sign-in.",
           "link": "#atlas/home/holding-up",
           "source": "home/HomeNeeds.tsx"
@@ -486,7 +486,7 @@
           "anchor": "disconnect",
           "label": "Disconnect",
           "path": "Sidebar › Connectors › Manage (an account) › Disconnect",
-          "about": "Disconnects the account after a confirm; an app's sign-in or key is deleted from Atlas after a while, and a custom MCP connection is removed at once.",
+          "about": "Disconnects the account at once after a confirm, deleting its sign-in or key from Atlas.",
           "controls": [
             "Disconnect",
             "Keep it connected"
