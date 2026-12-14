@@ -5,9 +5,11 @@ import argparse
 import asyncio
 import base64
 import json
+import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -15,7 +17,7 @@ from evals.automationbench.gmail import Gmail
 from evals.automationbench.google_calendar import GoogleCalendar
 from evals.automationbench.google_files import GoogleFiles
 from evals.automationbench.run import combine, shard, summary
-from evals.automationbench.run_task import run_task
+from evals.automationbench.run_task import QUIET_LOOKS_IN_A_ROW, Outcome, run_task
 from evals.automationbench.salesforce import Salesforce
 from evals.automationbench.slack import Slack
 from evals.automationbench.transport import BenchTransport, Call
@@ -272,7 +274,7 @@ class StandInWorld:
 
 
 def test_a_task_runs_in_atlas_against_the_world_with_its_card_approved(
-    fake_openai: FakeOpenAI,
+    fake_openai: FakeOpenAI, tmp_path: Path
 ) -> None:
     world = StandInWorld()
     task = Task(
@@ -281,7 +283,7 @@ def test_a_task_runs_in_atlas_against_the_world_with_its_card_approved(
         "simple.email_reply",
         "Do not ask clarifying questions.",
         "Thank Jordan for the new number.",
-        datetime(2026, 2, 20, 10, tzinfo=UTC),
+        datetime(2026, 2, 20, 10, tzinfo=ZoneInfo("America/New_York")),
         ["gmail"],
         USER,
     )
@@ -294,6 +296,7 @@ def test_a_task_runs_in_atlas_against_the_world_with_its_card_approved(
         )
     )
     fake_openai.reply("Sent Jordan a thank-you.")
+    trace_file = tmp_path / "traces" / "3001.json"
 
     outcome = run_task(
         world,
@@ -303,9 +306,12 @@ def test_a_task_runs_in_atlas_against_the_world_with_its_card_approved(
         with_rules=True,
         limit_seconds=60,
         look_every=0.01,
+        quiet_looks=3,
+        trace_out=trace_file,
     )
 
     assert outcome.score["passed"]
+    assert outcome.infra_error is None
     assert [card["kind"] for card in outcome.cards] == ["email.send"]
     assert outcome.tools[:2] == ["SearchEmailThreads", "DraftExternalMessage"]
     [send] = [a for a in world.asked if a.url.endswith("/messages/send")]
@@ -315,7 +321,20 @@ def test_a_task_runs_in_atlas_against_the_world_with_its_card_approved(
     said = [i["content"] for i in conversation(fake_openai.requests[0]) if i.get("role") == "user"]
     asked = str(said[-1])
     assert "Do not ask clarifying questions.\n\nThank Jordan" in asked
-    assert not [c for c in outcome.calls if c.status >= 400]
+    assert not [c for c in outcome.calls if c.failed]
+    exported = json.loads(trace_file.read_text())
+    assert exported["task"]["example_id"] == 3001
+    assert exported["outcome"]["status"] == outcome.status
+    assert exported["score"]["passed"] is True
+    assert len(exported["world_calls"]) == len(outcome.calls)
+    assert set(exported["atlas_traces"]) == {
+        "runs",
+        "trace_calls",
+        "trace_tool_calls",
+        "trace_texts",
+    }
+    assert exported["atlas_traces"]["runs"]
+    assert exported["atlas_traces"]["trace_calls"]
 
 
 def test_pass_k_counts_a_task_only_when_every_run_passed() -> None:
@@ -523,3 +542,59 @@ def test_world_started_loads_named_world_and_meta_handles_missing_endpoint(
         ),
     )
     assert old_world.meta() == {}
+
+
+def test_run_task_defaults_timezone_and_trace_export_handles_missing_tables(
+    tmp_path: Path,
+) -> None:
+    from evals.automationbench.run_task import export_trace, timezone_for
+
+    assert QUIET_LOOKS_IN_A_ROW == 8
+    assert Outcome({}, "done", None, 0.0).infra_error is None
+    assert timezone_for(datetime(2026, 2, 20, 10, tzinfo=ZoneInfo("America/Chicago"))) == (
+        "America/Chicago"
+    )
+    assert timezone_for(datetime(2026, 2, 20, 10, tzinfo=UTC)) == "UTC"
+    assert timezone_for(datetime(2026, 2, 20, 10)) == "UTC"
+
+    db_path = tmp_path / "partial.db"
+    conn = sqlite3.connect(db_path)
+    conn.execute("CREATE TABLE runs (id TEXT PRIMARY KEY, model TEXT)")
+    conn.execute("INSERT INTO runs (id, model) VALUES ('r1', 'gpt-6-luna')")
+    conn.commit()
+    conn.close()
+
+    task = Task(
+        "sales",
+        101,
+        "sales.deal",
+        "rules",
+        "close deal",
+        datetime(2026, 2, 20, 10, tzinfo=UTC),
+        ["gmail"],
+        USER,
+    )
+    outcome = Outcome(
+        {"passed": True, "partial_credit": 1.0, "assertions": []},
+        "completed",
+        None,
+        1.2,
+        calls=[Call("GET", "https://gmail.googleapis.com/x?q=1", 200, False)],
+        spent_usd=0.05,
+        turns=1,
+    )
+    out = tmp_path / "nested" / "trace.json"
+    export_trace(out, task, outcome, db_path)
+
+    payload = json.loads(out.read_text())
+    assert payload["task"]["domain"] == "sales"
+    assert payload["task"]["now"] == "2026-02-20T10:00:00+00:00"
+    assert payload["outcome"]["spent_usd"] == 0.05
+    assert payload["outcome"]["infra_error"] is None
+    assert payload["world_calls"][0]["url"] == "https://gmail.googleapis.com/x?q=1"
+    assert payload["atlas_traces"] == {
+        "runs": [{"id": "r1", "model": "gpt-6-luna"}],
+        "trace_calls": [],
+        "trace_tool_calls": [],
+        "trace_texts": [],
+    }

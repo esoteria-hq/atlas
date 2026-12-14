@@ -3,11 +3,14 @@ are connected the way a user connects them, then pointed at the task's world; th
 in a new chat; every card approved with a click, as the user would; scored by the task's checks.
 """
 
+import json
 import os
+import sqlite3
 import tempfile
 import time
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
@@ -50,8 +53,9 @@ NO_QUESTIONS = (
 _WORKING = frozenset({"ready", "running"})
 _WAITS_ON_ITS_OWN = frozenset({"children", "command", "capacity", "provider", "checkpoint"})
 _CARD_GOING = frozenset({"approved", "pending", "sending"})
-QUIET_LOOKS_IN_A_ROW = 60
+QUIET_LOOKS_IN_A_ROW = 8
 LOOK_EVERY = 0.5
+_TRACE_TABLES = ("runs", "trace_calls", "trace_tool_calls", "trace_texts")
 
 
 @dataclass
@@ -69,6 +73,67 @@ class Outcome:
     cards_left: list[Json] = field(default_factory=list[Json])
     turns: int = 0
     timed_out: bool = False
+    infra_error: str | None = None
+
+
+def timezone_for(now: datetime) -> str:
+    """IANA timezone name from `now` when it carries one, else UTC."""
+    key = getattr(now.tzinfo, "key", None)
+    return key if isinstance(key, str) and key else "UTC"
+
+
+def export_trace(trace_out: Path, task: Task, outcome: Outcome, db_path: Path) -> None:
+    """Write the task, outcome, score, world calls, and read-only Atlas trace tables to JSON."""
+    payload: Json = {
+        "task": {
+            "domain": task.domain,
+            "example_id": task.example_id,
+            "name": task.name,
+            "apps": list(task.apps),
+            "request": task.request,
+            "now": task.now.isoformat(),
+        },
+        "outcome": {
+            "status": outcome.status,
+            "wait_reason": outcome.wait_reason,
+            "timed_out": outcome.timed_out,
+            "infra_error": outcome.infra_error,
+            "seconds": outcome.seconds,
+            "spent_usd": outcome.spent_usd,
+            "turns": outcome.turns,
+            "tools": outcome.tools,
+            "cards": outcome.cards,
+            "cards_left": outcome.cards_left,
+            "questions": outcome.questions,
+            "answers": outcome.answers,
+        },
+        "score": outcome.score,
+        "world_calls": [asdict(call) for call in outcome.calls],
+        "atlas_traces": _read_atlas_traces(db_path),
+    }
+    trace_out.parent.mkdir(parents=True, exist_ok=True)
+    trace_out.write_text(json.dumps(payload, indent=2, default=str) + "\n")
+
+
+def _read_atlas_traces(db_path: Path) -> Json:
+    traces: Json = {table: [] for table in _TRACE_TABLES}
+    if not db_path.is_file():
+        return traces
+    try:
+        conn = sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)
+    except sqlite3.Error:
+        return traces
+    try:
+        conn.row_factory = sqlite3.Row
+        for table in _TRACE_TABLES:
+            try:
+                rows = conn.execute(f"SELECT * FROM {table}").fetchall()
+                traces[table] = [dict(row) for row in rows]
+            except sqlite3.OperationalError:
+                traces[table] = []
+    finally:
+        conn.close()
+    return traces
 
 
 def run_task(
@@ -80,6 +145,8 @@ def run_task(
     with_rules: bool,
     limit_seconds: float,
     look_every: float = LOOK_EVERY,
+    quiet_looks: int = QUIET_LOOKS_IN_A_ROW,
+    trace_out: Path | None = None,
 ) -> Outcome:
     """Run the loaded `task` in a fresh profile on `model` and score its world afterwards.
 
@@ -96,7 +163,7 @@ def run_task(
     with tempfile.TemporaryDirectory(prefix="atlas-automationbench-") as home:
         os.environ["ATLAS_HOME"] = home
         os.environ["ATLAS_VAULT_KEY"] = vault_key()
-        paths.config_file().write_text("timezone: UTC\n")
+        paths.config_file().write_text(f"timezone: {timezone_for(task.now)}\n")
         google, salesforce, slack = FakeGoogle(), FakeSalesforce(clock), FakeSlack(clock)
         user = task.user_address
         google_apps: list[App] = [Gmail(user), GoogleCalendar(user), GoogleFiles()]
@@ -139,7 +206,13 @@ def run_task(
             session = rpc.call("session.create")["session_id"]
             request = f"{task.rules}\n\n{task.request}" if with_rules else task.request
             rpc.call("prompt.submit", {"session_id": session, "text": request})
-            outcome = _drive(rpc, session, deadline=started + limit_seconds, every=look_every)
+            outcome = _drive(
+                rpc,
+                session,
+                deadline=started + limit_seconds,
+                every=look_every,
+                quiet_looks=quiet_looks,
+            )
             outcome.cards_left = [
                 {k: card.get(k) for k in ("kind", "status", "summary", "title")}
                 for card in rpc.call("approval.list")["cards"]
@@ -147,7 +220,9 @@ def run_task(
             outcome.calls = [call for _, _, bench in benches for call in bench.calls]
             outcome.score = world.score()
             outcome.seconds = round(time.monotonic() - started, 1)
-            return outcome
+        if trace_out is not None:
+            export_trace(trace_out, task, outcome, paths.database())
+        return outcome
 
 
 def _connect_salesforce(rpc: Rpc, browser: TestClient, fake: FakeSalesforce, address: str) -> None:
@@ -159,7 +234,14 @@ def _connect_salesforce(rpc: Rpc, browser: TestClient, fake: FakeSalesforce, add
     browser.get("/oauth/callback", params={"code": "bench-code", "state": query["state"]})
 
 
-def _drive(rpc: Rpc, session: str, *, deadline: float, every: float) -> Outcome:
+def _drive(
+    rpc: Rpc,
+    session: str,
+    *,
+    deadline: float,
+    every: float,
+    quiet_looks: int = QUIET_LOOKS_IN_A_ROW,
+) -> Outcome:
     outcome = Outcome({}, "running", None, 0)
     cards: dict[str, Json] = {}
     quiet = 0
@@ -195,7 +277,7 @@ def _drive(rpc: Rpc, session: str, *, deadline: float, every: float) -> Outcome:
             )
         going = any(c["status"] in _CARD_GOING for c in cards.values())
         quiet = quiet + 1 if settled and not going and not new and not events else 0
-        if quiet >= QUIET_LOOKS_IN_A_ROW:
+        if quiet >= quiet_looks:
             return outcome
         if time.monotonic() > deadline:
             outcome.timed_out = True
