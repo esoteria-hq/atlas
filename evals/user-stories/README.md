@@ -56,6 +56,7 @@ environment (`DEEPSEEK_API_KEY` for the default `deepseek-flash`, DeepSeek V4.1 
 ```sh
 PYTHONPATH=. uv run python evals/user-stories/run.py                    # all 96, config/models.yaml's model
 PYTHONPATH=. uv run python evals/user-stories/run.py --arc ARC01         # one arc (repeatable)
+PYTHONPATH=. uv run python evals/user-stories/run.py --arc ARC01 --limit 1
 PYTHONPATH=. uv run python evals/user-stories/run.py --model gpt-5.6-luna --label weaker
 ```
 

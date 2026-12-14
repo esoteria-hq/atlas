@@ -26,11 +26,12 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
+from atlas.harness.agent import Clock
 from evals.engine import recorded_steps, routines_off
-from evals.runner import task_models_file, trial_switches, vault_key, write_report
+from evals.runner import task_models_file, token_trials, trial_switches, vault_key, write_report
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import browser_beside, rep_client
-from tests.api.rpc import Rpc
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.google_calendar import Event
@@ -38,7 +39,8 @@ from tests.fakes.google_data import Mail
 
 type Json = dict[str, Any]
 
-HERE = Path(__file__).parent
+_CODE = Path(__file__).parent
+HERE = _CODE
 USERS = HERE / "users"
 LIMITS = (
     "execution:\n  task_usd: 2\n  profile_day_usd: 20\n  iterations: 40\n"
@@ -128,7 +130,7 @@ def _scoring() -> Any:
 def _sibling(name: str) -> Any:
     """This folder's `name`.py, loaded by path: the folder's name has a dash."""
     specification = importlib.util.spec_from_file_location(
-        f"rolodex_score_{name}", HERE / f"{name}.py"
+        f"rolodex_score_{name}", _CODE / f"{name}.py"
     )
     assert specification and specification.loader
     module = importlib.util.module_from_spec(specification)
@@ -254,6 +256,10 @@ def _vault_key(home: Path) -> str:
     return key
 
 
+def _session_helper() -> Any:
+    return _sibling("session")
+
+
 @contextmanager
 def profile(
     home: Path,
@@ -263,33 +269,38 @@ def profile(
     reading: bool,
     openai: AsyncOpenAI | None = None,
     connect_as: tuple[str, str] | None = None,
-) -> Generator[Rpc]:
+    clock: Clock | None = None,
+) -> Generator[Any]:
     from atlas import config, paths
     from atlas.api.app import create_app
     from atlas.integrations.providers import Providers
 
+    session_mod = _session_helper()
     with in_profile(home), task_models_file(home, model):
         if not paths.config_file().exists():
             paths.config_file().write_text(LIMITS + trial_switches())
+        extra: Json = {"clock": clock} if clock is not None else {}
         app = create_app(
             openai=openai,
             run_briefs=False,
             learn_your_voice=False,
+            rolodex_check_every=0.2,
+            look_every=0.05,
             providers=Providers(google.provider(), FakeMicrosoft().provider()),
             language_model=replace(config.language_model(), model=model),
             own_work={"rolodex_readings", "rolodex_envelopes"} if reading else (),
+            **extra,
         )
         with (
             rep_client(app) as client,
-            client.websocket_connect("/ws") as socket,
+            session_mod.RpcSession(client) as session,
             browser_beside(client) as browser,
         ):
-            rpc = Rpc(socket)
-            routines_off(rpc)
+            routines_off(session.rpc)
             if connect_as:
                 address, name = connect_as
-                connect_google(rpc, browser, google, address, name=name)
-            yield rpc
+                connect_google(session.rpc, browser, google, address, name=name)
+            yield session
 
 
 @dataclass(frozen=True)
@@ -299,15 +310,6 @@ class Fill:
     cost_usd: float
     pages: list[str]
     log: str
-
-
-def _fill_state() -> tuple[bool, bool]:
-    from atlas.api.rolodex_reading import first_fill
-    from atlas.store import rolodex_readings
-    from atlas.store.db import connect
-
-    with closing(connect()) as database:
-        return first_fill(database, None).done, rolodex_readings.at_work(database)
 
 
 def _rolodex_cost() -> float:
@@ -339,36 +341,55 @@ def fill(
     *,
     openai: AsyncOpenAI | None = None,
     within: float = 3600.0,
-    every: float = 5.0,
+    every: float = 0.25,
+    now: datetime | None = None,
 ) -> Fill:
     began = time.monotonic()
     me = user["user"]
-    done, steady = False, 0
+    clock = MovableClock(now or datetime.now(UTC))
+    session_mod = _session_helper()
+    done, steady, stalled = False, 0, 0
     with profile(
-        home, model, google, reading=True, openai=openai, connect_as=(me["address"], me["name"])
+        home,
+        model,
+        google,
+        reading=True,
+        openai=openai,
+        connect_as=(me["address"], me["name"]),
+        clock=clock,
     ):
         while time.monotonic() - began < within:
-            finished, busy = _fill_state()
-            steady = steady + 1 if finished and not busy else 0
-            if steady >= 2:
-                done = True
-                break
+            status = session_mod.fill_status(clock.now.timestamp())
+            if status.done and not status.busy:
+                steady += 1
+                stalled = 0
+                if steady >= 2:
+                    done = True
+                    break
+            elif status.busy:
+                steady = 0
+                stalled = 0
+            elif status.envelope_problem or status.stalled:
+                steady = 0
+                stalled += 1
+                if stalled >= 4:
+                    break
+            elif not status.envelopes_done:
+                steady = 0
+                stalled = 0
+                clock.now = clock.now + timedelta(seconds=15)
+            elif status.next_fill_at is not None:
+                steady = 0
+                stalled = 0
+                target = max(clock.now.timestamp() + 1.0, status.next_fill_at)
+                clock.now = datetime.fromtimestamp(target, UTC)
             time.sleep(every)
         cost, pages = _rolodex_cost(), _pages()
         from atlas import paths
 
-        log = (paths.rolodex_dir() / "log.md").read_text()
+        log_path = paths.rolodex_dir() / "log.md"
+        log = log_path.read_text() if log_path.is_file() else ""
     return Fill(done, round(time.monotonic() - began, 1), round(cost, 4), pages, log)
-
-
-def _settled(rpc: Rpc, session: str) -> list[Json]:
-    events = rpc.events_until_complete(session_id=session)
-    for _ in range(8):
-        tasks = rpc.call("task.list", {"session_id": session})["tasks"]
-        if not any(task["status"] in {"ready", "running"} for task in tasks):
-            break
-        events += rpc.events_until_complete(session_id=session)
-    return events
 
 
 def _chat_usage(session: str) -> Json:
@@ -411,6 +432,7 @@ def ask(
     *,
     openai: AsyncOpenAI | None = None,
     only: set[str] | None = None,
+    limit: int | None = None,
     tries: int = 1,
 ) -> list[Json]:
     scoring = _scoring()
@@ -418,17 +440,18 @@ def ask(
     chats = {chat["id"]: chat_session(user, chat["id"]) for chat in user.get("chats", ())}
     with in_profile(home):
         pages = subject_pages(user)
-    for question in user["questions"]:
-        if only and question["id"] not in only:
-            continue
+    questions = [question for question in user["questions"] if not only or question["id"] in only]
+    if limit is not None:
+        questions = questions[:limit]
+    for question in questions:
         for attempt in range(1, tries + 1):
             with tempfile.TemporaryDirectory() as scratch:
                 copy = Path(scratch) / "home"
                 shutil.copytree(home, copy, symlinks=True)
                 before = _rolodex_head(copy)
-                with profile(copy, model, google, reading=False, openai=openai) as rpc:
+                with profile(copy, model, google, reading=False, openai=openai) as client:
                     verdict = _asked_once(
-                        rpc, question, pages.get(question["id"], []), chats, scoring
+                        client, question, pages.get(question["id"], []), chats, scoring
                     )
                 changed = _rolodex_head(copy) != before
             results.append(
@@ -449,16 +472,23 @@ def _rolodex_head(home: Path) -> str:
 
 
 def _asked_once(
-    rpc: Rpc, question: Json, pages: list[str], chats: dict[str, str], scoring: Any
+    client: Any, question: Json, pages: list[str], chats: dict[str, str], scoring: Any
 ) -> Json:
-    session = rpc.call("session.create")["session_id"]
+    session_mod = _session_helper()
+    created = client.call("session.create")
+    session, epoch = str(created["session_id"]), str(created["epoch"])
     began = time.monotonic()
-    rpc.call("prompt.submit", {"session_id": session, "text": question["ask"]})
-    events = _settled(rpc, session)
+    client.call("prompt.submit", {"session_id": session, "text": question["ask"]})
+    events, saw_truncated = session_mod.settled(client, session, epoch=epoch)
     seconds = round(time.monotonic() - began, 1)
     steps = [step["payload"] for step in recorded_steps(session)]
+    messages = [e["payload"]["content"] for e in events if e["type"] == "message.sent"]
+    if saw_truncated:
+        recovered = session_mod.recover_sent_messages(client, session)
+        if recovered:
+            messages = recovered
     asked = scoring.Asked(
-        messages=[e["payload"]["content"] for e in events if e["type"] == "message.sent"],
+        messages=messages,
         steps=steps,
         seconds=seconds,
         usage=_chat_usage(session),
@@ -473,6 +503,7 @@ def run_user(
     openai: AsyncOpenAI | None = None,
     keep: Path | None = None,
     only: set[str] | None = None,
+    limit: int | None = None,
     within: float = 3600.0,
     tries: int = 2,
     filled: Path | None = None,
@@ -485,17 +516,17 @@ def run_user(
         if not home.is_dir():
             raise SystemExit(f"{home} holds no profile: run with --keep {filled} first")
         signed_in_again(home, google, user["user"]["address"])
-        results = ask(home, user, model, google, openai=openai, only=only, tries=tries)
+        results = ask(home, user, model, google, openai=openai, only=only, limit=limit, tries=tries)
         return {"user": user["id"], "fill": {"reused": home.name}, "results": results}
     with tempfile.TemporaryDirectory() as scratch:
         home = keep / user["id"] if keep else Path(scratch) / user["id"]
         if home.exists():
             shutil.rmtree(home)
         home.mkdir(parents=True)
-        made = fill(home, user, model, google, openai=openai, within=within)
+        made = fill(home, user, model, google, openai=openai, within=within, now=now)
         chats_written(home, user, model, now)
         checked = pages_checked(home, user, model, openai, now) if check_pages else None
-        results = ask(home, user, model, google, openai=openai, only=only, tries=tries)
+        results = ask(home, user, model, google, openai=openai, only=only, limit=limit, tries=tries)
     return {
         "user": user["id"],
         "fill": {
@@ -511,7 +542,8 @@ def run_user(
 
 
 def _report_path(name: str) -> Path:
-    return HERE / "results" / f"{datetime.now(UTC):%Y-%m-%d}-{name}.json"
+    full_name = "+".join([name, *token_trials()])
+    return HERE / "results" / f"{datetime.now(UTC):%Y-%m-%d}-{full_name}.json"
 
 
 def signed_in_again(home: Path, google: FakeGoogle, address: str) -> None:
@@ -535,11 +567,12 @@ def pages_checked(
     from atlas.harness.openai_transport import client_from_config
 
     check = _sibling("page_check")
-    client = openai or client_from_config(model)
-    if client is None:
-        raise SystemExit(f"no key for {model}: the page check calls it")
-    sample = check.claims(paths.rolodex_dir(home), user["id"])
-    rows = asyncio.run(check.judged(client, model, user, sample, now.date()))
+    with in_profile(home), task_models_file(home, model):
+        client = openai or client_from_config(model)
+        if client is None:
+            raise SystemExit(f"no key for {model}: the page check calls it")
+        sample = check.claims(paths.rolodex_dir(home), user["id"])
+        rows = asyncio.run(check.judged(client, model, user, sample, now.date()))
     return {**check.counted(rows), "rows": rows}
 
 
@@ -566,6 +599,7 @@ def main() -> None:
     parser.add_argument("--model", default=config.language_model().model)
     parser.add_argument("--user", action="append", dest="users", help="a file name in users/")
     parser.add_argument("--question", action="append", dest="questions", help="a question id")
+    parser.add_argument("--limit", type=int, default=None, help="run at most N questions in total")
     parser.add_argument("--label", default="", help="added to the report's name")
     parser.add_argument("--keep", type=Path, help="keep each user's profile in this folder")
     parser.add_argument("--within", type=float, default=3600.0, help="seconds the fill may take")
@@ -577,24 +611,40 @@ def main() -> None:
         "--no-page-check", action="store_true", help="don't judge the filled pages' lines"
     )
     known = parser.parse_known_args()[0]
+    if known.limit is not None and known.limit <= 0:
+        raise SystemExit("--limit must be positive")
     name = f"{known.model}+{known.label}" if known.label else known.model
     if (taken := _report_path(name)).exists():
         raise SystemExit(f"{taken.name} is already a report: name this run with another --label")
-    users = [user for user in every_user() if not known.users or user["id"] in set(known.users)]
+    wanted_users = {each.removesuffix(".json") for each in known.users} if known.users else None
+    users = [user for user in every_user() if wanted_users is None or user["id"] in wanted_users]
+    if wanted_users is not None and not users:
+        raise SystemExit(f"no user matching {sorted(wanted_users)} in {USERS}")
     scoring = _scoring()
-    runs = [
-        run_user(
+    only = set(known.questions) if known.questions else None
+    remaining = known.limit
+    runs: list[Json] = []
+    for user in users:
+        if remaining is not None and remaining <= 0:
+            break
+        selected = [q for q in user["questions"] if not only or q["id"] in only]
+        if not selected:
+            continue
+        user_limit = min(len(selected), remaining) if remaining is not None else None
+        run = run_user(
             user,
             known.model,
             keep=known.keep,
-            only=set(known.questions) if known.questions else None,
+            only=only,
+            limit=user_limit,
             within=known.within,
             tries=known.tries,
             filled=known.filled,
             check_pages=not known.no_page_check,
         )
-        for user in users
-    ]
+        runs.append(run)
+        if remaining is not None and user_limit is not None:
+            remaining -= user_limit
     results = [result for run in runs for result in run["results"]]
     write_report(HERE, name, results)
     summary = scoring.summary(results)

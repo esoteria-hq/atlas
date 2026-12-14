@@ -613,11 +613,11 @@ def test_main_respects_user_and_limit_and_writes_scorecard_compatible_report(
     monkeypatch.setattr(run, "_scoring", lambda: module("scoring"))
     monkeypatch.setattr(run, "every_user", lambda: [user_a, user_b])
     real_run_user = run.run_user
-    monkeypatch.setattr(
-        run,
-        "run_user",
-        lambda u, m, **kw: real_run_user(u, m, openai=fake_openai.client(), **kw),
-    )
+
+    def run_user_fake(user: dict[str, Any], model: str, **kwargs: Any) -> dict[str, Any]:
+        return real_run_user(user, model, openai=fake_openai.client(), **kwargs)
+
+    monkeypatch.setattr(run, "run_user", run_user_fake)
     monkeypatch.setattr(
         sys,
         "argv",

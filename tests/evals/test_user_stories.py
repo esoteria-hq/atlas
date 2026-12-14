@@ -133,11 +133,13 @@ def test_a_widget_where_nothing_needed_asking_and_a_tool_named_to_the_user_fail(
 
 
 class _DisconnectFirstSocket:
-    """Stall the first `/ws` socket after `prompt.submit` so Atlas overflows the Outbox (1013)."""
+    """Stall `/ws` after the target `prompt.submit` so Atlas overflows the Outbox (1013)."""
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, *, disconnect_on_submit: int = 2) -> None:
         self._app = app
+        self._disconnect_on_submit = disconnect_on_submit
         self.ws_connections = 0
+        self.submit_count = 0
         self.closed_codes: list[int] = []
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -145,24 +147,20 @@ class _DisconnectFirstSocket:
             await self._app(scope, receive, send)
             return
         self.ws_connections += 1
-        conn_index = self.ws_connections
-        prompt_accepted = False
+        target_active = False
         stalled_once = False
 
         async def wrapped_send(message: Message) -> None:
-            nonlocal prompt_accepted, stalled_once
+            nonlocal target_active, stalled_once
             text = str(message.get("text", ""))
             if message["type"] == "websocket.close":
                 self.closed_codes.append(int(message.get("code", 1000)))
+            elif message["type"] == "websocket.send" and '"status":"streaming"' in text:
+                self.submit_count += 1
+                if self.submit_count == self._disconnect_on_submit:
+                    target_active = True
             elif (
-                conn_index == 1
-                and message["type"] == "websocket.send"
-                and '"status":"streaming"' in text
-            ):
-                prompt_accepted = True
-            elif (
-                conn_index == 1
-                and prompt_accepted
+                target_active
                 and not stalled_once
                 and message["type"] == "websocket.send"
                 and '"method":"event"' in text
@@ -235,7 +233,7 @@ def test_run_suite_recovers_turn_messages_and_questions_when_replay_is_truncated
             "SendToUser",
             {
                 "content": "Here is a friendlier draft.",
-                "type": "message",
+                "type": "text",
             },
         )
     )
@@ -244,7 +242,10 @@ def test_run_suite_recovers_turn_messages_and_questions_when_replay_is_truncated
             "SendToUser",
             {
                 "type": "widget",
-                "widget": {"prompt": "Send this version?", "options": [{"label": "Yes"}]},
+                "widget": {
+                    "prompt": "Send this version?",
+                    "options": [{"label": "Yes"}, {"label": "No"}],
+                },
             },
         )
     )
