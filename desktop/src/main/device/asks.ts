@@ -124,7 +124,11 @@ export const CONNECTOR_OF: Partial<Record<DeviceMethod, DeviceConnector>> = {
   "screen.hit_test": "mac_screen_control",
 };
 
-const BUILTIN_METHODS = new Set<DeviceMethod>(["canvas.render"]);
+const BUILTIN_METHODS: ReadonlySet<string> = new Set<DeviceMethod>(["canvas.render"]);
+
+export const isDeviceMethod = (method: unknown): method is DeviceMethod =>
+  typeof method === "string" &&
+  (Object.hasOwn(CONNECTOR_OF, method) || BUILTIN_METHODS.has(method));
 
 const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>([
   "coding.stop",

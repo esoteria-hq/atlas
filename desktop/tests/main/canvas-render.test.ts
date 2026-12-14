@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { hiddenWindowRenderer, renderCanvas } from "../../src/main/canvas-render";
 import { answerer } from "../../src/main/device/asks";
+import { openDeviceLine, type SocketEvents } from "../../src/main/device/line";
 
 const windows = vi.hoisted(() => ({ destroyed: 0 }));
 vi.mock("electron", () => ({
@@ -130,5 +131,58 @@ describe("canvas.render", () => {
     });
 
     expect(result).toMatchObject({ media_type: "image/png", width: 1280, theme: "dark" });
+  });
+
+  it("accepts canvas.render wire frames through openDeviceLine", async () => {
+    const sent: string[] = [];
+    let events: SocketEvents | undefined;
+    const line = openDeviceLine({
+      connection: () => ({ serverUrl: "http://127.0.0.1:8700", token: "dev" }),
+      hello: () => ({ device_id: "d1", name: "Test", platform: "linux", connectors: [] }),
+      open: (_url, _protocols, on) => {
+        events = on;
+        return { send: (text) => sent.push(text), close: () => {} };
+      },
+      answer: answerer(() => [], {
+        "canvas.render": async (params) => ({
+          media_type: "image/png",
+          data: "iVBORw0KGgo=",
+          width: params.width ?? 1280,
+          height: params.height ?? 800,
+          content_height: 700,
+          theme: params.theme ?? "dark",
+        }),
+      }),
+    });
+    try {
+      events?.open();
+      events?.message(JSON.stringify({ type: "ready" }));
+      events?.message(
+        JSON.stringify({
+          type: "ask",
+          id: "wire-1",
+          method: "canvas.render",
+          params: { module: "exports.default = App;", width: 1280, height: 800 },
+        }),
+      );
+      await vi.waitFor(() => {
+        expect(sent.some((frame) => frame.includes('"wire-1"'))).toBe(true);
+      });
+      const raw = sent.find((frame) => frame.includes('"wire-1"'));
+      expect(JSON.parse(raw ?? "{}")).toEqual({
+        type: "answer",
+        id: "wire-1",
+        result: {
+          media_type: "image/png",
+          data: "iVBORw0KGgo=",
+          width: 1280,
+          height: 800,
+          content_height: 700,
+          theme: "dark",
+        },
+      });
+    } finally {
+      line.stop();
+    }
   });
 });
