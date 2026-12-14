@@ -117,6 +117,7 @@ class ReadySession(BrowserSession):
             if isinstance(error.__cause__, PageStuck):
                 raise error.__cause__ from None
             raise
+        _fail_detached_sessions(self._cdp_client_root)
 
     async def reconnect(self) -> None:
         """Clear failed replacement state and finish cleanup despite repeated cancellation; a
@@ -126,6 +127,7 @@ class ReadySession(BrowserSession):
         except BaseException:
             await self._clear_connection()
             raise
+        _fail_detached_sessions(self._cdp_client_root)
 
     async def reconnect_existing(self) -> None:
         """Reattach only the last verified page; never create or choose a substitute tab."""
@@ -144,6 +146,7 @@ class ReadySession(BrowserSession):
                     additional_headers=self.browser_profile.headers or None,
                     max_ws_frame_size=200 * 1024 * 1024,
                 )
+                _fail_detached_sessions(client)
                 self._cdp_client_root = client
                 await client.start()
                 targets = (await client.send.Target.getTargets())["targetInfos"]
@@ -257,6 +260,76 @@ def session_for(cdp_url: str, downloads: Path) -> ReadySession:
             downloads_path=downloads,
         ),
     )
+
+
+class _DetachedSessionGuard:
+    """Fails in-flight CDP requests immediately when Chrome detaches their target session."""
+
+    def __init__(self, client: Any) -> None:
+        self._client = client
+        self._in_flight: dict[str, set[asyncio.Future[None]]] = {}
+        self._orig_send_raw = client.send_raw
+        registry = client._event_registry
+        self._orig_handle_event = registry.handle_event
+        object.__setattr__(client, "send_raw", self._send_raw)
+        object.__setattr__(registry, "handle_event", self._handle_event)
+        object.__setattr__(client, "_atlas_detach_guard", True)
+
+    def _prune_done_pending(self) -> None:
+        for mid, pending in list(self._client.pending_requests.items()):
+            if pending.done():
+                self._client.pending_requests.pop(mid, None)
+
+    def _notify_detached(self, session_id: str) -> None:
+        for waiter in list(self._in_flight.get(session_id, ())):
+            if not waiter.done():
+                waiter.set_result(None)
+
+    async def _send_raw(
+        self, method: str, params: Any = None, session_id: str | None = None
+    ) -> dict[str, Any]:
+        if not session_id:
+            return cast(
+                dict[str, Any],
+                await self._orig_send_raw(method=method, params=params, session_id=session_id),
+            )
+        detached: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        waiters = self._in_flight.setdefault(session_id, set())
+        waiters.add(detached)
+        call: asyncio.Task[dict[str, Any]] = asyncio.create_task(
+            self._orig_send_raw(method=method, params=params, session_id=session_id)
+        )
+        try:
+            done, _ = await asyncio.wait((call, detached), return_when=asyncio.FIRST_COMPLETED)
+            if call in done:
+                return call.result()
+            call.cancel()
+            with contextlib.suppress(BaseException):
+                await call
+            self._prune_done_pending()
+            raise RuntimeError(f"Target session {session_id} detached during {method}.")
+        except BaseException:
+            if not call.done():
+                call.cancel()
+                with contextlib.suppress(BaseException):
+                    await call
+            raise
+        finally:
+            waiters.discard(detached)
+            if not waiters:
+                self._in_flight.pop(session_id, None)
+
+    async def _handle_event(self, method: str, params: Any, session_id: str | None = None) -> bool:
+        if method == "Target.detachedFromTarget" and isinstance(params, dict):
+            detached_session = cast(dict[str, Any], params).get("sessionId")
+            if isinstance(detached_session, str):
+                self._notify_detached(detached_session)
+        return bool(await self._orig_handle_event(method, params, session_id))
+
+
+def _fail_detached_sessions(client: Any) -> None:
+    if client is not None and not getattr(client, "_atlas_detach_guard", False):
+        _DetachedSessionGuard(client)
 
 
 def _snapshots_read_struck_text() -> None:

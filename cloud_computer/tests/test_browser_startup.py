@@ -153,9 +153,9 @@ def test_detached_target_fails_in_flight_cdp_requests_immediately(tmp_path: Path
                     await ws.send(json.dumps({"id": mid, "result": {}}))
 
         async with websockets.serve(handle, "127.0.0.1", 0) as server:
-            port = server.sockets[0].getsockname()[1]
+            port = int(next(iter(server.sockets)).getsockname()[1])
             session = session_for(f"ws://127.0.0.1:{port}", tmp_path / "downloads")
-            session._previous_page = page_target  # pyright: ignore[reportPrivateUsage]
+            session._previous_page = page_target  # pyright: ignore[reportPrivateUsage] - seeds the target reconnect_existing reattaches
             try:
                 await session.reconnect_existing()
                 async with asyncio.timeout(1.0):
@@ -165,8 +165,8 @@ def test_detached_target_fails_in_flight_cdp_requests_immediately(tmp_path: Path
                             session_id=child_session,
                         )
             finally:
-                session._intentional_stop = True  # pyright: ignore[reportPrivateUsage]
-                await session._clear_connection()  # pyright: ignore[reportPrivateUsage]
+                session._intentional_stop = True  # pyright: ignore[reportPrivateUsage] - skips background reconnect on test teardown
+                await session._clear_connection()  # pyright: ignore[reportPrivateUsage] - closes the test CDP client cleanly
                 await stop_for_good(session.event_bus)
 
     asyncio.run(exercise())

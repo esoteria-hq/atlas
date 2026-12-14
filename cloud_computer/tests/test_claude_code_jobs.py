@@ -318,7 +318,7 @@ def test_tasks_stop_during_progress_check_still_ends_the_job_stopped(
     service: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     checking_progress = threading.Event()
-    execute = LocalTerminal._execute  # pyright: ignore[reportPrivateUsage]
+    execute = LocalTerminal._execute  # pyright: ignore[reportPrivateUsage] - pauses the progress check mid-run
 
     async def held_progress(
         self: LocalTerminal,
