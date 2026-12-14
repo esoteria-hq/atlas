@@ -87,6 +87,7 @@ _CHAT = (
     "WriteCanvas",
     "EditCanvas",
     "ReadCanvas",
+    "PreviewCanvas",
     "ListCanvases",
     "SetCanvasData",
     "SaveCanvasImage",

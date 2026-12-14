@@ -2,14 +2,15 @@
 captured PNG visually, and optionally keeps a screenshot file to attach in chat."""
 
 import base64
+import json
 
-import pytest
 from fastapi.testclient import TestClient
 
 from tests.api.fake_mac import mac_on_the_line, start_run, tool_output
 from tests.api.message_uploads import PIXEL
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_canvases import PIPELINE
+from tests.api.tool_results import result_item
 from tests.api.tool_runs import run_tool
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
 from tests.fakes.side_calls import is_side_call
@@ -18,12 +19,7 @@ _PIXEL_B64 = base64.b64encode(PIXEL).decode()
 
 
 def _is_look(body: Json) -> bool:
-    return any(
-        isinstance(item.get("content"), list)
-        and any(part.get("type") == "input_image" for part in item["content"])
-        for item in body.get("input", [])
-        if isinstance(item, dict)
-    )
+    return '"type": "input_image"' in json.dumps(body.get("input", []))
 
 
 def test_preview_canvas_renders_over_device_line_and_inspects_visually(
@@ -130,7 +126,11 @@ def test_preview_canvas_save_image_can_be_attached_in_chat_from_subagent(
         ToolCall("SendToUser", {"content": "Capturing it now.", "end_turn": True}), when=is_parent
     )
     fake_openai.reply(
-        ToolCall("PreviewCanvas", {"canvas_id": canvas_id, "save_image": True}),
+        ToolCall(
+            "PreviewCanvas",
+            {"canvas_id": canvas_id, "save_image": True},
+            call_id="preview-call",
+        ),
         when=is_child,
     )
     child_done = Hold()
@@ -163,7 +163,7 @@ def test_preview_canvas_save_image_can_be_attached_in_chat_from_subagent(
             },
         )
         child_done.wait_reached()
-        child_out = tool_output(fake_openai, "PreviewCanvas")
+        child_out = json.loads(result_item(fake_openai, "preview-call")["output"])
         saved_id.append(child_out["image_file_id"])
         child_done.release()
         rpc.events_until_complete(session_id=session)

@@ -2875,8 +2875,6 @@ export type CanvasLiveConsent = "none" | "needed" | "changed" | "allowed";
 
 export type CanvasFeedbackRating = "good" | "bad";
 
-export type CanvasTheme = "light" | "dark";
-
 /**
  * A live source's value as the Canvas draws it: the last read or set, else its snapshot
  * (`as_of` null); `error` says why its last read failed, its value kept.
@@ -3004,7 +3002,7 @@ export interface CanvasRenderSource {
 /** Render a compiled Canvas module offscreen on the connected desktop app and return its PNG. */
 export interface CanvasRenderParams {
   module: string;
-  theme?: CanvasTheme | null;
+  theme?: "light" | "dark" | null;
   width?: number;
   height?: number;
   sources?: { [key: string]: CanvasRenderSource };
@@ -3018,7 +3016,7 @@ export interface CanvasRenderResult {
   width: number;
   height: number;
   content_height: number;
-  theme: CanvasTheme;
+  theme: "light" | "dark";
   error?: string | null;
 }
 
@@ -16973,7 +16971,7 @@ export interface DeviceMethods {
   "apps.type": { params: AppsTypeParams; result: AppActed };
   /** Pause up to three seconds before the next ask. */
   "apps.wait": { params: AppsWaitParams; result: AppsWaitResult };
-  /** Render a compiled Canvas module offscreen in a hidden sandboxed window and return its PNG. */
+  /** Render a compiled Canvas module offscreen in a hidden sandboxed window and return a PNG. */
   "canvas.render": { params: CanvasRenderParams; result: CanvasRenderResult };
   /**
    * Send up to 1 MiB of a screenshot or recording a coding job on a computer with no Files (Linux)

@@ -14,7 +14,7 @@ import { within } from "./within";
 const RENDER_MS = 30_000;
 const ERROR_PREFIX = "This Canvas couldn't be drawn:";
 
-export interface CapturedCanvas {
+interface CapturedCanvas {
   png: Uint8Array;
   width: number;
   height: number;
@@ -22,7 +22,7 @@ export interface CapturedCanvas {
   error: string | null;
 }
 
-export interface CanvasRenderer {
+interface CanvasRenderer {
   capture(
     url: string,
     opts: { width: number; height: number; theme: CanvasTheme },
@@ -64,7 +64,7 @@ async function capturedFrom(
       'document.getElementById("canvas")?.childElementCount ?? 0',
     ),
   );
-  const measured = (await window.webContents.executeJavaScript(
+  const rawMeasured: unknown = await window.webContents.executeJavaScript(
     `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
       const err = document.querySelector("#canvas .ac-text")?.textContent?.trim() ?? "";
       resolve({
@@ -72,7 +72,8 @@ async function capturedFrom(
         error: err.startsWith(${JSON.stringify(ERROR_PREFIX)}) ? err : null,
       });
     })))`,
-  )) as { contentHeight: number; error: string | null };
+  );
+  const measured = readMeasured(rawMeasured, height);
   const image = await window.webContents.capturePage();
   const png = image.toPNG();
   return {
@@ -82,6 +83,21 @@ async function capturedFrom(
     contentHeight: measured.contentHeight,
     error: measured.error,
   };
+}
+
+function readMeasured(
+  raw: unknown,
+  fallbackHeight: number,
+): { contentHeight: number; error: string | null } {
+  if (typeof raw !== "object" || raw === null) {
+    return { contentHeight: fallbackHeight, error: null };
+  }
+  const rawHeight = "contentHeight" in raw ? raw.contentHeight : undefined;
+  const rawError = "error" in raw ? raw.error : undefined;
+  const contentHeight =
+    typeof rawHeight === "number" && Number.isFinite(rawHeight) ? rawHeight : fallbackHeight;
+  const error = typeof rawError === "string" && rawError.length > 0 ? rawError : null;
+  return { contentHeight, error };
 }
 
 export async function renderCanvas(

@@ -13,7 +13,6 @@ from atlas.api.contracts.version_diff import VersionDiffResult
 type CanvasSourceKind = Literal["connector", "routine"]
 type CanvasLiveConsent = Literal["none", "needed", "changed", "allowed"]
 type CanvasFeedbackRating = Literal["good", "bad"]
-type CanvasTheme = Literal["light", "dark"]
 
 
 def _none(value: object) -> bool:
@@ -171,7 +170,7 @@ class CanvasRenderParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     module: str = Field(min_length=1)
-    theme: CanvasTheme | None = None
+    theme: Literal["light", "dark"] | None = None
     width: int = Field(default=1280, ge=320, le=1920)
     height: int = Field(default=800, ge=320, le=2400)
     sources: dict[str, CanvasRenderSource] = Field(default_factory=dict[str, CanvasRenderSource])
@@ -187,7 +186,7 @@ class CanvasRenderResult(BaseModel):
     width: int
     height: int
     content_height: int
-    theme: CanvasTheme
+    theme: Literal["light", "dark"]
     error: str | None = Field(default=None, exclude_if=_none)
 
 
@@ -196,6 +195,6 @@ CANVAS_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
         "canvas.render",
         CanvasRenderParams,
         CanvasRenderResult,
-        "Render a compiled Canvas module offscreen in a hidden sandboxed window and return its PNG.",
+        "Render a compiled Canvas module offscreen in a hidden sandboxed window and return a PNG.",
     ),
 )
