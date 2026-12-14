@@ -17,8 +17,8 @@ A Wake-up's stage, observations and their admission, what an event's run reads, 
   thread (`open_item_runs.held_by`), working (running, queued, or waiting on its own helpers or a
   command), done, dropped with why (cancelled otherwise, fenced or stopped) or failed. Done says
   how: asked (its task waits on the user's yes, answer or fix, `waits.need`), did it (the Results
-  its work or its helpers produced, as Home's Today's output reads them: `trail_cards`,
-  `trail_reviewed`, each entry naming its task), told (its last run's Run outcome is card shown
+  its work or its helpers produced, as Home's Today's output reads them, from `trail_cards`,
+  each entry naming its task), told (its last run's Run outcome is card shown
   or held) or nothing (quiet, or its card refused). `atlas trace why` and `atlas trace proactive`
   show it on each kept change, with the run to `atlas trace show`.
 - The Cards log (`store.cards_log`) reads what became of everything Atlas brought on its
