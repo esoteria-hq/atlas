@@ -351,6 +351,7 @@ _MONEY = frozenset(
         "RequestCardPurchase",
         "ProposeFinanceChange",
         "FindApolloEmails",
+        "EnrichProspectList",
         "RunClayResearch",
     }
 )

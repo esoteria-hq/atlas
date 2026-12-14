@@ -407,6 +407,7 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         *_PROSPECT_READS,
         "EditProspectList",
         "FilterProspectList",
+        "EnrichProspectList",
         "FindApolloEmails",
         "RunClayResearch",
         "SaveVaultEntry",

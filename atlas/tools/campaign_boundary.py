@@ -12,6 +12,7 @@ _EFFECTS = {
     "SendEmail",
     "EditCrmRecord",
     "FindApolloEmails",
+    "EnrichProspectList",
     "RunClayResearch",
     "CreateInstantlyCampaign",
     "LaunchInstantlyCampaign",

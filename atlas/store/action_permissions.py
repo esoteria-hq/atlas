@@ -11,7 +11,11 @@ from atlas.store.approvals import Card, JsonObject, find_card
 from atlas.store.connections import find_connection
 from atlas.tool_names import current_name
 
-_CREDIT_ACTIONS = {"apollo.emails": "FindApolloEmails", "clay.research": "RunClayResearch"}
+_CREDIT_ACTIONS = {
+    "apollo.emails": "FindApolloEmails",
+    "clay.research": "RunClayResearch",
+    "prospects.waterfall": "EnrichProspectList",
+}
 
 
 def check(database: sqlite3.Connection, card: Card) -> None:

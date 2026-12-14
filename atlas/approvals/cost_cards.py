@@ -7,13 +7,14 @@ import math
 import sqlite3
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
+from typing import Any, cast
 
 import httpx
 
 from atlas.approvals import app_spends, clay_research
 from atlas.approvals.spent import Spent, credits, left_out_since, people
-from atlas.connections import apollo_emails
-from atlas.connections.reach import Reach
+from atlas.connections import apollo_emails, prospect_waterfall
+from atlas.connections.reach import Reach, reach_by_id
 from atlas.integrations.errors import ProviderError, may_have_done
 from atlas.store.approvals import Card, JsonObject
 from atlas.store.prospects import drop_left_out, rows_without_email, write_emails
@@ -210,8 +211,76 @@ def _affordable(payload: JsonObject) -> int:
     return math.floor(float(payload["balance"]) / float(payload["credits_each"]))
 
 
+async def _prospect_waterfall(card: Card, reach: Reach, database: sqlite3.Connection) -> Spent:
+    payload = card.payload
+    list_id, count = str(payload["list_id"]), int(payload["count"])
+    selected = [int(row) for row in payload.get("rows", [])]
+    covered = rows_without_email(database, list_id, rows=selected)[:count]
+    dropped = set(drop_left_out(database, list_id))
+    rows = [row for row in covered if row.row not in dropped]
+    raw_providers = payload.get("providers")
+    entries = (
+        [
+            cast(dict[str, Any], item)
+            for item in cast(list[object], raw_providers)
+            if isinstance(item, dict)
+        ]
+        if isinstance(raw_providers, list)
+        else []
+    )
+    steps: list[prospect_waterfall.WaterfallStep] = []
+    for entry in entries:
+        conn_id = str(entry.get("connection_id") or "")
+        provider_id = str(entry.get("provider") or "")
+        name = str(entry.get("name") or provider_id)
+        resolved = reach if conn_id == reach.connection.id else reach_by_id(reach.using, conn_id)
+        if resolved is not None and provider_id in prospect_waterfall.PROVIDERS:
+            steps.append(prospect_waterfall.WaterfallStep(provider_id, name, resolved))
+    if not steps:
+        return Spent(
+            "failed",
+            {
+                "said": "No waterfall providers are still connected.",
+                "credits_spent": 0.0,
+                "balance": None,
+            },
+            "The connected email-finder providers were disconnected before the waterfall ran.",
+        )
+    outcome = await prospect_waterfall.run_waterfall(rows, steps)
+    updates = [*outcome.found_rows, *outcome.not_found_rows]
+    if updates:
+        write_emails(database, list_id, updates)
+    after_balances = [await prospect_waterfall.provider_balance(step) for step in steps]
+    after = (
+        sum(b for b in after_balances if b is not None)
+        if after_balances and all(b is not None for b in after_balances)
+        else None
+    )
+    emails = "1 email" if outcome.found == 1 else f"{outcome.found:,} emails"
+    parts = [f"{step.name}: {step.found}" for step in outcome.steps if step.found or not step.error]
+    breakdown = f" ({', '.join(parts)})" if parts else ""
+    errors = [f"{step.name}: {step.error}" for step in outcome.steps if step.error]
+    dropped_count = len(covered) - len(rows)
+    said = f"Looked up {people(outcome.looked_up)}: found {emails}{breakdown}."
+    if dropped_count:
+        said += f" {left_out_since(dropped_count)}, not looked up."
+    if errors and not outcome.found and all(step.error for step in outcome.steps):
+        return Spent(
+            "failed",
+            {"said": said, "credits_spent": outcome.credits_spent, "balance": after},
+            f"Waterfall failed: {'; '.join(errors)}.",
+        )
+    if errors:
+        said += f" Skipped failed provider(s): {'; '.join(errors)}."
+    return Spent(
+        "sent",
+        {"said": said, "credits_spent": outcome.credits_spent, "balance": after},
+    )
+
+
 _WORK: Mapping[str, Callable[[Card, Reach, sqlite3.Connection], Awaitable[Spent]]] = {
     "apollo.emails": _apollo_emails,
     "clay.research": clay_research.research,
+    "prospects.waterfall": _prospect_waterfall,
     app_spends.WORK: app_spends.run,
 }
