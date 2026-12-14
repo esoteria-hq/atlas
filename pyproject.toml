@@ -18,6 +18,7 @@ dependencies = [
     "idna>=3.20,<4",
     "joserfc>=1.7.5,<2",
     "jsonschema>=4.26,<5",
+    "liteparse>=2.23.4,<3",
     "markitdown[docx,pptx]>=0.1.6,<0.2",
     "numpy>=2.5,<3",
     "onnxruntime>=1.20.1,<2",  # runs the voice detector (atlas/voice/voice_detector.py)
@@ -295,7 +296,7 @@ layers = [
     host_load : http_pools : install_git : item_links : key_file : \
     linear_event_route : local_embeddings : local_models : \
     local_secrets : model_providers : model_relay_route : model_settings : no_follow : \
-    one_off_tasks : \
+    ocr_models : one_off_tasks : \
     page_ground : paths : process_families : profile_tokens : \
     pictures : \
     reading_settings : \
