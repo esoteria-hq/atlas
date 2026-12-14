@@ -142,4 +142,50 @@ describe("versions of one file", () => {
     await user.click(await within(deckCard(1)).findByRole("button", { name: "Open preview" }));
     await waitFor(() => expect(within(openPane()).getByText(DECK)).toBeInTheDocument());
   });
+
+  it("editing a file and sending the newer copy in one reply never shows the superseded draft below it", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "Pull my RL notes into Markdown{Enter}");
+    const run = await engine.nextRun();
+    const draft: ArtifactView = {
+      ...NOTES,
+      id: "rl-notes-v1",
+      name: "Obsidian RL reading list and notes.md",
+      size: 16,
+      digest: "d-rl-v1",
+      source_path: null,
+      reply_id: 2,
+      created_at: 1791696600,
+    };
+    const fixed: ArtifactView = {
+      ...draft,
+      id: "rl-notes-v2",
+      size: 17,
+      digest: "d-rl-v2",
+      created_at: 1791696608,
+    };
+    const canvas: ArtifactView = {
+      ...NOTES,
+      id: "rl-canvas-v1",
+      name: "RL knowledge graph.canvas.tsx",
+      kind: "canvas",
+      media_type: "text/plain",
+      source_path: null,
+      reply_id: 2,
+      created_at: 1791696610,
+    };
+    publish(engine, run.sessionId, draft, "draft typo link");
+    publish(engine, run.sessionId, fixed, "fixed clean link");
+    publish(engine, run.sessionId, canvas, "export default function App() { return null; }");
+    await engineDoes(() =>
+      run.send("", { type: "attachment", attachment: { path: fixed.id, alt: "" } }),
+    );
+    await engineDoes(() => run.send("I pulled the saved links into one Markdown file."));
+    await engineDoes(() => run.complete());
+
+    await waitFor(() => expect(cardsNamed("Obsidian RL reading list and notes.md")).toHaveLength(1));
+    await waitFor(() => expect(cardsNamed("RL knowledge graph.canvas.tsx")).toHaveLength(1));
+    expect(within(openPane()).getByText("fixed clean link")).toBeInTheDocument();
+  });
 });
