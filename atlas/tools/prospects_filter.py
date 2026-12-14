@@ -419,8 +419,9 @@ class FilterProspectListParams(BaseModel):
 
 
 _SCHEMA: JsonObject = schema_from_model(
-    "Pre-enrichment ICP filter: drop poor-fit rows on a prospect list before spending credits"
-    " (use dry_run=true to preview; EditProspectList for exact text filters).",
+    "Filter kept rows on a prospect list against plain-English ICP criteria before spending"
+    " enrichment credits. Not for exact text filters (use EditProspectList instead). Returns"
+    " kept and dropped counts, reasons, model used, and estimated credit savings.",
     FilterProspectListParams,
 )
 

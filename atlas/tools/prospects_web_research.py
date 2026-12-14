@@ -332,7 +332,8 @@ class ResearchProspectListParams(BaseModel):
 
 _SCHEMA: JsonObject = schema_from_model(
     "Research each unique company on a prospect list via web search (no Clay needed) and write"
-    " cited answers to the Signal column. Deduplicates people by company.",
+    " cited answers to the Signal column. Not for Clay-backed functions (use RunClayResearch"
+    " instead). Returns counts of researched companies, updated rows, and per-company answers.",
     ResearchProspectListParams,
 )
 

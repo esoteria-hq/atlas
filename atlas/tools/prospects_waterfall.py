@@ -234,10 +234,11 @@ class EnrichProspectListParams(BaseModel):
 
 
 _SCHEMA: JsonObject = schema_from_model(
-    "Multi-provider email waterfall across connected finders (Hunter, Prospeo, Tomba, Icypeas,"
-    " Blitz, Apollo); cascades misses to each next provider. "
+    "Run a multi-provider email waterfall across connected finders (Hunter, Prospeo, Tomba,"
+    " Icypeas, Blitz, Apollo), cascading misses to each next provider. "
     + USES_CREDITS
-    + " Supports sample_rows (e.g. 1) to test before enriching all rows.",
+    + " Not for finding new people (use FindApolloProspects or SaveAppProspects instead)."
+    " Returns the proposed approval card id, list id, and provider chain.",
     EnrichProspectListParams,
 )
 
