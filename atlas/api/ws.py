@@ -96,6 +96,7 @@ from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.webhook_config import WebhookSettings
 from atlas.local_embeddings import LocalEmbeddingDownloads
 from atlas.local_models import LocalModels
+from atlas.local_tts import LocalTtsDownloads
 from atlas.side_model import SideModel
 from atlas.store import (
     action_reviews,
@@ -137,6 +138,8 @@ class Accounts:
     speech_downloads: LocalModels = field(default_factory=LocalModels)
     # This engine's local embedding model downloads, for Settings › Models › Embeddings.
     embedding_downloads: LocalEmbeddingDownloads = field(default_factory=LocalEmbeddingDownloads)
+    # This engine's built-in local TTS downloads, for voice memos and Settings › Models › Audio.
+    tts_downloads: LocalTtsDownloads = field(default_factory=LocalTtsDownloads)
 
 
 @dataclass

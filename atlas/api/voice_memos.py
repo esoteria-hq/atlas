@@ -1,4 +1,5 @@
-"""Playing a voice memo over the socket, spoken by Deepgram's Aura-2.
+"""Playing a voice memo over the socket: built-in local Kokoro-82M ONNX by default, an optional
+local OpenAI-compatible TTS server (such as Voicebox or Qwen3-TTS), or cloud Deepgram Aura-2.
 
 See docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md."""
 
@@ -11,7 +12,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from atlas import config
+from atlas import config_voice
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.voice_memos import (
     VoiceMemoAudioParams,
@@ -22,20 +23,28 @@ from atlas.api.contracts.voice_memos import (
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.integrations import deepgram_speak
-from atlas.integrations.deepgram_speak import SpeakFailed
+from atlas.local_tts import LocalTtsDownloads
 from atlas.store import allowances, paid_calls, voice_memo_audio
 from atlas.store.sessions import display_history, find_session
 from atlas.store.usage import Usage
 from atlas.tool_names import current_call
 from atlas.tools.registry import SEND_TO_USER, SentMessage, parse_arguments, read_sent
+from atlas.tts_models import DeepgramTtsChoice, LocalTtsChoice, TtsChoice
+from atlas.voice.speak import (
+    SpeakUnavailable,
+    cache_voice_key,
+    media_type_of,
+    speak_stretch,
+    trace_provider,
+)
 
 if TYPE_CHECKING:
     import sqlite3
 
     from atlas.api.ws import RpcConnection
 
-# The stretches: the first at most 280 characters, so speech
-# starts soon; each after it at most 1,500, inside Deepgram's 2,000; five in all.
+# The stretches: the first at most 280 characters, so speech starts soon; each after it at most
+# 1,500, inside Deepgram's 2,000; five in all.
 FIRST_CHARACTERS = 280
 LATER_CHARACTERS = 1_500
 MOST_SEGMENTS = 5
@@ -74,6 +83,9 @@ async def memo_segments(
     connection: RpcConnection, params: VoiceMemoParams
 ) -> VoiceMemoSegmentsResult:
     cut, truncated = segments(_memo(connection.database, params).content)
+    choice = config_voice.tts_choice()
+    if isinstance(choice, LocalTtsChoice):
+        connection.accounts.tts_downloads.prefetch(choice.model)
     return VoiceMemoSegmentsResult(segments=cut, truncated=truncated)
 
 
@@ -84,40 +96,55 @@ async def memo_audio(
     cut, _ = segments(_memo(database, params).content)
     if params.segment >= len(cut):
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "The memo has no such stretch.")
-    voice = config.speech_voice()
-    key = (params.session_id, params.tool_call_id, params.segment, voice)
+    choice = config_voice.tts_choice()
+    cache_key = cache_voice_key(choice)
+    key = (params.session_id, params.tool_call_id, params.segment, cache_key)
     async with _making.setdefault(key, asyncio.Lock()):
         audio = voice_memo_audio.kept(database, *key)
         if audio is None:
-            audio = await _speak(database, cut[params.segment], voice, connection.accounts.clock)
+            audio, media_type = await _speak(
+                database,
+                cut[params.segment],
+                choice,
+                connection.accounts.tts_downloads,
+                connection.accounts.clock,
+            )
             voice_memo_audio.keep(database, *key, audio, now=connection.now())
+        else:
+            media_type = media_type_of(audio)
     _making.pop(key, None)
-    return VoiceMemoAudioResult(
-        data=base64.b64encode(audio).decode(), media_type=deepgram_speak.MEDIA_TYPE
-    )
+    return VoiceMemoAudioResult(data=base64.b64encode(audio).decode(), media_type=media_type)
 
 
 async def _speak(
-    database: sqlite3.Connection, text: str, voice: str, clock: Callable[[], datetime]
-) -> bytes:
-    try:
-        reservation = allowances.reserve(
-            deepgram_speak.cost(text), profile=allowances.of_profile(database, clock)
-        )
-    except allowances.AllowanceExceeded as error:
-        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    database: sqlite3.Connection,
+    text: str,
+    choice: TtsChoice,
+    downloads: LocalTtsDownloads,
+    clock: Callable[[], datetime],
+) -> tuple[bytes, str]:
+    reservation = None
+    if isinstance(choice, DeepgramTtsChoice):
+        try:
+            reservation = allowances.reserve(
+                deepgram_speak.cost(text), profile=allowances.of_profile(database, clock)
+            )
+        except allowances.AllowanceExceeded as error:
+            raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    provider_name, model_name = trace_provider(choice)
     traced = paid_calls.begin(
         database,
         kind="speech",
-        provider="Deepgram",
-        model=voice,
-        words=f"{len(text):,} characters as {voice}",
+        provider=provider_name,
+        model=model_name,
+        words=f"{len(text):,} characters as {choice.voice}",
         now=clock().timestamp(),
     )
     try:
-        audio = await deepgram_speak.speak(text, voice)
-    except SpeakFailed as failed:
-        allowances.settle(reservation, None if failed.billed else 0.0)
+        spoken = await speak_stretch(text, choice, downloads=downloads)
+    except SpeakUnavailable as failed:
+        if reservation is not None:
+            allowances.settle(reservation, None if failed.billed else 0.0)
         paid_calls.failed(
             traced,
             status=failed.status,
@@ -127,17 +154,20 @@ async def _speak(
         )
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(failed)) from failed
     except BaseException:
-        allowances.settle(reservation, None)
+        if reservation is not None:
+            allowances.settle(reservation, None)
         paid_calls.cut(traced, now=clock().timestamp())
         raise
-    allowances.settle(reservation, deepgram_speak.cost(text))
+    if reservation is not None:
+        allowances.settle(reservation, spoken.cost_usd)
+    kind_label = "WAV" if spoken.media_type == "audio/wav" else "MP3"
     paid_calls.answered(
         traced,
-        made=f"{len(text):,} characters spoken as {len(audio):,} bytes of MP3",
-        usage=Usage(cost_usd=deepgram_speak.cost(text)),
+        made=f"{len(text):,} characters spoken as {len(spoken.data):,} bytes of {kind_label}",
+        usage=Usage(cost_usd=spoken.cost_usd),
         now=clock().timestamp(),
     )
-    return audio
+    return spoken.data, spoken.media_type
 
 
 def _memo(database: sqlite3.Connection, params: VoiceMemoParams) -> SentMessage:

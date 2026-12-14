@@ -401,6 +401,7 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
         startup_webhooks=webhook_config.load(),
         speech_downloads=engine.speech_downloads,
         embedding_downloads=engine.embedding_downloads,
+        tts_downloads=engine.tts_downloads,
     )
 
 

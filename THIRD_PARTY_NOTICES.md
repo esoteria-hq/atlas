@@ -996,3 +996,16 @@ checks its exact size and SHA-256 against the pins in `atlas/smolvm_runtime.py`.
   - `virglrenderer` (MIT), `libepoxy` (MIT), and `MoltenVK` on macOS (Apache License 2.0).
   - `agent-rootfs` (Alpine Linux minirootfs, `crun` GPL-2.0-or-later / `libcrun` LGPL-2.1-or-later /
     `argp-standalone` LGPL-2.0-or-later, `crane` Apache License 2.0, Mesa Venus guest driver MIT).
+
+## Kokoro-82M ONNX and Misaki lexicons
+
+Atlas downloads Kokoro-82M quantized ONNX weights and voice embeddings on demand into the user's
+local profile (`atlas/tts_models.py`, `atlas/local_tts.py`) to speak voice memos locally, alongside
+the Misaki US/UK English pronunciation lexicons. Nothing is vendored in this repository; each file
+is fetched from upstream and verified by pinned size and SHA-256.
+
+- Kokoro-82M model weights: [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
+  (Apache License 2.0); ONNX export assets from
+  [thewh1teagle/kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) (MIT License).
+- Misaki English lexicons (`us_gold.json`, `us_silver.json`, `gb_gold.json`, `gb_silver.json`):
+  [hexgrad/misaki](https://github.com/hexgrad/misaki) (Apache License 2.0).

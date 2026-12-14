@@ -77,6 +77,7 @@ from atlas.integrations.tavily import Tavily
 from atlas.integrations.typesafe import Decider
 from atlas.local_embeddings import LocalEmbeddingDownloads
 from atlas.local_models import LocalModels
+from atlas.local_tts import LocalTtsDownloads
 from atlas.memory.store import convert_old_files
 from atlas.proactive import guest_asks, next_check_wakes, routine_dispatch, trace_copy
 from atlas.side_model import SideModel
@@ -163,6 +164,7 @@ class Engine:
     sign_ins: SignIns
     speech_downloads: LocalModels = field(default_factory=LocalModels)
     embedding_downloads: LocalEmbeddingDownloads = field(default_factory=LocalEmbeddingDownloads)
+    tts_downloads: LocalTtsDownloads = field(default_factory=LocalTtsDownloads)
     relay_broker: RelayBroker | None = None
     wake: WakeQueue | None = None
 
@@ -647,7 +649,11 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
         heard_here.append(VOICE_DETECTOR)
     local_models.drop_unfinished(*heard_here)
     devices, clock, models = engine.devices, engine.using.clock, engine.speech_downloads
-    database, embeddings = engine.using.database, engine.embedding_downloads
+    database, embeddings, tts = (
+        engine.using.database,
+        engine.embedding_downloads,
+        engine.tts_downloads,
+    )
     warmed: set[tuple[str, bool]] = set()
     warmed_embeddings: set[str] = set()
 
@@ -668,6 +674,10 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
             SPEAKER_LABELS, desktop_on_line=desktop_on_line, now=clock().timestamp()
         )
 
+    async def stop_downloads() -> None:
+        await embeddings.stop()
+        await tts.stop()
+
     return [
         Concern(
             "local_models",
@@ -677,7 +687,7 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
                 failed="keeping the local speech model ready failed; the next look tries again",
                 stalls_after=LOCAL_MODEL_DOWNLOAD_STALLS,
             ),
-            close=embeddings.stop,
+            close=stop_downloads,
         )
     ]
 
