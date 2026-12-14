@@ -46,6 +46,7 @@ SUPPORTED = frozenset(
     {"gmail", "google_calendar", "google_sheets", "google_drive", "hubspot", "salesforce", "slack"}
 )
 _GOOGLE = frozenset({"gmail", "google_calendar", "google_sheets", "google_drive"})
+_DRIVE_READONLY = "https://www.googleapis.com/auth/drive.readonly"
 _BENCH_MEMBER = SlackMember("UBENCH0USER", "", "Bench User", handle="bench")
 ANSWERS = 2
 NO_QUESTIONS = (
@@ -237,6 +238,17 @@ def run_task(
         return outcome
 
 
+def google_scopes_for(apps: list[str]) -> list[str] | None:
+    """Eval-only Google scopes: tasks that seed `google_drive` connect with `drive.readonly` (which
+    Atlas supports for existing/Stage-2 accounts) while Sheets-only tasks stay on Stage-1
+    `drive.file`."""
+    if "google_drive" not in apps:
+        return None
+    from atlas.integrations.google import GOOGLE_SCOPES
+
+    return [*GOOGLE_SCOPES, _DRIVE_READONLY]
+
+
 def _connect_apps(
     rpc: Rpc,
     browser: TestClient,
@@ -248,7 +260,7 @@ def _connect_apps(
     slack: FakeSlack,
 ) -> None:
     if _GOOGLE & set(apps):
-        connect_google(rpc, browser, google, user)
+        connect_google(rpc, browser, google, user, scopes=google_scopes_for(apps))
     if "hubspot" in apps:
         connect_hubspot(rpc, browser, hubspot, user)
     if "salesforce" in apps:

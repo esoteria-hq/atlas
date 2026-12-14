@@ -409,7 +409,8 @@ def _only_atlas_files(reaches: list[Reach]) -> str:
         return ""
     return (
         " In Google Drive, Atlas finds only the files it made; it reads any other Google Doc,"
-        " Sheet or Slides file by the link the user gives."
+        " Sheet or Slides file by its file or spreadsheet ID or link (pass the ID or link"
+        " directly to ReadConnectedFile or RunGoogleMethod)."
     )
 
 

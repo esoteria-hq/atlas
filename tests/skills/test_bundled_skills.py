@@ -110,8 +110,9 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # API-key connector; using-treg guides Treg's first-class Research MCP connector and supersedes
 # hosted MCP reference; using-microsoft adds Teams Graph admin-consent and separate-grant guidance
 # and removes stray bridge wording; using-okta, using-gusto, using-docusign, using-x, and
-# using-linkedin-publish guide the five launch demo connectors).
-GUIDE_VERSIONS = "509e43e919459a85745774b8df9c0140bd2a3c22bfcdfe4877c708b713ff23b3"
+# using-linkedin-publish guide the five launch demo connectors; using-google tells Atlas to open a
+# known Google Doc, Sheet or Slides ID or link directly before asking for a link).
+GUIDE_VERSIONS = "4e5612a6166b58ff2f6f2e0ca92f9aae3d3f8fc832b4793955da3b87046f6e51"
 
 
 def test_no_connector_guide_package_changed() -> None:

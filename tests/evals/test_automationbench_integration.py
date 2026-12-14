@@ -367,3 +367,66 @@ def test_google_adapters_map_unconnected_service_401_to_403() -> None:
     assert Gmail(USER).response(gmail_req, unconnected).status_code == 403
     cal_req = httpx.Request("GET", "https://www.googleapis.com/calendar/v3/users/me/calendarList")
     assert GoogleCalendar(USER).response(cal_req, unconnected).status_code == 403
+
+
+def test_google_files_translates_drive_queries_including_trashed_fulltext_and_id() -> None:
+    import asyncio
+
+    import httpx
+
+    from evals.automationbench.google_files import GoogleFiles
+
+    files_payload = json.dumps(
+        {
+            "kind": "drive#fileList",
+            "files": [
+                {
+                    "id": "ss_compliance",
+                    "name": "Vendor Compliance Tracker",
+                    "mimeType": "application/vnd.google-apps.spreadsheet",
+                },
+                {
+                    "id": "doc_capex",
+                    "name": "CapEx Approval Policy",
+                    "mimeType": "application/vnd.google-apps.document",
+                },
+                {
+                    "id": "doc_audit",
+                    "name": "Quarterly Audit Notes",
+                    "mimeType": "application/vnd.google-apps.document",
+                },
+            ],
+            "incompleteSearch": False,
+        }
+    )
+    seen_q: list[str] = []
+
+    async def fetch(asked: Asked) -> str:
+        seen_q.append(str(asked.params.get("q", "")))
+        return files_payload
+
+    gf = GoogleFiles()
+
+    def search(q: str) -> list[str]:
+        req = httpx.Request("GET", "https://www.googleapis.com/drive/v3/files", params={"q": q})
+        resp = asyncio.run(gf.answer(req, fetch))
+        assert resp.status_code == 200
+        return [f["id"] for f in resp.json()["files"]]
+
+    assert search("trashed = false") == ["ss_compliance", "doc_capex", "doc_audit"]
+    assert search(
+        "name = 'ss_compliance' and mimeType = 'application/vnd.google-apps.spreadsheet'"
+        " and trashed = false"
+    ) == ["ss_compliance"]
+    assert search("trashed = false and fullText contains 'CapEx approval policy'") == ["doc_capex"]
+    assert search("name contains 'cleanup' or name contains 'audit'") == ["doc_audit"]
+    assert all(q == "" for q in seen_q)
+
+
+def test_automationbench_google_scopes_grant_drive_readonly_only_for_drive_tasks() -> None:
+    from atlas.integrations import google
+    from evals.automationbench.run_task import google_scopes_for
+
+    drive_scopes = google_scopes_for(["gmail", "google_drive", "google_sheets"])
+    assert drive_scopes is not None and google.all_of_drive(tuple(drive_scopes))
+    assert google_scopes_for(["gmail", "google_sheets"]) is None
