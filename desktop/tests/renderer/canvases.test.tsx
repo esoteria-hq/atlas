@@ -636,3 +636,118 @@ it("records and toggles Good page / Bad page feedback on an open Canvas", async 
     { file_id: "canvas-v1", rating: null },
   ]);
 });
+
+it("switches between saved Canvas versions with distinct frames and shows unified changes", async () => {
+  const v1Module = 'const canvas_1 = require("atlas/canvas");\nconst title = "Q3";';
+  const v2Module = 'const canvas_1 = require("atlas/canvas");\nconst title = "Q4";';
+  const engine = engineWithACanvas();
+  const v1 = {
+    canvas_id: "c1",
+    title: "Q4 pipeline",
+    version: 1,
+    module: v1Module,
+    file_id: "canvas-v1",
+    updated_at: 1791696600,
+    live_consent: "none" as const,
+  };
+  const v2 = {
+    canvas_id: "c1",
+    title: "Q4 pipeline",
+    version: 2,
+    module: v2Module,
+    file_id: "canvas-v2",
+    updated_at: 1791697200,
+    live_consent: "none" as const,
+  };
+  engine.canvasFiles.set("canvas-v1", "c1");
+  engine.canvases = [v2];
+  engine.canvasHistory.set("c1", [v1, v2]);
+
+  const { user, computer } = await openMainWindow({ engine });
+  await searchTo(user, "Activity");
+  await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
+  const file = await screen.findByRole("article", { name: "Q4 pipeline.canvas.tsx" });
+  const v2Frame = await within(file).findByTitle("Q4 pipeline");
+  const v2Src = v2Frame.getAttribute("src");
+  expect(computer.sealedCanvases.at(-1)?.fileId).toBe("canvas-v2");
+
+  await user.click(await within(file).findByRole("button", { name: "Version 1" }));
+  await waitFor(() => expect(computer.sealedCanvases.at(-1)?.fileId).toBe("canvas-v1"));
+  expect(computer.sealedCanvases.at(-1)?.module).toBe(v1Module);
+  const v1Frame = await within(file).findByTitle("Q4 pipeline");
+  expect(v1Frame.getAttribute("src")).not.toBe(v2Src);
+  expect(within(file).getByText("Viewing v1 of 2")).toBeInTheDocument();
+
+  await user.click(within(file).getByRole("button", { name: "Version 2" }));
+  await waitFor(() => expect(computer.sealedCanvases.at(-1)?.fileId).toBe("canvas-v2"));
+  expect(within(file).queryByText("Viewing v1 of 2")).toBeNull();
+
+  await user.click(within(file).getByRole("button", { name: "Changes" }));
+  const diff = await within(file).findByLabelText("Version changes");
+  expect(within(file).getByText("v1 to v2")).toBeInTheDocument();
+  expect(diff).toHaveTextContent('-const title = "Q3";');
+  expect(diff).toHaveTextContent('+const title = "Q4";');
+
+  await user.click(within(file).getByRole("button", { name: "Back to view" }));
+  expect(within(file).queryByLabelText("Version changes")).toBeNull();
+  expect(await within(file).findByTitle("Q4 pipeline")).toBeInTheDocument();
+});
+
+it("queues multiple block comments in Canvas Comment mode and sends review_comments in one pass", async () => {
+  const { user, engine, frameSays } = await canvasBesideAcme();
+  const pane = screen.getByRole("complementary", { name: "Preview" });
+  const commentButton = within(pane).getByRole("button", { name: "Comment" });
+  expect(commentButton.closest("header")).toBe(
+    within(pane).getByRole("button", { name: "Point at a part" }).closest("header"),
+  );
+
+  await user.click(commentButton);
+  expect(commentButton).toHaveAttribute("aria-pressed", "true");
+
+  frameSays({ kind: "selection", at: "14:9", block: "Bars", row: 0, text: "Acme $120,000" });
+  expect(await within(pane).findByText("Bars · row 1")).toBeInTheDocument();
+  await user.type(within(pane).getByLabelText("Comment note"), "Highlight Acme in cobalt");
+  await user.click(within(pane).getByRole("button", { name: "Add comment" }));
+
+  frameSays({
+    kind: "selection",
+    at: "28:4",
+    block: "Summary",
+    row: null,
+    text: "Total pipeline $450k",
+  });
+  expect(await within(pane).findByText("Summary")).toBeInTheDocument();
+  await user.type(within(pane).getByLabelText("Comment note"), "Add YoY delta beside total");
+  await user.click(within(pane).getByRole("button", { name: "Add comment" }));
+
+  expect(within(pane).getByText("2 pinned comments")).toBeInTheDocument();
+  await user.click(within(pane).getByRole("button", { name: "Apply 2 comments" }));
+
+  await waitFor(() => expect(submitted(engine)).toHaveLength(1));
+  expect(submitted(engine)[0]).toMatchObject({
+    session_id: "acme",
+    text: "Apply 2 comments to Q4 pipeline",
+    review_comments: [
+      {
+        kind: "canvas",
+        file_id: "canvas-v1",
+        at: "14:9",
+        block: "Bars",
+        row: 0,
+        text: "Acme $120,000",
+        note: "Highlight Acme in cobalt",
+      },
+      {
+        kind: "canvas",
+        file_id: "canvas-v1",
+        at: "28:4",
+        block: "Summary",
+        row: null,
+        text: "Total pipeline $450k",
+        note: "Add YoY delta beside total",
+      },
+    ],
+  });
+  expect(within(pane).queryByText("2 pinned comments")).toBeNull();
+  expect(commentButton).toHaveAttribute("aria-pressed", "false");
+});

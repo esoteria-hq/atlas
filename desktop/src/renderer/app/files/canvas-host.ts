@@ -1,7 +1,7 @@
 // What a Canvas may do where it is open: name the part the user picked, and send a reply's words.
 import { createContext, useContext } from "react";
 import { type HostMessage, PICKED_MOST, REPLY_MOST } from "../../../canvas/kit/host";
-import type { CanvasSelection } from "../../../contract/generated";
+import type { CanvasSelection, ReviewComment } from "../../../contract/generated";
 import { isRecord } from "../../../shared/narrow";
 
 export interface CanvasFrom {
@@ -12,6 +12,7 @@ export interface CanvasFrom {
 export interface CanvasHost {
   pick?: (selection: CanvasSelection) => void;
   reply(text: string, from: CanvasFrom): void;
+  applyComments?: (summary: string, comments: ReviewComment[]) => boolean;
 }
 
 /** The host outside a chat or Make: a reply opens the Canvas's chat with its words, unsent. */

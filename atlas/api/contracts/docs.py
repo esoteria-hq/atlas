@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
+from atlas.api.contracts.version_diff import VersionDiffResult
 
 type DocBy = Literal["atlas", "user"]
 
@@ -18,8 +19,16 @@ class DocParams(BaseModel):
     )
 
 
+class DocGetParams(DocParams):
+    version: int | None = Field(
+        default=None,
+        ge=1,
+        description="Specific version to read; null returns the newest version.",
+    )
+
+
 class DocView(BaseModel):
-    """A Doc at its newest version, and who saved that version."""
+    """A Doc at a version, and who saved that version."""
 
     model_config = ConfigDict(extra="forbid")
     doc_id: str
@@ -33,6 +42,31 @@ class DocView(BaseModel):
 class DocGetResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     doc: DocView | None
+
+
+class DocVersionEntry(BaseModel):
+    """One saved version in a Doc's history."""
+
+    model_config = ConfigDict(extra="forbid")
+    version: int
+    by: DocBy
+    updated_at: float
+
+
+class DocVersionsResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    doc_id: str | None
+    versions: list[DocVersionEntry]
+
+
+class DocDiffParams(DocParams):
+    from_version: int = Field(ge=1)
+    to_version: int = Field(ge=1)
+
+
+class DocDiffResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    diff: VersionDiffResult | None
 
 
 class DocSaveParams(Keyed, DocParams):

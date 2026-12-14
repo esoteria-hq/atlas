@@ -138,6 +138,11 @@ export function SessionPage() {
     reply: (text) => {
       if (!chat.send(text)) toast("Atlas can't take that yet. Press it again in a moment.");
     },
+    applyComments: (summary, reviewComments) => {
+      if (chat.send(summary, { reviewComments })) return true;
+      toast("Atlas can't take that yet. Press it again in a moment.");
+      return false;
+    },
   };
 
   const newest = state.messages.at(-1);

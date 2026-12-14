@@ -80,6 +80,20 @@ def newest(database: sqlite3.Connection, canvas_id: str) -> Version | None:
     return Version(*row) if row else None
 
 
+def version(database: sqlite3.Connection, canvas_id: str, number: int) -> Version | None:
+    row = database.execute(
+        f"{_VERSION} WHERE canvas_id=? AND version=?", (canvas_id, number)
+    ).fetchone()
+    return Version(*row) if row else None
+
+
+def versions(database: sqlite3.Connection, canvas_id: str) -> list[Version]:
+    rows = database.execute(
+        f"{_VERSION} WHERE canvas_id=? ORDER BY version ASC", (canvas_id,)
+    ).fetchall()
+    return [Version(*row) for row in rows]
+
+
 def of_file(database: sqlite3.Connection, file_id: str) -> Version | None:
     row = database.execute(f"{_VERSION} WHERE file_id=?", (file_id,)).fetchone()
     return Version(*row) if row else None

@@ -393,3 +393,88 @@ def test_canvas_feedback_records_clears_and_resets_for_new_version(
         },
     )
     assert rpc.call("canvas.get", {"file_id": file_id})["canvas"]["feedback"] is None
+
+
+def test_canvas_versions_historical_read_and_diff(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    made = run_tool(fake_openai, rpc, "WriteCanvas", {"contents": PIPELINE}).result
+    file_id = made["file"]["id"]
+    run_tool(
+        fake_openai,
+        rpc,
+        "EditCanvas",
+        {
+            "canvas_id": made["canvas_id"],
+            "edits": [{"old_string": '"$168,000"', "new_string": '"$212,000"'}],
+        },
+    )
+
+    history = rpc.call("canvas.versions", {"file_id": file_id})
+    assert history["canvas_id"] == made["canvas_id"]
+    assert [v["version"] for v in history["versions"]] == [1, 2]
+
+    v1 = rpc.call("canvas.get", {"file_id": file_id, "version": 1})["canvas"]
+    v2 = rpc.call("canvas.get", {"file_id": file_id})["canvas"]
+    assert v1["version"] == 1 and "$168,000" in v1["module"]
+    assert v2["version"] == 2 and "$212,000" in v2["module"]
+    assert v1["file_id"] != v2["file_id"]
+    assert rpc.call("canvas.get", {"file_id": file_id, "version": 99})["canvas"] is None
+
+    compared = rpc.call("canvas.diff", {"file_id": file_id, "from_version": 1, "to_version": 2})[
+        "diff"
+    ]
+    assert compared["from_version"] == 1 and compared["to_version"] == 2
+    assert compared["added"] == 1 and compared["removed"] == 1
+    assert any(
+        line["kind"] == "remove" and "$168,000" in line["text"] for line in compared["lines"]
+    )
+    assert any(line["kind"] == "add" and "$212,000" in line["text"] for line in compared["lines"])
+
+
+def test_canvas_batch_review_comments_reach_the_model_in_one_turn(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    made = run_tool(fake_openai, rpc, "WriteCanvas", {"contents": PIPELINE}).result
+    file_id = made["file"]["id"]
+    session_id = made["file"]["session_id"]
+    fake_openai.reply("Updated both blocks in one pass.")
+
+    rpc.call(
+        "prompt.submit",
+        {
+            "session_id": session_id,
+            "text": "Apply 2 comments to Q4 pipeline",
+            "review_comments": [
+                {
+                    "kind": "canvas",
+                    "file_id": file_id,
+                    "at": "11:7",
+                    "block": "Metrics",
+                    "row": None,
+                    "text": "Open pipeline $168,000",
+                    "note": "Show deal count beside the total.",
+                },
+                {
+                    "kind": "canvas",
+                    "file_id": file_id,
+                    "at": "14:9",
+                    "block": "Bars",
+                    "row": 0,
+                    "text": "Acme $120000",
+                    "note": "Format numbers with commas.",
+                },
+            ],
+        },
+    )
+    rpc.events_until_complete(session_id=session_id)
+
+    [*_, said] = [
+        str(item["content"])
+        for item in conversation(fake_openai.requests[-1])
+        if item.get("type") == "message" and item.get("role") == "user"
+    ]
+    assert said.startswith('Apply 2 comments to Q4 pipeline\n\n<review_comments count="2">')
+    assert f'target="canvas" canvas_id="{made["canvas_id"]}"' in said
+    assert 'source="source.canvas.tsx:11:7" block="Metrics"' in said
+    assert 'source="source.canvas.tsx:14:9" block="Bars" row="0"' in said
+    assert 'note: "Show deal count beside the total."' in said
+    assert 'note: "Format numbers with commas."' in said

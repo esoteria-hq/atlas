@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.events import JsonValue
 from atlas.api.contracts.request_keys import Keyed
+from atlas.api.contracts.version_diff import VersionDiffResult
 
 type CanvasSourceKind = Literal["connector", "routine"]
 type CanvasLiveConsent = Literal["none", "needed", "changed", "allowed"]
@@ -46,6 +47,39 @@ class CanvasParams(BaseModel):
         max_length=100,
         description="A Canvas's published file: any of its versions' card names the Canvas.",
     )
+
+
+class CanvasGetParams(CanvasParams):
+    version: int | None = Field(
+        default=None,
+        ge=1,
+        description="Specific version to read; null returns the newest version.",
+    )
+
+
+class CanvasVersionEntry(BaseModel):
+    """One compiled version in a Canvas's history."""
+
+    model_config = ConfigDict(extra="forbid")
+    version: int
+    file_id: str
+    updated_at: float
+
+
+class CanvasVersionsResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    canvas_id: str | None
+    versions: list[CanvasVersionEntry]
+
+
+class CanvasDiffParams(CanvasParams):
+    from_version: int = Field(ge=1)
+    to_version: int = Field(ge=1)
+
+
+class CanvasDiffResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    diff: VersionDiffResult | None
 
 
 class CanvasAllowLiveParams(Keyed):

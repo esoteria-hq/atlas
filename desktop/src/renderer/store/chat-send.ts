@@ -6,6 +6,7 @@ import type {
   AttachedCard,
   CanvasSelection,
   OnScreen,
+  ReviewComment,
   SessionCreateParams,
 } from "../../contract/generated";
 import { answerOf, type EngineClient, EngineError, NotSentError, reason } from "../api";
@@ -46,11 +47,13 @@ export interface SentWith {
   onScreen?: OnScreen;
   /** The part of a Canvas the user picked, which the message is about. */
   selection?: CanvasSelection;
+  /** Pinned comments on an open Doc or Canvas to apply in one pass. */
+  reviewComments?: ReviewComment[];
   /** The result card attached to this message (Ask Atlas on a card). */
   card?: AttachedCard | null;
 }
 
-type About = Pick<SentWith, "onScreen" | "selection">;
+type About = Pick<SentWith, "onScreen" | "selection" | "reviewComments">;
 
 interface Replacement {
   messageId: number;
@@ -174,7 +177,8 @@ export function createSending(given: SendContext) {
   return {
     send(text: string, { files = [], card = null, ...about }: SentWith = {}): boolean {
       const prompt = text.trim();
-      const hasContent = Boolean(prompt) || files.length > 0;
+      const hasContent =
+        Boolean(prompt) || files.length > 0 || (about.reviewComments?.length ?? 0) > 0;
       const state = $chat.get();
       if (hasContent && state.sessionId && (canSend(state) || canCorrect(state)))
         cancelQuestionAnswers(engine, state.sessionId);
@@ -234,6 +238,7 @@ async function submit(
     replacement,
     onScreen,
     selection,
+    reviewComments,
     giveBack,
   }: About & { replacement?: Replacement; giveBack?: () => void } = {},
 ) {
@@ -262,6 +267,7 @@ async function submit(
       ...truncate,
       ...(onScreen && { on_screen: onScreen }),
       ...(selection && { canvas_selection: selection }),
+      ...(reviewComments && reviewComments.length > 0 && { review_comments: reviewComments }),
       ...(message.card && { execution_id: message.card.execution_id }),
     };
     const message_id = answerOf(
@@ -311,7 +317,7 @@ async function correct(
   sessionId: string,
   text: string,
   files: MessageFile[],
-  { onScreen, selection }: About,
+  { onScreen, selection, reviewComments }: About,
 ) {
   const correction = transcript.newCorrection(text, files);
   transcript.updateReply((reply) => ({ parts: [...reply.parts, correction], note: null }));
@@ -326,6 +332,7 @@ async function correct(
     ...(files.length > 0 && { file_ids: files.flatMap((file) => (file.id ? [file.id] : [])) }),
     ...(onScreen && { on_screen: onScreen }),
     ...(selection && { canvas_selection: selection }),
+    ...(reviewComments && reviewComments.length > 0 && { review_comments: reviewComments }),
   };
   try {
     const message_id = answerOf(

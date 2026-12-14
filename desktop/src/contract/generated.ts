@@ -2900,6 +2900,36 @@ export interface CanvasParams {
   file_id: string;
 }
 
+export interface CanvasGetParams {
+  /** A Canvas's published file: any of its versions' card names the Canvas. */
+  file_id: string;
+  /** Specific version to read; null returns the newest version. */
+  version?: number | null;
+}
+
+/** One compiled version in a Canvas's history. */
+export interface CanvasVersionEntry {
+  version: number;
+  file_id: string;
+  updated_at: number;
+}
+
+export interface CanvasVersionsResult {
+  canvas_id: string | null;
+  versions: CanvasVersionEntry[];
+}
+
+export interface CanvasDiffParams {
+  /** A Canvas's published file: any of its versions' card names the Canvas. */
+  file_id: string;
+  from_version: number;
+  to_version: number;
+}
+
+export interface CanvasDiffResult {
+  diff: VersionDiffResult | null;
+}
+
 export interface CanvasAllowLiveParams {
   request_key?: string | null;
   /** A Canvas's published file: any of its versions' card names the Canvas. */
@@ -5668,7 +5698,14 @@ export interface DocParams {
   file_id: string;
 }
 
-/** A Doc at its newest version, and who saved that version. */
+export interface DocGetParams {
+  /** Any of the Doc's published files: its card in the chat names the Doc. */
+  file_id: string;
+  /** Specific version to read; null returns the newest version. */
+  version?: number | null;
+}
+
+/** A Doc at a version, and who saved that version. */
 export interface DocView {
   doc_id: string;
   title: string;
@@ -5680,6 +5717,29 @@ export interface DocView {
 
 export interface DocGetResult {
   doc: DocView | null;
+}
+
+/** One saved version in a Doc's history. */
+export interface DocVersionEntry {
+  version: number;
+  by: DocBy;
+  updated_at: number;
+}
+
+export interface DocVersionsResult {
+  doc_id: string | null;
+  versions: DocVersionEntry[];
+}
+
+export interface DocDiffParams {
+  /** Any of the Doc's published files: its card in the chat names the Doc. */
+  file_id: string;
+  from_version: number;
+  to_version: number;
+}
+
+export interface DocDiffResult {
+  diff: VersionDiffResult | null;
 }
 
 export interface DocSaveParams {
@@ -12659,6 +12719,28 @@ export interface CanvasSelection {
   text?: string;
 }
 
+/** One pinned user comment on an open Doc, submitted as part of a batch revision. */
+export interface DocReviewComment {
+  kind: "doc";
+  file_id: string;
+  quote: string;
+  note: string;
+  version?: number | null;
+}
+
+/** One pinned user comment on a block or row of an open Canvas, for a batch revision. */
+export interface CanvasReviewComment {
+  kind: "canvas";
+  file_id: string;
+  at: string;
+  block: string;
+  row?: number | null;
+  text?: string;
+  note: string;
+}
+
+export type ReviewComment = DocReviewComment | CanvasReviewComment;
+
 /** The user's message. Edit and regenerate send it in place of one of the user's messages. */
 export interface PromptSubmitParams {
   session_id: string;
@@ -12685,6 +12767,8 @@ export interface PromptSubmitParams {
   on_screen?: OnScreen | null;
   /** The part of a Canvas the user clicked before typing, which the message is about. */
   canvas_selection?: CanvasSelection | null;
+  /** Pinned comments on an open Doc or Canvas to apply in one pass. */
+  review_comments?: ReviewComment[];
   /**
    * The result card the user attached to this message (Ask Atlas on a card): its evidence and files
    * reach the model and the card links to this chat.
@@ -14454,6 +14538,27 @@ export interface VaultImportBackupResult {
   skipped: number;
 }
 
+// atlas.api.contracts.version_diff: Shared unified-diff view returned for Doc and Canvas version
+// comparisons.
+
+export type VersionDiffLineKind = "context" | "add" | "remove" | "hunk";
+
+/** One line of a unified diff between two versions of a Doc or Canvas. */
+export interface VersionDiffLine {
+  kind: VersionDiffLineKind;
+  text: string;
+}
+
+/** Unified diff summary and bounded lines between `from_version` and `to_version`. */
+export interface VersionDiffResult {
+  from_version: number;
+  to_version: number;
+  added: number;
+  removed: number;
+  lines: VersionDiffLine[];
+  truncated: boolean;
+}
+
 // atlas.api.contracts.video: Settings › Models › Video on the wire: cloud video providers (native
 // and composite) plus a local model server, the active model, and key/server setup (`video.get`,
 // `.choose`, `.save_key`, `.test_key`, `.remove_key`, `.save_server`, `.remove_server`). Keys cross
@@ -15278,14 +15383,21 @@ export interface RpcMethods {
   "can.unpin": { params: CanPinParams; result: CanListResult };
   /** Record consent for the Canvas's live connector sources and read them immediately. */
   "canvas.allow_live": { params: CanvasAllowLiveParams; result: CanvasRefreshResult };
+  /** Bounded unified source diff between two versions of a Canvas. */
+  "canvas.diff": { params: CanvasDiffParams; result: CanvasDiffResult };
   /** Record or clear Good/Bad page feedback for the Canvas's current version. */
   "canvas.feedback": { params: CanvasFeedbackParams; result: CanvasFeedbackResult };
-  /** The Canvas a file card names, at its newest version, with its live sources' values. */
-  "canvas.get": { params: CanvasParams; result: CanvasGetResult };
+  /**
+   * The Canvas a file card names, at its newest or requested version, with its live sources'
+   * values.
+   */
+  "canvas.get": { params: CanvasGetParams; result: CanvasGetResult };
   /** One picture the Canvas holds, as base64. */
   "canvas.image": { params: CanvasImageParams; result: CanvasImageResult };
   /** Read the Canvas's connector sources with the user's connections, at most every 2 s. */
   "canvas.refresh": { params: CanvasParams; result: CanvasRefreshResult };
+  /** Every compiled version of the Canvas a file card names. */
+  "canvas.versions": { params: CanvasParams; result: CanvasVersionsResult };
   /**
    * Says which cards were on screen in a focused window on Needs you or Home, or opened from their
    * notice; the engine keeps the first time each was seen, for the Cards log.
@@ -15490,10 +15602,14 @@ export interface RpcMethods {
   "discovery.seen": { params: DiscoverySeenParams; result: DiscoverySeenResult };
   /** Read initial-discovery coverage and useful findings. */
   "discovery.status": { params: DiscoveryParams; result: DiscoveryStatus };
-  /** The Doc a file card names, at its newest version. */
-  "doc.get": { params: DocParams; result: DocGetResult };
+  /** Bounded unified diff between two saved versions of a Doc. */
+  "doc.diff": { params: DocDiffParams; result: DocDiffResult };
+  /** The Doc a file card names, at its newest or requested version. */
+  "doc.get": { params: DocGetParams; result: DocGetResult };
   /** Save the user's edit as the Doc's next version; refused if it changed since. */
   "doc.save": { params: DocSaveParams; result: DocSaveResult };
+  /** Every saved version of the Doc a file card names. */
+  "doc.versions": { params: DocParams; result: DocVersionsResult };
   /** Read a retained brief. */
   "document.get": { params: DocumentParams; result: DocumentGetResult };
   /** List retained briefs. */

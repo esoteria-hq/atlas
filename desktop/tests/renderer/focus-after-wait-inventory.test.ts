@@ -253,6 +253,7 @@ const AUTO_FOCUS: readonly (readonly [string, string])[] = [
     "Ask Atlas about this selection, when Point-and-Chat opens after picking a screen region",
   ],
   ["app/calendar/MeetingGuests.tsx", "Find someone, as the invited drawer opens"],
+  ["app/files/ReviewCommentsTray.tsx", "Comment note, when the user clicks to add a comment"],
   ["app/rolodex/AddPageSheet.tsx", "Name field, as Add person or company opens"],
   ["app/screen/BrowserBar.tsx", "Find in page field, on the user's Find press"],
   ["app/screen/ScreenPane.tsx", "Page prompt input, when a JS prompt modal opens"],
@@ -351,5 +352,5 @@ it("every autoFocus prop in the renderer is named and counted here", () => {
     lines.flatMap((line) => (/\bautoFocus\b/.test(line) ? [name] : [])),
   ).sort();
   expect(found).toEqual(AUTO_FOCUS.map(([file]) => file).sort());
-  expect(found).toHaveLength(14);
+  expect(found).toHaveLength(15);
 });
