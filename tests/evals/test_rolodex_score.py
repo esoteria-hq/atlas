@@ -648,3 +648,153 @@ def test_main_respects_user_and_limit_and_writes_scorecard_compatible_report(
     assert report["cases"][0]["id"] == "q0"
     metrics = ingest_report("rolodex_score", report_path)
     assert (metrics.tasks, metrics.runs, metrics.pass_rate) == (1, 1, 1.0)
+
+
+def test_fill_retries_after_partial_no_progress_batch_and_completes(
+    tmp_path: Path, fake_openai: FakeOpenAI
+) -> None:
+    run = module("run")
+    fake_openai.reply(
+        ToolCall(
+            "UpdateRolodex",
+            {
+                "action": "log",
+                "kind": "first fill",
+                "what": "google maya@brightline.io: Dan Okafor read; page still to write",
+            },
+        )
+    )
+    fake_openai.reply("Read Dan's thread; will write his page on the next batch.")
+    fake_openai.reply(
+        ToolCall(
+            "UpdateRolodex",
+            {
+                "action": "write",
+                "files": [
+                    {
+                        "path": "people/dan-okafor.md",
+                        "text": (
+                            "---\nkind: person\nname: Dan Okafor\nhandles: [dan@acme.com]\n"
+                            "updated: 2026-12-14\n---\n\n# Dan Okafor\n\nIT lead at Acme.\n\n"
+                            "Uncertainties: none.\n"
+                        ),
+                    }
+                ],
+                "why": "second batch wrote Dan's page",
+            },
+        )
+    )
+    fake_openai.reply("Wrote Dan Okafor's page.")
+    fake_openai.reply("Check ok.")
+    now = datetime.now(UTC)
+    google = run.google_of(USER, now)
+
+    started = time.monotonic()
+    made = run.fill(
+        tmp_path / "retry-fill",
+        USER,
+        "gpt-6-luna",
+        google,
+        openai=fake_openai.client(),
+        within=20.0,
+    )
+    elapsed = time.monotonic() - started
+
+    assert made.done is True
+    assert "people/dan-okafor.md" in made.pages
+    assert elapsed < 12.0
+
+
+def test_ask_waits_for_delegated_child_task_before_settling(
+    tmp_path: Path, fake_openai: FakeOpenAI
+) -> None:
+    run = module("run")
+    _page_written(tmp_path)
+    replies = iter(
+        [
+            (
+                ToolCall("SendToUser", {"content": "Checking Dan's role for you now."}),
+                ToolCall(
+                    "Task",
+                    {
+                        "subagent_type": "executor",
+                        "description": "Look up Dan Okafor's role in the Rolodex",
+                        "prompt": "Read people/dan-okafor.md and report Dan's role.",
+                    },
+                ),
+            ),
+            (ToolCall("ReadRolodexFile", {"path": "people/dan-okafor.md"}),),
+            ("Dan Okafor is the IT lead at Acme.",),
+            (
+                ToolCall(
+                    "SendToUser",
+                    {"content": "Dan Okafor is Acme's IT lead.", "end_turn": True},
+                ),
+            ),
+        ]
+    )
+    call_index = 0
+
+    def scripted(_body: dict[str, Any]) -> tuple[Any, ...]:
+        nonlocal call_index
+        call_index += 1
+        if call_index == 2:
+            time.sleep(0.45)
+        return next(replies)
+
+    fake_openai.play(scripted)
+
+    [result] = run.ask(
+        tmp_path, USER, "gpt-6-luna", FakeGoogle(), openai=fake_openai.client(), tries=1
+    )
+
+    assert result["passed"] is True
+    assert "IT lead" in result["answer"]
+
+
+def test_settled_keeps_waiting_while_task_waits_on_children() -> None:
+    session_mod = module("session")
+
+    class _StubRpc:
+        def __init__(self) -> None:
+            self.polls = 0
+
+        def received(self) -> list[dict[str, Any]]:
+            if self.polls == 0:
+                return [
+                    {
+                        "session_id": "s1",
+                        "seq": 1,
+                        "type": "message.sent",
+                        "payload": {"content": "Checking your email now."},
+                    },
+                    {"session_id": "s1", "seq": 2, "type": "message.complete", "payload": {}},
+                ]
+            if self.polls == 4:
+                return [
+                    {
+                        "session_id": "s1",
+                        "seq": 3,
+                        "type": "message.sent",
+                        "payload": {"content": "Dan Okafor is Acme's IT lead."},
+                    },
+                    {"session_id": "s1", "seq": 4, "type": "message.complete", "payload": {}},
+                ]
+            return []
+
+        def call(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+            assert method == "task.list"
+            self.polls += 1
+            if self.polls <= 4:
+                return {"tasks": [{"id": "t1", "status": "waiting", "wait_reason": "children"}]}
+            return {"tasks": [{"id": "t1", "status": "completed", "wait_reason": None}]}
+
+    class _StubClient:
+        def __init__(self) -> None:
+            self.rpc = _StubRpc()
+
+    events, truncated = session_mod.settled(_StubClient(), "s1", epoch="e1", every=0.01)
+
+    assert truncated is False
+    texts = [e["payload"]["content"] for e in events if e["type"] == "message.sent"]
+    assert texts == ["Checking your email now.", "Dan Okafor is Acme's IT lead."]

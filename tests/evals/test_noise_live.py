@@ -224,3 +224,37 @@ def test_noise_live_main_wires_model_creates_results_dir_and_matches_scorecard(
     assert metrics.runs == 1
     assert metrics.pass_rate == 1.0
     assert metrics.infra_error_rate == 0.0
+
+
+def test_noise_live_configures_rep_timezone_for_rounds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class QuietDecider:
+        async def decide(self, *args: object, **kwargs: object) -> Answers:
+            return Answers({}, {}, "test-decider")
+
+    fake = FakeOpenAI()
+    fake.play(lambda _body: ("Nothing needs attention.",))
+    observed_zones: list[object] = []
+    engine_mod = live._load_fixture_engine()
+    real_application = engine_mod.application
+
+    def capture_zone(*args: Any, **kwargs: Any) -> Any:
+        observed_zones.append(config.rep_timezone())
+        return real_application(*args, **kwargs)
+
+    monkeypatch.setattr(engine_mod, "application", capture_zone)
+    scenario = Scenario(
+        "round-zone-check", [], env={"VERIFY_ROUNDS": "on"}, cards_at_most=0, items_at_most=0
+    )
+    result = live.run(
+        scenario,
+        model="gpt-5.6-luna",
+        upstream=fake,
+        decider=QuietDecider(),
+        quiet_looks=1,
+        look_every=0.05,
+        longest=15.0,
+    )
+    assert "error" not in result
+    assert observed_zones and observed_zones[0] is not None
