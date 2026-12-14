@@ -399,3 +399,167 @@ it("offers local command (stdio) setup on self-hosted Atlas", async () => {
     env: { API_KEY: "secret-1" },
   });
 });
+
+it("connects a catalog OAuth preset in one step without showing a raw tool picker", async () => {
+  const engine = new FakeEngine();
+  const vercel: McpPresetView = {
+    ...hosted("vercel", "Vercel", false),
+    url: "https://mcp.vercel.com",
+    category: "engineering",
+    business: "engineering",
+    about: "Inspect and manage web projects and deployments.",
+  };
+  let saved: string[] | null = null;
+  engine.handlers["mcp.catalog"] = (_, { answer }) => answer({ presets: [vercel] });
+  engine.handlers["mcp.start"] = (params, { answer }) => {
+    expect(params).toMatchObject({ preset_id: "vercel", auth: "oauth" });
+    answer({
+      attempt_id: "vercel-oauth",
+      ready: false,
+      authorization_url: "https://vercel.com/oauth/authorize?state=v1",
+      sign_in_host: "vercel.com",
+      tools: [],
+    });
+  };
+  engine.handlers["mcp.status"] = (_, { answer }) =>
+    answer({
+      attempt_id: "vercel-oauth",
+      ready: true,
+      authorization_url: null,
+      sign_in_host: null,
+      tools: [
+        {
+          name: "search_vercel_documentation",
+          description: "Search Vercel docs via Context7.",
+          input_schema: {},
+          digest: "d1",
+          enabled: true,
+        },
+        {
+          name: "create_git_project",
+          description: "Create a Git-linked Vercel project.",
+          input_schema: {},
+          digest: "d2",
+          enabled: true,
+        },
+      ],
+    });
+  engine.handlers["mcp.connect"] = ({ attempt_id, selected_tools }, { answer }) => {
+    expect(attempt_id).toBe("vercel-oauth");
+    saved = selected_tools;
+    answer({
+      connection: {
+        id: "conn-vercel",
+        name: "Vercel",
+        url: vercel.url,
+        auth: "oauth",
+        state: "connected",
+        problem: null,
+        generation: 1,
+        revision: 1,
+        checked_at: 0,
+        preset_id: "vercel",
+        tools: [],
+      },
+    });
+  };
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Connectors/);
+  await user.type(screen.getByRole("searchbox", { name: "Search connectors" }), "Vercel");
+  await user.click(await screen.findByRole("button", { name: "Connect Vercel" }));
+  const drawer = await screen.findByRole("dialog", { name: "Connect Vercel" });
+  await user.click(within(drawer).getByRole("button", { name: "Connect" }));
+
+  await waitFor(() => expect(saved).toEqual(["search_vercel_documentation", "create_git_project"]));
+  expect(screen.queryByRole("dialog", { name: "Connect Vercel" })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: /search_vercel_documentation/ })).toBeNull();
+  expect(await screen.findByText("Vercel connected.")).toBeInTheDocument();
+});
+
+it("connects a catalog bearer preset directly with Connect instead of Inspect tools", async () => {
+  const engine = new FakeEngine();
+  const render: McpPresetView = {
+    ...hosted("render", "Render", false),
+    auth: "bearer",
+    category: "engineering",
+    business: "engineering",
+  };
+  let saved: string[] | null = null;
+  engine.handlers["mcp.catalog"] = (_, { answer }) => answer({ presets: [render] });
+  engine.handlers["mcp.start"] = (_, { answer }) =>
+    answer({
+      attempt_id: "render-setup",
+      ready: true,
+      authorization_url: null,
+      sign_in_host: null,
+      tools: [
+        {
+          name: "list_services",
+          description: "List Render services.",
+          input_schema: {},
+          digest: "r1",
+          enabled: true,
+        },
+      ],
+    });
+  engine.handlers["mcp.connect"] = ({ selected_tools }, { answer }) => {
+    saved = selected_tools;
+    answer({
+      connection: {
+        id: "conn-render",
+        name: "Render",
+        url: render.url,
+        auth: "bearer",
+        state: "connected",
+        problem: null,
+        generation: 1,
+        revision: 1,
+        checked_at: 0,
+        preset_id: "render",
+        tools: [],
+      },
+    });
+  };
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Connectors/);
+  await user.type(screen.getByRole("searchbox", { name: "Search connectors" }), "Render");
+  await user.click(await screen.findByRole("button", { name: "Connect Render" }));
+  const drawer = await screen.findByRole("dialog", { name: "Connect Render" });
+  expect(within(drawer).queryByRole("button", { name: "Inspect tools" })).toBeNull();
+  await user.type(within(drawer).getByLabelText("Bearer token"), "render-secret");
+  await user.click(within(drawer).getByRole("button", { name: "Connect" }));
+
+  await waitFor(() => expect(saved).toEqual(["list_services"]));
+  expect(screen.queryByRole("dialog", { name: "Connect Render" })).toBeNull();
+  expect(await screen.findByText("Render connected.")).toBeInTheDocument();
+});
+
+it("filters a long custom MCP tool list in the custom setup drawer", async () => {
+  const engine = new FakeEngine();
+  engine.handlers["mcp.start"] = (_, { answer }) =>
+    answer({
+      attempt_id: "many-tools",
+      ready: true,
+      authorization_url: null,
+      sign_in_host: null,
+      tools: Array.from({ length: 14 }, (_, i) => ({
+        name: i === 13 ? "deploy_preview" : `list_item_${i}`,
+        description: `Tool description ${i}.`,
+        input_schema: {},
+        digest: `d${i}`,
+        enabled: true,
+      })),
+    });
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Connectors/);
+  await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
+  const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
+  await user.type(within(drawer).getByLabelText("Connection name"), "Custom Server");
+  await user.type(within(drawer).getByLabelText("Server URL"), "https://tools.example/mcp");
+  await user.click(within(drawer).getByRole("button", { name: "Inspect tools" }));
+
+  const find = await within(drawer).findByRole("searchbox", { name: "Find a tool" });
+  await user.type(find, "deploy");
+  expect(within(drawer).getByRole("checkbox", { name: /deploy_preview/ })).toBeChecked();
+  expect(within(drawer).queryByRole("checkbox", { name: /list_item_0/ })).toBeNull();
+});

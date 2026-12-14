@@ -124,9 +124,10 @@ def test_a_local_engine_connects_granola_with_a_client_it_registers_itself(
         url = str(pending["authorization_url"])
         code = vendor.sign_in(url, VendorUser("user@example.com", name="Dana"))
         state = parse_qs(urlsplit(url).query)["state"][0]
-        assert (
-            browser.get("/oauth/callback", params={"code": code, "state": state}).status_code == 200
-        )
+        callback = browser.get("/oauth/callback", params={"code": code, "state": state})
+        assert callback.status_code == 200
+        assert "You can close this tab and return to Atlas." in callback.text
+        assert "choose tools" not in callback.text
         saved = rpc.call(
             "mcp.connect",
             {"attempt_id": pending["attempt_id"], "selected_tools": ["list_meetings"]},
@@ -312,9 +313,10 @@ def test_catalog_oauth_callback_selection_and_refresh_through_scripted_provider_
         url = str(pending["authorization_url"])
         code = oauth.sign_in(url, VendorUser("priya@acme.com", name="Priya"))
         state = parse_qs(urlsplit(url).query)["state"][0]
-        assert (
-            browser.get("/oauth/callback", params={"code": code, "state": state}).status_code == 200
-        )
+        callback = browser.get("/oauth/callback", params={"code": code, "state": state})
+        assert callback.status_code == 200
+        assert "You can close this tab and return to Atlas." in callback.text
+        assert "choose tools" not in callback.text
         assert rpc.call("mcp.list")["connections"] == []
         saved = rpc.call(
             "mcp.connect",
