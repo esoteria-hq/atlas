@@ -49,7 +49,7 @@ def _ab_report_with_cases(
     domain_tasks = 0
     simple_tasks = 0
     for domain, example_id, run_specs in case_specs:
-        runs = [
+        runs: list[Json] = [
             {
                 "passed": passed,
                 "partial_credit": pos,
@@ -299,6 +299,7 @@ def test_suite_score_detail_and_legacy_scorecard_backwards_compatibility() -> No
     detail = suite_score_detail(card.suites["automationbench_simple"])
     assert isinstance(detail, SuiteScore)
     assert detail.score == 75.0
+    assert detail.ci_low is not None and detail.ci_high is not None
     assert detail.ci_low == pytest.approx(53.13, abs=0.2)
     assert detail.ci_high == pytest.approx(88.81, abs=0.2)
     assert detail.half_width == pytest.approx((detail.ci_high - detail.ci_low) / 2.0, abs=0.05)

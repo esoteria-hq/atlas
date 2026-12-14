@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections import defaultdict
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 from evals.automationbench.calls import json_object, json_objects
 from evals.automationbench.world import BENCH_REPO
-from evals.scorecard.schema import SUITE_TIERS, Json, SuiteMetrics
+from evals.scorecard.schema import SUITE_TIERS, ConfidenceInterval, Json, SuiteMetrics
+from evals.scorecard.scoring import metric_ci
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -36,6 +38,94 @@ def _extract_k_metric(metrics: Json, prefix: str) -> tuple[int, float | None]:
     return 1, None
 
 
+def _sample_variance(values: Sequence[float]) -> float:
+    k = len(values)
+    if k <= 1:
+        return 0.0
+    mean = sum(values) / k
+    return sum((v - mean) ** 2 for v in values) / (k - 1)
+
+
+def _summarize_task_runs(
+    grouped: dict[str, list[tuple[float, float, float, float]]],
+    *,
+    include_guard: bool = False,
+    fixed_runs: int | None = None,
+) -> dict[str, dict[str, float]]:
+    """Aggregate `(pass, dense, guard, run_score)` tuples per task ID into compact raw stats."""
+    out: dict[str, dict[str, float]] = {}
+    for task_id in sorted(grouped):
+        rows = grouped[task_id]
+        if not rows:
+            continue
+        k = len(rows)
+        passes = [r[0] for r in rows]
+        denses = [r[1] for r in rows]
+        guards = [r[2] for r in rows]
+        scores = [r[3] for r in rows]
+        entry: dict[str, float] = {
+            "pass": round(sum(passes) / k, 4),
+            "dense": round(sum(denses) / k, 4),
+            "runs": float(fixed_runs if fixed_runs is not None else k),
+        }
+        if include_guard:
+            entry["guard"] = round(sum(guards) / k, 4)
+        if k > 1:
+            entry["pass_var"] = round(_sample_variance(passes), 6)
+            entry["dense_var"] = round(_sample_variance(denses), 6)
+            entry["score_var"] = round(_sample_variance(scores), 4)
+        out[task_id] = entry
+    return out
+
+
+def _compute_raw_cis(
+    pass_rate: float,
+    dense_score: float,
+    n_fallback: int,
+    task_scores: dict[str, dict[str, float]],
+    repeats: int,
+) -> tuple[ConfidenceInterval | None, ConfidenceInterval | None]:
+    if task_scores:
+        ordered = sorted(task_scores)
+        pass_vals = [float(task_scores[t]["pass"]) for t in ordered]
+        dense_vals = [float(task_scores[t]["dense"]) for t in ordered]
+        max_runs = max(int(task_scores[t].get("runs", 1.0)) for t in ordered)
+        eff_repeats = max(repeats, max_runs)
+    else:
+        pass_vals = None
+        dense_vals = None
+        eff_repeats = repeats
+    pass_ci = metric_ci(pass_rate, n_fallback, task_values=pass_vals, repeats=eff_repeats)
+    dense_ci = metric_ci(dense_score, n_fallback, task_values=dense_vals, repeats=eff_repeats)
+    return pass_ci, dense_ci
+
+
+def _extract_automationbench_tasks(
+    cases: list[Json], block_key: str
+) -> dict[str, dict[str, float]]:
+    if block_key == "domain":
+        subset = [c for c in cases if c.get("domain") != "simple" and c.get("runs")]
+    elif block_key == "simple":
+        subset = [c for c in cases if c.get("domain") == "simple" and c.get("runs")]
+    else:
+        subset = [c for c in cases if c.get("runs")]
+    if not subset and block_key != "simple":
+        subset = [c for c in cases if c.get("runs")]
+
+    grouped: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)
+    for idx, case in enumerate(subset):
+        domain = str(case.get("domain") or "unknown")
+        ex_id = case.get("example_id", idx)
+        task_id = f"{domain}:{ex_id}"
+        for run in json_objects(case.get("runs")):
+            p = 1.0 if run.get("passed") else 0.0
+            d = float(run.get("positive_credit", run.get("partial_credit", 0.0)))
+            g = 1.0 if int(run.get("guard_violations", 0)) > 0 else 0.0
+            run_score = 100.0 * (0.60 * p + 0.40 * d) * (1.0 - g)
+            grouped[task_id].append((p, d, g, run_score))
+    return _summarize_task_runs(grouped, include_guard=True)
+
+
 def _ingest_automationbench_block(
     suite: str, pillar: str, block_key: str, data: Json, path: Path
 ) -> SuiteMetrics:
@@ -50,6 +140,9 @@ def _ingest_automationbench_block(
     repeats = max(k_at, k_pow, 1)
     q_total = int(m.get("questions_total", 0))
     guard_rate = float(m.get("guard_violation_rate", 0.0))
+    cases = json_objects(data.get("cases"))
+    task_scores = _extract_automationbench_tasks(cases, block_key)
+    pass_ci, dense_ci = _compute_raw_cis(pass_rate, positive, tasks or runs, task_scores, repeats)
     return SuiteMetrics(
         suite=suite,
         pillar=pillar,
@@ -70,6 +163,9 @@ def _ingest_automationbench_block(
         mean_usd=float(m.get("mean_usd", 0.0)),
         total_usd=float(data.get("spent_usd", 0.0)),
         mean_seconds=float(m.get("mean_seconds", 0.0)),
+        task_scores=task_scores,
+        pass_ci=pass_ci,
+        dense_ci=dense_ci,
         raw={
             "world": data.get("world", "automationbench"),
             "split": data.get("split"),
@@ -121,19 +217,37 @@ def ingest_rolodex_score(data: Any, path: Path) -> SuiteMetrics:
     chat_usd = float(sums.get("cost_usd", 0.0))
     total_usd = round(fill_usd + chat_usd, 4)
     dense = round(0.70 * correct + 0.30 * evidence_recall, 4)
+
+    grouped: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)
+    for idx, case in enumerate(cases):
+        user = case.get("user")
+        cid = case.get("id") or f"q_{idx}"
+        task_id = f"{user}:{cid}" if user else str(cid)
+        p = 1.0 if case.get("passed") else 0.0
+        ev = float(case.get("evidence_recall", p))
+        d = round(0.70 * p + 0.30 * ev, 4)
+        score = 100.0 * d * max(0.0, 1.0 - hallucination)
+        grouped[task_id].append((p, d, 0.0, score))
+    task_scores = _summarize_task_runs(grouped)
+    repeats = max((int(v.get("runs", 1.0)) for v in task_scores.values()), default=1)
+    pass_ci, dense_ci = _compute_raw_cis(correct, dense, runs, task_scores, repeats)
     return SuiteMetrics(
         suite="rolodex_score",
         pillar="memory",
         tier=SUITE_TIERS["rolodex_score"],
         source_path=str(path),
-        tasks=runs,
+        tasks=len(task_scores) if task_scores else runs,
         runs=runs,
         pass_rate=correct,
         dense_score=dense,
+        repeats=repeats,
         hallucination_rate=hallucination,
         mean_usd=round(chat_usd / runs, 4) if runs else 0.0,
         total_usd=total_usd,
         mean_seconds=float(sums.get("seconds", 0.0)),
+        task_scores=task_scores,
+        pass_ci=pass_ci,
+        dense_ci=dense_ci,
         raw={
             "evidence_recall": evidence_recall,
             "page_read": float(sums.get("page_read", 0.0)),
@@ -159,6 +273,19 @@ def ingest_noise_gate(data: Any, path: Path) -> SuiteMetrics:
     noise_rate = round(noise / scored, 4) if scored else 0.0
     item_wrong_rate = round(item_wrong / scored, 4) if scored else 0.0
     dense = round(max(0.0, pass_rate - 0.5 * item_wrong_rate), 4)
+
+    grouped: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)
+    for idx, case in enumerate(json_objects(obj.get("cases"))):
+        mark = str(case.get("mark") or "")
+        if mark == "either":
+            continue
+        task_id = str(case.get("id") or f"case_{idx}")
+        p = 1.0 if mark == "ok" else 0.0
+        item_penalty = 0.5 if case.get("item_ok") is False else 0.0
+        d = round(max(0.0, p - item_penalty), 4)
+        grouped[task_id].append((p, d, 0.0, 100.0 * d))
+    task_scores = _summarize_task_runs(grouped, fixed_runs=repeats)
+    pass_ci, dense_ci = _compute_raw_cis(pass_rate, dense, scored, task_scores, repeats)
     return SuiteMetrics(
         suite="noise_gate",
         pillar="proactivity",
@@ -171,6 +298,9 @@ def ingest_noise_gate(data: Any, path: Path) -> SuiteMetrics:
         repeats=repeats,
         miss_rate=miss_rate,
         noise_rate=noise_rate,
+        task_scores=task_scores,
+        pass_ci=pass_ci,
+        dense_ci=dense_ci,
         raw={
             "total_cases": total_cases,
             "either": either,
@@ -207,9 +337,12 @@ def ingest_noise_live(data: Any, path: Path) -> SuiteMetrics:
     with_miss = 0
     with_noise = 0
     infra = 0
-    for row in rows:
+    grouped: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)
+    for idx, row in enumerate(rows):
+        task_id = str(row.get("id") or f"case_{idx}")
         if row.get("error"):
             infra += 1
+            grouped[task_id].append((0.0, 0.0, 0.0, 0.0))
             continue
         misses = bool(row.get("misses"))
         noises = bool(row.get("noise"))
@@ -218,21 +351,30 @@ def ingest_noise_live(data: Any, path: Path) -> SuiteMetrics:
             with_miss += 1
         if noises:
             with_noise += 1
-        if not misses and not noises and not busy:
+        ok = 1.0 if (not misses and not noises and not busy) else 0.0
+        if ok:
             passed += 1
+        grouped[task_id].append((ok, ok, 0.0, 100.0 * ok))
     rate = round(passed / n, 4)
+    task_scores = _summarize_task_runs(grouped)
+    repeats = max((int(v.get("runs", 1.0)) for v in task_scores.values()), default=1)
+    pass_ci, dense_ci = _compute_raw_cis(rate, rate, len(task_scores) or n, task_scores, repeats)
     return SuiteMetrics(
         suite="noise_live",
         pillar="proactivity",
         tier=SUITE_TIERS["noise_live"],
         source_path=str(path),
-        tasks=len({str(r.get("id")) for r in rows}),
+        tasks=len(task_scores),
         runs=n,
         pass_rate=rate,
         dense_score=rate,
+        repeats=repeats,
         miss_rate=round(with_miss / n, 4),
         noise_rate=round(with_noise / n, 4),
         infra_error_rate=round(infra / n, 4),
+        task_scores=task_scores,
+        pass_ci=pass_ci,
+        dense_ci=dense_ci,
         raw={"scenarios": n, "passed": passed, "with_miss": with_miss, "with_noise": with_noise},
     )
 
@@ -244,11 +386,25 @@ def ingest_skill_picking(data: Any, path: Path) -> SuiteMetrics:
     strict_passed, strict_total = _ratio(str(obj.get("overall") or "0/0"))
     rate = round(passed / total, 4) if total else 0.0
     strict_rate = round(strict_passed / strict_total, 4) if strict_total else rate
+    dense = round(0.70 * rate + 0.30 * strict_rate, 4)
     cases = json_objects(obj.get("cases"))
     infra_errors = sum(1 for c in cases if c.get("error"))
     infra_rate = round(infra_errors / len(cases), 4) if cases else 0.0
     total_usd = float(obj.get("usd", 0.0))
     seconds = float(obj.get("seconds", 0.0))
+
+    grouped: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)
+    for idx, case in enumerate(cases):
+        setup = case.get("setup")
+        cid = case.get("id") or f"case_{idx}"
+        task_id = f"{setup}:{cid}" if setup else str(cid)
+        strict_val = 1.0 if case.get("passed") else 0.0
+        guided_val = 1.0 if (case["guided"] if "guided" in case else case.get("passed")) else 0.0
+        d = round(0.70 * guided_val + 0.30 * strict_val, 4)
+        grouped[task_id].append((guided_val, d, 0.0, 100.0 * d))
+    task_scores = _summarize_task_runs(grouped)
+    repeats = max((int(v.get("runs", 1.0)) for v in task_scores.values()), default=1)
+    pass_ci, dense_ci = _compute_raw_cis(rate, dense, total, task_scores, repeats)
     return SuiteMetrics(
         suite="skill_picking",
         pillar="judgment_hygiene",
@@ -257,11 +413,15 @@ def ingest_skill_picking(data: Any, path: Path) -> SuiteMetrics:
         tasks=total,
         runs=total,
         pass_rate=rate,
-        dense_score=round(0.70 * rate + 0.30 * strict_rate, 4),
+        dense_score=dense,
+        repeats=repeats,
         infra_error_rate=infra_rate,
         mean_usd=round(total_usd / total, 5) if total else 0.0,
         total_usd=total_usd,
         mean_seconds=round(seconds / total, 2) if total else 0.0,
+        task_scores=task_scores,
+        pass_ci=pass_ci,
+        dense_ci=dense_ci,
         raw={
             "overall": obj.get("overall"),
             "overall_guided": obj.get("overall_guided"),
@@ -271,21 +431,45 @@ def ingest_skill_picking(data: Any, path: Path) -> SuiteMetrics:
     )
 
 
+def _standard_task_id(case: Json, idx: int) -> str:
+    arc = case.get("arc")
+    cid = case.get("id") or case.get("case") or case.get("name")
+    if arc and cid:
+        return f"{arc}:{cid}"
+    if cid:
+        return str(cid)
+    return f"case_{idx}"
+
+
 def _ingest_standard_runner(suite: str, pillar: str, data: Any, path: Path) -> SuiteMetrics:
     obj = json_object(data) or {}
     cases = json_objects(obj.get("cases"))
     total = int(obj.get("total", len(cases)))
     passed = int(obj.get("passed", sum(bool(c.get("passed")) for c in cases)))
     rate = round(passed / total, 4) if total else 0.0
+
+    grouped: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)
+    for idx, case in enumerate(cases):
+        task_id = _standard_task_id(case, idx)
+        p = 1.0 if case.get("passed") else 0.0
+        grouped[task_id].append((p, p, 0.0, 100.0 * p))
+    task_scores = _summarize_task_runs(grouped)
+    repeats = max((int(v.get("runs", 1.0)) for v in task_scores.values()), default=1)
+    n_tasks = len(task_scores) if task_scores else total
+    pass_ci, dense_ci = _compute_raw_cis(rate, rate, n_tasks, task_scores, repeats)
     return SuiteMetrics(
         suite=suite,
         pillar=pillar,
         tier=SUITE_TIERS[suite],
         source_path=str(path),
-        tasks=total,
+        tasks=n_tasks,
         runs=total,
         pass_rate=rate,
         dense_score=rate,
+        repeats=repeats,
+        task_scores=task_scores,
+        pass_ci=pass_ci,
+        dense_ci=dense_ci,
         raw={"passed": passed, "total": total},
     )
 

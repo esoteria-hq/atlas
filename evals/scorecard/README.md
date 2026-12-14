@@ -8,10 +8,12 @@ This package turns Atlas's separate Phase 1 eval reports into one raw-metrics le
 
 1. **Store raw metrics, never cached composite scores.** A persisted scorecard JSON records raw
    per-suite measurements (`pass_rate`, `dense_score`, `pass@k`, `pass^k`, `guard_violation_rate`,
-   `hallucination_rate`, `miss_rate`, `noise_rate`, `mean_usd`, `questions_per_run`). Every call
-   to `build` or `compare` recomputes both `before` and `after` from raw metrics under the active
-   `RubricConfig`. Changing a penalty weight can never promote a worse harness against a stale
-   cached number.
+   `hallucination_rate`, `miss_rate`, `noise_rate`, `mean_usd`, `questions_per_run`) plus compact
+   per-task raw outcomes (`task_scores`: per-task pass/dense/guard means, repeat counts, and
+   within-task variances) whenever per-case results exist. Every call to `build` or `compare`
+   recomputes both `before` and `after` from raw metrics under the active `RubricConfig`. Changing
+   a penalty weight can never promote a worse harness against a stale cached number. Older ledger
+   JSONs without `task_scores` stay backwards-compatible.
 2. **Never zero-fill missing suites.** If a fast dev run only includes `automationbench` and
    `skill_picking`, missing pillars show `unmeasured`, coverage prints `PARTIAL`, and `compare`
    scores strictly over the **shared** suites present in both snapshots.
@@ -60,6 +62,26 @@ per task, `min_delta = 1.0` pt (just above 3-repeat measurement noise).
 - Rolodex `not_backed` hallucination rate rose by more than `0.02`.
 - Any regression suite (`automationbench_simple`, `compression_summaries`, `lessons`, `user_stories`)
   dropped in `pass_rate` by more than `0.05`.
+
+## Confidence Intervals and Noise-Floor Diagnostics
+
+Single-snapshot scores report 95% confidence intervals computed from raw metrics and per-task outcomes:
+
+- Binary single-repeat pass rates use the two-sided **Wilson score 95% CI**.
+- Dense scores, multi-repeat suites, and composite suite scores use a deterministic task-level
+  **percentile bootstrap 95% CI** (`seed=0`, `n_boot=2000`).
+- Legacy ledgers without `task_scores` fall back to Wilson bounds over `n = tasks`.
+
+Comparisons (`compare_scorecards`) compute:
+
+- **Paired task-level bootstrap 95% CI** on `challenger - baseline` over shared task IDs
+  (`seed=0`, `n_boot=2000`), falling back to an unpaired normal approximation when legacy ledgers
+  lack `task_scores`.
+- **Noise floor / MDE** combining between-task sampling uncertainty with within-task repeat
+  variance (`score_var / runs`).
+- **`NOISE / INCONCLUSIVE` diagnostic** (`within_noise=True`) whenever the 95% CI crosses 0 or
+  `abs(delta) < noise_floor`. This diagnostic annotates `compare` output without changing hard
+  veto rules.
 
 ## Usage
 

@@ -13,6 +13,63 @@ from typing import Any, Literal, cast
 type Json = dict[str, Any]
 type SuiteTier = Literal["capability", "regression", "held_out_ood"]
 type Verdict = Literal["PROMOTE", "REJECT", "VETOED"]
+type CIMethod = Literal["wilson", "bootstrap", "paired_bootstrap", "normal_approx"]
+
+_VALID_CI_METHODS: frozenset[str] = frozenset(
+    {"wilson", "bootstrap", "paired_bootstrap", "normal_approx"}
+)
+
+
+@dataclass(frozen=True)
+class ConfidenceInterval:
+    """Two-sided confidence interval on a metric or delta in the metric's native units."""
+
+    low: float
+    high: float
+    half_width: float
+    method: CIMethod
+    n: int = 0
+    level: float = 0.95
+
+    @classmethod
+    def from_dict(cls, data: Any) -> ConfidenceInterval | None:
+        if not isinstance(data, dict):
+            return None
+        raw = cast(Json, data)
+        if "low" not in raw or "high" not in raw:
+            return None
+        method_raw = str(raw.get("method") or "wilson")
+        method: CIMethod = (
+            cast(CIMethod, method_raw) if method_raw in _VALID_CI_METHODS else "wilson"
+        )
+        low = float(raw["low"])
+        high = float(raw["high"])
+        half_width = float(raw.get("half_width", round((high - low) / 2.0, 4)))
+        return cls(
+            low=low,
+            high=high,
+            half_width=half_width,
+            method=method,
+            n=int(raw.get("n", 0)),
+            level=float(raw.get("level", 0.95)),
+        )
+
+
+def _parse_task_scores(raw: Any) -> dict[str, dict[str, float]]:
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, dict[str, float]] = {}
+    for task_id, entry in cast(Json, raw).items():
+        if not isinstance(entry, dict):
+            continue
+        parsed: dict[str, float] = {}
+        for key, value in cast(Json, entry).items():
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                parsed[str(key)] = float(value)
+        if parsed:
+            out[str(task_id)] = parsed
+    return out
+
 
 PILLAR_ORDER: tuple[str, ...] = (
     "execution",
@@ -72,6 +129,11 @@ class SuiteMetrics:
     mean_usd: float = 0.0
     total_usd: float = 0.0
     mean_seconds: float = 0.0
+    # Compact per-task raw outcomes (pass/dense/guard means, repeat counts, within-task variances).
+    task_scores: dict[str, dict[str, float]] = field(default_factory=lambda: {})
+    # Optional 95% CIs on raw pass_rate and dense_score (recomputed if absent in legacy ledgers).
+    pass_ci: ConfidenceInterval | None = None
+    dense_ci: ConfidenceInterval | None = None
     # Suite-specific raw detail preserved for diagnostics and rubric transparency.
     raw: Json = field(default_factory=lambda: {})
 
@@ -104,6 +166,9 @@ class SuiteMetrics:
             mean_usd=float(data.get("mean_usd", 0.0)),
             total_usd=float(data.get("total_usd", 0.0)),
             mean_seconds=float(data.get("mean_seconds", 0.0)),
+            task_scores=_parse_task_scores(data.get("task_scores")),
+            pass_ci=ConfidenceInterval.from_dict(data.get("pass_ci")),
+            dense_ci=ConfidenceInterval.from_dict(data.get("dense_ci")),
             raw=dict(data.get("raw") or {}),
         )
 
@@ -199,6 +264,20 @@ DEFAULT_RUBRIC = RubricConfig()
 
 
 @dataclass(frozen=True)
+class SuiteScore:
+    """Computed 0-100 quality score and optional 95% confidence interval for one suite."""
+
+    suite: str
+    score: float
+    ci_low: float | None = None
+    ci_high: float | None = None
+    half_width: float | None = None
+    method: CIMethod | None = None
+    pass_ci: ConfidenceInterval | None = None
+    dense_ci: ConfidenceInterval | None = None
+
+
+@dataclass(frozen=True)
 class PillarScore:
     """Computed 0-100 score for one pillar, tracking missing suites honestly."""
 
@@ -210,6 +289,7 @@ class PillarScore:
     missing_suites: tuple[str, ...]
     suite_scores: dict[str, float]
     band: str
+    suite_details: dict[str, SuiteScore] = field(default_factory=lambda: {})
 
 
 @dataclass(frozen=True)
@@ -228,6 +308,15 @@ class SuiteDelta:
     before_score: float
     after_score: float
     delta: float
+    ci_low: float | None = None
+    ci_high: float | None = None
+    half_width: float | None = None
+    ci_method: CIMethod | None = None
+    shared_tasks: int = 0
+    noise_floor: float | None = None
+    within_noise: bool = False
+    before_ci: ConfidenceInterval | None = None
+    after_ci: ConfidenceInterval | None = None
 
 
 @dataclass(frozen=True)
@@ -257,3 +346,7 @@ class Comparison:
     vetoes: tuple[Veto, ...]
     verdict: Verdict
     reason: str
+    index_ci: ConfidenceInterval | None = None
+    index_noise_floor: float | None = None
+    within_noise: bool = False
+    noise_warning: str | None = None
