@@ -3,12 +3,13 @@
 import base64
 import contextlib
 import errno
+import importlib
 import io
 import json
 import sys
 import zipfile
 from datetime import date, datetime, time
-from typing import Any, Literal
+from typing import Any, Literal, Protocol, cast
 
 from atlas.file_limits import FileReadingSettings
 from atlas.integrations import plain_formats
@@ -30,6 +31,7 @@ from atlas.integrations.file_text import (
     XLSX,
     ZIP,
     Extraction,
+    OcrPages,
     sheets_as_csv,
 )
 
@@ -77,26 +79,7 @@ def _parse(content: bytes, kind: str, settings: FileReadingSettings) -> Extracti
     if kind in (DOCX, PPTX):
         return _office(content, kind)
     if kind == PDF:
-        import pypdf
-
-        reader = pypdf.PdfReader(io.BytesIO(content))
-        if reader.is_encrypted:
-            raise ValueError("Atlas can't read encrypted PDFs.")
-        pages = tuple(page.extract_text() or "" for page in reader.pages)
-        missing = [str(n) for n, text in enumerate(pages, 1) if not text.strip()]
-        scanned = tuple(
-            n
-            for n, (page, text) in enumerate(zip(reader.pages, pages, strict=True), 1)
-            if _scanned(page, text)
-        )
-        return Extraction(
-            text="\n\n".join(pages).strip(),
-            pages=pages,
-            scanned=scanned,
-            status="incomplete" if missing else "complete",
-            problem=_unread(missing) if missing else None,
-            failure_kind="unsupported" if missing else None,
-        )
+        return _parse_pdf(content)
     if kind in (XLSX, XLS):
         return _spreadsheet(content, kind)
     if kind == NOTEBOOK:
@@ -146,6 +129,144 @@ def _taken_out(content: bytes, kind: str, name: str, settings: FileReadingSettin
     return Extraction(
         inside_name=found, inside_type=media_type, inside=base64.b64encode(data).decode()
     )
+
+
+class _LiteParseOutlineItem(Protocol):
+    level: int
+    title: str
+    page_index: int | None
+
+
+class _LiteParseTextItem(Protocol):
+    confidence: float | None
+
+
+class _LiteParsePage(Protocol):
+    page_num: int
+    text: str
+    complexity: object
+    text_items: list[_LiteParseTextItem]
+
+
+class _LiteParseResult(Protocol):
+    pages: list[_LiteParsePage]
+    outline: list[_LiteParseOutlineItem]
+
+
+class _LiteParseInstance(Protocol):
+    def parse(self, file_data: bytes) -> _LiteParseResult: ...
+
+
+def _new_liteparse(**kwargs: object) -> _LiteParseInstance:
+    module: Any = importlib.import_module("liteparse")
+    return cast("_LiteParseInstance", module.LiteParse(**kwargs))
+
+
+def _parse_pdf(content: bytes) -> Extraction:
+    from atlas.integrations import pdf_outline
+
+    try:
+        parser = _new_liteparse(
+            ocr_enabled=False,
+            ocr_failure_fatal=False,
+            output_format="text",
+            quiet=True,
+            include_complexity=True,
+        )
+        parsed = parser.parse(content)
+    except Exception as error:
+        if "password" in str(error).lower():
+            raise ValueError("Atlas can't read encrypted PDFs.") from error
+        if _out_of_memory(error):
+            raise
+        return _parse_pdf_pypdf(content)
+
+    pages = tuple(page.text.strip("\r\n") for page in parsed.pages)
+    missing = [str(n) for n, text in enumerate(pages, 1) if not text.strip()]
+    scanned = tuple(
+        n
+        for n, (page, text) in enumerate(zip(parsed.pages, pages, strict=True), 1)
+        if _scanned_liteparse(page, text)
+    )
+    bookmarks = [
+        (item.level, item.title, item.page_index + 1)
+        for item in (parsed.outline or ())
+        if item.page_index is not None
+    ]
+    outline = pdf_outline.extract_outline(bookmarks, pages).format()
+    return Extraction(
+        text="\n\n".join(pages).strip(),
+        pages=pages,
+        scanned=scanned,
+        outline=outline,
+        status="incomplete" if missing else "complete",
+        problem=_unread(missing) if missing else None,
+        failure_kind="unsupported" if missing else None,
+    )
+
+
+def _parse_pdf_pypdf(content: bytes) -> Extraction:
+    import pypdf
+
+    from atlas.integrations import pdf_outline
+
+    reader = pypdf.PdfReader(io.BytesIO(content))
+    if reader.is_encrypted:
+        raise ValueError("Atlas can't read encrypted PDFs.")
+    pages = tuple(page.extract_text() or "" for page in reader.pages)
+    missing = [str(n) for n, text in enumerate(pages, 1) if not text.strip()]
+    scanned = tuple(
+        n
+        for n, (page, text) in enumerate(zip(reader.pages, pages, strict=True), 1)
+        if _scanned(page, text)
+    )
+    outline = pdf_outline.extract_outline((), pages).format()
+    return Extraction(
+        text="\n\n".join(pages).strip(),
+        pages=pages,
+        scanned=scanned,
+        outline=outline,
+        status="incomplete" if missing else "complete",
+        problem=_unread(missing) if missing else None,
+        failure_kind="unsupported" if missing else None,
+    )
+
+
+def _scanned_liteparse(page: Any, text: str) -> bool:
+    characters = len("".join(text.split()))
+    if characters == 0:
+        return True
+    if characters >= _STAMPED_BELOW:
+        return False
+    comp = getattr(page, "complexity", None)
+    if comp is None:
+        return False
+    return bool(
+        getattr(comp, "full_page_image", False)
+        or getattr(comp, "has_substantial_images", False)
+        or getattr(comp, "image_block_count", 0) > 0
+        or getattr(comp, "image_coverage", 0.0) > 0.0
+    )
+
+
+def _ocr_pdf(content: bytes, page_numbers: list[int], tessdata_dir: str) -> OcrPages:
+    target = ",".join(str(p) for p in page_numbers)
+    parser = _new_liteparse(
+        ocr_enabled=True,
+        ocr_failure_fatal=False,
+        output_format="text",
+        quiet=True,
+        tessdata_path=tessdata_dir,
+        target_pages=target,
+    )
+    parsed = parser.parse(content)
+    results: dict[int, tuple[str, float]] = {}
+    for page in parsed.pages:
+        text = page.text.strip()
+        confs = [float(item.confidence) for item in page.text_items if item.confidence is not None]
+        mean_conf = sum(confs) / len(confs) if confs else 0.0
+        results[int(page.page_num)] = (text, mean_conf)
+    return OcrPages(pages=results)
 
 
 def _unread(missing: list[str]) -> str:
@@ -312,6 +433,12 @@ def _main() -> None:
         memory = int(settings.memory_mb * _MB)
         resource.setrlimit(resource.RLIMIT_DATA, (memory, memory))
     try:
+        if "ocr_pages" in request:
+            with contextlib.redirect_stdout(sys.stderr):
+                content = base64.b64decode(request["content"], validate=True)
+                ocr = _ocr_pdf(content, list(request["ocr_pages"]), str(request["tessdata_dir"]))
+            sys.stdout.write(ocr.model_dump_json())
+            return
         with contextlib.redirect_stdout(sys.stderr):
             content = base64.b64decode(request["content"], validate=True)
             inside = request.get("inside")
