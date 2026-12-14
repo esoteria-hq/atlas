@@ -4,7 +4,7 @@ Status: accepted (2026-12-14).
 
 Atlas previously extracted PDFs with flat `pypdf` (`page.extract_text()`), sent every scanned page
 to the vision LLM (`look_at`, capped at 20 pages per read), and truncated long PDFs to 30,000
-characters (start and end only) with no Table of Contents for pages in the middle.
+characters (start and end only) with no section outline for pages in the middle.
 
 ## Decision
 
@@ -25,7 +25,7 @@ characters (start and end only) with no Table of Contents for pages in the middl
   confidence `>= 0.65` are accepted locally at $0; low-confidence scans (handwriting, stamps, charts)
   and offline runs fall back seamlessly to Atlas's existing vision `look_at` path.
 - **Free native PDF outline navigation (`atlas/integrations/pdf_outline.py`):** Extract a compact
-  hierarchical Table of Contents with exact 1-based page spans (`bookmarks` first via LiteParse
+  hierarchical section outline with exact 1-based page spans (`bookmarks` first via LiteParse
   `res.outline`, falling back to structural heading detection with repeating header/footer
   deduplication and breadth-first pruning capped at 60 entries). On multi-page or long PDFs when
   `pages` is omitted, emit `"outline"` as a top-level JSON field in `ReadConnectedFile`,

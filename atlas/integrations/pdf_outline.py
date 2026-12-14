@@ -1,4 +1,4 @@
-"""Native PDF Table of Contents / outline extraction (bookmarks first, heading fallback).
+"""Native PDF section outline extraction (bookmarks first, heading fallback).
 
 Builds a compact hierarchical section outline with exact 1-based page spans so Atlas can jump
 directly to relevant pages (`pages="41-43"`) on long PDFs instead of reading only start and end.
@@ -27,7 +27,7 @@ type OutlineOrigin = Literal["bookmarks", "headings", "none"]
 
 @dataclass(frozen=True)
 class OutlineEntry:
-    """One section in a PDF's Table of Contents with its 1-based inclusive page range."""
+    """One section in a PDF's outline with its 1-based inclusive page range."""
 
     level: int
     title: str
@@ -102,27 +102,29 @@ def _repeating_lines(pages: Sequence[str], threshold: float = 0.35) -> set[str]:
     return {norm for norm, count in counts.items() if count >= cutoff}
 
 
-def _heading_level(line: str) -> int | None:
-    if not (4 <= len(line) <= 105) or _PAGE_NUM.match(line):
-        return None
-    if md := _MD_HEADING.match(line):
-        return len(md.group(1))
-    if _L1_HEADING.match(line):
-        return 1
-    if _NOTE_HEADING.match(line):
-        return 2
-    if _NUM_HEADING.match(line) and not (line.endswith(".") and len(line) > 55) and "$" not in line:
-        return 2
+def _is_caps_heading(line: str) -> bool:
     letters = [ch for ch in line if ch.isalpha()]
-    if (
+    return (
         len(letters) >= 4
         and len(line) <= 75
         and all(ch.isupper() for ch in letters)
         and "$" not in line
         and not _MULTI_COL.search(line)
         and sum(ch.isdigit() for ch in line) / len(line) < 0.25
-    ):
+    )
+
+
+def _heading_level(line: str) -> int | None:
+    if not (4 <= len(line) <= 105) or _PAGE_NUM.match(line):
+        return None
+    if md := _MD_HEADING.match(line):
+        return len(md.group(1))
+    if _L1_HEADING.match(line) or _is_caps_heading(line):
         return 1
+    if _NOTE_HEADING.match(line) or (
+        _NUM_HEADING.match(line) and not (line.endswith(".") and len(line) > 55) and "$" not in line
+    ):
+        return 2
     return None
 
 
