@@ -66,6 +66,7 @@ from atlas.store import (
     financial,
     financial_accounting,
     info_card_ids,
+    notifications,
     open_items,
     published_files,
     review_sources,
@@ -287,6 +288,7 @@ def _view(
             connection.database, card, now=connection.accounts.clock().timestamp()
         )
         if work.needs_you
+        or notifications.urgent_reason(connection.database, card.task_id) is not None
         else None,
         ends=card_ends.of(connection.database, card.task_id) if work.needs_you else None,
         answers=[

@@ -142,8 +142,10 @@ def of_card(database: sqlite3.Connection, task_id: str) -> AppItem | None:
         "SELECT i.observation_id FROM app_items i WHERE i.observation_id IN ("
         "SELECT origin_id FROM execution_cards WHERE task_id=? AND origin_kind IN "
         "('event','connection') UNION ALL SELECT substr(occurrence,13) FROM routine_runs "
-        "WHERE task_id=? AND occurrence LIKE 'observation:%') LIMIT 1",
-        (task_id, task_id),
+        "WHERE task_id=? AND occurrence LIKE 'observation:%' UNION ALL "
+        "SELECT o.id FROM proactive_observations o JOIN execution_cards c "
+        "ON c.task_id=o.task_id WHERE o.task_id=? AND c.origin_kind='follow') LIMIT 1",
+        (task_id, task_id, task_id),
     ).fetchone()
     return find(database, row[0]) if row else None
 
