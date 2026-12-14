@@ -238,6 +238,32 @@ function RowTime({ at, shown = false }: { at: string; shown?: boolean }) {
   return <span className={shown ? "tabular-nums opacity-100" : ROW_TIME}>{at}</span>;
 }
 
+function briefKindLabel(doc: Pick<DocSummary, "kind" | "meeting">): string | null {
+  if (doc.kind === "morning") return "Morning brief";
+  if (doc.kind === "pre") return doc.meeting?.notAMeeting ? null : "Pre-meeting brief";
+  if (doc.kind === "post") return "Post-meeting brief";
+  return null;
+}
+
+function docLine(doc: DocSummary, pinned = false) {
+  const badge = briefKindLabel(doc);
+  if (!badge) return doc.line || undefined;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span
+        className={
+          pinned
+            ? "flex-none rounded-[6px] bg-paper px-1.5 py-px text-faint font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
+            : "flex-none rounded-[6px] bg-paper-2 px-1.5 py-px text-faint font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
+        }
+      >
+        {badge}
+      </span>
+      {doc.line && <span className="min-w-0 truncate">{doc.line}</span>}
+    </span>
+  );
+}
+
 function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
   const read = doc.readAt !== null;
   const at = clockIn(new Date(doc.at), useRepZone());
@@ -245,7 +271,7 @@ function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
     <HomeRow
       icon={docIcon(doc)}
       title={<span className={read ? titleLook(read) : undefined}>{headingOf(doc)}</span>}
-      line={doc.line || undefined}
+      line={docLine(doc)}
       end={<RowTime at={at} />}
       label={unreadName(headingOf(doc), !read)}
       description={["Wrote", doc.line ? kindName(doc) : null, doc.line || topLine(doc), at]
@@ -328,7 +354,7 @@ function BriefRow({ brief, onRead }: { brief: DocSummary; onRead: () => void }) 
       icon={docIcon(brief)}
       unread
       title={headingOf(brief)}
-      line={brief.line || kindName(brief)}
+      line={docLine(brief, true)}
       end={<RowTime at={at} />}
       label={unreadName(headingOf(brief), true)}
       description={[kindName(brief), brief.line, at].filter(Boolean).join(", ")}
