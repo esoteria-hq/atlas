@@ -243,6 +243,10 @@ def test_proactivity_splits_closed_and_open_turns_and_keeps_background_bar_uncha
     )
     assert "when the findings warrant it" not in chat_proactivity
     assert "Quiet, Balanced, or Eager" in chat_proactivity
+    assert (
+        "under Balanced (the default), close open turns with 1-2 concrete next-step offers"
+        in chat_proactivity
+    )
     assert "including when synthesizing a Subagent's report" in chat_proactivity
     assert "even when nothing is urgent" in chat_proactivity
     assert "Open or update the Open item the work belongs to and set when to look again" in (
