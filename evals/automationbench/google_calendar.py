@@ -41,15 +41,22 @@ class GoogleCalendar:
         if not request.url.path.endswith("/freeBusy"):
             return sent
         body = json_object(sent.body) or {}
-        [first, *_] = json_objects(body.get("items")) or [{"id": "primary"}]
-        base = sent.url.removesuffix("/freeBusy")
-        params = {k: body[k] for k in ("timeMin", "timeMax") if k in body} | {
-            "singleEvents": "true"
-        }
-        return Asked("GET", f"{base}/calendars/{first['id']}/events", params)
+        first = _free_busy_ids(body)[0]
+        return _free_busy_asked(sent, first, body)
 
     async def answer(self, request: httpx.Request, fetch: Fetch) -> httpx.Response:
+        if request.url.path.endswith("/freeBusy"):
+            return await self._answer_free_busy(request, fetch)
         return await one_call(self, request, fetch)
+
+    async def _answer_free_busy(self, request: httpx.Request, fetch: Fetch) -> httpx.Response:
+        sent = asked_as_sent(request)
+        body = json_object(sent.body) or {}
+        calendars: Json = {}
+        for calendar_id in _free_busy_ids(body):
+            text = await fetch(_free_busy_asked(sent, calendar_id, body))
+            calendars[calendar_id] = _free_busy_entry(json_object(parsed(text)))
+        return answer(request, 200, {"kind": "calendar#freeBusy", "calendars": calendars})
 
     def response(self, request: httpx.Request, text: str) -> httpx.Response:
         found = json_object(parsed(text))
@@ -84,16 +91,33 @@ class GoogleCalendar:
 
     def _free_busy(self, request: httpx.Request, found: Json) -> Json:
         body = json_object(parsed(request.content.decode() or "{}")) or {}
-        ids = [str(i.get("id")) for i in json_objects(body.get("items"))] or ["primary"]
-        busy = [
-            {"start": _moment(e, "start"), "end": _moment(e, "end")}
-            for e in json_objects(found.get("events"))
-            if e.get("transparency") != "transparent"
-        ]
-        calendars: Json = {ids[0]: {"busy": busy}}
-        for other in ids[1:]:
-            calendars[other] = {"errors": [{"domain": "global", "reason": "notFound"}]}
-        return {"kind": "calendar#freeBusy", "calendars": calendars}
+        ids = _free_busy_ids(body)
+        return {"kind": "calendar#freeBusy", "calendars": {ids[0]: _free_busy_entry(found)}}
+
+
+def _free_busy_ids(body: Json) -> list[str]:
+    return [str(i["id"]) for i in json_objects(body.get("items")) if i.get("id")] or ["primary"]
+
+
+def _free_busy_asked(sent: Asked, calendar_id: str, body: Json) -> Asked:
+    base = sent.url.removesuffix("/freeBusy")
+    params = {k: body[k] for k in ("timeMin", "timeMax") if k in body} | {"singleEvents": "true"}
+    return Asked("GET", f"{base}/calendars/{calendar_id}/events", params)
+
+
+def _free_busy_entry(found: Json | None) -> Json:
+    if found is None:
+        return {"errors": [{"domain": "global", "reason": "backendError"}]}
+    if (error := found.get("error")) is not None:
+        words = str((json_object(error) or {}).get("message") or error)
+        reason = "notFound" if "not found" in words.lower() else "backendError"
+        return {"errors": [{"domain": "global", "reason": reason}]}
+    busy = [
+        {"start": _moment(e, "start"), "end": _moment(e, "end")}
+        for e in json_objects(found.get("events"))
+        if e.get("transparency") != "transparent"
+    ]
+    return {"busy": busy}
 
 
 def _moment(event: Json, edge: str) -> str:

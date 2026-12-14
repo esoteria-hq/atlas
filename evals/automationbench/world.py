@@ -48,8 +48,8 @@ class Simulation(Protocol):
 class World:
     """The running server. One call at a time, as its single world allows."""
 
-    def __init__(self, base: str) -> None:
-        self._http = httpx.Client(base_url=base, timeout=120)
+    def __init__(self, base: str, *, transport: httpx.BaseTransport | None = None) -> None:
+        self._http = httpx.Client(base_url=base, timeout=120, transport=transport)
         self._lock = threading.Lock()
 
     def _post(self, path: str, body: Json) -> Any:
@@ -89,14 +89,26 @@ class World:
         """The loaded task's checks on its world now: partial_credit, passed, assertions."""
         return dict(self._post("/score", {}))
 
+    def meta(self) -> Json:
+        """Server provenance from `POST /meta`, or `{}` on older servers without it."""
+        try:
+            with self._lock:
+                response = self._http.post("/meta", json={})
+            if response.is_error:
+                return {}
+            data = response.json()
+            return dict(data) if isinstance(data, dict) else {}
+        except (httpx.HTTPError, ValueError):
+            return {}
+
 
 @contextmanager
-def started(bench_repo: Path) -> Generator[World]:
+def started(bench_repo: Path, world: str = "automationbench") -> Generator[World]:
     """The server from the atlas-bench checkout at `bench_repo`, for as long as the block runs."""
-    project = bench_repo / "worlds" / "automationbench"
+    project = bench_repo / "worlds" / world
     if not (project / "world_server.py").is_file():
         raise FileNotFoundError(
-            f"no atlas-bench checkout at {bench_repo}: clone esoteria-hq/atlas-bench"
+            f"no atlas-bench world {world!r} at {bench_repo}: clone esoteria-hq/atlas-bench"
         )
     server = subprocess.Popen(
         [

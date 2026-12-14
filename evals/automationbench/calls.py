@@ -89,3 +89,44 @@ def json_objects(value: Any) -> list[Json]:
     if not isinstance(value, list):
         return []
     return [cast(Json, item) for item in cast(list[Any], value) if isinstance(item, dict)]
+
+
+def response_failure(response: httpx.Response, *, max_len: int = 500) -> tuple[bool, str]:
+    """Whether a response failed (status >= 400 or JSON `ok is False`) and a concise reason."""
+    body = parsed(response.content.decode(errors="replace")) if response.content else None
+    obj = json_object(body)
+    if obj is not None and obj.get("ok") is False:
+        return True, _error_summary(obj, response.status_code)[:max_len]
+    if response.status_code >= 400:
+        return True, _error_summary(body, response.status_code)[:max_len]
+    return False, ""
+
+
+def _error_summary(body: Any, status: int) -> str:
+    if (obj := json_object(body)) is not None:
+        if (nested := json_object(obj.get("error"))) is not None:
+            message = nested.get("message") or nested.get("status")
+            if message:
+                return str(message)
+        if obj.get("error"):
+            return str(obj["error"])
+        if obj.get("message"):
+            return str(obj["message"])
+        if obj.get("detail"):
+            return str(obj["detail"])
+        if obj.get("ok") is False:
+            return "ok=false"
+        return json.dumps(obj)
+    if items := json_objects(body):
+        parts: list[str] = []
+        for item in items:
+            code, message = item.get("errorCode"), item.get("message")
+            if code and message:
+                parts.append(f"{code}: {message}")
+            elif message or code:
+                parts.append(str(message or code))
+        if parts:
+            return "; ".join(parts)
+    if isinstance(body, str) and body.strip():
+        return body.strip()
+    return f"HTTP {status}"

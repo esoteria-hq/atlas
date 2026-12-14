@@ -18,7 +18,8 @@ from evals.automationbench.run import combine, shard, summary
 from evals.automationbench.run_task import run_task
 from evals.automationbench.salesforce import Salesforce
 from evals.automationbench.slack import Slack
-from evals.automationbench.world import Asked, Task
+from evals.automationbench.transport import BenchTransport, Call
+from evals.automationbench.world import Asked, Task, World, started
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
 type Json = dict[str, Any]
@@ -351,3 +352,174 @@ def test_shards_combine_into_one_report(tmp_path: Path) -> None:
     assert merged["spent_usd"] == 0.75
     assert merged["summary"]["tasks"] == 2 and merged["summary"]["pass_rate"] == 0.5
     assert shard("2/4") == (2, 4)
+
+
+def test_transport_preserves_query_and_marks_slack_ok_false_and_http_errors_failed() -> None:
+    class StubWorld:
+        def fetch(self, asked: Asked) -> str:
+            if "slack.com" in asked.url:
+                return json.dumps({"ok": False, "error": "Channel 'C_BAD' not found"})
+            if "salesforce.com" in asked.url:
+                return json.dumps({"error": "INVALID_FIELD: " + "x" * 600})
+            return json.dumps({"ok": True})
+
+        def score(self) -> Json:
+            return {}
+
+    sign_in = httpx.MockTransport(lambda req: httpx.Response(200, request=req))
+    transport = BenchTransport(sign_in, StubWorld(), [Slack("UBENCH0USER"), Salesforce()])
+    transport.on = True
+
+    slack_req = request(
+        "POST", "https://slack.com/api/chat.postMessage", json={"channel": "C_BAD", "text": "hi"}
+    )
+    long_soql = "SELECT Id FROM Contact WHERE Name = '" + "a" * 1200 + "'"
+    sf_req = request(
+        "GET",
+        "https://northwind.my.salesforce.com/services/data/v67.0/query",
+        params={"q": long_soql},
+    )
+    ok_req = request(
+        "GET",
+        "https://northwind.my.salesforce.com/services/data/v67.0/query",
+        params={"q": "SELECT Name FROM Organization"},
+    )
+
+    asyncio.run(transport.handle_async_request(slack_req))
+    asyncio.run(transport.handle_async_request(sf_req))
+    asyncio.run(transport.handle_async_request(ok_req))
+
+    slack_call, sf_call, ok_call = transport.calls
+    assert isinstance(slack_call, Call)
+    assert slack_call.status == 200
+    assert slack_call.failed is True
+    assert slack_call.error == "channel_not_found"
+
+    assert sf_call.status == 400
+    assert sf_call.failed is True
+    assert len(sf_call.error) == 500
+    assert sf_call.error.startswith("INVALID_FIELD:")
+    assert "?q=SELECT" in sf_call.url
+    assert len(sf_call.url) == 1000
+
+    assert ok_call.status == 200
+    assert ok_call.here is True
+    assert ok_call.failed is False
+    assert ok_call.error == ""
+    assert "Organization" in ok_call.url
+
+
+def test_free_busy_fetches_every_requested_calendar_and_only_errors_when_world_refuses() -> None:
+    calendar = GoogleCalendar(USER)
+    body = {
+        "timeMin": "2026-02-21T00:00:00Z",
+        "timeMax": "2026-02-22T00:00:00Z",
+        "items": [
+            {"id": "primary"},
+            {"id": "alice@example.com"},
+            {"id": "missing@example.com"},
+        ],
+    }
+    sent = request("POST", "https://www.googleapis.com/calendar/v3/freeBusy", json=body)
+    asked: list[Asked] = []
+
+    async def fetch(call: Asked) -> str:
+        asked.append(call)
+        if "/calendars/primary/events" in call.url:
+            return json.dumps(
+                {
+                    "success": True,
+                    "events": [
+                        {
+                            "start": {"dateTime": "2026-02-21T09:00:00Z"},
+                            "end": {"dateTime": "2026-02-21T10:00:00Z"},
+                        },
+                        {
+                            "start": {"dateTime": "2026-02-21T11:00:00Z"},
+                            "end": {"dateTime": "2026-02-21T12:00:00Z"},
+                            "transparency": "transparent",
+                        },
+                    ],
+                }
+            )
+        if "/calendars/alice@example.com/events" in call.url:
+            return json.dumps(
+                {
+                    "success": True,
+                    "events": [
+                        {
+                            "start": {"dateTime": "2026-02-21T14:00:00Z"},
+                            "end": {"dateTime": "2026-02-21T15:00:00Z"},
+                        }
+                    ],
+                }
+            )
+        return json.dumps({"error": "Calendar 'missing@example.com' not found"})
+
+    answered = asyncio.run(calendar.answer(sent, fetch)).json()
+
+    assert [a.url for a in asked] == [
+        "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+        "https://www.googleapis.com/calendar/v3/calendars/alice@example.com/events",
+        "https://www.googleapis.com/calendar/v3/calendars/missing@example.com/events",
+    ]
+    assert answered["calendars"]["primary"] == {
+        "busy": [{"start": "2026-02-21T09:00:00+00:00", "end": "2026-02-21T10:00:00+00:00"}]
+    }
+    assert answered["calendars"]["alice@example.com"] == {
+        "busy": [{"start": "2026-02-21T14:00:00+00:00", "end": "2026-02-21T15:00:00+00:00"}]
+    }
+    assert answered["calendars"]["missing@example.com"] == {
+        "errors": [{"domain": "global", "reason": "notFound"}]
+    }
+
+
+def test_world_started_loads_named_world_and_meta_handles_missing_endpoint(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    import io
+    import subprocess
+
+    world_dir = tmp_path / "worlds" / "automationbench_v150"
+    world_dir.mkdir(parents=True)
+    server_file = world_dir / "world_server.py"
+    server_file.write_text("# stub\n")
+    launched: list[list[str]] = []
+
+    class FakeProc:
+        stdout = io.StringIO("43210\n")
+
+        def terminate(self) -> None:
+            pass
+
+        def wait(self) -> int:
+            return 0
+
+    def fake_popen(cmd: list[str], **kwargs: Any) -> FakeProc:
+        launched.append(cmd)
+        return FakeProc()
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    with started(tmp_path, world="automationbench_v150") as world:
+        assert isinstance(world, World)
+
+    assert str(server_file) in launched[0]
+    assert str(world_dir) in launched[0]
+
+    ok_world = World(
+        "http://world.local",
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(
+                200, json={"world": "automationbench_v150", "tasks": 150}, request=req
+            )
+        ),
+    )
+    assert ok_world.meta() == {"world": "automationbench_v150", "tasks": 150}
+
+    old_world = World(
+        "http://world.local",
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(404, text="<html>Not Found</html>", request=req)
+        ),
+    )
+    assert old_world.meta() == {}

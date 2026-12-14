@@ -73,7 +73,7 @@ class Slack:
         found = json_object(parsed(text))
         if found is None:
             return answer(request, 200, {"ok": False, "error": "invalid_response"})
-        if found.get("ok") is False:
+        if found.get("ok") is False or ("error" in found and found.get("ok") is not True):
             return answer(request, 200, {"ok": False, "error": _code(str(found.get("error")))})
         method = _method(request)
         if method == "conversations.list":
