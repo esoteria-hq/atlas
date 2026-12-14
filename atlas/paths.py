@@ -218,6 +218,11 @@ def local_models_dir() -> Path:
     return atlas_home() / "models"
 
 
+def smolvm_dir() -> Path:
+    """smolvm/: the on-demand smolvm runtime, VM state, and checkpoints (`atlas.smolvm_runtime`)."""
+    return atlas_home() / "smolvm"
+
+
 def credentials_dir() -> Path:
     """credentials/: each connection's OAuth tokens, one 0600 file each, in a 0700 folder."""
     return atlas_home() / "credentials"

@@ -979,3 +979,20 @@ OCR inside `atlas/integrations/file_parse.py`.
   and verified by pinned byte length and SHA-256 in `atlas/ocr_models.py`, not bundled in this
   repository): Tesseract `tessdata_best`, Apache License 2.0.
   Source: https://github.com/tesseract-ocr/tessdata_best.
+
+## smolvm microVM runtime (self-hosted cloud computer)
+
+When the user runs `atlas cloud-computer smolvm` without `smolvm` already on `PATH`, Atlas
+downloads the official `smolvm` v1.41.1 release archive on demand into `~/.atlas/smolvm/` and
+checks its exact size and SHA-256 against the pins in `atlas/smolvm_runtime.py`. Nothing from
+`smolvm` is bundled in this repository or in Atlas's Python dependencies.
+
+- Source: [smol-machines/smolvm](https://github.com/smol-machines/smolvm/releases/tag/v1.41.1)
+  (Apache License 2.0).
+- Bundled components carried inside upstream `smolvm` release archives (see upstream
+  `THIRD-PARTY-NOTICES.md` inside each archive for full license texts):
+  - `libkrun` (`smol-machines/libkrun`, Apache License 2.0).
+  - `libkrunfw` (`smol-machines/libkrunfw`, LGPL-2.1-only library + GPL-2.0-only guest Linux kernel).
+  - `virglrenderer` (MIT), `libepoxy` (MIT), and `MoltenVK` on macOS (Apache License 2.0).
+  - `agent-rootfs` (Alpine Linux minirootfs, `crun` GPL-2.0-or-later / `libcrun` LGPL-2.1-or-later /
+    `argp-standalone` LGPL-2.0-or-later, `crane` Apache License 2.0, Mesa Venus guest driver MIT).
