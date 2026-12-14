@@ -38,7 +38,6 @@ import {
   ALWAYS_ASKS,
   blockedProductsLine,
   CONNECTED,
-  HELD_FOR,
   OPENS,
   signOutLine,
   statusOf,
@@ -368,17 +367,19 @@ export function DisconnectSheet({
   onAgain: () => void;
 }) {
   const offline = useOffline();
-  const { disconnect } = useDisconnect();
+  const { busy, disconnect } = useDisconnect();
   const [read, setRead] = useState<WhatItRead>("keep");
   const forgets = forgetsWhatItRead(c);
   return (
     <ConfirmDisconnect
       name={c.name}
-      blocked={offline ? { why: `${WHEN_BACK} Disconnect when it's back.` } : null}
+      blocked={offline ? { why: `${WHEN_BACK} Disconnect when it's back.` } : busy ? {} : null}
+      going={busy}
       onKeep={onKeep}
       onDisconnect={() => {
-        disconnect(c, onAgain, read);
-        onGone();
+        void disconnect(c, onAgain, read).then((ok) => {
+          if (ok) onGone();
+        });
       }}
     >
       <p className="m-0 text-body">
@@ -396,8 +397,8 @@ export function DisconnectSheet({
         </p>
       )}
       <p className="m-0 text-faint text-ink-3">
-        Its sign-in or key is deleted from Atlas {HELD_FOR} after you press Disconnect, unless you
-        undo it; after that, connecting it again means signing in or adding the key again.
+        Its sign-in or key is deleted from Atlas at once; connecting it again means signing in or
+        adding the key again.
       </p>
     </ConfirmDisconnect>
   );
