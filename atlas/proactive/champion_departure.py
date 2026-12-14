@@ -219,26 +219,29 @@ def raise_alert(
 
 def _open_deals_for(email: str, person: IndexedPage | None) -> list[rolodex_people.Deal]:
     by_key: dict[str, rolodex_people.Deal] = {}
-    if person is not None:
-        for deal in rolodex_people.deals_of(person.path):
-            if deal.open:
-                by_key[deal.key] = deal
-    for deal in rolodex_people.open_crm_deals_at([email]):
+    person_deals = rolodex_people.deals_of(person.path) if person is not None else []
+    for deal in (*person_deals, *rolodex_people.open_crm_deals_at([email])):
         if deal.open:
             by_key.setdefault(deal.key, deal)
     if not by_key:
-        domain = rolodex_rules.company_domain(email)
-        if domain is not None:
-            for company in rolodex_pages.listed("company"):
-                domains = {
-                    str(d).strip().lower()
-                    for d in cast("list[object]", company.top.get("domains") or [])
-                }
-                if domain in domains:
-                    for deal in rolodex_people.deals():
-                        if deal.company == company.path and deal.open:
-                            by_key.setdefault(deal.key, deal)
+        for deal in _open_deals_by_domain(email):
+            by_key.setdefault(deal.key, deal)
     return sorted(by_key.values(), key=lambda deal: (-(deal.amount or 0.0), deal.key))
+
+
+def _open_deals_by_domain(email: str) -> list[rolodex_people.Deal]:
+    domain = rolodex_rules.company_domain(email)
+    if domain is None:
+        return []
+    company_paths = {
+        company.path
+        for company in rolodex_pages.listed("company")
+        if domain
+        in {str(d).strip().lower() for d in cast("list[object]", company.top.get("domains") or [])}
+    }
+    if not company_paths:
+        return []
+    return [deal for deal in rolodex_people.deals() if deal.open and deal.company in company_paths]
 
 
 def _matching_open_items(
