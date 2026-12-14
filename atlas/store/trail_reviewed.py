@@ -67,6 +67,20 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
     sources = dict(database.execute("SELECT id, source FROM sessions").fetchall())
     pages = links(database)
     roots = root_sessions(database)
+    entries = _cloud_computer_entries(calls, sources, pages, roots)
+    for call in calls:
+        if on_the_cloud_computer(call.tool) or current_name(call.tool) == "CodingAgent":
+            continue
+        entries.append(_call_entry(call, sources, pages, roots))
+    return entries
+
+
+def _cloud_computer_entries(
+    calls: list[ReviewedCall],
+    sources: dict[str, str],
+    pages: dict[str, Link | None],
+    roots: dict[str, str],
+) -> list[Entry]:
     entries: list[Entry] = []
     acting = [call for call in calls if _acts_on_a_site_or_app(call.tool)]
     for _, grouped in groupby(
@@ -78,10 +92,11 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
         root_session = roots.get(first.task_id, first.session_id)
         hosts = list(dict.fromkeys(host for call in run if (host := _host(call.url))))
         steps = f"{len(run)} {'step' if len(run) == 1 else 'steps'}"
-        if hosts:
-            text = f"Acted on {_and(hosts)} on {_CLOUD_COMPUTER}"
-        else:
-            text = f"Acted in apps on {_CLOUD_COMPUTER}"
+        text = (
+            f"Acted on {_and(hosts)} on {_CLOUD_COMPUTER}"
+            if hosts
+            else f"Acted in apps on {_CLOUD_COMPUTER}"
+        )
         entries.append(
             _entry(
                 first,
@@ -94,98 +109,58 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
                 asked=sources.get(root_session) in _ASKED_IN,
             )
         )
-    for call in calls:
-        if on_the_cloud_computer(call.tool) or current_name(call.tool) == "CodingAgent":
-            continue
-        root_session = roots.get(call.task_id, call.session_id)
-        link = link_of_session(pages, sources.get(root_session), root_session)
-        asked = sources.get(root_session) in _ASKED_IN
-        recorded = _recorded(call.tool)
-        if recorded in {"UpdateRoutine:create", "routine_schedule"}:
-            text = f"Saved the routine “{call.about}”" if call.about else "Saved a routine"
-            entry = _entry(
-                call,
-                text=text,
-                origin="routine_saved",
-                link=Link("routines"),
-                session_id=root_session,
-                asked=asked,
-            )
-        elif recorded in _ROUTINE_STARTED:
-            done = _ROUTINE_STARTED[recorded]
-            text = f"{done} the routine “{call.about}”" if call.about else f"{done} a routine"
-            entry = _entry(
-                call,
-                text=text,
-                origin="routine_saved",
-                link=Link("routines"),
-                session_id=root_session,
-                asked=asked,
-            )
-        elif current_name(call.tool) == "UpdateSkill":
-            text = (
-                f"Learned how to do “{shown_name(call.about)}”"
-                if call.about
-                else "Learned how to do something new"
-            )
-            entry = replace(
-                _entry(
-                    call,
-                    text=text,
-                    origin="skill_saved",
-                    link=link,
-                    session_id=root_session,
-                    asked=asked,
-                ),
-                done=True,
-            )
-        elif current_name(call.tool) == "MessageSubagent":
-            # The user never reads "Subagent": the part of the work, in plain words.
-            text = (
-                f"Gave new direction on “{call.about}”"
-                if call.about
-                else "Gave new direction on part of the work"
-            )
-            entry = _entry(
-                call,
-                text=text,
-                origin="subagent",
-                link=link,
-                session_id=root_session,
-                asked=asked,
-            )
-        elif current_name(call.tool) == "Task":
-            text = f"Started on “{call.about}”" if call.about else "Started on part of the work"
-            entry = _entry(
-                call,
-                text=text,
-                origin="subagent",
-                link=link,
-                session_id=root_session,
-                asked=asked,
-            )
-        elif (did := _IN_AN_APP.get(current_name(call.tool))) is not None:
-            text = f"{did} on your {files_computer.apps_word()}"
-            entry = _entry(
-                call,
-                text=text,
-                origin=_ON_YOUR_COMPUTER,
-                link=link,
-                session_id=root_session,
-                asked=asked,
-            )
-        else:
-            text, origin = _DID.get(current_name(call.tool), _ANY_CALL)
-            entry = _entry(
-                call,
-                text=text,
-                origin=origin,
-                link=link,
-                session_id=root_session,
-                asked=asked,
-            )
-        entries.append(entry)
     return entries
+
+
+def _call_entry(
+    call: ReviewedCall,
+    sources: dict[str, str],
+    pages: dict[str, Link | None],
+    roots: dict[str, str],
+) -> Entry:
+    root_session = roots.get(call.task_id, call.session_id)
+    link = link_of_session(pages, sources.get(root_session), root_session)
+    asked = sources.get(root_session) in _ASKED_IN
+    recorded = _recorded(call.tool)
+    done = False
+    if recorded in {"UpdateRoutine:create", "routine_schedule"}:
+        text = f"Saved the routine “{call.about}”" if call.about else "Saved a routine"
+        origin, link = "routine_saved", Link("routines")
+    elif recorded in _ROUTINE_STARTED:
+        verb = _ROUTINE_STARTED[recorded]
+        text = f"{verb} the routine “{call.about}”" if call.about else f"{verb} a routine"
+        origin, link = "routine_saved", Link("routines")
+    elif current_name(call.tool) == "UpdateSkill":
+        text = (
+            f"Learned how to do “{shown_name(call.about)}”"
+            if call.about
+            else "Learned how to do something new"
+        )
+        origin, done = "skill_saved", True
+    elif current_name(call.tool) == "MessageSubagent":
+        # The user never reads "Subagent": the part of the work, in plain words.
+        text = (
+            f"Gave new direction on “{call.about}”"
+            if call.about
+            else "Gave new direction on part of the work"
+        )
+        origin = "subagent"
+    elif current_name(call.tool) == "Task":
+        text = f"Started on “{call.about}”" if call.about else "Started on part of the work"
+        origin = "subagent"
+    elif (did := _IN_AN_APP.get(current_name(call.tool))) is not None:
+        text, origin = f"{did} on your {files_computer.apps_word()}", _ON_YOUR_COMPUTER
+    else:
+        text, origin = _DID.get(current_name(call.tool), _ANY_CALL)
+    entry = _entry(
+        call,
+        text=text,
+        origin=origin,
+        link=link,
+        session_id=root_session,
+        asked=asked,
+    )
+    return replace(entry, done=True) if done else entry
 
 
 def _acts_on_a_site_or_app(tool: str) -> bool:
