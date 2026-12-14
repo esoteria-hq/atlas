@@ -44,26 +44,34 @@ def _quantile(sorted_values: Sequence[float], q: float) -> float:
     return float(sorted_values[lo]) * (1.0 - frac) + float(sorted_values[hi]) * frac
 
 
+def _ci_from_samples(
+    samples: list[float], n: int, method: CIMethod, *, level: float = 0.95, decimals: int = 2
+) -> ConfidenceInterval:
+    ordered = sorted(samples)
+    alpha = (1.0 - level) / 2.0
+    low = round(_quantile(ordered, alpha), decimals)
+    high = round(_quantile(ordered, 1.0 - alpha), decimals)
+    return ConfidenceInterval(
+        low=low,
+        high=high,
+        half_width=round((high - low) / 2.0, decimals),
+        method=method,
+        n=n,
+        level=level,
+    )
+
+
 def wilson_ci(successes: float, n: int, *, level: float = 0.95) -> ConfidenceInterval | None:
     """Two-sided 95% Wilson score confidence interval for a binomial proportion in [0, 1]."""
     if n <= 0:
         return None
     p = max(0.0, min(1.0, float(successes) / float(n)))
-    z = _Z_95
-    z2 = z * z
+    z2 = _Z_95 * _Z_95
     denom = 1.0 + z2 / n
     center = (p + z2 / (2.0 * n)) / denom
-    margin = (z / denom) * math.sqrt(p * (1.0 - p) / n + z2 / (4.0 * n * n))
-    low = round(max(0.0, center - margin), 4)
-    high = round(min(1.0, center + margin), 4)
-    return ConfidenceInterval(
-        low=low,
-        high=high,
-        half_width=round((high - low) / 2.0, 4),
-        method="wilson",
-        n=n,
-        level=level,
-    )
+    margin = (_Z_95 / denom) * math.sqrt(p * (1.0 - p) / n + z2 / (4.0 * n * n))
+    low, high = round(max(0.0, center - margin), 4), round(min(1.0, center + margin), 4)
+    return ConfidenceInterval(low, high, round((high - low) / 2.0, 4), "wilson", n, level)
 
 
 def bootstrap_ci(
@@ -79,23 +87,11 @@ def bootstrap_ci(
         return None
     if n == 1:
         val = round(float(values[0]), 4)
-        return ConfidenceInterval(
-            low=val, high=val, half_width=0.0, method="bootstrap", n=1, level=level
-        )
+        return ConfidenceInterval(val, val, 0.0, "bootstrap", 1, level)
     rng = random.Random(seed)
     vals = [float(v) for v in values]
-    samples = sorted(sum(rng.choices(vals, k=n)) / n for _ in range(n_boot))
-    alpha = (1.0 - level) / 2.0
-    low = round(_quantile(samples, alpha), 4)
-    high = round(_quantile(samples, 1.0 - alpha), 4)
-    return ConfidenceInterval(
-        low=low,
-        high=high,
-        half_width=round((high - low) / 2.0, 4),
-        method="bootstrap",
-        n=n,
-        level=level,
-    )
+    samples = [sum(rng.choices(vals, k=n)) / n for _ in range(n_boot)]
+    return _ci_from_samples(samples, n, "bootstrap", level=level, decimals=4)
 
 
 def metric_ci(
@@ -191,6 +187,15 @@ def _task_column(metrics: SuiteMetrics, key: str, default: float = 0.0) -> list[
     ]
 
 
+def _task_arrays(
+    metrics: SuiteMetrics, task_ids: Sequence[str]
+) -> tuple[list[float], list[float], list[float]]:
+    passes = [float(metrics.task_scores[t].get("pass", 0.0)) for t in task_ids]
+    denses = [float(metrics.task_scores[t].get("dense", passes[i])) for i, t in enumerate(task_ids)]
+    guards = [float(metrics.task_scores[t].get("guard", 0.0)) for t in task_ids]
+    return passes, denses, guards
+
+
 def _suite_composite_ci(
     metrics: SuiteMetrics,
     score: float,
@@ -200,47 +205,37 @@ def _suite_composite_ci(
 ) -> ConfidenceInterval | None:
     n_fallback = metrics.tasks or metrics.runs
     if not metrics.task_scores:
-        if n_fallback <= 0:
-            return None
-        base = wilson_ci((score / 100.0) * n_fallback, n_fallback)
+        base = wilson_ci((score / 100.0) * n_fallback, n_fallback) if n_fallback > 0 else None
         return _scale_ci(base, 100.0) if base is not None else None
 
     task_ids = sorted(metrics.task_scores)
     n = len(task_ids)
-    passes = [float(metrics.task_scores[t].get("pass", 0.0)) for t in task_ids]
-    denses = [float(metrics.task_scores[t].get("dense", passes[i])) for i, t in enumerate(task_ids)]
-    guards = [float(metrics.task_scores[t].get("guard", 0.0)) for t in task_ids]
+    passes, denses, guards = _task_arrays(metrics, task_ids)
     hallucination = metrics.hallucination_rate or 0.0
     is_pure_binary = (
         not metrics.suite.startswith("automationbench")
         and metrics.suite != "rolodex_score"
         and all(v in (0.0, 1.0) for v in denses)
     )
-    all_same = len(set(zip(passes, denses, guards, strict=True))) <= 1
-    if (is_pure_binary and metrics.repeats <= 1) or all_same:
+    if (is_pure_binary and metrics.repeats <= 1) or len(
+        set(zip(passes, denses, guards, strict=True))
+    ) <= 1:
         base = wilson_ci((score / 100.0) * n, n)
         return _scale_ci(base, 100.0) if base is not None else None
 
     rng = random.Random(seed)
     indices = range(n)
-    samples: list[float] = []
-    for _ in range(n_boot):
-        picked = rng.choices(indices, k=n)
-        p_mean = sum(passes[i] for i in picked) / n
-        d_mean = sum(denses[i] for i in picked) / n
-        g_mean = sum(guards[i] for i in picked) / n
-        samples.append(_suite_score_raw(metrics.suite, p_mean, d_mean, g_mean, hallucination))
-    samples.sort()
-    low = round(_quantile(samples, 0.025), 2)
-    high = round(_quantile(samples, 0.975), 2)
-    return ConfidenceInterval(
-        low=low,
-        high=high,
-        half_width=round((high - low) / 2.0, 2),
-        method="bootstrap",
-        n=n,
-        level=0.95,
-    )
+    samples = [
+        _suite_score_raw(
+            metrics.suite,
+            sum(passes[i] for i in picked) / n,
+            sum(denses[i] for i in picked) / n,
+            sum(guards[i] for i in picked) / n,
+            hallucination,
+        )
+        for picked in (rng.choices(indices, k=n) for _ in range(n_boot))
+    ]
+    return _ci_from_samples(samples, n, "bootstrap", level=0.95, decimals=2)
 
 
 def suite_score_detail(
@@ -292,18 +287,9 @@ def _paired_bootstrap_deltas(
     n_boot: int = DEFAULT_BOOT_SAMPLES,
 ) -> list[float]:
     n = len(shared_ids)
-    b_pass = [float(before.task_scores[t].get("pass", 0.0)) for t in shared_ids]
-    b_dense = [
-        float(before.task_scores[t].get("dense", b_pass[i])) for i, t in enumerate(shared_ids)
-    ]
-    b_guard = [float(before.task_scores[t].get("guard", 0.0)) for t in shared_ids]
-    a_pass = [float(after.task_scores[t].get("pass", 0.0)) for t in shared_ids]
-    a_dense = [
-        float(after.task_scores[t].get("dense", a_pass[i])) for i, t in enumerate(shared_ids)
-    ]
-    a_guard = [float(after.task_scores[t].get("guard", 0.0)) for t in shared_ids]
-    b_hal = before.hallucination_rate or 0.0
-    a_hal = after.hallucination_rate or 0.0
+    b_pass, b_dense, b_guard = _task_arrays(before, shared_ids)
+    a_pass, a_dense, a_guard = _task_arrays(after, shared_ids)
+    b_hal, a_hal = before.hallucination_rate or 0.0, after.hallucination_rate or 0.0
     rng = random.Random(seed)
     indices = range(n)
     deltas: list[float] = []
@@ -339,18 +325,8 @@ def paired_bootstrap_delta_ci(
     shared_ids = sorted(set(before.task_scores) & set(after.task_scores))
     if len(shared_ids) < 2:
         return None
-    samples = sorted(_paired_bootstrap_deltas(before, after, shared_ids, seed=seed, n_boot=n_boot))
-    alpha = (1.0 - level) / 2.0
-    low = round(_quantile(samples, alpha), 2)
-    high = round(_quantile(samples, 1.0 - alpha), 2)
-    return ConfidenceInterval(
-        low=low,
-        high=high,
-        half_width=round((high - low) / 2.0, 2),
-        method="paired_bootstrap",
-        n=len(shared_ids),
-        level=level,
-    )
+    samples = _paired_bootstrap_deltas(before, after, shared_ids, seed=seed, n_boot=n_boot)
+    return _ci_from_samples(samples, len(shared_ids), "paired_bootstrap", level=level, decimals=2)
 
 
 def _within_task_se(metrics: SuiteMetrics) -> float:
@@ -531,25 +507,12 @@ def _compare_one_suite(
     delta_ci: ConfidenceInterval | None = None
     if len(shared_ids) >= 2:
         boot_samples = _paired_bootstrap_deltas(before, after, shared_ids)
-        ordered = sorted(boot_samples)
-        lo = round(_quantile(ordered, 0.025), 2)
-        hi = round(_quantile(ordered, 0.975), 2)
-        delta_ci = ConfidenceInterval(
-            low=lo,
-            high=hi,
-            half_width=round((hi - lo) / 2.0, 2),
-            method="paired_bootstrap",
-            n=len(shared_ids),
-        )
+        delta_ci = _ci_from_samples(boot_samples, len(shared_ids), "paired_bootstrap")
     elif b_ci is not None and a_ci is not None:
-        se_delta = math.hypot(b_ci.half_width / _Z_95, a_ci.half_width / _Z_95)
-        hw = round(_Z_95 * se_delta, 2)
+        hw = round(_Z_95 * math.hypot(b_ci.half_width / _Z_95, a_ci.half_width / _Z_95), 2)
+        n_eff = min(before.tasks or before.runs, after.tasks or after.runs)
         delta_ci = ConfidenceInterval(
-            low=round(delta - hw, 2),
-            high=round(delta + hw, 2),
-            half_width=hw,
-            method="normal_approx",
-            n=min(before.tasks or before.runs, after.tasks or after.runs),
+            round(delta - hw, 2), round(delta + hw, 2), hw, "normal_approx", n_eff
         )
 
     noise_floor = (
@@ -621,19 +584,12 @@ def _index_ci_and_noise(
     all_paired = all(boots_by_suite.get(s) is not None for s in weights)
     if all_paired:
         n_boot = len(next(b for s in weights if (b := boots_by_suite[s]) is not None))
-        combined = sorted(
+        combined = [
             sum(w * (boots_by_suite[s] or [])[idx] for s, w in weights.items())
             for idx in range(n_boot)
-        )
-        lo = round(_quantile(combined, 0.025), 2)
-        hi = round(_quantile(combined, 0.975), 2)
-        ci = ConfidenceInterval(
-            low=lo,
-            high=hi,
-            half_width=round((hi - lo) / 2.0, 2),
-            method="paired_bootstrap",
-            n=sum(deltas_by_suite[s].shared_tasks for s in weights),
-        )
+        ]
+        n_tasks = sum(deltas_by_suite[s].shared_tasks for s in weights)
+        ci = _ci_from_samples(combined, n_tasks, "paired_bootstrap")
     else:
         se_idx = math.sqrt(
             sum(
@@ -643,12 +599,9 @@ def _index_ci_and_noise(
             )
         )
         hw = round(_Z_95 * se_idx, 2)
+        n_tasks = sum(deltas_by_suite[s].shared_tasks for s in weights if s in deltas_by_suite)
         ci = ConfidenceInterval(
-            low=round(index_delta - hw, 2),
-            high=round(index_delta + hw, 2),
-            half_width=hw,
-            method="normal_approx",
-            n=sum(deltas_by_suite[s].shared_tasks for s in weights if s in deltas_by_suite),
+            round(index_delta - hw, 2), round(index_delta + hw, 2), hw, "normal_approx", n_tasks
         )
     noise_floor = round(max(ci.half_width, _Z_95 * within_se), 2)
     within_noise = bool((ci.low <= 0.0 <= ci.high) or (abs(index_delta) < noise_floor))

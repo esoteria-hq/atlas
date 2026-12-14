@@ -131,7 +131,7 @@ class SuiteMetrics:
     mean_seconds: float = 0.0
     # Compact per-task raw outcomes (pass/dense/guard means, repeat counts, within-task variances).
     task_scores: dict[str, dict[str, float]] = field(default_factory=lambda: {})
-    # Optional 95% CIs on raw pass_rate and dense_score (recomputed if absent in legacy ledgers).
+    # Optional 95% CIs on raw pass_rate and dense_score (recomputed from raw counts when absent).
     pass_ci: ConfidenceInterval | None = None
     dense_ci: ConfidenceInterval | None = None
     # Suite-specific raw detail preserved for diagnostics and rubric transparency.

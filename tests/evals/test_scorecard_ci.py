@@ -195,6 +195,8 @@ def test_ingestors_extract_task_scores_and_compute_cis(tmp_path: Path) -> None:
     assert skills.task_scores["busy:fin"]["dense"] == pytest.approx(0.7)
     assert skills.pass_ci is not None and skills.pass_ci.method == "wilson"
 
+
+def test_ingestors_extract_gate_lessons_and_compression_task_scores(tmp_path: Path) -> None:
     gate_path = _write_json(
         tmp_path / "gate.json",
         {
