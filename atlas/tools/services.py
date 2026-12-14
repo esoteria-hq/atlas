@@ -10,6 +10,25 @@ import sqlite3
 from collections.abc import AsyncIterable, Awaitable, Sequence
 from typing import Any, Literal, Protocol, runtime_checkable
 
+from atlas.store.usage import Task
+
+
+class StructuredAsk(Protocol):
+    """Asks the profile's side model for a strict JSON object matching `schema`, recording usage
+    under `task`. Returns `(raw_json_text, model_name)`."""
+
+    async def __call__(
+        self,
+        *,
+        instructions: str,
+        prompt: str,
+        schema_name: str,
+        schema: dict[str, Any],
+        cache_scope: str,
+        task: Task = "ambient_decision",
+        answer_tokens: int = 1200,
+    ) -> tuple[str, str]: ...
+
 
 class ProviderAccess(Protocol):
     """The providers that reach the user's connections: which the user can connect from the

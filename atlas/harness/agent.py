@@ -44,7 +44,7 @@ from atlas.harness.openai_transport import OpenAITransport
 from atlas.harness.own_model import TransportContext
 from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
-from atlas.harness.side_calls import Asking
+from atlas.harness.side_calls import Asking, structured_ask
 from atlas.harness.side_workers import SideCallPool
 from atlas.harness.status_lines import (
     StatusLineDirector,
@@ -560,6 +560,7 @@ class Agent:
                 look_at=self._looker.for_session(task.session_id),
                 devices=self._devices,
                 coding_wire=lambda messages: self._transport.coding_wire(messages=messages),
+                side_ask=structured_ask(self._asking),
             ),
             run_state=ToolRunContext(trigger=task.trigger, stopped=control.stopped, task=task),
             decision=DecisionContext(
