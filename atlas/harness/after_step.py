@@ -10,12 +10,24 @@ from atlas.harness.openai_transport import ModelReply
 from atlas.store import chat_questions, task_todos, waits
 from atlas.store.sessions import ToolCall
 from atlas.tool_names import current_name
-from atlas.tools.registry import SUBAGENT_TOOLS, concrete_call, parse_arguments, waits_on
+from atlas.tools.registry import (
+    GET_DYNAMIC_TOOLS,
+    SUBAGENT_TOOLS,
+    concrete_call,
+    parse_arguments,
+    waits_on,
+)
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
-_BOOKKEEPING = SUBAGENT_TOOLS | {"TodoWrite"}
+_BOOKKEEPING = SUBAGENT_TOOLS | {
+    "TodoWrite",
+    "SendToUser",
+    "ReactToMessage",
+    "Skill",
+    GET_DYNAMIC_TOOLS,
+}
 
 
 def hands_over_after(run: "RunContext", reply: ModelReply, call_id: str) -> bool:
@@ -34,20 +46,23 @@ def hands_over(run: "RunContext", call: ToolCall) -> bool:
     return waits_on(name, parse_arguments(arguments) or {}) == waits.SIGN_IN
 
 
-def nudge(run: "RunContext", names: list[str], *, started: bool) -> None:
+def nudge(run: "RunContext", names: list[str], *, started: bool) -> bool:
     """In the user's own conversation (its kind's, whose prompt tells it to delegate), the note its
     newest tool result gets: once its first Subagent started, `HANDED_OFF`; once its own second
-    round passed with none started, `DELEGATE_NOW`. Each is sent once a run."""
+    round passed with none started, `DELEGATE_NOW`. Each is sent once a run. Returns whether this
+    call counted as a round or a hand-off."""
     if not run.tool_context.run.kind.own_conversation or run.handed_off:
-        return
+        return False
     if started:
         run.handed_off = True
         run.delegate_note = HANDED_OFF
-        return
+        return True
     if any(current_name(name) not in _BOOKKEEPING for name in names):
         run.own_rounds += 1
         if run.own_rounds == 2:
             run.delegate_note = DELEGATE_NOW
+        return True
+    return False
 
 
 def owes_send(run: "RunContext", reply: ModelReply, grace: bool) -> undelivered_reply.Due | None:
