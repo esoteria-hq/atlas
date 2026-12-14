@@ -27,9 +27,10 @@ import { ReasonPlace } from "../cards/DismissReasons";
 import { $whyDismissed, leavingFinding } from "../../store/dismiss-reasons";
 import { HomeMore, HomeRow, HomeRows, HomeSection, newName, ROW_TIME } from "./home-parts";
 import { HomeResult, ownWordsMarked } from "./HomeResult";
+import { homeByWords } from "./result-words";
 import { docIcon, headingOf, kindName, titleLook, topLine, unreadName } from "../documents";
 import { CategoryTag, WorkCategoryTag } from "../approvals";
-import { byWords, iconOf, isNoCardResult } from "../trail";
+import { iconOf, isNoCardResult } from "../trail";
 
 type OutputLine =
   | { kind: "wrote"; at: number; doc: DocSummary }
@@ -287,7 +288,7 @@ function Did({
           <span className="font-normal text-ink-2">{record.text}</span>
         )
       }
-      line={ownWordsMarked(byWords(record.attribution?.by)) || undefined}
+      line={ownWordsMarked(homeByWords(record.attribution?.by)) || undefined}
       end={
         <>
           {at && <RowTime at={at} shown={open} />}
@@ -302,7 +303,7 @@ function Did({
       }
       label={newName(record.text, !!record.flags?.unseen)}
       expanded={open}
-      description={["Did", byWords(record.attribution?.by), at].filter(Boolean).join(", ")}
+      description={["Did", homeByWords(record.attribution?.by), at].filter(Boolean).join(", ")}
       onOpen={onToggle}
       listKey={rowKey}
       card={rowKey}
