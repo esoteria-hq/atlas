@@ -234,11 +234,16 @@ class Delegations:
         started = _started(args, context.catalog.offered)
         if isinstance(started, str):
             return tool_error(started)
-        subagent_type, description, prompt, readonly = started
+        subagent_type, description, prompt = started
         key = parent.id + ":" + context.run_state.tool_call_id
         previous = tasks.delegated(self.database, key)
         launch_check = proactive_research.LaunchCheck(
-            parent, subagent_type, args, children, readonly, previous.id if previous else None
+            parent,
+            subagent_type,
+            args,
+            children,
+            readonly=False,
+            existing_id=previous.id if previous else None,
         )
         readonly, proactive_err = proactive_research.validate_launch(launch_check)
         if proactive_err is not None:
@@ -251,8 +256,6 @@ class Delegations:
         if isinstance(resumed, str):
             return tool_error(resumed)
         if resumed is not None:
-            if "readonly" in args and readonly != bool(resumed.readonly):
-                return tool_error("A resumed Subagent keeps its readonly setting; start a new one.")
             readonly = bool(resumed.readonly)
         media = _media(args.get(MEDIA), subagent_type, resumed=resumed is not None)
         if isinstance(media, str):
@@ -603,9 +606,7 @@ def _with_verification_criteria(prompt: str, subagent_type: SubagentType, criter
     )
 
 
-def _started(
-    args: JsonObject, offered: frozenset[str]
-) -> tuple[SubagentType, str, str, bool] | str:
+def _started(args: JsonObject, offered: frozenset[str]) -> tuple[SubagentType, str, str] | str:
     subagent_type, description, prompt = (
         args.get("subagent_type"),
         args.get("description"),
@@ -619,18 +620,13 @@ def _started(
         )
     if not isinstance(description, str) or not description.strip():
         return "Give the Subagent a short title as its description."
-    readonly = args.get("readonly", False)
-    if not isinstance(readonly, bool):
-        return "readonly must be true or false."
     criteria = _verification_criteria(args.get("verification_criteria"))
     if criteria is None:
         return _INVALID_VERIFICATION_CRITERIA
     if handed := _hands_off_code(prompt, offered):
         return handed
-    if readonly and subagent_type not in {"executor", "clone", "proactiveResearcher"}:
-        return "Only an executor or clone is started readonly."
     full_prompt = _with_verification_criteria(prompt.strip(), subagent_type, criteria)
-    return subagent_type, description.strip(), full_prompt, readonly
+    return subagent_type, description.strip(), full_prompt
 
 
 _TOOL_SHAPED = re.compile(r"^[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*$")

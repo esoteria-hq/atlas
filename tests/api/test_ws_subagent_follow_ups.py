@@ -400,7 +400,9 @@ def test_a_resumed_subagent_keeps_its_readonly_setting(fake_openai: FakeOpenAI, 
     listed = _settled(rpc)
 
     assert _output(fake_openai, "again")["readonly"] is True
-    assert "changes nothing" in _output(fake_openai, "write")["error"]
+    assert "does not exist" in _output(fake_openai, "write")["error"]
+    resumed_child = [body for body in fake_openai.requests if _child(body)][-1]
+    assert "WriteFile" not in {tool["name"] for tool in resumed_child["tools"]}
     assert len([task for task in listed if task["parent_id"]]) == 2
 
 

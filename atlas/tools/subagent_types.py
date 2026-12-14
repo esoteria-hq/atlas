@@ -59,9 +59,6 @@ def _work_tools(*, cloud_computer: bool) -> str:
     return f"{shell}web search, the user's connected apps and Atlas's research sources"
 
 
-_PASS_READONLY = "Pass readonly: true when it must change nothing."
-
-
 def _browser_work(*, cloud_computer: bool, browser: bool) -> str:
     if cloud_computer:
         return ", and browser and desktop work to computerUse"
@@ -78,7 +75,7 @@ def _executor(*, cloud_computer: bool, browser: bool) -> str:
         "one stream of work while you stay available to the user. It starts with no context. "
         "The prompt must be self-contained: the goal, the specifics, relevant conversation "
         "context, any memories or user preferences that matter, explicit success criteria, and "
-        f"what to report back. {_PASS_READONLY} It runs headless and cannot talk to the "
+        "what to report back. It runs headless and cannot talk to the "
         "user; it reports its result back to you, and you deliver it. It cannot send messages, "
         "invite others, spend, or show approval cards to the user: handle those directly, or call "
         "the tool yourself with any draft it brings back instead of retrying it. It has no "
@@ -95,7 +92,7 @@ def _clone(*, cloud_computer: bool, browser: bool) -> str:
         f"full conversation history, instructions and prompt-cache prefix, and works with your "
         f"work tools ({tools}) under the same safety boundary as executor. Use it when the task "
         "depends on nuance or details already in this conversation so you don't have to restate "
-        f"them in the prompt. Give a concise assignment and what to report back. {_PASS_READONLY} "
+        "them in the prompt. Give a concise assignment and what to report back. "
         "It runs headless and cannot talk to the user or start "
         "further Subagents; it reports its result back to you in its final message. Decks, "
         f"spreadsheets and documents still go to knowledgeWork{browser_work}."

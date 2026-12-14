@@ -614,12 +614,6 @@ def _start_params(types: Mapping[SubagentType, str]) -> type[BaseModel]:
             + ".",
             json_schema_extra={"enum": enum_values},
         )
-        readonly: bool | None = Field(
-            default=None,
-            description="Optional, executor only: true starts an executor that must "
-            "change nothing, given only tools that change nothing. A resumed Subagent keeps "
-            "its setting.",
-        )
         verification_criteria: str | None = Field(
             default=None,
             description="Optional concrete checks the executor should run and prove before "
