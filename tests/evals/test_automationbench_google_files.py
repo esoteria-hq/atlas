@@ -8,6 +8,7 @@ from urllib.parse import unquote
 
 import httpx
 
+from evals.automationbench.calls import json_object
 from evals.automationbench.google_files import GoogleFiles
 from evals.automationbench.world import Asked
 
@@ -212,7 +213,7 @@ def test_get_by_data_filter_supports_grid_range_and_empty_filters_with_grid_data
     async def fetch(call: Asked) -> str:
         asked.append(call)
         if call.url.endswith("/values:batchGet"):
-            ranges = call.params.get("ranges") or []
+            ranges: list[str] = list(call.params.get("ranges") or [])
             return json.dumps(
                 {
                     "spreadsheetId": "ss_1",
@@ -266,7 +267,8 @@ def test_values_batch_update_fans_out_to_put_and_aggregates_totals() -> None:
         asked.append(call)
         if "/values/" not in call.url:
             return json.dumps({"error": {"code": 404, "message": f"No handler for {call.method}"}})
-        values = (call.body or {}).get("values") or []
+        body_dict = json_object(call.body) or {}
+        values: list[list[Any]] = list(body_dict.get("values") or [])
         rows = len(values)
         cols = max((len(r) for r in values), default=0)
         range_str = unquote(call.url.split("/values/", 1)[1])
@@ -336,7 +338,8 @@ def test_values_batch_update_handles_columns_omitted_response_data_empty_and_err
             return json.dumps(
                 {"error": {"code": 400, "message": f"Unable to parse range: {range_str}"}}
             )
-        values = (call.body or {}).get("values") or []
+        body_dict = json_object(call.body) or {}
+        values: list[list[Any]] = list(body_dict.get("values") or [])
         return json.dumps(
             {
                 "spreadsheetId": "ss_1",
