@@ -38,10 +38,13 @@ problems.
 - `noise/`: does Atlas bring the user what matters and only that? The real Decision model on 42
   labelled changes, and end-to-end live runs scored by what reaches Needs you. `atlas trace
   misses` turns a user's misses into more cases to scrub and add (its README, Misses into cases).
-- `automationbench/`: does Atlas finish Zapier's AutomationBench business workflows (sales and
-  simple tasks on Gmail, Calendar, Sheets, Drive, Salesforce, Slack), scored by each task's own
-  checks of what changed in its simulated company? The world and the run history live in the
-  atlas-bench repo.
+- `automationbench/`: does Atlas finish Zapier's AutomationBench business workflows (all six
+  business domains and simple tasks on Gmail, Calendar, Sheets, Drive, HubSpot, Salesforce, Slack),
+  scored by each task's own checks of what changed in its simulated company? The worlds, frozen
+  splits and run history live in the atlas-bench repo.
+- `scorecard/`: unified Phase 1 raw-metrics ledger, 4-pillar Atlas Phase-1 Index, rubric spec, and
+  Meta-Harness promotion comparator across `automationbench`, `rolodex-score`, `noise`,
+  `skill_picking`, `compression-summaries`, `lessons`, `task-routing`, and `user-stories`.
 
 Both drive Atlas's own app (`engine.py`: a throwaway profile, the tests' fake Google holding
 `mailbox.py`'s mail, a real OpenAI model) and score with `scoring.py`, whose scorers and engine
