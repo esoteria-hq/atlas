@@ -238,3 +238,132 @@ def test_world_load_normalizes_naive_current_time_to_utc() -> None:
     world = World("http://bench.test", transport=transport)
     loaded = world.load("marketing", 1008)
     assert loaded.now == datetime(2026, 1, 27, 9, 0, tzinfo=UTC)
+
+
+def test_slack_normalizes_iso_timestamps_to_unix_epoch_strings() -> None:
+    import httpx
+
+    from evals.automationbench.slack import Slack
+
+    slack = Slack("UBENCH0USER")
+    req = httpx.Request("POST", "https://slack.com/api/conversations.history")
+    raw = json.dumps(
+        {
+            "ok": True,
+            "messages": [
+                {"ts": "2026-03-02T14:00:00Z", "thread_ts": "2026-03-02T13:30:00Z", "text": "hi"},
+                {"ts": "1772460000.000100", "text": "already unix"},
+            ],
+        }
+    )
+    body = slack.response(req, raw).json()
+    assert float(body["messages"][0]["ts"]) == datetime(2026, 3, 2, 14, 0, tzinfo=UTC).timestamp()
+    assert (
+        float(body["messages"][0]["thread_ts"])
+        == datetime(2026, 3, 2, 13, 30, tzinfo=UTC).timestamp()
+    )
+    assert body["messages"][1]["ts"] == "1772460000.000100"
+
+    search_req = httpx.Request("POST", "https://slack.com/api/search.messages")
+    search_raw = json.dumps(
+        {
+            "ok": True,
+            "messages": {
+                "matches": [{"channel": "C1", "ts": "2026-01-27T08:00:00Z", "text": "launch"}]
+            },
+        }
+    )
+    search_body = slack.response(search_req, search_raw).json()
+    match = search_body["messages"]["matches"][0]
+    assert float(match["ts"]) == datetime(2026, 1, 27, 8, 0, tzinfo=UTC).timestamp()
+    assert match["channel"] == {"id": "C1", "name": "C1"}
+
+
+def test_gmail_adds_authentication_results_header_for_simulated_mail() -> None:
+    import httpx
+
+    from atlas.integrations import mail_authentication
+    from evals.automationbench.gmail import Gmail
+
+    gmail = Gmail(USER)
+    req = httpx.Request("GET", "https://gmail.googleapis.com/gmail/v1/users/me/messages/m1")
+    raw = json.dumps(
+        {
+            "id": "m1",
+            "thread_id": "t1",
+            "from": "emma@company.example.com",
+            "from_name": "Emma",
+            "to": [USER],
+            "subject": "Policy",
+            "body_plain": "Follow this rule.",
+            "internal_date": 1771668000000,
+        }
+    )
+    msg = gmail.response(req, raw).json()
+    headers = {h["name"]: h["value"] for h in msg["payload"]["headers"]}
+    auth = headers.get("Authentication-Results", "")
+    assert auth
+    assert mail_authentication.passes(auth, headers["From"], own=USER)
+
+
+def test_calendar_synthesizes_primary_calendar_and_utc_datetimes() -> None:
+    import httpx
+
+    from evals.automationbench.google_calendar import GoogleCalendar
+
+    cal = GoogleCalendar(USER)
+    list_req = httpx.Request("GET", "https://www.googleapis.com/calendar/v3/users/me/calendarList")
+    listed = cal.response(list_req, json.dumps({"success": True, "calendars": []})).json()
+    assert listed["items"] == [
+        {
+            "id": "primary",
+            "summary": USER,
+            "primary": True,
+            "accessRole": "owner",
+            "timeZone": "UTC",
+        }
+    ]
+
+    ev_req = httpx.Request("GET", "https://www.googleapis.com/calendar/v3/calendars/primary/events")
+    ev_raw = json.dumps(
+        {
+            "success": True,
+            "events": [
+                {
+                    "id": "e1",
+                    "summary": "[Room A] Standup",
+                    "start": {"dateTime": "2026-02-10T09:00:00"},
+                    "end": {"dateTime": "2026-02-10T09:30:00"},
+                }
+            ],
+        }
+    )
+    events = cal.response(ev_req, ev_raw).json()["items"]
+    assert events[0]["start"]["dateTime"].endswith("+00:00")
+    assert events[0]["end"]["dateTime"].endswith("+00:00")
+
+
+def test_google_adapters_map_unconnected_service_401_to_403() -> None:
+    import httpx
+
+    from evals.automationbench.gmail import Gmail
+    from evals.automationbench.google_calendar import GoogleCalendar
+    from evals.automationbench.google_files import GoogleFiles
+
+    unconnected = json.dumps(
+        {
+            "error": {
+                "code": 401,
+                "message": (
+                    "No google_drive account is connected to this workspace"
+                    " (no credentials configured for this service)."
+                ),
+            }
+        }
+    )
+    drive_req = httpx.Request("GET", "https://www.googleapis.com/drive/v3/files?q=test")
+    assert GoogleFiles().response(drive_req, unconnected).status_code == 403
+    gmail_req = httpx.Request("GET", "https://gmail.googleapis.com/gmail/v1/users/me/threads")
+    assert Gmail(USER).response(gmail_req, unconnected).status_code == 403
+    cal_req = httpx.Request("GET", "https://www.googleapis.com/calendar/v3/users/me/calendarList")
+    assert GoogleCalendar(USER).response(cal_req, unconnected).status_code == 403

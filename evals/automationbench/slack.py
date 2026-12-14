@@ -2,6 +2,7 @@
 sentences where Slack gives codes, and names a search match's channel by a string."""
 
 import re
+from datetime import UTC, datetime
 
 import httpx
 
@@ -81,10 +82,19 @@ class Slack:
                 {"is_member": True, "is_channel": True, **c}
                 for c in json_objects(found.get("channels"))
             ]
+        if method in {"conversations.history", "conversations.replies"}:
+            found["messages"] = [_message(m) for m in json_objects(found.get("messages"))]
         if method == "search.messages":
             messages = json_object(found.get("messages")) or {}
-            messages["matches"] = [_match(m) for m in json_objects(messages.get("matches"))]
+            messages["matches"] = [
+                _message(_match(m)) for m in json_objects(messages.get("matches"))
+            ]
             found["messages"] = messages
+        if method == "chat.postMessage":
+            if isinstance(found.get("ts"), str):
+                found["ts"] = _slack_ts(found["ts"])
+            if (posted := json_object(found.get("message"))) is not None:
+                found["message"] = _message(posted)
         return answer(request, 200, found)
 
 
@@ -97,6 +107,29 @@ def _match(match: Json) -> Json:
     if isinstance(channel, str):
         return {**match, "channel": {"id": channel, "name": channel}}
     return match
+
+
+def _message(item: Json) -> Json:
+    updated = dict(item)
+    for key in ("ts", "thread_ts"):
+        if isinstance(updated.get(key), str):
+            updated[key] = _slack_ts(updated[key])
+    return updated
+
+
+def _slack_ts(value: str) -> str:
+    """Convert ISO-8601 timestamps from AutomationBench seeds into Slack's Unix-epoch format."""
+    try:
+        float(value)
+        return value
+    except ValueError:
+        pass
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return value
+    aware = dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+    return f"{aware.timestamp():.6f}"
 
 
 def _code(words: str) -> str:

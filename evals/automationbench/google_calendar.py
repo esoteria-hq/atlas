@@ -4,7 +4,7 @@ primary, so its answers are unwrapped into Google's resources; it has no free/bu
 read from the calendar's events."""
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, cast
 from urllib.parse import quote, unquote
 
@@ -79,14 +79,29 @@ class GoogleCalendar:
             return answer(request, 200, parsed(text))
         if (error := found.get("error")) is not None:
             words = str((json_object(error) or {}).get("message") or error)
-            status = 404 if "not found" in words.lower() else 400
+            if "not found" in words.lower():
+                status = 404
+            elif "account is connected to this workspace" in words:
+                status = 403
+            else:
+                status = 400
             return answer(request, status, {"error": {"code": status, "message": words}})
         path = request.url.path
         if path.endswith("/freeBusy"):
             return answer(request, 200, self._free_busy(request, found))
         if "calendars" in found:
             calendars = [_without_nulls(c) for c in json_objects(found["calendars"])]
-            if calendars and not any(c.get("primary") for c in calendars):
+            if not calendars:
+                calendars = [
+                    {
+                        "id": "primary",
+                        "summary": self._user,
+                        "primary": True,
+                        "accessRole": "owner",
+                        "timeZone": "UTC",
+                    }
+                ]
+            elif not any(c.get("primary") for c in calendars):
                 calendars[0]["primary"] = True
             return answer(request, 200, {"items": calendars})
         if "events" in found:
@@ -100,6 +115,12 @@ class GoogleCalendar:
 
     def _event(self, event: Json) -> Json:
         shaped = _without_nulls(event)
+        for edge in ("start", "end"):
+            when = json_object(shaped.get(edge))
+            if when is not None and isinstance(when.get("dateTime"), str):
+                dt = datetime.fromisoformat(when["dateTime"].replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    when["dateTime"] = dt.replace(tzinfo=UTC).isoformat()
         shaped.setdefault("organizer", {"email": self._user, "self": True})
         shaped.setdefault("status", "confirmed")
         return shaped

@@ -37,7 +37,11 @@ class GoogleFiles:
         found = parsed(text)
         error = (json_object(found) or {}).get("error")
         if (refusal := json_object(error)) is not None:
-            return answer(request, int(refusal.get("code") or 400), found)
+            code = int(refusal.get("code") or 400)
+            message = str(refusal.get("message") or "")
+            if code == 401 and "account is connected to this workspace" in message:
+                return answer(request, 403, {"error": {**refusal, "code": 403}})
+            return answer(request, code, found)
         if isinstance(error, str):
             status = 404 if "not found" in error.lower() else 400
             return answer(request, status, {"error": {"code": status, "message": error}})
