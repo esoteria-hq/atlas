@@ -69,11 +69,15 @@ type PublishedFileKeys =
   | "fileSheets"
   | "deleteFile"
   | "canvas"
+  | "canvasVersions"
+  | "canvasDiff"
   | "refreshCanvas"
   | "allowCanvasLive"
   | "setCanvasFeedback"
   | "canvasImage"
   | "doc"
+  | "docVersions"
+  | "docDiff"
   | "saveDoc"
   | "shares"
   | "share"
@@ -118,14 +122,40 @@ export function publishedFileSources(engine: EngineClient): Pick<FilesApi, Publi
       return file ? openFile(file) : null;
     },
     fileBytes: bytes,
-    canvas: async (fileId) => (await engine.request("canvas.get", { file_id: fileId })).canvas,
+    canvas: async (fileId, version) =>
+      (
+        await engine.request("canvas.get", {
+          file_id: fileId,
+          ...(version !== undefined && { version }),
+        })
+      ).canvas,
+    canvasVersions: (fileId) => engine.request("canvas.versions", { file_id: fileId }),
+    canvasDiff: (fileId, fromVersion, toVersion) =>
+      engine.request("canvas.diff", {
+        file_id: fileId,
+        from_version: fromVersion,
+        to_version: toVersion,
+      }),
     refreshCanvas: (fileId) => engine.request("canvas.refresh", { file_id: fileId }),
     allowCanvasLive: (fileId) =>
       engine.once("canvas.allow_live", { file_id: fileId }).then(answerOf),
     setCanvasFeedback: (fileId, rating) =>
       engine.once("canvas.feedback", { file_id: fileId, rating }).then(answerOf),
     canvasImage: (canvasId, name) => engine.request("canvas.image", { canvas_id: canvasId, name }),
-    doc: async (fileId) => (await engine.request("doc.get", { file_id: fileId })).doc,
+    doc: async (fileId, version) =>
+      (
+        await engine.request("doc.get", {
+          file_id: fileId,
+          ...(version !== undefined && { version }),
+        })
+      ).doc,
+    docVersions: (fileId) => engine.request("doc.versions", { file_id: fileId }),
+    docDiff: (fileId, fromVersion, toVersion) =>
+      engine.request("doc.diff", {
+        file_id: fileId,
+        from_version: fromVersion,
+        to_version: toVersion,
+      }),
     saveDoc: (fileId, body, version) =>
       engine.once("doc.save", { file_id: fileId, body, version }).then(answerOf),
     shares: (fileId) => engine.request("share.list", { file_id: fileId }),

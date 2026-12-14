@@ -99,6 +99,7 @@ describe("one fresh-press guard per page", () => {
         "here as (marked), or list it unmarked with why a held Return can't act",
     ).toEqual([
       "renderer/app/approvals/in-place.tsx (marked)", // the draft's words open the editor on Return
+      "renderer/app/files/ReviewCommentsTray.tsx", // ⌘Return only, refused held everywhere
       "renderer/app/meeting/WriteUpTab.tsx (marked)", // its box sends on Return
       "renderer/app/memory/FileSections.tsx", // ⌘Return only, refused held everywhere
       "renderer/components/ui/prompt-field.tsx (marked)", // sends its form on Return
