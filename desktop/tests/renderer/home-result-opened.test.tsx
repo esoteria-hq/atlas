@@ -118,7 +118,7 @@ describe("a Result opened on Home", () => {
 
   it.each([
     [{ kind: "rule", name: RULE }, "Edit rule", true],
-    [{ kind: "auto_review", name: null }, "Auto Review", true],
+    [{ kind: "auto_review", name: null }, null, true],
     [
       { kind: "always_allow", name: "rowan@example.com" },
       "Always allow on rowan@example.com",
@@ -136,7 +136,9 @@ describe("a Result opened on Home", () => {
       const box = within(card).getByRole("region", {
         name: by.kind === "rule" ? "Went without asking, by your rule." : "Went without asking",
       });
-      expect(box).toHaveTextContent(said);
+      if (said) expect(box).toHaveTextContent(said);
+      else expect(box).toHaveTextContent(/^Went without asking$/);
+      expect(box).not.toHaveTextContent(/Auto Review/i);
       expect(within(box).queryByRole("button", { name: "Edit rule" }) !== null).toBe(
         by.kind === "rule",
       );

@@ -83,7 +83,9 @@ describe("Home's Today's output", () => {
     expect(emailed).toHaveTextContent(`Allowed by your rule “${RULE}”`);
     expect(emailed).not.toHaveTextContent(/Did ·/);
     expect(emailed).toHaveTextContent("Grow $48,000");
-    expect(moved).toHaveTextContent("Allowed by Auto Review");
+    expect(moved).not.toHaveTextContent(/Auto Review/i);
+    expect(moved).not.toHaveAccessibleDescription(/Auto Review/i);
+    expect(moved).toHaveAccessibleDescription(/^Did, /);
     expect(moved).not.toHaveTextContent("Answer");
     expect(within(emailed).queryByRole("img", { name: "Done" })).toBeNull();
     expect(within(moved).queryByRole("img", { name: "Done" })).toBeNull();
