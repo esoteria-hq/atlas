@@ -1,6 +1,6 @@
-"""Unit tests for Track E4: structured admission grounding (Arm 0/1/2), `observe` ("would-act")
-shadow mode for routines, and closed structured worker reports with deterministic fast-drop safety
-guards in Coordinator."""
+"""Unit tests for Track E4: Recall-Safe routine grounding, non-interfering `observe` ("would-act")
+shadow mode for routines, and closed structured worker reports with zero-prose fast-drop and
+deterministic unanswered-question surfacing in Coordinator."""
 
 from __future__ import annotations
 
@@ -17,13 +17,12 @@ from typing import Any, cast
 import pytest
 
 from atlas import config, paths
-from atlas.api import ambient_decision, llm_decider, routine_filters
+from atlas.api import ambient_decision, routine_filters
 from atlas.api import coordinator as coordinator_api
 from atlas.connections.reach import Using
 from atlas.harness.agent import Agent
 from atlas.harness.openai_transport import OpenAITransport
 from atlas.integrations.providers import Providers
-from atlas.integrations.typesafe import Noul, Question
 from atlas.proactive import event_dispatch, scheduler
 from atlas.side_model import SideModel
 from atlas.store import (
@@ -39,8 +38,8 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.db import transaction
-from tests.fakes.fake_openai import FakeOpenAI, Usage
-from tests.fakes.side_calls import is_ambient_decision_call, is_side_call
+from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.side_calls import is_side_call
 
 NOW_DT = datetime(2026, 12, 14, 10, 0, tzinfo=UTC)
 NOW = NOW_DT.timestamp()
@@ -187,8 +186,6 @@ def test_grounding_mode_defaults_to_baseline_and_respects_token_trials(
 ) -> None:
     _ = database
     assert routine_filters.grounding_mode() == "baseline"
-    _write_trials({"e4_grounding_strict": True})
-    assert routine_filters.grounding_mode() == "strict"
     _write_trials({"e4_grounding_recall_safe": True})
     assert routine_filters.grounding_mode() == "recall_safe"
 
@@ -199,31 +196,6 @@ def test_quote_grounded_checks_verbatim_substring_with_whitespace_normalization(
     assert routine_filters.quote_grounded('"Push Friday\'s review to Tuesday at 2pm?"', src) is True
     assert routine_filters.quote_grounded("Please approve the $50k contract", src) is False
     assert routine_filters.quote_grounded("   ", src) is False
-
-
-def test_strict_grounding_rejects_implicit_or_unsettled_requests() -> None:
-    src = "Hmm not sure pricing works for us on the annual tier."
-    implicit_reply = {
-        "action_requested": False,
-        "target_basis": "undetermined",
-        "requires_decision": True,
-        "evidence_quote": "not sure pricing works for us",
-        "verdict": "unsure",
-    }
-    res = routine_filters.evaluate_grounded_reply(implicit_reply, src, mode="strict")
-    assert res.verdict == "no"
-    assert res.quote_is_grounded is True
-
-    fabricated = {
-        "action_requested": True,
-        "target_basis": "specified",
-        "requires_decision": False,
-        "evidence_quote": "Please send the invoice immediately",
-        "verdict": "yes",
-    }
-    res2 = routine_filters.evaluate_grounded_reply(fabricated, src, mode="strict")
-    assert res2.verdict == "no"
-    assert res2.quote_is_grounded is False
 
 
 def test_recall_safe_grounding_preserves_implicit_signals_and_rejects_chatter() -> None:
@@ -246,36 +218,6 @@ def test_recall_safe_grounding_preserves_implicit_signals_and_rejects_chatter() 
     }
     res2 = routine_filters.evaluate_grounded_reply(chatter, chatter_src, mode="recall_safe")
     assert res2.verdict == "no"
-
-
-def test_llm_decider_grounding_modes_and_telemetry(database: sqlite3.Connection) -> None:
-    fake = FakeOpenAI(side_calls=is_side_call)
-    fake.reply(
-        {
-            "answers": {"buyer": {"noul": 0.85}, "automated": {"noul": 0.05}},
-            "grounding": {
-                "action_requested": False,
-                "target_basis": "undetermined",
-                "requires_decision": True,
-                "evidence_quote": "not sure pricing works",
-            },
-        },
-        usage=Usage(input_tokens=300, output_tokens=50),
-        when=is_ambient_decision_call,
-    )
-    decider = llm_decider.LLMDecider(
-        _side(fake), database, _clock, within=10.0, grounding_mode="strict"
-    )
-    asked: dict[str, Question] = {
-        "buyer": Noul("From a buyer?"),
-        "automated": Noul("Automated?"),
-    }
-    ans = asyncio.run(
-        decider.decide("jev-latest", "Dana: Hmm not sure pricing works for us", asked, within=5.0)
-    )
-    assert ans.yes["buyer"] == 0.0
-    assert decider.last_telemetry["gate_rejected"] is True
-    assert decider.last_telemetry["quote_grounded"] is True
 
 
 def test_observe_mode_scheduled_routine_records_would_run_without_launching_tasks(
@@ -563,12 +505,12 @@ def test_observe_mode_respects_revision_changes_and_safe_flip_to_active(
     assert database.execute("SELECT COUNT(*) FROM routine_runs").fetchone()[0] == 1
 
 
-def test_structured_report_fast_drop_bypasses_coordinator_llm_only_when_trial_on(
+def test_structured_report_fast_drop_only_drops_zero_prose_runs_when_trial_on(
     database: sqlite3.Connection,
 ) -> None:
     agent = _agent(database)
     coord = coordinator_api.Coordinator(agent, database)
-    task_id, _ = _make_routine_task(database, result="No new invoices or changes since yesterday.")
+    task_id, _ = _make_routine_task(database, result="")
     with transaction(database):
         coordinator_reports.report_structured(
             database,
@@ -585,11 +527,11 @@ def test_structured_report_fast_drop_bypasses_coordinator_llm_only_when_trial_on
 
     _write_trials({"e4_structured_reports": True})
     database.execute("DELETE FROM tasks WHERE toolset='coordinator'")
-    task_id2, _ = _make_routine_task(database, result="All quiet, nothing changed.")
+    task_empty, _ = _make_routine_task(database, result="")
     with transaction(database):
         coordinator_reports.report_structured(
             database,
-            task_id2,
+            task_empty,
             coordinator_reports.StructuredReport(state="dropped", evidence_summary="No new items."),
             now=NOW + 10,
         )
@@ -598,7 +540,30 @@ def test_structured_report_fast_drop_bypasses_coordinator_llm_only_when_trial_on
         database.execute("SELECT COUNT(*) FROM tasks WHERE toolset='coordinator'").fetchone()[0]
         == 0
     )
-    assert coordinator_reports.dropped(database, task_id2) is True
+    assert coordinator_reports.dropped(database, task_empty) is True
+
+    # Prose-carrying dropped runs MUST go to the Coordinator LLM so misclassified findings survive.
+    task_prose, _ = _make_routine_task(
+        database, result="Noticed $48k auto-renewal clause expires tomorrow."
+    )
+    with transaction(database):
+        coordinator_reports.report_structured(
+            database,
+            task_prose,
+            coordinator_reports.StructuredReport(
+                state="dropped", evidence_summary="Routine check."
+            ),
+            now=NOW + 20,
+        )
+    assert not coordinator_api.fast_drop_check(
+        database, coordinator_reports.Report(task_prose, "done", 1)
+    )[0]
+    coord.tick(NOW + 21)
+    assert (
+        database.execute("SELECT COUNT(*) FROM tasks WHERE toolset='coordinator'").fetchone()[0]
+        == 1
+    )
+    assert coordinator_reports.dropped(database, task_prose) is False
 
 
 def _seed_guarded_reports(database: sqlite3.Connection) -> tuple[str, str, str, str]:
@@ -676,6 +641,11 @@ def test_fast_drop_safety_guards_never_drop_guarded_reports(database: sqlite3.Co
     )[0]
 
     coord.tick(NOW + 5)
+    # Unanswered user question surfaces deterministically without risking a Coordinator LLM drop.
+    wait_decision = database.execute(
+        "SELECT decision FROM coordinator_reports WHERE task_id=?", (t_wait,)
+    ).fetchone()
+    assert wait_decision is not None and wait_decision[0] == "show"
     coord_rows = database.execute(
         "SELECT id, message_id FROM tasks WHERE toolset='coordinator'"
     ).fetchall()

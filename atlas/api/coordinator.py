@@ -135,6 +135,13 @@ def _apply_fast_drops(
         return reports
     remaining: list[coordinator_reports.Report] = []
     for each in reports:
+        if _must_show_unanswered_question(database, each):
+            coordinator_reports.decide(
+                database, each.task_id, "show", "Unanswered user question waiting.", now
+            )
+            notifications.shown(database, each.task_id, now)
+            run_outcomes.redecided(database, each.task_id, now=now)
+            continue
         can_drop, reason = fast_drop_check(database, each)
         if can_drop:
             coordinator_reports.decide(database, each.task_id, "drop", reason, now)
@@ -145,6 +152,20 @@ def _apply_fast_drops(
         coordinator_reports.Report(each.task_id, each.status, idx)
         for idx, each in enumerate(remaining, 1)
     ]
+
+
+def _must_show_unanswered_question(
+    database: sqlite3.Connection, report: coordinator_reports.Report
+) -> bool:
+    """Whether `report` is waiting on an unanswered user question with no blocker or prior answer,
+    which must always surface deterministically rather than risking an LLM drop."""
+    if (
+        coordinator_reports.blocker(database, report.task_id) is not None
+        or coordinator_reports.answer_of(database, report.task_id) is not None
+    ):
+        return False
+    task = tasks.find(database, report.task_id)
+    return task is not None and task.status == "waiting" and task.wait_reason == "answer"
 
 
 def _pending_approval_summary(database: sqlite3.Connection, task_id: str) -> str | None:
@@ -161,7 +182,12 @@ def _fast_drop_guard_reason(
     structured: coordinator_reports.StructuredReport,
 ) -> str | None:
     task = tasks.find(database, report.task_id)
+    card = execution_cards.find(database, report.task_id)
     pending = _pending_approval_summary(database, report.task_id)
+    has_prose = bool(
+        (card is not None and (card.communication or "").strip())
+        or (task is not None and (task.result or "").strip())
+    )
     guards: tuple[tuple[bool, str], ...] = (
         (report.status != "done", f"report status is '{report.status}', not 'done'"),
         (
@@ -182,6 +208,7 @@ def _fast_drop_guard_reason(
         ),
         (bool(_asked(database, report.task_id)), "an unanswered user question is attached"),
         (pending is not None, f"pending approval card exists ({pending})"),
+        (has_prose, "non-empty prose findings require Coordinator review"),
     )
     return next((reason for tripped, reason in guards if tripped), None)
 

@@ -379,7 +379,7 @@ def test_arm_c_reuses_warm_session_drops_noise_and_respects_turn_cap(
     )
 
 
-def test_arm_b_naive_wakes_on_noise_whereas_paused_item_never_resurrects(
+def test_smart_mode_never_resurrects_paused_item(
     rpc: Rpc,
     browser: TestClient,
     fake_google: FakeGoogle,
@@ -387,7 +387,7 @@ def test_arm_b_naive_wakes_on_noise_whereas_paused_item_never_resurrects(
     clock: MovableClock,
     decider: RecordingDecider,
 ) -> None:
-    _enable_trial("warm_open_item_naive")
+    _enable_trial("warm_open_item_smart")
     config.save_rep_timezone("UTC")
     fake_openai.reply("Connected account reviewed privately.")
     account = connect_google(rpc, browser, fake_google, "user@acme.com")
@@ -404,18 +404,18 @@ def test_arm_b_naive_wakes_on_noise_whereas_paused_item_never_resurrects(
             inactive_reason="User paused this deal.",
         )
 
-    # Naive pass-through skips Jev even on "Thanks!" for active items.
-    fake_openai.reply("Ack noted.")
+    # Smart filter drops pure-ack noise on an active item without calling Jev or the LLM.
     _send_mail(fake_google, clock, account, "active-thread", "Re: Active", "Thanks!")
-    wait_calls(rpc, fake_openai, 2)
-    _wait_all_done(rpc, 2)
+    assert quiet_for(0.8, lambda: len(fake_openai.requests) > 1), (
+        "Smart filter must drop pure-ack noise on an active item"
+    )
     assert len(decider.calls) == 0
 
     # Paused item MUST NOT pass-through (goes to Jev; when Jev says sleep, 0 wake-ups).
     decider.wake = False
     _send_mail(fake_google, clock, account, "paused-thread", "Re: Paused", "Any update on this?")
     until(lambda: len(decider.calls) == 1)
-    assert quiet_for(0.8, lambda: len(fake_openai.requests) > 2), (
+    assert quiet_for(0.8, lambda: len(fake_openai.requests) > 1), (
         "Paused item must never be pass-through woken"
     )
 

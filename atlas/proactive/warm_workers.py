@@ -15,7 +15,7 @@ from atlas import config
 from atlas.store import observations, open_item_sources, open_items
 from atlas.store.db import transaction
 
-type WarmMode = Literal["off", "naive", "smart"]
+type WarmMode = Literal["off", "smart"]
 type NoiseAction = Literal["pass", "drop", "defer_to_jev"]
 
 PASS_THROUGH_MODEL = "warm pass-through"
@@ -85,12 +85,10 @@ class NoiseDecision:
 
 
 def mode() -> WarmMode:
-    """Which E1 warm-worker trial is active: `smart`, `naive`, or `off` (default Baseline)."""
+    """Which E1 warm-worker trial is active: `smart` or `off` (default Baseline)."""
     trials = config.token_trials()
     if "warm_open_item_smart" in trials:
         return "smart"
-    if "warm_open_item_naive" in trials:
-        return "naive"
     return "off"
 
 

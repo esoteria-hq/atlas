@@ -394,9 +394,6 @@ def _handled_by_warm_routing(
     if not active_citing:
         return warm_mode == "smart" and _route_context_only(using, observation)
     target = active_citing[0]
-    if warm_mode == "naive":
-        _record_warm(using, observation, target.id, warm_workers.PASS_THROUGH_MODEL, awake=True)
-        return True
     decision = warm_workers.noise_filter_decision(observation)
     if decision.action == "drop":
         _record_warm(using, observation, target.id, warm_workers.SMART_FILTER_MODEL, awake=False)

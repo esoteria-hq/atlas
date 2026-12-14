@@ -18,9 +18,6 @@ from atlas.api.routine_filters import (
 from atlas.api.routine_filters import (
     RECALL_SAFE_INSTRUCTIONS as ROUTINE_ABOUT_RECALL_SAFE_INSTRUCTIONS,
 )
-from atlas.api.routine_filters import (
-    STRICT_INSTRUCTIONS as ROUTINE_ABOUT_STRICT_INSTRUCTIONS,
-)
 from atlas.api.routine_rewrites import INSTRUCTIONS as ROUTINE_REWRITE_INSTRUCTIONS
 from atlas.api.skill_review import INSTRUCTIONS as SKILL_REVIEW_INSTRUCTIONS
 from atlas.api.write_up_parts import INSTRUCTIONS as WRITE_UP_PARTS_INSTRUCTIONS
@@ -157,14 +154,13 @@ def is_about_check_call(body: dict[str, Any]) -> bool:
     sent its instructions."""
     return body.get("instructions") in (
         ROUTINE_ABOUT_INSTRUCTIONS,
-        ROUTINE_ABOUT_STRICT_INSTRUCTIONS,
         ROUTINE_ABOUT_RECALL_SAFE_INSTRUCTIONS,
     )
 
 
 def is_ambient_decision_call(body: dict[str, Any]) -> bool:
     """Scoring an ambient change against the decision rubric on the profile's language model."""
-    return str(body.get("instructions") or "").startswith(AMBIENT_DECISION_INSTRUCTIONS)
+    return body.get("instructions") == AMBIENT_DECISION_INSTRUCTIONS
 
 
 def is_routine_rewrite_call(body: dict[str, Any]) -> bool:
