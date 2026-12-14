@@ -653,6 +653,11 @@ def _diff_text(proposed: approvals.JsonObject, payload: approvals.JsonObject) ->
     return _render(proposed), _render(payload)
 
 
+def edit_ratio(card: approvals.Card) -> float | None:
+    """Prose-weighted edit ratio between Atlas's proposed payload and the user's final payload."""
+    return _edited(card)
+
+
 def _edited(card: approvals.Card) -> float | None:
     if card.proposed_payload is None:
         return None

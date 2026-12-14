@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, assert_never
 
 from pydantic import BaseModel, ValidationError
 
+from atlas.api import self_improvement_hooks
 from atlas.api.card_decisions import told_as_it_stands
 from atlas.api.contracts.approval_edits import (
     BrowserEdits,
@@ -128,6 +129,7 @@ async def revise(connection: RpcConnection, params: ApprovalReviseParams) -> App
             session_id=card.session_id,
             now=now,
         )
+        self_improvement_hooks.maybe_trigger_fast_refinement(connection, now=now)
         return ApprovalReviseResult(card=revised_card)
     except Changed as error:
         told_as_it_stands(connection, params.approval_id)

@@ -203,6 +203,14 @@ class MemoryUpkeep:
         self._effort: Effort = effort
         self._clock = clock
 
+    @property
+    def transport(self) -> OpenAITransport:
+        return self._transport
+
+    @property
+    def effort(self) -> Effort:
+        return self._effort
+
     async def run(self) -> dict[str, int]:
         """One pass, in its job's run (`store.runs.job`), returning what it did in counts. While
         Forget everything runs (`forget_hold`) it does nothing (`held`); a pass that raises (the

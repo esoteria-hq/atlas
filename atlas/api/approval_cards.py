@@ -20,6 +20,7 @@ from atlas.api import (
     failed_yes_tries,
     held_actions,
     mac_app_cards,
+    self_improvement_hooks,
     text_always,
 )
 from atlas.api.card_publications import CardPublications
@@ -778,14 +779,13 @@ class ApprovalDesk:
         await approvals.release(card, self._using)
 
     def published(self, card: Card) -> None:
-        """Every client hears the card as it stands now (approval.update), its proposing run's
-        Trace keeps how its press ended (`card_press_traces`), and a yes that failed on Atlas's
-        own work is kept on its Open item (`failed_yeses`)."""
+        """Publish `approval.update` and record press traces, failed yeses, and settled outcomes."""
         now = self._using.clock().timestamp()
         action_reviews.settle(self._using.database, card.id, now=now)
         self._screen_leases.card_settled(card)
         card_press_traces.record(self._using.database, card.id, now=now)
         failed_yes_tries.kept(self._using.database, card.id, now)
+        self_improvement_hooks.on_card_settled(self._using.database, card, now=now)
         self._publications.update(card.id, retry=self._rate_limited.get(card.id))
 
 
@@ -793,7 +793,7 @@ def _assertion(params: ApprovalDecideParams) -> PasskeyAssertion | None:
     if params.passkey is None:
         return None
     try:
-        signature = spend_approval.decoded(params.passkey.signature)
+        sig = spend_approval.decoded(params.passkey.signature)
     except ValueError as error:
         raise approvals.CardRefused(spend_approval.NOT_SIGNED) from error
-    return PasskeyAssertion(params.passkey.challenge_id, signature)
+    return PasskeyAssertion(params.passkey.challenge_id, sig)

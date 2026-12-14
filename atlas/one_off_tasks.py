@@ -55,6 +55,9 @@ type OneOffKind = Literal[
     # Pre-warming and non-blocking teardown of subscription side-call workers
     # (`harness.side_workers`).
     "side_worker",
+    # Fast continual-harness refinement triggered by user draft revisions
+    # (`api.self_improvement_hooks`).
+    "fast_refiner",
 ]
 
 # The kinds Forget everything leaves going: each carries on what the user decided or asked for, or

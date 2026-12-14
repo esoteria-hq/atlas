@@ -2,10 +2,9 @@
 
 See docs/adr/2026-10-09-jobs-are-rows-not-timers.md."""
 
-import logging
 from datetime import timedelta
 
-from atlas.api import engine_work
+from atlas.api import engine_work, self_improvement_hooks
 from atlas.api.background_loops import passed
 from atlas.api.engine_clock import GLANCE, EngineClock
 from atlas.api.engine_work import Concern, Every
@@ -15,7 +14,6 @@ from atlas.api.skill_review import EVERY as REVIEW_EVERY
 from atlas.api.skill_review import SkillReview
 from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, for_database
 from atlas.connections.reach import Using
-from atlas.harness import refinement_evaluator
 from atlas.harness.memory_upkeep import EVERY as UPKEEP_EVERY
 from atlas.harness.memory_upkeep import MemoryUpkeep
 from atlas.proactive.jobs import Counts, JobKind
@@ -23,8 +21,6 @@ from atlas.proactive.worker import Worker
 from atlas.store import lessons_review as lessons_records
 from atlas.store import memory_upkeep as upkeep_records
 from atlas.store import skill_review as review_records
-
-logger = logging.getLogger(__name__)
 
 _DEFAULT_PASS_EVERY = 0.5
 
@@ -43,16 +39,10 @@ def memory_upkeep(using: Using, upkeep: MemoryUpkeep) -> Worker:
 
     async def run(job_using: Using) -> Counts:
         counts = dict(await upkeep.run())
-        try:
-            eval_counts = refinement_evaluator.evaluate_pending(
-                job_using.database, now=job_using.clock().timestamp()
-            )
-        except Exception:
-            logger.exception("refinement evaluator pass failed")
-        else:
-            for key, value in eval_counts.items():
-                if key != "held" and value > 0:
-                    counts[f"refinement_{key}"] = value
+        hook_counts = await self_improvement_hooks.run_upkeep_pass(
+            job_using.database, upkeep, now=job_using.clock().timestamp()
+        )
+        counts.update(hook_counts)
         return counts
 
     kind = JobKind(run, LONGEST_RUN, lease=_LEASE, every=lambda: UPKEEP_EVERY)
