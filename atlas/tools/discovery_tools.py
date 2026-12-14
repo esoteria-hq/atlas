@@ -10,6 +10,7 @@ from atlas import files_computer
 from atlas.browser_state import cloud_computer_tools
 from atlas.config import finance_switched_on
 from atlas.connections.reach import Reach
+from atlas.sales_apps import discoverable_app, every_app
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.store.custom_mcp import SavedMcp
 from atlas.tools import custom_mcp
@@ -51,6 +52,20 @@ _SHORT = 200
 _PATTERN_CHARS = 256
 _PATTERN_SECONDS = 0.1
 _ARGUMENTS = frozenset({"namespace", "toolName", "pattern"})
+_NAMESPACE_ALIASES: dict[str, str] = {
+    "drive": "google",
+    "google_drive": "google",
+    "sheets": "google",
+    "google_sheets": "google",
+    "docs": "google",
+    "google_docs": "google",
+    "slides": "google",
+    "google_slides": "google",
+    "gmail": "email",
+    "mail": "email",
+    "outlook": "email",
+    "google_calendar": "calendar",
+}
 
 
 def get_dynamic_tools(args: JsonObject, context: ToolContext) -> str:
@@ -95,14 +110,21 @@ def _catalog(context: ToolContext) -> str:
 def _namespace(namespace: str, context: ToolContext) -> str:
     if namespace not in NAMESPACES:
         connection = _connector(namespace, context)
-        if connection is None:
-            return _no_namespace(namespace, context)
-        saved, status = connection
-        tools = _connector_tools(saved) if status == "ready" else []
-        _logged(context, namespace=namespace, found=tools)
-        return _answer(
-            context, namespace=namespace, name=saved.name, tools=tools, **_reconnect(saved, status)
-        )
+        if connection is not None:
+            saved, status = connection
+            tools = _connector_tools(saved) if status == "ready" else []
+            _logged(context, namespace=namespace, found=tools)
+            return _answer(
+                context,
+                namespace=namespace,
+                name=saved.name,
+                tools=tools,
+                **_reconnect(saved, status),
+            )
+        redirected = _redirect_namespace(namespace, context)
+        if redirected is not None:
+            return redirected
+        return _no_namespace(namespace, context)
     tools = [tool for tool in catalog_tools(context) if _namespace_of(tool) == namespace]
     if not tools:
         return _no_namespace(namespace, context)
@@ -114,6 +136,92 @@ def _namespace(namespace: str, context: ToolContext) -> str:
         namespace=namespace,
         tools=[_described(tool, context) for tool in tools],
         **rules,
+    )
+
+
+_ALIAS_EXTRA_TOOLS: dict[str, frozenset[str]] = {
+    "drive": frozenset({"SearchConnectedFiles", "ReadConnectedFile", "UploadFile"}),
+    "google_drive": frozenset({"SearchConnectedFiles", "ReadConnectedFile", "UploadFile"}),
+}
+
+
+def _redirect_namespace(namespace: str, context: ToolContext) -> str | None:
+    wanted = namespace.strip().casefold()
+    if target := _NAMESPACE_ALIASES.get(wanted):
+        return _redirect_alias(namespace, wanted, target, context)
+    return _redirect_app(namespace, wanted, context)
+
+
+def _redirect_alias(namespace: str, wanted: str, target: str, context: ToolContext) -> str | None:
+    extra = _ALIAS_EXTRA_TOOLS.get(wanted, frozenset())
+    tools = [
+        tool
+        for tool in catalog_tools(context)
+        if _namespace_of(tool) == target or tool["name"] in extra
+    ]
+    if not tools:
+        return None
+    _logged(context, namespace=target, found=tools)
+    note = (
+        f"'{namespace}' tools live in namespace '{target}' (and each tool's own namespace "
+        "field below). Use each tool's listed namespace with CallDynamicTool."
+    )
+    return _answer(
+        context,
+        namespace=target,
+        tools=[_described(tool, context) for tool in tools],
+        note=note,
+    )
+
+
+def _redirect_app(namespace: str, wanted: str, context: ToolContext) -> str | None:
+    app = discoverable_app(namespace)
+    if app is None and wanted != "crm":
+        return None
+    if app is not None and app.shelf == "finance":
+        tools = [tool for tool in catalog_tools(context) if _namespace_of(tool) == "finance"]
+        if not tools:
+            return None
+        _logged(context, namespace="finance", found=tools)
+        return _answer(
+            context,
+            namespace="finance",
+            tools=[_described(tool, context) for tool in tools],
+            note=f"{app.name} uses namespace 'finance' (ListFinanceActions, RunFinanceRead).",
+        )
+    is_crm = wanted == "crm" or (app is not None and app.shelf == "crm")
+    extra: frozenset[str] = frozenset({"EditCrmRecord"}) if is_crm else frozenset()
+    tools = [
+        tool
+        for tool in catalog_tools(context)
+        if _namespace_of(tool) == "apps" or tool["name"] in extra
+    ]
+    if not tools:
+        return None
+    _logged(context, namespace="apps", found=tools)
+    has_edit_crm = any(tool["name"] == "EditCrmRecord" for tool in tools)
+    if app is not None:
+        crm_tip = (
+            " For ordinary CRM record edits, use EditCrmRecord."
+            if app.shelf == "crm" and has_edit_crm
+            else ""
+        )
+        note = (
+            f"{app.name} is reached through namespace 'apps': call "
+            f"SearchAppActions(app='{app.id}', query=...) to find actions, then "
+            f"RunAppAction(app='{app.id}', action=..., arguments=...).{crm_tip}"
+        )
+    else:
+        crm_tip = " or EditCrmRecord for ordinary CRM record edits." if has_edit_crm else "."
+        note = (
+            "Connected CRMs (Salesforce, HubSpot, Pipedrive) are reached through namespace 'apps': "
+            f"call SearchAppActions(app='<crm>', query=...) then RunAppAction{crm_tip}"
+        )
+    return _answer(
+        context,
+        namespace="apps",
+        tools=[_described(tool, context) for tool in tools],
+        note=note,
     )
 
 
@@ -183,8 +291,43 @@ def _matching(pattern: str, namespace: str | None, context: ToolContext) -> str:
         return tool_error(
             "That pattern took too long; try a simpler one.", category="invalid_arguments"
         )
+    note: str | None = None
+    if (
+        not found
+        and namespace is not None
+        and namespace not in NAMESPACES
+        and _connector(namespace, context) is None
+    ):
+        redirected = _redirect_namespace(namespace, context)
+        if redirected is not None:
+            return redirected
+    if not found and namespace is None:
+        matched_apps = [
+            app
+            for app in every_app()
+            if app.switched_off is None
+            and (
+                compiled.search(app.id, timeout=_PATTERN_SECONDS)
+                or compiled.search(app.name, timeout=_PATTERN_SECONDS)
+            )
+        ]
+        if matched_apps:
+            is_crm = any(app.shelf == "crm" for app in matched_apps)
+            extra: frozenset[str] = frozenset({"EditCrmRecord"}) if is_crm else frozenset()
+            app_tools = [
+                {"namespace": _namespace_of(tool), **_short(tool)}
+                for tool in catalog_tools(context)
+                if _namespace_of(tool) == "apps" or tool["name"] in extra
+            ]
+            if app_tools:
+                found = app_tools
+                first = matched_apps[0]
+                note = (
+                    f"{first.name} is reached through namespace 'apps': call "
+                    f"SearchAppActions(app='{first.id}', query=...) then RunAppAction."
+                )
     _logged(context, namespace=namespace, pattern=pattern, found=found)
-    return _answer(context, tools=found)
+    return _answer(context, tools=found, **({"note": note} if note else {}))
 
 
 def _answer(context: ToolContext, **fields: object) -> str:
@@ -539,7 +682,9 @@ _TASK_WORDS = {
     "pdf word make create write chart update edit change revise",
     "CheckDocument": "open look read document spreadsheet deck",
     "EditCrmRecord": "deal stage won lost pipeline amount close update record contact field "
-    "owner move",
+    "owner move salesforce hubspot pipedrive crm",
+    "SearchAppActions": "salesforce hubspot pipedrive crm connected app actions api query",
+    "RunAppAction": "salesforce hubspot pipedrive crm connected app run call api",
     "SearchRolodex": "people companies deals pipeline opportunities accounts contacts",
     "Shell": "script command shell code python bash run convert terminal any app apps data chats"
     " conversations messenger whatsapp telegram signal links desktop installed history saved"
