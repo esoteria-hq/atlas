@@ -7,7 +7,14 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from atlas import bringing
-from atlas.harness.lessons_note import BAR, HEADING, READING, lessons_note
+from atlas.harness.lessons_note import (
+    BAR,
+    CHAT_BALANCED,
+    CHAT_BAR,
+    HEADING,
+    READING,
+    lessons_note,
+)
 from atlas.memory import lessons
 from atlas.memory.lessons import Add, Evidence, Remove
 from atlas.source_evidence import ContextNote
@@ -132,3 +139,47 @@ def test_a_session_never_told_anything_hears_nothing_of_balanced_or_an_empty_fil
     assert trusted == READING
     assert "Keep bringing" in trusted
     assert reference == ""
+
+
+def _chat() -> str:
+    with closing(connect()) as database:
+        session = uuid.uuid4().hex
+        sessions.create_session(database, session, source="chat", model="gpt", now=records.NOW)
+        message = sessions.add_message(database, session, Message("user", "Hi"), now=records.NOW)
+        return tasks.begin(
+            database,
+            session_id=session,
+            message_id=message,
+            instruction="Hi",
+            trigger="chat",
+            toolset="chat",
+            owner="user",
+            now=records.NOW,
+        ).id
+
+
+def test_a_users_chat_receives_the_chat_bar_for_eager_and_quiet_without_lessons() -> None:
+    evidence = Evidence(TODAY - timedelta(days=5), TODAY, 5, 0, 0, ())
+    lessons.edit(
+        [Add("bring_less", LESSON, evidence, "five seen")],
+        by="review",
+        now=datetime.combine(TODAY, datetime.min.time(), UTC),
+        forgotten=lambda _: False,
+    )
+    chat = _chat()
+    assert _note(chat, []) == ("", ""), "balanced chat gets no extra note"
+
+    bringing.save_level("eager")
+    eager, ref = _note(chat, [])
+    assert eager == CHAT_BAR["eager"]
+    assert ref == "" and LESSON not in eager and READING not in eager
+    assert _note(chat, [_told(eager, "")]) == ("", ""), "told once"
+
+    bringing.save_level("quiet")
+    quiet, ref = _note(chat, [_told(eager, "")])
+    assert quiet == CHAT_BAR["quiet"] and ref == ""
+
+    bringing.save_level("balanced")
+    back, ref = _note(chat, [_told(eager, ""), _told(quiet, "")])
+    assert back == CHAT_BALANCED and ref == ""
+    assert _note(chat, [_told(eager, ""), _told(quiet, ""), _told(back, "")]) == ("", "")
