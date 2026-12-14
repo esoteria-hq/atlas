@@ -38,7 +38,7 @@ const DRAWN_BY: Record<string, string> = {
   download: "app/files/FileKeys.tsx",
   upload: "app/files/FileKeys.tsx",
   copy: "app/connectors/ConsentSheet.tsx",
-  undo: "app/connectors/ConnectedList.tsx",
+  undo: "app/memory/memory-parts.tsx",
   expand: "app/files/PdfPages.tsx",
   thup: "app/session/AnswerKeys.tsx",
   thdn: "app/session/AnswerKeys.tsx",
