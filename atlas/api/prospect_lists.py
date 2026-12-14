@@ -35,7 +35,11 @@ _COLUMNS: tuple[tuple[SheetColumn, ProspectColumnKind, bool], ...] = (
 )
 
 # The column each spend's work fills.
-_FILLS: dict[str, SheetColumn] = {"apollo.emails": "email", "clay.research": "signal"}
+_FILLS: dict[str, SheetColumn] = {
+    "apollo.emails": "email",
+    "clay.research": "signal",
+    "prospects.waterfall": "email",
+}
 
 _EMPTY = Fill(0, {})
 

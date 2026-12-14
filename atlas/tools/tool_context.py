@@ -29,6 +29,7 @@ from atlas.tools.services import (
     CloudComputerAccess,
     DeviceLine,
     ProviderAccess,
+    StructuredAsk,
     Transcriber,
     WebSearch,
 )
@@ -196,6 +197,7 @@ class ServiceContext:
     # The API a new coding job's calls go through the model relay on; None where nothing asks before
     # a launch.
     coding_wire: Callable[[bool], ModelWire | NoModel] | None = None
+    side_ask: StructuredAsk | None = None
 
 
 @dataclass(frozen=True)

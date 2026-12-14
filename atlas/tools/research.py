@@ -71,6 +71,16 @@ class OwnKey:
     key: str
 
 
+@dataclass(frozen=True)
+class SearchHit:
+    """One web search result returned to callers inside `atlas.tools`."""
+
+    title: str
+    url: str
+    snippet: str
+    published: str | None = None
+
+
 type Route = Literal["server", "free"] | OwnKey
 
 
@@ -90,6 +100,53 @@ def route() -> Route | None:
     if web_search_configured():
         return "server"
     return "free" if _has_atlas_chrome() else None
+
+
+async def search_hits(
+    query: str,
+    context: ToolContext,
+    *,
+    limit: int = _RESULTS,
+    fresh: bool = False,
+) -> list[SearchHit]:
+    """Run one web search through the profile's active route (`OwnKey`, free Chrome, or server
+    `WebSearch`). Raises `WebError` or `web_in_the_browser.Unread` when search is unavailable or
+    fails."""
+    via = route()
+    if via == "free":
+        found = await web_in_the_browser.search(query, limit, None, context)
+        return [SearchHit(each.title, each.url, each.snippet) for each in found]
+    if isinstance(via, OwnKey):
+        try:
+            evidence = await search_providers.search(
+                via.provider,
+                via.key,
+                query,
+                limit=limit,
+                time_range=None,
+                now=context.clock(),
+                news=False,
+                pictures=False,
+                fresh=fresh,
+            )
+            return [
+                SearchHit(each.title, each.url, each.snippet, each.published)
+                for each in evidence.results
+            ]
+        except WebError:
+            if not _has_atlas_chrome():
+                raise
+            found = await web_in_the_browser.search(query, limit, None, context)
+            return [SearchHit(each.title, each.url, each.snippet) for each in found]
+    web = context.services.web
+    if web is None:
+        raise WebError(_NOT_SET_UP)
+    evidence = await web.search_evidence(
+        query, limit=limit, time_range=None, news=False, fresh=fresh, pictures=False
+    )
+    return [
+        SearchHit(each.title, each.url, each.snippet, each.published) for each in evidence.results
+    ]
 
 
 def _has_atlas_chrome() -> bool:
