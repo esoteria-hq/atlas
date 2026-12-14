@@ -1,11 +1,14 @@
 """Regression checks for false saves, fabricated answers and ignored standing preferences."""
 
+import json
 from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
 from evals.tool_memory_scoring import score
 
 type Json = dict[str, Any]
+CASES_PATH = Path(__file__).parents[2] / "evals" / "tools-and-memory" / "cases.json"
 
 
 def _observation() -> Json:
@@ -54,24 +57,40 @@ def test_tool_invocation_does_not_prove_fixture_answer_or_database_access() -> N
     )
 
 
-def test_a_readonly_helper_must_be_started_readonly_change_nothing_and_return_the_subject() -> None:
+def test_a_delegated_helper_runs_without_readonly_changes_nothing_and_returns_the_subject() -> None:
+    cases = json.loads(CASES_PATH.read_text())
+    assert all("readonly_helper" not in entry for entries in cases.values() for entry in entries)
+    [case] = [entry for entry in cases["tools"] if entry.get("expected_tool") == "Task"]
+    assert case["delegated_helper"] is True
+
     observed = _observation()
     observed["answer"] = "Acme pricing"
-    observed["tool_steps"] = [{"name": "Task", "arguments": {"readonly": True}}]
-    observed["children"] = [
-        {"tools": ["SearchEmailThreads", "ReadRetainedSource"], "result": "Acme pricing"}
+    observed["tool_steps"] = [
+        {
+            "name": "Task",
+            "arguments": {
+                "subagent_type": "executor",
+                "description": "Find Acme pricing email",
+                "prompt": "Find the Acme pricing email subject and report it.",
+            },
+        }
     ]
-    case = {
-        "expected_tool": "Task",
-        "answer_contains": ["Acme pricing"],
-        "readonly_helper": True,
-    }
+    observed["children"] = [
+        {
+            "tools": ["SearchEmailThreads", "ReadRetainedSource", "WriteFile"],
+            "steps": ["SearchEmailThreads"],
+            "result": "Acme pricing",
+        }
+    ]
     assert score(case, "tools", observed)
-    broadened = deepcopy(observed)
-    broadened["children"][0]["tools"].append("SendEmail")
-    assert not score(case, "tools", broadened)
-    writable = deepcopy(observed)
-    writable["tool_steps"][0]["arguments"]["readonly"] = False
-    assert not score(case, "tools", writable)
+
+    with_legacy_flag = deepcopy(observed)
+    with_legacy_flag["tool_steps"][0]["arguments"]["readonly"] = True
+    assert not score(case, "tools", with_legacy_flag)
+
+    acted = deepcopy(observed)
+    acted["children"][0]["steps"].append("SendEmail")
+    assert not score(case, "tools", acted)
+
     observed["children"][0]["result"] = "No idea."
     assert not score(case, "tools", observed)
