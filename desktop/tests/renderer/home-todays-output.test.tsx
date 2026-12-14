@@ -135,7 +135,7 @@ describe("Home's Today's output", () => {
     expect(region).not.toHaveTextContent(/Sources/);
   });
 
-  it("labels morning, pre-meeting, and post-meeting briefs on line 2 beside their summary, never routine or non-meeting docs", async () => {
+  it("labels morning, pre-meeting, and post-meeting briefs on line 2 beside their summary, never routine or atlas docs", async () => {
     const engine = new FakeEngine();
     report(engine, "Confirm tester readiness.md", "brief", 10, {
       kind: "morning",
@@ -149,10 +149,9 @@ describe("Home's Today's output", () => {
       kind: "post",
       preview: "Share retention numbers by Thursday.",
     });
-    report(engine, "Focus block notes.md", "pre-non-meeting", 5, {
-      kind: "pre",
-      preview: "Standalone doc.",
-      meeting: { not_a_meeting: true },
+    report(engine, "IPL dashboard.html", "Dashboard creation", 5, {
+      kind: "atlas",
+      page: true,
     });
     report(engine, "Pipeline check.md", "Pipeline check", 4, {
       preview: "Three deals slipped.",
@@ -165,13 +164,13 @@ describe("Home's Today's output", () => {
     });
     const pre = within(region).getByRole("button", { name: "Daily Catch-Up, unread" });
     const post = within(region).getByRole("button", { name: "Investor Sync, unread" });
-    const nonMeeting = within(region).getByRole("button", { name: "Focus block notes, unread" });
+    const atlasDoc = within(region).getByRole("button", { name: "IPL dashboard, unread" });
     const routine = within(region).getByRole("button", { name: "Pipeline check, unread" });
 
     expect(morning).toHaveTextContent("Morning briefFirst move: check Ohio server.");
     expect(pre).toHaveTextContent("Pre-meeting briefYou and Akash at 10:30 pm.");
     expect(post).toHaveTextContent("Post-meeting briefShare retention numbers by Thursday.");
-    expect(nonMeeting).not.toHaveTextContent(/Pre-meeting brief|Morning brief|Post-meeting brief/);
+    expect(atlasDoc).not.toHaveTextContent(/Pre-meeting brief|Morning brief|Post-meeting brief/);
     expect(routine).not.toHaveTextContent(/Pre-meeting brief|Morning brief|Post-meeting brief/);
   });
 
