@@ -35,7 +35,14 @@ import { isModelServer, LEAST_KEY, typedAddress } from "./KeyForm";
 import { LocalServerRow, UsageSummary } from "./ModelsLocalServerCard";
 import { ModelPicker } from "./ModelPicker";
 import { CUSTOM_VALUE, mergeModelChoices, MODEL_INPUT } from "./model-fields";
-import { accountWords, chosenAccount, ForAtlasRow, PLAN_PROGRAM } from "./PlanAccount";
+import {
+  accountWords,
+  chosenAccount,
+  ForAtlasRow,
+  PLAN_PROGRAM,
+  UpdatePlanRow,
+  useForAtlas,
+} from "./PlanAccount";
 import { BOX, Commands, Group, NotReady, ROWS, Segmented, StatusDot } from "./settings-parts";
 import { SubagentModelSection } from "./SubagentModelSection";
 
@@ -106,28 +113,36 @@ export function LanguagePane() {
   );
 }
 
-const EFFORT_OPTIONS: readonly { value: ReasoningEffort; label: string }[] = [
+const ALL_EFFORT_OPTIONS: readonly { value: ReasoningEffort; label: string }[] = [
   { value: "low", label: "Low" },
   { value: "medium", label: "Medium" },
   { value: "high", label: "High" },
+  { value: "xhigh", label: "XHigh" },
   { value: "max", label: "Max" },
+  { value: "ultra", label: "Ultra" },
 ];
+
+const DEFAULT_EFFORT_VALUES: readonly ReasoningEffort[] = ["low", "medium", "high", "max"];
 
 function activeEffortOptions(
   shown: ModelKeyView,
   programs: ModelKeyProgramsView | undefined,
 ): readonly { value: ReasoningEffort; label: string }[] {
-  const sub = shown.subscription;
-  if (!sub) return EFFORT_OPTIONS;
-  const choices = programs?.[sub.name].model_choices ?? [];
-  const choice = sub.model
-    ? choices.find((each) => each.name === sub.model)
-    : (choices.find((each) => each.recommended) ?? choices[0]);
-  const supported = choice?.efforts;
-  if (!supported || supported.length === 0) return EFFORT_OPTIONS;
   const current = shown.effort ?? "high";
-  const allowed = new Set<ReasoningEffort>([...supported, current]);
-  return EFFORT_OPTIONS.filter((option) => allowed.has(option.value));
+  const sub = shown.subscription;
+  if (sub) {
+    const choices = programs?.[sub.name].model_choices ?? [];
+    const choice = sub.model
+      ? choices.find((each) => each.name === sub.model)
+      : (choices.find((each) => each.recommended) ?? choices[0]);
+    const supported = choice?.efforts;
+    if (supported && supported.length > 0) {
+      const allowed = new Set<ReasoningEffort>([...supported, current]);
+      return ALL_EFFORT_OPTIONS.filter((option) => allowed.has(option.value));
+    }
+  }
+  const allowed = new Set<ReasoningEffort>([...DEFAULT_EFFORT_VALUES, current]);
+  return ALL_EFFORT_OPTIONS.filter((option) => allowed.has(option.value));
 }
 
 function ActiveLanguageBar({
@@ -327,7 +342,9 @@ function SubscriptionForm({
   const engine = useEngine();
   const queries = useQueryClient();
   const offline = useOffline();
+  const forAtlasOffered = useForAtlas();
   const active = shown.subscription?.name === name;
+  const hasUpdate = Boolean(programData?.latest_version && programData?.update);
   const [selected, setSelected] = useState(savedModel);
   const [customModel, setCustomModel] = useState("");
   const [token, setToken] = useState("");
@@ -451,15 +468,23 @@ function SubscriptionForm({
           <div />
         )}
       </div>
-      <ul className={ROWS}>
-        <ForAtlasRow
-          name={name}
-          shown={shown}
-          busy={busy}
-          onUse={(signIn) => apply({ sign_in: signIn })}
-          onProblem={setProblem}
-        />
-      </ul>
+      {(hasUpdate || forAtlasOffered) && (
+        <ul className={ROWS}>
+          <UpdatePlanRow
+            name={name}
+            programData={programData}
+            busy={busy || refreshing}
+            onUpdated={refresh}
+          />
+          <ForAtlasRow
+            name={name}
+            shown={shown}
+            busy={busy}
+            onUse={(signIn) => apply({ sign_in: signIn })}
+            onProblem={setProblem}
+          />
+        </ul>
+      )}
       {problem && (
         <p role="alert" className="m-0 text-faint text-ink-2">
           <Commands words={problem} />

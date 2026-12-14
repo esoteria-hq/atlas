@@ -209,21 +209,29 @@ async def program(sign_in: SignInFolder) -> Found:
     return _found_of(checked)
 
 
-async def program_and_models(
-    sign_in: SignInFolder, *, refresh: bool = False
-) -> tuple[Found, tuple[model_lists.ModelChoice, ...]]:
-    """Sign-in state and live models from a single Codex check; uses the cached list when valid
-    unless `refresh` is True."""
+@dataclass(frozen=True)
+class ProgramModels:
+    """Sign-in account, live model choices, and Codex version from one Codex check."""
+
+    found: Found
+    models: tuple[model_lists.ModelChoice, ...]
+    version: str | None = None
+
+
+async def program_and_models(sign_in: SignInFolder, *, refresh: bool = False) -> ProgramModels:
+    """Sign-in state, live models, and version from a single Codex check; uses the cached list when
+    valid unless `refresh` is True."""
     checked = await check(sign_in)
     found = _found_of(checked)
     if checked.models:
-        return found, checked.models
+        return ProgramModels(found, checked.models, checked.version)
     if not refresh:
         cached = _models_cache.get(sign_in)
         now = time.monotonic()  # real clock: cache expiry for Codex model list
         if cached is not None and now - cached[0] < _MODELS_TTL_SECONDS:
-            return found, cached[1]
-    return found, codex_program.cached_models(sign_in) if isinstance(found, PlanAccount) else ()
+            return ProgramModels(found, cached[1], checked.version)
+    models = codex_program.cached_models(sign_in) if isinstance(found, PlanAccount) else ()
+    return ProgramModels(found, models, checked.version)
 
 
 def _found_of(checked: Checked) -> Found:

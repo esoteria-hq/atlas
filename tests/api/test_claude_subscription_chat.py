@@ -517,18 +517,14 @@ def test_claude_subscription_applies_chosen_reasoning_effort(
     rpc: Rpc, fake_claude: FakeClaude
 ) -> None:
     assert rpc.call("model_key.get")["effort"] == "high"
-    updated = rpc.call("model_key.set_effort", {"effort": "max"})
-    assert updated["effort"] == "max"
+    for chosen in ("xhigh", "max", "low"):
+        updated = rpc.call("model_key.set_effort", {"effort": chosen})
+        assert updated["effort"] == chosen
 
-    fake_claude.turn(Step(_said(ANSWER)))
-    session = rpc.call("session.create")["session_id"]
-    rpc.submit(session, "Think deeply about Dana")
-    assert fake_claude.sessions[-1].options.effort == "max"
-
-    assert rpc.call("model_key.set_effort", {"effort": "low"})["effort"] == "low"
-    fake_claude.turn(Step(_said(ANSWER)))
-    rpc.submit(session, "Quick check on Dana")
-    assert fake_claude.sessions[-1].options.effort == "low"
+        fake_claude.turn(Step(_said(ANSWER)))
+        session = rpc.call("session.create")["session_id"]
+        rpc.submit(session, f"Check on Dana at {chosen}")
+        assert fake_claude.sessions[-1].options.effort == chosen
 
 
 def _steps(session: str) -> list[tuple[str, str]]:

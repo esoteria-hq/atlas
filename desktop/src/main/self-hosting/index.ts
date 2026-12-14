@@ -214,6 +214,7 @@ export function answerSelfHosting(): SelfHosting {
       }),
     plan: (_event, name: unknown) => plans.check(planNamed(name)),
     installPlan: (_event, name: unknown) => plans.install(planNamed(name)),
+    updatePlan: (_event, name: unknown) => plans.update(planNamed(name)),
     signInPlan: (_event, name: unknown, folder: unknown) =>
       plans.signIn(planNamed(name), folder === "atlas" ? "atlas" : "program"),
     openPlanSignIn: (_event, name: unknown) => plans.openAgain(planNamed(name)),

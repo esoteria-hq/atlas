@@ -9406,7 +9406,7 @@ export type SubscriptionName = "claude" | "chatgpt";
 
 export type SubagentModelMode = "subscription" | "provider";
 
-export type ReasoningEffort = "low" | "medium" | "high" | "max";
+export type ReasoningEffort = "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
 
 export type ModelPlan = "atlas-key" | "own-key";
 
@@ -9712,6 +9712,9 @@ export interface SubscriptionProgramView {
   models?: string[];
   model_choices?: ModelChoiceView[];
   models_listed?: boolean;
+  version?: string | null;
+  latest_version?: string | null;
+  update?: string | null;
 }
 
 /** Claude Code, for the Claude subscription, and Codex, for ChatGPT's. */
@@ -15994,7 +15997,7 @@ export interface RpcMethods {
    */
   "model_key.save_subagent": { params: ModelKeySaveSubagentParams; result: ModelKeyView };
   /**
-   * Set the reasoning effort used for interactive chats (Low, Medium, High, or Max) across
+   * Set the reasoning effort used for chats and background runs (Low, Medium, High, or Max) across
    * subscriptions, API keys, and local servers.
    */
   "model_key.set_effort": { params: ModelKeySetEffortParams; result: ModelKeyView };

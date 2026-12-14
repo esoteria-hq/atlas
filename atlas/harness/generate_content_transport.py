@@ -65,6 +65,7 @@ _LEVELS: dict[Effort, str] = {
     "high": "high",
     "xhigh": "high",
     "max": "high",
+    "ultra": "high",
 }
 # Gemini signs a reply's first function call (else its words) and needs that signature back.
 SIGNATURE = "thought_signature"

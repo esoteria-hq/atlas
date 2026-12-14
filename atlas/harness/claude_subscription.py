@@ -386,7 +386,7 @@ async def program(sign_in: ClaudeSignIn) -> Found:
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
-            env=_own_environment(sign_in),
+            env=own_environment(sign_in),
             cwd=Path.home(),
         )
     except OSError:
@@ -417,7 +417,7 @@ async def sign_out_for_atlas() -> NotSignedOut | None:
     when it did: on a Mac it deletes the Keychain entry it named for that folder too. The login
     the user's terminal uses stays."""
     return await subscription_choice.sign_out(
-        users_claude(), ["auth", "logout"], _own_environment("atlas")
+        users_claude(), ["auth", "logout"], own_environment("atlas")
     )
 
 
@@ -463,7 +463,7 @@ def _signed(sign_in: ClaudeSignIn) -> dict[str, str]:
             return {}
 
 
-def _own_environment(sign_in: ClaudeSignIn) -> dict[str, str]:
+def own_environment(sign_in: ClaudeSignIn) -> dict[str, str]:
     """The whole environment Claude Code starts with when the engine starts it itself, not through
     the Agent SDK: what `_CLAUDE_SEES` names of the engine's, and on a PC Windows's own folders,
     with no Anthropic key; signed in as `sign_in` says."""

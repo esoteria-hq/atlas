@@ -258,7 +258,7 @@ def language_model() -> LanguageModelConfig:
             rolodex=_effort(effort, "rolodex"),
             vision=_effort(effort, "vision"),
             reading=_effort({"reading": "low", **effort}, "reading"),
-            background_run=_effort({"background_run": "low", **effort}, "background_run"),
+            background_run=_effort({"background_run": "high", **effort}, "background_run"),
             compose=_effort({"compose": "low", **effort}, "compose"),
             status_line=_effort({"status_line": "none", **effort}, "status_line"),
         ),

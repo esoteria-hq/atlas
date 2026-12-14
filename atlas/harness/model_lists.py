@@ -54,8 +54,12 @@ def map_efforts(levels: object) -> tuple[ReasoningEffort, ...] | None:
             if lowered == "medium"
             else "high"
             if lowered == "high"
+            else "xhigh"
+            if lowered == "xhigh"
             else "max"
-            if lowered in ("xhigh", "max", "ultra")
+            if lowered == "max"
+            else "ultra"
+            if lowered == "ultra"
             else None
         )
         if effort is not None and effort not in mapped:

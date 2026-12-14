@@ -39,6 +39,7 @@ OPENAI = ModelApi(
         "high": "high",
         "xhigh": "xhigh",
         "max": "xhigh",
+        "ultra": "xhigh",
     },
 )
 # Kimi: reasoning comes back as summary text; tool_choice is auto alone
@@ -57,6 +58,7 @@ KIMI = ModelApi(
         "high": "high",
         "xhigh": "max",
         "max": "max",
+        "ultra": "max",
     },
 )
 # DeepSeek streams reasoning as reasoning_text, ignores prompt_cache_key (its cache is by prefix),
@@ -78,6 +80,7 @@ DEEPSEEK = ModelApi(
         "high": "high",
         "xhigh": "max",
         "max": "max",
+        "ultra": "max",
     },
 )
 # Gemini's own generateContent, which only the video Subagents call; it takes no Responses API
@@ -102,6 +105,7 @@ SERVER = ModelApi(
         "high": "high",
         "xhigh": "high",
         "max": "high",
+        "ultra": "high",
     },
 )
 MODEL_APIS: dict[str, ModelApi] = {

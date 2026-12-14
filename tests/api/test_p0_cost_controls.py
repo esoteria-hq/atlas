@@ -13,7 +13,9 @@ from atlas.store import model_keys
 from atlas.store.db import connect
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.side_calls import is_side_call
+from tests.waits import until
 
 
 def test_card_valuation_defaults_on_for_own_key_and_subscription_and_toggles_via_bringing(
@@ -41,21 +43,47 @@ def test_card_valuation_defaults_on_for_own_key_and_subscription_and_toggles_via
         assert financial.valuation_enabled(database) is True
 
 
-def test_background_runs_use_low_effort_while_chat_stays_high(
+def test_background_runs_default_to_high_effort_and_follow_chosen_effort(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     efforts = config.language_model().effort
     assert efforts.run == "high"
-    assert efforts.background_run == "low"
+    assert efforts.background_run == "high"
     assert efforts.memory_upkeep == "low"
 
     fake_openai.reply("Hello from chat.")
     session_id = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "Say hello")
-    chat_call = next(
-        body for body in fake_openai.requests if body.get("reasoning", {}).get("effort") != "none"
-    )
+    chat_call = next(body for body in fake_openai.requests if not is_side_call(body))
     assert chat_call["reasoning"]["effort"] == "high"
+
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Shipping",
+            "instruction": "Check shipping changes",
+            "trigger": {"kind": "schedule", "cron": "0 9 * * *"},
+        },
+    )["routine"]
+
+    before_default_bg = len(fake_openai.requests)
+    fake_openai.reply(ToolCall("UpdateRoutineProgress", {"action": "update", "quiet": True}))
+    fake_openai.reply("Nothing changed.")
+    task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
+    until(lambda: rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"] == "completed")
+    default_bg = next(
+        body for body in fake_openai.requests[before_default_bg:] if not is_side_call(body)
+    )
+    assert default_bg["reasoning"]["effort"] == "high"
+
+    rpc.call("model_key.set_effort", {"effort": "low"})
+    before_low_bg = len(fake_openai.requests)
+    fake_openai.reply(ToolCall("UpdateRoutineProgress", {"action": "update", "quiet": True}))
+    fake_openai.reply("Nothing changed.")
+    task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
+    until(lambda: rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"] == "completed")
+    low_bg = next(body for body in fake_openai.requests[before_low_bg:] if not is_side_call(body))
+    assert low_bg["reasoning"]["effort"] == "low"
 
 
 def test_cost_read_includes_recorded_token_totals(rpc: Rpc, fake_openai: FakeOpenAI) -> None:

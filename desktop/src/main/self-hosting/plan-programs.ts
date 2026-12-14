@@ -5,7 +5,7 @@
 // each program says whether it is signed in. The engine checks again when the user picks the plan
 // (`model_key.use_subscription`); this is only what the first launch shows before then.
 import { type ChildProcess, execFile, spawn } from "node:child_process";
-import { accessSync, chmodSync, constants, mkdirSync, rmSync } from "node:fs";
+import { accessSync, chmodSync, constants, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { PlanName, PlanProgram, PlanStep, SignInFolder } from "../../shared/self-hosting";
 import { isRecord, readJson } from "../../shared/narrow";
@@ -14,6 +14,44 @@ import { programFile } from "./plan-installs";
 
 /** How long a status check may take: starting either program is about a second. */
 const CHECK_MS = 20_000;
+/** How long updating a plan's CLI may take (downloading a new build or npm package). */
+const UPDATE_MS = 5 * 60_000;
+const CODEX_INSTALLER_SH =
+  'f=$(mktemp) || exit; curl -fsSL -o "$f" https://chatgpt.com/codex/install.sh && sh "$f"; s=$?; rm -f "$f"; exit $s';
+
+interface UpdateCommand {
+  readonly command: string;
+  readonly args: readonly string[];
+}
+
+/** Picks the update command matching how `resolvedPath` was installed. */
+export function planUpdateCommand(
+  name: PlanName,
+  resolvedPath: string,
+  platform: NodeJS.Platform = process.platform,
+): UpdateCommand {
+  const normalized = resolvedPath.replace(/\\/g, "/").toLowerCase();
+  const npm = platform === "win32" ? "npm.cmd" : "npm";
+  if (name === "claude") {
+    if (normalized.includes("node_modules/@anthropic-ai/claude-code")) {
+      return { command: npm, args: ["install", "-g", "@anthropic-ai/claude-code@latest"] };
+    }
+    if (normalized.includes("/cellar/") || normalized.includes("/caskroom/")) {
+      return { command: "brew", args: ["upgrade", "--cask", "claude-code"] };
+    }
+    return { command: resolvedPath, args: ["update"] };
+  }
+  if (normalized.includes("node_modules/@openai/codex")) {
+    return { command: npm, args: ["install", "-g", "@openai/codex@latest"] };
+  }
+  if (normalized.includes("/cellar/") || normalized.includes("/caskroom/")) {
+    return { command: "brew", args: ["upgrade", "codex"] };
+  }
+  if (platform === "win32") {
+    return { command: npm, args: ["install", "-g", "@openai/codex@latest"] };
+  }
+  return { command: "sh", args: ["-c", CODEX_INSTALLER_SH] };
+}
 
 interface Program {
   readonly command: string;
@@ -86,6 +124,8 @@ export interface PlanPorts {
   readonly root: string;
   environment(): Promise<Environment>;
   install(name: PlanName, env: Environment): Promise<void>;
+  /** Runs a CLI update command; defaults to spawning it directly in the user's home folder. */
+  runUpdate?(command: string, args: readonly string[], env: Environment): Promise<number | null>;
   open(url: string): Promise<void>;
   log(line: string): void;
 }
@@ -93,6 +133,8 @@ export interface PlanPorts {
 export interface PlanPrograms {
   check(name: PlanName): Promise<PlanProgram>;
   install(name: PlanName): Promise<PlanStep>;
+  /** Updates the installed CLI for `name` using its detected install method. */
+  update(name: PlanName): Promise<PlanStep>;
   /** Starts the program's own sign-in, which opens the browser; resolves once it ends. From
    * `folder` "atlas", it signs in to Atlas's own folder for an account for Atlas alone, so the
    * login the user's terminal uses stays as it is. */
@@ -176,6 +218,7 @@ interface SignInGoing {
 export function planPrograms(ports: PlanPorts): PlanPrograms {
   const signIns = new Map<PlanName, SignInGoing>();
   const installing = new Map<PlanName, Promise<PlanStep>>();
+  const updating = new Map<PlanName, Promise<PlanStep>>();
 
   const check = async (name: PlanName): Promise<PlanProgram> => {
     const env = await ports.environment();
@@ -214,6 +257,68 @@ export function planPrograms(ports: PlanPorts): PlanPrograms {
   const install = (name: PlanName): Promise<PlanStep> => {
     const going = installing.get(name) ?? installOnce(name);
     installing.set(name, going);
+    return going;
+  };
+
+  const runUpdateCommand = (
+    command: string,
+    args: readonly string[],
+    env: Environment,
+  ): Promise<number | null> => {
+    if (ports.runUpdate) return ports.runUpdate(command, args, env);
+    return new Promise((resolve) => {
+      const child = spawn(command, [...args], {
+        env,
+        cwd: ports.home,
+        stdio: "ignore",
+        windowsHide: true,
+      });
+      const timer = setTimeout(() => {
+        child.kill();
+      }, UPDATE_MS);
+      timer.unref();
+      child.on("error", () => {
+        clearTimeout(timer);
+        resolve(null);
+      });
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        resolve(code);
+      });
+    });
+  };
+
+  const updateOnce = async (name: PlanName): Promise<PlanStep> => {
+    try {
+      const env = await ports.environment();
+      const file = findProgram(name, env, ports.home, ports.root);
+      if (!file) {
+        ports.log(`[self-hosting] updating ${name} failed: program not found`);
+        return "failed";
+      }
+      let resolved = file;
+      try {
+        resolved = realpathSync(file);
+      } catch {
+        // Keep the discovered path if symlink resolution fails.
+      }
+      const { command, args } = planUpdateCommand(name, resolved);
+      const code = await runUpdateCommand(command, args, env);
+      if (code !== 0) {
+        ports.log(`[self-hosting] updating ${name} exited ${String(code)}`);
+        return "failed";
+      }
+      return "done";
+    } catch (error) {
+      ports.log(`[self-hosting] updating ${name} failed: ${String(error)}`);
+      return "failed";
+    } finally {
+      updating.delete(name);
+    }
+  };
+  const update = (name: PlanName): Promise<PlanStep> => {
+    const going = updating.get(name) ?? updateOnce(name);
+    updating.set(name, going);
     return going;
   };
 
@@ -272,13 +377,14 @@ export function planPrograms(ports: PlanPorts): PlanPrograms {
   return {
     check,
     install,
+    update,
     signIn,
     openAgain: async (name) => {
       const page = signIns.get(name)?.page;
       if (page) await ports.open(page);
     },
     cancel,
-    busy: () => installing.size > 0,
+    busy: () => installing.size > 0 || updating.size > 0,
     stopAll: () => {
       for (const name of [...signIns.keys()]) cancel(name);
     },

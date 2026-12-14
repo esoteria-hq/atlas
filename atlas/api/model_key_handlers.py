@@ -727,8 +727,8 @@ MODEL_KEY_ANSWERS = (
         "model_key.set_effort",
         set_effort,
         (
-            "Set the reasoning effort used for interactive chats (Low, Medium, High, or Max)"
-            " across subscriptions, API keys, and local servers."
+            "Set the reasoning effort used for chats and background runs (Low, Medium, High, or"
+            " Max) across subscriptions, API keys, and local servers."
         ),
     ),
     rpc(

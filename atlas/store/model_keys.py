@@ -75,8 +75,8 @@ from atlas.store.vault import sealing_key
 type PlanKey = RunsOn
 type ModelUse = Literal["atlas-key", "own-key", "needs-key", "key-refused"]
 type SubscriptionName = Literal["claude", "chatgpt"]
-type ReasoningEffort = Literal["low", "medium", "high", "max"]
-EFFORTS: tuple[ReasoningEffort, ...] = ("low", "medium", "high", "max")
+type ReasoningEffort = Literal["low", "medium", "high", "xhigh", "max", "ultra"]
+EFFORTS: tuple[ReasoningEffort, ...] = ("low", "medium", "high", "xhigh", "max", "ultra")
 # Where the chosen plan's program signs in from: its own folder, the login the user's terminal
 # uses too, or Atlas's own folder for it (`paths.plan_sign_in_dir`), an account for Atlas alone.
 type SignInFolder = Literal["program", "atlas"]
@@ -594,7 +594,7 @@ def leave_subscription(database: sqlite3.Connection) -> bool:
 
 
 def effort(database: sqlite3.Connection) -> ReasoningEffort | None:
-    """The user's chosen reasoning effort for interactive chats, or None for the default."""
+    """The user's chosen reasoning effort for chats and background runs, or None for the default."""
     row = database.execute("SELECT effort FROM model_effort WHERE id = 1").fetchone()
     if row is None or row[0] not in EFFORTS:
         return None
@@ -602,10 +602,10 @@ def effort(database: sqlite3.Connection) -> ReasoningEffort | None:
 
 
 def set_effort(database: sqlite3.Connection, value: str, *, now: float) -> ReasoningEffort:
-    """Save the user's chosen reasoning effort for interactive chats."""
+    """Save the user's chosen reasoning effort for chats and background runs."""
     cleaned = value.strip().lower()
     if cleaned not in EFFORTS:
-        raise KeyRefused("Choose Low, Medium, High, or Max effort.")
+        raise KeyRefused("Choose Low, Medium, High, XHigh, Max, or Ultra effort.")
     chosen: ReasoningEffort = cleaned
     with transaction(database):
         database.execute(
@@ -618,14 +618,12 @@ def set_effort(database: sqlite3.Connection, value: str, *, now: float) -> Reaso
 
 
 def default_effort() -> ReasoningEffort:
-    """The default reasoning effort for interactive chats from models.yaml."""
+    """The default reasoning effort for chats and background runs from models.yaml."""
     configured = config.language_model().effort.run
     if configured in ("none", "minimal", "low"):
         return "low"
-    if configured == "medium":
-        return "medium"
-    if configured in ("xhigh", "max"):
-        return "max"
+    if configured in EFFORTS:
+        return cast(ReasoningEffort, configured)
     return "high"
 
 

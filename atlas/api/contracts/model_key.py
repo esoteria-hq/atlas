@@ -30,7 +30,7 @@ type ModelUse = Literal[
 # The user's own subscriptions a chat can run on: Claude through Claude Code, ChatGPT through Codex.
 type SubscriptionName = Literal["claude", "chatgpt"]
 type SubagentModelMode = Literal["subscription", "provider"]
-type ReasoningEffort = Literal["low", "medium", "high", "max"]
+type ReasoningEffort = Literal["low", "medium", "high", "xhigh", "max", "ultra"]
 type ModelPlan = Literal["atlas-key", "own-key"]
 # The program a subscription runs through on the engine's computer: not installed, installed but
 # not signed in to the plan (a key's sign-in counts as not), or signed in to it.
@@ -373,6 +373,9 @@ class SubscriptionProgramView(BaseModel):
     models: list[str] = Field(default_factory=list)
     model_choices: list[ModelChoiceView] = Field(default_factory=_no_choices)
     models_listed: bool = False
+    version: str | None = None
+    latest_version: str | None = None
+    update: str | None = None
 
 
 class ModelKeyProgramsView(BaseModel):
