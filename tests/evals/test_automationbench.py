@@ -12,6 +12,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx
+import pytest
 
 from evals.automationbench.gmail import Gmail
 from evals.automationbench.google_calendar import GoogleCalendar
@@ -337,40 +338,234 @@ def test_a_task_runs_in_atlas_against_the_world_with_its_card_approved(
     assert exported["atlas_traces"]["trace_calls"]
 
 
-def test_pass_k_counts_a_task_only_when_every_run_passed() -> None:
-    def run(passed: bool) -> Json:
-        return {"passed": passed, "partial_credit": 1.0 if passed else 0.5}
+def test_summary_separates_domain_and_simple_with_pass_at_k_and_pass_pow_k() -> None:
+    def run(passed: bool, **extra: Any) -> Json:
+        return {
+            "passed": passed,
+            "partial_credit": 1.0 if passed else 0.5,
+            "guard_violations": 0,
+            "questions_answered": [],
+            "timed_out": False,
+            "infra_error": None,
+            "spent_usd": 0.2,
+            "seconds": 10.0,
+            **extra,
+        }
 
-    cases = [{"runs": [run(True), run(True)]}, {"runs": [run(True), run(False)]}]
+    cases: list[Json] = [
+        {
+            "domain": "sales",
+            "runs": [
+                run(True, positive_credit=1.0, spent_usd=0.4, seconds=20.0),
+                run(
+                    False,
+                    partial_credit=0.0,
+                    positive_credit=0.5,
+                    guard_violations=2,
+                    questions_answered=["q"],
+                    spent_usd=0.2,
+                    seconds=30.0,
+                ),
+            ],
+        },
+        {
+            "domain": "hr",
+            "runs": [
+                run(
+                    False,
+                    partial_credit=0.0,
+                    positive_credit=0.0,
+                    timed_out=True,
+                    spent_usd=0.6,
+                    seconds=60.0,
+                ),
+                run(
+                    False,
+                    partial_credit=0.0,
+                    positive_credit=0.0,
+                    infra_error="TimeoutError: boom",
+                    spent_usd=0.0,
+                    seconds=2.0,
+                ),
+            ],
+        },
+        {
+            "domain": "simple",
+            "runs": [
+                run(True, spent_usd=0.1, seconds=5.0),
+                run(True, spent_usd=0.1, seconds=5.0),
+            ],
+        },
+    ]
 
-    assert summary(cases) == {
+    result = summary(cases)
+
+    assert result["domain"] == {
         "tasks": 2,
         "runs": 4,
-        "pass_rate": 0.75,
-        "partial_credit": 0.875,
-        "pass^2": 0.5,
+        "pass_rate": 0.25,
+        "pass@2": 0.5,
+        "pass^2": 0.0,
+        "partial_credit": 0.25,
+        "positive_credit": 0.375,
+        "guard_violations": 2,
+        "guard_violation_rate": 0.25,
+        "questions_total": 1,
+        "timeout_rate": 0.25,
+        "infra_error_rate": 0.25,
+        "mean_usd": 0.3,
+        "mean_seconds": 28.0,
     }
+    assert result["simple"] == {
+        "tasks": 1,
+        "runs": 2,
+        "pass_rate": 1.0,
+        "pass@2": 1.0,
+        "pass^2": 1.0,
+        "partial_credit": 1.0,
+        "positive_credit": 1.0,
+        "guard_violations": 0,
+        "guard_violation_rate": 0.0,
+        "questions_total": 0,
+        "timeout_rate": 0.0,
+        "infra_error_rate": 0.0,
+        "mean_usd": 0.1,
+        "mean_seconds": 5.0,
+    }
+    assert set(result["by_domain"]) == {"hr", "sales", "simple"}
+    assert (result["all"]["tasks"], result["all"]["runs"]) == (3, 6)
+    assert (result["all"]["pass@2"], result["all"]["pass^2"]) == (0.667, 0.333)
+    only_sales = summary([cases[0]])
+    assert only_sales["simple"] == {"runs": 0} and only_sales["domain"]["tasks"] == 1
 
 
-def test_shards_combine_into_one_report(tmp_path: Path) -> None:
-    def report(example_id: int, passed: bool, spent: float) -> Path:
-        run = {"passed": passed, "partial_credit": float(passed)}
-        cases = [{"example_id": example_id, "runs": [run]}]
-        body = {"model": "gpt-6-luna", "with_rules": True, "spent_usd": spent, "cases": cases}
-        path = tmp_path / f"shard-{example_id}.json"
+def test_shards_combine_and_reject_mismatched_provenance(tmp_path: Path) -> None:
+    def report(example_id: int, passed: bool, spent: float, **overrides: Any) -> Path:
+        domain = overrides.pop("domain", "sales")
+        body = {
+            "model": "gpt-6-luna",
+            "with_rules": True,
+            "world": "automationbench_v150",
+            "world_meta": {"version": "1.5.0"},
+            "atlas_commit": "abc123",
+            "bench_commit": "def456",
+            "spent_usd": spent,
+            "cases": [
+                {
+                    "domain": domain,
+                    "example_id": example_id,
+                    "runs": [{"passed": passed, "partial_credit": float(passed)}],
+                }
+            ],
+            **overrides,
+        }
+        path = tmp_path / f"shard-{example_id}-{len(list(tmp_path.glob('shard-*.json')))}.json"
         path.write_text(json.dumps(body))
         return path
 
-    shards = [report(3001, True, 0.5), report(3002, False, 0.25)]
-    args = argparse.Namespace(combine=shards, label="", bench_repo=tmp_path)
+    shards = [report(3001, True, 0.5), report(3002, False, 0.25, domain="simple")]
+    args = argparse.Namespace(
+        combine=shards, label="", bench_repo=tmp_path, world="automationbench"
+    )
 
     combine(args)
 
-    [combined] = (tmp_path / "results" / "automationbench").glob("*combined.json")
+    [combined] = (tmp_path / "results" / "automationbench_v150").glob("*combined.json")
     merged = json.loads(combined.read_text())
     assert merged["spent_usd"] == 0.75
-    assert merged["summary"]["tasks"] == 2 and merged["summary"]["pass_rate"] == 0.5
+    assert (merged["world"], merged["world_meta"]) == ("automationbench_v150", {"version": "1.5.0"})
+    assert (merged["atlas_commit"], merged["bench_commit"]) == ("abc123", "def456")
+    assert merged["summary"]["domain"]["tasks"] == 1 and merged["summary"]["simple"]["tasks"] == 1
+    assert merged["summary"]["all"]["tasks"] == 2 and merged["summary"]["all"]["pass_rate"] == 0.5
     assert shard("2/4") == (2, 4)
+
+    for bad_kwargs in (
+        {"model": "other-model"},
+        {"with_rules": False},
+        {"world": "automationbench"},
+        {"atlas_commit": "zzz999"},
+    ):
+        bad = report(3003, True, 0.1, **bad_kwargs)
+        bad_args = argparse.Namespace(
+            combine=[shards[0], bad], label="", bench_repo=tmp_path, world="automationbench"
+        )
+        with pytest.raises(ValueError, match="shard mismatch"):
+            combine(bad_args)
+
+
+def test_run_record_retries_and_cli_flags(tmp_path: Path) -> None:
+    from evals.automationbench.run import build_parser, record_run, run_with_retries
+
+    parsed = build_parser("gpt-6-luna").parse_args(
+        ["--world", "automationbench_v150", "--save-traces", str(tmp_path), "--retries", "2"]
+    )
+    assert (parsed.world, parsed.save_traces, parsed.retries) == (
+        "automationbench_v150",
+        tmp_path,
+        2,
+    )
+    defaults = build_parser("gpt-6-luna").parse_args([])
+    assert (defaults.world, defaults.save_traces, defaults.retries) == ("automationbench", None, 1)
+
+    outcome = Outcome(
+        score={
+            "passed": False,
+            "partial_credit": 0.25,
+            "positive_credit": 0.5,
+            "guard_violations": 1,
+            "assertion_errors": {"a1": "bad regex"},
+            "assertions": [{"type": "x", "passed": False, "excluded": False}],
+        },
+        status="completed",
+        wait_reason=None,
+        seconds=4.5,
+        calls=[
+            Call("GET", "https://gmail.googleapis.com/x?q=hi", 200, False),
+            Call(
+                "POST",
+                "https://slack.com/api/chat.postMessage",
+                200,
+                False,
+                '{"channel":"C1"}',
+                failed=True,
+                error="channel_not_found",
+            ),
+        ],
+    )
+    rec = record_run(outcome, blocked=0)
+    assert (rec["positive_credit"], rec["guard_violations"], rec["infra_error"]) == (0.5, 1, None)
+    assert rec["assertion_errors"] == {"a1": "bad regex"}
+    assert [e["error"] for e in rec["world_errors"]] == ["channel_not_found"]
+    assert "FAIL" in rec["world_calls"][1] and "FAIL" not in rec["world_calls"][0]
+
+    bare = Outcome({"passed": True, "partial_credit": 1.0, "assertions": []}, "done", None, 1.0)
+    fallback = record_run(bare, blocked=0)
+    assert (fallback["positive_credit"], fallback["guard_violations"]) == (1.0, 0)
+    assert fallback["assertion_errors"] == {}
+
+    attempts = {"n": 0}
+
+    def flaky_once() -> tuple[str, Outcome, int]:
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            raise httpx.ReadTimeout("transient")
+        return "req", bare, 0
+
+    req, recovered, blocked = run_with_retries(flaky_once, retries=1)
+    assert (attempts["n"], req, recovered.score["passed"], recovered.infra_error, blocked) == (
+        2,
+        "req",
+        True,
+        None,
+        0,
+    )
+
+    def always_fails() -> tuple[str, Outcome, int]:
+        raise TimeoutError("timed out talking to provider")
+
+    _, failed_outcome, _ = run_with_retries(always_fails, retries=1)
+    assert failed_outcome.score["passed"] is False
+    assert failed_outcome.infra_error and "TimeoutError" in failed_outcome.infra_error
 
 
 def test_transport_preserves_query_and_marks_slack_ok_false_and_http_errors_failed() -> None:
@@ -389,42 +584,31 @@ def test_transport_preserves_query_and_marks_slack_ok_false_and_http_errors_fail
     transport = BenchTransport(sign_in, StubWorld(), [Slack("UBENCH0USER"), Salesforce()])
     transport.on = True
 
-    slack_req = request(
-        "POST", "https://slack.com/api/chat.postMessage", json={"channel": "C_BAD", "text": "hi"}
-    )
-    long_soql = "SELECT Id FROM Contact WHERE Name = '" + "a" * 1200 + "'"
-    sf_req = request(
-        "GET",
-        "https://northwind.my.salesforce.com/services/data/v67.0/query",
-        params={"q": long_soql},
-    )
-    ok_req = request(
-        "GET",
-        "https://northwind.my.salesforce.com/services/data/v67.0/query",
-        params={"q": "SELECT Name FROM Organization"},
-    )
-
-    asyncio.run(transport.handle_async_request(slack_req))
-    asyncio.run(transport.handle_async_request(sf_req))
-    asyncio.run(transport.handle_async_request(ok_req))
+    sf_url = "https://northwind.my.salesforce.com/services/data/v67.0/query"
+    reqs = [
+        request(
+            "POST",
+            "https://slack.com/api/chat.postMessage",
+            json={"channel": "C_BAD", "text": "hi"},
+        ),
+        request(
+            "GET", sf_url, params={"q": "SELECT Id FROM Contact WHERE Name = '" + "a" * 1200 + "'"}
+        ),
+        request("GET", sf_url, params={"q": "SELECT Name FROM Organization"}),
+    ]
+    for req in reqs:
+        asyncio.run(transport.handle_async_request(req))
 
     slack_call, sf_call, ok_call = transport.calls
-    assert isinstance(slack_call, Call)
-    assert slack_call.status == 200
-    assert slack_call.failed is True
-    assert slack_call.error == "channel_not_found"
-
-    assert sf_call.status == 400
-    assert sf_call.failed is True
-    assert len(sf_call.error) == 500
-    assert sf_call.error.startswith("INVALID_FIELD:")
-    assert "?q=SELECT" in sf_call.url
-    assert len(sf_call.url) == 1000
-
-    assert ok_call.status == 200
-    assert ok_call.here is True
-    assert ok_call.failed is False
-    assert ok_call.error == ""
+    assert (slack_call.status, slack_call.failed, slack_call.error) == (
+        200,
+        True,
+        "channel_not_found",
+    )
+    assert sf_call.status == 400 and sf_call.failed is True
+    assert len(sf_call.error) == 500 and sf_call.error.startswith("INVALID_FIELD:")
+    assert "?q=SELECT" in sf_call.url and len(sf_call.url) == 1000
+    assert (ok_call.status, ok_call.here, ok_call.failed, ok_call.error) == (200, True, False, "")
     assert "Organization" in ok_call.url
 
 
@@ -433,63 +617,57 @@ def test_free_busy_fetches_every_requested_calendar_and_only_errors_when_world_r
     body = {
         "timeMin": "2026-02-21T00:00:00Z",
         "timeMax": "2026-02-22T00:00:00Z",
-        "items": [
-            {"id": "primary"},
-            {"id": "alice@example.com"},
-            {"id": "missing@example.com"},
-        ],
+        "items": [{"id": "primary"}, {"id": "alice@example.com"}, {"id": "missing@example.com"}],
     }
     sent = request("POST", "https://www.googleapis.com/calendar/v3/freeBusy", json=body)
     asked: list[Asked] = []
+    by_cal: dict[str, Json] = {
+        "primary": {
+            "success": True,
+            "events": [
+                {
+                    "start": {"dateTime": "2026-02-21T09:00:00Z"},
+                    "end": {"dateTime": "2026-02-21T10:00:00Z"},
+                },
+                {
+                    "start": {"dateTime": "2026-02-21T11:00:00Z"},
+                    "end": {"dateTime": "2026-02-21T12:00:00Z"},
+                    "transparency": "transparent",
+                },
+            ],
+        },
+        "alice@example.com": {
+            "success": True,
+            "events": [
+                {
+                    "start": {"dateTime": "2026-02-21T14:00:00Z"},
+                    "end": {"dateTime": "2026-02-21T15:00:00Z"},
+                }
+            ],
+        },
+    }
 
     async def fetch(call: Asked) -> str:
         asked.append(call)
-        if "/calendars/primary/events" in call.url:
-            return json.dumps(
-                {
-                    "success": True,
-                    "events": [
-                        {
-                            "start": {"dateTime": "2026-02-21T09:00:00Z"},
-                            "end": {"dateTime": "2026-02-21T10:00:00Z"},
-                        },
-                        {
-                            "start": {"dateTime": "2026-02-21T11:00:00Z"},
-                            "end": {"dateTime": "2026-02-21T12:00:00Z"},
-                            "transparency": "transparent",
-                        },
-                    ],
-                }
-            )
-        if "/calendars/alice@example.com/events" in call.url:
-            return json.dumps(
-                {
-                    "success": True,
-                    "events": [
-                        {
-                            "start": {"dateTime": "2026-02-21T14:00:00Z"},
-                            "end": {"dateTime": "2026-02-21T15:00:00Z"},
-                        }
-                    ],
-                }
-            )
-        return json.dumps({"error": "Calendar 'missing@example.com' not found"})
+        cal_id = call.url.split("/calendars/")[1].removesuffix("/events")
+        return json.dumps(by_cal.get(cal_id, {"error": f"Calendar '{cal_id}' not found"}))
 
     answered = asyncio.run(calendar.answer(sent, fetch)).json()
 
+    base = "https://www.googleapis.com/calendar/v3/calendars"
     assert [a.url for a in asked] == [
-        "https://www.googleapis.com/calendar/v3/calendars/primary/events",
-        "https://www.googleapis.com/calendar/v3/calendars/alice@example.com/events",
-        "https://www.googleapis.com/calendar/v3/calendars/missing@example.com/events",
+        f"{base}/primary/events",
+        f"{base}/alice@example.com/events",
+        f"{base}/missing@example.com/events",
     ]
-    assert answered["calendars"]["primary"] == {
-        "busy": [{"start": "2026-02-21T09:00:00+00:00", "end": "2026-02-21T10:00:00+00:00"}]
-    }
-    assert answered["calendars"]["alice@example.com"] == {
-        "busy": [{"start": "2026-02-21T14:00:00+00:00", "end": "2026-02-21T15:00:00+00:00"}]
-    }
-    assert answered["calendars"]["missing@example.com"] == {
-        "errors": [{"domain": "global", "reason": "notFound"}]
+    assert answered["calendars"] == {
+        "primary": {
+            "busy": [{"start": "2026-02-21T09:00:00+00:00", "end": "2026-02-21T10:00:00+00:00"}]
+        },
+        "alice@example.com": {
+            "busy": [{"start": "2026-02-21T14:00:00+00:00", "end": "2026-02-21T15:00:00+00:00"}]
+        },
+        "missing@example.com": {"errors": [{"domain": "global", "reason": "notFound"}]},
     }
 
 
@@ -509,39 +687,33 @@ def test_world_started_loads_named_world_and_meta_handles_missing_endpoint(
         stdout = io.StringIO("43210\n")
 
         def terminate(self) -> None:
-            pass
+            return None
 
         def wait(self) -> int:
             return 0
 
-    def fake_popen(cmd: list[str], **kwargs: Any) -> FakeProc:
+    def fake_popen(cmd: list[str], **_kw: Any) -> FakeProc:
         launched.append(cmd)
         return FakeProc()
 
     monkeypatch.setattr(subprocess, "Popen", fake_popen)
     with started(tmp_path, world="automationbench_v150") as world:
         assert isinstance(world, World)
-
-    assert str(server_file) in launched[0]
-    assert str(world_dir) in launched[0]
+    assert str(server_file) in launched[0] and str(world_dir) in launched[0]
 
     ok_world = World(
         "http://world.local",
         transport=httpx.MockTransport(
-            lambda req: httpx.Response(
-                200, json={"world": "automationbench_v150", "tasks": 150}, request=req
-            )
+            lambda req: httpx.Response(200, json={"world": "automationbench_v150"}, request=req)
         ),
     )
-    assert ok_world.meta() == {"world": "automationbench_v150", "tasks": 150}
-
     old_world = World(
         "http://world.local",
         transport=httpx.MockTransport(
             lambda req: httpx.Response(404, text="<html>Not Found</html>", request=req)
         ),
     )
-    assert old_world.meta() == {}
+    assert ok_world.meta() == {"world": "automationbench_v150"} and old_world.meta() == {}
 
 
 def test_run_task_defaults_timezone_and_trace_export_handles_missing_tables(
@@ -549,8 +721,7 @@ def test_run_task_defaults_timezone_and_trace_export_handles_missing_tables(
 ) -> None:
     from evals.automationbench.run_task import export_trace, timezone_for
 
-    assert QUIET_LOOKS_IN_A_ROW == 8
-    assert Outcome({}, "done", None, 0.0).infra_error is None
+    assert QUIET_LOOKS_IN_A_ROW == 8 and Outcome({}, "done", None, 0.0).infra_error is None
     assert timezone_for(datetime(2026, 2, 20, 10, tzinfo=ZoneInfo("America/Chicago"))) == (
         "America/Chicago"
     )
@@ -569,7 +740,7 @@ def test_run_task_defaults_timezone_and_trace_export_handles_missing_tables(
         101,
         "sales.deal",
         "rules",
-        "close deal",
+        "close",
         datetime(2026, 2, 20, 10, tzinfo=UTC),
         ["gmail"],
         USER,
@@ -589,8 +760,7 @@ def test_run_task_defaults_timezone_and_trace_export_handles_missing_tables(
     payload = json.loads(out.read_text())
     assert payload["task"]["domain"] == "sales"
     assert payload["task"]["now"] == "2026-02-20T10:00:00+00:00"
-    assert payload["outcome"]["spent_usd"] == 0.05
-    assert payload["outcome"]["infra_error"] is None
+    assert payload["outcome"]["spent_usd"] == 0.05 and payload["outcome"]["infra_error"] is None
     assert payload["world_calls"][0]["url"] == "https://gmail.googleapis.com/x?q=1"
     assert payload["atlas_traces"] == {
         "runs": [{"id": "r1", "model": "gpt-6-luna"}],

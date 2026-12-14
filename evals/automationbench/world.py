@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import httpx
 
@@ -96,8 +96,8 @@ class World:
                 response = self._http.post("/meta", json={})
             if response.is_error:
                 return {}
-            data = response.json()
-            return dict(data) if isinstance(data, dict) else {}
+            data: Any = response.json()
+            return dict(cast(Json, data)) if isinstance(data, dict) else {}
         except (httpx.HTTPError, ValueError):
             return {}
 

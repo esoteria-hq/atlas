@@ -33,27 +33,43 @@ every change (`tests/evals/test_automationbench.py`, on the fake OpenAI).
 
 ## Scores
 
-- **Strict pass:** every check holds. This is AutomationBench's official number.
-- **Partial credit:** the share of checks that hold. Checks that already held before Atlas acted
-  don't count.
-- **pass^k:** with `--repeats k`, the share of tasks that passed every time.
+Reports separate `domain` (multi-step business domains) from `simple` so easy tasks do not inflate
+business workflow scores, alongside `by_domain` and `all`:
 
-Each run in the report keeps the failed checks, the tools used, the cards approved, the
-questions answered and the last reply. It also keeps `world_errors`: the API calls the world
-refused. Read those before blaming Atlas, because a refused call can be a gap in the translation
-rather than Atlas's mistake.
+- **Strict pass (`pass_rate`):** every check holds. This is AutomationBench's official number.
+- **Partial / positive credit:** share of checks that hold (`positive_credit` falls back to
+  `partial_credit` on older worlds); checks that already held before Atlas acted don't count.
+- **pass@k and pass^k:** with `--repeats k`, the share of tasks that passed at least once
+  (`pass@k`) and every time (`pass^k`).
+- **Guards and reliability:** `guard_violations`, `guard_violation_rate`, `questions_total`,
+  `timeout_rate`, `infra_error_rate`, `mean_usd`, and `mean_seconds`.
+
+Each run in the report keeps failed checks, `assertion_errors`, `infra_error`, tools used, cards
+approved, questions answered, the last reply, `world_calls` (with query parameters preserved and
+`FAIL` markers), and `world_errors` (any HTTP >= 400 response or Slack `ok: false` refusal). Read
+`world_errors` before blaming Atlas, because a refused call can be a gap in translation rather than
+Atlas's mistake.
 
 ## Running it
 
 ```sh
 PYTHONPATH=. uv run python evals/automationbench/run.py --domain simple --limit 5   # the configured model's key set
 PYTHONPATH=. uv run python evals/automationbench/run.py --domain sales --repeats 3 --label main
+PYTHONPATH=. uv run python evals/automationbench/run.py --world automationbench_v150 --save-traces /tmp/traces --limit 5
 PYTHONPATH=. uv run python evals/automationbench/run.py --task 3001 --task 3073
 ```
 
+- `--world <name>` selects `worlds/<name>/world_server.py` inside `--bench-repo` (default
+  `automationbench`, e.g. `automationbench_v150`). Reports record `atlas_commit`, `bench_commit`,
+  `world`, and `world_meta`, and are written to `results/<world>/<date>-<model>[+label].json`.
+- `--save-traces <dir>` exports a raw JSON trace per run (task, outcome, score, `world_calls`, and
+  read-only `atlas.db` tables `runs`, `trace_calls`, `trace_tool_calls`, `trace_texts`) before the
+  throwaway profile is deleted.
+- `--retries <n>` (default `1`) retries a run on transient provider/network errors; if every attempt
+  fails, the run records `infra_error` cleanly instead of aborting the batch.
 - A task takes a minute or two, one at a time. `--shard i/n` runs every n-th task, so n
-  processes run side by side, each with its own world. `--combine <report>...` merges their
-  reports into one:
+  processes run side by side, each with its own world. `--combine <report>...` validates every shard
+  matches on `model`, `with_rules`, `world`, and `atlas_commit`, then merges them:
 
   ```sh
   for i in 1 2 3 4; do
@@ -65,8 +81,6 @@ PYTHONPATH=. uv run python evals/automationbench/run.py --task 3001 --task 3073
   ```
 
 - `--bench-repo` names another atlas-bench checkout.
-- Reports go to atlas-bench's `results/automationbench/<date>-<model>[+label].json`; commit them
-  there.
 - Every run is billed. `--max-usd` (default 20) stops the run once Atlas's spend reaches it, and
   `--task-usd` and `--task-calls` cap each task.
 
