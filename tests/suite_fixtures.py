@@ -24,6 +24,7 @@ from atlas import (
     files_computer,
     local_embeddings,
     local_models,
+    ocr_models,
     paths,
 )
 from atlas.api import (
@@ -225,6 +226,18 @@ def no_speech_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(
         local_models, "_network", lambda: httpx.AsyncClient(transport=httpx.MockTransport(refused))
+    )
+
+
+@pytest.fixture(autouse=True)
+def no_ocr_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test downloads Tesseract language data from GitHub unless it provides its own client."""
+
+    def refused(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("tests download no OCR model", request=request)
+
+    monkeypatch.setattr(
+        ocr_models, "_network", lambda: httpx.Client(transport=httpx.MockTransport(refused))
     )
 
 

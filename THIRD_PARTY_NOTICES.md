@@ -963,3 +963,19 @@ Intercom and Typeform alongside the rest of the catalog.
 connectable service's own published site icon so the Connectors page identifies third-party
 services uniformly without network requests. All product names, logos, and brand marks remain the
 property of their respective owners and are included solely for nominative identification.
+
+## LiteParse, PDFium, Tesseract, and Leptonica (local PDF parsing and OCR)
+
+Atlas depends on `liteparse` (`pyproject.toml`) for local spatial PDF extraction and offline CPU
+OCR inside `atlas/integrations/file_parse.py`.
+
+- `liteparse` (`run-llama/liteparse`): Apache License 2.0.
+  Source: https://github.com/run-llama/liteparse.
+- Bundled native libraries inside `liteparse` wheels:
+  - Google PDFium (`libpdfium`): Apache License 2.0 and BSD 3-Clause License.
+  - Tesseract OCR (`tesseract-rs` / `tesseract`): Apache License 2.0.
+  - Leptonica: BSD 2-Clause License.
+- On-demand OCR language data (`eng.traineddata`, downloaded once into `~/.atlas/models/tessdata/`
+  and verified by pinned byte length and SHA-256 in `atlas/ocr_models.py`, not bundled in this
+  repository): Tesseract `tessdata_best`, Apache License 2.0.
+  Source: https://github.com/tesseract-ocr/tessdata_best.
