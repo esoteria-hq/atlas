@@ -75,7 +75,9 @@ class AlertResult:
     affected: AffectedContext
 
 
-def match_affected(database: sqlite3.Connection, signal: DepartureSignal) -> AffectedContext | None:
+def _match_affected(
+    database: sqlite3.Connection, signal: DepartureSignal
+) -> AffectedContext | None:
     """Link `signal` to real active Atlas state; return None for strangers or excluded contacts."""
     email = signal.departed_email.strip().lower()
     person = rolodex_people.page_for_address(email)
@@ -123,7 +125,7 @@ def match_observation(
     signal = detect_signal(observation, own_addresses=own)
     if signal is None:
         return None
-    return match_affected(database, signal)
+    return _match_affected(database, signal)
 
 
 def raise_alert_if_matched(
@@ -136,10 +138,10 @@ def raise_alert_if_matched(
     affected = match_observation(database, observation)
     if affected is None:
         return None
-    return raise_alert(database, affected, now=now)
+    return _raise_alert(database, affected, now=now)
 
 
-def raise_alert(
+def _raise_alert(
     database: sqlite3.Connection,
     affected: AffectedContext,
     *,
