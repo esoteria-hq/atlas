@@ -33,6 +33,7 @@ SHARED = [
     "## Where you work",
     "## Never send email or messages unasked",
     "## Autonomy",
+    "## Proactivity",
     "## When your action needs approval",
     "## Security",
     "## Untrusted content",
@@ -41,7 +42,6 @@ SHARED = [
     "## Memory",
     "## People and companies",
     "## Where things go",
-    "## Proactivity",
     "## Routines and briefs",
     "## Skills",
 ]
@@ -443,23 +443,25 @@ COMEBACK_WORDS = ("that check brings you back to this chat",)
 LESSONS_WORDS = ("read them with UpdateLessons", "remove the lesson with UpdateLessons")
 
 
-def _without_comebacks(proactivity: str) -> str:
-    kept = re.sub(
-        r" When you leave a decision with the user.*?back to this chat\.", "", proactivity
-    )
-    return re.sub(r"\nWhen the user asks what you've learned about what to bring[^\n]*", "", kept)
-
-
 @pytest.mark.parametrize("run", ["wake", *RUN_HEADINGS])
-def test_a_run_nobody_watches_reads_the_chats_proactivity_without_coming_back(run: str) -> None:
+def test_a_run_nobody_watches_reads_the_background_proactivity_without_coming_back(
+    run: str,
+) -> None:
+    from atlas.harness.proactivity_section import proactivity as build_proactivity
+
     chat = built("chat", trigger="chat")
     text = wake_prompt() if run == "wake" else run_prompt(run)
+    chat_proactivity = _v2_section(chat, "## Proactivity")
     proactivity = _v2_section(text, "## Proactivity")
 
-    assert all(said in _v2_section(chat, "## Proactivity") for said in COMEBACK_WORDS)
-    assert all(said in _v2_section(chat, "## Proactivity") for said in LESSONS_WORDS)
+    assert all(said in chat_proactivity for said in COMEBACK_WORDS)
+    assert all(said in chat_proactivity for said in LESSONS_WORDS)
+    assert "Closed turns stop cleanly" in chat_proactivity
+    assert not any(said in proactivity for said in COMEBACK_WORDS)
     assert not any(said in proactivity for said in LESSONS_WORDS)
-    assert proactivity == _without_comebacks(_v2_section(chat, "## Proactivity"))
+    assert "Closed turns stop cleanly" not in proactivity
+    assert "Work fully in private; interrupt sparingly." in proactivity
+    assert proactivity == build_proactivity(users_chat=False)
 
 
 @pytest.mark.parametrize(

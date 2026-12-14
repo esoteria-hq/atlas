@@ -74,17 +74,15 @@ _BARS = (
 )
 CHAT_BAR: dict[Bringing, str] = {
     "quiet": (
-        "The user set Atlas to Quiet: in chat, answer what they asked cleanly and stop; skip "
-        "unasked extra steps or follow-up offers unless something is urgent or blocked."
+        "The user set Atlas to Quiet: in chat, treat every non-urgent turn like a closed turn; "
+        "answer cleanly and stop, with no extra reads or follow-up offers."
     ),
     "balanced": "",
     "eager": (
-        "The user set Atlas to Eager: in chat, look one step ahead. When a lookup turns up "
-        "high-signal items, take a quick read-only extra step before replying (such as opening a "
-        "key unread thread or checking live status) rather than stopping at snippets, and when the "
-        "findings warrant more work or access (like a deeper comparison, a draft, or connecting a "
-        "missing app), close with one or two specific next-step offers grounded in what you found. "
-        "Keep trivial turns short."
+        "The user set Atlas to Eager: in chat, lean further forward on open turns by inspecting "
+        "high-signal items and proactively proposing deeper comparisons, watches, or missing "
+        'app/browser connections, while keeping closed turns (like "thanks" and explicit brevity '
+        "asks) strictly to one short sentence with zero offers."
     ),
 }
 CHAT_BALANCED = (

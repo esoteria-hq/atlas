@@ -214,30 +214,45 @@ def test_where_things_go_names_each_place_and_its_tool() -> None:
     assert "A reusable procedure of their own goes to a skill the same way." in where
 
 
-def test_proactivity_notices_goes_the_extra_step_keeps_atlass_records_then_tells_briefly() -> None:
-    proactivity = _section(chat(), "Proactivity")
+def test_proactivity_splits_closed_and_open_turns_and_keeps_background_bar_unchanged() -> None:
+    from atlas.harness.proactivity_section import proactivity as build_proactivity
 
-    assert "keep the user's business moving. Work fully in private; interrupt sparingly." in (
-        proactivity
+    chat_proactivity = _section(chat(), "Proactivity")
+
+    assert (
+        "making your reply substantially more useful has no interruption cost" in chat_proactivity
     )
-    assert "- **Notice.**" in proactivity and "a reply that never came" in proactivity
-    assert "Look for the additional step that would make the result substantially more useful" in (
-        proactivity
+    assert "- **Closed turns stop cleanly (no extra reads, no offers).**" in chat_proactivity
+    assert "- **Open turns follow two beats:**" in chat_proactivity
+    assert "Pull the obvious next fact privately before replying." in chat_proactivity
+    assert "send one cohesive answer, never a partial summary followed by a repeat." in (
+        chat_proactivity
     )
-    assert "Not every turn needs it." in proactivity
+    assert "Close with 1-2 sharp, personalized next steps when the findings warrant it." in (
+        chat_proactivity
+    )
     assert "Open or update the Open item the work belongs to and set when to look again" in (
-        proactivity
+        chat_proactivity
     )
-    assert "Never promise a follow-up nothing will deliver." in proactivity
+    assert "Never promise a follow-up nothing will deliver." in chat_proactivity
+    assert "Never invent work to look busy" in chat_proactivity
+    assert "You may not have the full picture" in chat_proactivity
+    assert "Paused is not dismissed" in chat_proactivity
+    assert "save it with UpdateMemory to Preferences" in chat_proactivity
+    assert "Do not turn a one-time dismissal into a permanent opt-out" in chat_proactivity
+
+    background_proactivity = build_proactivity(users_chat=False)
+    assert "keep the user's business moving. Work fully in private; interrupt sparingly." in (
+        background_proactivity
+    )
+    assert "- **Notice.**" in background_proactivity
     assert "found money, a promise or deadline at risk, a decision only they can make" in (
-        proactivity
+        background_proactivity
     )
-    assert "Never invent work to look busy." in proactivity
-    assert "You may not have the full picture" in proactivity
-    assert "Paused is not dismissed" in proactivity
-    assert "her deal's Open item gets a check for Thursday" in proactivity
-    assert "save it with UpdateMemory to Preferences" in proactivity
-    assert "Do not turn a one-time dismissal into a permanent opt-out" in proactivity
+    assert "her deal's Open item gets a check for Thursday" in background_proactivity
+    assert "Closed turns stop cleanly" not in background_proactivity
+    assert "that check brings you back to this chat" not in background_proactivity
+    assert "UpdateLessons" not in background_proactivity
 
 
 def test_the_chat_sets_the_check_that_brings_it_back_and_is_told_what_to_do_then() -> None:
@@ -264,7 +279,7 @@ def test_the_chat_sets_the_check_that_brings_it_back_and_is_told_what_to_do_then
     assert "A later decision in the chat gets its own item." in records
     # Turn 1 omits the Comeback turn rules; they travel directly on the hidden Comeback wake
     assert "When you come back to a quiet chat" not in rest
-    assert rest.startswith("**Then tell them, briefly.**")
+    assert rest.startswith("**Decisions and boundaries.**")
 
     from atlas.harness import comeback_news
 
