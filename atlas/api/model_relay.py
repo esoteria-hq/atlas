@@ -5,7 +5,7 @@ never holds a model key."""
 import json
 import logging
 import sqlite3
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -130,7 +130,7 @@ class _Relay:
     ) -> tuple[Holder, dict[str, Any]] | Response:
         if named != self._profile:
             return _refused(404, "There is no model relay here.")
-        token = presented_token(request.scope) or _api_key_header(request)
+        token = presented_token(request.scope) or _anthropic_relay_token(request.scope)
         held = coding_job_tokens.holder(self._database, token, now=self.now()) if token else None
         if held is None:
             return _refused(401, "This coding job's token isn't valid.")
@@ -479,13 +479,16 @@ def _passed_on(status: int | None) -> tuple[int, str]:
     return 502, "The model didn't answer."
 
 
-def _api_key_header(request: Request) -> str | None:
-    """The `x-api-key` header sent by Anthropic-wire coding agents, stripped; None when empty."""
-    key = request.headers.get("x-api-key")
-    if key is None:
-        return None
-    stripped = key.strip()
-    return stripped or None
+_ANTHROPIC_TOKEN_HEADER = b"x-api-key"
+
+
+def _anthropic_relay_token(scope: Mapping[str, Any]) -> str | None:
+    """The Anthropic-wire coding job token header, stripped; None when absent or empty."""
+    for name, value in cast(list[tuple[bytes, bytes]], scope.get("headers") or []):
+        if name.lower() == _ANTHROPIC_TOKEN_HEADER:
+            stripped = value.decode("latin-1").strip()
+            return stripped or None
+    return None
 
 
 def _refused(status: int, message: str) -> JSONResponse:
