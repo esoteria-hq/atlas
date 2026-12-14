@@ -192,3 +192,55 @@ def test_doc_batch_review_comments_reach_the_model_in_one_turn(
     assert 'quote: "Renewal is 14 March."' in said
     assert 'note: "Push the renewal date to 21 March."' in said
     assert 'note: "Add a short executive summary right under the title."' in said
+
+
+def test_a_doc_written_by_a_knowledge_work_subagent_shows_in_the_parent_chat(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    from contextlib import closing
+
+    from atlas.store import trail
+    from atlas.store.db import connect
+    from tests.api.rpc import Json
+    from tests.fakes.fake_openai import Hold, ToolCall, prompt_sent
+    from tests.fakes.side_calls import is_side_call
+
+    def is_child(body: Json) -> bool:
+        return "Your assignment:" in prompt_sent(body)
+
+    def is_parent(body: Json) -> bool:
+        return not is_child(body) and not is_side_call(body)
+
+    fake_openai.reply(
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "knowledgeWork",
+                "description": "Write account plan Doc",
+                "prompt": "Write the Acme account plan Doc.",
+            },
+        ),
+        when=is_parent,
+    )
+    fake_openai.reply(ToolCall("SendToUser", {"content": "On it.", "end_turn": True}), when=is_parent)
+    fake_openai.reply(
+        ToolCall("WriteDoc", {"title": "Acme account plan", "body": PLAN}), when=is_child
+    )
+    child_done = Hold()
+    fake_openai.reply(child_done, "Status: done\nWrote Acme account plan.", when=is_child)
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Open Acme account plan.", "end_turn": True}),
+        when=is_parent,
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Make an Acme account plan Doc")
+    child_done.release()
+    rpc.events_until_complete(session_id=session)
+
+    cards = rpc.call("artifact.list", {"session_id": session})["files"]
+    assert [card["name"] for card in cards] == ["Acme account plan.doc.md"]
+    assert cards[0]["reply_id"] is not None
+    with closing(connect()) as database:
+        made = [entry.text for entry in trail.files(database)]
+    assert "Acme account plan" in made

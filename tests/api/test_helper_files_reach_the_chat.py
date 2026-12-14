@@ -205,3 +205,50 @@ def test_a_handed_over_file_shows_in_the_reply_that_sends_it(
     last_reply = messages[-1]["id"]
     assert first_reply != last_reply
     assert _made("Deal summary.docx").reply_id == last_reply
+
+
+def test_a_helpers_file_from_an_earlier_turn_in_the_same_chat_can_be_attached_later(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    def attach(_: Json) -> Json:
+        return {"type": "attachment", "url": _made("RL notes.md").id}
+
+    fake_openai.reply(
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "knowledgeWork",
+                "description": "Write RL notes",
+                "prompt": "Write RL notes Markdown.",
+            },
+        ),
+        when=_parent,
+    )
+    fake_openai.reply(ToolCall("SendToUser", {"content": "On it.", "end_turn": True}), when=_parent)
+    fake_openai.reply(
+        ToolCall("WriteDocument", {"name": "RL notes.md", "content": "# RL notes"}),
+        when=_child,
+    )
+    answered = Hold()
+    fake_openai.reply(answered, "Status: done\nSaved RL notes.md.", when=_child)
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Done.", "end_turn": True}), when=_parent
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Write my RL notes")
+    answered.release()
+    _said(rpc, session, "Done.")
+
+    fake_openai.reply(ToolCall("SendToUser", attach), when=_parent)
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Here it is.", "end_turn": True}), when=_parent
+    )
+    rpc.submit(session, "Where is it?")
+    _said(rpc, session, "Here it is.")
+
+    last = [request for request in fake_openai.requests if _parent(request)][-1]
+    outputs = [str(i["output"]) for i in conversation(last) if "output" in i]
+    assert not any("other work than this chat's" in output for output in outputs)
+    shown = [f["name"] for f in rpc.call("artifact.list", {"session_id": session})["files"]]
+    assert shown == ["RL notes.md"]
