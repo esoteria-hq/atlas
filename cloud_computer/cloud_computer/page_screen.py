@@ -654,13 +654,13 @@ class _PageScreen:
         ready = self._seq == expected_seq and self._view == expected_view and self._viewers
         if not ready or lens is None or lens.dialog_open:
             return
-        expected_stream = (lens.tab, lens.stream_gen)
+        expected_stream = (getattr(lens, "tab", None), getattr(lens, "stream_gen", 0))
         self._capturing_crisp = True
         try:
             png = await lens.capture_crisp()
         finally:
             self._capturing_crisp = False
-        switched = (lens.tab, lens.stream_gen) != expected_stream
+        switched = (getattr(lens, "tab", None), getattr(lens, "stream_gen", 0)) != expected_stream
         if (switched or self._seq != expected_seq) and self._viewers and self._lens is lens:
             self._settle_task = asyncio.create_task(self._capture_settled(self._seq))
         stale = switched or self._view != expected_view or self._lens is not lens
