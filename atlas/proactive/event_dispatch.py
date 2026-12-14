@@ -28,29 +28,23 @@ def enqueue(
         if receipt.admitted:
             return receipt.task_id or receipt.id
         captured = event_ownership.owners(database, receipt.id)
-        if not captured:
+        active_captured = _handle_observe_owners(database, observation, receipt.id, captured, now)
+        if not active_captured:
             return _queued(
                 database, observation, events.enqueue(agent, database, observation, now), now
             )
-        current = [routines.find(database, owner.routine_id) for owner in captured]
+        current = [routines.find(database, owner.routine_id) for owner in active_captured]
         if any(
             routine is None or routine.deleted or routine.revision != owner.revision
-            for owner, routine in zip(captured, current, strict=True)
+            for owner, routine in zip(active_captured, current, strict=True)
         ):
-            _record_observe_revision_change(
-                database,
-                observation,
-                receipt.id,
-                list(zip(captured, current, strict=True)),
-                now,
-            )
             observations.cancel(
                 database, observation, why="the routine watching it was deleted or changed"
             )
             return receipt.id
         live = [
             (owner, routine)
-            for owner, routine in zip(captured, current, strict=True)
+            for owner, routine in zip(active_captured, current, strict=True)
             if routine and routine.enabled
         ]
         if not live:
@@ -68,16 +62,10 @@ def enqueue(
             return _queued(
                 database, observation, events.enqueue(agent, database, observation, now), now
             )
-        active_live = _record_observe_matches(database, observation, receipt.id, live, now)
-        if not active_live:
-            observations.cancel(
-                database, observation, why="routine in observe mode recorded would-run"
-            )
-            return None
-        owners = [owner for owner, _ in active_live]
+        owners = [owner for owner, _ in live]
         if len(owners) > 1 and not event_ownership.compatible(database, owners):
             return _decision(agent, database, observation, receipt.id, now)
-        routine = active_live[0][1]
+        routine = live[0][1]
         admission = scheduler.enqueue(
             agent,
             database,
@@ -97,42 +85,40 @@ def enqueue(
         return _queued(database, observation, admission.task_id, now)
 
 
-def _record_observe_revision_change(
+def _handle_observe_owners(
     database: sqlite3.Connection,
     observation: observations.Observation,
     receipt_id: str,
-    pairs: list[tuple[event_ownership.Owner, routines.Routine | None]],
+    captured: list[event_ownership.Owner],
     now: float,
-) -> None:
-    for owner, routine in pairs:
-        if routine is not None and routine.mode == "observe":
+) -> list[event_ownership.Owner]:
+    """Record shadow-mode audit rows for `observe` owners without interfering with sibling active
+    routines or ambient work; returns only non-observe owners."""
+    active: list[event_ownership.Owner] = []
+    for owner in captured:
+        if not owner.observe:
+            active.append(owner)
+            continue
+        routine = routines.find(database, owner.routine_id)
+        if routine is None or routine.deleted or routine.revision != owner.revision:
+            revision = routine.revision if routine is not None else owner.revision
             routine_observe.record(
                 database,
                 routine_observe.ObserveRecord(
-                    routine_id=routine.id,
-                    revision=routine.revision,
+                    routine_id=owner.routine_id,
+                    revision=revision,
                     occurrence="observation:" + receipt_id,
                     source=observation.source,
                     resource=observation.resource,
                     decision="cancelled_revision_changed",
                     reason=(
-                        f"captured at revision {owner.revision}, now revision {routine.revision}"
+                        f"captured at revision {owner.revision}, now revision {revision}"
+                        + (" (deleted)" if routine is None or routine.deleted else "")
                     ),
                 ),
                 now=now,
             )
-
-
-def _record_observe_matches(
-    database: sqlite3.Connection,
-    observation: observations.Observation,
-    receipt_id: str,
-    live: list[tuple[event_ownership.Owner, routines.Routine]],
-    now: float,
-) -> list[tuple[event_ownership.Owner, routines.Routine]]:
-    active_live: list[tuple[event_ownership.Owner, routines.Routine]] = []
-    for owner, routine in live:
-        if routine.mode == "observe":
+        elif routine.enabled and routine.mode == "observe":
             routine_observe.record(
                 database,
                 routine_observe.ObserveRecord(
@@ -146,9 +132,7 @@ def _record_observe_matches(
                 ),
                 now=now,
             )
-        else:
-            active_live.append((owner, routine))
-    return active_live
+    return active
 
 
 def _queued(

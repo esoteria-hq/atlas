@@ -17,8 +17,8 @@ from typing import Any, cast
 import pytest
 
 from atlas import config, paths
+from atlas.api import ambient_decision, llm_decider, routine_filters
 from atlas.api import coordinator as coordinator_api
-from atlas.api import llm_decider, routine_filters
 from atlas.connections.reach import Using
 from atlas.harness.agent import Agent
 from atlas.harness.openai_transport import OpenAITransport
@@ -360,9 +360,135 @@ def test_observe_mode_event_filters_record_filtered_out_and_would_run_with_zero_
         at=NOW + 10,
     )
     asyncio.run(routine_filters.check(using, _side(fake_llm), [obs_ok]))
-    assert event_dispatch.enqueue(agent, database, obs_ok, NOW + 11) is None
-    assert database.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 0
+    dispatched = event_dispatch.enqueue(agent, database, obs_ok, NOW + 11)
+    assert dispatched is not None  # ambient wake-up stays undisturbed
+    assert database.execute("SELECT COUNT(*) FROM routine_runs").fetchone()[0] == 0
     assert routine_observe.list_for_routine(database, routine.id)[0].decision == "would_run"
+
+
+def test_observe_routine_does_not_swallow_ambient_jev_or_wakeup(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _patch_mail_reader(monkeypatch)
+    agent = _agent(database)
+    trigger = {
+        "kind": "event",
+        "source": "mail.changed",
+        "connection_id": "conn-mail",
+        "about": "Any email",
+    }
+    routine = routines.save(
+        database,
+        routine_id=None,
+        name="Shadow catch-all",
+        instruction="Observe all mail.",
+        schedule=None,
+        timezone="UTC",
+        enabled=True,
+        next_at=None,
+        now=NOW,
+        trigger_json=json.dumps(trigger),
+        mode="observe",
+    )
+    obs = _capture_mail(
+        database,
+        msg_id="msg-ambient-1",
+        subject="Urgent buyer reply",
+        body="We accept the $48k quote.",
+        sender_name="Priya Shah",
+        sender_addr="priya@acme-corp.com",
+        at=NOW,
+    )
+    receipt = observations.receipt_id(database, obs)
+    assert receipt is not None
+    assert event_ownership.has_active_owner(database, receipt) is False
+    using = Using(database, cast(Providers, object()), _clock)
+    # Shadow observe routine must not skip ambient Jev decision
+    assert cast(Any, ambient_decision)._decided_here(using, obs) is True
+
+    fake_llm = FakeOpenAI(side_calls=is_side_call)
+    fake_llm.reply(json.dumps({"verdict": "yes"}))
+    asyncio.run(routine_filters.check(using, _side(fake_llm), [obs]))
+    ambient_task_id = event_dispatch.enqueue(agent, database, obs, NOW + 1)
+    assert ambient_task_id is not None
+    assert database.execute("SELECT COUNT(*) FROM routine_runs").fetchone()[0] == 0
+    row = database.execute(
+        "SELECT subagent_type FROM tasks WHERE id=?", (ambient_task_id,)
+    ).fetchone()
+    assert row is not None and row[0] != "routineRun"
+    assert routine_observe.list_for_routine(database, routine.id)[0].decision == "would_run"
+
+
+def test_observe_routine_revision_bump_does_not_cancel_sibling_active_routine(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _patch_mail_reader(monkeypatch)
+    agent = _agent(database)
+    trigger = {
+        "kind": "event",
+        "source": "mail.changed",
+        "connection_id": "conn-mail",
+        "sent_by": ["northwind.io"],
+    }
+    obs_routine = routines.save(
+        database,
+        routine_id=None,
+        name="Shadow watcher",
+        instruction="Shadow observe Northwind.",
+        schedule=None,
+        timezone="UTC",
+        enabled=True,
+        next_at=None,
+        now=NOW,
+        trigger_json=json.dumps(trigger),
+        mode="observe",
+    )
+    active_routine = routines.save(
+        database,
+        routine_id=None,
+        name="Active watcher",
+        instruction="Handle Northwind mail.",
+        schedule=None,
+        timezone="UTC",
+        enabled=True,
+        next_at=None,
+        now=NOW,
+        trigger_json=json.dumps(trigger),
+        mode="active",
+    )
+    obs = _capture_mail(
+        database,
+        msg_id="msg-sibling-1",
+        subject="PO signed",
+        body="Signed PO attached.",
+        sender_name="Dana Reyes",
+        sender_addr="dana@northwind.io",
+        at=NOW + 5,
+    )
+    # Bump observe routine revision; sibling active routine must still run
+    routines.save(
+        database,
+        routine_id=obs_routine.id,
+        name="Shadow watcher",
+        instruction="Updated shadow policy.",
+        schedule=None,
+        timezone="UTC",
+        enabled=True,
+        next_at=None,
+        now=NOW + 6,
+        trigger_json=json.dumps(trigger),
+    )
+    using = Using(database, cast(Providers, object()), _clock)
+    asyncio.run(routine_filters.check(using, None, [obs]))
+    dispatched = event_dispatch.enqueue(agent, database, obs, NOW + 7)
+    assert dispatched is not None
+    assert routine_observe.list_for_routine(database, obs_routine.id)[0].decision == (
+        "cancelled_revision_changed"
+    )
+    ran = database.execute(
+        "SELECT routine_id FROM routine_runs WHERE task_id=?", (dispatched,)
+    ).fetchone()
+    assert ran is not None and ran[0] == active_routine.id
 
 
 def test_observe_mode_respects_revision_changes_and_safe_flip_to_active(
@@ -413,7 +539,7 @@ def test_observe_mode_respects_revision_changes_and_safe_flip_to_active(
     )
     assert edited.revision == 2 and edited.mode == "observe"
     event_dispatch.enqueue(agent, database, obs_rev, NOW + 22)
-    assert database.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 0
+    assert database.execute("SELECT COUNT(*) FROM routine_runs").fetchone()[0] == 0
     entries = routine_observe.list_for_routine(database, routine.id)
     assert entries[0].decision == "cancelled_revision_changed"
 
@@ -432,8 +558,9 @@ def test_observe_mode_respects_revision_changes_and_safe_flip_to_active(
     )
     using = Using(database, cast(Providers, object()), _clock)
     asyncio.run(routine_filters.check(using, _side(fake_llm), [obs_active]))
-    assert event_dispatch.enqueue(agent, database, obs_active, NOW + 41) is not None
-    assert database.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 1
+    active_task = event_dispatch.enqueue(agent, database, obs_active, NOW + 41)
+    assert active_task is not None
+    assert database.execute("SELECT COUNT(*) FROM routine_runs").fetchone()[0] == 1
 
 
 def test_structured_report_fast_drop_bypasses_coordinator_llm_only_when_trial_on(

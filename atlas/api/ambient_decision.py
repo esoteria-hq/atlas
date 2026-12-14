@@ -268,7 +268,7 @@ def _decided_here(using: Using, observation: observations.Observation) -> bool:
     if observation.source not in DECIDED:
         return False
     receipt = observations.receipt_id(using.database, observation)
-    if receipt is None or event_ownership.owners(using.database, receipt):
+    if receipt is None or event_ownership.has_active_owner(using.database, receipt):
         return False
     return (
         using.database.execute(

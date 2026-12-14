@@ -602,16 +602,27 @@ async def run_observe_live(*, model: str) -> dict[str, Any]:
             rf_any._read, rf_any._mail_words = _fake_read, _fake_words
             with closing(db.connect()) as database:
                 routine_id, rows = await _run_observe_events(database, side)
-                tasks_launched = int(database.execute("SELECT COUNT(*) FROM tasks").fetchone()[0])
-                cards_created = int(
-                    database.execute("SELECT COUNT(*) FROM execution_cards").fetchone()[0]
+                routine_runs_launched = int(
+                    database.execute("SELECT COUNT(*) FROM routine_runs").fetchone()[0]
+                )
+                routine_cards_created = int(
+                    database.execute(
+                        "SELECT COUNT(*) FROM execution_cards WHERE origin_kind='routine'"
+                    ).fetchone()[0]
+                )
+                ambient_wakes_preserved = int(
+                    database.execute(
+                        "SELECT COUNT(*) FROM tasks "
+                        "WHERE subagent_type IS DISTINCT FROM 'routineRun'"
+                    ).fetchone()[0]
                 )
                 flipped = routines.set_mode(database, routine_id, mode="active", now=NOW + 100)
                 result: dict[str, Any] = {
                     "benchmark": "e4_observe_live",
                     "model": model,
-                    "tasks_launched_in_observe": tasks_launched,
-                    "cards_created_in_observe": cards_created,
+                    "routine_runs_in_observe": routine_runs_launched,
+                    "routine_cards_in_observe": routine_cards_created,
+                    "ambient_wakes_preserved": ambient_wakes_preserved,
                     "all_cases_passed": all(bool(r["passed"]) for r in rows),
                     "flipped_to_active": bool(flipped and flipped.mode == "active"),
                     "revision_after_flip": flipped.revision if flipped else None,
