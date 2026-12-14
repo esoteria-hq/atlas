@@ -46,6 +46,8 @@ EXAMPLES_READ_BY_DESKTOP = ("tests/", "cloud_computer/tests/")
 READ_BY_DESKTOP = (
     # The OpenCode the Mac installs and the coding skills the app carries.
     "cloud_computer/coding_agent/",
+    # The Pi coding agent lockfile Desktop installs on first use.
+    "cloud_computer/pi/",
     # The OpenCode the desktop's coding job tests run (desktop/tests/main/coding-jobs-mac.ts)
     "cloud_computer/tests/fake_opencode.py",
     # The places off-limits the Mac's Files shares with the engine (mac-files/off-limits.ts)

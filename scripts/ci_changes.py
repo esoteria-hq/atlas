@@ -36,6 +36,7 @@ from selected_tests import shards_for
 DESKTOP_SUITE = (
     "desktop/",
     "cloud_computer/coding_agent/",
+    "cloud_computer/pi/",
     "cloud_computer/tests/fake_opencode.py",
     "atlas/devices/off_limits.json",
     "atlas/harness/codex_program.py",
