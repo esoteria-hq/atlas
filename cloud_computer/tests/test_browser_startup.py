@@ -1,13 +1,16 @@
 """Browser startup closes its owned driver and Chrome after any failed attachment."""
 
 import asyncio
+import json
 from pathlib import Path
 
 import httpx
 import pytest
+import websockets
 from browser_use import BrowserSession
 
 from cloud_computer import browser as driver
+from cloud_computer.browser_startup import session_for, stop_for_good
 
 _TARGET = "A" * 32
 DETACHED = (
@@ -87,5 +90,83 @@ def test_failed_startup_still_closes_the_owned_session_and_chrome(
             await browser.close()
             for session in created:
                 await session.stop()
+
+    asyncio.run(exercise())
+
+
+def test_detached_target_fails_in_flight_cdp_requests_immediately(tmp_path: Path) -> None:
+    async def exercise() -> None:
+        page_target = "P" * 32
+        page_session = "S-PAGE"
+        child_session = "S-CHILD"
+
+        async def handle(ws: websockets.ServerConnection) -> None:
+            async for raw in ws:
+                msg = json.loads(raw)
+                mid = msg["id"]
+                method = msg["method"]
+                if method == "Target.getTargets":
+                    result: dict[str, object] = {
+                        "targetInfos": [
+                            {
+                                "targetId": page_target,
+                                "type": "page",
+                                "title": "",
+                                "url": "about:blank",
+                                "attached": True,
+                                "canAccessOpener": False,
+                            }
+                        ]
+                    }
+                    await ws.send(json.dumps({"id": mid, "result": result}))
+                elif method == "Target.attachToTarget":
+                    await ws.send(json.dumps({"id": mid, "result": {"sessionId": page_session}}))
+                    await ws.send(
+                        json.dumps(
+                            {
+                                "method": "Target.attachedToTarget",
+                                "params": {
+                                    "sessionId": page_session,
+                                    "targetInfo": {
+                                        "targetId": page_target,
+                                        "type": "page",
+                                        "title": "",
+                                        "url": "about:blank",
+                                        "attached": True,
+                                        "canAccessOpener": False,
+                                    },
+                                    "waitingForDebugger": False,
+                                },
+                            }
+                        )
+                    )
+                elif method == "Page.createIsolatedWorld" and msg.get("sessionId") == child_session:
+                    await ws.send(
+                        json.dumps(
+                            {
+                                "method": "Target.detachedFromTarget",
+                                "params": {"sessionId": child_session},
+                            }
+                        )
+                    )
+                else:
+                    await ws.send(json.dumps({"id": mid, "result": {}}))
+
+        async with websockets.serve(handle, "127.0.0.1", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            session = session_for(f"ws://127.0.0.1:{port}", tmp_path / "downloads")
+            session._previous_page = page_target  # pyright: ignore[reportPrivateUsage]
+            try:
+                await session.reconnect_existing()
+                async with asyncio.timeout(1.0):
+                    with pytest.raises(RuntimeError, match="detached"):
+                        await session.cdp_client.send.Page.createIsolatedWorld(
+                            params={"frameId": "F-1", "worldName": "atlas-credential-check"},
+                            session_id=child_session,
+                        )
+            finally:
+                session._intentional_stop = True  # pyright: ignore[reportPrivateUsage]
+                await session._clear_connection()  # pyright: ignore[reportPrivateUsage]
+                await stop_for_good(session.event_bus)
 
     asyncio.run(exercise())
