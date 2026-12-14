@@ -327,14 +327,20 @@ def test_subscription_keeps_the_chosen_model(database: sqlite3.Connection) -> No
 def test_reasoning_effort_persists_and_validates(database: sqlite3.Connection) -> None:
     assert model_keys.effort(database) is None
 
-    assert model_keys.set_effort(database, "max", now=NOW) == "max"
+    assert model_keys.set_effort(database, "xhigh", now=NOW) == "xhigh"
+    assert model_keys.effort(database) == "xhigh"
+
+    assert model_keys.set_effort(database, "max", now=NOW + 1) == "max"
     assert model_keys.effort(database) == "max"
+
+    assert model_keys.set_effort(database, "ultra", now=NOW + 2) == "ultra"
+    assert model_keys.effort(database) == "ultra"
 
     assert model_keys.set_effort(database, "low", now=NOW + 5) == "low"
     assert model_keys.effort(database) == "low"
 
-    with pytest.raises(KeyRefused, match="Low, Medium, High, or Max"):
-        model_keys.set_effort(database, "ultra", now=NOW + 10)
+    with pytest.raises(KeyRefused, match="Low, Medium, High, XHigh, Max, or Ultra"):
+        model_keys.set_effort(database, "extreme", now=NOW + 10)
     assert model_keys.effort(database) == "low"
 
 

@@ -20,9 +20,9 @@ if TYPE_CHECKING:
 
 type SubagentModelMode = Literal["subscription", "provider"]
 type SubscriptionName = Literal["claude", "chatgpt"]
-type ReasoningEffort = Literal["low", "medium", "high", "max"]
+type ReasoningEffort = Literal["low", "medium", "high", "xhigh", "max", "ultra"]
 
-EFFORTS: tuple[ReasoningEffort, ...] = ("low", "medium", "high", "max")
+EFFORTS: tuple[ReasoningEffort, ...] = ("low", "medium", "high", "xhigh", "max", "ultra")
 _CLAUDE_ALIASES = frozenset({"haiku", "sonnet", "opus"})
 _CHATGPT_PREFIXES = ("gpt-", "o1", "o3", "o4", "codex")
 _NONCE = 12
@@ -75,7 +75,7 @@ def checked_effort(value: str | None) -> ReasoningEffort | None:
         return None
     cleaned = value.strip().lower()
     if cleaned not in EFFORTS:
-        raise KeyRefused("Choose Low, Medium, High, or Max effort.")
+        raise KeyRefused("Choose Low, Medium, High, XHigh, Max, or Ultra effort.")
     return cleaned
 
 

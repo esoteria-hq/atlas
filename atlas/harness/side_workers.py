@@ -350,8 +350,12 @@ class SideCallPool:
         folder = codex_subscription.work_folder()
         work = Path(folder.name) / "work"
         work.mkdir(exist_ok=True)
-        models = codex_program.write_models(Path(folder.name), key.model, key.effort)
-        argv = codex_program.arguments(key.codex, models, key.model, key.effort)
+        models = codex_program.write_models(
+            Path(folder.name), key.model, key.effort, sign_in=key.sign_in
+        )
+        argv = codex_program.arguments(
+            key.codex, models, key.model, key.effort, sign_in=key.sign_in
+        )
         server: AppServer | None = None
         try:
             server = await codex_app_server.start(

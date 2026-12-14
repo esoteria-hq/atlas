@@ -36,7 +36,7 @@ from atlas.api import (
     source_observers,
     task_recovery,
 )
-from atlas.harness import sent_pictures
+from atlas.harness import plan_updates, sent_pictures
 from atlas.integrations import cloud_embeddings, instantly, search_providers
 from atlas.store import db
 from atlas.store.db import MIGRATIONS, connect
@@ -201,6 +201,20 @@ def nothing_asked_for_an_overview(monkeypatch: pytest.MonkeyPatch) -> None:
     a test's folder name to 30 characters and gives a passing test's deleted folder to the next."""
     monkeypatch.setattr(rolodex_overviews, "_asked", set[tuple[str, str, str]]())
     monkeypatch.setattr(rolodex_overviews, "_failed_at", dict[tuple[str, str, str], float]())
+
+
+@pytest.fixture(autouse=True)
+def offline_plan_update_checks() -> Iterator[None]:
+    """Keep CLI latest-version checks off the real network unless a test installs its own fake."""
+    import httpx2
+
+    class _NoNet(httpx2.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+            return httpx2.Response(404, request=request)
+
+    plan_updates.use_http(_NoNet())
+    yield
+    plan_updates.use_http(None)
 
 
 @pytest.fixture(autouse=True)

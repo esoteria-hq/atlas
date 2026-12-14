@@ -5,7 +5,7 @@ threshold. `atlas.config.language_model` reads them."""
 from dataclasses import dataclass
 from typing import Any, Literal, cast, get_args
 
-type Effort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+type Effort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]
 _EFFORTS: tuple[str, ...] = get_args(Effort.__value__)
 # The reasoning summaries a run's calls ask OpenAI for (its `reasoning.summary`); "none" asks for
 # none, as an organization OpenAI hasn't verified must.

@@ -762,7 +762,7 @@ def claude_effort(effort: Effort) -> Literal["low", "medium", "high", "xhigh", "
         return "medium"
     if effort == "xhigh":
         return "xhigh"
-    if effort == "max":
+    if effort in ("max", "ultra"):
         return "max"
     return "high"
 

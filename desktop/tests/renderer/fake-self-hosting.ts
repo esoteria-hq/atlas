@@ -23,6 +23,10 @@ export class FakeSelfHosting {
   readonly cancelled: PlanName[] = [];
   /** Each sign-in the window started, and the folder it signs in to. */
   readonly signIns: [PlanName, SignInFolder][] = [];
+  /** Each CLI update requested through `updatePlan`, and its outcome. */
+  readonly planUpdates: PlanName[] = [];
+  planUpdateEnds: PlanStep = "done";
+  onPlanUpdate: ((name: PlanName) => void) | null = null;
   /** How many times the window pressed Try again and Not now on a failed update. */
   updatesAgain = 0;
   updatesPutOff = 0;
@@ -111,6 +115,11 @@ export class FakeSelfHosting {
       });
       this.installing.set(name, { going, end });
       return going;
+    },
+    updatePlan: async (name) => {
+      this.planUpdates.push(name);
+      this.onPlanUpdate?.(name);
+      return this.planUpdateEnds;
     },
     signInPlan: (name, folder = "program") => {
       this.signIns.push([name, folder]);

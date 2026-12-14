@@ -33,18 +33,24 @@ import { choiceLabel, CUSTOM_VALUE, mergeModelChoices } from "./model-fields";
 import { PLAN_PROGRAM } from "./PlanAccount";
 import { Commands, FIELD, Group, NOTE, Row, ROWS, Segmented } from "./settings-parts";
 
-const EFFORT_OPTIONS: readonly { value: ReasoningEffort; label: string }[] = [
+const ALL_EFFORT_OPTIONS: readonly { value: ReasoningEffort; label: string }[] = [
   { value: "low", label: "Low" },
   { value: "medium", label: "Medium" },
   { value: "high", label: "High" },
+  { value: "xhigh", label: "XHigh" },
   { value: "max", label: "Max" },
+  { value: "ultra", label: "Ultra" },
 ];
+
+const DEFAULT_EFFORT_VALUES: readonly ReasoningEffort[] = ["low", "medium", "high", "max"];
 
 const EFFORT_LABEL: Record<ReasoningEffort, string> = {
   low: "Low",
   medium: "Medium",
   high: "High",
+  xhigh: "XHigh",
   max: "Max",
+  ultra: "Ultra",
 };
 
 const SOURCE_OPTIONS: readonly { value: SubagentModelMode; label: string }[] = [
@@ -283,6 +289,17 @@ function SubagentForm({
 
   const effectiveSubModel =
     subSelected === CUSTOM_VALUE ? subCustomModel.trim() : subSelected.trim();
+  const subChoice =
+    effectiveMode === "subscription"
+      ? subChoices.find((each) => each.name === effectiveSubModel)
+      : undefined;
+  const subSupported = subChoice?.efforts;
+  const effortOptions = ALL_EFFORT_OPTIONS.filter((option) =>
+    new Set<ReasoningEffort>([
+      ...(subSupported && subSupported.length > 0 ? subSupported : DEFAULT_EFFORT_VALUES),
+      effort,
+    ]).has(option.value),
+  );
 
   const pick = (picked: string) => {
     const next = shown.providers.find((each) => each.name === picked);
@@ -525,7 +542,7 @@ function SubagentForm({
           <Segmented
             label="Subagent reasoning effort"
             value={effort}
-            options={EFFORT_OPTIONS}
+            options={effortOptions}
             size="sm"
             disabled={busy}
             onChange={setEffort}

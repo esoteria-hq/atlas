@@ -172,6 +172,13 @@ export class FakeModelKey {
   /** Live model choices returned for Claude and ChatGPT subscriptions. */
   claudeChoices: ModelChoiceView[] | null = null;
   codexChoices: ModelChoiceView[] | null = null;
+  /** Optional CLI version and update metadata returned by `model_key.programs`. */
+  claudeVersion: string | null = null;
+  claudeLatestVersion: string | null = null;
+  claudeUpdate: string | null = null;
+  codexVersion: string | null = null;
+  codexLatestVersion: string | null = null;
+  codexUpdate: string | null = null;
   /** Recorded `refresh` flags from `model_key.programs` and `model_key.models`. */
   readonly programsRefreshes: boolean[] = [];
   readonly modelsRefreshes: { provider: ModelProviderName; refresh: boolean }[] = [];
@@ -613,6 +620,9 @@ export class FakeModelKey {
           models: claudeChoices.map((choice) => choice.name),
           model_choices: structuredClone(claudeChoices),
           models_listed: this.claudeChoices !== null,
+          version: this.claudeVersion,
+          latest_version: this.claudeLatestVersion,
+          update: this.claudeUpdate,
         },
         chatgpt: {
           state: this.codex === "api-key" ? "signed-out" : this.codex,
@@ -623,6 +633,9 @@ export class FakeModelKey {
           models: codexChoices.map((choice) => choice.name),
           model_choices: structuredClone(codexChoices),
           models_listed: this.codexChoices !== null,
+          version: this.codexVersion,
+          latest_version: this.codexLatestVersion,
+          update: this.codexUpdate,
         },
       });
     },

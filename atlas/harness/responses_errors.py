@@ -52,14 +52,14 @@ def effective_effort(effort: Effort, mode: EffortMode) -> Effort | None:
     """The effort to send under `mode`; None means omit reasoning effort entirely."""
     if mode == "off":
         return None
-    if mode == "cap-high" and effort in ("max", "xhigh"):
+    if mode == "cap-high" and effort in ("max", "xhigh", "ultra"):
         return "high"
     return effort
 
 
 def next_effort_mode(mode: EffortMode, effort: Effort) -> EffortMode | None:
     """The next fallback mode after a provider refuses effort; None once effort is already off."""
-    if mode == "full" and effort in ("max", "xhigh"):
+    if mode == "full" and effort in ("max", "xhigh", "ultra"):
         return "cap-high"
     if mode != "off":
         return "off"
