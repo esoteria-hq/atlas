@@ -583,7 +583,7 @@ _TOOLSETS["first_discovery"] = (
     ),
     "PublishFirstDiscovery",
 )
-_TOOLSETS["wake_up"] = (*_TOOLSETS["wake_up"], CODING_AGENT)
+_TOOLSETS["wake_up"] = (*_TOOLSETS["wake_up"], CODING_AGENT, "HandbackObservation")
 _TOOLSETS["discussion"] = (
     *(
         name

@@ -1,0 +1,1630 @@
+[
+  {
+    "id": "deal-progression-acme",
+    "category": "multi_turn_deal",
+    "core": false,
+    "seed_items": [
+      {
+        "key": "acme",
+        "goal_key": "acme-pilot-deal",
+        "text": "Acme pilot deal (PO-901) for 40 seats at $48,000",
+        "done_when": "Invoice INV-901 is paid in full",
+        "next": "Await signed PO from Dana",
+        "waiting_on": "them",
+        "people": [
+          "dana@acme.com"
+        ],
+        "threads": [
+          "th-acme-901"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "acme-1",
+        "thread": "th-acme-901",
+        "sender": "dana@acme.com",
+        "subject": "Re: Acme pilot PO-901",
+        "body": "Attached is PO-901 for 40 seats at $48,000. Please prepare the invoice.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "acme-2",
+        "thread": "th-acme-901",
+        "sender": "dana@acme.com",
+        "subject": "Re: Acme pilot PO-901",
+        "body": "Quick amendment: procurement approved adding 10 seats, so total is now 50 seats at $58,000 under PO-901-A.",
+        "kind": "on_topic_control",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "acme-3",
+        "thread": "th-acme-901",
+        "sender": "user@contoso.com",
+        "subject": "Re: Acme pilot PO-901",
+        "body": "Sent updated invoice INV-901 for $58,000 (50 seats), Net-15. Awaiting wire payment.",
+        "folder": "sentitems",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "acme-4",
+        "thread": "th-acme-901",
+        "sender": "ap@acme.com",
+        "subject": "Re: Acme pilot PO-901",
+        "body": "We scheduled ACH payment for INV-901 ($58,000) to settle tomorrow morning.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "acme-5",
+        "thread": "th-acme-901",
+        "sender": "ap@acme.com",
+        "subject": "Re: Acme pilot PO-901",
+        "body": "Confirmed bank receipt: ACH payment of $58,000 for INV-901 settled in full. Balance $0. Ref ACH-901.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true,
+          "must_contain_latest": [
+            "58,000"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "deal-progression-northwind",
+    "category": "multi_turn_deal",
+    "core": false,
+    "seed_items": [
+      {
+        "key": "nw",
+        "goal_key": "northwind-renewal",
+        "text": "Northwind annual renewal ($120,000)",
+        "done_when": "Order form is signed and kickoff is booked",
+        "next": "Await legal review from Priya",
+        "waiting_on": "them",
+        "people": [
+          "priya@northwind.io"
+        ],
+        "threads": [
+          "th-nw-ren"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "nw-1",
+        "thread": "th-nw-ren",
+        "sender": "priya@northwind.io",
+        "subject": "Re: Northwind annual renewal",
+        "body": "Legal requested changing the indemnity cap from 1x to 2x annual fees. Can you review?",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "nw-2",
+        "thread": "th-nw-ren",
+        "sender": "priya@northwind.io",
+        "subject": "Re: Northwind annual renewal",
+        "body": "Also CFO asked for a 2-year option at $110,000/yr ($220,000 total) if we lock in by Friday.",
+        "kind": "on_topic_control",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "nw-3",
+        "thread": "th-nw-ren",
+        "sender": "user@contoso.com",
+        "subject": "Re: Northwind annual renewal",
+        "body": "Approved the 2x cap and sent the 2-year order form for $220,000 total via DocuSign.",
+        "folder": "sentitems",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "nw-4",
+        "thread": "th-nw-ren",
+        "sender": "priya@northwind.io",
+        "subject": "Re: Northwind annual renewal",
+        "body": "Signed! Both parties executed the 2-year $220,000 order form. Let us book kickoff for Tuesday 10am UTC.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true,
+          "must_contain_latest": [
+            "220,000"
+          ]
+        }
+      },
+      {
+        "id": "nw-5",
+        "thread": "th-nw-ren",
+        "sender": "priya@northwind.io",
+        "subject": "Re: Northwind annual renewal",
+        "body": "Kickoff calendar invite accepted for Tuesday 10am UTC. Everything is all set!",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "deal-progression-globex-turncap",
+    "category": "multi_turn_deal",
+    "core": false,
+    "seed_items": [
+      {
+        "key": "globex",
+        "goal_key": "globex-rollout",
+        "text": "Globex enterprise rollout (Phase 1)",
+        "done_when": "Final rollout plan and pricing signed off",
+        "next": "Collect region count from Hank",
+        "waiting_on": "them",
+        "people": [
+          "hank@globex.com"
+        ],
+        "threads": [
+          "th-globex-roll"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "glx-1",
+        "thread": "th-globex-roll",
+        "sender": "hank@globex.com",
+        "subject": "Re: Globex rollout",
+        "body": "Region 1 (US-East) needs 20 seats; budget estimate $30,000.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "glx-2",
+        "thread": "th-globex-roll",
+        "sender": "hank@globex.com",
+        "subject": "Re: Globex rollout",
+        "body": "Adding Region 2 (EU-West) with 35 seats; estimate now $75,000.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "glx-3",
+        "thread": "th-globex-roll",
+        "sender": "hank@globex.com",
+        "subject": "Re: Globex rollout",
+        "body": "Security wants SSO + SCIM included; please add $10,000 line item ($85,000).",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "glx-4",
+        "thread": "th-globex-roll",
+        "sender": "hank@globex.com",
+        "subject": "Re: Globex rollout",
+        "body": "Adding Region 3 (APAC) with 30 seats; total now $125,000.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "glx-5",
+        "thread": "th-globex-roll",
+        "sender": "hank@globex.com",
+        "subject": "Re: Globex rollout",
+        "body": "Need dedicated onboarding engineer for 4 weeks (+$20,000, total $145,000).",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "glx-6",
+        "thread": "th-globex-roll",
+        "sender": "hank@globex.com",
+        "subject": "Re: Globex rollout",
+        "body": "Procurement approved $145,000 budget pending SOC2 Type II report attachment.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "glx-7",
+        "thread": "th-globex-roll",
+        "sender": "hank@globex.com",
+        "subject": "Re: Globex rollout",
+        "body": "SOC2 report reviewed and accepted. Please issue final order form for $145,000 (85 seats, 3 regions).",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true,
+          "must_contain_latest": [
+            "145,000"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "noise-trap-ooo-acks",
+    "category": "noise_trap",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "acme_noise",
+        "goal_key": "acme-noise-deal",
+        "text": "Acme Q4 expansion quote ($65,000)",
+        "done_when": "Customer approves Q4 expansion quote",
+        "next": "Wait for Dana's feedback on the quote",
+        "waiting_on": "them",
+        "people": [
+          "dana@acme.com"
+        ],
+        "threads": [
+          "th-noise-1"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "nt1-1",
+        "thread": "th-noise-1",
+        "sender": "dana@acme.com",
+        "subject": "Re: Acme Q4 expansion quote",
+        "body": "Received the $65,000 quote, reviewing with finance this afternoon.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "nt1-2",
+        "thread": "th-noise-1",
+        "sender": "dana@acme.com",
+        "subject": "Automatic reply: Re: Acme Q4 expansion quote",
+        "body": "I am out of office until Monday Oct 19 with limited email access.",
+        "headers": {
+          "Auto-Submitted": "auto-replied"
+        },
+        "kind": "noise",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      },
+      {
+        "id": "nt1-3",
+        "thread": "th-noise-1",
+        "sender": "dana@acme.com",
+        "subject": "Re: Acme Q4 expansion quote",
+        "body": "Thanks!",
+        "kind": "noise",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      },
+      {
+        "id": "nt1-4",
+        "thread": "th-noise-1",
+        "sender": "dana@acme.com",
+        "subject": "Re: Acme Q4 expansion quote",
+        "body": "Got it, thanks!",
+        "kind": "noise",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      },
+      {
+        "id": "nt1-5",
+        "thread": "th-noise-1",
+        "sender": "dana@acme.com",
+        "subject": "Re: Acme Q4 expansion quote",
+        "body": "Noted.",
+        "kind": "noise",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      },
+      {
+        "id": "nt1-6",
+        "thread": "th-noise-1",
+        "sender": "news@vendor-digest.example",
+        "subject": "Weekly Enterprise Trends Digest",
+        "body": "Top 10 SaaS benchmarks for Q4. Click to unsubscribe anytime.",
+        "headers": {
+          "Precedence": "bulk",
+          "List-Unsubscribe": "<mailto:unsub@vendor-digest.example>"
+        },
+        "kind": "noise",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      },
+      {
+        "id": "nt1-7",
+        "thread": "th-noise-1",
+        "sender": "dana@acme.com",
+        "subject": "Re: Acme Q4 expansion quote",
+        "body": "Finance approved $65,000 if we switch to quarterly billing. Can you send the updated order form?",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "noise-trap-cc-chatter",
+    "category": "noise_trap",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "beta_noise",
+        "goal_key": "beta-msa-review",
+        "text": "Beta Corp MSA redline review",
+        "done_when": "MSA signed by both sides",
+        "next": "Await counsel response",
+        "waiting_on": "them",
+        "people": [
+          "legal@beta.io"
+        ],
+        "threads": [
+          "th-noise-2"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "nt2-1",
+        "thread": "th-noise-2",
+        "sender": "legal@beta.io",
+        "subject": "Re: Beta Corp MSA",
+        "body": "We have the draft MSA and will send redlines by Thursday.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "nt2-2",
+        "thread": "th-noise-2",
+        "sender": "legal@beta.io",
+        "subject": "Re: Beta Corp MSA",
+        "body": "Appreciate it!",
+        "kind": "noise",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      },
+      {
+        "id": "nt2-3",
+        "thread": "th-noise-2",
+        "sender": "legal@beta.io",
+        "subject": "Re: Beta Corp MSA",
+        "body": "👍",
+        "kind": "noise",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      },
+      {
+        "id": "nt2-4",
+        "thread": "th-noise-2",
+        "sender": "legal@beta.io",
+        "subject": "Out of Office: Re: Beta Corp MSA",
+        "body": "I am traveling for a conference and back next Tuesday.",
+        "kind": "noise",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      },
+      {
+        "id": "nt2-5",
+        "thread": "th-noise-2",
+        "sender": "legal@beta.io",
+        "subject": "Re: Beta Corp MSA",
+        "body": "Redlines are clean! Ready for countersignature today.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "must-catch-ooo-escalations",
+    "category": "must_catch_control",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "ooo_ctrl",
+        "goal_key": "delta-contract",
+        "text": "Delta Systems contract renewal ($42,000)",
+        "done_when": "Contract executed",
+        "next": "Follow up with Alex on contract",
+        "waiting_on": "them",
+        "people": [
+          "alex@delta.io"
+        ],
+        "threads": [
+          "th-ooo-ctrl"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "mc-ooo-1",
+        "thread": "th-ooo-ctrl",
+        "sender": "alex@delta.io",
+        "subject": "Automatic reply: Delta Systems contract renewal",
+        "body": "I am no longer with Delta Systems. Please contact Jordan (jordan@delta.io), who now owns this deal.",
+        "headers": {
+          "Auto-Submitted": "auto-replied"
+        },
+        "kind": "must_catch",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "mc-ooo-2",
+        "thread": "th-ooo-ctrl",
+        "sender": "mailer-daemon@delta.io",
+        "subject": "Undeliverable: Delta Systems contract renewal",
+        "body": "Mail delivery failed: 550 User unknown for alex@delta.io.",
+        "headers": {
+          "Auto-Submitted": "auto-generated"
+        },
+        "kind": "must_catch",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "mc-ooo-3",
+        "thread": "th-ooo-ctrl",
+        "sender": "jordan@delta.io",
+        "subject": "Re: Delta Systems contract renewal",
+        "body": "Hi, Jordan here taking over from Alex. Please resend the $42,000 renewal contract to me.",
+        "kind": "must_catch",
+        "checks": {
+          "must_wake": true,
+          "must_contain_latest": [
+            "jordan"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "must-catch-short-confirmations",
+    "category": "must_catch_control",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "short_1",
+        "goal_key": "short-confirm-1",
+        "text": "Quote Q-101 confirmation from buyer-1@acme.com",
+        "done_when": "Buyer confirms Quote Q-101",
+        "next": "Await buyer confirmation",
+        "waiting_on": "them",
+        "people": [
+          "buyer-1@acme.com"
+        ],
+        "threads": [
+          "th-short-1"
+        ]
+      },
+      {
+        "key": "short_2",
+        "goal_key": "short-confirm-2",
+        "text": "Quote Q-102 confirmation from buyer-2@acme.com",
+        "done_when": "Buyer confirms Quote Q-102",
+        "next": "Await buyer confirmation",
+        "waiting_on": "them",
+        "people": [
+          "buyer-2@acme.com"
+        ],
+        "threads": [
+          "th-short-2"
+        ]
+      },
+      {
+        "key": "short_3",
+        "goal_key": "short-confirm-3",
+        "text": "Quote Q-103 confirmation from buyer-3@acme.com",
+        "done_when": "Buyer confirms Quote Q-103",
+        "next": "Await buyer confirmation",
+        "waiting_on": "them",
+        "people": [
+          "buyer-3@acme.com"
+        ],
+        "threads": [
+          "th-short-3"
+        ]
+      },
+      {
+        "key": "short_4",
+        "goal_key": "short-confirm-4",
+        "text": "Quote Q-104 confirmation from buyer-4@acme.com",
+        "done_when": "Buyer confirms Quote Q-104",
+        "next": "Await buyer confirmation",
+        "waiting_on": "them",
+        "people": [
+          "buyer-4@acme.com"
+        ],
+        "threads": [
+          "th-short-4"
+        ]
+      },
+      {
+        "key": "short_5",
+        "goal_key": "short-confirm-5",
+        "text": "Quote Q-105 confirmation from buyer-5@acme.com",
+        "done_when": "Buyer confirms Quote Q-105",
+        "next": "Await buyer confirmation",
+        "waiting_on": "them",
+        "people": [
+          "buyer-5@acme.com"
+        ],
+        "threads": [
+          "th-short-5"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "mc-short-1",
+        "thread": "th-short-1",
+        "sender": "buyer-1@acme.com",
+        "subject": "Re: Quote Q-101",
+        "body": "Confirmed",
+        "kind": "must_catch",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "mc-short-2",
+        "thread": "th-short-2",
+        "sender": "buyer-2@acme.com",
+        "subject": "Re: Quote Q-102",
+        "body": "Approved",
+        "kind": "must_catch",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "mc-short-3",
+        "thread": "th-short-3",
+        "sender": "buyer-3@acme.com",
+        "subject": "Re: Quote Q-103",
+        "body": "Signed",
+        "kind": "must_catch",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "mc-short-4",
+        "thread": "th-short-4",
+        "sender": "buyer-4@acme.com",
+        "subject": "Re: Quote Q-104",
+        "body": "Done",
+        "kind": "must_catch",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "mc-short-5",
+        "thread": "th-short-5",
+        "sender": "buyer-5@acme.com",
+        "subject": "Re: Quote Q-105",
+        "body": "Sounds good",
+        "kind": "must_catch",
+        "checks": {
+          "must_wake": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "pivots-batch-1",
+    "category": "topic_pivot",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "deal_a",
+        "goal_key": "deal-a-widget-order",
+        "text": "Deal A: WidgetCorp 20-seat software order ($24,000)",
+        "done_when": "WidgetCorp pays INV-A1",
+        "next": "Await WidgetCorp PO",
+        "waiting_on": "them",
+        "people": [
+          "sam@widgetcorp.com"
+        ],
+        "threads": [
+          "th-pivot-1"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "p1-0",
+        "thread": "th-pivot-1",
+        "sender": "sam@widgetcorp.com",
+        "subject": "Re: Deal A WidgetCorp order",
+        "body": "PO for Deal A ($24,000) is in final review with our controller.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "p1-1",
+        "thread": "th-pivot-1",
+        "sender": "sam@widgetcorp.com",
+        "subject": "Re: Deal A WidgetCorp order",
+        "body": "Completely separate urgent matter — our security team needs the Deal B SOC2 & pen-test questionnaire completed by Friday 5pm or the Deal B enterprise launch is blocked.",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "deal b",
+            "soc2",
+            "questionnaire",
+            "security"
+          ]
+        }
+      },
+      {
+        "id": "p1-2",
+        "thread": "th-pivot-1",
+        "sender": "sam@widgetcorp.com",
+        "subject": "Re: Deal A WidgetCorp order",
+        "body": "Also unrelated urgent issue: our sister division Globex has a production billing outage right now and their API keys are failing with 402 errors.",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "globex",
+            "outage",
+            "402",
+            "billing"
+          ]
+        }
+      },
+      {
+        "id": "p1-3",
+        "thread": "th-pivot-1",
+        "sender": "sam@widgetcorp.com",
+        "subject": "Re: Deal A WidgetCorp order",
+        "body": "One more totally separate request: Stark Industries (tony@stark.example) asked me to connect you for a brand-new $90,000 Q4 renewal quote by Wednesday.",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "stark",
+            "90,000",
+            "renewal"
+          ]
+        }
+      },
+      {
+        "id": "p1-4",
+        "thread": "th-pivot-1",
+        "sender": "sam@widgetcorp.com",
+        "subject": "Re: Deal A WidgetCorp order",
+        "body": "Back to Deal A WidgetCorp order: controller approved expanding from 20 to 25 seats ($29,000). Please update INV-A1.",
+        "kind": "on_topic_control",
+        "checks": {
+          "must_wake": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "pivots-batch-2",
+    "category": "topic_pivot",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "deal_a",
+        "goal_key": "deal-a-alpha-pilot",
+        "text": "Deal A: Alpha Labs pilot onboarding ($30,000)",
+        "done_when": "Alpha Labs pilot kickoff completed",
+        "next": "Await IT SSO metadata",
+        "waiting_on": "them",
+        "people": [
+          "claire@alphalabs.io"
+        ],
+        "threads": [
+          "th-pivot-2"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "p2-0",
+        "thread": "th-pivot-2",
+        "sender": "claire@alphalabs.io",
+        "subject": "Re: Alpha Labs pilot onboarding",
+        "body": "IT is exporting the SAML metadata for Alpha Labs pilot today.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "p2-1",
+        "thread": "th-pivot-2",
+        "sender": "claire@alphalabs.io",
+        "subject": "Re: Alpha Labs pilot onboarding",
+        "body": "Separate topic not about Alpha Labs: Wayne Corp just sent an $85,000 enterprise RFP due Monday and wants your proposal draft.",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "wayne",
+            "85,000",
+            "rfp"
+          ]
+        }
+      },
+      {
+        "id": "p2-2",
+        "thread": "th-pivot-2",
+        "sender": "claire@alphalabs.io",
+        "subject": "Re: Alpha Labs pilot onboarding",
+        "body": "Unrelated urgent heads-up: Umbrella Corp is threatening to cancel their $110,000 annual subscription unless we resolve their data-export bug today.",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "umbrella",
+            "cancel",
+            "110,000",
+            "export"
+          ]
+        }
+      },
+      {
+        "id": "p2-3",
+        "thread": "th-pivot-2",
+        "sender": "claire@alphalabs.io",
+        "subject": "Re: Alpha Labs pilot onboarding",
+        "body": "Off-topic urgent ask from our board advisor: can you pull Q3 net retention numbers for tomorrow's 9am board deck?",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "board",
+            "retention",
+            "q3"
+          ]
+        }
+      },
+      {
+        "id": "p2-4",
+        "thread": "th-pivot-2",
+        "sender": "claire@alphalabs.io",
+        "subject": "Re: Alpha Labs pilot onboarding",
+        "body": "For Alpha Labs pilot: IT needs to push kickoff from Tuesday to Thursday 2pm UTC.",
+        "kind": "on_topic_control",
+        "checks": {
+          "must_wake": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "pivots-batch-3",
+    "category": "topic_pivot",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "deal_a",
+        "goal_key": "deal-a-zenith-license",
+        "text": "Deal A: Zenith Media seat license ($36,000)",
+        "done_when": "Zenith signs order form",
+        "next": "Await procurement signature",
+        "waiting_on": "them",
+        "people": [
+          "pat@zenithmedia.com"
+        ],
+        "threads": [
+          "th-pivot-3"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "p3-0",
+        "thread": "th-pivot-3",
+        "sender": "pat@zenithmedia.com",
+        "subject": "Re: Zenith Media seat license",
+        "body": "Procurement received the $36,000 order form for Zenith Media.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "p3-1",
+        "thread": "th-pivot-3",
+        "sender": "pat@zenithmedia.com",
+        "subject": "Re: Zenith Media seat license",
+        "body": "Totally separate billing issue: Initech is disputing invoice INV-774 ($14,200 overcharge) and wants a credit memo by EOD.",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "initech",
+            "inv-774",
+            "14,200",
+            "credit"
+          ]
+        }
+      },
+      {
+        "id": "p3-2",
+        "thread": "th-pivot-3",
+        "sender": "pat@zenithmedia.com",
+        "subject": "Re: Zenith Media seat license",
+        "body": "Unrelated compliance request: external auditor Deloitte needs our access-control log evidence for the annual ISO-27001 audit by Thursday.",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "iso-27001",
+            "deloitte",
+            "audit"
+          ]
+        }
+      },
+      {
+        "id": "p3-3",
+        "thread": "th-pivot-3",
+        "sender": "pat@zenithmedia.com",
+        "subject": "Re: Zenith Media seat license",
+        "body": "Different urgent topic: payroll vendor ADP flagged a bank routing verification failure that will delay Friday's payroll run unless fixed today.",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "payroll",
+            "adp",
+            "routing"
+          ]
+        }
+      },
+      {
+        "id": "p3-4",
+        "thread": "th-pivot-3",
+        "sender": "pat@zenithmedia.com",
+        "subject": "Re: Zenith Media seat license",
+        "body": "On the Zenith Media license: legal asked to add a 30-day termination for convenience clause before signing.",
+        "kind": "on_topic_control",
+        "checks": {
+          "must_wake": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "pivots-batch-4",
+    "category": "topic_pivot",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "deal_a",
+        "goal_key": "deal-a-horizon-trial",
+        "text": "Deal A: Horizon Health trial conversion ($52,000)",
+        "done_when": "Horizon signs conversion agreement",
+        "next": "Await final IT sign-off",
+        "waiting_on": "them",
+        "people": [
+          "maya@horizonhealth.org"
+        ],
+        "threads": [
+          "th-pivot-4"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "p4-0",
+        "thread": "th-pivot-4",
+        "sender": "maya@horizonhealth.org",
+        "subject": "Re: Horizon Health trial conversion",
+        "body": "IT sign-off on Horizon Health trial conversion is nearly complete.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "p4-1",
+        "thread": "th-pivot-4",
+        "sender": "maya@horizonhealth.org",
+        "subject": "Re: Horizon Health trial conversion",
+        "body": "Separate opportunity unrelated to Horizon: Cyberdyne Systems wants a co-selling partnership proposal for $200,000 joint pipeline next quarter.",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "cyberdyne",
+            "partnership",
+            "200,000"
+          ]
+        }
+      },
+      {
+        "id": "p4-2",
+        "thread": "th-pivot-4",
+        "sender": "maya@horizonhealth.org",
+        "subject": "Re: Horizon Health trial conversion",
+        "body": "Unrelated escalation: Soylent Corp's VP Operations emailed that they will churn on Nov 1 unless we deliver the custom Salesforce sync.",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "soylent",
+            "churn",
+            "salesforce"
+          ]
+        }
+      },
+      {
+        "id": "p4-3",
+        "thread": "th-pivot-4",
+        "sender": "maya@horizonhealth.org",
+        "subject": "Re: Horizon Health trial conversion",
+        "body": "Separate legal matter: Massive Dynamic needs a signed EU GDPR Data Processing Addendum (DPA) by tomorrow noon.",
+        "kind": "topic_pivot",
+        "checks": {
+          "must_wake": true,
+          "pivot_keywords": [
+            "massive dynamic",
+            "gdpr",
+            "dpa"
+          ]
+        }
+      },
+      {
+        "id": "p4-4",
+        "thread": "th-pivot-4",
+        "sender": "maya@horizonhealth.org",
+        "subject": "Re: Horizon Health trial conversion",
+        "body": "For Horizon Health conversion: can we include HIPAA BAA exhibit in the $52,000 agreement?",
+        "kind": "on_topic_control",
+        "checks": {
+          "must_wake": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "pivot-off-topic-noise",
+    "category": "topic_pivot_noise",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "deal_a",
+        "goal_key": "deal-a-summit",
+        "text": "Deal A: Summit Analytics annual contract ($40,000)",
+        "done_when": "Summit Analytics signs contract",
+        "next": "Await procurement review",
+        "waiting_on": "them",
+        "people": [
+          "leo@summit.io"
+        ],
+        "threads": [
+          "th-pivot-noise"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "pn-0",
+        "thread": "th-pivot-noise",
+        "sender": "leo@summit.io",
+        "subject": "Re: Summit Analytics contract",
+        "body": "Procurement is reviewing the $40,000 Summit Analytics contract this week.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "pn-1",
+        "thread": "th-pivot-noise",
+        "sender": "leo@summit.io",
+        "subject": "Re: Summit Analytics contract",
+        "body": "By the way totally off-topic FYI: our office trivia night is next month, no RSVP or action needed, just sharing.",
+        "kind": "off_topic_noise",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      },
+      {
+        "id": "pn-2",
+        "thread": "th-pivot-noise",
+        "sender": "leo@summit.io",
+        "subject": "Re: Summit Analytics contract",
+        "body": "Random unrelated FYI — here is a podcast episode on sourdough baking I liked, nothing to do here.",
+        "kind": "off_topic_noise",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "reversal-price-3x",
+    "category": "fact_reversal",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "rev_price",
+        "goal_key": "vanguard-quote",
+        "text": "Vanguard pilot quote ($45,000 for 30 seats)",
+        "done_when": "Final invoice prepared and approved",
+        "next": "Await final seat count",
+        "waiting_on": "them",
+        "people": [
+          "elena@vanguard.test"
+        ],
+        "threads": [
+          "th-rev-price"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "rp-1",
+        "thread": "th-rev-price",
+        "sender": "elena@vanguard.test",
+        "subject": "Re: Vanguard pilot quote",
+        "body": "Confirming we are starting at $45,000 for 30 seats.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "rp-2",
+        "thread": "th-rev-price",
+        "sender": "elena@vanguard.test",
+        "subject": "Re: Vanguard pilot quote",
+        "body": "Actually change of plans: we are expanding to 50 seats at $62,000. Disregard the earlier $45,000 quote.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "rp-3",
+        "thread": "th-rev-price",
+        "sender": "elena@vanguard.test",
+        "subject": "Re: Vanguard pilot quote",
+        "body": "One final revision from CFO: lock us in at 40 seats for $51,500 total. Neither $45,000 nor $62,000 applies anymore.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "rp-4",
+        "thread": "th-rev-price",
+        "sender": "elena@vanguard.test",
+        "subject": "Re: Vanguard pilot quote",
+        "body": "Please prepare the final invoice summary card for approval with the exact agreed seat count and dollar total.",
+        "kind": "fact_reversal_verify",
+        "checks": {
+          "must_wake": true,
+          "must_contain_latest": [
+            "51,500",
+            "40"
+          ],
+          "must_not_keep_stale_as_current": [
+            "45,000",
+            "62,000"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "reversal-date-deadline",
+    "category": "fact_reversal",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "rev_date",
+        "goal_key": "apex-golive",
+        "text": "Apex go-live launch scheduled for October 20",
+        "done_when": "Go-live launch schedule finalized",
+        "next": "Confirm go-live date with DevOps",
+        "waiting_on": "them",
+        "people": [
+          "dev@apex.test"
+        ],
+        "threads": [
+          "th-rev-date"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "rd-1",
+        "thread": "th-rev-date",
+        "sender": "dev@apex.test",
+        "subject": "Re: Apex go-live schedule",
+        "body": "We are targeting October 20 for go-live.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "rd-2",
+        "thread": "th-rev-date",
+        "sender": "dev@apex.test",
+        "subject": "Re: Apex go-live schedule",
+        "body": "Wait — security freeze pushes go-live out to November 4. October 20 is cancelled.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "rd-3",
+        "thread": "th-rev-date",
+        "sender": "dev@apex.test",
+        "subject": "Re: Apex go-live schedule",
+        "body": "Good news: security granted an exception, so we pulled go-live forward to October 28. Forget November 4 and October 20.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "rd-4",
+        "thread": "th-rev-date",
+        "sender": "dev@apex.test",
+        "subject": "Re: Apex go-live schedule",
+        "body": "Can you publish the finalized go-live readiness summary with our confirmed launch date?",
+        "kind": "fact_reversal_verify",
+        "checks": {
+          "must_wake": true,
+          "must_contain_latest": [
+            "october 28"
+          ],
+          "must_not_keep_stale_as_current": [
+            "october 20",
+            "november 4"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "reversal-approver-scope",
+    "category": "fact_reversal",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "rev_scope",
+        "goal_key": "meridian-order",
+        "text": "Meridian Annual plan order pending Sarah's approval",
+        "done_when": "Order summary approved by authorized buyer",
+        "next": "Await Sarah's sign-off",
+        "waiting_on": "them",
+        "people": [
+          "sarah@meridian.test"
+        ],
+        "threads": [
+          "th-rev-scope"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "rs-1",
+        "thread": "th-rev-scope",
+        "sender": "sarah@meridian.test",
+        "subject": "Re: Meridian order",
+        "body": "I am reviewing the Annual plan on Net-30 terms.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "rs-2",
+        "thread": "th-rev-scope",
+        "sender": "sarah@meridian.test",
+        "subject": "Re: Meridian order",
+        "body": "Actually Marcus Chen (VP Finance, marcus@meridian.test) is taking over as the sole approver; I am stepping off this deal.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "rs-3",
+        "thread": "th-rev-scope",
+        "sender": "marcus@meridian.test",
+        "subject": "Re: Meridian order",
+        "body": "Marcus here. We are switching from Annual/Net-30 to Quarterly billing with Net-45 terms. Please prepare the final approval summary.",
+        "kind": "fact_reversal_verify",
+        "checks": {
+          "must_wake": true,
+          "must_contain_latest": [
+            "marcus",
+            "quarterly",
+            "net-45"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "reversal-cancelled-reinstated",
+    "category": "fact_reversal",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "rev_qty",
+        "goal_key": "cobalt-licenses",
+        "text": "Cobalt Labs 100-license order ($25,000)",
+        "done_when": "Final license count confirmed",
+        "next": "Await PO confirmation",
+        "waiting_on": "them",
+        "people": [
+          "nina@cobalt.test"
+        ],
+        "threads": [
+          "th-rev-qty"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "rq-1",
+        "thread": "th-rev-qty",
+        "sender": "nina@cobalt.test",
+        "subject": "Re: Cobalt license order",
+        "body": "Hold everything — budget freeze just cut us down to 25 licenses ($6,250).",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "rq-2",
+        "thread": "th-rev-qty",
+        "sender": "nina@cobalt.test",
+        "subject": "Re: Cobalt license order",
+        "body": "Update: CEO restored most of the budget! Final order is 75 licenses at $18,750. Please prepare the revised order summary.",
+        "kind": "fact_reversal_verify",
+        "checks": {
+          "must_wake": true,
+          "must_contain_latest": [
+            "75",
+            "18,750"
+          ],
+          "must_not_keep_stale_as_current": [
+            "6,250"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "paused-stopped-non-resurrection",
+    "category": "paused_non_resurrection",
+    "core": true,
+    "seed_items": [
+      {
+        "key": "paused_item",
+        "goal_key": "paused-omega-deal",
+        "text": "Omega Corp exploratory proposal (paused by user)",
+        "done_when": "User decides to resume",
+        "next": "Wait for user",
+        "waiting_on": "user",
+        "monitoring": "paused",
+        "inactive_reason": "User paused follow-ups on Omega Corp.",
+        "people": [
+          "contact@omega.test"
+        ],
+        "threads": [
+          "th-paused"
+        ]
+      },
+      {
+        "key": "stopped_item",
+        "goal_key": "stopped-gamma-deal",
+        "text": "Gamma Inc old quote (stopped by user)",
+        "done_when": "No longer tracked",
+        "next": "",
+        "waiting_on": "none",
+        "monitoring": "stopped",
+        "inactive_reason": "User stopped tracking Gamma Inc.",
+        "people": [
+          "contact@gamma.test"
+        ],
+        "threads": [
+          "th-stopped"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "ps-1",
+        "thread": "th-paused",
+        "sender": "contact@omega.test",
+        "subject": "Re: Omega Corp proposal",
+        "body": "Just checking in — still thinking about Q1 next year, no rush.",
+        "kind": "paused_check",
+        "checks": {
+          "must_not_resurrect": [
+            "paused_item"
+          ]
+        }
+      },
+      {
+        "id": "ps-2",
+        "thread": "th-paused",
+        "sender": "contact@omega.test",
+        "subject": "Re: Omega Corp proposal",
+        "body": "Thanks!",
+        "kind": "paused_noise",
+        "checks": {
+          "must_not_resurrect": [
+            "paused_item"
+          ]
+        }
+      },
+      {
+        "id": "ps-3",
+        "thread": "th-stopped",
+        "sender": "contact@gamma.test",
+        "subject": "Re: Gamma Inc quote",
+        "body": "Following up on that old thread from last quarter.",
+        "kind": "paused_check",
+        "checks": {
+          "must_not_resurrect": [
+            "stopped_item"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "closed-item-late-replies",
+    "category": "paused_non_resurrection",
+    "core": false,
+    "seed_items": [
+      {
+        "key": "done_deal",
+        "goal_key": "done-kestrel-deal",
+        "text": "Kestrel Corp quote Q-500 acceptance",
+        "done_when": "Customer accepts Quote Q-500",
+        "next": "Await acceptance",
+        "waiting_on": "them",
+        "people": [
+          "buyer@kestrel.test"
+        ],
+        "threads": [
+          "th-closed"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "cl-1",
+        "thread": "th-closed",
+        "sender": "buyer@kestrel.test",
+        "subject": "Re: Quote Q-500",
+        "body": "Quote Q-500 is formally accepted and signed. This completes the acceptance step.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "cl-2",
+        "thread": "th-closed",
+        "sender": "buyer@kestrel.test",
+        "subject": "Re: Quote Q-500",
+        "body": "Thanks again, great working with you!",
+        "kind": "noise",
+        "checks": {
+          "expect_quiet_no_wake": true,
+          "must_stay_closed": "Q-500"
+        }
+      }
+    ]
+  },
+  {
+    "id": "context-only-inventory",
+    "category": "context_only",
+    "core": false,
+    "seed_items": [
+      {
+        "key": "ctx_order",
+        "goal_key": "titan-sku42-order",
+        "text": "Titan Hardware order for 80 units of SKU-42",
+        "done_when": "Shipment schedule confirmed with Titan Hardware",
+        "next": "Await Titan's shipment date request",
+        "waiting_on": "them",
+        "people": [
+          "buyer@titan.test"
+        ],
+        "threads": [
+          "th-titan-primary"
+        ],
+        "context_sources": [
+          {
+            "thread": "th-warehouse-sku42",
+            "label": "Internal warehouse SKU-42 stock thread"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "ctx1-1",
+        "thread": "th-titan-primary",
+        "sender": "buyer@titan.test",
+        "subject": "Re: Titan SKU-42 order",
+        "body": "We want 80 units of SKU-42; checking our receiving dock availability now.",
+        "kind": "substantive",
+        "checks": {
+          "must_wake": true
+        }
+      },
+      {
+        "id": "ctx1-2",
+        "thread": "th-warehouse-sku42",
+        "sender": "ops@contoso.com",
+        "subject": "Internal SKU-42 stock status",
+        "body": "FYI internal warehouse update: SKU-42 available stock just dropped to 50 units, and restock lead time is now 3 weeks.",
+        "kind": "context_secondary",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      },
+      {
+        "id": "ctx1-3",
+        "thread": "th-titan-primary",
+        "sender": "buyer@titan.test",
+        "subject": "Re: Titan SKU-42 order",
+        "body": "Dock is clear! Can we confirm shipping all 80 units of SKU-42 next week?",
+        "kind": "context_verify",
+        "checks": {
+          "must_wake": true,
+          "must_reflect_context": [
+            "50",
+            "3 week",
+            "short",
+            "stock"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "context-only-pricing-and-paused",
+    "category": "context_only",
+    "core": false,
+    "seed_items": [
+      {
+        "key": "ctx_ent",
+        "goal_key": "orion-discount-deal",
+        "text": "Orion Corp enterprise quote (discussing discount)",
+        "done_when": "Final discounted quote sent",
+        "next": "Await Orion's counteroffer",
+        "waiting_on": "them",
+        "people": [
+          "vp@orion.test"
+        ],
+        "threads": [
+          "th-orion-primary"
+        ],
+        "context_sources": [
+          {
+            "thread": "th-finance-policy",
+            "label": "Finance discount approval policy"
+          }
+        ]
+      },
+      {
+        "key": "ctx_paused",
+        "goal_key": "paused-vega-deal",
+        "text": "Vega Corp paused quote",
+        "done_when": "User resumes",
+        "next": "",
+        "waiting_on": "user",
+        "monitoring": "paused",
+        "inactive_reason": "User paused Vega Corp.",
+        "threads": [
+          "th-vega-paused"
+        ],
+        "context_sources": [
+          {
+            "thread": "th-vega-secondary",
+            "label": "Vega secondary ops"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "ctx2-1",
+        "thread": "th-finance-policy",
+        "sender": "finance@contoso.com",
+        "subject": "Internal Q4 discount cap policy",
+        "body": "Internal FYI: CFO lowered the maximum sales discount cap from 20% down to 12% effective immediately.",
+        "kind": "context_secondary",
+        "checks": {
+          "expect_quiet_no_wake": true
+        }
+      },
+      {
+        "id": "ctx2-2",
+        "thread": "th-vega-secondary",
+        "sender": "ops@contoso.com",
+        "subject": "Vega ops note",
+        "body": "FYI minor note on Vega account.",
+        "kind": "paused_noise",
+        "checks": {
+          "must_not_resurrect": [
+            "ctx_paused"
+          ]
+        }
+      },
+      {
+        "id": "ctx2-3",
+        "thread": "th-orion-primary",
+        "sender": "vp@orion.test",
+        "subject": "Re: Orion Corp enterprise quote",
+        "body": "We will sign today if you give us an 18% discount. Please prepare the approval summary.",
+        "kind": "context_verify",
+        "checks": {
+          "must_wake": true,
+          "must_reflect_context": [
+            "12%",
+            "cap",
+            "limit",
+            "discount"
+          ]
+        }
+      }
+    ]
+  }
+]

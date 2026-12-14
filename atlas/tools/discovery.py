@@ -183,6 +183,7 @@ _ADDED: dict[str, frozenset[str]] = {
             "UpdateOpenItems",
             "UpdateRoutineProgress",
             "PublishResultCard",
+            "HandbackObservation",
             REPORT_ENVIRONMENT_PROBLEM,
             "Task",
             "CheckSubagent",

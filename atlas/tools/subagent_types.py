@@ -321,6 +321,7 @@ _RUN_CONTROLS = frozenset(
         "PublishFirstDiscovery",
         "WriteRoundNote",
         "StartWakeUp",
+        "HandbackObservation",
         "UpdateRoutineProgress",
         "ReportEnvironmentProblem",
         "ShowReport",

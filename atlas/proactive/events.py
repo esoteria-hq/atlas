@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from atlas.config import decision_model, execution_policy, rep_timezone
 from atlas.harness.agent import Agent
-from atlas.proactive import event_messages, recent_activity, urgent_signals
+from atlas.proactive import event_messages, recent_activity, urgent_signals, warm_workers
 from atlas.store import (
     first_discovery,
     heartbeat_file,
@@ -52,22 +52,30 @@ def enqueue(
         if receipt.admitted:
             return receipt.task_id or receipt.id
         toolset = _toolset(database, receipt.id, observation)
-        if label is None and observation.origin == "event" and toolset == "wake_up":
-            waiting = observations.waiting_wake_up(
-                database, observation, _citing_item(database, observation)
-            )
+        handed_back = warm_workers.handed_back_from_item(observation)
+        citing_item = _citing_item(database, observation, exclude=handed_back)
+        can_warm = (
+            label is None
+            and observation.origin == "event"
+            and toolset == "wake_up"
+            and handed_back is None
+        )
+        if can_warm:
+            waiting = observations.waiting_wake_up(database, observation, citing_item)
             if waiting is not None and observations.admit(database, receipt.id, waiting):
                 return waiting
         if tasks.queued_count(database) >= execution_policy().queued_tasks:
             observations.waiting(database, observation, why="the task queue is full", now=now)
             return None
-        identifier, session = receipt.id, uuid.uuid4().hex
-        start = _start(database, observation, receipt.id, label)
+        plan = _plan_session(database, observation, receipt.id, allow_warm=can_warm, now=now)
+        start = _start(database, observation, receipt.id, label, plan)
         task = agent.admit(
-            session, start.heading, trigger="event", toolset=toolset, model_text=start.text
+            plan.session, start.heading, trigger="event", toolset=toolset, model_text=start.text
         )
-        work_area_rules.wake_up(database, session, _found_by(observation), start.open_item)
-        observations.admit(database, identifier, task.id)
+        if plan.context_updates and plan.context_item is not None:
+            warm_workers.take_context_updates(database, plan.context_item, task.id)
+        work_area_rules.wake_up(database, plan.session, _found_by(observation), start.open_item)
+        observations.admit(database, receipt.id, task.id)
         database.execute(
             (
                 "INSERT INTO execution_cards(task_id,routine_id,title,scheduled_at,origin_kind,"
@@ -78,13 +86,13 @@ def enqueue(
                 event_messages.holding_heading(database, observation),
                 now,
                 start.origin_kind,
-                identifier,
+                receipt.id,
                 start.open_item,
             ),
         )
         round_started.admitted(database, task.id)
         database.execute(
-            "UPDATE discovery_batches SET task_id=? WHERE observation_id=?", (task.id, identifier)
+            "UPDATE discovery_batches SET task_id=? WHERE observation_id=?", (task.id, receipt.id)
         )
         database.execute(
             "INSERT INTO routine_progress(task_id,progress_json,quiet) VALUES(?,?,1)",
@@ -97,6 +105,42 @@ def enqueue(
 
 
 @dataclass(frozen=True)
+class _SessionPlan:
+    session: str
+    warm_session: tuple[str, int] | None
+    warm_target: str | None
+    warm_mode: warm_workers.WarmMode
+    context_item: str | None
+    context_updates: tuple[str, ...]
+    exclude_item: str | None
+
+
+def _plan_session(
+    database: sqlite3.Connection,
+    observation: Observation,
+    receipt_id: str,
+    *,
+    allow_warm: bool,
+    now: float,
+) -> _SessionPlan:
+    handed_back = warm_workers.handed_back_from_item(observation)
+    citing_item = _citing_item(database, observation, exclude=handed_back)
+    warm_mode = warm_workers.mode()
+    warm_target = citing_item or observations.decided_item(database, receipt_id)
+    if warm_target == handed_back:
+        warm_target = None
+    reused = (
+        warm_workers.reusable_session(database, warm_target, now=now, warm_mode=warm_mode)
+        if allow_warm and warm_mode != "off"
+        else None
+    )
+    session = reused[0] if reused is not None else uuid.uuid4().hex
+    context_item = warm_target if warm_mode == "smart" and handed_back is None else None
+    updates = tuple(_peek_context_updates(database, context_item))
+    return _SessionPlan(session, reused, warm_target, warm_mode, context_item, updates, handed_back)
+
+
+@dataclass(frozen=True)
 class _Start:
     heading: str
     text: str | None
@@ -104,8 +148,25 @@ class _Start:
     open_item: str | None
 
 
+def _peek_context_updates(database: sqlite3.Connection, item_id: str | None) -> list[str]:
+    if not item_id:
+        return []
+    return [
+        str(row[0])
+        for row in database.execute(
+            "SELECT summary FROM open_item_context_updates "
+            "WHERE item_id = ? AND delivered_to_task_id IS NULL ORDER BY created_at, rowid",
+            (item_id,),
+        ).fetchall()
+    ]
+
+
 def _start(
-    database: sqlite3.Connection, observation: Observation, receipt: str, label: str | None
+    database: sqlite3.Connection,
+    observation: Observation,
+    receipt: str,
+    label: str | None,
+    plan: _SessionPlan,
 ) -> _Start:
     if observation.origin == "check" and label is None:
         return _check(database, observation)
@@ -140,11 +201,24 @@ def _start(
         max_chars=recent_activity.WAKE_UP_MAX_CHARS,
     )
     activity_part = f"\n\n{activity}" if activity else ""
+    extra = ""
+    if plan.warm_session is not None and plan.warm_target is not None:
+        extra = warm_workers.warm_turn_preamble(
+            plan.warm_target,
+            plan.warm_session[1],
+            warm_mode=plan.warm_mode,
+            context_updates=plan.context_updates,
+        )
+    else:
+        if plan.context_updates:
+            extra += warm_workers.context_updates_block(plan.context_updates)
+        extra += warm_workers.handback_preamble(observation)
+    hint = _item_hint(database, receipt, exclude=plan.exclude_item)
     return _Start(
         heading,
-        heading + "\n" + look + _item_hint(database, receipt) + activity_part,
+        heading + "\n" + look + hint + extra + activity_part,
         observation.origin,
-        _citing_item(database, observation),
+        _citing_item(database, observation, exclude=plan.exclude_item),
     )
 
 
@@ -167,14 +241,21 @@ def _found_by(observation: Observation) -> WorkArea | None:
     return area if area in heartbeat_file.NAMES else None
 
 
-def _citing_item(database: sqlite3.Connection, observation: Observation) -> str | None:
-    item = open_items.citing_change(database, observation)
-    return item.id if item else None
+def _citing_item(
+    database: sqlite3.Connection, observation: Observation, *, exclude: str | None = None
+) -> str | None:
+    if exclude is None:
+        item = open_items.citing_change(database, observation)
+        return item.id if item else None
+    for item in open_items.all_citing_change(database, observation):
+        if item.id != exclude:
+            return item.id
+    return None
 
 
-def _item_hint(database: sqlite3.Connection, receipt: str) -> str:
+def _item_hint(database: sqlite3.Connection, receipt: str, *, exclude: str | None = None) -> str:
     item = observations.decided_item(database, receipt)
-    if not item:
+    if not item or item == exclude:
         return ""
     ends = observations.decided_score(database, receipt, "ends_item")
     if ends < decision_model().yes_at:
