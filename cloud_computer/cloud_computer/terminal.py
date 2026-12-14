@@ -172,11 +172,8 @@ class LocalTerminal:
         egress_allowlist: Sequence[str] | None = None,
         egress_policy: EgressPolicy | None = None,
     ) -> Command:
-        caller = asyncio.current_task()
-        if caller is not None:
-            self._calls[cast(asyncio.Task[object], caller)] = (session_id, task_id)
-        try:
-            return await self._execute(
+        execution: asyncio.Task[Command] = asyncio.create_task(
+            self._execute(
                 session_id,
                 command,
                 time_limit,
@@ -190,9 +187,21 @@ class LocalTerminal:
                 egress_allowlist,
                 egress_policy,
             )
+        )
+        tracked = cast(asyncio.Task[object], execution)
+        self._calls[tracked] = (session_id, task_id)
+        try:
+            return await execution
+        except asyncio.CancelledError:
+            current = asyncio.current_task()
+            if execution.cancelled() and not (current is not None and current.cancelling()):
+                return Command(exit_code=None, output="", timed_out=False, stopped=True, cut=False)
+            if not execution.done():
+                execution.cancel()
+                await asyncio.gather(execution, return_exceptions=True)
+            raise
         finally:
-            if caller is not None:
-                self._calls.pop(cast(asyncio.Task[object], caller), None)
+            self._calls.pop(tracked, None)
 
     async def _execute(
         self,

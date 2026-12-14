@@ -248,7 +248,9 @@ def test_a_reply_scripted_inside_the_tests_own_transaction_fails_loudly(
     settle = fake_openai.settle
     assert isinstance(settle, Settle)
     until(lambda: settle.engine.ended)
-    _started_routine(rpc)
+    pipeline = _saved_routine(rpc, "Pipeline", "Review the pipeline")
+    _ready_until_passes_after_scripting(monkeypatch, fake_openai, pipeline, passes=1)
+    rpc.call("routine.run", {"routine_id": pipeline})
     monkeypatch.setattr(runs_due, "HANG_GUARD", 1.0)
 
     with (

@@ -106,7 +106,7 @@ def _applied(database: sqlite3.Connection, key: str, assessment: Assessment) -> 
     while True:
         try:
             return apply(database, key, assessment)
-        except AssertionError:
+        except (AssertionError, ValueError):
             assert time.monotonic() < deadline, "the engine never let the card's research go"
             time.sleep(0.05)
 
