@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 import pytest
 
@@ -60,30 +60,9 @@ type EndingKind = Literal[
     "completed_with_run",
     "completed_without_run",
 ]
-WAKE_KINDS: tuple[WakeKind, ...] = (
-    "chat",
-    "compose",
-    "chat_approval_wake",
-    "watched_item_reply",
-    "card_approval_click",
-    "user_direction_continue",
-)
-FAULTS: tuple[FaultKind, ...] = (
-    "stop_before_claim",
-    "fence_before_claim",
-    "stop_during_prepare",
-    "fail_before_claim",
-    "fail_during_prepare",
-    "finish_failed_before_run",
-    "finish_stopped_before_run",
-)
-ENDINGS: tuple[EndingKind, ...] = (
-    "fail_after_run",
-    "stop_after_run",
-    "finish_failed_after_run",
-    "completed_with_run",
-    "completed_without_run",
-)
+WAKE_KINDS: tuple[WakeKind, ...] = get_args(WakeKind.__value__)
+FAULTS: tuple[FaultKind, ...] = get_args(FaultKind.__value__)
+ENDINGS: tuple[EndingKind, ...] = get_args(EndingKind.__value__)
 
 
 def _make_agent(database: sqlite3.Connection, fake_openai: FakeOpenAI) -> Agent:
@@ -381,7 +360,12 @@ def test_background_subagents_cannot_consume_reserved_interactive_slots(
     human = _seed_human_wake(database, agent, "chat", f"sub-{active_tasks}-{pressure}")
 
     assert all(is_held(agent, database, child, NOW) is True for child in bg_children)
+    assert all(
+        run_admission.not_started(database, child, now=NOW, resumed=False) == "queued"
+        for child in bg_children
+    )
     assert is_held(agent, database, human, NOW) is False
+    assert run_admission.not_started(database, human, now=NOW, resumed=False) is None
     assert _simulate_recovery_pass(database, agent, now=NOW) == [human.id]
 
 
@@ -403,6 +387,7 @@ def test_chat_subagents_still_run_when_background_quota_is_full(
         database, agent, "chat-child", trigger="job", status="ready", parent_id=chat_parent.id
     )
     assert is_held(agent, database, chat_child, NOW) is False
+    assert run_admission.not_started(database, chat_child, now=NOW, resumed=False) is None
 
 
 @pytest.mark.parametrize("active_tasks", [2, 4, 8, 16, 32])

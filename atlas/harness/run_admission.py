@@ -44,9 +44,13 @@ def not_started(
         if host_load.HUMAN_WAKE_PRIORITY_ENABLED
         else (task.parent_id is None and task.trigger in host_load.INTERACTIVE_TRIGGERS)
     )
+    human_subagent = task.parent_id is not None and (
+        not host_load.HUMAN_WAKE_PRIORITY_ENABLED
+        or task_counts.root_is_human_priority(connection, task.parent_id)
+    )
     background_blocked = (
-        task.parent_id is None
-        and not human
+        not human
+        and not human_subagent
         and host_load.background_held(
             running_total,
             task_counts.running(connection, now=now, excluding=task.id, background=True),
@@ -64,7 +68,7 @@ def not_started(
     )
     if not forgetting and (
         resumed
-        or task.parent_id is not None
+        or human_subagent
         or burst_slot
         or (running_total < active_tasks and not background_blocked)
     ):
