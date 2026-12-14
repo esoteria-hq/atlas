@@ -99,7 +99,7 @@ def _normalize_platform(system: str | None, machine: str | None) -> tuple[str, s
     return os_name, arch
 
 
-def pinned_release(*, system: str | None = None, machine: str | None = None) -> PinnedRelease:
+def _pinned_release(*, system: str | None = None, machine: str | None = None) -> PinnedRelease:
     """The pinned smolvm archive for this OS/architecture, or SmolvmUnavailable if unsupported."""
     key = _normalize_platform(system, machine)
     release = RUNTIMES.get(key)
@@ -115,7 +115,7 @@ def pinned_release(*, system: str | None = None, machine: str | None = None) -> 
 def preflight_platform(probe: PlatformProbe | None = None) -> PinnedRelease:
     """Check OS/architecture support and Linux `/dev/kvm` access before launching smolvm."""
     host = probe or PlatformProbe()
-    release = pinned_release(system=host.system, machine=host.machine)
+    release = _pinned_release(system=host.system, machine=host.machine)
     os_name, _ = _normalize_platform(host.system, host.machine)
     if os_name != "linux":
         return release
