@@ -34,6 +34,10 @@ section first, bullets after one opening sentence).
 - **Delivery line**, then: "If you notice something outside your task the user would want to know
   (money, a promise or deadline at risk, a reply that never came), add it at the end with its
   source; don't act on it."
+- **Resolve uncertainty before stopping** (executor and clone, `NO_USER_AND_LIMITS`): tells the
+  Subagent to resolve uncertainty from its assignment, files, and every relevant connected app in
+  `connected_now`, and to broaden empty searches (listing recent email threads with no filters, or
+  listing and reading relevant Slack channels) instead of quitting after one narrow empty search.
 - **Irreversible and externally visible actions** (executor, readonly too): the list leaves out
   creating or updating a ticket, since a requested issue edit is ordinary work in Atlas, and says
   "outside your cloud computer". Then: "You have no tool that

@@ -31,7 +31,10 @@ DELIVERY = (
 NO_USER_AND_LIMITS = (
     "You have no way to talk to the user directly, so do not ask follow-up questions. Do the work "
     "the rules below allow, and report what you found, what you did, and anything you stopped "
-    "short of."
+    "short of. Resolve uncertainty yourself from your assignment, files, and every relevant "
+    "connected app in connected_now before stopping. One empty keyword search never proves data "
+    "is missing: broaden filters, list recent email threads with no filters, or list and read "
+    "relevant Slack channels before concluding information is unavailable."
 )
 NO_USER = (
     "You have no way to talk to the user directly; do not ask follow-up questions, just do the "
