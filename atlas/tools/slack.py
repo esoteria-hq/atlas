@@ -61,7 +61,7 @@ async def slack_search(args: JsonObject, context: ToolContext) -> str:
     messages.sort(key=lambda pair: float(pair[1].ts), reverse=True)
     shown = messages[:limit]
     each = message_chars(len(shown))
-    note = _found(len(shown), sum(found.total for _, found in answered))
+    note = search_found_message(len(shown), sum(found.total for _, found in answered))
     if any(len(message.text) > each for _, message in shown):
         note += (
             " Some messages were cut to fit; fewer results (max_results) leave more room for each."
@@ -261,7 +261,13 @@ def _whole(reach: Reach, message: FoundMessage, zone: tzinfo) -> str:
     return f"{at} {message.author} in {where}:\n{message.text}"
 
 
-def _found(shown: int, total: int) -> str:
+def search_found_message(shown: int, total: int) -> str:
+    if shown == 0:
+        return (
+            "Found 0 messages. One empty search does not mean nothing is in Slack: try fewer or "
+            "simpler words, or call FindSlackPeopleAndChannels to list channels and people and "
+            "read relevant channel history with ReadSlackConversation."
+        )
     if total > shown:
         return (
             f"Showing the newest {shown} of {total} messages found. To narrow the search, add a"

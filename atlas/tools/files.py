@@ -87,7 +87,8 @@ async def connected_files_search(args: JsonObject, context: ToolContext) -> str:
     found.sort(key=lambda pair: pair[1].modified, reverse=True)
     result: dict[str, Any] = {
         "files": [_listed(reach, item) for reach, item in found[:limit]],
-        "message": _found(len(found[:limit])) + _only_atlas_files(reaches),
+        "message": search_found_message(len(found[:limit]), filtered=any(wanted))
+        + _only_atlas_files(reaches),
     }
     removed = await _removed(context, searched, wanted, limit)
     if removed:
@@ -414,9 +415,15 @@ def _only_atlas_files(reaches: list[Reach]) -> str:
     )
 
 
-def _found(count: int) -> str:
+def search_found_message(count: int, *, filtered: bool = False) -> str:
     if count == 0:
-        return "Found no files."
+        if not filtered:
+            return "Found no files."
+        return (
+            "Found no files. One empty search does not mean the file is missing: try a shorter "
+            "single keyword, drop the type filter, call SearchConnectedFiles with no filters to "
+            "list recent files, or open a known file ID or link directly with ReadConnectedFile."
+        )
     return "Found 1 file." if count == 1 else f"Found {count} files."
 
 

@@ -87,7 +87,7 @@ async def email_search(args: JsonObject, context: ToolContext) -> str:
     result: dict[str, Any] = {
         "threads": [_listed(reach, thread, zone) for reach, thread in shown],
         "times_in": mail_times.times_in(zone),
-        "message": _found(len(shown)),
+        "message": search_found_message(len(shown), filtered=is_filtered(fields)),
     }
     if problems:
         result["problems"] = problems
@@ -220,9 +220,30 @@ def _cut(text: str, limit: int) -> str:
     return f"{text[:limit]}\n[Cut: {len(text) - limit} more characters.]"
 
 
-def _found(count: int) -> str:
+def is_filtered(fields: SearchFields) -> bool:
+    return bool(
+        fields.sender
+        or fields.to
+        or fields.subject
+        or fields.words
+        or fields.after
+        or fields.before
+        or fields.unread
+        or fields.has_attachment
+        or fields.native
+    )
+
+
+def search_found_message(count: int, *, filtered: bool = False) -> str:
     if count == 0:
-        return "Found no threads."
+        if not filtered:
+            return "Found no threads."
+        return (
+            "Found no threads. One empty search does not mean the email is missing: before "
+            "concluding it is not in the mailbox, broaden the search by dropping narrow filters "
+            "(subject, dates, extra keywords) or call SearchEmailThreads with no filters "
+            "(max_results=25) to list the newest threads and inspect them by sender and subject."
+        )
     return "Found 1 thread." if count == 1 else f"Found {count} threads."
 
 
@@ -277,7 +298,8 @@ class ReadEmailThreadParams(BaseModel):
 _SEARCH_SCHEMA: JsonObject = schema_from_model(
     "Search the user's email in every connected mailbox. Returns matching threads, newest"
     " first, each labelled with the account it is in, its sender, date and opening words."
-    " The fields combine: every one given must match. Not for reading a whole thread: call"
+    " The fields combine: every one given must match. Omit all filters to list the newest"
+    " threads in the mailbox. Not for reading a whole thread: call"
     " ReadEmailThread with its account and thread_id.",
     SearchEmailThreadsParams,
 )

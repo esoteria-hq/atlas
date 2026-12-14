@@ -1,15 +1,16 @@
 ---
 name: using-connected-apps
-description: "When the user wants work in any connected app beyond one quick read: steps that depend on each other, paging through many records, batches, changes to records, paid or slow jobs, or checking whether something really happened, read this before your first step in the app, then the app's own guide."
+description: "When choosing between API, MCP, CLI, or browser routes for a connected app, or coordinating batched, paid/credit, asynchronous, or uncertain-recovery jobs across connectors. Skip for ordinary searches, reads, and direct single-record edits."
 ---
 
 # Using connected apps
 
-Load the matching using-<provider> guide before complex connector work: dependent operations,
-pagination/batching, paid lookups, asynchronous jobs, changes with prerequisites or uncertain
-result recovery. Reuse relevant instructions already in context. A simple self-contained read
-can proceed from its tool contract. Skills are internal instructions, not features the user
-configures. Answer in terms of the requested outcome.
+Ordinary searches, reads, and straightforward single-record edits can run straight from their tool
+schemas without loading this guide or every app's guide up front. Load the matching
+using-<provider> guide only when a workflow needs pagination, batching, paid lookups, asynchronous
+jobs, changes with prerequisites, or recovery from an uncertain result. Reuse relevant instructions
+already in context. Skills are internal instructions, not features the user configures. Answer in
+terms of the requested outcome.
 Read references/execution-routes.md when choosing between an API, MCP, CLI or browser path.
 
 1. Identify the requested app, account, target and result. Use GetDynamicTools to
