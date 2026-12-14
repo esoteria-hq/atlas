@@ -135,7 +135,7 @@ describe("Home's Today's output", () => {
     expect(region).not.toHaveTextContent(/Sources/);
   });
 
-  it("labels morning, pre-meeting, and post-meeting briefs on line 2 beside their summary, never routine or atlas docs", async () => {
+  it("labels morning, pre-meeting, and post-meeting briefs at the right edge, never routine or atlas docs", async () => {
     const engine = new FakeEngine();
     report(engine, "Confirm tester readiness.md", "brief", 10, {
       kind: "morning",
@@ -167,14 +167,18 @@ describe("Home's Today's output", () => {
     const atlasDoc = within(region).getByRole("button", { name: "IPL dashboard, unread" });
     const routine = within(region).getByRole("button", { name: "Pipeline check, unread" });
 
-    expect(morning).toHaveTextContent("Morning briefFirst move: check Ohio server.");
-    expect(pre).toHaveTextContent("Pre-meeting briefYou and Akash at 10:30 pm.");
-    expect(post).toHaveTextContent("Post-meeting briefShare retention numbers by Thursday.");
+    expect(morning).toHaveTextContent(
+      /^Confirm tester readinessFirst move: check Ohio server\.Morning brief/,
+    );
+    expect(pre).toHaveTextContent(/^Daily Catch-UpYou and Akash at 10:30 pm\.Pre-meeting brief/);
+    expect(post).toHaveTextContent(
+      /^Investor SyncShare retention numbers by Thursday\.Post-meeting brief/,
+    );
     expect(atlasDoc).not.toHaveTextContent(/Pre-meeting brief|Morning brief|Post-meeting brief/);
     expect(routine).not.toHaveTextContent(/Pre-meeting brief|Morning brief|Post-meeting brief/);
   });
 
-  it("keeps the Morning brief pill on a read morning brief", async () => {
+  it("keeps the right-aligned Morning brief pill on a read morning brief", async () => {
     const engine = new FakeEngine();
     report(engine, "Confirm tester readiness.md", "brief", 30, {
       kind: "morning",
@@ -187,7 +191,9 @@ describe("Home's Today's output", () => {
     const morning = await within(region).findByRole("button", {
       name: "Confirm tester readiness",
     });
-    expect(morning).toHaveTextContent("Morning briefFirst move: check Ohio server.");
+    expect(morning).toHaveTextContent(
+      /^Confirm tester readinessFirst move: check Ohio server\.Morning brief/,
+    );
   });
 
   it("lists nothing a chat made: neither its document nor a result its request let go", async () => {
