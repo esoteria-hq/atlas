@@ -245,21 +245,21 @@ function briefKindLabel(doc: Pick<DocSummary, "kind" | "meeting">): string | nul
   return null;
 }
 
-function docLine(doc: DocSummary, pinned = false) {
+function docEnd(doc: DocSummary, at: string, pinned = false) {
   const badge = briefKindLabel(doc);
-  if (!badge) return doc.line || undefined;
+  if (!badge) return <RowTime at={at} />;
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className="grid items-center justify-items-end">
       <span
-        className={
-          pinned
-            ? "flex-none rounded-[6px] bg-paper px-1.5 py-px text-faint font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
-            : "flex-none rounded-[6px] bg-paper-2 px-1.5 py-px text-faint font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
-        }
+        className={`col-start-1 row-start-1 rounded-full px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)] transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0 ${
+          pinned ? "bg-paper" : "bg-paper-2"
+        }`}
       >
         {badge}
       </span>
-      {doc.line && <span className="min-w-0 truncate">{doc.line}</span>}
+      <span className="col-start-1 row-start-1 tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        {at}
+      </span>
     </span>
   );
 }
@@ -271,8 +271,8 @@ function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
     <HomeRow
       icon={docIcon(doc)}
       title={<span className={read ? titleLook(read) : undefined}>{headingOf(doc)}</span>}
-      line={docLine(doc)}
-      end={<RowTime at={at} />}
+      line={doc.line || undefined}
+      end={docEnd(doc, at)}
       label={unreadName(headingOf(doc), !read)}
       description={["Wrote", doc.line ? kindName(doc) : null, doc.line || topLine(doc), at]
         .filter(Boolean)
@@ -354,8 +354,8 @@ function BriefRow({ brief, onRead }: { brief: DocSummary; onRead: () => void }) 
       icon={docIcon(brief)}
       unread
       title={headingOf(brief)}
-      line={docLine(brief, true)}
-      end={<RowTime at={at} />}
+      line={brief.line || undefined}
+      end={docEnd(brief, at, true)}
       label={unreadName(headingOf(brief), true)}
       description={[kindName(brief), brief.line, at].filter(Boolean).join(", ")}
       onOpen={onRead}
