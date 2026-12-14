@@ -61,11 +61,13 @@ export function report(
     preview = "",
     read = false,
     page = false,
+    meeting,
   }: {
-    kind?: "routine" | "document" | "atlas" | "morning";
+    kind?: "routine" | "document" | "atlas" | "morning" | "pre" | "post";
     preview?: string;
     read?: boolean;
     page?: boolean;
+    meeting?: { not_a_meeting?: boolean };
   } = {},
 ) {
   const file = publishedFile(engine, `${routine}-run`, name);
@@ -84,6 +86,7 @@ export function report(
     read_at: read ? minutesAgo(minutes) : null,
     file_id: file.id,
     routine_id: kind === "routine" ? routine : null,
+    ...(meeting ? { meeting } : {}),
   });
 }
 

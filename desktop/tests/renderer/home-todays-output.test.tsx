@@ -135,6 +135,62 @@ describe("Home's Today's output", () => {
     expect(region).not.toHaveTextContent(/Sources/);
   });
 
+  it("labels morning, pre-meeting, and post-meeting briefs on line 2 beside their summary, never routine or non-meeting docs", async () => {
+    const engine = new FakeEngine();
+    report(engine, "Confirm tester readiness.md", "brief", 10, {
+      kind: "morning",
+      preview: "First move: check Ohio server.",
+    });
+    report(engine, "Daily Catch-Up.md", "pre-brief", 8, {
+      kind: "pre",
+      preview: "You and Akash at 10:30 pm.",
+    });
+    report(engine, "Investor Sync.md", "post-brief", 6, {
+      kind: "post",
+      preview: "Share retention numbers by Thursday.",
+    });
+    report(engine, "Focus block notes.md", "pre-non-meeting", 5, {
+      kind: "pre",
+      preview: "Standalone doc.",
+      meeting: { not_a_meeting: true },
+    });
+    report(engine, "Pipeline check.md", "Pipeline check", 4, {
+      preview: "Three deals slipped.",
+    });
+    await openMainWindow({ engine, served: { meetings: "engine" } });
+
+    const region = await output();
+    const morning = await within(region).findByRole("button", {
+      name: "Confirm tester readiness, unread",
+    });
+    const pre = within(region).getByRole("button", { name: "Daily Catch-Up, unread" });
+    const post = within(region).getByRole("button", { name: "Investor Sync, unread" });
+    const nonMeeting = within(region).getByRole("button", { name: "Focus block notes, unread" });
+    const routine = within(region).getByRole("button", { name: "Pipeline check, unread" });
+
+    expect(morning).toHaveTextContent("Morning briefFirst move: check Ohio server.");
+    expect(pre).toHaveTextContent("Pre-meeting briefYou and Akash at 10:30 pm.");
+    expect(post).toHaveTextContent("Post-meeting briefShare retention numbers by Thursday.");
+    expect(nonMeeting).not.toHaveTextContent(/Pre-meeting brief|Morning brief|Post-meeting brief/);
+    expect(routine).not.toHaveTextContent(/Pre-meeting brief|Morning brief|Post-meeting brief/);
+  });
+
+  it("keeps the Morning brief pill on a read morning brief", async () => {
+    const engine = new FakeEngine();
+    report(engine, "Confirm tester readiness.md", "brief", 30, {
+      kind: "morning",
+      preview: "First move: check Ohio server.",
+      read: true,
+    });
+    await openMainWindow({ engine, served: { meetings: "engine" } });
+
+    const region = await output();
+    const morning = await within(region).findByRole("button", {
+      name: "Confirm tester readiness",
+    });
+    expect(morning).toHaveTextContent("Morning briefFirst move: check Ohio server.");
+  });
+
   it("lists nothing a chat made: neither its document nor a result its request let go", async () => {
     const engine = new FakeEngine();
     report(engine, "Pipeline check.md", "Pipeline check", 4);
