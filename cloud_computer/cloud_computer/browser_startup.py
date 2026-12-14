@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import json
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -146,9 +147,9 @@ class ReadySession(BrowserSession):
                     additional_headers=self.browser_profile.headers or None,
                     max_ws_frame_size=200 * 1024 * 1024,
                 )
-                _fail_detached_sessions(client)
                 self._cdp_client_root = client
                 await client.start()
+                _fail_detached_sessions(client)
                 targets = (await client.send.Target.getTargets())["targetInfos"]
                 if not any(
                     item["targetId"] == target and item["type"] == "page" for item in targets
@@ -267,68 +268,62 @@ class _DetachedSessionGuard:
 
     def __init__(self, client: Any) -> None:
         self._client = client
-        self._in_flight: dict[str, set[asyncio.Future[None]]] = {}
-        self._orig_send_raw = client.send_raw
+        self._session_requests: dict[str, set[int]] = {}
+        ws = client.ws
+        self._orig_ws_send = ws.send
         registry = client._event_registry
         self._orig_handle_event = registry.handle_event
-        object.__setattr__(client, "send_raw", self._send_raw)
+        object.__setattr__(ws, "send", self._ws_send)
         object.__setattr__(registry, "handle_event", self._handle_event)
         object.__setattr__(client, "_atlas_detach_guard", True)
 
-    def _prune_done_pending(self) -> None:
-        for mid, pending in list(self._client.pending_requests.items()):
-            if pending.done():
-                self._client.pending_requests.pop(mid, None)
+    def _track_request(self, session_id: str, msg_id: int) -> None:
+        pending = self._client.pending_requests.get(msg_id)
+        if pending is None:
+            return
+        bucket = self._session_requests.setdefault(session_id, set())
+        bucket.add(msg_id)
 
-    def _notify_detached(self, session_id: str) -> None:
-        for waiter in list(self._in_flight.get(session_id, ())):
-            if not waiter.done():
-                waiter.set_result(None)
+        def _cleanup(_: object) -> None:
+            if tracked := self._session_requests.get(session_id):
+                tracked.discard(msg_id)
+                if not tracked:
+                    self._session_requests.pop(session_id, None)
 
-    async def _send_raw(
-        self, method: str, params: Any = None, session_id: str | None = None
-    ) -> dict[str, Any]:
-        if not session_id:
-            return cast(
-                dict[str, Any],
-                await self._orig_send_raw(method=method, params=params, session_id=session_id),
-            )
-        detached: asyncio.Future[None] = asyncio.get_running_loop().create_future()
-        waiters = self._in_flight.setdefault(session_id, set())
-        waiters.add(detached)
-        call: asyncio.Task[dict[str, Any]] = asyncio.create_task(
-            self._orig_send_raw(method=method, params=params, session_id=session_id)
-        )
-        try:
-            done, _ = await asyncio.wait((call, detached), return_when=asyncio.FIRST_COMPLETED)
-            if call in done:
-                return call.result()
-            call.cancel()
-            with contextlib.suppress(BaseException):
-                await call
-            self._prune_done_pending()
-            raise RuntimeError(f"Target session {session_id} detached during {method}.")
-        except BaseException:
-            if not call.done():
-                call.cancel()
-                with contextlib.suppress(BaseException):
-                    await call
-            raise
-        finally:
-            waiters.discard(detached)
-            if not waiters:
-                self._in_flight.pop(session_id, None)
+        pending.add_done_callback(_cleanup)
+
+    async def _ws_send(self, message: Any, *args: Any, **kwargs: Any) -> Any:
+        if isinstance(message, str) and '"sessionId"' in message:
+            with contextlib.suppress(ValueError, TypeError):
+                parsed = json.loads(message)
+                if isinstance(parsed, dict):
+                    payload = cast(dict[str, Any], parsed)
+                    sid = payload.get("sessionId")
+                    mid = payload.get("id")
+                    if isinstance(sid, str) and isinstance(mid, int):
+                        self._track_request(sid, mid)
+        return await self._orig_ws_send(message, *args, **kwargs)
+
+    def _fail_session(self, session_id: str) -> None:
+        for msg_id in list(self._session_requests.pop(session_id, ())):
+            pending = self._client.pending_requests.pop(msg_id, None)
+            if pending is not None and not pending.done():
+                pending.set_exception(RuntimeError(f"Target session {session_id} detached."))
 
     async def _handle_event(self, method: str, params: Any, session_id: str | None = None) -> bool:
         if method == "Target.detachedFromTarget" and isinstance(params, dict):
             detached_session = cast(dict[str, Any], params).get("sessionId")
             if isinstance(detached_session, str):
-                self._notify_detached(detached_session)
+                self._fail_session(detached_session)
         return bool(await self._orig_handle_event(method, params, session_id))
 
 
 def _fail_detached_sessions(client: Any) -> None:
-    if client is not None and not getattr(client, "_atlas_detach_guard", False):
+    if (
+        client is not None
+        and client.ws is not None
+        and not getattr(client, "_atlas_detach_guard", False)
+    ):
         _DetachedSessionGuard(client)
 
 
