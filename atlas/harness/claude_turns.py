@@ -571,8 +571,8 @@ class _Turn:
         started = done is not None and done.ok and done.name == "Task"
         if started or self._message_id is None or self._message_id != self._nudged_message_id:
             run.delegate_note = ""
-            after_step.nudge(run, [asked.call.name], started=started)
-            self._nudged_message_id = self._message_id
+            if after_step.nudge(run, [asked.call.name], started=started):
+                self._nudged_message_id = self._message_id
         conversation_notes.write(run, grace=False)
         run.delegate_note = ""
         asked.answer.set_result(self._result(asked.call))

@@ -1,8 +1,7 @@
-"""The user's level, how much Atlas brings them from work it started itself, a
-user setting in config.yaml's `bringing:` saved by `SetWritingFirst` and Settings' What Atlas
-brings you, and the number of notifications a day it sets when the user gave none. It also tells
-a run of Atlas's own work the bar the user set (`harness/lessons_note.BAR`); nothing else
-reads it."""
+"""The user's level, how much Atlas brings them from work it started itself and how proactive it is
+in chat, a user setting in config.yaml's `bringing:` saved by `SetWritingFirst` and Settings' What
+Atlas brings you, and the number of notifications a day it sets when the user gave none. It also
+tells Atlas's runs the bar the user set (`harness/lessons_note.BAR` and `CHAT_BAR`)."""
 
 import json
 import logging

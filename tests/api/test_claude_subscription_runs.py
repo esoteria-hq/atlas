@@ -256,6 +256,19 @@ def test_claude_chat_receives_delegation_nudges_after_two_rounds_and_on_handoff(
     assert DELEGATE_NOW not in chat.answers["toolu_three"]
 
     fake_claude.turn(
+        Step(_atlas("SendToUser", {"content": "Checking."}, "toolu_ack")),
+        Step(_atlas("SearchRolodex", {"words": "Acme"}, "toolu_w1")),
+        Step(_atlas("SearchRolodex", {"words": "Globex"}, "toolu_w2")),
+        Step(_said("Checked both.")),
+    )
+    rpc.submit(rpc.call("session.create")["session_id"], "Check Acme and Globex")
+
+    with_ack = fake_claude.sessions[-1]
+    assert DELEGATE_NOW not in with_ack.answers["toolu_ack"]
+    assert DELEGATE_NOW not in with_ack.answers["toolu_w1"]
+    assert DELEGATE_NOW in with_ack.answers["toolu_w2"]
+
+    fake_claude.turn(
         Step(_atlas("Task", RESEARCH, "toolu_task")),
         Step(_said("Researching Acme.", "toolu_on_it")),
     )

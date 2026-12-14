@@ -1,4 +1,5 @@
-"""LESSONS.md as a run of work Atlas started itself reads it, in its Task note."""
+"""LESSONS.md as a run of work Atlas started itself reads it, and the user's `bringing` level as
+both background runs and the user's chat read it, in their Task note."""
 
 import sqlite3
 from collections.abc import Iterable, Sequence
@@ -10,7 +11,7 @@ from atlas.memory import lessons
 from atlas.source_evidence import context_of
 from atlas.store import comebacks, tasks
 from atlas.store.run_kind import Run
-from atlas.store.sessions import Message
+from atlas.store.sessions import Message, StoredNote
 
 HEADING = (
     "[LESSONS.md: what Atlas noticed from what the user did with the cards it brought unasked. "
@@ -71,6 +72,25 @@ _BARS = (
     *dict.fromkeys(bar for bars in (BAR, WITHOUT_QUIET[1]) for bar in bars.values() if bar),
     BALANCED,
 )
+CHAT_BAR: dict[Bringing, str] = {
+    "quiet": (
+        "The user set Atlas to Quiet: in chat, treat every non-urgent turn like a closed turn; "
+        "answer cleanly and stop, with no extra reads or follow-up offers."
+    ),
+    "balanced": "",
+    "eager": (
+        "The user set Atlas to Eager: on open turns (including when synthesizing a Subagent's "
+        "report), inspect high-signal items and close with 1-2 concrete, user-specific next-step "
+        "offers (such as deeper comparisons, calendar or schedule checks, prep, watches, or "
+        "missing app/browser connections) even when nothing is urgent; keep closed turns (like "
+        '"thanks" and explicit brevity asks) strictly to one short sentence with zero offers.'
+    ),
+}
+CHAT_BALANCED = (
+    "The user set Atlas back to Balanced: the chat bar told before no longer holds. "
+    "Use normal judgment for extra steps and follow-up offers."
+)
+_CHAT_BARS = (*[bar for bar in CHAT_BAR.values() if bar], CHAT_BALANCED)
 NO_LESSONS = "No lines now: the lessons told before no longer hold."
 
 
@@ -81,17 +101,19 @@ def lessons_note(
     history: Sequence[Message],
     today: date,
 ) -> tuple[str, str]:
-    """The trusted part (the bar the user set, the paragraph on lessons) and the lessons for the
-    reference, each "" when the run reads none or the session was told it as it is."""
-    if task is None or not _reads_lessons(database, task, run):
+    """The trusted part (the bar the user set, and the paragraph on lessons for Atlas's own runs)
+    and the lessons for the reference, each "" when the run reads none or the session was told it
+    as it is."""
+    if task is None or run.subagent:
         return "", ""
     notes = [note for message in history for note in message.notes]
-    reading, bars = (READING, BAR) if run.atlas_own else WITHOUT_QUIET
     level = bringing.level()
-    bar = bars[level] or BALANCED
-    told_bar = _newest(said for note in notes for said in _BARS if said in note.trusted)
-    if bar == told_bar or (told_bar is None and level == "balanced"):
-        bar = ""
+    if not _reads_lessons(database, task, run):
+        if run.kind.users_chat:
+            return _bar_delta(notes, level, CHAT_BAR, CHAT_BALANCED, _CHAT_BARS), ""
+        return "", ""
+    reading, bars = (READING, BAR) if run.atlas_own else WITHOUT_QUIET
+    bar = _bar_delta(notes, level, bars, BALANCED, _BARS)
     block = lessons.prompt_block(today)
     reference = f"{HEADING}\n{block or NO_LESSONS}"
     told_lessons = _newest(_told_lessons(context_of(note.evidence)) for note in notes)
@@ -100,6 +122,20 @@ def lessons_note(
     if any(reading in note.trusted for note in notes):
         reading = ""
     return "\n\n".join(part for part in (bar, reading) if part), reference
+
+
+def _bar_delta(
+    notes: Sequence[StoredNote],
+    level: Bringing,
+    bars: dict[Bringing, str],
+    balanced: str,
+    known: Sequence[str],
+) -> str:
+    bar = bars[level] or balanced
+    told = _newest(said for note in notes for said in known if said in note.trusted)
+    if bar == told or (told is None and level == "balanced"):
+        return ""
+    return bar
 
 
 def _newest(told: Iterable[str | None]) -> str | None:
@@ -111,8 +147,19 @@ def _told_lessons(context: str) -> str | None:
     return None if at < 0 else context[at:].split("\n\n", 1)[0]
 
 
+def chat_report_bar(database: sqlite3.Connection, task: tasks.Task | None, run: Run) -> str:
+    """The active non-balanced chat bar to re-surface on a user chat's subagent-report wake, so it
+    sits beside `child_outcomes` and `CHAT_REPORT` at synthesis time; "" otherwise."""
+    if (
+        task is None
+        or run.subagent
+        or _reads_lessons(database, task, run)
+        or not run.kind.users_chat
+    ):
+        return ""
+    return CHAT_BAR[bringing.level()]
+
+
 def _reads_lessons(database: sqlite3.Connection, task: tasks.Task, run: Run) -> bool:
-    if run.subagent:
-        return False
     kind = run.kind
     return kind.nobody_asked or kind.round or comebacks.item_of(database, task.id) is not None

@@ -91,8 +91,10 @@ REPORT = (
     "information and its effect on the work unless the user asks for a consolidated report. "
     f"Continue or redirect needed subagents and stop unnecessary work. {DRAFTS_BECOME_CARDS} "
     "Lead with the concrete thing that finished, not a bare pronoun like 'That' (the user cannot "
-    "see the background task). If it is stale, irrelevant, already handled or a duplicate, stay "
-    "silent."
+    "see the background task). When synthesizing subagent findings for the user, connect them to "
+    "what you know about the user and apply your ## Proactivity next-step bar rather than "
+    "relaying a dry report as-is. If it is stale, irrelevant, already handled or a duplicate, "
+    "stay silent."
 )
 
 OPEN_ITEMS = (
