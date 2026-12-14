@@ -1,6 +1,5 @@
 // Connected: every connected app as a card in sight, first on the page.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsConnected.tsx.
-import { useStore } from "@nanostores/react";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId } from "react";
 import type { McpConnectionView, McpPresetView } from "../../../contract/generated";
@@ -11,7 +10,6 @@ import { onMac } from "../../lib/platform";
 import { actsOnReturn } from "../../components/fresh-press-guard";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
-import { useConnectorsStore } from "../../store/connectors";
 import { useRovingList } from "../../components/use-roving-list";
 import { bringIntoView } from "../../lib/scroll-into-view";
 import { cn } from "../../lib/utils";
@@ -26,7 +24,6 @@ import {
   readWhen,
 } from "./connector-words";
 import { notesCheck } from "./mcp-notes-check";
-import { useDisconnect } from "./use-disconnect";
 
 /**
  * A connected card's key; a custom connection's is marked apart so it never meets a built-in app's.
@@ -58,8 +55,6 @@ export function ConnectedList({
   onManage: (c: Connector) => void;
   onManageCustom: (c: McpConnectionView) => void;
 }) {
-  const held = useStore(useConnectorsStore().$held);
-  const { undo } = useDisconnect();
   const now = useMinute();
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({
     fromRest: true,
@@ -67,12 +62,11 @@ export function ConnectedList({
   });
   const builtIn = (c: Connector) => {
     const label = labelOf(c, rows);
-    const holding = held[c.id] !== undefined;
-    const status = cardStatus(c, { offline, held: holding });
+    const status = cardStatus(c, { offline });
     const account = c.identity?.account;
     const heading = status.health === "ok" && account && status.words === account ? c.name : label;
     const when = c.access?.readAt ? readWhen(c.access.readAt, now) : (account ?? null);
-    const line = connectedLine(c, { offline, held: holding });
+    const line = connectedLine(c, { offline });
     return (
       <ConnectedCard
         key={cardKey(c)}
@@ -81,8 +75,7 @@ export function ConnectedList({
         label={label}
         heading={heading}
         status={status}
-        about={[!needsYou(c) && !holding ? when : null, line].filter(Boolean).join(" · ")}
-        undo={holding && held[c.id] === "waiting" ? () => undo(c) : null}
+        about={[!needsYou(c) ? when : null, line].filter(Boolean).join(" · ")}
         manage={{ onClick: () => onManage(c) }}
       />
     );
@@ -97,7 +90,6 @@ export function ConnectedList({
         label={c.name}
         status={customStatus(c)}
         about={[preset?.name, c.url, c.problem, notesCheck(preset)].filter(Boolean).join(" · ")}
-        undo={null}
         manage={{
           onClick: () => onManageCustom(c),
           disabled: offline,
@@ -123,7 +115,6 @@ function ConnectedCard({
   heading = label,
   status,
   about,
-  undo,
   manage,
 }: {
   cardKey: string;
@@ -132,7 +123,6 @@ function ConnectedCard({
   heading?: string;
   status: ConnectionStatus;
   about: string;
-  undo: (() => void) | null;
   manage: { onClick: () => void; disabled?: boolean; title?: string };
 }) {
   const described = useId();
@@ -174,12 +164,6 @@ function ConnectedCard({
           {about}
         </span>
       </span>
-      {undo && (
-        <Button variant="ghost" size="sm" aria-label={`Undo disconnecting ${label}`} onClick={undo}>
-          <Icon name="undo" size="xs" />
-          Undo
-        </Button>
-      )}
       <Button
         variant="quiet"
         size="sm"

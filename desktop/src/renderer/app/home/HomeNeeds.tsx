@@ -1,4 +1,4 @@
-// Home's "Stopping Atlas": only the asks that pass the escalation gate, three at most.
+// Home's "Needs you": only the asks that pass the escalation gate, three at most.
 import { needCounts, useNeeds } from "../../api/needs";
 import { SayHint } from "../../components/say";
 import { useShortWindow } from "../../lib/use-window-height";
@@ -23,7 +23,7 @@ export function HomeNeeds({
   return (
     <HomeSection
       anchor="holding-up"
-      label="Stopping Atlas"
+      label="Needs you"
       tone="stopped"
       more={{
         label: bothListsRead ? `All ${needCounts(items).all}` : "All",

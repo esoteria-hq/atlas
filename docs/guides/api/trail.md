@@ -12,7 +12,8 @@ The Trail: the calls Auto Review let go, `trail.list` and its records, seen rows
   so it leaves no line; one kept before still reads "Started on “…”" or "Gave new direction on
   “…”". Atlas's commands, deletes and pages it only opened on its cloud computer are its
   own working, never a line (live 2026-11-07 they were 16 "Ran commands" lines and counted as
-  acting in the user's name). Only the website and app line is a Result on Home. A card the user's typed "send it" decided (`decided_by` `typed`, `typed_yes.py`,
+  acting in the user's name). None of these receipts is a Result on Home, and each resolves its
+  link and say-so through its root task's session (`trail.root_sessions`). A card the user's typed "send it" decided (`decided_by` `typed`, `typed_yes.py`,
   `ApprovalDesk.typed_yes`) is `by` `typed`.
 
 - What Atlas did reads through `trail_handlers.py`: `trail.list {before?,
@@ -26,7 +27,7 @@ The Trail: the calls Auto Review let go, `trail.list` and its records, seen rows
   Reading starts no money research: `trail.shown {ids}` is Home saying which Result rows it drew
   (the first six, the rest once "N more today" opens), and only then does a card Result's research
   start, once (`financial.results_shown`; ids of anything else change nothing); `trail.list`
-  carries its `financial` view once it finishes; a Result with no card record (`reviewed:<id>`) has
+  carries its `financial` view once it finishes; a Result with no card record (`coding-pr:<id>`) has
   none.
   Records: each card that was sent, failed or may have gone (`card:<id>`; dismissed ones did
   nothing and aren't listed), with `sent` from the payload as approved, `out` unless it stayed on

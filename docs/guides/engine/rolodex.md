@@ -310,7 +310,8 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
   go, a rule's sentence, the account's Always allow, Auto Review or the user's request (what Auto
   Review let go in the user's own chat or Compose press reads as their request, since the
   reviewer lets through what the user asked for; Auto Review is named for Atlas's own work and a
-  routine's; `store.trail_reviewed` likewise); such a
+  routine's; `store.trail_reviewed` likewise, through the root task's session, though its receipts
+  are never `went_without_card`); such a
   card that went is `went_without_card`, one of Home's Results; one that Atlas's own work later
   made again, unsent, says `Atlas didn't send it again later.` from `store.sends_not_made_again`) and `store.trail_rolodex` (the Rolodex's
   readings per day and outcome, from `rolodex_readings` and their tasks, and the people's pages

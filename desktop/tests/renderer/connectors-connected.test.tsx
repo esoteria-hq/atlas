@@ -261,9 +261,7 @@ describe("Connectors: connected apps", () => {
     expect(fake.calls).toEqual(["key gong gk-new"]);
   });
 
-  it("Disconnect asks first, then waits thirty seconds with Undo before anything goes", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.setSystemTime(NOW);
+  it("Disconnect asks first, then disconnects immediately with no 30-second wait", async () => {
     const { user, fake } = await openConnectors();
     const disconnect = async () => {
       await user.click(within(tile("Gong")).getByRole("button", { name: "Manage Gong" }));
@@ -281,30 +279,20 @@ describe("Connectors: connected apps", () => {
         "Atlas stops reading Gong. Nothing it already read is deleted, and you can connect it again any time.",
       ),
     ).toBeInTheDocument();
+    expect(within(confirm).queryByText(/30 seconds/)).toBeNull();
+    expect(
+      within(confirm).getByText(
+        "Its sign-in or key is deleted from Atlas at once; connecting it again means signing in or adding the key again.",
+      ),
+    ).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Keep it connected" }));
     expect(screen.getByRole("dialog", { name: "Gong" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close" }));
 
     confirm = await disconnect();
     await user.click(within(confirm).getByRole("button", { name: "Disconnect" }));
-    expect(
-      screen.getByRole("button", { name: "Undo: Disconnecting Gong. It goes in 30 seconds" }),
-    ).toBeInTheDocument();
-    expect(within(tile("Gong")).getByText("Disconnecting")).toBeInTheDocument();
-    expect(
-      within(tile("Gong")).getByText(
-        "Atlas stops reading it and deletes its key in 30 seconds, unless you undo it.",
-      ),
-    ).toBeInTheDocument();
-    await user.click(within(tile("Gong")).getByRole("button", { name: "Undo disconnecting Gong" }));
-    expect(statuses()).toContain("Gong stays connected. Nothing was deleted.");
-    await act(() => vi.advanceTimersByTimeAsync(31_000));
-    expect(fake.calls).toEqual([]);
-
-    confirm = await disconnect();
-    await user.click(within(confirm).getByRole("button", { name: "Disconnect" }));
-    await act(() => vi.advanceTimersByTimeAsync(31_000));
-    expect(fake.calls).toEqual(["disconnect gong"]);
+    expect(screen.queryByRole("button", { name: /Undo: Disconnecting/ })).toBeNull();
+    await waitFor(() => expect(fake.calls).toEqual(["disconnect gong"]));
     await waitFor(() =>
       expect(within(connected()).queryByRole("article", { name: "Gong" })).toBeNull(),
     );
@@ -407,26 +395,6 @@ describe("Connectors: connected apps", () => {
     await railTo(user, "Home");
     await railTo(user, /^Connectors/);
     expect(await handed()).toHaveTextContent("Atlas is reading 1 row into your Rolodex");
-  });
-
-  it("a disconnect still waiting when the window closes goes at once", async () => {
-    const { user, fake } = await openConnectors();
-    await user.click(within(tile("Gong")).getByRole("button", { name: "Manage Gong" }));
-    await user.click(
-      within(screen.getByRole("dialog", { name: "Gong" })).getByRole("button", {
-        name: "Disconnect",
-      }),
-    );
-    await user.click(
-      within(screen.getByRole("dialog", { name: "Disconnect Gong?" })).getByRole("button", {
-        name: "Disconnect",
-      }),
-    );
-    expect(fake.calls).toEqual([]);
-    act(() => {
-      window.dispatchEvent(new Event("pagehide"));
-    });
-    expect(fake.calls).toEqual(["disconnect gong"]);
   });
 
   it("an Atlas that takes no files directly shows no Other ways in", async () => {

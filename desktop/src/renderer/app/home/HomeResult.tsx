@@ -67,16 +67,15 @@ export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?
           {byRule ? undefined : ownWordsMarked(letGo.words)}
         </CardRuleBox>
       )}
-      <CardFoot menu={offersAskFirst(by) ? <AskFirst record={record} /> : undefined}>
-        <Button size="sm" variant="ghost" onClick={() => navigator.go("trail", { id: record.id })}>
-          Open the record
-        </Button>
-        {opens && (
-          <CardMainKey onClick={() => window.atlas.links.open(opens.url)}>
-            Open in {opens.app}
-          </CardMainKey>
-        )}
-      </CardFoot>
+      {(offersAskFirst(by) || opens) && (
+        <CardFoot menu={offersAskFirst(by) ? <AskFirst record={record} /> : undefined}>
+          {opens && (
+            <CardMainKey onClick={() => window.atlas.links.open(opens.url)}>
+              Open in {opens.app}
+            </CardMainKey>
+          )}
+        </CardFoot>
+      )}
     </>
   );
   if (bare)

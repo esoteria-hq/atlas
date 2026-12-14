@@ -26,7 +26,6 @@ import {
 } from "../../api/connectors";
 import { AtlasLine, Page, ReadFailed, Skeleton, type Stat } from "../../components/page";
 import { useSaid } from "../../components/say";
-import { useConnectorsStore } from "../../store/connectors";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -60,7 +59,6 @@ export function ConnectorsPage() {
   const offline = useOffline();
   const custom = useCustomMcp();
   const catalog = useMcpCatalog();
-  const held = useStore(useConnectorsStore().$held);
   const presets = catalog.data?.presets ?? [];
   const [preset, setPreset] = useState<McpPresetView | null>(null);
   const adding = nav.tab === ADD_ACCOUNT;
@@ -170,7 +168,7 @@ export function ConnectorsPage() {
             </NeedsTheApp>
           )}
           <LostBanners
-            lost={need.filter((c) => held[c.id] === undefined)}
+            lost={need}
             custom={lostCustom}
             offline={offline}
             onReconnect={open}

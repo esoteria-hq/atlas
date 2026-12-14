@@ -222,13 +222,6 @@ export function MainWindow({
 
   useEffect(() => taskNotifications(engine, navigator), [engine, navigator]);
   useEffect(() => websiteClock(engine), [engine]);
-  useEffect(() => {
-    window.addEventListener("pagehide", connectors.flush);
-    return () => {
-      window.removeEventListener("pagehide", connectors.flush);
-      connectors.drop();
-    };
-  }, [connectors]);
   const launched = useLaunchTakeovers(navigator);
   useMainNavigation(navigator, reach, launched);
   useTellOpenChat(navigator.$nav);

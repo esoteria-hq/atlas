@@ -348,8 +348,7 @@ describe("Connectors from the engine", () => {
     );
   });
 
-  it("Remove reaches the engine once its thirty seconds are up, and the connector is there to add again", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  it("Remove reaches the engine at once, and the connector is there to add again", async () => {
     const engine = new FakeEngine();
     engine.connectSlack("priya@acme.com", "Priya", { name: "Acme", address: "acme.slack.com" });
     const { user } = await openConnectors(engine);
@@ -365,12 +364,12 @@ describe("Connectors from the engine", () => {
         name: "Disconnect",
       }),
     );
-    expect(engineRequests(engine, "connection.remove")).toEqual([]);
-    await act(() => vi.advanceTimersByTimeAsync(31_000));
 
-    expect(engineRequests(engine, "connection.remove")).toEqual([
-      { connection_id: "connection-1" },
-    ]);
+    await waitFor(() =>
+      expect(engineRequests(engine, "connection.remove")).toEqual([
+        { connection_id: "connection-1" },
+      ]),
+    );
     expect(engine.connections).toEqual([]);
     await waitFor(() => expect(screen.queryByRole("region", { name: "Connected" })).toBeNull());
     await user.click(

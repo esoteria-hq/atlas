@@ -29,7 +29,7 @@ it("draws no count until the approval list has answered, then the true number on
     late.push(() => exchange.answer({ sessions: [] }));
   };
   await openMainWindow({ engine, served: { meetings: "engine" } });
-  const stopping = await screen.findByRole("region", { name: "Stopping Atlas" });
+  const stopping = await screen.findByRole("region", { name: "Needs you" });
   await eventually(() => expect(late.length).toBeGreaterThan(1));
   const all = within(stopping).getByRole("button", { name: /^All/ });
   expect(all).toHaveAccessibleName("All");

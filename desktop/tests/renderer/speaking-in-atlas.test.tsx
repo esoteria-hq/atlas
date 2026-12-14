@@ -285,10 +285,9 @@ describe("a verb heard over Atlas's window", () => {
       );
     }
     const { say } = await openMainWindow({ engine });
-    await within(await screen.findByRole("region", { name: "Stopping Atlas" })).findByRole(
-      "region",
-      { name: EMAIL.summary },
-    );
+    await within(await screen.findByRole("region", { name: "Needs you" })).findByRole("region", {
+      name: EMAIL.summary,
+    });
 
     await say("next");
 

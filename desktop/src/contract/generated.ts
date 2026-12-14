@@ -14009,8 +14009,7 @@ export type TrailLive = "writing" | "paused";
  * `opens`: where a card that went shows in its app; null for anything else.
  * `went_without_card`: work that went with no card of its own (a rule, Always allow, Auto
  * Review, an Allow once earlier in the request, or the user's request let it go) and reached
- * outside or saved a routine or a skill: a card Atlas carried out that went out, or a call Auto
- * Review checked as it ran (a run's actions on the cloud computer, a routine or skill saved).
+ * outside, such as a card Atlas carried out that went out or a coding job's pull request.
  * Home's Today's output lists it until the user has seen it.
  * `done_for_you`: a card that went and changed only what the user keeps with Atlas (a Rolodex
  * delete or forget, a skill saved): it reached no one, and its record opens its receipt, headed

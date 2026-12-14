@@ -157,6 +157,38 @@ def atlas_tasks(database: sqlite3.Connection) -> set[str]:
     return {str(task) for (task,) in rows}
 
 
+def root_sessions(database: sqlite3.Connection) -> dict[str, str]:
+    """Each task id mapped to the session id of its highest existing ancestor task."""
+    rows = {
+        str(task_id): (str(parent_id) if parent_id is not None else None, str(session_id))
+        for task_id, parent_id, session_id in database.execute(
+            "SELECT id, parent_id, session_id FROM tasks"
+        )
+    }
+    resolved: dict[str, str] = {}
+
+    for task_id in rows:
+        if task_id in resolved:
+            continue
+        chain: list[str] = []
+        visiting: set[str] = set()
+        current = task_id
+        while True:
+            if current in resolved:
+                session_id = resolved[current]
+                break
+            parent_id, session_id = rows[current]
+            chain.append(current)
+            visiting.add(current)
+            if parent_id is None or parent_id not in rows or parent_id in visiting:
+                break
+            current = parent_id
+        for node in chain:
+            resolved[node] = session_id
+
+    return resolved
+
+
 def links(database: sqlite3.Connection) -> dict[str, Link | None]:
     """Where each hidden session a page's ask box keeps opens, by session id."""
     found: dict[str, Link | None] = {}

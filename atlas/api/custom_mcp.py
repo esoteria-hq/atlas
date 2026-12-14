@@ -279,7 +279,11 @@ class HostedMcp:
                 found.problem = "Sign-in could not be completed. Start again from Connectors."
             return sign_in_return.EXPIRED
         return sign_in_return.Page(
-            200, "Signed in", "Return to Atlas to choose tools and press Connect."
+            200,
+            "Signed in",
+            "You can close this tab and return to Atlas."
+            if attempt.preset_id
+            else "Return to Atlas to choose tools and press Connect.",
         )
 
     def status(self, attempt_id: str, now: float) -> McpStartResult:

@@ -24,6 +24,7 @@ from atlas.store.trail import (
     atlas_tasks,
     link_of_session,
     links,
+    root_sessions,
     routine_tasks,
 )
 
@@ -49,6 +50,8 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
         return []
     routines = routine_tasks(database)
     own = atlas_tasks(database)
+    roots = root_sessions(database)
+    sources = dict(database.execute("SELECT id, source FROM sessions").fetchall())
     by_session = {
         str(session): routines[str(task)]
         for task, session in database.execute("SELECT id, session_id FROM tasks")
@@ -77,6 +80,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
         out = went and not stays and not _words(kind, payload).alone(reached)
         undo = _undo(kind, payload, went, outcome)
         text = _text(kind, payload, reached, summary, went)
+        link_session = roots.get(str(task_id), str(session_id)) if task_id else str(session_id)
         entries.append(
             Entry(
                 id=CARD + str(card_id),
@@ -89,7 +93,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
                 if went
                 else _why(status, problem),
                 origin=facts(kind).trail_origin,
-                link=link_of_session(pages, source, session_id),
+                link=link_of_session(pages, sources.get(link_session, source), link_session),
                 out=out,
                 by=By("own")
                 if _saved_by_atlas(kind, payload)
@@ -110,7 +114,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
                 yes=_words(kind, payload).yes(payload),
                 task_id=str(task_id) if task_id else None,
                 undo=undo,
-                session_id=session_id,
+                session_id=link_session,
                 area=area,
             )
         )

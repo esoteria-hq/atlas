@@ -4,9 +4,9 @@ did."""
 import sqlite3
 
 from atlas.config_coding_agents import agent_display_name
-from atlas.store import coding_jobs, github_events, routines
+from atlas.store import coding_jobs, github_events
 from atlas.store.github_events import SetAside
-from atlas.store.trail import By, Entry, Link, link_of_session, links
+from atlas.store.trail import By, Entry, Link, link_of_session, links, root_sessions, routine_tasks
 
 CODING_JOB = "coding:"
 PULL_REQUEST = "coding-pr:"
@@ -29,7 +29,8 @@ def coding_jobs_launched(database: sqlite3.Connection) -> list[Entry]:
     jobs = coding_jobs.every(database)
     if not jobs:
         return []
-    sessions = dict(database.execute("SELECT id, session_id FROM tasks").fetchall())
+    roots = root_sessions(database)
+    routines_by_task = routine_tasks(database)
     sources = dict(database.execute("SELECT id, source FROM sessions").fetchall())
     pages = links(database)
     opened: dict[str, tuple[str, float]] = {
@@ -41,7 +42,7 @@ def coding_jobs_launched(database: sqlite3.Connection) -> list[Entry]:
     }
     entries: list[Entry] = []
     for job in jobs:
-        session_id = sessions.get(job.task_id, "")
+        root_session = roots.get(job.task_id, "")
         result = job.result
         state = _STATES.get(result.state, "Working") if result else "Working"
         commits = len(result.commits) if result else 0
@@ -61,7 +62,8 @@ def coding_jobs_launched(database: sqlite3.Connection) -> list[Entry]:
                 text=f"Handed “{job.title}” to {agent}",
                 detail=" · ".join(part for part in detail if part),
                 origin="coding_job",
-                link=link_of_session(pages, sources.get(session_id), session_id),
+                link=link_of_session(pages, sources.get(root_session), root_session),
+                session_id=root_session or None,
             )
         )
         if job.job_id in opened:
@@ -74,29 +76,34 @@ def coding_jobs_launched(database: sqlite3.Connection) -> list[Entry]:
                     text=f"Opened the pull request for “{job.title}”",
                     detail=url,
                     origin="coding_job",
-                    link=link_of_session(pages, sources.get(session_id), session_id),
+                    link=link_of_session(pages, sources.get(root_session), root_session),
                     out=True,
-                    by=_said_so(database, job.task_id, sources.get(session_id)),
+                    by=_said_so(routines_by_task, job.task_id, sources.get(root_session)),
                     went_without_card=True,
+                    session_id=root_session or None,
                 )
             )
     return entries
 
 
-def _said_so(database: sqlite3.Connection, task_id: str, source: str | None) -> By:
+def _said_so(routines_by_task: dict[str, tuple[str, str]], task_id: str, source: str | None) -> By:
     if source == "chat":
         return By("asked")
-    routine = routines.of_task(database, task_id)
+    routine = routines_by_task.get(task_id)
     if routine is not None:
-        return By("routine", routine.name)
+        return By("routine", routine[1])
     return By("own")
 
 
 def news_set_aside(database: sqlite3.Connection) -> list[Entry]:
+    items = github_events.set_aside_for_routines(database)
+    if not items:
+        return []
+    routines_by_task = routine_tasks(database)
     entries: list[Entry] = []
-    for news in github_events.set_aside_for_routines(database):
+    for news in items:
         job = coding_jobs.find(database, news.job_id)
-        routine = routines.of_task(database, job.task_id) if job else None
+        routine = routines_by_task.get(job.task_id) if job else None
         if job is None or routine is None:
             continue
         entries.append(
@@ -105,7 +112,7 @@ def news_set_aside(database: sqlite3.Connection) -> list[Entry]:
                 kind="did",
                 at=news.received_at,
                 text=f"Set aside GitHub's news of “{job.title}”'s pull request",
-                detail=f"Its routine {routine.name} is {_OFF[news.because]}, so nothing followed"
+                detail=f"Its routine {routine[1]} is {_OFF[news.because]}, so nothing followed"
                 " the coding job up",
                 origin="coding_job",
                 link=Link("routines"),

@@ -13,7 +13,6 @@ import {
 import { customLost } from "../../api/custom-mcp";
 import { macAppState, type MacAppState } from "../../api/local-connectors";
 import { categoryName, connectorCategory } from "./connector-categories";
-import { UNDO_MS } from "../../components/toast";
 import { clockOf, daysFrom, whenOf } from "../../lib/time";
 import { cap } from "../../lib/words";
 import type { Section } from "../shell/nav";
@@ -74,11 +73,7 @@ export function vaultName(vault: string): string {
   return parts[parts.length - 1] || vault;
 }
 
-export function cardStatus(
-  c: Connector,
-  { offline, held }: { offline: boolean; held: boolean },
-): ConnectionStatus {
-  if (held) return { words: "Disconnecting", health: "off" };
+export function cardStatus(c: Connector, { offline }: { offline: boolean }): ConnectionStatus {
   if (c.local?.kind === "mac") return macStatus(c.local.app);
   if (needsYou(c)) return { words: lostWords(c), health: "lost" };
   if (offline && !worksOffline(c)) return { words: "Waits for Atlas", health: "off" };
@@ -113,7 +108,7 @@ function heldBack(c: Connector): string | null {
 export function localStatus(c: Connector, offline: boolean): ConnectionStatus {
   const held = heldBack(c);
   if (held) return { words: held, health: "off" };
-  const status = cardStatus(c, { offline, held: false });
+  const status = cardStatus(c, { offline });
   if (c.local?.kind === "vault" && status.health === "ok" && c.local.state.vault) {
     return { words: `${CONNECTED} · ${status.words}`, health: "ok", title: c.local.state.vault };
   }
@@ -191,8 +186,6 @@ export const OPENS: Readonly<Record<string, { label: string; section: Section }>
   finance: { label: "See what it found", section: "approvals" },
 };
 
-export const HELD_FOR = `${UNDO_MS / 1000} seconds`;
-
 export function readWhen(at: string, now: Date): string {
   const t = new Date(at);
   return `read ${daysFrom(t.getTime(), now.getTime()) === 0 ? clockOf(t) : whenOf(t, now)}`;
@@ -222,16 +215,8 @@ const AFTER_SETTINGS: Readonly<Record<string, string>> = {
 
 export function connectedLine(
   c: Connector,
-  {
-    offline,
-    held,
-    settingsOpen = false,
-  }: { offline: boolean; held: boolean; settingsOpen?: boolean },
+  { offline, settingsOpen = false }: { offline: boolean; settingsOpen?: boolean },
 ): string {
-  if (held) {
-    const what = c.connect?.kind === "key" ? "key" : "sign-in";
-    return `Atlas stops reading it and deletes its ${what} in ${HELD_FOR}, unless you undo it.`;
-  }
   if (needsYou(c)) {
     const after = settingsOpen ? AFTER_SETTINGS[c.id] : undefined;
     if (after) return after;

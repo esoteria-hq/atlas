@@ -322,7 +322,7 @@ describe("the Approvals page", () => {
       engine.cards.set(card.id, card);
     }
     const { user } = await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     expect(await within(held).findAllByRole("region", { name: /^Email to sam/ })).toHaveLength(1);
     expect(within(held).getAllByRole("button", { name: /(^|: )Email to sam/ })).toHaveLength(2);
     const more = within(held).getByRole("button", { name: "All 6" });
@@ -365,7 +365,7 @@ describe("the Approvals page", () => {
     expect(screen.getByText(/^Atlas is stopped on 1 thing\./)).toBeInTheDocument();
     await railTo(user, "Home");
     expect(
-      within(await screen.findByRole("region", { name: "Stopping Atlas" })).getByRole("region", {
+      within(await screen.findByRole("region", { name: "Needs you" })).getByRole("region", {
         name: EMAIL.summary,
       }),
     ).toHaveTextContent("Gmail said the address bounced.");

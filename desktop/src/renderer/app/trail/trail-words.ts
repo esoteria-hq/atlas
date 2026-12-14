@@ -334,6 +334,13 @@ const CHORES: readonly Chore[] = [
         ? (records[0]?.text ?? "")
         : `Changed your routines ${records.length} times`,
   },
+  {
+    holds: (r) => from(r) === "cloud_computer",
+    said: (records) =>
+      records.length === 1
+        ? "Worked on the cloud computer"
+        : `Worked on the cloud computer ${records.length} times`,
+  },
 ];
 
 export function behindSaid(records: readonly TrailEntry[]): string {

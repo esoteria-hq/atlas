@@ -108,13 +108,13 @@ describe("one lost connection is one blocker", () => {
     expect(screen.queryByRole("status", { name: "Atlas's health" })).toBeNull();
   });
 
-  it("Home lists the blocker alone under an ink Stopping Atlas, and All counts once", async () => {
+  it("Home lists the blocker alone under an ink Needs you, and All counts once", async () => {
     const page = await openMainWindow({ engine: lostSlack() });
     await railTo(page.user, "Home");
-    const stopping = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const stopping = await screen.findByRole("region", { name: "Needs you" });
     expect(within(stopping).queryByText("Post in #deals")).toBeNull();
     expect(within(stopping).getByRole("button", { name: /^All 3/ })).toBeVisible();
-    const label = within(stopping).getByText("Stopping Atlas");
+    const label = within(stopping).getByText("Needs you");
     expect(label.closest(".text-ink")).toHaveClass("font-medium");
     expect(stopping.querySelector("[data-section-label] svg")).toBeNull();
     expect(await screen.findByText("Atlas is stopped on 1 thing.")).toBeVisible();
@@ -142,7 +142,7 @@ describe("one lost connection is one blocker", () => {
     off.modelProblem = { problem: "Atlas can't reach its AI model", since: 1, fix: "ours" };
     const again = await openMainWindow({ engine: off });
     await railTo(again.user, "Home");
-    await screen.findByRole("region", { name: "Stopping Atlas" });
+    await screen.findByRole("region", { name: "Needs you" });
     expect(await screen.findByRole("status", { name: "Atlas's health" })).toHaveTextContent(
       /AI model/,
     );
