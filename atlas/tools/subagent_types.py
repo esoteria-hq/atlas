@@ -356,7 +356,13 @@ _MONEY = frozenset(
     }
 )
 _PROSPECT_CHANGES = frozenset(
-    {"FindApolloProspects", "SaveAppProspects", "EditProspectList", "FilterProspectList"}
+    {
+        "FindApolloProspects",
+        "SaveAppProspects",
+        "EditProspectList",
+        "FilterProspectList",
+        "ResearchProspectList",
+    }
 )
 _KEEPS_ATLAS = frozenset(
     {
