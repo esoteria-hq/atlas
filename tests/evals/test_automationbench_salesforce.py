@@ -133,7 +133,7 @@ def test_patch_with_null_clears_string_fields_on_contact_and_lead() -> None:
     assert sf.asked(account_patch).body == {"Phone": None}
 
 
-def test_is_deleted_and_opportunity_closed_won_predicates_and_sync() -> None:
+def test_is_deleted_predicates_rewrite_outside_string_literals() -> None:
     sf = Salesforce()
 
     deleted_req = request(
@@ -152,6 +152,19 @@ def test_is_deleted_and_opportunity_closed_won_predicates_and_sync() -> None:
     )
     assert "Description = 'IsDeleted = false'" in sf.asked(literal_req).params["q"]
 
+    task_req = request(
+        "GET",
+        f"{BASE}/query",
+        params={"q": "SELECT Id, Subject FROM Task WHERE IsDeleted = false AND IsClosed = true"},
+    )
+    rewritten_task = sf.asked(task_req).params["q"]
+    assert "StageName" not in rewritten_task
+    assert "IsClosed = true" in rewritten_task
+
+
+def test_opportunity_closed_won_predicates_and_response_sync() -> None:
+    sf = Salesforce()
+
     opp_req = request(
         "GET",
         f"{BASE}/query",
@@ -165,15 +178,6 @@ def test_is_deleted_and_opportunity_closed_won_predicates_and_sync() -> None:
     rewritten_opp = sf.asked(opp_req).params["q"]
     assert "StageName LIKE 'Closed%'" in rewritten_opp
     assert "StageName LIKE 'Closed Won%'" in rewritten_opp
-
-    task_req = request(
-        "GET",
-        f"{BASE}/query",
-        params={"q": "SELECT Id, Subject FROM Task WHERE IsDeleted = false AND IsClosed = true"},
-    )
-    rewritten_task = sf.asked(task_req).params["q"]
-    assert "StageName" not in rewritten_task
-    assert "IsClosed = true" in rewritten_task
 
     synced = sf.response(
         opp_req,
@@ -302,14 +306,7 @@ def test_unknown_soql_fields_return_400_invalid_field_while_atlas_queries_pass()
     for obj in salesforce_records.OBJECTS:
         if obj.name in {"ContentNote", "EmailMessage"}:
             continue
-        soql = salesforce_records.soql(
-            obj,
-            rep="005REP000000000001",
-            since=1700000000.0,
-            until=None,
-            newest_first=True,
-            on=("003BENCH0000000001",),
-        )
+        soql = f"SELECT {salesforce_records.fields(obj)} FROM {obj.name}"
         assert sf.answer_here(request("GET", f"{BASE}/query", params={"q": soql})) is None
     for obj in salesforce_records.OBJECTS:
         if obj.name in salesforce_changes.FIELDS:
@@ -346,7 +343,7 @@ def test_dotted_relationship_fields_nest_without_overwriting_record_name() -> No
                 {"records": [{"Id": "001A", "Name": "BigClient Corp", "Tier": "Enterprise"}]}
             )
         if "FROM User" in q:
-            return json.dumps({"records": [{"Id": "005A", "Name": "Alex Rep"}]})
+            return json.dumps({"records": [{"Id": "005A", "Name": "Alex Owner"}]})
         return json.dumps({"records": []})
 
     req = request(
@@ -371,7 +368,7 @@ def test_dotted_relationship_fields_nest_without_overwriting_record_name() -> No
     }
     assert record["Owner"] == {
         "attributes": {"type": "User", "url": "/services/data/v67.0/sobjects/User/005A"},
-        "Name": "Alex Rep",
+        "Name": "Alex Owner",
     }
     assert "AccountId" not in record
     assert "OwnerId" not in record

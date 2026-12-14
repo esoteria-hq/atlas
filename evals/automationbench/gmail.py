@@ -80,6 +80,8 @@ class Gmail:
 
 def _message(flat: Json, shape: str, only: list[str] | None) -> Json:
     sent_at = int(flat.get("internal_date") or flat.get("date") or 0)
+    if 0 < sent_at < 10**11:
+        sent_at *= 1000
     sender = str(flat.get("from") or "")
     if name := flat.get("from_name"):
         sender = f"{name} <{sender}>"
