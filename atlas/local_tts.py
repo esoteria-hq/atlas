@@ -17,7 +17,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast
 
-import av
 import httpx
 import numpy as np
 
@@ -342,6 +341,8 @@ def _get_phonemizer(installed: InstalledTts, accent: TtsAccent) -> KokoroPhonemi
 
 def encode_mp3(samples: np.ndarray[Any, Any], *, sample_rate: int = SAMPLE_RATE) -> bytes:
     """Encode mono float32 PCM (`[-1, 1]`) into MP3 bytes using Atlas's bundled PyAV."""
+    import av
+
     pcm = np.clip(samples.reshape(-1), -1.0, 1.0)
     pcm16 = (pcm * 32767.0).astype(np.int16)
     buf = io.BytesIO()

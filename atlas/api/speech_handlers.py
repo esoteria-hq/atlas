@@ -197,19 +197,19 @@ async def tts_choose(connection: RpcConnection, params: TtsModelParams) -> Speec
     return view(connection.accounts.speech_downloads, connection.accounts.tts_downloads)
 
 
-async def tts_download(connection: RpcConnection, params: TtsModelParams) -> SpeechView:
+async def _tts_download(connection: RpcConnection, params: TtsModelParams) -> SpeechView:
     model = _local_tts(params.model)
     connection.accounts.tts_downloads.start(model)
     return view(connection.accounts.speech_downloads, connection.accounts.tts_downloads)
 
 
-async def tts_cancel(connection: RpcConnection, params: TtsModelParams) -> SpeechView:
+async def _tts_cancel(connection: RpcConnection, params: TtsModelParams) -> SpeechView:
     model = _local_tts(params.model)
     await connection.accounts.tts_downloads.cancel(model)
     return view(connection.accounts.speech_downloads, connection.accounts.tts_downloads)
 
 
-async def tts_delete(connection: RpcConnection, params: TtsModelParams) -> SpeechView:
+async def _tts_delete(connection: RpcConnection, params: TtsModelParams) -> SpeechView:
     model = _local_tts(params.model)
     await connection.accounts.tts_downloads.delete(model)
     return view(connection.accounts.speech_downloads, connection.accounts.tts_downloads)
@@ -485,7 +485,7 @@ SPEECH_ANSWERS = (
     ),
     rpc(
         "speech.tts_download",
-        tts_download,
+        _tts_download,
         (
             "Start downloading the built-in local voice-memo TTS model in the background;"
             " speech.get reports its progress."
@@ -493,12 +493,12 @@ SPEECH_ANSWERS = (
     ),
     rpc(
         "speech.tts_cancel",
-        tts_cancel,
+        _tts_cancel,
         "Stop an in-progress local voice-memo TTS download.",
     ),
     rpc(
         "speech.tts_delete",
-        tts_delete,
+        _tts_delete,
         "Delete the downloaded local voice-memo TTS weights from this computer.",
     ),
     rpc(
