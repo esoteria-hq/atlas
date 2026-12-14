@@ -358,6 +358,30 @@ def _record_warm(
     _record(using, observation, awake, None, item_id, model)
 
 
+def _route_context_only(using: Using, observation: observations.Observation) -> bool:
+    database = using.database
+    subscribers = warm_workers.active_context_subscribers(database, observation)
+    if not subscribers:
+        return False
+    decision = warm_workers.noise_filter_decision(observation)
+    if (
+        decision.action != "drop"
+        and (receipt := observations.receipt_id(database, observation)) is not None
+    ):
+        warm_workers.record_context_updates(
+            database, observation, receipt, subscribers, now=using.clock().timestamp()
+        )
+    _record_warm(
+        using, observation, subscribers[0].id, warm_workers.CONTEXT_ONLY_MODEL, awake=False
+    )
+    observations.cancel(
+        database,
+        observation,
+        why=f"Context-only update recorded for Open item {subscribers[0].id}",
+    )
+    return True
+
+
 def _handled_by_warm_routing(
     using: Using, observation: observations.Observation, warm_mode: warm_workers.WarmMode
 ) -> bool:
@@ -367,51 +391,22 @@ def _handled_by_warm_routing(
         return False
     database = using.database
     active_citing = warm_workers.active_citing_items(database, observation)
-    if active_citing:
-        target = active_citing[0]
-        if warm_mode == "naive":
-            _record_warm(using, observation, target.id, warm_workers.PASS_THROUGH_MODEL, awake=True)
-            return True
-        decision = warm_workers.noise_filter_decision(observation)
-        if decision.action == "drop":
-            _record_warm(
-                using, observation, target.id, warm_workers.SMART_FILTER_MODEL, awake=False
-            )
-            observations.cancel(
-                database, observation, why=f"Warm smart filter dropped noise: {decision.reason}"
-            )
-            return True
-        if decision.action == "pass":
-            _record_warm(using, observation, target.id, warm_workers.PASS_THROUGH_MODEL, awake=True)
-            return True
-        return False
-    if warm_mode == "smart":
-        subscribers = warm_workers.active_context_subscribers(database, observation)
-        if subscribers:
-            decision = warm_workers.noise_filter_decision(observation)
-            if decision.action != "drop":
-                receipt = observations.receipt_id(database, observation)
-                if receipt is not None:
-                    warm_workers.record_context_updates(
-                        database,
-                        observation,
-                        receipt,
-                        subscribers,
-                        now=using.clock().timestamp(),
-                    )
-            _record_warm(
-                using,
-                observation,
-                subscribers[0].id,
-                warm_workers.CONTEXT_ONLY_MODEL,
-                awake=False,
-            )
-            observations.cancel(
-                database,
-                observation,
-                why=f"Context-only update recorded for Open item {subscribers[0].id}",
-            )
-            return True
+    if not active_citing:
+        return warm_mode == "smart" and _route_context_only(using, observation)
+    target = active_citing[0]
+    if warm_mode == "naive":
+        _record_warm(using, observation, target.id, warm_workers.PASS_THROUGH_MODEL, awake=True)
+        return True
+    decision = warm_workers.noise_filter_decision(observation)
+    if decision.action == "drop":
+        _record_warm(using, observation, target.id, warm_workers.SMART_FILTER_MODEL, awake=False)
+        observations.cancel(
+            database, observation, why=f"Warm smart filter dropped noise: {decision.reason}"
+        )
+        return True
+    if decision.action == "pass":
+        _record_warm(using, observation, target.id, warm_workers.PASS_THROUGH_MODEL, awake=True)
+        return True
     return False
 
 
