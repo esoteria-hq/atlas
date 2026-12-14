@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "Document and Canvas revisions",
+      "sentence": "Comment on specific sections, batch revisions in one turn, and compare or restore earlier Document and Canvas versions."
+    },
+    {
+      "name": "Free local voice memos",
+      "sentence": "Voice memos now speak locally by default with no paid speech key, or connect to your own local server."
+    },
+    {
+      "name": "Redesigned Coding settings",
+      "sentence": "Choose Pi by default or switch among seven coding agents in Settings, with full model routing across each one."
+    },
+    {
+      "name": "Cloud computer without Docker",
+      "sentence": "Run an isolated self-hosted cloud computer in a lightweight virtual machine without installing Docker Desktop."
+    },
+    {
+      "name": "Better PDF reading",
+      "sentence": "Atlas now reads multi-column PDFs, scanned pages offline, and long document outlines without losing tables or middle sections."
+    }
+  ],
+  "fixed": [
+    "Proactive chats and background rounds now follow your attention settings, track open items cleanly, and avoid unrelated week-long cooldowns.",
+    "Home now separates briefs from noisy background logs, and disconnecting an app in Connectors applies immediately after confirmation.",
+    "Subscription reasoning effort now carries through to background runs and subagents, with one-click CLI updates in Settings.",
+    "Google Docs, Slides, Gmail watches, Microsoft calendars, and rotated sign-in connections now recover and sync reliably.",
+    "Memory and self-improvement now keep your preferences balanced, honor forgotten topics immediately, and roll back unhelpful changes automatically."
+  ],
+  "more_fixes": 5
+}
