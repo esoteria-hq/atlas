@@ -91,9 +91,7 @@ def _propose_waterfall_card(
     primary = plan.steps[0]
     chain_label = " → ".join(step.name for step in plan.steps)
     action_label = (
-        f"Email waterfall ({chain_label}), {wanted}-row test run"
-        if sample_rows is not None
-        else f"Email waterfall ({chain_label})"
+        f"Get work emails ({wanted}-row test run)" if sample_rows is not None else "Get work emails"
     )
     payload: JsonObject = {
         "app": chain_label,
@@ -137,10 +135,13 @@ def _propose_waterfall_card(
         if combined_balance is None
         else f"the user has {credits(combined_balance)} combined credits"
     )
+    est = wanted * CREDITS_PER_EMAIL
+    people_word = "person" if wanted == 1 else "people"
+    credit_word = "credit" if est == 1 else "credits"
     said = (
-        f"Proposed: enriching {wanted:,} people on “{plan.listed.name}” via {chain_label} (up to"
-        f" {credits(wanted * CREDITS_PER_EMAIL)} credits; {has}) is waiting for the user's approval"
-        f" in Atlas. No credits have been spent.{dropped}"
+        f"Proposed: enriching {wanted:,} {people_word} on “{plan.listed.name}” via {chain_label}"
+        f" (up to {credits(est)} {credit_word}; {has}) is waiting for the user's approval in Atlas."
+        f" No credits have been spent.{dropped}"
     )
     result: dict[str, Any] = {
         "approval_id": card.id,
