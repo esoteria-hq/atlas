@@ -6,9 +6,13 @@ import argparse
 import base64
 import json
 import secrets
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 type Json = dict[str, Any]
 
@@ -48,6 +52,27 @@ def vault_key() -> str:
     """A case's profile's own Vault key, which every installed Atlas has: its sign-ins are kept
     sealed with it, so connecting an app needs one."""
     return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
+
+
+@contextmanager
+def task_models_file(home: Path, model: str) -> Generator[None]:
+    """Point `paths.models_file()` at a throwaway copy with `model` as both main and reviewer
+    model so `data_recipients` and Auto Review match the evaluated `--model`."""
+    from atlas import paths
+
+    original = paths.models_file
+    shipped = original()
+    settings = yaml.safe_load(shipped.read_text())
+    settings["llm"]["model"] = model
+    if isinstance(settings["llm"].get("reviewer"), dict):
+        settings["llm"]["reviewer"]["model"] = model
+    override = home / "models.yaml"
+    override.write_text(yaml.safe_dump(settings))
+    paths.models_file = lambda: override
+    try:
+        yield
+    finally:
+        paths.models_file = original
 
 
 def write_report(here: Path, model: str, results: list[Json]) -> None:

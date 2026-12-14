@@ -3,8 +3,10 @@
 primary, so its answers are unwrapped into Google's resources; it has no free/busy, so that is
 read from the calendar's events."""
 
+import re
 from datetime import datetime
 from typing import Any, cast
+from urllib.parse import quote, unquote
 
 import httpx
 
@@ -39,9 +41,10 @@ class GoogleCalendar:
     def asked(self, request: httpx.Request) -> Asked:
         sent = asked_as_sent(request)
         if not request.url.path.endswith("/freeBusy"):
-            return sent
+            url = self._rewrite_primary_url(sent.url)
+            return Asked(sent.method, url, sent.params, sent.body)
         body = json_object(sent.body) or {}
-        first = _free_busy_ids(body)[0]
+        first = self._resolve_calendar_id(_free_busy_ids(body)[0])
         return _free_busy_asked(sent, first, body)
 
     async def answer(self, request: httpx.Request, fetch: Fetch) -> httpx.Response:
@@ -54,9 +57,21 @@ class GoogleCalendar:
         body = json_object(sent.body) or {}
         calendars: Json = {}
         for calendar_id in _free_busy_ids(body):
-            text = await fetch(_free_busy_asked(sent, calendar_id, body))
+            resolved = self._resolve_calendar_id(calendar_id)
+            text = await fetch(_free_busy_asked(sent, resolved, body))
             calendars[calendar_id] = _free_busy_entry(json_object(parsed(text)))
         return answer(request, 200, {"kind": "calendar#freeBusy", "calendars": calendars})
+
+    def _resolve_calendar_id(self, calendar_id: str) -> str:
+        return "primary" if unquote(calendar_id).lower() == self._user.lower() else calendar_id
+
+    def _rewrite_primary_url(self, url: str) -> str:
+        if not self._user:
+            return url
+        raw = re.escape(self._user)
+        encoded = re.escape(quote(self._user, safe=""))
+        pattern = re.compile(rf"(/calendars/)(?:{encoded}|{raw})(?=/|$)", re.IGNORECASE)
+        return pattern.sub(r"\1primary", url)
 
     def response(self, request: httpx.Request, text: str) -> httpx.Response:
         found = json_object(parsed(text))

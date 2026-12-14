@@ -81,8 +81,8 @@ def build_parser(default_model: str) -> argparse.ArgumentParser:
     parser.add_argument("--label", default="")
     parser.add_argument("--without-rules", action="store_true", help="send the request alone")
     parser.add_argument("--max-usd", type=float, default=20.0)
-    parser.add_argument("--task-usd", default="3")
-    parser.add_argument("--task-calls", type=int, default=80)
+    parser.add_argument("--task-usd", default="15")
+    parser.add_argument("--task-calls", type=int, default=150)
     parser.add_argument("--task-seconds", type=float, default=900)
     parser.add_argument("--bench-repo", type=Path, default=BENCH_REPO)
     parser.add_argument(

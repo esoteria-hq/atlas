@@ -27,7 +27,7 @@ from typing import Any
 from openai import AsyncOpenAI
 
 from evals.engine import recorded_steps, routines_off
-from evals.runner import trial_switches, vault_key, write_report
+from evals.runner import task_models_file, trial_switches, vault_key, write_report
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Rpc
@@ -268,7 +268,7 @@ def profile(
     from atlas.api.app import create_app
     from atlas.integrations.providers import Providers
 
-    with in_profile(home):
+    with in_profile(home), task_models_file(home, model):
         if not paths.config_file().exists():
             paths.config_file().write_text(LIMITS + trial_switches())
         app = create_app(

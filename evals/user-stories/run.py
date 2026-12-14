@@ -22,7 +22,7 @@ from typing import Any
 from openai import AsyncOpenAI
 
 from evals.engine import recorded_steps, routines_off
-from evals.runner import trial_switches, write_report
+from evals.runner import task_models_file, trial_switches, write_report
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
@@ -60,7 +60,7 @@ def profile(model: str, *, openai: AsyncOpenAI | None = None) -> Generator[Rpc]:
 
     previous_home = os.environ.get("ATLAS_HOME")
     try:
-        with tempfile.TemporaryDirectory() as home:
+        with tempfile.TemporaryDirectory() as home, task_models_file(Path(home), model):
             os.environ["ATLAS_HOME"] = home
             paths.config_file().write_text(LIMITS + trial_switches())
             name_cloud_computer()

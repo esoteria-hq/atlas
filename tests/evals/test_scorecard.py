@@ -177,6 +177,7 @@ def test_ingestors_parse_all_phase1_suite_formats(tmp_path: Path) -> None:
     )
     skills = ingest_report("skill_picking", skills_path)
     assert skills.pass_rate == 0.9 and suite_score(skills) == 87.0
+    assert skills.infra_error_rate == 0.0
 
     std_path = _write_json(tmp_path / "std.json", {"passed": 5, "total": 6, "cases": []})
     comp = ingest_report("compression_summaries", std_path)
@@ -186,6 +187,24 @@ def test_ingestors_parse_all_phase1_suite_formats(tmp_path: Path) -> None:
     assert comp.tier == "regression" and lessons.tier == "regression"
     assert routing.tier == "capability" and stories.tier == "regression"
     assert stories.raw["grading_scope"] == "mechanical_rules_only_until_phase3_rubric"
+
+
+def test_skill_picking_ingestor_tracks_infra_error_rate(tmp_path: Path) -> None:
+    errored_skills_path = _write_json(
+        tmp_path / "skills_err.json",
+        {
+            "overall": "1/4",
+            "overall_guided": "1/4",
+            "cases": [
+                {"id": "c1", "passed": True},
+                {"id": "c2", "passed": False, "error": "429 rate limit"},
+                {"id": "c3", "passed": False, "error": "credit exhausted"},
+                {"id": "c4", "passed": False},
+            ],
+        },
+    )
+    errored_skills = ingest_report("skill_picking", errored_skills_path)
+    assert errored_skills.infra_error_rate == 0.5
 
 
 def test_missing_suites_are_never_zero_filled() -> None:

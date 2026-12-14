@@ -244,6 +244,9 @@ def ingest_skill_picking(data: Any, path: Path) -> SuiteMetrics:
     strict_passed, strict_total = _ratio(str(obj.get("overall") or "0/0"))
     rate = round(passed / total, 4) if total else 0.0
     strict_rate = round(strict_passed / strict_total, 4) if strict_total else rate
+    cases = json_objects(obj.get("cases"))
+    infra_errors = sum(1 for c in cases if c.get("error"))
+    infra_rate = round(infra_errors / len(cases), 4) if cases else 0.0
     total_usd = float(obj.get("usd", 0.0))
     seconds = float(obj.get("seconds", 0.0))
     return SuiteMetrics(
@@ -255,6 +258,7 @@ def ingest_skill_picking(data: Any, path: Path) -> SuiteMetrics:
         runs=total,
         pass_rate=rate,
         dense_score=round(0.70 * rate + 0.30 * strict_rate, 4),
+        infra_error_rate=infra_rate,
         mean_usd=round(total_usd / total, 5) if total else 0.0,
         total_usd=total_usd,
         mean_seconds=round(seconds / total, 2) if total else 0.0,
@@ -262,6 +266,7 @@ def ingest_skill_picking(data: Any, path: Path) -> SuiteMetrics:
             "overall": obj.get("overall"),
             "overall_guided": obj.get("overall_guided"),
             "by_setup": json_object(obj.get("by_setup")) or {},
+            "infra_errors": infra_errors,
         },
     )
 

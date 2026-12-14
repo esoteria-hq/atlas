@@ -8,8 +8,6 @@ import os
 import sqlite3
 import tempfile
 import time
-from collections.abc import Generator
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -17,7 +15,6 @@ from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 import httpx
-import yaml
 from fastapi.testclient import TestClient
 from openai import AsyncOpenAI
 
@@ -31,7 +28,7 @@ from evals.automationbench.slack import Slack
 from evals.automationbench.transport import BenchTransport, Call
 from evals.automationbench.world import Simulation, Task
 from evals.engine import routines_off
-from evals.runner import vault_key
+from evals.runner import task_models_file, vault_key
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Rpc
@@ -57,10 +54,18 @@ NO_QUESTIONS = (
 )
 _WORKING = frozenset({"ready", "running"})
 _WAITS_ON_ITS_OWN = frozenset({"children", "command", "capacity", "provider", "checkpoint"})
+_INFRA_WAITS = frozenset({"model", "provider-exhausted", "plan-limit"})
 _CARD_GOING = frozenset({"approved", "pending", "sending"})
 QUIET_LOOKS_IN_A_ROW = 8
 LOOK_EVERY = 0.5
 _TRACE_TABLES = ("runs", "trace_calls", "trace_tool_calls", "trace_texts")
+
+
+def infra_wait_error(status: str, wait_reason: str | None) -> str | None:
+    """Return an infra-error label when a task stopped on a provider or budget hold."""
+    if status == "waiting" and wait_reason in _INFRA_WAITS:
+        return f"task halted waiting on {wait_reason}"
+    return None
 
 
 @dataclass
@@ -85,27 +90,6 @@ def timezone_for(now: datetime) -> str:
     """IANA timezone name from `now` when it carries one, else UTC."""
     key = getattr(now.tzinfo, "key", None)
     return key if isinstance(key, str) and key else "UTC"
-
-
-@contextmanager
-def task_models_file(home: Path, model: str) -> Generator[None]:
-    """Point `paths.models_file()` at a throwaway copy with `model` as both main and reviewer
-    model so `data_recipients` and Auto Review match the evaluated `--model`."""
-    from atlas import paths
-
-    original = paths.models_file
-    shipped = original()
-    settings = yaml.safe_load(shipped.read_text())
-    settings["llm"]["model"] = model
-    if isinstance(settings["llm"].get("reviewer"), dict):
-        settings["llm"]["reviewer"]["model"] = model
-    override = home / "models.yaml"
-    override.write_text(yaml.safe_dump(settings))
-    paths.models_file = lambda: override
-    try:
-        yield
-    finally:
-        paths.models_file = original
 
 
 def export_trace(trace_out: Path, task: Task, outcome: Outcome, db_path: Path) -> None:
@@ -327,6 +311,8 @@ def _drive(
         going = any(c["status"] in _CARD_GOING for c in cards.values())
         quiet = quiet + 1 if settled and not going and not new and not events else 0
         if quiet >= quiet_looks:
+            if outcome.infra_error is None:
+                outcome.infra_error = infra_wait_error(outcome.status, outcome.wait_reason)
             return outcome
         if time.monotonic() > deadline:
             outcome.timed_out = True

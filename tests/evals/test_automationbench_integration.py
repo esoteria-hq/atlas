@@ -175,3 +175,47 @@ def test_resolve_split_selects_world_and_rejects_mismatched_world(tmp_path: Path
         combine(
             argparse.Namespace(combine=[s1, s2], bench_repo=tmp_path, label="merged", world=None)
         )
+
+
+def test_calendar_rewrites_user_email_calendar_id_to_primary() -> None:
+    import httpx
+
+    from evals.automationbench.google_calendar import GoogleCalendar
+
+    cal = GoogleCalendar(USER)
+    encoded = (
+        "https://www.googleapis.com/calendar/v3/calendars/"
+        "agent%40company.example.com/events?sendUpdates=all"
+    )
+    asked = cal.asked(httpx.Request("POST", encoded, json={"summary": "Offsite"}))
+    assert asked.url == "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+    assert asked.params == {"sendUpdates": "all"}
+
+    raw = "https://calendar.googleapis.com/calendar/v3/calendars/AGENT@company.example.com/events"
+    assert cal.asked(httpx.Request("GET", raw)).url == (
+        "https://calendar.googleapis.com/calendar/v3/calendars/primary/events"
+    )
+
+    fb_req = httpx.Request(
+        "POST",
+        "https://www.googleapis.com/calendar/v3/freeBusy",
+        json={"items": [{"id": USER}], "timeMin": "2026-02-20T00:00:00Z"},
+    )
+    assert cal.asked(fb_req).url == (
+        "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+    )
+
+
+def test_infra_waits_mark_outcome_and_budget_defaults_give_headroom() -> None:
+    from evals.automationbench.run import build_parser
+    from evals.automationbench.run_task import infra_wait_error
+
+    assert infra_wait_error("waiting", "model") is not None
+    assert infra_wait_error("waiting", "provider-exhausted") is not None
+    assert infra_wait_error("waiting", "plan-limit") is not None
+    assert infra_wait_error("completed", None) is None
+    assert infra_wait_error("waiting", "answer") is None
+
+    defaults = build_parser("gpt-6-luna").parse_args([])
+    assert float(defaults.task_usd) >= 15.0
+    assert defaults.task_calls >= 150

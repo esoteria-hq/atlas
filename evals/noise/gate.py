@@ -135,7 +135,7 @@ async def _decide(
     open_now = _world(home, case, items)
     observation = _observation(case, time.time())
     asked = ambient_decision.questions(observation.source, open_now)
-    reads = cast(Any, SimpleNamespace(database=database))
+    reads = cast(Any, SimpleNamespace(database=database, clock=lambda: datetime.now(UTC)))
     state = ambient_decision.state(reads, observation, open_now)
     setting = config.decision_model()
     key = os.environ["TYPESAFE_API_KEY"]
@@ -231,6 +231,7 @@ async def main() -> int:
     print(json.dumps(summary))
     stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H-%M-%SZ")
     out = HERE / "results" / f"gate-{stamp}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"summary": summary, "cases": rows}, indent=2) + "\n")
     print(f"wrote {out.relative_to(HERE.parent.parent)}")
     return 0
