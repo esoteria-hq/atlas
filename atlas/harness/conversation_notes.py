@@ -150,7 +150,7 @@ def _asks(run: "RunContext", closing: str | None, newest: Message) -> set[str]:
     task = run.tool_context.run_state.task
     if (
         task
-        and newest.role in ("assistant", "user")
+        and (not run.noted or newest.role in ("assistant", "user"))
         and subagent_reports.reporting(run.connection, task.id)
     ):
         asks.add(
@@ -172,6 +172,7 @@ def _note(run: "RunContext", closing: str | None) -> ContextNote:
         tools=run.tools,
         as_of=run.clock().astimezone(run.zone or UTC),
         context=run.tool_context,
+        reporting_wake=not run.noted,
     )
 
 

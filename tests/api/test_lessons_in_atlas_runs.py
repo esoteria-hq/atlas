@@ -11,6 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas import bringing, paths
+from atlas.config_proactivity import Bringing
+from atlas.harness.chat_prompt import REPORT as CHAT_REPORT
 from atlas.harness.lessons_note import BAR, CHAT_BALANCED, CHAT_BAR, READING
 from atlas.memory import lessons
 from atlas.memory.lessons import Add, Evidence
@@ -18,8 +20,9 @@ from tests.api.rpc import Rpc
 from tests.api.test_linear_events import ambient, body, post
 from tests.api.test_ws_linear import client as client
 from tests.api.test_ws_linear import linear as linear
+from tests.api.woken_runs import tell
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_openai import FakeOpenAI, prompt_sent, task_note
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent, task_note
 from tests.waits import HANG_GUARD
 
 LESSON = "The user leaves CI failure mail from GitHub alone."
@@ -213,3 +216,49 @@ def test_balanced_tells_neither_a_bar_and_eager_tells_the_chat_its_own_bar(
     assert CHAT_BAR["eager"] in chat_eager
     assert READING not in chat_eager and BAR["eager"] not in chat_eager
     assert CHAT_BALANCED in chat_back
+
+
+@pytest.mark.parametrize("level", ["eager", "quiet"])
+def test_a_users_chat_subagent_report_wake_resurfaces_non_balanced_chat_bar(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    level: Bringing,
+) -> None:
+    def _is_child(body: dict[str, object]) -> bool:
+        return "Your assignment:" in str(prompt_sent(body))
+
+    bringing.save_level(level)
+    answered = Hold()
+    fake_openai.reply(
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "executor",
+                "description": "Mail lookup",
+                "prompt": "Check today's mail",
+            },
+        )
+    )
+    fake_openai.reply(tell("Checking your mail now."))
+    fake_openai.reply(answered, "Two routine newsletters; nothing urgent.", when=_is_child)
+    fake_openai.reply(tell("Nothing urgent in your inbox today."))
+
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Check my emails today")
+    answered.release()
+    rpc.events_until_complete(session_id=session)
+
+    parent_requests = [req for req in fake_openai.requests if not _is_child(req)]
+    first_note = task_note(parent_requests[0])
+    wake_note = task_note(parent_requests[-1])
+    expected_bar = CHAT_BAR[level]
+    assert expected_bar in first_note
+    assert expected_bar in wake_note
+    assert CHAT_REPORT in wake_note
+    assert "child_outcomes" in wake_note
+
+    fake_openai.reply(tell("Anytime."))
+    rpc.submit(session, "Thanks")
+    ordinary_note = task_note(fake_openai.requests[-1])
+    assert expected_bar not in ordinary_note
+    assert CHAT_REPORT not in ordinary_note

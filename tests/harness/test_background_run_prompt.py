@@ -460,6 +460,7 @@ def test_a_run_nobody_watches_reads_the_background_proactivity_without_coming_ba
     assert not any(said in proactivity for said in COMEBACK_WORDS)
     assert not any(said in proactivity for said in LESSONS_WORDS)
     assert "Closed turns stop cleanly" not in proactivity
+    assert "Quiet, Balanced, or Eager" not in proactivity
     assert "Work fully in private; interrupt sparingly." in proactivity
     assert proactivity == build_proactivity(users_chat=False)
 

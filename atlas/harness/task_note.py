@@ -10,7 +10,7 @@ from typing import cast
 from atlas.harness import coding_job_news
 from atlas.harness.chat_instructions import connector_notes_now, references_now, routines_now
 from atlas.harness.chat_prompt import REPORT as CHAT_REPORT
-from atlas.harness.lessons_note import lessons_note
+from atlas.harness.lessons_note import chat_report_bar, lessons_note
 from atlas.harness.prompt_text import BATCH_REPORT_NOTE, TASK_NOTE_TERMS, TODO_REMINDER
 from atlas.harness.rolodex_index import PAGES_ADDED, pages_added
 from atlas.harness.skill_loads import skill_loads
@@ -53,6 +53,7 @@ def task_note(
     reminding: bool,
     as_of: datetime,
     context: ToolContext | None = None,
+    reporting_wake: bool = False,
 ) -> ContextNote:
     """The task's current state, memory changed since the session was last told it (its frozen
     prompt, or a note in `history`), the Rolodex pages added since then, LESSONS.md after it for a
@@ -73,9 +74,18 @@ def task_note(
         ),
     ]
     told = _told_memory(history)
+    is_chat = task is not None and task.trigger == "chat" and task.toolset == "chat"
+    reporting = (
+        task is not None
+        and bool(history)
+        and (reporting_wake or history[-1].role in ("assistant", "user"))
+        and subagent_reports.reporting(database, task.id)
+    )
     reading, lessons = (
         lessons_note(database, task, context.run, history, as_of.date()) if context else ("", "")
     )
+    if not reading and reporting and is_chat and context:
+        reading = chat_report_bar(database, task, context.run)
     if reading:
         parts.append(reading)
     if relevant_skills:
@@ -113,15 +123,8 @@ def task_note(
         )
         if part
     )
-    if (
-        task
-        and history
-        and history[-1].role in ("assistant", "user")
-        and subagent_reports.reporting(database, task.id)
-    ):
-        parts.append(
-            CHAT_REPORT if task.trigger == "chat" and task.toolset == "chat" else BATCH_REPORT_NOTE
-        )
+    if reporting:
+        parts.append(CHAT_REPORT if is_chat else BATCH_REPORT_NOTE)
     if closing_request is not None:
         parts.append(closing_request)
     elif reminding:

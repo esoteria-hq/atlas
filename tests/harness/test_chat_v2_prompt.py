@@ -215,22 +215,36 @@ def test_where_things_go_names_each_place_and_its_tool() -> None:
 
 
 def test_proactivity_splits_closed_and_open_turns_and_keeps_background_bar_unchanged() -> None:
+    from atlas.harness.chat_prompt import REPORT as CHAT_REPORT
     from atlas.harness.proactivity_section import proactivity as build_proactivity
+    from atlas.harness.prompt_text import BATCH_REPORT_NOTE
 
-    chat_proactivity = _section(chat(), "Proactivity")
+    prompt = chat()
+    style = _section(prompt, "User communication style")
+    chat_proactivity = _section(prompt, "Proactivity")
+
+    assert "Most replies are one or two sentences, and two short paragraphs is already long." in (
+        style
+    )
+    assert "Match the user's warmth, formality, and length, not their typos." in style
+    assert "Brief means fewer ideas, not clipped ones." in style
+    assert "is welcome when findings warrant it" not in style
+    assert "not cut by brevity" in style and "generic filler closers" in style
 
     assert (
         "making your reply substantially more useful has no interruption cost" in chat_proactivity
     )
     assert "- **Closed turns stop cleanly (no extra reads, no offers).**" in chat_proactivity
+    assert "even under Eager" in chat_proactivity
     assert "- **Open turns follow two beats:**" in chat_proactivity
     assert "Pull the obvious next fact privately before replying." in chat_proactivity
     assert "send one cohesive answer, never a partial summary followed by a repeat." in (
         chat_proactivity
     )
-    assert "Close with 1-2 sharp, personalized next steps when the findings warrant it." in (
-        chat_proactivity
-    )
+    assert "when the findings warrant it" not in chat_proactivity
+    assert "Quiet, Balanced, or Eager" in chat_proactivity
+    assert "including when synthesizing a Subagent's report" in chat_proactivity
+    assert "even when nothing is urgent" in chat_proactivity
     assert "Open or update the Open item the work belongs to and set when to look again" in (
         chat_proactivity
     )
@@ -240,6 +254,11 @@ def test_proactivity_splits_closed_and_open_turns_and_keeps_background_bar_uncha
     assert "Paused is not dismissed" in chat_proactivity
     assert "save it with UpdateMemory to Preferences" in chat_proactivity
     assert "Do not turn a one-time dismissal into a permanent opt-out" in chat_proactivity
+
+    assert "## Proactivity" in CHAT_REPORT
+    assert "relaying a dry report as-is" in CHAT_REPORT
+    assert "## Proactivity" not in BATCH_REPORT_NOTE
+    assert "relaying a dry report as-is" not in BATCH_REPORT_NOTE
 
     background_proactivity = build_proactivity(users_chat=False)
     assert "keep the user's business moving. Work fully in private; interrupt sparingly." in (
@@ -251,6 +270,7 @@ def test_proactivity_splits_closed_and_open_turns_and_keeps_background_bar_uncha
     )
     assert "her deal's Open item gets a check for Thursday" in background_proactivity
     assert "Closed turns stop cleanly" not in background_proactivity
+    assert "Quiet, Balanced, or Eager" not in background_proactivity
     assert "that check brings you back to this chat" not in background_proactivity
     assert "UpdateLessons" not in background_proactivity
 

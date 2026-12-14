@@ -163,8 +163,8 @@ _STYLE_BEFORE_BEATS = (
     "fact; a conversational reply has no title or mini headings.\n"
 )
 _SEPARATE_BEATS = (
-    "- On an open turn, a tight one- or two-line specific next-step offer at the end of your reply"
-    " is welcome when findings warrant it (see Proactivity); keep generic closers out.\n"
+    "- On open turns, a grounded one- or two-line specific next-step offer at the end of your"
+    " reply follows Proactivity and is not cut by brevity; keep generic filler closers out.\n"
     "- When a reply has two or three distinct beats, send them as separate short SendToUser calls;"
     " never split one answer or its closing offer into fragments.\n"
 )

@@ -79,10 +79,11 @@ CHAT_BAR: dict[Bringing, str] = {
     ),
     "balanced": "",
     "eager": (
-        "The user set Atlas to Eager: in chat, lean further forward on open turns by inspecting "
-        "high-signal items and proactively proposing deeper comparisons, watches, or missing "
-        'app/browser connections, while keeping closed turns (like "thanks" and explicit brevity '
-        "asks) strictly to one short sentence with zero offers."
+        "The user set Atlas to Eager: on open turns (including when synthesizing a Subagent's "
+        "report), inspect high-signal items and close with 1-2 concrete, user-specific next-step "
+        "offers (such as deeper comparisons, calendar or schedule checks, prep, watches, or "
+        "missing app/browser connections) even when nothing is urgent; keep closed turns (like "
+        '"thanks" and explicit brevity asks) strictly to one short sentence with zero offers.'
     ),
 }
 CHAT_BALANCED = (
@@ -144,6 +145,19 @@ def _newest(told: Iterable[str | None]) -> str | None:
 def _told_lessons(context: str) -> str | None:
     at = context.find(HEADING)
     return None if at < 0 else context[at:].split("\n\n", 1)[0]
+
+
+def chat_report_bar(database: sqlite3.Connection, task: tasks.Task | None, run: Run) -> str:
+    """The active non-balanced chat bar to re-surface on a user chat's subagent-report wake, so it
+    sits beside `child_outcomes` and `CHAT_REPORT` at synthesis time; "" otherwise."""
+    if (
+        task is None
+        or run.subagent
+        or _reads_lessons(database, task, run)
+        or not run.kind.users_chat
+    ):
+        return ""
+    return CHAT_BAR[bringing.level()]
 
 
 def _reads_lessons(database: sqlite3.Connection, task: tasks.Task, run: Run) -> bool:
