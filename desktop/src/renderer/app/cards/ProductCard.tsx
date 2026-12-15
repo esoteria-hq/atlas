@@ -20,7 +20,7 @@ import { Button, buttonVariants } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { cartQueryKey } from "../../store/cart";
-import { ChatContext } from "../session";
+import { ChatContext } from "../session/chat-context";
 
 const NO_CHAT = atom<{ sessionId: string | null }>({ sessionId: null });
 const SAFE_DATA_IMAGE = /^data:image\/(?:png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;

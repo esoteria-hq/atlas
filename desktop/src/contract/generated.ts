@@ -14759,6 +14759,17 @@ export interface LoginChange {
   signed_in?: true | null;
 }
 
+/** What the model may change in a saved payment card: only its nickname and hint. */
+export interface PaymentCardChange {
+  /** A short name the user gives the entry. */
+  nickname?: string | null;
+  /**
+   * The 'When to use' line: when this entry is the one to use (e.g. 'Gifts and flowers'). Change it
+   * only when the user asks.
+   */
+  hint?: string | null;
+}
+
 /** The `ListVaultEntries` tool's arguments: none. */
 export type VaultListArguments = Record<string, never>;
 
@@ -14783,7 +14794,7 @@ export interface VaultUpdateArguments {
   /** The entry's id, from ListVaultEntries. */
   id: string;
   /** Required. Only what changes; blank fields keep the saved values. */
-  details: ContactChange | LoginChange;
+  details: ContactChange | LoginChange | PaymentCardChange;
 }
 
 /** The `DeleteVaultEntry` tool's arguments: an entry's id and its kind. */

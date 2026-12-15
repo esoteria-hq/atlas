@@ -42,6 +42,10 @@ class LoginChange(vault_entries.LoginChange):
     Secure Form sign-in that worked."""
 
 
+class PaymentCardChange(vault_entries.PaymentCardChange):
+    """What the model may change in a saved payment card: only its nickname and hint."""
+
+
 class VaultListArguments(vault_entries.VaultListArguments):
     """The `ListVaultEntries` tool's arguments: none."""
 

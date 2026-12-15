@@ -157,6 +157,7 @@ export function VaultTab() {
       />
     );
   };
+  const addAnchor = sub === "logins" ? "add-login" : sub === "cards" ? "add-card" : "add-entry";
   return (
     <SettingsFrame
       tab="vault"
@@ -176,9 +177,7 @@ export function VaultTab() {
             <Button
               size="sm"
               variant="primary"
-              data-ui-anchor={
-                sub === "logins" ? "add-login" : sub === "cards" ? "add-card" : "add-entry"
-              }
+              data-ui-anchor={addAnchor}
               aria-label={
                 sub === "logins"
                   ? "Add a login"

@@ -152,7 +152,14 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
       };
     case "finance.buy":
       return {
-        shown: <PurchaseShown cardId={card.id} purchase={body.purchase} paid={done} />,
+        shown: (
+          <PurchaseShown
+            cardId={card.id}
+            purchase={body.purchase}
+            paid={done}
+            revision={card.content_revision}
+          />
+        ),
         editor: null,
       };
     default: {

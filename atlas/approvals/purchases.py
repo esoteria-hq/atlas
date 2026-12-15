@@ -162,7 +162,7 @@ def expires_at(card: Card) -> float | None:
     return None
 
 
-def is_expired(card: Card, now: float) -> bool:
+def _is_expired(card: Card, now: float) -> bool:
     """True when a checkout approval carries an expires_at deadline that has passed."""
     deadline = expires_at(card)
     return deadline is not None and now >= deadline
@@ -170,7 +170,7 @@ def is_expired(card: Card, now: float) -> bool:
 
 def check_not_expired(card: Card, now: float) -> None:
     """Refuse approval or execution of a checkout card whose 24-hour TTL has elapsed."""
-    if card.kind == "finance.buy" and is_expired(card, now):
+    if card.kind == "finance.buy" and _is_expired(card, now):
         raise PurchaseExpired(EXPIRED_PURCHASE)
 
 
