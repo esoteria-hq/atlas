@@ -11,7 +11,9 @@ import type {
 
 export type SignOutReason = NonNullable<ConnectionView["sign_out_reason"]>;
 import type { MacConnectorState } from "../../preload/bridge";
+import type { OnePasswordDeviceDetection } from "../../shared/onepassword";
 import type { IconName } from "../components/icon";
+import type { OnePasswordStatusView } from "./onepassword";
 import {
   SignInNotConnected,
   signsInBuiltIn,
@@ -273,6 +275,7 @@ export type LocalConnector =
   | { kind: "mac"; app: MacConnectorState }
   | { kind: "route"; on: boolean }
   | { kind: "vault"; state: ObsidianConnectionState }
+  | { kind: "onepassword"; status: OnePasswordStatusView; device: OnePasswordDeviceDetection }
   | { kind: "public"; source: ResearchSourceView }
   | { kind: "feeds"; read: FeedListResult };
 

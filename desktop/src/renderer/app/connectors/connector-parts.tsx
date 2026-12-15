@@ -194,6 +194,27 @@ export function ConnectorMark({
       ? "size-7 rounded-[6px] text-meta"
       : "size-9 rounded-inset text-body";
   const square = cn(size, "grid flex-none place-items-center bg-paper text-ink-2");
+  if (key === "onepassword") {
+    // Original geometric shield-and-keyhole SVG for 1Password (no third-party icon assets).
+    return (
+      <span className={square} data-onepassword-mark="">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="size-[52%]"
+        >
+          <path d="M12 2.5 4.5 5.5v6c0 4.8 3.2 8.9 7.5 10 4.3-1.1 7.5-5.2 7.5-10v-6L12 2.5z" />
+          <circle cx="12" cy="10.2" r="2.2" />
+          <path d="M12 12.4v4.1" />
+        </svg>
+      </span>
+    );
+  }
   if (logo) {
     return (
       <span className={square}>

@@ -20,6 +20,13 @@ import type {
 import type { EngineClient } from "../../shared/engine-client";
 import { useEngine } from "./engine-context";
 import { kept } from "./page-copy";
+import {
+  isOnePasswordCardAsking,
+  listOnePasswordRequests,
+  ONEPASSWORD_CARDS_KEY,
+  onePasswordCardFromEvent,
+  type OnePasswordLoginCardView,
+} from "./onepassword";
 
 /** An MCP App card with the page it shows; null when the engine has sent none for it. */
 export interface McpAppShown extends McpAppCard {
@@ -34,6 +41,7 @@ export interface AskedCards {
   mcp_app: McpAppShown;
   secure_form: SecureForm;
   secret_request: SecretRequest;
+  onepassword_login: OnePasswordLoginCardView;
 }
 
 export type AskedCardName = keyof AskedCards;
@@ -45,7 +53,7 @@ export interface LiveCardFacts<Card> {
   /** A chat's cards, oldest first. */
   list: (engine: EngineClient, sessionId: string) => Promise<Card[]>;
   /** The event that carries a card that is new or changed. */
-  event: EventType;
+  event: EventType | "onepassword.login_request";
   /** The card a session event carries; null for any other event. */
   of: (event: SessionEvent) => Card | null;
 }
@@ -111,6 +119,13 @@ export const ASKED_CARDS: { [Name in AskedCardName]: AskedCardFacts<AskedCards[N
     of: (event) => (event.type === "secret_request.card" ? event.payload.request : null),
     asking: (request) => request.state === "waiting",
   },
+  onepassword_login: {
+    key: ONEPASSWORD_CARDS_KEY,
+    list: listOnePasswordRequests,
+    event: "onepassword.login_request",
+    of: onePasswordCardFromEvent,
+    asking: isOnePasswordCardAsking,
+  },
 };
 
 /** The order they sit in under a reply, each kind's cards oldest first. */
@@ -121,6 +136,7 @@ export const ASKED_ORDER = [
   "mcp_app",
   "secure_form",
   "secret_request",
+  "onepassword_login",
 ] as const satisfies readonly AskedCardName[];
 
 const _everyPlaced: Record<Exclude<AskedCardName, (typeof ASKED_ORDER)[number]>, never> = {};
@@ -170,7 +186,9 @@ export function useLiveCards<Card extends { id: string; session_id: string }>(
   });
   useEffect(
     () =>
-      engine.on(facts.event, (event) => {
+      engine.onEvent((event) => {
+        const eventType: string = event.type;
+        if (eventType !== facts.event) return;
         const card = facts.of(event);
         if (card)
           queries.setQueryData<Card[]>(liveCardsKey(facts.key, card.session_id), (cards = []) =>

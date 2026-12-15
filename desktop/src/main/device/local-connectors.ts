@@ -24,6 +24,7 @@ import { folderAccess } from "../mac-files/folders";
 import { folderAsked, foldersOpen } from "../full-disk-access";
 import { vaultConnection } from "../obsidian/connection";
 import { discoverVaults, obsidianConfigPath } from "../obsidian/discover";
+import { answerOnePassword } from "../onepassword/edge";
 import { osascript } from "../osascript";
 import { openCoachForSettingsUrl } from "../permission-coach/coach-window";
 import { createMacConnectors } from "./mac-connectors";
@@ -95,6 +96,7 @@ export function localConnectors(
     },
     switched: () => ports.switched(),
   });
+  answerOnePassword();
   answer(obsidianEdge, {
     read: () => vault.read(),
     connect: (_event, vaultPath?: string) => vault.connect(vaultPath),

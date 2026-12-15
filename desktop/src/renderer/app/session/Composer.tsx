@@ -16,6 +16,7 @@ import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
+import { OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey } from "../../components/voice-keys";
 import { VoiceKeysHint } from "../../components/ask-frame";
 import type { BoxHandles } from "./box-handle";
@@ -57,6 +58,7 @@ export function Composer({
   handles?: BoxHandles | undefined;
 }) {
   const [text, setText] = useUnsent(unsent, sessionId);
+  const [caret, setCaret] = useState<number | null>(null);
   const screen = use(ScreenContext);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const box = useRef<HTMLFormElement>(null);
@@ -150,6 +152,14 @@ export function Composer({
         {attachedCard && <AttachedCardChip card={attachedCard} onRemove={onDetachCard} />}
         {picked && <PickedChip picked={picked} onRemove={onUnpick} />}
         {takesFiles && <FileChips files={files} />}
+        <OnePasswordMention
+          text={text}
+          caret={caret}
+          onInsert={(nextText, nextCaret) => {
+            setText(nextText);
+            setCaret(nextCaret);
+          }}
+        />
         {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
         <div className={cn("flex items-end gap-2 py-1.5 pr-1.5", takesFiles ? "pl-1.5" : "pl-3.5")}>
           {takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} />}
@@ -169,8 +179,10 @@ export function Composer({
             value={text}
             onChange={(event) => {
               setText(event.target.value);
+              setCaret(event.target.selectionStart);
               if (event.target.value.trim()) screen?.present("typing");
             }}
+            onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
             onPaste={takesFiles ? files.onPaste : undefined}
             className="flex-1 py-1.5 text-[0.875rem] leading-[22px]"
           />
