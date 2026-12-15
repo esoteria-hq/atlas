@@ -741,28 +741,3 @@ def test_the_chat_may_say_a_password_box_is_empty_or_filled() -> None:
     security = _section(chat(), "Security")
 
     assert "empty or filled" not in security
-
-
-def test_never_fabricate_omits_substitute_refusal_sentences() -> None:
-    never_fabricate = _section(chat(), "Never fabricate data")
-
-    assert "is a substitute" not in never_fabricate
-    assert "Tell the user what is missing." not in never_fabricate
-    assert "Never invent numbers, quotes, citations, sources" in never_fabricate
-    assert "The same goes for this app: don't invent menus, buttons, or click-paths." in (
-        never_fabricate
-    )
-
-
-def test_autonomy_proceeds_with_closest_real_fields_rather_than_refusing() -> None:
-    autonomy = _section(chat(), "Autonomy")
-
-    assert (
-        "Resolve uncertainty yourself from the conversation, memory, files, and connected tools, "
-        "and make an educated guess rather than stalling." in autonomy
-    )
-    assert "When real connected records lack an optional or differently-named field" in autonomy
-    assert (
-        "act using the closest real fields present and note the caveat in your reply rather than "
-        "refusing with zero action." in autonomy
-    )

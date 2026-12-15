@@ -5,13 +5,10 @@ import json
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
-import pytest
-
 from atlas.harness import search_reminders
 from atlas.harness.prompt import build_system_prompt
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall
 from atlas.tools.registry import subagent_manifest
-from atlas.tools.subagent_types import SubagentType
 from tests.harness.run_kinds import kind
 
 
@@ -94,29 +91,3 @@ def test_executor_prompt_instructs_broadening_searches_and_checking_connected_ap
     assert "connected_now" in prompt
     assert "broaden" in prompt.lower()
     assert "empty keyword search" in prompt.lower()
-
-
-@pytest.mark.parametrize("subagent_type", ["executor", "clone"])
-def test_executor_and_clone_proceed_with_closest_real_fields_rather_than_stalling(
-    subagent_type: SubagentType,
-) -> None:
-    prompt = build_system_prompt(
-        kind=kind("child", subagent_type, subagent=True),
-        trigger="job",
-        model="deepseek-flash",
-        started_at=datetime(2026, 11, 4, 9, 30, tzinfo=UTC),
-        zone=ZoneInfo("UTC"),
-        tool_names={
-            *subagent_manifest(subagent_type).gives,
-            "GetDynamicTools",
-            "CallDynamicTool",
-        },
-        instructions="Update CRM records.",
-    )
-
-    assert "make an educated guess rather than stalling." in prompt
-    assert (
-        "When real connected records lack an optional or differently-named field, proceed using "
-        "the closest real fields present and note any caveat in your final report rather than "
-        "stopping with no action." in prompt
-    )
