@@ -1,0 +1,55 @@
+---
+title: "How Atlas learns, evaluates, rolls back, and forgets a harness rule"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: idle
+    lg1: proposing
+    lg2: trial
+    lg3: active
+    lg4: blocked
+    lg5: rolled back
+    lg6: forgetting
+  }
+  class lg0 tan
+  class lg1 yellow
+  class lg2 blue
+  class lg3 teal
+  class lg4 orange
+  class lg5 purple
+  class lg6 pink
+  s0: No rule learned
+  s1: Forgetting everything
+  s2: Checking a proposed rule
+  s3: Rule blocked
+  s4: Candidate rule on trial
+  s5: Rolled back
+  s6: Everything forgotten
+  s7: Unused rule archived
+  s8: Confirmed rule active
+  [*] --> s0
+  s0 --> s1: you press Forget everything
+  s0 --> s2: Atlas proposes a rule
+  s2 --> s1: you press Forget everything
+  s2 --> s3: safety or conflict check blocks it
+  s2 --> s4: saved on trial
+  s3 --> s1: you press Forget everything
+  s1 --> s6: learned file and ledger wiped
+  s4 --> s5: metrics regress, auto-rolled back
+  s4 --> s7: unused past TTL, archived
+  s4 --> s1: you press Forget everything
+  s4 --> s8: metrics improve, promoted to active
+  s5 --> s1: you press Forget everything
+  s6 --> s0: Forget finishes
+  s7 --> s1: you press Forget everything
+  s8 --> s5: rolled back to prior state
+  s8 --> s1: you press Forget everything
+  class s0 tan
+  class s1 pink
+  class s2 yellow
+  class s3 orange
+  class s4 blue
+  class s5 purple
+  class s6 pink
+  class s7 tan
+  class s8 teal

@@ -1,0 +1,31 @@
+{
+  "sync": "de5198eee50026605410a2bf5bf4ad0faf1ec21f",
+  "skill": "formal-continual-harness",
+  "covers": {
+    "atlas/memory/continual_harness.py": {
+      "_policy_error": "6dea5a70b257d673",
+      "_precondition_error": "6b3d33d8c938b5bf",
+      "_apply_write_edit": "880d97b1a7d2cd8d",
+      "_apply_transition_edit": "17a70275ef88ba70",
+      "_apply_one_edit": "17678379dba67cf8",
+      "_ledger_status_and_scope": "ed8087bc89e6171d",
+      "_persist_ledger": "a6766e35cb2e8410",
+      "commit_refinement": "6fb358b3838582b6",
+      "_restore_entry": "3332ac97f87c9677",
+      "rollback_refinement": "0d8c06fb05df3c46",
+      "mark_evaluated": "4fa7ca8b2d65b1a5",
+      "forget_all": "7d665caee0bcb7bf"
+    },
+    "atlas/harness/refinement_evaluator.py": {
+      "_live_entries": "563ed7ac6132ab9d",
+      "_prune_refinement": "acf5c4fe47992517",
+      "_promote_refinement": "060434897d4c1ada",
+      "_apply_sampled_verdict": "2a6b8130c7c3bba3",
+      "_evaluate_one": "1b33b086106954c8",
+      "evaluate_pending": "d94e6f2131e063a1"
+    },
+    "atlas/store/self_improvement_forget.py": {
+      "forget_all": "1ce9365e810c01f5"
+    }
+  }
+}
