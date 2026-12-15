@@ -35,7 +35,7 @@ export interface OnePasswordLoginCardView {
   updated_at: number;
 }
 
-export type OnePasswordConnectMode = "brokered_oauth" | "local_desktop_relay";
+type OnePasswordConnectMode = "brokered_oauth" | "local_desktop_relay";
 
 export interface OnePasswordStatusView {
   connected: boolean;
@@ -49,14 +49,14 @@ export interface OnePasswordStatusView {
   pairing_error: string | null;
 }
 
-export interface OnePasswordApprovedCredential {
+interface OnePasswordApprovedCredential {
   origin: string;
   username?: string | null;
   password?: string | null;
   totp?: string | null;
 }
 
-export interface ConnectOnePasswordParams {
+interface ConnectOnePasswordParams {
   mode: OnePasswordConnectMode;
   account_label?: string | null;
   app_version?: string | null;
@@ -65,7 +65,7 @@ export interface ConnectOnePasswordParams {
 }
 
 export const ONEPASSWORD_CARDS_KEY = "onepassword-logins";
-export const ONEPASSWORD_STATUS_KEY = ["onepassword", "status"] as const;
+const ONEPASSWORD_STATUS_KEY = ["onepassword", "status"] as const;
 export const ONEPASSWORD_DEVICE_KEY = ["onepassword", "device"] as const;
 
 export const DISCONNECTED_ONEPASSWORD_STATUS: OnePasswordStatusView = {
@@ -130,7 +130,7 @@ function parseRequestedLogin(raw: unknown): OnePasswordRequestedLogin | null {
   return { site, origin, label, parts };
 }
 
-export function parseOnePasswordLoginCard(raw: unknown): OnePasswordLoginCardView | null {
+function parseOnePasswordLoginCard(raw: unknown): OnePasswordLoginCardView | null {
   if (!isRecord(raw)) return null;
   const id = readString(raw, "id");
   const sessionId = readString(raw, "session_id");
@@ -191,7 +191,7 @@ export function isOnePasswordCardAsking(card: OnePasswordLoginCardView): boolean
   return card.status === "pending" || card.status === "failed";
 }
 
-export function parseOnePasswordStatus(raw: unknown): OnePasswordStatusView | null {
+function parseOnePasswordStatus(raw: unknown): OnePasswordStatusView | null {
   if (!isRecord(raw)) return null;
   const candidate = "status" in raw && isRecord(raw.status) ? raw.status : raw;
   if (typeof candidate.connected !== "boolean") return null;
@@ -222,14 +222,18 @@ function isMethodMissing(error: unknown): boolean {
   return error instanceof EngineError && error.code === RPC_ERROR_CODES.METHOD_NOT_FOUND;
 }
 
-export async function fetchOnePasswordStatus(engine: EngineClient): Promise<OnePasswordStatusView> {
+async function probeOnePasswordStatus(engine: EngineClient): Promise<OnePasswordStatusView | null> {
   try {
     const raw = await engine.rawRequest("onepassword.status", {});
     return parseOnePasswordStatus(raw) ?? DISCONNECTED_ONEPASSWORD_STATUS;
   } catch (error) {
-    if (isMethodMissing(error)) return DISCONNECTED_ONEPASSWORD_STATUS;
+    if (isMethodMissing(error)) return null;
     throw error;
   }
+}
+
+async function fetchOnePasswordStatus(engine: EngineClient): Promise<OnePasswordStatusView> {
+  return (await probeOnePasswordStatus(engine)) ?? DISCONNECTED_ONEPASSWORD_STATUS;
 }
 
 export async function listOnePasswordRequests(
@@ -289,7 +293,7 @@ export async function setOnePasswordAutoFill(
   return parsed ?? (await fetchOnePasswordStatus(engine));
 }
 
-export async function reportOnePasswordDevice(
+async function reportOnePasswordDevice(
   engine: EngineClient,
   queries: QueryClient,
   detection: OnePasswordDeviceDetection,
@@ -343,7 +347,7 @@ export async function retryOnePasswordFill(
   return unwrapCardResult(raw);
 }
 
-export async function detectLocalOnePassword(): Promise<OnePasswordDeviceDetection> {
+async function detectLocalOnePassword(): Promise<OnePasswordDeviceDetection> {
   const bridge = window.atlas.onepassword;
   if (!bridge) return NO_ONEPASSWORD_DETECTED;
   try {
@@ -373,7 +377,7 @@ export function useOnePasswordStatus() {
   );
   return useQuery({
     queryKey: ONEPASSWORD_STATUS_KEY,
-    queryFn: () => fetchOnePasswordStatus(engine),
+    queryFn: () => probeOnePasswordStatus(engine),
   });
 }
 

@@ -21,18 +21,12 @@ import { Switch } from "../../components/ui/switch";
 import { useNow } from "../../lib/use-now";
 import { cap } from "../../lib/words";
 import { useOffline } from "../../store/reach";
-import {
-  ConnectorMark,
-  type Fact,
-  FactRows,
-  OFFLINE,
-  PANEL_BOX,
-  PanelGroup,
-  Problem,
-} from "./connector-parts";
-import { localRowStatus, localStatus, readWhen } from "./connector-words";
+import { FactRows, OFFLINE, PANEL_BOX, PanelGroup, Problem } from "./connector-parts";
+import { readWhen } from "./connector-words";
+import { LocalPanel } from "./LocalPanel";
 import { MacManage } from "./MacManage";
-import { ConfirmDisconnect, ManagePanel } from "./manage-panel";
+import { OnePasswordManage } from "./OnePasswordManage";
+import { ConfirmDisconnect } from "./manage-panel";
 import { useChange } from "./use-change";
 
 export function LocalManage({
@@ -51,50 +45,15 @@ export function LocalManage({
       return <RouteManage c={c} on={local.on} onClose={onClose} />;
     case "vault":
       return <VaultManage c={c} state={local.state} onClose={onClose} />;
+    case "onepassword":
+      return (
+        <OnePasswordManage c={c} status={local.status} device={local.device} onClose={onClose} />
+      );
     case "public":
       return <PublicManage c={c} why={local.source.problem ?? null} onClose={onClose} />;
     case "feeds":
       return <FeedsManage c={c} read={local.read} onClose={onClose} />;
   }
-}
-
-function LocalPanel({
-  c,
-  problem,
-  foot,
-  onClose,
-  children,
-}: {
-  c: Connector;
-  problem: string | null;
-  foot?: ReactNode;
-  onClose: () => void;
-  children?: ReactNode;
-}) {
-  const offline = useOffline();
-  const clock = useNow(60_000);
-  const facts: Fact[] = [
-    ["check", "Status", localRowStatus(c, offline, new Date(clock))],
-    ["eye", "Reads", cap(c.reads)],
-  ];
-  return (
-    <ManagePanel
-      title={c.name}
-      mark={<ConnectorMark c={c} large />}
-      status={localStatus(c, offline)}
-      onClose={onClose}
-      foot={foot}
-    >
-      <PanelGroup label="What Atlas can do">
-        <p className="m-0 text-body">{c.copy?.purpose || c.what}</p>
-      </PanelGroup>
-      {children}
-      <PanelGroup label="What Atlas reads">
-        <FactRows rows={facts} />
-      </PanelGroup>
-      <Problem text={problem} />
-    </ManagePanel>
-  );
 }
 
 function Note({ children }: { children: ReactNode }) {
