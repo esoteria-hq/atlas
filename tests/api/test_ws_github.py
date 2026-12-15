@@ -41,10 +41,21 @@ def test_github_connect_select_reconnect_and_remove(fake_openai: FakeOpenAI) -> 
         assert query["scope"] == "offline_access"
         client.get("/oauth/callback", params={"state": query["state"], "code": "github-code"})
         [connection] = rpc.call("connection.list")["connections"]
+        assert connection["selected_repositories"] == 0
+        github_connector = next(
+            c for c in rpc.call("connector.list")["connectors"] if c["id"] == "github"
+        )
+        assert github_connector["connections"][0]["selected_repositories"] == 0
         selected = rpc.call("github.repositories", {"connection_id": connection["id"]})
         assert [r["id"] for r in selected["repositories"]] == [1, 2]
         assert selected["selected_ids"] == []
         rpc.call("github.select", {"connection_id": connection["id"], "repository_ids": [1]})
+        [after_select] = rpc.call("connection.list")["connections"]
+        assert after_select["selected_repositories"] == 1
+        github_connector_after = next(
+            c for c in rpc.call("connector.list")["connectors"] if c["id"] == "github"
+        )
+        assert github_connector_after["connections"][0]["selected_repositories"] == 1
         assert rpc.call("github.repositories", {"connection_id": connection["id"]})[
             "selected_ids"
         ] == [1]

@@ -28,6 +28,7 @@ from atlas.integrations.providers import Providers, products
 from atlas.integrations.sign_out_reasons import GOOGLE_SECURITY_CHECKUP_URL, SignOutReason
 from atlas.integrations.tokens import CredentialsShut, delete_tokens
 from atlas.store import connection_forget
+from atlas.store import github as github_store
 from atlas.store.connections import (
     Connection,
     delete_connection,
@@ -60,12 +61,17 @@ def connection_list(
         )
         if problem
         else None,
-        connections=[connection_view(connection) for connection in list_connections(database)],
+        connections=[
+            connection_view(connection, database=database)
+            for connection in list_connections(database)
+        ],
         providers=[cast(Provider, name) for name in providers.names() if finance.get(name, True)],
     )
 
 
-def connection_view(connection: Connection) -> ConnectionView:
+def connection_view(
+    connection: Connection, *, database: sqlite3.Connection | None = None
+) -> ConnectionView:
     """A connection as the user sees it: no token, ever."""
     reason = (
         cast(SignOutReason | None, connection.sign_out_reason)
@@ -74,6 +80,11 @@ def connection_view(connection: Connection) -> ConnectionView:
     )
     help_url = (
         GOOGLE_SECURITY_CHECKUP_URL if repeat_google_revocation_mode(connection) != "none" else None
+    )
+    selected_repositories = (
+        len(github_store.selected(database, connection.id))
+        if database is not None and connection.provider == "github"
+        else None
     )
     return ConnectionView(
         id=connection.id,
@@ -102,6 +113,7 @@ def connection_view(connection: Connection) -> ConnectionView:
         blocked_products=products(
             connection.provider, connection.blocked_scopes, connection.settings
         ),
+        selected_repositories=selected_repositories,
     )
 
 
