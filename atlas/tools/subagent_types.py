@@ -354,6 +354,16 @@ _MONEY = frozenset(
         "RunClayResearch",
     }
 )
+_COMMERCE = frozenset(
+    {
+        "AddToCart",
+        "ViewCart",
+        "RemoveFromCart",
+        "UpsertDeliveryTracker",
+        "CreateCommerceWatch",
+        "RecordCommerceSaving",
+    }
+)
 _PROSPECT_CHANGES = frozenset({"FindApolloProspects", "SaveAppProspects", "EditProspectList"})
 _KEEPS_ATLAS = frozenset(
     {
@@ -488,6 +498,10 @@ _PAYS = (
     "Money and paid services need the user's approval in chat, which only the main agent can ask "
     "for."
 )
+_COMMERCE_RECORDS = (
+    "Shopping carts, delivery trackers, price watches and commerce savings belong to the "
+    "main agent, which owns the conversation and Routines."
+)
 _PROSPECTS = (
     "Prospect lists change only in the main agent's run, where their cost cards reach the user."
 )
@@ -564,6 +578,7 @@ def _common() -> tuple[tuple[str, frozenset[str]], ...]:
         (_SAVES_DRAFTS, _MAILBOX_DRAFTS),
         (_CAMPAIGNS, _CAMPAIGN_CHANGES),
         (_PAYS, _MONEY),
+        (_COMMERCE_RECORDS, _COMMERCE),
         (_PROSPECTS, _PROSPECT_CHANGES),
         (_KEEPS, _KEEPS_ATLAS),
         (_NO_NESTING, SUBAGENT_TOOLS | {"TodoWrite"}),

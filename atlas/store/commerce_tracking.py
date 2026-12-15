@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 from atlas.config import rep_timezone
 from atlas.store.db import transaction
+from atlas.store.money_lifecycles import COMMERCE_WATCHES
 
 type ShipmentStage = Literal[
     "ordered", "shipped", "out_for_delivery", "delivered", "delayed", "cancelled"
@@ -523,18 +524,12 @@ def toggle_watch(
     with transaction(database):
         watch = _fetch_watch(database, watch_id)
         if active and watch.expires_at > 0 and watch.expires_at <= now:
-            database.execute(
-                "UPDATE commerce_watches SET status = 'expired', updated_at = ? WHERE id = ?",
-                (now, watch_id),
-            )
+            COMMERCE_WATCHES.move(database, watch_id, "expired", sets={"updated_at": now})
             raise ValueError("Cannot resume an expired watch.")
         if active and watch.status == "expired":
             raise ValueError("Cannot resume an expired watch.")
         next_status: CommerceWatchStatus = "active" if active else "paused"
-        database.execute(
-            "UPDATE commerce_watches SET status = ?, updated_at = ? WHERE id = ?",
-            (next_status, now, watch_id),
-        )
+        COMMERCE_WATCHES.move(database, watch_id, next_status, sets={"updated_at": now})
         return _fetch_watch(database, watch_id)
 
 
@@ -618,18 +613,17 @@ def evaluate_buy_then_watch(
         watch.current_price_minor if transition.outcome == "expired" else observation.price_minor
     )
     with transaction(database):
-        database.execute(
-            "UPDATE commerce_watches SET status = ?, current_price_minor = ?, savings_minor = ?, "
-            "last_checked_at = ?, last_note = ?, updated_at = ? WHERE id = ?",
-            (
-                transition.next_status,
-                price_to_store,
-                transition.savings_minor,
-                now,
-                transition.reason,
-                now,
-                watch.id,
-            ),
+        COMMERCE_WATCHES.move(
+            database,
+            watch.id,
+            transition.next_status,
+            sets={
+                "current_price_minor": price_to_store,
+                "savings_minor": transition.savings_minor,
+                "last_checked_at": now,
+                "last_note": transition.reason,
+                "updated_at": now,
+            },
         )
         updated = _fetch_watch(database, watch.id)
     return WatchEvaluation(
