@@ -11,14 +11,15 @@ from fastapi.testclient import TestClient
 
 from atlas import paths
 from atlas.integrations.canvas_compiler import Compiled
-from atlas.store import canvases, published_files
+from atlas.store import canvases, published_files, trail
 from atlas.store.db import connect
 from atlas.tools import canvases as canvas_tools
 from tests.api.page_styles import nonce_alone
-from tests.api.rpc import Rpc
+from tests.api.rpc import Json, Rpc
 from tests.api.test_automatic_routines import settled
 from tests.api.tool_runs import run_tool
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
+from tests.fakes.side_calls import is_side_call
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Canvases compile with Node")
 
@@ -478,3 +479,49 @@ def test_canvas_batch_review_comments_reach_the_model_in_one_turn(
     assert 'source="source.canvas.tsx:14:9" block="Bars" row="0"' in said
     assert 'note: "Show deal count beside the total."' in said
     assert 'note: "Format numbers with commas."' in said
+
+
+def test_a_canvas_written_by_a_knowledge_work_subagent_shows_in_the_parent_chat(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    def is_child(body: Json) -> bool:
+        return "Your assignment:" in prompt_sent(body)
+
+    def is_parent(body: Json) -> bool:
+        return not is_child(body) and not is_side_call(body)
+
+    fake_openai.reply(
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "knowledgeWork",
+                "description": "Build pipeline Canvas",
+                "prompt": "Build the Q4 pipeline Canvas.",
+            },
+        ),
+        when=is_parent,
+    )
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "On it.", "end_turn": True}), when=is_parent
+    )
+    fake_openai.reply(ToolCall("WriteCanvas", {"contents": PIPELINE}), when=is_child)
+    child_done = Hold()
+    fake_openai.reply(child_done, "Status: done\nWrote Q4 pipeline.", when=is_child)
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Open Q4 pipeline beside the chat.", "end_turn": True}),
+        when=is_parent,
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Make a Q4 pipeline Canvas")
+    child_done.release()
+    rpc.events_until_complete(session_id=session)
+
+    cards = rpc.call("artifact.list", {"session_id": session})["files"]
+    assert [card["name"] for card in cards] == ["Q4 pipeline.canvas.tsx"]
+    assert cards[0]["reply_id"] is not None
+    shown = rpc.call("canvas.get", {"file_id": cards[0]["id"]})["canvas"]
+    assert (shown["title"], shown["version"]) == ("Q4 pipeline", 1)
+    with closing(connect()) as database:
+        made = [entry.text for entry in trail.files(database)]
+    assert "Q4 pipeline" in made

@@ -528,6 +528,7 @@ _TASK_WORDS = {
     "WriteCanvas": "canvas dashboard report memo page chart table metrics write",
     "EditCanvas": "canvas dashboard report memo page change update edit",
     "ReadCanvas": "canvas dashboard report memo page read source",
+    "PreviewCanvas": "canvas screenshot render preview inspect visual check look at canvas",
     "ListCanvases": "canvas dashboard report memo page list find",
     "SetCanvasData": "canvas dashboard numbers figures slot routine refresh update data",
     "SaveCanvasImage": "canvas picture image screenshot chart photo logo add asset",

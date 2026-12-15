@@ -231,6 +231,40 @@ class Devices:
         )
         return sorted(apps, key=lambda d: (d.device_id in self._quiet, -d.recency))
 
+    def connected_desktops(self) -> list[OnTheLine]:
+        """All connected Atlas desktop Devices on the line now (never the engine's own Device),
+        regardless of connector switches, in recency order."""
+        apps = (d for d in self._on_line if d.device_id != ENGINE_DEVICE_ID)
+        return sorted(apps, key=lambda d: (d.device_id in self._quiet, -d.recency))
+
+    async def ask_any_desktop(
+        self,
+        method: str,
+        params: JsonObject,
+        *,
+        within_s: float,
+        stopped: asyncio.Event | None = None,
+    ) -> Answered:
+        """Ask any connected Atlas desktop app a built-in read-only method (such as rendering an
+        offscreen Canvas preview), trying each awake desktop in recency order."""
+        candidates = self.connected_desktops()
+        if not candidates:
+            raise NotAnswered(
+                "No Atlas desktop app is connected right now to render this Canvas.",
+                asked=False,
+                away=True,
+            )
+        first: NotAnswered | None = None
+        for device in candidates:
+            try:
+                return await self._ask(device, method, params, within_s, stopped)
+            except NotAnswered as error:
+                if error.stopped:
+                    raise
+                first = first or error
+        assert first is not None
+        raise first
+
     def files_open(self) -> list[OnTheLine]:
         """The Devices on the line now with Files switched on and a folder of it open to Atlas, in
         `switched_on`'s order; a Device whose Atlas doesn't say which are open counts as open."""
