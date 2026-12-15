@@ -1,0 +1,52 @@
+---
+title: "Watching and taking over Atlas's browser"
+---
+stateDiagram-v2
+  direction LR
+  state "Legend" as legend {
+    lg0: atlas
+    lg1: handoff
+    lg2: you
+  }
+  class lg0 blue
+  class lg1 orange
+  class lg2 teal
+  state "At the same time" as all {
+    state "Control" as r0 {
+      s0: Atlas holds control
+      s1: You hold control
+      s2: Atlas acting
+      s3: Taking over, Atlas finishing
+      [*] --> s0
+      s0 --> s1: you press Take over
+      s0 --> s2: Atlas starts a browser step
+      s1 --> s0: you press Hand back
+      s2 --> s0: Atlas finishes its step
+      s2 --> s3: you press Take over
+      s3 --> s1: Atlas finishes its step
+    }
+    --
+    state "Screen" as r1 {
+      s4: Pane closed
+      s5: Aiming at tab
+      s6: Live stream
+      s7: Crisp page
+      [*] --> s4
+      s4 --> s5: you open the Screen pane
+      s5 --> s4: you close the Screen pane
+      s5 --> s6: a live JPEG frame arrives or the pane aims at the current tab
+      s6 --> s4: you close the Screen pane
+      s6 --> s5: the active tab changes [when Atlas acting or You hold control]
+      s6 --> s7: the page settles into a crisp PNG
+      s7 --> s4: you close the Screen pane
+      s7 --> s6: a live JPEG frame arrives
+      s5 --> s6: the active tab changes [when Atlas acting or You hold control]
+      s7 --> s5: the active tab changes [when Atlas acting or You hold control]
+      s5 --> s7: the active tab changes [when Atlas acting or You hold control]
+      s5 --> s7: the pane aims at the current tab
+    }
+  }
+  class s0 blue
+  class s1 teal
+  class s2 blue
+  class s3 orange

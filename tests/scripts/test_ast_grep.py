@@ -38,6 +38,38 @@ def test_ast_grep_scan_catches_planted_python_and_tsx_violations(tmp_path: Path)
     assert "ts-no-dangerously-set-inner-html" in output
 
 
+def test_ast_grep_enforces_lifecycle_sql_in_api_and_safety_rules_in_cloud_computer(
+    tmp_path: Path,
+) -> None:
+    shutil.copy2(REPO / "sgconfig.yml", tmp_path / "sgconfig.yml")
+    shutil.copytree(REPO / "rules" / "ast-grep", tmp_path / "rules" / "ast-grep")
+
+    store_ok = tmp_path / "atlas" / "store" / "ok.py"
+    store_ok.parent.mkdir(parents=True)
+    store_ok.write_text("SQL = \"UPDATE tasks SET status='ready' WHERE id=?\"\n", encoding="utf-8")
+
+    api_bad = tmp_path / "atlas" / "api" / "bad.py"
+    api_bad.parent.mkdir(parents=True)
+    api_bad.write_text("SQL = \"UPDATE tasks SET status='ready' WHERE id=?\"\n", encoding="utf-8")
+
+    cc_bad = tmp_path / "cloud_computer" / "cloud_computer" / "bad.py"
+    cc_bad.parent.mkdir(parents=True)
+    cc_bad.write_text(
+        'import pickle, subprocess\nsubprocess.run("ls", shell=True)\npickle.loads(b"")\n',
+        encoding="utf-8",
+    )
+
+    scanned = check_ast_grep.run_scan(tmp_path)
+    output = scanned.stdout + scanned.stderr
+    assert scanned.returncode != 0
+    assert "atlas/api/bad.py" in output
+    assert "atlas/store/ok.py" not in output
+    assert "py-no-direct-lifecycle-status-sql" in output
+    assert "cloud_computer/cloud_computer/bad.py" in output
+    assert "py-no-subprocess-shell-true" in output
+    assert "py-no-unsafe-deserialization" in output
+
+
 def test_codemod_applies_python_and_typescript_ast_rewrites(tmp_path: Path) -> None:
     recipes = codemod.list_codemods()
     assert "py-defusedxml-migrate" in recipes

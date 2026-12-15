@@ -1,9 +1,10 @@
 id: py-no-subprocess-shell-true
 language: python
 severity: error
-message: Avoid `shell=True` in subprocess calls under `atlas/`; pass an explicit argv list instead.
+message: Avoid `shell=True` in subprocess calls under `atlas/` and `cloud_computer/`; pass an explicit argv list instead.
 files:
   - atlas/**/*.py
+  - cloud_computer/cloud_computer/**/*.py
 rule:
   pattern: subprocess.$FN($$$)
   has:

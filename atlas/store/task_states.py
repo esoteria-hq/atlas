@@ -77,3 +77,49 @@ def complete_blocked(database: sqlite3.Connection, task_id: str, *, now: float) 
         "AND status='waiting' AND wait_reason='blocked'",
         (now, task_id),
     )
+
+
+def complete_answered(database: sqlite3.Connection, task_id: str, *, now: float) -> bool:
+    """End a task waiting on a question's answer (`answer`); True when it moved."""
+    return bool(
+        database.execute(
+            "UPDATE tasks SET status='completed',wait_reason=NULL,updated_at=? WHERE id=? "
+            "AND status='waiting' AND wait_reason='answer'",
+            (now, task_id),
+        ).rowcount
+    )
+
+
+def complete_resolved(database: sqlite3.Connection, task_id: str, *, now: float) -> None:
+    """End a task whose uncertain step the user already answered (`resolved`)."""
+    database.execute(
+        "UPDATE tasks SET status='completed',updated_at=? WHERE id=? AND status='waiting' "
+        "AND wait_reason='resolved'",
+        (now, task_id),
+    )
+
+
+def release_to_ready(database: sqlite3.Connection, task_id: str) -> None:
+    """Hand a staged or unstarted task off to the ready queue, unowned."""
+    database.execute(
+        "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task_id,)
+    )
+
+
+def yield_to_waiting(
+    database: sqlite3.Connection, task_id: str, owner: str | None, epoch: int
+) -> None:
+    """Release a running execution to waiting while its retry is due, fenced by owner/epoch."""
+    database.execute(
+        "UPDATE tasks SET status='waiting',owner=NULL,lease_until=0 "
+        "WHERE id=? AND owner=? AND epoch=? AND stop_requested=0",
+        (task_id, owner, epoch),
+    )
+
+
+def stop_going(database: sqlite3.Connection) -> None:
+    """Mark every ready or running task stopped in a copied profile snapshot."""
+    database.execute(
+        "UPDATE tasks SET status='stopped',owner=NULL,lease_until=0 "
+        f"WHERE status IN {TASKS.sql('going')}"
+    )

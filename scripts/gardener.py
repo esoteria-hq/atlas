@@ -1,7 +1,7 @@
 """Weekly Gardener audit: measures Atlas's concrete debt baselines (page effects, ownerless
 background tasks, fixable desktop lint rules, polling exemptions, Python Any/cast/suppressions,
-dead modules, and verify-atlas feature-map drift) and outputs a Markdown or JSON report naming
-the highest-leverage small cleanup targets.
+cloud_computer suppressions, Python structural debt, dead modules, and verify-atlas feature-map
+drift) and outputs a Markdown or JSON report naming the highest-leverage small cleanup targets.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from typing import Any, cast
 
 import check_dead_code
 import check_verify_features
+import structural_rules
 
 _JS_ENTRY = re.compile(r"""^\s{2}"([^"]+)":\s*(.*)""")
 _ANY_TOKEN = re.compile(r"\bAny\b")
@@ -36,6 +37,10 @@ class GardenerReport:
     atlas_cast_count: int
     atlas_noqa_count: int
     atlas_pyright_ignore_count: int
+    cloud_computer_noqa_count: int
+    cloud_computer_pyright_ignore_count: int
+    python_optional_bags: int
+    python_stringly_discriminators: int
     dead_python_modules: list[str]
     verify_feature_problems: list[str]
 
@@ -128,10 +133,38 @@ def _atlas_typing_and_suppressions(root: Path) -> tuple[int, int, int, int]:
     return any_count, cast_count, noqa_count, pyright_count
 
 
+def _cloud_computer_suppressions(root: Path) -> tuple[int, int]:
+    cc_dir = root / "cloud_computer" / "cloud_computer"
+    if not cc_dir.is_dir():
+        return 0, 0
+    noqa_count = pyright_count = 0
+    for path in cc_dir.rglob("*.py"):
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        noqa_count += len(_NOQA.findall(text))
+        pyright_count += len(_PYRIGHT_IGNORE.findall(text))
+    return noqa_count, pyright_count
+
+
+def _python_structural_debt(root: Path) -> tuple[int, int]:
+    bags_total = stringly_total = 0
+    for rel_root in structural_rules.CHECKED_ROOTS:
+        scan_dir = root / rel_root
+        if not scan_dir.is_dir():
+            continue
+        for path in scan_dir.rglob("*.py"):
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            bags, stringly = structural_rules.model_findings(text)
+            bags_total += len(bags)
+            stringly_total += len(stringly)
+    return bags_total, stringly_total
+
+
 def collect(root: Path) -> GardenerReport:
     """Measure every tracked debt baseline and zero-tolerance check on `root`."""
     pe_total, pe_files, pe_top = _page_effects(root)
     any_c, cast_c, noqa_c, pyright_c = _atlas_typing_and_suppressions(root)
+    cc_noqa_c, cc_pyright_c = _cloud_computer_suppressions(root)
+    optional_bags, stringly_discriminators = _python_structural_debt(root)
     return GardenerReport(
         page_effects_total=pe_total,
         page_effects_files=pe_files,
@@ -143,6 +176,10 @@ def collect(root: Path) -> GardenerReport:
         atlas_cast_count=cast_c,
         atlas_noqa_count=noqa_c,
         atlas_pyright_ignore_count=pyright_c,
+        cloud_computer_noqa_count=cc_noqa_c,
+        cloud_computer_pyright_ignore_count=cc_pyright_c,
+        python_optional_bags=optional_bags,
+        python_stringly_discriminators=stringly_discriminators,
         dead_python_modules=check_dead_code.unimported_modules(root),
         verify_feature_problems=check_verify_features.problems(root),
     )
@@ -165,6 +202,12 @@ def format_markdown(report: GardenerReport) -> str:
         f"| `atlas/` `cast(` occurrences | {report.atlas_cast_count} |",
         f"| `atlas/` `# noqa:` suppressions | {report.atlas_noqa_count} |",
         f"| `atlas/` `# pyright: ignore[...]` suppressions | {report.atlas_pyright_ignore_count} |",
+        f"| `cloud_computer/` `# noqa:` suppressions | {report.cloud_computer_noqa_count} |",
+        f"| `cloud_computer/` `# pyright: ignore[...]` suppressions "
+        f"| {report.cloud_computer_pyright_ignore_count} |",
+        f"| Python optional-field bags (`structural_rules.py`) | {report.python_optional_bags} |",
+        f"| Python stringly-typed discriminators (`structural_rules.py`) "
+        f"| {report.python_stringly_discriminators} |",
         f"| Unimported Python modules (`atlas/`) | {len(report.dead_python_modules)} |",
         f"| `verify-atlas` feature-map drift problems | {len(report.verify_feature_problems)} |",
         "",

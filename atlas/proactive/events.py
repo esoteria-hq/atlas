@@ -17,6 +17,7 @@ from atlas.store import (
     open_item_asks,
     open_items,
     round_started,
+    task_states,
     tasks,
     work_area_rules,
 )
@@ -90,9 +91,7 @@ def enqueue(
             "INSERT INTO routine_progress(task_id,progress_json,quiet) VALUES(?,?,1)",
             (task.id, "{}"),
         )
-        database.execute(
-            "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-        )
+        task_states.release_to_ready(database, task.id)
         return task.id
 
 

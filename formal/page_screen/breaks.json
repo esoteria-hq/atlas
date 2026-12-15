@@ -1,0 +1,98 @@
+[
+  {
+    "name": "crisp PNG from old tab or stream_gen is delivered after switch",
+    "code": "_PageScreen._capture_settled without the (lens.tab, lens.stream_gen) != expected_stream guard (before a024d6301): a PNG captured before a tab switch or screencast restart overwrites the viewer's new tab",
+    "edits": [
+      [
+        "           stale == switched \\/ viewVer # crispView \\/ ~viewerConnected",
+        "           stale == viewVer # crispView \\/ ~viewerConnected"
+      ]
+    ],
+    "fails": "NoStaleFrameAfterTabOrGenSwitch"
+  },
+  {
+    "name": "crisp PNG from old viewport size is delivered after resize",
+    "code": "_PageScreen._capture_settled without the self._view != expected_view guard: a PNG captured at the old pane size overwrites the resized stream",
+    "edits": [
+      [
+        "           stale == switched \\/ viewVer # crispView \\/ ~viewerConnected",
+        "           stale == switched \\/ ~viewerConnected"
+      ]
+    ],
+    "fails": "NoStaleFrameAfterTabOrGenSwitch"
+  },
+  {
+    "name": "queued viewer input reaches the page after Hand back",
+    "code": "_PageScreen._work dispatching queued input without re-checking Control.may_input: input queued just before Hand back is delivered to Atlas's page",
+    "edits": [
+      [
+        "    /\\ IF MayInput\n       THEN inputWhileNotHeld' = (inputWhileNotHeld \\/ ~MayInput)\n       ELSE UNCHANGED inputWhileNotHeld",
+        "    /\\ inputWhileNotHeld' = (inputWhileNotHeld \\/ ~MayInput)"
+      ]
+    ],
+    "fails": "InputOnlyWhileUserHoldsTask"
+  },
+  {
+    "name": "viewer input reaches the page while Atlas automation is still draining after Take over",
+    "code": "Control.may_input checking only holder == \"rep\" without _active == 0: viewer input races with Atlas's in-flight step during take_over_safely",
+    "edits": [
+      [
+        "ViewerSendsInput ==\n    /\\ WithInput\n    /\\ viewerConnected\n    /\\ ~inputQueued\n    /\\ MayInput",
+        "ViewerSendsInput ==\n    /\\ WithInput\n    /\\ viewerConnected\n    /\\ ~inputQueued\n    /\\ holder = \"user\""
+      ],
+      [
+        "    /\\ IF MayInput\n       THEN inputWhileNotHeld' = (inputWhileNotHeld \\/ ~MayInput)",
+        "    /\\ IF holder = \"user\"\n       THEN inputWhileNotHeld' = (inputWhileNotHeld \\/ ~MayInput)"
+      ]
+    ],
+    "fails": "InputOnlyWhileUserHoldsTask"
+  },
+  {
+    "name": "terminal receipt is written before expired Codex auth.json is cleared",
+    "code": "OwnAgentJobs._ended calling _receipts.end before awaiting _terminal.run(\"rm -f ...auth.json\") (before 73f03166c): a new Codex retry can observe stale auth.json",
+    "edits": [
+      [
+        "StartAuthClear ==\n    /\\ WithCodingJob\n    /\\ jobState = \"stopping_cmd\"\n    /\\ needsAuthClear\n    /\\ jobState' = \"clearing_auth\"\n    /\\ UNCHANGED <<screenVars, needsAuthClear, authClear, receiptTerminal, stopRequested,\n                   watcherCancelled>>",
+        "StartAuthClear ==\n    /\\ WithCodingJob\n    /\\ jobState = \"stopping_cmd\"\n    /\\ needsAuthClear\n    /\\ jobState' = \"clearing_auth\"\n    /\\ receiptTerminal' = TRUE\n    /\\ UNCHANGED <<screenVars, needsAuthClear, authClear, stopRequested,\n                   watcherCancelled>>"
+      ]
+    ],
+    "fails": "AuthClearedBeforeTerminalReceipt"
+  },
+  {
+    "name": "LocalTerminal.stop_task cancels the coding-job watcher during auth clear",
+    "code": "LocalTerminal.run tracking asyncio.current_task() in _calls instead of a child execution task (before d6286bcdc): stop_task cancels the watcher task mid-_ended and no terminal receipt is written",
+    "edits": [
+      [
+        "       THEN IF IsolateTerminalRun",
+        "       THEN IF FALSE"
+      ]
+    ],
+    "fails": "StopNeverCancelsWatcherReceipt"
+  },
+  {
+    "name": "teardown stalls without writing terminal receipt when watcher is cancelled",
+    "code": "LocalTerminal.stop_task aborting the watcher task during auth clear leaves the job without a terminal receipt",
+    "edits": [
+      [
+        "            ELSE /\\ jobState' = \"aborted\"\n                 /\\ watcherCancelled' = TRUE",
+        "            ELSE /\\ jobState' = \"aborted\"\n                 /\\ UNCHANGED watcherCancelled"
+      ],
+      [
+        "       THEN IF IsolateTerminalRun",
+        "       THEN IF FALSE"
+      ]
+    ],
+    "fails": "StoppedJobReachesTerminalReceipt"
+  },
+  {
+    "name": "follower never re-aims the lens after a tab switch",
+    "code": "_PageScreen._look stuck without calling PageLens.aim: a connected viewer never catches up to the new DesiredTab",
+    "edits": [
+      [
+        "LookAim ==\n    /\\ NeedsAim",
+        "LookAim ==\n    /\\ FALSE /\\ NeedsAim"
+      ]
+    ],
+    "fails": "ViewerEventuallySeesCurrentTab"
+  }
+]

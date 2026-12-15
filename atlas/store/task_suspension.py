@@ -66,6 +66,23 @@ def suspend_family(
     return ids
 
 
+def resume_family(
+    database: sqlite3.Connection,
+    task_id: str,
+    reason: Literal["routine-pause"],
+    *,
+    now: float,
+) -> None:
+    """Ready every unstopped task in `task_id`'s family still waiting on `reason`."""
+    database.execute(
+        "WITH RECURSIVE family(id) AS (SELECT ? UNION ALL SELECT t.id FROM tasks t "
+        "JOIN family f ON t.parent_id=f.id) UPDATE tasks SET status='ready',wait_reason=NULL,"
+        "updated_at=? WHERE id IN (SELECT id FROM family) AND stop_requested=0 "
+        "AND status='waiting' AND wait_reason=?",
+        (task_id, now, reason),
+    )
+
+
 def stops_at_its_turn(database: sqlite3.Connection, task: Task) -> bool:
     """Whether `task`'s run was paused mid-turn (`suspend_family`) and stops before its next
     model call; its run's end leaves it waiting so, with its card and notice (`tasks.finish`)."""

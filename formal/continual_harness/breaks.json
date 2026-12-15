@@ -1,0 +1,68 @@
+[
+  {
+    "name": "stale baseline commits over a newer entry version",
+    "code": "continual_harness._precondition_error without its CAS baseline_versions check: a stale plan overwrites a newer entry version",
+    "edits": [
+      [
+        "           rejected == CASStale(r) \\/ PolicyBlocked(r)",
+        "           rejected == PolicyBlocked(r)"
+      ]
+    ],
+    "fails": "CASPreventsLostUpdate"
+  },
+  {
+    "name": "rollback marks the ledger rolled_back without restoring the pre-edit snapshot",
+    "code": "continual_harness.rollback_refinement without _restore_entry: the ledger says rolled_back while HARNESS_STATE.json keeps the bad entry",
+    "edits": [
+      [
+        "           nextEntry == RestoredEntry(r)\n       IN /\\ cur.present",
+        "           nextEntry == cur\n       IN /\\ cur.present"
+      ]
+    ],
+    "fails": "RollbackRestoresPreSnapshot"
+  },
+  {
+    "name": "rollback runs while Forget everything holds the profile between file purge and ledger purge",
+    "code": "rollback_refinement or refinement_evaluator running without forget_hold.free() between memory_forget.forget_all() and self_improvement_forget.forget_all(): restores a forgotten entry into HARNESS_STATE.json before the ledger is purged",
+    "edits": [
+      [
+        "ManualRollback(r) ==\n    /\\ forgetPhase = \"idle\"",
+        "ManualRollback(r) ==\n    /\\ TRUE"
+      ]
+    ],
+    "fails": "ForgetClearsAllLearnedState"
+  },
+  {
+    "name": "Forget purges without draining in-flight plans, letting a pre-Forget plan commit after Forget",
+    "code": "forgetting._forget running without engine.loops.paused() draining in-flight fast_refiner tasks: a plan started before Forget commits pre-Forget data after Forget finishes",
+    "edits": [
+      [
+        "ForgetPurgeFiles ==\n    /\\ forgetPhase = \"holding\"\n    /\\ \\A r \\in Refs : ~plan[r].active",
+        "ForgetPurgeFiles ==\n    /\\ forgetPhase = \"holding\""
+      ]
+    ],
+    "fails": "ForgetClearsAllLearnedState"
+  },
+  {
+    "name": "threat or credential-bearing entry bypasses the admission gate",
+    "code": "continual_harness._apply_write_edit without _policy_error: an unsafe or credential-bearing entry is written into HARNESS_STATE.json",
+    "edits": [
+      [
+        "           rejected == CASStale(r) \\/ PolicyBlocked(r)",
+        "           rejected == CASStale(r)"
+      ]
+    ],
+    "fails": "UnsafeOrCredentialItemNeverStored"
+  },
+  {
+    "name": "pending refinement whose entry was deleted never settles in the evaluator",
+    "code": "refinement_evaluator._evaluate_one without `if not live_entries: mark_evaluated(..., status=\"confirmed\")`: a pending_eval row stays pending forever once another refinement deletes its entry",
+    "edits": [
+      [
+        "EvaluateCleared(r) ==\n    /\\ forgetPhase = \"idle\"",
+        "EvaluateCleared(r) ==\n    /\\ FALSE\n    /\\ forgetPhase = \"idle\""
+      ]
+    ],
+    "fails": "PendingRefinementEventuallySettles"
+  }
+]

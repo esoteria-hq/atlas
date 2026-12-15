@@ -8,7 +8,7 @@ from typing import Literal
 from atlas import host_load
 from atlas.config import execution_policy
 from atlas.harness.events import MessageComplete, RunEvent
-from atlas.store import emergency_stop, forget_hold, task_counts, tasks
+from atlas.store import emergency_stop, forget_hold, task_counts, task_states, tasks
 from atlas.store.db import transaction
 
 type NotStarted = Literal["emergency_stopped", "forgetting", "queued", "full"]
@@ -65,9 +65,7 @@ def not_started(
         if why == "full":
             tasks.finish(connection, task, "failed", now=now, result=NOT_STARTED[why].text)
         else:
-            connection.execute(
-                "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-            )
+            task_states.release_to_ready(connection, task.id)
     return why
 
 

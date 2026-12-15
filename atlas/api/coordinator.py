@@ -24,6 +24,7 @@ from atlas.store import (
     routine_stuck,
     routines,
     run_outcomes,
+    task_states,
     tasks,
 )
 from atlas.store.card_outcomes import THE_USERS_NO, card_outcome
@@ -95,9 +96,7 @@ class Coordinator:
                 surface="coordinator",
             )
             coordinator_reports.claim(database, task.id, reports)
-            database.execute(
-                "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-            )
+            task_states.release_to_ready(database, task.id)
 
     def _run_fixed(self, now: float) -> None:
         database = self._database

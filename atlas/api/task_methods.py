@@ -75,6 +75,7 @@ from atlas.store import (
     stuck_fixes,
     task_directions,
     task_inputs,
+    task_states,
     task_todos,
     tasks,
     waits,
@@ -425,11 +426,7 @@ async def dismiss_question(
     now = connection.accounts.clock().timestamp()
     told = question_notes.dismissed(question_notes.asked(database, task))
     with transaction(database):
-        ended = database.execute(
-            "UPDATE tasks SET status='completed',wait_reason=NULL,updated_at=? WHERE id=? "
-            "AND status='waiting' AND wait_reason='answer'",
-            (now, task.id),
-        ).rowcount
+        ended = task_states.complete_answered(database, task.id, now=now)
         last = database.execute(
             "SELECT max(id) FROM messages WHERE session_id=?", (task.session_id,)
         ).fetchone()[0]

@@ -181,13 +181,7 @@ def pause(
 
 def resume(database: sqlite3.Connection, routine_id: str, now: float) -> None:
     for task_id in related(database, routine_id):
-        database.execute(
-            "WITH RECURSIVE family(id) AS (SELECT ? UNION ALL SELECT t.id FROM tasks t "
-            "JOIN family f ON t.parent_id=f.id) UPDATE tasks SET status='ready',wait_reason=NULL,"
-            "updated_at=? WHERE id IN (SELECT id FROM family) AND stop_requested=0 "
-            "AND status='waiting' AND wait_reason='routine-pause'",
-            (task_id, now),
-        )
+        task_suspension.resume_family(database, task_id, "routine-pause", now=now)
 
 
 def controls(

@@ -6,7 +6,7 @@ import uuid
 from atlas import config
 from atlas.api import tidy_up
 from atlas.harness.agent import Agent
-from atlas.store import execution_cards, notifications, open_items_file, tasks, waits
+from atlas.store import execution_cards, notifications, open_items_file, task_states, tasks, waits
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 
@@ -85,9 +85,7 @@ class NotificationSettle:
                 "settlement_attempts=settlement_attempts+1 WHERE id=?",
                 [(task.id, notice) for notice, _ in pending],
             )
-            database.execute(
-                "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-            )
+            task_states.release_to_ready(database, task.id)
 
     def _finish(self, now: float) -> bool:
         database, working = self._database, False

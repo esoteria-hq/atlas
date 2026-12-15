@@ -24,6 +24,7 @@ export const FIXTURES = {
   "live-suggestions": "suggestions-engine.py",
   "two-macs": "two-macs-engine.py",
   "switched-off-computer": "switched-off-computer-engine.py",
+  "coding-jobs": "coding-jobs-engine.py",
 };
 
 // The fixtures that call the configured model live, over synthetic providers only.
