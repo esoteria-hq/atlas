@@ -20,6 +20,12 @@ import { Confirm, NOTE, ROWS, Segmented } from "./settings-parts";
 import { SecretsSection } from "./SecretsSection";
 import { PaymentCardDrawer, PaymentCardRow, paymentCardName } from "./VaultCards";
 import { ImportCsvDrawer } from "./VaultCsvImport";
+import {
+  DISCONNECTED_ONEPASSWORD_STATUS,
+  useLocalOnePasswordDetection,
+  useOnePasswordStatus,
+} from "../../api/onepassword";
+import { useNavigator } from "../../store/nav";
 import { VaultKeyCard } from "./VaultKeyCard";
 import { LoginDrawer, LoginRow, loginName } from "./VaultLogins";
 import { vaultQuery } from "../../api/vault-reads";
@@ -243,6 +249,7 @@ export function VaultTab() {
         <Saved label="Addresses, phones and people">{filteredDetails.map(row)}</Saved>
       )}
       <VaultKeyCard />
+      <OnePasswordVaultStrip />
       {(editing?.kind === "new" || editing?.kind === "edit") && (
         <EntryDrawer editing={editing} onClose={() => setEditing(null)} />
       )}
@@ -457,5 +464,41 @@ function RemoveEntry({ entry, onClose }: { entry: VaultEntry; onClose: () => voi
               : "Atlas forgets these details. It asks you for them again when a task needs them."}
       </p>
     </Confirm>
+  );
+}
+
+function OnePasswordVaultStrip() {
+  const navigator = useNavigator();
+  const statusQuery = useOnePasswordStatus();
+  const deviceQuery = useLocalOnePasswordDetection();
+  const status = statusQuery.data ?? DISCONNECTED_ONEPASSWORD_STATUS;
+  const detected = status.detected_on_device || deviceQuery.data?.detected === true;
+  const stateLabel = status.connected
+    ? status.pairing_error
+      ? "Needs reconnection"
+      : "Connected without a shared vault"
+    : detected
+      ? "1Password detected on this computer"
+      : "No shared vault needed";
+
+  return (
+    <section
+      aria-label="1Password"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-edge bg-paper p-3.5"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="m-0 text-row font-medium text-ink">1Password</h3>
+          <span className="text-faint text-ink-3">{stateLabel}</span>
+        </div>
+        <p className="m-0 mt-0.5 text-meta text-ink-2">
+          Connect 1Password to fill logins directly into the browser without saving passwords in
+          Atlas.
+        </p>
+      </div>
+      <Button variant="quiet" size="sm" onClick={() => navigator.go("connectors")}>
+        Open Connectors
+      </Button>
+    </section>
   );
 }

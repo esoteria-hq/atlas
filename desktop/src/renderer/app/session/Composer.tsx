@@ -8,6 +8,7 @@ import { useToastFloor } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { attempt } from "../../lib/attempt";
+import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { READ_COLUMN } from "../../components/page";
 import { type MessageFile, type SentFiles, type SentWith, StoppedOpening } from "../../store/chat";
@@ -16,9 +17,15 @@ import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
+import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey } from "../../components/voice-keys";
 import { VoiceKeysHint } from "../../components/ask-frame";
 import type { BoxHandles } from "./box-handle";
+import { MentionMenu } from "./MentionMenu";
+import { activeMention, applyMention, type MentionItem } from "./mention-query";
+import { QuoteChip } from "./QuoteChip";
+import { formatQuotedSend, type QuotedReply } from "./quote-reply";
+import { useMentions } from "./use-mentions";
 import { focusFree } from "../shell/keep-place";
 
 export function Composer({
@@ -35,6 +42,9 @@ export function Composer({
   onUnpick,
   attachedCard = null,
   onDetachCard,
+  quoted = null,
+  onClearQuote,
+  onJumpToQuote,
   quiet = false,
   placeholder,
   handles,
@@ -52,11 +62,25 @@ export function Composer({
   onUnpick?: (() => void) | undefined;
   attachedCard?: AttachedCard | null | undefined;
   onDetachCard?: (() => void) | undefined;
+  quoted?: QuotedReply | null | undefined;
+  onClearQuote?: (() => void) | undefined;
+  onJumpToQuote?: ((messageId: string) => void) | undefined;
   quiet?: boolean | undefined;
   placeholder?: string | undefined;
   handles?: BoxHandles | undefined;
 }) {
   const [text, setText] = useUnsent(unsent, sessionId);
+  const [caretState, setCaretState] = useState<{ session: string | null; pos: number }>({
+    session: sessionId,
+    pos: text.length,
+  });
+  const [dismissedAt, setDismissedAt] = useState<{ session: string | null; start: number } | null>(
+    null,
+  );
+  const [mentionPick, setMentionPick] = useState<{ query: string; index: number }>({
+    query: "",
+    index: 0,
+  });
   const screen = use(ScreenContext);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const box = useRef<HTMLFormElement>(null);
@@ -65,7 +89,19 @@ export function Composer({
   const files = useMessageFiles(unsent, sessionId);
   const inTheBox = !!text.trim() || files.files.length > 0;
   const key = stopKey(turn);
-  useEscapeStops(key, inTheBox, onStop);
+  const activeCaret = caretState.session === sessionId ? caretState.pos : text.length;
+  const mention = activeMention(text, activeCaret);
+  const mentionDismissed =
+    dismissedAt !== null &&
+    dismissedAt.session === sessionId &&
+    dismissedAt.start === mention?.start;
+  const mentionOpen = mention !== null && !mentionDismissed;
+  const mentionItems = useMentions(mention?.query ?? "", mentionOpen);
+  const activeIndex =
+    mention && mentionPick.query === mention.query
+      ? Math.min(mentionPick.index, Math.max(0, mentionItems.length - 1))
+      : 0;
+  useEscapeStops(key, inTheBox, onStop, mentionOpen);
   const handOver = useHandOver(sessionId, onSendFiles);
   const waitsOnNewChat = handOver.busy && sessionId === null;
   const [from, setFrom] = useState<string | null>(null);
@@ -78,12 +114,15 @@ export function Composer({
         put: (words, said) => {
           if (text.trim() || files.files.length > 0 || !canSend) return false;
           setText(words);
+          setCaretState({ session: sessionId, pos: words.length });
+          setDismissedAt(null);
+          setMentionPick({ query: "", index: 0 });
           setFrom(said ?? null);
           field.current?.focus();
           return true;
         },
       }),
-    [handles, text, files.files.length, canSend, setText],
+    [handles, sessionId, text, files.files.length, canSend, setText],
   );
   useEffect(() => {
     const box = field.current;
@@ -91,6 +130,33 @@ export function Composer({
     box.focus({ preventScroll: true });
     box.setSelectionRange(box.value.length, box.value.length);
   }, [opened]);
+
+  const syncCaret = (element: HTMLTextAreaElement) => {
+    const pos = element.selectionStart ?? element.value.length;
+    setCaretState({ session: sessionId, pos });
+    const nextMention = activeMention(element.value, pos);
+    if (
+      dismissedAt &&
+      (dismissedAt.session !== sessionId || nextMention?.start !== dismissedAt.start)
+    ) {
+      setDismissedAt(null);
+    }
+  };
+
+  const pickMention = (item: MentionItem) => {
+    if (!mention) return;
+    const next = applyMention(text, mention, item.label);
+    setText(next.text);
+    setCaretState({ session: sessionId, pos: next.caret });
+    setDismissedAt({ session: sessionId, start: mention.start });
+    setMentionPick({ query: "", index: 0 });
+    nextFrame(() => {
+      const target = field.current;
+      if (!target) return;
+      target.focus();
+      if (target.value === next.text) target.setSelectionRange(next.caret, next.caret);
+    });
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -100,6 +166,7 @@ export function Composer({
       return;
     }
     const words = text;
+    const payload = quoted && words.trim() ? formatQuotedSend(quoted, words) : words;
     let sent: MessageFile[] = [];
     if (files.files.length > 0) {
       const went = await handOver.files(files.files);
@@ -115,7 +182,7 @@ export function Composer({
       sent = went.sent;
     }
     if (
-      !onSend(words, {
+      !onSend(payload, {
         files: sent,
         ...(picked && { selection: picked }),
         ...(attachedCard && { card: attachedCard }),
@@ -126,8 +193,13 @@ export function Composer({
     }
     files.clear();
     onUnpick?.();
+    if (words.trim()) onClearQuote?.();
     const now = field.current?.value ?? "";
-    setText(now.startsWith(words) ? now.slice(words.length).trimStart() : now);
+    const remaining = now.startsWith(words) ? now.slice(words.length).trimStart() : now;
+    setText(remaining);
+    setCaretState({ session: sessionId, pos: remaining.length });
+    setDismissedAt(null);
+    setMentionPick({ query: "", index: 0 });
     unsent.saveText();
   };
 
@@ -138,56 +210,140 @@ export function Composer({
         "max-[900px]:sticky max-[900px]:bottom-0 max-[900px]:z-[2] max-[900px]:bg-paper-2",
       )}
     >
-      <form
-        ref={box}
-        onSubmit={(event) => void submit(event)}
-        autoComplete="off"
-        className={cn(
-          "group/ask mt-3 mb-4 flex w-full flex-col rounded-[18px] bg-paper-2 shadow-(--shadow-ask) transition-shadow duration-200 field-raise",
+      <div className="relative mt-3 mb-4">
+        {mentionOpen && (
+          <div className="absolute right-0 bottom-full left-0 z-30 mb-2">
+            <MentionMenu
+              open={mentionOpen}
+              items={mentionItems}
+              activeIndex={activeIndex}
+              onHoverIndex={(index) => setMentionPick({ query: mention.query, index })}
+              onSelect={pickMention}
+              query={mention.query}
+            />
+          </div>
         )}
-      >
-        {shownFrom && <p className="m-0 px-3.5 pt-2.5 text-meta text-ink-3">{shownFrom}</p>}
-        {attachedCard && <AttachedCardChip card={attachedCard} onRemove={onDetachCard} />}
-        {picked && <PickedChip picked={picked} onRemove={onUnpick} />}
-        {takesFiles && <FileChips files={files} />}
-        {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
-        <div className={cn("flex items-end gap-2 py-1.5 pr-1.5", takesFiles ? "pl-1.5" : "pl-3.5")}>
-          {takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} />}
-          <PromptField
-            ref={field}
-            aria-label="Message Atlas"
-            placeholder={
-              placeholder ??
-              (attachedCard
-                ? "Ask Atlas about this…"
-                : key !== null
-                  ? "Add a note, or Esc to stop"
-                  : started
-                    ? "Follow up"
-                    : "Talk to Atlas, or type")
-            }
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              if (event.target.value.trim()) screen?.present("typing");
-            }}
-            onPaste={takesFiles ? files.onPaste : undefined}
-            className="flex-1 py-1.5 text-[0.875rem] leading-[22px]"
-          />
-          <DictateKey
-            disabled={!canSend}
-            onWords={(words) => setText(text ? `${text.trimEnd()} ${words}` : words)}
-          />
-          {!inTheBox && key === null && !quiet && <VoiceKeysHint said={started} />}
-          <SendKey
-            canStop={key !== null || waitsOnNewChat}
-            stopping={key === "stopping" && !waitsOnNewChat}
-            disabled={!canSend || handOver.busy}
-            ready={inTheBox}
-            onStop={onStop}
-          />
-        </div>
-      </form>
+        <form
+          ref={box}
+          onSubmit={(event) => void submit(event)}
+          autoComplete="off"
+          className={cn(
+            "group/ask flex w-full flex-col rounded-[18px] bg-paper-2 shadow-(--shadow-ask) transition-shadow duration-200 field-raise",
+          )}
+        >
+          {shownFrom && <p className="m-0 px-3.5 pt-2.5 text-meta text-ink-3">{shownFrom}</p>}
+          {attachedCard && <AttachedCardChip card={attachedCard} onRemove={onDetachCard} />}
+          {quoted && <QuoteChip quote={quoted} onRemove={onClearQuote} onJump={onJumpToQuote} />}
+          {picked && <PickedChip picked={picked} onRemove={onUnpick} />}
+          {takesFiles && <FileChips files={files} />}
+          {matchOnePasswordMention(text, activeCaret) && (
+            <OnePasswordMention
+              text={text}
+              caret={activeCaret}
+              onInsert={(nextText, nextCaret) => {
+                setText(nextText);
+                setCaretState({ session: sessionId, pos: nextCaret });
+              }}
+            />
+          )}
+          {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
+          <div
+            className={cn("flex items-end gap-2 py-1.5 pr-1.5", takesFiles ? "pl-1.5" : "pl-3.5")}
+          >
+            {takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} />}
+            <PromptField
+              ref={field}
+              aria-label="Message Atlas"
+              aria-expanded={mentionOpen || undefined}
+              aria-haspopup={mentionOpen ? "listbox" : undefined}
+              placeholder={
+                placeholder ??
+                (attachedCard
+                  ? "Ask Atlas about this…"
+                  : key !== null
+                    ? "Add a note, or Esc to stop"
+                    : started
+                      ? "Follow up"
+                      : "Talk to Atlas, or type")
+              }
+              value={text}
+              onChange={(event) => {
+                const value = event.target.value;
+                const pos = event.target.selectionStart ?? value.length;
+                setText(value);
+                setCaretState({ session: sessionId, pos });
+                const nextMention = activeMention(value, pos);
+                if (
+                  dismissedAt &&
+                  (dismissedAt.session !== sessionId || nextMention?.start !== dismissedAt.start)
+                ) {
+                  setDismissedAt(null);
+                }
+                if (value.trim()) screen?.present("typing");
+              }}
+              onClick={(event) => syncCaret(event.currentTarget)}
+              onKeyUp={(event) => syncCaret(event.currentTarget)}
+              onSelect={(event) => syncCaret(event.currentTarget)}
+              onBlur={() => {
+                if (mention) setDismissedAt({ session: sessionId, start: mention.start });
+              }}
+              onKeyDown={(event) => {
+                if (!mentionOpen || !mention) return;
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setDismissedAt({ session: sessionId, start: mention.start });
+                  return;
+                }
+                if (mentionItems.length === 0) return;
+                if (event.key === "ArrowDown") {
+                  event.preventDefault();
+                  setMentionPick({
+                    query: mention.query,
+                    index: (activeIndex + 1) % mentionItems.length,
+                  });
+                  return;
+                }
+                if (event.key === "ArrowUp") {
+                  event.preventDefault();
+                  setMentionPick({
+                    query: mention.query,
+                    index: (activeIndex - 1 + mentionItems.length) % mentionItems.length,
+                  });
+                  return;
+                }
+                if (
+                  (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) ||
+                  event.key === "Tab"
+                ) {
+                  const chosen = mentionItems[activeIndex];
+                  if (!chosen) return;
+                  event.preventDefault();
+                  pickMention(chosen);
+                }
+              }}
+              onPaste={takesFiles ? files.onPaste : undefined}
+              className="flex-1 py-1.5 text-[0.875rem] leading-[22px]"
+            />
+            <DictateKey
+              disabled={!canSend}
+              onWords={(words) => {
+                const nextText = text ? `${text.trimEnd()} ${words}` : words;
+                setText(nextText);
+                setCaretState({ session: sessionId, pos: nextText.length });
+              }}
+            />
+            {!inTheBox && key === null && !quiet && <VoiceKeysHint said={started} />}
+            <SendKey
+              canStop={key !== null || waitsOnNewChat}
+              stopping={key === "stopping" && !waitsOnNewChat}
+              disabled={!canSend || handOver.busy}
+              ready={inTheBox}
+              onStop={onStop}
+            />
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
@@ -299,12 +455,14 @@ function useEscapeStops(
   key: ReturnType<typeof stopKey>,
   inTheBox: boolean,
   onStop: () => void,
+  mentionOpen: boolean,
 ): void {
   useEffect(() => {
     if (key === null) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing) return;
       if (event.target instanceof HTMLInputElement) return;
+      if (mentionOpen) return;
       if (
         document.querySelector(
           '[role="dialog"], [role="alertdialog"], [data-slot="dialog-content"]',
@@ -317,7 +475,7 @@ function useEscapeStops(
     };
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true });
-  }, [key, inTheBox, onStop]);
+  }, [key, inTheBox, onStop, mentionOpen]);
 }
 
 type HandOver =

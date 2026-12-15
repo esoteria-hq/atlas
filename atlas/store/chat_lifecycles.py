@@ -74,6 +74,33 @@ SECRET_REQUESTS = Lifecycle[SecretRequestState, Never](
     ),
 )
 
+type OnePasswordRequestStatus = Literal[
+    "pending", "approved", "declined", "expired", "ended", "filling", "filled", "failed"
+]
+
+ONEPASSWORD_LOGIN_REQUESTS = Lifecycle[OnePasswordRequestStatus, Never](
+    table="onepassword_login_requests",
+    column="status",
+    moves={
+        "pending": ("approved", "declined", "expired", "ended"),
+        "approved": ("filling", "expired", "ended"),
+        "filling": ("filled", "failed", "expired", "ended"),
+        "failed": ("filling", "approved", "ended"),
+        "declined": (),
+        "expired": (),
+        "ended": (),
+        "filled": (),
+    },
+    groups={},
+    starts=("pending",),
+    rests=("declined", "expired", "ended", "filled", "failed"),
+    literals=(
+        "atlas.api.contracts.onepassword.OnePasswordRequestStatus",
+        "atlas.store.onepassword_broker.RequestStatus",
+        "atlas.store.chat_lifecycles.OnePasswordRequestStatus",
+    ),
+)
+
 type CompactionOutcome = Literal[
     "started", "failed", "summarized", "applied", "stale", "rejected", "pruned", "tidied"
 ]

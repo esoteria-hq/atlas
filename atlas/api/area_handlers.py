@@ -59,6 +59,7 @@ from atlas.api.model_setup_cards import MODEL_SETUP_CARD_ANSWERS
 from atlas.api.month_worth import WORTH_ANSWERS
 from atlas.api.notifications import NOTIFICATION_ANSWERS
 from atlas.api.offer_handlers import OFFER_ANSWERS
+from atlas.api.onepassword_broker import ONEPASSWORD_ANSWERS
 from atlas.api.open_item_list import OPEN_ITEM_ANSWERS
 from atlas.api.own_app_handlers import OWN_APP_ANSWERS
 from atlas.api.page_chat import PAGE_ASK_ANSWERS
@@ -176,6 +177,7 @@ AREA_ANSWERS = (
     *CODING_JOB_ACTION_ANSWERS,
     *SCREEN_ANSWERS,
     *SECRET_REQUEST_ANSWERS,
+    *ONEPASSWORD_ANSWERS,
     *SECURE_FORM_ANSWERS,
     *SENT_ONCE_ANSWERS,
     *SHARE_ANSWERS,

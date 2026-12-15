@@ -292,7 +292,8 @@ def test_a_round_sees_every_open_item_and_its_standing_checks_but_not_apps_with_
         assert item in first and f"Follow up customer number {number}." in first
     assert "25 open" in first
     assert account not in first and "Gmail" not in first
-    assert "iMessage" not in second
+    assert "iMessage" not in first
+    assert "iMessage" in second and "Notes" in second
     assert "Watch for any charge over $100" in first
     assert "StartWakeUp" in first and "Next check now" not in first
     assert "This is the first round" in first
@@ -660,3 +661,66 @@ def test_an_open_item_with_its_next_check_leaves_a_round_nothing_to_go_over(
     clock.now = clock.now.replace(hour=10, minute=0)
     time.sleep(1.5)
     assert len(fake_openai.requests) == before
+
+
+def test_round_lists_online_mac_connectors_and_records_last_looked(
+    rpc: Rpc, client: TestClient, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    from atlas.store import heartbeat_file, last_looked
+
+    config.save_rep_timezone("UTC")
+    heartbeat_file.forget()
+    fake_openai.reply(ToolCall("ListIMessageConversations", {"limit": 5}))
+    fake_openai.reply(
+        ToolCall(
+            "WriteRoundNote",
+            {
+                "note": "Checked Mac connectors.",
+                "apps": [
+                    {"connection_id": "device:mac-1", "product": "iMessage"},
+                    {"connection_id": "device:mac-1", "product": "Obsidian"},
+                ],
+            },
+        )
+    )
+    fake_openai.reply("Noted.")
+
+    with mac_on_the_line(client, "imessage", "apple_notes", "obsidian", device_id="mac-1") as mac:
+        clock.now = at(10)
+        [opening] = wait_rounds(fake_openai, 1)
+        assert "connection_id device:mac-1" in opening
+        assert "  - iMessage:" in opening
+        assert "  - Notes:" in opening
+        assert "  - Obsidian:" in opening
+        ask = mac.next_ask()
+        assert ask["method"] == "imessage.chats"
+        mac.answer(ask, {"chats": [], "more": False})
+        until(lambda: ("device:mac-1", "iMessage") in _last_looked_keys())
+    with closing(connect()) as database:
+        looks = last_looked.every(database)
+    assert looks[("device:mac-1", "iMessage")].round_at is not None
+    assert ("device:mac-1", "Obsidian") not in looks
+
+
+def _last_looked_keys() -> set[tuple[str, str]]:
+    from atlas.store import last_looked
+
+    with closing(connect()) as database:
+        return set(last_looked.every(database))
+
+
+def test_rolodex_reading_and_imessage_search_support_recent_conversation_listing() -> None:
+    import asyncio
+    import json
+
+    from atlas.memory.store import MemoryStore
+    from atlas.tools.imessage import imessage_search
+    from atlas.tools.registry import ToolContext
+    from atlas.tools.toolsets import ROLODEX_READING
+
+    assert "ListIMessageConversations" in ROLODEX_READING
+    assert "ReadIMessageActivity" in ROLODEX_READING
+    with closing(connect()) as database:
+        context = ToolContext("s-imsg", MemoryStore(), database)
+        result = json.loads(asyncio.run(imessage_search({}, context)))
+    assert "ListIMessageConversations" in result["error"]

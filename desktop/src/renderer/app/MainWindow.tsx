@@ -33,6 +33,7 @@ import { createUpdateStore, UpdateContext, useStartUpdates } from "../store/upda
 import { useRingsFollowTab } from "../lib/keyboard-focus";
 import { useLongFrames } from "../lib/use-long-frames";
 import { usePrefetchThisDevice } from "../lib/this-device";
+import { useOnePasswordDeviceSync } from "../api/onepassword";
 import { useTellOpenChat } from "../lib/use-tell-open-chat";
 import { landingPlace } from "./onboarding/landing";
 import "./main-window.css";
@@ -146,6 +147,7 @@ export function MainWindow({
   useReadPagesOnChange(engine, queries);
   useFollowPages(engine, queries);
   usePrefetchThisDevice(queries);
+  useOnePasswordDeviceSync(engine, queries);
   useEffect(() => {
     setQuestionAnswerRefresh(engine, (session, task) => {
       void answeredNow(queries, session, task);

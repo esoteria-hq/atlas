@@ -35,7 +35,7 @@ describe("Atlas's messages", () => {
     ]);
   });
 
-  it("put the reply's keys beside its last message, and only Copy beside an earlier one", async () => {
+  it("put the reply's keys beside its last message, and Copy + Reply beside an earlier one", async () => {
     const engine = new FakeEngine();
     await answeredInTwo(engine);
     const [first, last] = rows().map((row) =>
@@ -43,8 +43,8 @@ describe("Atlas's messages", () => {
         .getAllByRole("button")
         .map((key) => key.getAttribute("aria-label")),
     );
-    expect(first).toEqual(["Copy"]);
-    expect(last).toEqual(["Copy", "Good answer", "Bad answer", "Ask it again"]);
+    expect(first).toEqual(["Copy", "Reply"]);
+    expect(last).toEqual(["Copy", "Reply", "Good answer", "Bad answer", "Ask it again"]);
     expect(within(sessionLog()).getAllByRole("button", { name: "Good answer" })).toHaveLength(1);
   });
 

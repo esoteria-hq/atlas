@@ -17,6 +17,10 @@ import {
   type CardFrom,
 } from "../../components/card-frame";
 import { SpokenBar } from "../../components/proposal-card";
+import { Icon } from "../../components/icon";
+import { Button } from "../../components/ui/button";
+import { NavigatorContext } from "../../store/nav";
+import { canvasPieceOf, openPiece } from "../make";
 import { displayExecution } from "../../store/displayed-executions";
 import { useLitCard } from "../../store/lit-card";
 import { aim, press, undoFor } from "../../store/voice";
@@ -109,6 +113,8 @@ export function ApprovalCardView({
   letter = false,
 }: ApprovalCardViewProps) {
   const { deciding, problem } = part;
+  const navigator = useContext(NavigatorContext);
+  const canvasLink = canvasPieceOf(from?.files);
   const shown = useApprovalCard(part, worth, from);
   const { card, voice, waiting, stuck, inLink, inPlace, recipients, decide } = shown;
   const { editing, spoken, own } = voice;
@@ -159,6 +165,22 @@ export function ApprovalCardView({
         letter={letter}
         reminder={reminder}
       />
+      {canvasLink && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-inset bg-paper px-3 py-1.5 text-meta text-ink-2">
+          <span className="min-w-0 truncate">Source Canvas: {canvasLink.file.name}</span>
+          {navigator && (
+            <Button
+              type="button"
+              size="sm"
+              variant="quiet"
+              onClick={() => openPiece(navigator, canvasLink.pieceId)}
+            >
+              <Icon name="dashboard" size="xs" />
+              Open in Make
+            </Button>
+          )}
+        </div>
+      )}
       {waiting && (!editing || inPlace) && <ChangedInRevision changed={card.changed_in_revision} />}
       {card.place !== "chat" && <FigureSource of={shown.money} />}
       <CardBody

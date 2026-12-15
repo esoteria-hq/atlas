@@ -21,7 +21,11 @@ export type ConnectorSeed = Partial<Connector> &
   ConnectorCopy &
   ConnectorIdentity &
   ConnectorAccess &
-  ConnectorIssue;
+  ConnectorIssue & {
+    readAt?: string | null;
+    found?: string | null;
+    selectedRepositories?: number;
+  };
 
 /** A connector to add, signed in to by its own name, unless the test says otherwise. */
 export const connector = ({
@@ -39,6 +43,7 @@ export const connector = ({
   readAt,
   found,
   spine,
+  selectedRepositories,
   note,
   problem,
   signOut,
@@ -65,12 +70,19 @@ export const connector = ({
     ...(workspace !== undefined ? { workspace } : {}),
     ...(member !== undefined ? { member } : {}),
   };
+  const mergedRead = {
+    ...access?.read,
+    ...(readAt !== undefined ? { at: readAt } : {}),
+    ...(found !== undefined ? { found } : {}),
+  };
   const mergedAccess: ConnectorAccess = {
     ...access,
     ...(products !== undefined ? { products } : {}),
     ...(answers !== undefined ? { answers } : {}),
-    ...(readAt !== undefined ? { readAt } : {}),
-    ...(found !== undefined ? { found } : {}),
+    ...(Object.keys(mergedRead).length ? { read: mergedRead } : {}),
+    ...(selectedRepositories !== undefined
+      ? { scope: { kind: "github" as const, selectedRepositories } }
+      : {}),
     ...(spine !== undefined ? { spine } : {}),
   };
   const mergedIssue: ConnectorIssue = {

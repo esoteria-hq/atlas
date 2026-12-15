@@ -10,7 +10,7 @@ from typing import Any, cast
 from pydantic import BaseModel, Field
 
 from atlas.integrations.canvas_compiler import Compiled, CompilerMissing, compile_canvas
-from atlas.store import canvases, file_shares, published_files
+from atlas.store import canvases, file_shares, published_files, tasks
 from atlas.tools import canvas_sources
 from atlas.tools.arguments import text
 from atlas.tools.registry import (
@@ -72,11 +72,12 @@ async def _written(
     task = context.run_state.task
     if task is None:
         return tool_error("A Canvas is written in a task.")
+    owner = tasks.root(context.database, task)
     content = source.encode()
     file = published_files.publish(
         context.database,
-        task_id=task.id,
-        session_id=task.session_id,
+        task_id=owner.id,
+        session_id=owner.session_id,
         name=_file_name(title),
         content=content,
         digest=hashlib.sha256(content).hexdigest(),

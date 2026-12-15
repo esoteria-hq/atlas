@@ -114,6 +114,7 @@ export function useSignInHere(connector: string, name: string) {
     stillWaiting,
     code: stage.kind === "code" ? stage.code : null,
     problem: waiting ? null : (tile?.issue?.signInProblem ?? signInProblem),
+    lostProblem: !waiting && tile && needsYou(tile) ? (tile.issue?.problem ?? null) : null,
     keyFallback,
     hint: how?.kind === "signIn" ? (how.hint ?? null) : null,
     about: [shelf, tile?.reads].filter(Boolean).join(" · "),

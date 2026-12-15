@@ -8,7 +8,7 @@ from contextlib import closing
 
 import pytest
 
-from atlas.api.reconciliation import reconcile
+from atlas.api.reconciliation import reconcile, release_stuck_read_reconciliations
 from atlas.store import (
     action_reviews,
     approvals,
@@ -110,6 +110,10 @@ def test_a_step_that_only_read_a_page_is_read_again_rather_than_asked_about() ->
             '{"namespace": "linear", "toolName": "SearchLinear", "arguments": {"query": "ESO"}}',
         ),
         ("UpdateOpenItems", '{"action": "read"}'),
+        ("ListIMessageConversations", '{"limit": 5}'),
+        ("ReadIMessageActivity", '{"days": 3}'),
+        ("SearchObsidian", '{"query": "roadmap"}'),
+        ("FetchConnectedActivity", '{"connection_id": "c1"}'),
     ],
 )
 def test_interrupted_pure_read_steps_reconcile_without_waiting_on_the_user(
@@ -285,3 +289,40 @@ def test_findings_cut_off_by_a_restart_are_recorded_once() -> None:
             "SELECT COUNT(*) FROM financial_assessments WHERE card_key=?", (key,)
         ).fetchone() == (1,)
         assert recovered.stop_tasks == (task.id,)
+
+
+def test_release_stuck_read_reconciliations_unsticks_pure_read_and_leaves_mutating_waiting() -> (
+    None
+):
+    with closing(connect()) as database:
+        sessions.create_session(database, "stuck-read", source="job", model="gpt-6-luna", now=1)
+        m1 = sessions.add_message(
+            database, "stuck-read", sessions.Message("user", "Check chats"), now=1
+        )
+        read_task = tasks.begin(
+            database,
+            session_id="stuck-read",
+            message_id=m1,
+            instruction="Check chats",
+            trigger="job",
+            toolset="child",
+            owner="before",
+            now=1,
+            readonly=True,
+        )
+        tasks.start_step(database, read_task, "c-read", "SearchPastChats", '{"query": "x"}')
+        tasks.finish(database, read_task, "waiting", now=2, wait_reason="reconciliation")
+
+        write_task = _interrupted(database)
+        tasks.finish(database, write_task, "waiting", now=2, wait_reason="reconciliation")
+
+        assert release_stuck_read_reconciliations(database, now=3) == 1
+        released = tasks.find(database, read_task.id)
+        still_waiting = tasks.find(database, write_task.id)
+        assert released is not None and released.status == "ready" and released.wait_reason is None
+        assert not step_reconciliation.has_uncertain_steps(database, read_task.id)
+        assert (
+            still_waiting is not None
+            and still_waiting.status == "waiting"
+            and still_waiting.wait_reason == "reconciliation"
+        )

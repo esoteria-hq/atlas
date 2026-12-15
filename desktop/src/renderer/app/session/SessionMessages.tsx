@@ -30,8 +30,10 @@ import type { ReplyText, TranscriptMessage } from "../../store/chat";
 import { jobCardsUnderLatest } from "../../store/chat-transcript";
 import type { Rating } from "./AnswerKeys";
 import { LongChat, type ReadingPlace, showsEnd } from "./LongChat";
+import type { QuotedReply } from "./quote-reply";
 import { RepMessageView } from "./RepMessageView";
 import { ReplyView } from "./ReplyView";
+import { SelectionQuoteBar } from "./SelectionQuoteBar";
 
 export function SessionMessages({
   sessionId = null,
@@ -43,6 +45,7 @@ export function SessionMessages({
   onEdit,
   onAskAgain,
   onRate,
+  onQuote,
   plan,
   asks,
   settledIn,
@@ -62,6 +65,7 @@ export function SessionMessages({
   onEdit: (id: string, text: string) => boolean;
   onAskAgain: () => void;
   onRate: (request: RateRequest) => void;
+  onQuote?: ((quote: QuotedReply) => void) | undefined;
   plan?: ReactNode;
   asks?: ReactNode;
   settledIn?: (replyId: string | null) => ReactNode;
@@ -141,6 +145,7 @@ export function SessionMessages({
         editing={editing === message.id}
         onEditing={(on) => setEditing(on ? message.id : null)}
         onEdit={(text) => onEdit(message.id, text)}
+        onQuote={onQuote}
       />
     ) : (
       <ReplyView
@@ -155,6 +160,7 @@ export function SessionMessages({
         statusNote={statusNote}
         rating={ratingOf(messages, index, onRate)}
         askAgain={message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null}
+        onQuote={onQuote}
         plan={message === last ? plan : undefined}
         asks={
           <>
@@ -245,6 +251,7 @@ export function SessionMessages({
           </div>
         )}
       </section>
+      {onQuote && <SelectionQuoteBar containerRef={scroller} onQuote={onQuote} />}
       {away && (
         <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center max-[900px]:sticky max-[900px]:bottom-[84px] max-[900px]:h-0 max-[900px]:items-end max-[900px]:overflow-visible">
           <button

@@ -13,6 +13,16 @@ export interface OfferedMeeting {
   briefReady: boolean;
 }
 
+/** The cropped screen area picked with Point and Chat, carried inside the capsule pill while
+ * listening/working and shown as a context chip on the answer sheet. */
+export interface PointedTarget {
+  label: string;
+  sizeLabel: string;
+  thumbnail: string;
+  width: number;
+  height: number;
+}
+
 /** What the capsule shows. A notice hides itself after a few seconds; Compose's working, answer
  * and questions views are the big capsule, which takes clicks. */
 export type CapsuleView =
@@ -53,22 +63,25 @@ export type CapsuleView =
   /**
    * `under`: the Compose answer this press follows up, faded above. `bead`: the key is down and the
    * press hasn't begun. `teach`: the first presses ever, the gesture beside the wave. `canPoint`:
-   * shows the Point button on the capsule so the user can target a specific screen area. */
+   * shows the Point button on the capsule so the user can target a specific screen area. `pointed`:
+   * the cropped region docked inside the capsule pill while listening hands-free. */
   | ({
       kind: "listening";
       under?: string;
       bead?: true;
       teach?: "hold" | "tap";
       canPoint?: true;
+      pointed?: PointedTarget;
     } & SheetRoom)
-  /** Point and Chat prompt sheet: a cropped screen target is pinned above the capsule, ready for
-   * the user to type a question or speak with Option + Space. */
+  /** Point and Chat fallback prompt sheet: shown when voice is unavailable or catches no words,
+   * with the cropped screen target still pinned so the user can type or speak again. */
   | ({
       kind: "point-ask";
       label: string;
       thumbnail: string;
       width: number;
       height: number;
+      line?: string | null;
     } & SheetRoom)
   /** One line in the bar, eight words at most; `act`, the one key that fixes it. */
   | {
@@ -98,6 +111,8 @@ export type CapsuleView =
        * works.
        */
       escNow?: true;
+      /** Cropped region picked with Point and Chat, shown compactly while Atlas works. */
+      pointed?: PointedTarget;
     }
   /** Compose's answer or a Dictate transcript kept after delivery failed. `insertable`: Tab types it in. `line`: one line under it, such as a card
    * waiting in Approvals. */
@@ -136,6 +151,8 @@ export type CapsuleView =
       streaming?: true;
       /** Final answer was already streamed live into the sheet: show whole without re-revealing. */
       instant?: true;
+      /** Cropped region picked with Point and Chat, shown as a context chip above the answer. */
+      pointed?: PointedTarget;
     } & SheetRoom)
   /** Compose asked the user back: `lead` is Atlas's line before its questions; `line` as an
    * answer's. */

@@ -13,14 +13,19 @@ class Kept:
     as_of: float
     error: str | None
     declared: str
+    routine_id: str | None = None
+    task_id: str | None = None
 
 
 def kept(database: sqlite3.Connection, canvas_id: str) -> dict[str, Kept]:
     rows = database.execute(
-        "SELECT source_id,value,as_of,error,declared FROM canvas_source_values WHERE canvas_id=?",
+        "SELECT source_id,value,as_of,error,declared,routine_id,task_id "
+        "FROM canvas_source_values WHERE canvas_id=?",
         (canvas_id,),
     ).fetchall()
-    return {row[0]: Kept(json.loads(row[1]), row[2], row[3], row[4]) for row in rows}
+    return {
+        row[0]: Kept(json.loads(row[1]), row[2], row[3], row[4], row[5], row[6]) for row in rows
+    }
 
 
 def put(
@@ -30,12 +35,24 @@ def put(
     value: Json,
     now: float,
     declared: str,
+    routine_id: str | None = None,
+    task_id: str | None = None,
 ) -> None:
     database.execute(
-        "INSERT INTO canvas_source_values(canvas_id,source_id,value,as_of,error,declared) "
-        "VALUES(?,?,?,?,NULL,?) ON CONFLICT(canvas_id,source_id) DO UPDATE SET "
-        "value=excluded.value,as_of=excluded.as_of,error=NULL,declared=excluded.declared",
-        (canvas_id, source_id, json.dumps(value, ensure_ascii=False), now, declared),
+        "INSERT INTO canvas_source_values"
+        "(canvas_id,source_id,value,as_of,error,declared,routine_id,task_id) "
+        "VALUES(?,?,?,?,NULL,?,?,?) ON CONFLICT(canvas_id,source_id) DO UPDATE SET "
+        "value=excluded.value,as_of=excluded.as_of,error=NULL,declared=excluded.declared,"
+        "routine_id=excluded.routine_id,task_id=excluded.task_id",
+        (
+            canvas_id,
+            source_id,
+            json.dumps(value, ensure_ascii=False),
+            now,
+            declared,
+            routine_id,
+            task_id,
+        ),
     )
 
 

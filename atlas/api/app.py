@@ -20,6 +20,7 @@ from atlas.api import (
     engine_stop,
     mcp_app_cards,
     model_setup_cards,
+    onepassword_broker,
     routine_controls,
     saved_logins,
     secret_requests,
@@ -335,13 +336,17 @@ def _live_sessions(using: Using, event_buffers: EventBuffers | None) -> LiveSess
         connect_asked=connect_cards.asked_by(connection, using.providers),
         model_setup_asked=model_setup_cards.asked_by(connection),
         form_asked=secure_forms.asked_by(connection),
-        app_shown=mcp_app_cards.asked_by(connection),
+        app_shown=lambda session_id, call_id: (
+            mcp_app_cards.asked_by(connection)(session_id, call_id)
+            or onepassword_broker.asked_payload_by(connection)(session_id, call_id)
+        ),
         secret_asked=secret_requests.asked_by(connection),
         turn_facts=turn_states.facts_by(connection),
         clock=clock,
     )
     sessions.approvals = CardPublications(connection, sessions, clock)
     saved_logins.publishing(connection, sessions)
+    onepassword_broker.publishing(sessions)
     return sessions
 
 

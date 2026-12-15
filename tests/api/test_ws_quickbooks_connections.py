@@ -41,14 +41,15 @@ def connect(rpc: Rpc, browser: TestClient, fake: FakeQuickBooks, user: IntuitUse
 
 @pytest.fixture(autouse=True)
 def acme(fake_quickbooks: FakeQuickBooks) -> FakeQuickBooks:
-    switch_finance(quickbooks=True)
     fake_quickbooks.add_company(ACME)
     fake_quickbooks.add_user(MAYA, admin_of=ACME.realm)
     fake_quickbooks.add_user(DEV, admin_of=ACME.realm)
     return fake_quickbooks
 
 
-def test_quickbooks_is_off_until_the_profile_switches_it_on(rpc: Rpc) -> None:
+def test_quickbooks_defaults_on_and_config_can_switch_it_off(rpc: Rpc) -> None:
+    assert quickbooks(rpc)["offered"] is True
+
     switch_finance(quickbooks=False)
 
     ids = [c["id"] for c in rpc.call("connector.list")["connectors"]]

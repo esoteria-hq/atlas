@@ -26,6 +26,7 @@ export function useAskingCalls(sessionId: string | null): ReadonlySet<string> {
     ...askingIn("mcp_app", useAskedCards("mcp_app", sessionId)),
     ...askingIn("secure_form", useAskedCards("secure_form", sessionId)),
     ...askingIn("secret_request", useAskedCards("secret_request", sessionId)),
+    ...askingIn("onepassword_login", useAskedCards("onepassword_login", sessionId)),
   ]);
 }
 

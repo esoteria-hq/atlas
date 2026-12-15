@@ -4,9 +4,11 @@ import { Fragment, useLayoutEffect, useRef, type RefObject } from "react";
 import { isPrivateLinkCandidate, useLinkTitles } from "../../api/link-titles";
 import { fittedWidth } from "./bubble-fit";
 import { splitBubbleLinks } from "./bubble-links";
+import { splitLeadingQuote } from "./quote-reply";
 
 export function Bubble({ children }: { children: string }) {
-  const parts = splitBubbleLinks(children);
+  const { quote, body } = splitLeadingQuote(children);
+  const parts = splitBubbleLinks(quote !== null ? body : children);
   const candidates = parts
     .filter((part): part is Extract<typeof part, { kind: "link" }> => part.kind === "link")
     .map((part) => part.href)
@@ -15,12 +17,20 @@ export function Bubble({ children }: { children: string }) {
   const displayed = parts
     .map((part) => (part.kind === "link" ? (titles.get(part.href) ?? part.label) : part.text))
     .join("");
-  const bubble = useFittedWidth(displayed);
+  const bubble = useFittedWidth(quote === null ? displayed : null);
   return (
     <div
       ref={bubble}
       className="min-w-0 cursor-text rounded-[16px_16px_6px_16px] bg-bubble-user px-3.5 py-2.5 text-body whitespace-pre-wrap text-bubble-user-ink shadow-[inset_0_0_0_1px_var(--color-bubble-user-edge)] [overflow-wrap:anywhere] selection:bg-bubble-user-ink selection:text-bubble-user"
     >
+      {quote !== null && (
+        <div
+          data-quoted=""
+          className="mb-1.5 line-clamp-3 border-l-2 border-paper-2/45 pl-2.5 text-meta whitespace-pre-wrap text-paper-2/80"
+        >
+          {quote}
+        </div>
+      )}
       {parts.map((part, index) =>
         part.kind === "link" ? (
           <a
@@ -42,11 +52,15 @@ export function Bubble({ children }: { children: string }) {
 }
 
 /** Holds the bubble to its widest line, sized in the resize pass so no layout is forced. */
-function useFittedWidth(text: string): RefObject<HTMLDivElement | null> {
+function useFittedWidth(text: string | null): RefObject<HTMLDivElement | null> {
   const bubble = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = bubble.current;
     if (!element) return;
+    if (text === null) {
+      element.style.width = "";
+      return;
+    }
     const log = element.closest('[role="log"]') ?? document.documentElement;
     let measured: { font: string; prepared: PreparedText } | null = null;
     let logWidth: number | null = null;

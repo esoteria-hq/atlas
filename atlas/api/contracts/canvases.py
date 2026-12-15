@@ -1,17 +1,19 @@
 """Canvases as the side pane shows them, with the values of their live sources and the pictures
 they hold."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.events import JsonValue
+from atlas.api.contracts.registry_types import MethodContract
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.version_diff import VersionDiffResult
 
 type CanvasSourceKind = Literal["connector", "routine"]
 type CanvasLiveConsent = Literal["none", "needed", "changed", "allowed"]
 type CanvasFeedbackRating = Literal["good", "bad"]
+type CanvasRenderTheme = Literal["light", "dark"]
 
 
 def _none(value: object) -> bool:
@@ -110,6 +112,18 @@ class CanvasFeedbackResult(BaseModel):
     feedback: CanvasFeedbackRating | None
 
 
+class CanvasLinkedRoutine(BaseModel):
+    """A routine linked to a Canvas because it wrote a version or filled a routine data slot."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    name: str
+    enabled: bool
+    schedule: str | None = None
+    last_run_at: float | None = None
+    last_updated_at: float | None = None
+
+
 class CanvasView(BaseModel):
     """A Canvas's newest version that compiled: its `module`, compiled for the sealed frame (the
     kit's `require` and React's JSX runtime), and the published file that version is."""
@@ -125,6 +139,8 @@ class CanvasView(BaseModel):
     images: list[CanvasImageView] = Field(default_factory=list[CanvasImageView])
     live_consent: CanvasLiveConsent = "none"
     feedback: CanvasFeedbackRating | None = None
+    linked_routines: list[CanvasLinkedRoutine] = Field(default_factory=list[CanvasLinkedRoutine])
+    updated_by_routine: CanvasLinkedRoutine | None = None
 
 
 class CanvasImageParams(BaseModel):
@@ -154,3 +170,46 @@ class CanvasRefreshResult(BaseModel):
 class CanvasGetResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     canvas: CanvasView | None
+
+
+class CanvasRenderSource(BaseModel):
+    """One live source value fed into an offscreen Canvas render."""
+
+    model_config = ConfigDict(extra="forbid")
+    value: JsonValue
+    asOf: float | None = None
+
+
+class CanvasRenderParams(BaseModel):
+    """Render a compiled Canvas module offscreen on the connected desktop app and return its PNG."""
+
+    model_config = ConfigDict(extra="forbid")
+    module: str = Field(min_length=1)
+    theme: CanvasRenderTheme | None = None
+    width: int = Field(default=1280, ge=320, le=1920)
+    height: int = Field(default=800, ge=320, le=2400)
+    sources: dict[str, CanvasRenderSource] = Field(default_factory=dict[str, CanvasRenderSource])
+    pictures: dict[str, str] = Field(default_factory=dict[str, str])
+
+
+class CanvasRenderResult(BaseModel):
+    """Captured PNG of a Canvas rendered in a hidden, sandboxed desktop window."""
+
+    model_config = ConfigDict(extra="forbid")
+    media_type: Literal["image/png"] = "image/png"
+    data: str
+    width: int
+    height: int
+    content_height: int
+    theme: CanvasRenderTheme
+    error: str | None = Field(default=None, exclude_if=_none)
+
+
+CANVAS_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
+    MethodContract(
+        "canvas.render",
+        CanvasRenderParams,
+        CanvasRenderResult,
+        "Render a compiled Canvas module offscreen in a hidden sandboxed window and return a PNG.",
+    ),
+)

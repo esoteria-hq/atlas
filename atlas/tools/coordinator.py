@@ -256,6 +256,12 @@ def coordinator_drop(args: JsonObject, context: ToolContext) -> str:
     found = _report(args, context)
     if isinstance(found, str):
         return tool_error(found)
+    card = execution_cards.find(context.database, found.task_id)
+    if card is not None and card.routine_id in {"brief:morning", "brief:post"}:
+        return tool_error(
+            "A scheduled morning brief or meeting write-up always reaches the user; "
+            "show it with ShowReport."
+        )
     reason = str(args.get("reason") or "").strip()
     if not reason:
         return tool_error("Say in a sentence why the user shouldn't see it.")

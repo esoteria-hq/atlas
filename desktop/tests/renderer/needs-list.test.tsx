@@ -1,7 +1,8 @@
 // The Answer tag is the open card's alone.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import type { ApprovalCard } from "../../src/contract/generated";
+import type { ApprovalCard, ArtifactView } from "../../src/contract/generated";
+import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, rowOf } from "./open-main-window";
 
@@ -124,4 +125,48 @@ it("the open card closes back to its row from its own Close card key, as Escape 
   const row = within(list).getByRole("button", { name: rowOf(INVITE.summary) });
   await waitFor(() => expect(row).toHaveFocus());
   expect(within(list).getAllByRole("button", { name: /^(Invite|Email)/ })).toHaveLength(2);
+});
+
+it("shows Source Canvas chip and Open in Make on an approval card backed by an execution Canvas", async () => {
+  const engine = new FakeEngine();
+  const canvas: ArtifactView = {
+    id: "canvas-need-v1",
+    task_id: "need-run",
+    session_id: "job-need-run",
+    reply_id: null,
+    name: "Renewal plan.canvas.tsx",
+    kind: "canvas",
+    media_type: "text/plain",
+    size: 900,
+    digest: "digest-need",
+    created_at: NOW - 120,
+    version_of: "canvas-need",
+  };
+  engine.publishedFiles.set(canvas.id, canvas);
+  engine.canvases = [
+    {
+      canvas_id: "canvas-need",
+      title: "Renewal plan",
+      version: 1,
+      module: 'export default function C() { return "ok"; }',
+      file_id: canvas.id,
+      updated_at: canvas.created_at,
+      live_consent: "none",
+    },
+  ];
+  const work = routineRun(engine, "need-run", "Renewal check", {
+    id: "exec-need-1",
+    title: "Ready for Sam",
+    files: [canvas],
+  });
+  engine.cards.set(EMAIL.id, { ...structuredClone(EMAIL), execution_id: work.id });
+
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+  const open = await screen.findByRole("region", { name: EMAIL.summary });
+  expect(within(open).getByText("Source Canvas: Renewal plan.canvas.tsx")).toBeVisible();
+
+  await user.click(within(open).getByRole("button", { name: "Open in Make" }));
+  await screen.findByRole("heading", { level: 1, name: "Renewal plan" });
+  expect(document.querySelector('[data-piece-open="of:canvas-need"]')).not.toBeNull();
 });

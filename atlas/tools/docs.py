@@ -8,7 +8,7 @@ from dataclasses import asdict
 
 from pydantic import BaseModel, Field
 
-from atlas.store import docs, document_summaries, published_files
+from atlas.store import docs, document_summaries, published_files, tasks
 from atlas.tools.arguments import text
 from atlas.tools.document_summaries import SUMMARY
 from atlas.tools.registry import (
@@ -55,11 +55,12 @@ async def write(args: JsonObject, context: ToolContext) -> str:
         title = text(args, "title") or "Doc"
         doc_id = docs.new(context.database, title, now)
         after = 0
+    owner = tasks.root(context.database, task)
     content = body.encode()
     file = published_files.publish(
         context.database,
-        task_id=task.id,
-        session_id=task.session_id,
+        task_id=owner.id,
+        session_id=owner.session_id,
         name=_file_name(title),
         content=content,
         digest=hashlib.sha256(content).hexdigest(),

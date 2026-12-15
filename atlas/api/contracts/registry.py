@@ -14,6 +14,7 @@ from atlas.api.contracts.apple_mail import (
     MailSearchResult,
 )
 from atlas.api.contracts.approvals import ApprovalRequestPayload, ApprovalUpdatePayload
+from atlas.api.contracts.canvases import CANVAS_DEVICE_METHODS
 from atlas.api.contracts.cloud_secrets import SecretRequestPayload
 from atlas.api.contracts.coding_jobs import CodingJobCardPayload
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
@@ -131,6 +132,10 @@ from atlas.api.contracts.obsidian import (
     ObsidianSearchResult,
     ObsidianWriteParams,
     ObsidianWriteResult,
+)
+from atlas.api.contracts.onepassword import (
+    OnePasswordLoginRequestPayload,
+    OnePasswordStatusPayload,
 )
 from atlas.api.contracts.page_changes import PagesChangedPayload
 from atlas.api.contracts.project_folders import CodingProjectsParams, CodingProjectsResult
@@ -287,6 +292,12 @@ EVENTS: dict[str, EventContract] = {
         "Atlas asked the user for a secret for the cloud computer's commands (right after its"
         " request_secret step's tool.complete; the run ends next), or that card settled: saved,"
         " declined, or its work ended. Never a value.",
+    ),
+    "onepassword.login_request": EventContract(
+        OnePasswordLoginRequestPayload,
+        "Atlas asked the user for 1Password brokered login approval (right after"
+        " RequestOnePasswordLogins's step tool.complete), or that card moved on: approved,"
+        " filling, filled, failed, declined, expired or ended. Never contains credentials.",
     ),
     "screen.requested": EventContract(
         ScreenRequestedPayload,
@@ -639,6 +650,7 @@ DEVICE_METHODS = by_name(
     ),
     *APPS_DEVICE_METHODS,
     *SCREEN_DEVICE_METHODS,
+    *CANVAS_DEVICE_METHODS,
 )
 
 
@@ -690,6 +702,11 @@ PROFILE_EVENTS: dict[str, EventContract] = {
         " its cards. Sent to the clients following the chat whenever it changes, again while the"
         " turn is at work, and afresh after each session.resume and session.events.since answer;"
         " a snapshot, never numbered or replayed.",
+    ),
+    "onepassword.status": EventContract(
+        OnePasswordStatusPayload,
+        "The user's 1Password connection status, device detection, or active 10-minute"
+        " memory-lease count changed.",
     ),
 }
 

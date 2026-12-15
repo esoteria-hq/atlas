@@ -408,7 +408,7 @@ _USER_COMPUTER_CHANGES = frozenset(
 _DOCUMENTS = frozenset(
     {
         *("WriteDocument", "CheckDocument"),
-        *("WriteCanvas", "EditCanvas", "ReadCanvas", "ListCanvases"),
+        *("WriteCanvas", "EditCanvas", "ReadCanvas", "PreviewCanvas", "ListCanvases"),
         *("SetCanvasData", "SaveCanvasImage", "WriteDoc", "ReadDoc", "ListDocs"),
     }
 )

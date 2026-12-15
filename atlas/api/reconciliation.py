@@ -6,12 +6,12 @@ import sqlite3
 
 from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
 from atlas.integrations.cloud_computer_config import whole_cloud_computer
-from atlas.store import background_commands, financial, step_reconciliation, tasks
+from atlas.store import background_commands, financial, step_reconciliation, task_states, tasks
 from atlas.store.db import transaction
 from atlas.store.sessions import DisplayMetadata, Message, add_message
 from atlas.store.waits import Wait
 from atlas.tool_names import current_name
-from atlas.tools.registry import concrete_call, parallel_safe, parse_arguments
+from atlas.tools.registry import concrete_call, parse_arguments, read_only_call
 
 _READS_ONLY = frozenset(
     {"OpenUrl", "ReadPageElements", "ScrollPage", "GoBack", "ManageBrowserTabs"}
@@ -23,7 +23,50 @@ def _is_pure_read(name: str, arguments: str) -> bool:
         return True
     concrete, raw = concrete_call(name, arguments)
     parsed = parse_arguments(raw)
-    return parsed is not None and parallel_safe(concrete, parsed)
+    return parsed is not None and read_only_call(concrete, parsed)
+
+
+def release_stuck_read_reconciliations(database: sqlite3.Connection, now: float) -> int:
+    """Unstick tasks left in `waiting / reconciliation` whose every pending step is a pure read
+    (for example after upgrading past a version that did not recognize a read tool as pure)."""
+    rows = database.execute(
+        "SELECT id FROM tasks WHERE status='waiting' AND wait_reason='reconciliation'"
+    ).fetchall()
+    released = 0
+    for (task_id,) in rows:
+        pending = step_reconciliation.pending_step_calls(database, str(task_id))
+        if not pending or not all(_is_pure_read(name, args) for _cid, name, args in pending):
+            continue
+        task = tasks.find(database, str(task_id))
+        if task is None:
+            continue
+        output = json.dumps({"error": "A restart cut this off; it only reads, so read it again."})
+        with transaction(database):
+            for call_id, name, _args in pending:
+                add_message(
+                    database,
+                    task.session_id,
+                    Message(
+                        "tool",
+                        output,
+                        tool_call_id=call_id,
+                        tool_name=name,
+                        display_metadata=DisplayMetadata(
+                            ok=False,
+                            summary="A restart cut this off; it only reads, so read it again.",
+                        ),
+                    ),
+                    now=now,
+                    task_id=task.id,
+                )
+                database.execute(
+                    "UPDATE task_steps SET status='completed',output=? "
+                    "WHERE task_id=? AND call_id=?",
+                    (output, task.id, call_id),
+                )
+            task_states.ready_again(database, task.id, "reconciliation", now=now)
+            released += 1
+    return released
 
 
 async def reconcile(

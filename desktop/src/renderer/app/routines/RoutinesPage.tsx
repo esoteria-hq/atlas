@@ -76,9 +76,14 @@ export function RoutinesPage() {
   const nav = useStore(useNavigator().$nav);
   const [openedFor, setOpenedFor] = useState<string | null>(null);
   const linked = nav.tab === "edit" ? mine?.find((item) => item.id === nav.id) : undefined;
+  const viewLinked =
+    nav.tab !== "edit" && nav.id ? page.rows?.find((item) => item.id === nav.id) : undefined;
   if (linked && openedFor !== linked.id) {
     setOpenedFor(linked.id);
     page.compose({ edit: linked });
+  } else if (viewLinked && openedFor !== viewLinked.id) {
+    setOpenedFor(viewLinked.id);
+    page.setOpen({ what: "runs", id: viewLinked.id });
   }
   const suggestionsRead = useRoutineSuggestions();
   const suggested = suggestionsRead.data ?? [];

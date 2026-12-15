@@ -25,3 +25,13 @@ it("keeps a module's own closing script tag from ending its script", () => {
   expect(page).not.toContain("</script><script>alert(1)");
   expect(page).toContain('"<\\/script><script>alert(1)<\\/script>"');
 });
+
+it("forwards shared and initialScrollY into MountOptions when provided", () => {
+  const page = canvasPage("", "exports.default = 1;", "light", {
+    shared: true,
+    initialScrollY: 240,
+  });
+
+  expect(page).toContain('"shared":true');
+  expect(page).toContain('"initialScrollY":240');
+});

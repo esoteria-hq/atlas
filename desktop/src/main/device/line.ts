@@ -7,7 +7,6 @@ import {
   type DeviceConnectors,
   type DeviceFrame,
   type DeviceHello,
-  type DeviceMethod,
   type DeviceRefusal,
   type DeviceResult,
   type ScreenAbortReason,
@@ -15,7 +14,7 @@ import {
 import { isRecord, readJson } from "../../shared/narrow";
 import { lineRedials } from "../../shared/redial";
 import { type Connection, socketUrl } from "../connection";
-import { CONNECTOR_OF, DeviceRefused } from "./asks";
+import { DeviceRefused, isDeviceMethod } from "./asks";
 
 export interface LineSocket {
   send(text: string): void;
@@ -270,9 +269,6 @@ function switchesOf({ connectors, files_open }: Omit<DeviceHello, "type">): stri
   };
   return JSON.stringify(frame);
 }
-
-const isDeviceMethod = (method: unknown): method is DeviceMethod =>
-  typeof method === "string" && Object.hasOwn(CONNECTOR_OF, method);
 
 function refusal(id: string, error: unknown): DeviceRefusal {
   if (error instanceof DeviceRefused) {

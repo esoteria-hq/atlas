@@ -5,6 +5,7 @@ import os
 import sqlite3
 import stat
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 from urllib.parse import quote
@@ -161,15 +162,23 @@ def add_share_routes(
             )
         if_none_match = request.headers.get("if-none-match")
         if share.canvas_id is not None:
+            theme: canvas_pages.Theme = (
+                "dark" if request.query_params.get("theme") == "dark" else "light"
+            )
             # Opened at top level, the sealed page could navigate its own window.
             drawn = request.query_params.get("drawn") == "1"
             framed = request.headers.get("sec-fetch-dest") == "iframe"
+            printable = request.query_params.get("print") == "1"
             return _canvas(
                 database,
                 share.canvas_id,
                 link,
-                drawn=drawn and framed,
-                if_none_match=if_none_match,
+                _CanvasRequest(
+                    theme=theme,
+                    drawn=drawn and framed,
+                    printable=printable,
+                    if_none_match=if_none_match,
+                ),
             )
         file = published_files.find(database, share.file_id or "")
         if file is None:
@@ -232,13 +241,19 @@ def _download(file: published_files.PublishedFile, *, if_none_match: str | None 
     )
 
 
+@dataclass(frozen=True)
+class _CanvasRequest:
+    theme: canvas_pages.Theme = "light"
+    drawn: bool = False
+    printable: bool = False
+    if_none_match: str | None = None
+
+
 def _canvas(
     database: sqlite3.Connection,
     canvas_id: str,
     link: str,
-    *,
-    drawn: bool,
-    if_none_match: str | None = None,
+    view: _CanvasRequest,
 ) -> Response:
     found = canvases.find(database, canvas_id)
     kit = canvas_pages.runtime()
@@ -246,23 +261,42 @@ def _canvas(
         return _page("This share has ended", "The Canvas isn't kept any more.", 404)
     if kit is None:
         return _page(found.title, "This Canvas can't be shown here yet.", 503)
-    if drawn:
+    if view.drawn or view.printable:
         return canvas_pages.or_not_modified(
             canvas_pages.drawn(
                 kit,
                 found.current.module,
                 found.title,
-                carried=canvas_pages.kept(database, found),
+                canvas_pages.DrawOptions(
+                    theme="light" if view.printable else view.theme,
+                    carried=canvas_pages.kept(database, found),
+                    shared=True,
+                    printable=view.printable,
+                ),
             ),
-            if_none_match,
+            view.if_none_match,
         )
     title = html.escape(found.title)
+    next_theme = "light" if view.theme == "dark" else "dark"
+    toggle_label = "Light" if view.theme == "dark" else "Dark"
     body = (
-        "<!doctype html><html lang=en><head><meta charset=utf-8>"
+        f'<!doctype html><html lang="en" data-theme="{view.theme}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{title}</title><style>{_FRAMING_STYLE}</style></head>"
-        f'<body><iframe src="{SHARE_PREFIX}{html.escape(link)}?drawn=1" title="{title}" '
-        'sandbox="allow-scripts"></iframe></body></html>'
+        "<body>"
+        '<header class="tb">'
+        '<div class="tb-info">'
+        f'<span class="tb-title">{title}</span>'
+        '<span class="tb-note">Saved snapshot · private connectors are never queried</span>'
+        "</div>"
+        '<nav class="tb-actions" aria-label="View options">'
+        f'<a class="tb-btn" href="?theme={next_theme}">{toggle_label}</a>'
+        '<a class="tb-btn" href="?print=1" target="_blank" rel="noopener">Print / PDF</a>'
+        "</nav>"
+        "</header>"
+        f'<iframe src="{SHARE_PREFIX}{html.escape(link)}?drawn=1&theme={view.theme}" '
+        f'title="{title}" sandbox="allow-scripts"></iframe>'
+        "</body></html>"
     )
     return HTMLResponse(
         body,
@@ -298,7 +332,27 @@ def _page(title: str, said: str, status: int, *, link: tuple[str, str] | None = 
     )
 
 
-_FRAMING_STYLE = "html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block}"
+_FRAMING_STYLE = (
+    "*{box-sizing:border-box}html,body{margin:0;height:100%}"
+    'body{display:flex;flex-direction:column;font:13px/1.4 "Hanken Grotesk",system-ui,'
+    "-apple-system,sans-serif;background:#f3f2f4;color:#121117}"
+    'html[data-theme="dark"] body{background:#121117;color:#edebf0}'
+    ".tb{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"
+    "padding:10px 16px;background:#ffffff;border-bottom:1px solid rgba(18,17,23,.12)}"
+    'html[data-theme="dark"] .tb{background:#181720;border-bottom-color:rgba(237,235,240,.14)}'
+    ".tb-info{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}"
+    ".tb-title{font-size:14px;font-weight:600;overflow-wrap:anywhere}"
+    ".tb-note{font-size:12px;color:#65626d}"
+    'html[data-theme="dark"] .tb-note{color:#a4a1ad}'
+    ".tb-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}"
+    ".tb-btn{display:inline-flex;align-items:center;padding:5px 10px;border-radius:6px;"
+    "border:1px solid rgba(18,17,23,.16);background:transparent;color:inherit;"
+    "text-decoration:none;font-size:12px;font-weight:500}"
+    ".tb-btn:hover{background:rgba(18,17,23,.05)}"
+    'html[data-theme="dark"] .tb-btn{border-color:rgba(237,235,240,.2)}'
+    'html[data-theme="dark"] .tb-btn:hover{background:rgba(237,235,240,.08)}'
+    "iframe{flex:1;width:100%;min-height:0;border:0;display:block}"
+)
 _STYLE = (
     "body{margin:0;font:15px/1.55 system-ui,-apple-system,sans-serif;color:#121117;"
     "background:#f3f2f4}main{max-width:560px;margin:12vh auto;padding:32px;background:#fff;"

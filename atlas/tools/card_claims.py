@@ -15,6 +15,7 @@ from atlas.store import (
     connect_cards,
     mcp_app_cards,
     model_setup_cards,
+    onepassword_broker,
     saved_login_rows,
     secret_requests,
     secure_forms,
@@ -45,6 +46,7 @@ _MADE_BY_CALL: tuple[Callable[[sqlite3.Connection, str, str], object], ...] = (
     model_setup_cards.of_call,
     secure_forms.of_call,
     secret_requests.of_call,
+    onepassword_broker.of_call,
     mcp_app_cards.of_call,
     saved_login_rows.of_call,
 )

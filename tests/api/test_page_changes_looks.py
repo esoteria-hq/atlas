@@ -272,7 +272,7 @@ def test_idle_looks_reuse_their_database_connection_and_skip_unchanged_rolodex_a
     assert len(rolodex_reads) == rolodex_before
     assert len(connection_reads) == connections_before
 
-    paths.config_file().write_text("finance:\n  providers:\n    stripe: true\n")
+    paths.config_file().write_text("finance:\n  providers:\n    stripe: false\n")
     assert until(lambda: "connections" in pages_told(rpc)())
     assert len(connection_reads) > connections_before
 
