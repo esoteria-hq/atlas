@@ -106,6 +106,9 @@ export interface ComposePorts {
   beadAtKeyDown?: () => boolean;
   /** The press is over or was used up: the gesture forgets any latch. */
   resetGesture: () => void;
+  /** Starts a latched hands-free Compose press (after Point picks a screen region) so the next
+   * Compose key tap finishes listening. */
+  startLatched: () => void;
   newPressId: () => string;
   /** The paste keys the user's computer uses, for the notices. */
   pasteKey: PasteKey;

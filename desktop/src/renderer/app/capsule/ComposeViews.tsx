@@ -164,6 +164,7 @@ function AnswerView({
   bigger,
   streaming,
   instant,
+  pointed,
   sheetWidest,
   sheetTallest,
 }: Answer) {
@@ -228,6 +229,14 @@ function AnswerView({
             {!live && openable && !overflows && !bigger && <DoorKey />}
             {!live && text && <CopyKey ticking={copy.ticking} onCopied={copy.tick} />}
             <CloseKey />
+          </span>
+        </div>
+      )}
+      {pointed && (
+        <div className="sheet-point-context">
+          <span className="sheet-point-chip">
+            <img className="sheet-point-thumb" src={pointed.thumbnail} alt="" />
+            <span className="sheet-point-label">{pointed.label}</span>
           </span>
         </div>
       )}
@@ -506,7 +515,7 @@ function Question({
   );
 }
 
-function PointAskView({ label, thumbnail, sheetWidest, sheetTallest }: PointAsk) {
+function PointAskView({ label, thumbnail, line, sheetWidest, sheetTallest }: PointAsk) {
   const [text, setText] = useState("");
   const trimmed = text.trim();
   const submit = () => {
@@ -528,6 +537,7 @@ function PointAskView({ label, thumbnail, sheetWidest, sheetTallest }: PointAsk)
           Pick again
         </button>
       </div>
+      {line && <p className="sheet-line sheet-point-note">{line}</p>}
       <form
         onSubmit={(event) => {
           event.preventDefault();

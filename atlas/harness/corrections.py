@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from atlas.config import calendar_timezone
+from atlas.harness import sent_pictures
 from atlas.harness.control import ENDED_FIRST, Correction, CorrectionRefused
 from atlas.harness.events import CorrectionTaken
 from atlas.harness.rep_time import api_content
@@ -53,6 +54,7 @@ async def take_corrections(run: "RunContext", *, cut: str | None) -> list[Correc
                 if correction.on_recorded is not None:
                     correction.on_recorded(message_id)
             if correction.pictures:
+                sent_pictures.remember(run.session_id, message_id, correction.pictures)
                 run.pictures = {**run.pictures, message_id: correction.pictures}
         except CorrectionRefused as refused:
             if not correction.taken.done():
