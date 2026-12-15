@@ -81,14 +81,22 @@ async def attention(
         execution_attention.dismiss(database, params.task_id, now)
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    pending_reviews = [
+        card.id
+        for card_id in execution_cards.reviews(database, params.task_id)
+        if (card := find_card(database, card_id)) is not None and card.status == "pending"
+    ]
     if execution_cards.atlas_initiated(database, params.task_id):
         attention_budget.mark_declined(
-            database, params.task_id, now=now, suppress_topic=True, reason="dismissed"
+            database,
+            params.task_id,
+            now=now,
+            suppress_topic=True,
+            start_cooldown=bool(pending_reviews),
+            reason="dismissed",
         )
-    for card_id in execution_cards.reviews(database, params.task_id):
-        card = find_card(database, card_id)
-        if card is not None and card.status == "pending":
-            connection.accounts.desk.dismiss(card_id, by="pressed", with_card=params.task_id)
+    for card_id in pending_reviews:
+        connection.accounts.desk.dismiss(card_id, by="pressed", with_card=params.task_id)
     after_the_answer(partial(connection.sessions.invalidate_pages, "cards", "trail"))
     return ExecutionAttentionResult(accepted=True)
 

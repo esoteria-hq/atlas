@@ -168,6 +168,7 @@ GOES_WITH_IT = frozenset(
         "harness_entry_outcomes.run_id",
         "background_commands.task_id",
         "call_allowances.task_id",
+        "canvas_source_values.task_id",
         "coding_job_repositories.task_id",
         "coding_job_watches.session_id",
         "coding_job_tokens.task_id",

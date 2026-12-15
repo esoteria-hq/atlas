@@ -14,6 +14,7 @@ from atlas.api.contracts.apple_mail import (
     MailSearchResult,
 )
 from atlas.api.contracts.approvals import ApprovalRequestPayload, ApprovalUpdatePayload
+from atlas.api.contracts.canvases import CANVAS_DEVICE_METHODS
 from atlas.api.contracts.cloud_secrets import SecretRequestPayload
 from atlas.api.contracts.coding_jobs import CodingJobCardPayload
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
@@ -648,6 +649,7 @@ DEVICE_METHODS = by_name(
     ),
     *APPS_DEVICE_METHODS,
     *SCREEN_DEVICE_METHODS,
+    *CANVAS_DEVICE_METHODS,
 )
 
 

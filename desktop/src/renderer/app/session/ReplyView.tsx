@@ -35,6 +35,7 @@ import { Bubble, ReactionPill } from "./bubble";
 import { ComebackHead, NextLook } from "./Comeback";
 import { CloudComputerCard } from "./CloudComputerCard";
 import { CardsAnswerContext, FileCards, SessionFileCards, useSessionId } from "./FileCards";
+import { normalizeQuotedText, type QuotedReply } from "./quote-reply";
 import { VoiceMemoBubble } from "./VoiceMemoBubble";
 import { SentFiles } from "./RepMessageView";
 import { StatusLine } from "./StatusLine";
@@ -55,6 +56,7 @@ export function ReplyView({
   statusNote = null,
   rating,
   askAgain,
+  onQuote,
   plan,
   asks,
 }: {
@@ -70,6 +72,7 @@ export function ReplyView({
   asks?: ReactNode;
   rating: Rating | null;
   askAgain: AskAgain | null;
+  onQuote?: ((quote: QuotedReply) => void) | undefined;
 }) {
   const streaming = reply.status === "streaming";
   const words = wordsOf(reply);
@@ -89,6 +92,7 @@ export function ReplyView({
     lastMessage >= 0 && !shown.slice(lastMessage + 1).some((part) => part.kind === "text");
   const keysShow = !streaming && (!working || reply.status !== "complete");
   const messageRating = ratable(reply) ? rating : null;
+  const replyQuote = normalizeQuotedText(withoutMedia(words));
   const place = usePlace();
   return (
     <article
@@ -100,6 +104,7 @@ export function ReplyView({
       <CardsAnswerContext value={answer}>
         {comeback && <ComebackHead comeback={comeback} />}
         <ReplyParts
+          replyId={reply.id}
           litGroup={litGroup}
           onGroup={onGroup}
           shown={shown}
@@ -109,6 +114,7 @@ export function ReplyView({
           lastMessage={lastMessage}
           rating={messageRating}
           askAgain={askAgain}
+          onQuote={onQuote}
         />
         {comeback && <NextLook at={comeback.nextLook} />}
         {permission && <MacPermissionCard wait={permission} />}
@@ -129,6 +135,11 @@ export function ReplyView({
             newest={newest}
             rating={messageRating}
             askAgain={reply.error && !reply.heldOnYourKey ? null : askAgain}
+            onQuote={
+              onQuote && replyQuote
+                ? () => onQuote({ messageId: reply.id, role: "atlas", text: replyQuote })
+                : undefined
+            }
           />
         )}
       </CardsAnswerContext>
@@ -181,6 +192,7 @@ function ReplyEnding({
 
 /** The reply's parts in order, a card group made in it drawn once, where its first card was. */
 function ReplyParts({
+  replyId,
   litGroup,
   onGroup,
   shown,
@@ -190,7 +202,9 @@ function ReplyParts({
   lastMessage,
   rating,
   askAgain,
+  onQuote,
 }: {
+  replyId: string;
   litGroup: string | null;
   onGroup?: ((group: string) => void) | undefined;
   shown: Reply["parts"];
@@ -200,12 +214,15 @@ function ReplyParts({
   lastMessage: number;
   rating: Rating | null;
   askAgain: AskAgain | null;
+  onQuote?: ((quote: QuotedReply) => void) | undefined;
 }) {
   const groups = cardGroups(shown.filter((part) => part.kind === "approval"));
   const otherLit = useSomethingLit();
   return shown.map((part, index) => {
     switch (part.kind) {
-      case "message":
+      case "message": {
+        const messageText = withoutMedia(part.content);
+        const messageQuote = normalizeQuotedText(messageText);
         return (
           <SentMessageView
             key={part.callId ?? `m${index}`}
@@ -215,15 +232,21 @@ function ReplyParts({
               !keys ? null : (
                 <AnswerKeys
                   beside
-                  text={withoutMedia(part.content)}
+                  text={messageText}
                   newest={false}
                   rating={index === lastMessage ? rating : null}
                   askAgain={index === lastMessage ? askAgain : null}
+                  onQuote={
+                    onQuote && messageQuote
+                      ? () => onQuote({ messageId: replyId, role: "atlas", text: messageQuote })
+                      : undefined
+                  }
                 />
               )
             }
           />
         );
+      }
       case "text":
         return <ReplyWords key={index} text={part.text} streaming={streaming} />;
       case "correction":
@@ -413,10 +436,17 @@ function UnnamedFiles({
 }) {
   const sessionId = useSessionId();
   const files = useSessionFiles(sessionId).data ?? [];
-  const named = new Set(
-    [...sent, ...mediaPaths(words)].map((path) => namedFile(files, path, answer)?.id),
+  const named = new Set<string>();
+  const namedNames = new Set<string>();
+  for (const path of [...sent, ...mediaPaths(words)]) {
+    const file = namedFile(files, path, answer);
+    if (!file) continue;
+    named.add(file.id);
+    namedNames.add(file.name);
+  }
+  const unnamed = newestOfEachName(files.filter((f) => answer.made(f))).filter(
+    (f) => !named.has(f.id) && !namedNames.has(f.name),
   );
-  const unnamed = newestOfEachName(files.filter((f) => answer.made(f) && !named.has(f.id)));
   return unnamed.length > 0 && <SessionFileCards files={unnamed} />;
 }
 

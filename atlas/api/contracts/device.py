@@ -15,6 +15,7 @@ from atlas.api.contracts.apple_mail import (
     MailSearchParams,
     MailSearchResult,
 )
+from atlas.api.contracts.canvases import CanvasRenderParams, CanvasRenderResult
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
 from atlas.api.contracts.imessage import (
     ImessageActivityParams,
@@ -564,6 +565,7 @@ type DeviceMethod = Literal[
     "screen.key",
     "screen.type",
     "screen.hit_test",
+    "canvas.render",
 ]
 type DeviceParams = (
     ObsidianSearchParams
@@ -629,6 +631,7 @@ type DeviceParams = (
     | AppsFocusParams
     | AppsWaitParams
     | ScreenDeviceParams
+    | CanvasRenderParams
 )
 type DeviceResult = (
     ObsidianSearchResult
@@ -683,6 +686,7 @@ type DeviceResult = (
     | AppsFocusResult
     | AppsWaitResult
     | ScreenDeviceResult
+    | CanvasRenderResult
 )
 
 

@@ -1,6 +1,6 @@
 // Controls that change only what the reader sees, and the reply button, which reaches the chat.
 import type { ReactNode } from "react";
-import { REPLY_MOST, tellHost } from "./host";
+import { isSharedCanvas, REPLY_MOST, tellHost } from "./host";
 import { placed } from "./place";
 
 export type ButtonVariant = "primary" | "quiet";
@@ -131,6 +131,56 @@ export function ReplyButton(props: {
       className="ac-button"
       data-variant={props.variant ?? "quiet"}
       onClick={() => tellHost({ kind: "reply", text: props.text.slice(0, REPLY_MOST) })}
+      {...placed(props)}
+    >
+      {props.label}
+    </button>
+  );
+}
+
+/** Asks the desktop host to run a linked routine; hidden on shared web views. */
+export function RoutineButton(props: {
+  routineId: string;
+  label: string;
+  variant?: ButtonVariant;
+}): ReactNode {
+  if (isSharedCanvas()) return null;
+  return (
+    <button
+      className="ac-button ac-routine-btn"
+      data-variant={props.variant ?? "quiet"}
+      onClick={() =>
+        tellHost({ kind: "run_routine", routineId: props.routineId, label: props.label })
+      }
+      {...placed(props)}
+    >
+      {props.label}
+    </button>
+  );
+}
+
+/** Proposes an Atlas action for the user to confirm in chat; hidden on shared web views. */
+export function ActionButton(props: {
+  label: string;
+  action: string;
+  prompt: string;
+  summary?: string;
+  variant?: ButtonVariant;
+}): ReactNode {
+  if (isSharedCanvas()) return null;
+  return (
+    <button
+      className="ac-button ac-action-btn"
+      data-variant={props.variant ?? "quiet"}
+      onClick={() =>
+        tellHost({
+          kind: "propose_action",
+          label: props.label,
+          action: props.action,
+          prompt: props.prompt,
+          ...(props.summary !== undefined ? { summary: props.summary } : {}),
+        })
+      }
       {...placed(props)}
     >
       {props.label}

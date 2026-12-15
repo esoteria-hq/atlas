@@ -20,6 +20,7 @@ import { SentCard } from "./AttachedCardView";
 import { Bubble, ReactionPill } from "./bubble";
 import { drawsPicture, sizeOf } from "../../lib/extras-words";
 import { MessageEditor } from "./MessageEditor";
+import { normalizeQuotedText, type QuotedReply, splitLeadingQuote } from "./quote-reply";
 import { usePaneToggle, useSessionId } from "../side-pane/pane-toggle";
 import { usePaneShowing } from "../../store/side-pane";
 
@@ -29,12 +30,14 @@ export function RepMessageView({
   editing,
   onEditing,
   onEdit,
+  onQuote,
 }: {
   message: RepMessage;
   canAct: boolean;
   editing: boolean;
   onEditing: (editing: boolean) => void;
   onEdit: (text: string) => boolean;
+  onQuote?: ((quote: QuotedReply) => void) | undefined;
 }) {
   const paneShowing = usePaneShowing(useSessionId());
   const { ref: barRef, onKeyDown: barKeys, onFocus: barFocus } = useToolbar<HTMLDivElement>();
@@ -93,6 +96,21 @@ export function RepMessageView({
               <Icon name="pen" size="xs" />
             </Button>
             <CopyKey text={message.text} />
+            {Boolean(onQuote && message.text.trim()) && (
+              <Button
+                variant="faint"
+                size="icon-sm"
+                aria-label="Reply"
+                title="Reply"
+                onClick={() => {
+                  const { body } = splitLeadingQuote(message.text);
+                  const text = normalizeQuotedText(body || message.text);
+                  if (text) onQuote?.({ messageId: message.id, role: "rep", text });
+                }}
+              >
+                <Icon name="chat" size="xs" />
+              </Button>
+            )}
             <Button
               variant="faint"
               size="icon-sm"

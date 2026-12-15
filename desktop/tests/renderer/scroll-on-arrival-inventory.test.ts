@@ -99,6 +99,7 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     "void longList.current.scrollToEnd({ animated: !prefersReducedMotion() });",
     WITHIN,
   ],
+  ["app/session/SessionPage.tsx", "target?.scrollIntoView({", WITHIN],
   ["app/settings/AutoReview.tsx", 'words.scrollIntoView?.({ block: "center" });', ARRIVAL],
   [
     "app/settings/SettingsPage.tsx",

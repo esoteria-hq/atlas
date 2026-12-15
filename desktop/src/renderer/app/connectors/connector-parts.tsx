@@ -103,11 +103,12 @@ export function StatusWords({
   className?: string;
 }) {
   const lost = status.health === "lost";
+  const setup = status.health === "setup";
   return (
     <span
       className={cn(
         "inline-flex min-w-0 items-center gap-1.5",
-        lost ? "text-warn" : "text-ink-3",
+        lost ? "text-warn" : setup ? "text-ink-2" : "text-ink-3",
         className,
       )}
     >

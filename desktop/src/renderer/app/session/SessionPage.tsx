@@ -2,11 +2,12 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/SessionFrame.tsx.
 import { useStore } from "@nanostores/react";
 import { cn } from "../../lib/utils";
+import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { nextFrame } from "../../lib/timers";
 import { READ_COLUMN } from "../../components/page";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { useShownReach } from "../../store/reach";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CanvasSelection } from "../../../contract/generated";
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
 import { toast } from "../../components/toast";
@@ -23,6 +24,7 @@ import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { cloudComputerUse } from "../screen";
 import { CloudComputerEntry } from "./CloudComputerEntry";
 import { Composer } from "./Composer";
+import type { QuotedReply } from "./quote-reply";
 import { Announcer, SessionMessages } from "./SessionMessages";
 import { ChatTaskCards, ChatTaskPlan } from "./ChatTaskProgress";
 import { AtlasAsks, SettledAsks, type ShownReply } from "./AtlasAsks";
@@ -131,8 +133,24 @@ export function SessionPage() {
   };
   useConversationTarget("chat", (words, onScreen) => chat.send(words, { onScreen }));
   const sessionId = state.sessionId;
+  const messagesColumn = useRef<HTMLDivElement>(null);
   const [pickedIn, setPickedIn] = useState<{ in: string | null; at: CanvasSelection } | null>(null);
   const picked = pickedIn?.in === sessionId ? pickedIn.at : null;
+  const [quotedIn, setQuotedIn] = useState<{ in: string | null; at: QuotedReply } | null>(null);
+  const quoted = quotedIn?.in === sessionId ? quotedIn.at : null;
+  const quoteMessage = (quote: QuotedReply) => {
+    setQuotedIn({ in: sessionId, at: quote });
+    boxHandles.focus();
+  };
+  const jumpToQuote = (messageId: string) => {
+    const target = messagesColumn.current?.querySelector<HTMLElement>(
+      `article[data-message="${CSS.escape(messageId)}"]`,
+    );
+    target?.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "center",
+    });
+  };
   const canvasHost: CanvasHost = {
     pick: (at) => setPickedIn({ in: sessionId, at }),
     reply: (text) => {
@@ -184,6 +202,9 @@ export function SessionPage() {
       onUnpick={() => setPickedIn(null)}
       attachedCard={state.attachedCard}
       onDetachCard={chat.detachCard}
+      quoted={quoted}
+      onClearQuote={() => setQuotedIn(null)}
+      onJumpToQuote={jumpToQuote}
       quiet={chatHidden && waiting > 0}
       placeholder={holdsWork ? SAY_WHAT_TO_CHANGE : undefined}
     />
@@ -198,6 +219,7 @@ export function SessionPage() {
           )}
         >
           <div
+            ref={messagesColumn}
             hidden={chatHidden}
             className={cn(
               "flex h-full min-h-0 min-w-0 flex-1 flex-col max-[900px]:h-auto max-[900px]:min-h-full",
@@ -231,6 +253,7 @@ export function SessionPage() {
               onEdit={chat.edit}
               onAskAgain={chat.regenerate}
               onRate={(request) => void chat.rate(request)}
+              onQuote={quoteMessage}
               working={working}
               stopping={turn.state === "stopping"}
               statusLine={statusLine}

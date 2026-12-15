@@ -43,7 +43,13 @@ _SIGNAL_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "unable to complete refund",
             "plan has been cancelled",
             "plan has been canceled",
+            "subscription was canceled",
+            "subscription was cancelled",
+            "subscription has been canceled",
+            "subscription has been cancelled",
             "payment failed",
+            "renewal failed",
+            "refund failed",
             "card was declined",
         ),
     ),
@@ -89,7 +95,8 @@ def prompt_line(snapshot: Mapping[str, object]) -> str:
         return ""
     return (
         f"\n[URGENT_SIGNAL: {matched}] High-severity security, billing, or infrastructure signal — "
-        "inspect carefully and do not let unrelated Open items crowd it out."
+        "inspect carefully and do not let unrelated Open items crowd it out. When publishing a "
+        "verified alert card, set urgent with the specific reason so it reaches Needs you."
     )
 
 

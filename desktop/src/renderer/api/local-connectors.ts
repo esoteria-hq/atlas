@@ -431,13 +431,15 @@ function onepasswordTile(
     },
     identity: { account: status.connected ? (status.account_label ?? "1Password") : null },
     access: {
-      found: status.connected
-        ? (status.active_leases ?? 0) > 0
-          ? `${status.active_leases ?? 0} active 10-min ${(status.active_leases ?? 0) === 1 ? "lease" : "leases"}`
-          : "Brokered per-login"
-        : detected
-          ? `${platform ?? "Detected"}${version ? ` · v${version}` : ""}`
-          : null,
+      read: {
+        found: status.connected
+          ? (status.active_leases ?? 0) > 0
+            ? `${status.active_leases ?? 0} active 10-min ${(status.active_leases ?? 0) === 1 ? "lease" : "leases"}`
+            : "Brokered per-login"
+          : detected
+            ? `${platform ?? "Detected"}${version ? ` · v${version}` : ""}`
+            : null,
+      },
     },
     issue: { note: status.pairing_error ?? null },
     local: { kind: "onepassword", status, device },
@@ -476,7 +478,7 @@ function feedsTile(read: FeedListResult): Connector {
     status: n ? "on" : "off",
     connect: null,
     copy: { purpose: read.notice },
-    access: { found: n ? `${n} ${n === 1 ? "feed" : "feeds"}` : null },
+    access: { read: { found: n ? `${n} ${n === 1 ? "feed" : "feeds"}` : null } },
     local: { kind: "feeds", read },
   };
 }

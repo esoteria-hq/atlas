@@ -224,7 +224,7 @@ def test_already_handled_dismiss_reason_clears_cooldown_and_reopens_topic(
     config.save_rep_timezone("America/New_York")
     clock.now = _at_ny(5, 10, 0).astimezone(UTC)
 
-    card_id, _ = _unasked_card(clock.now, "DeepSeek top-up is unconfirmed")
+    card_id, _ = _unasked_card(clock.now, "DeepSeek top-up is unconfirmed", with_approval=True)
     assert rpc.call("execution.attention", {"task_id": card_id, "action": "dismiss"})["accepted"]
 
     with closing(connect()) as database:
@@ -369,7 +369,7 @@ def test_wrong_time_dismiss_reason_clears_cooldown_and_reopens_topic(
     config.save_rep_timezone("America/New_York")
     clock.now = _at_ny(5, 10, 0).astimezone(UTC)
 
-    card_id, _ = _unasked_card(clock.now, "AWS invoice payment declined")
+    card_id, _ = _unasked_card(clock.now, "AWS invoice payment declined", with_approval=True)
     assert rpc.call("execution.attention", {"task_id": card_id, "action": "dismiss"})["accepted"]
 
     with closing(connect()) as database:
@@ -448,3 +448,81 @@ def test_bring_back_approval_card_records_real_reopen_timestamp_and_pending_outc
         ).fetchone()[0]
         assert reopened_at == expected_reopen
         assert reopened_at > 0.0
+
+
+def test_dismissing_actionless_fyi_card_suppresses_topic_without_category_cooldown(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    config.save_rep_timezone("America/New_York")
+    clock.now = _at_ny(5, 10, 0).astimezone(UTC)
+
+    card_id, _ = _unasked_card(clock.now, "Claude billing renewal failed")
+    assert rpc.call("execution.attention", {"task_id": card_id, "action": "dismiss"})["accepted"]
+
+    with closing(connect()) as database:
+        assert [t.topic_key for t in attention_budget.suppressed_topics(database)] == [
+            "topic:claude-billing-renewal-failed"
+        ]
+        other_billing = attention_budget.check_offer(
+            database,
+            topic_key="topic:other-billing-topic",
+            category="billing",
+            now=(clock.now + timedelta(hours=1)).timestamp(),
+            zone=NY,
+            policy=attention_budget.policy_from_config(),
+        )
+        assert other_billing.allow and other_billing.reason == "allowed"
+
+    assert rpc.call(
+        "trail.dismiss_reason",
+        {"card": "atlas", "ids": [card_id], "reason": "not_useful"},
+    )["accepted"]
+
+    with closing(connect()) as database:
+        throttled = attention_budget.check_offer(
+            database,
+            topic_key="topic:other-billing-topic",
+            category="billing",
+            now=(clock.now + timedelta(hours=1)).timestamp(),
+            zone=NY,
+            policy=attention_budget.policy_from_config(),
+        )
+        assert not throttled.allow and throttled.reason == "category_cooldown"
+
+
+def test_eager_bringing_relaxes_default_category_cooldowns_while_keeping_topic_suppression(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    paths.config_file().write_text('timezone: America/New_York\nbringing: "eager"\n')
+    clock.now = _at_ny(5, 10, 0).astimezone(UTC)
+
+    card_id, _ = _unasked_card(clock.now, "DeepSeek top-up is unconfirmed", with_approval=True)
+    assert rpc.call("execution.attention", {"task_id": card_id, "action": "dismiss"})["accepted"]
+
+    with closing(connect()) as database:
+        same_topic = attention_budget.check_offer(
+            database,
+            topic_key="topic:deepseek-top-up-is-unconfirmed",
+            category="billing",
+            now=(clock.now + timedelta(hours=1)).timestamp(),
+            zone=NY,
+            policy=attention_budget.policy_from_config(),
+        )
+        assert not same_topic.allow and same_topic.reason == "topic_declined"
+
+        other_billing = attention_budget.check_offer(
+            database,
+            topic_key="topic:other-billing-topic",
+            category="billing",
+            now=(clock.now + timedelta(hours=1)).timestamp(),
+            zone=NY,
+            policy=attention_budget.policy_from_config(),
+        )
+        assert other_billing.allow and other_billing.reason == "allowed"
+        opening = round_messages.opening(
+            database,
+            None,
+            (clock.now + timedelta(hours=1)).timestamp(),
+            now=(clock.now + timedelta(hours=1)).timestamp(),
+        )
+        assert "Throttled categories" not in opening.text
