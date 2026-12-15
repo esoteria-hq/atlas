@@ -184,7 +184,9 @@ describe("versions of one file", () => {
     await engineDoes(() => run.send("I pulled the saved links into one Markdown file."));
     await engineDoes(() => run.complete());
 
-    await waitFor(() => expect(cardsNamed("Obsidian RL reading list and notes.md")).toHaveLength(1));
+    await waitFor(() =>
+      expect(cardsNamed("Obsidian RL reading list and notes.md")).toHaveLength(1),
+    );
     await waitFor(() => expect(cardsNamed("RL knowledge graph.canvas.tsx")).toHaveLength(1));
     expect(within(openPane()).getByText("fixed clean link")).toBeInTheDocument();
   });

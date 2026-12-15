@@ -231,9 +231,7 @@ def test_a_helpers_file_from_an_earlier_turn_in_the_same_chat_can_be_attached_la
     )
     answered = Hold()
     fake_openai.reply(answered, "Status: done\nSaved RL notes.md.", when=_child)
-    fake_openai.reply(
-        ToolCall("SendToUser", {"content": "Done.", "end_turn": True}), when=_parent
-    )
+    fake_openai.reply(ToolCall("SendToUser", {"content": "Done.", "end_turn": True}), when=_parent)
     session = rpc.call("session.create")["session_id"]
 
     rpc.submit(session, "Write my RL notes")

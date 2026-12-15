@@ -222,7 +222,9 @@ def test_a_doc_written_by_a_knowledge_work_subagent_shows_in_the_parent_chat(
         ),
         when=is_parent,
     )
-    fake_openai.reply(ToolCall("SendToUser", {"content": "On it.", "end_turn": True}), when=is_parent)
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "On it.", "end_turn": True}), when=is_parent
+    )
     fake_openai.reply(
         ToolCall("WriteDoc", {"title": "Acme account plan", "body": PLAN}), when=is_child
     )
