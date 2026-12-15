@@ -260,11 +260,14 @@ register(
     schema_from_model(
         "Render a compiled Canvas offscreen in Atlas's own sandboxed viewer to inspect how it "
         "actually looks (overlap, clipping, contrast, typography, runtime errors), or save the "
-        "PNG (save_image=true) to attach as a screenshot when the user asks to see one. Never "
-        "use userComputerUse to screenshot Atlas's own window.",
+        "PNG (save_image=true) to attach as a screenshot when the user asks to see one. Not for "
+        "reading a Canvas's source (ReadCanvas) or capturing other apps (userComputerUse). "
+        "Returns the rendered dimensions, content height, clipping state, theme, visual "
+        "inspection description, any runtime error, and image_file_id when save_image is true.",
         PreviewCanvasParams,
     ),
     preview,
+    makes_file=True,
     namespace="atlas",
     step=("look", "at a Canvas"),
     status="reading",

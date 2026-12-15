@@ -13,6 +13,7 @@ from atlas.api.contracts.version_diff import VersionDiffResult
 type CanvasSourceKind = Literal["connector", "routine"]
 type CanvasLiveConsent = Literal["none", "needed", "changed", "allowed"]
 type CanvasFeedbackRating = Literal["good", "bad"]
+type CanvasRenderTheme = Literal["light", "dark"]
 
 
 def _none(value: object) -> bool:
@@ -170,7 +171,7 @@ class CanvasRenderParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     module: str = Field(min_length=1)
-    theme: Literal["light", "dark"] | None = None
+    theme: CanvasRenderTheme | None = None
     width: int = Field(default=1280, ge=320, le=1920)
     height: int = Field(default=800, ge=320, le=2400)
     sources: dict[str, CanvasRenderSource] = Field(default_factory=dict[str, CanvasRenderSource])
@@ -186,7 +187,7 @@ class CanvasRenderResult(BaseModel):
     width: int
     height: int
     content_height: int
-    theme: Literal["light", "dark"]
+    theme: CanvasRenderTheme
     error: str | None = Field(default=None, exclude_if=_none)
 
 

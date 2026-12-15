@@ -2875,6 +2875,8 @@ export type CanvasLiveConsent = "none" | "needed" | "changed" | "allowed";
 
 export type CanvasFeedbackRating = "good" | "bad";
 
+export type CanvasRenderTheme = "light" | "dark";
+
 /**
  * A live source's value as the Canvas draws it: the last read or set, else its snapshot
  * (`as_of` null); `error` says why its last read failed, its value kept.
@@ -3002,7 +3004,7 @@ export interface CanvasRenderSource {
 /** Render a compiled Canvas module offscreen on the connected desktop app and return its PNG. */
 export interface CanvasRenderParams {
   module: string;
-  theme?: "light" | "dark" | null;
+  theme?: CanvasRenderTheme | null;
   width?: number;
   height?: number;
   sources?: { [key: string]: CanvasRenderSource };
@@ -3016,7 +3018,7 @@ export interface CanvasRenderResult {
   width: number;
   height: number;
   content_height: number;
-  theme: "light" | "dark";
+  theme: CanvasRenderTheme;
   error?: string | null;
 }
 
