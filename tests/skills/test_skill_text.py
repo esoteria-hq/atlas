@@ -125,12 +125,12 @@ def test_the_folded_skills_jobs_live_on_where_they_went() -> None:
     assert "## A batch of first touches to ranked contacts" in first_touch
 
 
-def test_a_draft_the_user_asks_for_is_a_card_and_a_mailbox_draft_only_when_asked() -> None:
+def test_a_draft_the_user_asks_for_is_a_mailbox_draft_and_sends_use_a_card() -> None:
     mail = _said("email-management")
 
-    assert "When the user wants a draft, save a real draft" not in mail
-    assert "it is a DraftExternalMessage card" in mail
-    assert "only when they ask to keep it in their mailbox" in mail
+    assert "SaveEmailDraft" in mail
+    assert "without asking to send it" in mail
+    assert "Use `DraftExternalMessage` when the user asks to send" in mail
     assert "only when they ask to keep it in their mailbox" in _said("meeting-write-up")
 
 
