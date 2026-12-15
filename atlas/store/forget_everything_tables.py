@@ -123,6 +123,7 @@ TABLES: dict[str, Fate] = {
         "notepad_pages",
         "notepad_reads",
         "offers",
+        "onepassword_login_requests",
         "passkey_challenges",
         "question_attention",
         "reconnect_waits",
