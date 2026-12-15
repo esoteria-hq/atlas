@@ -23,6 +23,7 @@ import {
   cronSaid,
   eventSaid,
   filtersSaid,
+  routineLinkedCanvases,
   scheduleSaid,
   triggerSaid,
   useRoutinesApi,
@@ -37,6 +38,7 @@ export {
   cronSaid,
   eventSaid,
   filtersSaid,
+  routineLinkedCanvases,
   scheduleSaid,
   triggerSaid,
   watchingSaid,
@@ -134,6 +136,14 @@ export interface RoutineEditing {
   instruction?: string;
   revision?: number;
   memory?: RoutineMemoryView;
+}
+
+/** Summary of a live Canvas updated by a routine (structural until wire contract ships). */
+export interface LinkedCanvas {
+  canvasId: string;
+  fileId: string;
+  title: string;
+  lastUpdatedAt?: number | null;
 }
 
 /** Display placement and icon metadata for a routine. */

@@ -76,6 +76,15 @@ it("follows a Canvas a routine rewrites while it is open", async () => {
     }));
     await act(() => vi.advanceTimersByTimeAsync(FOLLOW_MS + 100));
 
+    const banner = await screen.findByRole("status", { name: "New updates available" });
+    expect(banner).toHaveTextContent("New updates available");
+    expect(computer.sealedCanvases).toHaveLength(1);
+    expect((await screen.findByTitle("Q4 pipeline")).getAttribute("src")).toBe(
+      "atlas-page://canvas-1/",
+    );
+
+    await user.click(within(banner).getByRole("button", { name: "Apply latest" }));
+
     await waitFor(() => expect(computer.sealedCanvases.at(-1)?.module).toBe(rewritten));
     expect((await screen.findByTitle("Q4 pipeline")).getAttribute("src")).toBe(
       "atlas-page://canvas-2/",
@@ -363,6 +372,9 @@ it("stops pointing at a part when a new version replaces the Canvas", async () =
       file_id: "canvas-v2",
     }));
     await act(() => vi.advanceTimersByTimeAsync(FOLLOW_MS + 100));
+
+    const banner = await screen.findByRole("status", { name: "New updates available" });
+    await user.click(within(banner).getByRole("button", { name: "Apply latest" }));
 
     await waitFor(() =>
       expect(screen.getByTitle("Q4 pipeline").getAttribute("src")).toBe("atlas-page://canvas-2/"),

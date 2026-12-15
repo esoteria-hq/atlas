@@ -14,7 +14,14 @@ import { waitWords } from "../lib/wait-words";
 import { defineEngineApi, useEngineApi } from "./engine-api";
 import { monthWorths } from "./engine-worth";
 import { isBrief } from "./executions";
-import type { Routine, RoutinesApi, RoutineSuggestion, StopReasonInput } from "./routines";
+import type {
+  LinkedCanvas,
+  Routine,
+  RoutineDisplay,
+  RoutinesApi,
+  RoutineSuggestion,
+  StopReasonInput,
+} from "./routines";
 
 /** Atlas refused a change to a routine, saying why in its own words (the engine's reason); any
  * other failure leaves it unknown whether the change landed. */
@@ -184,7 +191,45 @@ async function inWords<T>(sent: Promise<T>): Promise<T> {
   }
 }
 
+const displayCanvases = new WeakMap<RoutineDisplay, readonly LinkedCanvas[]>();
+
+/**
+ * Attaches linked Canvases to a routine's display record without altering serialized copy shapes.
+ */
+function rememberLinkedCanvases(
+  display: RoutineDisplay,
+  canvases: readonly LinkedCanvas[],
+): RoutineDisplay {
+  if (canvases.length) displayCanvases.set(display, canvases);
+  return display;
+}
+
+/** Returns any live Canvases maintained or updated by a routine. */
+export function routineLinkedCanvases(r: Routine): readonly LinkedCanvas[] {
+  return r.display ? (displayCanvases.get(r.display) ?? []) : [];
+}
+
+function parseLinkedCanvas(raw: unknown): LinkedCanvas | null {
+  if (!raw || typeof raw !== "object") return null;
+  const canvasId: unknown = Reflect.get(raw, "canvas_id");
+  const fileId: unknown = Reflect.get(raw, "file_id");
+  const title: unknown = Reflect.get(raw, "title");
+  if (typeof canvasId !== "string" || !canvasId) return null;
+  if (typeof fileId !== "string" || !fileId) return null;
+  if (typeof title !== "string" || !title) return null;
+  const rawUpdated: unknown = Reflect.get(raw, "last_updated_at");
+  const lastUpdatedAt = typeof rawUpdated === "number" ? rawUpdated : null;
+  return { canvasId, fileId, title, lastUpdatedAt };
+}
+
+function linkedCanvasesOf(r: RoutineView): LinkedCanvas[] {
+  const raw: unknown = Reflect.get(r, "linked_canvases");
+  if (!Array.isArray(raw)) return [];
+  return raw.map(parseLinkedCanvas).filter((item): item is LinkedCanvas => item !== null);
+}
+
 function routineOf(r: RoutineView): Routine {
+  const linkedCanvases = linkedCanvasesOf(r);
   return {
     id: r.id,
     name: r.name,
@@ -203,7 +248,7 @@ function routineOf(r: RoutineView): Routine {
     stuck: r.stuck ?? null,
     hasRuns: true,
     worth: monthWorths(r.worth),
-    display: { area: r.area ?? null },
+    display: rememberLinkedCanvases({ area: r.area ?? null }, linkedCanvases),
     schedule: {
       ...(r.automation !== undefined ? { automation: r.automation } : {}),
       ...(r.ended !== undefined ? { ended: r.ended } : {}),
