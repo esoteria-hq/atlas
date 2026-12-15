@@ -1,8 +1,10 @@
 """Slack between Atlas and AutomationBench: AutomationBench takes reads only as GET, refuses in
-sentences where Slack gives codes, and names a search match's channel by a string."""
+sentences where Slack gives codes, names a search match's channel by a string, and omits the root
+message from `conversations.replies`."""
 
 import re
 from datetime import UTC, datetime
+from typing import Any
 
 import httpx
 
@@ -34,6 +36,7 @@ _READS = frozenset(
     }
 )
 _SIGN_IN = ("oauth.", "auth.", "openid.")
+_HISTORY_PAGES = 10
 
 
 class Slack:
@@ -68,13 +71,61 @@ class Slack:
         return Asked("POST", sent.url, sent.params, given)
 
     async def answer(self, request: httpx.Request, fetch: Fetch) -> httpx.Response:
+        if _method(request) == "conversations.replies":
+            return await self._answer_replies(request, fetch)
         return await one_call(self, request, fetch)
+
+    async def _answer_replies(self, request: httpx.Request, fetch: Fetch) -> httpx.Response:
+        asked = self.asked(request)
+        upstream_params = (
+            {k: v for k, v in asked.params.items() if k != "limit"}
+            if ("oldest" in asked.params or "latest" in asked.params)
+            else asked.params
+        )
+        text = await fetch(Asked(asked.method, asked.url, upstream_params))
+        found = json_object(parsed(text))
+        if found is None or _is_error(found):
+            return self.response(request, text)
+        channel = str(asked.params.get("channel") or "")
+        target_ts = str(asked.params.get("ts") or "")
+        if not channel or not target_ts:
+            return self.response(request, text)
+
+        replies = [_message(m) for m in json_objects(found.get("messages"))]
+        if any(_same_ts(m.get("ts"), target_ts) for m in replies):
+            return answer(
+                request, 200, {**found, "messages": _filter_replies(replies, asked.params)}
+            )
+
+        raw_root = await _find_in_history(asked.url, channel, target_ts, fetch)
+        if raw_root is None:
+            return answer(
+                request, 200, {**found, "messages": _filter_replies(replies, asked.params)}
+            )
+
+        raw_ts = raw_root.get("ts")
+        if isinstance(raw_ts, str) and raw_ts != target_ts:
+            extra_text = await fetch(Asked("GET", asked.url, {**upstream_params, "ts": raw_ts}))
+            extra_found = json_object(parsed(extra_text))
+            if extra_found is not None and not _is_error(extra_found):
+                replies = _merge_messages(
+                    replies, [_message(m) for m in json_objects(extra_found.get("messages"))]
+                )
+
+        root = _message(raw_root)
+        only_replies = [m for m in replies if not _same_ts(m.get("ts"), root.get("ts"))]
+        only_replies.sort(key=lambda m: _ts_key(str(m.get("ts") or "")) or (0, 0))
+        return answer(
+            request,
+            200,
+            {**found, "messages": _filter_replies([root, *only_replies], asked.params)},
+        )
 
     def response(self, request: httpx.Request, text: str) -> httpx.Response:
         found = json_object(parsed(text))
         if found is None:
             return answer(request, 200, {"ok": False, "error": "invalid_response"})
-        if found.get("ok") is False or ("error" in found and found.get("ok") is not True):
+        if _is_error(found):
             return answer(request, 200, {"ok": False, "error": _code(str(found.get("error")))})
         method = _method(request)
         if method == "conversations.list":
@@ -100,6 +151,89 @@ class Slack:
 
 def _method(request: httpx.Request) -> str:
     return request.url.path.removeprefix("/api/")
+
+
+def _is_error(found: Json) -> bool:
+    return found.get("ok") is False or ("error" in found and found.get("ok") is not True)
+
+
+async def _find_in_history(
+    replies_url: str, channel: str, target_ts: str, fetch: Fetch
+) -> Json | None:
+    history_url = replies_url.removesuffix("conversations.replies") + "conversations.history"
+    cursor = ""
+    for _ in range(_HISTORY_PAGES):
+        params: Json = {"channel": channel, "limit": "999"}
+        if cursor:
+            params["cursor"] = cursor
+        found = json_object(parsed(await fetch(Asked("GET", history_url, params))))
+        if found is None or _is_error(found):
+            return None
+        for msg in json_objects(found.get("messages")):
+            if _same_ts(msg.get("ts"), target_ts):
+                return msg
+        meta = json_object(found.get("response_metadata")) or {}
+        next_cursor = str(meta.get("next_cursor") or "")
+        if not found.get("has_more") or not next_cursor:
+            return None
+        cursor = next_cursor
+    return None
+
+
+def _merge_messages(existing: list[Json], incoming: list[Json]) -> list[Json]:
+    merged = list(existing)
+    for msg in incoming:
+        if not any(_same_ts(seen.get("ts"), msg.get("ts")) for seen in merged):
+            merged.append(msg)
+    return merged
+
+
+def _filter_replies(messages: list[Json], params: Json) -> list[Json]:
+    filtered = [m for m in messages if _within_window(str(m.get("ts") or ""), params)]
+    limit = _int_param(params.get("limit"))
+    return filtered[: max(0, limit)] if limit is not None else filtered
+
+
+def _within_window(ts: str, params: Json) -> bool:
+    oldest, latest = params.get("oldest"), params.get("latest")
+    if oldest is None and latest is None:
+        return True
+    current = _ts_key(ts)
+    if current is None:
+        return True
+    inclusive = str(params.get("inclusive") or "").lower() == "true"
+    low = _ts_key(str(oldest)) if oldest is not None else None
+    high = _ts_key(str(latest)) if latest is not None else None
+    after = low is None or current > low or (inclusive and current == low)
+    before = high is None or current < high or (inclusive and current == high)
+    return after and before
+
+
+def _int_param(value: Any) -> int | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _ts_key(value: str) -> tuple[int, int] | None:
+    normalized = _slack_ts(value)
+    seconds, _, fraction = normalized.partition(".")
+    if not seconds.isdigit() or (fraction and not fraction.isdigit()):
+        return None
+    return int(seconds), int(fraction.ljust(6, "0")[:6])
+
+
+def _same_ts(left: Any, right: Any) -> bool:
+    if not isinstance(left, str) or not isinstance(right, str):
+        return False
+    left_norm, right_norm = _slack_ts(left), _slack_ts(right)
+    if left_norm == right_norm:
+        return True
+    left_key, right_key = _ts_key(left_norm), _ts_key(right_norm)
+    return left_key is not None and left_key == right_key
 
 
 def _match(match: Json) -> Json:
