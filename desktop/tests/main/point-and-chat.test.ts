@@ -170,6 +170,19 @@ describe("Point and Chat through ComposeController", () => {
     expect(compose.engine.presses[0]?.screen.image).toEqual(SAMPLE_PICK.image);
   });
 
+  it("falls back to Selected area when frontmost app is blank so the engine keeps the picture", async () => {
+    const picker = fakePicker({ ...SAMPLE_PICK, app: "   " });
+    const compose = composeHarness({ pointPicker: picker.port });
+
+    await compose.controller.pointStartPressed();
+    compose.controller.pointSubmitted("What does this show?");
+    await settle();
+
+    expect(compose.engine.presses).toHaveLength(1);
+    expect(compose.engine.presses[0]?.screen.app).toBe("Selected area");
+    expect(compose.engine.presses[0]?.screen.image).toEqual(SAMPLE_PICK.image);
+  });
+
   it("returns cleanly to idle when picking is cancelled and blocks never-look apps", async () => {
     const picker = fakePicker(null);
     const compose = composeHarness({ pointPicker: picker.port });
