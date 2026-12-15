@@ -1,8 +1,8 @@
-// Interactive Canvas controls: update banner, scroll restore, routine strip, guards, and Trail link.
+// Interactive Canvas controls: scroll restore, routine strip, guards, and Trail Open in Make.
 import { focusManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { PromptSubmitParams } from "../../src/contract/generated";
+import type { ArtifactView, PromptSubmitParams } from "../../src/contract/generated";
 import {
   canvasRoutineMeta,
   frameSaid,
@@ -43,10 +43,24 @@ function engineWithACanvas() {
   return engine;
 }
 
+const CANVAS_IN_ACME: ArtifactView = {
+  id: "canvas-v1",
+  task_id: "task-acme",
+  session_id: "acme",
+  reply_id: 2,
+  name: "Q4 pipeline.canvas.tsx",
+  kind: "canvas",
+  media_type: "text/plain",
+  size: 900,
+  digest: "d-canvas",
+  created_at: 1791696600,
+};
+
 async function canvasBesideAcme(prepare: (engine: FakeEngine) => void = () => {}) {
   const engine = engineWithACanvas();
+  engine.publishedFiles.set(CANVAS_IN_ACME.id, CANVAS_IN_ACME);
   engine.seed(
-    "chat",
+    "acme",
     [
       ["rep", "Make me a pipeline dashboard"],
       ["atlas", "Here is your Q4 pipeline."],
