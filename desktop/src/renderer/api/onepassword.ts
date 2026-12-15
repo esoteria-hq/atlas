@@ -16,7 +16,7 @@ export interface OnePasswordRequestedLogin {
   parts: OnePasswordLoginPart[];
 }
 
-export type OnePasswordLoginStatus =
+type OnePasswordLoginStatus =
   "pending" | "approved" | "filling" | "filled" | "declined" | "failed" | "expired" | "ended";
 
 export interface OnePasswordLoginCardView {
@@ -177,7 +177,10 @@ function unwrapCardResult(raw: unknown): OnePasswordLoginCardView | null {
   return parseOnePasswordLoginCard(raw);
 }
 
-/** Extracts a brokered login card from a raw session event frame if it is `onepassword.login_request`. */
+/**
+ * Extracts a brokered login card from a raw session event frame if it is
+ * `onepassword.login_request`.
+ */
 export function onePasswordCardFromEvent(event: unknown): OnePasswordLoginCardView | null {
   if (!isRecord(event) || event.type !== "onepassword.login_request") return null;
   if ("payload" in event && isRecord(event.payload)) {

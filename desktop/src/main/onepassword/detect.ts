@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
 import type { OnePasswordDeviceDetection, OnePasswordPlatform } from "../../shared/onepassword";
 
-export interface DetectOnePasswordOptions {
+interface DetectOnePasswordOptions {
   platform?: NodeJS.Platform;
   home?: string;
   env?: Readonly<Record<string, string | undefined>>;
