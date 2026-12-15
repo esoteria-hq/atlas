@@ -42,6 +42,7 @@ def test_github_connect_select_reconnect_and_remove(fake_openai: FakeOpenAI) -> 
         client.get("/oauth/callback", params={"state": query["state"], "code": "github-code"})
         [connection] = rpc.call("connection.list")["connections"]
         assert connection["selected_repositories"] == 0
+        assert connection.get("blocked_products", []) == []
         github_connector = next(
             c for c in rpc.call("connector.list")["connectors"] if c["id"] == "github"
         )

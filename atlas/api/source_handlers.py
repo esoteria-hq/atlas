@@ -99,7 +99,11 @@ def describe(
             if result := account_health(database, account, now):
                 state, reason, observed, pending = result
         account_products = _account_products(account)
-        blocked_products = products(account.provider, account.blocked_scopes, account.settings)
+        blocked_products = (
+            products(account.provider, account.blocked_scopes, account.settings)
+            if account.blocked_scopes
+            else []
+        )
         sign_out_reason = (
             cast(SignOutReason | None, account.sign_out_reason)
             if account.state == "needs_reconnect"

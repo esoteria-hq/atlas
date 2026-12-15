@@ -110,8 +110,10 @@ def connection_view(
         connected_at=connection.connected_at,
         sign_out_reason=reason,
         sign_out_help_url=help_url,
-        blocked_products=products(
-            connection.provider, connection.blocked_scopes, connection.settings
+        blocked_products=(
+            products(connection.provider, connection.blocked_scopes, connection.settings)
+            if connection.blocked_scopes
+            else []
         ),
         selected_repositories=selected_repositories,
     )
