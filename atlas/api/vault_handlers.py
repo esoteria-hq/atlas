@@ -25,6 +25,7 @@ from atlas.api.contracts.vault import (
     VaultListParams,
     VaultListResult,
     VaultLogin,
+    VaultPaymentCard,
     VaultSaveLoginParams,
     VaultSaveParams,
     VaultSavePaymentCardParams,
@@ -43,7 +44,7 @@ from atlas.store import vault
 from atlas.store.vault import EntryUnreadable, NoSuchEntry, VaultUnavailable
 from atlas.vault_backup import BackupError, open_backup, seal_backup
 from atlas.vault_entries import ContactDetails as VaultContactDetails
-from atlas.vault_entries import LoginDetails
+from atlas.vault_entries import LoginDetails, PaymentCardDetails
 from atlas.vault_totp import totp_code
 
 if TYPE_CHECKING:
@@ -144,19 +145,43 @@ async def delete(connection: RpcConnection, params: VaultDeleteParams) -> VaultD
 
 def _view(entry: vault.VaultEntry) -> VaultEntry:
     details = entry.details
-    login = isinstance(details, LoginDetails)
-    return VaultEntry(
-        id=entry.id,
-        kind=entry.kind,
-        contact=None if login else ContactDetails.model_validate(details.model_dump()),
-        login=VaultLogin.model_validate(
+    contact = (
+        ContactDetails.model_validate(details.model_dump())
+        if isinstance(details, VaultContactDetails)
+        else None
+    )
+    login = (
+        VaultLogin.model_validate(
             {
                 **details.model_dump(exclude={"password", "totp_secret"}),
                 "has_totp": details.totp_secret is not None,
             }
         )
-        if login
-        else None,
+        if isinstance(details, LoginDetails)
+        else None
+    )
+    payment_card = (
+        VaultPaymentCard(
+            brand=details.brand,
+            last4=details.last4,
+            expiry_month=details.expiry_month,
+            expiry_year=details.expiry_year,
+            cardholder_name=details.cardholder_name,
+            billing_postal_code=details.billing_postal_code,
+            billing_country=details.billing_country,
+            wallet_kind=details.wallet_kind,
+            nickname=details.nickname,
+            hint=details.hint,
+        )
+        if isinstance(details, PaymentCardDetails)
+        else None
+    )
+    return VaultEntry(
+        id=entry.id,
+        kind=entry.kind,
+        contact=contact,
+        login=login,
+        payment_card=payment_card,
         created_at=entry.created_at,
         updated_at=entry.updated_at,
     )
@@ -267,6 +292,11 @@ def _login_keys(details: LoginDetails) -> set[tuple[str, str]]:
     return {(site, user) for site in details.sites}
 
 
+def _payment_card_signature(details: PaymentCardDetails) -> tuple[object, ...]:
+    digest = hashlib.sha256(details.number.get_secret_value().encode("utf-8")).hexdigest()
+    return (digest, details.expiry_month, details.expiry_year, details.wallet_kind)
+
+
 async def import_backup(
     connection: RpcConnection, params: VaultImportBackupParams
 ) -> VaultImportBackupResult:
@@ -280,47 +310,121 @@ async def import_backup(
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
 
-    seen_contacts: set[tuple[object, ...]] = set()
-    seen_logins: set[tuple[str, str]] = set()
-    for entry in existing:
-        if isinstance(entry.details, LoginDetails):
-            seen_logins |= _login_keys(entry.details)
-        else:
-            seen_contacts.add(_contact_signature(entry.details))
-
+    seen = _seen_signatures(existing)
     imported = 0
     skipped = 0
     now = connection.now()
     for kind, details in incoming:
-        if kind == "login" and isinstance(details, LoginDetails):
-            keys = _login_keys(details)
-            if keys & seen_logins:
-                skipped += 1
-                continue
-            vault.save_login(connection.database, details, now=now)
-            seen_logins |= keys
+        if _import_entry(connection, kind, details, seen, now):
             imported += 1
-        elif kind == "contact" and not isinstance(details, LoginDetails):
-            sig = _contact_signature(details)
-            if sig in seen_contacts:
-                skipped += 1
-                continue
-            vault.save_contact(connection.database, details, now=now)
-            seen_contacts.add(sig)
-            imported += 1
+        else:
+            skipped += 1
     return VaultImportBackupResult(imported=imported, skipped=skipped)
 
 
+def _seen_signatures(
+    existing: list[vault.VaultEntry],
+) -> tuple[set[tuple[object, ...]], set[tuple[str, str]], set[tuple[object, ...]]]:
+    contacts: set[tuple[object, ...]] = set()
+    logins: set[tuple[str, str]] = set()
+    cards: set[tuple[object, ...]] = set()
+    for entry in existing:
+        if isinstance(entry.details, LoginDetails):
+            logins |= _login_keys(entry.details)
+        elif isinstance(entry.details, PaymentCardDetails):
+            cards.add(_payment_card_signature(entry.details))
+        else:
+            contacts.add(_contact_signature(entry.details))
+    return contacts, logins, cards
+
+
+def _import_entry(
+    connection: RpcConnection,
+    kind: str,
+    details: VaultContactDetails | LoginDetails | PaymentCardDetails,
+    seen: tuple[set[tuple[object, ...]], set[tuple[str, str]], set[tuple[object, ...]]],
+    now: float,
+) -> bool:
+    seen_contacts, seen_logins, seen_cards = seen
+    imported = False
+    if kind == "login" and isinstance(details, LoginDetails):
+        keys = _login_keys(details)
+        if not (keys & seen_logins):
+            vault.save_login(connection.database, details, now=now)
+            seen_logins |= keys
+            imported = True
+    elif kind == "payment_card" and isinstance(details, PaymentCardDetails):
+        sig = _payment_card_signature(details)
+        if sig not in seen_cards:
+            vault.save_payment_card(connection.database, details, now=now)
+            seen_cards.add(sig)
+            imported = True
+    elif kind == "contact" and isinstance(details, VaultContactDetails):
+        sig = _contact_signature(details)
+        if sig not in seen_contacts:
+            vault.save_contact(connection.database, details, now=now)
+            seen_contacts.add(sig)
+            imported = True
+    return imported
+
+
+def _validation_problem(prefix: str, error: ValidationError) -> str:
+    wrong = sorted({".".join(map(str, each["loc"])) for each in error.errors()})
+    return f"{prefix}: {', '.join(wrong)}."
+
+
 async def save_payment_card(
-    _connection: RpcConnection, _params: VaultSavePaymentCardParams
+    connection: RpcConnection, params: VaultSavePaymentCardParams
 ) -> VaultEntry:
-    raise RpcError(RpcErrorCode.UNAVAILABLE, "Payment card storage not initialized.")
+    card = params.card
+    try:
+        details = PaymentCardDetails.model_validate(
+            {
+                **card.model_dump(exclude={"number", "cvc"}),
+                "number": card.number.get_secret_value(),
+                "cvc": card.cvc.get_secret_value(),
+            }
+        )
+    except ValidationError as error:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            _validation_problem("That payment card isn't valid", error),
+        ) from None
+    try:
+        return _view(vault.save_payment_card(connection.database, details, now=connection.now()))
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
 
 
 async def update_payment_card(
-    _connection: RpcConnection, _params: VaultUpdatePaymentCardParams
+    connection: RpcConnection, params: VaultUpdatePaymentCardParams
 ) -> VaultEntry:
-    raise RpcError(RpcErrorCode.UNAVAILABLE, "Payment card update not initialized.")
+    edit = params.card
+    try:
+        saved = vault.payment_card(connection.database, params.id)
+        number = edit.number or saved.number
+        cvc = edit.cvc or saved.cvc
+        details = PaymentCardDetails.model_validate(
+            {
+                **edit.model_dump(exclude={"number", "cvc"}),
+                "number": number.get_secret_value(),
+                "cvc": cvc.get_secret_value(),
+            }
+        )
+        return _view(
+            vault.change_payment_card(connection.database, params.id, details, now=connection.now())
+        )
+    except ValidationError as error:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            _validation_problem("That payment card isn't valid", error),
+        ) from None
+    except EntryUnreadable as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _UNREADABLE) from error
+    except NoSuchEntry as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_ENTRY) from error
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
 
 
 VAULT_ANSWERS = (

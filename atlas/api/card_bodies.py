@@ -43,7 +43,9 @@ from atlas.api.contracts.approval_money import (
     FinanceLine,
     FinanceMoney,
     FinancePurchase,
+    PurchaseProvider,
     PurchaseReceipt,
+    PurchaseWalletOption,
     SequenceEmail,
     SpendOutcome,
 )
@@ -318,12 +320,48 @@ def finance_change(card: Card) -> FinanceChange:
     )
 
 
+def _wire_provider(name: str) -> PurchaseProvider:
+    if name in ("link", "ramp", "vault_card", "shop_pay"):
+        return name
+    return "link"
+
+
+_RICH_PURCHASE_FIELDS = (
+    "ship_to",
+    "return_policy",
+    "promo_note",
+    "savings_display",
+    "gift_note",
+    "buy_then_ceiling",
+)
+
+
 def finance_purchase(card: Card) -> FinancePurchase:
     payload = card.payload
     outcome = card.outcome or {}
     shown = purchases.card_words(payload)
+    current_provider = _wire_provider(purchases.provider(payload))
+    options = [
+        PurchaseWalletOption.model_validate(opt)
+        for opt in cast(list[object], payload.get("wallet_options") or [])
+        if isinstance(opt, dict)
+    ]
+    rich = {
+        field: str(payload[field])
+        for field in _RICH_PURCHASE_FIELDS
+        if str(payload.get(field) or "")
+    }
+    expired = bool(payload.get("expired", False))
+    extended = (
+        current_provider in purchases.VAULT_PROVIDERS
+        or any(opt.provider in purchases.VAULT_PROVIDERS for opt in options)
+        or len({opt.provider for opt in options}) > 1
+        or card.content_revision > 1
+        or expired
+        or bool(rich)
+    )
     return FinancePurchase(
-        provider="ramp" if purchases.provider(payload) == purchases.RAMP else "link",
+        provider=current_provider,
         app=str(payload["app"]),
         item=str(payload["item"]),
         merchant=str(payload["merchant"]),
@@ -343,6 +381,11 @@ def finance_purchase(card: Card) -> FinancePurchase:
         outcome=str(outcome["said"]) if outcome.get("said") else None,
         confirmation=str(outcome["confirmation"]) if outcome.get("confirmation") else None,
         receipt=PurchaseReceipt.model_validate(paid) if (paid := purchases.receipt(card)) else None,
+        wallet_options=options if extended else [],
+        expires_at=float(payload.get("expires_at") or 0.0) if extended else 0.0,
+        expired=expired,
+        price_verified_at=float(payload.get("price_verified_at") or 0.0) if extended else 0.0,
+        **rich,
     )
 
 
