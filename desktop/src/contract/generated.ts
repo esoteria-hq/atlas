@@ -2951,6 +2951,16 @@ export interface CanvasFeedbackResult {
   feedback: CanvasFeedbackRating | null;
 }
 
+/** A routine linked to a Canvas because it wrote a version or filled a routine data slot. */
+export interface CanvasLinkedRoutine {
+  id: string;
+  name: string;
+  enabled: boolean;
+  schedule?: string | null;
+  last_run_at?: number | null;
+  last_updated_at?: number | null;
+}
+
 /**
  * A Canvas's newest version that compiled: its `module`, compiled for the sealed frame (the
  * kit's `require` and React's JSX runtime), and the published file that version is.
@@ -2966,6 +2976,8 @@ export interface CanvasView {
   images?: CanvasImageView[];
   live_consent: CanvasLiveConsent;
   feedback?: CanvasFeedbackRating | null;
+  linked_routines?: CanvasLinkedRoutine[];
+  updated_by_routine?: CanvasLinkedRoutine | null;
 }
 
 export interface CanvasImageParams {
@@ -11959,6 +11971,14 @@ export interface RoutineRunWords {
   cut?: boolean;
 }
 
+/** A Canvas created, revised, or updated with live data by this routine. */
+export interface RoutineLinkedCanvas {
+  canvas_id: string;
+  file_id: string;
+  title: string;
+  last_updated_at?: number | null;
+}
+
 /**
  * A routine as Routines shows it: its four fields (name, instruction, trigger, end date) and
  * its bookkeeping. A built-in brief has no trigger; its `cadence` says when it runs. The app
@@ -12011,6 +12031,8 @@ export interface RoutineView {
    * figure per book and currency, as worth.tally counts them; empty when none had a deal.
    */
   worth?: MonthFigure[];
+  /** Canvases this routine wrote or populated with live data. */
+  linked_canvases?: RoutineLinkedCanvas[];
 }
 
 /**

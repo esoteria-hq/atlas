@@ -323,14 +323,15 @@ def test_canvas_page_etag_and_304_not_modified() -> None:
     runtime = "window.AtlasCanvas = { mount() {} }; " + ("/* pad */" * 100)
     module = "exports.default = () => null;"
 
-    first = canvas_pages.drawn(runtime, module, "Q4 pipeline", "light", {"sources": {"a": 1}})
+    light = canvas_pages.DrawOptions("light", {"sources": {"a": 1}})
+    first = canvas_pages.drawn(runtime, module, "Q4 pipeline", light)
     assert first.status_code == 200
     etag = first.headers["etag"]
     assert first.headers["cache-control"] == "private, no-cache"
     assert '"sources":{"a":1}' in bytes(first.body).decode()
 
     unchanged = canvas_pages.or_not_modified(
-        canvas_pages.drawn(runtime, module, "Q4 pipeline", "light", {"sources": {"a": 1}}),
+        canvas_pages.drawn(runtime, module, "Q4 pipeline", light),
         etag,
     )
     assert unchanged.status_code == 304
@@ -338,13 +339,18 @@ def test_canvas_page_etag_and_304_not_modified() -> None:
     assert unchanged.body == b""
 
     strong_match = canvas_pages.or_not_modified(
-        canvas_pages.drawn(runtime, module, "Q4 pipeline", "light", {"sources": {"a": 1}}),
+        canvas_pages.drawn(runtime, module, "Q4 pipeline", light),
         f'"other", {etag.removeprefix("W/")}',
     )
     assert strong_match.status_code == 304
 
     dark = canvas_pages.or_not_modified(
-        canvas_pages.drawn(runtime, module, "Q4 pipeline", "dark", {"sources": {"a": 1}}),
+        canvas_pages.drawn(
+            runtime,
+            module,
+            "Q4 pipeline",
+            canvas_pages.DrawOptions("dark", {"sources": {"a": 1}}),
+        ),
         etag,
     )
     assert dark.status_code == 200

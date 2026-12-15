@@ -125,7 +125,11 @@ function newer(
 ): readonly CanvasSourceView[] {
   return given.map((source) => {
     const fresh = read.find((each) => each.id === source.id);
-    return fresh && (fresh.as_of ?? 0) >= (source.as_of ?? 0) ? fresh : source;
+    if (!fresh) return source;
+    if (source.kind === "routine") {
+      return (fresh.as_of ?? 0) > (source.as_of ?? 0) ? fresh : source;
+    }
+    return (fresh.as_of ?? 0) >= (source.as_of ?? 0) ? fresh : source;
   });
 }
 

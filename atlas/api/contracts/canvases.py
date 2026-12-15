@@ -112,6 +112,18 @@ class CanvasFeedbackResult(BaseModel):
     feedback: CanvasFeedbackRating | None
 
 
+class CanvasLinkedRoutine(BaseModel):
+    """A routine linked to a Canvas because it wrote a version or filled a routine data slot."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    name: str
+    enabled: bool
+    schedule: str | None = None
+    last_run_at: float | None = None
+    last_updated_at: float | None = None
+
+
 class CanvasView(BaseModel):
     """A Canvas's newest version that compiled: its `module`, compiled for the sealed frame (the
     kit's `require` and React's JSX runtime), and the published file that version is."""
@@ -127,6 +139,8 @@ class CanvasView(BaseModel):
     images: list[CanvasImageView] = Field(default_factory=list[CanvasImageView])
     live_consent: CanvasLiveConsent = "none"
     feedback: CanvasFeedbackRating | None = None
+    linked_routines: list[CanvasLinkedRoutine] = Field(default_factory=list[CanvasLinkedRoutine])
+    updated_by_routine: CanvasLinkedRoutine | None = None
 
 
 class CanvasImageParams(BaseModel):

@@ -26,6 +26,7 @@ import { downloadFile, isCanvas } from "../files/download";
 import { DRIVE } from "../files/DriveFileKey";
 import { refusedWords } from "../files/FileKeys";
 import { FileBody } from "../files/FileView";
+import { SharePanel } from "../files/SharePanel";
 import { fileWord, sizeOf } from "../files/file-words";
 import { usePicture } from "../files/PictureViewer";
 import { viewedPicture } from "../files/viewed-pictures";
@@ -65,9 +66,11 @@ export function PieceView({
   reviseBox: ReactNode;
   canvas?: ReactNode;
 }) {
+  const [sharingFor, setSharingFor] = useState<string | null>(null);
   const shown = piece.versions.find((one) => one.id === selected) ?? piece.versions[0];
   const titleId = useId();
   if (!shown) return null;
+  const sharing = sharingFor === shown.id;
   const shownIndex = piece.versions.findIndex((one) => one.id === shown.id);
   const versionNumber = piece.versions.length - Math.max(shownIndex, 0);
   const paged = piece.kind !== "canvas" && isPdfOrPagedOffice(shown);
@@ -109,10 +112,14 @@ export function PieceView({
             file={shown}
             revising={revising}
             onToggleRevise={() => onToggleRevise()}
+            sharing={sharing}
+            onToggleShare={() => setSharingFor((was) => (was === shown.id ? null : shown.id))}
             onClose={onClose}
             onDeleted={onDeleted}
           />
         </header>
+
+        {sharing && <SharePanel file={openFile(shown)} />}
 
         <div className="flex min-h-0 flex-1 gap-4 max-[860px]:flex-col">
           <div
@@ -175,6 +182,8 @@ function BarActions({
   file,
   revising,
   onToggleRevise,
+  sharing,
+  onToggleShare,
   onClose,
   onDeleted,
 }: {
@@ -182,6 +191,8 @@ function BarActions({
   file: ArtifactView;
   revising: boolean;
   onToggleRevise: () => void;
+  sharing: boolean;
+  onToggleShare: () => void;
   onClose: () => void;
   onDeleted: () => void;
 }) {
@@ -321,6 +332,18 @@ function BarActions({
       >
         <Icon name="spark" size="xs" />
         {MAKE_WORDS.placeholderChange}
+      </Button>
+
+      <Button
+        type="button"
+        variant={sharing ? "outline" : "quiet"}
+        size="sm"
+        aria-pressed={sharing}
+        disabled={offline}
+        onClick={onToggleShare}
+      >
+        <Icon name="link" size="xs" />
+        Share
       </Button>
 
       {copy && showDownload && (

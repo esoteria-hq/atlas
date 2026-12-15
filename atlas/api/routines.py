@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfoNotFoundError
 
 from pydantic import ValidationError
 
-from atlas.api import event_choices, routine_needs
+from atlas.api import event_choices, routine_canvases, routine_needs
 from atlas.api.brief_cadence import built_in_cadence
 from atlas.api.brief_execution import SKILLS, stop_automatic
 from atlas.api.brief_run_now import run_now
@@ -24,6 +24,7 @@ from atlas.api.contracts.routines import (
     RoutineEnd,
     RoutineFixParams,
     RoutineFixResult,
+    RoutineLinkedCanvas,
     RoutineListParams,
     RoutineListResult,
     RoutineMemoryView,
@@ -132,6 +133,7 @@ def shown(
     run_words: RoutineRunWordsShown = "whole",
     benefits: routine_money.RoutinesMoney | None = None,
     counts: dict[str, tuple[int, int]] | None = None,
+    linked_canvases: dict[str, list[RoutineLinkedCanvas]] | None = None,
 ) -> RoutineView:
     """The routine as Routines shows it, with what its work put in play in the user's month at
     `now`; without `run_results`, each run's result is left empty. Reads only."""
@@ -186,6 +188,9 @@ def shown(
                 for item in routines.skipped(connection, routine.id)
             ],
             "worth": routine_worth(connection, routine.id, now, benefits),
+            "linked_canvases": routine_canvases.for_routine(
+                connection, routine.id, linked_canvases
+            ),
         }
     )
 
@@ -201,7 +206,9 @@ def routines_shown(connection: Connection, params: RoutineListParams) -> Routine
     now = connection.accounts.clock().timestamp()
     benefits = month_benefits(connection.database, now)
     listed = _listed(connection.database, params)
-    counts = routines.run_counts_by_routine(connection.database, [r.id for r in listed])
+    routine_ids = [r.id for r in listed]
+    counts = routines.run_counts_by_routine(connection.database, routine_ids)
+    linked_canvases = routine_canvases.map_by_routine(connection.database, routine_ids)
     return RoutineListResult(
         routines=[
             shown(
@@ -212,6 +219,7 @@ def routines_shown(connection: Connection, params: RoutineListParams) -> Routine
                 run_words=params.run_words,
                 benefits=benefits,
                 counts=counts,
+                linked_canvases=linked_canvases,
             )
             for r in listed
         ],

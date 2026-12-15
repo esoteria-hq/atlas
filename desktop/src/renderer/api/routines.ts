@@ -23,6 +23,7 @@ import {
   cronSaid,
   eventSaid,
   filtersSaid,
+  routineLinkedCanvases,
   scheduleSaid,
   triggerSaid,
   useRoutinesApi,
@@ -37,6 +38,7 @@ export {
   cronSaid,
   eventSaid,
   filtersSaid,
+  routineLinkedCanvases,
   scheduleSaid,
   triggerSaid,
   watchingSaid,
@@ -136,12 +138,22 @@ export interface RoutineEditing {
   memory?: RoutineMemoryView;
 }
 
+/** Summary of a live Canvas updated by a routine (structural until wire contract ships). */
+export interface LinkedCanvas {
+  canvasId: string;
+  fileId: string;
+  title: string;
+  lastUpdatedAt?: number | null;
+}
+
 /** Display placement and icon metadata for a routine. */
 export interface RoutineDisplay {
   /** The work area it serves, as the engine says; none for one it hasn't placed. */
   area?: RoutineView["area"];
   /** A built-in's mark. */
   icon?: IconName | null;
+  /** Canvases this routine maintains or feeds. */
+  linkedCanvases?: readonly LinkedCanvas[];
 }
 
 export interface Routine {
@@ -437,7 +449,11 @@ export const routineTemplatesQuery = (sources: Pick<RoutinesApi, "routineTemplat
 export function endsSaid(endsAt: number | null | undefined, zone?: string | null): string | null {
   return endsAt == null
     ? null
-    : dateIn(endsAt * 1000, zone, { month: "short", day: "numeric", year: "numeric" });
+    : dateIn(endsAt * 1000, zone, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
 }
 
 export function sentenceOf(r: Pick<Routine, "cadence" | "does" | "schedule">): string {
