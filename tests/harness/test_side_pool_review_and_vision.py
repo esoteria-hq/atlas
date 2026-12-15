@@ -20,6 +20,7 @@ from atlas.store.db import connect
 from atlas.store.sessions import Message
 from tests.fakes.fake_claude import FakeClaude, claude_program
 from tests.fakes.fake_codex import FakeCodex, codex_program
+from tests.waits import HANG_GUARD
 
 
 def test_codex_side_pool_reuses_warm_servers_for_auto_review_and_vision(
@@ -234,18 +235,18 @@ def test_codex_side_pool_runs_concurrent_auto_reviews_in_parallel(
                     )
                     first_task = asyncio.create_task(transport.reply(req_first))
                     try:
-                        await asyncio.wait_for(first_started.wait(), timeout=2.0)
+                        await asyncio.wait_for(first_started.wait(), timeout=HANG_GUARD)
                         second_reply = await asyncio.wait_for(
-                            transport.reply(req_second), timeout=2.0
+                            transport.reply(req_second), timeout=HANG_GUARD
                         )
                         assert second_reply.text == "ALLOW SECOND"
                         assert not first_task.done()
                         release_first.set()
-                        first_reply = await asyncio.wait_for(first_task, timeout=2.0)
+                        first_reply = await asyncio.wait_for(first_task, timeout=HANG_GUARD)
                         assert first_reply.text == "ALLOW FIRST"
                         assert len(fake.started) == 2
                         third_reply = await asyncio.wait_for(
-                            transport.reply(req_second), timeout=2.0
+                            transport.reply(req_second), timeout=HANG_GUARD
                         )
                         assert third_reply.text == "ALLOW THIRD"
                         assert len(fake.started) == 2
