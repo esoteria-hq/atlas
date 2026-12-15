@@ -1,5 +1,5 @@
-// Floating bottom approval bar on Needs you: shows the live card's Grow/Save impact, primary
-// shortcut, and live 5s Undo countdown while sending.
+// Floating bottom approval bar: shows the live card's Grow/Save impact, primary shortcut, and
+// live 5s Undo countdown while sending.
 import { useStore } from "@nanostores/react";
 import { type Need, needWorth } from "../../api/needs";
 import { figure } from "../../api/worth";
@@ -8,9 +8,15 @@ import { Orb } from "../../components/orb/Orb";
 import { onPcKeyboard } from "../../lib/platform";
 import { useNow } from "../../lib/use-now";
 import { cn } from "../../lib/utils";
-import { $heard, undoFor, undoHeard } from "../../store/voice";
+import { $heard, show, undoFor, undoHeard } from "../../store/voice";
 
-export function NeedsReadyBar({ need }: { need: Need | undefined }) {
+export function NeedsReadyBar({
+  need,
+  onOpenCard,
+}: {
+  need: Need | undefined;
+  onOpenCard?: ((cardId: string) => void) | undefined;
+}) {
   const heardMap = useStore($heard);
   const now = useNow(500);
   if (!need || need.from !== "approval" || need.kind !== "yes" || need.heldBy || need.leaving)
@@ -30,10 +36,21 @@ export function NeedsReadyBar({ need }: { need: Need | undefined }) {
   const keyHint = onPcKeyboard() ? "Ctrl+Enter" : "⌘ return";
 
   const triggerMainKey = () => {
-    const button = document.querySelector<HTMLButtonElement>(
-      `[data-card="${CSS.escape(card.id)}"] [data-main-key]:not(:disabled)`,
-    );
-    button?.click();
+    const openCard = document.querySelector(`[data-card="${CSS.escape(card.id)}"]`);
+    if (openCard) {
+      openCard.querySelector<HTMLButtonElement>("[data-main-key]:not(:disabled)")?.click();
+      return;
+    }
+    if (onOpenCard) {
+      onOpenCard(card.id);
+      return;
+    }
+    const row = document.querySelector<HTMLElement>(`[data-need-row="${CSS.escape(need.key)}"]`);
+    if (row) {
+      row.click();
+      return;
+    }
+    show(card.id);
   };
 
   return (
@@ -44,7 +61,10 @@ export function NeedsReadyBar({ need }: { need: Need | undefined }) {
       className="pointer-events-none sticky bottom-4 z-10 mt-2 flex justify-center"
     >
       <div className="pointer-events-auto inline-flex max-w-full items-center gap-3 rounded-full bg-ink px-3.5 py-2 text-meta text-paper-2 shadow-pop">
-        <Orb size={18} state={counting ? "working" : "idle"} />
+        {/* Monochrome Void-Orb Firewall: invert monochrome orb against bg-ink in light and dark. */}
+        <span data-void-orb="" className="inline-flex flex-none grayscale invert">
+          <Orb size={18} state={counting ? "undo" : "idle"} />
+        </span>
         {counting && left !== null ? (
           <>
             <span role="status" className="font-medium whitespace-nowrap tabular-nums">
@@ -63,7 +83,7 @@ export function NeedsReadyBar({ need }: { need: Need | undefined }) {
           <>
             <span className="truncate font-medium">Ready for your yes</span>
             {worth && (
-              <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-white/10 px-2 py-0.5 text-faint tabular-nums">
+              <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-paper-2/15 px-2 py-0.5 text-faint tabular-nums">
                 <span
                   aria-hidden="true"
                   className={cn("inline-block size-1.5 rounded-full", BOOK[worth.book].dot)}

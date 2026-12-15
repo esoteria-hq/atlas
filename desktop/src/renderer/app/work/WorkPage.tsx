@@ -9,7 +9,7 @@ import type { SessionListEntry } from "../../../contract/generated";
 import { connectorId, useConnectors } from "../../api/connectors";
 import { useDocuments } from "../../api/documents";
 import { useModelOff } from "../../api/health";
-import { useNeeds } from "../../api/needs";
+import { $openNeedKey, useNeeds } from "../../api/needs";
 import { useRoutineSuggestions } from "../../api/routines";
 import { useSkills } from "../../api/skills";
 import { WithoutLight } from "../../components/lit-card";
@@ -25,6 +25,7 @@ import { useKeysWait, useReachNow } from "../../store/reach";
 import { ConnectMail, HomeMore, HomeRow, HomeRows, HomeSection, useConnectFirstRun } from "../home";
 import { GRID } from "../make";
 import { NeedsList } from "../needs/NeedsList";
+import { NeedsReadyBar } from "../needs/NeedsReadyBar";
 import { useChatStores } from "../session";
 import { $comingBackTo, focusFree, rowLeftDrawn } from "../shell/keep-place";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -34,6 +35,7 @@ import { AreaBox, type BoxState, boxWith, EMPTY_BOX, useStartHere } from "./Area
 import {
   AppsSide,
   AreaBoard,
+  AreaEmptyPreview,
   boardHolds as holdsOf,
   boardShelves,
   ListOpened,
@@ -82,6 +84,7 @@ function AreaPage({ area }: { area: Area }) {
   const navigator = useNavigator();
   const view = useArea(area.id);
   const needsRead = useNeeds();
+  const openNeedKey = useStore($openNeedKey);
   const connectors = useConnectors().data?.connectors ?? [];
   const documents = useDocuments().data?.documents ?? [];
   const skillsRead = useSkills();
@@ -213,6 +216,7 @@ function AreaPage({ area }: { area: Area }) {
       </Page>
     );
   const needs = view.needs.slice(0, MOST_NEEDS);
+  const activeNeed = openNeedKey ? needs.find((one) => one.key === openNeedKey) : undefined;
   const subtitle = AREA_SUBTITLE[area.id];
   const hasLiveWork =
     !needsRead.bothListsRead ||
@@ -356,6 +360,7 @@ function AreaPage({ area }: { area: Area }) {
             )}
           </div>
         )}
+        {dayOne && <AreaEmptyPreview area={area} onConnect={() => navigator.go("connectors")} />}
         <div
           ref={wideRef}
           onKeyDown={wideKeys}
@@ -409,6 +414,7 @@ function AreaPage({ area }: { area: Area }) {
           </div>
         )}
       </div>
+      {needsRead.bothListsRead && activeNeed && <NeedsReadyBar need={activeNeed} />}
     </Page>
   );
 }

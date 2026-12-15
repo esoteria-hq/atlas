@@ -88,11 +88,12 @@ export function recordOf(wire: WireRecord): TrailEntry {
 
 export function trailSources(engine: EngineClient): TrailApi {
   return {
-    trail: async (before, words) => {
+    trail: async (before, words, area) => {
       const page = await engine.request("trail.list", {
         before,
         limit: PAGE,
         ...(words?.trim() ? { words: words.trim() } : {}),
+        ...(area ? { area } : {}),
       });
       return {
         records: page.records.map(recordOf),

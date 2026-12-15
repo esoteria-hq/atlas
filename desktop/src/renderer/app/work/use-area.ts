@@ -80,10 +80,10 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
 /** Every area's reads but money: the needs, the Trail's first page, the routine suggestions, the
  * connectors and the skills (`skill.list`). `counted` once the needs and the Trail's first
  * page are read, so a count drawn from them is true. */
-function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean } {
+function useAreaReads(scope?: AreaId): { reads: Omit<AreaReads, "summary">; counted: boolean } {
   const { items, bothListsRead } = useNeeds();
   const connectors = useConnectors().data?.connectors ?? [];
-  const trail = useTrail();
+  const trail = useTrail("", scope);
   const suggestions = useRoutineSuggestions().data ?? [];
   const skills = useSkills().data ?? [];
   const startsOf = useEveryAreaStarts(BUSINESS);
@@ -107,7 +107,7 @@ function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean }
 
 /** One area from the window's reads and its own money. */
 export function useArea(id: AreaId): AreaView & { counted: boolean } {
-  const { reads, counted } = useAreaReads();
+  const { reads, counted } = useAreaReads(id);
   const summary = useAreaFinancial(id);
   return { ...areaView(id, { ...reads, summary }), counted };
 }

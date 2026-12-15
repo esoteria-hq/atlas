@@ -9,6 +9,7 @@ import type {
   ProspectListView,
   RolodexPageEntry,
   SessionListEntry,
+  TaskProgressTone,
 } from "../../../../contract/generated";
 import type { Connector } from "../../../api/connectors";
 import type { DocSummary } from "../../../api/documents";
@@ -67,6 +68,9 @@ export interface RunProgress {
   done: number | null;
   total: number | null;
   step: string | null;
+  connectors?: readonly string[];
+  tone?: TaskProgressTone;
+  metricLabel?: string | null;
 }
 
 /** A chat the engine says is this area's, as the chat list sends it. */
