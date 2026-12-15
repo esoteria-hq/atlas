@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import cast
 from urllib.parse import urlsplit
 
+from atlas import hosted_mcp_catalog
 from atlas.store import checkpoints, connect_search, connections, tasks
 from atlas.store.db import transaction
 from atlas.store.lifecycles import CONNECT_CARDS, TASKS
@@ -47,9 +48,14 @@ class ConnectCard:
     @property
     def name(self) -> str:
         """How the card names what it asks for: the app, or a custom MCP server by the name the
-        user gave it, else by its host."""
+        user gave it, else its catalog preset name, else its host."""
         if self.server_url:
-            return self.server_name or urlsplit(self.server_url).hostname or self.server_url
+            if self.server_name:
+                return self.server_name
+            preset = hosted_mcp_catalog.at(self.server_url)
+            if preset is not None:
+                return preset.name
+            return urlsplit(self.server_url).hostname or self.server_url
         return connections.PROVIDER_NAMES.get(self.connector, self.connector)
 
 

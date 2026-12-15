@@ -164,6 +164,7 @@ def _connect_card(context: ToolContext, file: PublishedFile, connector: str) -> 
         connector=connector,
         why=f"to put {file.name} in your drive",
         now=context.clock().timestamp(),
+        reconnect=True,
     ).id
 
 
