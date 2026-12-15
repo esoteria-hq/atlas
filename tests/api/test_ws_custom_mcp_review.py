@@ -68,6 +68,7 @@ def test_malformed_mutation_reply_is_uncertain_and_never_replayed(
 def test_disabled_finance_server_cannot_be_enrolled_as_custom(
     fake_openai: FakeOpenAI, url: str
 ) -> None:
+    switch_finance(ramp=False)
     server = Server()
     app = application(httpx.AsyncClient(transport=httpx.MockTransport(server.answer)), fake_openai)
     with rep_client(app) as browser, browser.websocket_connect("/ws") as socket:

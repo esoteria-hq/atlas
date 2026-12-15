@@ -39,12 +39,13 @@ def connect(rpc: Rpc, browser: TestClient, fake: FakeLink, *, scopes: str = SCOP
 
 @pytest.fixture(autouse=True)
 def maya(fake_link: FakeLink) -> FakeLink:
-    switch_finance(link=True)
     fake_link.add_user(MAYA)
     return fake_link
 
 
-def test_link_is_off_until_the_profile_switches_it_on(rpc: Rpc) -> None:
+def test_link_defaults_on_and_config_can_switch_it_off(rpc: Rpc) -> None:
+    assert link(rpc)["offered"] is True
+
     switch_finance(link=False)
 
     ids = [c["id"] for c in rpc.call("connector.list")["connectors"]]
