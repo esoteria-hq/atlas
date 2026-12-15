@@ -203,17 +203,28 @@ export interface ConnectorIdentity {
   member?: string | null;
 }
 
-/** Connected products, saved settings answers, last read time, and mailbox spine flag. */
+/** Last read timestamp and summary of what Atlas found on a connected source. */
+export interface ConnectorReadSummary {
+  /** When it last read (ISO), for one Atlas reads on a schedule. */
+  at?: string | null;
+  /** What it found, said on its tile once connected: "3 calendars, 41 meetings this week". */
+  found?: string | null;
+}
+
+/** Provider-specific scope summary kept on a connected tile so it can report incomplete setup. */
+export type ConnectorScope = { kind: "github"; selectedRepositories: number };
+
+/** Connected products, saved settings answers, last read summary, scope, and mailbox spine flag. */
 export interface ConnectorAccess {
   /** The products the user allowed on this connection's sign-in ("Gmail", "Calendar"); absent for
    * a provider with none to tick. */
   products?: string[] | null;
   /** The user's answers to what it asks once connected, by question id. */
   answers?: Record<string, string> | null;
-  /** When it last read (ISO), for one Atlas reads on a schedule. */
-  readAt?: string | null;
-  /** What it found, said on its tile once connected: "3 calendars, 41 meetings this week". */
-  found?: string | null;
+  /** Last read timestamp and summary of what Atlas found there. */
+  read?: ConnectorReadSummary;
+  /** Provider-specific scope summary (for example selected GitHub repositories). */
+  scope?: ConnectorScope | null;
   /** The user's one connected mailbox, which most of Atlas's work hangs on: switched to another
    * account, or disconnected with a confirm that says what stops. */
   spine?: boolean;
