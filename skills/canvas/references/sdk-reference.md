@@ -45,6 +45,8 @@ SegmentedOption<T extends string = string> { value: T; label: string; count?: nu
 ## Controls
 <Button> { label: string; onClick: () => void; variant?: ButtonVariant; disabled?: boolean } — `variant="primary"` fills the one action a row leads with; the rest stay on the quiet default.
 <ReplyButton> { label: string; text: string; variant?: ButtonVariant } — Sends `text`, up to 300 characters, into the chat as the user's next message.
+<RoutineButton> { routineId: string; label: string; variant?: ButtonVariant } — Runs the linked routine when clicked in Atlas; hidden automatically on shared web views.
+<ActionButton> { label: string; action: string; prompt: string; summary?: string; variant?: ButtonVariant } — Proposes an action for user approval with `prompt` and optional `summary`; hidden automatically on shared web views.
 <Checkbox> { label?: string; value: boolean; disabled?: boolean } — Shows recorded status; the viewer cannot tick it. Phrase copy as status ("as of…"), and edit the page when it changes.
 <Input> { label?: string; value: string; onChange: (value: string) => void; placeholder?: string; type?: "text" | "number" }
 <Select<T extends string = string>> { label?: string; options: (T | SelectOption<T>)[]; value: T; onChange: (value: T) => void; placeholder?: string; disabled?: boolean }
@@ -142,3 +144,31 @@ Step { title: ReactNode; detail?: ReactNode }
 useSource<T extends SourceJson = SourceJson>(id: string): LiveSource<T>
 LiveSource<T = SourceJson> { value: T | null; asOf: string; fresh: boolean; error?: string }
 SourceJson = string | number | boolean | null | SourceJson[] | { [key: string]: SourceJson }
+
+## maps
+<GeoMap> { pins?: GeoPin[]; routes?: GeoRoute[]; region?: GeoRegion; height?: number; caption?: string; zoomable?: boolean } — Interactive vector SVG world/regional map with projected pins, routes, pan/zoom controls, and click-to-inspect details.
+GeoTone = "grow" | "save" | "ink" | "danger"
+GeoBounds { minLat: number; maxLat: number; minLon: number; maxLon: number }
+GeoRegion = "world" | "americas" | "europe" | "apac" | GeoBounds
+GeoPin { id?: string; label: string; lat: number; lon: number; detail?: string; tone?: GeoTone; value?: string; size?: number }
+GeoRoute { from: [number, number]; to: [number, number]; label?: string; dashed?: boolean; tone?: GeoTone }
+
+## viz
+<AreaChart> { points: AreaPoint[]; series?: AreaSeries[]; label?: string; ceiling?: number; floor?: number; unit?: string; format?: (value: number) => string; stacked?: boolean; legend?: boolean } — Single-series or multi-series SVG area chart with interactive hover readout.
+<Treemap> { items: TreemapItem[]; format?: (value: number) => string; height?: number } — Interactive proportional SVG treemap tiles with hover/click details.
+<FunnelChart> { stages: FunnelStage[]; format?: (value: number) => string } — Conversion funnel stages with interactive step readout and drop-off percentages.
+<Gauge> { value: number; min?: number; max?: number; label: string; display?: string; target?: number; tone?: GaugeTone; format?: (value: number) => string } — Radial SVG gauge with optional target marker.
+<Sparkline> { values: number[]; labels?: string[]; label?: string; format?: (value: number) => string; tone?: GaugeTone; showArea?: boolean; width?: number; height?: number } — Compact inline trend sparkline with optional area fill and hover value readout.
+AreaPoint { label: string; value: number }
+AreaSeries { label: string; values: number[] }
+TreemapItem { label: string; value: number; display?: string; group?: string; detail?: string }
+FunnelStage { label: string; value: number; display?: string; detail?: string }
+GaugeTone = "accent" | "grow" | "save" | "danger"
+
+## scene3d
+<Scene3D> { bars?: Scene3DBar[]; boxes?: Scene3DBox[]; points?: Scene3DPoint[]; lines?: Scene3DLine[]; axes?: Scene3DAxes | boolean; height?: number; yaw?: number; pitch?: number; zoom?: number; caption?: string } — Interactive 3D canvas viewport with pointer orbit drag, zoom controls, bars, boxes, points, lines, and optional axes.
+Scene3DBar { x: number; z: number; value: number; label?: string; width?: number; depth?: number; series?: number }
+Scene3DBox { x: number; y: number; z: number; dx: number; dy: number; dz: number; label?: string; series?: number }
+Scene3DPoint { x: number; y: number; z: number; label?: string; size?: number; series?: number }
+Scene3DLine { from: [number, number, number]; to: [number, number, number]; label?: string; dashed?: boolean; series?: number }
+Scene3DAxes { x?: string; y?: string; z?: string; grid?: boolean }

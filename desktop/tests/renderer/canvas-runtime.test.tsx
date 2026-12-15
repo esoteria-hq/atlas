@@ -1,5 +1,5 @@
 // The kit's runtime draws a compiled Canvas module in the frame, in either theme.
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { jsx, jsxs } from "react/jsx-runtime";
 import { afterEach, expect, it, vi } from "vitest";
 import * as kit from "../../src/canvas/kit";
@@ -160,6 +160,198 @@ it("sends a reply button's words to the window, cut to 300 characters", async ()
   } finally {
     window.removeEventListener("message", heard);
   }
+});
+
+it("renders RoutineButton and ActionButton when not shared, hides them when shared, and messages host", async () => {
+  document.body.innerHTML = '<div id="canvas"></div>';
+  const told: unknown[] = [];
+  const heard = (event: MessageEvent<unknown>) => told.push(event.data);
+  window.addEventListener("message", heard);
+  const interactive: CanvasModule = (_require, exports) => {
+    exports.default = () =>
+      jsxs(kit.Page, {
+        title: "Interactive controls",
+        children: [
+          jsx(kit.RoutineButton, {
+            routineId: "routine-1",
+            label: "Refresh pipeline",
+            variant: "primary",
+          }),
+          jsx(kit.ActionButton, {
+            label: "Email summary",
+            action: "email.send",
+            prompt: "Send the Q4 pipeline summary to team@acme.com",
+            summary: "Send Q4 summary",
+          }),
+        ],
+      });
+  };
+  try {
+    await act(async () => mount(interactive, { theme: "light", shared: false }));
+
+    await act(async () => screen.getByRole("button", { name: "Refresh pipeline" }).click());
+    await act(async () => screen.getByRole("button", { name: "Email summary" }).click());
+
+    await waitFor(() => {
+      expect(told).toContainEqual({
+        atlasCanvas: {
+          kind: "run_routine",
+          routineId: "routine-1",
+          label: "Refresh pipeline",
+        },
+      });
+      expect(told).toContainEqual({
+        atlasCanvas: {
+          kind: "propose_action",
+          label: "Email summary",
+          action: "email.send",
+          prompt: "Send the Q4 pipeline summary to team@acme.com",
+          summary: "Send Q4 summary",
+        },
+      });
+    });
+
+    document.body.innerHTML = '<div id="canvas"></div>';
+    await act(async () => mount(interactive, { theme: "light", shared: true }));
+    expect(screen.queryByRole("button", { name: "Refresh pipeline" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Email summary" })).toBeNull();
+  } finally {
+    window.removeEventListener("message", heard);
+  }
+});
+
+it("reports throttled scroll positions, honors scroll_to messages, and applies initialScrollY", async () => {
+  document.body.innerHTML = '<div id="canvas"></div>';
+  const told: unknown[] = [];
+  const heard = (event: MessageEvent<unknown>) => told.push(event.data);
+  window.addEventListener("message", heard);
+  const scrollToSpy = vi.fn();
+  const prevScrollTo = window.scrollTo;
+  window.scrollTo = scrollToSpy;
+  const rafCallbacks: FrameRequestCallback[] = [];
+  const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+    rafCallbacks.push(cb);
+    return rafCallbacks.length;
+  });
+
+  try {
+    await act(async () => mount(pipeline, { theme: "light", initialScrollY: 320 }));
+
+    expect(rafCallbacks.length).toBeGreaterThan(0);
+    act(() => {
+      for (const cb of rafCallbacks) cb(0);
+    });
+    expect(scrollToSpy).toHaveBeenCalledWith(0, 320);
+
+    await act(async () => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { atlasCanvas: { kind: "scroll_to", y: 540 } },
+          source: window,
+        }),
+      );
+    });
+    expect(scrollToSpy).toHaveBeenCalledWith(0, 540);
+
+    Object.defineProperty(window, "scrollY", { value: 215, configurable: true });
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+
+    await waitFor(() => expect(told).toContainEqual({ atlasCanvas: { kind: "scroll", y: 215 } }));
+  } finally {
+    rafSpy.mockRestore();
+    window.scrollTo = prevScrollTo;
+    window.removeEventListener("message", heard);
+  }
+});
+
+it("draws GeoMap, AreaChart, Treemap, FunnelChart, Gauge, Sparkline, and Scene3D without external deps", async () => {
+  document.body.innerHTML = '<div id="canvas"></div>';
+  const rich: CanvasModule = (_require, exports) => {
+    exports.default = () =>
+      jsxs(kit.Page, {
+        title: "Rich visuals",
+        width: "wide",
+        children: [
+          jsx(kit.GeoMap, {
+            pins: [
+              {
+                id: "sf",
+                label: "San Francisco",
+                lat: 37.77,
+                lon: -122.42,
+                value: "$1.2M",
+                tone: "grow",
+              },
+              {
+                id: "lon",
+                label: "London",
+                lat: 51.51,
+                lon: -0.13,
+                detail: "EMEA hub",
+                tone: "save",
+              },
+            ],
+            routes: [{ from: [37.77, -122.42], to: [51.51, -0.13], label: "Transatlantic" }],
+          }),
+          jsx(kit.AreaChart, {
+            points: [
+              { label: "Jan", value: 10 },
+              { label: "Feb", value: 25 },
+              { label: "Mar", value: 42 },
+            ],
+            label: "ARR",
+          }),
+          jsx(kit.Treemap, {
+            items: [
+              { label: "Enterprise", value: 60, display: "$60k" },
+              { label: "Mid-Market", value: 40, display: "$40k" },
+            ],
+          }),
+          jsx(kit.FunnelChart, {
+            stages: [
+              { label: "Leads", value: 1000 },
+              { label: "Qualified", value: 400 },
+              { label: "Closed", value: 120 },
+            ],
+          }),
+          jsx(kit.Gauge, { value: 78, max: 100, label: "Quota attainment", display: "78%" }),
+          jsx(kit.Sparkline, { values: [4, 7, 6, 9, 12], label: "Weekly signups" }),
+          jsx(kit.Scene3D, {
+            bars: [
+              { x: 0, z: 0, value: 10, label: "North" },
+              { x: 1, z: 1, value: 18, label: "South" },
+            ],
+            axes: { x: "Region", y: "ARR", z: "Quarter", grid: true },
+          }),
+        ],
+      });
+  };
+
+  await act(async () => mount(rich, { theme: "light" }));
+
+  const page = await screen.findByRole("main");
+  expect(within(page).getByRole("img", { name: "Geographic map" })).toBeInTheDocument();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /London/ }));
+  });
+  expect(within(page).getByText("EMEA hub")).toBeInTheDocument();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in map" }));
+  });
+  expect(within(page).getByText("1.3x")).toBeInTheDocument();
+
+  expect(within(page).getByRole("img", { name: "Area chart" })).toBeInTheDocument();
+  expect(within(page).getByRole("img", { name: "Treemap chart" })).toBeInTheDocument();
+  expect(within(page).getByRole("img", { name: "Funnel chart" })).toBeInTheDocument();
+  expect(within(page).getByRole("img", { name: /Quota attainment/ })).toBeInTheDocument();
+  expect(within(page).getByRole("img", { name: "Weekly signups" })).toBeInTheDocument();
+  expect(within(page).getByRole("img", { name: "3D scene" })).toBeInTheDocument();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in 3D scene" }));
+  });
+  expect(within(page).getByText("1.2x")).toBeInTheDocument();
 });
 
 it("draws a live source's value from the page, then the newer one the window sends", async () => {

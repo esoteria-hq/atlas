@@ -16,9 +16,18 @@ export function canvasPage(
   runtime: string,
   module: string,
   theme: CanvasTheme,
-  carried: Pick<ShownCanvas, "sources" | "pictures"> = {},
+  carried: Pick<ShownCanvas, "sources" | "pictures"> & {
+    shared?: boolean;
+    initialScrollY?: number;
+  } = {},
 ): string {
-  const options = { theme, sources: carried.sources ?? {}, pictures: carried.pictures ?? {} };
+  const options = {
+    theme,
+    sources: carried.sources ?? {},
+    pictures: carried.pictures ?? {},
+    ...(carried.shared !== undefined && { shared: carried.shared }),
+    ...(carried.initialScrollY !== undefined && { initialScrollY: carried.initialScrollY }),
+  };
   return [
     "<!doctype html>",
     `<html lang="en" data-theme="${theme}"><head><meta charset="utf-8">`,
