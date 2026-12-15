@@ -82,6 +82,7 @@ import type { ReleaseNotes } from "../shared/release-notes";
 import type { UpdatePhase } from "../shared/update-phase";
 
 export type { SocketConnectionState } from "../shared/chat-socket";
+export type { OnePasswordDeviceDetection, OnePasswordPlatform } from "../shared/onepassword";
 export type { Reach } from "../shared/reach";
 export type { PlanVerdict, SignInVerdict } from "../shared/sign-in-verdict";
 
