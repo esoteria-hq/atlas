@@ -144,6 +144,43 @@ def test_a_guides_topic_file_is_capped_like_a_guide_and_splits_by_topic(tmp_path
     ]
 
 
+def test_a_feature_map_crossing_the_word_cap_fails(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {".claude/skills/verify-atlas/features/cards.md": guide(9000)})
+    write(tmp_path, ".claude/skills/verify-atlas/features/cards.md", guide(10001))
+    write(tmp_path, ".claude/skills/verify-atlas/features/new-over.md", guide(10001))
+    write(tmp_path, ".claude/skills/verify-atlas/features/new-at-cap.md", guide(10000))
+    hint = "trim historical run logs and keep only current entry points, commands, and assertions"
+    assert problems(tmp_path) == [
+        f".claude/skills/verify-atlas/features/cards.md:1: feature map is 10001 words "
+        f"(limit 10000, was 9000): {hint}",
+        f".claude/skills/verify-atlas/features/new-over.md:1: feature map is 10001 words "
+        f"(limit 10000, was 0): {hint}",
+    ]
+
+
+def test_an_over_cap_feature_map_may_shrink_or_stay_flat_but_not_grow(tmp_path: Path) -> None:
+    repo_on_main(
+        tmp_path,
+        {
+            ".claude/skills/verify-atlas/features/chat.md": guide(10500),
+            ".claude/skills/verify-atlas/features/connectors.md": guide(10500),
+            ".claude/skills/verify-atlas/features/settings.md": guide(10500),
+        },
+    )
+    write(tmp_path, ".claude/skills/verify-atlas/features/chat.md", guide(10499))
+    write(
+        tmp_path,
+        ".claude/skills/verify-atlas/features/connectors.md",
+        "sharper\n" + guide(10499),
+    )
+    write(tmp_path, ".claude/skills/verify-atlas/features/settings.md", guide(10501))
+    hint = "trim historical run logs and keep only current entry points, commands, and assertions"
+    assert problems(tmp_path) == [
+        f".claude/skills/verify-atlas/features/settings.md:1: feature map is 10501 words "
+        f"(limit 10000, was 10500): {hint}"
+    ]
+
+
 def test_a_new_long_function_fails_and_an_old_one_that_does_not_grow_passes(
     tmp_path: Path,
 ) -> None:

@@ -1,8 +1,8 @@
 """Rules a change must keep, checked on what it adds rather than on the whole tree.
 
-A change keeps limits (files up to 800 lines, Python functions up to 100, a guide's `AGENTS.md`
-and each of its topic files in `docs/guides/` 10,000 words, a guide never a symlink) and new
-words say "user", not "rep".
+A change keeps limits (files up to 800 lines, Python functions up to 100, a guide's `AGENTS.md`,
+each topic file in `docs/guides/`, and each `.claude/skills/verify-atlas/features/` map 10,000
+words, a guide never a symlink) and new words say "user", not "rep".
 Older files break both in places, so a change fails only when it makes a file, function or guide
 cross its limit or grow further past it, adds a line that says "rep", adds words a user reads that
 name the server's insides (`user_facing_words`), adds a lint suppression that doesn't name its rule
@@ -57,6 +57,14 @@ MAKE_ROOM = (
 # A guide's detail, a file per topic that the guide's map names (scripts/check_docs.py).
 TOPIC_FILES = "docs/guides/"
 SPLIT_TOPIC = "split it by topic into files of their own, each named in its guide's map"
+FEATURE_MAP_DIR = ".claude/skills/verify-atlas/features/"
+TRIM_FEATURE_MAP = (
+    "trim historical run logs and keep only current entry points, commands, and assertions"
+)
+WORD_CAPPED_DIRS: tuple[tuple[str, str, str], ...] = (
+    (TOPIC_FILES, "topic file", SPLIT_TOPIC),
+    (FEATURE_MAP_DIR, "feature map", TRIM_FEATURE_MAP),
+)
 WORDED = (".py", ".ts", ".tsx", ".mjs", ".js", ".md", ".css", ".html", ".yaml", ".yml", ".sh")
 SKIPPED = (
     ".scratch/",
@@ -179,8 +187,16 @@ def _size_problems(repo: Repo, base: str, paths: list[str]) -> list[str]:
         if path.rsplit("/", 1)[-1] == GUIDE and not _skipped(path):
             problems += _guide_problems(repo, base, path)
             continue
-        if path.startswith(TOPIC_FILES) and path.endswith(".md"):
-            problems += _topic_problems(repo, base, path)
+        capped = next(
+            (
+                (label, hint)
+                for prefix, label, hint in WORD_CAPPED_DIRS
+                if path.startswith(prefix) and path.endswith(".md")
+            ),
+            None,
+        )
+        if capped is not None:
+            problems += _word_cap_problems(repo, base, path, *capped)
             continue
         if not path.endswith(SIZED) or _skipped(path) or not file.is_file():
             continue
@@ -222,16 +238,14 @@ def _guide_problems(repo: Repo, base: str, path: str) -> list[str]:
     return []
 
 
-def _topic_problems(repo: Repo, base: str, path: str) -> list[str]:
+def _word_cap_problems(repo: Repo, base: str, path: str, label: str, hint: str) -> list[str]:
     file = repo.root / path
     if not file.is_file():
         return []
     new = len(file.read_text(errors="ignore").split())
     old = len(repo.old_text(base, path).split())
     if new > GUIDE_LIMIT and new > old:
-        return [
-            f"{path}:1: topic file is {new} words (limit {GUIDE_LIMIT}, was {old}): {SPLIT_TOPIC}"
-        ]
+        return [f"{path}:1: {label} is {new} words (limit {GUIDE_LIMIT}, was {old}): {hint}"]
     return []
 
 
