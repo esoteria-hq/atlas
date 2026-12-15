@@ -64,6 +64,8 @@ _AUTH: dict[ApiAuth, Callable[[str, str], _Carried]] = {
     "api_key": lambda key, _login: _Carried(query={QUERY_KEY: key}),
     "zoho": lambda token, _login: _Carried({"Authorization": f"Zoho-oauthtoken {token}"}),
     "ssws": lambda key, _login: _Carried({"Authorization": f"SSWS {key}"}),
+    "dd_api_key": lambda key, _login: _Carried({"DD-API-KEY": key}),
+    "pagerduty": lambda key, _login: _Carried({"Authorization": f"Token token={key}"}),
 }
 # A key in a request's address, as httpx logs every request's address at INFO.
 _KEY_IN_ADDRESS = re.compile(rf"([?&]{QUERY_KEY}=)[^&#\s\"']*")
@@ -184,6 +186,7 @@ async def run(
     action: str,
     arguments: Json,
     settings: Mapping[str, str] | None = None,
+    secrets: Mapping[str, str] | None = None,
     *,
     idempotency_key: str | None = None,
 ) -> Json:
@@ -193,7 +196,14 @@ async def run(
     (`not_allowed`, nothing sent, for an excluded action or off-host address; `failed` for
     arguments the method doesn't take), httpx errors when the app doesn't answer."""
     response = await send(
-        app, http, access_token, action, arguments, settings, idempotency_key=idempotency_key
+        app,
+        http,
+        access_token,
+        action,
+        arguments,
+        settings,
+        secrets,
+        idempotency_key=idempotency_key,
     )
     if response.is_error:
         if app.id == "monid":
@@ -250,6 +260,7 @@ async def send(
     action: str,
     arguments: Json,
     settings: Mapping[str, str] | None = None,
+    secrets: Mapping[str, str] | None = None,
     *,
     idempotency_key: str | None = None,
 ) -> httpx.Response:
@@ -296,6 +307,13 @@ async def send(
         value = (settings or {}).get(setting, "")
         if not value:
             raise ProviderError("needs_reconnect", f"Connect {app.name} again to set {setting}.")
+        headers[header] = value
+    for header, secret_name in route.bound_secret_headers.items():
+        value = (secrets or {}).get(secret_name, "")
+        if not value:
+            raise ProviderError(
+                "needs_reconnect", f"Connect {app.name} again to set {secret_name}."
+            )
         headers[header] = value
     if app.id == "monid" and (workspace_id := (settings or {}).get("workspace_id")):
         headers["x-workspace-id"] = workspace_id

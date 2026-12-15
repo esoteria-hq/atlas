@@ -54,9 +54,13 @@ async def bright_data(
 
 
 type Check = Callable[[App, httpx.AsyncClient, str, Mapping[str, str]], Awaitable[KeyAccount]]
+type SecretCheck = Callable[
+    [App, httpx.AsyncClient, str, Mapping[str, str], Mapping[str, str]], Awaitable[KeyAccount]
+]
 CUSTOM_CHECKS: dict[str, Check] = {
     "bright_data": bright_data,
     "twilio": twilio_messaging.check_key,
     "glean": mail_knowledge_api.check_glean,
     "whatsapp_business": whatsapp_messaging.check_key,
 }
+CUSTOM_SECRET_CHECKS: dict[str, SecretCheck] = {}

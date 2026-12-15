@@ -788,7 +788,10 @@ def connects_by_key(provider: str) -> bool:
 
 
 async def check_key(
-    provider: Provider, key: str, settings: Mapping[str, str] | None = None
+    provider: Provider,
+    key: str,
+    settings: Mapping[str, str] | None = None,
+    secrets: Mapping[str, str] | None = None,
 ) -> KeyAccount:
     """Whose account `key` is at a key provider, once its test read works, with what the user
     should know of the `settings` asked beside it (`KeyAccount.notice`). Raises KeyRefused in the
@@ -796,4 +799,6 @@ async def check_key(
     definition = key_definition(provider.app.provider)
     if definition is None:
         raise KeyError(f"{provider.app.provider} isn't a provider the user connects with a key")
+    if definition.check_secrets is not None:
+        return await definition.check_secrets(provider.http, key, settings or {}, secrets or {})
     return await definition.check(provider.http, key, settings or {})

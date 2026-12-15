@@ -1,5 +1,6 @@
 """The clients of an app of the apps table: its actions, and running one, as the user."""
 
+from collections.abc import Mapping
 from typing import Any, cast
 
 from atlas.apps import ApiRoute, App, McpRoute, address_asked, app_named
@@ -44,6 +45,7 @@ class _OnItsApi:
 
     async def run(self, line: Line, action: str, arguments: dict[str, Any]) -> dict[str, Any]:
         app, http, settings = self._entry(), line.http, line.settings
+        secrets = cast(Mapping[str, str] | None, getattr(line, "secrets", None))
 
         async def request(token: str) -> dict[str, Any]:
             route = app.route
@@ -51,12 +53,14 @@ class _OnItsApi:
                 try:
                     return await cast(ResearchLine, line).research_call(
                         app.id + "_" + action,
-                        lambda: api_apps.run(app, http, token, action, arguments, settings),
+                        lambda: api_apps.run(
+                            app, http, token, action, arguments, settings, secrets
+                        ),
                         minimum_units=route.research_bounds[action],
                     )
                 except (ValueError, AllowanceExceeded) as error:
                     raise ProviderError("not_allowed", str(error)) from error
-            return await api_apps.run(app, http, token, action, arguments, settings)
+            return await api_apps.run(app, http, token, action, arguments, settings, secrets)
 
         return await line.call(request)
 
