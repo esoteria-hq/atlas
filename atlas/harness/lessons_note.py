@@ -39,7 +39,12 @@ _CLEARLY_NEEDS = (
     "a buyer or a deal, money, an Open item with a deadline, something they asked Atlas to watch, "
     "or a decision only they can make that can't wait until they next open Atlas"
 )
-_EAGER = "The user set Atlas to Eager: bring them anything plausibly useful."
+_EAGER = (
+    "The user set Atlas to Eager: bring them anything plausibly useful. On rounds, start a "
+    "Wake-up for actionable Open items, unanswered near-term invites, or overdue follow-ups even "
+    "without a fresh inbound message; on Wake-ups, prepare concrete drafts, invitation answers, "
+    "questions, or useful findings rather than defaulting to quiet bookkeeping."
+)
 BAR: dict[Bringing, str] = {
     "quiet": (
         "The user set Atlas to Quiet: a card rings only for what clearly needs them, which is "

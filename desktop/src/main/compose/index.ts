@@ -123,6 +123,7 @@ export function startCompose(shared: {
         return client.state === "open" ? null : UNREACHABLE;
       },
       resetGesture: () => gesture.reset(),
+      startLatched: () => gesture.startFromMenu(),
       ...(shared.beadAtKeyDown && { beadAtKeyDown: shared.beadAtKeyDown }),
       ...(shared.teach && { teach: shared.teach }),
       accessibilityOn: async () =>

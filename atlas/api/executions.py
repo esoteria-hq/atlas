@@ -66,6 +66,7 @@ from atlas.store import (
     financial,
     financial_accounting,
     info_card_ids,
+    notifications,
     open_items,
     published_files,
     review_sources,
@@ -284,11 +285,11 @@ def _view(
         if card.open_item_id
         else None,
         own_work=execution_cards.own_work_card(connection.database, card.task_id) is not None,
-        urgency=card_urgency.of(
-            connection.database, card, now=connection.accounts.clock().timestamp()
-        )
-        if work.needs_you
-        else None,
+        urgency=(
+            card_urgency.of(connection.database, card, now=connection.accounts.clock().timestamp())
+            if work.needs_you or notifications.urgent_reason(connection.database, card.task_id)
+            else None
+        ),
         ends=card_ends.of(connection.database, card.task_id) if work.needs_you else None,
         answers=[
             ExecutionAnswer(

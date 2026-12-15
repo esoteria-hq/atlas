@@ -60,6 +60,8 @@ ROLODEX_READING = (
     "ReadBriefTranscript",
     "SearchIMessages",
     "ReadIMessageConversation",
+    "ListIMessageConversations",
+    "ReadIMessageActivity",
     "ListChangedComputerDocuments",
     "ListMachines",
     "Read",

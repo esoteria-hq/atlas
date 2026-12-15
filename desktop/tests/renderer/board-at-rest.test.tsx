@@ -37,7 +37,10 @@ const READS: BoardReads[] = [
       figures: [{ book: "grow", currency: "USD", amount_cents: 1_200_000 }],
     },
     connected: [
-      { ...connector("stripe", "Stripe", "finance"), access: { found: "38 subscriptions" } },
+      {
+        ...connector("stripe", "Stripe", "finance"),
+        access: { read: { found: "38 subscriptions" } },
+      },
     ],
     notConnected: [],
   }),

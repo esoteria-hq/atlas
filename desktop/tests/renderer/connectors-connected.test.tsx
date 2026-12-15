@@ -566,7 +566,7 @@ describe("the banners for a lost connection", () => {
     expect(computer.linksOpened).toEqual([checkup, checkup]);
   });
 
-  it("shows blocked products note in Manage when permissions were not granted on sign-in", async () => {
+  it("shows blocked products as needs setup on the card and opens Manage with Grant access", async () => {
     const partialGoogle = connector({
       ...GOOGLE,
       products: ["Gmail"],
@@ -574,10 +574,124 @@ describe("the banners for a lost connection", () => {
     });
     const { user } = await openConnectors(new FakeConnectors([partialGoogle]));
 
-    await user.click(within(tile("Google")).getByRole("button", { name: "Manage Google" }));
+    const card = tile("Google, needs setup");
+    expect(within(card).getByText("Needs Calendar, Drive")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("1 needs setup");
+    await user.click(within(card).getByRole("button", { name: "Grant access for Google" }));
     const drawer = screen.getByRole("dialog", { name: "Google" });
     expect(within(drawer).getByRole("status")).toHaveTextContent(
       "Not granted on last sign-in: Calendar, Drive. An admin policy or consent screen may be blocking them. Reconnect to ask again.",
     );
+  });
+
+  it("orders lost cards before setup cards before ready cards and diagnoses each gap", async () => {
+    const expiredSlack = connector({
+      id: "slack-1",
+      connector: "slack",
+      name: "Slack",
+      shelf: "chat",
+      status: "need",
+      signOut: { reason: "expired", helpUrl: null },
+    });
+    const githubEmpty = connector({
+      id: "github-1",
+      connector: "github",
+      name: "GitHub",
+      shelf: "code",
+      status: "on",
+      account: "octocat",
+      selectedRepositories: 0,
+    });
+    const unansweredKey = connector({
+      id: "instantly-1",
+      connector: "instantly",
+      name: "Instantly",
+      shelf: "outreach",
+      status: "on",
+      account: "Acme",
+      connect: {
+        kind: "key",
+        fields: [{ id: "key", label: "API key", secret: true }],
+        asks: [
+          {
+            id: "crm_recording",
+            label: "Record in CRM?",
+            choices: [
+              { value: "yes", label: "Yes" },
+              { value: "no", label: "No" },
+            ],
+          },
+        ],
+      },
+      answers: {},
+    });
+    const engine = new FakeEngine();
+    engine.handlers["mcp.list"] = (_, { answer }) =>
+      answer({
+        connections: [
+          {
+            id: "mcp-vercel",
+            name: "Vercel",
+            url: "https://mcp.vercel.com",
+            auth: "oauth",
+            state: "connected",
+            problem: null,
+            generation: 1,
+            revision: 1,
+            checked_at: 0,
+            tools: [
+              {
+                name: "deploy",
+                description: "Deploy",
+                input_schema: {},
+                digest: "a",
+                enabled: false,
+              },
+            ],
+          },
+        ],
+      });
+
+    await openConnectors(
+      new FakeConnectors([GOOGLE, githubEmpty, unansweredKey, expiredSlack]),
+      {},
+      engine,
+    );
+
+    await waitFor(() =>
+      expect(
+        within(connected())
+          .getAllByRole("article")
+          .map((a) => a.getAttribute("aria-label")),
+      ).toEqual([
+        "Slack, needs you",
+        "GitHub, needs setup",
+        "Instantly, needs setup",
+        "Vercel, needs setup",
+        "Google",
+      ]),
+    );
+
+    expect(within(tile("Slack, needs you")).getByText("Sign-in expired")).toBeInTheDocument();
+    expect(within(tile("GitHub, needs setup")).getByText("No repos selected")).toBeInTheDocument();
+    expect(
+      within(tile("GitHub, needs setup")).getByRole("button", { name: "Add repos for GitHub" }),
+    ).toBeInTheDocument();
+    expect(
+      within(tile("Instantly, needs setup")).getByRole("button", {
+        name: "Finish setup for Instantly",
+      }),
+    ).toBeInTheDocument();
+    expect(within(tile("Vercel, needs setup")).getByText("No tools enabled")).toBeInTheDocument();
+    expect(
+      within(tile("Vercel, needs setup")).getByRole("button", {
+        name: "Enable tools for Vercel",
+      }),
+    ).toBeInTheDocument();
+
+    const glance = screen.getByRole("list", { name: "At a glance" });
+    expect(glance).toHaveTextContent("5 connected");
+    expect(glance).toHaveTextContent("1 needs you");
+    expect(glance).toHaveTextContent("3 needs setup");
   });
 });

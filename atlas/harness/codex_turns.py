@@ -25,7 +25,7 @@ from atlas.harness import (
 )
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar, safe_call
-from atlas.harness.claude_history import first_message, follow_up
+from atlas.harness.claude_history import PromptPart, first_message, follow_up
 from atlas.harness.codex_app_server import CodexBroke, Connection
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
@@ -250,7 +250,7 @@ class _Turn:
                         )
         except TimeoutError:
             logger.warning("the Codex thread timed out waiting for output")
-            ending = self._failed(NOT_FINISHED, "other")
+            ending = self._failed(NOT_FINISHED, "too_slow", retryable=True)
         except OSError:
             said = codex_subscription.not_installed(sign_in)
             model_holds.noted(
@@ -264,7 +264,7 @@ class _Turn:
             ending = self._failed(said, "your_key")
         except CodexBroke as broke:
             logger.warning("the Codex thread failed: %s", broke)
-            ending = self._failed(NOT_FINISHED, "other")
+            ending = self._failed(NOT_FINISHED, "model_busy", retryable=True)
         finally:
             folder.cleanup()
         if ending is not None:
@@ -272,7 +272,7 @@ class _Turn:
 
     async def _next_follow_up(
         self, request: Callable[[], ModelRequest]
-    ) -> tuple[Sequence[RunEvent], str | None]:
+    ) -> tuple[Sequence[RunEvent], tuple[PromptPart, ...] | None]:
         before = len(cast(list[JsonObject], self._run.transport.responses_body(request())["input"]))
         taken = await take_corrections(self._run, cut=None)
         if not taken:
@@ -318,16 +318,16 @@ class _Turn:
         )
         if note := codex_program.version_note(codex.version):
             logger.warning("%s", note)
-        text = first_message(cast(list[JsonObject], body["input"]), _OPENING)
-        await self._start_turn(text)
+        parts = first_message(cast(list[JsonObject], body["input"]), _OPENING)
+        await self._start_turn(parts)
 
-    async def _start_turn(self, text: str) -> None:
+    async def _start_turn(self, parts: Sequence[PromptPart]) -> None:
         assert self._connection is not None
         turn = await self._connection.request(
             "turn/start",
             {
                 "threadId": self._thread,
-                "input": [{"type": "text", "text": text, "text_elements": []}],
+                "input": turn_inputs(parts),
             },
         )
         self._turn = str(cast(JsonObject, turn.get("turn") or {}).get("id") or "")
@@ -446,7 +446,7 @@ class _Turn:
                     yield event
             case _Ended() if not self._ended:
                 logger.warning("Codex ended before its turn completed")
-                yield self._failed(NOT_FINISHED, "other")
+                yield self._failed(NOT_FINISHED, "model_busy", retryable=True)
             case _:
                 pass
 
@@ -592,7 +592,7 @@ class _Turn:
                     kind="subscription_auth",
                 )
             logger.warning("Codex's turn failed: %s %s", status, err)
-            return [self._failed(said, why)]
+            return [self._failed(said, why, retryable=(why == "model_busy"))]
         if self._run.control.has_corrections and not self._run.control.stop_requested:
             self._redirected = True
             self._ended = True
@@ -655,7 +655,24 @@ class _Turn:
         self._ended = True
         return ending
 
-    def _failed(self, said: str, why: RunFailure) -> MessageComplete:
+    def _failed(self, said: str, why: RunFailure, *, retryable: bool = False) -> MessageComplete:
+        task = self._run.tool_context.run_state.task
+        if (
+            retryable
+            and task is not None
+            and task.trigger != "chat"
+            and not self._run.tool_context.run.in_compose
+            and task_progress.defer(
+                self._run.connection,
+                task,
+                now=self._run.now(),
+                asked=None,
+                most=execution_policy().model_api_attempts,
+            )
+        ):
+            return self._end(
+                MessageComplete("yielded", "", usage=self.total, retry_after=self._run.now())
+            )
         return self._end(MessageComplete("error", "", said, usage=self.total, reason=why))
 
     def _so_far(self) -> SoFar:
@@ -724,3 +741,14 @@ def usage_of(reported: JsonObject) -> Usage:
         cache_write_tokens=tokens("cacheWriteInputTokens"),
         output_tokens=tokens("outputTokens"),
     )
+
+
+def turn_inputs(parts: Sequence[PromptPart]) -> list[JsonObject]:
+    """Text and picture parts as Codex `turn/start` `input` items."""
+    items: list[JsonObject] = [
+        {"type": "text", "text": part, "text_elements": []}
+        if isinstance(part, str)
+        else {"type": "image", "url": f"data:{part.media_type};base64,{part.data}"}
+        for part in parts
+    ]
+    return items or [{"type": "text", "text": "", "text_elements": []}]

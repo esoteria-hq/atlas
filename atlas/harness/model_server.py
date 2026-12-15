@@ -124,7 +124,9 @@ async def check(address: ServerAddress, model: str, key: SecretStr) -> ServerMod
     plain = key.get_secret_value()
     headers = {"authorization": f"Bearer {plain}"} if plain else {}
     timeout = httpx2.Timeout(_ASK_SECONDS)
-    async with httpx2.AsyncClient(transport=own_model.http(), timeout=timeout) as client:
+    async with httpx2.AsyncClient(
+        transport=own_model.http(), timeout=timeout, headers=headers
+    ) as client:
         base, listed = await _models(client, address, headers)
         root = base.removesuffix("/v1")
         ollama = await _read(client, "GET", f"{root}/api/version", _Version) is not None
@@ -148,7 +150,9 @@ async def listed(address: ServerAddress, key: SecretStr) -> list[str]:
     plain = key.get_secret_value()
     headers = {"authorization": f"Bearer {plain}"} if plain else {}
     timeout = httpx2.Timeout(_ASK_SECONDS)
-    async with httpx2.AsyncClient(transport=own_model.http(), timeout=timeout) as client:
+    async with httpx2.AsyncClient(
+        transport=own_model.http(), timeout=timeout, headers=headers
+    ) as client:
         base, models = await _models(client, address, headers)
         root = base.removesuffix("/v1")
         names = [each.id for each in models]

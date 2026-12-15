@@ -345,11 +345,13 @@ export function composeHarness({
   accessibility = true,
   platform = "darwin",
   pointPicker,
+  startLatched,
 }: {
   teach?: boolean;
   accessibility?: boolean;
   platform?: NodeJS.Platform;
   pointPicker?: PointPickerPort;
+  startLatched?: () => void;
 } = {}) {
   const settingsOpened: string[] = [];
   let connectorsOpened = 0;
@@ -385,6 +387,12 @@ export function composeHarness({
       resetGesture: () => {
         gestureResets += 1;
       },
+      startLatched:
+        startLatched ??
+        (() => {
+          controller.handle({ kind: "prepare" });
+          controller.handle({ kind: "begin", latched: true });
+        }),
       newPressId: () => "press-1",
       pasteKey: "⌘V",
       atlasWindow,

@@ -68,7 +68,11 @@ def test_imessage_search_needs_words_or_a_person(
         rpc.events_until_complete()
 
     assert tool_output(fake_openai) == {
-        "error": "Give query (words in the texts) or person (a phone number or email), or both."
+        "error": (
+            "Give query (words in the texts) or person (a phone number or email), or both. "
+            "To list recent conversations without a keyword, use ListIMessageConversations "
+            "or ReadIMessageActivity."
+        )
     }
 
 
