@@ -609,6 +609,9 @@ _TASK_WORDS = {
     "DeleteVaultEntry": "vault remove delete contact entry",
     "FillVaultLogin": "sign in log in login password username vault fill saved",
     "UsePasswordManager": "1password bitwarden password manager sign in log in login fill",
+    "GetOnePasswordStatus": "1password status connection detected active lease pairing",
+    "RequestOnePasswordLogins": "1password broker sign in log in login approve card totp 2fa",
+    "FillOnePasswordLogin": "1password fill username password totp 2fa otp browser login",
     "EnterSignInCode": (
         "sign in log in code otp 2fa verification one time emailed email inbox magic link"
     ),

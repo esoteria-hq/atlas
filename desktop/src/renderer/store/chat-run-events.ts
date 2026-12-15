@@ -94,6 +94,7 @@ export function runEventListener(
       case "mcp_app.card":
       case "secret_request.card":
       case "saved_login.card":
+      case "onepassword.login_request":
         if (askedCardOf(event)?.asking) changeReply(event);
         break;
       case "questions.asked":

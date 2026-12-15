@@ -62,7 +62,7 @@ from atlas.api.teaching_processor import TeachingProcessor
 from atlas.api.tidy_up import TidyUp
 from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, WakeQueue
 from atlas.api.write_up_parts import WriteUpReader
-from atlas.approvals import secure_form_fills
+from atlas.approvals import onepassword_leases, secure_form_fills
 from atlas.config_voice import meeting_speech_model, speech_model
 from atlas.connections import campaign_opt_outs
 from atlas.connections.instant_sources import InstantSources
@@ -509,6 +509,7 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
         _each_pass("stuck_fixes", lambda now: stuck_fixes.connected(database, now)),
         _each_pass("login_cards", lambda _now: login_cards.signed_in(database)),
         _each_pass("secure_form_fills", lambda _now: secure_form_fills.drop_ended(database)),
+        _each_pass("onepassword_leases", onepassword_leases.active_count),
         _each_pass("lost_access", lambda now: lost_access.resume(database, now)),
         _each_pass(
             "connected_carry_on",

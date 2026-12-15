@@ -23,6 +23,8 @@ _CARD_TOOLS = (
     *old_names("FillVaultLogin"),
     "RequestSecret",
     *old_names("RequestSecret"),
+    "RequestOnePasswordLogins",
+    *old_names("RequestOnePasswordLogins"),
 )
 _ASKS_ON_A_CARD = f"name IN ({', '.join(f'{name!r}' for name in _CARD_TOOLS)})"
 ASKS_A_CARD = f"({ASKS_THE_USER} OR {_ASKS_ON_A_CARD})"

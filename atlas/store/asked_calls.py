@@ -11,6 +11,7 @@ _ASKED_BY = (
     "mcp_app_cards",
     "secure_forms",
     "secret_requests",
+    "onepassword_login_requests",
 )
 
 

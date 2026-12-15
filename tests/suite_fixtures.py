@@ -36,11 +36,13 @@ from atlas.api import (
     source_observers,
     task_recovery,
 )
+from atlas.approvals import onepassword_leases
 from atlas.harness import plan_updates, sent_pictures
 from atlas.integrations import cloud_embeddings, instantly, search_providers
 from atlas.store import db
 from atlas.store.db import MIGRATIONS, connect
 from atlas.tools import moving_in
+from atlas.tools import onepassword_broker as onepassword_tool
 from tests.fakes import fake_cloud_computer_wire as held
 from tests.fakes import holds, report_turns, runs_due
 from tests.fakes.fake_openai import FakeOpenAI, task_note
@@ -274,6 +276,16 @@ def no_embedding_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
         "_network",
         lambda: httpx.AsyncClient(transport=httpx.MockTransport(refused)),
     )
+
+
+@pytest.fixture(autouse=True)
+def fresh_onepassword_leases() -> Iterator[None]:
+    """Each test starts and ends with no held 1Password brokered credential leases."""
+    onepassword_leases.revoke_all()
+    onepassword_tool.show_requests_with(None)
+    yield
+    onepassword_leases.revoke_all()
+    onepassword_tool.show_requests_with(None)
 
 
 @pytest.fixture(autouse=True)

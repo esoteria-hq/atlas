@@ -18,6 +18,14 @@ import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
 import { useSelfHosted } from "./self-hosted";
 import type { EngineClient } from "../../shared/engine-client";
+import { NO_ONEPASSWORD_DETECTED, type OnePasswordDeviceDetection } from "../../shared/onepassword";
+import {
+  DISCONNECTED_ONEPASSWORD_STATUS,
+  ONEPASSWORD_DEVICE_KEY,
+  type OnePasswordStatusView,
+  useLocalOnePasswordDetection,
+  useOnePasswordStatus,
+} from "./onepassword";
 
 export const MAC_APPS_KEY = ["mac-apps"] as const;
 export const VAULT_KEY = ["obsidian-vault"] as const;
@@ -247,18 +255,34 @@ function useThisComputerConnectors(withRoute: boolean): Connector[] {
     queryFn: () => window.atlas.mac.route(),
   });
   const vault = useQuery({ queryKey: VAULT_KEY, queryFn: () => window.atlas.obsidian.read() });
+  const onepassword = useOnePasswordStatus();
+  const onepasswordDevice = useLocalOnePasswordDetection();
   useEffect(() => {
     const again = () => {
       void queries.invalidateQueries({ queryKey: MAC_APPS_KEY });
       void queries.invalidateQueries({ queryKey: VAULT_KEY });
+      void queries.invalidateQueries({ queryKey: ONEPASSWORD_DEVICE_KEY });
     };
     window.addEventListener("focus", again);
     return () => window.removeEventListener("focus", again);
   }, [queries]);
+  const showOnePassword =
+    Boolean(onepassword.data?.connected) ||
+    Boolean(onepassword.data?.pairing_error) ||
+    Boolean(onepassword.data?.detected_on_device) ||
+    onepasswordDevice.data?.detected === true;
   return [
     ...(mac.data ?? []).map(macTile),
     ...(!selfHosted && withRoute && typeof route.data === "boolean" ? [routeTile(route.data)] : []),
     ...(vault.data ? [vaultTile(vault.data)] : []),
+    ...(showOnePassword
+      ? [
+          onepasswordTile(
+            onepassword.data ?? DISCONNECTED_ONEPASSWORD_STATUS,
+            onepasswordDevice.data ?? NO_ONEPASSWORD_DETECTED,
+          ),
+        ]
+      : []),
   ];
 }
 
@@ -381,6 +405,44 @@ function vaultTile(state: ObsidianConnectionState): Connector {
     identity: { account: state.connected ? state.vault : null },
     issue: { note: state.connected && state.problem ? "can't reach its vault" : null },
     local: { kind: "vault", state },
+  };
+}
+
+/** 1Password on this computer or browser relay: connects per-login without a shared vault. */
+function onepasswordTile(
+  status: OnePasswordStatusView,
+  device: OnePasswordDeviceDetection,
+): Connector {
+  const version = status.app_version ?? device.app_version;
+  const detected = status.detected_on_device || device.detected;
+  const platform = status.detected_platform ?? device.platform;
+  return {
+    id: "onepassword",
+    name: "1Password",
+    monogram: "1P",
+    shelf: "operations",
+    what: "Fill website logins through 1Password without a shared vault",
+    reads: "nothing permanently: you approve 1 to 5 logins per 10-minute session",
+    status: status.connected ? (status.pairing_error ? "need" : "on") : "off",
+    connect: null,
+    copy: {
+      purpose:
+        "No shared vault required. Atlas asks you to approve 1 to 5 logins at a time with a 10-minute lease and fills them directly into the browser without saving passwords.",
+    },
+    identity: { account: status.connected ? (status.account_label ?? "1Password") : null },
+    access: {
+      read: {
+        found: status.connected
+          ? (status.active_leases ?? 0) > 0
+            ? `${status.active_leases ?? 0} active 10-min ${(status.active_leases ?? 0) === 1 ? "lease" : "leases"}`
+            : "Brokered per-login"
+          : detected
+            ? `${platform ?? "Detected"}${version ? ` · v${version}` : ""}`
+            : null,
+      },
+    },
+    issue: { note: status.pairing_error ?? null },
+    local: { kind: "onepassword", status, device },
   };
 }
 

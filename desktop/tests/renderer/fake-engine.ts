@@ -34,6 +34,7 @@ import { FakeSentMessages } from "./fake-sent-messages";
 import { FakeRequestKeys } from "./fake-request-keys";
 import { FakeAutoReview } from "./fake-auto-review";
 import { FakeCodingHarnesses } from "./fake-coding-harnesses";
+import { FakeOnePassword } from "./fake-onepassword";
 import { FakeAutoReviewNumbers } from "./fake-auto-review-numbers";
 import { FakePermissionLevels } from "./fake-permission-levels";
 import { FakeAudio } from "./fake-audio";
@@ -474,6 +475,7 @@ export class FakeEngine extends FakeWorkEngine {
   readonly handlers: { [M in RpcMethod]: Handler<M> } = {
     ...MCP_HANDLERS,
     ...this.codingHarnesses.handlers,
+    ...new FakeOnePassword().handlers,
     "source.list": (_params, { answer }) => answer({ catalogue: [], connections: [] }),
     ...healthHandlers(this),
     "desktop.beats": ({ beats }, { answer }) => answer({ kept: beats.length }),
@@ -769,7 +771,6 @@ export class FakeEngine extends FakeWorkEngine {
   forget(socket: FakeSocket): void {
     for (const session of this.sessions.values()) session.sockets.delete(socket);
   }
-
   restart(): void {
     this.sessions.clear();
     this.statusLines.clear();
@@ -777,7 +778,6 @@ export class FakeEngine extends FakeWorkEngine {
     this.restarts += 1;
     for (const socket of [...this.sockets]) socket.lose();
   }
-
   startRun(run: FakeRun): void {
     const waiter = this.runWaiters.shift();
     if (waiter) waiter(run);
