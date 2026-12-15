@@ -145,8 +145,12 @@ _SCHEMA: JsonObject = {
         " words on the card and then send or discard it. The send is executed by Atlas directly"
         " when they click Send, so NEVER follow this call with SendEmail, SendSlackMessage or"
         " SendIMessage for the same message unless the user tells you in chat to send this card,"
-        " and then send it unchanged (see the system prompt's rules). SaveEmailDraft is not this"
-        ' card: use it only to keep a draft in their mailbox ("leave it in my drafts"). You must'
+        " and then send it unchanged (see the system prompt's rules). This card is for messages"
+        " meant to be sent once the user presses Send: when the user asks to draft or save an"
+        ' email or reply without asking to send it ("draft a reply", "draft an email to ...",'
+        ' "save as a draft", "leave it in my drafts"), load SaveEmailDraft from the email'
+        " namespace via GetDynamicTools instead so a real draft is saved in their mailbox. You"
+        " must"
         " also provide the routing the send will use, which the user cannot edit: for an email,"
         " account exactly as SearchEmailThreads labels it, plus thread_id when replying in a"
         " thread; for Slack, the channel, people or message link it goes to, resolved with"

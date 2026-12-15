@@ -706,6 +706,7 @@ _TASK_WORDS = {
     "ListLinearComments": "read issue comments discussion",
     "DraftExternalMessage": "draft send email reply forward write mail slack message post dm"
     " channel text sms imessage",
+    "SaveEmailDraft": "draft email reply save mailbox gmail outlook drafts write unsent",
     "SendEmail": "send email reply forward mail now",
     "SearchEmailThreads": "inbox mail email messages find",
     "SendIMessage": "text message sms send reply",
