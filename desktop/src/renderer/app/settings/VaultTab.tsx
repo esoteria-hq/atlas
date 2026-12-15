@@ -2,7 +2,12 @@
 // (docs/specs/2026-10-29-cloud-computer.md, The Vault).
 import { useQuery } from "@tanstack/react-query";
 import { type ChangeEvent, type ReactNode, useState } from "react";
-import type { ContactDetails, VaultEntry, VaultLogin } from "../../../contract/generated";
+import type {
+  ContactDetails,
+  VaultEntry,
+  VaultLogin,
+  VaultPaymentCard,
+} from "../../../contract/generated";
 import { reason } from "../../../shared/engine-client";
 import { useVaultApi } from "../../api/engine-vault";
 import { useSelfHosted } from "../../api/self-hosted";
@@ -13,26 +18,34 @@ import { useOffline } from "../../store/reach";
 import { SettingsFrame } from "./SettingsFrame";
 import { Confirm, NOTE, ROWS, Segmented } from "./settings-parts";
 import { SecretsSection } from "./SecretsSection";
+import { PaymentCardDrawer, PaymentCardRow, paymentCardName } from "./VaultCards";
 import { ImportCsvDrawer } from "./VaultCsvImport";
 import { VaultKeyCard } from "./VaultKeyCard";
 import { LoginDrawer, LoginRow, loginName } from "./VaultLogins";
 import { vaultQuery } from "../../api/vault-reads";
 import { VAULT_ROW, VaultDrawer, lines, useVaultWrite } from "./vault-parts";
 
-type VaultSub = "logins" | "details" | "secrets";
+type VaultSub = "logins" | "details" | "cards" | "secrets";
 
 type Editing =
   | { kind: "new" }
   | { kind: "edit"; entry: VaultEntry; contact: ContactDetails }
   | { kind: "new-login" }
-  | { kind: "edit-login"; id: string; login: VaultLogin };
+  | { kind: "edit-login"; id: string; login: VaultLogin }
+  | { kind: "new-card" }
+  | { kind: "edit-card"; id: string; card: VaultPaymentCard };
+
+const unreadableKindLabel = (kind: VaultEntry["kind"]) =>
+  kind === "login" ? "login" : kind === "payment_card" ? "payment card" : "entry";
 
 const entryName = (entry: VaultEntry) =>
   entry.unreadable
-    ? `this unreadable ${entry.kind === "login" ? "login" : "entry"}`
+    ? `this unreadable ${unreadableKindLabel(entry.kind)}`
     : entry.login
       ? loginName(entry.login)
-      : (entry.contact?.label ?? "");
+      : entry.payment_card
+        ? paymentCardName(entry.payment_card)
+        : (entry.contact?.label ?? "");
 
 export function VaultTab() {
   const vault = useVaultApi();
@@ -46,7 +59,8 @@ export function VaultTab() {
   const [removing, setRemoving] = useState<VaultEntry | null>(null);
   const entries = read.data ?? [];
   const logins = entries.filter((entry) => entry.kind === "login");
-  const details = entries.filter((entry) => entry.kind !== "login");
+  const details = entries.filter((entry) => entry.kind === "contact");
+  const cards = entries.filter((entry) => entry.kind === "payment_card");
   const q = query.trim().toLowerCase();
   const filteredLogins = logins.filter((entry) => {
     if (!q) return true;
@@ -72,18 +86,36 @@ export function VaultTab() {
       .toLowerCase();
     return text.includes(q);
   });
+  const filteredCards = cards.filter((entry) => {
+    if (!q) return true;
+    const pc = entry.payment_card;
+    const text = [
+      pc?.nickname,
+      pc?.brand,
+      pc?.last4,
+      pc?.cardholder_name,
+      pc?.wallet_kind === "shop_pay" ? "shop pay" : "saved card",
+      pc?.hint,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return text.includes(q);
+  });
   const subOptions: readonly { value: VaultSub; label: string }[] = selfHosted
     ? [
         { value: "logins", label: `Logins (${logins.length})` },
         { value: "details", label: `Details (${details.length})` },
+        { value: "cards", label: `Cards (${cards.length})` },
       ]
     : [
         { value: "logins", label: `Logins (${logins.length})` },
         { value: "details", label: `Details (${details.length})` },
+        { value: "cards", label: `Cards (${cards.length})` },
         { value: "secrets", label: "Secrets" },
       ];
   const row = (entry: VaultEntry) => {
-    const { login, contact } = entry;
+    const { login, contact, payment_card: paymentCard } = entry;
     if (entry.unreadable)
       return (
         <UnreadableRow
@@ -101,6 +133,16 @@ export function VaultTab() {
           login={login}
           offline={offline}
           onEdit={() => setEditing({ kind: "edit-login", id: entry.id, login })}
+          onRemove={() => setRemoving(entry)}
+        />
+      );
+    if (paymentCard)
+      return (
+        <PaymentCardRow
+          key={entry.id}
+          card={paymentCard}
+          offline={offline}
+          onEdit={() => setEditing({ kind: "edit-card", id: entry.id, card: paymentCard })}
           onRemove={() => setRemoving(entry)}
         />
       );
@@ -134,10 +176,22 @@ export function VaultTab() {
             <Button
               size="sm"
               variant="primary"
-              data-ui-anchor={sub === "logins" ? "add-login" : "add-entry"}
-              aria-label={sub === "logins" ? "Add a login" : "Add an entry"}
+              data-ui-anchor={
+                sub === "logins" ? "add-login" : sub === "cards" ? "add-card" : "add-entry"
+              }
+              aria-label={
+                sub === "logins"
+                  ? "Add a login"
+                  : sub === "cards"
+                    ? "Add a payment card"
+                    : "Add an entry"
+              }
               disabled={offline}
-              onClick={() => setEditing({ kind: sub === "logins" ? "new-login" : "new" })}
+              onClick={() =>
+                setEditing({
+                  kind: sub === "logins" ? "new-login" : sub === "cards" ? "new-card" : "new",
+                })
+              }
             >
               Add
             </Button>
@@ -184,6 +238,8 @@ export function VaultTab() {
         </Empty>
       ) : sub === "logins" ? (
         <Saved label="Logins">{filteredLogins.map(row)}</Saved>
+      ) : sub === "cards" ? (
+        <Saved label="Payment cards">{filteredCards.map(row)}</Saved>
       ) : (
         <Saved label="Addresses, phones and people">{filteredDetails.map(row)}</Saved>
       )}
@@ -194,6 +250,12 @@ export function VaultTab() {
       {(editing?.kind === "new-login" || editing?.kind === "edit-login") && (
         <LoginDrawer
           saved={editing.kind === "edit-login" ? editing : null}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {(editing?.kind === "new-card" || editing?.kind === "edit-card") && (
+        <PaymentCardDrawer
+          saved={editing.kind === "edit-card" ? editing : null}
           onClose={() => setEditing(null)}
         />
       )}
@@ -223,7 +285,7 @@ function UnreadableRow({
   offline: boolean;
   onRemove: () => void;
 }) {
-  const what = entry.kind === "login" ? "login" : "entry";
+  const what = unreadableKindLabel(entry.kind);
   return (
     <li aria-label={`Unreadable ${what}`} className={VAULT_ROW}>
       <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
@@ -391,7 +453,9 @@ function RemoveEntry({ entry, onClose }: { entry: VaultEntry; onClose: () => voi
           ? "Atlas couldn't use it anyway. Save it again afterwards if you still need it."
           : entry.login
             ? "Atlas forgets this login and its password. It asks you to sign in when a task needs it."
-            : "Atlas forgets these details. It asks you for them again when a task needs them."}
+            : entry.payment_card
+              ? "Atlas forgets this payment card and its number. You can save it again anytime."
+              : "Atlas forgets these details. It asks you for them again when a task needs them."}
       </p>
     </Confirm>
   );
