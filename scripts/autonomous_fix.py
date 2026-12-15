@@ -31,6 +31,10 @@ TRACKED_METRICS = (
     "atlas_cast_count",
     "atlas_noqa_count",
     "atlas_pyright_ignore_count",
+    "cloud_computer_noqa_count",
+    "cloud_computer_pyright_ignore_count",
+    "python_optional_bags",
+    "python_stringly_discriminators",
 )
 ZERO_TOLERANCE = ("dead_python_modules", "verify_feature_problems")
 
@@ -92,6 +96,10 @@ def gardener_counts(repo: Path = REPO) -> dict[str, int]:
         "atlas_cast_count": report.atlas_cast_count,
         "atlas_noqa_count": report.atlas_noqa_count,
         "atlas_pyright_ignore_count": report.atlas_pyright_ignore_count,
+        "cloud_computer_noqa_count": report.cloud_computer_noqa_count,
+        "cloud_computer_pyright_ignore_count": report.cloud_computer_pyright_ignore_count,
+        "python_optional_bags": report.python_optional_bags,
+        "python_stringly_discriminators": report.python_stringly_discriminators,
         "dead_python_modules": len(report.dead_python_modules),
         "verify_feature_problems": len(report.verify_feature_problems),
     }

@@ -42,6 +42,10 @@ def test_gardener_improved_enforces_strict_ratchet() -> None:
         "atlas_cast_count": 1858,
         "atlas_noqa_count": 102,
         "atlas_pyright_ignore_count": 39,
+        "cloud_computer_noqa_count": 35,
+        "cloud_computer_pyright_ignore_count": 54,
+        "python_optional_bags": 61,
+        "python_stringly_discriminators": 96,
         "dead_python_modules": 0,
         "verify_feature_problems": 0,
     }
