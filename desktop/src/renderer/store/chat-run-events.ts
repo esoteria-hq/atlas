@@ -23,6 +23,11 @@ export function runEventListener(
     if (showsRun()) updateReply((reply) => withRunEvent(reply, event));
   };
   return (event) => {
+    const rawType: string = event.type;
+    if (rawType === "onepassword.login_request") {
+      if (askedCardOf(event)?.asking) changeReply(event);
+      return;
+    }
     switch (event.type) {
       case "message.sent":
         changeReply(event);

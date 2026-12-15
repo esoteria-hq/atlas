@@ -257,6 +257,28 @@ export class EngineClient {
     );
   }
 
+  /** Send a JSON-RPC request before its contract types are regenerated in a sibling branch. */
+  async rawRequest(method: string, params: { [key: string]: unknown }): Promise<unknown> {
+    if (this.link.kind !== "open") {
+      await this.firstOpen.wait(false);
+      return this.rawRequest(method, params);
+    }
+    const { socket } = this.link;
+    const id = ++this.nextId;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new EngineError(null, "Atlas didn't answer in time."));
+      }, REQUEST_TIMEOUT_MS);
+      this.pending.set(id, {
+        resolve: (result) => resolve(result),
+        reject,
+        timer,
+      });
+      socket.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
+    });
+  }
+
   /** Send a request with `params` some engines don't know yet, else with `older`: an older engine
    * refuses an unknown field (`INVALID_PARAMS`), so it goes the old way for the rest of the
    * connection. */
@@ -442,6 +464,12 @@ export class EngineClient {
     };
     this.profileListeners.add(heard);
     return () => this.profileListeners.delete(heard);
+  }
+
+  /** Every profile event the engine sends, including sibling-branch types before codegen. */
+  onAnyProfileEvent(listener: (event: ProfileEvent) => void): () => void {
+    this.profileListeners.add(listener);
+    return () => this.profileListeners.delete(listener);
   }
 
   onState(listener: (state: SocketConnectionState) => void): () => void {
