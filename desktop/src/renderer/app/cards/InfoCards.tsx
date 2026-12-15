@@ -1,12 +1,13 @@
 // Info cards under Atlas's reply in a chat: what its `show_info_cards` steps showed, in the
 // order Atlas gave them. A headline ("Headlines"), a product ("Product"), a place (its category),
-// a flight ("Flight"), a hotel ("Hotel"), a reservation (its category or "Reservation"), and a
-// shipment ("Shipment"). Only what the engine said: a missing part is left out, and a headline's
-// pipeline worth is in the engine's `why`. Nothing to approve; Open goes to the page the card came
-// from, which main sends to the user's browser (`main/window-guards.ts`). Each tile is an icon:
-// the renderer never loads a picture from the web.
+// a flight ("Flight"), a hotel ("Hotel"), a reservation (its category or "Reservation"), an
+// event ("Event"), and a shipment ("Shipment"). Only what the engine said: a missing part is left
+// out, and a headline's pipeline worth is in the engine's `why`. Nothing to approve; Open goes to
+// the page the card came from, which main sends to the user's browser (`main/window-guards.ts`).
+// Each tile is an icon: the renderer never loads a picture from the web.
 import type { ReactNode } from "react";
 import type {
+  EventCard,
   FlightCard,
   HeadlineCard,
   HotelCard,
@@ -71,6 +72,9 @@ export function InfoCards({
         break;
       case "reservation":
         nodes.push(<Reservation key={index} card={card} />);
+        break;
+      case "event":
+        nodes.push(<Event key={index} card={card} />);
         break;
       case "shipment":
         nodes.push(
@@ -165,6 +169,32 @@ function Reservation({ card }: { card: ReservationCard }) {
       kind={card.category ?? "Reservation"}
       title={card.venue}
       sub={said(card.when, card.party_size, card.location, card.confirmation)}
+      url={card.url}
+      action="Open"
+    />
+  );
+}
+
+function Event({ card }: { card: EventCard }) {
+  const showtimes =
+    card.showtimes && card.showtimes.length > 0
+      ? card.showtimes
+          .slice(0, 3)
+          .map((entry) => entry.time)
+          .join(", ")
+      : null;
+  return (
+    <InfoRow
+      icon="cal"
+      kind="Event"
+      title={card.title}
+      sub={said(
+        card.venue,
+        card.date ?? null,
+        card.rating ?? null,
+        card.runtime ?? null,
+        showtimes,
+      )}
       url={card.url}
       action="Open"
     />
