@@ -6,6 +6,16 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 
 _FINISHED = TASKS.sql("finished")
+_STUCK_CHILD = "('stalled','iterations','context','check-in')"
+
+
+def _settled(alias: str) -> str:
+    return (
+        f"({alias}.status IN {_FINISHED} "
+        f"OR ({alias}.status='waiting' AND {alias}.wait_reason IN {_STUCK_CHILD}))"
+    )
+
+
 _CHAT_PARENT = (
     "EXISTS (WITH RECURSIVE ancestors(id,parent_id,trigger,toolset) AS ("
     "SELECT id,parent_id,trigger,toolset FROM tasks WHERE id=child.parent_id UNION "
@@ -14,9 +24,9 @@ _CHAT_PARENT = (
     "AND trigger='chat' AND toolset='chat')"
 )
 _REPORT_READY = (
-    f"child.status IN {_FINISHED} AND ({_CHAT_PARENT} OR NOT EXISTS (SELECT 1 FROM tasks sibling "
+    f"{_settled('child')} AND ({_CHAT_PARENT} OR NOT EXISTS (SELECT 1 FROM tasks sibling "
     "WHERE sibling.parent_id=child.parent_id AND sibling.batch IS child.batch "
-    f"AND sibling.status NOT IN {_FINISHED}))"
+    f"AND NOT {_settled('sibling')}))"
 )
 
 
@@ -52,7 +62,7 @@ def parents_to_wake(database: sqlite3.Connection) -> list[str]:
             "AND stop_requested=0 AND (EXISTS (SELECT 1 FROM tasks child "
             "WHERE child.parent_id=tasks.id AND child.reported=0 AND child.superseded=0 "
             f"AND {_REPORT_READY}) OR NOT EXISTS (SELECT 1 FROM tasks child "
-            f"WHERE child.parent_id=tasks.id AND child.status NOT IN {_FINISHED}))"
+            f"WHERE child.parent_id=tasks.id AND NOT {_settled('child')}))"
         )
     ]
 
@@ -88,7 +98,7 @@ def unreported_subagents(database: sqlite3.Connection, task_id: str) -> bool:
     return bool(
         database.execute(
             "SELECT 1 FROM tasks WHERE parent_id=? AND superseded=0 "
-            f"AND (reported=0 OR status NOT IN {_FINISHED})",
+            f"AND (reported=0 OR NOT {_settled('tasks')})",
             (task_id,),
         ).fetchone()
     )
