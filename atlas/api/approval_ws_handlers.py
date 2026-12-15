@@ -22,6 +22,8 @@ from atlas.api.contracts.approvals import (
     ApprovalListResult,
     ApprovalPictureParams,
     ApprovalPictureResult,
+    ApprovalSelectWalletParams,
+    ApprovalSelectWalletResult,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
@@ -88,6 +90,12 @@ async def _approval_picture(
     return ApprovalPictureResult(jpeg=picture)
 
 
+async def _approval_select_wallet(
+    _connection: RpcConnection, _params: ApprovalSelectWalletParams
+) -> ApprovalSelectWalletResult:
+    raise RpcError(RpcErrorCode.UNAVAILABLE, "Wallet switcher not initialized.")
+
+
 APPROVAL_WS_ANSWERS = (
     rpc(
         "approval.list",
@@ -142,6 +150,11 @@ APPROVAL_WS_ANSWERS = (
             "A browser.send card's picture of the page Atlas filled. A card without one, or an"
             " unknown card, is refused (invalid params)."
         ),
+    ),
+    rpc(
+        "approval.select_wallet",
+        _approval_select_wallet,
+        "Select the funding card or wallet for a pending purchase card and bump its revision.",
     ),
     rpc(
         "approval.original",

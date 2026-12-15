@@ -10,7 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from atlas import vault_entries, vault_passwords
 from atlas.api.contracts.request_keys import Keyed
 
-type VaultKind = Literal["contact", "login"]
+type VaultKind = Literal["contact", "login", "payment_card"]
+type WalletKind = vault_entries.WalletKind
+type CardBrand = vault_entries.CardBrand
 
 
 class ContactDetails(vault_entries.ContactDetails):
@@ -91,10 +93,61 @@ class VaultLogin(BaseModel):
     has_totp: bool = False
 
 
+class PaymentCardInput(BaseModel):
+    """Write-only payment card saved from Settings › Vault."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    number: Annotated[SecretStr, Field(min_length=12, max_length=30)]
+    cvc: Annotated[SecretStr, Field(min_length=3, max_length=4)]
+    expiry_month: Annotated[int, Field(ge=1, le=12)]
+    expiry_year: Annotated[int, Field(ge=2024, le=2100)]
+    cardholder_name: Annotated[str, Field(min_length=1, max_length=160)]
+    billing_postal_code: Annotated[str, Field(max_length=32)] = ""
+    billing_country: Annotated[str, Field(min_length=2, max_length=2)] = "US"
+    wallet_kind: WalletKind = "card"
+    nickname: Annotated[str, Field(max_length=80)] = ""
+    hint: Annotated[str, Field(max_length=300)] = ""
+
+
+class PaymentCardEdit(BaseModel):
+    """Payment card edit from Settings › Vault: blank number or CVC keeps the saved secret."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    number: Annotated[SecretStr, Field(min_length=12, max_length=30)] | None = None
+    cvc: Annotated[SecretStr, Field(min_length=3, max_length=4)] | None = None
+    expiry_month: Annotated[int, Field(ge=1, le=12)]
+    expiry_year: Annotated[int, Field(ge=2024, le=2100)]
+    cardholder_name: Annotated[str, Field(min_length=1, max_length=160)]
+    billing_postal_code: Annotated[str, Field(max_length=32)] = ""
+    billing_country: Annotated[str, Field(min_length=2, max_length=2)] = "US"
+    wallet_kind: WalletKind = "card"
+    nickname: Annotated[str, Field(max_length=80)] = ""
+    hint: Annotated[str, Field(max_length=300)] = ""
+
+
+class VaultPaymentCard(BaseModel):
+    """Non-secret summary of a sealed payment card for Settings › Vault and checkout cards."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    brand: CardBrand
+    last4: str
+    expiry_month: int
+    expiry_year: int
+    cardholder_name: str
+    billing_postal_code: str
+    billing_country: str
+    wallet_kind: WalletKind
+    nickname: str
+    hint: str
+
+
 class VaultEntry(BaseModel):
-    """One saved entry as Settings › Vault shows it: `contact` for a contact, `login` for a login;
-    times are Unix seconds. An `unreadable` entry won't open with the Vault's key (spoiled, or
-    copied in from elsewhere) and carries neither: the user can only remove it."""
+    """One saved entry as Settings › Vault shows it: `contact` for a contact, `login` for a login,
+    `payment_card` for a payment card; times are Unix seconds. An `unreadable` entry won't open
+    with the Vault's key and carries none: the user can only remove it."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -102,6 +155,9 @@ class VaultEntry(BaseModel):
     kind: VaultKind
     contact: ContactDetails | None = None
     login: VaultLogin | None = None
+    payment_card: VaultPaymentCard | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     unreadable: bool = False
     created_at: float
     updated_at: float
@@ -163,6 +219,23 @@ class VaultUpdateLoginParams(Keyed):
 
     id: Annotated[str, Field(min_length=1)]
     login: LoginEdit
+
+
+class VaultSavePaymentCardParams(Keyed):
+    """A new payment card added by the user in Settings › Vault."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    card: PaymentCardInput
+
+
+class VaultUpdatePaymentCardParams(Keyed):
+    """An existing payment card edited by the user in Settings › Vault."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, Field(min_length=1)]
+    card: PaymentCardEdit
 
 
 type VaultKeySource = Literal[

@@ -27,12 +27,14 @@ from atlas.api.contracts.vault import (
     VaultLogin,
     VaultSaveLoginParams,
     VaultSaveParams,
+    VaultSavePaymentCardParams,
     VaultStatusParams,
     VaultStatusResult,
     VaultTotpCodeParams,
     VaultTotpCodeResult,
     VaultUpdateLoginParams,
     VaultUpdateParams,
+    VaultUpdatePaymentCardParams,
 )
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
@@ -309,6 +311,18 @@ async def import_backup(
     return VaultImportBackupResult(imported=imported, skipped=skipped)
 
 
+async def save_payment_card(
+    _connection: RpcConnection, _params: VaultSavePaymentCardParams
+) -> VaultEntry:
+    raise RpcError(RpcErrorCode.UNAVAILABLE, "Payment card storage not initialized.")
+
+
+async def update_payment_card(
+    _connection: RpcConnection, _params: VaultUpdatePaymentCardParams
+) -> VaultEntry:
+    raise RpcError(RpcErrorCode.UNAVAILABLE, "Payment card update not initialized.")
+
+
 VAULT_ANSWERS = (
     rpc("vault.list", listing, "Every entry in the user's Vault, oldest first."),
     rpc("vault.save", save, "Add a contact entry to the Vault."),
@@ -318,6 +332,16 @@ VAULT_ANSWERS = (
         "vault.update_login",
         update_login,
         ("Replace a login with the user's edit of it; no password keeps the saved one."),
+    ),
+    rpc(
+        "vault.save_payment_card",
+        save_payment_card,
+        "Add a sealed payment card the user typed to the Vault.",
+    ),
+    rpc(
+        "vault.update_payment_card",
+        update_payment_card,
+        "Update a sealed payment card; blank number or CVC keeps the saved one.",
     ),
     rpc("vault.delete", delete, "Remove an entry from the Vault."),
     rpc(

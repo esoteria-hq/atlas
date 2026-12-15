@@ -1124,7 +1124,18 @@ export type SpendUnit = "people" | "companies";
 
 export type CampaignSendAction = "launch" | "add_people";
 
-export type PurchaseProvider = "link" | "ramp";
+export type PurchaseProvider = "link" | "ramp" | "vault_card" | "shop_pay";
+
+/** One selectable funding source shown on a purchase approval card. */
+export interface PurchaseWalletOption {
+  id: string;
+  label: string;
+  provider: PurchaseProvider;
+  brand: string;
+  last4: string;
+  hint?: string;
+  selected?: boolean;
+}
 
 /** One argument an app action runs on, as its cost card shows it. */
 export interface ActionArgument {
@@ -1405,6 +1416,16 @@ export interface FinancePurchase {
    * paid.
    */
   receipt?: PurchaseReceipt | null;
+  wallet_options?: PurchaseWalletOption[];
+  expires_at?: number;
+  expired?: boolean;
+  price_verified_at?: number;
+  ship_to?: string;
+  return_policy?: string;
+  promo_note?: string;
+  savings_display?: string;
+  gift_note?: string;
+  buy_then_ceiling?: string;
 }
 
 /**
@@ -1843,6 +1864,19 @@ export interface ApprovalPictureParams {
 export interface ApprovalPictureResult {
   /** A JPEG, base64. */
   jpeg: string;
+}
+
+/** Switch the funding card or wallet selected on a pending `finance.buy` card. */
+export interface ApprovalSelectWalletParams {
+  request_key?: string | null;
+  approval_id: string;
+  wallet_id: string;
+  expected_revision?: number;
+}
+
+/** Updated purchase approval card with its bumped `content_revision`. */
+export interface ApprovalSelectWalletResult {
+  card: ApprovalCard;
 }
 
 // atlas.api.contracts.artifacts: Published cloud results, independently retained from sessions and
@@ -3536,6 +3570,235 @@ export interface CodingToolsReadResult {
   session_count: number;
   last_active_at_ms: number | null;
   items: SetupItem[];
+}
+
+// atlas.api.contracts.commerce: Shopping cart, live shipment tracking, and commerce watches over
+// /ws.
+
+export type CartItemStatus = "active" | "checking_out" | "ordered" | "removed";
+
+export type CommerceWatchKind = "price_drop" | "restock" | "buy_then" | "subscription_trial";
+
+export type CommerceWatchStatus =
+  "active" | "paused" | "paused_over_ceiling" | "triggered" | "completed" | "expired";
+
+/** One item kept in a session's 14-day store-grouped shopping cart. */
+export interface CartItem {
+  id: string;
+  session_id: string;
+  store_name: string;
+  store_domain: string;
+  product_name: string;
+  variant_label?: string;
+  product_url: string;
+  unit_price_minor: number;
+  currency?: string;
+  price_display: string;
+  original_price_minor?: number;
+  savings_display?: string;
+  quantity?: number;
+  line_total_display?: string;
+  image_data_url?: string;
+  status: CartItemStatus;
+  created_at?: number;
+  updated_at?: number;
+  expires_at?: number;
+  days_remaining?: number;
+}
+
+/** Items grouped by store for clean single-merchant checkout. */
+export interface CartStoreGroup {
+  store_name: string;
+  store_domain: string;
+  item_count: number;
+  subtotal_minor: number;
+  currency?: string;
+  subtotal_display: string;
+  checking_out?: boolean;
+  items?: CartItem[];
+}
+
+export interface CartListParams {
+  session_id: string;
+}
+
+export interface CartListResult {
+  session_id: string;
+  total_count: number;
+  groups: CartStoreGroup[];
+}
+
+export interface CartAddParams {
+  request_key?: string | null;
+  session_id: string;
+  store_name: string;
+  store_domain: string;
+  product_name: string;
+  variant_label?: string;
+  product_url: string;
+  unit_price_minor: number;
+  currency?: string;
+  quantity?: number;
+  original_price_minor?: number;
+  image_data_url?: string;
+}
+
+export interface CartUpdateParams {
+  request_key?: string | null;
+  item_id: string;
+  quantity: number;
+}
+
+export interface CartRemoveParams {
+  request_key?: string | null;
+  item_id: string;
+}
+
+export interface CartClearParams {
+  request_key?: string | null;
+  session_id: string;
+  store_domain?: string;
+}
+
+export interface CartCheckoutParams {
+  request_key?: string | null;
+  session_id: string;
+  store_domain: string;
+  cancel?: boolean;
+}
+
+export interface CartCheckoutResult {
+  cart: CartListResult;
+  prompt?: string;
+}
+
+/** Broadcast when a session's in-chat cart adds, updates, removes, or clears items. */
+export interface CartChangedPayload {
+  cart: CartListResult;
+}
+
+/** One live shipment shown on Routines with 4-stage state and folded scan history. */
+export interface DeliveryView {
+  id: string;
+  session_id?: string;
+  routine_id?: string;
+  merchant: string;
+  order_number: string;
+  item_summary: string;
+  carrier: string;
+  tracking_url: string;
+  stage: ShipmentStage;
+  status_headline: string;
+  arrival_text?: string;
+  latest_scan?: string;
+  previous_updates?: string[];
+  superseded_count?: number;
+  created_at?: number;
+  updated_at?: number;
+}
+
+/** One active or paused commerce watch (price drop, restock, Buy then, or trial). */
+export interface WatchView {
+  id: string;
+  session_id?: string;
+  routine_id?: string;
+  kind: CommerceWatchKind;
+  title: string;
+  merchant: string;
+  product_url: string;
+  target_price_minor?: number;
+  current_price_minor?: number;
+  ceiling_price_minor?: number;
+  currency?: string;
+  target_display?: string;
+  current_display?: string;
+  ceiling_display?: string;
+  savings_minor?: number;
+  savings_display?: string;
+  seller_lock?: string;
+  payment_card_id?: string;
+  renew_at?: number;
+  status: CommerceWatchStatus;
+  last_checked_at?: number;
+  last_note?: string;
+  expires_at?: number;
+  created_at?: number;
+  updated_at?: number;
+}
+
+export interface CommerceListParams {
+  session_id?: string;
+}
+
+export interface CommerceListResult {
+  deliveries: DeliveryView[];
+  watches: WatchView[];
+  monthly_savings_minor?: number;
+  monthly_savings_display?: string;
+}
+
+export interface WatchCreateParams {
+  request_key?: string | null;
+  kind: CommerceWatchKind;
+  title: string;
+  merchant: string;
+  product_url: string;
+  session_id?: string;
+  routine_id?: string;
+  target_price_minor?: number;
+  current_price_minor?: number;
+  ceiling_price_minor?: number;
+  currency?: string;
+  savings_minor?: number;
+  seller_lock?: string;
+  payment_card_id?: string;
+  renew_at?: number;
+  expires_at?: number;
+  last_note?: string;
+}
+
+export interface WatchToggleParams {
+  request_key?: string | null;
+  watch_id: string;
+  active: boolean;
+}
+
+export interface WatchToggleResult {
+  watch: WatchView;
+}
+
+export interface WatchDeleteParams {
+  request_key?: string | null;
+  watch_id: string;
+}
+
+export interface WatchDeleteResult {
+  deleted: string;
+}
+
+export interface DeliveryUpsertParams {
+  request_key?: string | null;
+  merchant: string;
+  order_number: string;
+  item_summary: string;
+  carrier: string;
+  tracking_url: string;
+  stage: ShipmentStage;
+  status_headline: string;
+  arrival_text?: string;
+  latest_scan?: string;
+  session_id?: string;
+  routine_id?: string;
+}
+
+export interface DeliveryUpsertResult {
+  delivery: DeliveryView;
+  folded_previous?: boolean;
+}
+
+/** Broadcast when deliveries, watches, or monthly savings change. */
+export interface CommerceChangedPayload {
+  state: CommerceListResult;
 }
 
 // atlas.api.contracts.compatibility: Desktop compatibility and release provenance; health stays
@@ -7126,6 +7389,48 @@ export interface HeadlineCard {
   why: string | null;
 }
 
+/** One selectable option combination (color, size, finish) on a rich product card. */
+export interface ProductVariant {
+  label: string;
+  color_hex?: string;
+  price?: string;
+  in_stock?: boolean;
+  url?: string;
+  image_data_url?: string;
+}
+
+/** One store's price, delivery estimate, and link in a product card's seller comparison. */
+export interface ProductOffer {
+  seller: string;
+  price: string;
+  delivery?: string;
+  url?: string;
+  in_stock?: boolean;
+  note?: string;
+}
+
+/** One label/value hardware or product specification row. */
+export interface ProductSpec {
+  label: string;
+  value: string;
+}
+
+/** Rich discovery details shown on commerce product cards without breaking compact rows. */
+export interface ProductRich {
+  store_domain?: string;
+  original_price?: string;
+  savings_label?: string;
+  badge?: string;
+  rating_count?: number;
+  image_data_url?: string;
+  about?: string;
+  review_summary?: string;
+  in_stock?: boolean;
+  variants?: ProductVariant[];
+  offers?: ProductOffer[];
+  specs?: ProductSpec[];
+}
+
 /** Something Atlas recommends buying, as its page shows it. */
 export interface ProductCard {
   kind: "product";
@@ -7138,6 +7443,21 @@ export interface ProductCard {
   rating: number | null;
   /** "in stock"; null when the page didn't say. */
   availability: string | null;
+  rich?: ProductRich | null;
+}
+
+export type ShipmentStage =
+  "ordered" | "shipped" | "out_for_delivery" | "delivered" | "delayed" | "cancelled";
+
+/** Live 4-stage tracking details and folded scan history for commerce shipments. */
+export interface ShipmentTracking {
+  delivery_id?: string;
+  stage: ShipmentStage;
+  order_number?: string;
+  merchant?: string;
+  latest_scan?: string;
+  previous_updates?: string[];
+  superseded_count?: number;
 }
 
 /** A package, as its tracking page (`url`) says it stands. */
@@ -7150,6 +7470,7 @@ export interface ShipmentCard {
   url: string;
   /** When it arrives, as the tracking page says: "today by 7 PM"; null when it doesn't. */
   arrival: string | null;
+  tracking?: ShipmentTracking | null;
 }
 
 /** A place Atlas recommends, such as a restaurant, cafe, hotel, or venue. */
@@ -14296,7 +14617,19 @@ export interface TurnStatePayload {
 // of the model's vault tools.
 // See docs/specs/2026-10-29-cloud-computer.md.
 
-export type VaultKind = "contact" | "login";
+export type VaultKind = "contact" | "login" | "payment_card";
+
+export type WalletKind = "card" | "shop_pay";
+
+export type CardBrand =
+  | "Visa"
+  | "Mastercard"
+  | "American Express"
+  | "Discover"
+  | "JCB"
+  | "Diners Club"
+  | "UnionPay"
+  | "Card";
 
 /**
  * A contact entry: its label (Me, Home, Mom), and at least one of a name, an address, a phone
@@ -14435,7 +14768,7 @@ export type VaultListArguments = Record<string, never>;
  */
 export interface VaultSaveArguments {
   /** 'contact', or 'login' for a sign-up where Atlas picks the password. */
-  kind: "contact" | "login";
+  kind: "contact" | "login" | "payment_card";
   /**
    * Required. A contact's label, name, addresses, phones and emails; or a sign-up login's page
    * address, username and password rules.
@@ -14446,7 +14779,7 @@ export interface VaultSaveArguments {
 /** The `EditVaultEntry` tool's arguments: an entry's id and only what changes. */
 export interface VaultUpdateArguments {
   /** The entry's kind, as ListVaultEntries shows it. */
-  kind: "contact" | "login";
+  kind: "contact" | "login" | "payment_card";
   /** The entry's id, from ListVaultEntries. */
   id: string;
   /** Required. Only what changes; blank fields keep the saved values. */
@@ -14456,7 +14789,7 @@ export interface VaultUpdateArguments {
 /** The `DeleteVaultEntry` tool's arguments: an entry's id and its kind. */
 export interface VaultDeleteArguments {
   /** The entry's kind, as ListVaultEntries shows it. */
-  kind: "contact" | "login";
+  kind: "contact" | "login" | "payment_card";
   /** The entry's id, from ListVaultEntries. */
   id: string;
 }
@@ -14508,16 +14841,59 @@ export interface VaultLogin {
   has_totp?: boolean;
 }
 
+/** Write-only payment card saved from Settings › Vault. */
+export interface PaymentCardInput {
+  number: string;
+  cvc: string;
+  expiry_month: number;
+  expiry_year: number;
+  cardholder_name: string;
+  billing_postal_code?: string;
+  billing_country?: string;
+  wallet_kind?: WalletKind;
+  nickname?: string;
+  hint?: string;
+}
+
+/** Payment card edit from Settings › Vault: blank number or CVC keeps the saved secret. */
+export interface PaymentCardEdit {
+  number?: string | null;
+  cvc?: string | null;
+  expiry_month: number;
+  expiry_year: number;
+  cardholder_name: string;
+  billing_postal_code?: string;
+  billing_country?: string;
+  wallet_kind?: WalletKind;
+  nickname?: string;
+  hint?: string;
+}
+
+/** Non-secret summary of a sealed payment card for Settings › Vault and checkout cards. */
+export interface VaultPaymentCard {
+  brand: CardBrand;
+  last4: string;
+  expiry_month: number;
+  expiry_year: number;
+  cardholder_name: string;
+  billing_postal_code: string;
+  billing_country: string;
+  wallet_kind: WalletKind;
+  nickname: string;
+  hint: string;
+}
+
 /**
- * One saved entry as Settings › Vault shows it: `contact` for a contact, `login` for a login;
- * times are Unix seconds. An `unreadable` entry won't open with the Vault's key (spoiled, or
- * copied in from elsewhere) and carries neither: the user can only remove it.
+ * One saved entry as Settings › Vault shows it: `contact` for a contact, `login` for a login,
+ * `payment_card` for a payment card; times are Unix seconds. An `unreadable` entry won't open
+ * with the Vault's key and carries none: the user can only remove it.
  */
 export interface VaultEntry {
   id: string;
   kind: VaultKind;
   contact?: ContactDetails | null;
   login?: VaultLogin | null;
+  payment_card?: VaultPaymentCard | null;
   unreadable?: boolean;
   created_at: number;
   updated_at: number;
@@ -14566,6 +14942,19 @@ export interface VaultUpdateLoginParams {
   request_key?: string | null;
   id: string;
   login: LoginEdit;
+}
+
+/** A new payment card added by the user in Settings › Vault. */
+export interface VaultSavePaymentCardParams {
+  request_key?: string | null;
+  card: PaymentCardInput;
+}
+
+/** An existing payment card edited by the user in Settings › Vault. */
+export interface VaultUpdatePaymentCardParams {
+  request_key?: string | null;
+  id: string;
+  card: PaymentCardEdit;
 }
 
 export type VaultKeySource =
@@ -15283,6 +15672,11 @@ export interface RpcMethods {
     params: ApprovalSaveSendRuleParams;
     result: ApprovalSaveSendRuleResult;
   };
+  /** Select the funding card or wallet for a pending purchase card and bump its revision. */
+  "approval.select_wallet": {
+    params: ApprovalSelectWalletParams;
+    result: ApprovalSelectWalletResult;
+  };
   /**
    * Reads the sentence Allow these recipients on an email or Slack draft card would save if the
    * card went with `edits` (the recipients typed on it), worded exactly as a Send carrying it saves
@@ -15482,6 +15876,18 @@ export interface RpcMethods {
    * notice; the engine keeps the first time each was seen, for the Cards log.
    */
   "card.seen": { params: CardSeenParams; result: CardSeenResult };
+  /** Add a product variant to the 14-day persistent chat cart. */
+  "cart.add": { params: CartAddParams; result: CartListResult };
+  /** Start or cancel store checkout from the cart. */
+  "cart.checkout": { params: CartCheckoutParams; result: CartCheckoutResult };
+  /** Clear all cart items or a single store group. */
+  "cart.clear": { params: CartClearParams; result: CartListResult };
+  /** List active items grouped by store for one chat session. */
+  "cart.list": { params: CartListParams; result: CartListResult };
+  /** Remove one item from the chat cart. */
+  "cart.remove": { params: CartRemoveParams; result: CartListResult };
+  /** Update quantity for an existing cart item. */
+  "cart.update": { params: CartUpdateParams; result: CartListResult };
   /**
    * Read the user's coding harnesses (built-in OpenCode, Pi, any enabled closed-source agents, and
    * configured open-source ACP harnesses), the default harness and run location, and quick-fill ACP
@@ -15534,6 +15940,16 @@ export interface RpcMethods {
    * nothing of the job. Refused (-32602) for a job that doesn't exist or was deleted.
    */
   "coding_job.work": { params: CodingJobWorkParams; result: CodingJobWorkResult };
+  /** Record or fold a delivery tracking update. */
+  "commerce.delivery_upsert": { params: DeliveryUpsertParams; result: DeliveryUpsertResult };
+  /** List live deliveries, watches, and monthly savings. */
+  "commerce.list": { params: CommerceListParams; result: CommerceListResult };
+  /** Create a price, restock, reorder, or trial watch. */
+  "commerce.watch_create": { params: WatchCreateParams; result: WatchView };
+  /** Delete a commerce watch. */
+  "commerce.watch_delete": { params: WatchDeleteParams; result: WatchDeleteResult };
+  /** Pause or resume a commerce watch. */
+  "commerce.watch_toggle": { params: WatchToggleParams; result: WatchToggleResult };
   /**
    * The user's words over Atlas's own window read as what they ask there: phrase (`phrase_ids`,
    * from the say phrases sent: one to run, two or more that fit about equally for the user to
@@ -16632,6 +17048,8 @@ export interface RpcMethods {
   "vault.save": { params: VaultSaveParams; result: VaultEntry };
   /** Add a login the user typed to the Vault. */
   "vault.save_login": { params: VaultSaveLoginParams; result: VaultEntry };
+  /** Add a sealed payment card the user typed to the Vault. */
+  "vault.save_payment_card": { params: VaultSavePaymentCardParams; result: VaultEntry };
   /** Health, source, and non-secret fingerprint of this profile's Vault key. */
   "vault.status": { params: VaultStatusParams; result: VaultStatusResult };
   /** Current one-time 2FA code for a saved login; never reveals the TOTP secret. */
@@ -16640,6 +17058,8 @@ export interface RpcMethods {
   "vault.update": { params: VaultUpdateParams; result: VaultEntry };
   /** Replace a login with the user's edit of it; no password keeps the saved one. */
   "vault.update_login": { params: VaultUpdateLoginParams; result: VaultEntry };
+  /** Update a sealed payment card; blank number or CVC keeps the saved one. */
+  "vault.update_payment_card": { params: VaultUpdatePaymentCardParams; result: VaultEntry };
   /** Select the active video understanding model when its key or local server is ready. */
   "video.choose": { params: VideoModelParams; result: VideoView };
   /** Cloud and local video understanding models, provider key status, and active model. */
@@ -16868,6 +17288,10 @@ export interface EventPayloads {
 }
 
 export interface ProfileEventPayloads {
+  /** A chat session's 14-day persistent shopping cart changed; clients follow updates live. */
+  "cart.changed": CartChangedPayload;
+  /** Live commerce deliveries, watches, or monthly savings changed. */
+  "commerce.changed": CommerceChangedPayload;
   /**
    * The user's connections changed, whoever changed them (a sign-in finished in the browser, a
    * reconnect, a removal, Atlas finding one needs reconnecting): sent to every client within

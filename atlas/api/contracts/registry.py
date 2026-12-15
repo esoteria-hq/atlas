@@ -17,6 +17,7 @@ from atlas.api.contracts.approvals import ApprovalRequestPayload, ApprovalUpdate
 from atlas.api.contracts.cloud_secrets import SecretRequestPayload
 from atlas.api.contracts.coding_jobs import CodingJobCardPayload
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
+from atlas.api.contracts.commerce import CartChangedPayload, CommerceChangedPayload
 from atlas.api.contracts.compose import QuestionsAskedPayload
 from atlas.api.contracts.computer import ComputerUpdatePayload, ScreenRequestedPayload
 from atlas.api.contracts.connect_cards import ConnectCardPayload
@@ -644,6 +645,14 @@ DEVICE_METHODS = by_name(
 # Events about the user's profile as a whole, not a session, never numbered or replayed:
 # each is sent to the clients it concerns (ProfileEventFrame).
 PROFILE_EVENTS: dict[str, EventContract] = {
+    "cart.changed": EventContract(
+        CartChangedPayload,
+        "A chat session's 14-day persistent shopping cart changed; clients follow updates live.",
+    ),
+    "commerce.changed": EventContract(
+        CommerceChangedPayload,
+        "Live commerce deliveries, watches, or monthly savings changed.",
+    ),
     "connections.changed": EventContract(
         ConnectionsChangedPayload,
         "The user's connections changed, whoever changed them (a sign-in finished in the browser,"
