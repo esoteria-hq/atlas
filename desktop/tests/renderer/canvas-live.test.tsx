@@ -167,3 +167,41 @@ it("notes that a Canvas changed when live consent must be re-approved", async ()
   expect(within(file).getByText("This page changed and asks again.")).toBeInTheDocument();
   expect(engine.calls).not.toContain("canvas.refresh");
 });
+
+it("keeps manual Refresh immediate for connector sources while preserving routine slots", async () => {
+  const ROUTINE_SLOT: CanvasSourceView = {
+    id: "summary",
+    kind: "routine",
+    value: { note: "Initial summary" },
+    as_of: READ_AT,
+  };
+  const engine = engineWithACanvas([SNAPSHOT, ROUTINE_SLOT]);
+  engine.canvasRefresh = () => ({
+    sources: [
+      { ...SNAPSHOT, value: { open: 99 }, as_of: READ_AT + 60 },
+      { ...ROUTINE_SLOT, value: { note: "Stale snapshot" }, as_of: READ_AT - 10 },
+    ],
+    refreshed_at: READ_AT + 60,
+  });
+  const { user, file } = await openTheCanvas(engine);
+  const frame = await within(file).findByTitle<HTMLIFrameElement>("Live pipeline");
+  const told = vi.spyOn(frame.contentWindow as Window, "postMessage");
+
+  await user.click(within(file).getByRole("button", { name: "Refresh" }));
+
+  expect(within(file).queryByText("New updates available")).toBeNull();
+  await waitFor(() =>
+    expect(told).toHaveBeenCalledWith(
+      {
+        atlasCanvas: {
+          kind: "sources",
+          sources: {
+            deals: { value: { open: 99 }, asOf: READ_AT + 60 },
+            summary: { value: { note: "Initial summary" }, asOf: READ_AT },
+          },
+        },
+      },
+      "*",
+    ),
+  );
+});
