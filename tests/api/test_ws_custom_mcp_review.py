@@ -148,7 +148,11 @@ def test_oauth_business_refusal_repairs_later_calls_without_replaying(
             "arguments": {},
         }
         result, _ = run_tool(fake_openai, rpc, "RunAppAction", args)
-        assert "error" in result
+        if refreshes:
+            assert "error" in result
+        else:
+            assert result["connect_card"]
+            assert "card" in result
         assert len(business) == 1
         [current] = rpc.call("mcp.list")["connections"]
         assert current["state"] == ("connected" if refreshes else "needs_reconnect")

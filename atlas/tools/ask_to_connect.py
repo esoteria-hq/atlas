@@ -2,11 +2,14 @@
 asked with words instead, the apps Atlas can connect that match (`connectable_apps`)."""
 
 import json
+import sqlite3
+from dataclasses import dataclass
 from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
 from atlas import audio_models, image_models, video_models
+from atlas import hosted_mcp_catalog as hosted
 from atlas.integrations.providers import products as connector_products
 from atlas.integrations.sign_out_reasons import (
     SignOutReason,
@@ -145,44 +148,23 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
     if not isinstance(why, str) or not why.strip():
         return tool_error("Say in a few words what you need the connector for.")
     account, workspace = _cleaned(args.get("account")), _cleaned(args.get("workspace"))
-    server_url, name = "", ""
-    if "server_url" in args:
-        by_address = _by_address(context, args)
-        if isinstance(by_address, str):
-            return by_address
-        connector, server_url, name = by_address
-    if not server_url and (refusal := _existing_refusal(context, connector, account, workspace)):
-        return refusal
-    assert isinstance(connector, str)
-    name = name or connections.PROVIDER_NAMES.get(connector, connector)
-    if not server_url and (
-        blocked_sign_out := _blocked_sign_out_finding(context, connector, name, account, workspace)
-    ):
-        return blocked_sign_out
-    if not connectable_apps.offered(context, connector):
-        return json.dumps(
-            {
-                "connect_card": None,
-                "message": f"{name} can't be connected in this Atlas yet.",
-                "next": f"Tell the user {name} isn't available to connect, in their words (no"
-                " card or tool named), and do what Atlas can without it."
-                f" {_connectable_here(context)}",
-            }
-        )
+    target = _resolve_target(context, args, connector, account, workspace)
+    if isinstance(target, str):
+        return target
     now = context.clock().timestamp()
     if reconnect_guard.already_up(
         context.database,
         context.session_id,
-        connector,
+        target.connector,
         account=account,
         workspace=workspace,
-        server_url=server_url,
+        server_url=target.server_url,
         now=now,
     ):
         return json.dumps(
             {
                 "connect_card": None,
-                "message": f"The card to connect {name} is already showing in this chat.",
+                "message": f"The card to connect {target.name} is already showing in this chat.",
                 "next": "Don't ask for it again. Deliver what you can without it; the user's "
                 "connecting it carries this work on.",
             }
@@ -191,7 +173,7 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
         context.database,
         session_id=context.session_id,
         tool_call_id=context.run_state.tool_call_id,
-        connector=connector,
+        connector=target.connector,
         why=" ".join(why.split()),
         account=account,
         workspace=workspace,
@@ -203,18 +185,116 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
         )
         if context.run_state.task
         else None,
-        server_url=server_url,
+        server_url=target.server_url,
+        connection_id=target.connection_id,
+        reconnect=target.reconnect,
     )
+    verb = "reconnect" if target.reconnect else "connect"
+    title = f"Reconnecting {target.name}" if target.reconnect else f"Connecting {target.name}"
     return json.dumps(
         {
-            "card": now_a_card(f"Connecting {name}", card.id),
+            "card": now_a_card(title, card.id),
             "connect_card": card.id,
-            "message": f"Asked the user to connect {name}; the user's answer carries this work on.",
+            "message": f"Asked the user to {verb} {target.name}; "
+            "the user's answer carries this work on.",
         }
     )
 
 
-def _by_address(context: ToolContext, args: JsonObject) -> tuple[str, str, str] | str:
+@dataclass(frozen=True)
+class _Target:
+    connector: str
+    server_url: str
+    name: str
+    connection_id: str | None
+    reconnect: bool
+
+
+def _resolve_target(
+    context: ToolContext,
+    args: JsonObject,
+    connector: object,
+    account: str,
+    workspace: str,
+) -> _Target | str:
+    server_url, name = "", ""
+    connection_id: str | None = None
+    reconnect = False
+    check_offered = True
+    if "server_url" in args:
+        by_address = _by_address(context, args)
+        if isinstance(by_address, str):
+            return by_address
+        connector, server_url, name, connection_id, reconnect = by_address
+    elif isinstance(connector, str) and (preset := connectable_apps.hosted_preset(connector)):
+        by_preset = _by_hosted_preset(context, preset, account, workspace)
+        if isinstance(by_preset, str):
+            return by_preset
+        connector, server_url, name, connection_id, reconnect = by_preset
+        check_offered = False
+    if not server_url and (refusal := _existing_refusal(context, connector, account, workspace)):
+        return refusal
+    assert isinstance(connector, str)
+    name = name or connections.PROVIDER_NAMES.get(connector, connector)
+    if not server_url:
+        if blocked_sign_out := _blocked_sign_out_finding(
+            context, connector, name, account, workspace
+        ):
+            return blocked_sign_out
+        reconnect = _should_reconnect_native(context.database, connector, account, workspace)
+    if check_offered and not connectable_apps.offered(context, connector):
+        return _unavailable_json(context, name)
+    return _Target(connector, server_url, name, connection_id, reconnect)
+
+
+def _unavailable_json(context: ToolContext, name: str) -> str:
+    return json.dumps(
+        {
+            "connect_card": None,
+            "message": f"{name} can't be connected in this Atlas yet.",
+            "next": f"Tell the user {name} isn't available to connect, in their words (no"
+            " card or tool named), and do what Atlas can without it."
+            f" {_connectable_here(context)}",
+        }
+    )
+
+
+def _by_hosted_preset(
+    context: ToolContext, preset: hosted.HostedPreset, account: str, workspace: str
+) -> tuple[str, str, str, str | None, bool] | str:
+    if not hosted.enabled(preset):
+        return _unavailable_json(context, preset.name)
+    saved = [
+        c
+        for c in custom_mcp.listing(context.database)
+        if c.preset_id == preset.id or c.url == preset.url or hosted.at(c.url) == preset
+    ]
+    if not account and not workspace and any(c.state == "connected" for c in saved):
+        return tool_error(f"{preset.name} is already connected: use it.")
+    lost = next((c for c in saved if c.state == "needs_reconnect"), None)
+    return "custom_mcp", preset.url, preset.name, (lost.id if lost else None), lost is not None
+
+
+def _should_reconnect_native(
+    database: sqlite3.Connection, connector: str, account: str, workspace: str
+) -> bool:
+    matching = [
+        each
+        for each in connections.list_connections(database)
+        if each.provider == connector
+        and (
+            not (account or workspace)
+            or connect_cards.reaches(each, account=account, workspace=workspace)
+        )
+    ]
+    return any(each.state == "needs_reconnect" for each in matching) and not any(
+        each.state == "connected" for each in matching
+    )
+
+
+def _by_address(
+    context: ToolContext, args: JsonObject
+) -> tuple[str, str, str, str | None, bool] | str:
     typed = args.get("server_url")
     if args.get("connector") is not None:
         return tool_error("Pass connector or server_url, not both.")
@@ -233,10 +313,23 @@ def _by_address(context: ToolContext, args: JsonObject) -> tuple[str, str, str] 
                 " card or tool named), and do what Atlas can without it.",
             }
         )
-    already = [c for c in custom_mcp.listing(context.database) if c.url == found.server_url]
+    preset = hosted.at(found.server_url) if found.server_url else None
+    already = [
+        c
+        for c in custom_mcp.listing(context.database)
+        if found.server_url
+        and (c.url == found.server_url or (preset is not None and c.preset_id == preset.id))
+    ]
     if found.server_url and any(c.state == "connected" for c in already):
         return tool_error(f"{already[0].name} is already connected: use it.")
-    return found.connector, found.server_url, found.name
+    lost = next((c for c in already if c.state == "needs_reconnect"), None)
+    return (
+        found.connector,
+        found.server_url,
+        found.name,
+        (lost.id if lost else None),
+        lost is not None,
+    )
 
 
 def _existing_refusal(
