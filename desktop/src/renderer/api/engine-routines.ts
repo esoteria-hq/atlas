@@ -17,7 +17,6 @@ import { isBrief } from "./executions";
 import type {
   LinkedCanvas,
   Routine,
-  RoutineDisplay,
   RoutinesApi,
   RoutineSuggestion,
   StopReasonInput,
@@ -124,7 +123,9 @@ function listSaid(names: readonly string[], last: "and" | "or"): string {
 
 type WatchOfKind = { [W in RoutineWatch as W["kind"]]: W };
 
-const WATCH_SAID: { [K in keyof WatchOfKind]: (watch: WatchOfKind[K]) => string } = {
+const WATCH_SAID: {
+  [K in keyof WatchOfKind]: (watch: WatchOfKind[K]) => string;
+} = {
   page: (watch) => watch.url.replace(/^https:\/\//, ""),
   feed: () => "a feed",
   hacker_news: (watch) => `Hacker News (${watch.value})`,
@@ -191,22 +192,9 @@ async function inWords<T>(sent: Promise<T>): Promise<T> {
   }
 }
 
-const displayCanvases = new WeakMap<RoutineDisplay, readonly LinkedCanvas[]>();
-
-/**
- * Attaches linked Canvases to a routine's display record without altering serialized copy shapes.
- */
-function rememberLinkedCanvases(
-  display: RoutineDisplay,
-  canvases: readonly LinkedCanvas[],
-): RoutineDisplay {
-  if (canvases.length) displayCanvases.set(display, canvases);
-  return display;
-}
-
 /** Returns any live Canvases maintained or updated by a routine. */
 export function routineLinkedCanvases(r: Routine): readonly LinkedCanvas[] {
-  return r.display ? (displayCanvases.get(r.display) ?? []) : [];
+  return r.display?.linkedCanvases ?? [];
 }
 
 function parseLinkedCanvas(raw: unknown): LinkedCanvas | null {
@@ -248,7 +236,10 @@ function routineOf(r: RoutineView): Routine {
     stuck: r.stuck ?? null,
     hasRuns: true,
     worth: monthWorths(r.worth),
-    display: rememberLinkedCanvases({ area: r.area ?? null }, linkedCanvases),
+    display: {
+      area: r.area ?? null,
+      ...(linkedCanvases.length ? { linkedCanvases } : {}),
+    },
     schedule: {
       ...(r.automation !== undefined ? { automation: r.automation } : {}),
       ...(r.ended !== undefined ? { ended: r.ended } : {}),
@@ -343,7 +334,12 @@ export function engineRoutines(engine: EngineClient): RoutineSources {
       return rowWords(routineId, words.text ?? "");
     },
     readRoutine: async (sentence, routineId) =>
-      readingOf(await engine.request("routine.read", { sentence, routine_id: routineId ?? null })),
+      readingOf(
+        await engine.request("routine.read", {
+          sentence,
+          routine_id: routineId ?? null,
+        }),
+      ),
     // Saved at once: the user's click is the ask
     // (docs/adr/2026-10-29-routines-save-without-a-yes.md).
     saveRoutine: async (draft) => {
@@ -373,7 +369,10 @@ export function engineRoutines(engine: EngineClient): RoutineSources {
     runRoutine: async (id, options) => {
       const result = await inWords(
         engine
-          .once("routine.run", { routine_id: id, dry_run: options?.dryRun ?? false })
+          .once("routine.run", {
+            routine_id: id,
+            dry_run: options?.dryRun ?? false,
+          })
           .then(answerOf),
       );
       if (result.status === "nothing")

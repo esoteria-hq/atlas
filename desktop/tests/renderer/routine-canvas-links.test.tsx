@@ -1,5 +1,5 @@
 // Routine linked_canvases render on routine cards and sheets and deep-link into Make.
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -31,7 +31,7 @@ it("lists linked_canvases on a routine card and sheet and opens them in Make", a
       live_consent: "none",
     },
   ];
-  engine.routines.set("weekly-rev", {
+  const baseRoutine = {
     skipped: [],
     id: "weekly-rev",
     name: "Weekly pipeline",
@@ -41,6 +41,18 @@ it("lists linked_canvases on a routine card and sheet and opens them in Make", a
     enabled: true,
     next_at: createdAt + 3600,
     runs: [],
+    linked_canvases: [],
+  };
+  engine.routines.set("weekly-rev", baseRoutine as never);
+
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Routines");
+  await screen.findByText("Weekly pipeline");
+  expect(screen.queryByRole("button", { name: "Open in Make" })).toBeNull();
+
+  // Structural sharing after refetch from linked_canvases: [] -> populated keeps linkedCanvases.
+  engine.routines.set("weekly-rev", {
+    ...baseRoutine,
     linked_canvases: [
       {
         canvas_id: "c-weekly",
@@ -50,12 +62,13 @@ it("lists linked_canvases on a routine card and sheet and opens them in Make", a
       },
     ],
   } as never);
+  await act(async () => {
+    engine.pages.changed(["routines"]);
+  });
 
-  const { user } = await openMainWindow({ engine });
-  await railTo(user, "Routines");
-  await screen.findByText("Weekly pipeline");
-
-  const openBtns = await screen.findAllByRole("button", { name: "Open in Make" });
+  const openBtns = await screen.findAllByRole("button", {
+    name: "Open in Make",
+  });
   expect(openBtns.length).toBeGreaterThanOrEqual(1);
   await user.click(openBtns[0] as HTMLElement);
   await screen.findByRole("heading", { level: 1, name: "Weekly review" });

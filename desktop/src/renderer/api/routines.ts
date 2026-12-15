@@ -152,6 +152,8 @@ export interface RoutineDisplay {
   area?: RoutineView["area"];
   /** A built-in's mark. */
   icon?: IconName | null;
+  /** Canvases this routine maintains or feeds. */
+  linkedCanvases?: readonly LinkedCanvas[];
 }
 
 export interface Routine {
@@ -447,7 +449,11 @@ export const routineTemplatesQuery = (sources: Pick<RoutinesApi, "routineTemplat
 export function endsSaid(endsAt: number | null | undefined, zone?: string | null): string | null {
   return endsAt == null
     ? null
-    : dateIn(endsAt * 1000, zone, { month: "short", day: "numeric", year: "numeric" });
+    : dateIn(endsAt * 1000, zone, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
 }
 
 export function sentenceOf(r: Pick<Routine, "cadence" | "does" | "schedule">): string {
