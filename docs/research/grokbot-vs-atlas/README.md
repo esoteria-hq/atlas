@@ -2,7 +2,7 @@
 
 Read-only research archive comparing every Grok Bot release changelog (`v0.17.0`–`v1.11.3`, 75 releases, 1,759 items) and `esoteria-hq/atlas-agent` PR #166 (`grokbot-architecture/`) against the live Atlas codebase (`esoteria-hq/atlas`).
 
-This directory is kept on an intentionally unmerged Draft PR (`docs/grokbot-vs-atlas-research`) so any future session can pick up the remaining items in the Top 10 and Top 50 directly from the repo.
+This directory is kept on an intentionally unmerged [Draft PR #462](https://github.com/esoteria-hq/atlas/pull/462) (`docs/grokbot-vs-atlas-research`) so any future session can pick up the remaining items in the Top 10 and Top 50 directly from the repo.
 
 ## Document Index
 
@@ -27,15 +27,15 @@ This directory is kept on an intentionally unmerged Draft PR (`docs/grokbot-vs-a
 | Rank | Feature / Upgrade | Category | Status in Session | Branch / PR |
 |---:|---|---|---|---|
 | **#1** | [Full-Stack App Builder, Managed Postgres, Built-In Auth & One-Click Hosting ("Atlas Apps")](./grokbot_vs_atlas_top50.md#L245) | Coding & Apps | Remaining (`XL`, `10/10`) | Not started |
-| **#2** | [Live Shareable Interactive Canvases (Public URLs, Live Connector Data, Action/Routine Buttons, D3/Three.js & Maps)](./grokbot_vs_atlas_top50.md#L252) | Canvas & Pages | Implemented (PR pending merge) | `feat/live-shareable-canvases` |
+| **#2** | [Live Shareable Interactive Canvases (Public URLs, Live Connector Data, Action/Routine Buttons, D3/Three.js & Maps)](./grokbot_vs_atlas_top50.md#L252) | Canvas & Pages | Merged to `main` | [PR #465](https://github.com/esoteria-hq/atlas/pull/465) (`1bf26b28d936d20d3675a243ff4210aa07e4df71`, `feat/live-shareable-canvases`) |
 | **#3** | [Real-Time Full-Duplex Conversational Voice Mode + Screen-Aware Live Voice](./grokbot_vs_atlas_top50.md#L259) | Voice & Audio | Remaining (`L`, `10/10`) | Not started |
 | **#4** | [Native Mobile Companion App (iOS & Android) + Push Notifications + Mobile OS Device Bridges](./grokbot_vs_atlas_top50.md#L266) | Mobile & Sync | Remaining (`XL`, `10/10`) | Not started |
-| **#5** | [Flip On & Productize Atlas's 214 Hosted MCP Presets + One-Click In-Chat Connector Install & Same-Turn Re-Auth](./grokbot_vs_atlas_top50.md#L275) | Connectors | Implemented (PR pending merge) | `feat/hosted-mcp-connect-cards-reconnect` |
+| **#5** | [Flip On & Productize Atlas's 214 Hosted MCP Presets + One-Click In-Chat Connector Install & Same-Turn Re-Auth](./grokbot_vs_atlas_top50.md#L275) | Connectors | Merged to `main` | [PR #463](https://github.com/esoteria-hq/atlas/pull/463) (`354cd52dff118685f02e68c78fe6521842990283`, `feat/hosted-mcp-connect-cards-reconnect`) |
 | **#6** | [Atlas Personal Email Inbox (`+tag` Routing) & Consumer Messaging Hub](./grokbot_vs_atlas_top50.md#L282) | Messaging & Channels | Remaining (`L`, `9.8/10`) | Not started |
-| **#7** | [Native Zero-Shared-Vault 1Password Integration (`@1Password` Brokered Per-Login Fill)](./grokbot_vs_atlas_top50.md#L291) | Security & Connectors | Implemented (PR pending merge) | `feat/native-onepassword-brokered-fill` |
+| **#7** | [Native Zero-Shared-Vault 1Password Integration (`@1Password` Brokered Per-Login Fill)](./grokbot_vs_atlas_top50.md#L291) | Security & Connectors | Merged to `main` | [PR #466](https://github.com/esoteria-hq/atlas/pull/466) (`10d9f9700618aa8774bb701b1e3349e4a3808c8a`, `feat/native-onepassword-brokered-fill`) |
 | **#8** | [AI Outbound & Inbound Phone Calls (Telephony, Live Transcript, Take Over, DNC & Personal Caller ID)](./grokbot_vs_atlas_top50.md#L298) | Voice & Calls | Remaining (`L`, `9.5/10`) | Not started |
-| **#9** | [Power-User Chat Composer Overhaul (`@mentions` & Quote-Reply)](./grokbot_vs_atlas_top50.md#L305) | Chat UX & Composer | Implemented (PR pending merge) | `feat/composer-mentions-quote-reply` |
-| **#10** | [In-Chat Shopping Cart, Rich Product Discovery & Agentic Commerce Suite](./grokbot_vs_atlas_top50.md#L317) | Commerce & Payments | Implemented (PR pending merge) | `feat/agentic-commerce-suite` |
+| **#9** | [Power-User Chat Composer Overhaul (`@mentions` & Quote-Reply)](./grokbot_vs_atlas_top50.md#L305) | Chat UX & Composer | Merged to `main` | [PR #464](https://github.com/esoteria-hq/atlas/pull/464) (`2e061b5c7510b6a5b1aabebdda6b36382f90f3f9`, `feat/composer-mentions-quote-reply`) |
+| **#10** | [In-Chat Shopping Cart, Rich Product Discovery & Agentic Commerce Suite](./grokbot_vs_atlas_top50.md#L317) | Commerce & Payments | Merged to `main` | [PR #468](https://github.com/esoteria-hq/atlas/pull/468) (`4e6f7354fd61703fe998303203bf25321febd5e6`, `feat/agentic-commerce-suite`) |
 
 ## Remaining Roadmap Candidates (#11–#50)
 
