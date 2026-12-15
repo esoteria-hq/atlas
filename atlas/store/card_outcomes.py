@@ -104,22 +104,26 @@ def card_outcome(card: Card, ending: Ending | None = None) -> Outcome:
             return Outcome("saved", SavedToDrafts(str(drafts["mailbox"])))
         return Outcome(_by_status(card), SavingToDrafts())
     if card.status == "dismissed":
-        if isinstance(ending, SentYourself):
-            return Outcome(_SENT_YOURSELF[ending.stage], ending)
-        if card.decided_by is not None:
-            return Outcome("denied" if facts(card.kind).family == "held_action" else "dismissed")
-        match ending:
-            case Expired():
-                return Outcome("expired", ending)
-            case Cancelled():
-                return Outcome("cancelled", ending)
-            case Superseded():
-                return Outcome("superseded", ending)
-            case None:
-                if superseded_by := drafts.get("superseded_by"):
-                    return Outcome("superseded", Superseded(str(superseded_by)))
-                return Outcome("withdrawn")
+        return _dismissed_outcome(card, ending, drafts)
     return Outcome(_by_status(card))
+
+
+def _dismissed_outcome(card: Card, ending: Ending | None, drafts: dict[str, object]) -> Outcome:
+    if isinstance(ending, SentYourself):
+        return Outcome(_SENT_YOURSELF[ending.stage], ending)
+    if card.decided_by is not None:
+        return Outcome("denied" if facts(card.kind).family == "held_action" else "dismissed")
+    match ending:
+        case Expired():
+            return Outcome("expired", ending)
+        case Cancelled():
+            return Outcome("cancelled", ending)
+        case Superseded():
+            return Outcome("superseded", ending)
+        case None:
+            if superseded_by := drafts.get("superseded_by"):
+                return Outcome("superseded", Superseded(str(superseded_by)))
+            return Outcome("withdrawn")
 
 
 def _by_status(card: Card) -> OutcomeState:

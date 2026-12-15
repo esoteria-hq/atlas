@@ -291,15 +291,7 @@ async def send(
             "not_allowed", f"{parts.hostname} isn't {app.name}'s API, so Atlas sent nothing there."
         )
     headers = {**route.headers, **carried.headers}
-    idempotency_header = route.idempotency_header or "Idempotency-Key"
-    if action in route.idempotent_actions:
-        headers[idempotency_header] = idempotency_key or api_request_identity.idempotency_key()
-    elif method.http_method.upper() not in {"GET", "HEAD", "OPTIONS"}:
-        if idempotency_key:
-            headers[idempotency_header] = idempotency_key
-        elif route.idempotency_header:
-            with suppress(ProviderError):
-                headers[route.idempotency_header] = api_request_identity.idempotency_key()
+    _apply_idempotency_header(headers, route, method, action, idempotency_key)
     for header, setting in route.bound_headers.items():
         value = (settings or {}).get(setting, "")
         if not value:
@@ -325,6 +317,26 @@ async def send(
     return await http.request(
         method.http_method, url, params=params, content=content, headers=headers
     )
+
+
+def _apply_idempotency_header(
+    headers: dict[str, str],
+    route: ApiRoute,
+    method: Method,
+    action: str,
+    idempotency_key: str | None,
+) -> None:
+    idempotency_header = route.idempotency_header or "Idempotency-Key"
+    if action in route.idempotent_actions:
+        headers[idempotency_header] = idempotency_key or api_request_identity.idempotency_key()
+        return
+    if method.http_method.upper() in {"GET", "HEAD", "OPTIONS"}:
+        return
+    if idempotency_key:
+        headers[idempotency_header] = idempotency_key
+    elif route.idempotency_header:
+        with suppress(ProviderError):
+            headers[route.idempotency_header] = api_request_identity.idempotency_key()
 
 
 async def _prepared(

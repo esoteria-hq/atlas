@@ -156,7 +156,7 @@ def test_calendar_redraft_supersedes_and_respects_user_edits(
     with closing(connect()) as database:
         second_card = approvals.find_card(database, second["id"])
         assert second_card is not None
-        updated = {**second_card.payload, "description": "User note"}
+        updated = {**second_card.payload, "description": "Bring Q4 deck"}
         approvals.revise(database, second["id"], updated)
 
     fake_openai.reply(

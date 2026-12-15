@@ -58,26 +58,30 @@ def _norm(value: object) -> str:
     return " ".join(text.casefold().split()) if text else ""
 
 
+def _slack_dict_destination_key(dest: JsonObject, payload: JsonObject) -> tuple[object, ...] | None:
+    if channel_id := _nonempty_str(dest.get("channel_id")):
+        return ("channel", channel_id)
+    open_with = payload.get("open_with")
+    if isinstance(open_with, list) and open_with:
+        members = tuple(sorted(str(each) for each in cast(list[object], open_with) if each))
+        if members:
+            return ("open_with", members)
+    if name := _norm(dest.get("name")):
+        return ("dest_name", _norm(dest.get("kind")), name)
+    return None
+
+
 def _slack_destination_key(payload: JsonObject) -> tuple[object, ...] | None:
     if thread_of("slack.send", payload) is not None:
         return None
     destination = payload.get("destination")
     if isinstance(destination, dict):
-        dest = cast(JsonObject, destination)
-        if channel_id := _nonempty_str(dest.get("channel_id")):
-            return ("channel", channel_id)
-        open_with = payload.get("open_with")
-        if isinstance(open_with, list) and open_with:
-            members = tuple(sorted(str(each) for each in cast(list[object], open_with) if each))
-            if members:
-                return ("open_with", members)
-        if name := _norm(dest.get("name")):
-            return ("dest_name", _norm(dest.get("kind")), name)
+        if key := _slack_dict_destination_key(cast(JsonObject, destination), payload):
+            return key
     elif dest_str := _norm(destination):
         return ("destination", dest_str)
-    if channel := _norm(payload.get("channel")):
-        return ("channel", channel)
-    return None
+    channel = _norm(payload.get("channel"))
+    return ("channel", channel) if channel else None
 
 
 def _same_slack_target(left: JsonObject, right: JsonObject) -> bool:

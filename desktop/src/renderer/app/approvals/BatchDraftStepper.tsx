@@ -13,7 +13,7 @@ import { ApprovalCardView } from "./ApprovalCardView";
 import { useCardState } from "./CardActionState";
 import { CategoryTag, type CategoryOf, pillWorth, sameChip } from "./CategoryTag";
 
-export type StepDotState = "waiting" | "sent" | "dismissed";
+type StepDotState = "waiting" | "sent" | "dismissed";
 
 export const partHeading = (part: CardPart): string => part.card.heading || part.card.summary;
 
@@ -36,6 +36,7 @@ function dotStateOf(part: CardPart): StepDotState {
 }
 
 function statusWordOf(part: CardPart): string {
+  if (part.card.outcome?.state === "superseded") return "superseded";
   switch (part.card.status) {
     case "pending":
       return "waiting";
