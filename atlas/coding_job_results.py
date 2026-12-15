@@ -4,6 +4,7 @@ the store keeps it (`store.coding_jobs`, read back by `from_kept`) and its run i
 leaf: it imports nothing of Atlas but the coding agents' own leaf (`coding_agent_kinds`)."""
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, cast
@@ -127,10 +128,32 @@ _ON_THE_MAC = {
 # The command that signs each coding agent in on a computer.
 _SIGN_IN = {"claude_code": "claude", "codex": "codex login", "pi": "pi"}
 _TELL = ". Tell the user so plainly, and offer to "
+_TELL_MARK = ". Tell the user so plainly"
 _ON_THE_CLOUD_COMPUTER = (
     "run the job on the cloud computer instead (launch again with where: cloud_computer) or to "
 )
 _TO_ATLAS = "hand it to Atlas's coding agent (with agent atlas)"
+_SAID_PREFIX = re.compile(r"^(?:It|[A-Za-z0-9][A-Za-z0-9 _.-]*) said:\s*")
+_SECOND_PERSON: tuple[tuple[str, str], ...] = (
+    ("(the user signs it in once there, running ", "(sign in once there by running "),
+    ("(the key in their own shell there)", "(check the key in your shell)"),
+    ("the user's ", "your "),
+    ("The user's ", "Your "),
+)
+
+
+def user_error(error: str) -> str:
+    """A stored coding-job error put in plain, second-person words for the user, with the
+    model-directed guidance stripped while keeping any underlying agent detail."""
+    reason, sep, rest = error.partition(_TELL_MARK)
+    if not sep:
+        return error
+    for old, new in _SECOND_PERSON:
+        reason = reason.replace(old, new)
+    reason = reason.rstrip().rstrip(".") + "."
+    _, _, after = rest.partition(".")
+    detail = _SAID_PREFIX.sub("", after.strip())
+    return f"{reason} {detail}" if detail else reason
 
 
 def from_the_mac(agent: str, said: Mapping[str, Any], *, cloud_computer: bool) -> Result:
