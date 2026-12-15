@@ -16,6 +16,7 @@ BROWSER_TOOLS = frozenset(
         *("ListPageRegions", "ReadPageRegion", "RunBrowserCode", "FillBrowserForm"),
         *("ReadPageDiagnostics", "RequestUserForm", "RemapSecureFormFields"),
         *("ReportSignedIn", "LeaveLoginCard", "FillSentValue", "EnterSignInCode"),
+        *("GetOnePasswordStatus", "RequestOnePasswordLogins", "FillOnePasswordLogin"),
         "RequestCardPurchase",
         *("WebSearch", "WebFetch"),
     }
