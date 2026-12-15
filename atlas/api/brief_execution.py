@@ -22,6 +22,7 @@ from atlas.store import (
     rolodex_people,
     routines,
     sessions,
+    task_states,
     tasks,
     watched_stuck_cards,
     write_ups,
@@ -477,9 +478,7 @@ def retain(
         (task.id, "brief:" + kind, title, now.timestamp(), "{}", "brief:" + identity),
     )
     if task.status not in TASKS.group("ran_to_an_end"):
-        database.execute(
-            ("UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?"), (task.id,)
-        )
+        task_states.release_to_ready(database, task.id)
     return BriefRunResult(task_id=task.id, document_id=identity)
 
 

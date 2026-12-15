@@ -17,6 +17,7 @@ from atlas.store import (
     run_kind,
     step_reconciliation,
     subagent_reports,
+    task_states,
     task_suspension,
     tasks,
     waits,
@@ -67,11 +68,7 @@ def yielded(
         return MessageComplete("yielded", "", usage=event.usage)
     if event.retry_after is not None:
         with transaction(connection):
-            connection.execute(
-                "UPDATE tasks SET status='waiting',owner=NULL,lease_until=0 "
-                "WHERE id=? AND owner=? AND epoch=? AND stop_requested=0",
-                (task.id, task.owner, task.epoch),
-            )
+            task_states.yield_to_waiting(connection, task.id, task.owner, task.epoch)
         return MessageComplete("yielded", "", usage=event.usage)
     if checkpoints.save_and_yield(
         connection, task, event.text, event.instruction_revision, now=now

@@ -14,7 +14,15 @@ from atlas.config_proactivity import RoundSettings
 from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent
 from atlas.proactive import round_messages
-from atlas.store import briefs, coordinator_reports, emergency_stop, rounds, routines, tasks
+from atlas.store import (
+    briefs,
+    coordinator_reports,
+    emergency_stop,
+    rounds,
+    routines,
+    task_states,
+    tasks,
+)
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 
@@ -115,9 +123,7 @@ def _round(
             surface="coordinator",
         )
         rounds.record(database, occurrence, slot.timestamp(), task.id, now, opening.apps)
-        database.execute(
-            "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-        )
+        task_states.release_to_ready(database, task.id)
     return True
 
 

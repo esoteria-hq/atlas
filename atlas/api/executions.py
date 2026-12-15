@@ -75,6 +75,7 @@ from atlas.store import (
     stuck_cards,
     stuck_needs,
     task_inputs,
+    task_states,
     tasks,
     unread_sources,
     waits,
@@ -466,9 +467,7 @@ async def ask(connection: Connection, params: ExecutionAskParams) -> ExecutionAs
         connection.database.execute(
             "INSERT INTO execution_followups VALUES(?,?)", (task.id, card.id)
         )
-        connection.database.execute(
-            "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-        )
+        task_states.release_to_ready(connection.database, task.id)
     return ExecutionAskResult(task_id=task.id, session_id=session_id)
 
 

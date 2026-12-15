@@ -34,6 +34,7 @@ from atlas.store import (
     rolodex_readings,
     rolodex_touches,
     rolodex_uploads,
+    task_states,
     tasks,
 )
 from atlas.store import rolodex_to_read as to_read
@@ -625,9 +626,7 @@ class RolodexReadings:
                 folders=folders,
             )
             rolodex_held.hold(task.id)
-            database.execute(
-                "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-            )
+            task_states.release_to_ready(database, task.id)
         return reading
 
 
