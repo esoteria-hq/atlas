@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+from contextlib import closing
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -12,8 +14,11 @@ import pytest
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from starlette.websockets import WebSocketDisconnect
 
+from atlas import bringing, paths
+from atlas.api import financial
 from atlas.api.app import create_app as real_create_app
 from atlas.api.event_buffers import EventBuffers
+from atlas.store.db import connect
 from evals.automationbench.run import run_with_retries
 from evals.automationbench.run_task import Outcome, run_task
 from evals.automationbench.world import Asked, Task
@@ -232,3 +237,57 @@ def test_run_with_retries_treats_websocket_disconnect_as_transient() -> None:
     _, failed, _ = run_with_retries(always_drops, retries=1)
     assert failed.score["passed"] is False
     assert failed.infra_error is not None and "WebSocketDisconnect" in failed.infra_error
+
+
+def test_run_task_disables_card_valuation(
+    fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fake_openai.reply(ToolCall("SearchEmailThreads", {"words": "phone"}, call_id="c0"))
+    fake_openai.reply(
+        ToolCall(
+            "email_send",
+            {"to": ["jordan.lee@acmecorp.example.com"], "subject": "Thanks", "body": "Got it."},
+            call_id="c1",
+        )
+    )
+    fake_openai.reply(ToolCall("SendToUser", {"content": "Ready to send Jordan a thank-you."}))
+    fake_openai.reply("Ready to send Jordan a thank-you.")
+    fake_openai.reply(ToolCall("SendToUser", {"content": "Sent Jordan a thank-you."}))
+    fake_openai.reply("Sent Jordan a thank-you.")
+
+    observed: dict[str, Any] = {}
+
+    def spy_create_app(*args: Any, **kwargs: Any) -> Any:
+        app = real_create_app(*args, **kwargs)
+        observed["config_text"] = paths.config_file().read_text()
+        observed["choice"] = bringing.card_valuation_choice()
+        with closing(connect()) as database:
+            observed["valuation_enabled"] = financial.valuation_enabled(database)
+        return app
+
+    monkeypatch.setattr("atlas.api.app.create_app", spy_create_app)
+
+    trace_path = tmp_path / "trace.json"
+    world = _StandInWorld()
+    outcome = run_task(
+        world,
+        _sample_task(),
+        model="gpt-6-luna",
+        openai=fake_openai.client(),
+        with_rules=False,
+        limit_seconds=30,
+        look_every=0.01,
+        quiet_looks=3,
+        trace_out=trace_path,
+    )
+
+    assert outcome.score["passed"] is True
+    assert [card["kind"] for card in outcome.cards] == ["email.send"]
+    assert observed["valuation_enabled"] is False
+    assert observed["choice"] is False
+    assert "card_valuation: false" in observed["config_text"]
+    exported = json.loads(trace_path.read_text())
+    financial_runs = [
+        run for run in exported["atlas_traces"]["runs"] if run.get("toolset") == "financial"
+    ]
+    assert financial_runs == []

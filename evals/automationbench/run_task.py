@@ -181,7 +181,7 @@ def run_task(
         os.environ["ATLAS_HOME"] = home
         os.environ["ATLAS_VAULT_KEY"] = vault_key()
         tz = timezone_for(task.now)
-        paths.config_file().write_text(f"timezone: {tz}\n")
+        paths.config_file().write_text(f"timezone: {tz}\ncard_valuation: false\n")
         google, hubspot, salesforce, slack = (
             FakeGoogle(),
             FakeHubSpot(clock),
