@@ -41,6 +41,33 @@ export async function fixtureCommand({
     return;
   }
 
+  if (state.fixture === "coding-jobs") {
+    if (args[0] !== "coding-job" || !args[1])
+      fail(
+        "coding-jobs fixture takes `fixture coding-job <seed-running|seed-diff|seed-auth-expired|advance|state|connect> [<json>]`, `fixture evidence`, or `fixture settle`",
+      );
+    const action = args[1];
+    const body = args[2] ? JSON.parse(args[2]) : {};
+    const response = await fetch(
+      `http://127.0.0.1:${state.enginePort}/_fixture/coding-job/${encodeURIComponent(action)}`,
+      action === "state"
+        ? { headers: { Authorization: `Bearer ${token}` } }
+        : {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+          },
+    );
+    const answer = await response.json();
+    if (!response.ok)
+      fail(`coding-jobs fixture control failed: ${answer.error ?? response.status}`);
+    console.log(JSON.stringify(answer, null, 2));
+    return;
+  }
+
   if (await namedFixture({ state, args, rpc, token: token, fail })) return;
   if (!productivityFixture(state.fixture))
     fail(`the ${state.fixture} fixture has only evidence and settle`);
