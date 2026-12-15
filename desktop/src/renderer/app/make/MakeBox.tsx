@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { PromptField } from "../../components/ui/prompt-field";
+import { appendMarkupPrompt } from "../../lib/image-markup";
 import { type CanvasSelection, REFERENCE_PICTURES } from "../../../contract/generated";
 import { FileChips, type MessageFiles, PickedChip } from "../session";
 import { KIND_KEY_CH, type MakeKind, RATIOS, type Ratio, sentenceKind } from "./kinds";
@@ -42,6 +43,18 @@ export function referencesOf(
     files: [...files],
     refusal,
     add,
+    replace: (at, file) => {
+      if (at < 0 || at >= files.length) return;
+      const valid =
+        (REFERENCE_PICTURES.types as readonly string[]).includes(file.type) &&
+        file.size <= REFERENCE_PICTURES.mostBytes;
+      if (!valid) {
+        setRefusal(REFERENCES_REFUSED);
+        return;
+      }
+      setFiles(files.map((each, index) => (index === at ? file : each)));
+      setRefusal(null);
+    },
     remove: (at) => {
       setFiles(files.filter((_, i) => i !== at));
       setRefusal(null);
@@ -167,7 +180,12 @@ export function MakeBox({
         {!changing && <AskSend ready={!disabled && words.trim().length > 0} label="Start" />}
         {changing && words.trim() && <AskSend ready label="Change" />}
       </AskFrame>
-      {picture && <FileChips files={references} />}
+      {picture && (
+        <FileChips
+          files={references}
+          onAppendText={(prompt) => onWords(appendMarkupPrompt(words, prompt))}
+        />
+      )}
     </div>
   );
 }

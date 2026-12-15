@@ -8,6 +8,7 @@ import { useToastFloor } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { attempt } from "../../lib/attempt";
+import { appendMarkupPrompt } from "../../lib/image-markup";
 import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { READ_COLUMN } from "../../components/page";
@@ -20,7 +21,7 @@ import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey } from "../../components/voice-keys";
 import { VoiceKeysHint } from "../../components/ask-frame";
-import type { BoxHandles } from "./box-handle";
+import type { BoxHandle, BoxHandles } from "./box-handle";
 import { MentionMenu } from "./MentionMenu";
 import { activeMention, applyMention, type MentionItem } from "./mention-query";
 import { QuoteChip } from "./QuoteChip";
@@ -107,23 +108,34 @@ export function Composer({
   const [from, setFrom] = useState<string | null>(null);
   if (from !== null && !text.trim()) setFrom(null);
   const shownFrom = from;
-  useEffect(
-    () =>
-      handles?.attach({
-        focus: () => field.current?.focus(),
-        put: (words, said) => {
-          if (text.trim() || files.files.length > 0 || !canSend) return false;
-          setText(words);
-          setCaretState({ session: sessionId, pos: words.length });
-          setDismissedAt(null);
-          setMentionPick({ query: "", index: 0 });
-          setFrom(said ?? null);
-          field.current?.focus();
-          return true;
-        },
-      }),
-    [handles, sessionId, text, files.files.length, canSend, setText],
-  );
+  useEffect(() => {
+    const handle: BoxHandle = {
+      focus: () => field.current?.focus(),
+      put: (words, said) => {
+        if (text.trim() || files.files.length > 0 || !canSend) return false;
+        setText(words);
+        setCaretState({ session: sessionId, pos: words.length });
+        setDismissedAt(null);
+        setMentionPick({ query: "", index: 0 });
+        setFrom(said ?? null);
+        field.current?.focus();
+        return true;
+      },
+      stageMarkup: (file, prompt) => {
+        if (!takesFiles || !canSend) return false;
+        files.add([file]);
+        if (prompt?.trim()) {
+          const nextText = appendMarkupPrompt(text, prompt);
+          setText(nextText);
+          setCaretState({ session: sessionId, pos: nextText.length });
+        }
+        const focusBox = handle.focus;
+        focusBox();
+        return true;
+      },
+    };
+    return handles?.attach(handle);
+  }, [handles, sessionId, text, files, takesFiles, canSend, setText]);
   useEffect(() => {
     const box = field.current;
     if (!box || !focusFree(box.closest("main"))) return;
@@ -235,7 +247,16 @@ export function Composer({
           {attachedCard && <AttachedCardChip card={attachedCard} onRemove={onDetachCard} />}
           {quoted && <QuoteChip quote={quoted} onRemove={onClearQuote} onJump={onJumpToQuote} />}
           {picked && <PickedChip picked={picked} onRemove={onUnpick} />}
-          {takesFiles && <FileChips files={files} />}
+          {takesFiles && (
+            <FileChips
+              files={files}
+              onAppendText={(prompt) => {
+                const nextText = appendMarkupPrompt(text, prompt);
+                setText(nextText);
+                setCaretState({ session: sessionId, pos: nextText.length });
+              }}
+            />
+          )}
           {matchOnePasswordMention(text, activeCaret) && (
             <OnePasswordMention
               text={text}

@@ -408,7 +408,7 @@ describe("chat pieces that wait for the engine", () => {
         within(pictures)
           .getAllByRole("button")
           .map((b) => b.ariaLabel),
-      ).toEqual(["Open logo.bmp"]);
+      ).toEqual(["Open logo.bmp", "Mark up logo.bmp"]);
       const files = within(sessionLog()).getByRole("list", { name: "Files you sent" });
       for (const name of ["IMG_0042.HEIC", "IMG_0043.heif", "scan.tif"])
         expect(within(files).getByRole("button", { name: `Open ${name}` })).toBeInTheDocument();
