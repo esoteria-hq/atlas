@@ -3,6 +3,7 @@ subagents when no cloud computer is configured."""
 
 import asyncio
 import json
+import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
 
@@ -125,91 +126,96 @@ def test_frozen_child_executor_without_cloud_computer_omits_eager_search_files(
         assert tools_again == tools
 
 
-def test_child_without_cloud_computer_still_discovers_and_runs_search_files_on_saved() -> None:
-    assert not config.has_cloud_computer()
-    with closing(connect()) as database:
-        prompt, tools = frozen_prompt.frozen(
+def _child_saved_context(database: sqlite3.Connection) -> tuple[ToolContext, frozenset[str]]:
+    prompt, tools = frozen_prompt.frozen(
+        database,
+        "child-saved",
+        trigger="job",
+        toolset="child",
+        instructions="Find the needle in saved results.",
+        now=STARTED,
+        zone=None,
+        surface=None,
+        model="deepseek-flash",
+        parent_id="parent-1",
+        subagent=("executor", False),
+    )
+    allowed = subagent_manifest("executor").gives
+    _, tools, catalog = frozen_prompt.narrowed(
+        database,
+        "child-saved",
+        (prompt, tools, frozen_tool_catalog(database, "child-saved")),
+        allowed,
+        lambda sid: frozen_prompt.rebuilt(
             database,
-            "child-saved",
-            trigger="job",
-            toolset="child",
-            instructions="Find the needle in saved results.",
-            now=STARTED,
-            zone=None,
-            surface=None,
+            sid,
             model="deepseek-flash",
             parent_id="parent-1",
             subagent=("executor", False),
-        )
-        allowed = subagent_manifest("executor").gives
-        _, tools, catalog = frozen_prompt.narrowed(
-            database,
-            "child-saved",
-            (prompt, tools, frozen_tool_catalog(database, "child-saved")),
-            allowed,
-            lambda sid: frozen_prompt.rebuilt(
-                database,
-                sid,
-                model="deepseek-flash",
-                parent_id="parent-1",
-                subagent=("executor", False),
-            ),
-        )
-        sessions.create_session(
-            database,
-            "parent-session",
-            source="chat",
-            model="deepseek-flash",
-            now=STARTED.timestamp(),
-        )
-        parent_msg = sessions.add_message(
-            database,
-            "parent-session",
-            sessions.Message("user", "Check saved"),
-            now=STARTED.timestamp(),
-        )
-        parent_task = tasks.begin(
-            database,
-            session_id="parent-session",
-            message_id=parent_msg,
-            instruction="Check saved",
-            trigger="chat",
-            toolset="chat",
-            owner="runner",
-            now=STARTED.timestamp(),
-        )
-        message_id = sessions.add_message(
-            database,
-            "child-saved",
-            sessions.Message("user", "Find needle"),
-            now=STARTED.timestamp(),
-        )
-        task = tasks.begin(
-            database,
-            session_id="child-saved",
-            message_id=message_id,
-            instruction="Find the needle in saved results.",
-            trigger="job",
-            toolset="child",
-            owner="runner",
-            now=STARTED.timestamp(),
-            parent_id=parent_task.id,
-            subagent_type="executor",
-        )
+        ),
+    )
+    sessions.create_session(
+        database,
+        "parent-session",
+        source="chat",
+        model="deepseek-flash",
+        now=STARTED.timestamp(),
+    )
+    parent_msg = sessions.add_message(
+        database,
+        "parent-session",
+        sessions.Message("user", "Check saved"),
+        now=STARTED.timestamp(),
+    )
+    parent_task = tasks.begin(
+        database,
+        session_id="parent-session",
+        message_id=parent_msg,
+        instruction="Check saved",
+        trigger="chat",
+        toolset="chat",
+        owner="runner",
+        now=STARTED.timestamp(),
+    )
+    message_id = sessions.add_message(
+        database,
+        "child-saved",
+        sessions.Message("user", "Find needle"),
+        now=STARTED.timestamp(),
+    )
+    task = tasks.begin(
+        database,
+        session_id="child-saved",
+        message_id=message_id,
+        instruction="Find the needle in saved results.",
+        trigger="job",
+        toolset="child",
+        owner="runner",
+        now=STARTED.timestamp(),
+        parent_id=parent_task.id,
+        subagent_type="executor",
+    )
 
-        async def authorize(_name: str, _args: JsonObject, _ctx: ToolContext) -> str | None:
-            return None
+    async def authorize(_name: str, _args: JsonObject, _ctx: ToolContext) -> str | None:
+        return None
 
-        offered = capability_names(tools, catalog)
-        context = ToolContext(
-            session_id="child-saved",
-            memory=MemoryStore(),
-            database=database,
-            clock=lambda: STARTED,
-            run_state=RunContext(trigger="job", tool_call_id="call-1", task=task),
-            catalog=CatalogContext(tool_catalog=catalog, offered=offered),
-            decision=DecisionContext(authorize=authorize),
-        )
+    offered = capability_names(tools, catalog)
+    context = ToolContext(
+        session_id="child-saved",
+        memory=MemoryStore(),
+        database=database,
+        clock=lambda: STARTED,
+        run_state=RunContext(trigger="job", tool_call_id="call-1", task=task),
+        catalog=CatalogContext(tool_catalog=catalog, offered=offered),
+        decision=DecisionContext(authorize=authorize),
+    )
+    return context, offered
+
+
+def test_child_without_cloud_computer_still_discovers_and_runs_search_files_on_saved() -> None:
+    assert not config.has_cloud_computer()
+    with closing(connect()) as database:
+        context, offered = _child_saved_context(database)
 
         atlas_ns = json.loads(get_dynamic_tools({"namespace": "atlas"}, context))
         atlas_tool_names = {tool["name"] for tool in atlas_ns["tools"]}
