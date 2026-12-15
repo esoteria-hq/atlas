@@ -65,7 +65,7 @@ def _literal_arity(annotation: ast.expr) -> int:
 IGNORED_BAG_SUFFIXES = ("Params", "Options", "Config", "Context")
 
 
-def _model_findings(
+def model_findings(
     source: str,
 ) -> tuple[dict[str, tuple[int, int, int]], dict[tuple[str, str], int]]:
     """Return (optional_bags, stringly_discriminators) parsed from `source`.
@@ -193,8 +193,8 @@ def problems(
                     "`schema_from_model` or `parameters_from_model` (`atlas.tools.registry`)"
                 )
 
-        new_bags, new_stringly = _model_findings(new_src)
-        old_bags, old_stringly = _model_findings(old_src)
+        new_bags, new_stringly = model_findings(new_src)
+        old_bags, old_stringly = model_findings(old_src)
 
         for cls_name, (line, opt, total) in sorted(new_bags.items()):
             was = old_bags.get(cls_name)
