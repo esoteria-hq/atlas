@@ -1,9 +1,17 @@
-// Point and Chat capsule UI: Point button on the listening capsule, and the prompt sheet above it.
+// Point and Chat capsule UI: Point button on initial listening capsule, Option B docked thumbnail
+// voice pill, compact working thumbnail, pointed answer context chip, and fallback point-ask sheet.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { openCapsule } from "./capsule-harness";
 
 const THUMB = "data:image/jpeg;base64,/9j/2wBDAA==";
+const POINTED = {
+  label: "Stripe · 390 × 46",
+  sizeLabel: "390 × 46",
+  thumbnail: THUMB,
+  width: 390,
+  height: 46,
+};
 
 describe("capsule Point and Chat", () => {
   it("shows the Point button on a Compose listening capsule and triggers point-start", async () => {
@@ -26,7 +34,55 @@ describe("capsule Point and Chat", () => {
     expect(screen.queryByRole("button", { name: "Point at screen" })).toBeNull();
   });
 
-  it("renders the picked screen target above the capsule and submits typed prompts", async () => {
+  it("docks the pointed thumbnail inside the listening pill with the Compose keycap and triggers point-repick on click", async () => {
+    const { view, pressed, user } = openCapsule();
+    view({ kind: "listening", pointed: POINTED });
+
+    const dock = screen.getByRole("button", { name: /Picked Stripe · 390 × 46/i });
+    expect(dock).toHaveTextContent("390 × 46");
+    expect(dock.querySelector("img")).toHaveAttribute("src", THUMB);
+    // Voice-only Option B pill: no Point button, no typing input, no Send button.
+    expect(screen.queryByRole("button", { name: "Point at screen" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask" })).toBeNull();
+    expect(document.querySelector(".capsule-point-caps")).toHaveTextContent("⌥Space");
+
+    await user.click(dock);
+    expect(pressed()).toEqual([{ kind: "point-repick" }]);
+  });
+
+  it("keeps the compact pointed thumbnail inside the working pill beside heard words", () => {
+    const { view } = openCapsule();
+    view({
+      kind: "working",
+      going: true,
+      line: null,
+      heard: "What is the due date?",
+      pointed: POINTED,
+    });
+
+    const thumb = document.querySelector<HTMLImageElement>(".capsule-point-working img");
+    expect(thumb).not.toBeNull();
+    expect(thumb).toHaveAttribute("src", THUMB);
+    expect(screen.getByText("What is the due date?")).toBeInTheDocument();
+  });
+
+  it("shows the pointed region chip above the answer text in the answer sheet", () => {
+    const { view } = openCapsule();
+    view({
+      kind: "answer",
+      text: "Invoice #4021 is due Friday.",
+      insertable: false,
+      line: null,
+      pointed: POINTED,
+    });
+
+    expect(screen.getByText("Stripe · 390 × 46")).toBeInTheDocument();
+    const thumb = document.querySelector<HTMLImageElement>(".sheet-point-context img");
+    expect(thumb).toHaveAttribute("src", THUMB);
+  });
+
+  it("renders the fallback point-ask sheet with optional notice line and submits typed prompts", async () => {
     const { view, pressed, user } = openCapsule();
     view({
       kind: "point-ask",
@@ -34,9 +90,11 @@ describe("capsule Point and Chat", () => {
       thumbnail: THUMB,
       width: 420,
       height: 260,
+      line: "Atlas needs the microphone.",
     });
 
     expect(screen.getByText("Google Chrome · 420 × 260")).toBeInTheDocument();
+    expect(screen.getByText("Atlas needs the microphone.")).toBeInTheDocument();
     expect(screen.getByText("Point and Chat")).toBeInTheDocument();
     const ask = screen.getByRole("button", { name: "Ask" });
     expect(ask).toBeDisabled();

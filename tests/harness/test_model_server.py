@@ -185,3 +185,34 @@ async def test_something_that_isnt_a_model_server_is_said_plainly(
 
     with pytest.raises(ServerUnfit, match="doesn't list models as a model server does"):
         await check(server_address("http://127.0.0.1:11434"), "qwen3:4b", NO_KEY)
+
+
+async def test_auth_proxied_ollama_sends_bearer_header_to_capability_probes() -> None:
+    import httpx2
+
+    class _AuthProxiedOllama(FakeModelServer):
+        async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+            if request.headers.get("authorization") != "Bearer proxy-secret":
+                return httpx2.Response(401, json={"error": {"message": "unauthorized"}})
+            return await super().handle_async_request(request)
+
+    proxied = _AuthProxiedOllama(
+        models={
+            "qwen3:4b": Served(capabilities=("completion", "tools")),
+            "gemma3:4b": Served(capabilities=("completion", "tools", "vision")),
+        },
+        key="proxy-secret",
+    )
+    own_model.use_http(proxied)
+    try:
+        text_only = await check(
+            server_address("http://127.0.0.1:11434"), "qwen3:4b", SecretStr("proxy-secret")
+        )
+        vision = await check(
+            server_address("http://127.0.0.1:11434"), "gemma3:4b", SecretStr("proxy-secret")
+        )
+    finally:
+        own_model.use_http(None)
+
+    assert text_only.sees is False
+    assert vision.sees is True

@@ -282,6 +282,85 @@ html.capsule-shell #root {
   background: color-mix(in srgb, var(--grow) 34%, transparent);
 }
 
+.capsule[data-pointed] {
+  padding-right: 11px;
+}
+
+.capsule-point-dock {
+  position: relative;
+  flex: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px 0 3px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--grow) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grow) 52%, transparent);
+  color: var(--ink-on-void);
+  cursor: pointer;
+}
+
+.capsule-point-dock::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+
+.capsule-point-dock:hover,
+.capsule-point-dock:focus-visible {
+  background: color-mix(in srgb, var(--grow) 30%, transparent);
+}
+
+.capsule-point-working {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 2px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--grow) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grow) 46%, transparent);
+}
+
+.capsule-point-thumb {
+  display: block;
+  width: 24px;
+  height: 18px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid rgba(237, 235, 240, 0.28);
+  flex: none;
+}
+
+.capsule-point-working .capsule-point-thumb {
+  width: 22px;
+  height: 16px;
+  border-radius: 5px;
+}
+
+.capsule-point-size {
+  font: 500 11px/1 var(--font);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  color: rgba(237, 235, 240, 0.88);
+  white-space: nowrap;
+}
+
+.capsule-point-caps {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+}
+
+.capsule-point-caps .capsule-cap {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .capsule-line {
     transition: none;

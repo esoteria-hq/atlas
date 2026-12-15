@@ -9,6 +9,7 @@ import type {
 import type { HeardOutcome } from "./capsule";
 export type {
   OfferedMeeting,
+  PointedTarget,
   CapsuleView,
   NoticeAct,
   SheetRoom,

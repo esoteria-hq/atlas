@@ -150,6 +150,12 @@ def fail(database: sqlite3.Connection, session: str, reason: str, now: float) ->
                 ("The original work was stopped.", session),
             )
             return
+        if found and financial_evidence.has_removed_connection(database, session):
+            database.execute(
+                "UPDATE financial_cards SET state='stopped',error=? WHERE session_id=?",
+                ("A financial evidence connection was removed or revoked.", session),
+            )
+            return
         database.execute(
             "UPDATE financial_cards SET state=CASE WHEN attempts>=6 THEN 'blocked' ELSE "
             "'retry' END,"

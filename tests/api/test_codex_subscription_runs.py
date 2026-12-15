@@ -255,3 +255,40 @@ def test_a_codex_run_can_update_its_todo_checklist(rpc: Rpc, fake_codex: FakeCod
     answer = str(fake_codex.runs[-1].answers["call_todo"]["contentItems"][0]["text"])
     assert "checklist update rejected" not in answer
     assert [item["text"] for item in task["todos"]["items"]] == ["Check fares"]
+
+
+def test_a_background_codex_run_defers_for_retry_after_transient_codex_drop(
+    rpc: Rpc, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas.harness import codex_turns
+    from atlas.harness.codex_app_server import CodexBroke
+
+    turn_cls = codex_turns._Turn  # pyright: ignore[reportPrivateUsage] - injects startup drop
+    original_start = turn_cls._start  # pyright: ignore[reportPrivateUsage] - calls real start on retry
+    dropped = {"once": False}
+
+    async def flaky_start(self: Any, codex: Any, body: Any) -> None:
+        if not dropped["once"]:
+            dropped["once"] = True
+            raise CodexBroke("Codex subprocess exited unexpectedly")
+        await original_start(self, codex, body)
+
+    monkeypatch.setattr(turn_cls, "_start", flaky_start)
+
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Shipping",
+            "instruction": "Check shipping changes",
+            "trigger": {"kind": "schedule", "cron": "0 9 * * *"},
+        },
+    )["routine"]
+    fake_codex.turn(
+        Step(Call("UpdateRoutineProgress", {"action": "update", "quiet": True})),
+        Step("Nothing changed."),
+    )
+
+    task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
+    settled = _settled(rpc, task_id)
+    assert settled["status"] == "waiting"
+    assert settled["wait_reason"] == "provider"

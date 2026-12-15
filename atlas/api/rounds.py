@@ -92,7 +92,7 @@ def _round(
         return False
     if coordinator_reports.working(database):
         return False
-    if not round_messages.has_anything(database):
+    if not round_messages.has_anything(database, devices):
         _skipped(database, slot, "nothing for the round to go over", now)
         return True
     first = not rounds.since(database, _day(slot).timestamp())

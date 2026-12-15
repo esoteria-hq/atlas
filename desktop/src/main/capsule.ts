@@ -71,7 +71,7 @@ export const PRESS_LINGER_MS = 10_000;
 
 const pressable = (view: CapsuleView): boolean =>
   (view.kind === "notice" && view.act !== undefined) ||
-  (view.kind === "listening" && view.canPoint === true && !view.bead) ||
+  (view.kind === "listening" && (view.canPoint === true || Boolean(view.pointed)) && !view.bead) ||
   view.kind === "point-ask" ||
   view.kind === "answer" ||
   view.kind === "questions" ||

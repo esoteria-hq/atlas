@@ -218,6 +218,7 @@ def concerns(
         *_beside_recovery(engine, recovery, frozenset(work)),
         Concern(
             "ready_work",
+            start=recovery.release_stuck_reads,
             cadence=EveryPass(_unless_emergency_stopped(database, recovery.take_up_ready)),
             close=recovery.close,
             needs=(RESTART_YIELD,),

@@ -21,12 +21,14 @@ from atlas.harness.codex_turns import (
     error_kind,
     failure,
     refused_words,
+    turn_inputs,
     usage_of,
 )
 from atlas.harness.fast_side_calls import uses_warm_codex
 from atlas.harness.model_call_limits import Limits
 from atlas.harness.model_errors import ModelError, ModelTooSlow, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
+from atlas.pictures import Picture
 from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
@@ -140,20 +142,10 @@ async def _turn(
     thread, model = await codex_program.start_thread(
         opened, [], str(body["instructions"]), disabled=disabled
     )
-    inputs: list[JsonObject] = [
-        {
-            "type": "text",
-            "text": one_shot(cast(list[JsonObject], body["input"])),
-            "text_elements": [],
-        }
-    ]
-    if request.picture is not None:
-        inputs.append(
-            {
-                "type": "image",
-                "url": f"data:{request.picture.media_type};base64,{request.picture.data}",
-            }
-        )
+    parts = list(one_shot(cast(list[JsonObject], body["input"])))
+    if request.picture is not None and not any(isinstance(part, Picture) for part in parts):
+        parts.append(request.picture)
+    inputs = turn_inputs(parts)
     turn: JsonObject = {
         "threadId": thread,
         "input": inputs,

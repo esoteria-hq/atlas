@@ -416,7 +416,7 @@ function feedsTile(read: FeedListResult): Connector {
     status: n ? "on" : "off",
     connect: null,
     copy: { purpose: read.notice },
-    access: { found: n ? `${n} ${n === 1 ? "feed" : "feeds"}` : null },
+    access: { read: { found: n ? `${n} ${n === 1 ? "feed" : "feeds"}` : null } },
     local: { kind: "feeds", read },
   };
 }

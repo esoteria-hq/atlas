@@ -42,7 +42,9 @@ async def imessage_search(args: JsonObject, context: ToolContext) -> str:
     query, person = text(args, "query"), text(args, "person")
     if query is None and person is None:
         return tool_error(
-            "Give query (words in the texts) or person (a phone number or email), or both."
+            "Give query (words in the texts) or person (a phone number or email), or both. "
+            "To list recent conversations without a keyword, use ListIMessageConversations "
+            "or ReadIMessageActivity."
         )
     zone = config.rep_timezone() or UTC
     try:

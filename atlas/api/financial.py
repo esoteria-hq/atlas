@@ -26,7 +26,7 @@ from atlas.source_refs import SourceRef, read_sources
 from atlas.store import financial, financial_recovery, round_started, tasks
 from atlas.store.db import transaction
 from atlas.store.financial_brief import brief
-from atlas.store.financial_evidence import origin_task, readable
+from atlas.store.financial_evidence import has_removed_connection, origin_task, readable
 from atlas.store.lifecycles import TASKS
 from atlas.store.money_lifecycles import FINANCIAL_CARDS
 from atlas.store.month_worth import Month
@@ -134,6 +134,14 @@ async def _evaluate(
         financial.remember(
             database, session, "context", context, clock().timestamp(), references[:32]
         )
+        if has_removed_connection(database, session):
+            financial.fail(
+                database,
+                session,
+                "A financial evidence connection was removed or revoked.",
+                clock().timestamp(),
+            )
+            return
         short = redact(brief(source_context, references[:32], session, clock().timestamp()))
         evidence = f'The card (source "card"):\n{card}\nIts context (source "context"):\n{short}'
         user = redact(

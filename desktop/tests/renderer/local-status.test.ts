@@ -106,9 +106,9 @@ describe("Obsidian's vault status", () => {
     });
   });
 
-  it("says Needs you when the vault cannot be reached and Off when disconnected", () => {
+  it("says Can't reach vault when the vault cannot be reached and Off when disconnected", () => {
     expect(localStatus(vaultConnector("/notes/Sales", { problem: "missing" }), false)).toEqual({
-      words: "Needs you",
+      words: "Can't reach vault",
       health: "lost",
     });
     expect(localStatus(vaultConnector("/notes/Sales", { connected: false }), false)).toEqual({

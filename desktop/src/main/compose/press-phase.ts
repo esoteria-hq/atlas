@@ -10,7 +10,7 @@ import {
   type RunFailure,
   type SessionEvent,
 } from "../../contract/generated";
-import type { NoticeAct, PressOutcome, SeenRow } from "../../preload/bridge";
+import type { NoticeAct, PointedTarget, PressOutcome, SeenRow } from "../../preload/bridge";
 import { OPEN_ATLAS, OPEN_MODEL } from "./capsule-words";
 import { type HeldOn, heldOn, NO_AI } from "../../shared/no-ai";
 import type { Seen } from "./seen";
@@ -95,8 +95,11 @@ export const THINKING = { kind: "working", going: false, line: null } as const;
  * them. */
 export const HEARD_MS = 600;
 
-export const thinking = (heard: string | null | undefined) =>
-  heard?.trim() ? { ...THINKING, heard: heard.trim() } : THINKING;
+export const thinking = (heard: string | null | undefined, pointed?: PointedTarget | null) => ({
+  ...THINKING,
+  ...(heard?.trim() && { heard: heard.trim() }),
+  ...(pointed && { pointed }),
+});
 
 /** The press ended before its words did anything (Esc, or the capsule closed). */
 export const STOPPED: PressOutcome = { went: "nothing", notice: null };
@@ -115,6 +118,10 @@ interface WorkingHeard {
   text: string | null;
   until: number;
 }
+
+/** Whether this press targets a screen region picked with Point and Chat. */
+type PointState = { kind: "none" } | { kind: "pointed"; target: PointedTarget };
+export const NO_POINT: PointState = { kind: "none" };
 
 /** Optional visual and status accessories shown on an answer sheet. */
 interface AnswerSheet {
@@ -163,6 +170,8 @@ export interface Working {
   streamed: string;
   /** Whether any live tokens streamed during this run, so finish skips word-by-word reveal. */
   streamedAny: boolean;
+  /** Cropped screen area picked with Point and Chat, carried through working and answer views. */
+  point: PointState;
 }
 
 export interface Answer {
@@ -188,6 +197,7 @@ export interface Answer {
   /** Final answer was already streamed live into the sheet. */
   instant: boolean;
   sheet: AnswerSheet;
+  point: PointState;
 }
 
 export interface PointAsk {
@@ -197,8 +207,21 @@ export interface PointAsk {
   thumbnail: string;
   width: number;
   height: number;
+  line?: string | null;
   timer: ReadingClock;
   context: Promise<Capture>;
+}
+
+export function pointedOf(
+  point: Pick<PointAsk, "label" | "thumbnail" | "width" | "height">,
+): PointedTarget {
+  return {
+    label: point.label,
+    sizeLabel: `${Math.round(point.width)} × ${Math.round(point.height)}`,
+    thumbnail: point.thumbnail,
+    width: point.width,
+    height: point.height,
+  };
 }
 
 export type Phase =
@@ -220,6 +243,14 @@ export type Phase =
        * with no words the card does not come back. */
       cameForward?: true;
       context?: Promise<Capture>;
+      /** Cropped screen region docked inside the listening pill. */
+      pointed?: PointedTarget;
+      /** Entered listening straight from Point selection (not manually over the typing box):
+       * Escape cancels cleanly to idle instead of opening the typing box. */
+      autoPointed?: true;
+      /** Actionable mic/voice failure line intercepted while a picked region stands under this
+       * press, shown in the fallback point-ask sheet so the user keeps their crop. */
+      fallbackLine?: string;
     }
   | Working
   | Answer
@@ -325,7 +356,8 @@ export function takeEvent(working: Working, event: SessionEvent): EventOutcome {
 /** The capsule while the press works: live streamed tokens show in the answer sheet, otherwise
  * what Atlas heard holds the line's place until a Status line has shown. */
 export function workingView(working: Working): CapsuleView {
-  const { going, line, timers } = working;
+  const { going, line, timers, point } = working;
+  const pointed = point.kind === "pointed" ? point.target : undefined;
   if (working.streamed.length > 0 && !timers.still) {
     working.heard.text = null;
     return {
@@ -334,24 +366,28 @@ export function workingView(working: Working): CapsuleView {
       insertable: false,
       line: null,
       streaming: true,
+      ...(pointed && { pointed }),
     };
   }
   const shown = timers.still ? NOTICES.busy : line;
   if (line !== null) working.heard.text = null;
   const heard = working.heard.text;
   return shown === null && heard
-    ? { kind: "working", going, line: null, heard }
+    ? { kind: "working", going, line: null, heard, ...(pointed && { pointed }) }
     : // The key pressed while Atlas works is told how to stop it at once.
       {
         kind: "working",
         going,
         line: shown,
         ...(timers.still && { escNow: true as const }),
+        ...(pointed && { pointed }),
       };
 }
 
 export function answerView(answer: Answer): CapsuleView {
-  const { text, insertable, line, card, app, settled, askMore, openable, instant, sheet } = answer;
+  const { text, insertable, line, card, app, settled, askMore, openable, instant, sheet, point } =
+    answer;
+  const pointed = point.kind === "pointed" ? point.target : undefined;
   const { seen, connect, visual } = sheet;
   const closesAt = answer.timer.closesAt;
   return {
@@ -369,6 +405,7 @@ export function answerView(answer: Answer): CapsuleView {
     ...(instant && { instant: true as const }),
     ...(closesAt !== null && { closesAt }),
     ...(card && { card: card.view }),
+    ...(pointed && { pointed }),
   };
 }
 
@@ -390,5 +427,6 @@ export function pointAskView(point: PointAsk): CapsuleView {
     thumbnail: point.thumbnail,
     width: point.width,
     height: point.height,
+    ...(point.line && { line: point.line }),
   };
 }

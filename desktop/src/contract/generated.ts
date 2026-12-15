@@ -4334,6 +4334,8 @@ export interface ConnectionView {
   sign_out_help_url?: string | null;
   /** Products requested on the last sign-in that were not granted or were blocked. */
   blocked_products?: string[];
+  /** Count of repositories selected for a GitHub connection; omitted for other providers. */
+  selected_repositories?: number | null;
 }
 
 export type ConnectionListParams = Record<string, never>;
