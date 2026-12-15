@@ -13,7 +13,7 @@ const LEFT = 48;
 const plain = (value: number): string =>
   Math.abs(value) >= 1000
     ? value.toLocaleString("en-US", { maximumFractionDigits: 1 })
-    : String(value);
+    : String(Number(value.toFixed(4)));
 
 const largest = (least: number, values: number[]): number =>
   values.reduce((most, value) => Math.max(most, value), least);
