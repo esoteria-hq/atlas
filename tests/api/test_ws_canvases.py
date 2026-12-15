@@ -294,6 +294,72 @@ def test_a_routine_run_rewrites_its_canvas_with_the_week_s_numbers(
     assert shown["version"] == 2 and "$190,000" in shown["module"]
 
 
+def test_canvas_and_routine_track_version_lineage(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    made = run_tool(fake_openai, rpc, "WriteCanvas", {"contents": PIPELINE}).result
+    initial = rpc.call("canvas.get", {"file_id": made["file"]["id"]})["canvas"]
+    assert initial["linked_routines"] == []
+    assert initial["updated_by_routine"] is None
+
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Monday pipeline",
+            "instruction": "Refresh my Q4 pipeline Canvas each Monday.",
+            "trigger": {"kind": "schedule", "cron": "0 9 * * 1"},
+        },
+    )["routine"]
+    fake_openai.reply(
+        ToolCall(
+            "WriteCanvas",
+            {
+                "canvas_id": made["canvas_id"],
+                "contents": PIPELINE.replace('"$168,000"', '"$190,000"'),
+            },
+        )
+    )
+    fake_openai.reply("Updated the Canvas.")
+    task = settled(rpc, rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"])
+    assert task["status"] == "completed"
+
+    shown = rpc.call("canvas.get", {"file_id": made["file"]["id"]})["canvas"]
+    assert len(shown["linked_routines"]) == 1
+    linked = shown["linked_routines"][0]
+    assert linked["id"] == routine["id"]
+    assert linked["name"] == "Monday pipeline"
+    assert linked["enabled"] is True
+    assert linked["schedule"] == "0 9 * * 1"
+    assert linked["last_run_at"] is not None
+    assert linked["last_updated_at"] is not None
+    assert shown["updated_by_routine"] == linked
+
+    [listed_routine] = [
+        item for item in rpc.call("routine.list")["routines"] if item["id"] == routine["id"]
+    ]
+    assert listed_routine["linked_canvases"] == [
+        {
+            "canvas_id": made["canvas_id"],
+            "file_id": shown["file_id"],
+            "title": "Q4 pipeline",
+            "last_updated_at": linked["last_updated_at"],
+        }
+    ]
+
+    edited = run_tool(
+        fake_openai,
+        rpc,
+        "EditCanvas",
+        {"canvas_id": made["canvas_id"], "old_string": '"$190,000"', "new_string": '"$205,000"'},
+    ).result
+    after_chat_edit = rpc.call("canvas.get", {"file_id": edited["file"]["id"]})["canvas"]
+    assert [item["id"] for item in after_chat_edit["linked_routines"]] == [routine["id"]]
+    assert after_chat_edit["updated_by_routine"] is None
+
+    [listed_after_edit] = [
+        item for item in rpc.call("routine.list")["routines"] if item["id"] == routine["id"]
+    ]
+    assert listed_after_edit["linked_canvases"][0]["file_id"] == edited["file"]["id"]
+
+
 def test_a_message_about_a_clicked_part_reaches_the_model_naming_its_place(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
