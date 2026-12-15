@@ -1,0 +1,35 @@
+{
+  "sync": "de5198eee50026605410a2bf5bf4ad0faf1ec21f",
+  "skill": "formal-page-screen",
+  "covers": {
+    "cloud_computer/cloud_computer/page_screen.py": {
+      "PageScreens.serve": "efbe72786708ff92",
+      "_PageScreen.viewed": "d8fd90b920a26137",
+      "_PageScreen.handed_back": "a205acd467be478c",
+      "_PageScreen._look": "1c063b53c651ac19",
+      "_PageScreen._framed": "35e309314c3f41fe",
+      "_PageScreen._capture_settled": "8bf0dea41ecfe8dd",
+      "_PageScreen._work": "52123f2a96146387"
+    },
+    "cloud_computer/cloud_computer/page_screen_lens.py": {
+      "PageLens.aim": "dd268e3123234760",
+      "PageLens._let_go": "ac8671ad65a12268",
+      "PageLens.capture_crisp": "5db085743ce4c41a"
+    },
+    "cloud_computer/cloud_computer/screen.py": {
+      "Control.may_input": "e00566ee095012fc",
+      "Control.automation": "0ee7b4fa5b87eee3",
+      "Control.take_over_safely": "d43b6691ec62e7b0",
+      "Control.hand_back_safely": "0bab2558f6ff4b24"
+    },
+    "cloud_computer/cloud_computer/own_agent_jobs.py": {
+      "OwnAgentJobs.cancel": "0370a991be845d0a",
+      "OwnAgentJobs._looked": "dd34881684bbcd93",
+      "OwnAgentJobs._ended": "60db70cf314e02f6"
+    },
+    "cloud_computer/cloud_computer/terminal.py": {
+      "LocalTerminal.run": "94c4ecf714c07ebe",
+      "LocalTerminal.stop_task": "6ed164359c3023bc"
+    }
+  }
+}

@@ -1,91 +1,68 @@
 """Wire-byte optimizations for PageScreen, PageLens, native screenshots, and teaching video."""
 
 import asyncio
+import contextlib
 import io
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, cast
 
 import pytest
 from PIL import Image, ImageDraw
 
-from cloud_computer.browsers import Browsers
+from cloud_computer import page_screen
 from cloud_computer.capture_video import screen_recording_arguments
-from cloud_computer.page_screen import (
-    SHARPEST,
-    _PageScreen,  # pyright: ignore[reportPrivateUsage] - test verifies frame dedup and join directly
-    _Viewer,  # pyright: ignore[reportPrivateUsage] - test inspects queued viewer frames directly
-    picture_box,
-)
-from cloud_computer.page_screen_frames import CrispFrame, PageFrame, View, decode_to_viewer, encode
-from cloud_computer.page_screen_lens import (
-    JPEG_QUALITY,
-    Fit,
-    PageLens,
-    Sight,
-    _optimize_crisp_png,  # pyright: ignore[reportPrivateUsage] - test verifies PNG optimization directly
+from cloud_computer.page_screen import SHARPEST, PageScreens, picture_box
+from cloud_computer.page_screen_frames import CrispFrame, PageFrame, View
+from cloud_computer.page_screen_lens import JPEG_QUALITY, Fit, PageLens, Sight
+from tests.fake_lens import (
+    CrispControl,
+    FakeBrowser,
+    FakeBrowsers,
+    FakeLens,
+    FakeWebSocket,
+    RecordingCDPClient,
 )
 
 
-class _RecordingCDP:
-    def __init__(self) -> None:
-        self.calls: list[tuple[str, dict[str, Any]]] = []
-
-    async def send_raw(
-        self,
-        method: str,
-        params: dict[str, Any] | None = None,
-        session_id: str | None = None,
-    ) -> dict[str, Any]:
-        del session_id
-        self.calls.append((method, dict(params or {})))
-        if method == "Target.attachToTarget":
-            return {"sessionId": "sess-1"}
-        return {}
-
-
-class _FakeTransfers:
-    async def reassert(self) -> None:
-        return None
-
-
-class _FakeChrome:
-    transfers = _FakeTransfers()
-
-
-class _FakeSocket:
-    async def send_bytes(self, data: bytes) -> None:
-        del data
-
-
-def _blank_screen(viewer: _Viewer) -> _PageScreen:
-    from collections import OrderedDict
-
-    screen = _PageScreen.__new__(_PageScreen)
-    screen._seq = 0  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._view = View(width=900, height=600, scale=2.0, keys="mac")  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._viewers = {viewer}  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._shapes = OrderedDict()  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._capturing_crisp = True  # pyright: ignore[reportPrivateUsage] - avoids scheduling settle task in sync unit test
-    screen._settle_task = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._lens = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._nudged = asyncio.Event()  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._browsers = cast(Browsers, object())  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._status = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._page = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._tabs = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._dialog = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._file_chooser = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._downloads = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    screen._media = None  # pyright: ignore[reportPrivateUsage] - unit test seeds screen state
-    return screen
+@asynccontextmanager
+async def _serving(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    crisp: CrispControl | None = None,
+    settle_delay: float = 0.01,
+) -> AsyncGenerator[tuple[PageScreens, FakeLens, FakeWebSocket]]:
+    created: list[FakeLens] = []
+    opened = asyncio.Event()
+    monkeypatch.setattr(page_screen, "_SETTLE_DELAY", settle_delay)
+    monkeypatch.setattr(
+        PageLens,
+        "open",
+        FakeLens.open_factory(crisp=crisp, created=created, opened=opened),
+    )
+    browser = FakeBrowser(front_tab="tab-1")
+    browsers = FakeBrowsers(browser=browser, task_id="task-1")
+    screens = PageScreens(browsers, hidden=lambda text: text, tick=0.01)
+    viewer = FakeWebSocket()
+    viewer.push_view(View(width=900, height=600, scale=2.0, keys="mac"))
+    serving = asyncio.create_task(screens.serve("task-1", viewer, on_input=lambda: None))
+    try:
+        async with asyncio.timeout(2.0):
+            await opened.wait()
+        await created[0].wait_fit()
+        yield screens, created[0], viewer
+    finally:
+        viewer.disconnect()
+        with contextlib.suppress(BaseException):
+            await asyncio.wait_for(serving, timeout=2.0)
 
 
 @pytest.mark.anyio
 async def test_screencast_uses_tuned_jpeg_quality_and_capped_dpr() -> None:
-    cdp = _RecordingCDP()
+    cdp = RecordingCDPClient()
     lens = PageLens(
-        cast(Any, _FakeChrome()),
-        cast(Any, cdp),
+        FakeBrowser(),
+        cdp,
         on_frame=lambda _jpeg, _page: None,
         on_opened=lambda _tid, _opener: None,
         on_closed=lambda _tid, _opener: None,
@@ -105,82 +82,116 @@ async def test_screencast_uses_tuned_jpeg_quality_and_capped_dpr() -> None:
     assert picture_box(View(900, 600, 2.0, "mac")) == (1350, 900)
 
 
-def test_framed_skips_identical_jpeg_and_sends_when_content_or_page_changes() -> None:
-    viewer = _Viewer(cast(Any, _FakeSocket()))
-    screen = _blank_screen(viewer)
+@pytest.mark.anyio
+async def test_framed_skips_identical_jpeg_and_sends_when_content_or_page_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    crisp = CrispControl(png=None)
+    async with _serving(monkeypatch, crisp=crisp, settle_delay=60.0) as (_, lens, viewer):
+        lens.emit_frame(b"\xff\xd8\xffframe-a", (900.0, 600.0))
+        frames = await viewer.wait_frames(1)
+        assert isinstance(frames[0], PageFrame)
+        assert frames[0].seq == 1
 
-    screen._framed(b"\xff\xd8\xffframe-a", (900.0, 600.0))  # pyright: ignore[reportPrivateUsage] - direct frame delivery test
-    first = viewer.frame
-    assert first is not None
-    assert isinstance(decode_to_viewer(first), PageFrame)
-    assert screen._seq == 1  # pyright: ignore[reportPrivateUsage] - inspects sequence after first frame
+        lens.emit_frame(b"\xff\xd8\xffframe-a", (900.0, 600.0))
+        await asyncio.sleep(0.02)
+        assert len(viewer.frames()) == 1
 
-    viewer.frame = None
-    screen._framed(b"\xff\xd8\xffframe-a", (900.0, 600.0))  # pyright: ignore[reportPrivateUsage] - duplicate frame should be skipped
-    assert viewer.frame is None
-    assert screen._seq == 1  # pyright: ignore[reportPrivateUsage] - duplicate frame must not advance sequence
+        lens.emit_frame(b"\xff\xd8\xffframe-a", (800.0, 600.0))
+        frames = await viewer.wait_frames(2)
+        assert isinstance(frames[1], PageFrame)
+        assert frames[1].seq == 2
 
-    screen._framed(b"\xff\xd8\xffframe-a", (800.0, 600.0))  # pyright: ignore[reportPrivateUsage] - page dimension change must send
-    assert viewer.frame is not None
-    assert screen._seq == 2  # pyright: ignore[reportPrivateUsage] - dimension change advances sequence
+        lens.emit_frame(b"\xff\xd8\xffframe-b", (800.0, 600.0))
+        frames = await viewer.wait_frames(3)
+        assert isinstance(frames[2], PageFrame)
+        assert frames[2].seq == 3
 
-    viewer.frame = None
-    screen._framed(b"\xff\xd8\xffframe-b", (800.0, 600.0))  # pyright: ignore[reportPrivateUsage] - new image bytes must send
-    assert viewer.frame is not None
-    assert screen._seq == 3  # pyright: ignore[reportPrivateUsage] - new frame advances sequence
-
-    class _GenLens:
-        stream_gen = 2
-
-    screen._lens = cast(Any, _GenLens())  # pyright: ignore[reportPrivateUsage] - simulates screencast restart
-    viewer.frame = None
-    screen._framed(b"\xff\xd8\xffframe-b", (800.0, 600.0))  # pyright: ignore[reportPrivateUsage] - restarted screencast must send even identical bytes
-    assert viewer.frame is not None
-    assert screen._seq == 4  # pyright: ignore[reportPrivateUsage] - restarted screencast advances sequence
-
-
-def test_join_sends_only_crisp_when_up_to_date_and_only_jpeg_otherwise() -> None:
-    existing = _Viewer(cast(Any, _FakeSocket()))
-    screen = _blank_screen(existing)
-    screen._last = encode(PageFrame(1, b"\xff\xd8\xffjpeg"))  # pyright: ignore[reportPrivateUsage] - seeds cached JPEG
-    screen._last_crisp = encode(CrispFrame(1, b"\x89PNG\r\n\x1a\ncrisp"))  # pyright: ignore[reportPrivateUsage] - seeds cached crisp PNG
-
-    joining_settled = _Viewer(cast(Any, _FakeSocket()))
-    screen.join(joining_settled)
-    assert list(joining_settled._said) == []  # pyright: ignore[reportPrivateUsage] - must not send JPEG alongside crisp PNG
-    assert joining_settled.frame == screen._last_crisp  # pyright: ignore[reportPrivateUsage] - must send crisp PNG
-
-    screen._last_crisp = None  # pyright: ignore[reportPrivateUsage] - clears crisp cache to test unsettled join
-    joining_unsettled = _Viewer(cast(Any, _FakeSocket()))
-    screen.join(joining_unsettled)
-    assert list(joining_unsettled._said) == []  # pyright: ignore[reportPrivateUsage] - must not duplicate frame in queue
-    assert joining_unsettled.frame == screen._last  # pyright: ignore[reportPrivateUsage] - must send cached JPEG when unsettled
+        lens.stream_gen += 1
+        lens.emit_frame(b"\xff\xd8\xffframe-b", (800.0, 600.0))
+        frames = await viewer.wait_frames(4)
+        assert isinstance(frames[3], PageFrame)
+        assert frames[3].seq == 4
 
 
 @pytest.mark.anyio
-async def test_capture_settled_skips_identical_crisp_png() -> None:
-    class _ConstantCrispLens:
-        dialog_open = False
+async def test_join_sends_only_crisp_when_up_to_date_and_only_jpeg_otherwise(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    started, release = asyncio.Event(), asyncio.Event()
+    release.set()
+    crisp = CrispControl(
+        png=b"\x89PNG\r\n\x1a\ncrisp",
+        started=started,
+        release=release,
+    )
+    async with _serving(monkeypatch, crisp=crisp, settle_delay=0.01) as (screens, lens, viewer):
+        lens.emit_frame(b"\xff\xd8\xffjpeg-1", (900.0, 600.0))
+        frames = await viewer.wait_frames(2)
+        assert isinstance(frames[0], PageFrame)
+        assert isinstance(frames[1], CrispFrame)
 
-        async def capture_crisp(self) -> bytes:
-            return b"\x89PNG\r\n\x1a\nsame-png"
+        joining_settled = FakeWebSocket()
+        settled_task = asyncio.create_task(
+            screens.serve("task-1", joining_settled, on_input=lambda: None)
+        )
+        try:
+            settled_frames = await joining_settled.wait_frames(1)
+            await asyncio.sleep(0.02)
+            assert len(settled_frames) == 1
+            assert isinstance(settled_frames[0], CrispFrame)
+            assert settled_frames[0].png == b"\x89PNG\r\n\x1a\ncrisp"
+        finally:
+            joining_settled.disconnect()
+            with contextlib.suppress(BaseException):
+                await asyncio.wait_for(settled_task, timeout=2.0)
 
-    viewer = _Viewer(cast(Any, _FakeSocket()))
-    screen = _blank_screen(viewer)
-    screen._seq = 1  # pyright: ignore[reportPrivateUsage] - seeds current sequence
-    screen._capturing_crisp = False  # pyright: ignore[reportPrivateUsage] - enables crisp capture
-    screen._lens = cast(Any, _ConstantCrispLens())  # pyright: ignore[reportPrivateUsage] - injects constant PNG lens
+        release.clear()
+        lens.emit_frame(b"\xff\xd8\xffjpeg-2", (900.0, 600.0))
+        await viewer.wait_frames(3)
 
-    await screen._capture_settled(1)  # pyright: ignore[reportPrivateUsage] - first capture sends crisp frame
-    assert viewer.frame is not None
-    assert isinstance(decode_to_viewer(viewer.frame), CrispFrame)
+        joining_unsettled = FakeWebSocket()
+        unsettled_task = asyncio.create_task(
+            screens.serve("task-1", joining_unsettled, on_input=lambda: None)
+        )
+        try:
+            unsettled_frames = await joining_unsettled.wait_frames(1)
+            await asyncio.sleep(0.02)
+            assert len(unsettled_frames) == 1
+            assert isinstance(unsettled_frames[0], PageFrame)
+            assert unsettled_frames[0].jpeg == b"\xff\xd8\xffjpeg-2"
+        finally:
+            release.set()
+            joining_unsettled.disconnect()
+            with contextlib.suppress(BaseException):
+                await asyncio.wait_for(unsettled_task, timeout=2.0)
 
-    viewer.frame = None
-    await screen._capture_settled(1)  # pyright: ignore[reportPrivateUsage] - identical PNG is deduplicated
-    assert viewer.frame is None
+
+@pytest.mark.anyio
+async def test_capture_settled_skips_identical_crisp_png(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    started, release = asyncio.Event(), asyncio.Event()
+    crisp = CrispControl(png=b"\x89PNG\r\n\x1a\nsame-png", started=started, release=release)
+    async with _serving(monkeypatch, crisp=crisp, settle_delay=0.01) as (_, lens, viewer):
+        lens.emit_frame(b"\xff\xd8\xffframe-1", (900.0, 600.0))
+        await asyncio.wait_for(started.wait(), timeout=2.0)
+
+        # An in-flight JPEG during capture 1 reschedules capture 2 with _last_crisp populated.
+        lens.emit_frame(b"\xff\xd8\xffframe-2", (900.0, 600.0))
+        await viewer.wait_frames(2)
+        release.set()
+
+        await viewer.wait_frames(3)
+        await crisp.wait_calls(2)
+        await asyncio.sleep(0.02)
+
+        crisp_frames = [f for f in viewer.frames() if isinstance(f, CrispFrame)]
+        assert len(crisp_frames) == 1
 
 
-def test_optimize_crisp_png_shrinks_rgba_chrome_screenshots_losslessly() -> None:
+@pytest.mark.anyio
+async def test_optimize_crisp_png_shrinks_rgba_chrome_screenshots_losslessly() -> None:
     img = Image.new("RGBA", (600, 400), (255, 255, 255, 255))
     draw = ImageDraw.Draw(img)
     for y in range(20, 380, 30):
@@ -190,12 +201,28 @@ def test_optimize_crisp_png_shrinks_rgba_chrome_screenshots_losslessly() -> None
     img.save(buf, format="PNG", compress_level=1)
     chrome_png = buf.getvalue()
 
-    optimized = _optimize_crisp_png(chrome_png)
+    cdp = RecordingCDPClient(screenshot_png=chrome_png)
+    lens = PageLens(
+        FakeBrowser(),
+        cdp,
+        on_frame=lambda _jpeg, _page: None,
+        on_opened=lambda _tid, _opener: None,
+        on_closed=lambda _tid, _opener: None,
+    )
+    lens.pages["tab-1"] = None
+    await lens.aim(
+        Sight(tab="tab-1", fit=Fit(600, 400, 1.0), focused=True, picture=(600, 400)),
+        layout=(1280, 800, 1.0),
+    )
+
+    optimized = await lens.capture_crisp()
+    assert optimized is not None
     assert optimized.startswith(b"\x89PNG\r\n\x1a\n")
     assert len(optimized) < len(chrome_png)
     assert Image.open(io.BytesIO(optimized)).tobytes() == img.convert("RGB").tobytes()
-    # Non-PNG input falls back untouched.
-    assert _optimize_crisp_png(b"not-a-png") == b"not-a-png"
+
+    cdp.screenshot_png = b"not-a-png"
+    assert await lens.capture_crisp() == b"not-a-png"
 
 
 def test_screen_recording_arguments_bound_resolution_and_crf() -> None:
