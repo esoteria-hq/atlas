@@ -1,7 +1,7 @@
 // Helpers for deep-linking Canvas artifacts back into Work ▸ Make.
 import type { ArtifactView } from "../../../contract/generated";
 
-export interface CanvasPieceRef {
+interface CanvasPieceRef {
   file: ArtifactView;
   pieceId: string;
 }

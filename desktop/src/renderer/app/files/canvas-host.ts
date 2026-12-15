@@ -18,7 +18,7 @@ export interface CanvasLinkedRoutine {
   last_updated_at?: number | null;
 }
 
-export type CanvasHostMessage =
+type CanvasHostMessage =
   | HostMessage
   | { readonly kind: "run_routine"; readonly routineId: string; readonly label: string }
   | {

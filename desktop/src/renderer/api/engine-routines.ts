@@ -193,7 +193,9 @@ async function inWords<T>(sent: Promise<T>): Promise<T> {
 
 const displayCanvases = new WeakMap<RoutineDisplay, readonly LinkedCanvas[]>();
 
-/** Attaches linked Canvases to a routine's display record without altering serialized copy shapes. */
+/**
+ * Attaches linked Canvases to a routine's display record without altering serialized copy shapes.
+ */
 function rememberLinkedCanvases(
   display: RoutineDisplay,
   canvases: readonly LinkedCanvas[],
