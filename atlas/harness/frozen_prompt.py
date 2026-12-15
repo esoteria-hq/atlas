@@ -131,12 +131,15 @@ def frozen_size(database: sqlite3.Connection, session_id: str) -> PromptSize:
 
 
 def _sent(
-    pinned: tuple[list[JsonObject], list[JsonObject]], kind: RunKind, size: PromptSize
+    pinned: tuple[list[JsonObject], list[JsonObject]],
+    kind: RunKind,
+    size: PromptSize,
+    unserved: frozenset[str] = frozenset(),
 ) -> list[JsonObject]:
     tools, catalog = pinned
     if size == "full":
         return tools
-    core = defined_tools(kind.toolset, size)
+    core = defined_tools(kind.toolset, size) - unserved
     bridges = [tool for tool in tools if tool["name"] in (GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL)]
     return [tool for tool in catalog if tool["name"] in core] + bridges
 
@@ -204,14 +207,15 @@ def frozen(
             )
         kind = kind_of(toolset, subagent[0], subagent=parent_id is not None)
         size = prompt_size(database, kind, users_own=users_own, model=model)
+        unserved = unserved_sent(database, toolset)
         tools, catalog = kind_tools(
             kind,
             working=_working(database, kind, devices),
             users_own=users_own,
-            unserved=unserved_sent(database, toolset),
+            unserved=unserved,
             size=size,
         )
-        tools = _sent((tools, catalog), kind, size)
+        tools = _sent((tools, catalog), kind, size, unserved)
         freeze_tools(database, session_id, tools)
         freeze_tool_catalog(database, session_id, catalog)
         prompt = build_system_prompt(
@@ -291,15 +295,16 @@ def _refreshed(
         subagent=bool(parent_id or (task and task.parent_id)),
     )
     size = prompt_size(database, kind, users_own=users_own, model=model)
+    unserved = unserved_sent(database, toolset)
     tools, catalog = kind_tools(
         kind,
         pinned=pinned,
         renamed=renamed,
         users_own=users_own,
-        unserved=unserved_sent(database, toolset),
+        unserved=unserved,
         size=size,
     )
-    tools = _sent((tools, catalog), kind, size)
+    tools = _sent((tools, catalog), kind, size, unserved)
     freeze_tools(database, session_id, tools)
     freeze_tool_catalog(database, session_id, catalog)
     set_session_model(database, session_id, model)

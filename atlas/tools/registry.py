@@ -323,7 +323,12 @@ async def dispatch(
     offered, arguments that are not a JSON object, and a handler that raises all come back as error
     results. A tool named by an old name, or given an argument by its old name (`atlas.tool_names`),
     runs as the tool it is now."""
-    from atlas.tools.discovery import BRIDGES, DEFINED_ANYWHERE, defined
+    from atlas.tools.discovery import (
+        BRIDGES,
+        DEFINED_ANYWHERE,
+        defined,
+        withheld_without_cloud_computer,
+    )
 
     context, offered = _back_on_the_line(context, current_names(offered))
     written, name = name, current_name(name)
@@ -335,7 +340,12 @@ async def dispatch(
         visible = offered
         if context.catalog.tool_catalog:
             toolset = context.run.toolset
-            visible = set(offered) & (BRIDGES | (defined(toolset) if toolset else DEFINED_ANYWHERE))
+            eager = (
+                defined(toolset) - withheld_without_cloud_computer(toolset)
+                if toolset
+                else DEFINED_ANYWHERE
+            )
+            visible = set(offered) & (BRIDGES | eager)
         available = ", ".join(sorted(visible))
         return outcome_of(tool_error(f"Tool '{name}' does not exist. Available tools: {available}"))
 
@@ -609,10 +619,10 @@ def assemble_tools(
     """The toolset's defined tools with the bridges, and the pinned concrete catalog, narrowed
     before assembling: to `allowed` for a session already pinned, else to the toolset less the
     retired tools."""
-    from atlas.tools.discovery import assemble, defined
+    from atlas.tools.discovery import assemble, defined, withheld_without_cloud_computer
 
     concrete = definitions(toolset, users_own=users_own, size=size)
-    defining = defined(toolset) - frozenset(unserved)
+    defining = defined(toolset) - frozenset(unserved) - withheld_without_cloud_computer(toolset)
     if allowed is not None:
         return assemble([tool for tool in concrete if tool["name"] in allowed], defining)
     return assemble([tool for tool in concrete if tool["name"] not in RETIRED], defining)
@@ -621,11 +631,11 @@ def assemble_tools(
 def unserved_sent(database: sqlite3.Connection, toolset: str) -> frozenset[str]:
     """The tools a kind of run sends only while the user's connections serve them
     (`discovery.sent_while_served`: a chat's news tools) that none serves now, such as Reddit's
-    before it is connected."""
-    from atlas.tools.discovery import sent_while_served
+    before it is connected, plus any eager tools withheld without a cloud computer."""
+    from atlas.tools.discovery import sent_while_served, withheld_without_cloud_computer
 
     names = sent_while_served(toolset)
-    return names - tools_connected(database, names)
+    return (names - tools_connected(database, names)) | withheld_without_cloud_computer(toolset)
 
 
 _ROOT_KEEPS = frozenset({"TodoWrite", "WriteFile", "EditFile", "GetUserVoice", "SetWritingFirst"})

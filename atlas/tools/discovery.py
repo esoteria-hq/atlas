@@ -11,6 +11,7 @@ from typing import Any, cast
 from jsonschema import Draft202012Validator
 from pydantic import BaseModel, Field
 
+from atlas import config
 from atlas.model_providers import PromptSize
 from atlas.store.custom_mcp import SavedMcp
 from atlas.tool_names import OLD_NAMESPACES, current_call, current_name, current_tool_call
@@ -275,6 +276,20 @@ def sent_while_served(toolset: str) -> frozenset[str]:
     news tools. One that can't run is left to the catalog rather than sent to fail, as the catalog
     lists an app's tools only while a connection serves them."""
     return NEWS_TOOLS if toolset == "chat" else frozenset()
+
+
+# Without a cloud computer, SearchFiles only reaches saved/ and notepad/. Leaving it in namespace
+# "atlas" instead of eagerly defining it for child subagents prevents models from mistaking it for
+# Google Drive or OneDrive search (SearchConnectedFiles).
+CLOUD_COMPUTER_ONLY_EAGER = frozenset({"SearchFiles"})
+
+
+def withheld_without_cloud_computer(toolset: str) -> frozenset[str]:
+    """The defined tools a kind of run sends eagerly only while a cloud computer is configured,
+    leaving them discoverable in the catalog otherwise."""
+    if toolset == "child" and not config.has_cloud_computer():
+        return CLOUD_COMPUTER_ONLY_EAGER
+    return frozenset()
 
 
 def assemble(
