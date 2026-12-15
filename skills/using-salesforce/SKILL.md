@@ -16,7 +16,7 @@ Bulk query/ingest jobs require retaining job IDs and checking results; closing a
 many changes. CSV upload takes a string body. Reports have separate routes. Existing Bulk jobs
 are checked before upload/finish/results; jobs targeting deletion or non-sales objects are refused.
 Record writes may trigger flows or send email; inspect the bundled effect.
-All mutations wait for exact action review. Account permissions and API limits still apply.
+All mutations go through exact action review. Still call `RunAppAction` for user-requested edits because the tool raises the review card automatically; do not skip calling it. Account permissions and API limits still apply.
 
 Use Contact/Account/Lead/Opportunity, activities/tasks, campaigns/members and existing custom
 sales objects; User/Group/UserRole are directory reads only. Nested composite/graph/collection
