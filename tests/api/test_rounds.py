@@ -670,6 +670,7 @@ def test_round_lists_online_mac_connectors_and_records_last_looked(
 
     config.save_rep_timezone("UTC")
     heartbeat_file.forget()
+    fake_openai.reply(ToolCall("ListIMessageConversations", {"limit": 5}))
     fake_openai.reply(
         ToolCall(
             "WriteRoundNote",
@@ -684,18 +685,21 @@ def test_round_lists_online_mac_connectors_and_records_last_looked(
     )
     fake_openai.reply("Noted.")
 
-    with mac_on_the_line(client, "imessage", "apple_notes", "obsidian", device_id="mac-1"):
+    with mac_on_the_line(client, "imessage", "apple_notes", "obsidian", device_id="mac-1") as mac:
         clock.now = at(10)
         [opening] = wait_rounds(fake_openai, 1)
         assert "connection_id device:mac-1" in opening
         assert "  - iMessage:" in opening
         assert "  - Notes:" in opening
         assert "  - Obsidian:" in opening
+        ask = mac.next_ask()
+        assert ask["method"] == "imessage.chats"
+        mac.answer(ask, {"chats": [], "more": False})
         until(lambda: ("device:mac-1", "iMessage") in _last_looked_keys())
     with closing(connect()) as database:
         looks = last_looked.every(database)
     assert looks[("device:mac-1", "iMessage")].round_at is not None
-    assert looks[("device:mac-1", "Obsidian")].round_at is not None
+    assert ("device:mac-1", "Obsidian") not in looks
 
 
 def _last_looked_keys() -> set[tuple[str, str]]:
