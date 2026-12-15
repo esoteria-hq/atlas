@@ -120,10 +120,17 @@ async def one_message(
 
 
 async def _channel(reach: Reach, slack: Slack, channel: str) -> SlackChannel | None:
-    if not is_channel_id(channel):
-        return await slack_finds.channel_named(reach, channel)
+    if is_channel_id(channel):
+        return await _channel_by_id(reach, slack, channel)
+    found = await slack_finds.channel_named(reach, channel)
+    if found is not None or not channel or channel.startswith("#"):
+        return found
+    return await _channel_by_id(reach, slack, channel)
+
+
+async def _channel_by_id(reach: Reach, slack: Slack, channel_id: str) -> SlackChannel | None:
     try:
-        return await slack.channel(reach, channel)
+        return await slack.channel(reach, channel_id)
     except ProviderError as error:
         if error.kind == "not_found":
             return None

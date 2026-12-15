@@ -104,10 +104,11 @@ async def find_channels(reach: Reach, query: str, *, limit: int) -> Finds[SlackC
     slack = reach.slack()
     if is_channel_id(query):
         return await _one(slack.channel(reach, query))
-    words = re.split(r"[\s\-_]+", query.lower().removeprefix("#").strip())
+    asked = query.strip()
+    words = re.split(r"[\s\-_]+", asked.lower().removeprefix("#").strip())
 
     def matches(channel: SlackChannel) -> bool:
-        return all(word in channel.name.lower() for word in words)
+        return channel.channel_id == asked or all(word in channel.name.lower() for word in words)
 
     finds = await _paged(reach, lambda cursor: slack.channels(reach, cursor=cursor), matches, limit)
     counted = [
@@ -119,11 +120,12 @@ async def find_channels(reach: Reach, query: str, *, limit: int) -> Finds[SlackC
 
 async def channel_named(reach: Reach, name: str) -> SlackChannel | None:
     """Archived ones too; None when there is none. Raises CutShort and ProviderError."""
-    slack, wanted = reach.slack(), name.lower().removeprefix("#")
+    asked = name.strip()
+    slack, wanted = reach.slack(), asked.lower().removeprefix("#")
     paging = _Paging(reach, lambda cursor: slack.channels(reach, cursor=cursor, archived=True))
     while (channels := await paging.next()) is not None:
         for channel in channels:
-            if channel.name.lower() == wanted:
+            if channel.channel_id == asked or channel.name.lower() == wanted:
                 return channel
     if paging.cut_short:
         raise CutShort(

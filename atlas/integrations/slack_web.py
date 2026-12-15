@@ -24,7 +24,7 @@ _MESSAGES = 100
 # A member id (U…, or W… in an Enterprise Grid org) and a conversation's id (C…, G…, D…). Slack's
 # handles and channel names are lowercase, so neither is ever mistaken for one.
 _MEMBER_ID = re.compile(r"[UW][A-Z0-9]{2,}")
-_CHANNEL_ID = re.compile(r"[CGD][A-Z0-9]{2,}")
+_CHANNEL_ID = re.compile(r"[CGD][A-Z0-9_]{2,}")
 
 
 @dataclass(frozen=True)
@@ -138,7 +138,7 @@ def message_link(link: str) -> MessageLink | None:
     (`https://acme.slack.com/archives/C123/p1760000000000200`, with `?thread_ts=…` for a reply);
     None for anything else."""
     parts = urlsplit(link.strip())
-    path = re.fullmatch(r"/archives/([CGD][A-Z0-9]{2,})/p(\d{7,})/?", parts.path)
+    path = re.fullmatch(r"/archives/([A-Za-z0-9][A-Za-z0-9_-]+)/p(\d{7,})/?", parts.path)
     if parts.scheme != "https" or not (parts.hostname or "").endswith(".slack.com") or not path:
         return None
     digits = path.group(2)
