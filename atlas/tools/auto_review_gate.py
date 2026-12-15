@@ -71,9 +71,8 @@ from atlas.tools.tool_context import ReviewAnswer, ReviewedCall, no_reviewer
 from atlas.tools.tool_effects import private_work
 from atlas.tools.toolsets import DRIVES_THE_USERS_SCREEN, USERS_SCREEN_CONTROL
 
-# The calls that open or read a page by the address they name, whose Allow once covers that
-# site alone.
-_BY_ADDRESS = frozenset({"OpenUrl", "WebFetch"})
+# The calls that open a page by the address they name, whose Allow once covers that site alone.
+_BY_ADDRESS = frozenset({"OpenUrl"})
 # The execution surface of a command run on the cloud computer, never the user's own computer.
 ISOLATED_BOX = "isolated_box"
 USERS_COMPUTER = "users_computer"
@@ -248,11 +247,7 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     a rule of the user's or on its own, the user's Allow on this exact call's card, or their Allow
     once earlier in the turn), or None when nothing checked it."""
     check = effects(name).auto_review
-    if (
-        not isinstance(check, AsItRuns)
-        or only_looks(name, parsed)
-        or (check.could_carry_out is not None and not check.could_carry_out(parsed, context))
-    ):
+    if not isinstance(check, AsItRuns) or only_looks(name, parsed):
         return None
     if refused := _command_refusal(name, parsed):
         return refused
@@ -549,7 +544,7 @@ async def _checked(
     # input or a page read by its address only on the same site, and never when its site can't be
     # known.
     site = (
-        # A page the browser opens or WebFetch reads is on the site its address names.
+        # A page the browser opens is on the site its address names.
         site_of({"url": arguments.get("url")})
         if name in _BY_ADDRESS
         else site_of(context.action.action_evidence)

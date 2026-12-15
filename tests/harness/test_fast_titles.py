@@ -291,12 +291,12 @@ def test_codex_pool_reuses_warm_server_and_recovers_after_disconnect(
             }
 
             title_slot = pool._codex_slots["title"]  # pyright: ignore[reportPrivateUsage] - simulates process death
-            assert title_slot.warm is not None
+            assert title_slot.idle
 
             async def broken_send(_message: object) -> None:
                 raise BrokenPipeError("codex exited")
 
-            monkeypatch.setattr(title_slot.warm.server, "send", broken_send)
+            monkeypatch.setattr(title_slot.idle[-1].server, "send", broken_send)
             req3 = title_request("Find my resume", "none")
             r3 = await codex_once.reply_to(req3, _body(req3), target)
             assert r3.text == '{"title": "Resume lookup"}'

@@ -153,43 +153,55 @@ def test_claude_side_pool_reuses_warm_workers_for_auto_review_and_vision_on_prim
         claude_turns.use_client(None)
 
 
+class _GatedServer:
+    """Wraps a FakeCodex server so a turn matching `hold_on` pauses until `release` is set."""
+
+    def __init__(
+        self,
+        inner: codex_app_server.AppServer,
+        hold_on: str,
+        started: asyncio.Event,
+        release: asyncio.Event,
+    ) -> None:
+        self._inner = inner
+        self._hold_on = hold_on
+        self._started = started
+        self._release = release
+
+    async def send(self, message: dict[str, object]) -> None:
+        if message.get("method") == "turn/start" and self._hold_on in str(message.get("params")):
+            self._started.set()
+            await self._release.wait()
+        await self._inner.send(message)
+
+    async def receive(self) -> dict[str, object] | None:
+        return await self._inner.receive()
+
+    async def close(self) -> None:
+        await self._inner.close()
+
+
 def test_codex_side_pool_runs_concurrent_auto_reviews_in_parallel(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from tests.harness.test_fast_titles import _emit_turn_result, _ScriptedCodexServer
-
     codex = codex_program(tmp_path)
     monkeypatch.setattr("atlas.harness.codex_subscription.users_codex", lambda: codex)
+    fake = FakeCodex()
+    fake.answer("ALLOW SECOND")
+    fake.answer("ALLOW FIRST")
+    fake.answer("ALLOW THIRD")
+    first_started, release_first = asyncio.Event(), asyncio.Event()
 
-    async def scenario() -> None:
-        first_started = asyncio.Event()
-        release_first = asyncio.Event()
-        started_servers: list[_ScriptedCodexServer] = []
-        closed_events: list[int] = []
+    async def start_server(
+        argv: list[str], env: dict[str, str], cwd: Path
+    ) -> codex_app_server.AppServer:
+        inner = await fake.start(argv, env, cwd)
+        return _GatedServer(inner, "First action", first_started, release_first)
 
-        async def on_turn(
-            server: _ScriptedCodexServer, thread_id: str, turn_id: str, prompt: str
-        ) -> None:
-            if "First" in prompt:
-                first_started.set()
-                await release_first.wait()
-                _emit_turn_result(server, thread_id, turn_id, "ALLOW FIRST")
-                return
-            _emit_turn_result(server, thread_id, turn_id, "ALLOW SECOND")
+    codex_app_server.use_server(start_server)
+    try:
 
-        async def start_server(
-            _argv: list[str], _env: dict[str, str], _cwd: Path
-        ) -> _ScriptedCodexServer:
-            server = _ScriptedCodexServer(
-                on_turn=on_turn,
-                closed_events=closed_events,
-                server_id=len(started_servers) + 1,
-            )
-            started_servers.append(server)
-            return server
-
-        codex_app_server.use_server(start_server)
-        try:
+        async def scenario() -> None:
             one_offs = OneOffTasks()
             pool = SideCallPool(one_offs=one_offs)
             try:
@@ -223,25 +235,20 @@ def test_codex_side_pool_runs_concurrent_auto_reviews_in_parallel(
                     first_task = asyncio.create_task(transport.reply(req_first))
                     try:
                         await asyncio.wait_for(first_started.wait(), timeout=2.0)
-
-                        # Second review finishes while the first is still in flight (no lock).
                         second_reply = await asyncio.wait_for(
-                            transport.reply(req_second), timeout=0.5
+                            transport.reply(req_second), timeout=2.0
                         )
                         assert second_reply.text == "ALLOW SECOND"
                         assert not first_task.done()
-
                         release_first.set()
                         first_reply = await asyncio.wait_for(first_task, timeout=2.0)
                         assert first_reply.text == "ALLOW FIRST"
-                        assert len(started_servers) == 2
-
-                        # Subsequent sequential calls reuse idle servers without spawning a 3rd.
+                        assert len(fake.started) == 2
                         third_reply = await asyncio.wait_for(
                             transport.reply(req_second), timeout=2.0
                         )
-                        assert third_reply.text == "ALLOW SECOND"
-                        assert len(started_servers) == 2
+                        assert third_reply.text == "ALLOW THIRD"
+                        assert len(fake.started) == 2
                     finally:
                         release_first.set()
                         if not first_task.done():
@@ -251,10 +258,10 @@ def test_codex_side_pool_runs_concurrent_auto_reviews_in_parallel(
             finally:
                 await pool.aclose()
                 await one_offs.aclose()
-        finally:
-            codex_app_server.use_server(None)
 
-    asyncio.run(scenario())
+        asyncio.run(scenario())
+    finally:
+        codex_app_server.use_server(None)
 
 
 def test_codex_warm_for_prewarms_title_and_auto_review(

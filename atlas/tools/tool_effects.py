@@ -161,7 +161,7 @@ def _auto_review_allows_parallel(effects: Effects, args: JsonObject) -> bool:
         return True
     if not isinstance(review, AsItRuns):
         return False
-    return review.could_carry_out is not None or (
+    return (
         effects.only_reads is not None
         and effects.only_reads(args)
         and review.only_looks is not None
