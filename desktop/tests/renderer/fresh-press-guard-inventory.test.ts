@@ -103,6 +103,8 @@ describe("one fresh-press guard per page", () => {
       "renderer/app/files/ReviewCommentsTray.tsx", // ⌘Return only, refused held everywhere
       "renderer/app/meeting/WriteUpTab.tsx (marked)", // its box sends on Return
       "renderer/app/memory/FileSections.tsx", // ⌘Return only, refused held everywhere
+      // PromptField carries actsOnReturn; picks active @ mention on Enter
+      "renderer/app/session/Composer.tsx",
       "renderer/components/ui/prompt-field.tsx (marked)", // sends its form on Return
     ]);
   });
