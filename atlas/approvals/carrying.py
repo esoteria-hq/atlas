@@ -41,7 +41,7 @@ from atlas.connections import crm_changes as crm_proposals
 from atlas.connections.calendar import change_calendar
 from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.devices.devices import Devices, NotAnswered, Refused
-from atlas.integrations import api_call, provider_catalogues
+from atlas.integrations import api_call, api_request_identity, provider_catalogues
 from atlas.integrations.errors import AuthorityChanged, ProviderError, may_have_done
 from atlas.integrations.mail_types import Outgoing
 from atlas.store import campaign_bounces, campaign_cards
@@ -107,6 +107,11 @@ class _Done:
 _MAILBOXES = {"Google": "Gmail", "Microsoft": "Outlook"}
 
 
+def idempotency_key_for(card_id: str) -> str:
+    """Deterministic idempotency key bound to one approval card across retries."""
+    return f"atlas-card-{card_id}"
+
+
 def taking_the_send(card: Card, provider: str) -> str:
     """The send's taker as the user knows it: the mailbox ("Gmail", "Outlook") for an email, else
     the provider."""
@@ -145,7 +150,8 @@ def _by_its_module(
     ],
 ) -> Route:
     async def carry(card: Card, reach: Reach, using: Using) -> Card:
-        done = await carry_out(card, reach, using.database)
+        with api_request_identity.exact_call(card.id, reach.connection.id):
+            done = await carry_out(card, reach, using.database)
         logger.info("executed a %s card: %s", card.kind, done.status)
         return finish(card, using, done.status, problem=done.problem, outcome=done.outcome)
 

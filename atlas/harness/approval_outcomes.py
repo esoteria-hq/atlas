@@ -15,6 +15,7 @@ from atlas.store.card_outcomes import (
     Ending,
     SavingToDrafts,
     SentYourself,
+    Superseded,
     card_outcome,
     endings,
 )
@@ -86,6 +87,15 @@ def _became(card: Card, provider: str | None, ending: Ending | None) -> str:
             return "cancelled by the user's new message before they answered it" + _why(card)
         case "withdrawn":
             return "withdrawn by Atlas" + _why(card)
+        case "superseded":
+            if isinstance(decided.reason, Superseded):
+                return (
+                    f"superseded by card {decided.reason.by_card_id}"
+                    " (withdrawn; only the newer draft waits)"
+                )
+            return "superseded by a newer draft (withdrawn; only the newer draft waits)" + _why(
+                card
+            )
         case "cant_tell":
             return f"approved, outcome unknown: {card.problem}{MAY_HAVE_GONE}"
         case "waiting" | "working" | "failed":

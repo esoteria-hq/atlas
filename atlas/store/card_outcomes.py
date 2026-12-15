@@ -9,11 +9,13 @@ from typing import Literal
 from atlas.card_kinds import CardKind, facts
 from atlas.store import approvals, screen_endings, screen_hand_overs
 from atlas.store.approvals import Card
+from atlas.store.db import transaction
 
 # working: approved and under way, or in the user's hands. went: done or handed to the provider.
 # handed_back: the user took it to send and handed it back, unconfirmed. saved: kept in Drafts.
-# withdrawn: by Atlas. denied: the user's no to a held action. dismissed: their no to any other
-# card. cant_tell: Atlas can't tell whether it went.
+# withdrawn: by Atlas. superseded: replaced by a newer draft in the same chat. denied: the user's
+# no to a held action. dismissed: their no to any other card. cant_tell: Atlas can't tell whether
+# it went.
 type OutcomeState = Literal[
     "waiting",
     "working",
@@ -25,6 +27,7 @@ type OutcomeState = Literal[
     "denied",
     "dismissed",
     "withdrawn",
+    "superseded",
     "failed",
     "cant_tell",
 ]
@@ -41,6 +44,13 @@ class Expired:
 @dataclass(frozen=True)
 class Cancelled:
     """The user's new message in its chat cancelled it before anyone answered it."""
+
+
+@dataclass(frozen=True)
+class Superseded:
+    """A newer draft in the same chat replaced this waiting card."""
+
+    by_card_id: str
 
 
 @dataclass(frozen=True)
@@ -72,7 +82,7 @@ _SENT_YOURSELF: dict[str, OutcomeState] = {
     "unknown": "dismissed",
 }
 
-type Ending = Expired | Cancelled | SentYourself
+type Ending = Expired | Cancelled | Superseded | SentYourself
 type Reason = Ending | SavingToDrafts | SavedToDrafts
 
 
@@ -103,7 +113,11 @@ def card_outcome(card: Card, ending: Ending | None = None) -> Outcome:
                 return Outcome("expired", ending)
             case Cancelled():
                 return Outcome("cancelled", ending)
+            case Superseded():
+                return Outcome("superseded", ending)
             case None:
+                if superseded_by := drafts.get("superseded_by"):
+                    return Outcome("superseded", Superseded(str(superseded_by)))
                 return Outcome("withdrawn")
     return Outcome(_by_status(card))
 
@@ -164,10 +178,26 @@ def sent_yourself(database: sqlite3.Connection, cards: Sequence[Card]) -> dict[s
     }
 
 
+def mark_superseded(database: sqlite3.Connection, card_id: str, by_card_id: str) -> None:
+    """Stamp a dismissed card's outcome with the newer draft card that superseded it."""
+    with transaction(database):
+        database.execute(
+            "UPDATE approvals SET outcome = json_set(COALESCE(outcome, '{}'), '$.superseded_by', ?)"
+            " WHERE id = ? AND status = 'dismissed' AND decided_by IS NULL",
+            (by_card_id, card_id),
+        )
+
+
 def _withdrawn(database: sqlite3.Connection, cards: Sequence[Card]) -> dict[str, Ending]:
-    withdrawn = [card.id for card in cards if card.status == "dismissed" and not card.decided_by]
-    if not withdrawn:
+    withdrawn_cards = [card for card in cards if card.status == "dismissed" and not card.decided_by]
+    if not withdrawn_cards:
         return {}
+    superseded: dict[str, Ending] = {
+        card.id: Superseded(str(by_id))
+        for card in withdrawn_cards
+        if card.outcome and (by_id := card.outcome.get("superseded_by"))
+    }
+    withdrawn = [card.id for card in withdrawn_cards]
     marks = ", ".join("?" for _ in withdrawn)
     rows = database.execute(
         f"SELECT card_id, expired_at, waited, 'expired' FROM card_expiries"
@@ -177,6 +207,9 @@ def _withdrawn(database: sqlite3.Connection, cards: Sequence[Card]) -> dict[str,
         (*withdrawn, *withdrawn),
     ).fetchall()
     return {
-        card_id: Expired(waited) if why == "expired" else Cancelled()
-        for card_id, _at, waited, why in rows
+        **superseded,
+        **{
+            card_id: Expired(waited) if why == "expired" else Cancelled()
+            for card_id, _at, waited, why in rows
+        },
     }

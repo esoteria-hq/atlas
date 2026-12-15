@@ -3149,6 +3149,7 @@ export type CardOutcomeState =
   | "denied"
   | "dismissed"
   | "withdrawn"
+  | "superseded"
   | "failed"
   | "cant_tell";
 
@@ -3177,6 +3178,13 @@ export interface OutcomeCancelled {
   kind: "new_message";
 }
 
+/** A newer draft in the same chat replaced this card. */
+export interface OutcomeSuperseded {
+  kind: "superseded";
+  /** The newer draft card that superseded this one. */
+  by_card_id: string;
+}
+
 /** A save to the mailbox's Drafts, not a send: under way, or not known to have saved. */
 export interface OutcomeSavingToDrafts {
   kind: "saving_to_drafts";
@@ -3199,6 +3207,7 @@ export interface OutcomeRateLimited {
 export type CardOutcomeReason =
   | OutcomeExpired
   | OutcomeCancelled
+  | OutcomeSuperseded
   | OutcomeSavingToDrafts
   | OutcomeSavedToDrafts
   | OutcomeRateLimited;

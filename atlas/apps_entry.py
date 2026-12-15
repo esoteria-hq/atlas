@@ -116,6 +116,7 @@ class ApiRoute:
     response_bytes: int = 0
     tenant_setting: str = ""
     idempotent_actions: tuple[str, ...] = ()
+    idempotency_header: str | None = None
     basic_user: str = ""
     bound_parameters: Mapping[str, str] = field(default_factory=dict[str, str])
     bound_headers: Mapping[str, str] = field(default_factory=dict[str, str])

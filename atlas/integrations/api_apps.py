@@ -9,6 +9,7 @@ import json
 import logging
 import re
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -183,13 +184,17 @@ async def run(
     action: str,
     arguments: Json,
     settings: Mapping[str, str] | None = None,
+    *,
+    idempotency_key: str | None = None,
 ) -> Json:
     """The app's answer to its method `action` with `arguments`, as the user (`access_token` their
     token or key, `settings` the connection's): JSON as JSON, a list as `{"items": …}`, anything
     else as `{"text": …}`, without the fields the entry withholds. Raises ProviderError
     (`not_allowed`, nothing sent, for an excluded action or off-host address; `failed` for
     arguments the method doesn't take), httpx errors when the app doesn't answer."""
-    response = await send(app, http, access_token, action, arguments, settings)
+    response = await send(
+        app, http, access_token, action, arguments, settings, idempotency_key=idempotency_key
+    )
     if response.is_error:
         if app.id == "monid":
             from atlas.integrations import monid_api
@@ -245,6 +250,8 @@ async def send(
     action: str,
     arguments: Json,
     settings: Mapping[str, str] | None = None,
+    *,
+    idempotency_key: str | None = None,
 ) -> httpx.Response:
     """The app's response to its method `action` with `arguments`, as `run` sends it, whatever it
     says. Raises ProviderError with nothing sent, as `run` does; httpx errors when the app doesn't
@@ -284,8 +291,15 @@ async def send(
             "not_allowed", f"{parts.hostname} isn't {app.name}'s API, so Atlas sent nothing there."
         )
     headers = {**route.headers, **carried.headers}
+    idempotency_header = route.idempotency_header or "Idempotency-Key"
     if action in route.idempotent_actions:
-        headers["Idempotency-Key"] = api_request_identity.idempotency_key()
+        headers[idempotency_header] = idempotency_key or api_request_identity.idempotency_key()
+    elif method.http_method.upper() not in {"GET", "HEAD", "OPTIONS"}:
+        if idempotency_key:
+            headers[idempotency_header] = idempotency_key
+        elif route.idempotency_header:
+            with suppress(ProviderError):
+                headers[route.idempotency_header] = api_request_identity.idempotency_key()
     for header, setting in route.bound_headers.items():
         value = (settings or {}).get(setting, "")
         if not value:

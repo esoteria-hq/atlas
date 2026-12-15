@@ -8,9 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field
 # paid Sales quote's work still going. went: done, or handed on to the provider. handed_back: one
 # the user took to send themselves and handed back, which nothing has confirmed went. saved: an
 # email kept in the mailbox's Drafts instead of sent. expired, cancelled (by the user's new
-# message), withdrawn: Atlas withdrew it. denied: the user's no to an action Atlas held (an app
-# permission's Don't allow among them). dismissed: the user's no to any other card. failed:
-# nothing went. cant_tell: Atlas can't tell whether it went.
+# message), withdrawn, superseded (replaced by a newer draft in the same chat): Atlas withdrew it.
+# denied: the user's no to an action Atlas held (an app permission's Don't allow among them).
+# dismissed: the user's no to any other card. failed: nothing went. cant_tell: Atlas can't tell
+# whether it went.
 type CardOutcomeState = Literal[
     "waiting",
     "working",
@@ -22,6 +23,7 @@ type CardOutcomeState = Literal[
     "denied",
     "dismissed",
     "withdrawn",
+    "superseded",
     "failed",
     "cant_tell",
 ]
@@ -65,6 +67,14 @@ class OutcomeCancelled(BaseModel):
     kind: Literal["new_message"]
 
 
+class OutcomeSuperseded(BaseModel):
+    """A newer draft in the same chat replaced this card."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["superseded"]
+    by_card_id: str = Field(description="The newer draft card that superseded this one.")
+
+
 class OutcomeSavingToDrafts(BaseModel):
     """A save to the mailbox's Drafts, not a send: under way, or not known to have saved."""
 
@@ -94,6 +104,7 @@ class OutcomeRateLimited(BaseModel):
 type CardOutcomeReason = Annotated[
     OutcomeExpired
     | OutcomeCancelled
+    | OutcomeSuperseded
     | OutcomeSavingToDrafts
     | OutcomeSavedToDrafts
     | OutcomeRateLimited,
