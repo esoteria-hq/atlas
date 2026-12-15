@@ -12,6 +12,7 @@ import {
   startSession,
   startSessionWithFiles,
   useChatStores,
+  matchOnePasswordMention,
   OnePasswordMention,
   useMessageFiles,
 } from "../session";
@@ -64,14 +65,16 @@ export function AskBox({ rest = true }: { rest?: boolean } = {}) {
         above={
           <>
             {takesFiles && <FileChips files={files} />}
-            <OnePasswordMention
-              text={text}
-              caret={caret}
-              onInsert={(nextText, nextCaret) => {
-                setText(nextText);
-                setCaret(nextCaret);
-              }}
-            />
+            {matchOnePasswordMention(text, caret ?? text.length) && (
+              <OnePasswordMention
+                text={text}
+                caret={caret}
+                onInsert={(nextText, nextCaret) => {
+                  setText(nextText);
+                  setCaret(nextCaret);
+                }}
+              />
+            )}
           </>
         }
         attach={takesFiles && <AttachKey onFiles={files.add} disabled={busy} />}

@@ -17,7 +17,7 @@ import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
-import { OnePasswordMention } from "./OnePasswordMention";
+import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey } from "../../components/voice-keys";
 import { VoiceKeysHint } from "../../components/ask-frame";
 import type { BoxHandles } from "./box-handle";
@@ -236,20 +236,16 @@ export function Composer({
           {quoted && <QuoteChip quote={quoted} onRemove={onClearQuote} onJump={onJumpToQuote} />}
           {picked && <PickedChip picked={picked} onRemove={onUnpick} />}
           {takesFiles && <FileChips files={files} />}
-          <OnePasswordMention
-            text={text}
-            caret={activeCaret}
-            onInsert={(nextText, nextCaret) => {
-              setText(nextText);
-              setCaretState({ session: sessionId, pos: nextCaret });
-              nextFrame(() => {
-                const target = field.current;
-                if (!target) return;
-                target.focus();
-                if (target.value === nextText) target.setSelectionRange(nextCaret, nextCaret);
-              });
-            }}
-          />
+          {matchOnePasswordMention(text, activeCaret) && (
+            <OnePasswordMention
+              text={text}
+              caret={activeCaret}
+              onInsert={(nextText, nextCaret) => {
+                setText(nextText);
+                setCaretState({ session: sessionId, pos: nextCaret });
+              }}
+            />
+          )}
           {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
           <div
             className={cn("flex items-end gap-2 py-1.5 pr-1.5", takesFiles ? "pl-1.5" : "pl-3.5")}

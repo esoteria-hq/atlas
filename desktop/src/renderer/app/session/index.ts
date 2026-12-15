@@ -28,5 +28,5 @@ export {
   useTasks,
 } from "./use-tasks";
 export { PickedChip } from "./Composer";
-export { OnePasswordMention } from "./OnePasswordMention";
+export { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 export { lasted } from "./StepLine";

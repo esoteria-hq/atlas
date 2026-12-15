@@ -20,7 +20,7 @@ interface MentionRange {
   end: number;
 }
 
-function matchOnePasswordMention(text: string, caret: number): MentionRange | null {
+export function matchOnePasswordMention(text: string, caret: number): MentionRange | null {
   const end = Math.max(0, Math.min(caret, text.length));
   const before = text.slice(0, end);
   const match = /(?:^|[\s(])(@([A-Za-z0-9_]*))$/.exec(before);

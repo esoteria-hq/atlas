@@ -16,6 +16,7 @@ from atlas.approvals import onepassword_leases
 from atlas.approvals.onepassword_leases import BrokeredLoginLease, LoginPart
 from atlas.integrations import onepassword_provider
 from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
+from atlas.integrations.cloud_computer_config import browser_configured
 from atlas.integrations.cloud_computer_private_fill import (
     PrivateFieldFill,
     PrivateFillReceipt,
@@ -628,7 +629,7 @@ register(
         "parameters": GetOnePasswordStatusArguments.model_json_schema(),
     },
     get_onepassword_status,
-    check_fn=None,
+    check_fn=browser_configured,
     device="cloud computer",
     namespace="cloud-computer",
     step=("check", "1Password status"),
@@ -643,7 +644,7 @@ register(
         "parameters": RequestOnePasswordLoginsArguments.model_json_schema(),
     },
     request_onepassword_logins,
-    check_fn=None,
+    check_fn=browser_configured,
     ends_run=_request_ends_run,
     device="cloud computer",
     namespace="cloud-computer",
@@ -660,7 +661,7 @@ register(
         "parameters": FillOnePasswordLoginArguments.model_json_schema(),
     },
     fill_onepassword_login,
-    check_fn=None,
+    check_fn=browser_configured,
     device="cloud computer",
     namespace="cloud-computer",
     step=("fill", "a 1Password login"),

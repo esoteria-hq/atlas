@@ -86,6 +86,8 @@ READS = frozenset(
         "message_file.text",
         "model.health",
         "browser.health",
+        "onepassword.list_requests",
+        "onepassword.status",
         "open_item.list",
         "open_item.search",
         "page.history",

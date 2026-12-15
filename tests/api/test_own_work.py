@@ -49,6 +49,7 @@ EVERY_PASS = [
     "stuck_fixes",
     "login_cards",
     "secure_form_fills",
+    "onepassword_leases",
     "lost_access",
     "connected_carry_on",
     "execution_cards",
