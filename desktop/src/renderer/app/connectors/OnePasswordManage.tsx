@@ -120,11 +120,12 @@ export function OnePasswordManage({
   }
 
   const cliFact: Fact = ["computer", "CLI", device.cli_path ?? "op detected"];
+  const activeLeases = status.active_leases ?? 0;
   const leaseFact: Fact = [
     "clock",
     "Active leases",
-    status.active_leases > 0
-      ? `${status.active_leases} active 10-min ${status.active_leases === 1 ? "lease" : "leases"}`
+    activeLeases > 0
+      ? `${activeLeases} active 10-min ${activeLeases === 1 ? "lease" : "leases"}`
       : "None active",
   ];
   const deviceFacts: Fact[] = [
@@ -162,7 +163,12 @@ export function OnePasswordManage({
   );
 
   return (
-    <LocalPanel c={c} problem={problem ?? status.pairing_error} onClose={onClose} foot={foot}>
+    <LocalPanel
+      c={c}
+      problem={problem ?? status.pairing_error ?? null}
+      onClose={onClose}
+      foot={foot}
+    >
       <PanelGroup label="This device">
         <FactRows rows={deviceFacts} />
         {!detected && (

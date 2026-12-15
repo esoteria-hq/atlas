@@ -3,6 +3,7 @@
 // compact 1Password zero-shared-vault status strip in Settings › Vault.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import type { OnePasswordConnectMode } from "../../src/contract/generated";
 import type { OnePasswordStatusView } from "../../src/renderer/api/onepassword";
 import type { OnePasswordDeviceDetection } from "../../src/shared/onepassword";
 import { FakeEngine } from "./fake-engine";
@@ -67,7 +68,7 @@ function setupOnePasswordConnectorsFake(
         ...state.status,
         detected_on_device: params.detected,
         detected_platform: params.platform,
-        app_version: params.app_version ?? state.status.app_version,
+        app_version: params.app_version ?? state.status.app_version ?? null,
       };
       answer(structuredClone(state.status));
     },
@@ -77,7 +78,7 @@ function setupOnePasswordConnectorsFake(
     "onepassword.connect",
     (
       params: {
-        mode: string;
+        mode: OnePasswordConnectMode;
         account_label?: string | null;
         app_version?: string | null;
         auto_fill?: boolean;
@@ -90,8 +91,8 @@ function setupOnePasswordConnectorsFake(
         connected: true,
         mode: params.mode,
         account_label: params.account_label ?? "Personal & Work",
-        app_version: params.app_version ?? state.status.app_version,
-        auto_fill: params.auto_fill ?? state.status.auto_fill,
+        app_version: params.app_version ?? state.status.app_version ?? null,
+        auto_fill: params.auto_fill ?? state.status.auto_fill ?? false,
         pairing_error: null,
       };
       answer(structuredClone(state.status));

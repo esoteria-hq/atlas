@@ -132,7 +132,7 @@ export function OnePasswordLoginCard({ card }: { card: OnePasswordLoginCardView 
           word:
             card.error_code === "extension_sleeping"
               ? "Extension sleeping"
-              : isPairingError(card.error_code)
+              : isPairingError(card.error_code ?? null)
                 ? "Needs reconnection"
                 : "Fill failed",
         }}
@@ -261,7 +261,7 @@ function OnePasswordCardBody({
 
   if (card.status === "failed") {
     const sleeping = card.error_code === "extension_sleeping";
-    const pairing = isPairingError(card.error_code);
+    const pairing = isPairingError(card.error_code ?? null);
     return (
       <div className="flex flex-col gap-2.5">
         {card.error_message && <p className="m-0 text-meta text-ink-2">{card.error_message}</p>}

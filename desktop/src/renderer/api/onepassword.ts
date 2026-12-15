@@ -1,60 +1,28 @@
 // OnePassword (1Password) brokered credential-fill RPCs, event decoders, and local detection sync.
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { RPC_ERROR_CODES } from "../../contract/generated";
+import {
+  type OnePasswordApprovedCredential,
+  type OnePasswordConnectMode,
+  type OnePasswordLoginCardView,
+  type OnePasswordLoginPart,
+  type OnePasswordMode,
+  type OnePasswordRequestedLogin,
+  type OnePasswordRequestStatus,
+  type OnePasswordStatusView,
+  RPC_ERROR_CODES,
+} from "../../contract/generated";
 import { EngineClient, EngineError } from "../../shared/engine-client";
 import { isRecord } from "../../shared/narrow";
 import { NO_ONEPASSWORD_DETECTED, type OnePasswordDeviceDetection } from "../../shared/onepassword";
 import { useEngine } from "./engine-context";
 
-export type OnePasswordLoginPart = "username" | "password" | "totp";
-
-export interface OnePasswordRequestedLogin {
-  site: string;
-  origin: string;
-  label: string;
-  parts: OnePasswordLoginPart[];
-}
-
-type OnePasswordLoginStatus =
-  "pending" | "approved" | "filling" | "filled" | "declined" | "failed" | "expired" | "ended";
-
-export interface OnePasswordLoginCardView {
-  id: string;
-  session_id: string;
-  task_id: string | null;
-  tool_call_id: string;
-  goal: string;
-  reason: string;
-  logins: OnePasswordRequestedLogin[];
-  status: OnePasswordLoginStatus;
-  expires_at: number;
-  error_code: string | null;
-  error_message: string | null;
-  created_at: number;
-  updated_at: number;
-}
-
-type OnePasswordConnectMode = "brokered_oauth" | "local_desktop_relay";
-
-export interface OnePasswordStatusView {
-  connected: boolean;
-  mode: string;
-  account_label: string | null;
-  app_version: string | null;
-  auto_fill: boolean;
-  active_leases: number;
-  detected_on_device: boolean;
-  detected_platform: string | null;
-  pairing_error: string | null;
-}
-
-interface OnePasswordApprovedCredential {
-  origin: string;
-  username?: string | null;
-  password?: string | null;
-  totp?: string | null;
-}
+export type {
+  OnePasswordLoginCardView,
+  OnePasswordLoginPart,
+  OnePasswordRequestedLogin,
+  OnePasswordStatusView,
+};
 
 interface ConnectOnePasswordParams {
   mode: OnePasswordConnectMode;
@@ -115,7 +83,7 @@ function isLoginPart(value: unknown): value is OnePasswordLoginPart {
   return value === "username" || value === "password" || value === "totp";
 }
 
-function isLoginStatus(value: unknown): value is OnePasswordLoginStatus {
+function isLoginStatus(value: unknown): value is OnePasswordRequestStatus {
   return typeof value === "string" && VALID_STATUSES.has(value);
 }
 
@@ -194,14 +162,19 @@ export function isOnePasswordCardAsking(card: OnePasswordLoginCardView): boolean
   return card.status === "pending" || card.status === "failed";
 }
 
+function parseOnePasswordMode(raw: string | null, connected: boolean): OnePasswordMode {
+  if (raw === "brokered_oauth" || raw === "local_desktop_relay" || raw === "disconnected")
+    return raw;
+  return connected ? "brokered_oauth" : "disconnected";
+}
+
 function parseOnePasswordStatus(raw: unknown): OnePasswordStatusView | null {
   if (!isRecord(raw)) return null;
   const candidate = "status" in raw && isRecord(raw.status) ? raw.status : raw;
   if (typeof candidate.connected !== "boolean") return null;
   return {
     connected: candidate.connected,
-    mode:
-      readString(candidate, "mode") ?? (candidate.connected ? "brokered_oauth" : "disconnected"),
+    mode: parseOnePasswordMode(readString(candidate, "mode"), candidate.connected),
     account_label: readOptionalString(candidate, "account_label"),
     app_version: readOptionalString(candidate, "app_version"),
     auto_fill: readBoolean(candidate, "auto_fill"),

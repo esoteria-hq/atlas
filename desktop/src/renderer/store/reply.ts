@@ -170,11 +170,6 @@ function sameWords(a: ReplyPart, b: ReplyPart | undefined): boolean {
  * whichever reply holds it, and a reaction, are the transcript's.
  */
 export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> {
-  const rawType: string = event.type;
-  if (rawType === "onepassword.login_request") {
-    const asked = askedCardOf(event);
-    return asked?.asking ? withCall(reply, asked.callId) : {};
-  }
   switch (event.type) {
     case "message.sent_delta":
       return {
@@ -260,7 +255,8 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
     case "secure_form.card":
     case "mcp_app.card":
     case "secret_request.card":
-    case "saved_login.card": {
+    case "saved_login.card":
+    case "onepassword.login_request": {
       const asked = askedCardOf(event);
       return asked?.asking ? withCall(reply, asked.callId) : {};
     }

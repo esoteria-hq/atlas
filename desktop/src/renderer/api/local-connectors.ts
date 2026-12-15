@@ -267,7 +267,9 @@ function useThisComputerConnectors(withRoute: boolean): Connector[] {
     return () => window.removeEventListener("focus", again);
   }, [queries]);
   const showOnePassword =
-    (onepassword.data !== null && onepassword.data !== undefined) ||
+    Boolean(onepassword.data?.connected) ||
+    Boolean(onepassword.data?.pairing_error) ||
+    Boolean(onepassword.data?.detected_on_device) ||
     onepasswordDevice.data?.detected === true;
   return [
     ...(mac.data ?? []).map(macTile),
@@ -430,14 +432,14 @@ function onepasswordTile(
     identity: { account: status.connected ? (status.account_label ?? "1Password") : null },
     access: {
       found: status.connected
-        ? status.active_leases > 0
-          ? `${status.active_leases} active 10-min ${status.active_leases === 1 ? "lease" : "leases"}`
+        ? (status.active_leases ?? 0) > 0
+          ? `${status.active_leases ?? 0} active 10-min ${(status.active_leases ?? 0) === 1 ? "lease" : "leases"}`
           : "Brokered per-login"
         : detected
           ? `${platform ?? "Detected"}${version ? ` · v${version}` : ""}`
           : null,
     },
-    issue: { note: status.pairing_error },
+    issue: { note: status.pairing_error ?? null },
     local: { kind: "onepassword", status, device },
   };
 }

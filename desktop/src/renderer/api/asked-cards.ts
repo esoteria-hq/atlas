@@ -53,7 +53,7 @@ export interface LiveCardFacts<Card> {
   /** A chat's cards, oldest first. */
   list: (engine: EngineClient, sessionId: string) => Promise<Card[]>;
   /** The event that carries a card that is new or changed. */
-  event: EventType | "onepassword.login_request";
+  event: EventType;
   /** The card a session event carries; null for any other event. */
   of: (event: SessionEvent) => Card | null;
 }

@@ -2,6 +2,7 @@
 // AskBox (Home) and Composer (Session), including inline Connect when detected & disconnected.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import type { OnePasswordConnectMode } from "../../src/contract/generated";
 import type { OnePasswordStatusView } from "../../src/renderer/api/onepassword";
 import type { OnePasswordDeviceDetection } from "../../src/shared/onepassword";
 import { FakeEngine } from "./fake-engine";
@@ -12,8 +13,8 @@ function setupMentionEngine(
   engine: FakeEngine,
   initial: Partial<OnePasswordStatusView> = {},
 ): { calls: { method: string; params: unknown }[]; status: OnePasswordStatusView } {
-  const state = {
-    calls: [] as { method: string; params: unknown }[],
+  const state: { calls: { method: string; params: unknown }[]; status: OnePasswordStatusView } = {
+    calls: [],
     status: {
       connected: false,
       mode: "disconnected",
@@ -46,7 +47,7 @@ function setupMentionEngine(
         ...state.status,
         detected_on_device: params.detected,
         detected_platform: params.platform,
-        app_version: params.app_version ?? state.status.app_version,
+        app_version: params.app_version ?? state.status.app_version ?? null,
       };
       answer(structuredClone(state.status));
     },
@@ -54,7 +55,7 @@ function setupMentionEngine(
   Reflect.set(
     engine.handlers,
     "onepassword.connect",
-    (params: { mode: string }, { answer }: { answer: (res: unknown) => void }) => {
+    (params: { mode: OnePasswordConnectMode }, { answer }: { answer: (res: unknown) => void }) => {
       state.calls.push({ method: "onepassword.connect", params });
       state.status = {
         ...state.status,
