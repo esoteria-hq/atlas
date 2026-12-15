@@ -20,7 +20,7 @@ from atlas.store.db import connect
 from atlas.store.sessions import ToolCall as StoredToolCall
 from atlas.store.sessions import active_messages
 from atlas.tools import declarations
-from atlas.tools.declarations import AsItRuns, Handler, OnTheMac, holds
+from atlas.tools.declarations import Handler, OnTheMac, holds
 from atlas.tools.registry import (
     DRIVES_THE_USERS_COMPUTER,
     parallel_safe,
@@ -232,11 +232,7 @@ def test_catalog_invariant_every_parallel_safe_tool_is_pure_read() -> None:
                 f"{name} uses sequential Mac connector {declared.connector.needs.connector}"
             )
         assert not declared.governance.makes_file or name == "WebFetch", f"{name} makes a file"
-        if declared.governance.effects.auto_review is not None:
-            assert (
-                isinstance(declared.governance.effects.auto_review, AsItRuns)
-                and declared.governance.effects.auto_review.could_carry_out is not None
-            ), f"{name} has non-lookup auto_review"
+        assert declared.governance.effects.auto_review is None, f"{name} has auto_review"
 
 
 async def test_together_caps_concurrency_and_cleans_up_queued_streams_on_cancel() -> None:

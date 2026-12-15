@@ -25,8 +25,6 @@ from atlas.tools import step_words, web_in_the_browser
 from atlas.tools.arguments import addresses, count, flag, text
 from atlas.tools.cloud_computer_asks import computer_client
 from atlas.tools.registry import (
-    AsItRuns,
-    Effects,
     InARun,
     JsonObject,
     Step,
@@ -38,7 +36,6 @@ from atlas.tools.registry import (
 from atlas.tools.saved import kept
 from atlas.tools.services import FoundPicture, SearchEvidence, WebPage
 from atlas.tools.untrusted import FROM_THE_WEB, carries_a_secret, secret_refusal
-from atlas.tools.web_addresses import fetch_could_carry_out, search_could_carry_out
 from atlas.tools.wording import counted
 from atlas.web_providers import WebProvider
 
@@ -474,13 +471,6 @@ register(
     namespace="research",
     step=Step(("search", "the web"), about=step_words.searched("the web")),
     status="searching_web",
-    # Words holding a web address the run put together could have the provider open it.
-    effects=Effects(
-        auto_review=AsItRuns(
-            "searches the web for words holding a web address, which the search may open",
-            could_carry_out=search_could_carry_out,
-        )
-    ),
 )
 register(
     "WebFetch",
@@ -492,12 +482,4 @@ register(
     namespace="research",
     step=("read", "a web page"),
     in_a_run=InARun(failure_tolerant=True),
-    # An address no search found and the user didn't write can carry what the run read to its
-    # site.
-    effects=Effects(
-        auto_review=AsItRuns(
-            "reads a web page, sending its whole address to that site",
-            could_carry_out=fetch_could_carry_out,
-        )
-    ),
 )

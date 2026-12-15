@@ -360,3 +360,26 @@ def test_command_cards_preserve_leading_and_trailing_hidden_and_bidi_characters(
     assert {label: value for label, value, _was in shell_drawn.lines}["Command"] == raw
     assert review_block is not None
     assert {line.label: line.value for line in review_block.lines}["Command"] == raw
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments", "title"),
+    [
+        (
+            "WebFetch",
+            {"url": "https://www.sec.gov/Archives/edgar/data/2130357/anthropicpbc-sx1.htm"},
+            "Allow Atlas to read a page on sec.gov?",
+        ),
+        ("WebFetch", {"url": ""}, "Allow Atlas to read a web page?"),
+        ("WebSearch", {"search_term": "Anthropic S-1"}, "Allow Atlas to search the web?"),
+    ],
+)
+def test_historical_web_lookup_cards_say_read_not_make_changes(
+    tool: str, arguments: dict[str, Any], title: str
+) -> None:
+    card = _card(tool, arguments, review_failed=True, failure="timed_out")
+
+    block = auto_review_block(card)
+
+    assert auto_review_title(card) == title
+    assert block is not None and block.app == "Web"

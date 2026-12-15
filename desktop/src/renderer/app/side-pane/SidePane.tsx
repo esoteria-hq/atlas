@@ -36,6 +36,8 @@ import { SharePanel } from "../files/SharePanel";
 import { $sharingNext } from "../../store/sharing";
 import { PaneDivider } from "./PaneDivider";
 import {
+  BrowserStatusPill,
+  browserStatus,
   cloudComputerUse,
   pictureOf,
   placeWords,
@@ -134,6 +136,7 @@ export function SidePane({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        {onScreen && <ScreenHeaderStatus browsingNow={browsingNow} />}
         <div className="ml-auto flex flex-none items-center gap-1">
           <div ref={setTools} className="flex items-center empty:hidden" />
           {onScreen ? <ScreenKeys /> : showing.kind === "file" && <FileKeys file={showing} />}
@@ -305,7 +308,25 @@ function useNewestReply(): Reply | null {
   return last?.role === "atlas" ? last : null;
 }
 
+function ScreenHeaderStatus({ browsingNow: sessionBrowsing }: { browsingNow: boolean }) {
+  const screen = use(ScreenContext);
+  const state = useStore(screen?.$screen ?? NO_SCREEN_STATUS);
+  const browsingNow = useBrowsingNow(state.sessionId, sessionBrowsing);
+  const status = browserStatus(state, browsingNow);
+  return status ? <BrowserStatusPill status={status} /> : null;
+}
+
 const NO_SCREEN = atom<Pick<ScreenState, "browser">>({ browser: null });
+const NO_SCREEN_STATUS = atom<
+  Pick<ScreenState, "sessionId" | "browser" | "holder" | "chromeStatus" | "opening" | "showing">
+>({
+  sessionId: null,
+  browser: null,
+  holder: "atlas",
+  chromeStatus: null,
+  opening: false,
+  showing: false,
+});
 
 function useItemName(): (item: PaneItem) => string {
   const screen = use(ScreenContext);

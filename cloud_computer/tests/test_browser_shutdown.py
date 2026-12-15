@@ -21,7 +21,10 @@ from websockets.typing import Data
 
 from cloud_computer import browser as driver
 from cloud_computer.browser import Browser
+from cloud_computer.browser_screen import BrowserScreen, TabForm
 from cloud_computer.browsers import Browsers
+from cloud_computer.chrome import Chrome
+from cloud_computer.idle_closing import IdleClosing
 from tests.test_working_a_page import ref_of
 
 
@@ -174,5 +177,202 @@ def test_cancelled_replacement_finishes_teardown_through_repeated_cancellation(
             for pid in process_ids:
                 with contextlib.suppress(ProcessLookupError):
                     os.kill(pid, signal.SIGKILL)
+
+    asyncio.run(exercise())
+
+
+def _singleton_pid(profile: Path) -> int | None:
+    lock = profile / "SingletonLock"
+    if not lock.is_symlink():
+        return None
+    _, sep, raw = os.readlink(lock).rpartition("-")
+    return int(raw) if sep and raw.isdigit() else None
+
+
+def test_cancelled_new_browser_during_form_fill_closes_chrome_and_keeps_form(
+    tmp_path: Path, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def exercise() -> None:
+        now = 1000.0
+        browsers = Browsers(
+            tmp_path,
+            headless=True,
+            chrome=None,
+            give_up_after=25,
+            wait_for_turn=5,
+            holder_quiet_after=30,
+            parked_for=60,
+            idle_closing=IdleClosing(after=60.0, when_its_run_ends=True),
+            clock=lambda: now,
+        )
+        task_id = "cancel-during-fill"
+        profile = browsers.root(task_id) / "browser-profile"
+        leaked_pid: int | None = None
+        filling = asyncio.Event()
+        real_fill = BrowserScreen.fill
+        created: list[Browser] = []
+        make_browser = browsers._browser  # pyright: ignore[reportPrivateUsage] - cleanup spy on red
+
+        def tracked_browser(*args: Any, **kwargs: Any) -> Browser:
+            made = make_browser(*args, **kwargs)
+            created.append(made)
+            return made
+
+        monkeypatch.setattr(browsers, "_browser", tracked_browser)
+
+        async def paused_fill(
+            self: BrowserScreen, form: TabForm, *, for_at_most: float = 3.0
+        ) -> None:
+            filling.set()
+            await asyncio.Event().wait()
+
+        try:
+            async with browsers.select(task_id, session_id="s1") as owned:
+                page = await owned.browser.navigate(f"{pages}/form.html")
+                await owned.browser.type(ref_of(page.model_dump(), "textbox", "Name"), "Ada")
+                await owned.turns.release("s1")
+            await browsers.close_idle()
+            assert not browsers.running(task_id)
+
+            monkeypatch.setattr(BrowserScreen, "fill", paused_fill)
+            opening = asyncio.create_task(browsers.open_for_a_viewer(task_id))
+            await asyncio.wait_for(filling.wait(), 15)
+            leaked_pid = _singleton_pid(profile)
+            assert leaked_pid is not None
+            opening.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await opening
+
+            with pytest.raises(ProcessLookupError):
+                os.kill(leaked_pid, 0)
+
+            monkeypatch.setattr(BrowserScreen, "fill", real_fill)
+            async with browsers.select(task_id, session_id="s2") as reopened:
+                form = await reopened.browser.screen.form()
+                assert form is not None
+                assert any(field.value == "Ada" for field in form.fields)
+        finally:
+            await browsers.close()
+            for each in created:
+                if each.running:
+                    await each.close()
+            if leaked_pid is not None:
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(leaked_pid, signal.SIGKILL)
+
+    asyncio.run(exercise())
+
+
+def test_close_still_stops_chrome_when_saving_sign_ins_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def exercise() -> None:
+        browser = Browser(tmp_path, headless=True)
+        pid: int | None = None
+        try:
+            await browser.start()
+            pid = _singleton_pid(tmp_path / "browser-profile")
+            assert pid is not None
+
+            async def failing_save(*, closing: bool = False) -> None:
+                raise RuntimeError("sign-ins write failed")
+
+            monkeypatch.setattr(browser, "save_sign_ins", failing_save)
+            with pytest.raises(RuntimeError, match="sign-ins write failed"):
+                await browser.close()
+            assert not browser.running
+            with pytest.raises(ProcessLookupError):
+                os.kill(pid, 0)
+        finally:
+            monkeypatch.undo()
+            await browser.close()
+            if pid is not None:
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(pid, signal.SIGKILL)
+
+    asyncio.run(exercise())
+
+
+def test_cancelled_idle_eviction_finishes_closing_chrome(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def exercise() -> None:
+        browsers = Browsers(
+            tmp_path,
+            headless=True,
+            chrome=None,
+            give_up_after=25,
+            wait_for_turn=5,
+            holder_quiet_after=30,
+            parked_for=60,
+            limit=1,
+        )
+        evicted_pid: int | None = None
+        closing, finish = asyncio.Event(), asyncio.Event()
+        send = ClientConnection.send
+
+        async def held_send(
+            socket: ClientConnection,
+            message: Data | Iterable[Data] | AsyncIterable[Data],
+            text: bool | None = None,
+        ) -> None:
+            if isinstance(message, str) and '"Browser.close"' in message:
+                closing.set()
+                await finish.wait()
+            await send(socket, message, text=text)
+
+        async def select_second() -> None:
+            async with browsers.select("evict-second", session_id="s2"):
+                pass
+
+        try:
+            async with browsers.select("evict-first", session_id="s1") as owned:
+                evicted_pid = _singleton_pid(browsers.root("evict-first") / "browser-profile")
+                assert evicted_pid is not None
+                await owned.turns.release("s1")
+            monkeypatch.setattr(ClientConnection, "send", held_send)
+            evicting = asyncio.create_task(select_second())
+            await asyncio.wait_for(closing.wait(), 10)
+            evicting.cancel()
+            await asyncio.sleep(0)
+            evicting.cancel()
+            finish.set()
+            with pytest.raises(asyncio.CancelledError):
+                await evicting
+            with pytest.raises(ProcessLookupError):
+                os.kill(evicted_pid, 0)
+        finally:
+            finish.set()
+            await browsers.close()
+            if evicted_pid is not None:
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(evicted_pid, signal.SIGKILL)
+
+    asyncio.run(exercise())
+
+
+def test_start_recovers_leftover_chrome_holding_singleton_lock_without_port_file(
+    tmp_path: Path,
+) -> None:
+    async def exercise() -> None:
+        profile = tmp_path / "browser-profile"
+        orphan = Chrome(profile, headless=True)
+        replacement = Chrome(profile, headless=True)
+        orphan_pid: int | None = None
+        try:
+            await orphan.start()
+            orphan_pid = _singleton_pid(profile)
+            assert orphan_pid is not None
+            (profile / "DevToolsActivePort").unlink()
+
+            cdp_url = await replacement.start()
+            assert cdp_url.startswith("http://127.0.0.1:")
+            with pytest.raises(ProcessLookupError):
+                os.kill(orphan_pid, 0)
+        finally:
+            await replacement.close()
+            if orphan_pid is not None:
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(orphan_pid, signal.SIGKILL)
 
     asyncio.run(exercise())

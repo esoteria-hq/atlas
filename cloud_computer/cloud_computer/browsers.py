@@ -224,14 +224,17 @@ class Browsers:
             entry.control.invalidate()
             entry.browser = self._browser(task_id, entry.display, self._place())
             entry.frozen = entry.shown = entry.closed_by_the_user = False
+            kept = None
             try:
                 await self._start(entry.browser)
                 entry.browser.invalidate()
+                if (kept := self._kept_forms.take(task_id, held)) is not None:
+                    await entry.browser.screen.fill(kept)
             except BaseException:
+                if kept is not None:
+                    self._kept_forms.keep(task_id, kept)
                 await finish_cleanup(entry.browser.close())
                 raise
-            if (kept := self._kept_forms.take(task_id, held)) is not None:
-                await entry.browser.screen.fill(kept)
             return entry
 
     def between_steps(
@@ -384,16 +387,16 @@ class Browsers:
         try:
             await self._start(entry.browser)
             entry.browser.invalidate()
+            if form is not None:
+                await entry.browser.screen.fill(form)
+                if shown:
+                    self._kept_forms.keep(task_id, form)
         except BaseException:
             await finish_cleanup(entry.browser.close())
             entry.shown = False
             if form is not None:
                 self._kept_forms.keep(task_id, form)
             raise
-        if form is not None:
-            await entry.browser.screen.fill(form)
-            if shown:
-                self._kept_forms.keep(task_id, form)
 
     async def freeze_idle(self) -> None:
         """Freeze the pages of each task browser nothing has used for `freeze_after` seconds: no
@@ -493,13 +496,9 @@ class Browsers:
         if (form := await self._kept_forms.read(entry, self.held_fill_values)) is not None:
             self._kept_forms.keep(entry.task_id, form)
         try:
-            await entry.browser.close()
+            await _close_resources(entry.browser, entry.display)
         finally:
-            try:
-                if entry.display:
-                    await entry.display.close()
-            finally:
-                self._owned.pop(entry.task_id, None)
+            self._owned.pop(entry.task_id, None)
         if self._idle_closing.drops_caches:
             await asyncio.to_thread(drop_caches, self.root(entry.task_id) / "browser-profile")
 
@@ -652,23 +651,24 @@ class Browsers:
                 launch=lambda app: self._launch(owner, app),
             )
         browser = self._browser(task_id, display, self._place(), shown=shown)
+        form = None
         try:
             if display:
                 await display.start()
             await self._start(browser)
             if self._invalidate_new:
                 browser.invalidate()
-        except BaseException:
-            await browser.close()
-            if display:
-                await display.close()
-            raise
-        if (form := self._kept_forms.take(task_id, self.held_fill_values())) is not None:
-            await browser.screen.fill(form)
+            if (form := self._kept_forms.take(task_id, self.held_fill_values())) is not None:
+                await browser.screen.fill(form)
+                if shown:
+                    self._kept_forms.keep(task_id, form)
             if shown:
+                self._hand_back_when_closed(browser, task_id)
+        except BaseException:
+            if form is not None:
                 self._kept_forms.keep(task_id, form)
-        if shown:
-            self._hand_back_when_closed(browser, task_id)
+            await _close_resources(browser, display)
+            raise
         return OwnedBrowser(
             task_id,
             browser,
@@ -764,9 +764,7 @@ class Browsers:
             if entry:
                 await entry.control.retire()
                 async with entry.mutex:
-                    await entry.browser.close()
-                    if entry.display:
-                        await entry.display.close()
+                    await _close_resources(entry.browser, entry.display)
                 self._owned.pop(task_id, None)
             self._controls.pop(task_id, None)
             self._waiting.pop(task_id, None)
@@ -780,11 +778,7 @@ class Browsers:
             self._kept_forms.clear()
             for task_id, entry in list(self._owned.items()):
                 try:
-                    try:
-                        await entry.browser.close()
-                    finally:
-                        if entry.display:
-                            await entry.display.close()
+                    await _close_resources(entry.browser, entry.display)
                 except Exception as error:  # noqa: BLE001 - finish cleanup, then propagate the failure
                     if failure is None:
                         failure = error
@@ -792,6 +786,14 @@ class Browsers:
                     self._owned.pop(task_id, None)
         if failure is not None:
             raise failure
+
+
+async def _close_resources(browser: Browser, display: Display | None) -> None:
+    try:
+        await finish_cleanup(browser.close())
+    finally:
+        if display:
+            await finish_cleanup(display.close())
 
 
 async def _never(_: str) -> bool:
