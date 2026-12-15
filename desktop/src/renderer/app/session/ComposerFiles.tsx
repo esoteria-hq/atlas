@@ -1,6 +1,6 @@
 // The files on a message: picked with +, pasted into the box, or dropped anywhere in the window.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/AskFiles.tsx.
-import { type ClipboardEvent, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Unsent } from "../../store/unsent";
 import { Icon } from "../../components/icon";
@@ -108,7 +108,14 @@ export function AttachKey({
   );
 }
 
-export function FileChips({ files }: { files: MessageFiles }) {
+export function FileChips({
+  files,
+  describeRepeatedNames,
+}: {
+  files: MessageFiles;
+  describeRepeatedNames?: boolean;
+}) {
+  const sizeId = useId();
   const [viewing, setViewing] = useState<number | null>(null);
   if (files.files.length === 0 && !files.refusal) return null;
   const pictures = files.files.flatMap((file, at) =>
@@ -119,6 +126,11 @@ export function FileChips({ files }: { files: MessageFiles }) {
       {files.files.map((f, i) => {
         const shown = pictures.findIndex((each) => each.at === i);
         const picture = pictures[shown];
+        const descriptionId =
+          describeRepeatedNames &&
+          files.files.some((other, at) => i !== at && other.name === f.name)
+            ? `${sizeId}-${i}`
+            : undefined;
         return (
           <span
             key={`${i}:${f.name}:${f.size}`}
@@ -130,12 +142,15 @@ export function FileChips({ files }: { files: MessageFiles }) {
               <Icon name="file" size="xs" className="flex-none text-ink-3" />
             )}
             <b className="min-w-0 truncate font-medium">{f.name}</b>
-            <small className="flex-none text-ink-3">{sizeOf(f.size)}</small>
+            <small id={descriptionId} className="flex-none text-ink-3">
+              {sizeOf(f.size)}
+            </small>
             <Button
               type="button"
               variant="faint"
               size="icon-xs"
               aria-label={`Take ${f.name} off the message`}
+              aria-describedby={descriptionId}
               onClick={() => files.remove(i)}
             >
               <Icon name="x" size="xs" />
