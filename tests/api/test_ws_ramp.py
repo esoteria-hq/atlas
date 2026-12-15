@@ -37,7 +37,13 @@ ATLAS_SCOPES = {
 }
 
 
-def test_ramp_is_switched_off_until_ramp_allowlists_atlas(rpc: Rpc, fake_ramp: FakeRamp) -> None:
+def test_ramp_defaults_on_and_profile_config_can_switch_it_off(
+    rpc: Rpc, fake_ramp: FakeRamp
+) -> None:
+    assert "ramp" in [c["id"] for c in rpc.call("connector.list")["connectors"]]
+    assert "ramp" in rpc.call("connection.list")["providers"]
+
+    switch_finance(ramp=False)
     connectors = [c["id"] for c in rpc.call("connector.list")["connectors"]]
     with pytest.raises(RpcError) as refused:
         rpc.call("connection.start", {"provider": "ramp"})

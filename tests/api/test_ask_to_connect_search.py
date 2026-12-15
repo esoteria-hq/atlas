@@ -48,7 +48,7 @@ def test_words_find_notion_connected_or_not_with_no_card_and_the_run_carries_on(
 def test_a_hosted_app_switched_off_for_the_profile_is_found_but_not_available(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    paths.config_file().write_text("hosted_mcp:\n  enabled: [render]\n")
+    paths.config_file().write_text("hosted_mcp:\n  disabled: [sentry]\n")
 
     sentry = _match(_search(fake_openai, rpc, "sentry errors"), "sentry")
     render = _match(_search(fake_openai, rpc, "render"), "render")

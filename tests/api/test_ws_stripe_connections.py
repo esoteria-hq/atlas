@@ -40,13 +40,14 @@ def install(rpc: Rpc, browser: TestClient, fake_stripe: FakeStripe) -> str:
 
 @pytest.fixture(autouse=True)
 def acme(fake_stripe: FakeStripe) -> FakeStripe:
-    switch_finance(stripe=True)
     fake_stripe.add_account(ACME)
     fake_stripe.add_key(KEY, ACME.id)
     return fake_stripe
 
 
-def test_stripe_is_off_until_the_profile_switches_it_on(rpc: Rpc) -> None:
+def test_stripe_defaults_on_and_config_can_switch_it_off(rpc: Rpc) -> None:
+    assert stripe(rpc)["offered"] is True
+
     switch_finance(stripe=False)
 
     ids = [c["id"] for c in rpc.call("connector.list")["connectors"]]
