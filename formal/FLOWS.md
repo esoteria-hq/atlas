@@ -497,3 +497,135 @@ stateDiagram-v2
   class s11 purple
   class s13 purple
 ```
+
+## 8. Watching and taking over Atlas's browser
+
+The user opens the Screen pane to watch Atlas browse on a task's browser, or presses Take over to
+interact directly and then Hand back. If Atlas is mid-step when Take over is pressed, Atlas finishes
+its current step before control transfers, and any tab switch or stream generation change drops
+in-flight stale crisp captures so an old tab never overwrites the newly shown page.
+
+Model: [`formal/page_screen/`](page_screen/). Skill: [`formal-page-screen`](../.claude/skills/formal-page-screen/SKILL.md). Steps the chart hides: [`flow/README.md`](page_screen/flow/README.md).
+
+```mermaid
+---
+title: "Watching and taking over Atlas's browser"
+---
+stateDiagram-v2
+  direction LR
+  state "Legend" as legend {
+    lg0: atlas
+    lg1: handoff
+    lg2: you
+  }
+  class lg0 blue
+  class lg1 orange
+  class lg2 teal
+  state "At the same time" as all {
+    state "Control" as r0 {
+      s0: Atlas holds control
+      s1: You hold control
+      s2: Atlas acting
+      s3: Taking over, Atlas finishing
+      [*] --> s0
+      s0 --> s1: you press Take over
+      s0 --> s2: Atlas starts a browser step
+      s1 --> s0: you press Hand back
+      s2 --> s0: Atlas finishes its step
+      s2 --> s3: you press Take over
+      s3 --> s1: Atlas finishes its step
+    }
+    --
+    state "Screen" as r1 {
+      s4: Pane closed
+      s5: Aiming at tab
+      s6: Live stream
+      s7: Crisp page
+      [*] --> s4
+      s4 --> s5: you open the Screen pane
+      s5 --> s4: you close the Screen pane
+      s5 --> s6: a live JPEG frame arrives or the pane aims at the current tab
+      s6 --> s4: you close the Screen pane
+      s6 --> s5: the active tab changes [when Atlas acting or You hold control]
+      s6 --> s7: the page settles into a crisp PNG
+      s7 --> s4: you close the Screen pane
+      s7 --> s6: a live JPEG frame arrives
+      s5 --> s6: the active tab changes [when Atlas acting or You hold control]
+      s7 --> s5: the active tab changes [when Atlas acting or You hold control]
+      s5 --> s7: the active tab changes [when Atlas acting or You hold control]
+      s5 --> s7: the pane aims at the current tab
+    }
+  }
+  class s0 blue
+  class s1 teal
+  class s2 blue
+  class s3 orange
+```
+
+## 9. How Atlas learns, evaluates, rolls back, and forgets a harness rule
+
+Atlas proposes a learned rule from prior user edits or card outcomes, gates it against safety,
+credential, and CAS version checks, and saves it on trial in `HARNESS_STATE.json` alongside a
+pending row in `refinement_ledger`. Closed-loop evaluation promotes rules whose metrics improve,
+archives unused rules past TTL, or rolls back regressed rules to the exact pre-snapshot state;
+pressing Forget everything wipes both the learned file and the ledger while holding new commits off.
+
+Model: [`formal/continual_harness/`](continual_harness/). Skill: [`formal-continual-harness`](../.claude/skills/formal-continual-harness/SKILL.md). Steps the chart hides: [`flow/README.md`](continual_harness/flow/README.md).
+
+```mermaid
+---
+title: "How Atlas learns, evaluates, rolls back, and forgets a harness rule"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: idle
+    lg1: proposing
+    lg2: trial
+    lg3: active
+    lg4: blocked
+    lg5: rolled back
+    lg6: forgetting
+  }
+  class lg0 tan
+  class lg1 yellow
+  class lg2 blue
+  class lg3 teal
+  class lg4 orange
+  class lg5 purple
+  class lg6 pink
+  s0: No rule learned
+  s1: Forgetting everything
+  s2: Checking a proposed rule
+  s3: Rule blocked
+  s4: Candidate rule on trial
+  s5: Rolled back
+  s6: Everything forgotten
+  s7: Unused rule archived
+  s8: Confirmed rule active
+  [*] --> s0
+  s0 --> s1: you press Forget everything
+  s0 --> s2: Atlas proposes a rule
+  s2 --> s1: you press Forget everything
+  s2 --> s3: safety or conflict check blocks it
+  s2 --> s4: saved on trial
+  s3 --> s1: you press Forget everything
+  s1 --> s6: learned file and ledger wiped
+  s4 --> s5: metrics regress, auto-rolled back
+  s4 --> s7: unused past TTL, archived
+  s4 --> s1: you press Forget everything
+  s4 --> s8: metrics improve, promoted to active
+  s5 --> s1: you press Forget everything
+  s6 --> s0: Forget finishes
+  s7 --> s1: you press Forget everything
+  s8 --> s5: rolled back to prior state
+  s8 --> s1: you press Forget everything
+  class s0 tan
+  class s1 pink
+  class s2 yellow
+  class s3 orange
+  class s4 blue
+  class s5 purple
+  class s6 pink
+  class s7 tan
+  class s8 teal
+```
