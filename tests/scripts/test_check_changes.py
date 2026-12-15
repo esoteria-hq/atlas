@@ -566,3 +566,164 @@ def test_a_moved_files_lines_are_not_added_but_its_edits_are(tmp_path: Path) -> 
     assert problems(tmp_path) == []
     write(tmp_path, "atlas/new.py", old + "# Another hack.\n")
     assert where(problems(tmp_path)) == [["atlas/new.py", "23"]]
+
+
+BAG_CLASS = (
+    "class Bag:\n"
+    "    a: str | None = None\n"
+    "    b: str | None = None\n"
+    "    c: str | None = None\n"
+    "    d: str | None = None\n"
+    "    e: str | None = None\n"
+)
+STRINGLY_CLASS = "class Event:\n    kind: str\n"
+
+
+def atlas_data_modeling(
+    optional_bags: dict[str, int] | None = None,
+    stringly: dict[str, int] | None = None,
+) -> str:
+    return json.dumps(
+        {
+            "about": "Existing Python optional-field bags and stringly-typed discriminators.",
+            "optionalBags": optional_bags or {},
+            "stringlyDiscriminators": stringly or {},
+        }
+    )
+
+
+def test_atlas_data_modeling_matching_tree_passes(tmp_path: Path) -> None:
+    repo_on_main(
+        tmp_path,
+        {
+            "atlas/bag.py": BAG_CLASS,
+            "cloud_computer/cloud_computer/events.py": STRINGLY_CLASS,
+            "atlas/data-modeling.json": atlas_data_modeling(
+                optional_bags={"atlas/bag.py": 1},
+                stringly={"cloud_computer/cloud_computer/events.py": 1},
+            ),
+        },
+    )
+    write(tmp_path, "atlas/bag.py", BAG_CLASS + "\nX = 1\n")
+    assert problems(tmp_path) == []
+
+
+def test_atlas_data_modeling_raising_total_fails(tmp_path: Path) -> None:
+    repo_on_main(
+        tmp_path,
+        {
+            "atlas/bag.py": BAG_CLASS,
+            "cloud_computer/cloud_computer/events.py": STRINGLY_CLASS,
+            "atlas/data-modeling.json": atlas_data_modeling(
+                optional_bags={"atlas/bag.py": 1},
+                stringly={"cloud_computer/cloud_computer/events.py": 1},
+            ),
+        },
+    )
+    write(
+        tmp_path,
+        "atlas/data-modeling.json",
+        atlas_data_modeling(
+            optional_bags={"atlas/bag.py": 2},
+            stringly={"cloud_computer/cloud_computer/events.py": 2},
+        ),
+    )
+    found = problems(tmp_path) or []
+    assert any("optional-field bags total 2, was 1" in line for line in found), found
+    assert any("stringly-typed discriminators total 2, was 1" in line for line in found), found
+
+
+def test_atlas_data_modeling_gone_path_fails(tmp_path: Path) -> None:
+    repo_on_main(
+        tmp_path,
+        {
+            "atlas/bag.py": BAG_CLASS,
+            "atlas/data-modeling.json": atlas_data_modeling(optional_bags={"atlas/bag.py": 1}),
+        },
+    )
+    (tmp_path / "atlas/bag.py").unlink()
+    assert problems(tmp_path) == [
+        'atlas/data-modeling.json:1: "atlas/bag.py" is gone: delete its line from optionalBags'
+    ]
+
+
+def test_atlas_data_modeling_requires_lowering_or_deleting_after_fix(tmp_path: Path) -> None:
+    two_bags = BAG_CLASS + "\n" + BAG_CLASS.replace("class Bag:", "class BagTwo:")
+    repo_on_main(
+        tmp_path,
+        {
+            "atlas/bag.py": two_bags,
+            "cloud_computer/cloud_computer/events.py": STRINGLY_CLASS,
+            "atlas/data-modeling.json": atlas_data_modeling(
+                optional_bags={"atlas/bag.py": 2},
+                stringly={"cloud_computer/cloud_computer/events.py": 1},
+            ),
+        },
+    )
+    write(tmp_path, "atlas/bag.py", BAG_CLASS)
+    write(
+        tmp_path,
+        "cloud_computer/cloud_computer/events.py",
+        'from typing import Literal\n\n\nclass Event:\n    kind: Literal["a", "b"]\n',
+    )
+    found = problems(tmp_path) or []
+    assert found == [
+        'atlas/data-modeling.json:1: "atlas/bag.py" now has 1 optional-field bags, listed as 2: '
+        "lower its count in optionalBags to 1",
+        'atlas/data-modeling.json:1: "cloud_computer/cloud_computer/events.py" now has 0 '
+        "stringly-typed discriminators, listed as 1: delete its line from stringlyDiscriminators",
+    ]
+
+    write(
+        tmp_path,
+        "atlas/data-modeling.json",
+        atlas_data_modeling(optional_bags={"atlas/bag.py": 1}, stringly={}),
+    )
+    assert problems(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{",
+        '{"optionalBags": {}, "stringlyDiscriminators": {}}',
+        '{"about": 1, "optionalBags": {}, "stringlyDiscriminators": {}}',
+        '{"about": "", "optionalBags": {"atlas/bag.py": 0}, "stringlyDiscriminators": {}}',
+        '{"about": "", "optionalBags": {"atlas/bag.py": true}, "stringlyDiscriminators": {}}',
+    ],
+)
+def test_atlas_data_modeling_broken_shape_fails(tmp_path: Path, text: str) -> None:
+    repo_on_main(
+        tmp_path,
+        {
+            "atlas/bag.py": BAG_CLASS,
+            "atlas/data-modeling.json": atlas_data_modeling(optional_bags={"atlas/bag.py": 1}),
+        },
+    )
+    write(tmp_path, "atlas/data-modeling.json", text)
+    found = problems(tmp_path) or []
+    assert len(found) == 1
+    assert found[0].startswith(
+        "atlas/data-modeling.json:1: atlas/data-modeling.json is not the shape"
+    )
+
+
+def test_atlas_data_modeling_manifest_edit_checks_changed_entries(tmp_path: Path) -> None:
+    repo_on_main(
+        tmp_path,
+        {
+            "atlas/bag.py": BAG_CLASS,
+            "atlas/clean.py": "X = 1\n",
+            "atlas/data-modeling.json": atlas_data_modeling(optional_bags={"atlas/bag.py": 1}),
+        },
+    )
+    write(
+        tmp_path,
+        "atlas/data-modeling.json",
+        atlas_data_modeling(optional_bags={"atlas/clean.py": 1}),
+    )
+    found = problems(tmp_path) or []
+    assert any('"atlas/bag.py" has 1 optional-field bags, listed as 0' in line for line in found)
+    assert any(
+        '"atlas/clean.py" now has 0 optional-field bags, listed as 1' in line for line in found
+    )

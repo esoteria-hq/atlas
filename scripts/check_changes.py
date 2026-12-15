@@ -84,9 +84,21 @@ PAGE_EFFECTS_SHAPE = (
     '"files": {"src/renderer/app/<file>": <its effects, a whole number above 0>}}'
 )
 DATA_MODELING = "desktop/data-modeling.json"
+DATA_MODELING_KEYS = ("optionalBags", "shadowWireTypes")
 DATA_MODELING_SHAPE = (
     'data-modeling.json is not the shape lint reads: write it as JSON {"about": "<why>", '
     '"optionalBags": {"src/<file>": <count>}, "shadowWireTypes": {"src/<file>": <count>}}'
+)
+ATLAS_DATA_MODELING = "atlas/data-modeling.json"
+ATLAS_DATA_MODELING_CATEGORIES = (
+    ("optionalBags", "optional-field bags"),
+    ("stringlyDiscriminators", "stringly-typed discriminators"),
+)
+ATLAS_DATA_MODELING_KEYS = tuple(key for key, _ in ATLAS_DATA_MODELING_CATEGORIES)
+ATLAS_DATA_MODELING_SHAPE = (
+    "atlas/data-modeling.json is not the shape check_changes reads: write it as JSON "
+    '{"about": "<why>", "optionalBags": {"atlas/<file>": <count>}, '
+    '"stringlyDiscriminators": {"atlas/<file>": <count>}}'
 )
 # A stored value ("rep", 'rep', `rep`) or a wire method's name ("rep.rename") is kept as it is;
 # the words around it are not.
@@ -357,10 +369,10 @@ def _data_modeling_problems(repo: Repo, base: str) -> list[str]:
     file = repo.root / DATA_MODELING
     if not file.is_file():
         return []
-    now = _data_modeling_counts(file.read_text())
+    now = _data_modeling_counts(file.read_text(), DATA_MODELING_KEYS)
     if now is None:
         return [f"{DATA_MODELING}:1: {DATA_MODELING_SHAPE}"]
-    old = _data_modeling_counts(repo.old_text(base, DATA_MODELING) or "")
+    old = _data_modeling_counts(repo.old_text(base, DATA_MODELING) or "", DATA_MODELING_KEYS)
     problems: list[str] = []
     for key, label in (
         ("optionalBags", "optional-field bags"),
@@ -379,7 +391,90 @@ def _data_modeling_problems(repo: Repo, base: str) -> list[str]:
     return problems
 
 
-def _data_modeling_counts(text: str) -> dict[str, dict[str, int]] | None:
+def _atlas_data_modeling_problems(repo: Repo, base: str, changed: set[str]) -> list[str]:
+    """atlas/data-modeling.json only goes down and stays exact on every changed Python file."""
+    file = repo.root / ATLAS_DATA_MODELING
+    if not file.is_file():
+        return []
+    now = _data_modeling_counts(file.read_text(), ATLAS_DATA_MODELING_KEYS)
+    if now is None:
+        return [f"{ATLAS_DATA_MODELING}:1: {ATLAS_DATA_MODELING_SHAPE}"]
+    old = _data_modeling_counts(
+        repo.old_text(base, ATLAS_DATA_MODELING) or "", ATLAS_DATA_MODELING_KEYS
+    )
+    problems: list[str] = []
+    for key, label in ATLAS_DATA_MODELING_CATEGORIES:
+        for path in sorted(now[key]):
+            if not (repo.root / path).is_file():
+                problems.append(
+                    f'{ATLAS_DATA_MODELING}:1: "{path}" is gone: delete its line from {key}'
+                )
+        total = sum(now[key].values())
+        was = sum(old[key].values()) if old is not None else None
+        if was is not None and total > was:
+            problems.append(
+                f"{ATLAS_DATA_MODELING}:1: Python {label} total {total}, was {was}: "
+                "atlas/data-modeling.json totals only go down; use discriminated unions and "
+                "Literal/Enum types"
+            )
+    problems += _atlas_data_modeling_drift(repo, now, old, changed)
+    return problems
+
+
+def _atlas_data_modeling_drift(
+    repo: Repo,
+    now: dict[str, dict[str, int]],
+    old: dict[str, dict[str, int]] | None,
+    changed: set[str],
+) -> list[str]:
+    to_check = {
+        path
+        for path in changed
+        if path.endswith(".py") and path.startswith(structural_rules.CHECKED_ROOTS)
+    }
+    if ATLAS_DATA_MODELING in changed:
+        for key in ATLAS_DATA_MODELING_KEYS:
+            old_section = old[key] if old is not None else {}
+            for path in set(now[key]) | set(old_section):
+                if now[key].get(path, 0) != old_section.get(path, 0):
+                    to_check.add(path)
+    problems: list[str] = []
+    for path in sorted(to_check):
+        target = repo.root / path
+        if not target.is_file():
+            continue
+        if path.endswith(".py") and path.startswith(structural_rules.CHECKED_ROOTS):
+            bags, stringly = structural_rules.model_findings(
+                target.read_text(encoding="utf-8", errors="ignore")
+            )
+            actual = {"optionalBags": len(bags), "stringlyDiscriminators": len(stringly)}
+        else:
+            actual = {"optionalBags": 0, "stringlyDiscriminators": 0}
+        for key, label in ATLAS_DATA_MODELING_CATEGORIES:
+            listed = now[key].get(path, 0)
+            found_count = actual[key]
+            if found_count == listed:
+                continue
+            if found_count < listed:
+                fix = (
+                    f"delete its line from {key}"
+                    if found_count == 0
+                    else f"lower its count in {key} to {found_count}"
+                )
+                problems.append(
+                    f'{ATLAS_DATA_MODELING}:1: "{path}" now has {found_count} {label}, '
+                    f"listed as {listed}: {fix}"
+                )
+            else:
+                problems.append(
+                    f'{ATLAS_DATA_MODELING}:1: "{path}" has {found_count} {label}, '
+                    f"listed as {listed} in {key}: fix the new finding instead of raising "
+                    f"{ATLAS_DATA_MODELING}"
+                )
+    return problems
+
+
+def _data_modeling_counts(text: str, keys: tuple[str, ...]) -> dict[str, dict[str, int]] | None:
     try:
         read: object = json.loads(text)
     except json.JSONDecodeError:
@@ -387,8 +482,10 @@ def _data_modeling_counts(text: str) -> dict[str, dict[str, int]] | None:
     if not isinstance(read, dict):
         return None
     parsed = cast("dict[str, object]", read)
+    if not isinstance(parsed.get("about"), str):
+        return None
     out: dict[str, dict[str, int]] = {}
-    for key in ("optionalBags", "shadowWireTypes"):
+    for key in keys:
         section = parsed.get(key)
         if not isinstance(section, dict):
             return None
@@ -453,6 +550,7 @@ def problems(root: Path, base: str | None = None) -> list[str] | None:
         + _migration_problems(repo, base, changed)
         + _page_effect_problems(repo, base)
         + _data_modeling_problems(repo, base)
+        + _atlas_data_modeling_problems(repo, base, changed | set(added))
         + structural_rules.problems(
             root, lambda path: repo.old_text(base, path), changed | set(added)
         )
