@@ -320,7 +320,7 @@ html.capsule-shell #root {
   align-items: center;
   height: 22px;
   padding: 0 2px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--grow) 16%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grow) 46%, transparent);
 }
@@ -338,7 +338,7 @@ html.capsule-shell #root {
 .capsule-point-working .capsule-point-thumb {
   width: 22px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: 5px;
 }
 
 .capsule-point-size {

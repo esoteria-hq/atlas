@@ -3,7 +3,6 @@
 // follow-up takes priority over the front window; Tab delivers only to its captured destination.
 import {
   type ApprovalCard,
-  type ComposeAppActResult,
   type MessageCompletePayload,
   type SessionEvent,
 } from "../../contract/generated";
@@ -19,19 +18,12 @@ import { biggerOf, openableOf, toTypeOf, visualOf } from "./engine-fields";
 import { answeredDetail, pressedDetail, windowDetail } from "./beat-detail";
 export type { Capture } from "./context";
 import { cardTakes, decides } from "./card-words";
-import { draftedLine, stillWaiting } from "./drafted-card";
+import { DraftedCard, draftedLine, stillWaiting } from "./drafted-card";
 import { plainText } from "../../shared/plain-text";
 import { within } from "../within";
 import type { PointedTarget, PressOutcome } from "../../preload/bridge";
 import { HeldLine, shownLine } from "../../shared/status-line";
-import {
-  CANT_SEE,
-  CARD_MS,
-  lookingAt,
-  QUESTIONS_MS,
-  RECONNECTING,
-  readingMs,
-} from "./capsule-words";
+import { CANT_SEE, CARD_MS, lookingAt, QUESTIONS_MS, readingMs } from "./capsule-words";
 import { ComposeBase } from "./controller-base";
 import { PressTime } from "./press-time";
 import type { PointPickerPort } from "./point-picker";
@@ -87,7 +79,10 @@ export class ComposeController extends ComposeBase {
       openVoice: ports.openVoice,
       escape: {
         arm: (onEscape) => {
-          this.listeningEscape = onEscape;
+          this.listeningEscape = () => {
+            if (this.phase.kind === "listening" && this.phase.autoPointed) this.clearStood();
+            onEscape();
+          };
           this.syncKeys();
         },
         disarm: () => {
@@ -551,14 +546,6 @@ export class ComposeController extends ComposeBase {
     return { went: "card", card: card.view };
   }
 
-  private async readAct(words: string, yesWord: string): Promise<ComposeAppActResult | null> {
-    try {
-      return await this.ports.engine.appAct(words, yesWord);
-    } catch {
-      return null;
-    }
-  }
-
   private event(working: Working, event: SessionEvent): void {
     if (this.phase !== working) return;
     if (working.sessionId === null) {
@@ -697,21 +684,33 @@ export class ComposeController extends ComposeBase {
     return { went: "press" };
   }
 
-  private lost(working: Working): void {
-    if (this.phase !== working) return;
-    if (working.sessionId !== null) {
-      working.held.stop();
-      clearTimeout(working.timers.heard);
-      clearTimeout(working.timers.still);
-      delete working.timers.still;
-      working.streamed = "";
-      working.streamedAny = false;
-      working.line = RECONNECTING;
-      this.showWorking(working);
-      return;
-    }
-    working.stopHearing();
-    this.failWith(NOTICES.lost);
+  private draftedCard(card: ApprovalCard, asked: boolean): DraftedCard {
+    const drafted = new DraftedCard(
+      card,
+      {
+        decide: (id, decision, by, revision, spoken) =>
+          this.ports.engine.decide(id, decision, by, revision, spoken),
+        revise: (id, words, revision) => this.ports.engine.revise(id, words, revision),
+        value: (id, figure) => this.ports.engine.value(id, figure),
+        onChange: (listener) => this.ports.engine.onCardChange(listener),
+        ...(this.ports.engine.onReach && { onReach: this.ports.engine.onReach }),
+        show: () => this.showAnswer(),
+        cue: (kind) => this.ports.capsule.cue(kind),
+        settled: (words) => {
+          const phase = this.phase;
+          if (phase.kind !== "answer" || phase.card !== drafted) return;
+          phase.timer.cancel();
+          phase.timer = this.clock(readingMs(words));
+        },
+        left: () => {
+          const phase = this.phase;
+          if (phase.kind !== "answer" || phase.card !== drafted) return;
+          this.endWith({ kind: "done", words: null });
+        },
+      },
+      asked,
+    );
+    return drafted;
   }
 
   private stop(working: Working): void {
@@ -771,7 +770,6 @@ export class ComposeController extends ComposeBase {
   }
 
   protected escapePressed(): void {
-    if (this.phase.kind === "listening" && this.phase.autoPointed) this.clearStood();
     if (this.listeningEscape) this.listeningEscape();
     else if (this.phase.kind === "working") this.stop(this.phase);
     else if (this.phase.kind === "answer" && this.phase.card?.confirming)

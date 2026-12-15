@@ -1,6 +1,6 @@
 // The Compose controller's base: what the press shows now and the keys it holds; controller.ts runs
 // the press itself.
-import type { ApprovalCard } from "../../contract/generated";
+import type { ComposeAppActResult } from "../../contract/generated";
 import type { CapsuleDecision, PointedTarget, PressOutcome } from "../../preload/bridge";
 import { plainText } from "../../shared/plain-text";
 import { seenRow } from "./seen";
@@ -10,18 +10,18 @@ import {
   ASK_MORE_SEEN_MS,
   CARD_MS,
   neverLooksAt,
-  readingMs,
+  RECONNECTING,
   SETTLED_MS,
   TAB_MS,
 } from "./capsule-words";
 import type { Capture } from "./context";
-import { DraftedCard } from "./drafted-card";
 import { isNeverLookCapture, onlyTheName } from "./never-look";
 import type { PointPickerPort } from "./point-picker";
 import type { ComposePorts } from "./ports";
 import {
   type Answer,
   answerView,
+  NOTICES,
   type Phase,
   type PointAsk,
   pointAskView,
@@ -462,33 +462,29 @@ export abstract class ComposeBase {
     this.ports.openSettings(act);
   }
 
-  protected draftedCard(card: ApprovalCard, asked: boolean): DraftedCard {
-    const drafted = new DraftedCard(
-      card,
-      {
-        decide: (id, decision, by, revision, spoken) =>
-          this.ports.engine.decide(id, decision, by, revision, spoken),
-        revise: (id, words, revision) => this.ports.engine.revise(id, words, revision),
-        value: (id, figure) => this.ports.engine.value(id, figure),
-        onChange: (listener) => this.ports.engine.onCardChange(listener),
-        ...(this.ports.engine.onReach && { onReach: this.ports.engine.onReach }),
-        show: () => this.showAnswer(),
-        cue: (kind) => this.ports.capsule.cue(kind),
-        settled: (words) => {
-          const phase = this.phase;
-          if (phase.kind !== "answer" || phase.card !== drafted) return;
-          phase.timer.cancel();
-          phase.timer = this.clock(readingMs(words));
-        },
-        left: () => {
-          const phase = this.phase;
-          if (phase.kind !== "answer" || phase.card !== drafted) return;
-          this.endWith({ kind: "done", words: null });
-        },
-      },
-      asked,
-    );
-    return drafted;
+  protected lost(working: Working): void {
+    if (this.phase !== working) return;
+    if (working.sessionId !== null) {
+      working.held.stop();
+      clearTimeout(working.timers.heard);
+      clearTimeout(working.timers.still);
+      delete working.timers.still;
+      working.streamed = "";
+      working.streamedAny = false;
+      working.line = RECONNECTING;
+      this.showWorking(working);
+      return;
+    }
+    working.stopHearing();
+    this.failWith(NOTICES.lost);
+  }
+
+  protected async readAct(words: string, yesWord: string): Promise<ComposeAppActResult | null> {
+    try {
+      return await this.ports.engine.appAct(words, yesWord);
+    } catch {
+      return null;
+    }
   }
 
   protected teachAskMore(): void {
