@@ -309,7 +309,7 @@ def test_compose_point_screenshot_reaches_messages_providers_and_is_scrubbed_fro
 
     from atlas import trace_view
     from atlas.harness import own_model
-    from atlas.store import model_keys, traces
+    from atlas.store import model_keys, runs, traces
     from tests.fakes.fake_model_providers import FakeProviders
 
     monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
@@ -329,18 +329,18 @@ def test_compose_point_screenshot_reaches_messages_providers_and_is_scrubbed_fro
 
     assert len(fake.requests) == 1
     _, body = fake.requests[0]
-    blocks = body["messages"][-1]["content"]
-    image_blocks = [b for b in blocks if isinstance(b, dict) and b.get("type") == "image"]
+    blocks: list[Json] = body["messages"][-1]["content"]
+    image_blocks = [b for b in blocks if b.get("type") == "image"]
     assert image_blocks == [
         {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": JPEG}}
     ]
     with closing(connect()) as database:
         dump = "\n".join(database.iterdump())
         assert JPEG not in dump
-        [run_id] = [row[0] for row in database.execute("SELECT id FROM runs").fetchall()]
-        [call] = traces.calls(database, run_id)
-        shown = trace_view.show(database, run_id)
-    assert "[picture image/jpeg," in shown
+        [run] = runs.recent(database, limit=5)
+        [call] = traces.calls(database, run.id)
+        rendered = trace_view.shown(database, run)
+    assert "[picture image/jpeg," in rendered
     assert call.id
 
 
@@ -351,7 +351,7 @@ def test_compose_point_screenshot_reaches_gemini_api_and_is_scrubbed_from_traces
 
     from atlas import trace_view
     from atlas.harness import own_model
-    from atlas.store import model_keys
+    from atlas.store import model_keys, runs
     from tests.fakes.fake_model_providers import FakeProviders
 
     monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
@@ -372,15 +372,15 @@ def test_compose_point_screenshot_reaches_gemini_api_and_is_scrubbed_from_traces
 
     assert len(fake.requests) == 1
     _, body = fake.requests[0]
-    parts = body["contents"][-1]["parts"]
-    inline_parts = [p for p in parts if isinstance(p, dict) and "inlineData" in p]
+    parts: list[Json] = body["contents"][-1]["parts"]
+    inline_parts = [p for p in parts if "inlineData" in p]
     assert inline_parts == [{"inlineData": {"mimeType": "image/jpeg", "data": JPEG}}]
     with closing(connect()) as database:
         dump = "\n".join(database.iterdump())
         assert JPEG not in dump
-        [run_id] = [row[0] for row in database.execute("SELECT id FROM runs").fetchall()]
-        shown = trace_view.show(database, run_id)
-    assert "[image/jpeg," in shown
+        [run] = runs.recent(database, limit=5)
+        rendered = trace_view.shown(database, run)
+    assert "[image/jpeg," in rendered
 
 
 def test_compose_point_screenshot_works_on_local_model_server_vision_and_text_only_fallback(
@@ -409,8 +409,9 @@ def test_compose_point_screenshot_works_on_local_model_server_vision_and_text_on
         model = "qwen2.5vl:7b"
 
         async def stream(
-            self, _request: ModelRequest, *, heard: object = None
+            self, request: ModelRequest, *, heard: object = None
         ) -> AsyncGenerator[StreamPart]:
+            del request, heard
             note = "Cropped invoice showing total $420."
             yield TextDelta(note)
             yield ModelReply(self.model, note)

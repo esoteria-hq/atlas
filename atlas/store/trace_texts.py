@@ -121,11 +121,35 @@ def _without_pictures(value: Any) -> Any:
     if not isinstance(value, dict):
         return value
     part = cast(Json, value)
+    if (scrubbed_part := _scrubbed_picture(part)) is not None:
+        return scrubbed_part
+    return {key: _without_pictures(each) for key, each in part.items()}
+
+
+def _scrubbed_picture(part: Json) -> Json | None:
     inline = part.get("inline_data")
     if isinstance(inline, dict) and isinstance(cast(Json, inline).get("data"), str):
         # Gemini's inline data, a video or a picture.
         inline = cast(Json, inline)
         return {"inline_data": _kept_as(str(inline.get("mime_type")), str(inline["data"]))}
+    camel_inline = part.get("inlineData")
+    if isinstance(camel_inline, dict) and isinstance(cast(Json, camel_inline).get("data"), str):
+        camel_inline = cast(Json, camel_inline)
+        return {
+            "inlineData": _kept_as(str(camel_inline.get("mimeType")), str(camel_inline["data"]))
+        }
+    source = part.get("source")
+    if (
+        part.get("type") == "image"
+        and isinstance(source, dict)
+        and cast(Json, source).get("type") == "base64"
+        and isinstance(cast(Json, source).get("data"), str)
+    ):
+        source = cast(Json, source)
+        return {
+            "type": "image",
+            "picture": _kept_as(str(source.get("media_type")), str(source["data"])),
+        }
     url = part.get("image_url")
     found = (
         _DATA_URL.match(url) if part.get("type") == "input_image" and isinstance(url, str) else None
@@ -136,7 +160,7 @@ def _without_pictures(value: Any) -> Any:
             "picture": _kept_as(found[1], found[2]),
             "detail": part.get("detail", "auto"),
         }
-    return {key: _without_pictures(each) for key, each in part.items()}
+    return None
 
 
 def _kept_as(media_type: str, encoded: str) -> Json:

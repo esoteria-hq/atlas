@@ -286,8 +286,9 @@ export abstract class ComposeBase {
       this.close("fast");
       return;
     }
+    const app = picked.app?.trim() || "Selected area";
     const raw: Capture = {
-      app: picked.app ?? "Selected area",
+      app,
       page: { title: picked.label },
       picture: { kind: "image", image: picked.image, bounds: picked.bounds },
     };

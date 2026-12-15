@@ -52,6 +52,7 @@ from atlas import paths
 from atlas.config import Effort, execution_policy
 from atlas.harness import (
     after_step,
+    claude_history,
     claude_subscription,
     conversation_notes,
     early_wake,
@@ -62,7 +63,7 @@ from atlas.harness import (
 )
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar, safe_call
-from atlas.harness.claude_history import ATLAS_TOOLS, first_message, follow_up
+from atlas.harness.claude_history import ATLAS_TOOLS, PromptPart
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComplete
@@ -273,7 +274,10 @@ class _Turn:
         instructions.write_text(str(body["instructions"]), encoding="utf-8")
         try:
             async with open_session(self._options(instructions)) as client:
-                await client.query(first_message(cast(list[JsonObject], body["input"])))
+                items = cast(list[JsonObject], body["input"])
+                await client.query(
+                    claude_history.claude_prompt(claude_history.first_message(items))
+                )
                 while True:
                     reader = asyncio.ensure_future(self._read(client))
                     try:
@@ -316,7 +320,7 @@ class _Turn:
                     if prompt is None:
                         break
                     self._reset_for_follow_up()
-                    await client.query(prompt)
+                    await client.query(claude_history.claude_prompt(prompt))
         except CLINotFoundError:
             said = claude_subscription.not_installed(self._sign_in)
             model_holds.noted(
@@ -341,7 +345,7 @@ class _Turn:
 
     async def _next_follow_up(
         self, request: Callable[[], ModelRequest]
-    ) -> tuple[Sequence[RunEvent], str | None]:
+    ) -> tuple[Sequence[RunEvent], tuple[PromptPart, ...] | None]:
         before = len(cast(list[JsonObject], self._run.transport.responses_body(request())["input"]))
         taken = await take_corrections(self._run, cut=None)
         if not taken:
@@ -351,7 +355,7 @@ class _Turn:
         self._run.relevant_skills = ""
         sync_instruction_revision(self._run)
         after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
-        return taken, follow_up(after[before:])
+        return taken, claude_history.follow_up(after[before:])
 
     async def _drain_for_redirect(self, client: ClaudeClient, reader: asyncio.Task[None]) -> bool:
         self._draining = True
