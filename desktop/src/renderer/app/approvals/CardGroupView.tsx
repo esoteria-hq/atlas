@@ -19,7 +19,6 @@ import {
 } from "../../components/card-frame";
 import { Button } from "../../components/ui/button";
 import { Icon } from "../../components/icon";
-import type { ApprovalCard } from "../../../contract/generated";
 import { useUndoWait } from "../../store/use-undo-wait";
 import { ApprovalsContext } from "../../store/approvals";
 import { draftSubmission } from "../../store/card-drafts";
@@ -29,18 +28,20 @@ import type { CardPart } from "../../store/chat";
 import { aim, lightGroup, pressUndoMs, UNDO_SEND_KINDS } from "../../store/voice";
 import { UndoBar } from "../../components/say";
 import { ApprovalCardView } from "./ApprovalCardView";
+import { BatchDraftStepper, partDetail, partHeading } from "./BatchDraftStepper";
 import { useCardState } from "./CardActionState";
 import { CategoryTag, type CategoryOf, pillWorth, sameChip } from "./CategoryTag";
 import { ICON, sourceOf } from "./card-view-parts";
 import { FoldLayer } from "../../components/open-layer";
 
-const said = (part: CardPart) => part.card.heading || part.card.summary;
+type GroupView =
+  { mode: "list"; open: string | null } | { mode: "stepper"; initialId: string | null };
 
 function editedLine(parts: readonly CardPart[]): string | null {
   const edited = parts.find(
     ({ card }) => draftSubmission({ id: card.id, revision: card.content_revision ?? 1 }).snapshot,
   );
-  return edited ? `Finish your edits to “${said(edited)}” first, then press its key.` : null;
+  return edited ? `Finish your edits to “${partHeading(edited)}” first, then press its key.` : null;
 }
 
 export function CardGroupView({
@@ -53,11 +54,12 @@ export function CardGroupView({
   const engine = useEngine();
   const approvals = use(ApprovalsContext);
   const place = use(ReasonPlaceContext);
-  const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<GroupView>({ mode: "list", open: null });
   const [pressing, setPressing] = useState(false);
   const undoWait = useUndoWait();
   const [problem, setProblem] = useState<string | null>(null);
-  const shines = lit && open === null && parts.length > 0;
+  const letterShown = view.mode === "stepper" || view.open !== null;
+  const shines = lit && !letterShown && parts.length > 0;
   useEffect(() => (shines ? lightGroup() : undefined), [shines]);
   const [first] = parts;
   if (!first) return null;
@@ -117,9 +119,18 @@ export function CardGroupView({
       commit: () => commitDecideAll(decision, snapshot),
     });
   };
+  const openLine = (id: string) => {
+    setView({ mode: "list", open: id });
+    aim(id);
+  };
   const toggle = (id: string) => {
-    setOpen(open === id ? null : id);
-    if (open !== id) aim(id);
+    const closing = view.mode === "list" && view.open === id;
+    setView({ mode: "list", open: closing ? null : id });
+    if (!closing) aim(id);
+  };
+  const toggleMode = () => {
+    if (view.mode === "stepper") setView({ mode: "list", open: null });
+    else setView({ mode: "stepper", initialId: view.open });
   };
   return (
     <CardFrame label={title} book={headMoney.worth?.book ?? null} lit={shines} presses={false}>
@@ -133,23 +144,41 @@ export function CardGroupView({
             // A chat's cards carry no tag; Needs you's carry theirs.
             tag={lead.place === "chat" ? undefined : <CategoryTag {...headMoney} />}
           />
-          <CardHeading>{title}</CardHeading>
+          <div className="flex items-center justify-between gap-2">
+            <CardHeading>{title}</CardHeading>
+            {parts.length > 1 && (
+              <Button type="button" size="sm" variant="ghost" onClick={toggleMode}>
+                <Icon name={view.mode === "stepper" ? "list" : "layers"} size="xs" />
+                {view.mode === "stepper" ? "Show list" : "Step through"}
+              </Button>
+            )}
+          </div>
           <CardSub>
             {crossWake ? `From ${abouts.length} wake-ups · ` : ""}In{" "}
             {lead.acts_from ?? lead.account}
           </CardSub>
         </header>
-        <ul aria-label={title} className="m-0 flex list-none flex-col gap-2 p-0">
-          {parts.map((part) => (
-            <GroupLine
-              key={part.card.id}
-              part={part}
-              open={open === part.card.id}
-              headMoney={headMoney}
-              onToggle={() => toggle(part.card.id)}
-            />
-          ))}
-        </ul>
+        {view.mode === "stepper" ? (
+          <BatchDraftStepper parts={parts} headMoney={headMoney} initialId={view.initialId} />
+        ) : (
+          <ul aria-label={title} className="m-0 flex list-none flex-col gap-2 p-0">
+            {parts.map((part, index) => (
+              <GroupLine
+                key={part.card.id}
+                part={part}
+                index={index}
+                total={parts.length}
+                open={view.open === part.card.id}
+                headMoney={headMoney}
+                onToggle={() => toggle(part.card.id)}
+                onStep={(nextIndex) => {
+                  const next = parts[nextIndex];
+                  if (next) openLine(next.card.id);
+                }}
+              />
+            ))}
+          </ul>
+        )}
         {problem && <CardProblem>{problem}</CardProblem>}
         {undoWait.pending !== null ? (
           <UndoBar
@@ -171,7 +200,7 @@ export function CardGroupView({
                 {keys.no}
               </Button>
               <CardMainKey
-                quiet={open !== null || !lit}
+                quiet={letterShown || !lit}
                 disabled={pressing}
                 onClick={() => decideAll("approve")}
               >
@@ -185,30 +214,27 @@ export function CardGroupView({
   );
 }
 
-function lineDetail(card: ApprovalCard): string | undefined {
-  const { body } = card;
-  if (body.kind === "email.send") return body.email.subject || undefined;
-  if (body.kind === "slack.send") return body.slack.destination.label || undefined;
-  if (body.kind === "imessage.send") return body.text_message.to || undefined;
-  if (body.kind === "calendar.change") return body.calendar.title || undefined;
-  if (body.kind === "crm.change") return body.crm.record || undefined;
-  return undefined;
-}
-
 function GroupLine({
   part,
+  index,
+  total,
   open,
   headMoney,
   onToggle,
+  onStep,
 }: {
   part: CardPart;
+  index: number;
+  total: number;
   open: boolean;
   headMoney: CategoryOf;
   onToggle: () => void;
+  onStep: (nextIndex: number) => void;
 }) {
   const state = useCardState(part.card);
   const lineKey = useRef<HTMLButtonElement | null>(null);
-  const detail = lineDetail(part.card);
+  const title = partHeading(part);
+  const detail = partDetail(part.card);
   const money: CategoryOf = {
     financial: part.card.financial,
     worth: worthOf(part.card),
@@ -228,10 +254,8 @@ function GroupLine({
         className="flex min-w-0 items-center gap-2 text-left text-body leading-5 text-ink hover:text-ink-2"
       >
         <span className="min-w-0 flex-1 truncate">
-          {said(part)}
-          {detail && !said(part).includes(detail) && (
-            <span className="text-ink-3"> · {detail}</span>
-          )}
+          {title}
+          {detail && !title.includes(detail) && <span className="text-ink-3"> · {detail}</span>}
         </span>
         {state ? (
           <CardStatePill state={state} worth={chip ? pillWorth(money) : null} />
@@ -247,6 +271,35 @@ function GroupLine({
       </button>
       {open && <FoldLayer onClose={onToggle} back={lineKey} />}
       {open && <ApprovalCardView part={part} compact letter />}
+      {open && total > 1 && (
+        <div className="flex items-center justify-between gap-2 px-0.5 text-faint text-ink-3">
+          <span className="tabular-nums">
+            {index + 1} of {total}
+          </span>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={index === 0}
+              onClick={() => onStep(index - 1)}
+            >
+              <Icon name="chevl" size="xs" />
+              Previous
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={index === total - 1}
+              onClick={() => onStep(index + 1)}
+            >
+              Next
+              <Icon name="chev" size="xs" />
+            </Button>
+          </div>
+        </div>
+      )}
     </li>
   );
 }
