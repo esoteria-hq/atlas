@@ -13,6 +13,7 @@ os.environ["BROWSER_USE_VERSION_CHECK"] = "false"
 os.environ["BROWSER_USE_SETUP_LOGGING"] = "false"
 
 import asyncio  # browser_use reads the switches above on import
+import contextlib
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
@@ -313,34 +314,29 @@ class Browser:
         self._needs_observation = True
 
     async def close(self) -> None:
-        await self.save_sign_ins(closing=True)
-        await self.managers.save(theirs=False)
+        async with contextlib.AsyncExitStack() as closing:
+            closing.push_async_callback(self._close_dependents)
+            session = self._session
+            if session is not None:
+                stopped = session.event_bus
+
+                async def stop_buses() -> None:
+                    await stop_for_good(stopped, session.event_bus)
+
+                closing.push_async_callback(stop_buses)
+            closing.push_async_callback(self._chrome.close)
+            if session is not None:
+                closing.push_async_callback(session.stop)
+                closing.push_async_callback(session.dialogs.suspend)
+                closing.callback(self.checkpoint)
+                closing.callback(session.held_fills.close)
+            closing.callback(self._clear_session)
+            closing.push_async_callback(self.managers.save, theirs=False)
+            await self.save_sign_ins(closing=True)
+
+    def _clear_session(self) -> None:
         self.diagnostics.clear()
-        session, self._session = self._session, None
-        if session is None:
-            try:
-                await self._chrome.close()
-            finally:
-                await self._close_dependents()
-            return
-        session.held_fills.close()
-        stopped = session.event_bus
-        try:
-            self.checkpoint()
-        finally:
-            try:
-                try:
-                    await session.dialogs.suspend()
-                finally:
-                    await session.stop()
-            finally:
-                try:
-                    await self._chrome.close()
-                finally:
-                    try:
-                        await stop_for_good(stopped, session.event_bus)
-                    finally:
-                        await self._close_dependents()
+        self._session = None
 
     async def _close_dependents(self) -> None:
         try:
