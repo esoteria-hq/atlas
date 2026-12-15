@@ -136,12 +136,22 @@ export interface RoutineEditing {
   memory?: RoutineMemoryView;
 }
 
+/** Summary of a live Canvas updated by a routine (structural until wire contract ships). */
+export interface LinkedCanvas {
+  canvasId: string;
+  fileId: string;
+  title: string;
+  lastUpdatedAt?: number | null;
+}
+
 /** Display placement and icon metadata for a routine. */
 export interface RoutineDisplay {
   /** The work area it serves, as the engine says; none for one it hasn't placed. */
   area?: RoutineView["area"];
   /** A built-in's mark. */
   icon?: IconName | null;
+  /** Canvases this routine maintains or feeds. */
+  linkedCanvases?: readonly LinkedCanvas[];
 }
 
 export interface Routine {

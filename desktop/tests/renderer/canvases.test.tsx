@@ -1025,7 +1025,10 @@ it("shows the linked routine strip with Run routine working state and View routi
   expect(engine.paramsSent("routine.run")).toEqual([{ routine_id: "r-pipe", dry_run: false }]);
 
   await user.click(within(pane).getByRole("button", { name: "View routine" }));
-  expect(await screen.findByRole("heading", { level: 1, name: "Routines" })).toBeVisible();
+  expect(await screen.findByRole("dialog", { name: "Pipeline digest" })).toBeVisible();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Routines", hidden: true }),
+  ).toBeInTheDocument();
 });
 
 it("handles RoutineButton messages directly when linked and with RoutineGuard when unlinked", async () => {
@@ -1126,4 +1129,18 @@ it("confirms ActionButton proposals through ActionGuard and routes Propose in At
   await waitFor(() => expect(submitted(engine)).toHaveLength(1));
   expect(submitted(engine)[0]?.text).toBe("Draft a follow-up email to Dana at Acme");
   clock.mockRestore();
+});
+
+it("offers Open in Make on a Canvas file in Trail and opens that Canvas piece in Make", async () => {
+  const engine = engineWithACanvas();
+  const v1 = engine.publishedFiles.get("canvas-v1");
+  if (v1) engine.publishedFiles.set("canvas-v1", { ...v1, version_of: "c1" });
+  const { user } = await openMainWindow({ engine });
+  await searchTo(user, "Activity");
+  await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
+
+  const file = await screen.findByRole("article", { name: "Q4 pipeline.canvas.tsx" });
+  await user.click(within(file).getByRole("button", { name: "Open in Make" }));
+  await screen.findByRole("heading", { level: 1, name: "Q4 pipeline" });
+  expect(document.querySelector('[data-piece-open="of:c1"]')).not.toBeNull();
 });

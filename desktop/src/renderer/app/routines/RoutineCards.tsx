@@ -1,7 +1,7 @@
 // A routine of the user's as a row on Routines. What it does in the user's words is said to a
 // screen reader, never the instruction Atlas keeps for its runs.
 import { useStore } from "@nanostores/react";
-import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Fragment, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { connectorId, useConnectors } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { createScreen, type Screen } from "../../store/screen";
@@ -18,6 +18,8 @@ import { ROVING_ROW } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
 import { cap } from "../../lib/words";
 import { howOften, runCountWords, runNowLabel, stopReasonLabel } from "./routine-words";
+import { NavigatorContext } from "../../store/nav";
+import { openPiece } from "../make";
 import { AreaTag, Tag } from "./RoutineRows";
 
 export function RoutineRow({
@@ -41,6 +43,7 @@ export function RoutineRow({
   onRun: () => void;
   menu: ReactNode;
 }) {
+  const navigator = useContext(NavigatorContext);
   const said = useId();
   const stuck = r.on ? r.stuck : null;
   const ended = r.on || !r.schedule?.ended ? null : ENDED_WORDS[r.schedule.ended];
@@ -103,6 +106,26 @@ export function RoutineRow({
           ) : null}
         </span>
         {stuck && <StuckLine stuck={stuck} onFix={onFix} />}
+        {r.display?.linkedCanvases?.length ? (
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-meta text-ink-3">
+            {r.display.linkedCanvases.map((canvas) => (
+              <span key={canvas.canvasId} className="inline-flex items-center gap-1.5">
+                <Icon name="dashboard" size="xs" />
+                <span className="truncate">{canvas.title}</span>
+                {navigator && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="quiet"
+                    onClick={() => openPiece(navigator, `of:${canvas.canvasId}`)}
+                  >
+                    Open in Make
+                  </Button>
+                )}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
       {r.on && !stuck && (
         <Button variant="ghost" size="icon" aria-label={runNowLabel(r.name)} onClick={onRun}>

@@ -1,5 +1,6 @@
 // What other places use of Make: the command menu's `Made` group and an area board's tile.
 export { MADE_GROUP, type MadeRow, openPiece, piecesForPalette } from "./palette";
+export { type CanvasPieceRef, canvasPieceId, canvasPieceOf } from "./canvas-link";
 export {
   AT_REST,
   CELL,
