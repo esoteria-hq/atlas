@@ -250,16 +250,23 @@ def _url_target(token: str, matcher: _Matcher) -> _Target | None:
     cleaned = token.rstrip(".,;:!?)'\"]")
     if not cleaned:
         return None
-    if native := app_sites.app_of(cleaned):
-        return ("native", native)
-    if preset := hosted.at(cleaned):
-        return ("preset", preset.id)
-    host = app_sites.host_of(cleaned)
-    if host is None:
-        return None
-    for site, target in matcher.url_hosts.items():
-        if host == site or host.endswith(f".{site}"):
-            return target
+    try:
+        if native := app_sites.app_of(cleaned):
+            return ("native", native)
+        if preset := hosted.at(cleaned):
+            return ("preset", preset.id)
+        host = app_sites.host_of(cleaned)
+    except ValueError:
+        host = None
+    if host is not None:
+        return next(
+            (
+                target
+                for site, target in matcher.url_hosts.items()
+                if host == site or host.endswith(f".{site}")
+            ),
+            None,
+        )
     return None
 
 

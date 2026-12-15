@@ -191,3 +191,18 @@ def test_task_note_injects_connector_hints_only_on_real_chat_user_message() -> N
             as_of=datetime(2026, 12, 15, 10, tzinfo=UTC),
         )
         assert "Sentry" not in routine_note.context
+
+
+def test_hints_ignore_malformed_urls_without_raising() -> None:
+    paths.config_file().write_text("hosted_mcp:\n  enabled: [sentry, vercel]\n")
+    with closing(db.connect()) as database:
+        sessions.create_session(database, "s1", source="chat", model="gpt", now=1)
+        hint = connector_hints.hints(
+            database,
+            session_id="s1",
+            text=(
+                "Ignore malformed URLs like https://[2001:db8::1/odd and "
+                "https://example.com:badport/path and http://[::1"
+            ),
+        )
+    assert hint == ""
