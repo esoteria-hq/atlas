@@ -313,6 +313,11 @@ class PaymentCardDetails(BaseModel):
     def last4(self) -> str:
         return self.number.get_secret_value()[-4:]
 
+    @property
+    def password(self) -> SecretStr:
+        """Expose primary card number so memory refusal blocks saving card numbers."""
+        return self.number
+
     def display_label(self) -> str:
         """Non-secret label shown on checkout cards and wallet pickers."""
         base = self.nickname or f"{self.brand} ending {self.last4}"
@@ -469,6 +474,20 @@ def read_fill_reference(reference: str) -> tuple[str, LoginPart] | None:
 
 # What a login's password, username, sites and 2FA key are changed by: the user alone, in Settings.
 SETTINGS_ONLY = frozenset({"password", "username", "sites", "totp_secret"})
+# What a payment card's PAN, CVC, expiry, cardholder, billing info and wallet kind are changed by:
+# the user alone, in Settings.
+CARD_SETTINGS_ONLY = frozenset(
+    {
+        "number",
+        "cvc",
+        "expiry_month",
+        "expiry_year",
+        "cardholder_name",
+        "billing_postal_code",
+        "billing_country",
+        "wallet_kind",
+    }
+)
 
 
 class VaultListArguments(BaseModel):
@@ -509,14 +528,14 @@ class VaultSaveArguments(BaseModel):
 
 class VaultUpdateArguments(BaseModel):
     """`EditVaultEntry`: only what changes in a saved entry, by its id from ListVaultEntries: a
-    contact's fields, or a login's nickname and hint (`LoginChange`)."""
+    contact's fields, or a login/payment card's nickname and hint."""
 
     model_config = ConfigDict(extra="forbid")
 
     kind: Annotated[VaultKind, Field(description="The entry's kind, as ListVaultEntries shows it.")]
     id: Annotated[str, Field(min_length=1, description="The entry's id, from ListVaultEntries.")]
     details: Annotated[
-        ContactChange | LoginChange,
+        ContactChange | LoginChange | PaymentCardChange,
         Field(
             union_mode="left_to_right",
             description="Required. Only what changes; blank fields keep the saved values.",
@@ -530,6 +549,11 @@ class VaultUpdateArguments(BaseModel):
             if set(given) - {"nickname", "hint"}:
                 raise ValueError("A login's details here are its nickname and hint only.")
             self.details = LoginChange.model_validate(given)
+        if self.kind == "payment_card" and isinstance(self.details, (ContactChange, LoginChange)):
+            given = self.details.model_dump(exclude_none=True)
+            if set(given) - {"nickname", "hint"}:
+                raise ValueError("A payment card's details here are its nickname and hint only.")
+            self.details = PaymentCardChange.model_validate(given)
         if (
             self.kind == "contact"
             and isinstance(self.details, LoginChange)

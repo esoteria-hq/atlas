@@ -27,7 +27,7 @@ from atlas.api.contracts.card_groups import (
 from atlas.api.contracts.rpc import RpcErrorCode, SpokenConfirmationData
 from atlas.api.rpc_errors import RpcError
 from atlas.api.spoken_questions import question
-from atlas.approvals import approvals, spoken_approval
+from atlas.approvals import approvals, purchases, spoken_approval
 from atlas.approvals.approvals import (
     AlreadyDecided,
     CardRefused,
@@ -175,6 +175,8 @@ def _admit(
         if current and current.status != "pending" and alike:
             _record(connection, params, request)
             return _current(connection, current.id)
+        if current is not None and params.decision in ("approve", "try_again"):
+            purchases.check_not_expired(current, now)
         if (
             current
             and (
