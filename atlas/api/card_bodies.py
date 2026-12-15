@@ -29,6 +29,8 @@ from atlas.api.contracts.approval_email import (
     EmailForwarding,
     EmailReplyingTo,
     EmailSenderOption,
+    EmailSignalContext,
+    EmailSignalSpan,
 )
 from atlas.api.contracts.approval_money import (
     ActionArgument,
@@ -78,6 +80,44 @@ def _card_files(entries: list[dict[str, Any]]) -> list[CardFile]:
         )
         for entry in entries
     ]
+
+
+def _signal_context_of(payload: JsonObject) -> EmailSignalContext | None:
+    raw = payload.get("signal_context")
+    if not isinstance(raw, dict):
+        return None
+    ctx = cast(dict[str, Any], raw)
+    chain = [
+        str(step).strip()
+        for step in cast(list[object], ctx.get("provenance_chain") or [])
+        if str(step).strip()
+    ]
+    spans: list[EmailSignalSpan] = []
+    for item in cast(list[object], ctx.get("injected_signals") or []):
+        if not isinstance(item, dict):
+            continue
+        entry = cast(dict[str, Any], item)
+        chip = str(entry.get("chip_label") or "").strip()
+        span = str(entry.get("span_text") or "").strip()
+        if chip and span:
+            spans.append(
+                EmailSignalSpan(
+                    chip_label=chip,
+                    span_text=span,
+                    source_connector=str(entry.get("source_connector") or "").strip(),
+                )
+            )
+    generic_raw = ctx.get("generic_template")
+    generic = (
+        str(generic_raw).strip() if isinstance(generic_raw, str) and generic_raw.strip() else None
+    )
+    if not chain and not spans and generic is None:
+        return None
+    return EmailSignalContext(
+        provenance_chain=chain,
+        injected_signals=spans,
+        generic_template=generic,
+    )
 
 
 def email_of(payload: JsonObject, account: str) -> EmailDraft:
@@ -130,6 +170,7 @@ def email_of(payload: JsonObject, account: str) -> EmailDraft:
             and (entry := cast(dict[str, Any], raw)).get("address")
             and entry.get("connection_id")
         ],
+        signal_context=_signal_context_of(payload),
     )
 
 

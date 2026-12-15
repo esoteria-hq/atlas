@@ -104,6 +104,8 @@ def test_every_template_belongs_to_one_area_of_the_business() -> None:
         "brief-before-meetings": "operations",
         "week-ahead": "operations",
         "weekly-pipeline-read": "sales",
+        "stage-gate-deal-audit": "sales",
+        "call-promise-tracker": "sales",
         "overnight-prospecting": "sales",
         "account-news": "sales",
         "manager-one-on-one-prep": "operations",

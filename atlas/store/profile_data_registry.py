@@ -266,7 +266,8 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         routine_automation routine_controls routine_fixed routine_folders routine_memory
         routine_origins routine_projects routine_rewrites routine_runs
         routine_schedule_dispatches routine_stopped_by_its_run routine_stuck
-        routine_suggestions routines saved_drafts sent_files sign_in_flows sign_in_name
+        routine_suggestions routines sales_pipeline_snapshots saved_drafts sent_files
+        sign_in_flows sign_in_name
         source_account_reviews source_bootstraps source_observation_clock
         source_observation_watermarks source_positions source_wakes
         spoken_approval_counts stopped_checks subagent_model task_cleanup task_folders

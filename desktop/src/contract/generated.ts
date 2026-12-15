@@ -841,6 +841,21 @@ export interface CardFile {
   drive_state?: DriveState | null;
 }
 
+/** One verified signal fact bound to an inline span inside a signal-grounded email draft. */
+export interface EmailSignalSpan {
+  chip_label: string;
+  span_text: string;
+  source_connector?: string;
+}
+
+/** Optional signal-grounded outbound provenance for side-by-side generic vs. grounded diff. */
+export interface EmailSignalContext {
+  provenance_chain?: string[];
+  injected_signals?: EmailSignalSpan[];
+  /** Optional generic baseline draft skipped in favor of the signal-grounded copy. */
+  generic_template?: string | null;
+}
+
 /** An email exactly as it will go out: Atlas sends these words and nothing else. */
 export interface EmailDraft {
   to: string[];
@@ -870,6 +885,11 @@ export interface EmailDraft {
   from_address?: string;
   /** Verified aliases and (for new emails) connected mailboxes the user can pick. */
   from_options?: EmailSenderOption[];
+  /**
+   * Optional signal provenance and skipped generic baseline when Atlas grounded this outbound draft
+   * in verified Clay, CRM, or call signals.
+   */
+  signal_context?: EmailSignalContext | null;
 }
 
 /** The user's changes to an email card; a field left out stays as Atlas wrote it. */
@@ -12248,6 +12268,166 @@ export interface SafetySetSpendCapsParams {
   daily_cap_usd?: number | null;
 }
 
+// atlas.api.contracts.sales: Wire contracts for Sales command center analytics (`sales.summary`)
+// and campaign/deliverability health (`sales.campaigns_health`).
+
+export type SalesStageBucket = "leads" | "qualified" | "proposal" | "closing";
+
+export type SalesStageTier = 1 | 2 | 3 | 4;
+
+export type DnsCheckState = "pass" | "missing" | "not_checked";
+
+export type HygieneKind = "past_due" | "gone_quiet" | "no_next_step" | "no_amount";
+
+/** Read live Sales pipeline rollups, funnel, deal mix, velocity, hygiene, and sequence guard. */
+export type SalesSummaryParams = Record<string, never>;
+
+/** Per-currency pipeline total; Atlas never naively sums mixed currencies. */
+export interface SalesCurrencyRollup {
+  currency: string;
+  in_play_amount: number;
+  open_deal_count: number;
+  closing_amount: number;
+  closing_deal_count: number;
+}
+
+/** One normalized stage of the 4-stage weighted pipeline funnel. */
+export interface SalesFunnelStage {
+  id: SalesStageBucket;
+  label: string;
+  count: number;
+  amount: number;
+  currency?: string | null;
+  share_pct: number;
+  source_stages?: string[];
+}
+
+/** One account/deal slice of the Deal Mix Breakdown donut. */
+export interface SalesDealMixSlice {
+  key: string;
+  label: string;
+  amount: number;
+  currency: string;
+  share_pct: number;
+  deal_count: number;
+}
+
+/** One recorded weekly pipeline snapshot (`W1..W8`). */
+export interface SalesVelocityPoint {
+  week_key: string;
+  label: string;
+  total_amount: number;
+  deal_count: number;
+  closing_amount: number;
+  closing_count: number;
+}
+
+/** Conversion funnel from enriched prospect rows through personalized drafts and replies. */
+export interface SalesEnrichmentFunnel {
+  enriched: number;
+  personalized: number;
+  replied: number;
+  reply_rate_pct?: number | null;
+  staged_amount?: number | null;
+  staged_currency?: string | null;
+}
+
+/** Deterministic hygiene readout for one open Rolodex deal (keyed by `Deal.key`). */
+export interface SalesDealHygiene {
+  deal_key: string;
+  stage_tier: SalesStageTier;
+  flags?: HygieneKind[];
+  days_quiet?: number | null;
+  past_due_days?: number | null;
+}
+
+/** Warning when a cold prospect or pending email overlaps an active open deal. */
+export interface SalesSequenceGuardWarning {
+  company: string;
+  deal_key: string;
+  deal_stage: string;
+  prospect_count: number;
+  sample_names?: string[];
+}
+
+/** Complete Sales command center rollup derived from Rolodex, campaigns, and prospect lists. */
+export interface SalesSummary {
+  primary_currency?: string | null;
+  currencies?: SalesCurrencyRollup[];
+  active_campaigns?: number;
+  replies_booked?: number;
+  funnel?: SalesFunnelStage[];
+  deal_mix?: SalesDealMixSlice[];
+  velocity?: SalesVelocityPoint[];
+  velocity_pct?: number | null;
+  enrichment?: SalesEnrichmentFunnel | null;
+  deal_hygiene?: SalesDealHygiene[];
+  sequence_guard?: SalesSequenceGuardWarning[];
+}
+
+/** Read campaign reply rates, 7-day rolling reply trajectory, and domain deliverability. */
+export interface SalesCampaignsHealthParams {
+  /** Run cached non-blocking DNS TXT checks for SPF/DKIM/DMARC on sending domains. */
+  check_dns?: boolean;
+}
+
+/** Per-campaign funnel numbers and computed reply rate %. */
+export interface SalesCampaignMetric {
+  campaign_id: string;
+  name: string;
+  status: string;
+  people: number;
+  sent: number;
+  replied: number;
+  bounced: number;
+  reply_rate_pct?: number | null;
+}
+
+/** One day's sent, replied, and rolling reply rate % for the 7-day trajectory. */
+export interface SalesTrajectoryDay {
+  day_iso: string;
+  label: string;
+  sent: number;
+  replied: number;
+  reply_rate_pct: number;
+}
+
+/** 7-day rolling reply-rate series for one active campaign. */
+export interface SalesCampaignTrajectory {
+  campaign_id: string;
+  name: string;
+  days?: SalesTrajectoryDay[];
+}
+
+/** One connected mail or sequence sending account. */
+export interface SalesSendingInbox {
+  connection_id: string;
+  provider: string;
+  label: string;
+  account: string;
+}
+
+/** Deliverability and domain health summary derived from bounces, connections, and DNS. */
+export interface SalesDeliverability {
+  domain?: string | null;
+  health_score_pct?: number | null;
+  total_sent?: number;
+  total_bounced?: number;
+  bounce_rate_pct?: number | null;
+  blocked_bounces?: number;
+  spf: DnsCheckState;
+  dkim: DnsCheckState;
+  dmarc: DnsCheckState;
+  inboxes?: SalesSendingInbox[];
+}
+
+/** Campaign reply metrics, 7-day rolling reply trajectory, and deliverability health. */
+export interface SalesCampaignsHealth {
+  campaigns?: SalesCampaignMetric[];
+  trajectory?: SalesCampaignTrajectory[];
+  deliverability: SalesDeliverability;
+}
+
 // atlas.api.contracts.saved_logins: The saved-login row on the wire: a chat's `browser_fill`
 // filling a login from the Vault, or `password_manager` having a manager fill one, shows a row with
 // the page's site, the login and its username, Filling… then Filled or Failed.
@@ -16316,6 +16496,19 @@ export interface RpcMethods {
   "safety.read": { params: SafetyReadParams; result: SafetyState };
   /** Save rolling hourly and daily USD spend caps in the profile configuration. */
   "safety.set_spend_caps": { params: SafetySetSpendCapsParams; result: SafetyState };
+  /**
+   * Campaign reply rates, 7-day rolling reply trajectory, and deliverability/domain health derived
+   * from campaign messages, campaign events, bounced addresses, sending connections, and cached
+   * non-blocking DNS TXT checks.
+   */
+  "sales.campaigns_health": { params: SalesCampaignsHealthParams; result: SalesCampaignsHealth };
+  /**
+   * Live Sales command center rollup derived from Rolodex open deals, campaigns, prospect lists,
+   * and pending approvals: per-currency KPIs, 4-stage pipeline funnel, deal mix breakdown, weekly
+   * velocity snapshots, enrichment conversion, deal hygiene, and CRM sequence guard overlap
+   * warnings.
+   */
+  "sales.summary": { params: SalesSummaryParams; result: SalesSummary };
   /**
    * The user's Allow, by click only, on a Vault login's ask before filling a website it isn't saved
    * for: the website is added to the login, the page in front is filled if still on it, and the

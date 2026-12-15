@@ -248,6 +248,33 @@ def _weekly_pipeline_read(database: sqlite3.Connection, now: float) -> Found | N
     return Found(f"{crm} is connected and your Rolodex holds {held}.")
 
 
+def _ready_recordings(database: sqlite3.Connection) -> int:
+    row = database.execute("SELECT COUNT(*) FROM recordings WHERE state = 'ready'").fetchone()
+    return int(row[0]) if row else 0
+
+
+def _stage_gate_deal_audit(database: sqlite3.Connection, now: float) -> Found | None:
+    crm = _connected(database, CRMS)
+    if crm is None:
+        return None
+    open_deals = [deal for deal in deals() if deal.open]
+    if not open_deals or _ready_recordings(database) == 0:
+        return None
+    held = counted(len(open_deals), "open deal", "open deals")
+    return Found(
+        f"{crm} is connected with {held} and call transcripts ready to audit stage criteria."
+    )
+
+
+def _call_promise_tracker(database: sqlite3.Connection, now: float) -> Found | None:
+    open_deals = [deal for deal in deals() if deal.open]
+    ready = _ready_recordings(database)
+    if not open_deals or ready == 0:
+        return None
+    calls = counted(ready, "recorded call", "recorded calls")
+    return Found(f"You have {calls} alongside open deals to check for unkept follow-up promises.")
+
+
 def _named_some(companies: list[IndexedPage]) -> str:
     more = len(companies) - 2
     names = [c.name for c in companies[:2]]
@@ -482,6 +509,46 @@ CATALOGUE: tuple[Template, ...] = (
         ),
         turns_on=None,
         check=_weekly_pipeline_read,
+    ),
+    Template(
+        id="stage-gate-deal-audit",
+        area="sales",
+        name="Stage-gate deal audit",
+        what="audits open deal stages against call transcripts and proposes CRM updates for"
+        " your yes",
+        cadence="every Friday at 3 pm",
+        schedule="0 15 * * 5",
+        instruction=(
+            "Audit my open deals against recent call recordings and transcripts. For each open"
+            " deal with calls since its last stage change, check whether the evidence supports its"
+            " current stage using verbatim quotes and timestamps, and give a Promote, Close, or"
+            " Insufficient Data readout. Propose any CRM stage or next-step updates as approval"
+            " cards for my yes; never change CRM fields on your own.\n"
+            "The scorecard comes to me as this routine's result. When no open deal has new call"
+            " evidence, finish quietly without telling me."
+        ),
+        turns_on=None,
+        check=_stage_gate_deal_audit,
+    ),
+    Template(
+        id="call-promise-tracker",
+        area="sales",
+        name="Call promise tracker",
+        what="catches follow-ups promised on sales calls and drafts the missing notes for your yes",
+        cadence="every weekday at 5 pm",
+        schedule="0 17 * * 1-5",
+        instruction=(
+            "Review my sales call transcripts from the past 7 days and list every explicit"
+            " commitment I made to a buyer (decks, pricing scopes, security docs, introductions,"
+            " or follow-up times). Cross-check my sent mail and open tasks so you skip anything"
+            " already delivered. For each open promise, draft the short follow-up email for my"
+            " review without inventing attachments, dates, or discount authority. Send nothing on"
+            " your own.\n"
+            "The list comes to me as this routine's result, and each draft waits on Approvals."
+            " When every call promise is already handled, finish quietly without telling me."
+        ),
+        turns_on=None,
+        check=_call_promise_tracker,
     ),
     Template(
         id="overnight-prospecting",
