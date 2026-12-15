@@ -643,3 +643,105 @@ def test_codex_turn_attaches_relevant_skills_when_embeddings_active(
     assert RETRIEVED_PER_TURN in codex.thread["baseInstructions"]
     assert "<relevant_skills>" in codex.prompt
     assert "- stage-gate-audit:" in codex.prompt
+
+
+def test_compose_point_screenshot_reaches_codex_as_image_input_and_survives_follow_up(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    import base64
+    import io
+
+    from PIL import Image
+
+    def make_jpeg(color: tuple[int, int, int]) -> str:
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 48), color).save(buf, "JPEG")
+        return base64.b64encode(buf.getvalue()).decode()
+
+    first_jpeg = make_jpeg((220, 40, 40))
+    second_jpeg = make_jpeg((40, 120, 220))
+    fake_codex.turn(Step("It shows a red card."))
+    fake_codex.turn(Step("Now it shows a blue card."))
+
+    rpc.call(
+        "compose.submit",
+        {
+            "instruction": "what does this say",
+            "screen": {
+                "app": "Orca",
+                "title": "Orca · 751 × 324",
+                "image": {"media_type": "image/jpeg", "data": first_jpeg},
+            },
+        },
+    )
+    rpc.events_until_complete()
+
+    first_run = fake_codex.runs[0]
+    first_images = [item for item in first_run.inputs if item.get("type") == "image"]
+    assert first_images == [{"type": "image", "url": f"data:image/jpeg;base64,{first_jpeg}"}]
+    assert "(a picture)" not in "".join(
+        str(item.get("text", "")) for item in first_run.inputs if item.get("type") == "text"
+    )
+
+    rpc.call(
+        "compose.submit",
+        {
+            "instruction": "and this one?",
+            "screen": {
+                "app": "Orca",
+                "title": "Orca · 400 × 200",
+                "image": {"media_type": "image/jpeg", "data": second_jpeg},
+            },
+        },
+    )
+    rpc.events_until_complete()
+
+    second_run = fake_codex.runs[1]
+    second_images = [item for item in second_run.inputs if item.get("type") == "image"]
+    assert second_images == [
+        {"type": "image", "url": f"data:image/jpeg;base64,{first_jpeg}"},
+        {"type": "image", "url": f"data:image/jpeg;base64,{second_jpeg}"},
+    ]
+
+
+def test_mid_run_correction_with_picture_reaches_codex_and_persists_to_next_turn(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    import base64
+    import io
+
+    from PIL import Image
+
+    from tests.api.message_uploads import upload
+
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32), (10, 180, 90)).save(buf, "PNG")
+    raw_png = buf.getvalue()
+    png = base64.b64encode(raw_png).decode()
+
+    hold = Hold()
+    fake_codex.turn(
+        Step(hold, Call("SearchRolodex", LOOKUP, "call_look")),
+        Step(_said("Initial answer.")),
+    )
+    fake_codex.turn(Step(_said("Saw the green attachment.")))
+    fake_codex.turn(Step(_said("Still remember the green attachment.")))
+
+    session = rpc.call("session.create")["session_id"]
+    file_id = upload(rpc, session, "shot.png", raw_png, "image/png", 1024 * 1024)
+    rpc.call("prompt.submit", {"session_id": session, "text": "Look up Dana"})
+    hold.wait_reached()
+    rpc.call(
+        "prompt.submit",
+        {"session_id": session, "text": "Here is the screenshot", "file_ids": [file_id]},
+    )
+    rpc.events_until_complete(session_id=session)
+
+    codex = fake_codex.runs[0]
+    follow_up_images = [item for item in codex.inputs if item.get("type") == "image"]
+    assert follow_up_images == [{"type": "image", "url": f"data:image/png;base64,{png}"}]
+
+    rpc.submit(session, "What color was it?")
+    next_run = fake_codex.runs[1]
+    next_images = [item for item in next_run.inputs if item.get("type") == "image"]
+    assert next_images == [{"type": "image", "url": f"data:image/png;base64,{png}"}]

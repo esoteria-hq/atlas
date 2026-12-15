@@ -15,6 +15,7 @@ import { CapsuleOrb, type CapsuleOrbState } from "./orb/CapsuleOrb";
 import { CapsuleLine, HeardLine } from "./CapsuleLine";
 import { SheetMark } from "./sheet-parts";
 import { isBead, type Shown, type Stage, useStage } from "./stage";
+import { useComposeKey } from "../../lib/compose-key";
 import { nextFrame } from "../../lib/timers";
 import { noticeWords } from "../../../shared/notice-words";
 import { OUT_OF_REACH } from "../../../shared/reach";
@@ -79,6 +80,7 @@ function NamedKey({
 export function spokenFor(view: Shown): string {
   switch (view.kind) {
     case "listening":
+      if (view.pointed) return `Pointed at ${view.pointed.label}. Listening.`;
       return view.under ? "" : "Listening";
     case "working":
       return view.line ? view.line.replace(/…$/, "") : "";
@@ -125,6 +127,20 @@ const closingOf = (stage: Stage): string | undefined =>
         ? "with-sheet"
         : "alone"
     : undefined;
+
+function PointFinishCaps() {
+  const composeKey = useComposeKey();
+  if (!composeKey) return null;
+  return (
+    <span className="capsule-point-caps" aria-hidden="true">
+      {composeKey.caps.map((cap) => (
+        <kbd key={cap} className="capsule-cap">
+          {cap}
+        </kbd>
+      ))}
+    </span>
+  );
+}
 
 export function Capsule() {
   useEffect(() => guardKeys(window), []);
@@ -204,8 +220,12 @@ export function Capsule() {
         data-bead={bead || undefined}
         data-closed={
           bead ||
-          (view.kind === "working" && !view.line && !view.heard) ||
+          (view.kind === "working" && !view.line && !view.heard && !view.pointed) ||
           (view.kind === "done" && !view.words) ||
+          undefined
+        }
+        data-pointed={
+          ((view.kind === "listening" || view.kind === "working") && view.pointed && !bead) ||
           undefined
         }
         data-going={(view.kind === "working" && view.going) || undefined}
@@ -269,18 +289,37 @@ export function Capsule() {
             </span>
           )
         ) : view.kind === "working" ? (
-          view.line ? (
-            <CapsuleLine
-              key={String(view.going)}
-              words={view.line}
-              going={view.going}
-              escNow={view.escNow === true}
-            />
-          ) : (
-            view.heard && <HeardLine words={view.heard} />
-          )
+          <>
+            {view.pointed && (
+              <span className="capsule-point-working" aria-hidden="true">
+                <img className="capsule-point-thumb" src={view.pointed.thumbnail} alt="" />
+              </span>
+            )}
+            {view.line ? (
+              <CapsuleLine
+                key={String(view.going)}
+                words={view.line}
+                going={view.going}
+                escNow={view.escNow === true}
+              />
+            ) : (
+              view.heard && <HeardLine words={view.heard} />
+            )}
+          </>
         ) : bead ? null : (
           <>
+            {view.kind === "listening" && view.pointed && (
+              <button
+                type="button"
+                className="capsule-point-dock"
+                aria-label={`Picked ${view.pointed.label}. Click to pick again`}
+                title="Click to pick a different area"
+                onClick={() => window.atlas.capsule.act({ kind: "point-repick" })}
+              >
+                <img className="capsule-point-thumb" src={view.pointed.thumbnail} alt="" />
+                <span className="capsule-point-size">{view.pointed.sizeLabel}</span>
+              </button>
+            )}
             <span className="capsule-lane" aria-hidden="true" data-opening={unfurling || undefined}>
               <span
                 className="capsule-wave"
@@ -293,12 +332,13 @@ export function Capsule() {
                 ))}
               </span>
             </span>
-            {view.kind === "listening" && view.teach && (
+            {view.kind === "listening" && view.pointed && <PointFinishCaps />}
+            {view.kind === "listening" && !view.pointed && view.teach && (
               <span className="capsule-line" data-teach="">
                 {TEACH[view.teach]}
               </span>
             )}
-            {view.kind === "listening" && view.canPoint && (
+            {view.kind === "listening" && !view.pointed && view.canPoint && (
               <button
                 type="button"
                 className="capsule-key capsule-point-key"

@@ -747,11 +747,14 @@ def _with_picture(
     if picture is None:
         return items
     *before, last = items
-    words = cast(str, last.get("content"))
-    content: ResponseInputMessageContentListParam = [
-        {"type": "input_text", "text": words},
-        _input_image(picture),
-    ]
+    words = last.get("content")
+    if isinstance(words, list):
+        content: ResponseInputMessageContentListParam = [
+            *cast(ResponseInputMessageContentListParam, words),
+            _input_image(picture),
+        ]
+    else:
+        content = [{"type": "input_text", "text": cast(str, words)}, _input_image(picture)]
     return [*before, {"type": "message", "role": "user", "content": content}]
 
 

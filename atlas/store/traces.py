@@ -722,8 +722,9 @@ def _kept(database: sqlite3.Connection, body: Json) -> tuple[Json, set[str]]:
     kept = dict(body)
     if isinstance(body.get("instructions"), str):
         kept["instructions"] = keep.text(body["instructions"])
-    if isinstance(body.get("input"), list):
-        kept["input"] = [keep.item(item) for item in body["input"]]
+    for key in ("input", "messages", "contents"):
+        if isinstance(body.get(key), list):
+            kept[key] = [keep.item(item) for item in body[key]]
     if body.get("tools"):
         kept["tools"] = keep.text(
             json.dumps(body["tools"], ensure_ascii=False),
@@ -739,10 +740,14 @@ def _restored(database: sqlite3.Connection, kept: Json) -> Json:
     body = dict(kept)
     if isinstance(kept.get("instructions"), dict):
         body["instructions"] = trace_texts.text_of(database, kept["instructions"][_REF])
-    if isinstance(kept.get("input"), list):
-        body["input"] = [
-            json.loads(trace_texts.text_of(database, ref[_REF])) for ref in kept["input"]
-        ]
+    for key in ("input", "messages", "contents"):
+        if isinstance(kept.get(key), list):
+            body[key] = [
+                json.loads(trace_texts.text_of(database, str(cast(Json, ref)[_REF])))
+                if isinstance(ref, dict) and _REF in ref
+                else ref
+                for ref in kept[key]
+            ]
     if isinstance(kept.get("tools"), dict):
         body["tools"] = json.loads(trace_texts.text_of(database, kept["tools"][_REF]))
     return body

@@ -25,7 +25,7 @@ from atlas.harness import (
 )
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar, safe_call
-from atlas.harness.claude_history import first_message, follow_up
+from atlas.harness.claude_history import PromptPart, first_message, follow_up
 from atlas.harness.codex_app_server import CodexBroke, Connection
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
@@ -272,7 +272,7 @@ class _Turn:
 
     async def _next_follow_up(
         self, request: Callable[[], ModelRequest]
-    ) -> tuple[Sequence[RunEvent], str | None]:
+    ) -> tuple[Sequence[RunEvent], tuple[PromptPart, ...] | None]:
         before = len(cast(list[JsonObject], self._run.transport.responses_body(request())["input"]))
         taken = await take_corrections(self._run, cut=None)
         if not taken:
@@ -318,16 +318,16 @@ class _Turn:
         )
         if note := codex_program.version_note(codex.version):
             logger.warning("%s", note)
-        text = first_message(cast(list[JsonObject], body["input"]), _OPENING)
-        await self._start_turn(text)
+        parts = first_message(cast(list[JsonObject], body["input"]), _OPENING)
+        await self._start_turn(parts)
 
-    async def _start_turn(self, text: str) -> None:
+    async def _start_turn(self, parts: Sequence[PromptPart]) -> None:
         assert self._connection is not None
         turn = await self._connection.request(
             "turn/start",
             {
                 "threadId": self._thread,
-                "input": [{"type": "text", "text": text, "text_elements": []}],
+                "input": turn_inputs(parts),
             },
         )
         self._turn = str(cast(JsonObject, turn.get("turn") or {}).get("id") or "")
@@ -724,3 +724,14 @@ def usage_of(reported: JsonObject) -> Usage:
         cache_write_tokens=tokens("cacheWriteInputTokens"),
         output_tokens=tokens("outputTokens"),
     )
+
+
+def turn_inputs(parts: Sequence[PromptPart]) -> list[JsonObject]:
+    """Text and picture parts as Codex `turn/start` `input` items."""
+    items: list[JsonObject] = [
+        {"type": "text", "text": part, "text_elements": []}
+        if isinstance(part, str)
+        else {"type": "image", "url": f"data:{part.media_type};base64,{part.data}"}
+        for part in parts
+    ]
+    return items or [{"type": "text", "text": "", "text_elements": []}]
