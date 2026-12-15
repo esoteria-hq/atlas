@@ -282,6 +282,7 @@ class FakeLens(PageLens):
         self.navs: list[str] = []
         self.closed = False
         self._new_tab_counter = 0
+        self.stream_gen: int = 0
 
     @property
     def lost(self) -> bool:

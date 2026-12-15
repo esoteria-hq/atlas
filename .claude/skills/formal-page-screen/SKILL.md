@@ -82,7 +82,7 @@ The paired Hypothesis state machine test exercises the real `PageScreens` / `_Pa
 typed `FakeLens`:
 
 ```
-uv run pytest -q tests/test_page_screen_state_machine.py
+(cd cloud_computer && uv run --locked pytest -q tests/test_page_screen_state_machine.py)
 ```
 
 ## Read a violation
@@ -113,7 +113,7 @@ and the state after each one.
 
 Replay the trace against the real code step by step. If a step cannot happen in the code, the model
 has drifted: fix the model and state what differed. If every step can happen, it is a real bug:
-reproduce it in `tests/test_page_screen_state_machine.py` or `cloud_computer/tests/`, fix the code,
+reproduce it in `cloud_computer/tests/test_page_screen_state_machine.py` or `cloud_computer/tests/`, fix the code,
 and keep the property intact.
 
 ## Update it

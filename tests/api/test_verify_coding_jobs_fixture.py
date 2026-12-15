@@ -9,7 +9,6 @@ import socket
 import subprocess
 import sys
 import threading
-import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -22,7 +21,7 @@ from websockets.sync.client import connect as ws_connect
 
 from atlas import paths
 from atlas.api import auth
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 type Json = dict[str, Any]
 
@@ -58,19 +57,21 @@ def _rpc(port: int, method: str, params: Json | None = None) -> Json:
     with ws_connect(
         f"ws://127.0.0.1:{port}/ws",
         additional_headers=AUTH_HEADERS,
-        open_timeout=10,
-        close_timeout=5,
+        open_timeout=HANG_GUARD,
+        close_timeout=HANG_GUARD,
     ) as sock:
         frame_out = {"jsonrpc": "2.0", "id": "1", "method": method, "params": params or {}}
         sock.send(json.dumps(frame_out))
-        deadline = time.monotonic() + 15.0
-        while time.monotonic() < deadline:
-            raw = sock.recv(timeout=max(0.1, deadline - time.monotonic()))
+
+        def _answer() -> Json | None:
+            raw = sock.recv(timeout=HANG_GUARD)
             frame = json.loads(raw)
-            if frame.get("id") == "1":
-                assert "error" not in frame, frame
-                return frame["result"]
-    raise AssertionError(f"timed out waiting for RPC {method}")
+            if frame.get("id") != "1":
+                return None
+            assert "error" not in frame, frame
+            return frame["result"]
+
+        return until(_answer)
 
 
 def _cards_for(port: int, session_id: str) -> list[Json]:
@@ -93,21 +94,21 @@ def _running_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generat
     thread = threading.Thread(target=lambda: asyncio.run(server.serve()), daemon=True)
     thread.start()
     try:
-        deadline = time.monotonic() + 15.0
-        while time.monotonic() < deadline:
+
+        def _healthy() -> bool:
             try:
-                resp = httpx.get(f"http://127.0.0.1:{port}/health", headers=AUTH_HEADERS, timeout=1)
-                if resp.status_code == 200:
-                    break
+                resp = httpx.get(
+                    f"http://127.0.0.1:{port}/health", headers=AUTH_HEADERS, timeout=HANG_GUARD
+                )
+                return resp.status_code == 200
             except httpx.HTTPError:
-                pass
-            time.sleep(0.1)
-        else:
-            raise AssertionError("coding-jobs fixture engine did not become healthy")
+                return False
+
+        until(_healthy)
         yield port
     finally:
         server.should_exit = True
-        thread.join(timeout=10)
+        thread.join(timeout=HANG_GUARD)
         paths.models_file = lambda: REPO / "config" / "models.yaml"
 
 
@@ -116,7 +117,7 @@ def _post_fixture(base: str, action: str, body: Json | None = None) -> Json:
         f"{base}/_fixture/coding-job/{action}",
         headers=AUTH_HEADERS,
         json=body or {},
-        timeout=10,
+        timeout=HANG_GUARD,
     )
     assert resp.status_code == 200, resp.text
     return resp.json()
@@ -172,13 +173,16 @@ def _verify_diff_and_auth_recovery(port: int, base: str) -> None:
     assert retried["state"] == "working" and retried["error"] is None
 
     _post_fixture(base, "advance", {"job_id": auth_seeded["job_id"], "state": "done"})
-    now_card: Json = retried
-    deadline = time.monotonic() + 5.0
-    while time.monotonic() < deadline:
-        now_card = _cards_for(port, auth_seeded["session_id"])[0]
-        if now_card["state"] == "done":
-            break
-        time.sleep(0.1)
+    now_card = until(
+        lambda: next(
+            (
+                card
+                for card in _cards_for(port, auth_seeded["session_id"])
+                if card["state"] == "done"
+            ),
+            None,
+        )
+    )
     assert now_card["state"] == "done"
 
 
@@ -214,20 +218,26 @@ def test_coding_jobs_fixture_scenarios_rpc_and_evidence(
 ) -> None:
     with _running_fixture(tmp_path, monkeypatch) as port:
         base = f"http://127.0.0.1:{port}"
-        assert httpx.get(f"{base}/_fixture/evidence", timeout=5).status_code == 401
-        unauth = httpx.post(f"{base}/_fixture/coding-job/seed-running", json={}, timeout=5)
+        assert httpx.get(f"{base}/_fixture/evidence", timeout=HANG_GUARD).status_code == 401
+        unauth = httpx.post(f"{base}/_fixture/coding-job/seed-running", json={}, timeout=HANG_GUARD)
         assert unauth.status_code == 401
 
         _verify_running_and_stop(port, base)
         _verify_diff_and_auth_recovery(port, base)
 
-        state = httpx.get(f"{base}/_fixture/coding-job/state", headers=AUTH_HEADERS, timeout=5)
+        state = httpx.get(
+            f"{base}/_fixture/coding-job/state", headers=AUTH_HEADERS, timeout=HANG_GUARD
+        )
         assert state.status_code == 200 and state.json()["device_connected"] is True
 
-        settle = httpx.post(f"{base}/_fixture/settle", headers=AUTH_HEADERS, json={}, timeout=5)
+        settle = httpx.post(
+            f"{base}/_fixture/settle", headers=AUTH_HEADERS, json={}, timeout=HANG_GUARD
+        )
         assert settle.status_code == 200 and settle.json()["settled"] is True
 
-        evidence = httpx.get(f"{base}/verification/evidence", headers=AUTH_HEADERS, timeout=5)
+        evidence = httpx.get(
+            f"{base}/verification/evidence", headers=AUTH_HEADERS, timeout=HANG_GUARD
+        )
         assert evidence.status_code == 200
         ev_data = evidence.json()
         assert ev_data["device_connected"] is True
