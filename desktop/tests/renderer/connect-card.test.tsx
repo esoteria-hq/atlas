@@ -12,6 +12,7 @@ import {
   type ConnectCard,
   type KeyProvider,
   type McpConnectionView,
+  type McpPresetView,
 } from "../../src/contract/generated";
 import { FakeAccount } from "./fake-bridge";
 import { LINEAR } from "./fake-catalogue";
@@ -116,7 +117,12 @@ const lostCustom = (id: string, name: string, url: string): McpConnectionView =>
   tools: [],
 });
 
-async function askedForServer(engine: FakeEngine, lost: McpConnectionView, named = true) {
+async function askedForServer(
+  engine: FakeEngine,
+  lost: McpConnectionView,
+  named = true,
+  reconnect = false,
+) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Update the Acme account{Enter}");
   const run = await engine.nextRun();
@@ -128,14 +134,16 @@ async function askedForServer(engine: FakeEngine, lost: McpConnectionView, named
       why: "to carry out this action",
       server_url: lost.url,
       connection_id: named ? lost.id : null,
+      reconnect: reconnect || named,
     });
     run.complete(`${lost.name} stopped letting me in.`);
   });
-  const card = within(await screen.findByRole("region", { name: `Connect ${lost.name}` }));
+  const region = named || reconnect ? `Sign in again to ${lost.name}` : `Connect ${lost.name}`;
+  const card = within(await screen.findByRole("region", { name: region }));
   return { ...opened, card };
 }
 
-it("a lost custom connection's card opens that connection's Reconnect, of two at one address", async () => {
+it("a lost custom connection's card shows Needs sign-in and opens that connection's Reconnect inline in chat", async () => {
   const engine = new FakeEngine();
   const url = "https://tools.example/mcp";
   const crm = lostCustom("conn-crm", "Company CRM", url);
@@ -143,10 +151,34 @@ it("a lost custom connection's card opens that connection's Reconnect, of two at
   engine.handlers["mcp.list"] = (_, { answer }) => answer({ connections: [crm, sales] });
   const { user, card } = await askedForServer(engine, sales);
 
-  await user.click(card.getByRole("button", { name: "Connect" }));
+  expect(card.getByText("Needs sign-in")).toBeVisible();
+  expect(card.getByText("The server stopped accepting Atlas's sign-in.")).toBeVisible();
+  await user.click(card.getByRole("button", { name: "Sign in again" }));
 
   const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom MCP" }));
   expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue("Sales CRM");
+  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+});
+
+it("a lost Company CRM card shows Sign in again to Company CRM and opens Reconnect custom MCP inline in chat", async () => {
+  const engine = new FakeEngine();
+  const crm = lostCustom("conn-crm", "Company CRM", "https://crm.example/mcp");
+  const waiting: (() => void)[] = [];
+  engine.handlers["mcp.list"] = (_, { answer }) =>
+    void waiting.push(() => answer({ connections: [crm] }));
+  const { user, card } = await askedForServer(engine, crm, true, true);
+
+  expect(card.getByText("Needs sign-in")).toBeVisible();
+  const signInAgain = card.getByRole("button", { name: "Sign in again" });
+  expect(signInAgain).toBeDisabled();
+
+  await engineDoes(() => waiting.splice(0).forEach((answer) => answer()));
+  await waitFor(() => expect(signInAgain).toBeEnabled());
+  await user.click(signInAgain);
+
+  const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom MCP" }));
+  expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue("Company CRM");
+  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
 });
 
 it("a server's card waits for the custom connections before Connect, never adding a second", async () => {
@@ -166,6 +198,7 @@ it("a server's card waits for the custom connections before Connect, never addin
   const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom MCP" }));
   expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue("Company CRM");
   expect(screen.queryByRole("dialog", { name: /Add custom MCP/ })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
 });
 
 it("is an offer, never a stuck card, and carries no Grow/Save/Answer line", async () => {
@@ -383,9 +416,10 @@ it("a Connect card answered while the engine restarted reads as answered once it
 
 async function askConnector(
   engine: FakeEngine,
-  card: { connector: string; name: string; why?: string },
+  card: { connector: string; name: string; why?: string } & Partial<ConnectCard>,
   options?: { account?: FakeAccount; linksOpen?: (url: string) => void },
 ) {
+  const { connector, name, why, ...rest } = card;
   const opened = options
     ? await openMainWindow({
         engine,
@@ -397,24 +431,30 @@ async function askConnector(
         },
       })
     : await openSessionPage(engine);
-  await opened.user.type(messageBox(), `Connect ${card.name}{Enter}`);
+  await opened.user.type(messageBox(), `Connect ${name}{Enter}`);
   const run = await engine.nextRun();
   await engineDoes(() => {
     run.toolStart("call-1", "ask_to_connect", {
-      connector: card.connector,
-      why: card.why ?? WHY,
+      connector,
+      why: why ?? WHY,
     });
-    run.toolComplete("call-1", "ask_to_connect", true, `Asked to connect ${card.name}.`);
+    run.toolComplete("call-1", "ask_to_connect", true, `Asked to connect ${name}.`);
     engine.fixes.askToConnect({
       ...asked(run.sessionId),
-      connector: card.connector,
-      name: card.name,
-      why: card.why ?? WHY,
+      connector,
+      name,
+      why: why ?? WHY,
+      ...rest,
     });
-    run.complete(`I need ${card.name} for that.`);
+    run.complete(`I need ${name} for that.`);
   });
-  const region = within(await screen.findByRole("region", { name: `Connect ${card.name}` }));
-  return { ...opened, run, card: region };
+  const regionName = rest.key_help
+    ? `${name} API key`
+    : rest.reconnect || rest.connection_id
+      ? `Sign in again to ${name}`
+      : `Connect ${name}`;
+  const region = await screen.findByRole("region", { name: regionName });
+  return { ...opened, run, region, card: within(region) };
 }
 
 it("a needs_reconnect card matches its connection tile, shows its subtitle, and signs in inline", async () => {
@@ -642,4 +682,116 @@ it("offers Copy link while waiting, nudges after 10 minutes without cancelling, 
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("a Hosted MCP preset card shows category and about, and opens Connect <Preset> inline in chat", async () => {
+  const engine = new FakeEngine();
+  const vercel: McpPresetView = {
+    id: "vercel",
+    service_id: "vercel",
+    name: "Vercel",
+    url: "https://mcp.vercel.com",
+    auth: "oauth",
+    category: "engineering",
+    business: "engineering",
+    about: "Inspect and manage web projects and deployments.",
+    advertised_scopes: [],
+    offered: true,
+    problem: null,
+    checks_meeting_notes: false,
+  };
+  engine.handlers["mcp.catalog"] = (_, { answer }) => answer({ presets: [vercel] });
+  const { user, region, card } = await askConnector(engine, {
+    connector: "custom_mcp",
+    name: "Vercel",
+    why: "check deploys",
+    server_url: vercel.url,
+  });
+
+  expect(region).toHaveClass("bg-paper-2", "border", "border-hair", "rounded-[14px]");
+  expect(card.getByRole("heading", { name: "Vercel" })).toBeVisible();
+  expect(
+    await card.findByText("Engineering · Inspect and manage web projects and deployments."),
+  ).toBeVisible();
+  expect(card.queryByText("Needs sign-in")).toBeNull();
+  const connect = card.getByRole("button", { name: "Connect" });
+  expect(connect).toHaveAttribute("data-variant", "primary");
+
+  await user.click(connect);
+
+  const drawer = within(await screen.findByRole("dialog", { name: "Connect Vercel" }));
+  expect(drawer.getByText("Inspect and manage web projects and deployments.")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+});
+
+it("a native reconnect card shows Needs sign-in, Sign in again Ink button, Waiting, and settles to Connected", async () => {
+  const engine = new FakeEngine();
+  engine.connectorEntries.push(LINEAR);
+  engine.providers.push("linear");
+  const lost = engine.connectApp("linear", "maya@acme.com", "Maya");
+  engine.lose(lost.id, "Linear stopped accepting Atlas's sign-in.");
+  const { user, card } = await askConnector(engine, {
+    connector: "linear",
+    name: "Linear",
+    why: "to read issues",
+    reconnect: true,
+  });
+
+  expect(card.getByRole("heading", { name: "Linear" })).toBeVisible();
+  expect(card.getByText("Needs sign-in").closest("[data-card-state]")).toHaveAttribute(
+    "data-card-state",
+    "failure",
+  );
+  expect(await card.findByText("Linear stopped accepting Atlas's sign-in.")).toBeVisible();
+  const signInAgain = card.getByRole("button", { name: "Sign in again" });
+  expect(signInAgain).toHaveAttribute("data-variant", "primary");
+
+  await user.click(signInAgain);
+  await waitFor(() =>
+    expect(
+      engine.requests.some(
+        (request) =>
+          request.method === "connection.start" &&
+          (request.params as { provider?: string }).provider === "linear",
+      ),
+    ).toBe(true),
+  );
+  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  const waiting = within(await screen.findByRole("region", { name: "Waiting for Linear" }));
+  expect(waiting.getByText("Waiting").closest("[data-card-state]")).toHaveAttribute(
+    "data-card-state",
+    "working",
+  );
+  expect(waiting.queryByText("Needs sign-in")).toBeNull();
+
+  await engineDoes(() => {
+    engine.connectApp("linear", "maya@acme.com", "Maya");
+    engine.fixes.recover();
+  });
+
+  expect((await engine.nextRun()).prompt).toBe("I connected Linear: carry on.");
+  const settled = within(await screen.findByRole("region", { name: "Linear connected" }));
+  expect(settled.getByText("Connected").closest("[data-card-state]")).toHaveAttribute(
+    "data-card-state",
+    "success",
+  );
+});
+
+it("a reconnect KeyCard shows Needs sign-in and a fresh API key placeholder", async () => {
+  const { card } = await askConnector(new FakeEngine(), {
+    connector: "instantly",
+    name: "Instantly",
+    why: "to read campaign replies",
+    reconnect: true,
+    key_help: {
+      words: "In Instantly, open Settings, then Integrations, then API Keys.",
+      link: "https://app.instantly.ai/app/settings/integrations",
+    },
+  });
+
+  expect(card.getByText("Needs sign-in").closest("[data-card-state]")).toHaveAttribute(
+    "data-card-state",
+    "failure",
+  );
+  expect(card.getByPlaceholderText("Paste a fresh Instantly API key")).toBeVisible();
 });
