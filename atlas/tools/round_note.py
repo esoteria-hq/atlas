@@ -156,30 +156,44 @@ def _observed_reads(
         if _step_errored(raw_output):
             continue
         concrete, unwrapped_args = concrete_call(str(name), str(raw_args or "{}"))
-        parsed = parse_arguments(unwrapped_args) or {}
         if concrete in {"RunAppAction", "FetchConnectedActivity"}:
-            for key in ("connection_id",):
-                if isinstance(parsed.get(key), str) and parsed[key]:
-                    read_connections.add(str(parsed[key]))
-            for key in ("server_id", "provider", "connector"):
-                if isinstance(parsed.get(key), str) and parsed[key]:
-                    read_providers.add(str(parsed[key]).lower())
-            continue
-        decl = declarations.declared_now(concrete)
-        if decl is None:
-            continue
-        needs = decl.connector.needs
-        if isinstance(needs, OnTheMac):
-            if product := _DEVICE_PRODUCT.get(needs.connector):
-                read_devices.add(product)
-        elif isinstance(needs, Account):
-            if needs.provider:
-                read_providers.add(needs.provider.lower())
-            if needs.kind in _ACCOUNT_PROVIDERS:
-                read_providers.add(_ACCOUNT_PROVIDERS[needs.kind])
-            if needs.kind in _ACCOUNT_PRODUCTS:
-                read_products.update(_ACCOUNT_PRODUCTS[needs.kind])
+            _record_dynamic_read(
+                parse_arguments(unwrapped_args) or {}, read_connections, read_providers
+            )
+        else:
+            _record_declared_read(concrete, read_products, read_providers, read_devices)
     return read_products, read_providers, read_connections, read_devices
+
+
+def _record_dynamic_read(
+    parsed: JsonObject, read_connections: set[str], read_providers: set[str]
+) -> None:
+    connection_id = parsed.get("connection_id")
+    if isinstance(connection_id, str) and connection_id:
+        read_connections.add(connection_id)
+    for key in ("server_id", "provider", "connector"):
+        value = parsed.get(key)
+        if isinstance(value, str) and value:
+            read_providers.add(value.lower())
+
+
+def _record_declared_read(
+    concrete: str, read_products: set[str], read_providers: set[str], read_devices: set[str]
+) -> None:
+    decl = declarations.declared_now(concrete)
+    if decl is None:
+        return
+    needs = decl.connector.needs
+    if isinstance(needs, OnTheMac):
+        if product := _DEVICE_PRODUCT.get(needs.connector):
+            read_devices.add(product)
+    elif isinstance(needs, Account):
+        if needs.provider:
+            read_providers.add(needs.provider.lower())
+        if needs.kind in _ACCOUNT_PROVIDERS:
+            read_providers.add(_ACCOUNT_PROVIDERS[needs.kind])
+        if needs.kind in _ACCOUNT_PRODUCTS:
+            read_products.update(_ACCOUNT_PRODUCTS[needs.kind])
 
 
 def _step_errored(raw_output: object) -> bool:

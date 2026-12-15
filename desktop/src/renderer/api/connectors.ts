@@ -204,7 +204,7 @@ export interface ConnectorIdentity {
 }
 
 /** Last read timestamp and summary of what Atlas found on a connected source. */
-export interface ConnectorReadSummary {
+interface ConnectorReadSummary {
   /** When it last read (ISO), for one Atlas reads on a schedule. */
   at?: string | null;
   /** What it found, said on its tile once connected: "3 calendars, 41 meetings this week". */
@@ -212,7 +212,7 @@ export interface ConnectorReadSummary {
 }
 
 /** Provider-specific scope summary kept on a connected tile so it can report incomplete setup. */
-export type ConnectorScope = { kind: "github"; selectedRepositories: number };
+type ConnectorScope = { kind: "github"; selectedRepositories: number };
 
 /** Connected products, saved settings answers, last read summary, scope, and mailbox spine flag. */
 export interface ConnectorAccess {

@@ -70,20 +70,20 @@ export type ConnectionStatus = {
 
 export type SetupFocus = "repositories" | "answers";
 
-export interface CardSetup {
+interface CardSetup {
   words: string;
   action: string;
   focus?: SetupFocus;
 }
 
-export interface CardAction {
+interface CardAction {
   label: string;
   ariaLabel: string;
   focus?: SetupFocus;
 }
 
 /** Concrete setup gap on an otherwise-connected built-in connector, or null when ready. */
-export function connectorSetup(c: Connector): CardSetup | null {
+function connectorSetup(c: Connector): CardSetup | null {
   if (c.status !== "on") return null;
   if (c.access?.scope?.kind === "github" && c.access.scope.selectedRepositories === 0) {
     return { words: "No repos selected", action: "Add repos", focus: "repositories" };
@@ -101,7 +101,10 @@ export function connectorSetup(c: Connector): CardSetup | null {
 
 export const needsSetup = (c: Connector): boolean => connectorSetup(c) !== null;
 
-/** A connected custom MCP whose tools are all switched off still needs setup before Atlas can use it. */
+/**
+ * A connected custom MCP whose tools are all switched off still needs setup before Atlas can use
+ * it.
+ */
 export function customNeedsSetup(c: McpConnectionView): boolean {
   return (
     !customLost(c) &&

@@ -68,33 +68,10 @@ def describe(
             if capability.transport == "unavailable"
             else "needs_setup"
         )
-        observed, pending, problem = None, 0, None
+        observed, pending = None, 0
         reason = account.problem or capability.reason
         if account.provider == "linear":
-            observed, pending, problem = _linear_health(database, account.id)
-            bound = any(
-                accepted(routines.find(database, binding.routine_id), binding)
-                for binding in for_connection(account.id)
-            )
-            if not bound:
-                state, reason = (
-                    "needs_setup",
-                    "No current accepted Linear event binding is enabled.",
-                )
-            elif "read" not in account.scopes:
-                state, reason = "needs_setup", "Current Linear read permission is not verified."
-            elif problem:
-                state, reason = (
-                    "interrupted",
-                    "Linear access is interrupted; pending verified changes remain for retry. "
-                    + problem,
-                )
-            else:
-                state, reason = (
-                    "monitoring",
-                    "Linear tells Atlas when an issue you're assigned to, created or follow "
-                    "changes.",
-                )
+            state, reason, observed, pending = _linear_account_state(database, account)
         for account_health in _ACCOUNT_HEALTH:
             if result := account_health(database, account, now):
                 state, reason, observed, pending = result
@@ -152,6 +129,38 @@ def describe(
             for entry in capabilities
         ],
         connections=health + _devices(database, device_lines),
+    )
+
+
+def _linear_account_state(database: sqlite3.Connection, account: Connection) -> Health:
+    observed, pending, problem = _linear_health(database, account.id)
+    bound = any(
+        accepted(routines.find(database, binding.routine_id), binding)
+        for binding in for_connection(account.id)
+    )
+    if not bound:
+        return Health(
+            "needs_setup",
+            "No current accepted Linear event binding is enabled.",
+            observed,
+            pending,
+        )
+    if "read" not in account.scopes:
+        return Health(
+            "needs_setup", "Current Linear read permission is not verified.", observed, pending
+        )
+    if problem:
+        return Health(
+            "interrupted",
+            "Linear access is interrupted; pending verified changes remain for retry. " + problem,
+            observed,
+            pending,
+        )
+    return Health(
+        "monitoring",
+        "Linear tells Atlas when an issue you're assigned to, created or follow changes.",
+        observed,
+        pending,
     )
 
 

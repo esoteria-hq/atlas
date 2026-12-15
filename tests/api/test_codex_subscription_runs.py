@@ -263,8 +263,8 @@ def test_a_background_codex_run_defers_for_retry_after_transient_codex_drop(
     from atlas.harness import codex_turns
     from atlas.harness.codex_app_server import CodexBroke
 
-    turn_cls = codex_turns._Turn  # pyright: ignore[reportPrivateUsage]
-    original_start = turn_cls._start  # pyright: ignore[reportPrivateUsage]
+    turn_cls = codex_turns._Turn  # pyright: ignore[reportPrivateUsage] - injects startup drop
+    original_start = turn_cls._start  # pyright: ignore[reportPrivateUsage] - calls real start on retry
     dropped = {"once": False}
 
     async def flaky_start(self: Any, codex: Any, body: Any) -> None:

@@ -19,7 +19,7 @@ from atlas.api import (
 from atlas.api.background_loops import part_of_pass
 from atlas.api.card_views import review_problem
 from atlas.api.live_sessions import LiveSessions
-from atlas.api.reconciliation import reconcile
+from atlas.api.reconciliation import reconcile, release_stuck_read_reconciliations
 from atlas.api.routine_guard import Environment, ExecutionConnection
 from atlas.api.routine_guard import ready as routine_ready
 from atlas.api.task_cleanup import Budget, retry_cleanup, retry_revocations
@@ -82,6 +82,10 @@ class TaskRecovery:
     def active_ids(self) -> frozenset[str]:
         """The tasks this engine is running or preparing, whose leases each pass renews."""
         return frozenset([*self._agent.running_task_ids, *self.preparing])
+
+    def release_stuck_reads(self) -> int:
+        """Unstick tasks waiting on reconciliation whose pending steps are all pure reads."""
+        return release_stuck_read_reconciliations(self._database, self._clock().timestamp())
 
     async def take_up_ready(self, now: float) -> None:
         """Start each ready task this pass may: one that can't start ends failed, its card stuck,

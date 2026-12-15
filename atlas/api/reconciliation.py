@@ -6,7 +6,7 @@ import sqlite3
 
 from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
 from atlas.integrations.cloud_computer_config import whole_cloud_computer
-from atlas.store import background_commands, financial, step_reconciliation, tasks
+from atlas.store import background_commands, financial, step_reconciliation, task_states, tasks
 from atlas.store.db import transaction
 from atlas.store.sessions import DisplayMetadata, Message, add_message
 from atlas.store.waits import Wait
@@ -64,11 +64,7 @@ def release_stuck_read_reconciliations(database: sqlite3.Connection, now: float)
                     "WHERE task_id=? AND call_id=?",
                     (output, task.id, call_id),
                 )
-            database.execute(
-                "UPDATE tasks SET status='ready',wait_reason=NULL,updated_at=? "
-                "WHERE id=? AND status='waiting' AND wait_reason='reconciliation'",
-                (now, task.id),
-            )
+            task_states.ready_again(database, task.id, "reconciliation", now=now)
             released += 1
     return released
 
