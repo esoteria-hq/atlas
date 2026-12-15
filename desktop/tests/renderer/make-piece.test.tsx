@@ -259,3 +259,39 @@ it("opens the Revise drawer with Say what to change and shows origin and time in
   expect(await within(detailsPopover()).findByText("Will you hit the quarter")).toBeVisible();
   expect(within(detailsPopover()).getByText(pastWhenOf(at * 1000, new Date()))).toBeVisible();
 });
+
+it("toggles Share inline from BarActions on an opened Canvas or piece to create and revoke a link", async () => {
+  const engine = new FakeEngine();
+  const canvas = publish(engine, {
+    id: "canvas-make-share",
+    name: "Revenue board.canvas.tsx",
+    kind: "canvas",
+    session_id: "chat-canvas",
+  });
+  const { user } = await openMake(engine);
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  await user.click(tiles()[0] as HTMLElement);
+
+  const bar = document.querySelector("[data-piece-bar]") as HTMLElement;
+  const shareKey = within(bar).getByRole("button", { name: "Share" });
+  expect(shareKey).toHaveAttribute("aria-pressed", "false");
+  await user.click(shareKey);
+  expect(shareKey).toHaveAttribute("aria-pressed", "true");
+
+  const panel = await screen.findByRole("region", { name: `Sharing ${canvas.name}` });
+  await user.click(within(panel).getByRole("button", { name: "Make link" }));
+  expect(await within(panel).findByText("Anyone with the link")).toBeInTheDocument();
+  expect(engine.requests.find((r) => r.method === "share.create")?.params).toEqual({
+    file_id: canvas.id,
+    expires_in_days: 7,
+  });
+
+  await user.click(within(panel).getByRole("button", { name: "Revoke" }));
+  await waitFor(() =>
+    expect(engine.requests.find((r) => r.method === "share.revoke")).toBeDefined(),
+  );
+
+  await user.click(shareKey);
+  expect(shareKey).toHaveAttribute("aria-pressed", "false");
+  expect(screen.queryByRole("region", { name: `Sharing ${canvas.name}` })).toBeNull();
+});
