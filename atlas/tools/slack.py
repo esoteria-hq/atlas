@@ -72,7 +72,7 @@ async def slack_search(args: JsonObject, context: ToolContext) -> str:
     }
     if any(len(message.text) > each for _, message in shown):
         whole = "\n\n".join(_whole(reach, message, zone) for reach, message in shown)
-        result |= saved_whole(context, f"slack search {text(args, 'words') or ''}", whole)
+        result |= saved_whole(context, f"slack search {wanted.words or ''}", whole)
     problems = [
         f"{reach.connection.workspace_name}: {why}"
         for reach, why in searched
@@ -105,7 +105,13 @@ _CHANNELS = _Sought(
 async def slack_find(args: JsonObject, context: ToolContext) -> str:
     person, channel = text(args, "person"), text(args, "channel")
     if person is None and channel is None:
-        return tool_error("Say who or what to find: person (a name or email) or channel (a name).")
+        fallback = text(args, "query") or text(args, "name")
+        if fallback is not None:
+            person = channel = fallback
+        else:
+            return tool_error(
+                "Say who or what to find: person (a name or email) or channel (a name)."
+            )
     reaches = reachable_from(context, "slack")
     if not reaches:
         return tool_error(NO_SLACK)
@@ -204,7 +210,7 @@ def _wanted(args: JsonObject) -> Wanted:
     except ValueError as error:
         raise Refused("Give dates as YYYY-MM-DD.") from error
     wanted = Wanted(
-        words=text(args, "words"),
+        words=text(args, "words") or text(args, "query"),
         person=text(args, "person"),
         channel=text(args, "channel"),
         after=after,

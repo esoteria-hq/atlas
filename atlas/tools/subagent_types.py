@@ -93,8 +93,9 @@ def _clone(*, cloud_computer: bool, browser: bool) -> str:
         f"work tools ({tools}) under the same safety boundary as executor. Use it when the task "
         "depends on nuance or details already in this conversation so you don't have to restate "
         "them in the prompt. Give a concise assignment and what to report back. "
-        "It runs headless and cannot talk to the user or start "
-        "further Subagents; it reports its result back to you in its final message. Decks, "
+        "It runs headless and cannot talk to the user, call Skill, or start "
+        "further Subagents; load any needed skills first before spawning clone (or use "
+        "knowledgeWork), and it reports its result back to you in its final message. Decks, "
         f"spreadsheets and documents still go to knowledgeWork{browser_work}."
     )
 

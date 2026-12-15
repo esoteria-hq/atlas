@@ -74,6 +74,10 @@ _FOLDERS = (
     " folder."
 )
 _NO_COMPUTER = "Atlas has no cloud computer here, so its only files are in saved/ and notepad/."
+_SEARCH_CONNECTED = (
+    "To search Google Drive or OneDrive files, load SearchConnectedFiles in namespace apps via"
+    " GetDynamicTools instead."
+)
 _ONLY_THE_NOTEPAD = (
     "Atlas has no cloud computer here, so the only folder it can write in is notepad/."
 )
@@ -201,10 +205,15 @@ def _retained(context: ToolContext, name: str) -> tuple[str, ...] | None:
 async def search_files(args: JsonObject, context: ToolContext) -> str:
     pattern = text(args, "pattern")
     if pattern is None:
-        return tool_error("pattern is required: a regular expression, or a file name for files.")
+        return tool_error(
+            f"pattern is required: a regular expression, or a file name for files."
+            f" {_SEARCH_CONNECTED}"
+        )
     where = _within_reach(_where(text(args, "path") or SAVED, context.run_state.task), context)
     if isinstance(where, str):
-        return tool_error(where)
+        if where == _SAVED_ONLY:
+            return tool_error(where)
+        return tool_error(f"{where} {_SEARCH_CONNECTED}")
     search = _Search(
         pattern=pattern,
         path=where.path,
