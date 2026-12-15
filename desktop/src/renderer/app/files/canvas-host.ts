@@ -2,6 +2,7 @@
 import { createContext, useContext } from "react";
 import { type HostMessage, PICKED_MOST, REPLY_MOST } from "../../../canvas/kit/host";
 import type {
+  CanvasLinkedRoutine,
   CanvasSelection,
   CanvasSourceView,
   CanvasView,
@@ -9,14 +10,7 @@ import type {
 } from "../../../contract/generated";
 import { isRecord } from "../../../shared/narrow";
 
-export interface CanvasLinkedRoutine {
-  id: string;
-  name: string;
-  enabled: boolean;
-  schedule?: string | null;
-  last_run_at?: number | null;
-  last_updated_at?: number | null;
-}
+export type { CanvasLinkedRoutine };
 
 type CanvasHostMessage =
   | HostMessage
