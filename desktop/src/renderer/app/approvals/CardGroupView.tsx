@@ -44,6 +44,22 @@ function editedLine(parts: readonly CardPart[]): string | null {
   return edited ? `Finish your edits to “${partHeading(edited)}” first, then press its key.` : null;
 }
 
+const SAVED_VIEWS = new WeakMap<object, Map<string, GroupView>>();
+
+function savedViewFor(engine: object, key: string): GroupView {
+  return SAVED_VIEWS.get(engine)?.get(key) ?? { mode: "list", open: null };
+}
+
+function saveViewFor(engine: object, key: string, next: GroupView): void {
+  let map = SAVED_VIEWS.get(engine);
+  if (!map) {
+    map = new Map();
+    SAVED_VIEWS.set(engine, map);
+  }
+  if (next.mode === "list" && next.open === null) map.delete(key);
+  else map.set(key, next);
+}
+
 export function CardGroupView({
   parts,
   lit = false,
@@ -54,7 +70,12 @@ export function CardGroupView({
   const engine = useEngine();
   const approvals = use(ApprovalsContext);
   const place = use(ReasonPlaceContext);
-  const [view, setView] = useState<GroupView>({ mode: "list", open: null });
+  const groupKey = parts[0]?.card.group ?? parts[0]?.card.id ?? "";
+  const [view, setViewState] = useState<GroupView>(() => savedViewFor(engine, groupKey));
+  const setView = (next: GroupView) => {
+    saveViewFor(engine, groupKey, next);
+    setViewState(next);
+  };
   const [pressing, setPressing] = useState(false);
   const undoWait = useUndoWait();
   const [problem, setProblem] = useState<string | null>(null);
@@ -159,7 +180,14 @@ export function CardGroupView({
           </CardSub>
         </header>
         {view.mode === "stepper" ? (
-          <BatchDraftStepper parts={parts} headMoney={headMoney} initialId={view.initialId} />
+          <BatchDraftStepper
+            parts={parts}
+            headMoney={headMoney}
+            initialId={view.initialId}
+            onActiveChange={(id) =>
+              saveViewFor(engine, groupKey, { mode: "stepper", initialId: id })
+            }
+          />
         ) : (
           <ul aria-label={title} className="m-0 flex list-none flex-col gap-2 p-0">
             {parts.map((part, index) => (

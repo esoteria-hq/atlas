@@ -59,7 +59,7 @@ def keep_one_reply(desk: ApprovalDesk, output: str, context: ToolContext) -> str
             problem = (
                 thread_replies.REPLACED
                 if old.payload.get("thread_id")
-                else f"Superseded by a newer draft ({each.card.id})."
+                else "Superseded by a newer draft."
             )
             desk.dismiss(old.id, by=None, problem=problem)
             card_outcomes.mark_superseded(context.database, old.id, each.card.id)

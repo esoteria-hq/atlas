@@ -110,10 +110,12 @@ export function BatchDraftStepper({
   parts,
   headMoney,
   initialId,
+  onActiveChange,
 }: {
   parts: readonly CardPart[];
   headMoney: CategoryOf;
   initialId?: string | null;
+  onActiveChange?: (id: string) => void;
 }) {
   const [activeId, setActiveId] = useState<string>(() => initialId || firstPendingId(parts));
   const [seen, setSeen] = useState<{ id: string; index: number; pending: boolean }>(() => {
@@ -140,9 +142,13 @@ export function BatchDraftStepper({
     if (nextId && nextId !== currentId) {
       const nextIndex = parts.findIndex((part) => part.card.id === nextId);
       setActiveId(nextId);
+      onActiveChange?.(nextId);
       setSeen({ id: nextId, index: Math.max(nextIndex, 0), pending: true });
     } else {
-      if (activeId !== currentId) setActiveId(currentId);
+      if (activeId !== currentId) {
+        setActiveId(currentId);
+        onActiveChange?.(currentId);
+      }
       setSeen({ id: currentId, index: resolvedIndex, pending: currentPending });
     }
   }
@@ -151,7 +157,10 @@ export function BatchDraftStepper({
 
   const selectIndex = (index: number) => {
     const next = parts[index];
-    if (next) setActiveId(next.card.id);
+    if (next) {
+      setActiveId(next.card.id);
+      onActiveChange?.(next.card.id);
+    }
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

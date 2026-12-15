@@ -68,7 +68,7 @@ def test_new_email_redraft_emits_superseded_outcome_and_reports_to_model(
     assert updates
     superseded = updates[-1]
     assert superseded["status"] == "dismissed"
-    assert superseded["lifecycle"]["problem"] == f"Superseded by a newer draft ({second['id']})."
+    assert superseded["lifecycle"]["problem"] == "Superseded by a newer draft."
     assert superseded["outcome"]["state"] == "superseded"
     assert superseded["outcome"]["word"] == "Superseded"
     assert superseded["outcome"]["reason"] == {"kind": "superseded", "by_card_id": second["id"]}

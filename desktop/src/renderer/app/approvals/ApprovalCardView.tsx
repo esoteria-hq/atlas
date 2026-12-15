@@ -240,7 +240,7 @@ export function ApprovalCardView({
         !inLink &&
         !letter &&
         card.place === "chat" &&
-        !card.click_only &&
+        (card.typed_yes_ok ?? !card.click_only) &&
         shown.lit &&
         card.body.kind !== "auto_review.action" &&
         !card.review_problem &&

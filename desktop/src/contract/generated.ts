@@ -1717,6 +1717,12 @@ export interface ApprovalCard {
    */
   click_only: boolean;
   /**
+   * Whether typing a plain affirmative in chat can approve this card without a button press: false
+   * for click-only and floor-protected cards (money, mass sends, attachments, deletes, access
+   * changes, rules).
+   */
+  typed_yes_ok?: boolean | null;
+  /**
    * Set while a spoken yes on this card asks first: it is not click-only and its kind has fewer
    * than three confirmed spoken yeses. The engine still decides on the yes itself.
    */

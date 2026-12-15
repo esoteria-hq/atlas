@@ -326,6 +326,14 @@ class ApprovalCard(BaseModel):
             "Review rule. The engine decides; the app only reads it."
         )
     )
+    typed_yes_ok: bool | None = Field(
+        default=None,
+        description=(
+            "Whether typing a plain affirmative in chat can approve this card without a button "
+            "press: false for click-only and floor-protected cards (money, mass sends, "
+            "attachments, deletes, access changes, rules)."
+        ),
+    )
     spoken_confirm: SpokenConfirm | None = Field(
         default=None,
         description=(

@@ -368,7 +368,7 @@ def test_keep_one_reply_marks_superseded_and_formats_transcript_outcome() -> Non
         assert reloaded_old is not None and reloaded_new is not None
         assert reloaded_old.status == "dismissed"
         assert reloaded_new.status == "pending"
-        assert reloaded_old.problem == f"Superseded by a newer draft ({newer.id})."
+        assert reloaded_old.problem == "Superseded by a newer draft."
         assert reloaded_old.outcome == {"superseded_by": newer.id}
         assert card_outcome(reloaded_old) == Outcome("superseded", Superseded(newer.id))
         assert endings(database, [reloaded_old]) == {old.id: Superseded(newer.id)}

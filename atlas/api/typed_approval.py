@@ -98,7 +98,7 @@ def try_handle(
         connection.accounts.desk.typed_yes(card.id)
     except approvals.CardRefused as refused:
         return _complete_turn(connection, session, params, str(refused))
-    return _complete_turn(connection, session, params, "")
+    return _complete_turn(connection, session, params, f"Approved: {card.summary}.")
 
 
 def _is_plain_typed_prompt(params: PromptSubmitParams) -> bool:
