@@ -88,12 +88,33 @@ def etag_matches(if_none_match: str | None, etag: str) -> bool:
     return False
 
 
+_PRINT_STYLE = (
+    "@page{margin:16mm}"
+    "html,body{height:auto;overflow:visible;background:#fff;color:#121117}"
+    "@media print{"
+    "html,body{background:#fff!important;color:#121117!important;"
+    "height:auto!important;overflow:visible!important}"
+    ":root{--ac-bg:#ffffff!important;--ac-bg-subtle:#f3f2f4!important;"
+    "--ac-bg-elevated:#ffffff!important;--ac-text:#121117!important;"
+    "--ac-text-2:#3f3d46!important;--ac-text-3:#65626d!important;"
+    "--ac-line:rgba(18,17,23,.12)!important;--ac-line-soft:rgba(18,17,23,.08)!important;"
+    "--ac-line-strong:rgba(18,17,23,.24)!important}"
+    ".ac-collapse,.ac-segmented,.ac-button,.ac-routine-btn,.ac-action-btn,"
+    ".ac-map-controls,.ac-scene3d-controls{display:none!important}"
+    ".ac-card,.ac-chart,.ac-map,.ac-scene3d,.ac-table tr{break-inside:avoid}"
+    "}"
+)
+
+
 def _etag(
     runtime: str,
     module: str,
     title: str,
     theme: Theme,
     carried: dict[str, object] | None,
+    *,
+    shared: bool = False,
+    printable: bool = False,
 ) -> str:
     digest = hashlib.sha256()
     for part in (
@@ -101,6 +122,8 @@ def _etag(
         module,
         title,
         theme,
+        "1" if shared else "0",
+        "1" if printable else "0",
         json.dumps(carried or {}, separators=(",", ":"), sort_keys=True),
     ):
         encoded = part.encode()
@@ -129,21 +152,28 @@ def drawn(
     title: str,
     theme: Theme = "light",
     carried: dict[str, object] | None = None,
+    *,
+    shared: bool = False,
+    printable: bool = False,
 ) -> Response:
     """The page drawing `module` (CommonJS, as the engine's compiler writes it) in `theme`, under
     `title`, with what `kept` gives it, under a policy of a nonce made for this answer alone."""
-    etag = _etag(runtime, module, title, theme, carried)
+    etag = _etag(runtime, module, title, theme, carried, shared=shared, printable=printable)
     nonce = secrets.token_urlsafe(18)
     named = html.escape(title)
     options = _in_script(
-        json.dumps({"theme": theme, **(carried or {}), "nonce": nonce}, separators=(",", ":"))
+        json.dumps(
+            {"theme": theme, **(carried or {}), "nonce": nonce, "shared": shared},
+            separators=(",", ":"),
+        )
     )
+    print_head = f'<style nonce="{nonce}">{_PRINT_STYLE}</style>' if printable else ""
     page = "".join(
         (
             "<!doctype html>",
             f'<html lang="en" data-theme="{theme}"><head><meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1">',
-            f"<title>{named}</title></head>",
+            f"<title>{named}</title>{print_head}</head>",
             '<body><div id="canvas"></div>',
             f'<script nonce="{nonce}">{_in_script(runtime)}</script>',
             f'<script nonce="{nonce}">window.AtlasCanvas.mount(function (require, exports) {{\n',
