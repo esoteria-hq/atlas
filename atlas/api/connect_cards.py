@@ -63,6 +63,7 @@ def view(
         key_help=key_help(card.connector, providers),
         server_url=card.server_url,
         connection_id=card.connection_id,
+        reconnect=card.reconnect,
     )
 
 

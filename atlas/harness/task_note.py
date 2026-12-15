@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import cast
 
-from atlas.harness import coding_job_news
+from atlas.harness import coding_job_news, connector_hints
 from atlas.harness.chat_instructions import connector_notes_now, references_now, routines_now
 from atlas.harness.chat_prompt import REPORT as CHAT_REPORT
 from atlas.harness.lessons_note import chat_report_bar, lessons_note
@@ -110,6 +110,7 @@ def task_note(
             pages_added(frozen_prompt, _told(history, PAGES_ADDED)),
             skill_changes(skill_note, frozen_prompt, history),
             connector_notes_now(database, frozen_prompt, history),
+            _connector_hints(database, task, history, context) if is_chat else "",
             references_now(database, frozen_prompt, history),
             routines_now(
                 database,
@@ -184,6 +185,29 @@ def _told_memory(history: Sequence[Message]) -> list[str]:
 def _told(history: Sequence[Message], heading: str) -> list[str]:
     contexts = (context_of(note.evidence) for message in history for note in message.notes)
     return [context for context in contexts if heading in context]
+
+
+def _connector_hints(
+    database: sqlite3.Connection,
+    task: tasks.Task | None,
+    history: Sequence[Message],
+    context: ToolContext | None,
+) -> str:
+    if task is None or not history:
+        return ""
+    newest = history[-1]
+    shown = newest.display_metadata
+    if (
+        newest.role != "user"
+        or newest.summary
+        or shown.hidden
+        or shown.from_atlas
+        or not newest.content.strip()
+    ):
+        return ""
+    return connector_hints.hints(
+        database, session_id=task.session_id, text=newest.content, context=context
+    )
 
 
 def _reads_memory(task: tasks.Task | None, frozen_prompt: str) -> bool:
