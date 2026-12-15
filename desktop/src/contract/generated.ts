@@ -4017,6 +4017,11 @@ export interface ConnectCard {
    * on Connectors; null for any other card.
    */
   connection_id?: string | null;
+  /**
+   * True when the card asks to sign in again to an existing connection that lost access; false for
+   * a first-time connect.
+   */
+  reconnect?: boolean;
 }
 
 /**

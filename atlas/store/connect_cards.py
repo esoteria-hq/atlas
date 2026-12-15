@@ -38,6 +38,7 @@ class ConnectCard:
     server_name: str = ""
     # The lost custom connection the card asks to reconnect; None for any other card.
     connection_id: str | None = None
+    reconnect: bool = False
 
     @property
     def targeted(self) -> bool:
@@ -57,7 +58,7 @@ _COLUMNS = (
     "target_account,target_workspace,missed_connection,task_id,instruction_revision,server_url,"
     "COALESCE((SELECT name FROM connections WHERE id=connect_cards.connection_id),"
     "(SELECT c.name FROM custom_mcp m JOIN connections c ON c.id=m.connection_id"
-    " WHERE m.url=connect_cards.server_url ORDER BY m.rowid LIMIT 1),''),connection_id"
+    " WHERE m.url=connect_cards.server_url ORDER BY m.rowid LIMIT 1),''),connection_id,reconnect"
 )
 
 
@@ -75,6 +76,7 @@ def ask(
     instruction_revision: str | None = None,
     server_url: str = "",
     connection_id: str | None = None,
+    reconnect: bool = False,
 ) -> ConnectCard:
     """The card a tool call asked for, for any account of `connector` or the `account` and
     `workspace` named, for a custom MCP server at `server_url`, or to reconnect the lost custom
@@ -83,7 +85,7 @@ def ask(
         database.execute(
             "INSERT OR IGNORE INTO connect_cards(id,session_id,tool_call_id,connector,why,"
             "asked_at,target_account,target_workspace,task_id,instruction_revision,server_url,"
-            "connection_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            "connection_id,reconnect) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 uuid.uuid4().hex,
                 session_id,
@@ -97,6 +99,7 @@ def ask(
                 instruction_revision,
                 server_url,
                 connection_id,
+                int(reconnect),
             ),
         )
     found = of_call(database, session_id, tool_call_id)
@@ -326,6 +329,7 @@ def _card(row: tuple[object, ...]) -> ConnectCard:
         server_url,
         server_name,
         connection_id,
+        reconnect,
     ) = row
     return ConnectCard(
         str(identifier),
@@ -344,6 +348,7 @@ def _card(row: tuple[object, ...]) -> ConnectCard:
         str(server_url),
         str(server_name),
         None if connection_id is None else str(connection_id),
+        bool(reconnect),
     )
 
 
