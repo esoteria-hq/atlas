@@ -419,7 +419,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
         connects_by="sign_in_or_key",
         # Esoteria's Stripe App; without it in the key file the user still pastes a restricted key.
         secrets=("ATLAS_STRIPE_CLIENT_ID", "ATLAS_STRIPE_SECRET_KEY"),
-        finance_switch=False,
+        finance_switch=True,
         admin_invite=True,
         tile=Tile(
             shelf="finance",
@@ -451,7 +451,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
         connects_by="sign_in",
         # Esoteria's Link client, with Esoteria's Stripe publishable key; the user's own wallet.
         secrets=("ATLAS_LINK_CLIENT_ID", "ATLAS_LINK_CLIENT_SECRET", "ATLAS_LINK_PUBLISHABLE_KEY"),
-        finance_switch=False,
+        finance_switch=True,
         tile=Tile(
             shelf="finance",
             line="Buys with your Link wallet, each on your Allow",
@@ -469,7 +469,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
         connects_by="sign_in",
         secrets=("ATLAS_QUICKBOOKS_CLIENT_ID", "ATLAS_QUICKBOOKS_CLIENT_SECRET"),
         own_app=OWN_APPS["quickbooks"],
-        finance_switch=False,
+        finance_switch=True,
         # Only a company admin can connect an app to QuickBooks Online.
         admin_invite=True,
         tile=Tile(
@@ -498,8 +498,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
         id="ramp",
         name="Ramp",
         connects_by="sign_in",
-        # Off until Ramp allowlists Atlas.
-        finance_switch=False,
+        finance_switch=True,
         tile=Tile(
             shelf="finance",
             line="Card spend, reimbursements and trips",

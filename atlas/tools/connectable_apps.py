@@ -66,7 +66,6 @@ class _App:
     about: str
     connected: bool
     available: bool
-    hosted: bool
     named: str = ""
     described: str = ""
 
@@ -80,8 +79,6 @@ class _App:
         }
         if not self.available:
             shown["reason"] = NOT_AVAILABLE
-        if self.hosted:
-            shown["connects_on"] = "its tile on the Connectors page"
         return shown
 
 
@@ -114,8 +111,7 @@ def search(context: ToolContext, query: str) -> JsonObject:
     return {
         "matches": [app.view() for app in found],
         "next": "To connect one that is available and not connected, call AskToConnect with "
-        "its id as connector; a hosted one connects from its tile on the Connectors page, so "
-        "point the user there. When the user named no service and several available ones fit "
+        "its id as connector. When the user named no service and several available ones fit "
         "(Google or Microsoft for mail or calendar), ask which in one question widget first.",
     }
 
@@ -233,7 +229,6 @@ def _apps(context: ToolContext) -> list[_App]:
             about=tile_line(provider),
             connected=provider in working,
             available=offered(context, provider),
-            hosted=False,
             named=_what_it_is(provider),
             described=_shelf(provider).replace("_", " "),
         )
@@ -247,7 +242,6 @@ def _apps(context: ToolContext) -> list[_App]:
             about=preset.about,
             connected=preset.id in hosted_working,
             available=hosted.enabled(preset),
-            hosted=True,
             described=preset.category,
         )
         for preset in hosted.presets()
@@ -277,6 +271,17 @@ def _shelf(provider: str) -> str:
         return connector.tile.shelf if connector.tile else ""
     app = apps.app_named(provider)
     return app.shelf if app else ""
+
+
+def hosted_preset(provider: str) -> hosted.HostedPreset | None:
+    """Catalog preset whose id or service_id matches `provider`, if any (excluding built-ins)."""
+    wanted = provider.strip().casefold()
+    if not wanted or wanted in connections.PROVIDER_NAMES:
+        return None
+    for preset in hosted.presets():
+        if preset.id.casefold() == wanted or preset.service_id.casefold() == wanted:
+            return preset
+    return None
 
 
 def offered(context: ToolContext, provider: str) -> bool:

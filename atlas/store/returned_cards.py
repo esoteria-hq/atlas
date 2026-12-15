@@ -87,6 +87,7 @@ def _ask_to_connect(
         now=now,
         server_url=server,
         connection_id=connection_id,
+        reconnect=True,
     )
 
 

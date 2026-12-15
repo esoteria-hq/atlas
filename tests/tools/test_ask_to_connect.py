@@ -151,6 +151,7 @@ def test_a_catalog_server_switched_off_here_is_a_finding_not_a_card() -> None:
     from atlas import config
 
     config.serve_as("hosted")
+    paths.config_file().write_text("hosted_mcp:\n  disabled: [21st]\n")
     with closing(connect()) as database:
         outcome = _add_server(database, "https://21st.dev/api/mcp")
 

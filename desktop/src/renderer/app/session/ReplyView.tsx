@@ -436,10 +436,17 @@ function UnnamedFiles({
 }) {
   const sessionId = useSessionId();
   const files = useSessionFiles(sessionId).data ?? [];
-  const named = new Set(
-    [...sent, ...mediaPaths(words)].map((path) => namedFile(files, path, answer)?.id),
+  const named = new Set<string>();
+  const namedNames = new Set<string>();
+  for (const path of [...sent, ...mediaPaths(words)]) {
+    const file = namedFile(files, path, answer);
+    if (!file) continue;
+    named.add(file.id);
+    namedNames.add(file.name);
+  }
+  const unnamed = newestOfEachName(files.filter((f) => answer.made(f))).filter(
+    (f) => !named.has(f.id) && !namedNames.has(f.name),
   );
-  const unnamed = newestOfEachName(files.filter((f) => answer.made(f) && !named.has(f.id)));
   return unnamed.length > 0 && <SessionFileCards files={unnamed} />;
 }
 

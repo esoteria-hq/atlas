@@ -54,6 +54,7 @@ from atlas.tools.own_app_tools import use_own_tools
 from atlas.tools.registry import (
     Account,
     Effects,
+    FinishedCall,
     JsonObject,
     ToolContext,
     register,
@@ -678,12 +679,17 @@ def _description(call: Call) -> str:
     return described if isinstance(described, str) else ""
 
 
+def _ends_run(call: FinishedCall) -> bool:
+    return call.ok and bool(call.result.get("connect_card"))
+
+
 register(
     "RunAppAction",
     _CALL_SCHEMA,
     apps_api_call,
     needs=Account("apps"),
     card=_change_card,
+    ends_run=_ends_run,
     spends_credits=True,
     namespace="apps",
     step=("ask", "one of your apps"),
