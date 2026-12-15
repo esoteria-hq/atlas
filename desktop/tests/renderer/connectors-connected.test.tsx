@@ -575,7 +575,7 @@ describe("the banners for a lost connection", () => {
     const { user } = await openConnectors(new FakeConnectors([partialGoogle]));
 
     const card = tile("Google, needs setup");
-    expect(within(card).getByText("Calendar, Drive not granted")).toBeInTheDocument();
+    expect(within(card).getByText("Needs Calendar, Drive")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("1 needs setup");
     await user.click(within(card).getByRole("button", { name: "Grant access for Google" }));
     const drawer = screen.getByRole("dialog", { name: "Google" });
@@ -673,9 +673,7 @@ describe("the banners for a lost connection", () => {
     );
 
     expect(within(tile("Slack, needs you")).getByText("Sign-in expired")).toBeInTheDocument();
-    expect(
-      within(tile("GitHub, needs setup")).getByText("No repositories selected"),
-    ).toBeInTheDocument();
+    expect(within(tile("GitHub, needs setup")).getByText("No repos selected")).toBeInTheDocument();
     expect(
       within(tile("GitHub, needs setup")).getByRole("button", { name: "Add repos for GitHub" }),
     ).toBeInTheDocument();

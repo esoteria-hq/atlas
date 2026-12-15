@@ -32,7 +32,7 @@ it("flags GitHub with no repositories selected, opens Repositories directly, and
   await railTo(user, /^Connectors/);
   const connected = screen.getByRole("region", { name: "Connected" });
   const card = within(connected).getByRole("article", { name: "GitHub, needs setup" });
-  expect(within(card).getByText("No repositories selected")).toBeInTheDocument();
+  expect(within(card).getByText("No repos selected")).toBeInTheDocument();
   expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("1 needs setup");
 
   await user.click(within(card).getByRole("button", { name: "Add repos for GitHub" }));

@@ -86,11 +86,11 @@ export interface CardAction {
 export function connectorSetup(c: Connector): CardSetup | null {
   if (c.status !== "on") return null;
   if (c.access?.scope?.kind === "github" && c.access.scope.selectedRepositories === 0) {
-    return { words: "No repositories selected", action: "Add repos", focus: "repositories" };
+    return { words: "No repos selected", action: "Add repos", focus: "repositories" };
   }
   const blocked = c.issue?.blockedProducts;
   if (blocked?.length) {
-    return { words: `${blocked.join(", ")} not granted`, action: "Grant access" };
+    return { words: `Needs ${blocked.join(", ")}`, action: "Grant access" };
   }
   const asks = c.connect?.kind === "key" ? (c.connect.asks ?? []) : [];
   if (asks.length && asks.some((ask) => !c.access?.answers?.[ask.id])) {
