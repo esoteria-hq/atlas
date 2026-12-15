@@ -172,7 +172,7 @@ const MARKETING = emptyReads("marketing", {
   connected: [
     {
       ...connector("instantly", "Instantly", "outreach"),
-      access: { found: "3 campaigns, 412 sends this week" },
+      access: { read: { found: "3 campaigns, 412 sends this week" } },
     },
     { ...connector("hubspot-mk", "HubSpot Marketing", "outreach"), reads: "your lists and emails" },
   ],
@@ -211,7 +211,7 @@ const FINANCE = emptyReads("finance", {
   connected: [
     {
       ...connector("stripe", "Stripe", "finance"),
-      access: { found: "38 subscriptions, 2 failed this month" },
+      access: { read: { found: "38 subscriptions, 2 failed this month" } },
     },
   ],
 });

@@ -39,6 +39,7 @@ import {
   blockedProductsLine,
   CONNECTED,
   OPENS,
+  type SetupFocus,
   signOutLine,
   statusOf,
 } from "./connector-words";
@@ -54,11 +55,13 @@ const WHEN_BACK = "Atlas hasn't answered yet.";
 export function ManageSheet({
   c,
   adding = false,
+  focus,
   onDisconnect,
   onClose,
 }: {
   c: Connector;
   adding?: boolean;
+  focus?: SetupFocus;
   onDisconnect: () => void;
   onClose: () => void;
 }) {
@@ -95,7 +98,7 @@ export function ManageSheet({
   const facts: Fact[] = [
     ["check", "Status", statusOf(c, offline, now)],
     ...(c.status === "on" && c.issue?.note ? [["info", "Note", c.issue.note] as const] : []),
-    ...(c.access?.found ? [["spark", "Found", c.access.found] as const] : []),
+    ...(c.access?.read?.found ? [["spark", "Found", c.access.read.found] as const] : []),
     ["eye", "Reads", products ?? cap(c.reads)],
     ...(c.identity?.workspace
       ? [["hash", c.shelf === "crm" ? "CRM account" : "Workspace", c.identity.workspace] as const]
@@ -237,7 +240,7 @@ export function ManageSheet({
       <Answers c={c} />
       {c.identity?.connector === "github" && (
         <PanelGroup label="Repositories">
-          <Repositories connectionId={c.id} />
+          <Repositories connectionId={c.id} defaultOpen={focus === "repositories"} />
         </PanelGroup>
       )}
       {savedOwnApp && (
@@ -252,8 +255,20 @@ export function ManageSheet({
   );
 }
 
-function Repositories({ connectionId }: { connectionId: string }) {
-  return <GitHubRepositories engine={useEngine()} connectionId={connectionId} />;
+function Repositories({
+  connectionId,
+  defaultOpen = false,
+}: {
+  connectionId: string;
+  defaultOpen?: boolean;
+}) {
+  return (
+    <GitHubRepositories
+      engine={useEngine()}
+      connectionId={connectionId}
+      defaultOpen={defaultOpen}
+    />
+  );
 }
 
 function Answers({ c }: { c: Connector }) {

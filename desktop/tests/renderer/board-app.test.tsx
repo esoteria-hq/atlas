@@ -17,8 +17,10 @@ import { connector } from "./work-fixtures";
 const STRIPE: Connector = {
   ...connector("stripe", "Stripe", "finance"),
   access: {
-    found: "38 subscriptions",
-    readAt: new Date(NOW - 20 * 60_000).toISOString(),
+    read: {
+      found: "38 subscriptions",
+      at: new Date(NOW - 20 * 60_000).toISOString(),
+    },
   },
 };
 const QUICKBOOKS: Connector = {

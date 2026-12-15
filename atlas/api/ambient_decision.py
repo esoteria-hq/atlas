@@ -188,7 +188,7 @@ LIFTED_BY: dict[str, dict[str, Lift]] = {
         "buyer": "sure",
         "asked_to_watch": "likely",
     },
-    "nothing_new": {"ends_item": "counts"},
+    "nothing_new": {"ends_item": "counts", "problem": "sure"},
     "scam": {"asked_to_watch": "counts"},
     "automatic_reply": {"problem": "sure", "asked_to_watch": "counts"},
 }

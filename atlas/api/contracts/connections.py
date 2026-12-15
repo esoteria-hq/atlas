@@ -318,6 +318,13 @@ class ConnectionView(BaseModel):
         exclude_if=_empty,
         description="Products requested on the last sign-in that were not granted or were blocked.",
     )
+    selected_repositories: int | None = Field(
+        default=None,
+        exclude_if=_none,
+        description=(
+            "Count of repositories selected for a GitHub connection; omitted for other providers."
+        ),
+    )
 
 
 class ConnectionListParams(BaseModel):

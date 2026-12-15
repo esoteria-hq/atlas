@@ -250,7 +250,7 @@ class _Turn:
                         )
         except TimeoutError:
             logger.warning("the Codex thread timed out waiting for output")
-            ending = self._failed(NOT_FINISHED, "other")
+            ending = self._failed(NOT_FINISHED, "too_slow", retryable=True)
         except OSError:
             said = codex_subscription.not_installed(sign_in)
             model_holds.noted(
@@ -264,7 +264,7 @@ class _Turn:
             ending = self._failed(said, "your_key")
         except CodexBroke as broke:
             logger.warning("the Codex thread failed: %s", broke)
-            ending = self._failed(NOT_FINISHED, "other")
+            ending = self._failed(NOT_FINISHED, "model_busy", retryable=True)
         finally:
             folder.cleanup()
         if ending is not None:
@@ -446,7 +446,7 @@ class _Turn:
                     yield event
             case _Ended() if not self._ended:
                 logger.warning("Codex ended before its turn completed")
-                yield self._failed(NOT_FINISHED, "other")
+                yield self._failed(NOT_FINISHED, "model_busy", retryable=True)
             case _:
                 pass
 
@@ -592,7 +592,7 @@ class _Turn:
                     kind="subscription_auth",
                 )
             logger.warning("Codex's turn failed: %s %s", status, err)
-            return [self._failed(said, why)]
+            return [self._failed(said, why, retryable=(why == "model_busy"))]
         if self._run.control.has_corrections and not self._run.control.stop_requested:
             self._redirected = True
             self._ended = True
@@ -655,7 +655,24 @@ class _Turn:
         self._ended = True
         return ending
 
-    def _failed(self, said: str, why: RunFailure) -> MessageComplete:
+    def _failed(self, said: str, why: RunFailure, *, retryable: bool = False) -> MessageComplete:
+        task = self._run.tool_context.run_state.task
+        if (
+            retryable
+            and task is not None
+            and task.trigger != "chat"
+            and not self._run.tool_context.run.in_compose
+            and task_progress.defer(
+                self._run.connection,
+                task,
+                now=self._run.now(),
+                asked=None,
+                most=execution_policy().model_api_attempts,
+            )
+        ):
+            return self._end(
+                MessageComplete("yielded", "", usage=self.total, retry_after=self._run.now())
+            )
         return self._end(MessageComplete("error", "", said, usage=self.total, reason=why))
 
     def _so_far(self) -> SoFar:
