@@ -142,7 +142,7 @@ export function MarkdownCodeBlock({ children }: { children?: ReactNode }) {
 
   return (
     <div className="markdown-code">
-      <div className="markdown-code-bar">
+      <div className="markdown-code-bar" data-copy-ignore="true">
         <span className="markdown-code-lang">{displayLabel ?? "code"}</span>
         <button
           type="button"

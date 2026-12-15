@@ -15,7 +15,7 @@ const SIGNED_NUMBER =
 const PLACEHOLDER_CELL = /^(?:\u2014|\u2013|-|--|n\/a)$/i;
 const NUMERIC_COLUMN_THRESHOLD = 0.7;
 
-/** Recognizes numeric, currency, percentage, signed delta, accounting negative, and scale/multiple cells. */
+/** Recognizes numeric, currency, percentage, signed delta, accounting negative, and scale cells. */
 export function isNumericCell(value: string): boolean {
   const trimmed = value.trim();
   if (!trimmed) return false;
@@ -26,7 +26,8 @@ export function isNumericCell(value: string): boolean {
   return SIGNED_NUMBER.test(trimmed);
 }
 
-/** Respects explicit center/right alignment; otherwise right-aligns columns where >=70% of non-placeholder cells are numeric. */
+/** Respects explicit center/right alignment; otherwise right-aligns columns where >=70% of
+ * non-placeholder cells are numeric. */
 export function detectColumnAlignments(
   rows: readonly (readonly string[])[],
   explicit?: readonly (TableAlign | null | undefined)[],

@@ -1,4 +1,4 @@
-// Shared Shiki syntax highlighter using the zero-WASM JavaScript regex engine and GitHub light/dark themes.
+// Shared Shiki syntax highlighter using the zero-WASM JS regex engine and GitHub light/dark themes.
 import type { HighlighterCore } from "shiki/core";
 
 export interface Coloured {
@@ -125,7 +125,8 @@ function writeCache(key: string, lines: Coloured[][]): void {
   cache.set(key, lines);
 }
 
-/** Normalizes a fenced code language token or `language-xxx` class into a Shiki grammar and display label. */
+/** Normalizes a fenced code language token or `language-xxx` class into a Shiki grammar and
+ * display label. */
 export function normalizeCodeLanguage(raw?: string): NormalizedLanguage {
   if (!raw) return { shikiLang: null, displayLabel: null };
   const first = raw.trim().split(/\s+/)[0]?.toLowerCase() ?? "";

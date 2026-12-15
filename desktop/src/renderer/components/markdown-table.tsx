@@ -268,7 +268,7 @@ export function MarkdownTable({ children }: { children?: ReactNode }) {
 
   return (
     <div className="markdown-table-card">
-      <div className="markdown-table-bar">
+      <div className="markdown-table-bar" data-copy-ignore="true">
         {meta ? <span className="markdown-table-meta">{meta}</span> : <span />}
         <div className="markdown-table-actions">
           <button

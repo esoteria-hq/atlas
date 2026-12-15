@@ -2,7 +2,7 @@
 // (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import type { SeenCard } from "../../../contract/generated";
 import { useCardSeen } from "../../api/card-seen";
 import {
@@ -94,8 +94,10 @@ export function ReplyView({
   const messageRating = ratable(reply) ? rating : null;
   const replyQuote = normalizeQuotedText(withoutMedia(words));
   const place = usePlace();
+  const articleRef = useRef<HTMLElement | null>(null);
   return (
     <article
+      ref={articleRef}
       data-role="atlas"
       data-message={reply.id}
       {...place}
@@ -115,6 +117,7 @@ export function ReplyView({
           rating={messageRating}
           askAgain={askAgain}
           onQuote={onQuote}
+          containerRef={articleRef}
         />
         {comeback && <NextLook at={comeback.nextLook} />}
         {permission && <MacPermissionCard wait={permission} />}
@@ -140,6 +143,7 @@ export function ReplyView({
                 ? () => onQuote({ messageId: reply.id, role: "atlas", text: replyQuote })
                 : undefined
             }
+            containerRef={articleRef}
           />
         )}
       </CardsAnswerContext>
@@ -203,6 +207,7 @@ function ReplyParts({
   rating,
   askAgain,
   onQuote,
+  containerRef,
 }: {
   replyId: string;
   litGroup: string | null;
@@ -215,6 +220,7 @@ function ReplyParts({
   rating: Rating | null;
   askAgain: AskAgain | null;
   onQuote?: ((quote: QuotedReply) => void) | undefined;
+  containerRef: RefObject<HTMLElement | null>;
 }) {
   const groups = cardGroups(shown.filter((part) => part.kind === "approval"));
   const otherLit = useSomethingLit();
@@ -241,6 +247,7 @@ function ReplyParts({
                       ? () => onQuote({ messageId: replyId, role: "atlas", text: messageQuote })
                       : undefined
                   }
+                  containerRef={containerRef}
                 />
               )
             }

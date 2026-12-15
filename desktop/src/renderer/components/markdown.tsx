@@ -1,11 +1,14 @@
-// Markdown Atlas wrote, as GitHub-flavoured markdown: no raw HTML, no images, links open outside
-// the app.
-import { memo, type ReactNode, useRef, useState } from "react";
+// Markdown Atlas wrote, as GitHub-flavoured markdown with syntax-highlighted code blocks,
+// supercharged tables, and KaTeX math: no raw HTML, no images, links open outside the app.
+import { memo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { useTimer } from "../lib/timers";
+import { mathRehypePlugin, mathRemarkPlugin, prepareMathMarkdown } from "../lib/markdown-math";
+import { MarkdownCodeBlock } from "./markdown-code";
+import { MarkdownTable } from "./markdown-table";
 
-const PLUGINS = [remarkGfm];
+const REMARK_PLUGINS = [remarkGfm, mathRemarkPlugin];
+const REHYPE_PLUGINS = [mathRehypePlugin];
 
 /** How a link to a place in the app starts (`app/session/place-links.ts`): one nothing follows is
  * words, never a link out. */
@@ -53,39 +56,6 @@ function Outside({
   );
 }
 
-function CodeBlock({ children }: { children?: ReactNode }) {
-  const preRef = useRef<HTMLPreElement | null>(null);
-  const timer = useTimer();
-  const [copied, setCopied] = useState(false);
-
-  const copy = () => {
-    const text = preRef.current?.textContent ?? "";
-    if (!text || typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
-    void navigator.clipboard.writeText(text).then(
-      () => {
-        setCopied(true);
-        timer.start(1800, () => setCopied(false));
-      },
-      () => {},
-    );
-  };
-
-  return (
-    <div className="markdown-code">
-      <button
-        type="button"
-        className="markdown-copy"
-        data-copied={copied ? "true" : undefined}
-        aria-label={copied ? "Copied code block" : "Copy code block"}
-        onClick={copy}
-      >
-        {copied ? "Copied" : "Copy"}
-      </button>
-      <pre ref={preRef}>{children}</pre>
-    </div>
-  );
-}
-
 const COMPONENTS: Components = {
   a: ({ href, children }) => <Outside href={href}>{children}</Outside>,
   // An image would load from wherever the reply points, telling its sender it was read: it stays a
@@ -98,12 +68,8 @@ const COMPONENTS: Components = {
     ) : (
       <>{alt}</>
     ),
-  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
-  table: ({ children }) => (
-    <div className="markdown-table">
-      <table>{children}</table>
-    </div>
-  ),
+  pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
+  table: ({ children }) => <MarkdownTable>{children}</MarkdownTable>,
 };
 
 /** Where a link leads inside the app, as going there; null for a link that leaves it. */
@@ -168,8 +134,13 @@ export const Markdown = memo(function Markdown({
       : base;
   return (
     <div className={variant === "document" ? "markdown markdown-document" : "markdown"}>
-      <ReactMarkdown remarkPlugins={PLUGINS} components={components} skipHtml>
-        {text}
+      <ReactMarkdown
+        remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={REHYPE_PLUGINS}
+        components={components}
+        skipHtml
+      >
+        {prepareMathMarkdown(text)}
       </ReactMarkdown>
     </div>
   );
