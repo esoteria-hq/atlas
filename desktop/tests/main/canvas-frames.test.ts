@@ -1,7 +1,5 @@
 // A Canvas's frame page carries the kit's runtime and the compiled module inline, served sealed.
 import { expect, it } from "vitest";
-import { LIGHT } from "../../src/canvas/kit/theme";
-import { stylesheet } from "../../src/canvas/kit/styles";
 import { canvasPage } from "../../src/main/canvas-frames";
 
 it("puts the runtime before the module and mounts it in the theme asked for", () => {
@@ -36,15 +34,4 @@ it("forwards shared and initialScrollY into MountOptions when provided", () => {
 
   expect(page).toContain('"shared":true');
   expect(page).toContain('"initialScrollY":240');
-});
-
-it("includes interactive kit classes and light print rules in the kit stylesheet", () => {
-  const css = stylesheet(LIGHT);
-
-  for (const cls of [".ac-map", ".ac-viz", ".ac-scene3d", ".ac-routine-btn", ".ac-action-btn"]) {
-    expect(css).toContain(cls);
-  }
-  expect(css).toContain("@media print");
-  expect(css).toContain("break-inside: avoid");
-  expect(css).toContain(".ac-routine-btn");
 });

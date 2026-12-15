@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { jsx, jsxs } from "react/jsx-runtime";
 import { afterEach, expect, it, vi } from "vitest";
 import * as kit from "../../src/canvas/kit";
+import { stylesheet } from "../../src/canvas/kit/styles";
 import { DARK, LIGHT } from "../../src/canvas/kit/theme";
 import { mount, type CanvasModule } from "../../src/canvas/runtime";
 
@@ -468,4 +469,15 @@ it("intercepts external links, allows in-frame anchors, and blocks unsafe scheme
   } finally {
     window.removeEventListener("message", heard);
   }
+});
+
+it("includes interactive kit classes and light print rules in the kit stylesheet", () => {
+  const css = stylesheet(LIGHT);
+
+  for (const cls of [".ac-map", ".ac-viz", ".ac-scene3d", ".ac-routine-btn", ".ac-action-btn"]) {
+    expect(css).toContain(cls);
+  }
+  expect(css).toContain("@media print");
+  expect(css).toContain("break-inside: avoid");
+  expect(css).toContain(".ac-routine-btn");
 });
