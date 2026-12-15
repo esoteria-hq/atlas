@@ -28,6 +28,7 @@ import { REVEALED } from "../shell/reveal-row";
 import { useScreenMeta } from "../shell/screen-meta";
 import { useWatchedApps } from "../trail";
 import { AtlasOwn } from "./AtlasOwn";
+import { CommerceSection } from "./CommerceSection";
 import { MORNING_BRIEF, MorningBriefGroup } from "./MorningBrief";
 import { NewRoutine } from "./NewRoutine";
 import { Figures, RoutineRow } from "./RoutineCards";
@@ -147,6 +148,7 @@ export function RoutinesPage() {
                   onRetry={() => void read.refetch()}
                 />
               </Section>
+              <CommerceSection />
               <Ideas
                 ideas={ideasFrom(templates, page.rows ?? [])}
                 all={templates.length}
