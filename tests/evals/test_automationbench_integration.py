@@ -430,3 +430,163 @@ def test_automationbench_google_scopes_grant_drive_readonly_only_for_drive_tasks
     drive_scopes = google_scopes_for(["gmail", "google_drive", "google_sheets"])
     assert drive_scopes is not None and google.all_of_drive(tuple(drive_scopes))
     assert google_scopes_for(["gmail", "google_sheets"]) is None
+
+
+def _slack_world_fetch(messages: list[Json], seen: list[Asked]) -> Any:
+    async def fetch(asked: Asked) -> str:
+        seen.append(asked)
+        channel = asked.params.get("channel")
+        if channel != "C_HELPDESK":
+            return json.dumps({"ok": False, "error": "channel_not_found"})
+        if asked.url.endswith("/conversations.replies"):
+            ts = asked.params.get("ts")
+            matches = [m for m in messages if m["channel"] == channel and m.get("thread_ts") == ts]
+            limit = int(asked.params.get("limit") or 1000)
+            return json.dumps(
+                {
+                    "ok": True,
+                    "messages": matches[:limit],
+                    "has_more": False,
+                    "response_metadata": {"next_cursor": ""},
+                }
+            )
+        if asked.url.endswith("/conversations.history"):
+            roots = [m for m in messages if m["channel"] == channel and not m.get("thread_ts")]
+            cursor = asked.params.get("cursor") or ""
+            page = roots[:1] if not cursor else roots[1:]
+            more = not cursor and len(roots) > 1
+            return json.dumps(
+                {
+                    "ok": True,
+                    "messages": page,
+                    "has_more": more,
+                    "response_metadata": {"next_cursor": "page2" if more else ""},
+                }
+            )
+        return json.dumps({"ok": False, "error": "unexpected"})
+
+    return fetch
+
+
+def test_slack_replies_returns_unanswered_top_level_messages_for_iso_and_unix_ts() -> None:
+    import asyncio
+
+    import httpx
+
+    from evals.automationbench.slack import Slack
+
+    messages: list[Json] = [
+        {
+            "ts": "2026-03-20T08:30:00Z",
+            "channel": "C_HELPDESK",
+            "user": "U_ALICE",
+            "text": "When is open enrollment this year?",
+            "type": "message",
+        },
+        {
+            "ts": "1773995500.000100",
+            "channel": "C_HELPDESK",
+            "user": "U_BOB",
+            "text": "Unanswered unix message",
+            "type": "message",
+        },
+    ]
+    seen: list[Asked] = []
+    fetch = _slack_world_fetch(messages, seen)
+    slack = Slack("UBENCH0USER")
+
+    def call_replies(data: dict[str, str]) -> Json:
+        req = httpx.Request("POST", "https://slack.com/api/conversations.replies", data=data)
+        return asyncio.run(slack.answer(req, fetch)).json()
+
+    thread_start = call_replies({"channel": "C_HELPDESK", "ts": "1773995400.000000", "limit": "1"})
+    assert [m["ts"] for m in thread_start["messages"]] == ["1773995400.000000"]
+    assert thread_start["messages"][0]["text"] == "When is open enrollment this year?"
+
+    one_message = call_replies(
+        {
+            "channel": "C_HELPDESK",
+            "ts": "1773995400.000000",
+            "limit": "50",
+            "oldest": "1773995399.999999",
+            "latest": "1773995400.000001",
+            "inclusive": "false",
+        }
+    )
+    assert [m["ts"] for m in one_message["messages"]] == ["1773995400.000000"]
+
+    unix_root = call_replies({"channel": "C_HELPDESK", "ts": "1773995500.000100", "limit": "1"})
+    assert [m["ts"] for m in unix_root["messages"]] == ["1773995500.000100"]
+
+    missing_ts = call_replies({"channel": "C_HELPDESK", "ts": "1773999999.000000", "limit": "1"})
+    assert missing_ts["ok"] is True and missing_ts["messages"] == []
+
+    seen.clear()
+    missing_ch = call_replies({"channel": "C_MISSING", "ts": "1773995400.000000", "limit": "1"})
+    assert missing_ch == {"ok": False, "error": "channel_not_found"}
+    assert [a.url for a in seen] == ["https://slack.com/api/conversations.replies"]
+
+
+def test_slack_replies_prepends_root_merges_iso_and_unix_replies_and_filters_window() -> None:
+    import asyncio
+
+    import httpx
+
+    from evals.automationbench.slack import Slack
+
+    messages: list[Json] = [
+        {
+            "ts": "2026-03-20T09:00:00Z",
+            "channel": "C_HELPDESK",
+            "user": "U_CAROL",
+            "text": "ISO thread root",
+            "type": "message",
+            "reply_count": 2,
+        },
+        {
+            "ts": "2026-03-20T09:05:00Z",
+            "channel": "C_HELPDESK",
+            "user": "U_DAVE",
+            "text": "Seeded ISO reply",
+            "type": "message",
+            "thread_ts": "2026-03-20T09:00:00Z",
+        },
+        {
+            "ts": "1773997800.000000",
+            "channel": "C_HELPDESK",
+            "user": "USLACKBOT",
+            "text": "Posted unix reply",
+            "type": "message",
+            "thread_ts": "1773997200.000000",
+        },
+    ]
+    seen: list[Asked] = []
+    fetch = _slack_world_fetch(messages, seen)
+    slack = Slack("UBENCH0USER")
+
+    def call_replies(data: dict[str, str]) -> Json:
+        req = httpx.Request("POST", "https://slack.com/api/conversations.replies", data=data)
+        return asyncio.run(slack.answer(req, fetch)).json()
+
+    full_thread = call_replies({"channel": "C_HELPDESK", "ts": "1773997200.000000", "limit": "50"})
+    assert [m["ts"] for m in full_thread["messages"]] == [
+        "1773997200.000000",
+        "1773997500.000000",
+        "1773997800.000000",
+    ]
+    assert full_thread["messages"][1]["thread_ts"] == "1773997200.000000"
+
+    root_only = call_replies({"channel": "C_HELPDESK", "ts": "1773997200.000000", "limit": "1"})
+    assert [m["ts"] for m in root_only["messages"]] == ["1773997200.000000"]
+
+    one_reply = call_replies(
+        {
+            "channel": "C_HELPDESK",
+            "ts": "1773997200.000000",
+            "limit": "50",
+            "oldest": "1773997499.999999",
+            "latest": "1773997500.000001",
+            "inclusive": "false",
+        }
+    )
+    assert [m["ts"] for m in one_reply["messages"]] == ["1773997500.000000"]
