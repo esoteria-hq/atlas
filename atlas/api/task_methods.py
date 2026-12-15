@@ -44,7 +44,7 @@ from atlas.api.method_answers import after_the_answer, rpc
 from atlas.api.routines import Connection, RoutineAccounts
 from atlas.api.rpc_errors import RpcError
 from atlas.api.task_cleanup import delete_task, revoke_stopped
-from atlas.api.task_views import hand_overs, private_card, started_by, todo_page
+from atlas.api.task_views import hand_overs, private_card, progress_of, started_by, todo_page
 from atlas.api.task_views import view as task_view
 from atlas.connections import campaign_controls
 from atlas.connections.reach import Using
@@ -160,17 +160,29 @@ def _task_view(connection: TaskConnection, task: tasks.Task) -> TaskView:
         and task.wait_reason == waits.CHILDREN
         else None
     )
-    return task_view(database, task).model_copy(
+    base = task_view(database, task)
+    steps = (
+        [] if private else [_step_view(step) for step in tasks.steps(database, task.id, whole=True)]
+    )
+    line = status.text if status else None
+    return base.model_copy(
         update={
             "checkpoint_generation": generation,
             "checkpoint": "" if private else checkpoint,
             "spent_usd": spent,
             "reserved_usd": reserved,
             "started_by": started_by(database, task),
-            "status_line": status.text if status else None,
-            "steps": []
+            "status_line": line,
+            "steps": steps,
+            "progress": None
             if private
-            else [_step_view(step) for step in tasks.steps(database, task.id, whole=True)],
+            else progress_of(
+                area=base.area,
+                todos=base.todos,
+                campaigns_list=base.campaigns,
+                steps=steps,
+                status_line=line,
+            ),
         }
     )
 

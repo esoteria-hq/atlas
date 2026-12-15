@@ -429,6 +429,10 @@ class ApprovalListParams(BaseModel):
         default=False,
         description="Also retain in-progress actions and recent receipts on Approvals.",
     )
+    area: WorkArea | None = Field(
+        default=None,
+        description="Only cards belonging to this work area; null lists every area.",
+    )
 
 
 class ApprovalListResult(BaseModel):

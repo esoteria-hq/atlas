@@ -25,6 +25,7 @@ from atlas.store.approvals import (
     recent_actions,
     waiting_cards,
 )
+from atlas.work_areas import WorkArea
 
 
 def proposed_by(
@@ -80,6 +81,7 @@ def cards_waiting(
     now: float,
     set_aside: bool = False,
     include_recent: bool = False,
+    area: WorkArea | None = None,
 ) -> list[ApprovalCard]:
     """Every card waiting for the user, from any session, newest first (the Approvals page), but
     those set aside by Not now until their morning comes; with `set_aside`, only those."""
@@ -93,9 +95,10 @@ def cards_waiting(
     ]
     aside = approval_attention.until(database, [card.id for card in [*waiting, *failed]])
     if set_aside:
-        return cards_viewed(
+        viewed = cards_viewed(
             database, [card for card in [*waiting, *failed] if card.id in aside], now=now
         )
+        return [card for card in viewed if area is None or card.area == area]
     visible = [card for card in [*waiting, *failed] if card.id not in aside]
     if include_recent:
         known = {card.id for card in visible} | set(aside)
@@ -106,7 +109,8 @@ def cards_waiting(
             and not review_visibility.hidden(database, card.id)
             and not _withheld(database, card)
         )
-    return cards_viewed(database, visible, now=now)
+    viewed = cards_viewed(database, visible, now=now)
+    return [card for card in viewed if area is None or card.area == area]
 
 
 def session_cards(

@@ -8,7 +8,13 @@ from pydantic import ValidationError
 
 from atlas.api.contracts.campaigns import CampaignView
 from atlas.api.contracts.computer import HumanControlPurpose, HumanControlRequest
-from atlas.api.contracts.tasks import TaskTodoPageView, TaskView
+from atlas.api.contracts.tasks import (
+    TaskProgressTone,
+    TaskProgressView,
+    TaskStepView,
+    TaskTodoPageView,
+    TaskView,
+)
 from atlas.campaign_types import Campaign
 from atlas.harness import run_admission
 from atlas.store import (
@@ -25,6 +31,110 @@ from atlas.tool_names import old_names
 from atlas.tools.cloud_computer import take_over_asked
 from atlas.tools.registry import BROWSER_ASK_USER, JsonObject
 from atlas.tools.step_words import shown_summary
+from atlas.work_areas import WorkArea
+
+_AREA_TONES: dict[WorkArea, TaskProgressTone] = {
+    "sales": "grow",
+    "marketing": "grow",
+    "finance": "save",
+    "operations": "save",
+    "make": "neutral",
+}
+
+# Friendly connector labels derived from tool/step names so Work Under way cards never show raw
+# internal tool names.
+_STEP_CONNECTORS: tuple[tuple[str, str], ...] = (
+    ("hubspot", "HubSpot"),
+    ("salesforce", "Salesforce"),
+    ("pipedrive", "Pipedrive"),
+    ("apollo", "Apollo"),
+    ("clay", "Clay"),
+    ("instantly", "Instantly"),
+    ("quickbooks", "QuickBooks"),
+    ("xero", "Xero"),
+    ("ramp", "Ramp"),
+    ("stripe", "Stripe"),
+    ("mercury", "Mercury"),
+    ("brex", "Brex"),
+    ("okta", "Okta"),
+    ("docusign", "DocuSign"),
+    ("linear", "Linear"),
+    ("github", "GitHub"),
+    ("notion", "Notion"),
+    ("slack", "Slack"),
+    ("gmail", "Mail"),
+    ("mail", "Mail"),
+    ("email", "Mail"),
+    ("calendar", "Calendar"),
+    ("meeting", "Call"),
+    ("drive", "Drive"),
+    ("canvas", "Canvas"),
+    ("document", "Brief"),
+    ("rolodex", "Rolodex"),
+    ("prospect", "Prospects"),
+    ("campaign", "Campaign"),
+    ("crm", "CRM"),
+    ("finance", "Finance"),
+)
+
+
+def _step_connectors(steps: list[TaskStepView]) -> list[str]:
+    found: list[str] = []
+    for step in steps:
+        haystack = f"{step.name} {step.doing}".casefold()
+        for needle, label in _STEP_CONNECTORS:
+            if needle in haystack:
+                if label not in found:
+                    found.append(label)
+                break
+        if len(found) == 3:
+            break
+    return found
+
+
+def progress_of(
+    *,
+    area: WorkArea | None,
+    todos: TaskTodoPageView | None,
+    campaigns_list: list[CampaignView],
+    steps: list[TaskStepView],
+    status_line: str | None,
+) -> TaskProgressView | None:
+    """Structured live progress for Work Under way cards from real task todos, campaigns and
+    steps; None when the task has nothing concrete to report."""
+    done: int | None = None
+    total: int | None = None
+    if todos and todos.total > 0:
+        done = int(todos.counts.get("completed", 0))
+        total = todos.total
+    elif campaigns_list and campaigns_list[0].progress.people > 0:
+        done = campaigns_list[0].progress.sent
+        total = campaigns_list[0].progress.people
+    active_step = next(
+        (s.doing for s in reversed(steps) if s.status == "started" and s.doing), None
+    )
+    last_step = next((s.did for s in reversed(steps) if s.did), None)
+    active_todo = (
+        next(
+            (item.text for item in todos.items if item.status == "in_progress" and item.text), None
+        )
+        if todos
+        else None
+    )
+    step = (active_step or status_line or active_todo or last_step or "").strip() or None
+    connectors = _step_connectors(steps)
+    if done is None and step is None and not connectors:
+        return None
+    tone: TaskProgressTone = _AREA_TONES.get(area, "neutral") if area else "neutral"
+    metric_label = f"{done} of {total}" if done is not None and total is not None else None
+    return TaskProgressView(
+        done=done,
+        total=total,
+        step=step,
+        connectors=connectors,
+        tone=tone,
+        metric_label=metric_label,
+    )
 
 
 def view(database: sqlite3.Connection, task: tasks.Task) -> TaskView:

@@ -1763,6 +1763,8 @@ export interface ApprovalListParams {
   set_aside?: boolean;
   /** Also retain in-progress actions and recent receipts on Approvals. */
   include_recent?: boolean;
+  /** Only cards belonging to this work area; null lists every area. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 /** Every card waiting for the user's decision, from any session, newest first. */
@@ -6362,6 +6364,8 @@ export interface ExecutionListParams {
   discussion?: ExecutionDiscussion;
   /** A desktop that doesn't ask lists every follow-up. */
   followups?: ExecutionFollowups;
+  /** Only execution cards belonging to this work area; null lists every area. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 export interface ExecutionListResult {
@@ -13635,6 +13639,21 @@ export type TaskState = "ready" | "running" | "waiting" | "completed" | "failed"
 
 export type TaskStepStatus = "started" | "completed" | "uncertain";
 
+export type TaskProgressTone = "grow" | "save" | "neutral";
+
+/**
+ * Structured live progress for Work Under way cards: connector chain, done-of-total, live
+ * step, and semantic book tone.
+ */
+export interface TaskProgressView {
+  done?: number | null;
+  total?: number | null;
+  step?: string | null;
+  connectors?: string[];
+  tone: TaskProgressTone;
+  metric_label?: string | null;
+}
+
 export interface TaskStepView {
   call_id: string;
   name: string;
@@ -13708,6 +13727,11 @@ export interface TaskView {
    * nothing.
    */
   status_line?: string | null;
+  /**
+   * Structured live progress for Work Under way cards: connector chain, counts, current step, and
+   * Grow/Save tone.
+   */
+  progress?: TaskProgressView | null;
   result: string;
   stop_requested: boolean;
   iterations: number;
@@ -14052,13 +14076,15 @@ export interface TrailRecord {
 
 /**
  * `before`: the `next` of the page read before (an opaque cursor); null reads the newest page,
- * with what is being written now first. `kind` and `words` narrow it (words match a record's
- * text, detail, what went and its routine's name, ignoring case).
+ * with what is being written now first. `kind`, `words` and `area` narrow it (words match a
+ * record's text, detail, what went and its routine's name, ignoring case).
  */
 export interface TrailListParams {
   before?: string | null;
   kind?: TrailKind | null;
   words?: string | null;
+  /** Only records attributed to this work area, filtered before pagination. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   limit?: number;
   /** Home reads unseen work that ran without a card, filtered before pagination. */
   unseen_results?: boolean;

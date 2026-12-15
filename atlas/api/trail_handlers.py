@@ -123,10 +123,16 @@ def _answer(
     database: sqlite3.Connection, params: TrailListParams, merged: _Merged
 ) -> TrailListResult:
     seen, now = merged.seen, merged.now
+    entry_areas = (
+        chat_areas.areas(database, (e.session_id for e in merged.entries if e.session_id))
+        if params.area is not None
+        else None
+    )
     shown = [
         e
         for e in merged.entries
         if _narrowed(e, params)
+        and (entry_areas is None or (e.area or entry_areas.get(e.session_id or "")) == params.area)
         and (not params.unseen_results or (e.went_without_card and not _seen(e, seen, now)))
     ]
     if params.before is not None:
@@ -136,7 +142,11 @@ def _answer(
     more = len(shown) > params.limit
     opens = _opens(database, page, now)
     figures = financial.views(database, [key for e in page if (key := _financial_key(e))])
-    areas = chat_areas.areas(database, (e.session_id for e in page if e.session_id))
+    areas = (
+        entry_areas
+        if entry_areas is not None
+        else chat_areas.areas(database, (e.session_id for e in page if e.session_id))
+    )
     return TrailListResult(
         records=[
             _record(

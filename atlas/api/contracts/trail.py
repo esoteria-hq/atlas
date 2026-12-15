@@ -184,13 +184,17 @@ class TrailRecord(BaseModel):
 
 class TrailListParams(BaseModel):
     """`before`: the `next` of the page read before (an opaque cursor); null reads the newest page,
-    with what is being written now first. `kind` and `words` narrow it (words match a record's
-    text, detail, what went and its routine's name, ignoring case)."""
+    with what is being written now first. `kind`, `words` and `area` narrow it (words match a
+    record's text, detail, what went and its routine's name, ignoring case)."""
 
     model_config = ConfigDict(extra="forbid")
     before: str | None = Field(default=None, max_length=200)
     kind: TrailKind | None = None
     words: str | None = Field(default=None, max_length=200)
+    area: WorkArea | None = Field(
+        default=None,
+        description="Only records attributed to this work area, filtered before pagination.",
+    )
     limit: int = Field(default=50, ge=1, le=200)
     unseen_results: bool = Field(
         default=False,
