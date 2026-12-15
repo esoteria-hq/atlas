@@ -10,6 +10,7 @@ import type {
 import { cn } from "../../lib/utils";
 import { ReplyingTo } from "./email-thread";
 import { EmailWords, SignedOff } from "./email-words";
+import { SignalDiffView } from "./SignalDiffView";
 import { CardFiles, type FilesOff } from "./card-files";
 import { Changed, Lines, revisedLabels } from "./card-parts";
 import {
@@ -128,7 +129,15 @@ export function EmailShown({
   const marked = card.status === "pending" ? revisedLabels(card.changed_in_revision) : [];
   const words = (
     <div data-field="Body">
-      <EmailWords body={email.body} signature={email.signature ?? ""} footer={email.footer ?? ""} />
+      {email.signal_context ? (
+        <SignalDiffView email={email} />
+      ) : (
+        <EmailWords
+          body={email.body}
+          signature={email.signature ?? ""}
+          footer={email.footer ?? ""}
+        />
+      )}
     </div>
   );
   return (

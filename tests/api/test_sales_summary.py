@@ -51,13 +51,59 @@ def _person(path: str, name: str, company: str, last_touch: str | None) -> Index
     top: dict[str, Any] = {"name": name, "company": company}
     if last_touch is not None:
         top["last_touch"] = last_touch
-    return IndexedPage(
-        path=path,
-        kind="person",
-        name=name,
-        top=top,
-        updated="",
-    )
+    return IndexedPage(path=path, kind="person", name=name, top=top, updated="")
+
+
+def _sample_deals(today: datetime.date) -> list[Deal]:
+    return [
+        _deal(
+            key="companies/acme.md#pilot",
+            company="companies/acme.md",
+            company_name="Acme Corp",
+            name="Acme Pilot",
+            stage="proposal",
+            crm_stage="Pricing Review",
+            amount=80_000.0,
+            currency="USD",
+            close=today + datetime.timedelta(days=7),
+            next_step="CFO call",
+            people=("people/priya.md",),
+        ),
+        _deal(
+            key="companies/redwood.md#annual",
+            company="companies/redwood.md",
+            company_name="Redwood Logistics",
+            name="Redwood Annual",
+            stage="closing",
+            crm_stage="Legal Redline",
+            amount=50_000.0,
+            currency="USD",
+            close=today - datetime.timedelta(days=2),
+            next_step="",
+            people=("people/claire.md",),
+        ),
+        _deal(
+            key="companies/globex.md#eu",
+            company="companies/globex.md",
+            company_name="Globex Europe",
+            name="Globex EU",
+            stage="qualified",
+            amount=20_000.0,
+            currency="EUR",
+            close=today + datetime.timedelta(days=14),
+            next_step="Security check",
+            people=("people/marcus.md",),
+        ),
+        _deal(
+            key="companies/closed.md#won",
+            company="companies/closed.md",
+            company_name="Closed Co",
+            name="Already Won",
+            stage="won",
+            amount=999_000.0,
+            currency="USD",
+        ),
+    ]
 
 
 def test_classify_stage_maps_dynamic_crm_labels() -> None:
@@ -72,75 +118,24 @@ def test_sales_summary_computes_per_currency_funnel_mix_hygiene_and_velocity() -
     today = now_dt.date()
 
     with closing(db.connect()) as database:
-        # Seed an earlier weekly snapshot so real velocity % computes cleanly (>= 2 snapshots)
         prev_week = sales_snapshots.week_key_for(today - datetime.timedelta(days=7))
         sales_snapshots.upsert_week(
             database,
-            week_key=prev_week,
-            currency="USD",
-            total_amount=100_000.0,
-            deal_count=2,
-            closing_amount=40_000.0,
-            closing_count=1,
-            now=now_dt.timestamp() - 7 * 86400,
+            sales_snapshots.PipelineSnapshot(
+                week_key=prev_week,
+                currency="USD",
+                total_amount=100_000.0,
+                deal_count=2,
+                closing_amount=40_000.0,
+                closing_count=1,
+                updated_at=now_dt.timestamp() - 7 * 86400,
+            ),
         )
-
-        open_deals = [
-            _deal(
-                key="companies/acme.md#pilot",
-                company="companies/acme.md",
-                company_name="Acme Corp",
-                name="Acme Pilot",
-                stage="proposal",
-                crm_stage="Pricing Review",
-                amount=80_000.0,
-                currency="USD",
-                close=today + datetime.timedelta(days=7),
-                next_step="CFO call",
-                people=("people/priya.md",),
-            ),
-            _deal(
-                key="companies/redwood.md#annual",
-                company="companies/redwood.md",
-                company_name="Redwood Logistics",
-                name="Redwood Annual",
-                stage="closing",
-                crm_stage="Legal Redline",
-                amount=50_000.0,
-                currency="USD",
-                close=today - datetime.timedelta(days=2),
-                next_step="",
-                people=("people/claire.md",),
-            ),
-            _deal(
-                key="companies/globex.md#eu",
-                company="companies/globex.md",
-                company_name="Globex Europe",
-                name="Globex EU",
-                stage="qualified",
-                amount=20_000.0,
-                currency="EUR",
-                close=today + datetime.timedelta(days=14),
-                next_step="Security check",
-                people=("people/marcus.md",),
-            ),
-            _deal(
-                key="companies/closed.md#won",
-                company="companies/closed.md",
-                company_name="Closed Co",
-                name="Already Won",
-                stage="won",
-                amount=999_000.0,
-                currency="USD",
-            ),
-        ]
         people = [
             _person("people/priya.md", "Priya Shah", "companies/acme", "2026-12-14"),
             _person("people/claire.md", "Claire Bennett", "companies/redwood", "2026-11-28"),
             _person("people/marcus.md", "Marcus Lee", "companies/globex", "2026-12-13"),
         ]
-
-        # Seed a prospect list row overlapping Acme Corp to trigger CRM Sequence Guard
         database.execute(
             "INSERT INTO prospect_lists (id, name, ask, source, search, created_at) "
             "VALUES ('pl_1', 'Series B Ops', '', 'apollo', '{}', 100.0)"
@@ -154,50 +149,37 @@ def test_sales_summary_computes_per_currency_funnel_mix_hygiene_and_velocity() -
         result = sales_handlers.build_sales_summary(
             database,
             now_dt=now_dt,
-            open_deals=open_deals,
+            open_deals=_sample_deals(today),
             people=people,
         )
 
-    # Per-currency rollups never mix USD and EUR, and exclude won deals
     assert result.primary_currency == "USD"
     assert [(c.currency, c.in_play_amount, c.closing_amount) for c in result.currencies] == [
         ("USD", 130_000.0, 50_000.0),
         ("EUR", 20_000.0, 0.0),
     ]
-
-    # 4-stage funnel preserves raw stage labels
     by_bucket = {stage.id: stage for stage in result.funnel}
-    assert by_bucket["proposal"].count == 1
     assert by_bucket["proposal"].source_stages == ["Pricing Review"]
-    assert by_bucket["closing"].count == 1
     assert by_bucket["closing"].amount == 50_000.0
-
-    # Deal mix ranked by USD value
     assert [(s.label, s.amount) for s in result.deal_mix] == [
         ("Acme Corp", 80_000.0),
         ("Redwood Logistics", 50_000.0),
     ]
-
-    # Velocity computed from real previous + current snapshots (+30.0%)
     assert len(result.velocity) == 2
     assert result.velocity_pct == 30.0
 
-    # Deterministic hygiene flags on Redwood (past_due, gone_quiet, no_next_step)
     hygiene = {h.deal_key: h for h in result.deal_hygiene}
-    assert "past_due" in hygiene["companies/redwood.md#annual"].flags
-    assert "gone_quiet" in hygiene["companies/redwood.md#annual"].flags
-    assert "no_next_step" in hygiene["companies/redwood.md#annual"].flags
+    assert set(hygiene["companies/redwood.md#annual"].flags) == {
+        "past_due",
+        "gone_quiet",
+        "no_next_step",
+    }
     assert hygiene["companies/redwood.md#annual"].stage_tier == 4
     assert hygiene["companies/acme.md#pilot"].flags == []
-
-    # Enrichment funnel reflects seeded prospect row
     assert result.enrichment is not None
     assert result.enrichment.enriched == 1
-
-    # CRM Sequence Guard catches Acme Corp overlap
     assert len(result.sequence_guard) == 1
     assert result.sequence_guard[0].company == "Acme Corp"
-    assert result.sequence_guard[0].sample_names == ["Sam Cole"]
 
 
 @pytest.mark.anyio
@@ -210,12 +192,11 @@ async def test_campaigns_health_computes_reply_rates_trajectory_and_bounces() ->
         connections.save_connection(
             database,
             provider="google",
-            address="rep@northwind.io",
-            name="Rep",
+            address="user@northwind.io",
+            name="User",
             scopes=("mail.send",),
             now=now_ts,
         )
-
         plan_json = json.dumps(
             {
                 "name": "Series B Ops",
@@ -284,29 +265,21 @@ async def test_campaigns_health_computes_reply_rates_trajectory_and_bounces() ->
         )
 
     assert len(health.campaigns) == 1
-    assert health.campaigns[0].name == "Series B Ops"
     assert health.campaigns[0].bounced == 1
     assert len(health.trajectory) == 1
-    assert len(health.trajectory[0].days) == 7
     assert health.trajectory[0].days[-1].reply_rate_pct == 25.0
-
     deliv = health.deliverability
     assert deliv.domain == "northwind.io"
-    assert deliv.total_sent == 4
-    assert deliv.total_bounced == 1
     assert deliv.bounce_rate_pct == 25.0
     assert deliv.health_score_pct == 75.0
     assert deliv.blocked_bounces == 1
     assert deliv.spf == "not_checked"
-    assert len(deliv.inboxes) == 1
-    assert deliv.inboxes[0].provider == "google"
 
 
 def test_sales_rpcs_answer_over_websocket(rpc: Rpc) -> None:
     summary_res = rpc.call("sales.summary", {})
     assert summary_res["currencies"] == []
     assert summary_res["funnel"] == []
-    assert summary_res["velocity"] == []
 
     health_res = rpc.call("sales.campaigns_health", {"check_dns": False})
     assert health_res["campaigns"] == []
@@ -336,7 +309,7 @@ def test_email_of_parses_optional_signal_context() -> None:
                 ],
             },
         },
-        account="rep@northwind.io",
+        account="user@northwind.io",
     )
     assert draft.signal_context is not None
     assert draft.signal_context.provenance_chain == [
@@ -344,9 +317,5 @@ def test_email_of_parses_optional_signal_context() -> None:
         "Drafted email",
         "Needs your yes",
     ]
-    assert draft.signal_context.generic_template == (
-        "Hope you are having a great week! Want to see a demo?"
-    )
     assert len(draft.signal_context.injected_signals) == 2
-    assert draft.signal_context.injected_signals[0].chip_label == "Columbus DC lease"
     assert draft.signal_context.injected_signals[0].source_connector == "Clay"

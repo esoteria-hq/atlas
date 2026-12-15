@@ -26,18 +26,8 @@ def week_key_for(day: datetime.date) -> str:
     return f"{iso_year}-W{iso_week:02d}"
 
 
-def upsert_week(
-    database: sqlite3.Connection,
-    *,
-    week_key: str,
-    currency: str,
-    total_amount: float,
-    deal_count: int,
-    closing_amount: float,
-    closing_count: int,
-    now: float,
-) -> None:
-    """Record or refresh one ISO week's open pipeline rollup for `currency`."""
+def upsert_week(database: sqlite3.Connection, snapshot: PipelineSnapshot) -> None:
+    """Record or refresh one ISO week's open pipeline rollup for `snapshot.currency`."""
     with transaction(database):
         database.execute(
             "INSERT INTO sales_pipeline_snapshots "
@@ -50,13 +40,13 @@ def upsert_week(
             "closing_count = excluded.closing_count, "
             "updated_at = excluded.updated_at",
             (
-                week_key,
-                currency.upper(),
-                float(total_amount),
-                int(deal_count),
-                float(closing_amount),
-                int(closing_count),
-                float(now),
+                snapshot.week_key,
+                snapshot.currency.upper(),
+                float(snapshot.total_amount),
+                int(snapshot.deal_count),
+                float(snapshot.closing_amount),
+                int(snapshot.closing_count),
+                float(snapshot.updated_at),
             ),
         )
 

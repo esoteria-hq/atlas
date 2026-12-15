@@ -19,6 +19,7 @@ from atlas.api.contracts.sales import (
     SalesCampaignMetric,
     SalesCampaignsHealth,
     SalesCampaignsHealthParams,
+    SalesCampaignStatus,
     SalesCampaignTrajectory,
     SalesCurrencyRollup,
     SalesDealHygiene,
@@ -37,6 +38,7 @@ from atlas.api.contracts.sales import (
 )
 from atlas.api.method_answers import rpc
 from atlas.api.sales_deliverability import check_domain_dns, domain_of_address
+from atlas.campaign_types import Campaign
 from atlas.store import (
     campaign_progress,
     campaigns,
@@ -92,6 +94,9 @@ _QUALIFIED_TOKENS = (
     "sql",
 )
 _DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_CAMPAIGN_STATUSES: frozenset[str] = frozenset(
+    {"draft", "running", "paused", "stopped", "completed"}
+)
 
 
 def classify_stage(
@@ -166,74 +171,238 @@ def _deal_hygiene(
     return items
 
 
+def _record_guard_hit(
+    hits: dict[str, list[str]], company_norm: str, label: str, deals_by_company: dict[str, Deal]
+) -> None:
+    cleaned = label.strip()
+    if company_norm in deals_by_company and cleaned and cleaned not in hits[company_norm]:
+        hits[company_norm].append(cleaned)
+
+
+def _pending_email_recipients(raw_payload: object) -> list[str]:
+    try:
+        payload = json.loads(str(raw_payload))
+    except ValueError:
+        return []
+    if not isinstance(payload, dict):
+        return []
+    raw_to = cast(dict[str, Any], payload).get("to")
+    if not isinstance(raw_to, list):
+        return []
+    return [r for r in cast(list[object], raw_to) if isinstance(r, str)]
+
+
+def _page_company_norm(recipient: str) -> tuple[str, str] | None:
+    page = rolodex_people.page_for_address(recipient)
+    if page is None:
+        return None
+    co = str(page.top.get("company_name") or page.top.get("company") or "")
+    if co.startswith("companies/"):
+        co = co.removeprefix("companies/").replace("-", " ")
+    return _normalize_company(co), page.name or recipient
+
+
 def _sequence_guard(
     database: sqlite3.Connection,
     open_deals: Sequence[Deal],
 ) -> list[SalesSequenceGuardWarning]:
     """Flag cold prospects or pending outbound emails overlapping an active open deal."""
-    if not open_deals:
-        return []
-    deals_by_company: dict[str, Deal] = {}
-    for deal in open_deals:
-        key = _normalize_company(deal.company_name)
-        if key and key not in deals_by_company:
-            deals_by_company[key] = deal
+    deals_by_company = {
+        key: deal for deal in open_deals if (key := _normalize_company(deal.company_name))
+    }
     if not deals_by_company:
         return []
 
     hits: dict[str, list[str]] = defaultdict(list)
-    prospect_rows = database.execute(
+    for name, company in database.execute(
         "SELECT name, company FROM prospect_rows WHERE company != ''"
-    ).fetchall()
-    for name, company in prospect_rows:
-        norm = _normalize_company(str(company))
-        if norm in deals_by_company:
-            label = str(name or "").strip()
-            if label and label not in hits[norm]:
-                hits[norm].append(label)
+    ).fetchall():
+        _record_guard_hit(hits, _normalize_company(str(company)), str(name or ""), deals_by_company)
 
-    pending_emails = database.execute(
+    for (raw_payload,) in database.execute(
         "SELECT payload FROM approvals WHERE kind = 'email.send' AND status = 'pending'"
-    ).fetchall()
-    for (raw_payload,) in pending_emails:
-        try:
-            payload = json.loads(str(raw_payload))
-        except ValueError:
-            continue
-        if not isinstance(payload, dict):
-            continue
-        raw_to = cast(dict[str, Any], payload).get("to")
-        if not isinstance(raw_to, list):
-            continue
-        for recipient in cast(list[object], raw_to):
-            if not isinstance(recipient, str):
-                continue
-            page = rolodex_people.page_for_address(recipient)
-            if page is None:
-                continue
-            co = str(page.top.get("company_name") or page.top.get("company") or "")
-            if co.startswith("companies/"):
-                co = co.removeprefix("companies/").replace("-", " ")
-            norm = _normalize_company(co)
-            if norm in deals_by_company:
-                label = page.name or recipient
-                if label not in hits[norm]:
-                    hits[norm].append(label)
+    ).fetchall():
+        for recipient in _pending_email_recipients(raw_payload):
+            matched = _page_company_norm(recipient)
+            if matched is not None:
+                _record_guard_hit(hits, matched[0], matched[1], deals_by_company)
 
-    warnings: list[SalesSequenceGuardWarning] = []
-    for norm, names in hits.items():
-        deal = deals_by_company[norm]
-        warnings.append(
-            SalesSequenceGuardWarning(
-                company=deal.company_name,
-                deal_key=deal.key,
-                deal_stage=_stage_label(deal),
-                prospect_count=len(names),
-                sample_names=names[:3],
-            )
+    warnings = [
+        SalesSequenceGuardWarning(
+            company=deals_by_company[norm].company_name,
+            deal_key=deals_by_company[norm].key,
+            deal_stage=_stage_label(deals_by_company[norm]),
+            prospect_count=len(names),
+            sample_names=names[:3],
         )
+        for norm, names in hits.items()
+    ]
     warnings.sort(key=lambda w: (-w.prospect_count, w.company.lower()))
     return warnings
+
+
+def _currency_rollups(active_deals: Sequence[Deal]) -> list[SalesCurrencyRollup]:
+    by_currency: dict[str, dict[str, float | int]] = {}
+    for deal in active_deals:
+        cur = _currency_of(deal)
+        entry = by_currency.setdefault(
+            cur,
+            {"in_play": 0.0, "count": 0, "closing_amt": 0.0, "closing_count": 0},
+        )
+        amt = float(deal.amount) if deal.amount and deal.amount > 0 else 0.0
+        entry["in_play"] = float(entry["in_play"]) + amt
+        entry["count"] = int(entry["count"]) + 1
+        bucket, _ = classify_stage(deal.stage, deal.crm_stage)
+        if bucket == "closing":
+            entry["closing_amt"] = float(entry["closing_amt"]) + amt
+            entry["closing_count"] = int(entry["closing_count"]) + 1
+
+    return [
+        SalesCurrencyRollup(
+            currency=cur,
+            in_play_amount=round(float(vals["in_play"]), 2),
+            open_deal_count=int(vals["count"]),
+            closing_amount=round(float(vals["closing_amt"]), 2),
+            closing_deal_count=int(vals["closing_count"]),
+        )
+        for cur, vals in sorted(
+            by_currency.items(),
+            key=lambda item: (-float(item[1]["in_play"]), -int(item[1]["count"]), item[0]),
+        )
+    ]
+
+
+def _funnel_stages(
+    active_deals: Sequence[Deal], primary_currency: str | None
+) -> list[SalesFunnelStage]:
+    if not active_deals:
+        return []
+    scoped = (
+        [d for d in active_deals if _currency_of(d) == primary_currency]
+        if primary_currency
+        else list(active_deals)
+    )
+    bucket_counts: dict[SalesStageBucket, int] = {b: 0 for b, _, _ in _STAGE_BUCKETS}
+    bucket_amounts: dict[SalesStageBucket, float] = {b: 0.0 for b, _, _ in _STAGE_BUCKETS}
+    bucket_sources: dict[SalesStageBucket, list[str]] = {b: [] for b, _, _ in _STAGE_BUCKETS}
+    for deal in scoped:
+        bucket, _ = classify_stage(deal.stage, deal.crm_stage)
+        bucket_counts[bucket] += 1
+        if deal.amount and deal.amount > 0:
+            bucket_amounts[bucket] += float(deal.amount)
+        label = _stage_label(deal)
+        if label not in bucket_sources[bucket]:
+            bucket_sources[bucket].append(label)
+
+    max_count = max(bucket_counts.values()) if bucket_counts else 0
+    return [
+        SalesFunnelStage(
+            id=bucket_id,
+            label=bucket_label,
+            count=bucket_counts[bucket_id],
+            amount=round(bucket_amounts[bucket_id], 2),
+            currency=primary_currency,
+            share_pct=round((bucket_counts[bucket_id] / max_count) * 100.0, 1)
+            if max_count > 0
+            else 0.0,
+            source_stages=bucket_sources[bucket_id],
+        )
+        for bucket_id, bucket_label, _ in _STAGE_BUCKETS
+    ]
+
+
+def _deal_mix(
+    active_deals: Sequence[Deal], primary_currency: str | None
+) -> list[SalesDealMixSlice]:
+    if not primary_currency:
+        return []
+    by_account: dict[str, tuple[str, float, int]] = {}
+    for deal in active_deals:
+        if _currency_of(deal) != primary_currency or not deal.amount or deal.amount <= 0:
+            continue
+        key = deal.company or deal.company_name
+        prev_label, prev_amt, prev_cnt = by_account.get(key, (deal.company_name, 0.0, 0))
+        by_account[key] = (prev_label, prev_amt + float(deal.amount), prev_cnt + 1)
+    total_mix = sum(amt for _, amt, _ in by_account.values())
+    if total_mix <= 0:
+        return []
+
+    ranked = sorted(by_account.items(), key=lambda item: (-item[1][1], item[1][0].lower()))
+    slices = [
+        SalesDealMixSlice(
+            key=key,
+            label=label,
+            amount=round(amt, 2),
+            currency=primary_currency,
+            share_pct=round((amt / total_mix) * 100.0, 1),
+            deal_count=cnt,
+        )
+        for key, (label, amt, cnt) in ranked[:4]
+    ]
+    if ranked[4:]:
+        other_amt = sum(amt for _, (_, amt, _) in ranked[4:])
+        other_cnt = sum(cnt for _, (_, _, cnt) in ranked[4:])
+        slices.append(
+            SalesDealMixSlice(
+                key="__other__",
+                label="Other accounts",
+                amount=round(other_amt, 2),
+                currency=primary_currency,
+                share_pct=round((other_amt / total_mix) * 100.0, 1),
+                deal_count=other_cnt,
+            )
+        )
+    return slices
+
+
+def _velocity_series(
+    database: sqlite3.Connection, primary_currency: str | None
+) -> tuple[list[SalesVelocityPoint], float | None]:
+    if not primary_currency:
+        return [], None
+    snaps = sales_snapshots.recent_weeks(database, primary_currency, limit=8)
+    points = [
+        SalesVelocityPoint(
+            week_key=snap.week_key,
+            label=f"W{idx}",
+            total_amount=round(snap.total_amount, 2),
+            deal_count=snap.deal_count,
+            closing_amount=round(snap.closing_amount, 2),
+            closing_count=snap.closing_count,
+        )
+        for idx, snap in enumerate(snaps, start=1)
+    ]
+    velocity_pct: float | None = None
+    if len(snaps) >= 2 and snaps[0].total_amount > 0:
+        delta = (snaps[-1].total_amount - snaps[0].total_amount) / snaps[0].total_amount
+        velocity_pct = round(delta * 100.0, 1)
+    return points, velocity_pct
+
+
+def _enrichment_funnel(
+    database: sqlite3.Connection,
+    replies_booked: int,
+    primary_rollup: SalesCurrencyRollup | None,
+) -> SalesEnrichmentFunnel | None:
+    enriched_row = database.execute("SELECT COUNT(*) FROM prospect_rows").fetchone()
+    enriched = int(enriched_row[0]) if enriched_row else 0
+    sent_msgs_row = database.execute("SELECT COUNT(*) FROM campaign_messages").fetchone()
+    sent_msgs = int(sent_msgs_row[0]) if sent_msgs_row else 0
+    pending_row = database.execute(
+        "SELECT COUNT(*) FROM approvals WHERE kind = 'email.send' AND status = 'pending'"
+    ).fetchone()
+    personalized = sent_msgs + (int(pending_row[0]) if pending_row else 0)
+    if enriched == 0 and sent_msgs == 0 and replies_booked == 0:
+        return None
+    reply_rate = round((replies_booked / personalized) * 100.0, 1) if personalized > 0 else None
+    return SalesEnrichmentFunnel(
+        enriched=enriched,
+        personalized=personalized,
+        replied=replies_booked,
+        reply_rate_pct=reply_rate,
+        staged_amount=primary_rollup.in_play_amount if primary_rollup else None,
+        staged_currency=primary_rollup.currency if primary_rollup else None,
+    )
 
 
 def build_sales_summary(
@@ -257,199 +426,46 @@ def build_sales_summary(
     ).fetchone()
     replies_booked = int(replies_row[0]) if replies_row else 0
 
-    # Per-currency rollups (never naively summing mixed currencies)
-    by_currency: dict[str, dict[str, float | int]] = {}
-    for deal in active_deals:
-        cur = _currency_of(deal)
-        entry = by_currency.setdefault(
-            cur,
-            {"in_play": 0.0, "count": 0, "closing_amt": 0.0, "closing_count": 0},
-        )
-        amt = float(deal.amount) if deal.amount and deal.amount > 0 else 0.0
-        entry["in_play"] = float(entry["in_play"]) + amt
-        entry["count"] = int(entry["count"]) + 1
-        bucket, _ = classify_stage(deal.stage, deal.crm_stage)
-        if bucket == "closing":
-            entry["closing_amt"] = float(entry["closing_amt"]) + amt
-            entry["closing_count"] = int(entry["closing_count"]) + 1
-
-    currencies = [
-        SalesCurrencyRollup(
-            currency=cur,
-            in_play_amount=round(float(vals["in_play"]), 2),
-            open_deal_count=int(vals["count"]),
-            closing_amount=round(float(vals["closing_amt"]), 2),
-            closing_deal_count=int(vals["closing_count"]),
-        )
-        for cur, vals in sorted(
-            by_currency.items(),
-            key=lambda item: (-float(item[1]["in_play"]), -int(item[1]["count"]), item[0]),
-        )
-    ]
+    currencies = _currency_rollups(active_deals)
     primary_currency = currencies[0].currency if currencies else None
 
-    # Record weekly snapshot for each active currency with open deals
     week_key = sales_snapshots.week_key_for(today)
     for rollup in currencies:
         if rollup.open_deal_count > 0:
             sales_snapshots.upsert_week(
                 database,
-                week_key=week_key,
-                currency=rollup.currency,
-                total_amount=rollup.in_play_amount,
-                deal_count=rollup.open_deal_count,
-                closing_amount=rollup.closing_amount,
-                closing_count=rollup.closing_deal_count,
-                now=now_ts,
+                sales_snapshots.PipelineSnapshot(
+                    week_key=week_key,
+                    currency=rollup.currency,
+                    total_amount=rollup.in_play_amount,
+                    deal_count=rollup.open_deal_count,
+                    closing_amount=rollup.closing_amount,
+                    closing_count=rollup.closing_deal_count,
+                    updated_at=now_ts,
+                ),
             )
 
-    # 4-stage pipeline funnel scoped to primary currency for amounts.
-    funnel: list[SalesFunnelStage] = []
-    if active_deals:
-        scoped = (
-            [d for d in active_deals if _currency_of(d) == primary_currency]
-            if primary_currency
-            else active_deals
-        )
-        bucket_counts: dict[SalesStageBucket, int] = {b: 0 for b, _, _ in _STAGE_BUCKETS}
-        bucket_amounts: dict[SalesStageBucket, float] = {b: 0.0 for b, _, _ in _STAGE_BUCKETS}
-        bucket_sources: dict[SalesStageBucket, list[str]] = {b: [] for b, _, _ in _STAGE_BUCKETS}
-        for deal in scoped:
-            bucket, _ = classify_stage(deal.stage, deal.crm_stage)
-            bucket_counts[bucket] += 1
-            if deal.amount and deal.amount > 0:
-                bucket_amounts[bucket] += float(deal.amount)
-            label = _stage_label(deal)
-            if label not in bucket_sources[bucket]:
-                bucket_sources[bucket].append(label)
-
-        max_count = max(bucket_counts.values()) if bucket_counts else 0
-        for bucket_id, bucket_label, _ in _STAGE_BUCKETS:
-            cnt = bucket_counts[bucket_id]
-            share = round((cnt / max_count) * 100.0, 1) if max_count > 0 else 0.0
-            funnel.append(
-                SalesFunnelStage(
-                    id=bucket_id,
-                    label=bucket_label,
-                    count=cnt,
-                    amount=round(bucket_amounts[bucket_id], 2),
-                    currency=primary_currency,
-                    share_pct=share,
-                    source_stages=bucket_sources[bucket_id],
-                )
-            )
-
-    # Deal Mix Breakdown (top 4 accounts + Other for primary currency)
-    deal_mix: list[SalesDealMixSlice] = []
-    if primary_currency:
-        by_account: dict[str, tuple[str, float, int]] = {}
-        for deal in active_deals:
-            if _currency_of(deal) != primary_currency or not deal.amount or deal.amount <= 0:
-                continue
-            key = deal.company or deal.company_name
-            prev_label, prev_amt, prev_cnt = by_account.get(key, (deal.company_name, 0.0, 0))
-            by_account[key] = (prev_label, prev_amt + float(deal.amount), prev_cnt + 1)
-        total_mix = sum(amt for _, amt, _ in by_account.values())
-        if total_mix > 0:
-            ranked = sorted(by_account.items(), key=lambda item: (-item[1][1], item[1][0].lower()))
-            top = ranked[:4]
-            rest = ranked[4:]
-            for key, (label, amt, cnt) in top:
-                deal_mix.append(
-                    SalesDealMixSlice(
-                        key=key,
-                        label=label,
-                        amount=round(amt, 2),
-                        currency=primary_currency,
-                        share_pct=round((amt / total_mix) * 100.0, 1),
-                        deal_count=cnt,
-                    )
-                )
-            if rest:
-                other_amt = sum(amt for _, (_, amt, _) in rest)
-                other_cnt = sum(cnt for _, (_, _, cnt) in rest)
-                deal_mix.append(
-                    SalesDealMixSlice(
-                        key="__other__",
-                        label="Other accounts",
-                        amount=round(other_amt, 2),
-                        currency=primary_currency,
-                        share_pct=round((other_amt / total_mix) * 100.0, 1),
-                        deal_count=other_cnt,
-                    )
-                )
-
-    # Weekly Pipeline Velocity (real snapshots only; velocity_pct only when >=2 snapshots)
-    velocity: list[SalesVelocityPoint] = []
-    velocity_pct: float | None = None
-    if primary_currency:
-        snaps = sales_snapshots.recent_weeks(database, primary_currency, limit=8)
-        for idx, snap in enumerate(snaps, start=1):
-            velocity.append(
-                SalesVelocityPoint(
-                    week_key=snap.week_key,
-                    label=f"W{idx}",
-                    total_amount=round(snap.total_amount, 2),
-                    deal_count=snap.deal_count,
-                    closing_amount=round(snap.closing_amount, 2),
-                    closing_count=snap.closing_count,
-                )
-            )
-        if len(snaps) >= 2 and snaps[0].total_amount > 0:
-            delta = (
-                (snaps[-1].total_amount - snaps[0].total_amount) / snaps[0].total_amount
-            ) * 100.0
-            velocity_pct = round(delta, 1)
-
-    # Enrichment-to-Pipeline Funnel (only when prospect rows or campaigns exist)
-    enriched_row = database.execute("SELECT COUNT(*) FROM prospect_rows").fetchone()
-    enriched = int(enriched_row[0]) if enriched_row else 0
-    sent_msgs_row = database.execute("SELECT COUNT(*) FROM campaign_messages").fetchone()
-    sent_msgs = int(sent_msgs_row[0]) if sent_msgs_row else 0
-    pending_outreach_row = database.execute(
-        "SELECT COUNT(*) FROM approvals WHERE kind = 'email.send' AND status = 'pending'"
-    ).fetchone()
-    pending_outreach = int(pending_outreach_row[0]) if pending_outreach_row else 0
-    personalized = sent_msgs + pending_outreach
-    enrichment: SalesEnrichmentFunnel | None = None
-    if enriched > 0 or sent_msgs > 0 or replies_booked > 0:
-        primary_rollup = currencies[0] if currencies else None
-        reply_rate = round((replies_booked / personalized) * 100.0, 1) if personalized > 0 else None
-        enrichment = SalesEnrichmentFunnel(
-            enriched=enriched,
-            personalized=personalized,
-            replied=replies_booked,
-            reply_rate_pct=reply_rate,
-            staged_amount=primary_rollup.in_play_amount if primary_rollup else None,
-            staged_currency=primary_rollup.currency if primary_rollup else None,
-        )
-
+    velocity, velocity_pct = _velocity_series(database, primary_currency)
     return SalesSummary(
         primary_currency=primary_currency,
         currencies=currencies,
         active_campaigns=active_campaign_count,
         replies_booked=replies_booked,
-        funnel=funnel,
-        deal_mix=deal_mix,
+        funnel=_funnel_stages(active_deals, primary_currency),
+        deal_mix=_deal_mix(active_deals, primary_currency),
         velocity=velocity,
         velocity_pct=velocity_pct,
-        enrichment=enrichment,
+        enrichment=_enrichment_funnel(
+            database, replies_booked, currencies[0] if currencies else None
+        ),
         deal_hygiene=_deal_hygiene(active_deals, listed_people, today),
         sequence_guard=_sequence_guard(database, active_deals),
     )
 
 
-async def build_campaigns_health(
-    database: sqlite3.Connection,
-    *,
-    now_dt: datetime.datetime,
-    check_dns: bool = True,
-) -> SalesCampaignsHealth:
-    """Compute campaign reply rates, 7-day rolling reply trajectory, and deliverability health."""
-    today = now_dt.date()
-    now_ts = now_dt.timestamp()
-    all_campaigns = campaigns.list_campaigns(database)
-
+def _campaign_metrics(
+    database: sqlite3.Connection, all_campaigns: Sequence[Campaign]
+) -> list[SalesCampaignMetric]:
     bounce_by_campaign = {
         str(row[0]): int(row[1])
         for row in database.execute(
@@ -457,29 +473,36 @@ async def build_campaigns_health(
             "GROUP BY campaign_id"
         ).fetchall()
     }
-
     metrics: list[SalesCampaignMetric] = []
     for campaign in all_campaigns:
         prog = campaign_progress.summary(database, campaign.plan, campaign.id)
-        people_n = int(prog.people or 0)
         sent_n = int(prog.sent or 0)
         replied_n = int(prog.replied or 0)
-        bounced_n = bounce_by_campaign.get(campaign.id, 0)
-        rate = round((replied_n / sent_n) * 100.0, 1) if sent_n > 0 else None
+        status: SalesCampaignStatus = (
+            cast(SalesCampaignStatus, campaign.status)
+            if campaign.status in _CAMPAIGN_STATUSES
+            else "draft"
+        )
         metrics.append(
             SalesCampaignMetric(
                 campaign_id=campaign.id,
                 name=campaign.plan.name,
-                status=campaign.status,
-                people=people_n,
+                status=status,
+                people=int(prog.people or 0),
                 sent=sent_n,
                 replied=replied_n,
-                bounced=bounced_n,
-                reply_rate_pct=rate,
+                bounced=bounce_by_campaign.get(campaign.id, 0),
+                reply_rate_pct=round((replied_n / sent_n) * 100.0, 1) if sent_n > 0 else None,
             )
         )
+    return metrics
 
-    # 7-day rolling reply trajectory across campaigns with recent activity
+
+def _reply_trajectory(
+    database: sqlite3.Connection,
+    all_campaigns: Sequence[Campaign],
+    today: datetime.date,
+) -> list[SalesCampaignTrajectory]:
     window_days = [today - datetime.timedelta(days=offset) for offset in range(6, -1, -1)]
     window_start_ts = datetime.datetime.combine(
         window_days[0], datetime.time.min, tzinfo=datetime.UTC
@@ -490,10 +513,8 @@ async def build_campaigns_health(
         "SELECT campaign_id, created_at FROM campaign_messages WHERE created_at >= ?",
         (window_start_ts,),
     ).fetchall():
-        day_iso = (
-            datetime.datetime.fromtimestamp(float(created_at), tz=datetime.UTC).date().isoformat()
-        )
-        sent_by_camp_day[str(camp_id)][day_iso] += 1
+        day_iso = datetime.datetime.fromtimestamp(float(created_at), tz=datetime.UTC).date()
+        sent_by_camp_day[str(camp_id)][day_iso.isoformat()] += 1
 
     replied_by_camp_day: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for camp_id, observed_at in database.execute(
@@ -501,10 +522,8 @@ async def build_campaigns_health(
         "WHERE kind = 'reply' AND observed_at >= ?",
         (window_start_ts,),
     ).fetchall():
-        day_iso = (
-            datetime.datetime.fromtimestamp(float(observed_at), tz=datetime.UTC).date().isoformat()
-        )
-        replied_by_camp_day[str(camp_id)][day_iso] += 1
+        day_iso = datetime.datetime.fromtimestamp(float(observed_at), tz=datetime.UTC).date()
+        replied_by_camp_day[str(camp_id)][day_iso.isoformat()] += 1
 
     trajectory: list[SalesCampaignTrajectory] = []
     for campaign in all_campaigns[:4]:
@@ -532,14 +551,14 @@ async def build_campaigns_health(
                 )
             )
         trajectory.append(
-            SalesCampaignTrajectory(
-                campaign_id=campaign.id,
-                name=campaign.plan.name,
-                days=days,
-            )
+            SalesCampaignTrajectory(campaign_id=campaign.id, name=campaign.plan.name, days=days)
         )
+    return trajectory
 
-    # Deliverability & domain health
+
+async def _deliverability(
+    database: sqlite3.Connection, *, now_ts: float, check_dns: bool
+) -> SalesDeliverability:
     total_sent_row = database.execute("SELECT COUNT(*) FROM campaign_messages").fetchone()
     total_sent = int(total_sent_row[0]) if total_sent_row else 0
     total_bounced_row = database.execute(
@@ -579,20 +598,33 @@ async def build_campaigns_health(
         dns = await check_domain_dns(primary_domain, now=now_ts)
         spf, dkim, dmarc = dns.spf, dns.dkim, dns.dmarc
 
+    return SalesDeliverability(
+        domain=primary_domain,
+        health_score_pct=health_score,
+        total_sent=total_sent,
+        total_bounced=total_bounced,
+        bounce_rate_pct=bounce_rate,
+        blocked_bounces=blocked_bounces,
+        spf=spf,
+        dkim=dkim,
+        dmarc=dmarc,
+        inboxes=inboxes,
+    )
+
+
+async def build_campaigns_health(
+    database: sqlite3.Connection,
+    *,
+    now_dt: datetime.datetime,
+    check_dns: bool = True,
+) -> SalesCampaignsHealth:
+    """Compute campaign reply rates, 7-day rolling reply trajectory, and deliverability health."""
+    all_campaigns = campaigns.list_campaigns(database)
     return SalesCampaignsHealth(
-        campaigns=metrics,
-        trajectory=trajectory,
-        deliverability=SalesDeliverability(
-            domain=primary_domain,
-            health_score_pct=health_score,
-            total_sent=total_sent,
-            total_bounced=total_bounced,
-            bounce_rate_pct=bounce_rate,
-            blocked_bounces=blocked_bounces,
-            spf=spf,
-            dkim=dkim,
-            dmarc=dmarc,
-            inboxes=inboxes,
+        campaigns=_campaign_metrics(database, all_campaigns),
+        trajectory=_reply_trajectory(database, all_campaigns, now_dt.date()),
+        deliverability=await _deliverability(
+            database, now_ts=now_dt.timestamp(), check_dns=check_dns
         ),
     )
 

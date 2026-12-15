@@ -11,6 +11,7 @@ type SalesStageBucket = Literal["leads", "qualified", "proposal", "closing"]
 type SalesStageTier = Literal[1, 2, 3, 4]
 type DnsCheckState = Literal["pass", "missing", "not_checked"]
 type HygieneKind = Literal["past_due", "gone_quiet", "no_next_step", "no_amount"]
+type SalesCampaignStatus = Literal["draft", "running", "paused", "stopped", "completed"]
 
 
 class SalesSummaryParams(BaseModel):
@@ -146,7 +147,7 @@ class SalesCampaignMetric(BaseModel):
 
     campaign_id: str
     name: str
-    status: str
+    status: SalesCampaignStatus
     people: int
     sent: int
     replied: int

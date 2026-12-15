@@ -8,6 +8,8 @@ import type {
   OpenItemView,
   ProspectListView,
   RolodexPageEntry,
+  SalesCampaignsHealth,
+  SalesSummary,
   SessionListEntry,
   TaskProgressTone,
 } from "../../../../contract/generated";
@@ -365,6 +367,27 @@ export function onBoardCount(shelves: BoardShelves): number {
   return boardCount(shelves) - OFF_BOARD.reduce((sum, key) => sum + shelves[key].length, 0);
 }
 
+/** Whether Sales has live command-center analytics worth drawing on the board. */
+export function hasSalesAnalytics(
+  areaId: AreaId,
+  summary: SalesSummary | null,
+  health: SalesCampaignsHealth | null,
+): boolean {
+  if (areaId !== "sales") return false;
+  if (
+    summary &&
+    ((summary.currencies ?? []).some((c) => c.open_deal_count > 0) ||
+      (summary.active_campaigns ?? 0) > 0 ||
+      (summary.replies_booked ?? 0) > 0 ||
+      summary.enrichment !== null ||
+      (summary.sequence_guard ?? []).length > 0)
+  )
+    return true;
+  return Boolean(
+    health && ((health.trajectory ?? []).length > 0 || (health.deliverability.total_sent ?? 0) > 0),
+  );
+}
+
 /** Whether the board holds any tile. An app offered but not connected is an invitation, not
  * the user's work: day one offers it in `Start something` instead. */
 export function boardHolds(reads: BoardReads): boolean {
@@ -378,4 +401,6 @@ export interface BoardProps {
   shelves: BoardShelves;
   offline: boolean;
   arrived: ReadonlySet<string>;
+  salesSummary?: SalesSummary | null;
+  salesHealth?: SalesCampaignsHealth | null;
 }

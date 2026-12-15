@@ -61,6 +61,7 @@ export function CampaignTile({
   const paused = campaign.status === "paused";
   const sent = campaign.progress.sent ?? 0;
   const replied = campaign.progress.replied ?? 0;
+  const replyPct = sent > 0 ? Math.round((replied / sent) * 1000) / 10 : null;
   const caption = campaignCaption(sent, replied);
   const age = agoOf(campaign.updated_at * 1000, new Date(now));
   return (
@@ -90,6 +91,14 @@ export function CampaignTile({
               </>
             ) : (
               <span>{age}</span>
+            )}
+            {replyPct !== null && (
+              <span
+                data-campaign-reply-rate=""
+                className="ml-auto rounded-md bg-paper-3 px-1.5 py-0.5 text-label leading-none font-medium text-ink tabular-nums"
+              >
+                {replyPct}% reply
+              </span>
             )}
           </>
         }

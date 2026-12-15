@@ -12279,6 +12279,8 @@ export type DnsCheckState = "pass" | "missing" | "not_checked";
 
 export type HygieneKind = "past_due" | "gone_quiet" | "no_next_step" | "no_amount";
 
+export type SalesCampaignStatus = "draft" | "running" | "paused" | "stopped" | "completed";
+
 /** Read live Sales pipeline rollups, funnel, deal mix, velocity, hygiene, and sequence guard. */
 export type SalesSummaryParams = Record<string, never>;
 
@@ -12375,7 +12377,7 @@ export interface SalesCampaignsHealthParams {
 export interface SalesCampaignMetric {
   campaign_id: string;
   name: string;
-  status: string;
+  status: SalesCampaignStatus;
   people: number;
   sent: number;
   replied: number;
