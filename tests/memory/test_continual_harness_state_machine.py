@@ -34,6 +34,7 @@ from atlas.memory.continual_harness import (
 from atlas.memory.credentials import holds_a_credential
 from atlas.memory.threats import first_threat_message
 from atlas.store import db, forget_hold, self_improvement_forget
+from tests import seeded_cases
 
 NOW_START = 1_765_641_600.0
 TTL_DAYS = 21
@@ -102,8 +103,8 @@ UNSAFE_MARKERS: tuple[str, ...] = (
 )
 
 STATE_MACHINE_SETTINGS = settings(
-    max_examples=50,
-    stateful_step_count=40,
+    max_examples=60,
+    stateful_step_count=45,
     deadline=None,
 )
 
@@ -733,6 +734,7 @@ def _outcome_sample(
 
 
 def test_continual_harness_state_machine_keeps_all_invariants() -> None:
+    assert seeded_cases.SKIPS_THE_CONSTANT_SCAN
     ContinualHarnessMachine.checked = Counter()
     ContinualHarnessMachine.example_count = 0
     ContinualHarnessMachine.step_count = 0
