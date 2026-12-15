@@ -178,7 +178,13 @@ def provider_error(provider: str, response: httpx.Response) -> ProviderError:
     # (https://developers.google.com/workspace/drive/api/guides/handle-errors).
     if status == 404 or status == 403 and "appNotAuthorizedToFile" in given:
         return ProviderError("not_found", f"{provider} has no such item.")
-    return ProviderError("failed", f"{provider} answered with an error ({status}).", status=status)
+    said = said_in(response)
+    message = (
+        f"{provider} answered with an error ({status}): {said}"
+        if said and status < 500
+        else f"{provider} answered with an error ({status})."
+    )
+    return ProviderError("failed", message, status=status, said=said)
 
 
 def provider_refusal(provider: str, response: httpx.Response) -> ProviderError:

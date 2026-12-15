@@ -591,9 +591,14 @@ _VERIFICATION_INSTRUCTIONS = (
 def _verification_criteria(value: object) -> str | None:
     if value is None:
         return ""
-    if not isinstance(value, str):
-        return None
-    return value.strip()
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        items = cast(list[object], value)
+        if not all(isinstance(item, str) for item in items):
+            return None
+        return "\n".join(stripped for item in items if (stripped := cast(str, item).strip()))
+    return None
 
 
 def _with_verification_criteria(prompt: str, subagent_type: SubagentType, criteria: str) -> str:

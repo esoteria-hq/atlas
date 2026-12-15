@@ -377,11 +377,11 @@ def test_non_string_verification_criteria_is_refused_with_guidance(
             "Task",
             {
                 "subagent_type": "executor",
-                "description": "List criteria",
+                "description": "Mixed list criteria",
                 "prompt": "Check Acme's renewal.",
-                "verification_criteria": ["check 1", "check 2"],
+                "verification_criteria": ["check 1", 123],
             },
-            call_id="list-criteria",
+            call_id="mixed-list-criteria",
         ),
         ToolCall(
             "Task",
@@ -397,16 +397,16 @@ def test_non_string_verification_criteria_is_refused_with_guidance(
             "Task",
             {
                 "subagent_type": "clone",
-                "description": "Clone list criteria",
+                "description": "Clone dict criteria",
                 "prompt": "Check Acme's renewal.",
-                "verification_criteria": ["check 1"],
+                "verification_criteria": {"a": 1},
             },
-            call_id="clone-list-criteria",
+            call_id="clone-dict-criteria",
         ),
     )
     fake_openai.reply("I'll fix the format.")
     rpc.submit(rpc.call("session.create")["session_id"], "Check Acme")
 
-    for call_id in ("list-criteria", "int-criteria", "clone-list-criteria"):
+    for call_id in ("mixed-list-criteria", "int-criteria", "clone-dict-criteria"):
         assert _result(fake_openai, call_id)["error"] == expected
     assert _children(rpc) == []

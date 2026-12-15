@@ -1,28 +1,36 @@
 """Lenient argument repair for app connection labels, Task verification_criteria lists, and
 Salesforce SOSL search / read-only CRM objects."""
 
+import asyncio
+import json
+import uuid
+from collections.abc import Sequence
 from contextlib import closing
+from typing import Any
 
 import httpx
 import pytest
 
 from atlas.connections.reach import NotConnected
 from atlas.crm_account import CrmAccount
-from atlas.harness.delegation import _INVALID_VERIFICATION_CRITERIA, _started
+from atlas.harness.delegation import Delegations
+from atlas.harness.prompt import Trigger
 from atlas.integrations import hubspot, salesforce
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.providers import Provider, Providers
 from atlas.integrations.sales_catalogue import operations
 from atlas.integrations.sales_requests import send
 from atlas.memory.store import MemoryStore
+from atlas.pictures import Picture
 from atlas.sales_apps import native_app
 from atlas.sales_arguments import check_arguments
 from atlas.sales_policy import operation_runs
+from atlas.store import sessions, tasks
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.tools.app_connections import app_connection
-from atlas.tools.registry import ToolContext
-from atlas.tools.tool_context import RunContext, ServiceContext
+from atlas.tools.registry import SubagentType, ToolContext
+from atlas.tools.tool_context import CatalogContext, RunContext, ServiceContext
 
 
 def _crm_context(database_connections: list[tuple[str, str, CrmAccount]]) -> ToolContext:
@@ -49,6 +57,82 @@ def _crm_context(database_connections: list[tuple[str, str, CrmAccount]]) -> Too
         services=ServiceContext(providers=providers),
         run_state=RunContext(trigger="chat"),
     )
+
+
+def _invoke_task(args: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    now = 1_000.0
+    prompts: list[str] = []
+    with closing(connect()) as database:
+        parent_session = uuid.uuid4().hex
+        sessions.create_session(database, parent_session, source="chat", model="gpt-test", now=now)
+        msg_id = sessions.add_message(
+            database, parent_session, sessions.Message("user", "Run check"), now=now
+        )
+        parent = tasks.begin(
+            database,
+            session_id=parent_session,
+            message_id=msg_id,
+            instruction="Run check",
+            trigger="chat",
+            toolset="chat",
+            owner="owner-1",
+            now=now,
+        )
+
+        def fake_start(
+            session_id: str,
+            text: str,
+            *,
+            trigger: Trigger,
+            toolset: str,
+            instructions: str,
+            model_text: str | None = None,
+            parent_id: str,
+            delegation_key: str,
+            allowed_tools: frozenset[str],
+            subagent_type: SubagentType,
+            description: str,
+            readonly: bool,
+            pictures: Sequence[Picture],
+        ) -> None:
+            del trigger, instructions, model_text, allowed_tools, pictures
+            prompts.append(text)
+            sessions.create_session(database, session_id, source="chat", model="gpt-test", now=now)
+            child_msg = sessions.add_message(
+                database, session_id, sessions.Message("user", text), now=now
+            )
+            tasks.begin(
+                database,
+                session_id=session_id,
+                message_id=child_msg,
+                instruction=text,
+                trigger="job",
+                toolset=toolset,
+                owner="owner-1",
+                parent_id=parent_id,
+                delegation_key=delegation_key,
+                subagent_type=subagent_type,
+                description=description,
+                readonly=readonly,
+                now=now,
+            )
+
+        delegations = Delegations(
+            database,
+            start=fake_start,
+            now=lambda: now,
+            stop=lambda _id: None,
+            steer=lambda _id, _msg: None,
+        )
+        context = ToolContext(
+            session_id=parent.session_id,
+            memory=MemoryStore(),
+            database=database,
+            catalog=CatalogContext(offered=frozenset()),
+            run_state=RunContext(task=parent, tool_call_id="call-1"),
+        )
+        result = json.loads(asyncio.run(delegations.invoke("Task", args, context)))
+    return result, prompts
 
 
 @pytest.mark.parametrize(
@@ -102,7 +186,7 @@ def test_app_connection_disambiguates_multiple_orgs_by_display_label_and_rejects
 
 
 def test_delegation_coerces_verification_criteria_list_of_strings() -> None:
-    started = _started(
+    result, prompts = _invoke_task(
         {
             "subagent_type": "executor",
             "description": "Audit expenses",
@@ -113,57 +197,54 @@ def test_delegation_coerces_verification_criteria_list_of_strings() -> None:
                 "   ",
                 "Report total reimbursement amount.",
             ],
-        },
-        frozenset(),
+        }
     )
-    assert isinstance(started, tuple)
-    _, _, full_prompt = started
+    assert "error" not in result
+    assert len(prompts) == 1
     assert (
         "<verification_criteria>\n"
         "Quote the expense policy source.\n"
         "Report total reimbursement amount.\n"
         "</verification_criteria>"
-    ) in full_prompt
+    ) in prompts[0]
 
 
 def test_delegation_accepts_blank_or_clone_verification_criteria_list_and_rejects_non_strings() -> (
     None
 ):
-    blank = _started(
+    blank, blank_prompts = _invoke_task(
         {
             "subagent_type": "executor",
             "description": "Blank list",
             "prompt": "Check Acme.",
             "verification_criteria": ["   ", "\t"],
-        },
-        frozenset(),
+        }
     )
-    assert isinstance(blank, tuple)
-    assert "<verification_criteria>" not in blank[2]
+    assert "error" not in blank
+    assert "<verification_criteria>" not in blank_prompts[0]
 
-    clone = _started(
+    clone, clone_prompts = _invoke_task(
         {
             "subagent_type": "clone",
             "description": "Clone list",
             "prompt": "Check Acme.",
             "verification_criteria": ["check 1"],
-        },
-        frozenset(),
+        }
     )
-    assert isinstance(clone, tuple)
-    assert "<verification_criteria>" not in clone[2]
+    assert "error" not in clone
+    assert "<verification_criteria>" not in clone_prompts[0]
 
     for bad in (123, {"a": 1}, True, ["check 1", 123]):
-        refused = _started(
+        refused, prompts = _invoke_task(
             {
                 "subagent_type": "executor",
                 "description": "Bad criteria",
                 "prompt": "Check Acme.",
                 "verification_criteria": bad,
-            },
-            frozenset(),
+            }
         )
-        assert refused == _INVALID_VERIFICATION_CRITERIA
+        assert "verification_criteria must be one string" in refused["error"]
+        assert prompts == []
 
 
 @pytest.mark.parametrize(

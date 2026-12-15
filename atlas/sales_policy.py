@@ -551,12 +551,20 @@ def _salesforce(method: str, path: str) -> bool:
     read = method in {"GET", "HEAD", "OPTIONS"}
     if not re.match(r"^/services/data/v\d+\.\d+(?:/|$)", path):
         return False
-    parts = path.split("/")
+    parts = path.split("?", 1)[0].split("/")
     if "sobjects" in parts:
         i = parts.index("sobjects")
         if len(parts) > i + 1:
             name = parts[i + 1]
-            if name in {"User", "Group", "UserRole"}:
+            if name in {
+                "User",
+                "Group",
+                "UserRole",
+                "AccountTeamMember",
+                "OpportunityStage",
+                "CampaignMemberStatus",
+                "Attachment",
+            }:
                 return read
             if not (
                 name
@@ -565,6 +573,8 @@ def _salesforce(method: str, path: str) -> bool:
                     "Contact",
                     "Lead",
                     "Opportunity",
+                    "Case",
+                    "Contract",
                     "Task",
                     "Event",
                     "Note",
