@@ -60,22 +60,38 @@ async function paneOpened(engine: FakeEngine, { running = false } = {}) {
 }
 
 describe("the chat's entry, with Atlas's Chrome", () => {
-  it("names Atlas's browser with no stage, opens automatically when browsing, and respects closing", async () => {
+  it("collapses to an icon toggle when open, shows Browser status when closed, and keeps the pane status pill in sync", async () => {
     const engine = new FakeEngine();
-    const { user } = await browsing(engine, "atlas_chrome");
+    const { user, run } = await browsing(engine, "atlas_chrome");
 
     expect(screen.queryByRole("button", { name: "Cloud computer" })).toBeNull();
     const entry = screen.getByRole("button", { name: "Atlas's browser" });
-    expect(entry).not.toHaveTextContent("Awake");
+    expect(entry).not.toHaveTextContent("Atlas's browser");
     expect(entry).not.toHaveTextContent("Cloud computer");
     await waitFor(() => expect(drawn.map((view) => view.picture)).toEqual(["page"]));
     expect(within(sidePane()).queryByText("Cloud computer")).toBeNull();
+    expect(within(sidePane()).getByText("Browsing")).toBeVisible();
     expect(screen.getByRole("button", { name: SHOW })).toBeVisible();
+
+    await engineDoes(() => run.complete());
+    await waitFor(() => expect(within(sidePane()).getByText("Awake")).toBeVisible());
+
+    await user.click(within(sidePane()).getByRole("button", { name: "Take over" }));
+    await waitFor(() => expect(within(sidePane()).getByText("Yours")).toBeVisible());
+    await user.click(within(sidePane()).getByRole("button", { name: "Hand back" }));
+    await waitFor(() => expect(within(sidePane()).getByText("Awake")).toBeVisible());
+
+    drawn[0]?.emitStatus("closed");
+    await waitFor(() => expect(within(sidePane()).getByText("Sleeping")).toBeVisible());
 
     await user.click(entry);
     expect(screen.queryByRole("complementary", { name: "Atlas's browser" })).toBeNull();
+    expect(entry).toHaveTextContent("Browser");
+    expect(entry).toHaveTextContent("Sleeping");
+
     await user.click(entry);
     expect(screen.getByRole("complementary", { name: "Atlas's browser" })).toBeVisible();
+    expect(entry).not.toHaveTextContent("Browser");
   });
 
   it("hands back voluntarily held browser automatically when the user sends a message", async () => {
