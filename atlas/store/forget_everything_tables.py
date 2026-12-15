@@ -142,6 +142,7 @@ TABLES: dict[str, Fate] = {
         "secure_forms",
         "sends_not_made_again",
         "sent_messages",
+        "shopping_cart_items",
         "stuck_cards",
         "task_authority",
         "task_checkpoint_attempts",
@@ -305,6 +306,8 @@ TABLES: dict[str, Fate] = {
     **_all(
         _ROUTINES,
         "routines",
+        "commerce_deliveries",
+        "commerce_watches",
         "github_routine_ends",
         "playbook_adoptions",
         "routine_automation",
@@ -406,6 +409,7 @@ TABLES: dict[str, Fate] = {
     **_all(
         _MONEY,
         "call_allowances",
+        "commerce_spend_log",
         "research_charges",
         "usage",
     ),

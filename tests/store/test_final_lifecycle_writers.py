@@ -60,6 +60,10 @@ from tests.store.test_campaign_and_money_lifecycle_writers import (
     CampaignOperationWriters,
     FinancialCardWriters,
 )
+from tests.store.test_commerce_lifecycle_writers import (
+    CommerceWatchWriters,
+    ShoppingCartItemWriters,
+)
 from tests.store.test_lifecycle_writers import (
     CardWriters,
     TaskWriters,
@@ -598,6 +602,8 @@ def test_every_declared_lifecycle_is_covered_by_a_stateful_writer_suite() -> Non
             RoutineControlWriters,
             ModelSetupCardWriters,
             OnePasswordLoginRequestWriters,
+            CommerceWatchWriters,
+            ShoppingCartItemWriters,
         )
     }
     co_driven = {

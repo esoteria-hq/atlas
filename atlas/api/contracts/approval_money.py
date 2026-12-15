@@ -10,8 +10,22 @@ from pydantic import BaseModel, ConfigDict, Field
 type SpendUnit = Literal["people", "companies"]
 # What an instantly.send card does: start an Atlas campaign sending, or add people to one that is.
 type CampaignSendAction = Literal["launch", "add_people"]
-# Who pays for a purchase card: the user's Ramp Agent Card or their Link wallet.
-type PurchaseProvider = Literal["link", "ramp"]
+# Who pays for a purchase card: Ramp Agent Card, Link, a saved Vault card, or Shop Pay.
+type PurchaseProvider = Literal["link", "ramp", "vault_card", "shop_pay"]
+
+
+class PurchaseWalletOption(BaseModel):
+    """One selectable funding source shown on a purchase approval card."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    label: str
+    provider: PurchaseProvider
+    brand: str
+    last4: str
+    hint: str = ""
+    selected: bool = False
 
 
 class ActionArgument(BaseModel):
@@ -387,6 +401,18 @@ class FinancePurchase(BaseModel):
             "and when it wasn't paid."
         ),
     )
+    wallet_options: list[PurchaseWalletOption] = Field(
+        default_factory=list[PurchaseWalletOption], exclude_if=lambda value: not value
+    )
+    expires_at: float = Field(default=0.0, exclude_if=lambda value: not value)
+    expired: bool = Field(default=False, exclude_if=lambda value: not value)
+    price_verified_at: float = Field(default=0.0, exclude_if=lambda value: not value)
+    ship_to: str = Field(default="", exclude_if=lambda value: not value)
+    return_policy: str = Field(default="", exclude_if=lambda value: not value)
+    promo_note: str = Field(default="", exclude_if=lambda value: not value)
+    savings_display: str = Field(default="", exclude_if=lambda value: not value)
+    gift_note: str = Field(default="", exclude_if=lambda value: not value)
+    buy_then_ceiling: str = Field(default="", exclude_if=lambda value: not value)
 
 
 class CardCharge(BaseModel):

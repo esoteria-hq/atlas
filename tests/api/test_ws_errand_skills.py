@@ -17,7 +17,8 @@ def test_purchases_loads_by_name_with_the_vault_and_no_wallet_atlas_lacks(
     assert "# Purchases" in told
     assert "A Link purchase goes through `RequestCardPurchase`" in told
     for capability in ("saved cards", "a spend log"):
-        assert f"Atlas can't do this step yet: {capability}" in told, capability
+        assert f"Atlas can't do this step yet: {capability}" not in told, capability
+    assert "RecordCommerceSaving" in told
     assert "X Money" not in loaded["description"] + told
     assert "Shop Pay" not in told
     assert "Atlas can't do this step yet: the password vault" not in told

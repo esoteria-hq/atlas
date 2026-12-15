@@ -50,6 +50,11 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ["app/approvals/ApprovalsPage.tsx", 'found?.scrollIntoView?.({ block: "nearest" });', ARRIVAL],
   ["app/approvals/card-asking.tsx", "return bringOpenedIntoView(() =>", WITHIN],
   ["app/calendar/CalendarPage.tsx", 'rail.current?.scrollIntoView({ block: "start" });', WITHIN],
+  [
+    "app/cards/ProductCard.tsx",
+    'child.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });',
+    WITHIN,
+  ],
   ["app/connectors/ConnectedList.tsx", "bringIntoView(card, { smooth: true });", WITHIN],
   ["app/first-launch/ChooseAi.tsx", "bringIntoView(box, { smooth: true });", WITHIN],
   [

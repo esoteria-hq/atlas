@@ -40,8 +40,11 @@ import { fromView, SAY_WHAT_TO_CHANGE } from "../views/view-words";
 import { BoxHandlesContext, createBoxHandles } from "./box-handle";
 import { useSomethingLit } from "../../store/lit-card";
 import { useEngine } from "../../api/engine-context";
+import { useSessionCart } from "../../store/cart";
 import { useChatViews } from "../views/use-chat-views";
 import { ViewKeeperContext } from "../views/view-keeper";
+import { CartDrawer } from "./CartDrawer";
+import { CartHeaderButton } from "./CartHeaderButton";
 
 export function SessionPage() {
   const { chat, sessions, unsent } = useChatStores();
@@ -133,6 +136,9 @@ export function SessionPage() {
   };
   useConversationTarget("chat", (words, onScreen) => chat.send(words, { onScreen }));
   const sessionId = state.sessionId;
+  const cart = useSessionCart(sessionId);
+  const [cartOpenFor, setCartOpenFor] = useState<string | null>(null);
+  const cartOpen = sessionId !== null && cartOpenFor === sessionId;
   const messagesColumn = useRef<HTMLDivElement>(null);
   const [pickedIn, setPickedIn] = useState<{ in: string | null; at: CanvasSelection } | null>(null);
   const picked = pickedIn?.in === sessionId ? pickedIn.at : null;
@@ -229,6 +235,13 @@ export function SessionPage() {
             <header className={cn(READ_COLUMN, "flex flex-col gap-0.5 pt-2 pb-5")}>
               <div className="flex min-w-0 items-start gap-3">
                 <ChatHeading key={state.sessionId ?? ""} title={title} />
+                <CartHeaderButton
+                  totalCount={cart.cart.total_count}
+                  open={cartOpen}
+                  onClick={() =>
+                    setCartOpenFor((was) => (was === state.sessionId ? null : state.sessionId))
+                  }
+                />
                 <CloudComputerEntry
                   key={`computer-${state.sessionId ?? ""}`}
                   sessionId={state.sessionId}
@@ -306,6 +319,17 @@ export function SessionPage() {
             </SessionMessages>
             <Announcer messages={state.messages} />
             {!chatHidden && composer}
+            <CartDrawer
+              sessionId={state.sessionId}
+              open={cartOpen}
+              onClose={() => setCartOpenFor(null)}
+              onCheckoutPrompt={(prompt) => {
+                setCartOpenFor(null);
+                if (!chat.send(prompt)) {
+                  toast("Atlas can't take that yet. Press it again in a moment.");
+                }
+              }}
+            />
           </div>
           <CanvasHostContext value={canvasHost}>
             <SidePane

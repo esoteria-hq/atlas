@@ -3,11 +3,12 @@ Model-facing Vault tool authorization and secret non-disclosure policy
 (`atlas/tools/vault.py`, `atlas/store/vault.py`, `atlas/vault_entries.py`).
 
 Proves:
-1. `shown` never exposes raw login `username` or `password` fields to the model.
-2. `vault_delete` refuses whenever either the requested kind OR the stored kind is `login`
-   (blocking kind-spoofing where the model passes `kind="contact"` with a login's id).
-3. `vault_update` refuses any direct `SETTINGS_ONLY` (`password`, `username`, `sites`) mutation on
-   a login entry.
+1. `shown` never exposes raw login (`username`/`password`) or payment card (`number`/`cvc`) fields.
+2. `vault_delete` refuses whenever either the requested kind OR the stored kind is `login` or
+   `payment_card` (blocking kind-spoofing where the model passes `kind="contact"` with a
+   login or payment card id).
+3. `vault_update` refuses any direct `SETTINGS_ONLY` mutation on a login and any
+   `CARD_SETTINGS_ONLY` or `SETTINGS_ONLY` mutation on a payment card.
 4. `replace_generated_password` succeeds only for a Vault-generated login whose sign-up is still
    under way in the same chat session.
 5. `new_password_worked` succeeds only when a held Secure Form password exists for that exact
@@ -24,21 +25,30 @@ import Std.Tactic.BVDecide
 inductive VaultKind where
   | contact
   | login
+  | payment_card
   deriving Repr, DecidableEq
 
-/-- Mirrors `atlas/tools/vault.py` `shown`: login entries never expose raw username or password. -/
+/-- Mirrors `atlas/tools/vault.py` `shown`: logins and payment cards never expose secrets. -/
 def exposesRawCreds (kind : VaultKind) : Bool :=
   match kind with
   | .contact => false
   | .login => false
+  | .payment_card => false
 
 /-- Mirrors `atlas/tools/vault.py` `vault_delete`. -/
 def deleteAllowed (askedKind storedKind : VaultKind) : Bool :=
-  askedKind != .login && storedKind != .login
+  askedKind != .login
+    && storedKind != .login
+    && askedKind != .payment_card
+    && storedKind != .payment_card
 
 /-- Mirrors `atlas/vault_entries.py` `VaultUpdateArguments._by_kind` for login edits. -/
 def loginUpdateAllowed (hasSettingsOnlyField : Bool) : Bool :=
   !hasSettingsOnlyField
+
+/-- Mirrors `atlas/vault_entries.py` `VaultUpdateArguments._by_kind` for payment card edits. -/
+def paymentCardUpdateAllowed (hasForbiddenCardOrSettingsField : Bool) : Bool :=
+  !hasForbiddenCardOrSettingsField
 
 /-- Mirrors `atlas/store/vault.py` `replace_generated_password`. -/
 def replaceGeneratedAllowed (createdGenerated signingUpSameSession : Bool) : Bool :=
@@ -53,9 +63,13 @@ def autoReviewMaySkip (kind : VaultKind) (setsNonBlankHint changesOtherContactFi
   if setsNonBlankHint then false
   else match kind with
     | .login => true
+    | .payment_card => true
     | .contact => !changesOtherContactField
 
 theorem loginSecretNeverShown : exposesRawCreds .login = false := by
+  rfl
+
+theorem paymentCardSecretNeverShown : exposesRawCreds .payment_card = false := by
   rfl
 
 theorem modelNeverDeletesLogin
@@ -64,9 +78,19 @@ theorem modelNeverDeletesLogin
     deleteAllowed asked stored = false := by
   cases asked <;> cases stored <;> simp_all [deleteAllowed]
 
+theorem modelNeverDeletesPaymentCard
+    (asked stored : VaultKind)
+    (h : asked = .payment_card ∨ stored = .payment_card) :
+    deleteAllowed asked stored = false := by
+  cases asked <;> cases stored <;> simp_all [deleteAllowed]
+
 theorem modelNeverDirectlySetsLoginCreds (h : hasSettingsOnly = true) :
     loginUpdateAllowed hasSettingsOnly = false := by
   simp_all [loginUpdateAllowed]
+
+theorem modelNeverDirectlySetsPaymentCardSecrets (h : hasForbidden = true) :
+    paymentCardUpdateAllowed hasForbidden = false := by
+  simp_all [paymentCardUpdateAllowed]
 
 theorem generatedPasswordReplacedOnlyDuringOwnSignUp
     (gen same : Bool) (h : replaceGeneratedAllowed gen same = true) :
@@ -85,9 +109,12 @@ theorem hintOrContactChangeAlwaysReviewed
   cases kind <;> cases setsHint <;> cases changesOther <;> simp_all [autoReviewMaySkip]
 
 private def bools : List Bool := [false, true]
-private def kinds : List VaultKind := [.contact, .login]
+private def kinds : List VaultKind := [.contact, .login, .payment_card]
 private def bstr (b : Bool) : String := if b then "true" else "false"
-private def kstr : VaultKind -> String | .contact => "contact" | .login => "login"
+private def kstr : VaultKind -> String
+  | .contact => "contact"
+  | .login => "login"
+  | .payment_card => "payment_card"
 
 private def deleteRows : List String :=
   kinds.flatMap fun a =>

@@ -18,7 +18,12 @@ from atlas.store import db, vault
 from atlas.tools import vault as vault_tools
 from atlas.tools.auto_review_calls import only_looks
 from atlas.tools.registry import ToolContext
-from atlas.vault_entries import ContactDetails, LoginDetails, VaultUpdateArguments
+from atlas.vault_entries import (
+    ContactDetails,
+    LoginDetails,
+    PaymentCardDetails,
+    VaultUpdateArguments,
+)
 
 TABLE_PATH = Path(__file__).resolve().parents[2] / "formal" / "vault_access" / "table.json"
 TABLE: dict[str, list[dict[str, Any]]] = json.loads(TABLE_PATH.read_text(encoding="utf-8"))
@@ -92,6 +97,43 @@ def _save_contact(conn: sqlite3.Connection) -> vault.VaultEntry:
     )
 
 
+def _save_payment_card(conn: sqlite3.Connection) -> vault.VaultEntry:
+    return vault.save_payment_card(
+        conn,
+        PaymentCardDetails(
+            number=SecretStr("4242424242424242"),
+            cvc=SecretStr("842"),
+            expiry_month=8,
+            expiry_year=2029,
+            cardholder_name="Sam Rivera",
+            billing_postal_code="94107",
+            billing_country="US",
+            wallet_kind="card",
+            nickname="Travel Visa",
+            hint="Use for airlines and hotels",
+        ),
+        now=1000.0,
+    )
+
+
+def test_shown_never_exposes_payment_card_number_or_cvc(
+    tmp_path: Path, migrated_db_template: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conn, _ = _ctx(tmp_path, migrated_db_template, monkeypatch)
+    entry = _save_payment_card(conn)
+    rendered = vault_tools.shown(entry)
+    conn.close()
+    text = json.dumps(rendered)
+    non_id_text = json.dumps({key: val for key, val in rendered.items() if key != "id"})
+    assert "4242424242424242" not in text
+    assert "842" not in non_id_text
+    assert "number" not in rendered and "cvc" not in rendered
+    assert rendered["brand"] == "Visa"
+    assert rendered["last4"] == "4242"
+    assert rendered["wallet_kind"] == "card"
+    assert rendered["when_to_use"] == "Use for airlines and hotels"
+
+
 def test_shown_never_exposes_login_username_or_password(
     tmp_path: Path, migrated_db_template: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -114,11 +156,38 @@ def test_delete_table_matches_real_vault_delete(
     row: dict[str, Any],
 ) -> None:
     conn, ctx = _ctx(tmp_path, migrated_db_template, monkeypatch)
-    entry = _save_login(conn) if row["stored"] == "login" else _save_contact(conn)
+    if row["stored"] == "login":
+        entry = _save_login(conn)
+    elif row["stored"] == "payment_card":
+        entry = _save_payment_card(conn)
+    else:
+        entry = _save_contact(conn)
     answer = json.loads(vault_tools.vault_delete({"kind": row["asked"], "id": entry.id}, ctx))
     conn.close()
     allowed = "deleted" in answer and "error" not in answer
     assert allowed is row["allowed"]
+
+
+def test_payment_card_update_refuses_card_and_settings_only_fields() -> None:
+    for field, value in (
+        ("number", "4242424242424242"),
+        ("cvc", "842"),
+        ("expiry_month", 12),
+        ("expiry_year", 2030),
+        ("cardholder_name", "Sam Rivera"),
+        ("billing_postal_code", "10001"),
+        ("billing_country", "GB"),
+        ("wallet_kind", "shop_pay"),
+        ("password", "secret"),
+    ):
+        with pytest.raises(ValidationError):
+            VaultUpdateArguments.model_validate(
+                {"kind": "payment_card", "id": "c1", "details": {field: value}}
+            )
+    ok = VaultUpdateArguments.model_validate(
+        {"kind": "payment_card", "id": "c1", "details": {"nickname": "Travel", "hint": "Flights"}}
+    )
+    assert ok.kind == "payment_card"
 
 
 def test_login_update_refuses_settings_only_fields() -> None:

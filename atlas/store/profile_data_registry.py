@@ -190,7 +190,8 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         message_files messages model_setup_cards notepad_pages offers passkey_challenges
         research_runs researches returned_cards review_source_guards reviewed_calls
         routine_cards run_marks run_texts runs screen_endings screen_hand_overs
-        sends_not_made_again sessions spoken_approval_confirms tasks trace_call_texts
+        sends_not_made_again sessions shopping_cart_items spoken_approval_confirms
+        tasks trace_call_texts
         trace_calls trace_tool_calls voice_memo_audio
         """,
     ),
@@ -244,6 +245,7 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         campaign_providers campaign_reply_work campaign_revisions campaign_work campaigns
         canvas_images canvas_live_consents canvas_refreshes canvas_source_values
         canvas_versions canvases card_seen cloud_secrets coding_agent_choices
+        commerce_deliveries commerce_spend_log commerce_watches
         computer_cost_checkpoint connections connector_instructions
         connector_write_intents custom_mcp custom_webhook_receipts
         declared_resource_watches device_action_receipts device_source_bootstraps

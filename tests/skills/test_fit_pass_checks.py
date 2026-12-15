@@ -109,10 +109,13 @@ def test_the_fixed_list_holds_the_gaps_the_audits_found() -> None:
         "a flight-status feed",
         "Shopify admin",
         "helpers that start helpers",
-        "saved cards",
     } <= set(rules()["capabilities"])
     assert "webhook triggers" not in rules()["capabilities"]
+    assert "saved cards" not in rules()["capabilities"]
+    assert "a spend log" not in rules()["capabilities"]
     assert "text-to-speech" in rules()["capabilities_atlas_has"]
+    assert "saved cards" in rules()["capabilities_atlas_has"]
+    assert "a spend log" in rules()["capabilities_atlas_has"]
     # The Vault shipped (docs/specs/2026-10-29-sign-in-skills.md).
     assert "the password vault" not in rules()["capabilities"]
 

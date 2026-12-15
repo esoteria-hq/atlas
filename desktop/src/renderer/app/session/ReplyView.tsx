@@ -121,7 +121,7 @@ export function ReplyView({
         {newest && working && (
           <StatusLine line={statusLine} note={statusNote} stopping={stopping} />
         )}
-        <InfoCards cards={infoCards} />
+        <InfoCards cards={infoCards} sessionId={sessionId} />
         <AskedCardsFor sessionId={sessionId} callIds={callIds} />
         {handsOver && !plan && <CloudComputerCard reply={reply} newest={newest} />}
         {plan}

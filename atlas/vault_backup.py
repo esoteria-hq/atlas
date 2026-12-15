@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from pydantic import ValidationError
 
-from atlas.vault_entries import ContactDetails, LoginDetails, VaultKind
+from atlas.vault_entries import ContactDetails, LoginDetails, PaymentCardDetails, VaultKind
 
 FORMAT = "atlas-vault-backup"
 VERSION = 1
@@ -40,7 +40,7 @@ def _derive_key(passphrase: str, salt: bytes, *, n: int, r: int, p: int) -> byte
 
 
 def seal_backup(
-    entries: Sequence[tuple[str, ContactDetails | LoginDetails]],
+    entries: Sequence[tuple[str, ContactDetails | LoginDetails | PaymentCardDetails]],
     passphrase: str,
 ) -> str:
     """Encrypt Vault entries into a portable JSON backup bundle protected by `passphrase`."""
@@ -50,7 +50,11 @@ def seal_backup(
         )
     payload_items: list[dict[str, object]] = []
     for kind, details in entries:
-        data = details.sealed_form() if isinstance(details, LoginDetails) else details.model_dump()
+        data = (
+            details.sealed_form()
+            if isinstance(details, (LoginDetails, PaymentCardDetails))
+            else details.model_dump()
+        )
         payload_items.append({"kind": kind, "details": data})
     plaintext = json.dumps({"entries": payload_items}, separators=(",", ":")).encode("utf-8")
     salt = secrets.token_bytes(16)
@@ -73,7 +77,7 @@ def seal_backup(
 
 def open_backup(
     bundle_text: str, passphrase: str
-) -> list[tuple[VaultKind, ContactDetails | LoginDetails]]:
+) -> list[tuple[VaultKind, ContactDetails | LoginDetails | PaymentCardDetails]]:
     """Decrypt and validate a portable Vault backup bundle using `passphrase`."""
     if len(bundle_text.encode("utf-8")) > _MAX_BUNDLE_BYTES:
         raise BackupError("That backup file is too large.")
@@ -124,7 +128,7 @@ def open_backup(
     raw_entries = cast(dict[str, Any], parsed).get("entries") if isinstance(parsed, dict) else None
     if not isinstance(raw_entries, list):
         raise BackupError("That backup file is damaged.")
-    restored: list[tuple[VaultKind, ContactDetails | LoginDetails]] = []
+    restored: list[tuple[VaultKind, ContactDetails | LoginDetails | PaymentCardDetails]] = []
     for item in cast(list[object], raw_entries):
         if not isinstance(item, dict):
             raise BackupError("That backup file contains an invalid entry.")
@@ -136,6 +140,8 @@ def open_backup(
                 restored.append(("contact", ContactDetails.model_validate(details)))
             elif kind == "login":
                 restored.append(("login", LoginDetails.model_validate(details)))
+            elif kind == "payment_card":
+                restored.append(("payment_card", PaymentCardDetails.model_validate(details)))
             else:
                 raise BackupError("That backup file contains an unknown entry type.")
         except ValidationError as error:

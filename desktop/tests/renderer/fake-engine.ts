@@ -27,6 +27,7 @@ import {
   type StartersTodayResult,
 } from "../../src/contract/generated";
 import type { Exchange, Handler } from "./fake-approval-cards-engine";
+import { commerceHandlers } from "./fake-commerce-engine";
 import { FakeWorkEngine } from "./fake-work-engine";
 import { FakeTaskEngine } from "./fake-task-engine";
 import { FakeMessageFiles } from "./fake-message-files";
@@ -474,6 +475,7 @@ export class FakeEngine extends FakeWorkEngine {
   /** Every method of the contract, answered as the engine answers it. */
   readonly handlers: { [M in RpcMethod]: Handler<M> } = {
     ...MCP_HANDLERS,
+    ...commerceHandlers,
     ...this.codingHarnesses.handlers,
     ...new FakeOnePassword().handlers,
     "source.list": (_params, { answer }) => answer({ catalogue: [], connections: [] }),
@@ -788,7 +790,6 @@ export class FakeEngine extends FakeWorkEngine {
     this.liveSession(sessionId);
     this.statusLines.set(sessionId, text, onCloudComputer);
   }
-
   private liveSession(sessionId: string): LiveSession {
     const existing = this.sessions.get(sessionId);
     if (existing) return existing;

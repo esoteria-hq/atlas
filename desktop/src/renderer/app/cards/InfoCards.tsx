@@ -5,6 +5,7 @@
 // pipeline worth is in the engine's `why`. Nothing to approve; Open goes to the page the card came
 // from, which main sends to the user's browser (`main/window-guards.ts`). Each tile is an icon:
 // the renderer never loads a picture from the web.
+import type { ReactNode } from "react";
 import type {
   FlightCard,
   HeadlineCard,
@@ -20,26 +21,70 @@ import { buttonVariants } from "../../components/ui/button";
 import { agoOf } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
 import type { ShownInfoCard } from "../../store/reply";
+import { ProductCarousel } from "./ProductCard";
+import { ShipmentCardView } from "./ShipmentCard";
 
-export function InfoCards({ cards }: { cards: readonly ShownInfoCard[] }) {
-  return cards.map(({ card }, index) => {
+export function InfoCards({
+  cards,
+  sessionId,
+}: {
+  cards: readonly ShownInfoCard[];
+  sessionId?: string | null | undefined;
+}) {
+  const nodes: ReactNode[] = [];
+  let index = 0;
+  while (index < cards.length) {
+    const current = cards[index];
+    if (!current) break;
+    const { card } = current;
+    if (card.kind === "product" && card.rich) {
+      const start = index;
+      const run: ProductCard[] = [card];
+      index += 1;
+      while (index < cards.length) {
+        const nextCard = cards[index]?.card;
+        if (nextCard?.kind === "product" && nextCard.rich) {
+          run.push(nextCard);
+          index += 1;
+        } else {
+          break;
+        }
+      }
+      nodes.push(<ProductCarousel key={`products-${start}`} cards={run} sessionId={sessionId} />);
+      continue;
+    }
     switch (card.kind) {
       case "headline":
-        return <Headline key={index} card={card} />;
+        nodes.push(<Headline key={index} card={card} />);
+        break;
       case "product":
-        return <Product key={index} card={card} />;
+        nodes.push(<Product key={index} card={card} />);
+        break;
       case "place":
-        return <Place key={index} card={card} />;
+        nodes.push(<Place key={index} card={card} />);
+        break;
       case "flight":
-        return <Flight key={index} card={card} />;
+        nodes.push(<Flight key={index} card={card} />);
+        break;
       case "hotel":
-        return <Hotel key={index} card={card} />;
+        nodes.push(<Hotel key={index} card={card} />);
+        break;
       case "reservation":
-        return <Reservation key={index} card={card} />;
+        nodes.push(<Reservation key={index} card={card} />);
+        break;
       case "shipment":
-        return <Shipment key={index} card={card} />;
+        nodes.push(
+          card.tracking ? (
+            <ShipmentCardView key={index} card={card} />
+          ) : (
+            <Shipment key={index} card={card} />
+          ),
+        );
+        break;
     }
-  });
+    index += 1;
+  }
+  return nodes;
 }
 
 function Headline({ card }: { card: HeadlineCard }) {

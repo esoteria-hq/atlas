@@ -552,3 +552,21 @@ class ApprovalPictureResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     jpeg: str = Field(description="A JPEG, base64.")
+
+
+class ApprovalSelectWalletParams(Keyed):
+    """Switch the funding card or wallet selected on a pending `finance.buy` card."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    approval_id: str
+    wallet_id: str
+    expected_revision: int = Field(default=1, ge=1)
+
+
+class ApprovalSelectWalletResult(BaseModel):
+    """Updated purchase approval card with its bumped `content_revision`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    card: ApprovalCard

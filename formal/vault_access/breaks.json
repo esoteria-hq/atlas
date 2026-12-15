@@ -15,11 +15,44 @@
     "code": "vault_delete omitting vault.kind_of(database, asked.id) == 'login'",
     "edits": [
       [
-        "  askedKind != .login && storedKind != .login",
-        "  askedKind != .login"
+        "  askedKind != .login\n    && storedKind != .login",
+        "  askedKind != .login\n    && true"
       ]
     ],
     "fails": "modelNeverDeletesLogin"
+  },
+  {
+    "name": "shown leaks raw payment card number or CVC",
+    "code": "vault.shown including number or cvc for a payment_card entry",
+    "edits": [
+      [
+        "  | .payment_card => false",
+        "  | .payment_card => true"
+      ]
+    ],
+    "fails": "paymentCardSecretNeverShown"
+  },
+  {
+    "name": "vault_delete checks only asked kind on payment_card, allowing contact kind-spoofing",
+    "code": "vault_delete omitting vault.kind_of(database, asked.id) == 'payment_card'",
+    "edits": [
+      [
+        "    && askedKind != .payment_card\n    && storedKind != .payment_card",
+        "    && askedKind != .payment_card\n    && true"
+      ]
+    ],
+    "fails": "modelNeverDeletesPaymentCard"
+  },
+  {
+    "name": "vault_update permits direct CARD_SETTINGS_ONLY or SETTINGS_ONLY mutation on a card",
+    "code": "VaultUpdateArguments._by_kind dropping card-secret rejection",
+    "edits": [
+      [
+        "def paymentCardUpdateAllowed (hasForbiddenCardOrSettingsField : Bool) : Bool :=\n  !hasForbiddenCardOrSettingsField",
+        "def paymentCardUpdateAllowed (hasForbiddenCardOrSettingsField : Bool) : Bool :=\n  true"
+      ]
+    ],
+    "fails": "modelNeverDirectlySetsPaymentCardSecrets"
   },
   {
     "name": "vault_update permits direct SETTINGS_ONLY mutation on a login",
