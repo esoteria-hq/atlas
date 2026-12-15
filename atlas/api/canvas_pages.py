@@ -7,6 +7,7 @@ import json
 import re
 import secrets
 import sqlite3
+from dataclasses import dataclass
 from typing import Literal
 
 from fastapi import FastAPI, Request
@@ -88,20 +89,44 @@ def etag_matches(if_none_match: str | None, etag: str) -> bool:
     return False
 
 
-def _etag(
-    runtime: str,
-    module: str,
-    title: str,
-    theme: Theme,
-    carried: dict[str, object] | None,
-) -> str:
+_PRINT_STYLE = (
+    "@page{margin:16mm}"
+    "html,body{height:auto;overflow:visible;background:#fff;color:#121117}"
+    "@media print{"
+    "html,body{background:#fff!important;color:#121117!important;"
+    "height:auto!important;overflow:visible!important}"
+    ":root{--ac-bg:#ffffff!important;--ac-bg-subtle:#f3f2f4!important;"
+    "--ac-bg-elevated:#ffffff!important;--ac-text:#121117!important;"
+    "--ac-text-2:#3f3d46!important;--ac-text-3:#65626d!important;"
+    "--ac-line:rgba(18,17,23,.12)!important;--ac-line-soft:rgba(18,17,23,.08)!important;"
+    "--ac-line-strong:rgba(18,17,23,.24)!important}"
+    ".ac-collapse,.ac-segmented,.ac-button,.ac-routine-btn,.ac-action-btn,"
+    ".ac-map-controls,.ac-scene3d-controls{display:none!important}"
+    ".ac-card,.ac-chart,.ac-map,.ac-scene3d,.ac-table tr{break-inside:avoid}"
+    "}"
+)
+
+
+@dataclass(frozen=True)
+class DrawOptions:
+    """Theme, cached values, and share/print mode for a rendered Canvas HTML page."""
+
+    theme: Theme = "light"
+    carried: dict[str, object] | None = None
+    shared: bool = False
+    printable: bool = False
+
+
+def _etag(runtime: str, module: str, title: str, options: DrawOptions) -> str:
     digest = hashlib.sha256()
     for part in (
         runtime,
         module,
         title,
-        theme,
-        json.dumps(carried or {}, separators=(",", ":"), sort_keys=True),
+        options.theme,
+        "1" if options.shared else "0",
+        "1" if options.printable else "0",
+        json.dumps(options.carried or {}, separators=(",", ":"), sort_keys=True),
     ):
         encoded = part.encode()
         digest.update(len(encoded).to_bytes(8, "big"))
@@ -127,28 +152,37 @@ def drawn(
     runtime: str,
     module: str,
     title: str,
-    theme: Theme = "light",
-    carried: dict[str, object] | None = None,
+    options: DrawOptions | None = None,
 ) -> Response:
-    """The page drawing `module` (CommonJS, as the engine's compiler writes it) in `theme`, under
-    `title`, with what `kept` gives it, under a policy of a nonce made for this answer alone."""
-    etag = _etag(runtime, module, title, theme, carried)
+    """The page drawing `module` (CommonJS, as the engine's compiler writes it) with `options`,
+    under `title` and a policy of a nonce made for this answer alone."""
+    opts = options or DrawOptions()
+    etag = _etag(runtime, module, title, opts)
     nonce = secrets.token_urlsafe(18)
     named = html.escape(title)
-    options = _in_script(
-        json.dumps({"theme": theme, **(carried or {}), "nonce": nonce}, separators=(",", ":"))
+    mount_options = _in_script(
+        json.dumps(
+            {
+                "theme": opts.theme,
+                **(opts.carried or {}),
+                "nonce": nonce,
+                "shared": opts.shared,
+            },
+            separators=(",", ":"),
+        )
     )
+    print_head = f'<style nonce="{nonce}">{_PRINT_STYLE}</style>' if opts.printable else ""
     page = "".join(
         (
             "<!doctype html>",
-            f'<html lang="en" data-theme="{theme}"><head><meta charset="utf-8">',
+            f'<html lang="en" data-theme="{opts.theme}"><head><meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1">',
-            f"<title>{named}</title></head>",
+            f"<title>{named}</title>{print_head}</head>",
             '<body><div id="canvas"></div>',
             f'<script nonce="{nonce}">{_in_script(runtime)}</script>',
             f'<script nonce="{nonce}">window.AtlasCanvas.mount(function (require, exports) {{\n',
             _in_script(module),
-            f"\n}}, {options});</script>",
+            f"\n}}, {mount_options});</script>",
             "</body></html>",
         )
     )
@@ -178,6 +212,6 @@ def add_canvas_page_routes(app: FastAPI, database: sqlite3.Connection) -> None:
             return PlainTextResponse("This Canvas can't be shown here yet.", status_code=503)
         shown: Theme = "dark" if theme == "dark" else "light"
         return or_not_modified(
-            drawn(kit, version.module, found.title, shown, kept(database, found)),
+            drawn(kit, version.module, found.title, DrawOptions(shown, kept(database, found))),
             request.headers.get("if-none-match"),
         )

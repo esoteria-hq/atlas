@@ -236,13 +236,12 @@ function startAtlas(): void {
       {};
     const deviceLine = startDeviceLine({
       helper: {
-        request: (request) =>
-          started.helper
-            ? started.helper.request(request)
-            : Promise.resolve({ ok: false, error: "helper_missing" }),
+        request: (req) =>
+          started.helper?.request(req) ?? Promise.resolve({ ok: false, error: "helper_missing" }),
       },
       glancesSwitched: (on) => started.glances?.switched(on),
       screenControl: () => started.screenControl,
+      sealedPages,
     }).catch((error: unknown) => {
       console.error(`[device] the device line didn't start: ${String(error)}`);
       return NO_DEVICE_LINE;

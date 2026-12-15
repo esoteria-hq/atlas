@@ -27,6 +27,7 @@ from atlas.approvals import (
     site_sends,
     skill_suggestions,
     text_files,
+    vault_purchases,
 )
 from atlas.approvals.approval_authority import CardRefused
 from atlas.approvals.card_endings import finish
@@ -583,9 +584,19 @@ _MONEY_APP = Carrying(
     unknown=finance_cards.UNKNOWN_FINANCE,
     disconnected=lambda card: f"{card.payload['app']} was disconnected, so nothing was changed.",
 )
-# Only a Ramp purchase is approved here: Link's own Allow is a Link purchase's yes.
+
+
+async def _carry_purchase(card: Card, using: Using, devices: Devices) -> Card:
+    if purchases.is_vault(card.payload):
+        done = await vault_purchases.execute(card, using, using.database)
+        logger.info("executed a %s card: %s", card.kind, done.status)
+        return finish(card, using, done.status, problem=done.problem, outcome=done.outcome)
+    return await _by_its_module(ramp_purchases.execute)(card, using, devices)
+
+
+# Ramp and Vault purchases execute synchronously here: Link's own Allow is a Link purchase's yes.
 _PURCHASE = Carrying(
-    route=_by_its_module(ramp_purchases.execute),
+    route=_carry_purchase,
     unknown=purchases.UNKNOWN_PURCHASE,
     disconnected=lambda card: f"{card.payload['app']} was disconnected, so nothing was bought.",
     release=_cancel_at_link,

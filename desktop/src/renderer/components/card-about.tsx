@@ -1,6 +1,7 @@
 // A card's about line: where an Atlas card's work came from, with Open to its app item in its app.
 import type { ReactNode } from "react";
 import type {
+  ArtifactView,
   CardAbout,
   ExecutionCard,
   ExecutionOrigin,
@@ -10,7 +11,9 @@ import type {
 /** Where an Atlas card's work came from: its about line, what started it, and Atlas's estimate
  * of its worth, which an approval card it prepared with no deal behind it carries. */
 export type CardFrom = Pick<ExecutionCard, "about" | "origin"> &
-  Partial<Pick<ExecutionCard, "estimate">>;
+  Partial<Pick<ExecutionCard, "estimate">> & {
+    readonly files?: readonly ArtifactView[] | undefined;
+  };
 
 export type AboutOf = { about?: CardAbout | null; origin?: ExecutionOrigin };
 

@@ -28,7 +28,6 @@ from atlas.api.contracts.events import (
     ToolWaitingPayload,
 )
 from atlas.api.contracts.info_cards import InfoCardsShownPayload
-from atlas.api.contracts.mcp_apps import McpAppCardPayload
 from atlas.api.contracts.model_setup_cards import ModelSetupCard, ModelSetupCardPayload
 from atlas.api.contracts.page_changes import ChangedPage, PagesChangedPayload
 from atlas.api.contracts.registry import event_name
@@ -53,6 +52,7 @@ from atlas.api.request_keys import RequestsGoing
 from atlas.api.sent_once import Landing
 from atlas.api.task_views import take_over_words
 from atlas.api.turn_states import FactsOf, LiveRun, TurnFacts, TurnTeller
+from atlas.approvals.onepassword_leases import revoke_session
 from atlas.harness import run_record
 from atlas.harness.agent import Clock, Run, utc_now
 from atlas.harness.control import ENDED_FIRST, Correction, CorrectionRefused, RunControl
@@ -93,8 +93,8 @@ type ConnectAsked = Callable[[str, str], ConnectCard | None]
 type ModelSetupAsked = Callable[[str, str], ModelSetupCard | None]
 # The Secure Form a tool call asked for, by session and call id (`secure_forms.asked_by`).
 type FormAsked = Callable[[str, str], SecureForm | None]
-# The MCP App card a step answered with, by session and call id (`mcp_app_cards.asked_by`).
-type AppShown = Callable[[str, str], McpAppCardPayload | None]
+# The step card (MCP App or 1Password login card) shown by session and call id.
+type AppShown = Callable[[str, str], BaseModel | None]
 # The Secret request a tool call made, by session and call id (`secret_requests.asked_by`).
 type SecretAsked = Callable[[str, str], SecretRequest | None]
 # The approval cards still waiting of the work a session's run feeds, as they read now
@@ -679,6 +679,7 @@ class LiveSessions:
         """
         self._sessions.pop(session_id, None)
         self._numbers.forget(session_id)
+        revoke_session(session_id)
 
     def connect(self, client: Outbox) -> None:
         """A client connected: it hears the `first_tell` events, then every approval card's

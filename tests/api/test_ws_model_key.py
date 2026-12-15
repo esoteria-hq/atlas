@@ -332,12 +332,12 @@ def test_a_guest_held_at_their_allowance_who_pays_for_the_own_key_plan_goes_on_o
     first = rpc.submit(session_id, "Who renews first?")[-1]["payload"]
     held(rpc, session_id)
 
-    _own_key_plan(client)
-    config.save_model_allowance(used_up=False)
-    _save(rpc, CLAUDE_KEY)
     providers.reply("Acme renews first, on your own key.")
+    _own_key_plan(client)
+    _save(rpc, CLAUDE_KEY)
+    config.save_model_allowance(used_up=False)
     clock.now += timedelta(seconds=model_holds.TRY_EVERY + 1)
-    later = rpc.events_until_complete()[-1]["payload"]
+    later = rpc.events_until_complete(session_id=session_id)[-1]["payload"]
 
     assert (first["reason"], first["held"]) == ("allowance_used", True)
     assert (later["status"], later["text"]) == ("complete", "Acme renews first, on your own key.")

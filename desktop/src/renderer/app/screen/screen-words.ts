@@ -257,6 +257,25 @@ export const pictureOf = (screen: Pick<ScreenState, "browser">): Picture | null 
 export const isCloudComputer = (screen: Pick<ScreenState, "browser">): boolean =>
   screen.browser === "cloud_computer";
 
+export type BrowserStatusKind = "browsing" | "yours" | "awake" | "sleeping";
+
+export interface BrowserStatus {
+  kind: BrowserStatusKind;
+  label: "Browsing" | "Yours" | "Awake" | "Sleeping";
+}
+
+export function browserStatus(
+  screen: Pick<ScreenState, "browser" | "holder" | "chromeStatus" | "opening" | "showing">,
+  browsingNow: boolean,
+): BrowserStatus | null {
+  if (screen.browser !== "atlas_chrome") return null;
+  if (screen.holder === "user") return { kind: "yours", label: "Yours" };
+  if (browsingNow || screen.opening) return { kind: "browsing", label: "Browsing" };
+  if (screen.chromeStatus === "closed") return { kind: "sleeping", label: "Sleeping" };
+  if (screen.chromeStatus === "live" || screen.showing) return { kind: "awake", label: "Awake" };
+  return { kind: "sleeping", label: "Sleeping" };
+}
+
 export function routeWords(screen: ScreenState): string | null {
   if (!isCloudComputer(screen)) return null;
   if (!screen.available || screen.lifecycle !== "ready") return null;

@@ -19,6 +19,7 @@ from atlas.api import (
     executions,
     mac_shell_stops,
     message_files,
+    onepassword_broker,
     request_keys,
     saved_logins,
     secret_requests,
@@ -89,6 +90,7 @@ from atlas.compose.compose import Composer
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
+from atlas.harness import onepassword_hint
 from atlas.harness.agent import Agent, Clock
 from atlas.harness.control import CorrectionRefused
 from atlas.integrations.cloud_computer import CloudComputer
@@ -210,7 +212,12 @@ def _model_words(
     commented = as_commented(
         connection.database, selected or heard or params.text, params.review_comments
     )
-    return executions.with_card(commented or selected or heard, params.text, card_context)
+    combined = executions.with_card(commented or selected or heard, params.text, card_context)
+    if not onepassword_hint.mentions_onepassword(params.text):
+        return combined
+    hint = onepassword_hint.onepassword_turn_hint(onepassword_broker.status_view(connection.now()))
+    prior = combined if combined is not None else params.text
+    return f"{prior}\n\n{hint}"
 
 
 async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> PromptSubmitResult:
@@ -329,6 +336,7 @@ def _prepare_truncate(connection: RpcConnection, session_id: str, truncate_befor
 def _close_waiting_cards(connection: RpcConnection, session_id: str) -> str | None:
     secret_requests.end_waiting(connection, session_id)
     saved_logins.end_waiting(connection, session_id)
+    onepassword_broker.end_waiting(connection, session_id)
     return secure_forms.end_waiting(connection, session_id)
 
 
@@ -360,6 +368,7 @@ async def _session_interrupt(
         if stopped:
             secret_requests.end_waiting(connection, params.session_id, task_ids=stopped)
             saved_logins.end_waiting(connection, params.session_id, task_ids=stopped)
+            onepassword_broker.end_waiting(connection, params.session_id, task_ids=stopped)
             secure_forms.end_waiting(connection, params.session_id, task_ids=stopped)
         connection.agent.stop_descendants(task.id)
         if computer := connection.accounts.cloud_computer:

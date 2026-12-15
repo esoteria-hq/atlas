@@ -46,13 +46,14 @@ describe("editing and regenerating", () => {
     expect(run.replacing).toBe(1);
   });
 
-  it("pointing at the rep's message offers Edit, Copy and Send again; Send again asks it anew", async () => {
+  it("pointing at the user's message offers Edit, Copy, Reply and Send again; Send again asks it anew", async () => {
     const engine = new FakeEngine();
     const { user } = await openAcme(engine);
     const asked = within(messageSaying("How is Acme doing?"));
     expect(asked.getAllByRole("button").map((key) => key.getAttribute("aria-label"))).toEqual([
       "Edit message",
       "Copy",
+      "Reply",
       "Send again",
     ]);
 

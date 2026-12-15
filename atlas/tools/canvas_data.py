@@ -6,7 +6,7 @@ from typing import Any, cast
 
 from pydantic import BaseModel, Field
 
-from atlas.store import canvas_values, canvases
+from atlas.store import canvas_values, canvases, routines
 from atlas.tools import canvas_sources
 from atlas.tools.arguments import text
 from atlas.tools.canvas_sources import Json
@@ -53,6 +53,8 @@ async def set_data(args: JsonObject, context: ToolContext) -> str:
             " and every key the snapshot has with the same kind of value.",
             snapshot=slot.snapshot,
         )
+    task = context.run_state.task
+    run = routines.run_for(context.database, task) if task is not None else None
     canvas_values.put(
         context.database,
         found.id,
@@ -60,6 +62,8 @@ async def set_data(args: JsonObject, context: ToolContext) -> str:
         value,
         context.clock().timestamp(),
         canvas_sources.declaration(slot),
+        routine_id=run.routine_id if run is not None else None,
+        task_id=task.id if task is not None else None,
     )
     context.database.commit()
     return json.dumps(

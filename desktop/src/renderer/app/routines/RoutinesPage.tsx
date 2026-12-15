@@ -28,6 +28,7 @@ import { REVEALED } from "../shell/reveal-row";
 import { useScreenMeta } from "../shell/screen-meta";
 import { useWatchedApps } from "../trail";
 import { AtlasOwn } from "./AtlasOwn";
+import { CommerceSection } from "./CommerceSection";
 import { MORNING_BRIEF, MorningBriefGroup } from "./MorningBrief";
 import { NewRoutine } from "./NewRoutine";
 import { Figures, RoutineRow } from "./RoutineCards";
@@ -75,9 +76,14 @@ export function RoutinesPage() {
   const nav = useStore(useNavigator().$nav);
   const [openedFor, setOpenedFor] = useState<string | null>(null);
   const linked = nav.tab === "edit" ? mine?.find((item) => item.id === nav.id) : undefined;
+  const viewLinked =
+    nav.tab !== "edit" && nav.id ? page.rows?.find((item) => item.id === nav.id) : undefined;
   if (linked && openedFor !== linked.id) {
     setOpenedFor(linked.id);
     page.compose({ edit: linked });
+  } else if (viewLinked && openedFor !== viewLinked.id) {
+    setOpenedFor(viewLinked.id);
+    page.setOpen({ what: "runs", id: viewLinked.id });
   }
   const suggestionsRead = useRoutineSuggestions();
   const suggested = suggestionsRead.data ?? [];
@@ -147,6 +153,7 @@ export function RoutinesPage() {
                   onRetry={() => void read.refetch()}
                 />
               </Section>
+              <CommerceSection />
               <Ideas
                 ideas={ideasFrom(templates, page.rows ?? [])}
                 all={templates.length}

@@ -1,7 +1,7 @@
 // Electron floating BrowserWindow and native `.app` drag handler for the macOS permission coach.
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { app, BrowserWindow, screen } from "electron";
+import { app, BrowserWindow, screen, shell, systemPreferences } from "electron";
 import { answer, tell } from "../answer";
 import { loadAtlasPage } from "../app-page";
 import { mayOpenDevTools } from "../developer";
@@ -49,6 +49,24 @@ function atlasAppBundlePath(): string | null {
   return null;
 }
 
+const SYSTEM_SETTINGS_APP = "/System/Applications/System Settings.app";
+const SYSTEM_PREFERENCES_APP = "/System/Applications/System Preferences.app";
+const DRAG_YIELD_TIMEOUT_MS = 15_000;
+
+function systemSettingsAppPath(): string {
+  return existsSync(SYSTEM_SETTINGS_APP) ? SYSTEM_SETTINGS_APP : SYSTEM_PREFERENCES_APP;
+}
+
+function isSelfWorkspaceActivation(
+  userInfo: Record<string, unknown> | undefined,
+  pid: number,
+): boolean {
+  if (!userInfo) return false;
+  if (userInfo["NSApplicationProcessIdentifier"] === pid) return true;
+  const appValue = userInfo["NSWorkspaceApplicationKey"];
+  return typeof appValue === "string" && appValue.includes(` - ${pid})`);
+}
+
 let activeCoach: PermissionCoachController | null = null;
 
 /** Opens the floating drag-to-allow coach if `url` targets a supported macOS Privacy & Security
@@ -64,6 +82,37 @@ export function startPermissionCoach(grants: GrantPorts): PermissionCoachControl
   let win: BrowserWindow | null = null;
   let ready = false;
   let latestView: CoachView | null = null;
+  let dragYieldArmed = false;
+  let dragYieldTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const disarmDragYield = () => {
+    dragYieldArmed = false;
+    if (dragYieldTimer) {
+      clearTimeout(dragYieldTimer);
+      dragYieldTimer = null;
+    }
+  };
+
+  const armDragYield = () => {
+    disarmDragYield();
+    dragYieldArmed = true;
+    dragYieldTimer = setTimeout(disarmDragYield, DRAG_YIELD_TIMEOUT_MS);
+  };
+
+  // macOS promotes the drag-source app to frontmost on mouseUp, leaving System Settings' password
+  // sheet visible while keystrokes go to Atlas. Yielding activation back restores typing.
+  const workspaceSubId =
+    process.platform === "darwin"
+      ? systemPreferences.subscribeWorkspaceNotification(
+          "NSWorkspaceDidActivateApplicationNotification",
+          (_event, userInfo) => {
+            if (!dragYieldArmed || !latestView?.visible) return;
+            if (!isSelfWorkspaceActivation(userInfo, process.pid)) return;
+            disarmDragYield();
+            void shell.openPath(systemSettingsAppPath());
+          },
+        )
+      : null;
 
   const ensureWindow = (): BrowserWindow => {
     if (win && !win.isDestroyed()) return win;
@@ -81,6 +130,7 @@ export function startPermissionCoach(grants: GrantPorts): PermissionCoachControl
       fullscreenable: false,
       skipTaskbar: true,
       hasShadow: false,
+      focusable: false,
       acceptFirstMouse: true,
       type: process.platform === "darwin" ? "panel" : "toolbar",
       webPreferences: {
@@ -149,15 +199,18 @@ export function startPermissionCoach(grants: GrantPorts): PermissionCoachControl
     openPane: (key) => openGrantSettings(grants, key),
     show: pushView,
     hide: () => {
+      disarmDragYield();
       latestView = null;
       if (win && !win.isDestroyed()) win.hide();
     },
     position: positionWindow,
     focusMainWindow: () => {
+      disarmDragYield();
       if (process.platform === "darwin") app.focus({ steal: true });
       showMainWindow();
     },
     reopen: () => {
+      disarmDragYield();
       app.relaunch();
       app.quit();
     },
@@ -181,6 +234,7 @@ export function startPermissionCoach(grants: GrantPorts): PermissionCoachControl
     startDrag: (event, iconDataUrl?: string) => {
       const bundle = atlasAppBundlePath();
       if (!bundle) return;
+      if (process.platform === "darwin" && latestView?.visible) armDragYield();
       event.sender.startDrag({
         file: bundle,
         icon: dragPreviewIcon(iconDataUrl),
@@ -189,6 +243,10 @@ export function startPermissionCoach(grants: GrantPorts): PermissionCoachControl
   });
 
   app.once("before-quit", () => {
+    disarmDragYield();
+    if (workspaceSubId !== null) {
+      systemPreferences.unsubscribeWorkspaceNotification(workspaceSubId);
+    }
     controller.stop();
     if (activeCoach === controller) activeCoach = null;
     if (win && !win.isDestroyed()) win.destroy();

@@ -31,6 +31,9 @@ NEEDS_THE_USER = {
     "RemapSecureFormFields",
     "EnterSignInCode",
     "UsePasswordManager",
+    "GetOnePasswordStatus",
+    "RequestOnePasswordLogins",
+    "FillOnePasswordLogin",
     "FillSentValue",
     # The chat's own (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
     "RequestTakeOver",

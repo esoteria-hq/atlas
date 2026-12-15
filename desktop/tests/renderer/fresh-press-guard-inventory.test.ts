@@ -37,6 +37,7 @@ describe("one fresh-press guard per page", () => {
   it("every window main opens loads a guarded page or is named here with why it needs none", () => {
     expect(named(/new BrowserWindow\(/)).toEqual([
       "main/canvas-pdf.ts", // offscreen, printed to PDF, never shown or keyed
+      "main/canvas-render.ts", // offscreen, captured to PNG, never shown or keyed
       "main/capsule.ts", // renderer/index.html#capsule: guarded
       "main/compose/point-picker.ts", // crosshair overlay data: page; only Escape cancels via before-input-event
       "main/compose/ring-window.ts", // a data: page with no keys
@@ -102,6 +103,8 @@ describe("one fresh-press guard per page", () => {
       "renderer/app/files/ReviewCommentsTray.tsx", // ⌘Return only, refused held everywhere
       "renderer/app/meeting/WriteUpTab.tsx (marked)", // its box sends on Return
       "renderer/app/memory/FileSections.tsx", // ⌘Return only, refused held everywhere
+      // PromptField carries actsOnReturn; picks active @ mention on Enter
+      "renderer/app/session/Composer.tsx",
       "renderer/components/ui/prompt-field.tsx (marked)", // sends its form on Return
     ]);
   });

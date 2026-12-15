@@ -10,6 +10,8 @@ import json
 import os
 import re
 import shutil
+import signal
+import socket
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
@@ -363,6 +365,7 @@ class Chrome:
         if self._languages:
             saved.setdefault("intl", {})["accept_languages"] = self._languages
         _write_preferences(preferences, saved)
+        await close_left_over(self._profile_dir)
         await asyncio.to_thread(drop_caches, self._profile_dir)
         port_file = self._profile_dir / "DevToolsActivePort"
         port_file.unlink(missing_ok=True)
@@ -525,26 +528,106 @@ class Chrome:
 async def close_left_over(profile: Path) -> None:
     """A Chrome an earlier service left running on `profile` quits, and has once this returns."""
     lines = await asyncio.to_thread(_lines_of, profile / "DevToolsActivePort")
-    if len(lines) < 2:
-        return
-    try:
-        async with websockets.connect(
-            f"ws://127.0.0.1:{lines[0]}{lines[1]}", open_timeout=2
-        ) as left:
-            await left.send(json.dumps({"id": 1, "method": "Browser.close"}))
-            with contextlib.suppress(websockets.ConnectionClosed, TimeoutError):
-                await asyncio.wait_for(left.wait_closed(), _START_SECONDS)
-    except (OSError, TimeoutError, websockets.InvalidHandshake, websockets.InvalidURI):
-        return
-    loop = asyncio.get_running_loop()
-    deadline = loop.time() + _START_SECONDS
-    while loop.time() < deadline:
+    if len(lines) >= 2:
         try:
-            _, writer = await asyncio.open_connection("127.0.0.1", int(lines[0]))
-        except OSError:
-            return
-        writer.close()
-        await asyncio.sleep(0.1)
+            async with websockets.connect(
+                f"ws://127.0.0.1:{lines[0]}{lines[1]}", open_timeout=2
+            ) as left:
+                await left.send(json.dumps({"id": 1, "method": "Browser.close"}))
+                with contextlib.suppress(websockets.ConnectionClosed, TimeoutError):
+                    await asyncio.wait_for(left.wait_closed(), _START_SECONDS)
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + _START_SECONDS
+            while loop.time() < deadline:
+                try:
+                    _, writer = await asyncio.open_connection("127.0.0.1", int(lines[0]))
+                except OSError:
+                    break
+                writer.close()
+                await asyncio.sleep(0.1)
+        except (OSError, TimeoutError, websockets.InvalidHandshake, websockets.InvalidURI):
+            pass
+    await _close_singleton_holder(profile)
+
+
+async def _close_singleton_holder(profile: Path) -> None:
+    """Stop a leftover Chrome still holding `profile`'s SingletonLock when DevToolsActivePort is
+    gone or unanswered, and clear stale local lock symlinks once no Chrome owns the profile."""
+    if sys.platform == "win32":
+        return
+    held = await asyncio.to_thread(_singleton_holder, profile)
+    if held is None:
+        return
+    host, pid = held
+    local_hosts = {socket.gethostname()}
+    if hasattr(os, "uname"):
+        local_hosts.add(os.uname().nodename)
+    alive = _pid_alive(pid)
+    uses = alive and await asyncio.to_thread(_process_uses_profile, pid, profile)
+    if uses:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.kill(pid, signal.SIGTERM)
+        if not await _wait_pid_exit(pid, _CLOSE_SECONDS):
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(pid, signal.SIGKILL)
+            await _wait_pid_exit(pid, 5.0)
+        alive = _pid_alive(pid)
+    if not alive or (host in local_hosts and not uses):
+        for name in ("SingletonLock", "SingletonSocket", "SingletonCookie"):
+            with contextlib.suppress(OSError):
+                (profile / name).unlink(missing_ok=True)
+
+
+def _singleton_holder(profile: Path) -> tuple[str, int] | None:
+    lock = profile / "SingletonLock"
+    if not lock.is_symlink():
+        return None
+    with contextlib.suppress(OSError):
+        host, sep, raw_pid = os.readlink(lock).rpartition("-")
+        if sep and raw_pid.isdigit() and (pid := int(raw_pid)) > 0:
+            return host, pid
+    return None
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+async def _wait_pid_exit(pid: int, seconds: float) -> bool:
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + seconds
+    while loop.time() < deadline:
+        if not _pid_alive(pid):
+            return True
+        await asyncio.sleep(0.05)
+    return not _pid_alive(pid)
+
+
+def _process_uses_profile(pid: int, profile: Path) -> bool:
+    targets = {f"--user-data-dir={profile}", f"--user-data-dir={profile.resolve()}"}
+    proc = Path(f"/proc/{pid}/cmdline")
+    if proc.is_file():
+        with contextlib.suppress(OSError):
+            args = proc.read_bytes().decode("utf-8", errors="replace").split("\0")
+            return any(arg in targets for arg in args)
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        said = subprocess.run(
+            ["ps", "-o", "command=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            check=False,
+        ).stdout
+        return any(f"{target} " in said or said.rstrip().endswith(target) for target in targets)
+    return False
 
 
 def _lines_of(path: Path) -> list[str]:

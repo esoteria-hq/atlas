@@ -13,11 +13,12 @@ from atlas.store.chat_lifecycles import (
     CARD_WORK_AREAS,
     COMPACTION_ATTEMPTS,
     DEMONSTRATIONS,
+    ONEPASSWORD_LOGIN_REQUESTS,
     SECRET_REQUESTS,
     WORK_AREAS,
 )
 from atlas.store.lifecycle import Lifecycle
-from atlas.store.money_lifecycles import FINANCIAL_CARDS
+from atlas.store.money_lifecycles import COMMERCE_WATCHES, FINANCIAL_CARDS, SHOPPING_CART_ITEMS
 from atlas.store.proactive_lifecycles import FAILED_YESES, WAKE_UPS
 
 type TaskStatus = Literal["ready", "running", "waiting", "completed", "failed", "stopped"]
@@ -687,8 +688,11 @@ DECLARED: tuple[Lifecycle[Any, Any], ...] = (
     SAVED_LOGIN_ROWS,
     SENT_MESSAGES,
     WRITE_UP_PARTS,
+    ONEPASSWORD_LOGIN_REQUESTS,
     SECRET_REQUESTS,
     FINANCIAL_CARDS,
+    COMMERCE_WATCHES,
+    SHOPPING_CART_ITEMS,
     COMPACTION_ATTEMPTS,
     DEMONSTRATIONS,
     WORK_AREAS,

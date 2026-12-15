@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
+from atlas.store.shopping_cart import validate_image_data_url
 from atlas.tools.registry import (
     JsonObject,
     ToolContext,
@@ -33,10 +34,29 @@ def _web_page(url: str) -> str:
     return url
 
 
+def _optional_web_page(url: str) -> str:
+    return _web_page(url) if url else ""
+
+
 type _Url = Annotated[
     str,
     AfterValidator(_web_page),
     Field(max_length=2000, description="The web page you read it on, as you read it."),
+]
+type _OptionalUrl = Annotated[
+    str,
+    AfterValidator(_optional_web_page),
+    Field(max_length=2000, description="Optional http or https web page URL."),
+]
+type _ImageDataUrl = Annotated[
+    str,
+    AfterValidator(validate_image_data_url),
+    Field(
+        description=(
+            "Optional base64 data URL (image/png, image/jpeg, or image/webp, <= 200 KB); "
+            "http, https, and svg URLs are rejected."
+        )
+    ),
 ]
 type _Words = Annotated[str, Field(min_length=1, max_length=300)]
 
@@ -60,6 +80,81 @@ class Headline(_Card):
     )
 
 
+class ProductVariant(_Card):
+    """Selectable product option (color, size, finish) shown on a rich product card."""
+
+    label: _Words = Field(description="Option label as the page shows it: Matte Black.")
+    color_hex: str = Field(default="", description="Optional hex color swatch, e.g. #18181B.")
+    price: str = Field(default="", description="Optional price for this option as shown.")
+    in_stock: bool = Field(default=True, description="Whether this option is in stock.")
+    url: _OptionalUrl = ""
+    image_data_url: _ImageDataUrl = ""
+
+
+class ProductOffer(_Card):
+    """One store's price, shipping estimate, and page link for multi-store comparison."""
+
+    seller: _Words = Field(description="Store or seller name: Fellow.")
+    price: _Words = Field(description="Offer price as the page shows it: $195.00.")
+    delivery: str = Field(default="", description="Delivery estimate or shipping note.")
+    url: _OptionalUrl = ""
+    in_stock: bool = Field(default=True, description="Whether this offer is in stock.")
+    note: str = Field(default="", description="Short offer note such as member pricing.")
+
+
+class ProductSpec(_Card):
+    """One label/value hardware or product specification row."""
+
+    label: _Words = Field(description="Specification label: Capacity.")
+    value: _Words = Field(description="Specification value: 0.9 L.")
+
+
+class ProductRich(_Card):
+    """Optional rich commerce product details, variants, multi-store offers, and specs."""
+
+    store_domain: str = Field(default="", description="Merchant domain: fellowproducts.com.")
+    original_price: str = Field(default="", description="Original price before discount: $225.00.")
+    savings_label: str = Field(default="", description="Savings callout: Save $30.")
+    badge: str = Field(default="", description="Short badge such as Top pick.")
+    rating_count: int = Field(default=0, ge=0, description="Review count if shown.")
+    image_data_url: _ImageDataUrl = ""
+    about: str = Field(default="", max_length=600, description="Short product overview.")
+    review_summary: str = Field(default="", max_length=400, description="Customer review summary.")
+    in_stock: bool = Field(default=True, description="Whether the featured item is in stock.")
+    variants: list[ProductVariant] = Field(
+        default_factory=list[ProductVariant], description="Selectable product variants."
+    )
+    offers: list[ProductOffer] = Field(
+        default_factory=list[ProductOffer], description="Seller price comparison rows."
+    )
+    specs: list[ProductSpec] = Field(
+        default_factory=list[ProductSpec], description="Hardware or product spec rows."
+    )
+
+
+type ShipmentStage = Literal[
+    "ordered", "shipped", "out_for_delivery", "delivered", "delayed", "cancelled"
+]
+
+
+class ShipmentTracking(_Card):
+    """Optional 4-stage live progress and folded prior scans for a tracked shipment."""
+
+    delivery_id: str = Field(default="", description="Tracked delivery id if persisted.")
+    stage: ShipmentStage = Field(
+        default="ordered",
+        description="Normalized stage: ordered, shipped, out_for_delivery, delivered, delayed, "
+        "or cancelled.",
+    )
+    order_number: str = Field(default="", description="Merchant order number if shown.")
+    merchant: str = Field(default="", description="Merchant name if shown.")
+    latest_scan: str = Field(default="", description="Most recent carrier scan and timestamp.")
+    previous_updates: list[str] = Field(
+        default_factory=list[str], description="Folded prior carrier updates, newest first."
+    )
+    superseded_count: int = Field(default=0, ge=0, description="Number of folded prior scans.")
+
+
 class Product(_Card):
     kind: Literal["product"]
     name: _Words
@@ -68,6 +163,11 @@ class Product(_Card):
     url: _Url
     rating: float | None = Field(default=None, ge=0, le=5, description="Out of 5 stars.")
     availability: _Words | None = Field(default=None, description="As the page says: in stock.")
+    rich: ProductRich | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Optional rich shopping details, variants, store offers, specs, and image.",
+    )
 
 
 class Shipment(_Card):
@@ -78,6 +178,11 @@ class Shipment(_Card):
     url: _Url = Field(description="The tracking page you read.")
     arrival: _Words | None = Field(
         default=None, description="When it arrives, as the tracking page says: today by 7 PM."
+    )
+    tracking: ShipmentTracking | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Optional 4-stage tracking state and folded prior updates.",
     )
 
 

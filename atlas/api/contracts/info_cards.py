@@ -27,6 +27,60 @@ class HeadlineCard(BaseModel):
     )
 
 
+class ProductVariant(BaseModel):
+    """One selectable option combination (color, size, finish) on a rich product card."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str
+    color_hex: str = ""
+    price: str = ""
+    in_stock: bool = True
+    url: str = ""
+    image_data_url: str = ""
+
+
+class ProductOffer(BaseModel):
+    """One store's price, delivery estimate, and link in a product card's seller comparison."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    seller: str
+    price: str
+    delivery: str = ""
+    url: str = ""
+    in_stock: bool = True
+    note: str = ""
+
+
+class ProductSpec(BaseModel):
+    """One label/value hardware or product specification row."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str
+    value: str
+
+
+class ProductRich(BaseModel):
+    """Rich discovery details shown on commerce product cards without breaking compact rows."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    store_domain: str = ""
+    original_price: str = ""
+    savings_label: str = ""
+    badge: str = ""
+    rating_count: int = 0
+    image_data_url: str = ""
+    about: str = ""
+    review_summary: str = ""
+    in_stock: bool = True
+    variants: list[ProductVariant] = Field(default_factory=list[ProductVariant])
+    offers: list[ProductOffer] = Field(default_factory=list[ProductOffer])
+    specs: list[ProductSpec] = Field(default_factory=list[ProductSpec])
+
+
 class ProductCard(BaseModel):
     """Something Atlas recommends buying, as its page shows it."""
 
@@ -39,6 +93,26 @@ class ProductCard(BaseModel):
     url: str
     rating: float | None = Field(description="Out of 5 stars; null when the page showed none.")
     availability: str | None = Field(description='"in stock"; null when the page didn\'t say.')
+    rich: ProductRich | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+type ShipmentStage = Literal[
+    "ordered", "shipped", "out_for_delivery", "delivered", "delayed", "cancelled"
+]
+
+
+class ShipmentTracking(BaseModel):
+    """Live 4-stage tracking details and folded scan history for commerce shipments."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    delivery_id: str = ""
+    stage: ShipmentStage = "ordered"
+    order_number: str = ""
+    merchant: str = ""
+    latest_scan: str = ""
+    previous_updates: list[str] = Field(default_factory=list[str])
+    superseded_count: int = 0
 
 
 class ShipmentCard(BaseModel):
@@ -56,6 +130,7 @@ class ShipmentCard(BaseModel):
             'When it arrives, as the tracking page says: "today by 7 PM"; null when it doesn\'t.'
         )
     )
+    tracking: ShipmentTracking | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class PlaceCard(BaseModel):

@@ -381,12 +381,14 @@ def _cards_viewed(
                 if execution_id and card.status == "pending"
                 else None,
                 "urgency": _card_urgency(database, owner, card, stuck, now),
-                "place": "chat" if card.session_id in in_chats else "approvals",
+                "place": "approvals"
+                if card.payload.get("place_in_approvals")
+                else ("chat" if card.session_id in in_chats else "approvals"),
                 "area": (resolved_area := card.area or session_areas.get(card.session_id)),
                 "review_problem": review_problem(database, card, now),
                 "category": financial_value["category"]
                 if financial_value and financial_value["category"]
-                else category,
+                else ("save" if card.payload.get("category") == "save" else category),
                 "category_reason": financial_value["assessment"]["reason"]
                 if financial_value and financial_value["assessment"]
                 else reason,

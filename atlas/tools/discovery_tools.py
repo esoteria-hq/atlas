@@ -528,6 +528,7 @@ _TASK_WORDS = {
     "WriteCanvas": "canvas dashboard report memo page chart table metrics write",
     "EditCanvas": "canvas dashboard report memo page change update edit",
     "ReadCanvas": "canvas dashboard report memo page read source",
+    "PreviewCanvas": "canvas screenshot render preview inspect visual check look at canvas",
     "ListCanvases": "canvas dashboard report memo page list find",
     "SetCanvasData": "canvas dashboard numbers figures slot routine refresh update data",
     "SaveCanvasImage": "canvas picture image screenshot chart photo logo add asset",
@@ -608,6 +609,9 @@ _TASK_WORDS = {
     "DeleteVaultEntry": "vault remove delete contact entry",
     "FillVaultLogin": "sign in log in login password username vault fill saved",
     "UsePasswordManager": "1password bitwarden password manager sign in log in login fill",
+    "GetOnePasswordStatus": "1password status connection detected active lease pairing",
+    "RequestOnePasswordLogins": "1password broker sign in log in login approve card totp 2fa",
+    "FillOnePasswordLogin": "1password fill username password totp 2fa otp browser login",
     "EnterSignInCode": (
         "sign in log in code otp 2fa verification one time emailed email inbox magic link"
     ),

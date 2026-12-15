@@ -190,7 +190,8 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         message_files messages model_setup_cards notepad_pages offers passkey_challenges
         research_runs researches returned_cards review_source_guards reviewed_calls
         routine_cards run_marks run_texts runs screen_endings screen_hand_overs
-        sends_not_made_again sessions spoken_approval_confirms tasks trace_call_texts
+        sends_not_made_again sessions shopping_cart_items spoken_approval_confirms
+        tasks trace_call_texts
         trace_calls trace_tool_calls voice_memo_audio
         """,
     ),
@@ -203,8 +204,8 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         coding_jobs compaction_attempts compaction_coverage computer_admissions
         connector_result_sources execution_answers execution_attention execution_cards
         execution_followups execution_input_files login_cards mac_shell_jobs
-        message_notes model_request_estimates notepad_reads question_attention
-        reconnect_waits requested_actions routine_progress routine_retries
+        message_notes model_request_estimates notepad_reads onepassword_login_requests
+        question_attention reconnect_waits requested_actions routine_progress routine_retries
         routine_run_changes routine_run_starts saved_login_rows secret_requests
         secure_forms sent_messages status_cards stuck_cards task_authority
         task_checkpoint_attempts task_checkpoints task_fences task_notifications
@@ -244,6 +245,7 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         campaign_providers campaign_reply_work campaign_revisions campaign_work campaigns
         canvas_images canvas_live_consents canvas_refreshes canvas_source_values
         canvas_versions canvases card_seen cloud_secrets coding_agent_choices
+        commerce_deliveries commerce_spend_log commerce_watches
         computer_cost_checkpoint connections connector_instructions
         connector_write_intents custom_mcp custom_webhook_receipts
         declared_resource_watches device_action_receipts device_source_bootstraps

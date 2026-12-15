@@ -19,6 +19,7 @@ from atlas.api.contracts.canvases import (
     CanvasImageParams,
     CanvasImageResult,
     CanvasImageView,
+    CanvasLinkedRoutine,
     CanvasParams,
     CanvasRefreshResult,
     CanvasVersionEntry,
@@ -72,6 +73,17 @@ def _declared(found: canvases.Canvas) -> list[canvas_sources.Source]:
     return _declared_source(found.current.source)
 
 
+def _linked_routine(item: canvases.LinkedRoutine) -> CanvasLinkedRoutine:
+    return CanvasLinkedRoutine(
+        id=item.id,
+        name=item.name,
+        enabled=item.enabled,
+        schedule=item.schedule,
+        last_run_at=item.last_run_at,
+        last_updated_at=item.last_updated_at,
+    )
+
+
 async def get(connection: Connection, params: CanvasGetParams) -> CanvasGetResult:
     found = _shown(connection.database, params.file_id)
     if found is None or found.current is None:
@@ -84,6 +96,13 @@ async def get(connection: Connection, params: CanvasGetParams) -> CanvasGetResul
     if target is None:
         return CanvasGetResult(canvas=None)
     declared = _declared_source(target.source)
+    linked, updated_by = canvases.routine_links(
+        connection.database,
+        found.id,
+        version_file_id=target.file_id,
+        version_created_at=target.created_at,
+        latest=params.version is None or target.version == found.current.version,
+    )
     return CanvasGetResult(
         canvas=CanvasView(
             canvas_id=found.id,
@@ -103,6 +122,8 @@ async def get(connection: Connection, params: CanvasGetParams) -> CanvasGetResul
                 if found.feedback is not None and found.feedback.version == target.version
                 else None
             ),
+            linked_routines=[_linked_routine(item) for item in linked],
+            updated_by_routine=_linked_routine(updated_by) if updated_by is not None else None,
         )
     )
 

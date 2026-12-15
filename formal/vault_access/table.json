@@ -2,8 +2,13 @@
   "delete": [
     {"asked":"contact","stored":"contact","allowed":true},
     {"asked":"contact","stored":"login","allowed":false},
+    {"asked":"contact","stored":"payment_card","allowed":false},
     {"asked":"login","stored":"contact","allowed":false},
-    {"asked":"login","stored":"login","allowed":false}
+    {"asked":"login","stored":"login","allowed":false},
+    {"asked":"login","stored":"payment_card","allowed":false},
+    {"asked":"payment_card","stored":"contact","allowed":false},
+    {"asked":"payment_card","stored":"login","allowed":false},
+    {"asked":"payment_card","stored":"payment_card","allowed":false}
   ],
   "replaceGenerated": [
     {"createdGenerated":false,"signingUpSameSession":false,"allowed":false},
@@ -25,6 +30,10 @@
     {"kind":"login","setsNonBlankHint":false,"changesOtherContactField":false,"maySkip":true},
     {"kind":"login","setsNonBlankHint":false,"changesOtherContactField":true,"maySkip":true},
     {"kind":"login","setsNonBlankHint":true,"changesOtherContactField":false,"maySkip":false},
-    {"kind":"login","setsNonBlankHint":true,"changesOtherContactField":true,"maySkip":false}
+    {"kind":"login","setsNonBlankHint":true,"changesOtherContactField":true,"maySkip":false},
+    {"kind":"payment_card","setsNonBlankHint":false,"changesOtherContactField":false,"maySkip":true},
+    {"kind":"payment_card","setsNonBlankHint":false,"changesOtherContactField":true,"maySkip":true},
+    {"kind":"payment_card","setsNonBlankHint":true,"changesOtherContactField":false,"maySkip":false},
+    {"kind":"payment_card","setsNonBlankHint":true,"changesOtherContactField":true,"maySkip":false}
   ]
 }

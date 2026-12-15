@@ -53,6 +53,7 @@ const NATIVE_CATEGORY: Readonly<Record<string, Category>> = {
   whatsapp_business: "communication",
   agentmail: "communication",
   okta: "operations",
+  onepassword: "operations",
   gusto: "hr",
   docusign: "operations",
   x: "marketing",

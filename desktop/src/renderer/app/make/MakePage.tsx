@@ -96,12 +96,17 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const openId = useStore(navigator.$nav).view?.piece || null;
   const siteId = useStore(navigator.$nav).view?.site || null;
   const site = useSite(siteId);
-  const opened = openId ? (pieces.find((piece) => piece.id === openId) ?? null) : null;
+  const opened = openId
+    ? (pieces.find((piece) => piece.id === openId || piece.versions.some((v) => v.id === openId)) ??
+      null)
+    : null;
   const [selected, setSelected] = useState<string | null>(null);
   const shownId =
     opened && selected && opened.versions.some((one) => one.id === selected)
       ? selected
-      : (opened?.versions[0]?.id ?? null);
+      : opened && openId && opened.versions.some((one) => one.id === openId)
+        ? openId
+        : (opened?.versions[0]?.id ?? null);
   const shownFile = opened?.versions.find((one) => one.id === shownId) ?? null;
   const make = areaLabel("make");
   const openFace = opened?.versions[0];
@@ -299,15 +304,17 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     navigator.remember({ piece: piece.id });
   };
 
-  const close = (focusId: string | null = openId) => {
+  const close = (focusId?: string | null) => {
+    const targetId = focusId === undefined ? (opened?.id ?? openId) : focusId;
     navigator.remember({ piece: "" });
+    setSelected(null);
     setChanging(null);
     setPicked(null);
     setRevising(false);
     nextFrame(() => {
       const main = document.querySelector("main");
-      const tile = focusId
-        ? document.querySelector<HTMLElement>(`[data-piece="${CSS.escape(focusId)}"]`)
+      const tile = targetId
+        ? document.querySelector<HTMLElement>(`[data-piece="${CSS.escape(targetId)}"]`)
         : null;
       tile?.focus({ preventScroll: true });
       const place = () => {
@@ -328,7 +335,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   };
 
   const deleted = () => {
-    const at = pieces.findIndex((piece) => piece.id === openId);
+    const at = pieces.findIndex((piece) => piece.id === (opened?.id ?? openId));
     const next = pieces[at + 1] ?? pieces[at - 1];
     close(next?.id ?? null);
   };

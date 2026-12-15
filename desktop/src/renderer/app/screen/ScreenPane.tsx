@@ -128,7 +128,10 @@ function useScreenDrawing(
   const onView = (view: ScreenView) => {
     view.setViewOnly(screen.$screen.get().holder !== "user");
     view.onClipped((way, typed, whole) => setClipNote(clipWords(way, typed, whole)));
-    view.onStatus((status) => setClosed(status.chrome === "closed"));
+    view.onStatus((status) => {
+      setClosed(status.chrome === "closed");
+      screen.setChromeStatus(status.chrome);
+    });
     view.onPage(setPage);
     view.onTabs(setTabs);
     view.onDialog((shown) => setDialog(shown.open ? shown : null));

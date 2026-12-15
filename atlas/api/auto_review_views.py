@@ -31,6 +31,8 @@ _APPS = {
     "routine_manage": "Routines",
     "routine_schedule": "Routines",
     "UpdateSkill": "Skills",
+    "WebFetch": "Web",
+    "WebSearch": "Web",
     **{name: "Your computer" for name in DRIVES_THE_USERS_COMPUTER},
 }
 
@@ -55,6 +57,7 @@ _DOES = {
     "SendEmail": "send from {account}",
     "SendSlackMessage": "send from Slack",
     "SendIMessage": "send a text",
+    "WebSearch": "search the web",
 }
 _AS_ITS_CARD_SAYS = frozenset({"RunComputerCommand", "CodingAgent"})
 
@@ -139,7 +142,11 @@ def auto_review_title(card: Card, routine: str | None = None) -> str:
     ):
         does = _ROUTINE_STARTS[action].format(name=f"“{routine}”" if routine else "")
         return f"Allow Atlas to {' '.join(does.split())}?"
-    if works_the_computer(tool) and tool not in _DOES:
+    if tool == "WebFetch":
+        arguments = cast(dict[str, Any], card.payload.get("arguments") or {})
+        site = site_of(arguments) or site_of(_evidence(card))
+        does = f"read a page on {site}" if site else "read a web page"
+    elif works_the_computer(tool) and tool not in _DOES:
         site = site_of(_evidence(card))
         does = f"act on {site}" if site else "act on a website"
     elif tool in _AS_ITS_CARD_SAYS and (drawn := _drawn(card, tool)) is not None:

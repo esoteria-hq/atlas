@@ -1,6 +1,8 @@
 # Web lookups that could carry data out are reviewed
 
-Status: accepted (2026-12-04).
+Status: superseded (2026-12-15; `WebFetch` and `WebSearch` no longer go through Auto Review,
+matching Grok Bot's read-only web lookup posture while keeping deterministic `carries_a_secret`
+refusal on `WebFetch`).
 
 WebFetch and WebSearch never met a card or Auto Review: they only read. But a fetch sends its
 whole address to the site, so an injected email could get Atlas to read

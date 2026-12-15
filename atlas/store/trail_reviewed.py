@@ -51,6 +51,7 @@ _DID: dict[str, tuple[str, str]] = {
     "WebSearch": ("Searched the web", "web"),
     "EnterSignInCode": ("Used a sign-in code or link from your inbox", "sign_in"),
     "UsePasswordManager": ("Used your password manager", "sign_in"),
+    "FillOnePasswordLogin": ("Filled a login from 1Password", "sign_in"),
     "SaveVaultEntry": ("Saved details to your Vault", "vault"),
     "EditVaultEntry": ("Updated an entry in your Vault", "vault"),
     "UpdateStandingChecks": ("Added a standing check", "standing_check"),

@@ -255,7 +255,8 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
     case "secure_form.card":
     case "mcp_app.card":
     case "secret_request.card":
-    case "saved_login.card": {
+    case "saved_login.card":
+    case "onepassword.login_request": {
       const asked = askedCardOf(event);
       return asked?.asking ? withCall(reply, asked.callId) : {};
     }

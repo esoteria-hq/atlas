@@ -3,11 +3,12 @@
 
 import sqlite3
 from collections.abc import Collection
+from contextlib import suppress
 
 from atlas.apps import switched_off
 from atlas.config import finance_switched_on
 from atlas.connections.reach import does
-from atlas.store import custom_mcp, devices
+from atlas.store import custom_mcp, devices, vault
 from atlas.store.connections import Connection, list_connections
 from atlas.tools.registry import (
     Account,
@@ -28,6 +29,9 @@ def _served_tools(
     ]
     custom_entries = custom_mcp.listing(database)
     has_custom = any(not working_only or c.state == "connected" for c in custom_entries)
+    has_vault_cards = False
+    with suppress(vault.VaultUnavailable):
+        has_vault_cards = bool(vault.payment_cards(database))
 
     def serves(connection: Connection, kind: str | None, provider: str | None) -> bool:
         return (
@@ -43,6 +47,8 @@ def _served_tools(
             case OnTheMac(connector):
                 return bool(devices.with_connector(database, connector))
             case Account(kind, provider):
+                if name == "RequestCardPurchase" and has_vault_cards:
+                    return True
                 return (kind == "apps" and has_custom) or any(
                     serves(connection, kind, provider) for connection in connections
                 )

@@ -20,7 +20,10 @@ import { useNavigator } from "../../store/nav";
 import { ScreenContext } from "../../store/screen";
 import { atom } from "nanostores";
 import { $arrived, $asking, press } from "../../store/voice";
+import { useKeysWait } from "../../store/reach";
 import { useTakesSpokenYes } from "../../store/lit-card";
+import { worthOf } from "../../api/worth";
+import { bookOf } from "./CategoryTag";
 import { spokenRuleOf } from "../../../shared/spoken-rule";
 import { useHeldBy, useWaitsOn } from "./card-voice";
 import { useLostApp } from "./lost-app";
@@ -96,6 +99,19 @@ export function CardKeys({
   const myself = useSendsMyself(card);
   const yesHeard = useTakesSpokenYes(card.id, spokenRuleOf(card));
   const asking = useStore($asking)?.target === card.id;
+  const arrived = useStore($arrived) === card.id;
+  const unreachable = useKeysWait();
+  const knownBook = bookOf({
+    financial: card.financial,
+    worth: worthOf(card),
+    category: card.category,
+  });
+  const savePurchase =
+    knownBook === null &&
+    card.kind === "finance.buy" &&
+    (card.category === "save" ||
+      (card.body.kind === "finance.buy" && Boolean(card.body.purchase.savings_display)));
+  const mainLabel = failedBeforeOf(card) ? yesNowKey(yesKey(card)) : yesKey(card);
   const waitsOn = useWaitsOn(card);
   const heldInChat = useHeldBy(card) !== null && !waitsOn;
   const navigator = useNavigator();
@@ -181,13 +197,25 @@ export function CardKeys({
               <Icon name="plug" size="s" />
               {reconnect.words}
             </CardMainKey>
-          ) : card.charge?.refused ? null : (
+          ) : card.charge?.refused ? null : savePurchase ? (
+            <Button
+              size="sm"
+              keepWidth
+              data-main-key={lit || arrived ? "" : undefined}
+              variant={lit || arrived ? "save" : "quiet"}
+              disabled={deciding || held !== null || !ready || unreachable}
+              title={held ?? undefined}
+              onClick={onYes}
+            >
+              {mainLabel}
+            </Button>
+          ) : (
             <CardMainKey
               disabled={deciding || held !== null || !ready}
               title={held ?? undefined}
               onClick={onYes}
             >
-              {failedBeforeOf(card) ? yesNowKey(yesKey(card)) : yesKey(card)}
+              {mainLabel}
             </CardMainKey>
           )}
         </>

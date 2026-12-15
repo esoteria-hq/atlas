@@ -14,7 +14,18 @@ from atlas.vault_passwords import PasswordRules
 from atlas.vault_totp import normalize_totp_secret, totp_code
 from atlas.web_origins import site_origin
 
-type VaultKind = Literal["contact", "login"]
+type VaultKind = Literal["contact", "login", "payment_card"]
+type WalletKind = Literal["card", "shop_pay"]
+type CardBrand = Literal[
+    "Visa",
+    "Mastercard",
+    "American Express",
+    "Discover",
+    "JCB",
+    "Diners Club",
+    "UnionPay",
+    "Card",
+]
 # Who made a login: the user (Settings › Vault), the Secure Form, or Atlas at a sign-up.
 type LoginCreator = Literal["user", "secure_form", "generated"]
 type LoginPart = Literal["username", "password", "totp"]
@@ -197,6 +208,148 @@ class LoginDetails(BaseModel):
         return self.password.get_secret_value()
 
 
+_CARD_DIGITS = re.compile(r"[^\d]")
+
+
+def _normalize_card_number(raw: str) -> str:
+    """Strip whitespace and dashes from a payment card number."""
+    return _CARD_DIGITS.sub("", raw)
+
+
+def _luhn_valid(digits: str) -> bool:
+    """True when `digits` has 12 to 19 ASCII digits and passes Luhn check."""
+    if not (12 <= len(digits) <= 19 and digits.isascii() and digits.isdigit()):
+        return False
+    total = 0
+    for idx, ch in enumerate(reversed(digits)):
+        val = int(ch)
+        if idx % 2 == 1:
+            val *= 2
+            if val > 9:
+                val -= 9
+        total += val
+    return total % 10 == 0
+
+
+_CARD_BRAND_RANGES: tuple[tuple[int, int, CardBrand], ...] = (
+    (4, 4, "Visa"),
+    (51, 55, "Mastercard"),
+    (2221, 2720, "Mastercard"),
+    (34, 34, "American Express"),
+    (37, 37, "American Express"),
+    (6011, 6011, "Discover"),
+    (65, 65, "Discover"),
+    (644, 649, "Discover"),
+    (3528, 3589, "JCB"),
+    (36, 36, "Diners Club"),
+    (38, 39, "Diners Club"),
+    (300, 305, "Diners Club"),
+    (62, 62, "UnionPay"),
+)
+
+
+def _detect_card_brand(digits: str) -> CardBrand:
+    """Infer standard card network from the primary account number prefix."""
+    for low, high, brand in _CARD_BRAND_RANGES:
+        width = len(str(low))
+        if len(digits) >= width and low <= int(digits[:width]) <= high:
+            return brand
+    return "Card"
+
+
+class PaymentCardDetails(BaseModel):
+    """Sealed payment card stored in the Vault; PAN and CVC are SecretStr only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    number: Annotated[SecretStr, Field(min_length=12, max_length=30)]
+    cvc: Annotated[SecretStr, Field(min_length=3, max_length=4)]
+    expiry_month: Annotated[int, Field(ge=1, le=12)]
+    expiry_year: Annotated[int, Field(ge=2024, le=2100)]
+    cardholder_name: Annotated[str, Field(min_length=1, max_length=160)]
+    billing_postal_code: Annotated[str, Field(max_length=32)] = ""
+    billing_country: Annotated[str, Field(min_length=2, max_length=2)] = "US"
+    wallet_kind: WalletKind = "card"
+    nickname: Annotated[str, Field(max_length=80, description=_NICKNAME)] = ""
+    hint: Annotated[str, Field(max_length=_LINE, description=_HINT)] = ""
+
+    @field_validator("number", mode="before")
+    @classmethod
+    def _validate_number(cls, value: object) -> object:
+        raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+        if not isinstance(raw, str):
+            return value
+        digits = _normalize_card_number(raw)
+        if not _luhn_valid(digits):
+            raise ValueError("Enter a valid payment card number.")
+        return digits
+
+    @field_validator("cvc", mode="before")
+    @classmethod
+    def _validate_cvc(cls, value: object) -> object:
+        raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+        if not isinstance(raw, str):
+            return value
+        cleaned = _CARD_DIGITS.sub("", raw)
+        if not (3 <= len(cleaned) <= 4):
+            raise ValueError("Security code must be 3 or 4 digits.")
+        return cleaned
+
+    @field_validator("cardholder_name", "billing_postal_code", "nickname", "hint", mode="before")
+    @classmethod
+    def tidy_card_line(cls, value: object) -> object:
+        return _line(value)
+
+    @field_validator("billing_country", mode="before")
+    @classmethod
+    def tidy_country(cls, value: object) -> object:
+        return value.strip().upper() if isinstance(value, str) else value
+
+    @property
+    def brand(self) -> CardBrand:
+        return _detect_card_brand(self.number.get_secret_value())
+
+    @property
+    def last4(self) -> str:
+        return self.number.get_secret_value()[-4:]
+
+    @property
+    def password(self) -> SecretStr:
+        """Expose primary card number so memory refusal blocks saving card numbers."""
+        return self.number
+
+    def display_label(self) -> str:
+        """Non-secret label shown on checkout cards and wallet pickers."""
+        base = self.nickname or f"{self.brand} ending {self.last4}"
+        return f"Shop Pay ({base})" if self.wallet_kind == "shop_pay" else base
+
+    def sealed_form(self) -> dict[str, object]:
+        """Plain dict for AES-256-GCM sealing inside vault_entries."""
+        return {
+            **self.model_dump(exclude={"number", "cvc"}),
+            "number": self.number.get_secret_value(),
+            "cvc": self.cvc.get_secret_value(),
+        }
+
+
+class PaymentCardChange(BaseModel):
+    """Editable metadata fields for a saved payment card (never number or CVC)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    nickname: Annotated[str | None, Field(max_length=80, description=_NICKNAME)] = None
+    hint: Annotated[str | None, Field(max_length=_LINE, description=_HINT)] = None
+
+    @field_validator("hint", "nickname", mode="before")
+    @classmethod
+    def tidy_line(cls, value: object) -> object:
+        return _line(value)
+
+    def applied_to(self, saved: PaymentCardDetails) -> PaymentCardDetails:
+        given = {name: value for name in ("nickname", "hint") if (value := getattr(self, name))}
+        return saved.model_copy(update=given)
+
+
 _RULES = (
     "The sign-up page's password rules, read off its 'Password rules' text; leave out what it "
     "doesn't say."
@@ -321,6 +474,20 @@ def read_fill_reference(reference: str) -> tuple[str, LoginPart] | None:
 
 # What a login's password, username, sites and 2FA key are changed by: the user alone, in Settings.
 SETTINGS_ONLY = frozenset({"password", "username", "sites", "totp_secret"})
+# What a payment card's PAN, CVC, expiry, cardholder, billing info and wallet kind are changed by:
+# the user alone, in Settings.
+CARD_SETTINGS_ONLY = frozenset(
+    {
+        "number",
+        "cvc",
+        "expiry_month",
+        "expiry_year",
+        "cardholder_name",
+        "billing_postal_code",
+        "billing_country",
+        "wallet_kind",
+    }
+)
 
 
 class VaultListArguments(BaseModel):
@@ -349,6 +516,8 @@ class VaultSaveArguments(BaseModel):
 
     @model_validator(mode="after")
     def _by_kind(self) -> Self:
+        if self.kind == "payment_card":
+            raise ValueError("Only the user adds payment cards, in Settings › Vault.")
         if (self.kind == "login") != isinstance(self.details, NewLogin):
             raise ValueError(
                 "A contact's details are its label and contact fields; a login's are its site, "
@@ -359,14 +528,14 @@ class VaultSaveArguments(BaseModel):
 
 class VaultUpdateArguments(BaseModel):
     """`EditVaultEntry`: only what changes in a saved entry, by its id from ListVaultEntries: a
-    contact's fields, or a login's nickname and hint (`LoginChange`)."""
+    contact's fields, or a login/payment card's nickname and hint."""
 
     model_config = ConfigDict(extra="forbid")
 
     kind: Annotated[VaultKind, Field(description="The entry's kind, as ListVaultEntries shows it.")]
     id: Annotated[str, Field(min_length=1, description="The entry's id, from ListVaultEntries.")]
     details: Annotated[
-        ContactChange | LoginChange,
+        ContactChange | LoginChange | PaymentCardChange,
         Field(
             union_mode="left_to_right",
             description="Required. Only what changes; blank fields keep the saved values.",
@@ -380,6 +549,11 @@ class VaultUpdateArguments(BaseModel):
             if set(given) - {"nickname", "hint"}:
                 raise ValueError("A login's details here are its nickname and hint only.")
             self.details = LoginChange.model_validate(given)
+        if self.kind == "payment_card" and isinstance(self.details, (ContactChange, LoginChange)):
+            given = self.details.model_dump(exclude_none=True)
+            if set(given) - {"nickname", "hint"}:
+                raise ValueError("A payment card's details here are its nickname and hint only.")
+            self.details = PaymentCardChange.model_validate(given)
         if (
             self.kind == "contact"
             and isinstance(self.details, LoginChange)
