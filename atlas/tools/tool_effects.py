@@ -132,6 +132,14 @@ _SEQUENTIAL_READS = frozenset(
         "UpdateRoutineProgress",
     }
 )
+# Sequential reads that only read external or local sources (no side effect to reconcile on crash).
+_RECOVERABLE_SEQUENTIAL_READS = frozenset(
+    {
+        "CheckDocument",
+        "FetchConnectedActivity",
+        "Skill",
+    }
+)
 
 
 def _blocks_parallel_effects(effects: Effects, counts: InARun, args: JsonObject) -> bool:
@@ -184,6 +192,20 @@ def parallel_safe(name: str, args: JsonObject) -> bool:
     live-computer driving, and no run ending or parking."""
     tool = declarations.declared_now(name)
     if tool is None or changes_something(name) or _is_sequential_tool(name, tool):
+        return False
+    effects = tool.governance.effects
+    if _blocks_parallel_effects(effects, tool.lifecycle.in_a_run, args):
+        return False
+    return _auto_review_allows_parallel(effects, args)
+
+
+def read_only_call(name: str, args: JsonObject) -> bool:
+    """Whether a concrete call of `name` with `args` has no external or local mutation and is safe
+    to retry after an interrupted run, including sequential reads such as FetchConnectedActivity."""
+    if parallel_safe(name, args):
+        return True
+    tool = declarations.declared_now(name)
+    if tool is None or changes_something(name) or name not in _RECOVERABLE_SEQUENTIAL_READS:
         return False
     effects = tool.governance.effects
     if _blocks_parallel_effects(effects, tool.lifecycle.in_a_run, args):

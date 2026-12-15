@@ -24,6 +24,7 @@ from atlas.api import (
     lessons_review_offers,
     linear_events,
     llm_decider,
+    reconciliation,
     retired_routine_sources,
     rolodex_envelopes,
     rolodex_overviews,
@@ -339,7 +340,13 @@ def _loops(engine: Engine) -> list[Concern]:
             cadence=Loop(lambda: engine.teaching.watch()),
             close=lambda: engine.teaching.close(),
         ),
-        Concern("task_recovery", cadence=PASSES),
+        Concern(
+            "task_recovery",
+            cadence=PASSES,
+            start=lambda: reconciliation.release_stuck_read_reconciliations(
+                database, clock().timestamp()
+            ),
+        ),
         Concern(
             "linear_events",
             cadence=Loop(
