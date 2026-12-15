@@ -19,10 +19,10 @@ import { biggerOf, openableOf, toTypeOf, visualOf } from "./engine-fields";
 import { answeredDetail, pressedDetail, windowDetail } from "./beat-detail";
 export type { Capture } from "./context";
 import { cardTakes, decides } from "./card-words";
-import { DraftedCard, draftedLine, stillWaiting } from "./drafted-card";
+import { draftedLine, stillWaiting } from "./drafted-card";
 import { plainText } from "../../shared/plain-text";
 import { within } from "../within";
-import type { PressOutcome } from "../../preload/bridge";
+import type { PointedTarget, PressOutcome } from "../../preload/bridge";
 import { HeldLine, shownLine } from "../../shared/status-line";
 import {
   CANT_SEE,
@@ -42,7 +42,9 @@ export type { Bounds };
 import {
   type Answer,
   HEARD_MS,
+  NO_POINT,
   NOTICES,
+  pointedOf,
   refused,
   sayFailed,
   STILL_MS,
@@ -97,31 +99,14 @@ export class ComposeController extends ComposeBase {
       refusal: ports.refusal,
       ...(ports.beadAtKeyDown && { beadAtKeyDown: ports.beadAtKeyDown }),
       ...(ports.teach && { teach: ports.teach }),
-      onTakeEnded: (end) => {
-        this.letGo();
-        const phase = this.phase;
-        if (phase.kind === "listening") {
-          if (end.kind === "quiet" && phase.stood)
-            this.bringBack({
-              stood: phase.stood,
-              cameForward: phase.cameForward === true,
-              line: end.line,
-            });
-          else {
-            if (phase.stood) this.leave(phase.stood);
-            this.phase = { kind: "idle" };
-            ports.capsule.pressOver?.();
-          }
-        }
-        this.syncKeys();
-        ports.resetGesture();
-      },
+      onTakeEnded: (end) => this.takeEnded(end),
       somethingStandsUnder: () => this.phase.kind === "listening" && this.phase.stood !== undefined,
       released: (heard) => {
         this.releasedAt = Date.now();
         this.letGo();
         this.captureSelectionAtRelease();
-        this.ports.capsule.show(thinking(heard));
+        const pointed = this.phase.kind === "listening" ? this.phase.pointed : undefined;
+        this.ports.capsule.show(thinking(heard, pointed));
       },
       prepared: (app) => this.captureAtPress(app),
       heard: async (text, app) => {
@@ -152,6 +137,7 @@ export class ComposeController extends ComposeBase {
 
   /** Drop whatever Compose is doing: a press listening, a run (stopped), an answer. */
   cancel(): void {
+    this.clearStood();
     this.listening.cancel();
     if (this.phase.kind === "working") this.stop(this.phase);
     else this.close();
@@ -167,14 +153,19 @@ export class ComposeController extends ComposeBase {
     this.listening.cancel();
   }
 
+  protected override startPointListening(): void {
+    this.ports.startLatched();
+  }
+
   protected override submitPoint(
     text: string,
     app: string | null,
     context: Promise<Capture>,
+    pointed?: PointedTarget,
   ): void {
     this.releasedAt = Date.now();
     this.ports.capsule.pressOpen?.();
-    void this.run({ text, app, context });
+    void this.run({ text, app, context, ...(pointed && { pointed }) });
   }
 
   micEvent(event: MicEvent): void {
@@ -240,6 +231,9 @@ export class ComposeController extends ComposeBase {
     }
     const under = stood?.kind === "answer" && stood.text ? stood.text : undefined;
     const over = stood?.kind === "answer" && stood.card?.view.waiting ? stood : undefined;
+    const autoPointed = this.autoPointedPending && stood?.kind === "point-ask";
+    this.autoPointedPending = false;
+    const pointed = stood?.kind === "point-ask" ? pointedOf(stood) : undefined;
     if (stood?.kind === "answer") clearTimeout(stood.tabTimer);
     this.phase = {
       kind: "listening",
@@ -249,6 +243,8 @@ export class ComposeController extends ComposeBase {
       ...(over?.card && { saidTo: over.card.revision }),
       ...(stood && { stood }),
       ...(stood?.context !== undefined && { context: stood.context }),
+      ...(pointed && { pointed }),
+      ...(autoPointed && { autoPointed: true as const }),
     };
     stood?.timer.pause();
     this.syncKeys();
@@ -259,12 +255,14 @@ export class ComposeController extends ComposeBase {
     if (phase.kind === "listening" && phase.over)
       return this.onCard(phase.over, text, app, phase.context, phase.saidTo);
     const follow = phase.kind === "listening" && phase.stood !== undefined;
+    const pointed = phase.kind === "listening" ? phase.pointed : undefined;
     if (phase.kind === "listening" && phase.stood) this.leave(phase.stood);
     return this.run({
       text,
       app,
       inAtlas: phase.kind === "listening" && phase.inAtlas,
       ...(phase.kind === "listening" && phase.context !== undefined && { context: phase.context }),
+      ...(pointed && { pointed }),
       follow,
     });
   }
@@ -302,7 +300,14 @@ export class ComposeController extends ComposeBase {
   /** Overlaps browser/app selection capture with STT finalization once the key is released. */
   private captureSelectionAtRelease(): void {
     const phase = this.phase;
-    if (phase.kind !== "listening" || phase.inAtlas || phase.over || !phase.context) return;
+    if (
+      phase.kind !== "listening" ||
+      phase.inAtlas ||
+      phase.over ||
+      phase.pointed ||
+      !phase.context
+    )
+      return;
     const base = phase.context;
     const nextContext = base.then(async (raw) => {
       const capture = onlyTheName({ ...raw, ...(raw.page && { page: { ...raw.page } }) });
@@ -325,7 +330,11 @@ export class ComposeController extends ComposeBase {
     app,
     context,
     heard = null,
-  }: Pick<Working, "app" | "context"> & { heard?: string | null }): Working {
+    pointed,
+  }: Pick<Working, "app" | "context"> & {
+    heard?: string | null;
+    pointed?: PointedTarget;
+  }): Working {
     const working: Working = {
       kind: "working",
       line: null,
@@ -357,10 +366,11 @@ export class ComposeController extends ComposeBase {
       seen: { state: "none" },
       streamed: "",
       streamedAny: false,
+      point: pointed ? { kind: "pointed", target: pointed } : NO_POINT,
     };
     this.phase = working;
     this.syncKeys();
-    this.ports.capsule.show(thinking(working.heard.text));
+    this.ports.capsule.show(thinking(working.heard.text, pointed));
     return working;
   }
 
@@ -370,16 +380,18 @@ export class ComposeController extends ComposeBase {
     inAtlas = false,
     context = Promise.resolve({}),
     follow = false,
+    pointed,
   }: {
     text: string;
     app: string | null;
     inAtlas?: boolean;
     context?: Promise<Capture>;
     follow?: boolean;
+    pointed?: PointedTarget;
   }): Promise<PressOutcome> {
     this.reading = false;
     if (!inAtlas && asksWhatNeedsMe(text)) return this.whatNeedsMe(app);
-    const working = this.working({ app, context, heard: text });
+    const working = this.working({ app, context, heard: text, ...(pointed && { pointed }) });
     working.follow = follow;
     const workingAt = Date.now();
     const there = inAtlas ? await this.toAtlasWindow(working, text) : null;
@@ -423,6 +435,7 @@ export class ComposeController extends ComposeBase {
         going: true,
         line: null,
         heard: working.heard.text,
+        ...(working.point.kind === "pointed" && { pointed: working.point.target }),
       });
       working.timers.heard = setTimeout(() => {
         if (this.phase === working) this.showWorking(working);
@@ -635,6 +648,7 @@ export class ComposeController extends ComposeBase {
         ...(!first && connect && { connect }),
       },
       ...(first && { card: this.draftedCard(first, true) }),
+      point: working.point,
     };
     this.phase = answer;
     this.showSeen(working);
@@ -675,40 +689,12 @@ export class ComposeController extends ComposeBase {
       instant: false,
       sheet: {},
       ...(card && { card: this.draftedCard(card, false) }),
+      point: NO_POINT,
     };
     this.phase = answer;
     this.syncKeys();
     this.showAnswer();
     return { went: "press" };
-  }
-
-  private draftedCard(card: ApprovalCard, asked: boolean): DraftedCard {
-    const drafted = new DraftedCard(
-      card,
-      {
-        decide: (id, decision, by, revision, spoken) =>
-          this.ports.engine.decide(id, decision, by, revision, spoken),
-        revise: (id, words, revision) => this.ports.engine.revise(id, words, revision),
-        value: (id, figure) => this.ports.engine.value(id, figure),
-        onChange: (listener) => this.ports.engine.onCardChange(listener),
-        ...(this.ports.engine.onReach && { onReach: this.ports.engine.onReach }),
-        show: () => this.showAnswer(),
-        cue: (kind) => this.ports.capsule.cue(kind),
-        settled: (words) => {
-          const phase = this.phase;
-          if (phase.kind !== "answer" || phase.card !== drafted) return;
-          phase.timer.cancel();
-          phase.timer = this.clock(readingMs(words));
-        },
-        left: () => {
-          const phase = this.phase;
-          if (phase.kind !== "answer" || phase.card !== drafted) return;
-          this.endWith({ kind: "done", words: null });
-        },
-      },
-      asked,
-    );
-    return drafted;
   }
 
   private lost(working: Working): void {
@@ -785,6 +771,7 @@ export class ComposeController extends ComposeBase {
   }
 
   protected escapePressed(): void {
+    if (this.phase.kind === "listening" && this.phase.autoPointed) this.clearStood();
     if (this.listeningEscape) this.listeningEscape();
     else if (this.phase.kind === "working") this.stop(this.phase);
     else if (this.phase.kind === "answer" && this.phase.card?.confirming)

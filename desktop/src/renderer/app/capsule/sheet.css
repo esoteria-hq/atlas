@@ -645,6 +645,16 @@ article + .sheet-card {
   color: var(--ink);
 }
 
+.sheet-point-context {
+  display: flex;
+  align-items: center;
+  margin: 2px 0 8px;
+}
+
+.sheet-point-note {
+  margin: 0;
+}
+
 .sheet-point-input {
   width: 100%;
   box-sizing: border-box;

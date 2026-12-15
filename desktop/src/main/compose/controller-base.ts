@@ -1,18 +1,21 @@
 // The Compose controller's base: what the press shows now and the keys it holds; controller.ts runs
 // the press itself.
-import type { CapsuleDecision, PressOutcome } from "../../preload/bridge";
+import type { ApprovalCard } from "../../contract/generated";
+import type { CapsuleDecision, PointedTarget, PressOutcome } from "../../preload/bridge";
 import { plainText } from "../../shared/plain-text";
 import { seenRow } from "./seen";
-import { type CapsuleView, type NoticeAct, noticeView } from "../listening";
+import { type CapsuleView, type NoticeAct, type PressEnd, noticeView } from "../listening";
 import {
   ASK_MORE_ANSWERS,
   ASK_MORE_SEEN_MS,
   CARD_MS,
   neverLooksAt,
+  readingMs,
   SETTLED_MS,
   TAB_MS,
 } from "./capsule-words";
 import type { Capture } from "./context";
+import { DraftedCard } from "./drafted-card";
 import { isNeverLookCapture, onlyTheName } from "./never-look";
 import type { PointPickerPort } from "./point-picker";
 import type { ComposePorts } from "./ports";
@@ -22,6 +25,7 @@ import {
   type Phase,
   type PointAsk,
   pointAskView,
+  pointedOf,
   questionsView,
   type Shown,
   type Working,
@@ -40,6 +44,7 @@ export abstract class ComposeBase {
   protected pressingTold = false;
   protected holdsTold = false;
   protected reading = false;
+  protected autoPointedPending = false;
 
   protected letGo(): void {
     if (!this.pressingTold) return;
@@ -73,7 +78,7 @@ export abstract class ComposeBase {
       return;
     }
     if (stood.kind === "point-ask") {
-      this.phase = stood;
+      this.phase = { ...stood, line: line ?? null };
       if (!this.reading) stood.timer.resume();
       this.syncKeys();
       this.showPointAsk();
@@ -248,25 +253,73 @@ export abstract class ComposeBase {
     else if (phase.kind === "listening" && phase.over) phase.cameForward = true;
   }
 
+  protected clearStood(): void {
+    if (this.phase.kind !== "listening" || !this.phase.stood) return;
+    this.leave(this.phase.stood);
+    delete this.phase.stood;
+  }
+
+  protected takeEnded(end: PressEnd): void {
+    this.letGo();
+    const phase = this.phase;
+    if (phase.kind === "listening") {
+      if (end.kind === "quiet" && phase.stood) {
+        this.bringBack({
+          stood: phase.stood,
+          cameForward: phase.cameForward === true,
+          line: end.line,
+        });
+      } else if (end.kind === "shown" && phase.stood?.kind === "point-ask" && phase.fallbackLine) {
+        this.bringBack({
+          stood: phase.stood,
+          cameForward: false,
+          line: phase.fallbackLine,
+        });
+      } else {
+        if (phase.stood) this.leave(phase.stood);
+        this.phase = { kind: "idle" };
+        this.ports.capsule.pressOver?.();
+      }
+    }
+    this.syncKeys();
+    this.ports.resetGesture();
+  }
+
   protected showListening(view: CapsuleView): void {
+    if (
+      view.kind === "notice" &&
+      this.phase.kind === "listening" &&
+      this.phase.stood?.kind === "point-ask"
+    ) {
+      this.phase.fallbackLine = view.text;
+      return;
+    }
     if (view.kind !== "listening") {
       this.ports.capsule.show(view);
       return;
     }
     const under = this.phase.kind === "listening" ? this.phase.under : undefined;
-    const canPoint = !view.bead && this.pointPicker !== undefined;
+    const pointed = !view.bead && this.phase.kind === "listening" ? this.phase.pointed : undefined;
+    const canPoint = !view.bead && !pointed && this.pointPicker !== undefined;
     this.ports.capsule.show({
-      ...view,
+      kind: "listening",
+      ...(view.bead && { bead: true as const }),
+      ...(!pointed && view.teach && { teach: view.teach }),
+      ...(view.sheetWidest !== undefined && { sheetWidest: view.sheetWidest }),
+      ...(view.sheetTallest !== undefined && { sheetTallest: view.sheetTallest }),
+      ...(pointed && { pointed }),
       ...(under && { under }),
       ...(canPoint && { canPoint: true as const }),
     });
   }
 
   /** Point button on the capsule or Point and Chat menu item: hides the capsule, lets the user
-   * click or drag a region on screen, then pins that crop in the prompt sheet above the capsule. */
+   * click or drag a region on screen, then docks that crop in the capsule and auto-listens
+   * hands-free (falling back to the typing sheet only if voice fails or catches nothing). */
   async pointStartPressed(): Promise<void> {
     const picker = this.pointPicker;
     if (!picker || this.phase.kind === "picking" || this.phase.kind === "working") return;
+    this.clearStood();
     this.cancelListening();
     this.ports.resetGesture();
     this.leaveShown();
@@ -300,7 +353,7 @@ export abstract class ComposeBase {
     }
     this.ports.ring.show(picked.bounds);
     this.ports.capsule.pressOpen?.();
-    this.phase = {
+    const pointAsk: PointAsk = {
       kind: "point-ask",
       app: picked.app,
       label: picked.label,
@@ -310,8 +363,14 @@ export abstract class ComposeBase {
       timer: this.clock(POINT_ASK_MS),
       context: Promise.resolve(safe),
     };
-    this.syncKeys();
-    this.showPointAsk();
+    this.phase = pointAsk;
+    this.autoPointedPending = true;
+    this.startPointListening();
+    this.autoPointedPending = false;
+    if (this.phase === pointAsk) {
+      this.syncKeys();
+      this.showPointAsk();
+    }
   }
 
   /** The user typed a prompt in the point-ask sheet and pressed Enter or Ask. */
@@ -320,8 +379,9 @@ export abstract class ComposeBase {
     const words = text.trim();
     if (!words) return;
     const { app, context } = this.phase;
+    const pointed = pointedOf(this.phase);
     this.leave(this.phase);
-    this.submitPoint(words, app, context);
+    this.submitPoint(words, app, context, pointed);
   }
 
   /** The user answered the questions in the capsule: the answer is their next press. */
@@ -402,6 +462,35 @@ export abstract class ComposeBase {
     this.ports.openSettings(act);
   }
 
+  protected draftedCard(card: ApprovalCard, asked: boolean): DraftedCard {
+    const drafted = new DraftedCard(
+      card,
+      {
+        decide: (id, decision, by, revision, spoken) =>
+          this.ports.engine.decide(id, decision, by, revision, spoken),
+        revise: (id, words, revision) => this.ports.engine.revise(id, words, revision),
+        value: (id, figure) => this.ports.engine.value(id, figure),
+        onChange: (listener) => this.ports.engine.onCardChange(listener),
+        ...(this.ports.engine.onReach && { onReach: this.ports.engine.onReach }),
+        show: () => this.showAnswer(),
+        cue: (kind) => this.ports.capsule.cue(kind),
+        settled: (words) => {
+          const phase = this.phase;
+          if (phase.kind !== "answer" || phase.card !== drafted) return;
+          phase.timer.cancel();
+          phase.timer = this.clock(readingMs(words));
+        },
+        left: () => {
+          const phase = this.phase;
+          if (phase.kind !== "answer" || phase.card !== drafted) return;
+          this.endWith({ kind: "done", words: null });
+        },
+      },
+      asked,
+    );
+    return drafted;
+  }
+
   protected teachAskMore(): void {
     const phase = this.phase;
     const teach = this.ports.askMore;
@@ -420,5 +509,11 @@ export abstract class ComposeBase {
   protected abstract escapePressed(): void;
   protected abstract insert(): Promise<void>;
   protected abstract cancelListening(): void;
-  protected abstract submitPoint(text: string, app: string | null, context: Promise<Capture>): void;
+  protected abstract startPointListening(): void;
+  protected abstract submitPoint(
+    text: string,
+    app: string | null,
+    context: Promise<Capture>,
+    pointed?: PointedTarget,
+  ): void;
 }
