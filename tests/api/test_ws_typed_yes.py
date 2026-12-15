@@ -40,7 +40,12 @@ def _turn(
 
 
 def _drafted_then_said(
-    fake_openai: FakeOpenAI, rpc: Rpc, drafted: Json, sent: Json
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    drafted: Json,
+    sent: Json,
+    *,
+    words: str = "Please send Sam the follow-up",
 ) -> tuple[Json, list[Json]]:
     session = rpc.call("session.create")["session_id"]
     events = _turn(fake_openai, rpc, session, "Draft a follow-up", ToolCall("email_send", drafted))
@@ -49,7 +54,7 @@ def _drafted_then_said(
         fake_openai,
         rpc,
         session,
-        "Send it",
+        words,
         ToolCall("email_send", {**sent, "send_now": True}, call_id="send-1"),
     )
     return card, said
