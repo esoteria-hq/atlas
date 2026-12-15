@@ -7,7 +7,14 @@ import { cn } from "../../lib/utils";
 import { WebhookSetup } from "./WebhookSetup";
 import { useNavigator } from "../../store/nav";
 import { openPiece } from "../make";
-import { ENDED_WORDS, type Routine, endsSaid, useRunWords, watchingSaid } from "../../api/routines";
+import {
+  ENDED_WORDS,
+  type Routine,
+  endsSaid,
+  routineLinkedCanvases,
+  useRunWords,
+  watchingSaid,
+} from "../../api/routines";
 import { Drawer } from "../../components/drawer";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -147,11 +154,11 @@ export function RoutineRuns({
         r.worth?.map((worth) => (
           <WorthLine key={`${worth.book} ${worth.other?.currency ?? "USD"}`} worth={worth} />
         ))}
-      {r.display?.linkedCanvases?.length ? (
+      {routineLinkedCanvases(r).length > 0 && (
         <section aria-label="Linked Canvases" className="flex flex-col gap-2">
           <h3 className="m-0 text-meta font-medium text-ink-2">Linked Canvases</h3>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-            {r.display.linkedCanvases.map((canvas) => (
+            {routineLinkedCanvases(r).map((canvas) => (
               <li
                 key={canvas.canvasId}
                 className="flex items-center justify-between gap-2 rounded-inset bg-well px-3 py-1.5 text-meta"
@@ -172,7 +179,7 @@ export function RoutineRuns({
             ))}
           </ul>
         </section>
-      ) : null}
+      )}
       <Facts
         facts={[
           { term: "How often", value: howOften(r) },

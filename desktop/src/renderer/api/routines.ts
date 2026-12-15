@@ -23,6 +23,7 @@ import {
   cronSaid,
   eventSaid,
   filtersSaid,
+  routineLinkedCanvases,
   scheduleSaid,
   triggerSaid,
   useRoutinesApi,
@@ -37,6 +38,7 @@ export {
   cronSaid,
   eventSaid,
   filtersSaid,
+  routineLinkedCanvases,
   scheduleSaid,
   triggerSaid,
   watchingSaid,
@@ -150,8 +152,6 @@ export interface RoutineDisplay {
   area?: RoutineView["area"];
   /** A built-in's mark. */
   icon?: IconName | null;
-  /** Canvases this routine maintains or feeds. */
-  linkedCanvases?: readonly LinkedCanvas[];
 }
 
 export interface Routine {

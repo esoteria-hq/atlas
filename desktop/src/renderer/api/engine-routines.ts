@@ -17,6 +17,7 @@ import { isBrief } from "./executions";
 import type {
   LinkedCanvas,
   Routine,
+  RoutineDisplay,
   RoutinesApi,
   RoutineSuggestion,
   StopReasonInput,
@@ -190,6 +191,22 @@ async function inWords<T>(sent: Promise<T>): Promise<T> {
   }
 }
 
+const displayCanvases = new WeakMap<RoutineDisplay, readonly LinkedCanvas[]>();
+
+/** Attaches linked Canvases to a routine's display record without altering serialized copy shapes. */
+function rememberLinkedCanvases(
+  display: RoutineDisplay,
+  canvases: readonly LinkedCanvas[],
+): RoutineDisplay {
+  if (canvases.length) displayCanvases.set(display, canvases);
+  return display;
+}
+
+/** Returns any live Canvases maintained or updated by a routine. */
+export function routineLinkedCanvases(r: Routine): readonly LinkedCanvas[] {
+  return r.display ? (displayCanvases.get(r.display) ?? []) : [];
+}
+
 function parseLinkedCanvas(raw: unknown): LinkedCanvas | null {
   if (!raw || typeof raw !== "object") return null;
   const canvasId: unknown = Reflect.get(raw, "canvas_id");
@@ -229,10 +246,7 @@ function routineOf(r: RoutineView): Routine {
     stuck: r.stuck ?? null,
     hasRuns: true,
     worth: monthWorths(r.worth),
-    display: {
-      area: r.area ?? null,
-      ...(linkedCanvases.length ? { linkedCanvases } : {}),
-    },
+    display: rememberLinkedCanvases({ area: r.area ?? null }, linkedCanvases),
     schedule: {
       ...(r.automation !== undefined ? { automation: r.automation } : {}),
       ...(r.ended !== undefined ? { ended: r.ended } : {}),

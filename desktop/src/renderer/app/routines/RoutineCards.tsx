@@ -8,7 +8,7 @@ import { createScreen, type Screen } from "../../store/screen";
 import { createSidePane } from "../../store/side-pane";
 import { ScreenPane } from "../screen";
 import "../screen/screen.css";
-import { ENDED_WORDS, type Routine } from "../../api/routines";
+import { ENDED_WORDS, type Routine, routineLinkedCanvases } from "../../api/routines";
 import { figure, type CardWorth } from "../../api/worth";
 import { BookMark } from "../../components/book-mark";
 import { Icon } from "../../components/icon";
@@ -44,6 +44,7 @@ export function RoutineRow({
   menu: ReactNode;
 }) {
   const navigator = useContext(NavigatorContext);
+  const linkedCanvases = routineLinkedCanvases(r);
   const said = useId();
   const stuck = r.on ? r.stuck : null;
   const ended = r.on || !r.schedule?.ended ? null : ENDED_WORDS[r.schedule.ended];
@@ -106,9 +107,9 @@ export function RoutineRow({
           ) : null}
         </span>
         {stuck && <StuckLine stuck={stuck} onFix={onFix} />}
-        {r.display?.linkedCanvases?.length ? (
+        {linkedCanvases.length > 0 && (
           <div className="mt-1 flex flex-wrap items-center gap-2 text-meta text-ink-3">
-            {r.display.linkedCanvases.map((canvas) => (
+            {linkedCanvases.map((canvas) => (
               <span key={canvas.canvasId} className="inline-flex items-center gap-1.5">
                 <Icon name="dashboard" size="xs" />
                 <span className="truncate">{canvas.title}</span>
@@ -125,7 +126,7 @@ export function RoutineRow({
               </span>
             ))}
           </div>
-        ) : null}
+        )}
       </div>
       {r.on && !stuck && (
         <Button variant="ghost" size="icon" aria-label={runNowLabel(r.name)} onClick={onRun}>
