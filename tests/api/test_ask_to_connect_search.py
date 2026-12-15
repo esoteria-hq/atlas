@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from atlas import paths
+from atlas import config, paths
 from atlas.integrations.providers import Provider
 from atlas.store.connections import mark_needs_reconnect, save_connection
 from atlas.store.db import connect
@@ -48,16 +48,130 @@ def test_words_find_notion_connected_or_not_with_no_card_and_the_run_carries_on(
 def test_a_hosted_app_switched_off_for_the_profile_is_found_but_not_available(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    paths.config_file().write_text("hosted_mcp:\n  enabled: [render]\n")
+    config.serve_as("hosted")
+    paths.config_file().write_text("hosted_mcp:\n  disabled: [sentry]\n")
 
     sentry = _match(_search(fake_openai, rpc, "sentry errors"), "sentry")
-    render = _match(_search(fake_openai, rpc, "render"), "render")
+    gong = _match(_search(fake_openai, rpc, "gong calls"), "gong")
+    render_search = _search(fake_openai, rpc, "render")
+    render = _match(render_search, "render")
 
     assert (sentry["name"], sentry["available"]) == ("Sentry", "no")
     assert sentry["reason"] == "not available in this build"
     assert sentry["about"] == "Investigate application errors, issues and debugging context."
+    assert (gong["name"], gong["available"]) == ("Gong", "no")
+    assert gong["reason"] == "not available in this build"
     assert (render["available"], render["connected"]) == ("yes", "no")
     assert "reason" not in render
+    assert "connects_on" not in render
+    assert "Connectors page" not in render_search.result["next"]
+
+
+def test_asking_for_an_enabled_hosted_preset_by_id_raises_an_inline_preset_card(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    paths.config_file().write_text("hosted_mcp:\n  enabled: [render]\n  disabled: [sentry]\n")
+    fake_openai.reply(
+        ToolCall(
+            "AskToConnect",
+            {"connector": "render", "why": "to inspect your Render services"},
+            call_id="ask-render",
+        )
+    )
+    fake_openai.reply("Connect Render and I'll check your services.")
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Check my Render service status")
+
+    cards = [e["payload"]["card"] for e in events if e["type"] == "connect.card"]
+    assert len(cards) == 1
+    [card] = cards
+    assert (card["connector"], card["name"], card["server_url"], card["reconnect"]) == (
+        "custom_mcp",
+        "Render",
+        "https://mcp.render.com/mcp",
+        False,
+    )
+
+    disabled = run_tool(
+        fake_openai, rpc, "AskToConnect", {"connector": "sentry", "why": "to read Sentry issues"}
+    )
+    assert disabled.result["connect_card"] is None
+    assert "can't be connected" in disabled.result["message"]
+
+
+def test_asking_for_a_lost_native_or_preset_connection_sets_reconnect_true(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    from atlas.store import custom_mcp
+    from atlas.store.connections import find_connection
+
+    paths.config_file().write_text("hosted_mcp:\n  enabled: [render]\n")
+    with closing(connect()) as database:
+        lost_native = save_connection(
+            database, provider="hubspot", address="maya@acme.com", name="Maya", scopes=(), now=1
+        )
+        mark_needs_reconnect(
+            database, lost_native, "HubSpot sign-in expired.", reason="expired", now=2
+        )
+        saved_mcp = custom_mcp.save(
+            database,
+            name="Render",
+            url="https://mcp.render.com/mcp",
+            auth="oauth",
+            tools=[],
+            now=1,
+            preset_id="render",
+        )
+        mcp_conn = find_connection(database, saved_mcp.id)
+        assert mcp_conn is not None
+        mark_needs_reconnect(database, mcp_conn, "Render sign-in expired.", now=2)
+
+    fake_openai.reply(
+        ToolCall(
+            "AskToConnect", {"connector": "hubspot", "why": "to read the deal"}, call_id="ask-hs"
+        )
+    )
+    fake_openai.reply("Sign in again to HubSpot.")
+    hs_session = rpc.call("session.create")["session_id"]
+    hs_events = rpc.submit(hs_session, "Check HubSpot")
+    [hs_card] = [e["payload"]["card"] for e in hs_events if e["type"] == "connect.card"]
+    assert (hs_card["connector"], hs_card["reconnect"]) == ("hubspot", True)
+
+    fake_openai.reply(
+        ToolCall(
+            "AskToConnect",
+            {"connector": "render", "why": "to check Render"},
+            call_id="ask-render-2",
+        )
+    )
+    fake_openai.reply("Sign in again to Render.")
+    render_session = rpc.call("session.create")["session_id"]
+    render_events = rpc.submit(render_session, "Check Render")
+    [render_card] = [e["payload"]["card"] for e in render_events if e["type"] == "connect.card"]
+    assert (
+        render_card["connector"],
+        render_card["name"],
+        render_card["connection_id"],
+        render_card["reconnect"],
+    ) == ("custom_mcp", "Render", saved_mcp.id, True)
+
+    fake_openai.reply(
+        ToolCall(
+            "AskToConnect",
+            {"server_url": "https://mcp.render.com/mcp", "why": "to inspect Render"},
+            call_id="ask-render-url",
+        )
+    )
+    fake_openai.reply("Sign in again to Render.")
+    url_session = rpc.call("session.create")["session_id"]
+    url_events = rpc.submit(url_session, "Check https://mcp.render.com/mcp")
+    [url_card] = [e["payload"]["card"] for e in url_events if e["type"] == "connect.card"]
+    assert (url_card["name"], url_card["connection_id"], url_card["reconnect"]) == (
+        "Render",
+        saved_mcp.id,
+        True,
+    )
 
 
 def test_a_search_beside_a_connect_card_leaves_the_card_what_the_work_waits_on(

@@ -110,3 +110,11 @@ chat's: the round keeps today's Delegating and Skills, and the standing job repl
   showed that combining 24h cross-medium context, per-category attention budgets, two-sided taste,
   and one-card-per-issue restraint significantly improved net value and recall on both model
   families while lowering quiet-day false positives.
+
+## 2026-12-15: Scheduled morning briefs and post-meeting write-ups are never dropped
+
+- **Deciding (`PROMPT`)**: stated explicitly that scheduled morning briefs and post-meeting
+  write-ups always reach the user via `ShowReport`, and only a repeat pre-meeting brief with
+  nothing new may be dropped (matching `tools/briefs.py` and enforced in `tools/coordinator.py`).
+- **Why**: live traces on 2026-12-13 through 2026-12-15 showed the Coordinator dropping scheduled
+  `brief:morning` reports three days in a row when no new decision was flagged.

@@ -23,15 +23,16 @@ const THUMBS = [
   { rating: "down", label: "Bad answer", icon: "thdn" },
 ] as const;
 
-/** The room the most keys take: Copy, both thumbs and Ask it again, each `icon-sm` (28px), with
- * the row's `gap-0.5` (2px) between them. */
-export const WIDEST_KEYS = "w-[118px]";
+/** The room the most keys take: Copy, Reply, both thumbs and Ask it again, each `icon-sm` (28px),
+ * with the row's `gap-0.5` (2px) between them. */
+export const WIDEST_KEYS = "w-[148px]";
 
 export function AnswerKeys({
   text,
   newest,
   rating,
   askAgain,
+  onQuote,
   beside = false,
 }: {
   text: string;
@@ -39,8 +40,10 @@ export function AnswerKeys({
   beside?: boolean;
   rating: Rating | null;
   askAgain: AskAgain | null;
+  onQuote?: (() => void) | undefined;
 }) {
-  if (text.trim() === "" && !rating && !askAgain) return null;
+  const canQuote = Boolean(onQuote && text.trim() !== "");
+  if (text.trim() === "" && !rating && !askAgain && !canQuote) return null;
   return (
     <div
       className={cn(
@@ -52,6 +55,11 @@ export function AnswerKeys({
       )}
     >
       {text.trim() !== "" && <CopyKey text={text} />}
+      {canQuote && (
+        <Button variant="faint" size="icon-sm" aria-label="Reply" title="Reply" onClick={onQuote}>
+          <Icon name="chat" size="xs" />
+        </Button>
+      )}
       {rating &&
         THUMBS.map((thumb) => {
           const pressed = rating.value === thumb.rating;

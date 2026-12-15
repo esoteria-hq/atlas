@@ -132,6 +132,7 @@ def test_a_provider_whose_client_secret_is_missing_is_not_offered(
         "mercury",
         "expensify",
         "navan",
+        "ramp",
     }
 
 

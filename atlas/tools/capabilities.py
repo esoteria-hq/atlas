@@ -219,7 +219,14 @@ _GROUPS: tuple[_Group, ...] = (
     _Group("document creation", _tools("WriteDocument")),
     _Group(
         "Canvases",
-        _tools("WriteCanvas", "EditCanvas", "ReadCanvas", "ListCanvases", "SetCanvasData"),
+        _tools(
+            "WriteCanvas",
+            "EditCanvas",
+            "ReadCanvas",
+            "PreviewCanvas",
+            "ListCanvases",
+            "SetCanvasData",
+        ),
     ),
     _Group("Docs", _tools("WriteDoc", "ReadDoc", "ListDocs")),
     _Group("sharing files", _tools("ShareFile")),

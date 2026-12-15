@@ -1,0 +1,1 @@
+ALTER TABLE connect_cards ADD COLUMN reconnect INTEGER NOT NULL DEFAULT 0;

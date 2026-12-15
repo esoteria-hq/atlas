@@ -19,8 +19,14 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Literal, Required, TypedDict, Unpack
 from zoneinfo import ZoneInfo
 
-from atlas import config
-from atlas.config_proactivity import CooldownScope, Hours, ProactivitySettings, WritingFirst
+from atlas import bringing, config
+from atlas.config_proactivity import (
+    Bringing,
+    CooldownScope,
+    Hours,
+    ProactivitySettings,
+    WritingFirst,
+)
 from atlas.store.attention_categories import (
     category_for_card as category_for_card,
 )
@@ -123,22 +129,30 @@ def policy_from_settings(
     writing_first: WritingFirst,
     *,
     strict_override: bool | None = None,
+    bringing_level: Bringing = "balanced",
 ) -> AttentionPolicy:
     """Build an `AttentionPolicy` from validated `config.yaml` settings."""
     settings = proactivity.attention
     strict = settings.strict if strict_override is None else strict_override
     ceiling_set = "max_unsolicited_per_24h" in settings.model_fields_set
     scope_set = "cooldown_scope" in settings.model_fields_set
+    unanswered_set = "unanswered_cooldown_days" in settings.model_fields_set
+    declined_set = "declined_cooldown_days" in settings.model_fields_set
     max_24h = settings.max_unsolicited_per_24h if (strict or ceiling_set) else None
     scope: CooldownScope = (
         settings.cooldown_scope if scope_set else ("global" if strict else "category")
     )
+    eager = bringing_level == "eager" and not strict
     return AttentionPolicy(
         enabled=settings.enabled,
         cooldown_scope=scope,
         max_unsolicited_per_24h=max_24h,
-        unanswered_cooldown_days=settings.unanswered_cooldown_days,
-        declined_cooldown_days=settings.declined_cooldown_days,
+        unanswered_cooldown_days=(
+            0 if eager and not unanswered_set else settings.unanswered_cooldown_days
+        ),
+        declined_cooldown_days=(
+            0 if eager and not declined_set else settings.declined_cooldown_days
+        ),
         unanswered_after_hours=settings.unanswered_after_hours,
         respect_working_hours=settings.respect_working_hours if strict else False,
         working_hours=writing_first.hours,
@@ -153,6 +167,7 @@ def policy_from_config(*, strict_override: bool | None = None) -> AttentionPolic
         config.proactivity_settings(),
         config.writing_first(),
         strict_override=strict_override,
+        bringing_level=bringing.level(),
     )
 
 
@@ -323,6 +338,7 @@ def mark_acted(database: sqlite3.Connection, task_id: str, *, now: float) -> boo
 class _MarkDeclinedOptions(TypedDict, total=False):
     now: Required[float]
     suppress_topic: bool
+    start_cooldown: bool
     topic_key: str | None
     topic_label: str | None
     category: str | None
@@ -337,6 +353,8 @@ def mark_declined(
     """Mark an unsolicited offer declined and optionally suppress its topic until reopened."""
     now = options["now"]
     suppress_topic = options.get("suppress_topic", True)
+    start_cooldown = options.get("start_cooldown", True)
+    cooldown_cleared_at = None if start_cooldown else now
     topic_key = options.get("topic_key")
     topic_label = options.get("topic_label")
     category = normalize_category(options.get("category"))
@@ -359,8 +377,8 @@ def mark_declined(
             database.execute(
                 "UPDATE attention_offers "
                 "SET outcome='declined', resolved_at=?, reason=?, category=?, "
-                "cooldown_cleared_at=NULL WHERE task_id=?",
-                (now, reason, resolved_category, task_id),
+                "cooldown_cleared_at=? WHERE task_id=?",
+                (now, reason, resolved_category, cooldown_cleared_at, task_id),
             )
         else:
             if topic_key and topic_label is not None:
@@ -374,7 +392,8 @@ def mark_declined(
             database.execute(
                 "INSERT INTO attention_offers"
                 "(id, task_id, topic_key, topic_label, category, offered_at, outcome, "
-                "resolved_at, reason) VALUES(?, ?, ?, ?, ?, ?, 'declined', ?, ?)",
+                "resolved_at, reason, cooldown_cleared_at) VALUES(?, ?, ?, ?, ?, ?, 'declined', "
+                "?, ?, ?)",
                 (
                     uuid.uuid4().hex,
                     task_id,
@@ -384,6 +403,7 @@ def mark_declined(
                     now,
                     now,
                     reason,
+                    cooldown_cleared_at,
                 ),
             )
         if suppress_topic and resolved_key:

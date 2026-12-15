@@ -200,3 +200,72 @@ def test_allow_once_after_a_reconnect_that_changed_the_tool_is_refused_in_words(
         "Ask Atlas for it again to see a new card.",
     )
     assert calls(server) == 1
+
+
+def test_chat_run_app_action_401_raises_reconnect_card_and_mcp_connect_resumes(
+    monkeypatch: pytest.MonkeyPatch,
+    rpc: Rpc,
+    server: Server,
+    fake_openai: FakeOpenAI,
+) -> None:
+    from atlas.api import engine_work
+    from tests.fakes.fake_openai import ToolCall, prompt_sent
+
+    saved = connect(rpc, auth="bearer", token="secret-1")
+    fake_openai.reply(
+        json.dumps({"kind": "read", "summary": "Find Priya", "targets": ["Priya"]}),
+        when=lambda b: str(prompt_sent(b)).startswith("Inspect one hosted MCP"),
+    )
+    fake_openai.reply(
+        ToolCall(
+            "RunAppAction",
+            {
+                "app": "custom_mcp",
+                "connection": saved["id"],
+                "action": "find_contact",
+                "arguments": {},
+            },
+            call_id="mcp-call-1",
+        )
+    )
+    fake_openai.reply("Please sign in again to Company CRM.")
+    server.business_status = 401
+
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Look up Priya in Company CRM")
+
+    [card] = [e["payload"]["card"] for e in events if e["type"] == "connect.card"]
+    assert (
+        card["connector"],
+        card["name"],
+        card["server_url"],
+        card["connection_id"],
+        card["reconnect"],
+        card["state"],
+    ) == ("custom_mcp", "Company CRM", saved["url"], saved["id"], True, "waiting")
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "answer")
+
+    server.business_status = 200
+    fake_openai.reply("Found Priya in Company CRM.")
+    monkeypatch.setattr(engine_work, "PASS_EVERY", 60.0)
+    started = rpc.call(
+        "mcp.start",
+        {
+            "name": saved["name"],
+            "url": saved["url"],
+            "auth": "bearer",
+            "token": "secret-2",
+            "connection_id": saved["id"],
+        },
+    )
+    rpc.call(
+        "mcp.connect",
+        {"attempt_id": started["attempt_id"], "selected_tools": ["find_contact"]},
+    )
+
+    [settled] = rpc.call("connect_card.list", {"session_id": session})["cards"]
+    assert settled["state"] == "connected"
+    rpc.events_until_complete(session_id=session)
+    [resumed] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (resumed["id"], resumed["status"]) == (waiting["id"], "completed")

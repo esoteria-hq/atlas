@@ -95,7 +95,7 @@ describe("Connectors → the apps on this Mac", () => {
       });
     const banner = () => screen.getByRole("region", { name: "Apple Notes needs you" });
     expect(tile()).toHaveAccessibleName("Apple Notes, needs you");
-    expect(within(tile()).getByText("Needs you")).toBeInTheDocument();
+    expect(within(tile()).getByText("Needs Notes access")).toBeInTheDocument();
     expect(banner()).toHaveTextContent(
       /Apple Notes needs Automation for Notes in System Settings\. Atlas can't read your notes on this Mac until you allow it\./i,
     );

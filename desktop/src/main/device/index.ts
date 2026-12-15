@@ -15,8 +15,10 @@ import type {
 import { isMacConnector } from "../../preload/bridge";
 import { atlasHome } from "../atlas-home";
 import { answer } from "../answer";
+import { canvasRenderHandler } from "../canvas-render";
 import { macEdge } from "../../preload/edges/mac";
 import { readConnection } from "../connection";
+import type { SealedPages } from "../sealed-pages";
 import type { AppsHelper } from "../mac-apps/apps";
 import { startMacRoute } from "../mac-route";
 import { foldersOpen } from "../full-disk-access";
@@ -85,10 +87,12 @@ export async function startDeviceLine({
   helper,
   glancesSwitched,
   screenControl,
+  sealedPages,
 }: {
   helper: AppsHelper;
   glancesSwitched: (on: boolean) => void;
   screenControl?: () => ScreenControlController | undefined;
+  sealedPages?: SealedPages;
 }): Promise<StartedDeviceLine> {
   let device = readThisDevice();
   const name = await computerName();
@@ -248,6 +252,7 @@ export async function startDeviceLine({
       ...codingJobs?.handlers,
       ...projects,
       ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
+      ...(sealedPages && canvasRenderHandler(sealedPages)),
       ...screenControlHandlers,
     },
     process.platform !== "darwin"
@@ -318,7 +323,7 @@ export async function startDeviceLine({
       } catch (error) {
         if (error instanceof DeviceRefused && WITHHELD.has(error.code)) {
           const connector = CONNECTOR_OF[ask.method];
-          if (isMacConnector(connector)) connectors.refusedBy(connector);
+          if (connector && isMacConnector(connector)) connectors.refusedBy(connector);
         }
         throw error;
       } finally {

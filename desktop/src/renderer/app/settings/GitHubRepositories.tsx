@@ -2,18 +2,21 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { EngineClient } from "../../api";
+import { CONNECTORS_KEY } from "../../api/connectors";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 
 export function GitHubRepositories({
   engine,
   connectionId,
+  defaultOpen = false,
 }: {
   engine: EngineClient;
   connectionId: string;
+  defaultOpen?: boolean;
 }) {
   const queries = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [chosen, setChosen] = useState<number[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -33,7 +36,12 @@ export function GitHubRepositories({
           connection_id: connectionId,
           repository_ids: selected,
         })
-        .then(() => queries.invalidateQueries({ queryKey: key })),
+        .then(() =>
+          Promise.all([
+            queries.invalidateQueries({ queryKey: key }),
+            queries.invalidateQueries({ queryKey: CONNECTORS_KEY }),
+          ]),
+        ),
     );
     if (saved.ok) setChosen(null);
     else
@@ -46,7 +54,7 @@ export function GitHubRepositories({
   }
   return (
     <section aria-label="GitHub repositories">
-      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary>Repositories</summary>
         <p>
           Choose the existing repositories Atlas may use. Install Atlas's GitHub App for selected

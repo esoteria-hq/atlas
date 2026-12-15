@@ -712,3 +712,57 @@ def test_atlas_s_own_work_is_never_said_to_add_to_memory() -> None:
     for said in (coordinator_prompt.WORK_ATLAS_STARTS, coordinator_prompt.ROUND_WORK_ATLAS_STARTS):
         assert "adding to memory" not in said
         assert "Heard, not yet kept" in said
+
+
+def test_coordinator_cannot_drop_a_scheduled_morning_brief(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    from atlas.api import brief_execution
+    from atlas.store import coordinator_reports, sessions, tasks
+
+    now = 1_790_000_000.0
+    with closing(connect()) as database:
+        brief_execution.ensure(database, now)
+        session = "brief-morning-session"
+        sessions.create_session(database, session, source="event", model="gpt", now=now)
+        message = sessions.add_message(
+            database, session, sessions.Message("user", "Prepare the morning brief."), now=now
+        )
+        task = tasks.begin(
+            database,
+            session_id=session,
+            message_id=message,
+            instruction="Prepare the morning brief.",
+            trigger="event",
+            toolset="brief",
+            owner="atlas",
+            now=now,
+            subagent_type="brief",
+        )
+        database.execute(
+            "INSERT INTO execution_cards(task_id,routine_id,title,scheduled_at,origin_kind,"
+            "communication) VALUES(?,?,?,?,?,?)",
+            (task.id, "brief:morning", "Morning brief", now, "routine", "Today's summary."),
+        )
+        tasks.finish(database, task, "completed", now=now, result="Today's summary.")
+        coordinator_reports.report(database, task.id, "done", now)
+        database.commit()
+        brief_task_id = task.id
+
+    fake_openai.reply(
+        ToolCall("DropReport", {"report": 1, "reason": "Nothing new today."}),
+        when=is_coordinator_call,
+    )
+    fake_openai.reply(ToolCall("ShowReport", {"report": 1}), when=is_coordinator_call)
+    fake_openai.reply("Shown.", when=is_coordinator_call)
+
+    _until(lambda: [card["id"] for card in _shown(rpc)] == [brief_task_id])
+    drop_outputs = [
+        item["output"]
+        for body in fake_openai.side_requests
+        if is_coordinator_call(body)
+        for item in body.get("input", [])
+        if item.get("type") == "function_call_output"
+        and "always reaches the user" in str(item.get("output", ""))
+    ]
+    assert drop_outputs

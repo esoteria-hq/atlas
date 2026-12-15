@@ -88,6 +88,13 @@ class ConnectCard(BaseModel):
             "which Connect opens on Connectors; null for any other card."
         ),
     )
+    reconnect: bool = Field(
+        default=False,
+        description=(
+            "True when the card asks to sign in again to an existing connection that lost "
+            "access; false for a first-time connect."
+        ),
+    )
 
 
 class ConnectCardPayload(BaseModel):

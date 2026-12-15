@@ -31,6 +31,14 @@ def test_a_note_naming_an_app_the_round_didnt_list_is_kept_without_it() -> None:
             now=10.0,
         )
         rounds.record(database, "slot-9", 9.0, task.id, 10.0, LISTED)
+        tasks.start_step(
+            database,
+            task,
+            "call-linear",
+            "FetchConnectedActivity",
+            json.dumps({"connection_id": "conn-linear"}),
+        )
+        tasks.complete_step(database, task, "call-linear", json.dumps({"items": []}))
         database.commit()
         context = ToolContext("round", MemoryStore(), database, run_state=RunContext(task=task))
         apps = [
@@ -49,3 +57,34 @@ def test_a_note_naming_an_app_the_round_didnt_list_is_kept_without_it() -> None:
         looks = last_looked.every(database)
         assert looks[("conn-linear", "Linear")].round_at == 10.0
         assert ("conn-gmail", "Gmail") not in looks
+
+
+def test_a_note_naming_a_listed_app_with_no_completed_read_skips_last_looked() -> None:
+    with closing(connect()) as database:
+        sessions.create_session(database, "round", source="round", model="model", now=10.0)
+        message = sessions.add_message(
+            database, "round", sessions.Message("user", "The round."), now=10.0
+        )
+        task = tasks.begin(
+            database,
+            session_id="round",
+            message_id=message,
+            instruction="The round.",
+            trigger="round",
+            toolset="round",
+            owner="atlas",
+            now=10.0,
+        )
+        rounds.record(database, "slot-9", 9.0, task.id, 10.0, LISTED)
+        database.commit()
+        context = ToolContext("round", MemoryStore(), database, run_state=RunContext(task=task))
+        apps = [{"connection_id": "conn-linear", "product": "Linear"}]
+
+        result = json.loads(round_note({"note": "Skipped Linear.", "apps": apps}, context))
+
+        assert result["noted"] is True
+        assert result["warning"] == (
+            "Not marked as looked because no read tool succeeded for them in this round: "
+            "Linear (conn-linear)."
+        )
+        assert ("conn-linear", "Linear") not in last_looked.every(database)

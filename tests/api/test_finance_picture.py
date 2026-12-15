@@ -369,7 +369,7 @@ def test_with_no_money_app_connected_the_picture_is_empty(rpc: Rpc) -> None:
 def test_xeros_unpaid_sales_invoices_are_owed_and_overdue_from_the_day_after_their_due_day(
     rpc: Rpc, browser: TestClient, fake_xero: FakeXero
 ) -> None:
-    switch_finance(xero=True)
+    switch_finance(stripe=False, quickbooks=False, xero=True)
     books = Organisation("e5e5e5e5-0000-4000-8000-0000000e5o71", "Esoteria Ltd", currency="NZD")
     maya = XeroUser("xero-maya", "maya@example.com", "Maya", "Patel")
     fake_xero.add_organisation(books)
@@ -452,7 +452,7 @@ def test_stripes_open_invoices_are_read_page_after_page(rpc: Rpc, fake_stripe: F
 def test_xeros_unpaid_invoices_are_read_page_after_page(
     rpc: Rpc, browser: TestClient, fake_xero: FakeXero
 ) -> None:
-    switch_finance(xero=True)
+    switch_finance(stripe=False, quickbooks=False, xero=True)
     books = Organisation("e5e5e5e5-0000-4000-8000-0000000e5o73", "Esoteria Ltd", currency="NZD")
     maya = XeroUser("xero-maya", "maya@example.com", "Maya", "Patel")
     fake_xero.add_organisation(books)

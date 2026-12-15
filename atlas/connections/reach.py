@@ -491,10 +491,11 @@ class Reach:
         missing = _ungranted_app_scopes(self.connection, self.provider.app.scopes)
         if missing:
             record_blocked_scopes(self.using.database, self.connection.id, missing)
-        blocked_products = products(
-            self.connection.provider,
-            (*self.connection.blocked_scopes, *missing),
-            self.connection.settings,
+        blocked_scopes = (*self.connection.blocked_scopes, *missing)
+        blocked_products = (
+            products(self.connection.provider, blocked_scopes, self.connection.settings)
+            if blocked_scopes
+            else []
         )
         if blocked_products:
             missing_words = ", ".join(blocked_products)
