@@ -1,9 +1,12 @@
-# Autonomous outer loop for Gardener debt ratchets and Bombadil exploration failures.
-# Runs on manual dispatch, when a maintainer adds the `autofix` label to a Gardener/Explore
-# issue, or automatically after `gardener`/`explore` completes when `vars.AUTONOMOUS_FIX == 'on'`.
+# Autonomous outer loop for Gardener debt ratchets, flaky-test pruning, and Bombadil failures.
+# Runs on a weekly Wednesday deterministic schedule, on manual dispatch, when a maintainer adds
+# the `autofix` label to a Gardener/Explore issue, or automatically after `gardener`/`explore`
+# completes when `vars.AUTONOMOUS_FIX == 'on'`.
 name: autonomous-fix
 
 on:
+  schedule:
+    - cron: "23 7 * * 3"
   workflow_dispatch:
     inputs:
       mode:
@@ -33,7 +36,7 @@ on:
     types: [completed]
 
 concurrency:
-  group: autonomous-fix-${{ inputs.mode || github.event.workflow_run.name || 'issue' }}
+  group: autonomous-fix-${{ inputs.mode || github.event.workflow_run.name || (github.event_name == 'schedule' && 'deterministic') || 'issue' }}
   cancel-in-progress: false
 
 permissions:
@@ -47,6 +50,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     if: >-
+      github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issues' && github.event.label.name == 'autofix' &&
         (github.event.issue.title == 'Weekly Gardener report' ||
@@ -79,22 +83,21 @@ jobs:
           test -n "$RUN_ID"
           mkdir -p .verify/linux/explore-download
           gh run download "$RUN_ID" -n explore-evidence -D .verify/linux/explore-download
-      - name: run autonomous outer loop
+      - name: resolve autofix mode
+        id: resolve
         env:
-          GH_TOKEN: ${{ secrets.AUTONOMOUS_PR_TOKEN || github.token }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           MODE_INPUT: ${{ inputs.mode }}
-          SLICE_INPUT: ${{ inputs.slice }}
-          DRY_RUN: ${{ inputs.dry_run }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
           EVENT_NAME: ${{ github.event_name }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
           WF_NAME: ${{ github.event.workflow_run.name }}
         run: |
-          git config user.name "atlas-gardener[bot]"
-          git config user.email "atlas-gardener[bot]@users.noreply.github.com"
           mode="$MODE_INPUT"
           if [ -z "$mode" ]; then
-            if [ "$EVENT_NAME" = "issues" ] && [ "$ISSUE_TITLE" = "Bombadil exploration failed on main" ]; then
+            if [ "$EVENT_NAME" = "schedule" ]; then
+              mode="deterministic"
+            elif [ "$EVENT_NAME" = "issues" ] && [ "$ISSUE_TITLE" = "Bombadil exploration failed on main" ]; then
               mode="explore"
             elif [ "$WF_NAME" = "explore" ]; then
               mode="explore"
@@ -104,14 +107,36 @@ jobs:
               mode="deterministic"
             fi
           fi
-          flags="--mode $mode --open-pr"
+          dry_run="false"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$DRY_RUN_INPUT" = "true" ]; then
+            dry_run="true"
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
+      - name: install Claude CLI for agent modes
+        if: steps.resolve.outputs.mode == 'gardener' || steps.resolve.outputs.mode == 'explore'
+        run: |
+          if ! command -v claude >/dev/null 2>&1; then
+            npm install -g @anthropic-ai/claude-code
+          fi
+      - name: run autonomous outer loop
+        env:
+          GH_TOKEN: ${{ secrets.AUTONOMOUS_PR_TOKEN || github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODE: ${{ steps.resolve.outputs.mode }}
+          SLICE_INPUT: ${{ inputs.slice }}
+          DRY_RUN: ${{ steps.resolve.outputs.dry_run }}
+        run: |
+          git config user.name "atlas-gardener[bot]"
+          git config user.email "atlas-gardener[bot]@users.noreply.github.com"
+          flags="--mode $MODE --open-pr"
           if [ "$DRY_RUN" = "true" ]; then
             flags="$flags --dry-run"
           fi
           if [ -n "$SLICE_INPUT" ]; then
             flags="$flags --slice $SLICE_INPUT"
           fi
-          if [ "$mode" = "explore" ]; then
+          if [ "$MODE" = "explore" ]; then
             flags="$flags --explore-dir .verify/linux/explore-download"
           fi
           # shellcheck disable=SC2086
