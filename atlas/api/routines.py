@@ -3,13 +3,12 @@
 import json
 import sqlite3
 from collections.abc import Collection
-from contextlib import suppress
 from typing import Protocol, cast
 from zoneinfo import ZoneInfoNotFoundError
 
 from pydantic import ValidationError
 
-from atlas.api import event_choices, routine_needs
+from atlas.api import event_choices, routine_needs, routine_task_stop
 from atlas.api.brief_cadence import built_in_cadence
 from atlas.api.brief_execution import SKILLS, stop_automatic
 from atlas.api.brief_run_now import run_now
@@ -48,7 +47,7 @@ from atlas.connections.reach import Using
 from atlas.harness.agent import Agent, Clock
 from atlas.harness.openai_transport import ModelError
 from atlas.integrations import custom_webhooks
-from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
+from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.proactive import routine_dispatch
 from atlas.proactive.schedules import clock_zone, next_run, one_off_at
@@ -543,7 +542,7 @@ async def change(
                 connection.accounts.clock().timestamp(),
             )
         else:
-            stopped = _stopped_runs(
+            stopped = routine_task_stop.stopped_runs(
                 connection,
                 params.routine_id,
                 unstarted_only=True,
@@ -576,8 +575,8 @@ async def change(
             keeping=keeping,
         )
     # Waits on the cloud computer only after every write of the press (formal/routines).
-    await _revoked(connection, stopped)
-    await _interrupt_tasks(connection, paused)
+    await routine_task_stop.revoked(connection, stopped)
+    await routine_task_stop.interrupt_tasks(connection, paused)
     return RoutineActionResult(accepted=bool(changed))
 
 
@@ -616,7 +615,7 @@ async def after_stop(connection: Connection, routine_id: str, task_ids: list[str
     event_choices.fence(
         connection.agent, connection.database, routine_id, connection.accounts.clock().timestamp()
     )
-    await _interrupt_tasks(connection, task_ids)
+    await routine_task_stop.interrupt_tasks(connection, task_ids)
 
 
 async def delete(
@@ -642,7 +641,7 @@ async def delete(
             connection.accounts.clock().timestamp(),
             keeping=keeping,
         )
-        await _stop_runs(connection, params.routine_id, keeping=keeping)
+        await routine_task_stop.stop_runs(connection, params.routine_id, keeping=keeping)
         with transaction(connection.database):
             derived_ids = routine_automation.stop_children(
                 connection.database, params.routine_id, connection.accounts.clock().timestamp()
@@ -655,7 +654,7 @@ async def delete(
                     keeping=keeping,
                 )
             )
-        await _interrupt_tasks(connection, derived_ids)
+        await routine_task_stop.interrupt_tasks(connection, derived_ids)
     return RoutineActionResult(accepted=bool(changed))
 
 
@@ -714,76 +713,6 @@ async def read(connection: Connection, params: RoutineReadParams) -> RoutineRead
         return result
     except (ModelError, ValidationError, ValueError, OSError, ZoneInfoNotFoundError) as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
-
-
-async def _stop_runs(
-    connection: Connection,
-    routine_id: str,
-    *,
-    unstarted_only: bool = False,
-    cancel_derived: bool = True,
-    keeping: Collection[str] = (),
-) -> None:
-    stopped = _stopped_runs(
-        connection,
-        routine_id,
-        unstarted_only=unstarted_only,
-        cancel_derived=cancel_derived,
-        keeping=keeping,
-    )
-    await _revoked(connection, stopped)
-
-
-def _stopped_runs(
-    connection: Connection,
-    routine_id: str,
-    *,
-    unstarted_only: bool,
-    cancel_derived: bool,
-    keeping: Collection[str],
-) -> list[tasks.Task]:
-    now = connection.accounts.clock().timestamp()
-    stopped: list[tasks.Task] = []
-    with transaction(connection.database):
-        for task in routines.unfinished(connection.database, routine_id):
-            if task.id in keeping:
-                continue
-            if unstarted_only and (task.status == "running" or task.iterations > 0):
-                continue
-            if (
-                unstarted_only
-                and connection.database.execute(
-                    "SELECT 1 FROM proactive_observations WHERE task_id=?", (task.id,)
-                ).fetchone()
-            ):
-                continue
-            ids = tasks.stop(connection.database, task.id, now=now, cancel_routines=cancel_derived)
-            connection.agent.stop_descendants(task.id)
-            stopped.extend(
-                found for task_id in ids if (found := tasks.find(connection.database, task_id))
-            )
-    return stopped
-
-
-async def _revoked(connection: Connection, stopped: list[tasks.Task]) -> None:
-    computer = connection.accounts.cloud_computer
-    if computer is not None:
-        for task in stopped:
-            with suppress(CloudComputerError):
-                await computer.revoke_task(
-                    Asker(task.session_id, task.trigger, task.id, task.epoch)
-                )
-
-
-async def _interrupt_tasks(connection: Connection, ids: list[str]) -> None:
-    for identity in ids:
-        connection.agent.stop_descendants(identity)
-        task = tasks.find(connection.database, identity)
-        if task and (computer := connection.accounts.cloud_computer):
-            with suppress(CloudComputerError):
-                await computer.revoke_task(
-                    Asker(task.session_id, task.trigger, task.id, task.epoch)
-                )
 
 
 async def ingest(connection: Connection, params: EventIngestParams) -> RoutineRunResult:

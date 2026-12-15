@@ -5,6 +5,7 @@ import os
 import sqlite3
 import stat
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 from urllib.parse import quote
@@ -172,10 +173,12 @@ def add_share_routes(
                 database,
                 share.canvas_id,
                 link,
-                drawn=drawn and framed,
-                theme=theme,
-                printable=printable,
-                if_none_match=if_none_match,
+                _CanvasRequest(
+                    theme=theme,
+                    drawn=drawn and framed,
+                    printable=printable,
+                    if_none_match=if_none_match,
+                ),
             )
         file = published_files.find(database, share.file_id or "")
         if file is None:
@@ -238,15 +241,19 @@ def _download(file: published_files.PublishedFile, *, if_none_match: str | None 
     )
 
 
+@dataclass(frozen=True)
+class _CanvasRequest:
+    theme: canvas_pages.Theme = "light"
+    drawn: bool = False
+    printable: bool = False
+    if_none_match: str | None = None
+
+
 def _canvas(
     database: sqlite3.Connection,
     canvas_id: str,
     link: str,
-    *,
-    drawn: bool,
-    theme: canvas_pages.Theme = "light",
-    printable: bool = False,
-    if_none_match: str | None = None,
+    view: _CanvasRequest,
 ) -> Response:
     found = canvases.find(database, canvas_id)
     kit = canvas_pages.runtime()
@@ -254,36 +261,26 @@ def _canvas(
         return _page("This share has ended", "The Canvas isn't kept any more.", 404)
     if kit is None:
         return _page(found.title, "This Canvas can't be shown here yet.", 503)
-    if drawn:
+    if view.drawn or view.printable:
         return canvas_pages.or_not_modified(
             canvas_pages.drawn(
                 kit,
                 found.current.module,
                 found.title,
-                theme,
-                carried=canvas_pages.kept(database, found),
-                shared=True,
+                canvas_pages.DrawOptions(
+                    theme="light" if view.printable else view.theme,
+                    carried=canvas_pages.kept(database, found),
+                    shared=True,
+                    printable=view.printable,
+                ),
             ),
-            if_none_match,
-        )
-    if printable:
-        return canvas_pages.or_not_modified(
-            canvas_pages.drawn(
-                kit,
-                found.current.module,
-                found.title,
-                "light",
-                carried=canvas_pages.kept(database, found),
-                shared=True,
-                printable=True,
-            ),
-            if_none_match,
+            view.if_none_match,
         )
     title = html.escape(found.title)
-    next_theme = "light" if theme == "dark" else "dark"
-    toggle_label = "Light" if theme == "dark" else "Dark"
+    next_theme = "light" if view.theme == "dark" else "dark"
+    toggle_label = "Light" if view.theme == "dark" else "Dark"
     body = (
-        f'<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8">'
+        f'<!doctype html><html lang="en" data-theme="{view.theme}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{title}</title><style>{_FRAMING_STYLE}</style></head>"
         "<body>"
@@ -297,7 +294,7 @@ def _canvas(
         '<a class="tb-btn" href="?print=1" target="_blank" rel="noopener">Print / PDF</a>'
         "</nav>"
         "</header>"
-        f'<iframe src="{SHARE_PREFIX}{html.escape(link)}?drawn=1&theme={theme}" '
+        f'<iframe src="{SHARE_PREFIX}{html.escape(link)}?drawn=1&theme={view.theme}" '
         f'title="{title}" sandbox="allow-scripts"></iframe>'
         "</body></html>"
     )
