@@ -4,4 +4,5 @@ valid:
   - 'sql = "UPDATE approvals SET note = ? WHERE id = ?"'
 invalid:
   - 'sql = "UPDATE tasks SET status = ? WHERE id = ?"'
+  - 'sql = "UPDATE tasks SET updated_at = ?, status = ''ready'' WHERE id = ?"'
   - 'sql = "UPDATE approvals SET status = ''sent'' WHERE id = ?"'
