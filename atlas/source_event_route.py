@@ -7,7 +7,17 @@ from starlette.types import Scope
 ROUTE = re.compile(r"[0-9a-f]{32}")
 MOST_BYTES = 256 * 1024
 PROVIDERS = frozenset(
-    {"linear", "slack", "google", "graph", "custom", "twilio", "whatsapp_business", "github"}
+    {
+        "linear",
+        "slack",
+        "google",
+        "graph",
+        "custom",
+        "twilio",
+        "whatsapp_business",
+        "github",
+        "pagerduty",
+    }
 )
 
 

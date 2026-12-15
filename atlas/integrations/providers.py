@@ -764,8 +764,7 @@ async def account(provider: Provider, tokens: Tokens) -> Account:
 
 
 def own_app_manifest(provider: str) -> str:
-    """The manifest the user makes their own app with `provider` from, where its token is
-    pasted in place of a sign-in (Slack's). Raises KeyError for any other provider."""
+    """Manifest for a provider that takes a pasted app token; raises KeyError otherwise."""
     made = _signing_in(provider).own_token
     if made is None:
         raise KeyError(f"{provider} takes no token of the user's own app")
@@ -773,9 +772,7 @@ def own_app_manifest(provider: str) -> str:
 
 
 async def own_token(provider: Provider, token: str) -> tuple[Account, Tokens]:
-    """Whose the token the user's own app with `provider` showed is, and the tokens to keep,
-    which never expire or refresh. Raises KeyError for a provider taking no such token,
-    KeyRefused in the user's words, httpx errors when the provider can't be reached."""
+    """Verify a user's own-app token and return its account and non-expiring tokens."""
     checks = _signing_in(provider.app.provider).own_token
     if checks is None:
         raise KeyError(f"{provider.app.provider} takes no token of the user's own app")
@@ -793,9 +790,7 @@ async def check_key(
     settings: Mapping[str, str] | None = None,
     secrets: Mapping[str, str] | None = None,
 ) -> KeyAccount:
-    """Whose account `key` is at a key provider, once its test read works, with what the user
-    should know of the `settings` asked beside it (`KeyAccount.notice`). Raises KeyRefused in the
-    user's words."""
+    """Verify `key` and optional `settings`/`secrets`; raises KeyRefused on failure."""
     definition = key_definition(provider.app.provider)
     if definition is None:
         raise KeyError(f"{provider.app.provider} isn't a provider the user connects with a key")

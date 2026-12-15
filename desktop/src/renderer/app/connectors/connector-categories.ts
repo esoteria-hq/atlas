@@ -58,6 +58,10 @@ const NATIVE_CATEGORY: Readonly<Record<string, Category>> = {
   docusign: "operations",
   x: "marketing",
   linkedin_publish: "marketing",
+  datadog: "engineering",
+  pagerduty: "engineering",
+  aws: "engineering",
+  intercom: "support",
 };
 export const connectorCategory = (c: Connector): Category =>
   NATIVE_CATEGORY[connectorId(c)] ?? categoryForShelf(c.shelf);

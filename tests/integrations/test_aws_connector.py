@@ -1,6 +1,7 @@
 """Tests for the read-only AWS Dev/Ops connector, using botocore's Stubber with zero network."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, cast
@@ -64,6 +65,16 @@ def _http() -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(unexpected))
 
 
+@contextmanager
+def _use_factory(factory: Callable[..., Any]) -> Generator[None]:
+    previous = aws_api._default_session_factory  # pyright: ignore[reportPrivateUsage] - test swaps session factory for Stubber
+    aws_api._default_session_factory = factory  # pyright: ignore[reportPrivateUsage] - test swaps session factory for Stubber
+    try:
+        yield
+    finally:
+        aws_api._default_session_factory = previous  # pyright: ignore[reportPrivateUsage] - test restores default session factory
+
+
 async def _send_stubbed(
     service: str,
     action: str,
@@ -77,19 +88,16 @@ async def _send_stubbed(
 ) -> httpx.Response:
     client = _make_client(service, region=client_region)
     stub: Any = Stubber(client)
-    with stub:
+    with stub, _use_factory(_factory({service: client}, captured)):
         for op_name, reply, expected_params in responses:
             stub.add_response(op_name, reply, expected_params)
-        async with _http() as http:
-            response = await aws_api.send(
-                http,
-                SECRET_KEY,
-                action,
-                arguments,
-                settings if settings is not None else BASE_SETTINGS,
-                secrets=secrets,
-                session_factory=_factory({service: client}, captured),
-            )
+        response = await aws_api.send(
+            SECRET_KEY,
+            action,
+            arguments,
+            settings if settings is not None else BASE_SETTINGS,
+            secrets=secrets,
+        )
         stub.assert_no_pending_responses()
     return response
 
@@ -586,23 +594,20 @@ async def test_client_errors_map_to_uniform_http_status_and_scrub_secrets(
 ) -> None:
     sts = _make_client("sts")
     stub: Any = Stubber(sts)
-    with stub:
+    with stub, _use_factory(_factory({"sts": sts})):
         stub.add_client_error(
             "get_caller_identity",
             service_error_code=code,
             service_message=f"refused with {SECRET_KEY} and {SESSION_TOKEN}",
             http_status_code=aws_http_status,
         )
-        async with _http() as http:
-            response = await aws_api.send(
-                http,
-                SECRET_KEY,
-                "get_caller_identity",
-                {},
-                BASE_SETTINGS,
-                secrets={"session_token": SESSION_TOKEN},
-                session_factory=_factory({"sts": sts}),
-            )
+        response = await aws_api.send(
+            SECRET_KEY,
+            "get_caller_identity",
+            {},
+            BASE_SETTINGS,
+            secrets={"session_token": SESSION_TOKEN},
+        )
         stub.assert_no_pending_responses()
 
     assert response.status_code == expected_status
@@ -615,30 +620,24 @@ async def test_client_errors_map_to_uniform_http_status_and_scrub_secrets(
     ["", "us-gov-west-1", "us-east-1.evil.test", "169.254.169.254", "../us-east-1"],
 )
 async def test_region_allowlist_rejects_arbitrary_regions(bad_region: str) -> None:
-    async with _http() as http:
-        with pytest.raises(ProviderError) as exc:
-            await aws_api.send(
-                http,
-                SECRET_KEY,
-                "get_caller_identity",
-                {},
-                {"access_key_id": ACCESS_KEY, "region": bad_region},
-                session_factory=_factory({}),
-            )
+    with _use_factory(_factory({})), pytest.raises(ProviderError) as exc:
+        await aws_api.send(
+            SECRET_KEY,
+            "get_caller_identity",
+            {},
+            {"access_key_id": ACCESS_KEY, "region": bad_region},
+        )
     assert exc.value.kind == "needs_reconnect"
 
 
 async def test_per_call_region_override_rejects_unlisted_region() -> None:
-    async with _http() as http:
-        with pytest.raises(ProviderError) as exc:
-            await aws_api.send(
-                http,
-                SECRET_KEY,
-                "describe_ec2_instances",
-                {"region": "mars-north-1"},
-                BASE_SETTINGS,
-                session_factory=_factory({}),
-            )
+    with _use_factory(_factory({})), pytest.raises(ProviderError) as exc:
+        await aws_api.send(
+            SECRET_KEY,
+            "describe_ec2_instances",
+            {"region": "mars-north-1"},
+            BASE_SETTINGS,
+        )
     assert exc.value.kind == "failed"
 
 
@@ -651,30 +650,24 @@ async def test_invalid_access_key_id_is_rejected_before_session(bad_key: str) ->
         called = True
         raise AssertionError("session_factory must not run for invalid access_key_id")
 
-    async with _http() as http:
-        with pytest.raises(ProviderError) as exc:
-            await aws_api.send(
-                http,
-                SECRET_KEY,
-                "get_caller_identity",
-                {},
-                {"access_key_id": bad_key, "region": "us-east-1"},
-                session_factory=fail_factory,
-            )
+    with _use_factory(fail_factory), pytest.raises(ProviderError) as exc:
+        await aws_api.send(
+            SECRET_KEY,
+            "get_caller_identity",
+            {},
+            {"access_key_id": bad_key, "region": "us-east-1"},
+        )
     assert exc.value.kind == "needs_reconnect" and called is False
 
 
 async def test_unknown_or_mutating_action_is_refused() -> None:
-    async with _http() as http:
-        with pytest.raises(ProviderError) as exc:
-            await aws_api.send(
-                http,
-                SECRET_KEY,
-                "terminate_instances",
-                {"instance_ids": ["i-0001"]},
-                BASE_SETTINGS,
-                session_factory=_factory({}),
-            )
+    with _use_factory(_factory({})), pytest.raises(ProviderError) as exc:
+        await aws_api.send(
+            SECRET_KEY,
+            "terminate_instances",
+            {"instance_ids": ["i-0001"]},
+            BASE_SETTINGS,
+        )
     assert exc.value.kind == "not_allowed"
 
 
@@ -744,12 +737,10 @@ async def test_time_range_validation_rejects_inverted_windows() -> None:
             "end_date",
         ),
     ]
-    async with _http() as http:
+    with _use_factory(_factory({})):
         for action, arguments, pattern in cases:
             with pytest.raises(ProviderError, match=pattern):
-                await aws_api.send(
-                    http, SECRET_KEY, action, arguments, BASE_SETTINGS, session_factory=_factory({})
-                )
+                await aws_api.send(SECRET_KEY, action, arguments, BASE_SETTINGS)
 
 
 def test_normalize_handles_datetimes_decimals_and_strips_withheld_keys() -> None:

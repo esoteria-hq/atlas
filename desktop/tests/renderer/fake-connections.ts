@@ -54,7 +54,6 @@ export const SIGN_IN_PAGES: Record<Provider, string> = {
   quickbooks: "https://appcenter.intuit.com/connect/oauth2",
   link: "https://login.link.com/auth",
   xero: "https://login.xero.com/identity/connect/authorize",
-  intercom: "https://mcp.intercom.com/authorize",
   calendly: "https://calendly.com/oauth/authorize",
   fireflies: "https://api.fireflies.ai/authorize",
   dropbox: "https://www.dropbox.com/oauth2/authorize",

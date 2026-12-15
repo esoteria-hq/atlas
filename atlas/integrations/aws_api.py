@@ -16,7 +16,8 @@ from typing import Any, cast
 
 import httpx
 
-from atlas.apps_entry import ApiRoute, App, AppSetting, KeyCheck, KeyHelp
+from atlas.apps_devops_connectors import AWS_APP, AWS_REGIONS
+from atlas.apps_entry import App
 from atlas.integrations.errors import ProviderError, said_in
 from atlas.integrations.keys import KeyAccount, KeyRefused
 from atlas.text_security import redact
@@ -24,18 +25,7 @@ from atlas.text_security import redact
 type Json = dict[str, Any]
 type _Handler = Callable[[Any, Json, str], Json]
 
-AWS_REGIONS: tuple[tuple[str, str], ...] = (
-    ("us-east-1", "US East (N. Virginia) · us-east-1"),
-    ("us-east-2", "US East (Ohio) · us-east-2"),
-    ("us-west-1", "US West (N. California) · us-west-1"),
-    ("us-west-2", "US West (Oregon) · us-west-2"),
-    ("eu-west-1", "EU (Ireland) · eu-west-1"),
-    ("eu-west-2", "EU (London) · eu-west-2"),
-    ("eu-central-1", "EU (Frankfurt) · eu-central-1"),
-    ("ap-southeast-1", "Asia Pacific (Singapore) · ap-southeast-1"),
-    ("ap-southeast-2", "Asia Pacific (Sydney) · ap-southeast-2"),
-    ("ap-northeast-1", "Asia Pacific (Tokyo) · ap-northeast-1"),
-)
+__all__ = ["AWS_APP", "AWS_REGIONS", "check_key", "send"]
 
 _ALLOWED_REGIONS: frozenset[str] = frozenset(code for code, _ in AWS_REGIONS)
 _MAX_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -48,76 +38,6 @@ _WITHHELD_FIELDS: tuple[str, ...] = (
 _WITHHELD_SET: frozenset[str] = frozenset(_WITHHELD_FIELDS)
 _ACCESS_KEY_ID = re.compile(r"^[A-Za-z0-9]{4,128}$")
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
-
-_AWS_READ_ACTIONS: tuple[str, ...] = (
-    "get_caller_identity",
-    "list_s3_buckets",
-    "describe_ec2_instances",
-    "list_ecs_clusters",
-    "list_lambda_functions",
-    "describe_rds_instances",
-    "describe_log_groups",
-    "filter_log_events",
-    "get_metric_statistics",
-    "get_cost_and_usage",
-)
-
-AWS_APP = App(
-    id="aws",
-    name="AWS",
-    what="Read-only AWS cost, CloudWatch, EC2, ECS, Lambda, RDS and S3 inspection",
-    shelf="code",
-    route=ApiRoute(
-        base="https://sts.amazonaws.com",
-        hosts=("sts.amazonaws.com",),
-        auth="bearer",
-        response_bytes=_MAX_RESPONSE_BYTES,
-        withheld=_WITHHELD_FIELDS,
-    ),
-    connects_by="key",
-    reads=(
-        "your AWS account identity, S3 buckets, EC2, ECS, Lambda, RDS resources,"
-        " CloudWatch logs and metrics, and Cost Explorer spend"
-    ),
-    may_change=None,
-    who_signed_in=None,
-    key_help=KeyHelp(
-        "Create a read-only IAM user or STS credential (ReadOnlyAccess or scoped"
-        " Cost/CloudWatch/EC2/Lambda/RDS/S3 read policy) and paste its Secret Access Key here.",
-        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html",
-    ),
-    key_check=KeyCheck("get_caller_identity", account=("account",)),
-    settings=(
-        AppSetting(
-            "access_key_id",
-            "Access Key ID",
-            "Your IAM Access Key ID (for example AKIA... or ASIA...).",
-            "text",
-            "with_key",
-            identity=True,
-        ),
-        AppSetting(
-            "region",
-            "Default AWS region",
-            "The default AWS region for EC2, ECS, Lambda, RDS, and CloudWatch reads.",
-            "choice",
-            "with_key",
-            default="us-east-1",
-            choices=AWS_REGIONS,
-        ),
-        AppSetting(
-            "session_token",
-            "Session Token (optional)",
-            "Only needed for temporary STS credentials (ASIA...). Leave blank for IAM user keys.",
-            "text",
-            "with_key",
-            default="",
-            secret=True,
-        ),
-    ),
-    free=_AWS_READ_ACTIONS,
-    only_listed=True,
-)
 
 # Map AWS service error codes to uniform HTTP statuses for api_apps.refusal.
 _ERROR_STATUS: dict[str, int] = {
@@ -189,17 +109,13 @@ class _AwsCredentials:
 
 
 async def send(
-    http: httpx.AsyncClient,
     secret_access_key: str,
     action: str,
     arguments: dict[str, Any],
     settings: Mapping[str, str],
     secrets: Mapping[str, str] | None = None,
-    *,
-    session_factory: Callable[..., Any] | None = None,
 ) -> httpx.Response:
     """Run one read-only AWS operation through an isolated boto3 session and return JSON."""
-    del http  # AWS SigV4 requests go through isolated boto3 clients rather than generic httpx.
     handler = _HANDLERS.get(action)
     if handler is None:
         raise ProviderError("not_allowed", f"This AWS operation is not supported: {action}.")
@@ -219,7 +135,7 @@ async def send(
             "AWS connector requires boto3 and botocore in this Atlas installation.",
         ) from error
 
-    factory = session_factory or _default_session_factory
+    factory = _default_session_factory
 
     def _run_sync() -> Json:
         session = factory(
@@ -249,9 +165,9 @@ async def check_key(
     secrets: Mapping[str, str],
 ) -> KeyAccount:
     """Verify AWS credentials with STS GetCallerIdentity before storing the connection."""
-    del app
+    del app, http
     try:
-        response = await send(http, key, "get_caller_identity", {}, settings, secrets)
+        response = await send(key, "get_caller_identity", {}, settings, secrets)
     except ProviderError as error:
         raise KeyRefused(str(error)) from error
 

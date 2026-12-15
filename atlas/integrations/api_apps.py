@@ -280,6 +280,10 @@ async def send(
         from atlas.integrations import dataverse_api
 
         return await dataverse_api.send(http, access_token, action, arguments, settings or {})
+    if app.id == "aws":
+        from atlas.integrations import aws_api
+
+        return await aws_api.send(access_token, action, arguments, settings or {}, secrets)
     arguments = await _prepared(app, method, http, access_token, action, arguments, settings)
     fields = method.body or {}
     login = (settings or {}).get(route.login, "") if route.login else route.basic_user
@@ -303,20 +307,7 @@ async def send(
         )
     headers = {**route.headers, **carried.headers}
     _apply_idempotency_header(headers, route, method, action, idempotency_key)
-    for header, setting in route.bound_headers.items():
-        value = (settings or {}).get(setting, "")
-        if not value:
-            raise ProviderError("needs_reconnect", f"Connect {app.name} again to set {setting}.")
-        headers[header] = value
-    for header, secret_name in route.bound_secret_headers.items():
-        value = (secrets or {}).get(secret_name, "")
-        if not value:
-            raise ProviderError(
-                "needs_reconnect", f"Connect {app.name} again to set {secret_name}."
-            )
-        headers[header] = value
-    if app.id == "monid" and (workspace_id := (settings or {}).get("workspace_id")):
-        headers["x-workspace-id"] = workspace_id
+    _apply_bound_headers(app, route, headers, settings, secrets)
     if content is not None:
         headers["Content-Type"] = content_type
     query = {**method.query_defaults, **query}
@@ -410,6 +401,29 @@ async def _prepared(
         await whatsapp_messaging.before_call(http, access_token, action, arguments, settings or {})
     arguments = api_preparations.prepare(app.id, action, arguments, settings or {})
     return arguments
+
+
+def _apply_bound_headers(
+    app: App,
+    route: ApiRoute,
+    headers: dict[str, str],
+    settings: Mapping[str, str] | None,
+    secrets: Mapping[str, str] | None,
+) -> None:
+    for header, setting in route.bound_headers.items():
+        value = (settings or {}).get(setting, "")
+        if not value:
+            raise ProviderError("needs_reconnect", f"Connect {app.name} again to set {setting}.")
+        headers[header] = value
+    for header, secret_name in route.bound_secret_headers.items():
+        value = (secrets or {}).get(secret_name, "")
+        if not value:
+            raise ProviderError(
+                "needs_reconnect", f"Connect {app.name} again to set {secret_name}."
+            )
+        headers[header] = value
+    if app.id == "monid" and (workspace_id := (settings or {}).get("workspace_id")):
+        headers["x-workspace-id"] = workspace_id
 
 
 def _content(method: Method, arguments: Json, key: Mapping[str, str]) -> tuple[bytes | None, str]:

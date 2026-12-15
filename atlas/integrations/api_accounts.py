@@ -6,7 +6,14 @@ from typing import Any, cast
 import httpx
 
 from atlas.apps import App
-from atlas.integrations import api_apps, mail_knowledge_api, twilio_messaging, whatsapp_messaging
+from atlas.integrations import (
+    api_apps,
+    aws_api,
+    datadog_api,
+    mail_knowledge_api,
+    twilio_messaging,
+    whatsapp_messaging,
+)
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.keys import KeyAccount, KeyRefused
 
@@ -63,4 +70,7 @@ CUSTOM_CHECKS: dict[str, Check] = {
     "glean": mail_knowledge_api.check_glean,
     "whatsapp_business": whatsapp_messaging.check_key,
 }
-CUSTOM_SECRET_CHECKS: dict[str, SecretCheck] = {}
+CUSTOM_SECRET_CHECKS: dict[str, SecretCheck] = {
+    "datadog": datadog_api.check_key,
+    "aws": aws_api.check_key,
+}

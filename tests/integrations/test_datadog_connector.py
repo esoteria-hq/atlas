@@ -361,7 +361,7 @@ async def test_check_key_refuses_invalid_region_and_http_error() -> None:
 
 
 @pytest.mark.anyio
-async def test_operations_encode_query_path_and_json_bodies() -> None:
+async def test_read_operations_encode_query_and_json_bodies() -> None:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -395,6 +395,44 @@ async def test_operations_encode_query_path_and_json_bodies() -> None:
             DATADOG_APP,
             http,
             "k1",
+            "query_metrics",
+            {"from": 1700000000, "to": 1700003600, "query": "avg:system.cpu.user{*}"},
+            settings={"region": "us3"},
+            secrets={"application_key": "a1"},
+        )
+
+    assert seen[0].method == "POST"
+    assert seen[0].url == httpx.URL("https://api.datadoghq.com/api/v2/logs/events/search")
+    assert json.loads(seen[0].content) == {
+        "filter": {"query": "service:api status:error", "from": "now-15m", "to": "now"},
+        "sort": "-timestamp",
+        "page": {"limit": 25},
+    }
+    assert seen[1].method == "GET"
+    assert seen[1].url == httpx.URL(
+        "https://api.datadoghq.com/api/v2/incidents?page%5Bsize%5D=10&page%5Boffset%5D=20"
+    )
+    assert seen[2].method == "GET"
+    assert seen[2].url.host == "api.us3.datadoghq.com"
+    assert seen[2].url.path == "/api/v1/query"
+    assert seen[2].url.params["from"] == "1700000000"
+    assert seen[2].url.params["to"] == "1700003600"
+    assert seen[2].url.params["query"] == "avg:system.cpu.user{*}"
+
+
+@pytest.mark.anyio
+async def test_write_operations_encode_path_and_json_bodies() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"ok": True})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        await api_apps.run(
+            DATADOG_APP,
+            http,
+            "k1",
             "mute_monitor",
             {"monitor_id": 99, "scope": "host:web-1", "end": 1800000000},
             settings={"region": "us1"},
@@ -414,15 +452,6 @@ async def test_operations_encode_query_path_and_json_bodies() -> None:
                 },
             },
             settings={"region": "us1"},
-            secrets={"application_key": "a1"},
-        )
-        await api_apps.run(
-            DATADOG_APP,
-            http,
-            "k1",
-            "query_metrics",
-            {"from": 1700000000, "to": 1700003600, "query": "avg:system.cpu.user{*}"},
-            settings={"region": "us3"},
             secrets={"application_key": "a1"},
         )
         await api_apps.run(
@@ -450,51 +479,28 @@ async def test_operations_encode_query_path_and_json_bodies() -> None:
         )
 
     assert seen[0].method == "POST"
-    assert seen[0].url == httpx.URL("https://api.datadoghq.com/api/v2/logs/events/search")
-    assert json.loads(seen[0].content) == {
-        "filter": {"query": "service:api status:error", "from": "now-15m", "to": "now"},
-        "sort": "-timestamp",
-        "page": {"limit": 25},
-    }
-
-    assert seen[1].method == "GET"
-    assert seen[1].url == httpx.URL(
-        "https://api.datadoghq.com/api/v2/incidents?page%5Bsize%5D=10&page%5Boffset%5D=20"
-    )
-
-    assert seen[2].method == "POST"
-    assert seen[2].url == httpx.URL("https://api.datadoghq.com/api/v1/monitor/99/mute")
-    assert json.loads(seen[2].content) == {"scope": "host:web-1", "end": 1800000000}
-
-    assert seen[3].method == "PATCH"
-    assert seen[3].url == httpx.URL("https://api.datadoghq.com/api/v2/incidents/inc-123")
-    assert json.loads(seen[3].content) == {
+    assert seen[0].url == httpx.URL("https://api.datadoghq.com/api/v1/monitor/99/mute")
+    assert json.loads(seen[0].content) == {"scope": "host:web-1", "end": 1800000000}
+    assert seen[1].method == "PATCH"
+    assert seen[1].url == httpx.URL("https://api.datadoghq.com/api/v2/incidents/inc-123")
+    assert json.loads(seen[1].content) == {
         "data": {
             "id": "inc-123",
             "type": "incidents",
             "attributes": {"title": "Mitigated API latency"},
         }
     }
-
-    assert seen[4].method == "GET"
-    assert seen[4].url.host == "api.us3.datadoghq.com"
-    assert seen[4].url.path == "/api/v1/query"
-    assert seen[4].url.params["from"] == "1700000000"
-    assert seen[4].url.params["to"] == "1700003600"
-    assert seen[4].url.params["query"] == "avg:system.cpu.user{*}"
-
-    assert seen[5].method == "POST"
-    assert seen[5].url == httpx.URL("https://api.us3.datadoghq.com/api/v2/incidents")
-    assert json.loads(seen[5].content) == {
+    assert seen[2].method == "POST"
+    assert seen[2].url == httpx.URL("https://api.us3.datadoghq.com/api/v2/incidents")
+    assert json.loads(seen[2].content) == {
         "data": {
             "type": "incidents",
             "attributes": {"title": "Checkout 5xx spike", "customer_impacted": True},
         }
     }
-
-    assert seen[6].method == "POST"
-    assert seen[6].url == httpx.URL("https://api.us3.datadoghq.com/api/v1/monitor/99/unmute")
-    assert json.loads(seen[6].content) == {"all_scopes": True}
+    assert seen[3].method == "POST"
+    assert seen[3].url == httpx.URL("https://api.us3.datadoghq.com/api/v1/monitor/99/unmute")
+    assert json.loads(seen[3].content) == {"all_scopes": True}
 
 
 @pytest.mark.anyio

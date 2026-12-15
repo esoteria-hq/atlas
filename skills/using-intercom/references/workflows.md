@@ -1,41 +1,37 @@
-# Intercom prepared task procedure
+# Intercom REST procedure
 
 ## Availability and account
 
-This provider is disabled. The lists below describe prepared definitions, not an authenticated
-server or a promise that these actions are currently available. Stop at the runtime refusal.
-When a supported release enables it, use discovery to resolve the requested account and exact
-current contracts. Helpers inherit the task's accounts; routines require accepted sources;
-Compose keeps its read-only boundary. Connecting an account starts no monitoring.
+Intercom connects with a workspace Access Token and regional API endpoint (`us`, `eu`, or `au`).
+Use `SearchAppActions` for `intercom` to confirm exact request schemas and `RunAppAction` to call
+each operation. Helpers inherit the task's accounts; routines require accepted sources; Compose
+keeps its read-only boundary. Connecting an account starts no monitoring.
 
-## Defined reads
+## Supported reads
 
-The app table names these reads. For MCP, the live server must also list the exact tool.
-For REST, the shipped catalogue supplies its required parameters and body schema.
-
-- `search`
-- `fetch`
-- `search_conversations`
+- `get_me`
+- `list_conversations`
 - `get_conversation`
+- `search_conversations`
 - `search_contacts`
 - `get_contact`
 - `list_companies`
-- `get_company`
 - `list_articles`
-- `search_articles`
 - `get_article`
+- `list_admins`
 
-## Procedure after supported activation
+## Approval-gated writes
 
-1. Discover the task's supported operation and current schema. Read the target and its native
-   identifiers before preparing a change. If several eligible accounts remain ambiguous, ask
-   which account; keep that connection on later calls.
-2. Follow returned pagination cursors and asynchronous job identifiers. Separate empty, partial,
-   queued, failed and completed results. Respect rate-limit responses and bounded retries.
-3. Requested research may consume vendor credits after runtime scope checks. Credit balances
-   and plan entitlements do not grant purchases or permission to send.
-4. Sending, enrollment that can send and launches retain their exact action review. Other
-   changes obey current runtime classification; exclusions remain refused after any review.
-5. Read back the changed target or retain an authoritative completion receipt. Reconcile an
-   uncertain change before retrying. Report reconnect, insufficient permission, unavailable
-   plan feature and missing resource access as their actual distinct failures.
+- `reply_conversation` (customer-visible reply; requires explicit user approval)
+- `create_note` (internal teammate note on a conversation; requires explicit user approval)
+- `create_article` (Help Center article; requires explicit user approval)
+
+## Workflow
+
+1. Read the target conversation, contact, or article first to confirm native IDs and context.
+   Use `get_me` or `list_admins` to resolve the acting `admin_id` before replying or adding a note.
+2. Follow `starting_after` cursors for paginated listings and search results.
+3. For any reply, note, or Help Center article creation, prepare the exact message and confirm
+   through Atlas's action review before sending.
+4. Read back the updated conversation or article when confirmation is needed, and report
+   reconnect, permission, or not-found errors distinctly.

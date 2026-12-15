@@ -8,6 +8,7 @@ from atlas.apps_automation import AUTOMATION_APPS
 from atlas.apps_books import BOOKS_APPS
 from atlas.apps_crm import CRM_APPS
 from atlas.apps_dataverse import DATAVERSE_APPS
+from atlas.apps_devops_connectors import DEVOPS_CONNECTOR_APPS
 from atlas.apps_docs import DOCS_APPS
 from atlas.apps_entry import ApiAuth as ApiAuth
 from atlas.apps_entry import ApiRoute as ApiRoute
@@ -62,6 +63,7 @@ APPS: tuple[App, ...] = (
     *WHATSAPP_APPS,
     *ZOHO_APPS,
     *LAUNCH_CONNECTOR_APPS,
+    *DEVOPS_CONNECTOR_APPS,
 )
 
 
