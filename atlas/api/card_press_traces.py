@@ -12,7 +12,7 @@ from atlas.store.card_outcomes import OutcomeState, card_outcome, endings
 
 logger = logging.getLogger(__name__)
 
-_NOT_ENDED: frozenset[OutcomeState] = frozenset({"waiting", "working", "withdrawn"})
+_NOT_ENDED: frozenset[OutcomeState] = frozenset({"waiting", "working", "withdrawn", "superseded"})
 _ENDED_BY_ITSELF: frozenset[OutcomeState] = frozenset({"expired", "cancelled"})
 _NEVER_RAN: frozenset[OutcomeState] = frozenset(
     {"denied", "dismissed", "expired", "cancelled", "handed_back"}

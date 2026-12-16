@@ -116,7 +116,7 @@ def _approval(facts: ApprovalFacts, now: float) -> Fate:
         return "handled elsewhere"
     if state == "waiting":
         return "set aside" if facts.aside else _waiting(facts.seen_at, now)
-    if state == "withdrawn" and facts.owner_withdrawn != "unanswered":
+    if state in ("withdrawn", "superseded") and facts.owner_withdrawn != "unanswered":
         return "withdrawn by Atlas"
     return _left(facts.seen_at)
 

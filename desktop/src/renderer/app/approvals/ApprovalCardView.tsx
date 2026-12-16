@@ -234,6 +234,24 @@ export function ApprovalCardView({
           onSaveDraft={() => shown.saveDraft(inPlace?.edits())}
         />
       )}
+      {waiting &&
+        !counting &&
+        !deciding &&
+        !inLink &&
+        !letter &&
+        card.place === "chat" &&
+        (card.typed_yes_ok ?? !card.click_only) &&
+        shown.lit &&
+        card.body.kind !== "auto_review.action" &&
+        !card.review_problem &&
+        !card.charge?.refused &&
+        !asking &&
+        voice.settled &&
+        (!voice.editing || !!inPlace) && (
+          <p data-typed-yes-hint="" className="m-0 text-faint text-ink-3">
+            Or type “yes” in chat
+          </p>
+        )}
       <AsideOrStuckKeys card={card} deciding={deciding} decide={decide} />
       <DraftProblems card={card} />
       {stuck && card.review_problem && <CardProblem>{card.review_problem}</CardProblem>}

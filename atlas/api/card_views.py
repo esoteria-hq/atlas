@@ -74,6 +74,7 @@ from atlas.store.connections import Connection, list_connections
 from atlas.store.lifecycles import APPROVALS
 from atlas.store.worth import Worth
 from atlas.tool_names import current_name
+from atlas.tools.action_decision import floor
 from atlas.tools.routines import UPDATE_ROUTINE
 from atlas.tools.step_words import shown_summary
 from atlas.work_areas import WorkArea
@@ -138,6 +139,10 @@ def _parts(card: Card, context: CardContext, action: ActionView | None) -> Appro
         value=None if context.value is None else WireWorth(**asdict(context.value)),
         proposed_at=card.created_at,
         click_only=approvals.click_only(card.kind, card.payload),
+        typed_yes_ok=(
+            not approvals.click_only(card.kind, card.payload)
+            and not floor.keeps_its_card(card.kind, card.payload)
+        ),
         charge=card_bodies.charge(card.kind, card.payload),
         yes_word="",
     )

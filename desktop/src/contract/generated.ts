@@ -1717,6 +1717,12 @@ export interface ApprovalCard {
    */
   click_only: boolean;
   /**
+   * Whether typing a plain affirmative in chat can approve this card without a button press: false
+   * for click-only and floor-protected cards (money, mass sends, attachments, deletes, access
+   * changes, rules).
+   */
+  typed_yes_ok?: boolean | null;
+  /**
    * Set while a spoken yes on this card asks first: it is not click-only and its kind has fewer
    * than three confirmed spoken yeses. The engine still decides on the yes itself.
    */
@@ -3149,6 +3155,7 @@ export type CardOutcomeState =
   | "denied"
   | "dismissed"
   | "withdrawn"
+  | "superseded"
   | "failed"
   | "cant_tell";
 
@@ -3177,6 +3184,13 @@ export interface OutcomeCancelled {
   kind: "new_message";
 }
 
+/** A newer draft in the same chat replaced this card. */
+export interface OutcomeSuperseded {
+  kind: "superseded";
+  /** The newer draft card that superseded this one. */
+  by_card_id: string;
+}
+
 /** A save to the mailbox's Drafts, not a send: under way, or not known to have saved. */
 export interface OutcomeSavingToDrafts {
   kind: "saving_to_drafts";
@@ -3199,6 +3213,7 @@ export interface OutcomeRateLimited {
 export type CardOutcomeReason =
   | OutcomeExpired
   | OutcomeCancelled
+  | OutcomeSuperseded
   | OutcomeSavingToDrafts
   | OutcomeSavedToDrafts
   | OutcomeRateLimited;

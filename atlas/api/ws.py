@@ -26,6 +26,7 @@ from atlas.api import (
     secure_forms,
     sent_once,
     session_corrections,
+    typed_approval,
 )
 from atlas.api.admin_links import AdminLinks
 from atlas.api.approval_cards import ApprovalDesk
@@ -229,7 +230,9 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
         files = await message_files.carried(connection, session.id, params.file_ids)
         card_context = await executions.chat_context(connection, params.execution_id)
         if not session.running:
-            return _start_run(connection, session, params, files, card_context)
+            return typed_approval.try_handle(connection, session, params) or _start_run(
+                connection, session, params, files, card_context
+            )
         if params.truncate_before_message_id is not None:
             raise RpcError(RpcErrorCode.SESSION_BUSY, "Atlas is still answering in this session.")
         try:
