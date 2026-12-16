@@ -157,7 +157,7 @@ class FinanceSpendCard(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["finance_spend"] = "finance_spend"
-    title: str = Field(description="Card title (e.g. 'Monthly Spending Breakdown').")
+    title: str = Field(description="Card heading (e.g. 'Monthly Spending Breakdown').")
     period: str = Field(description="Date range label (e.g. 'Last 30 days' or 'Dec 2026').")
     currency: str = Field(default="USD", description="Primary ISO 4217 currency code.")
     total_minor: int = Field(description="Total spend across all categories in minor units.")
@@ -203,7 +203,7 @@ class PortfolioCard(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["portfolio"] = "portfolio"
-    title: str = Field(description="Card title (e.g. 'Portfolio Snapshot').")
+    title: str = Field(description="Card heading (e.g. 'Portfolio Snapshot').")
     as_of: str = Field(description="Freshness label (e.g. 'Updated today').")
     currency: str = Field(default="USD", description="ISO 4217 currency code.")
     total_minor: int = Field(description="Total portfolio value in currency minor units.")

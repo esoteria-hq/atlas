@@ -7734,7 +7734,7 @@ export interface FlightCard {
 /** An interactive spending breakdown card with up to 5 simultaneous category filters. */
 export interface FinanceSpendCard {
   kind: "finance_spend";
-  /** Card title (e.g. 'Monthly Spending Breakdown'). */
+  /** Card heading (e.g. 'Monthly Spending Breakdown'). */
   title: string;
   /** Date range label (e.g. 'Last 30 days' or 'Dec 2026'). */
   period: string;
@@ -7757,7 +7757,7 @@ export interface FinanceSpendCard {
 /** An interactive personal or company portfolio snapshot card. */
 export interface PortfolioCard {
   kind: "portfolio";
-  /** Card title (e.g. 'Portfolio Snapshot'). */
+  /** Card heading (e.g. 'Portfolio Snapshot'). */
   title: string;
   /** Freshness label (e.g. 'Updated today'). */
   as_of: string;
