@@ -7508,6 +7508,53 @@ export interface FlightBookingRef {
   bookable?: boolean;
 }
 
+/** One spending category row inside a FinanceSpendCard. */
+export interface FinanceSpendCategory {
+  /** Stable category slug (e.g. 'saas', 'travel'). */
+  id: string;
+  /** Display name (e.g. 'Software & SaaS'). */
+  name: string;
+  /** Total spend in currency minor units (cents). */
+  amount_minor: number;
+  /** Number of transactions in this category. */
+  transaction_count: number;
+  /** Palette index (0-7). */
+  color_index?: number;
+}
+
+/** One transaction line item shown inside a FinanceSpendCard. */
+export interface FinanceTransactionItem {
+  /** Merchant or counterparty name. */
+  merchant: string;
+  /** Matching category id from categories[]. */
+  category_id: string;
+  /** Transaction amount in currency minor units (cents). */
+  amount_minor: number;
+  /** ISO 4217 currency code (e.g. 'USD', 'EUR'). */
+  currency?: string;
+  /** Human-readable date (e.g. 'Dec 14' or '2026-12-14'). */
+  date: string;
+  /** Source account label; null if omitted. */
+  account?: string | null;
+}
+
+/** One asset, cash, or treasury holding inside a PortfolioCard. */
+export interface PortfolioHolding {
+  /** Asset or account name (e.g. 'VOO · S&P 500 ETF'). */
+  name: string;
+  /** Optional ticker or asset code. */
+  symbol?: string | null;
+  /** Institution or connector name (e.g. 'Plaid', 'Mercury'). */
+  source: string;
+  asset_class: "cash" | "equity" | "etf" | "crypto" | "treasury" | "other";
+  /** Current value in currency minor units (cents). */
+  value_minor: number;
+  /** Portfolio share percentage. */
+  allocation_pct: number;
+  /** Period return percentage (e.g. 4.8 or -1.2); null when unknown. */
+  change_pct?: number | null;
+}
+
 /** Structured stay pricing, cancellation terms, and safe photo previews for a hotel card. */
 export interface HotelStay {
   /** Total stay cost including taxes/fees: "$620 total". */

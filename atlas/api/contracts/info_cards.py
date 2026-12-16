@@ -30,6 +30,18 @@ class FlightBookingRef(info_card_shapes.FlightBookingRef):
     """Offer and booking reference metadata for a flight card."""
 
 
+class FinanceSpendCategory(info_card_shapes.FinanceSpendCategory):
+    """One spending category row inside a FinanceSpendCard."""
+
+
+class FinanceTransactionItem(info_card_shapes.FinanceTransactionItem):
+    """One transaction line item shown inside a FinanceSpendCard."""
+
+
+class PortfolioHolding(info_card_shapes.PortfolioHolding):
+    """One asset, cash, or treasury holding inside a PortfolioCard."""
+
+
 class HotelStay(BaseModel):
     """Structured stay pricing, cancellation terms, and safe photo previews for a hotel card."""
 
