@@ -34,6 +34,7 @@ from atlas.harness.wall_clock import utc_now
 from atlas.store import traces
 from atlas.store.sessions import Message
 from atlas.tool_names import old_names
+from atlas.tools.auto_review_payloads import summarize_blobs
 from atlas.tools.registry import REVIEW_FAILED, ReviewFailure
 
 __all__ = [
@@ -234,7 +235,7 @@ def _input(
     proposed: dict[str, Any] = {
         "tool": action.tool,
         "tool_definition": definition,
-        "arguments": action.arguments,
+        "arguments": summarize_blobs(action.arguments),
         "effect": action.effect,
         "account": action.account,
     }

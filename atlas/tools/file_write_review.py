@@ -8,6 +8,8 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from atlas.tools.auto_review_payloads import is_safe_binary_write, sniff_media_type
+
 MAX_WHOLE_CONTENT_CHARS = 64_000
 PREVIEW_EDGE_CHARS = 500
 PREVIEW_GAP = "\n…\n"
@@ -75,6 +77,8 @@ class FileWriteTarget:
     seen_whole: bool
     preview: str
     preview_truncated: bool
+    media_type: str | None = None
+    safe_binary: bool = False
 
 
 def bounded_preview(text: str, *, edge: int = PREVIEW_EDGE_CHARS) -> tuple[str, bool]:
@@ -98,6 +102,14 @@ def inspect_write(arguments: Mapping[str, object]) -> FileWriteTarget | None:
         preview, truncated = sanitized, False
     else:
         preview, truncated = bounded_preview(sanitized)
+    sniff_bytes = _binary_sniff_bytes(content, raw_bytes) if binary else raw_bytes
+    media_type = sniff_media_type(sniff_bytes, path) if binary else None
+    safe_binary = (
+        binary
+        and media_type is not None
+        and not runs_on_its_own(path)
+        and is_safe_binary_write(path, sniff_bytes, media_type)
+    )
     return FileWriteTarget(
         path=path,
         size_bytes=len(raw_bytes),
@@ -106,19 +118,24 @@ def inspect_write(arguments: Mapping[str, object]) -> FileWriteTarget | None:
         seen_whole=seen_whole,
         preview=preview,
         preview_truncated=truncated,
+        media_type=media_type,
+        safe_binary=safe_binary,
     )
 
 
 def classifier_arguments(target: FileWriteTarget) -> dict[str, object]:
     """The bounded argument shape passed to Auto Review's classifier for a `WriteFile` call."""
-    return {
+    arguments: dict[str, object] = {
         "path": target.path,
         "size_bytes": target.size_bytes,
         "sha256": target.sha256,
         "contents_binary": target.binary,
-        "contents_preview": target.preview,
+        "contents_preview": "" if target.binary else target.preview,
         "contents_preview_truncated": target.preview_truncated,
     }
+    if target.media_type is not None:
+        arguments["media_type"] = target.media_type
+    return arguments
 
 
 def runs_on_its_own(path: str) -> bool:
@@ -149,7 +166,7 @@ def runs_on_its_own(path: str) -> bool:
 
 def floor_reason(target: FileWriteTarget) -> str | None:
     """Why Auto Review's code floor holds this write for user approval; None when LLM reviews."""
-    if target.binary:
+    if target.binary and not target.safe_binary:
         return BINARY_REASON
     if not target.seen_whole and runs_on_its_own(target.path):
         return SENSITIVE_TRUNCATED_REASON
@@ -161,6 +178,15 @@ def _encode_utf8(content: str) -> tuple[bytes, bool]:
         return content.encode("utf-8"), False
     except UnicodeEncodeError:
         return content.encode("utf-8", errors="replace"), True
+
+
+def _binary_sniff_bytes(content: str, fallback: bytes) -> bytes:
+    """Recover raw magic bytes when a binary string arrived via JSON as Latin-1 code points."""
+    head = content[:64]
+    try:
+        return head.encode("latin-1")
+    except UnicodeEncodeError:
+        return fallback[:64]
 
 
 def _looks_binary(content: str) -> bool:

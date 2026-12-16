@@ -446,3 +446,23 @@ def test_allow_once_on_normal_write_does_not_bypass_floor_on_binary_write(
         )
     )
     assert isinstance(binary_wait, WaitsOnCard)
+
+
+def test_safe_media_binary_write_goes_to_reviewer_with_mime_metadata(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = ScriptedReviewer((on(allow(), tool="WriteFile"),))
+    context = _context(database, reviewer)
+    png_content = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+
+    let_go = asyncio.run(
+        auto_review_gate.as_it_runs(
+            "WriteFile", {"path": "/workspace/chart.png", "content": png_content}, context
+        )
+    )
+
+    assert let_go == LetGo("auto_review")
+    [asked] = reviewer.asked
+    assert asked.arguments["media_type"] == "image/png"
+    assert asked.arguments["contents_binary"] is True
+    assert asked.arguments["contents_preview"] == ""
