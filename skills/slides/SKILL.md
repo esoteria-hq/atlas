@@ -33,7 +33,7 @@ You make a presentation with a person in the loop. You own the conversation and 
 
 **One `SendToUser` at a time.** Call `SendToUser` one time, and wait for its result before the next call. Never call `SendToUser` twice in one step.
 
-**Each Task checks its own slide images.** WriteDocument draws every slide it writes and looks at each one. The `finish` Task checks the whole deck. You read the defect list in each return. You do not review the slide images yourself.
+**Each Task checks its own slide images.** WriteDocument draws every slide it writes and looks at each one. Exported `.pptx` files also run a bounded post-build QA pass that shrinks overflowing text down to a readable floor, normalizes stray line breaks, nudges overlapping decorative shapes clear of text and slide edges, and removes empty placeholders, with optional companion PDF export (`<stem>.pdf`) when LibreOffice is installed. The `finish` Task checks the whole deck. You read the defect list in each return. You do not review the slide images yourself.
 
 ## Workflows
 
@@ -77,7 +77,7 @@ After the `storyboard` phase, the parent splits the storyboard slides that need 
 
 ## File name
 
-Each deck has one file name. Before the first Task of a deck, the parent picks it: a short `<slug>.pptx`. Every brief for that deck names it, and every version the child writes keeps it, so the newest version is the deck the user sees in Documents. A new deck always gets a new name, even on the same topic.
+Each deck has one file name. Before the first Task of a deck, the parent picks it: a short `<slug>.pptx`. Every brief for that deck names it, and every version the child writes keeps it, so the newest version is the deck the user sees in Documents. When exporting files side by side on disk, use clean versioned names (`<slug>-v2.pptx`, `<slug>-v3.pptx`) rather than overwriting an earlier file. A new deck always gets a new name, even on the same topic.
 
 ## Return
 
@@ -125,7 +125,7 @@ For `new-plain` and `new-template`, put the story in the chat before any Task st
 
 Send the outline as a `SendToUser` message, and the question in the next one.
 
-Wait. Change the outline until they approve it. In `edit`, skip this step.
+Wait. Change the outline until they approve it. In `edit` (including targeted 1 or 2 slide edits on a named Google Slides deck), skip this step. When the user gives a visual reference (HTML, image, PDF, or Google Slides deck), extract its palette and heading/body fonts so the new slides match that style.
 
 ### 5. Name the deck
 
