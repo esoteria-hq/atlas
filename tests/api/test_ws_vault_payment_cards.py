@@ -225,9 +225,13 @@ def test_ws_multi_wallet_options_and_select_wallet(
         False,
         True,
     ]
-    event = rpc.event()
-    assert event["type"] == "approval.update"
-    assert event["payload"]["card"]["content_revision"] == 2
+    updates = [
+        event["payload"]["card"]
+        for event in rpc.received()
+        if event["type"] == "approval.update" and event["payload"]["card"]["id"] == card["id"]
+    ]
+    assert updates
+    assert updates[-1]["content_revision"] == 2
 
     with pytest.raises(RpcError):
         rpc.call(
