@@ -617,7 +617,7 @@ def _clean_pdf_font_name(raw_name: str) -> tuple[str, bool]:
     stripped = raw_name.lstrip("/").split("+", 1)[-1]
     is_bold = any(tag in stripped.lower() for tag in ("bold", "black", "heavy", "display"))
     base = re.sub(
-        r"[-,](?:Bold|Italic|Oblique|Regular|Medium|Light|Semibold|BoldItalic|MT)+$",
+        r"[-,](?:Bold|Italic|Oblique|Regular|Medium|Light|Semibold|MT)+$",
         "",
         stripped,
         flags=re.IGNORECASE,
