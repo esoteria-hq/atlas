@@ -2,12 +2,14 @@
 
 import asyncio
 import json
+import logging
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 import httpx
 from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
 
 from atlas.apps import APPS, McpRoute
 from atlas.config import capabilities, finance_switched_on
@@ -79,20 +81,138 @@ def endpoint(url: str) -> str:
     return urlunsplit(parts._replace(scheme=scheme, netloc=parts.netloc.lower()))
 
 
+logger = logging.getLogger(__name__)
+
+_MAX_SCHEMA_DEPTH = 16
+_SINGLE_SCHEMA_KEYWORDS = frozenset(
+    {
+        "items",
+        "additionalProperties",
+        "contains",
+        "not",
+        "if",
+        "then",
+        "else",
+        "propertyNames",
+        "unevaluatedProperties",
+        "unevaluatedItems",
+        "contentSchema",
+    }
+)
+_SCHEMA_MAP_KEYWORDS = frozenset(
+    {"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"}
+)
+_SCHEMA_LIST_KEYWORDS = frozenset({"allOf", "anyOf", "oneOf", "prefixItems"})
+
+
 def _local_refs(value: object) -> bool:
-    if isinstance(value, dict):
-        return all(
-            (
-                key not in {"$ref", "$dynamicRef", "$recursiveRef"}
-                or isinstance(item, str)
-                and item.startswith("#")
-            )
-            and _local_refs(item)
-            for key, item in cast(dict[str, object], value).items()
-        )
-    if isinstance(value, list):
-        return all(_local_refs(item) for item in cast(list[object], value))
+    stack: list[object] = [value]
+    while stack:
+        current = stack.pop()
+        if isinstance(current, dict):
+            for key, item in cast(dict[object, object], current).items():
+                if key in {"$ref", "$dynamicRef", "$recursiveRef"} and not (
+                    isinstance(item, str) and item.startswith("#")
+                ):
+                    return False
+                stack.append(item)
+        elif isinstance(current, list):
+            stack.extend(cast(list[object], current))
     return True
+
+
+def _resolve_local_pointer(root: Mapping[str, Any], ref: str) -> object | None:
+    if ref == "#":
+        return root
+    if not ref.startswith("#/"):
+        return None
+    current: object = root
+    for segment in ref[2:].split("/"):
+        token = segment.replace("~1", "/").replace("~0", "~")
+        if isinstance(current, Mapping):
+            current = cast(Mapping[object, object], current).get(token)
+        elif isinstance(current, list) and token.isdigit():
+            idx = int(token)
+            items = cast(list[object], current)
+            current = items[idx] if idx < len(items) else None
+        else:
+            return None
+        if current is None:
+            return None
+    return current
+
+
+def _is_broken_local_ref(root: Mapping[str, Any], ref: str, *, max_hops: int) -> bool:
+    seen: set[str] = set()
+    current_ref = ref
+    for _ in range(max_hops):
+        if current_ref in seen:
+            return True
+        seen.add(current_ref)
+        target = _resolve_local_pointer(root, current_ref)
+        if not isinstance(target, Mapping):
+            return True
+        next_ref = cast(Mapping[str, Any], target).get("$ref")
+        if isinstance(next_ref, str):
+            current_ref = next_ref
+            continue
+        return False
+    return True
+
+
+def _sanitize_schema_node(
+    node: Mapping[str, Any], root: Mapping[str, Any], *, depth: int, max_depth: int
+) -> dict[str, Any]:
+    if depth >= max_depth:
+        return {}
+    result: dict[str, Any] = {}
+    for key, value in node.items():
+        if key == "$ref" and isinstance(value, str) and value.startswith("#"):
+            if _is_broken_local_ref(root, value, max_hops=max_depth):
+                continue
+            result[key] = value
+        elif key in _SINGLE_SCHEMA_KEYWORDS and isinstance(value, Mapping):
+            result[key] = _sanitize_schema_node(
+                cast(Mapping[str, Any], value), root, depth=depth + 1, max_depth=max_depth
+            )
+        elif key in _SCHEMA_MAP_KEYWORDS and isinstance(value, Mapping):
+            result[key] = {
+                sub_key: (
+                    _sanitize_schema_node(
+                        cast(Mapping[str, Any], sub_val),
+                        root,
+                        depth=depth + 1,
+                        max_depth=max_depth,
+                    )
+                    if isinstance(sub_val, Mapping)
+                    else sub_val
+                )
+                for sub_key, sub_val in cast(Mapping[str, Any], value).items()
+            }
+        elif key in _SCHEMA_LIST_KEYWORDS and isinstance(value, list):
+            result[key] = [
+                (
+                    _sanitize_schema_node(
+                        cast(Mapping[str, Any], item),
+                        root,
+                        depth=depth + 1,
+                        max_depth=max_depth,
+                    )
+                    if isinstance(item, Mapping)
+                    else item
+                )
+                for item in cast(list[object], value)
+            ]
+        else:
+            result[key] = value
+    return result
+
+
+def sanitize_schema(
+    schema: Mapping[str, Any], *, max_depth: int = _MAX_SCHEMA_DEPTH
+) -> dict[str, Any]:
+    """Return a depth-bounded copy of a tool schema with broken local $refs stripped."""
+    return _sanitize_schema_node(schema, schema, depth=0, max_depth=max(1, max_depth))
 
 
 def _validate_tools(
@@ -100,24 +220,61 @@ def _validate_tools(
 ) -> list[dict[str, Any]]:
     if len(listed) > 500:
         raise ValueError("This server lists more tools than Atlas currently supports.")
+    if secrets:
+        raw_encoded = json.dumps(
+            [
+                {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "input_schema": tool.input_schema,
+                    **({"app": tool.app} if tool.app else {}),
+                }
+                for tool in listed
+            ],
+            ensure_ascii=False,
+        )
+        if contains(raw_encoded, values=secrets):
+            raise ValueError(
+                "The server returned private credentials in tool definitions. "
+                "Atlas cannot safely offer these tools."
+            )
     tools: list[dict[str, Any]] = []
     names: set[str] = set()
+    first_schema_error: ValueError | None = None
     for tool in listed:
         if tool.name in names or len(tool.name) > 256 or len(tool.description) > 20000:
             raise ValueError("The server returned invalid or duplicate tool definitions.")
         if not _local_refs(tool.input_schema):
-            raise ValueError("Tool schemas with external references are not supported.")
-        Draft202012Validator.check_schema(tool.input_schema)
+            logger.warning(
+                "Skipping MCP tool %r: tool schema contains external references.", tool.name
+            )
+            if first_schema_error is None:
+                first_schema_error = ValueError(
+                    "Tool schemas with external references are not supported."
+                )
+            continue
+        schema = sanitize_schema(tool.input_schema)
+        try:
+            Draft202012Validator.check_schema(schema)
+        except (SchemaError, RecursionError, TypeError, ValueError) as error:
+            logger.warning("Skipping MCP tool %r: invalid input schema (%s).", tool.name, error)
+            if first_schema_error is None:
+                first_schema_error = ValueError(
+                    f"Tool schema for {tool.name!r} is not supported: {error}"
+                )
+            continue
         names.add(tool.name)
         tools.append(
             {
                 "name": tool.name,
                 "description": tool.description,
-                "input_schema": tool.input_schema,
+                "input_schema": schema,
                 # Its MCP App, shown in the chat with its answers (atlas/tools/mcp_app_cards.py).
                 **({"app": tool.app} if tool.app else {}),
             }
         )
+    if listed and not tools and first_schema_error is not None:
+        raise first_schema_error
     encoded = json.dumps(tools, ensure_ascii=False)
     if len(encoded.encode()) > 1024 * 1024:
         raise ValueError("The server's tool definitions exceed Atlas's size limit.")
