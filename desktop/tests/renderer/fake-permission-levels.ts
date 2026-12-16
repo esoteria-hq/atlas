@@ -31,6 +31,8 @@ export class FakePermissionLevels {
   readonly accounts = new Map<string, ConnectorActionView[]>();
   /** A custom MCP connection's revision, by connection id. */
   readonly revisions = new Map<string, number>();
+  /** Connected sibling connection ids sharing the same service, by connection id. */
+  readonly siblings = new Map<string, string[]>();
 
   readonly handlers: Pick<
     FakeEngine["handlers"],
@@ -53,9 +55,17 @@ export class FakePermissionLevels {
         return refuse({ code: INVALID_PARAMS, message: "An action that only reads has no level." });
       if (params.drafts_off != null && !row.makes_drafts)
         return refuse({ code: INVALID_PARAMS, message: "This action makes no drafts." });
-      if (params.enabled != null) row.enabled = params.enabled;
-      if (params.level != null) row.level = params.level;
-      if (params.drafts_off != null) row.drafts_off = params.drafts_off;
+      const targets =
+        params.scope === "account"
+          ? [params.connection_id]
+          : [params.connection_id, ...(this.siblings.get(params.connection_id) ?? [])];
+      for (const id of targets) {
+        const targetRow = this.accounts.get(id)?.find((a) => a.id === params.action);
+        if (!targetRow) continue;
+        if (params.enabled != null) targetRow.enabled = params.enabled;
+        if (params.level != null) targetRow.level = params.level;
+        if (params.drafts_off != null) targetRow.drafts_off = params.drafts_off;
+      }
       answer(this.view(params.connection_id));
     },
   };
@@ -65,6 +75,7 @@ export class FakePermissionLevels {
       connection_id: connectionId,
       actions: structuredClone(this.accounts.get(connectionId) ?? []),
       revision: this.revisions.get(connectionId) ?? null,
+      sibling_accounts: this.siblings.get(connectionId)?.length ?? 0,
     };
   }
 }

@@ -18,7 +18,7 @@
 // (`key_help`), the card asks for the key itself in the card frame (`KeyCard`).
 import { answerOf } from "../../api";
 import { useId, useState, type FormEvent } from "react";
-import type { ConnectCard } from "../../../contract/generated";
+import type { CompanionOffer, ConnectCard } from "../../../contract/generated";
 import { customLost, useCustomMcp, useMcpCatalog } from "../../api/custom-mcp";
 import { useKeepAskedCard } from "../../api/asked-cards";
 import { cn } from "../../lib/utils";
@@ -225,6 +225,26 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
           )}
         </div>
         <span className="flex flex-none items-center gap-1.5">
+          {card.state === "waiting" &&
+            !signingIn &&
+            !another &&
+            !card.server_url &&
+            !card.connection_id &&
+            signIn.regionField && (
+              <select
+                aria-label={signIn.regionField.label}
+                value={signIn.selectedRegion}
+                disabled={readingSaved || waitingConnectors}
+                onChange={(e) => signIn.setSelectedRegion(e.target.value)}
+                className="h-[30px] rounded-[6px] border border-hair bg-paper px-2 text-meta text-ink outline-none focus-visible:outline-2 focus-visible:outline-ink"
+              >
+                {signIn.regionField.choices.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            )}
           {card.state === "waiting" && !signingIn && (
             <CardMainKey onClick={connect} disabled={readingSaved || waitingConnectors}>
               {mainAction}
@@ -272,10 +292,43 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
       {card.state === "waiting" && !signingIn && signIn.problem && (
         <SignInProblemNote problem={signIn.problem} />
       )}
+      {card.state === "connected" && (card.companions?.length ?? 0) > 0 && (
+        <CompanionBar
+          companions={card.companions ?? []}
+          onOpen={(id) => nav.go("connectors", { id })}
+        />
+      )}
       {setup && <McpSetup target={setup} onClose={() => setSetup(null)} />}
       {signIn.asking && (
         <NoticeDrawer c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
       )}
+    </div>
+  );
+}
+
+function CompanionBar({
+  companions,
+  onOpen,
+}: {
+  companions: CompanionOffer[];
+  onOpen: (id: string) => void;
+}) {
+  if (companions.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 px-1 text-faint text-ink-3">
+      <span>Pairs with</span>
+      {companions.map((companion) => (
+        <Button
+          key={companion.id}
+          size="sm"
+          variant="quiet"
+          title={companion.about || undefined}
+          aria-label={`Connect ${companion.name}`}
+          onClick={() => onOpen(companion.id)}
+        >
+          {companion.name}
+        </Button>
+      ))}
     </div>
   );
 }
@@ -295,6 +348,7 @@ function keySettled(card: ConnectCard): SettledLine | null {
 }
 
 function KeyCard({ card, note }: { card: ConnectCard; note?: string | null }) {
+  const nav = useNavigator();
   const engine = useEngine();
   const keep = useKeepAskedCard("connect");
   const fieldId = useId();
@@ -327,68 +381,76 @@ function KeyCard({ card, note }: { card: ConnectCard; note?: string | null }) {
     ? `That key is for ${both(card.missed_account, card.missed_workspace ?? "")}, not ${target}.`
     : null;
   return (
-    <CardFrame label={heading} compact settled={keySettled(card)}>
-      <form className="flex flex-col gap-2.5" onSubmit={save}>
-        <CardHead
-          icon="key"
-          source={card.name}
-          kind="API key"
-          tag={
-            card.reconnect && waiting ? (
-              <CardStatePill state={{ word: "Needs sign-in", tone: "failure" }} />
-            ) : undefined
-          }
-        />
-        <div className="flex flex-col gap-1">
-          <CardHeading>{heading}</CardHeading>
-          {note && waiting && <CardProblem>{note}</CardProblem>}
-          {card.key_help && <CardSub>{card.key_help.words}</CardSub>}
-        </div>
-        <label htmlFor={fieldId} className="sr-only">
-          {heading}
-        </label>
-        <input
-          id={fieldId}
-          className="rounded-inset border border-hair bg-paper px-3 py-2 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={
-            card.reconnect && waiting
-              ? `Paste a fresh ${card.name} API key`
-              : `Paste your ${heading}`
-          }
-          value={key}
-          disabled={busy || !waiting}
-          onChange={(event) => setKey(event.target.value)}
-        />
-        {(refused ?? missed ?? problem) && (
-          <CardProblem>{refused ?? missed ?? problem}</CardProblem>
-        )}
-        {waiting && (
-          <CardFoot
-            menu={
-              <span className="flex items-center gap-1.5 text-meta text-ink-3">
-                <Icon name="shield" size="s" />
-                Stored securely, never shown to Atlas
-              </span>
+    <div className="flex flex-col items-start gap-1.5">
+      <CardFrame label={heading} compact settled={keySettled(card)}>
+        <form className="flex flex-col gap-2.5" onSubmit={save}>
+          <CardHead
+            icon="key"
+            source={card.name}
+            kind="API key"
+            tag={
+              card.reconnect && waiting ? (
+                <CardStatePill state={{ word: "Needs sign-in", tone: "failure" }} />
+              ) : undefined
             }
-          >
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => void notNow()}
+          />
+          <div className="flex flex-col gap-1">
+            <CardHeading>{heading}</CardHeading>
+            {note && waiting && <CardProblem>{note}</CardProblem>}
+            {card.key_help && <CardSub>{card.key_help.words}</CardSub>}
+          </div>
+          <label htmlFor={fieldId} className="sr-only">
+            {heading}
+          </label>
+          <input
+            id={fieldId}
+            className="rounded-inset border border-hair bg-paper px-3 py-2 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={
+              card.reconnect && waiting
+                ? `Paste a fresh ${card.name} API key`
+                : `Paste your ${heading}`
+            }
+            value={key}
+            disabled={busy || !waiting}
+            onChange={(event) => setKey(event.target.value)}
+          />
+          {(refused ?? missed ?? problem) && (
+            <CardProblem>{refused ?? missed ?? problem}</CardProblem>
+          )}
+          {waiting && (
+            <CardFoot
+              menu={
+                <span className="flex items-center gap-1.5 text-meta text-ink-3">
+                  <Icon name="shield" size="s" />
+                  Stored securely, never shown to Atlas
+                </span>
+              }
             >
-              Not now
-            </Button>
-            <CardMainKey type="submit" disabled={busy || !key.trim()}>
-              Save
-            </CardMainKey>
-          </CardFoot>
-        )}
-      </form>
-    </CardFrame>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void notNow()}
+              >
+                Not now
+              </Button>
+              <CardMainKey type="submit" disabled={busy || !key.trim()}>
+                Save
+              </CardMainKey>
+            </CardFoot>
+          )}
+        </form>
+      </CardFrame>
+      {card.state === "connected" && (card.companions?.length ?? 0) > 0 && (
+        <CompanionBar
+          companions={card.companions ?? []}
+          onOpen={(id) => nav.go("connectors", { id })}
+        />
+      )}
+    </div>
   );
 }

@@ -12,10 +12,11 @@ here; no tool may call the writers."""
 import sqlite3
 from dataclasses import dataclass
 from typing import Literal, cast
+from urllib.parse import urlsplit, urlunsplit
 
 from atlas.connector_action_words import own_action
 from atlas.store import custom_mcp
-from atlas.store.connections import find_connection
+from atlas.store.connections import find_connection, list_connections
 from atlas.store.db import transaction
 
 type Level = Literal["always_allow", "auto_review", "needs_approval"]
@@ -103,6 +104,47 @@ def drafts_off_everywhere(database: sqlite3.Connection) -> list[tuple[str, str]]
     return [each for each, off in on.items() if off]
 
 
+def sibling_connection_ids(database: sqlite3.Connection, connection_id: str) -> list[str]:
+    """Other connected accounts of the same service: same provider for native/app connections, or
+    same preset, normalized HTTP URL, or stdio command for custom MCP connections."""
+    connection = find_connection(database, connection_id)
+    if connection is None:
+        return []
+    if connection.provider != "custom_mcp":
+        return [
+            other.id
+            for other in list_connections(database)
+            if other.id != connection_id
+            and other.provider == connection.provider
+            and other.state == "connected"
+        ]
+    saved = _saved_mcp(database, connection_id)
+    if saved is None:
+        return []
+    url = _normalize_url(saved.url) if saved.transport == "http" else ""
+    command = saved.command.strip() if saved.transport == "stdio" else ""
+    siblings: list[str] = []
+    for other in custom_mcp.listing(database):
+        if other.id == connection_id or other.state != "connected":
+            continue
+        same_preset = bool(saved.preset_id) and other.preset_id == saved.preset_id
+        same_http = (
+            saved.transport == "http"
+            and other.transport == "http"
+            and bool(url)
+            and _normalize_url(other.url) == url
+        )
+        same_stdio = (
+            saved.transport == "stdio"
+            and other.transport == "stdio"
+            and bool(command)
+            and other.command.strip() == command
+        )
+        if same_preset or same_http or same_stdio:
+            siblings.append(other.id)
+    return siblings
+
+
 def set_permission(
     database: sqlite3.Connection,
     connection_id: str,
@@ -112,10 +154,13 @@ def set_permission(
     level: Level | None = None,
     drafts_off: bool | None = None,
     now: float,
+    sync_siblings: bool = False,
 ) -> ActionPermission:
     """Change what is given, keeping the rest; the action's permission as now kept. Only the
     user's own click may call this. ValueError for a custom MCP tool its server never listed,
-    AccountGone for an account that isn't connected any more."""
+    AccountGone for an account that isn't connected any more. When `sync_siblings` is True,
+    propagates the change to connected sibling accounts in the same transaction, enabling a
+    custom MCP tool on a sibling only when its contract digest matches."""
     check_connected(database, connection_id, "This account")
     with transaction(database):
         current = permission(database, connection_id, action)
@@ -124,8 +169,9 @@ def set_permission(
             current.level if level is None else level,
             current.drafts_off if drafts_off is None else drafts_off,
         )
-        selection = _mcp_selection(database, connection_id)
-        if selection is not None and enabled is not None:
+        source_mcp = _saved_mcp(database, connection_id)
+        if source_mcp is not None and enabled is not None:
+            selection = {str(tool["name"]): bool(tool["enabled"]) for tool in source_mcp.tools}
             if action not in selection:
                 raise ValueError(
                     "Refresh tools before switching on a tool the server hasn't listed."
@@ -134,23 +180,130 @@ def set_permission(
             custom_mcp.update(
                 database, connection_id, selected=sorted(chosen | ({action} if enabled else set()))
             )
-        database.execute(
-            "INSERT INTO permission_levels"
-            " (connection_id, action, enabled, level, drafts_off, changed_at)"
-            " VALUES (?, ?, ?, ?, ?, ?)"
-            " ON CONFLICT (connection_id, action) DO UPDATE SET enabled = excluded.enabled,"
-            " level = excluded.level, drafts_off = excluded.drafts_off,"
-            " changed_at = excluded.changed_at",
-            (
+        _upsert_row(database, connection_id, action, changed, now)
+        if sync_siblings:
+            _sync_to_siblings(
+                database,
                 connection_id,
+                source_mcp,
                 action,
-                int(changed.enabled),
-                changed.level,
-                int(changed.drafts_off),
-                now,
-            ),
-        )
+                enabled=enabled,
+                level=level,
+                drafts_off=drafts_off,
+                now=now,
+            )
     return changed
+
+
+def _upsert_row(
+    database: sqlite3.Connection,
+    connection_id: str,
+    action: str,
+    changed: ActionPermission,
+    now: float,
+) -> None:
+    database.execute(
+        "INSERT INTO permission_levels"
+        " (connection_id, action, enabled, level, drafts_off, changed_at)"
+        " VALUES (?, ?, ?, ?, ?, ?)"
+        " ON CONFLICT (connection_id, action) DO UPDATE SET enabled = excluded.enabled,"
+        " level = excluded.level, drafts_off = excluded.drafts_off,"
+        " changed_at = excluded.changed_at",
+        (
+            connection_id,
+            action,
+            int(changed.enabled),
+            changed.level,
+            int(changed.drafts_off),
+            now,
+        ),
+    )
+
+
+def _sync_to_siblings(
+    database: sqlite3.Connection,
+    connection_id: str,
+    source_mcp: custom_mcp.SavedMcp | None,
+    action: str,
+    *,
+    enabled: bool | None,
+    level: Level | None,
+    drafts_off: bool | None,
+    now: float,
+) -> None:
+    source_digest = _tool_digest(source_mcp, action) if source_mcp is not None else None
+    for sibling_id in sibling_connection_ids(database, connection_id):
+        if source_mcp is None:
+            sibling_current = permission(database, sibling_id, action)
+            sibling_changed = ActionPermission(
+                sibling_current.enabled if enabled is None else enabled,
+                sibling_current.level if level is None else level,
+                sibling_current.drafts_off if drafts_off is None else drafts_off,
+            )
+            _upsert_row(database, sibling_id, action, sibling_changed, now)
+            continue
+        sibling_mcp = _saved_mcp(database, sibling_id)
+        if sibling_mcp is None:
+            continue
+        sibling_selection = {str(tool["name"]): bool(tool["enabled"]) for tool in sibling_mcp.tools}
+        if action not in sibling_selection:
+            continue
+        sibling_digest = _tool_digest(sibling_mcp, action)
+        sync_enabled: bool | None
+        if enabled is False:
+            sync_enabled = False
+        elif enabled is True and source_digest and sibling_digest == source_digest:
+            sync_enabled = True
+        else:
+            sync_enabled = None
+        if sync_enabled is not None:
+            chosen = {name for name, on in sibling_selection.items() if on} - {action}
+            custom_mcp.update(
+                database,
+                sibling_id,
+                selected=sorted(chosen | ({action} if sync_enabled else set())),
+            )
+        if sync_enabled is None and level is None and drafts_off is None:
+            continue
+        sibling_current = permission(database, sibling_id, action)
+        sibling_changed = ActionPermission(
+            sibling_current.enabled if sync_enabled is None else sync_enabled,
+            sibling_current.level if level is None else level,
+            sibling_current.drafts_off if drafts_off is None else drafts_off,
+        )
+        _upsert_row(database, sibling_id, action, sibling_changed, now)
+
+
+def _normalize_url(url: str) -> str:
+    stripped = url.strip()
+    if not stripped:
+        return ""
+    parts = urlsplit(stripped)
+    if not parts.scheme or not parts.netloc:
+        return stripped.rstrip("/").lower()
+    return urlunsplit(
+        (
+            parts.scheme.lower(),
+            parts.netloc.lower(),
+            parts.path.rstrip("/"),
+            parts.query,
+            "",
+        )
+    )
+
+
+def _saved_mcp(database: sqlite3.Connection, connection_id: str) -> custom_mcp.SavedMcp | None:
+    try:
+        return custom_mcp.get(database, connection_id)
+    except ValueError:
+        return None
+
+
+def _tool_digest(saved: custom_mcp.SavedMcp, action: str) -> str:
+    for tool in saved.tools:
+        if str(tool["name"]) == action:
+            return str(tool.get("digest") or "")
+    return ""
 
 
 def _default(database: sqlite3.Connection, connection_id: str, action: str) -> ActionPermission:
@@ -159,8 +312,7 @@ def _default(database: sqlite3.Connection, connection_id: str, action: str) -> A
 
 
 def _mcp_selection(database: sqlite3.Connection, connection_id: str) -> dict[str, bool] | None:
-    try:
-        saved = custom_mcp.get(database, connection_id)
-    except ValueError:
+    saved = _saved_mcp(database, connection_id)
+    if saved is None:
         return None
     return {str(tool["name"]): bool(tool["enabled"]) for tool in saved.tools}

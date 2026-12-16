@@ -4305,6 +4305,13 @@ export interface ScreenControlResult {
 
 export type ConnectCardState = "waiting" | "connected" | "not_now";
 
+/** An available, unconnected app that pairs well with a newly connected one. */
+export interface CompanionOffer {
+  id: string;
+  name: string;
+  about: string;
+}
+
 export interface ConnectCard {
   id: string;
   session_id: string;
@@ -4356,6 +4363,11 @@ export interface ConnectCard {
    * a first-time connect.
    */
   reconnect?: boolean;
+  /**
+   * Once connected, up to three available, unconnected apps that pair with this one; empty while
+   * waiting or after Not now.
+   */
+  companions?: CompanionOffer[];
 }
 
 /**
@@ -10931,6 +10943,8 @@ export interface PasskeyRegisterResult {
 
 export type PermissionLevelChoice = "always_allow" | "auto_review" | "needs_approval";
 
+export type PermissionScope = "service" | "account";
+
 export type ActionEffect = "reads" | "drafts" | "changes" | "sends" | "spends";
 
 export interface ConnectorActionView {
@@ -10963,6 +10977,11 @@ export interface PermissionLevelsView {
    * for any other connection.
    */
   revision?: number | null;
+  /**
+   * Number of other connected accounts of the same app or MCP server that share service-wide policy
+   * changes.
+   */
+  sibling_accounts?: number;
 }
 
 export interface PermissionLevelsReadParams {
@@ -10982,6 +11001,11 @@ export interface PermissionLevelSetParams {
    * changed since is never switched on unseen.
    */
   expected_revision?: number | null;
+  /**
+   * Whether this change applies across every connected account of this service ("service") or only
+   * this connection ("account").
+   */
+  scope?: PermissionScope;
 }
 
 export interface ApprovalDraftsOffParams {
