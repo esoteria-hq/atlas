@@ -21,7 +21,7 @@ enum WindowText {
     static func read(pid: pid_t?, blocked: Blocklist) -> [String: Any] {
         let app: NSRunningApplication
         if let pid {
-            guard let running = NSRunningApplication(processIdentifier: pid), !running.isTerminated
+            guard let running = AppTarget.runningApp(pid: pid)
             else { return failure("app_not_running") }
             app = running
         } else {
