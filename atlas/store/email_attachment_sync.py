@@ -10,7 +10,7 @@ from atlas.store.db import transaction
 _ID_KEYS = ("published_id", "file_id", "message_file_id")
 
 
-class AttachmentUpdate(TypedDict):
+class _AttachmentUpdate(TypedDict):
     """Refreshed metadata for a file referenced by open pending email cards."""
 
     file_id: str
@@ -24,7 +24,7 @@ def _matches_file(entry: JsonObject, file_id: str) -> bool:
     return any(entry.get(key) == file_id for key in _ID_KEYS)
 
 
-def _refresh_entry(entry: JsonObject, update: AttachmentUpdate) -> tuple[JsonObject, bool]:
+def _refresh_entry(entry: JsonObject, update: _AttachmentUpdate) -> tuple[JsonObject, bool]:
     if _matches_file(entry, update["file_id"]):
         unchanged = (
             entry.get("name") == update["new_name"]
@@ -51,7 +51,7 @@ def _refresh_entry(entry: JsonObject, update: AttachmentUpdate) -> tuple[JsonObj
     return entry, False
 
 
-def _refresh_payload(payload: JsonObject, update: AttachmentUpdate) -> tuple[JsonObject, bool]:
+def _refresh_payload(payload: JsonObject, update: _AttachmentUpdate) -> tuple[JsonObject, bool]:
     raw_attachments = payload.get("attachments")
     if not isinstance(raw_attachments, list):
         return payload, False
@@ -70,7 +70,7 @@ def _refresh_payload(payload: JsonObject, update: AttachmentUpdate) -> tuple[Jso
 
 
 def refresh_pending_email_attachments(
-    database: sqlite3.Connection, **update: Unpack[AttachmentUpdate]
+    database: sqlite3.Connection, **update: Unpack[_AttachmentUpdate]
 ) -> list[str]:
     """Refresh matching attachment metadata on pending `email.send` cards and bump their
     `content_revision` via the `approval_versions` trigger. Returns the updated card ids."""
