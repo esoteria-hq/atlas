@@ -293,10 +293,13 @@ async def test_gmail_search_skips_fallback_for_simple_word_or_explicit_spam_quer
         empty = await gmail.search(http, "tok", SearchFields(), zone=UTC, limit=5)
         spam_fields = SearchFields(native="in:spam lottery")
         spam = await gmail.search(http, "tok", spam_fields, zone=UTC, limit=5)
+        labeled = await gmail.search(
+            http, "tok", SearchFields(words="contract", native="label:clients"), zone=UTC, limit=5
+        )
 
-    assert (plain, empty, spam) == ([], [], [])
+    assert (plain, empty, spam, labeled) == ([], [], [], [])
 
-    assert queries == ["invoice", "", "in:spam lottery"]
+    assert queries == ["invoice", "", "in:spam lottery", "contract label:clients"]
 
 
 async def test_google_connection_exposes_search_spam_and_unspam_message() -> None:

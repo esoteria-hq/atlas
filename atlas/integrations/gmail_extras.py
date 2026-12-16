@@ -40,8 +40,10 @@ _QUOTA_PRIORITY = (
 
 _TOKEN_RE = re.compile(r'(-?[a-zA-Z]+:(?:"[^"]*"|\S+)|"[^"]*"|\S+)')
 _SPAM_SCOPE_RE = re.compile(r"(?:^|\s)in:spam(?:\s|$)", re.IGNORECASE)
-_EXPLICIT_EXCLUDED_RE = re.compile(r"(?:^|\s)(?:in|label):(?:spam|trash)(?:\s|$)", re.IGNORECASE)
-_DROP_OPERATORS = frozenset({"in", "label", "category", "is", "has", "to", "cc", "bcc", "filename"})
+_EXPLICIT_EXCLUDED_RE = re.compile(
+    r"(?:^|\s)(?:in:(?:spam|trash)|label:\S+)(?:\s|$)", re.IGNORECASE
+)
+_DROP_OPERATORS = frozenset({"in", "category", "is", "has", "to", "cc", "bcc", "filename"})
 _UNWRAP_OPERATORS = frozenset({"subject"})
 
 
