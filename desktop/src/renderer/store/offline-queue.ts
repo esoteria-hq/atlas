@@ -54,20 +54,19 @@ export interface OfflineQueue {
   clear(): void;
 }
 
-function browserStorage(): QueueStorage | null {
-  try {
-    if (typeof localStorage === "undefined") return null;
-    return localStorage;
-  } catch {
-    return null;
-  }
-}
+const BROWSER_STORAGE: QueueStorage = {
+  getItem: () => (typeof localStorage === "undefined" ? null : localStorage.getItem(STORAGE_KEY)),
+  setItem: (_key, value) => {
+    if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, value);
+  },
+  removeItem: () => {
+    if (typeof localStorage !== "undefined") localStorage.removeItem(STORAGE_KEY);
+  },
+};
 
 export function forgetOfflineQueue(): void {
-  const storage = browserStorage();
-  if (!storage) return;
   try {
-    storage.removeItem(STORAGE_KEY);
+    if (typeof localStorage !== "undefined") localStorage.removeItem(STORAGE_KEY);
   } catch {
     // Storage may be unavailable or locked down.
   }
@@ -147,7 +146,7 @@ function saveEntries(storage: QueueStorage | null, queues: Map<string, QueuedMes
 const bucketKey = (sessionId: string | null): string => sessionId ?? NEW_SESSION;
 
 export function createOfflineQueue(options?: { storage?: QueueStorage | null }): OfflineQueue {
-  const storage = options && "storage" in options ? (options.storage ?? null) : browserStorage();
+  const storage = options && "storage" in options ? (options.storage ?? null) : BROWSER_STORAGE;
   const queues = new Map<string, QueuedMessage[]>();
   const byRetryKey = new Map<string, QueuedMessage>();
   const byLocalId = new Map<string, QueuedMessage>();
