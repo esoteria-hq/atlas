@@ -215,7 +215,7 @@ def _is_authwall_html(html_text: str, title: str, og: dict[str, str], nodes: lis
     return any(marker in lower for marker in _AUTHWALL_HTML_MARKERS) and "og:title" not in og
 
 
-def parse_public_profile_html(slug: str, url: str, html_text: str) -> Json | None:
+def _parse_public_profile_html(slug: str, url: str, html_text: str) -> Json | None:
     """Parse OpenGraph, `<title>`, and schema.org `Person` JSON-LD from public profile HTML.
     Returns None if the page is an authwall without public profile data."""
     parser = _PublicLinkedInHTMLParser()
@@ -285,7 +285,7 @@ def _first_str(mapping: Json | None, *keys: str) -> str | None:
     return None
 
 
-def parse_public_company_html(slug: str, url: str, html_text: str) -> Json | None:
+def _parse_public_company_html(slug: str, url: str, html_text: str) -> Json | None:
     """Parse OpenGraph, `<title>`, and schema.org `Organization` JSON-LD from public company HTML.
     Returns None if the page is an authwall without public company data."""
     parser = _PublicLinkedInHTMLParser()
@@ -436,7 +436,7 @@ async def fetch_public_profile(slug: str, *, http: httpx.AsyncClient | None = No
     response = await _fetch_html(url, http=http)
     if blocked := _status_block("profile", url, response):
         return blocked
-    parsed = parse_public_profile_html(clean, url, response.text)
+    parsed = _parse_public_profile_html(clean, url, response.text)
     if parsed is None:
         return _blocked_result(
             "profile",
@@ -469,7 +469,7 @@ async def fetch_public_company(slug: str, *, http: httpx.AsyncClient | None = No
     response = await _fetch_html(url, http=http)
     if blocked := _status_block("company", url, response):
         return blocked
-    parsed = parse_public_company_html(clean, url, response.text)
+    parsed = _parse_public_company_html(clean, url, response.text)
     if parsed is None:
         return _blocked_result(
             "company",
