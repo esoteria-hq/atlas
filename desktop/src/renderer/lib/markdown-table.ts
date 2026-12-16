@@ -126,7 +126,7 @@ export function formatTableForSlack(model: TableModel): string {
 }
 
 function escapeMarkdownCell(value: string): string {
-  return normalizeCellText(value).replace(/\|/g, "\\|");
+  return normalizeCellText(value).replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 }
 
 function markdownAlignmentMarker(align: TableAlign): string {
@@ -135,7 +135,7 @@ function markdownAlignmentMarker(align: TableAlign): string {
   return ":---";
 }
 
-/** Formats a table as clean GitHub-flavoured Markdown, escaping literal pipes inside cells. */
+/** Formats a table as clean GitHub-flavoured Markdown, escaping backslashes and literal pipes. */
 export function formatTableAsMarkdown(model: TableModel): string {
   const colCount = columnCountOf(model);
   if (colCount === 0) return "";

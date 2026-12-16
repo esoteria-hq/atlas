@@ -164,12 +164,13 @@ describe("formatTableForSlack", () => {
 });
 
 describe("formatTableAsMarkdown", () => {
-  it("formats a GFM pipe table with alignment markers and escaped literal pipes", () => {
+  it("formats a GFM pipe table with alignment markers and escaped backslashes and pipes", () => {
     const model: TableModel = {
       headers: ["Metric", "Region", "Value | Note"],
       rows: [
         ["ARR", "US", "$1,200 | est"],
         ["NRR", "EU", "120%"],
+        ["Path", "Win", "C:\\data\\|raw"],
       ],
       alignments: ["left", "center", "right"],
     };
@@ -179,6 +180,7 @@ describe("formatTableAsMarkdown", () => {
         "| :--- | :---: | ---: |",
         "| ARR | US | $1,200 \\| est |",
         "| NRR | EU | 120% |",
+        "| Path | Win | C:\\\\data\\\\\\|raw |",
       ].join("\n"),
     );
   });

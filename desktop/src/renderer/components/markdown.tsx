@@ -1,5 +1,6 @@
 // Markdown Atlas wrote, as GitHub-flavoured markdown with syntax-highlighted code blocks,
 // supercharged tables, and KaTeX math: no raw HTML, no images, links open outside the app.
+import "katex/dist/katex.min.css";
 import { memo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";

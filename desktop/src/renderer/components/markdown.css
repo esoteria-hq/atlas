@@ -1,6 +1,5 @@
 /* Markdown Atlas wrote, in old Atlas's answer face (ported from old Atlas
    apps/desktop/src/renderer/styles/paper/app-session.css `.ca-a`). */
-@import "katex/dist/katex.min.css";
 
 @layer components {
   .markdown {
@@ -277,7 +276,7 @@
   .markdown-table-modal-title {
     margin: 0;
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--color-ink);
   }
   .markdown-table-modal-body {

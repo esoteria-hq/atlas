@@ -478,7 +478,12 @@ describe("chat pieces that wait for the engine", () => {
     }
     await user.click(within(sent).getByRole("button", { name: "Open pipeline.ipynb" }));
     expect(await within(pane()).findByRole("heading", { name: "Q3 pipeline" })).toBeInTheDocument();
-    expect(within(pane()).getByText("import pandas")).toBeInTheDocument();
+    expect(
+      within(pane()).getByText(
+        (_, element) =>
+          element?.tagName === "CODE" && (element.textContent ?? "").trim() === "import pandas",
+      ),
+    ).toBeInTheDocument();
     expect(within(pane()).queryByText(/nbformat/)).toBeNull();
   });
 
