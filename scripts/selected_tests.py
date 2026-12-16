@@ -107,6 +107,7 @@ KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ("tests/test_helper_conformance_survives_a_slow_helper.py", "spec_from_file_location"): (
         BY_DESKTOP
     ),
+    ("tests/test_windows_conformance_helpers.py", "spec_from_file_location"): BY_DESKTOP,
     ("tests/fakes/fake_coding_jobs.py", "spec_from_file_location"): BY_CLOUD_COMPUTER,
     ("tests/api/loop_passes.py", "__import__"): BY_STRING,
     ("tests/store/test_lifecycles.py", "import_module"): BY_STRING,
