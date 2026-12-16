@@ -138,6 +138,9 @@ type DraftRuleOutcome = Literal["on_send", "added", "not_sent", "not_saved"]
 type AllowedRecipientOutcome = Literal["on_send", "added", "not_sent"]
 
 
+type PauseSource = Literal["ask_first_rule", "needs_approval", "safety_floor", "auto_review"]
+
+
 class ApprovalCard(BaseModel):
     """Something Atlas wants to do that waits for the user's yes, or what became of it."""
 
@@ -242,6 +245,13 @@ class ApprovalCard(BaseModel):
             "The user's Ask first rule, as saved, that paused this card's action (its \"Paused by "
             'your Ask first rule"), on an Auto Review card or a card a block kept waiting; null '
             "otherwise."
+        ),
+    )
+    pause_source: PauseSource | None = Field(
+        default=None,
+        description=(
+            "Why this action paused for approval: your Ask first rule, your Needs approval "
+            "setting, Atlas's safety floor, or Auto Review; null when not applicable."
         ),
     )
     draft_mode: DraftMode | None = Field(

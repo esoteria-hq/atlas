@@ -19,12 +19,13 @@ TEXT_SOURCE_OF: dict[RuleSource, RuleTextSource] = {
     "draft_card": "RECIPIENTS_RULE",
     "chat": "CHAT_REQUEST",
 }
-_COLUMNS = "id, text, kind, source, created_at, text_source, conversation"
+_COLUMNS = "id, text, kind, source, created_at, text_source, conversation, last_used_at"
 LIST_NAMES: dict[RuleKind, str] = {
     "allow_automatically": "Allow automatically",
     "ask_first": "Ask first",
 }
 MOST_RULES = 50
+PROTECTION_WINDOW_SECONDS = 7 * 24 * 60 * 60.0
 
 
 class RulesFull(ValueError):
@@ -45,6 +46,7 @@ class AutoReviewRule:
     created_at: float
     text_source: RuleTextSource
     conversation: str | None = None
+    last_used_at: float | None = None
 
 
 @dataclass(frozen=True)
@@ -78,11 +80,67 @@ def allows(database: sqlite3.Connection, text: str, *, conversation: str | None 
     )
 
 
-def check_room(database: sqlite3.Connection, text: str, *, conversation: str | None = None) -> None:
-    """Raises RulesFull, changing nothing, when saving would add a rule to a full list; a rule
-    already there takes no room."""
+def touch_rule(
+    database: sqlite3.Connection,
+    text: str,
+    *,
+    now: float,
+    kind: RuleKind = "allow_automatically",
+    conversation: str | None = None,
+) -> None:
+    """Record that a saved rule matched at `now` so LRU eviction keeps active rules."""
+    words = " ".join(text.split()).casefold()
+    if not words:
+        return
+    kept = (
+        auto_review_rules(database).allow_automatically
+        if kind == "allow_automatically"
+        else auto_review_rules(database).ask_first
+    )
+    matched = [
+        each.id
+        for each in kept
+        if each.text.casefold() == words
+        and (conversation is None or each.conversation == conversation)
+    ]
+    if not matched:
+        return
+    with transaction(database):
+        for rule_id in matched:
+            database.execute(
+                "UPDATE auto_review_rules SET last_used_at = ? WHERE id = ?",
+                (now, rule_id),
+            )
+
+
+def _evictable_lru_allow_rule(database: sqlite3.Connection, *, now: float) -> AutoReviewRule | None:
+    """Least-recently-used Allow automatically rule outside the 7-day protection window."""
+    cutoff = now - PROTECTION_WINDOW_SECONDS
+    row = database.execute(
+        f"SELECT {_COLUMNS} FROM auto_review_rules"
+        " WHERE kind = 'allow_automatically'"
+        " AND created_at <= ?"
+        " AND COALESCE(last_used_at, created_at) <= ?"
+        " ORDER BY COALESCE(last_used_at, created_at) ASC, created_at ASC, rowid ASC"
+        " LIMIT 1",
+        (cutoff, cutoff),
+    ).fetchone()
+    return _rule(row) if row else None
+
+
+def check_room(
+    database: sqlite3.Connection,
+    text: str,
+    *,
+    conversation: str | None = None,
+    now: float | None = None,
+) -> None:
+    """Raises RulesFull, changing nothing, when saving would add a rule to a full list with no
+    evictable stale Allow automatically rule; a rule already there takes no room."""
     full = len(auto_review_rules(database).allow_automatically) >= MOST_RULES
     if full and not allows(database, text, conversation=conversation):
+        if now is not None and _evictable_lru_allow_rule(database, now=now) is not None:
+            return
         raise RulesFull("allow_automatically")
 
 
@@ -114,14 +172,21 @@ def add_rule(
             )
             return replace(bare, conversation=conversation)
         if _count(database, kind) >= MOST_RULES:
-            raise RulesFull(kind)
+            evicted = (
+                _evictable_lru_allow_rule(database, now=now)
+                if kind == "allow_automatically"
+                else None
+            )
+            if evicted is None:
+                raise RulesFull(kind)
+            database.execute("DELETE FROM auto_review_rules WHERE id = ?", (evicted.id,))
         rule = AutoReviewRule(
-            uuid.uuid4().hex, words, kind, source, now, TEXT_SOURCE_OF[source], conversation
+            uuid.uuid4().hex, words, kind, source, now, TEXT_SOURCE_OF[source], conversation, None
         )
         database.execute(
             "INSERT INTO auto_review_rules"
-            " (id, text, kind, source, created_at, text_source, conversation)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            " (id, text, kind, source, created_at, text_source, conversation, last_used_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 rule.id,
                 rule.text,
@@ -130,6 +195,7 @@ def add_rule(
                 rule.created_at,
                 rule.text_source,
                 rule.conversation,
+                rule.last_used_at,
             ),
         )
     return rule
@@ -191,8 +257,10 @@ def _sentence(text: str) -> str:
     return words
 
 
-def _rule(row: tuple[str, str, str, str, float, str | None, str | None]) -> AutoReviewRule:
-    rule_id, text, kind, source, created_at, text_source, conversation = row
+def _rule(
+    row: tuple[str, str, str, str, float, str | None, str | None, float | None],
+) -> AutoReviewRule:
+    rule_id, text, kind, source, created_at, text_source, conversation, last_used_at = row
     saved = cast(RuleSource, source)
     return AutoReviewRule(
         rule_id,
@@ -202,4 +270,5 @@ def _rule(row: tuple[str, str, str, str, float, str | None, str | None]) -> Auto
         created_at,
         cast(RuleTextSource, text_source) if text_source else TEXT_SOURCE_OF[saved],
         conversation,
+        last_used_at,
     )

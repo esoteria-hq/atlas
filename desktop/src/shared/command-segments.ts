@@ -81,3 +81,21 @@ export function segmentCommand(command: string): CommandSegment[] {
   flushText();
   return segments;
 }
+
+/** Whether `text` contains any hidden, control, bidi, filler, or non-ASCII space code point. */
+export function hasHiddenUnicode(text: string): boolean {
+  for (let i = 0; i < text.length;) {
+    const ch0 = text[i];
+    if (ch0 === "\n" || ch0 === "\r" || ch0 === "\t") {
+      i += 1;
+      continue;
+    }
+    const cp = text.codePointAt(i);
+    if (cp === undefined) break;
+    const width = cp > 0xffff ? 2 : 1;
+    const ch = text.slice(i, i + width);
+    if (shouldEscape(ch, cp)) return true;
+    i += width;
+  }
+  return false;
+}

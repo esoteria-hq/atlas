@@ -40,7 +40,9 @@ ALLOW_FULL = (
 )
 
 
-def check_rule_to_save(database: sqlite3.Connection, card: Card) -> None:
+def check_rule_to_save(
+    database: sqlite3.Connection, card: Card, *, now: float | None = None
+) -> None:
     """Refuse Always allow before anything changes: raises approvals.CardRefused for a card that
     isn't an Auto Review card, has no sentence to save, or whose new sentence finds Allow
     automatically full."""
@@ -48,7 +50,7 @@ def check_rule_to_save(database: sqlite3.Connection, card: Card) -> None:
     if _replaced(database, card) is not None:
         return
     try:
-        auto_review_rules.check_room(database, rule)
+        auto_review_rules.check_room(database, rule, now=now)
     except auto_review_rules.RulesFull as full:
         raise approvals.CardRefused(ALLOW_FULL) from full
 

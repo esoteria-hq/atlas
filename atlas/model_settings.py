@@ -49,10 +49,12 @@ class LanguageModelConfig:
 
 @dataclass(frozen=True)
 class ReviewerModel:
-    """The model Auto Review runs on and the reasoning effort it checks at."""
+    """The model Auto Review runs on, the reasoning effort it checks at, and whether a BLOCK gets
+    a second-look verification pass before raising an approval card."""
 
     model: str
     effort: Effort
+    second_look: bool = False
 
 
 def reasoning_summary(value: object) -> ReasoningSummary:

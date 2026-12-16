@@ -59,7 +59,7 @@ class KindPolicy:
     offers_always: Callable[[Card], bool] = lambda _card: False
     # Refuses Always allow before anything changes (approvals.CardRefused); None refuses it
     # wherever `offers_always` doesn't offer it.
-    check_always: Callable[[sqlite3.Connection, Card], None] | None = None
+    check_always: Callable[[sqlite3.Connection, Card, float | None], None] | None = None
     always_allow: Callable[[sqlite3.Connection, Card, float], None] | None = None
     always_allowed: Callable[[sqlite3.Connection, Card], bool] = lambda _database, _card: False
     # What its settled line says Always allow kept from then on, once the card went.
@@ -91,7 +91,9 @@ def _level_offered(card: Card) -> bool:
     )
 
 
-def _check_level_always(database: sqlite3.Connection, card: Card) -> None:
+def _check_level_always(
+    database: sqlite3.Connection, card: Card, _now: float | None = None
+) -> None:
     if not _level_offered(card):
         raise approvals.CardRefused(ALWAYS_ON_THE_FLOOR)
     if card.connection_id is not None and computer_of(card) is None:
@@ -164,6 +166,10 @@ def _auto_review_title(card: Card, _view: ApprovalCard, _does: str) -> str:
     return auto_review_title(card)
 
 
+def _check_rule_to_save(database: sqlite3.Connection, card: Card, now: float | None = None) -> None:
+    auto_review_cards.check_rule_to_save(database, card, now=now)
+
+
 def _save_rule(database: sqlite3.Connection, card: Card, now: float) -> None:
     auto_review_cards.save_rule(database, card, now=now)
 
@@ -201,7 +207,7 @@ AUTO_REVIEW = replace(
     HELD,
     title=_auto_review_title,
     offers_always=_has_rule,
-    check_always=auto_review_cards.check_rule_to_save,
+    check_always=_check_rule_to_save,
     always_allow=_save_rule,
     always_kept=_rule_kept,
     risk=_auto_review_risk,

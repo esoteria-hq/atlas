@@ -12,6 +12,7 @@ from atlas.store.reviewed_calls import COMMAND_TOOLS, on_the_cloud_computer
 from atlas.tool_names import current_name
 from atlas.tools import action_cards, file_write_review, registry
 from atlas.tools.auto_review_calls import site_of, works_the_computer
+from atlas.tools.auto_review_payloads import human_size, summarize_blobs
 from atlas.tools.registry import ReviewFailure
 from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER, DRIVES_THE_USERS_SCREEN
 from atlas.tools.wording import counted
@@ -87,6 +88,7 @@ def auto_review_block(card: Card) -> AutoReviewBlock | None:
         if payload.get("failure") in _WHY_FAILED
         else None,
         app=_app(card),
+        site=_site(card),
         lines=_lines(card),
     )
 
@@ -100,23 +102,36 @@ def _lines(card: Card) -> list[ActionLine]:
         return _write_file_lines(target)
     if tool in _AS_ITS_CARD_SAYS and (drawn := _drawn(card, tool)) is not None:
         return [ActionLine(label=label, value=value) for label, value, _was in drawn.lines]
+    summarized = summarize_blobs(dict(card.payload["arguments"]))
     return [
         ActionLine(
             label=card_headings.action_words(name).capitalize() or name,
             value=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False),
         )
-        for name, value in dict(card.payload["arguments"]).items()
+        for name, value in summarized.items()
     ]
 
 
 def _write_file_lines(target: file_write_review.FileWriteTarget) -> list[ActionLine]:
+    if target.binary:
+        return [
+            ActionLine(label="File", value=target.path),
+            ActionLine(label="Type", value=target.media_type or "application/octet-stream"),
+            ActionLine(
+                label="Size",
+                value=(
+                    f"{human_size(target.size_bytes)} ({counted(target.size_bytes, 'byte')})"
+                    if target.size_bytes >= 1024
+                    else counted(target.size_bytes, "byte")
+                ),
+            ),
+            ActionLine(label="SHA-256", value=target.sha256[:12]),
+        ]
     preview, _ = file_write_review.bounded_preview(target.preview)
     lines = [
         ActionLine(label="File", value=target.path),
         ActionLine(label="Size", value=counted(target.size_bytes, "byte")),
     ]
-    if target.binary:
-        lines.append(ActionLine(label="Binary", value="Yes"))
     if preview:
         lines.append(ActionLine(label="Preview", value=preview))
     return lines
@@ -143,11 +158,12 @@ def auto_review_title(card: Card, routine: str | None = None) -> str:
         does = _ROUTINE_STARTS[action].format(name=f"“{routine}”" if routine else "")
         return f"Allow Atlas to {' '.join(does.split())}?"
     if tool == "WebFetch":
-        arguments = cast(dict[str, Any], card.payload.get("arguments") or {})
-        site = site_of(arguments) or site_of(_evidence(card))
+        site = _site(card)
         does = f"read a page on {site}" if site else "read a web page"
+    elif tool == "Computer" and (site := _site(card)):
+        does = f"act on {site}"
     elif works_the_computer(tool) and tool not in _DOES:
-        site = site_of(_evidence(card))
+        site = _site(card)
         does = f"act on {site}" if site else "act on a website"
     elif tool in _AS_ITS_CARD_SAYS and (drawn := _drawn(card, tool)) is not None:
         does = drawn.heading[:1].lower() + drawn.heading[1:]
@@ -181,3 +197,8 @@ def _drawn(card: Card, tool: str) -> action_cards.Drawn | None:
 def _evidence(card: Card) -> dict[str, Any]:
     evidence = card.payload.get("context")
     return cast(dict[str, Any], evidence) if isinstance(evidence, dict) else {}
+
+
+def _site(card: Card) -> str | None:
+    arguments = cast(dict[str, Any], card.payload.get("arguments") or {})
+    return site_of(arguments) or site_of(_evidence(card))
