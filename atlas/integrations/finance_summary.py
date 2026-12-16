@@ -170,7 +170,7 @@ def set_transport(custom: httpx.AsyncBaseTransport | None) -> None:
     _custom_transport = custom
 
 
-def currency_decimals(currency: str) -> int:
+def _currency_decimals(currency: str) -> int:
     """Number of decimal places for an ISO 4217 currency code."""
     return _DECIMALS.get(currency.strip().upper(), 2)
 
@@ -178,7 +178,7 @@ def currency_decimals(currency: str) -> int:
 def format_minor(amount_minor: int, currency: str) -> str:
     """Format an integer minor-unit amount cleanly without float drift."""
     code = (currency or "USD").strip().upper()
-    decimals = currency_decimals(code)
+    decimals = _currency_decimals(code)
     abs_minor = abs(amount_minor)
     if decimals == 0:
         formatted = f"{abs_minor:,}"
@@ -192,7 +192,7 @@ def format_minor(amount_minor: int, currency: str) -> str:
 
 def major_to_minor(value: str | int | float | Decimal, currency: str) -> int:
     """Convert a major-unit amount to exact integer minor units via Decimal."""
-    decimals = currency_decimals(currency)
+    decimals = _currency_decimals(currency)
     try:
         dec = Decimal(str(value).strip())
     except (InvalidOperation, ValueError) as exc:
@@ -202,7 +202,7 @@ def major_to_minor(value: str | int | float | Decimal, currency: str) -> int:
     return int(dec.scaleb(decimals).to_integral_value())
 
 
-def category_slug(name: str) -> str:
+def _category_slug(name: str) -> str:
     """Stable lowercase category slug for filter ids."""
     cleaned = _SLUG_RE.sub("-", name.strip().lower()).strip("-")
     return cleaned or "uncategorized"
@@ -232,7 +232,7 @@ def _pick_selected_categories(
         token = item.strip()
         if not token:
             continue
-        matched = by_slug.get(category_slug(token)) or by_name.get(token.lower())
+        matched = by_slug.get(_category_slug(token)) or by_name.get(token.lower())
         if matched and matched not in chosen:
             chosen.append(matched)
         if len(chosen) >= MAX_SELECTED_CATEGORIES:
@@ -256,7 +256,7 @@ def build_spend_card(
 
     for tx in positive:
         display_cat = _human_category(tx.category)
-        slug = category_slug(display_cat)
+        slug = _category_slug(display_cat)
         names.setdefault(slug, display_cat)
         totals[slug] = totals.get(slug, 0) + tx.amount_minor
         counts[slug] = counts.get(slug, 0) + 1

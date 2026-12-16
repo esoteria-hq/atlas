@@ -664,9 +664,10 @@ register(
     "ReadFinance",
     schema_from_model(
         "Read spending and recent transactions across the user's connected finance apps "
-        "(Mercury, Brex, Ramp, Stripe, Navan) and configured Plaid personal banking, returning "
-        "an interactive FinanceSpendCard (with up to 5 category filters) and a short card_id to "
-        "pass in SendToUser cards. Read-only; never changes accounts or moves money.",
+        "(Mercury, Brex, Ramp, Stripe, Navan) and configured Plaid personal banking. "
+        "Returns an interactive FinanceSpendCard (with up to 5 category filters), total_display, "
+        "and a short card_id to pass in SendToUser cards. Not for making changes "
+        "(ProposeFinanceChange) or buying items (RequestCardPurchase).",
         ReadFinanceParams,
     ),
     _read_finance,
@@ -682,8 +683,9 @@ register(
     schema_from_model(
         "Read cash balances, treasury, and investment holdings across the user's connected "
         "business finance apps (Mercury, Brex, Stripe) and configured personal accounts "
-        "(Plaid, Coinbase, Alpaca), returning an interactive PortfolioCard and a short card_id "
-        "to pass in SendToUser cards. Read-only; never trades or moves money.",
+        "(Plaid, Coinbase, Alpaca). Returns an interactive PortfolioCard, total_display, "
+        "and a short card_id to pass in SendToUser cards. Not for trading, moving money, "
+        "or proposing changes (ProposeFinanceChange).",
         ReadPortfolioParams,
     ),
     _read_portfolio,
