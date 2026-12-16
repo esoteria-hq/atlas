@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import contextlib
 import json
-import subprocess
+import ntpath
+import re
+import sys
 from collections.abc import Callable, Generator
 from typing import Any, Protocol
 
@@ -20,36 +22,14 @@ from mac_app_driving import WINDOW_TEXT_CAP, Report, find
 
 # For this user only: the fixture registered as a program that opens https addresses, as a
 # browser's installer registers one (RegisteredApplications, its capabilities and its ProgID).
-REGISTER = r"""
-$caps = 'HKCU:\Software\AtlasConformance\Browser\Capabilities'
-New-Item -Force "$caps\URLAssociations" | Out-Null
-Set-ItemProperty "$caps\URLAssociations" https AtlasConformanceBrowserURL
-$command = 'HKCU:\Software\Classes\AtlasConformanceBrowserURL\shell\open\command'
-New-Item -Force $command | Out-Null
-Set-Item $command '"EXE" "%1"'
-New-Item -Force HKCU:\Software\RegisteredApplications | Out-Null
-Set-ItemProperty HKCU:\Software\RegisteredApplications AtlasConformanceBrowser `
-  'Software\AtlasConformance\Browser\Capabilities'
-"""
-UNREGISTER = r"""
-Remove-ItemProperty HKCU:\Software\RegisteredApplications AtlasConformanceBrowser
-Remove-Item -Recurse HKCU:\Software\AtlasConformance
-Remove-Item -Recurse HKCU:\Software\Classes\AtlasConformanceBrowserURL
-"""
-# The image name of each program the registry names as opening https addresses, one per line.
-HTTPS_PROGRAMS = r"""
-foreach ($hive in 'HKCU:', 'HKLM:') {
-  $apps = Get-ItemProperty "$hive\SOFTWARE\RegisteredApplications" -ErrorAction SilentlyContinue
-  if (-not $apps) { continue }
-  foreach ($app in $apps.PSObject.Properties | Where-Object Name -notlike 'PS*') {
-    $urls = Get-ItemProperty "$hive\$($app.Value)\URLAssociations" -ErrorAction SilentlyContinue
-    if (-not $urls.https) { continue }
-    $command = "Registry::HKEY_CLASSES_ROOT\$($urls.https)\shell\open\command"
-    $line = (Get-Item $command -ErrorAction SilentlyContinue).GetValue('')
-    if ($line -match '^\s*"([^"]+)"' -or $line -match '^\s*(\S+)') { Split-Path -Leaf $Matches[1] }
-  }
-}
-"""
+REGISTERED_APPLICATIONS = r"Software\RegisteredApplications"
+HANDLER_ROOT = r"Software\AtlasConformance"
+HANDLER_CAPABILITIES = r"Software\AtlasConformance\Browser\Capabilities"
+HANDLER_PROG_ID = "AtlasConformanceBrowserURL"
+HANDLER_APP_NAME = "AtlasConformanceBrowser"
+HANDLER_CLASS_ROOT = rf"Software\Classes\{HANDLER_PROG_ID}"
+_QUOTED_COMMAND = re.compile(r'^\s*"([^"]+)"')
+_BARE_COMMAND = re.compile(r"^\s*(\S+)")
 # What window-text may answer a web browser instead of its page: each carries nothing read.
 BROWSER_REFUSALS = (
     "unknown_page",
@@ -140,31 +120,116 @@ def window_text_cap(session: Asker, report: Report, pid: int, target: dict[str, 
     )
 
 
+def _winreg() -> Any:
+    if sys.platform != "win32":
+        raise OSError("Windows registry access is only available on Windows")
+    import winreg
+
+    return winreg
+
+
+def _delete_tree(reg: Any, root: Any, sub_key: str) -> None:
+    try:
+        with reg.OpenKey(root, sub_key, 0, reg.KEY_READ) as key:
+            children: list[str] = []
+            index = 0
+            while True:
+                try:
+                    children.append(reg.EnumKey(key, index))
+                    index += 1
+                except OSError:
+                    break
+    except FileNotFoundError:
+        return
+    for child in children:
+        _delete_tree(reg, root, f"{sub_key}\\{child}")
+    with contextlib.suppress(FileNotFoundError):
+        reg.DeleteKey(root, sub_key)
+
+
+def _register_https_handler(reg: Any, exe: str) -> None:
+    with reg.CreateKeyEx(
+        reg.HKEY_CURRENT_USER, rf"{HANDLER_CAPABILITIES}\URLAssociations", 0, reg.KEY_SET_VALUE
+    ) as urls:
+        reg.SetValueEx(urls, "https", 0, reg.REG_SZ, HANDLER_PROG_ID)
+    with reg.CreateKeyEx(
+        reg.HKEY_CURRENT_USER, rf"{HANDLER_CLASS_ROOT}\shell\open\command", 0, reg.KEY_SET_VALUE
+    ) as command:
+        reg.SetValueEx(command, "", 0, reg.REG_SZ, f'"{exe}" "%1"')
+    with reg.CreateKeyEx(
+        reg.HKEY_CURRENT_USER, REGISTERED_APPLICATIONS, 0, reg.KEY_SET_VALUE
+    ) as apps:
+        reg.SetValueEx(apps, HANDLER_APP_NAME, 0, reg.REG_SZ, HANDLER_CAPABILITIES)
+
+
+def _unregister_https_handler(reg: Any) -> None:
+    with (
+        contextlib.suppress(FileNotFoundError),
+        reg.OpenKey(reg.HKEY_CURRENT_USER, REGISTERED_APPLICATIONS, 0, reg.KEY_SET_VALUE) as apps,
+    ):
+        reg.DeleteValue(apps, HANDLER_APP_NAME)
+    _delete_tree(reg, reg.HKEY_CURRENT_USER, HANDLER_ROOT)
+    _delete_tree(reg, reg.HKEY_CURRENT_USER, HANDLER_CLASS_ROOT)
+
+
+def command_executable(line: str) -> str | None:
+    """The lowercase executable file name from a Windows shell open command line."""
+    match = _QUOTED_COMMAND.match(line) or _BARE_COMMAND.match(line)
+    if match is None:
+        return None
+    leaf = ntpath.basename(match.group(1)).strip().lower()
+    return leaf or None
+
+
 @contextlib.contextmanager
 def https_handler(exe: str) -> Generator[None]:
     """`exe` registered for this user as a program that opens https addresses, as a browser's
     installer registers it; unregistered after."""
-    powershell(REGISTER.replace("EXE", exe.replace("'", "''")))
+    reg = _winreg()
     try:
+        _register_https_handler(reg, exe)
         yield
     finally:
-        powershell(UNREGISTER)
+        _unregister_https_handler(reg)
 
 
 def https_programs() -> set[str]:
     """The image names (`chrome.exe`) of the programs registered to open https addresses."""
-    listed = powershell(HTTPS_PROGRAMS)
-    return {line.strip().lower() for line in listed.splitlines() if line.strip()}
-
-
-def powershell(script: str) -> str:
-    return subprocess.run(
-        ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=True,
-    ).stdout
+    reg = _winreg()
+    programs: set[str] = set()
+    for hive in (reg.HKEY_CURRENT_USER, reg.HKEY_LOCAL_MACHINE):
+        try:
+            with reg.OpenKey(hive, r"SOFTWARE\RegisteredApplications", 0, reg.KEY_READ) as apps:
+                capabilities_paths: list[str] = []
+                index = 0
+                while True:
+                    try:
+                        _, value, _ = reg.EnumValue(apps, index)
+                        index += 1
+                    except OSError:
+                        break
+                    if isinstance(value, str) and value:
+                        capabilities_paths.append(value)
+        except OSError:
+            continue
+        for cap_path in capabilities_paths:
+            try:
+                with reg.OpenKey(hive, rf"{cap_path}\URLAssociations", 0, reg.KEY_READ) as urls:
+                    prog_id, _ = reg.QueryValueEx(urls, "https")
+            except OSError:
+                continue
+            if not isinstance(prog_id, str) or not prog_id:
+                continue
+            try:
+                with reg.OpenKey(
+                    reg.HKEY_CLASSES_ROOT, rf"{prog_id}\shell\open\command", 0, reg.KEY_READ
+                ) as command:
+                    line, _ = reg.QueryValueEx(command, "")
+            except OSError:
+                continue
+            if isinstance(line, str) and (leaf := command_executable(line)):
+                programs.add(leaf)
+    return programs
 
 
 def web_browsers(session: Asker, report: Report, new_fixture: Callable[[], Fixture]) -> None:
