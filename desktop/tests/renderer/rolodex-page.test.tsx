@@ -88,6 +88,41 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+it("names the loading heading without showing a different person's name", async () => {
+  let finishPriya = () => {};
+  let finishRaj = () => {};
+  const priya = new Promise<typeof PRIYA>((resolve) => {
+    finishPriya = () => resolve(PRIYA);
+  });
+  const raj = new Promise<typeof RAJ>((resolve) => {
+    finishRaj = () => resolve(RAJ);
+  });
+  const { user } = await openMainWindow({
+    engine: engineWithPages(),
+    sources: {
+      rolodexPage: async (ref) => {
+        if ("path" in ref && ref.path === PRIYA.entry.path) return priya;
+        if ("path" in ref && ref.path === RAJ.entry.path) return raj;
+        return null;
+      },
+    },
+  });
+  const heading = { level: 1, name: "Opening person page" };
+
+  await railTo(user, "Rolodex");
+  await user.click(await screen.findByRole("button", { name: /Priya Shah/ }));
+  expect(screen.getByRole("heading", heading)).toBeVisible();
+
+  await railTo(user, "Rolodex");
+  await user.click(await screen.findByRole("button", { name: /Raj Mehta/ }));
+  await act(async () => finishPriya());
+  expect(screen.getByRole("heading", heading)).toBeVisible();
+  expect(screen.queryByRole("heading", { level: 1, name: "Priya Shah" })).toBeNull();
+
+  await act(async () => finishRaj());
+  expect(await screen.findByRole("heading", { level: 1, name: "Raj Mehta" })).toBeVisible();
+});
+
 it("renders the page's markdown with its facts, and a [[link]] opens the linked page in place", async () => {
   const engine = engineWithPages();
   const { user } = await openPriya(engine);
