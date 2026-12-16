@@ -5,7 +5,7 @@ import { Markdown } from "../../components/markdown";
 import type { Coloured } from "./code-colours";
 import { SheetGrid } from "./SheetGrid";
 
-const MOST_ROWS = 2000;
+const MOST_ROWS = 10_000;
 const MOST_COLUMNS = 100;
 const MOST_LINES = 5000;
 

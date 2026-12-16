@@ -56,6 +56,16 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     WITHIN,
   ],
   ["app/connectors/ConnectedList.tsx", "bringIntoView(card, { smooth: true });", WITHIN],
+  [
+    "app/files/PdfPages.tsx",
+    'slot?.scrollIntoView?.({ behavior: "smooth", block: "start" });',
+    WITHIN,
+  ],
+  [
+    "app/files/SheetGrid.tsx",
+    'cell?.scrollIntoView?.({ block: "nearest", inline: "nearest" });',
+    WITHIN,
+  ],
   ["app/first-launch/ChooseAi.tsx", "bringIntoView(box, { smooth: true });", WITHIN],
   [
     "app/documents/DocumentReader.tsx",

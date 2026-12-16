@@ -94,6 +94,29 @@
 .pdf-text-layer ::selection {
   background: #4b91eb55;
 }
+/* Clickable PDF link overlay: passes non-link clicks through to the text layer. */
+.pdf-link-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: clip;
+}
+.pdf-link {
+  position: absolute;
+  display: block;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 2px;
+  background: transparent;
+}
+.pdf-link:hover {
+  background: var(--color-hair-2);
+}
+.pdf-link:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 1px;
+}
 
 .file-preview-stage {
   display: flex;
