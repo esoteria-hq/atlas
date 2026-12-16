@@ -10,6 +10,7 @@ import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { useChatExtras } from "../../api/chat-extras";
+import { appendMarkupPrompt } from "../../lib/image-markup";
 import { type Connector, connectorId } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { useModelOff } from "../../api/health";
@@ -177,7 +178,14 @@ function WorkBox({ disabled }: { disabled: boolean }) {
   return (
     <AskFrame
       onSubmit={(event) => void submit(event)}
-      above={takesFiles && <FileChips files={files} />}
+      above={
+        takesFiles && (
+          <FileChips
+            files={files}
+            onAppendText={(prompt) => setWords(appendMarkupPrompt(words, prompt))}
+          />
+        )
+      }
       attach={takesFiles && <AttachKey onFiles={files.add} disabled={disabled || busy} />}
     >
       {takesFiles && !disabled && (

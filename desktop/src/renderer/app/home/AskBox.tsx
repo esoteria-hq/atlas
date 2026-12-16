@@ -4,6 +4,7 @@ import { AskFrame, AskSend } from "../../components/ask-frame";
 import { DictateKey } from "../../components/voice-keys";
 import { PromptField } from "../../components/ui/prompt-field";
 import { useChatExtras } from "../../api/chat-extras";
+import { appendMarkupPrompt } from "../../lib/image-markup";
 import { useNavigator } from "../../store/nav";
 import {
   AttachKey,
@@ -64,7 +65,15 @@ export function AskBox({ rest = true }: { rest?: boolean } = {}) {
         onSubmit={(event) => void start(event)}
         above={
           <>
-            {takesFiles && <FileChips files={files} />}
+            {takesFiles && (
+              <FileChips
+                files={files}
+                onAppendText={(prompt) => {
+                  setText((current) => appendMarkupPrompt(current, prompt));
+                  setCaret(null);
+                }}
+              />
+            )}
             {matchOnePasswordMention(text, caret ?? text.length) && (
               <OnePasswordMention
                 text={text}

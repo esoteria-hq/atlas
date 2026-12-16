@@ -3,11 +3,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
+import { useChatExtras } from "../../api/chat-extras";
 import { type DrawnPicture, PREVIEW_READ } from "../../api/files";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import type { MarkupOutput } from "../../lib/image-markup";
 import { cn } from "../../lib/utils";
+import { useBoxHandles } from "../session/box-handle";
+import { ImageMarkupStage } from "./ImageMarkupStage";
 
 export interface ViewedPicture {
   /** Stable across renders: where its bytes are read from. */
@@ -55,12 +59,27 @@ export function PictureViewer({
   pictures,
   at,
   onClose,
+  onMarkup,
+  initialMode = "view",
 }: {
   pictures: readonly ViewedPicture[];
   at: number;
   onClose: () => void;
+  onMarkup?: ((output: MarkupOutput, at: number) => void) | undefined;
+  initialMode?: "view" | "markup" | undefined;
 }) {
   const [shown, setShown] = useState(Math.min(at, pictures.length - 1));
+  const boxHandles = useBoxHandles();
+  const takesFiles = useChatExtras().messageFiles;
+  const applyMarkup: ((output: MarkupOutput, index: number) => void) | null =
+    onMarkup ??
+    (boxHandles && takesFiles
+      ? (output) => {
+          boxHandles.stageMarkup(output.file, output.prompt);
+          onClose();
+        }
+      : null);
+  const [markupMode, setMarkupMode] = useState(initialMode === "markup" && applyMarkup !== null);
   const picture = pictures[shown] ?? null;
   const { attach, bytes, failed } = usePicture(picture);
   const { stage, ...zoom } = useZoom();
@@ -70,7 +89,8 @@ export function PictureViewer({
     reset();
     setShown((now) => (now + by + pictures.length) % pictures.length);
   };
-  useViewerKeys(onClose, several ? step : null, zoom);
+  const exitMarkup = () => setMarkupMode(false);
+  useViewerKeys(onClose, several ? step : null, zoom, markupMode, exitMarkup);
   const captionId = useId();
   if (!picture) return null;
   return createPortal(
@@ -80,81 +100,120 @@ export function PictureViewer({
       aria-label={picture.name}
       className="fixed inset-0 z-50 flex flex-col bg-[rgba(18,17,23,0.55)] backdrop-blur-md"
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !markupMode) onClose();
       }}
     >
       <ViewerHead
         picture={picture}
         place={several ? `${shown + 1} of ${pictures.length}` : ""}
         bytes={bytes}
+        canMarkup={applyMarkup !== null && !markupMode}
+        onStartMarkup={() => setMarkupMode(true)}
         onClose={onClose}
       />
-      <figure aria-labelledby={captionId} className="m-0 flex min-h-0 flex-1 flex-col">
-        <div
-          ref={stage}
-          className={cn(
-            "relative min-h-0 flex-1 overflow-hidden",
-            zoom.panning ? "cursor-grabbing" : zoom.zoomed ? "cursor-grab" : "",
-          )}
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !zoom.zoomed) onClose();
-          }}
-          onPointerDown={zoom.grab}
-          onPointerMove={zoom.drag}
-          onPointerUp={zoom.letGo}
-          onPointerCancel={zoom.letGo}
-          onDoubleClick={zoom.toggle}
-        >
-          {failed ? (
-            <p
-              role="status"
-              className="absolute inset-0 m-auto h-fit text-center text-meta text-paper-2"
+      {markupMode && applyMarkup ? (
+        <ImageMarkupStage
+          key={picture.key}
+          name={picture.name}
+          mediaType={picture.mediaType}
+          bytes={bytes}
+          attach={attach}
+          failed={failed}
+          captionId={captionId}
+          onCancel={exitMarkup}
+          onApply={(output) => applyMarkup(output, shown)}
+        />
+      ) : (
+        <>
+          <figure aria-labelledby={captionId} className="m-0 flex min-h-0 flex-1 flex-col">
+            <div
+              ref={stage}
+              className={cn(
+                "relative min-h-0 flex-1 overflow-hidden",
+                zoom.panning ? "cursor-grabbing" : zoom.zoomed ? "cursor-grab" : "",
+              )}
+              onClick={(event) => {
+                if (event.target === event.currentTarget && !zoom.zoomed) onClose();
+              }}
+              onPointerDown={zoom.grab}
+              onPointerMove={zoom.drag}
+              onPointerUp={zoom.letGo}
+              onPointerCancel={zoom.letGo}
+              onDoubleClick={zoom.toggle}
             >
-              Atlas couldn&apos;t open this picture.
-            </p>
-          ) : bytes ? (
-            <img
-              key={picture.key}
-              ref={attach}
-              alt={picture.name}
-              draggable={false}
-              onLoad={(event) =>
-                zoom.measure(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)
-              }
-              style={zoom.placed}
-              className="absolute top-1/2 left-1/2 max-w-none rounded-[10px] bg-paper-2 shadow-(--shadow-pop) select-none"
-            />
-          ) : (
-            <p
-              role="status"
-              className="absolute inset-0 m-auto h-fit text-center text-meta text-paper-2"
+              {failed ? (
+                <p
+                  role="status"
+                  className="absolute inset-0 m-auto h-fit text-center text-meta text-paper-2"
+                >
+                  Atlas couldn&apos;t open this picture.
+                </p>
+              ) : bytes ? (
+                <img
+                  key={picture.key}
+                  ref={attach}
+                  alt={picture.name}
+                  draggable={false}
+                  onLoad={(event) =>
+                    zoom.measure(
+                      event.currentTarget.naturalWidth,
+                      event.currentTarget.naturalHeight,
+                    )
+                  }
+                  style={zoom.placed}
+                  className="absolute top-1/2 left-1/2 max-w-none rounded-[10px] bg-paper-2 shadow-(--shadow-pop) select-none"
+                />
+              ) : (
+                <p
+                  role="status"
+                  className="absolute inset-0 m-auto h-fit text-center text-meta text-paper-2"
+                >
+                  Opening the picture
+                </p>
+              )}
+              {several && <Steps onStep={step} />}
+            </div>
+            <figcaption
+              id={captionId}
+              className="flex-none truncate px-6 pt-3 text-center text-meta text-paper-2"
             >
-              Opening the picture
-            </p>
-          )}
-          {several && <Steps onStep={step} />}
-        </div>
-        <figcaption
-          id={captionId}
-          className="flex-none truncate px-6 pt-3 text-center text-meta text-paper-2"
-        >
-          {picture.name}
-        </figcaption>
-      </figure>
-      <ZoomBar zoom={zoom} />
+              {picture.name}
+            </figcaption>
+          </figure>
+          <ZoomBar zoom={zoom} />
+        </>
+      )}
     </div>,
     document.body,
   );
 }
 
-function useViewerKeys(onClose: () => void, step: ((by: number) => void) | null, zoom: Zoom) {
+function useViewerKeys(
+  onClose: () => void,
+  step: ((by: number) => void) | null,
+  zoom: Zoom,
+  markupMode: boolean,
+  onExitMarkup: () => void,
+) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
-      } else if (step && event.key === "ArrowRight") step(1);
+        if (markupMode) onExitMarkup();
+        else onClose();
+        return;
+      }
+      if (markupMode) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+      ) {
+        return;
+      }
+      if (step && event.key === "ArrowRight") step(1);
       else if (step && event.key === "ArrowLeft") step(-1);
       else if (event.key === "+" || event.key === "=") zoom.by(ZOOM_STEP);
       else if (event.key === "-") zoom.by(1 / ZOOM_STEP);
@@ -162,18 +221,22 @@ function useViewerKeys(onClose: () => void, step: ((by: number) => void) | null,
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [onClose, step, zoom]);
+  }, [onClose, step, zoom, markupMode, onExitMarkup]);
 }
 
 function ViewerHead({
   picture,
   place,
   bytes,
+  canMarkup,
+  onStartMarkup,
   onClose,
 }: {
   picture: ViewedPicture;
   place: string;
   bytes: Uint8Array | undefined;
+  canMarkup: boolean;
+  onStartMarkup: () => void;
   onClose: () => void;
 }) {
   const download = async () => {
@@ -187,6 +250,12 @@ function ViewerHead({
     <header className="flex flex-none items-center justify-between gap-3 py-3 pr-5 pl-[88px] text-paper-2">
       <span className="text-meta tabular-nums opacity-70">{place}</span>
       <span className="flex flex-none items-center gap-1.5">
+        {canMarkup && (
+          <Button size="sm" variant="quiet" disabled={!bytes} onClick={onStartMarkup}>
+            <Icon name="pen" size="xs" />
+            Mark up
+          </Button>
+        )}
         <Button size="sm" variant="quiet" disabled={!bytes} onClick={() => void download()}>
           <Icon name="download" size="xs" />
           Download
