@@ -115,6 +115,13 @@
       "what": "Which sessions' replies the user has seen: { since, at: { sessionId: time } }."
     },
     {
+      "key": "atlas.offline-queue",
+      "in": "localStorage",
+      "owner": "src/renderer/store/offline-queue.ts",
+      "signOut": "forget",
+      "what": "Text messages the user queued to send while offline, keyed by idempotent retryKey."
+    },
+    {
       "key": "atlas.card-draft.",
       "prefix": true,
       "in": "localStorage",

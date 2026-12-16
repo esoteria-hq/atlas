@@ -70,6 +70,7 @@ async def take_corrections(run: "RunContext", *, cut: str | None) -> list[Correc
             correction.taken.set_result(message_id)
     if accepted:
         run.reminding = False
+        run.owes_send = ""
     await asyncio.sleep(0)  # noqa: TID251 - yields to the event loop, waits for nothing
     run.noted = run.noted and not accepted
     return [CorrectionTaken(message_id, correction.text) for correction, message_id in accepted]

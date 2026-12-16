@@ -31,11 +31,12 @@ STATUS_LINE_PROMPT: str = (
     f" at most {MOST_CHARS} characters, no trailing period or ellipsis, no quotes.\n"
     "- Name the concrete topic, person, company, file, or goal from the user's request and the"
     " current activity shown.\n"
+    "- Match the phase: checking/researching, writing/creating, or finalizing.\n"
     "- Never invent steps that have not started. At turn start with no tool running yet, frame it"
     " as looking into, reading, or figuring out the user's specific request.\n"
     "- Never mention tool names, function names, APIs, subagents, 'LLM wiki', or 'notepad'.\n"
     "- Write in English.\n"
-    "- If the previous line already accurately describes the current activity, keep it steady.\n"
+    "- Keep an accurate line steady; update immediately on a follow-up or phase change.\n"
     "\n"
     + "".join(f'Good: {{"status": "{example}"}}\n' for example in _GOOD_EXAMPLES)
     + f'Too generic: {{"status": "{_VAGUE_EXAMPLE}"}}\n'
@@ -139,6 +140,29 @@ def _child_summary(children: Mapping[str, _ChildLike]) -> str:
     return "; ".join(parts[:4])
 
 
+_WRITING_VERBS = re.compile(
+    r"\b(?:writ|draft|creat|edit|sav|build|generat|updat|compos|prepar|publish)\w*",
+    re.IGNORECASE,
+)
+_CHECKING_VERBS = re.compile(
+    r"\b(?:check|search|read|look|fetch|list|find|review|research|open|inspect|browser"
+    r"|cloud computer)\w*",
+    re.IGNORECASE,
+)
+
+
+def _phase_label(phase: str, active: str, recent: str) -> str:
+    if phase == "waiting_children":
+        return "running background work"
+    if active:
+        if _WRITING_VERBS.search(active):
+            return "writing and creating"
+        if _CHECKING_VERBS.search(active):
+            return "checking and researching"
+        return "working on reply"
+    return "finalizing reply" if recent else "starting on request"
+
+
 def build_status_input(state: _StatusInputState) -> str:
     """Compact bounded input (<= `STATUS_INPUT_CHARS`) with user prompt, phase, active
     parent/child sanitized steps, recent completed steps, thought context, and previous line."""
@@ -146,15 +170,10 @@ def build_status_input(state: _StatusInputState) -> str:
     if state.prompt:
         lines.append(f"User request: {state.prompt[:500]}")
     lines.extend(f"User follow-up: {note}" for note in state.follow_ups if note)
-    phase_line = (
-        "Phase: running background work"
-        if state.phase == "waiting_children"
-        else "Phase: working on reply"
-    )
-    lines.append(phase_line)
     active = "; ".join(call.doing for call in state.parent_calls.values() if call.doing)
     bg = _child_summary(state.children)
     recent = "; ".join(state.recent_completed)
+    lines.append(f"Phase: {_phase_label(state.phase, active, recent)}")
     optional = (
         ("Current activity", active),
         ("Background work", bg),

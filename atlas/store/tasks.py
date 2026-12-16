@@ -563,8 +563,11 @@ def ready(database: sqlite3.Connection, *, now: float) -> list[Task]:
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM tasks WHERE stop_requested=0 AND "
         "(status='ready' OR (status='running' AND lease_until<=?)) "
-        "ORDER BY CASE WHEN created_at<? OR trigger IN ('chat','compose') "
-        "THEN 0 ELSE 1 END,queue_order,created_at,rowid",
+        "ORDER BY CASE WHEN trigger IN ('chat','compose') AND "
+        "COALESCE((SELECT json_extract(display_metadata,'$.hidden') "
+        "FROM messages WHERE id=tasks.message_id),0)=0 THEN 0 "
+        "WHEN trigger IN ('chat','compose') OR created_at<? THEN 1 "
+        "ELSE 2 END,queue_order,created_at,rowid",
         (now, now - 300),
     )
     return [Task(*row) for row in rows]

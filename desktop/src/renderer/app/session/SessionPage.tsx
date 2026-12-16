@@ -93,6 +93,7 @@ export function SessionPage() {
   const canSend = state.connection === "open" && !state.opening;
   const streamingReply = state.messages.find(isStreaming) ?? null;
   const streaming = streamingReply !== null;
+  const canCompose = !state.opening && (state.connection === "open" || !streaming);
   const said = useStore(chat.$turns).get(state.sessionId ?? "");
   const job = useChatJob({
     sessionId: state.sessionId,
@@ -160,10 +161,11 @@ export function SessionPage() {
   const canvasHost: CanvasHost = {
     pick: (at) => setPickedIn({ in: sessionId, at }),
     reply: (text) => {
-      if (!chat.send(text)) toast("Atlas can't take that yet. Press it again in a moment.");
+      if (state.connection !== "open" || !chat.send(text))
+        toast("Atlas can't take that yet. Press it again in a moment.");
     },
     applyComments: (summary, reviewComments) => {
-      if (chat.send(summary, { reviewComments })) return true;
+      if (state.connection === "open" && chat.send(summary, { reviewComments })) return true;
       toast("Atlas can't take that yet. Press it again in a moment.");
       return false;
     },
@@ -191,7 +193,7 @@ export function SessionPage() {
       opened={opened}
       unsent={unsent}
       started={started}
-      canSend={canSend}
+      canSend={canCompose}
       turn={turn}
       onSend={(text, sentWith) => {
         const holding = screen.$screen.get();
@@ -267,6 +269,8 @@ export function SessionPage() {
               onAskAgain={chat.regenerate}
               onRate={(request) => void chat.rate(request)}
               onQuote={quoteMessage}
+              onResend={chat.resendMessage}
+              onDelete={chat.deleteUnsentMessage}
               working={working}
               stopping={turn.state === "stopping"}
               statusLine={statusLine}

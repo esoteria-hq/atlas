@@ -12,6 +12,7 @@ import { forgetCardDrafts } from "./card-drafts";
 import { forgetFoundToday } from "./found-today";
 import { holdMacAppLine } from "./dismissed-lines";
 import { holdGreeted } from "./home-greeted";
+import { forgetOfflineQueue } from "./offline-queue";
 import { clearPinnedChats } from "./pinned-chats";
 import { holdRailFold } from "./rail-fold";
 import { forgetSetupDrafts } from "./routine-setup-drafts";
@@ -40,6 +41,7 @@ export async function forgetTyped(): Promise<void> {
   forgetCardDrafts();
   forgetSetupDrafts();
   forgetFoundToday();
+  forgetOfflineQueue();
   clearPinnedChats();
   await forgetPageCopy();
   await forgetUnsent();

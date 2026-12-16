@@ -19,6 +19,7 @@ import { runEventListener } from "./chat-run-events";
 import { createSending, type SentWith } from "./chat-send";
 import { createOpenSession } from "./chat-session";
 import { type ChatState, createTranscript, type StartedFrom } from "./chat-transcript";
+import type { OfflineQueue } from "./offline-queue";
 import { type ChatTurn, createTurns } from "./turns";
 
 export type {
@@ -26,6 +27,7 @@ export type {
   CardPart,
   ChatState,
   Correction,
+  DeliveryState,
   RepMessage,
   Reply,
   ReplyPart,
@@ -46,10 +48,14 @@ export interface Chat {
   readonly $turns: ReadableAtom<ReadonlyMap<string, ChatTurn>>;
   /**
    * Send the user's message, opening the session first if there is none. While a run is going it
-   * is a correction that the run takes in. Returns false and does nothing when it can't go now
-   * (empty, not connected, or a session still opening).
+   * is a correction that the run takes in. While offline (not opening, no reply streaming) it
+   * queues the message for automatic FIFO flush on reconnect. Returns false when it can't go now.
    */
   send(text: string, sentWith?: SentWith): boolean;
+  /** Retry sending a queued or failed local message under its preserved retryKey. */
+  resendMessage(localId: string): boolean;
+  /** Discard a queued or failed local message from the transcript and offline queue. */
+  deleteUnsentMessage(localId: string): boolean;
   /**
    * Send files ahead of the user's next message, opening the session first if there is none.
    * Answers the session they went to, which only their message may go to. Rejects with the
@@ -118,12 +124,16 @@ export interface ChatOptions {
   copies?: ChatCopies;
   /** A message sent while Atlas worked that it will never read: its words, for the box. */
   onUnread?: (sessionId: string, text: string) => void;
+  /** Optional offline queue instance; defaults to the browser-backed offline queue. */
+  offlineQueue?: OfflineQueue;
+  /** Backoff delays (ms) between automatic transient retries. */
+  retryDelaysMs?: readonly number[];
 }
 
 /** The chat store over one engine connection. It listens to the engine only while observed. */
 export function createChat(
   engine: EngineClient,
-  { onActivity, onCardLinked, copies, onUnread }: ChatOptions = {},
+  { onActivity, onCardLinked, copies, onUnread, offlineQueue, retryDelaysMs }: ChatOptions = {},
 ): Chat {
   const transcript = createTranscript(engine.state);
   const turns = createTurns((heard) =>
@@ -131,11 +141,22 @@ export function createChat(
   );
   const session = createOpenSession(engine, transcript, (event) => onRunEvent(event), copies);
   const onRunEvent = runEventListener(transcript, session, onActivity);
-  const { send, sendFiles, edit, regenerate, stop } = createSending({
+  const {
+    send,
+    resendMessage,
+    deleteUnsentMessage,
+    sendFiles,
+    edit,
+    regenerate,
+    stop,
+    listen: listenSending,
+  } = createSending({
     engine,
     transcript,
     session,
     turns,
+    ...(offlineQueue ? { offlineQueue } : {}),
+    ...(retryDelaysMs ? { retryDelaysMs } : {}),
     ...(onActivity ? { onActivity } : {}),
     ...(onCardLinked ? { onCardLinked } : {}),
     ...(onUnread ? { onUnread } : {}),
@@ -143,7 +164,9 @@ export function createChat(
   onMount(transcript.$chat, () => {
     const stopSession = session.listen();
     const stopTurns = turns.listen();
+    const stopSending = listenSending();
     return () => {
+      stopSending();
       stopSession();
       stopTurns();
     };
@@ -152,6 +175,8 @@ export function createChat(
     $chat: transcript.$chat,
     $turns: turns.$turns,
     send,
+    resendMessage,
+    deleteUnsentMessage,
     sendFiles,
     edit,
     regenerate,

@@ -33,6 +33,8 @@ export function RepMessageView({
   onEditing,
   onEdit,
   onQuote,
+  onResend,
+  onDelete,
 }: {
   message: RepMessage;
   canAct: boolean;
@@ -40,6 +42,8 @@ export function RepMessageView({
   onEditing: (editing: boolean) => void;
   onEdit: (text: string) => boolean;
   onQuote?: ((quote: QuotedReply) => void) | undefined;
+  onResend?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
 }) {
   const paneShowing = usePaneShowing(useSessionId());
   const { ref: barRef, onKeyDown: barKeys, onFocus: barFocus } = useToolbar<HTMLDivElement>();
@@ -128,10 +132,85 @@ export function RepMessageView({
           </div>
           {message.text.trim() && <Bubble>{message.text}</Bubble>}
         </div>
+        {message.delivery && (
+          <DeliveryStatus delivery={message.delivery} onResend={onResend} onDelete={onDelete} />
+        )}
         {message.reaction && <ReactionPill emoji={message.reaction} />}
       </div>
     </article>
   );
+}
+
+function DeliveryStatus({
+  delivery,
+  onResend,
+  onDelete,
+}: {
+  delivery: NonNullable<RepMessage["delivery"]>;
+  onResend?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
+}) {
+  switch (delivery.state) {
+    case "queued":
+      return (
+        <div className="flex flex-wrap items-center justify-end gap-2 text-faint text-ink-3">
+          <span role="status">Sent while offline · Will send when back online</span>
+          {onDelete && (
+            <Button type="button" variant="link" size="sm" onClick={onDelete}>
+              Cancel
+            </Button>
+          )}
+        </div>
+      );
+    case "retrying":
+      return (
+        <div className="flex items-center justify-end gap-1.5 text-faint text-ink-3">
+          <span role="status">Retrying send…</span>
+        </div>
+      );
+    case "failed": {
+      const detail = delivery.error.trim();
+      return (
+        <div className="flex flex-wrap items-center justify-end gap-2 text-faint">
+          <span role="alert" className="text-ink-2">
+            <span>Failed to send</span>
+            {detail && (
+              <>
+                {" · "}
+                <span>{detail}</span>
+              </>
+            )}
+          </span>
+          {onResend && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              aria-label="Resend message"
+              onClick={onResend}
+            >
+              Resend
+            </Button>
+          )}
+          {onDelete && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              aria-label="Delete message"
+              onClick={onDelete}
+            >
+              Delete
+            </Button>
+          )}
+        </div>
+      );
+    }
+    default: {
+      const _exhaustive: never = delivery;
+      return _exhaustive;
+    }
+  }
 }
 
 export function SentFiles({ files }: { files: MessageFile[] }) {
