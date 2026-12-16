@@ -61,6 +61,9 @@ READ_BY_DESKTOP = (
     # The engine's words for a refused MCP app change, which the view's foot reads the same way
     # (desktop/tests/renderer/view-foot.test.tsx)
     "atlas/api/mcp_app_cards.py",
+    # The engine's sign-in return page stylesheet, which the desktop sign-in relay pins to its CSP
+    # (desktop/tests/main/sign-in-relay.test.ts)
+    "atlas/sign_in_return.py",
 )
 # In the desktop, but the engine's tests read them.
 READ_BY_ENGINE = (
