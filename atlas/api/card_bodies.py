@@ -4,9 +4,10 @@ import json
 from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Any, cast
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
+from atlas import item_links
 from atlas.api.contracts.approval_actions import (
     ApiRequest,
     BrowserSend,
@@ -82,6 +83,46 @@ def _card_files(entries: list[dict[str, Any]]) -> list[CardFile]:
     ]
 
 
+def _safe_http_url(raw: object) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip()
+    if not cleaned:
+        return None
+    parts = urlsplit(cleaned)
+    return cleaned if parts.scheme in ("http", "https") and bool(parts.hostname) else None
+
+
+def reply_link_of(payload: JsonObject, account: str, *, mailbox: str | None = None) -> str | None:
+    """Web deep-link to the email a reply answers, when one is stored or can be built."""
+    answered = cast(dict[str, Any] | None, payload.get("replying_to"))
+    candidates: tuple[object, ...] = (
+        payload.get("reply_link"),
+        answered.get("reply_link") if isinstance(answered, dict) else None,
+        answered.get("web_link") if isinstance(answered, dict) else None,
+        payload.get("web_link"),
+    )
+    for candidate in candidates:
+        if (link := _safe_http_url(candidate)) is not None:
+            return link
+    provider = str(payload.get("provider") or "").strip().lower()
+    shown_mailbox = str(mailbox or payload.get("mailbox") or "").strip().lower()
+    thread_id = str(payload.get("thread_id") or "").strip()
+    reply_to = str(
+        payload.get("reply_to")
+        or (answered.get("message_id") if isinstance(answered, dict) else "")
+        or ""
+    ).strip()
+    if provider == "google" or shown_mailbox == "gmail":
+        target = thread_id or reply_to
+        return item_links.gmail(account or None, target) if target else None
+    if provider == "microsoft" or shown_mailbox == "outlook":
+        target = reply_to or thread_id
+        if target:
+            return f"https://outlook.office.com/mail/deeplink/read/{quote(target, safe='')}"
+    return None
+
+
 def email_of(payload: JsonObject, account: str) -> EmailDraft:
     """The email a card sends from `account`, and the email it answers or forwards, if any."""
     answered = cast(dict[str, Any] | None, payload.get("replying_to"))
@@ -132,6 +173,8 @@ def email_of(payload: JsonObject, account: str) -> EmailDraft:
             and (entry := cast(dict[str, Any], raw)).get("address")
             and entry.get("connection_id")
         ],
+        reply_link=reply_link_of(payload, account),
+        signature_removed=bool(payload.get("signature_removed")),
     )
 
 

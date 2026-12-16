@@ -14,10 +14,12 @@ const SHORT = 42;
 export function EmailWords({
   body,
   signature = "",
+  signatureRemoved = false,
   footer = "",
 }: {
   body: string;
   signature?: string;
+  signatureRemoved?: boolean;
   footer?: string;
 }) {
   const paragraphs = body
@@ -29,17 +31,51 @@ export function EmailWords({
       {paragraphs.map((paragraph, index) => (
         <Fragment key={index}>{blocks(paragraph)}</Fragment>
       ))}
-      <SignedOff signature={signature} footer={footer} />
+      <SignedOff signature={signature} signatureRemoved={signatureRemoved} footer={footer} />
     </div>
   );
 }
 
-export function SignedOff({ signature, footer }: { signature: string; footer: string }) {
+export function SignedOff({
+  signature,
+  signatureRemoved = false,
+  onToggleSignature,
+  footer,
+}: {
+  signature: string;
+  signatureRemoved?: boolean;
+  onToggleSignature?: (() => void) | undefined;
+  footer: string;
+}) {
+  const hasSignature = Boolean(signature.trim());
   return (
     <>
-      {signature.trim() && (
-        <p aria-label="Your signature" className="m-0 whitespace-pre-line text-meta text-ink-3">
-          {signature.trim()}
+      {hasSignature && !signatureRemoved && (
+        <div className="flex flex-col gap-1">
+          <p aria-label="Your signature" className="m-0 whitespace-pre-line text-meta text-ink-3">
+            {signature.trim()}
+          </p>
+          {onToggleSignature && (
+            <button
+              type="button"
+              onClick={onToggleSignature}
+              className="self-start rounded-[4px] text-faint text-ink-3 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none"
+            >
+              Remove signature
+            </button>
+          )}
+        </div>
+      )}
+      {hasSignature && signatureRemoved && onToggleSignature && (
+        <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-faint text-ink-3">
+          <span>Signature removed</span>
+          <button
+            type="button"
+            onClick={onToggleSignature}
+            className="rounded-[4px] text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none"
+          >
+            Restore signature
+          </button>
         </p>
       )}
       {footer.trim() && (
@@ -52,6 +88,17 @@ export function SignedOff({ signature, footer }: { signature: string; footer: st
       )}
     </>
   );
+}
+
+/** Validates an external web link so only http/https URLs render as clickable anchors. */
+export function safeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw.trim());
+    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 function blocks(paragraph: string): ReactNode[] {

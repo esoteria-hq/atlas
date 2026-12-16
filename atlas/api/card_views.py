@@ -536,8 +536,16 @@ def _mailbox(card: Card, connected: list[Connection]) -> str | None:
 def _body_with_mailbox(view: ApprovalCard, card: Card, connected: list[Connection]) -> CardBody:
     if not isinstance(view.body, EmailCardBody):
         return view.body
+    mailbox = _mailbox(card, connected)
+    reply_link = view.body.email.reply_link or card_bodies.reply_link_of(
+        card.payload, card.account, mailbox=mailbox
+    )
     return view.body.model_copy(
-        update={"email": view.body.email.model_copy(update={"mailbox": _mailbox(card, connected)})}
+        update={
+            "email": view.body.email.model_copy(
+                update={"mailbox": mailbox, "reply_link": reply_link}
+            )
+        }
     )
 
 

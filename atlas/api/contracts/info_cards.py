@@ -278,6 +278,47 @@ class EventCard(BaseModel):
     )
 
 
+class InboxCleanupSender(BaseModel):
+    """One sender suggested for batch archive and unsubscribe in an inbox cleanup card."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    address: str = Field(description="Sender email address.")
+    email_count: int = Field(ge=1, description="How many emails from this sender would be cleaned.")
+    label: str | None = Field(
+        default=None, description="Optional sender display name shown beside the address."
+    )
+    category: str | None = Field(
+        default=None, description='Optional kind such as "Newsletter" or "Promotions".'
+    )
+    selected: bool = Field(
+        default=True, description="Whether this sender starts checked in the checklist."
+    )
+
+
+class InboxCleanupCard(BaseModel):
+    """Multi-select checklist of noisy senders to archive and unsubscribe from in one batch."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["inbox_cleanup"] = "inbox_cleanup"
+    title: str = Field(default="Inbox cleanup", description="Card heading.")
+    account: str | None = Field(
+        default=None, description="Mailbox address being cleaned up, when known."
+    )
+    senders: list[InboxCleanupSender] = Field(
+        description="Suggested senders the user can check or uncheck before running cleanup."
+    )
+    action_label: str | None = Field(
+        default=None,
+        description='Optional action verb prefix; defaults to "Archive & unsubscribe".',
+    )
+    monthly_prompt: str | None = Field(
+        default=None,
+        description="Optional prompt sent when the user chooses to run this cleanup monthly.",
+    )
+
+
 type InfoCard = (
     HeadlineCard
     | ProductCard
@@ -287,6 +328,7 @@ type InfoCard = (
     | HotelCard
     | ReservationCard
     | EventCard
+    | InboxCleanupCard
 )
 
 
