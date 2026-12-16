@@ -200,9 +200,14 @@ class SignIns:
         state = sign_in_return.mint_state(self._profile, back.port)
         challenge = oauth.pkce()
         redirect_uri = back.address
+        consent_provider = provider
+        if provider_name == "microsoft" and (scope_set := kept.get("scope_set")):
+            consent_provider = replace(
+                provider, app=replace(provider.app, scopes=microsoft.SINGLE_APP_SCOPES[scope_set])
+            )
         try:
             url = await self._consent_url(
-                provider,
+                consent_provider,
                 redirect_uri=redirect_uri,
                 state=state,
                 challenge=challenge.challenge,
@@ -387,6 +392,7 @@ class SignIns:
             return sign_in_pages.error_page(
                 flow.provider, 502, f"{name} didn't respond", words, return_href=return_href
             )
+        asked_scopes = _asked_scopes(flow, provider)
         try:
             with transaction(self._database):
                 if flow.admin_link is not None and not use_admin_link(
@@ -394,7 +400,7 @@ class SignIns:
                 ):
                     # Another sign-in from the same admin link connected first.
                     return sign_in_return.EXPIRED
-                blocked = _ungranted_scopes(flow.provider, provider.app.scopes, tokens.scopes)
+                blocked = _ungranted_scopes(flow.provider, asked_scopes, tokens.scopes)
                 connection = self._keep(
                     flow.provider,
                     signed_in,
@@ -415,7 +421,7 @@ class SignIns:
         self.problem = None
         self._connected(connection.id, flow.provider, signed_in)
         allowed = products(flow.provider, tokens.scopes)
-        unticked = [p for p in products(flow.provider, provider.app.scopes) if p not in allowed]
+        unticked = [p for p in products(flow.provider, asked_scopes) if p not in allowed]
         return sign_in_pages.connected_page(flow, connection.described, allowed, unticked)
 
     async def connect_token(self, provider_name: str, token: str) -> Connection:
@@ -531,9 +537,30 @@ def _ungranted_scopes(
     return tuple(scope for scope in asked if scope not in held)
 
 
+def _asked_scopes(flow: SignInFlow, provider: Provider) -> tuple[str, ...]:
+    if flow.provider == "microsoft":
+        scope_set = flow.settings.get("scope_set")
+        if scope_set is not None and scope_set in microsoft.SINGLE_APP_SCOPES:
+            return microsoft.SINGLE_APP_SCOPES[scope_set]
+    return provider.app.scopes
+
+
 def _asked_first(
     provider: str, name: str, settings: Mapping[str, str]
 ) -> tuple[str | None, dict[str, str]]:
+    if provider == "microsoft":
+        if not settings:
+            return None, {}
+        unknown = sorted(key for key in settings if key != "scope_set")
+        if unknown:
+            raise Refused(f"Atlas doesn't ask for {', '.join(unknown)} here.")
+        scope_set = settings.get("scope_set", "").strip()
+        if not scope_set:
+            return None, {}
+        if scope_set not in microsoft.SINGLE_APP_SCOPES:
+            valid = ", ".join(sorted(microsoft.SINGLE_APP_SCOPES))
+            raise Refused(f"Choose a Microsoft scope set: {valid}.")
+        return None, {"scope_set": scope_set}
     app = app_named(provider)
     if provider == "dataverse":
         from atlas.integrations import dataverse_oauth
