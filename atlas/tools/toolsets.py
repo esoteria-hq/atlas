@@ -199,6 +199,8 @@ _CHAT = (
     "RunInstantlyMethod",
     "ListFinanceActions",
     "RunFinanceRead",
+    "ReadFinance",
+    "ReadPortfolio",
     "SearchAppActions",
     "RunAppAction",
     "ListHackerNewsStories",
@@ -568,7 +570,14 @@ _TOOLSETS["wake_up"] = tuple(
 )
 # The round isn't offered them (docs/adr/2026-11-18-the-round-never-reads-money-apps.md).
 MONEY_TOOLS = frozenset(
-    {"ListFinanceActions", "RunFinanceRead", "ProposeFinanceChange", "RequestCardPurchase"}
+    {
+        "ListFinanceActions",
+        "RunFinanceRead",
+        "ReadFinance",
+        "ReadPortfolio",
+        "ProposeFinanceChange",
+        "RequestCardPurchase",
+    }
 )
 ROUND_NEVER_HAS = frozenset(
     {
@@ -724,6 +733,8 @@ _TOOLSETS["financial"] = (
     "FindNotionRows",
     "ListFinanceActions",
     "RunFinanceRead",
+    "ReadFinance",
+    "ReadPortfolio",
     "WebSearch",
     "WebFetch",
     "ReadLinkedInProfile",
