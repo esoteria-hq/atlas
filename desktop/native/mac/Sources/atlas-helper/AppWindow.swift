@@ -1,6 +1,7 @@
 // The app and window an app-* command drives, and the 1280×800 canvas its coordinates are in.
 import AppKit
 import ApplicationServices
+import Darwin
 
 struct Refusal: Error {
     let code: String
@@ -174,8 +175,45 @@ struct AppWindow {
 /// The running app a request's `pid` names, checked in the contract's order: running, then
 /// Accessibility granted.
 enum AppTarget {
+    private static let lookupRetries = 3
+    private static let lookupRetryDelay: useconds_t = 25_000
+
+    /// Looks up the running application for `pid`, falling back to `NSWorkspace.shared.runningApplications`
+    /// and retrying briefly if Launch Services transiently misses an alive process off the main thread.
+    static func runningApp(pid: pid_t) -> NSRunningApplication? {
+        if let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated {
+            return app
+        }
+        guard processExists(pid) else { return nil }
+        if let app = workspaceApp(pid: pid) {
+            return app
+        }
+        for _ in 0..<lookupRetries {
+            usleep(lookupRetryDelay)
+            guard processExists(pid) else { return nil }
+            if let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated {
+                return app
+            }
+            if let app = workspaceApp(pid: pid) {
+                return app
+            }
+        }
+        return nil
+    }
+
+    private static func processExists(_ pid: pid_t) -> Bool {
+        guard pid > 0 else { return false }
+        return kill(pid, 0) == 0 || errno == EPERM
+    }
+
+    private static func workspaceApp(pid: pid_t) -> NSRunningApplication? {
+        NSWorkspace.shared.runningApplications.first {
+            $0.processIdentifier == pid && !$0.isTerminated
+        }
+    }
+
     static func app(_ pid: pid_t, expectedBundleId: String? = nil) throws -> NSRunningApplication {
-        guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else {
+        guard let app = runningApp(pid: pid) else {
             throw Refusal("app_not_running")
         }
         if let expectedBundleId, app.bundleIdentifier != expectedBundleId {
