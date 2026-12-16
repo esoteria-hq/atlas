@@ -15,6 +15,11 @@ from atlas.browser_state import (
     transfer_fingerprint,
 )
 from atlas.config import ExecutionPolicy
+from atlas.harness.loop_policy import (
+    SEND_TO_USER_TOOL,
+    LoopPolicyTracker,
+    LoopVerdict,
+)
 from atlas.store import checkpoints, task_progress, tasks
 from atlas.store.task_progress import Covers, Observation
 from atlas.tools.registry import in_a_run, makes_progress
@@ -79,6 +84,7 @@ _IDENTICAL_CYCLE_NOTICE = (
     "use a different tool, or proceed with what you have."
 )
 REFUSED_STEP = "Not run: Atlas was repeating itself."
+MESSAGE_FLOOD_STOPPED = "Not run: Atlas was sending too many consecutive messages."
 SEARCHES_SPENT = "Not run: Atlas had searched the web enough for now."
 STALLED = (
     "Paused after repeated {tool} operations returned unchanged results. No new work or evidence "
@@ -294,6 +300,17 @@ class LoopGuard:
     searched_out: bool = False
     _revision: str | None = None
     _counts: _Counts | None = None
+    policy_tracker: LoopPolicyTracker = field(default_factory=LoopPolicyTracker)
+
+    def record_user_turn(self) -> None:
+        """Reset 5-tier loop policy counters on a fresh user turn or direction."""
+        self.policy_tracker.record_user_turn()
+
+    def record_assistant_message(self, *, has_tool_calls: bool) -> LoopVerdict:
+        """Record a plain assistant message against the Tier 5 message-flood guard."""
+        if has_tool_calls:
+            return self.policy_tracker.last_verdict
+        return self.policy_tracker.record_message(kind="assistant")
 
     def before(self, name: str, arguments: str) -> Refusal | None:
         """Refuse a call past the limits, or None to run it."""
@@ -305,8 +322,16 @@ class LoopGuard:
                 self.searched_out = True
                 return Refusal(json.dumps({"error": message}), SEARCHES_SPENT, pause=False)
             self.web_searches += 1
-        if self.task is None or name == "WaitForPage" or exempt(name):
+        if name == "WaitForPage" or exempt(name):
             return None
+        if self.task is not None:
+            refusal = self._task_refusal(name, arguments)
+            if refusal is not None:
+                return refusal
+        return self._policy_before(name, arguments)
+
+    def _task_refusal(self, name: str, arguments: str) -> Refusal | None:
+        assert self.task is not None
         counts = self._current()
         key = (name, _signature(arguments))
         found = counts.refusal(key)
@@ -325,6 +350,16 @@ class LoopGuard:
         task_progress.observe(self.database, self.task, self._revision or "", observation)
         return Refusal(output, REFUSED_STEP)
 
+    def _policy_before(self, name: str, arguments: str) -> Refusal | None:
+        progress = name == "Skill" or makes_progress(name, _asked(arguments))
+        verdict = self.policy_tracker.before_tool_call(name, arguments, made_progress=progress)
+        if verdict.action != "stop" or verdict.reminder is None:
+            return None
+        output = json.dumps({"error": verdict.reminder}, ensure_ascii=False)
+        if verdict.tier == "message_flood":
+            return Refusal(output, MESSAGE_FLOOD_STOPPED, pause=True)
+        return Refusal(output, REFUSED_STEP, pause=False)
+
     def after(
         self,
         name: str,
@@ -336,8 +371,16 @@ class LoopGuard:
     ) -> str:
         """Count a call that ran and return the note its result carries (`noted`), or ""."""
         asked = _asked(arguments)
+        changes = makes_progress(name, asked)
+        policy_note = (
+            ""
+            if name == "WaitForPage" or exempt(name, waited=waited)
+            else self._policy_after(
+                name, arguments, output, ok=ok, changes=name == "Skill" or changes
+            )
+        )
         if self.task is None or (name != "ListDownloads" and exempt(name, waited=waited)):
-            return ""
+            return policy_note
         counts = self._current()
         parsed = _parsed(output)
         result_hash = _hash(parsed)
@@ -355,7 +398,6 @@ class LoopGuard:
             control = control_fingerprint(page, asked.get("ref"))
             if control:
                 result += ":" + control
-        changes = makes_progress(name, asked)
         if name == "ListDownloads":
             progress = transfer_fingerprint(payload.get("downloads"))
             result, changes = "download:" + progress, bool(progress)
@@ -371,12 +413,36 @@ class LoopGuard:
         )
         repeats = counts.replay(observation)
         task_progress.observe(self.database, self.task, self._revision or "", observation)
-        return repeats
+        return repeats or policy_note
+
+    def _policy_after(
+        self,
+        name: str,
+        arguments: str,
+        output: str,
+        *,
+        ok: bool,
+        changes: bool,
+    ) -> str:
+        if name == SEND_TO_USER_TOOL:
+            verdict = self.policy_tracker.record_message(kind="send_to_user")
+            return verdict.reminder or "" if verdict.action != "continue" else ""
+        verdict = self.policy_tracker.record_tool_call(
+            name, arguments, output, ok=ok, made_progress=changes
+        )
+        if (
+            verdict.tier in {"changing_result", "progress_cap", "message_flood"}
+            and verdict.reminder
+        ):
+            return verdict.reminder
+        return ""
 
     def _current(self) -> _Counts:
         assert self.task is not None
         revision = checkpoints.revision(self.database, self.task)
         if self._counts is None or revision != self._revision:
+            if self._revision is not None:
+                self.policy_tracker.record_user_turn()
             self._revision, self._counts = revision, _Counts(self.policy)
             for observation in task_progress.observations(self.database, self.task.id, revision):
                 self._counts.replay(observation)
