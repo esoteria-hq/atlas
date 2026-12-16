@@ -4,7 +4,6 @@ import contextlib
 import hashlib
 import json
 from dataclasses import dataclass, replace
-from typing import cast
 
 import httpx
 from jsonschema import Draft202012Validator
@@ -18,6 +17,12 @@ from atlas.connections.reach import UNVERIFIED_AFTER_SIGN_OUT
 from atlas.integrations import mcp, mcp_stdio
 from atlas.integrations.custom_mcp import endpoint
 from atlas.integrations.errors import ProviderError
+from atlas.integrations.mcp_arguments import (
+    bounded_schema_error,
+    extract_context_defaults,
+    parse_arguments,
+    repair_arguments,
+)
 from atlas.integrations.providers import Providers
 from atlas.source_refs import record_source
 from atlas.store import checkpoints, connect_cards, custom_mcp, tasks
@@ -228,11 +233,17 @@ async def call(args: JsonObject, context: ToolContext) -> str:
             raise ValueError(
                 "This tool is disabled, changed or no longer available. Review it in Connectors."
             )
-        arguments = args.get("arguments", {})
-        if not isinstance(arguments, dict):
-            raise ValueError("Tool arguments must be an object.")
-        arguments = cast(JsonObject, arguments)
-        Draft202012Validator(tool["input_schema"]).validate(arguments)  # pyright: ignore[reportUnknownMemberType] - jsonschema leaves validate's arguments untyped
+        parsed_arguments = parse_arguments(args.get("arguments", {}))
+        context_defaults = extract_context_defaults(current.preset_id, current.url)
+        arguments: JsonObject = repair_arguments(
+            parsed_arguments,
+            tool["input_schema"],
+            context_defaults=context_defaults,
+        ).arguments
+        try:
+            Draft202012Validator(tool["input_schema"]).validate(arguments)  # pyright: ignore[reportUnknownMemberType] - jsonschema leaves validate's arguments untyped
+        except ValidationError as error:
+            return tool_error(bounded_schema_error(error, tool["input_schema"]))
         binding = _binding(current, tool, arguments)
         reviewed = _reviewed(current, tool, arguments)
         effect = await _effect(current, tool, arguments, reviewed, context)
@@ -248,7 +259,7 @@ async def call(args: JsonObject, context: ToolContext) -> str:
         }
         checked = await within_scope(
             "RunAppAction",
-            args,
+            {**args, "arguments": arguments},
             replace(context, action=replace(context.action, action_evidence=evidence)),
         )
         if isinstance(checked, str):
