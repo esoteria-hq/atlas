@@ -2,21 +2,45 @@
 // be out of date once they keep failing (components/out-of-date.tsx); the next good read takes the
 // note away.
 import { act, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { RpcMethod } from "../../src/contract/generated";
 import { NO_STARTERS } from "../../src/renderer/api/starters";
 import { eventually } from "./eventually";
 import type { Handler } from "./fake-approval-cards-engine";
 import { atlasWork } from "./fake-atlas-work";
+import { noExtras } from "./fake-chat-extras";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { FakeAccount } from "./fake-bridge";
-import { makeBox, makeTask, openMake } from "./make-world";
-import { openMainWindow, railTo, settingsTo } from "./open-main-window";
+import { makeBox, makeTask } from "./make-world";
+import {
+  type MainWindowOptions,
+  openMainWindow,
+  railTo,
+  settingsTo,
+  userOnTheClock,
+} from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const note = () => screen.queryByRole("status", { name: "Out of date" });
+
+/** Opens the main window on the fake clock, quieting background pollers a case isn't testing so
+ * multi-minute timer advances don't fire thousands of unrelated reads. */
+async function openLiveWindow(
+  options: MainWindowOptions & { pollCards?: boolean; pollMarks?: boolean } = {},
+) {
+  const { pollCards = false, pollMarks = false, ...rest } = options;
+  const engine = rest.engine ?? new FakeEngine();
+  if (!pollCards) engine.pages.follows = ["cards"];
+  const sources = pollMarks ? rest.sources : { ...noExtras().sources, ...rest.sources };
+  const window = await openMainWindow({
+    ...rest,
+    engine,
+    ...(sources !== undefined ? { sources } : {}),
+  });
+  return { ...window, engine, user: userOnTheClock() };
+}
 
 /** Makes every read of `method` fail until the call it returns puts it back. */
 function failing(engine: FakeEngine, method: RpcMethod): () => void {
@@ -30,7 +54,7 @@ function failing(engine: FakeEngine, method: RpcMethod): () => void {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
-afterEach(() => vi.useRealTimers());
+// The clock goes back to real in dom-setup's clean-up (`userOnTheClock`).
 
 it("Routines' What routines can read says it may be out of date once its reads keep failing", async () => {
   const engine = new FakeEngine();
@@ -47,7 +71,7 @@ it("Routines' What routines can read says it may be out of date once its reads k
         },
       ],
     });
-  const { user } = await openMainWindow({ engine });
+  const { user } = await openLiveWindow({ engine });
   await railTo(user, "Routines");
   const reads = await screen.findByRole("region", { name: "What routines can read" });
   await within(reads).findByText("Gmail");
@@ -72,7 +96,7 @@ it("Needs you says it may be out of date once the set-aside cards' reads keep fa
     heading: "Send the pricing note",
     lifecycle: { status: "pending", set_aside_until: Date.now() / 1000 + 86_400 },
   });
-  const { user } = await openMainWindow({ engine });
+  const { user } = await openLiveWindow({ engine });
   await railTo(user, /^Needs you/);
   const aside = await screen.findByRole("region", { name: "Set aside" });
   await eventually(() => expect(aside).toHaveTextContent("Send the pricing note"));
@@ -96,7 +120,7 @@ it("Needs you says it may be out of date once the set-aside cards' reads keep fa
 it("the rail's chats say they may be out of date once their marks' reads keep failing", async () => {
   const engine = new FakeEngine();
   engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
-  await openMainWindow({ engine });
+  await openLiveWindow({ engine, pollMarks: true });
   const rail = await screen.findByRole("navigation", { name: "Atlas" });
   await within(rail).findByRole("button", { name: /^Acme/ });
   await eventually(() => expect(engine.calls).toContain("session.marks"));
@@ -115,8 +139,10 @@ it("the rail's chats say they may be out of date once their marks' reads keep fa
 
 it("a new chat's starters say they may be out of date once their reads keep failing", async () => {
   const engine = new FakeEngine();
-  engine.starters = { ...structuredClone(NO_STARTERS), preparing: true };
-  const { user } = await openMainWindow({ engine });
+  // `again_in: 3` polls at the 3 s production cadence (`preparing: true` drops to 50 ms in tests,
+  // firing 700+ failed reads over 35 s of fake time).
+  engine.starters = { ...structuredClone(NO_STARTERS), again_in: 3 };
+  const { user } = await openLiveWindow({ engine });
   await user.click(await screen.findByRole("button", { name: "Start a new chat" }));
   const invite = await screen.findByRole("region", { name: "What should we work on?" });
   await eventually(() => expect(engine.calls).toContain("starters.today"));
@@ -129,14 +155,14 @@ it("a new chat's starters say they may be out of date once their reads keep fail
   );
   expect(within(invite).getByText("Or try")).toBeInTheDocument();
   back();
-  await pass(1_000);
+  await pass(3_500);
   await eventually(() => expect(note()).not.toBeInTheDocument());
 });
 
 it("Home's first discovery line says it may be out of date once its reads keep failing", async () => {
   const engine = new FakeEngine();
   engine.discovery = { ...structuredClone(engine.discovery), state: "investigating" };
-  await openMainWindow({ engine });
+  await openLiveWindow({ engine });
   await screen.findByText("Atlas is reading your recent conversations.");
   const back = failing(engine, "discovery.status");
   await pass(25_000);
@@ -158,8 +184,7 @@ it("Settings' Invite says it may be out of date once its reads keep failing", as
     places_left: 10,
     guests: [],
   };
-  const { user } = await openMainWindow({
-    engine: new FakeEngine(),
+  const { user } = await openLiveWindow({
     bridge: { account: account.bridge },
   });
   const section = await settingsTo(user, "Invite");
@@ -190,8 +215,7 @@ it("Settings' Your plan says it may be out of date once its reads keep failing",
     price: "$259 a month",
     can_pay: true,
   });
-  const { user } = await openMainWindow({
-    engine: new FakeEngine(),
+  const { user } = await openLiveWindow({
     bridge: { account: account.bridge },
   });
   await settingsTo(user, "Billing");
@@ -214,7 +238,7 @@ it("Home's Today says it may be out of date once the cards' reads keep failing",
     communication: "Nothing new was asked; the renewal stands as it was.",
     own_work: true,
   });
-  await openMainWindow({ engine });
+  await openLiveWindow({ engine, pollCards: true });
   const today = await screen.findByRole("region", { name: "Updates" });
   await within(today).findByText("Globex renewed for another year");
   const back = failing(engine, "execution.list");
@@ -256,7 +280,7 @@ it("a chat says it may be out of date once its job's reads keep failing", async 
     created_at: 1,
     updated_at: 2,
   });
-  await openMainWindow({ engine });
+  await openLiveWindow({ engine });
   await openFromRail("Acme");
   await eventually(() => expect(engine.calls).toContain("task.list"));
   const back = failing(engine, "task.list");
@@ -272,7 +296,9 @@ it("a chat says it may be out of date once its job's reads keep failing", async 
 
 it("a tile Make is making says it may be out of date once its job's reads keep failing", async () => {
   const engine = new FakeEngine();
-  const { user } = await openMake(engine);
+  const { user } = await openLiveWindow({ engine });
+  await railTo(user, "Make");
+  await screen.findByRole("heading", { level: 1, name: "Make" });
   await user.type(makeBox(), "a summary of Acme{Enter}");
   const run = await engine.nextRun();
   makeTask(engine, run.sessionId, "running");
