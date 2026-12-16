@@ -31,15 +31,12 @@ STATUS_LINE_PROMPT: str = (
     f" at most {MOST_CHARS} characters, no trailing period or ellipsis, no quotes.\n"
     "- Name the concrete topic, person, company, file, or goal from the user's request and the"
     " current activity shown.\n"
-    "- Match the verb to the actual phase shown: checking, looking into, or researching while"
-    " gathering information; writing, drafting, creating, or building while producing output;"
-    " finalizing or wrapping up only after completed work when preparing the reply.\n"
+    "- Match the phase: checking/researching, writing/creating, or finalizing.\n"
     "- Never invent steps that have not started. At turn start with no tool running yet, frame it"
     " as looking into, reading, or figuring out the user's specific request.\n"
     "- Never mention tool names, function names, APIs, subagents, 'LLM wiki', or 'notepad'.\n"
     "- Write in English.\n"
-    "- If the previous line already accurately describes the current activity and phase, keep it"
-    " steady; when a user follow-up shifts direction or the phase changes, update immediately.\n"
+    "- Keep an accurate line steady; update immediately on a follow-up or phase change.\n"
     "\n"
     + "".join(f'Good: {{"status": "{example}"}}\n' for example in _GOOD_EXAMPLES)
     + f'Too generic: {{"status": "{_VAGUE_EXAMPLE}"}}\n'
