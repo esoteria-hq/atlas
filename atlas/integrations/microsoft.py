@@ -6,7 +6,7 @@ One sign-in asks for every Microsoft 365 product at once
 policy sends several of these to a company admin; the user is then told so, with the admin's link.
 """
 
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlencode
 
 import httpx
@@ -20,6 +20,15 @@ _AUTHORITY = "https://login.microsoftonline.com"
 _GRAPH_SCOPE = "https://graph.microsoft.com/"
 
 _BASE_SCOPES: tuple[str, ...] = ("openid", "profile", "email", "offline_access", "User.Read")
+
+type MicrosoftAccountKind = Literal["common", "organizations", "consumers"]
+type MicrosoftScopeMode = Literal["full", "teams_chat"]
+
+MICROSOFT_ACCOUNT_KINDS: tuple[MicrosoftAccountKind, ...] = (
+    "common",
+    "organizations",
+    "consumers",
+)
 
 # Each product the user sees, and the scope that gives Atlas full use of it.
 PRODUCTS: tuple[tuple[str, str], ...] = (
@@ -52,15 +61,55 @@ MICROSOFT_SCOPES: tuple[str, ...] = (
 )
 
 
-def microsoft_app(client_id: str, client_secret: str) -> OAuthApp:
+MICROSOFT_TEAMS_CHAT_SCOPES: tuple[str, ...] = (
+    "openid",
+    "profile",
+    "email",
+    "offline_access",
+    "User.Read",
+    "Chat.ReadWrite",
+)
+
+
+def tenant_authority(account_kind: MicrosoftAccountKind = "common") -> str:
+    """Microsoft Entra authority base URL for `common` (both), `organizations` (Work/School),
+    or `consumers` (Personal)."""
+    if account_kind not in MICROSOFT_ACCOUNT_KINDS:
+        raise ValueError(
+            f"Unknown Microsoft account kind {account_kind!r}; "
+            "expected 'common', 'organizations', or 'consumers'."
+        )
+    return f"{_AUTHORITY}/{account_kind}"
+
+
+def scopes_for(scope_mode: MicrosoftScopeMode = "full") -> tuple[str, ...]:
+    """OAuth scopes for `full` (all Microsoft 365 products) or `teams_chat` (least-privilege
+    Teams chat access)."""
+    if scope_mode == "full":
+        return MICROSOFT_SCOPES
+    if scope_mode == "teams_chat":
+        return MICROSOFT_TEAMS_CHAT_SCOPES
+    raise ValueError(
+        f"Unknown Microsoft scope mode {scope_mode!r}; expected 'full' or 'teams_chat'."
+    )
+
+
+def microsoft_app(
+    client_id: str,
+    client_secret: str,
+    *,
+    scope_mode: MicrosoftScopeMode = "full",
+    account_kind: MicrosoftAccountKind = "common",
+) -> OAuthApp:
+    authority = tenant_authority(account_kind)
     return OAuthApp(
         provider="microsoft",
         name="Microsoft",
         client_id=client_id,
         client_secret=client_secret,
-        authorize_url=f"{_AUTHORITY}/common/oauth2/v2.0/authorize",
-        token_url=f"{_AUTHORITY}/common/oauth2/v2.0/token",
-        scopes=MICROSOFT_SCOPES,
+        authorize_url=f"{authority}/oauth2/v2.0/authorize",
+        token_url=f"{authority}/oauth2/v2.0/token",
+        scopes=scopes_for(scope_mode),
         consent_params={"response_mode": "query", "prompt": "select_account"},
     )
 
