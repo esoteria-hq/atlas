@@ -20,7 +20,7 @@ from atlas.pictures import Unreadable, prepared
 from atlas.store import message_files, task_inputs, tasks, video_answers
 from atlas.store.db import transaction
 from atlas.store.message_files import MessageFile
-from atlas.tools import audio_parts, video_parts
+from atlas.tools import audio_parts, connect_first, video_parts
 from atlas.tools.file_shape import file_bytes, named
 from atlas.tools.mac_file_bytes import mac_file_bytes
 from atlas.tools.message_files import transcript
@@ -105,6 +105,10 @@ async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
     videos: list[MessageFile] = []
     question = str(args.get("prompt") or "")
     if name == "Task":
+        if args.get("subagent_type") == "computerUse" and (
+            refusal := connect_first.instead_of_browsing(context, question, is_url=False)
+        ):
+            return tool_error(refusal)
         linked = await _resolve_task_links(args, context)
         if isinstance(linked, str):
             return tool_error(linked)

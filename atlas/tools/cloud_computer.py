@@ -80,6 +80,8 @@ async def browser_navigate(args: JsonObject, context: ToolContext) -> str:
         return tool_error(f"Atlas opens only web addresses (http or https), not {url!r}.")
     if carries_a_secret(url):
         return tool_error(secret_refusal(url))
+    if refusal := connect_first.instead_of_browsing(context, url, is_url=True):
+        return tool_error(refusal)
     new_tab = flag(args, "new_tab")
     return await page_tool(
         context,
