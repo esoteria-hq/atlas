@@ -1,4 +1,5 @@
 // A finished answer's keys (old Atlas `.akeys`): Copy, the user's thumbs, and Ask it again.
+import type { RefObject } from "react";
 import type { ReplyRating } from "../../../contract/generated";
 import { CopyKey } from "../../components/copy-key";
 import { Icon } from "../../components/icon";
@@ -34,6 +35,7 @@ export function AnswerKeys({
   askAgain,
   onQuote,
   beside = false,
+  containerRef,
 }: {
   text: string;
   newest: boolean;
@@ -41,6 +43,7 @@ export function AnswerKeys({
   rating: Rating | null;
   askAgain: AskAgain | null;
   onQuote?: (() => void) | undefined;
+  containerRef?: RefObject<HTMLElement | null> | undefined;
 }) {
   const canQuote = Boolean(onQuote && text.trim() !== "");
   if (text.trim() === "" && !rating && !askAgain && !canQuote) return null;
@@ -54,7 +57,7 @@ export function AnswerKeys({
           "opacity-0 transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100",
       )}
     >
-      {text.trim() !== "" && <CopyKey text={text} />}
+      {text.trim() !== "" && <CopyKey text={text} rich containerRef={containerRef} />}
       {canQuote && (
         <Button variant="faint" size="icon-sm" aria-label="Reply" title="Reply" onClick={onQuote}>
           <Icon name="chat" size="xs" />

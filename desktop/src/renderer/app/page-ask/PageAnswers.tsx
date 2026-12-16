@@ -290,7 +290,7 @@ function Answer({
                 <Icon name="chat" size="xs" />
                 Continue in a chat
               </Button>
-              <CopyKey text={ask.answer} />
+              <CopyKey text={ask.answer} rich />
             </div>
           </>
         )}

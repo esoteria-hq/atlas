@@ -49,4 +49,25 @@ describe("repairing a reply's markdown while it streams", () => {
   it("counts a list's bullet star as a bullet, not italics", () => {
     expect(repairStreaming("Deals:\n\n* Acme\n* Glo")).toBe("Deals:\n\n* Acme\n* Glo");
   });
+
+  it("closes an unclosed display math block while streaming and ignores prose markers inside it", () => {
+    expect(repairStreaming("Formula:\n\n$$\nx^2 + y^2")).toBe("Formula:\n\n$$\nx^2 + y^2\n$$");
+    expect(repairStreaming("Formula:\n\n$$\nx^2 + y^2\n")).toBe("Formula:\n\n$$\nx^2 + y^2\n$$");
+    expect(repairStreaming("$$\na * b")).toBe("$$\na * b\n$$");
+    expect(repairStreaming("$$$\na * b")).toBe("$$$\na * b\n$$$");
+    expect(repairStreaming("$$\na * b\n$$\nThen **go")).toBe("$$\na * b\n$$\nThen **go**");
+  });
+
+  it("closes an unclosed single-line display math expression without mangling finished math", () => {
+    expect(repairStreaming("$$\\text{NRR} = (1 + e")).toBe("$$\\text{NRR} = (1 + e$$");
+    expect(repairStreaming("$$a * b$$ and **go")).toBe("$$a * b$$ and **go**");
+    expect(repairStreaming("$$\nx^2 + y^2\n$$\n")).toBe("$$\nx^2 + y^2\n$$\n");
+    expect(repairStreaming("$$x^2 + y^2$$")).toBe("$$x^2 + y^2$$");
+  });
+
+  it("ignores display math delimiters inside code fences and inline code", () => {
+    expect(repairStreaming("```tex\n$$\nx^2")).toBe("```tex\n$$\nx^2\n```");
+    expect(repairStreaming("```tex\n$$\n```\nThen **go")).toBe("```tex\n$$\n```\nThen **go**");
+    expect(repairStreaming("Use `$$` then **go")).toBe("Use `$$` then **go**");
+  });
 });
