@@ -1,13 +1,25 @@
 """scripts/formal.py holds the code a formal model describes to that model, and each model's
 breaks to its current text."""
 
+import hashlib
+import io
 import json
+import platform
+import subprocess
+import sys
+import tarfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+import formal
 from formal import (
     MODELS,
+    Download,
     breaks,
     broken,
     cfg_properties,
@@ -230,3 +242,236 @@ def test_cfg_properties_and_single_property_isolation() -> None:
     assert cfg_properties(safety_only) == []
     assert "TypeOK" in safety_only
     assert "CHECK_DEADLOCK FALSE" in safety_only
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _make_fake_jre_archive(dest: Path, *, java_bytes: bytes, modules_bytes: bytes) -> Download:
+    archive = dest / "fake-jre.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        for member_name, payload, mode in (
+            ("jdk-test/bin/java", java_bytes, 0o755),
+            ("jdk-test/lib/modules", modules_bytes, 0o644),
+        ):
+            info = tarfile.TarInfo(member_name)
+            info.size = len(payload)
+            info.mode = mode
+            tar.addfile(info, io.BytesIO(payload))
+    return Download(archive.as_uri(), _sha256(archive.read_bytes()))
+
+
+def _make_fake_jar(dest: Path, *, jar_bytes: bytes) -> Download:
+    jar = dest / "tla2tools.jar"
+    jar.write_bytes(jar_bytes)
+    return Download(jar.as_uri(), _sha256(jar_bytes))
+
+
+def test_parallel_install_fetches_and_unpacks_once_across_threads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    java_bytes = b"#!/bin/sh\necho fake-java\n"
+    modules_bytes = b"CAFEBABE" * 16_384
+    jar_bytes = b"PK\x03\x04fake-tlc-jar"
+    jre_download = _make_fake_jre_archive(
+        tmp_path, java_bytes=java_bytes, modules_bytes=modules_bytes
+    )
+    jar_download = _make_fake_jar(tmp_path, jar_bytes=jar_bytes)
+
+    cache_dir = tmp_path / "cache"
+    key = (platform.system(), platform.machine())
+    monkeypatch.setattr(formal, "CACHE", cache_dir)
+    monkeypatch.setattr(formal, "JAVA", {key: jre_download})
+    monkeypatch.setattr(formal, "TLC", jar_download)
+
+    real_urlopen = formal.urllib.request.urlopen
+    real_extractall = tarfile.TarFile.extractall
+    count_lock = threading.Lock()
+    fetch_counts: dict[str, int] = {}
+    unpack_count = 0
+    unpack_entered = threading.Event()
+    release_unpack = threading.Event()
+
+    def tracked_urlopen(url: str, *args: Any, **kwargs: Any) -> Any:
+        with count_lock:
+            fetch_counts[url] = fetch_counts.get(url, 0) + 1
+        return real_urlopen(url, *args, **kwargs)
+
+    def tracked_extractall(
+        self: tarfile.TarFile, path: str | Path = ".", *args: Any, **kwargs: Any
+    ) -> None:
+        nonlocal unpack_count
+        with count_lock:
+            unpack_count += 1
+        unpack_entered.set()
+        release_unpack.wait(timeout=2.0)
+        real_extractall(self, path, *args, **kwargs)
+
+    monkeypatch.setattr(formal.urllib.request, "urlopen", tracked_urlopen)
+    monkeypatch.setattr(tarfile.TarFile, "extractall", tracked_extractall)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        first = pool.submit(formal.install)
+        assert unpack_entered.wait(timeout=2.0), "first worker never entered unpack"
+        contenders = [pool.submit(formal.install) for _ in range(3)]
+        time.sleep(0.05)
+        release_unpack.set()
+        results = [first.result(), *(future.result() for future in contenders)]
+
+    expected_java = cache_dir / jre_download.sha256 / "jre" / "jdk-test" / "bin" / "java"
+    expected_jar = cache_dir / jar_download.sha256 / "tla2tools.jar"
+    assert results == [(expected_java, expected_jar)] * 4
+    assert expected_java.read_bytes() == java_bytes
+    assert (
+        cache_dir / jre_download.sha256 / "jre" / "jdk-test" / "lib" / "modules"
+    ).read_bytes() == modules_bytes
+    assert expected_jar.read_bytes() == jar_bytes
+    assert fetch_counts == {jre_download.url: 1, jar_download.url: 1}
+    assert unpack_count == 1
+    assert not list(cache_dir.rglob("*.partial"))
+    assert not list(cache_dir.rglob("*.tmp"))
+
+
+def test_parallel_install_succeeds_across_concurrent_processes(tmp_path: Path) -> None:
+    java_bytes = b"#!/bin/sh\necho fake-java\n"
+    modules_bytes = b"MOD-DATA" * 32_768
+    jar_bytes = b"PK\x03\x04fake-tlc-jar-bytes"
+    jre_download = _make_fake_jre_archive(
+        tmp_path, java_bytes=java_bytes, modules_bytes=modules_bytes
+    )
+    jar_download = _make_fake_jar(tmp_path, jar_bytes=jar_bytes)
+    cache_dir = tmp_path / "cache"
+    go_flag = tmp_path / "go"
+
+    worker_code = """
+import hashlib, json, platform, sys, tarfile, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import formal
+
+cache_dir = Path(sys.argv[2])
+go_flag = Path(sys.argv[3])
+jre_url, jre_sha = sys.argv[4], sys.argv[5]
+jar_url, jar_sha = sys.argv[6], sys.argv[7]
+expected_modules_sha = sys.argv[8]
+expected_jar_sha = sys.argv[9]
+
+formal.CACHE = cache_dir
+formal.JAVA = {(platform.system(), platform.machine()): formal.Download(jre_url, jre_sha)}
+formal.TLC = formal.Download(jar_url, jar_sha)
+
+fetches = {}
+unpacks = 0
+real_urlopen = formal.urllib.request.urlopen
+real_extractall = tarfile.TarFile.extractall
+
+def tracked_urlopen(url, *args, **kwargs):
+    fetches[url] = fetches.get(url, 0) + 1
+    time.sleep(0.03)
+    return real_urlopen(url, *args, **kwargs)
+
+def tracked_extractall(self, path=".", *args, **kwargs):
+    global unpacks
+    unpacks += 1
+    real_extractall(self, path, *args, **kwargs)
+    time.sleep(0.05)
+
+formal.urllib.request.urlopen = tracked_urlopen
+tarfile.TarFile.extractall = tracked_extractall
+
+while not go_flag.exists():
+    time.sleep(0.005)
+
+java, jar = formal.install()
+modules_path = java.parent.parent / "lib" / "modules"
+assert java.is_file(), f"missing {java}"
+assert hashlib.sha256(modules_path.read_bytes()).hexdigest() == expected_modules_sha
+assert hashlib.sha256(jar.read_bytes()).hexdigest() == expected_jar_sha
+print(json.dumps({"java": str(java), "jar": str(jar), "fetches": fetches, "unpacks": unpacks}))
+"""
+    scripts_dir = str(Path(formal.__file__).resolve().parent)
+    args = [
+        sys.executable,
+        "-c",
+        worker_code,
+        scripts_dir,
+        str(cache_dir),
+        str(go_flag),
+        jre_download.url,
+        jre_download.sha256,
+        jar_download.url,
+        jar_download.sha256,
+        _sha256(modules_bytes),
+        _sha256(jar_bytes),
+    ]
+    procs = [
+        subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        for _ in range(4)
+    ]
+    time.sleep(0.1)
+    go_flag.write_text("go")
+    outputs: list[dict[str, Any]] = []
+    errors: list[str] = []
+    for proc in procs:
+        stdout, stderr = proc.communicate(timeout=30)
+        if proc.returncode != 0:
+            errors.append(f"rc={proc.returncode}: {stderr.strip()}")
+        else:
+            outputs.append(json.loads(stdout.strip().splitlines()[-1]))
+
+    assert not errors, "concurrent workers failed:\n" + "\n".join(errors)
+    expected_java = str(cache_dir / jre_download.sha256 / "jre" / "jdk-test" / "bin" / "java")
+    expected_jar = str(cache_dir / jar_download.sha256 / "tla2tools.jar")
+    assert [(o["java"], o["jar"]) for o in outputs] == [(expected_java, expected_jar)] * 4
+    assert sum(o["unpacks"] for o in outputs) == 1
+    assert sum(o["fetches"].get(jre_download.url, 0) for o in outputs) == 1
+    assert sum(o["fetches"].get(jar_download.url, 0) for o in outputs) == 1
+    assert not list(cache_dir.rglob("*.partial"))
+    assert not list(cache_dir.rglob("*.tmp"))
+
+
+def test_failed_unpack_or_bad_hash_never_exposes_partial_artifact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    java_bytes = b"#!/bin/sh\necho fake-java\n"
+    modules_bytes = b"MOD" * 1024
+    jar_bytes = b"PK\x03\x04jar"
+    jre_download = _make_fake_jre_archive(
+        tmp_path, java_bytes=java_bytes, modules_bytes=modules_bytes
+    )
+    jar_download = _make_fake_jar(tmp_path, jar_bytes=jar_bytes)
+    cache_dir = tmp_path / "cache"
+    key = (platform.system(), platform.machine())
+
+    monkeypatch.setattr(formal, "CACHE", cache_dir)
+    monkeypatch.setattr(formal, "JAVA", {key: jre_download})
+    monkeypatch.setattr(formal, "TLC", jar_download)
+
+    def broken_extractall(
+        _self: tarfile.TarFile, path: str | Path = ".", *_args: Any, **_kwargs: Any
+    ) -> None:
+        (Path(path) / "half-written").write_bytes(b"corrupt")
+        raise RuntimeError("unpack interrupted")
+
+    real_extractall = tarfile.TarFile.extractall
+    monkeypatch.setattr(tarfile.TarFile, "extractall", broken_extractall)
+    with pytest.raises(RuntimeError, match="unpack interrupted"):
+        formal.install()
+
+    jre_dir = cache_dir / jre_download.sha256 / "jre"
+    assert not jre_dir.exists()
+    assert not list(cache_dir.rglob("*.partial"))
+    assert not list(cache_dir.rglob("*.tmp"))
+
+    monkeypatch.setattr(tarfile.TarFile, "extractall", real_extractall)
+    java, jar = formal.install()
+    assert java.read_bytes() == java_bytes
+    assert jar.read_bytes() == jar_bytes
+
+    bad_jar = Download(jar_download.url, "0" * 64)
+    monkeypatch.setattr(formal, "TLC", bad_jar)
+    with pytest.raises(SystemExit, match="sha256"):
+        formal.install()
+    assert not (cache_dir / bad_jar.sha256 / "tla2tools.jar").exists()
+    assert not list((cache_dir / bad_jar.sha256).glob("*.tmp"))
