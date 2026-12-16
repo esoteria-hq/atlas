@@ -99,6 +99,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/calendar/CalendarPage.tsx", "createKey.current?.focus();", PRESS],
   ["app/calendar/CalendarPage.tsx", "rail.current?.focus({ preventScroll: true });", FRAME],
   ["app/connectors/ConnectedList.tsx", "card.focus({ preventScroll: true });", PRESS],
+  ["app/files/SheetGrid.tsx", "gridRef.current?.focus({ preventScroll: true });", PRESS],
   [
     "app/home/AskBox.tsx",
     "{takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}",
@@ -277,7 +278,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(76);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(77);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 
