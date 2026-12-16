@@ -342,7 +342,7 @@ def test_a_custom_mcp_servers_tools_are_its_rows_with_their_selection_as_the_tog
     assert [t["enabled"] for t in custom_mcp.get(connect(), saved.id).tools] == [True, True]
 
 
-def test_permission_levels_sync_across_same_service_accounts_by_default_with_account_override(
+def test_permission_levels_sync_across_same_service_accounts_with_service_scope(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
     first = _gmail(rpc, browser, fake_google)
@@ -360,6 +360,7 @@ def test_permission_levels_sync_across_same_service_accounts_by_default_with_acc
             "action": "SendEmail",
             "level": "needs_approval",
             "drafts_off": True,
+            "scope": "service",
         },
     )
     second_view = rpc.call("permission_levels.read", {"connection_id": second})

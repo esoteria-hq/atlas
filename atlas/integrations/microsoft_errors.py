@@ -267,7 +267,7 @@ AADSTS_CODES: dict[str, tuple[MicrosoftErrorKind, str]] = {
 }
 
 
-def extract_aadsts_code(text: str) -> str | None:
+def _extract_aadsts_code(text: str) -> str | None:
     """Return the first uppercase `AADSTS<digits>` code found in `text`, or None."""
     match = _AADSTS_CODE.search(text)
     return match.group(1).upper() if match else None
@@ -275,7 +275,7 @@ def extract_aadsts_code(text: str) -> str | None:
 
 def classify(error: str, description: str = "") -> MicrosoftDiagnosis | None:
     """Classify a Microsoft Entra OAuth error and description, or return None when unrecognized."""
-    code = extract_aadsts_code(description) or extract_aadsts_code(error)
+    code = _extract_aadsts_code(description) or _extract_aadsts_code(error)
     if code is not None and (known := AADSTS_CODES.get(code)) is not None:
         kind, summary = known
         needs_admin = kind == "admin_consent"

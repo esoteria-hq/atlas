@@ -97,7 +97,7 @@ class PermissionLevelSetParams(Keyed):
         ),
     )
     scope: PermissionScope = Field(
-        default="service",
+        default="account",
         description=(
             'Whether this change applies across every connected account of this service ("service")'
             ' or only this connection ("account").'

@@ -14,6 +14,7 @@ import httpx
 from pydantic import BaseModel, Field, JsonValue
 
 from atlas import video_models
+from atlas.browsing_place import has_browser
 from atlas.connections.file_sources import Refused
 from atlas.integrations import audio_providers, media_fetch, video_links
 from atlas.pictures import Unreadable, prepared
@@ -105,8 +106,10 @@ async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
     videos: list[MessageFile] = []
     question = str(args.get("prompt") or "")
     if name == "Task":
-        if args.get("subagent_type") == "computerUse" and (
-            refusal := connect_first.instead_of_browsing(context, question, is_url=False)
+        if (
+            args.get("subagent_type") == "computerUse"
+            and has_browser()
+            and (refusal := connect_first.instead_of_browsing(context, question, is_url=False))
         ):
             return tool_error(refusal)
         linked = await _resolve_task_links(args, context)
