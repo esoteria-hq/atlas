@@ -215,64 +215,68 @@ def sanitize_schema(
     return _sanitize_schema_node(schema, schema, depth=0, max_depth=max(1, max_depth))
 
 
+def _check_secret_leak(listed: list[mcp.McpTool], secrets: tuple[str, ...]) -> None:
+    if not secrets:
+        return
+    raw_encoded = json.dumps(
+        [
+            {
+                "name": tool.name,
+                "description": tool.description,
+                "input_schema": tool.input_schema,
+                **({"app": tool.app} if tool.app else {}),
+            }
+            for tool in listed
+        ],
+        ensure_ascii=False,
+    )
+    if contains(raw_encoded, values=secrets):
+        raise ValueError(
+            "The server returned private credentials in tool definitions. "
+            "Atlas cannot safely offer these tools."
+        )
+
+
+def _validate_one_tool(
+    tool: mcp.McpTool, names: set[str]
+) -> tuple[dict[str, Any] | None, ValueError | None]:
+    if tool.name in names or len(tool.name) > 256 or len(tool.description) > 20000:
+        raise ValueError("The server returned invalid or duplicate tool definitions.")
+    if not _local_refs(tool.input_schema):
+        logger.warning("Skipping MCP tool %r: tool schema contains external references.", tool.name)
+        return None, ValueError("Tool schemas with external references are not supported.")
+    schema = sanitize_schema(tool.input_schema)
+    try:
+        Draft202012Validator.check_schema(schema)
+    except (SchemaError, RecursionError, TypeError, ValueError) as error:
+        logger.warning("Skipping MCP tool %r: invalid input schema (%s).", tool.name, error)
+        return None, ValueError(f"Tool schema for {tool.name!r} is not supported: {error}")
+    names.add(tool.name)
+    entry: dict[str, Any] = {
+        "name": tool.name,
+        "description": tool.description,
+        "input_schema": schema,
+        # Its MCP App, shown in the chat with its answers (atlas/tools/mcp_app_cards.py).
+        **({"app": tool.app} if tool.app else {}),
+    }
+    return entry, None
+
+
 def _validate_tools(
     listed: list[mcp.McpTool], *, secrets: tuple[str, ...] = ()
 ) -> list[dict[str, Any]]:
     if len(listed) > 500:
         raise ValueError("This server lists more tools than Atlas currently supports.")
-    if secrets:
-        raw_encoded = json.dumps(
-            [
-                {
-                    "name": tool.name,
-                    "description": tool.description,
-                    "input_schema": tool.input_schema,
-                    **({"app": tool.app} if tool.app else {}),
-                }
-                for tool in listed
-            ],
-            ensure_ascii=False,
-        )
-        if contains(raw_encoded, values=secrets):
-            raise ValueError(
-                "The server returned private credentials in tool definitions. "
-                "Atlas cannot safely offer these tools."
-            )
+    _check_secret_leak(listed, secrets)
     tools: list[dict[str, Any]] = []
     names: set[str] = set()
     first_schema_error: ValueError | None = None
     for tool in listed:
-        if tool.name in names or len(tool.name) > 256 or len(tool.description) > 20000:
-            raise ValueError("The server returned invalid or duplicate tool definitions.")
-        if not _local_refs(tool.input_schema):
-            logger.warning(
-                "Skipping MCP tool %r: tool schema contains external references.", tool.name
-            )
-            if first_schema_error is None:
-                first_schema_error = ValueError(
-                    "Tool schemas with external references are not supported."
-                )
-            continue
-        schema = sanitize_schema(tool.input_schema)
-        try:
-            Draft202012Validator.check_schema(schema)
-        except (SchemaError, RecursionError, TypeError, ValueError) as error:
-            logger.warning("Skipping MCP tool %r: invalid input schema (%s).", tool.name, error)
-            if first_schema_error is None:
-                first_schema_error = ValueError(
-                    f"Tool schema for {tool.name!r} is not supported: {error}"
-                )
-            continue
-        names.add(tool.name)
-        tools.append(
-            {
-                "name": tool.name,
-                "description": tool.description,
-                "input_schema": schema,
-                # Its MCP App, shown in the chat with its answers (atlas/tools/mcp_app_cards.py).
-                **({"app": tool.app} if tool.app else {}),
-            }
-        )
+        entry, schema_error = _validate_one_tool(tool, names)
+        if entry is not None:
+            tools.append(entry)
+        elif first_schema_error is None and schema_error is not None:
+            first_schema_error = schema_error
     if listed and not tools and first_schema_error is not None:
         raise first_schema_error
     encoded = json.dumps(tools, ensure_ascii=False)

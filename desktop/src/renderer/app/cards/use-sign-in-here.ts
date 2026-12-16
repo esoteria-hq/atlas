@@ -25,7 +25,7 @@ import { loginHint } from "../../lib/login-hint";
 import { useSignInWait } from "../connectors/ConsentSheet";
 import { noticeOf } from "../connectors/data-notice";
 
-export interface RegionChoiceField {
+interface RegionChoiceField {
   id: string;
   label: string;
   value?: string | null;

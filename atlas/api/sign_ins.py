@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from atlas import client_description, sign_in_return
 from atlas.api import sign_in_pages
 from atlas.api.contracts.connections import ConnectionStartResult, DeviceCodeView
-from atlas.apps import ApiRoute, address_asked, app_named, switched_off
+from atlas.apps import ApiRoute, App, address_asked, app_named, switched_off
 from atlas.config import capabilities, finance_switched_on
 from atlas.integrations import device_flow, google, oauth
 from atlas.integrations.keys import KeyRefused
@@ -200,11 +200,7 @@ class SignIns:
         state = sign_in_return.mint_state(self._profile, back.port)
         challenge = oauth.pkce()
         redirect_uri = back.address
-        consent_provider = provider
-        if provider_name == "microsoft" and (scope_set := kept.get("scope_set")):
-            consent_provider = replace(
-                provider, app=replace(provider.app, scopes=microsoft.SINGLE_APP_SCOPES[scope_set])
-            )
+        consent_provider = _provider_for_settings(provider_name, provider, kept)
         try:
             url = await self._consent_url(
                 consent_provider,
@@ -545,23 +541,55 @@ def _asked_scopes(flow: SignInFlow, provider: Provider) -> tuple[str, ...]:
     return provider.app.scopes
 
 
+def _provider_for_settings(
+    provider_name: str, provider: Provider, settings: Mapping[str, str]
+) -> Provider:
+    if provider_name == "microsoft" and (scope_set := settings.get("scope_set")):
+        return replace(
+            provider, app=replace(provider.app, scopes=microsoft.SINGLE_APP_SCOPES[scope_set])
+        )
+    return provider
+
+
+def _microsoft_asked_first(settings: Mapping[str, str]) -> tuple[str | None, dict[str, str]]:
+    if not settings:
+        return None, {}
+    unknown = sorted(key for key in settings if key != "scope_set")
+    if unknown:
+        raise Refused(f"Atlas doesn't ask for {', '.join(unknown)} here.")
+    scope_set = settings.get("scope_set", "").strip()
+    if not scope_set:
+        return None, {}
+    if scope_set not in microsoft.SINGLE_APP_SCOPES:
+        valid = ", ".join(sorted(microsoft.SINGLE_APP_SCOPES))
+        raise Refused(f"Choose a Microsoft scope set: {valid}.")
+    return None, {"scope_set": scope_set}
+
+
+def _region_asked_first(
+    app: App,
+    region_bases: Mapping[str, str],
+    name: str,
+    settings: Mapping[str, str],
+) -> tuple[str | None, dict[str, str]]:
+    region = settings.get("region", "us")
+    allowed = {setting.id for setting in app.settings if setting.asked == "before_sign_in"}
+    if set(settings) - allowed or region not in region_bases:
+        raise Refused(f"Choose a listed {name} data center.")
+    kept = {"region": region}
+    if "organization" in allowed:
+        organization = settings.get("organization", "").strip()
+        if not organization.isascii() or not organization.isdecimal():
+            raise Refused(f"Enter the numeric organization ID from your {name} settings.")
+        kept["organization"] = organization
+    return region_bases[region], kept
+
+
 def _asked_first(
     provider: str, name: str, settings: Mapping[str, str]
 ) -> tuple[str | None, dict[str, str]]:
     if provider == "microsoft":
-        if not settings:
-            return None, {}
-        unknown = sorted(key for key in settings if key != "scope_set")
-        if unknown:
-            raise Refused(f"Atlas doesn't ask for {', '.join(unknown)} here.")
-        scope_set = settings.get("scope_set", "").strip()
-        if not scope_set:
-            return None, {}
-        if scope_set not in microsoft.SINGLE_APP_SCOPES:
-            valid = ", ".join(sorted(microsoft.SINGLE_APP_SCOPES))
-            raise Refused(f"Choose a Microsoft scope set: {valid}.")
-        return None, {"scope_set": scope_set}
-    app = app_named(provider)
+        return _microsoft_asked_first(settings)
     if provider == "dataverse":
         from atlas.integrations import dataverse_oauth
 
@@ -569,18 +597,9 @@ def _asked_first(
             return dataverse_oauth.setup(settings)
         except ValueError as error:
             raise Refused(str(error)) from error
+    app = app_named(provider)
     if app is not None and isinstance(app.route, ApiRoute) and app.route.region_bases:
-        region = settings.get("region", "us")
-        allowed = {s.id for s in app.settings if s.asked == "before_sign_in"}
-        if set(settings) - allowed or region not in app.route.region_bases:
-            raise Refused(f"Choose a listed {name} data center.")
-        kept = {"region": region}
-        if "organization" in allowed:
-            organization = settings.get("organization", "").strip()
-            if not organization.isascii() or not organization.isdecimal():
-                raise Refused(f"Enter the numeric organization ID from your {name} settings.")
-            kept["organization"] = organization
-        return app.route.region_bases[region], kept
+        return _region_asked_first(app, app.route.region_bases, name, settings)
     asked = address_asked(app) if app is not None else None
     if app is None or asked is None:
         if settings:

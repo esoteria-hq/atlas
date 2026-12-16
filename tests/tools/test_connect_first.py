@@ -342,9 +342,9 @@ def test_instead_of_browsing_caps_warned_set_and_resets_cleanly() -> None:
                 is not None
             )
 
-        assert len(connect_first._BROWSER_GUARD_WARNED) <= 512  # pyright: ignore[reportPrivateUsage]
+        assert len(connect_first._BROWSER_GUARD_WARNED) <= 512  # pyright: ignore[reportPrivateUsage] - verifies the in-memory guard cap directly
         connect_first.reset_browser_guard()
-        assert len(connect_first._BROWSER_GUARD_WARNED) == 0  # pyright: ignore[reportPrivateUsage]
+        assert len(connect_first._BROWSER_GUARD_WARNED) == 0  # pyright: ignore[reportPrivateUsage] - verifies reset_browser_guard empties the cache
 
 
 def test_browser_navigate_blocks_first_app_site_call_and_allows_retry() -> None:

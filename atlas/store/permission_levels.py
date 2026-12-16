@@ -186,11 +186,7 @@ def set_permission(
                 database,
                 connection_id,
                 source_mcp,
-                action,
-                enabled=enabled,
-                level=level,
-                drafts_off=drafts_off,
-                now=now,
+                _SyncChange(action, enabled, level, drafts_off, now),
             )
     return changed
 
@@ -220,17 +216,28 @@ def _upsert_row(
     )
 
 
+@dataclass(frozen=True)
+class _SyncChange:
+    tool_id: str
+    enabled: bool | None
+    level: Level | None
+    drafts_off: bool | None
+    now: float
+
+
 def _sync_to_siblings(
     database: sqlite3.Connection,
     connection_id: str,
     source_mcp: custom_mcp.SavedMcp | None,
-    action: str,
-    *,
-    enabled: bool | None,
-    level: Level | None,
-    drafts_off: bool | None,
-    now: float,
+    change: _SyncChange,
 ) -> None:
+    action, enabled, level, drafts_off, now = (
+        change.tool_id,
+        change.enabled,
+        change.level,
+        change.drafts_off,
+        change.now,
+    )
     source_digest = _tool_digest(source_mcp, action) if source_mcp is not None else None
     for sibling_id in sibling_connection_ids(database, connection_id):
         if source_mcp is None:

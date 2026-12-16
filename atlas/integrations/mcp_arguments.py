@@ -6,7 +6,7 @@ import json
 import math
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, cast
 from urllib.parse import parse_qsl, urlsplit
@@ -225,9 +225,11 @@ def _subschemas(schema: Mapping[str, Any], root: Mapping[str, Any]) -> list[dict
     for keyword in ("anyOf", "oneOf"):
         raw = resolved.get(keyword)
         if isinstance(raw, list):
-            for entry in cast(list[object], raw):
-                if isinstance(entry, Mapping):
-                    branches.append(_resolve_schema(cast(Mapping[str, Any], entry), root))
+            branches.extend(
+                _resolve_schema(cast(Mapping[str, Any], entry), root)
+                for entry in cast(list[object], raw)
+                if isinstance(entry, Mapping)
+            )
     return branches
 
 
@@ -248,22 +250,28 @@ def _schema_types(schema: Mapping[str, Any], root: Mapping[str, Any]) -> set[str
     return types
 
 
+def _is_int_only(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_number_only(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+_TYPE_CHECKS: dict[str, Callable[[object], bool]] = {
+    "string": lambda value: isinstance(value, str),
+    "boolean": lambda value: isinstance(value, bool),
+    "integer": _is_int_only,
+    "number": _is_number_only,
+    "array": lambda value: isinstance(value, list),
+    "object": lambda value: isinstance(value, dict),
+    "null": lambda value: value is None,
+}
+
+
 def _matches_type_name(value: object, type_name: str) -> bool:
-    if type_name == "string":
-        return isinstance(value, str)
-    if type_name == "boolean":
-        return isinstance(value, bool)
-    if type_name == "integer":
-        return isinstance(value, int) and not isinstance(value, bool)
-    if type_name == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
-    if type_name == "array":
-        return isinstance(value, list)
-    if type_name == "object":
-        return isinstance(value, dict)
-    if type_name == "null":
-        return value is None
-    return True
+    check = _TYPE_CHECKS.get(type_name)
+    return True if check is None else check(value)
 
 
 def _value_matches_any_type(value: object, types: set[str]) -> bool:
@@ -338,92 +346,90 @@ def _object_branch_for(schema: Mapping[str, Any], root: Mapping[str, Any]) -> di
     return obj_branches[0] if len(obj_branches) == 1 else None
 
 
+@dataclass(frozen=True)
+class _RepairState:
+    root: Mapping[str, Any]
+    context_defaults: Mapping[str, Any]
+    repairs: list[str]
+
+
+def _try_wrap_scalar_array(
+    value: object, resolved: Mapping[str, Any], path: str, depth: int, state: _RepairState
+) -> tuple[object, bool]:
+    array_branch = _array_branch_for(resolved, state.root)
+    if array_branch is None:
+        return value, False
+    non_array_types = _schema_types(resolved, state.root) - {"array"}
+    if non_array_types and _value_matches_any_type(value, non_array_types):
+        return value, False
+    raw_items = array_branch.get("items")
+    items_schema = (
+        _resolve_schema(cast(Mapping[str, Any], raw_items), state.root)
+        if isinstance(raw_items, Mapping)
+        else {}
+    )
+    item_repairs: list[str] = []
+    item_state = _RepairState(state.root, state.context_defaults, item_repairs)
+    candidate = _repair_value(value, items_schema, f"{path}[0]", depth + 1, item_state)
+    if _value_matches_any_type(candidate, _schema_types(items_schema, state.root)):
+        state.repairs.append(f"wrapped:{path}")
+        state.repairs.extend(item_repairs)
+        return [candidate], True
+    return value, False
+
+
+def _repair_string(
+    value: str, resolved: Mapping[str, Any], path: str, state: _RepairState
+) -> object:
+    coerced, did_coerce = _coerce_string_primitive(value, resolved, state.root)
+    if did_coerce:
+        state.repairs.append(f"coerced:{path}")
+        return coerced
+    canonical_enum = _match_enum_case(value, resolved, state.root)
+    if canonical_enum is not None:
+        state.repairs.append(f"enum:{path}")
+        return canonical_enum
+    return value
+
+
+def _repair_list(
+    value: list[object], resolved: Mapping[str, Any], path: str, depth: int, state: _RepairState
+) -> list[object]:
+    array_branch = _array_branch_for(resolved, state.root)
+    raw_items = array_branch.get("items") if array_branch is not None else None
+    if isinstance(raw_items, Mapping):
+        item_schema = cast(Mapping[str, Any], raw_items)
+        return [
+            _repair_value(item, item_schema, f"{path}[{idx}]", depth + 1, state)
+            for idx, item in enumerate(value)
+        ]
+    return list(value)
+
+
+def _repair_dict(
+    value: dict[str, Any], resolved: Mapping[str, Any], path: str, depth: int, state: _RepairState
+) -> dict[str, Any]:
+    obj_branch = _object_branch_for(resolved, state.root)
+    if obj_branch is not None:
+        return _repair_object(value, obj_branch, path, depth + 1, state)
+    return dict(value)
+
+
 def _repair_value(
-    value: object,
-    schema: Mapping[str, Any],
-    root: Mapping[str, Any],
-    *,
-    path: str,
-    context_defaults: Mapping[str, Any],
-    depth: int,
-    repairs: list[str],
+    value: object, schema: Mapping[str, Any], path: str, depth: int, state: _RepairState
 ) -> object:
     if depth > _MAX_REPAIR_DEPTH:
         return value
-    resolved = _resolve_schema(schema, root)
-
-    # Scalar -> array coercion when schema expects an array and value doesn't satisfy another type.
+    resolved = _resolve_schema(schema, state.root)
     if isinstance(value, (str, int, float, bool)):
-        array_branch = _array_branch_for(resolved, root)
-        if array_branch is not None:
-            non_array_types = _schema_types(resolved, root) - {"array"}
-            if not (non_array_types and _value_matches_any_type(value, non_array_types)):
-                raw_items = array_branch.get("items")
-                items_schema = (
-                    _resolve_schema(cast(Mapping[str, Any], raw_items), root)
-                    if isinstance(raw_items, Mapping)
-                    else {}
-                )
-                item_repairs: list[str] = []
-                candidate = _repair_value(
-                    value,
-                    items_schema,
-                    root,
-                    path=f"{path}[0]",
-                    context_defaults=context_defaults,
-                    depth=depth + 1,
-                    repairs=item_repairs,
-                )
-                item_types = _schema_types(items_schema, root)
-                if _value_matches_any_type(candidate, item_types):
-                    repairs.append(f"wrapped:{path}")
-                    repairs.extend(item_repairs)
-                    return [candidate]
-
-    if isinstance(value, str):
-        coerced, did_coerce = _coerce_string_primitive(value, resolved, root)
-        if did_coerce:
-            repairs.append(f"coerced:{path}")
-            return coerced
-        canonical_enum = _match_enum_case(value, resolved, root)
-        if canonical_enum is not None:
-            repairs.append(f"enum:{path}")
-            return canonical_enum
-        return value
-
+        wrapped, did_wrap = _try_wrap_scalar_array(value, resolved, path, depth, state)
+        if did_wrap:
+            return wrapped
+        return _repair_string(value, resolved, path, state) if isinstance(value, str) else value
     if isinstance(value, list):
-        array_branch = _array_branch_for(resolved, root)
-        raw_items = array_branch.get("items") if array_branch is not None else None
-        if isinstance(raw_items, Mapping):
-            item_schema = cast(Mapping[str, Any], raw_items)
-            return [
-                _repair_value(
-                    item,
-                    item_schema,
-                    root,
-                    path=f"{path}[{idx}]",
-                    context_defaults=context_defaults,
-                    depth=depth + 1,
-                    repairs=repairs,
-                )
-                for idx, item in enumerate(cast(list[object], value))
-            ]
-        return list(cast(list[object], value))
-
+        return _repair_list(cast(list[object], value), resolved, path, depth, state)
     if isinstance(value, dict):
-        obj_branch = _object_branch_for(resolved, root)
-        if obj_branch is not None:
-            return _repair_object(
-                cast(Mapping[str, Any], value),
-                obj_branch,
-                root,
-                prefix=path,
-                context_defaults=context_defaults,
-                depth=depth + 1,
-                repairs=repairs,
-            )
-        return dict(cast(dict[str, Any], value))
-
+        return _repair_dict(cast(dict[str, Any], value), resolved, path, depth, state)
     return value
 
 
@@ -439,37 +445,20 @@ def _lookup_context_default(
     return False, None
 
 
-def _repair_object(
+def _rename_object_keys(
     arguments: Mapping[str, Any],
-    schema: Mapping[str, Any],
-    root: Mapping[str, Any],
-    *,
+    properties: Mapping[str, Any],
     prefix: str,
-    context_defaults: Mapping[str, Any],
-    depth: int,
     repairs: list[str],
 ) -> dict[str, Any]:
-    if depth > _MAX_REPAIR_DEPTH:
-        return dict(arguments)
-    resolved = _resolve_schema(schema, root)
-    raw_properties = resolved.get("properties")
-    if not isinstance(raw_properties, Mapping):
-        return dict(arguments)
-    properties = cast(Mapping[str, Any], raw_properties)
-    prop_names = list(properties.keys())
-
-    # 1. Key normalization for unknown supplied keys (unambiguous single matches only).
     supplied_exact = {key for key in arguments if key in properties}
-    available = [name for name in prop_names if name not in supplied_exact]
-    proposed: dict[str, str] = {}
-    for key in arguments:
-        if key in properties:
-            continue
-        matched = _match_property(key, available)
-        if matched is not None:
-            proposed[key] = matched
+    available = [name for name in properties if name not in supplied_exact]
+    proposed = {
+        key: matched
+        for key in arguments
+        if key not in properties and (matched := _match_property(key, available)) is not None
+    }
     target_counts = Counter(proposed.values())
-
     working: dict[str, Any] = {}
     for key, value in arguments.items():
         target = proposed.get(key)
@@ -479,59 +468,72 @@ def _repair_object(
             repairs.append(f"renamed:{label}")
         else:
             working[key] = value
+    return working
 
-    # 2. Host-filled context defaults for missing or empty schema properties.
-    if context_defaults:
-        for prop_name in prop_names:
+
+def _fill_object_defaults(
+    working: dict[str, Any],
+    resolved: Mapping[str, Any],
+    properties: Mapping[str, Any],
+    prefix: str,
+    state: _RepairState,
+) -> None:
+    if state.context_defaults:
+        for prop_name in properties:
             current = working.get(prop_name)
             if prop_name in working and current is not None and current != "":
                 continue
-            found, default_value = _lookup_context_default(prop_name, context_defaults)
+            found, default_value = _lookup_context_default(prop_name, state.context_defaults)
             if found:
                 working[prop_name] = default_value
-                label = f"{prefix}.{prop_name}" if prefix else prop_name
-                repairs.append(f"filled:{label}")
-
-    # 3. Explicit boolean defaults for omitted required properties.
+                state.repairs.append(f"filled:{f'{prefix}.{prop_name}' if prefix else prop_name}")
     raw_required = resolved.get("required")
     required_set = (
         {item for item in cast(list[object], raw_required) if isinstance(item, str)}
         if isinstance(raw_required, list)
         else set[str]()
     )
-    for prop_name in prop_names:
-        if prop_name in working or prop_name not in required_set:
+    for prop_name in required_set:
+        if prop_name in working or not isinstance(properties.get(prop_name), Mapping):
             continue
-        raw_prop_schema = properties[prop_name]
-        if not isinstance(raw_prop_schema, Mapping):
-            continue
-        prop_schema = _resolve_schema(cast(Mapping[str, Any], raw_prop_schema), root)
+        prop_schema = _resolve_schema(cast(Mapping[str, Any], properties[prop_name]), state.root)
         default_val = prop_schema.get("default")
-        if isinstance(default_val, bool) and (
-            not _schema_types(prop_schema, root) or "boolean" in _schema_types(prop_schema, root)
-        ):
+        prop_types = _schema_types(prop_schema, state.root)
+        if isinstance(default_val, bool) and (not prop_types or "boolean" in prop_types):
             working[prop_name] = default_val
-            label = f"{prefix}.{prop_name}" if prefix else prop_name
-            repairs.append(f"default:{label}")
+            state.repairs.append(f"default:{f'{prefix}.{prop_name}' if prefix else prop_name}")
 
-    # 4. Per-property value repair (recursing into nested objects and arrays).
-    repaired_obj: dict[str, Any] = {}
-    for key, value in working.items():
-        raw_prop_schema = properties.get(key)
-        if isinstance(raw_prop_schema, Mapping):
-            child_path = f"{prefix}.{key}" if prefix else key
-            repaired_obj[key] = _repair_value(
+
+def _repair_object(
+    arguments: Mapping[str, Any],
+    schema: Mapping[str, Any],
+    prefix: str,
+    depth: int,
+    state: _RepairState,
+) -> dict[str, Any]:
+    if depth > _MAX_REPAIR_DEPTH:
+        return dict(arguments)
+    resolved = _resolve_schema(schema, state.root)
+    raw_properties = resolved.get("properties")
+    if not isinstance(raw_properties, Mapping):
+        return dict(arguments)
+    properties = cast(Mapping[str, Any], raw_properties)
+    working = _rename_object_keys(arguments, properties, prefix, state.repairs)
+    _fill_object_defaults(working, resolved, properties, prefix, state)
+    return {
+        key: (
+            _repair_value(
                 value,
-                cast(Mapping[str, Any], raw_prop_schema),
-                root,
-                path=child_path,
-                context_defaults=context_defaults,
-                depth=depth,
-                repairs=repairs,
+                cast(Mapping[str, Any], properties[key]),
+                f"{prefix}.{key}" if prefix else key,
+                depth,
+                state,
             )
-        else:
-            repaired_obj[key] = value
-    return repaired_obj
+            if isinstance(properties.get(key), Mapping)
+            else value
+        )
+        for key, value in working.items()
+    }
 
 
 def repair_arguments(
@@ -542,15 +544,8 @@ def repair_arguments(
 ) -> RepairResult:
     """Deterministically repair tool arguments against a JSON Schema before validation/review."""
     repairs: list[str] = []
-    repaired = _repair_object(
-        arguments,
-        input_schema,
-        input_schema,
-        prefix="",
-        context_defaults=context_defaults or {},
-        depth=0,
-        repairs=repairs,
-    )
+    state = _RepairState(input_schema, context_defaults or {}, repairs)
+    repaired = _repair_object(arguments, input_schema, "", 0, state)
     return RepairResult(arguments=repaired, repaired=tuple(repairs))
 
 
