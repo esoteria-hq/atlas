@@ -190,6 +190,7 @@ def test_a_card_set_aside_at_seven_lasts_the_night_and_ends_at_the_next_days_end
     clock.now = datetime.fromtimestamp(_NEXT_MORNING, UTC)
     assert _after_passes(rpc, card)["needs_you"] is True
     assert [each["id"] for each in rpc.call("approval.list")["cards"]] == [draft]
+    assert _notices(rpc) == []
     clock.now = _NEXT_DAY_END - timedelta(minutes=1)
     assert _after_passes(rpc, card)["disposition"]["kind"] != "dismissed"
 
