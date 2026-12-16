@@ -1,7 +1,6 @@
 """A lasting fact the user wrote in their own email reaches memory."""
 
 import json
-import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -13,6 +12,7 @@ from atlas.memory.layout import Line
 from atlas.store import rolodex_notes
 from atlas.store.db import connect
 from atlas.store.rolodex_pages import read
+from tests.api.loop_passes import Passes
 from tests.api.memory_calls import lines_on_disk
 from tests.api.memory_handover_cases import (
     PRICING,
@@ -30,6 +30,7 @@ from tests.api.memory_handover_cases import (
 )
 from tests.api.memory_handover_cases import app_options as app_options
 from tests.api.memory_handover_cases import clock as clock
+from tests.api.memory_handover_cases import envelopes as envelopes
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
@@ -43,14 +44,16 @@ def test_a_lasting_fact_in_the_users_own_email_reaches_memory_facts_within_two_h
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    envelopes: Passes,
     isolated_home: Path,
 ) -> None:
-    mail_connected(rpc, browser, fake_google)
+    mail_connected(rpc, browser, fake_google, envelopes)
     priya_and_the_users_reply(fake_google, QUOTED_REPLY)
 
     [told] = read_by_the_hourly_reading(
         fake_openai,
         clock,
+        envelopes,
         you_said("our pricing is now $50 a seat", "Pricing is $50 a seat"),
     )
 
@@ -77,7 +80,6 @@ def test_a_lasting_fact_in_the_users_own_email_reaches_memory_facts_within_two_h
     ] == [(handed["id"], "email", "our pricing is now $50 a seat")]
     clock.now = at(13, 30)
     until(lambda: checked_at() == at(13, 30).timestamp(), "the next check")
-    time.sleep(0.5)
     assert len(upkeeps(fake_openai)) == 1
     assert read("people/priya-shah.md") is None
     assert rolodex_notes.pending(connect()) == []
@@ -89,13 +91,15 @@ def test_a_line_moved_in_from_the_users_email_names_that_email_as_its_source(
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    envelopes: Passes,
     isolated_home: Path,
 ) -> None:
-    mail_connected(rpc, browser, fake_google)
+    mail_connected(rpc, browser, fake_google, envelopes)
     priya_and_the_users_reply(fake_google, PRICING)
     read_by_the_hourly_reading(
         fake_openai,
         clock,
+        envelopes,
         you_said("our pricing is now $50 a seat", "Pricing is $50 a seat"),
     )
     [handed] = daily(isolated_home)
@@ -129,13 +133,15 @@ def test_a_chat_correction_survives_the_users_earlier_email_that_day_handed_over
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    envelopes: Passes,
     isolated_home: Path,
 ) -> None:
-    mail_connected(rpc, browser, fake_google)
+    mail_connected(rpc, browser, fake_google, envelopes)
     priya_and_the_users_reply(fake_google, PRICING)
     read_by_the_hourly_reading(
         fake_openai,
         clock,
+        envelopes,
         you_said("our pricing is now $50 a seat", "Pricing is $50 a seat"),
     )
     [handed] = daily(isolated_home)
@@ -190,13 +196,15 @@ def test_the_upkeep_is_shown_the_archived_line_the_users_email_is_about(
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    envelopes: Passes,
 ) -> None:
-    mail_connected(rpc, browser, fake_google)
+    mail_connected(rpc, browser, fake_google, envelopes)
     archive.keep([Archived(Line("facts", "Pricing is $40 a seat"), 0, at(3).timestamp())])
     priya_and_the_users_reply(fake_google, PRICING)
     read_by_the_hourly_reading(
         fake_openai,
         clock,
+        envelopes,
         you_said("our pricing is now $50 a seat", "Pricing is $50 a seat"),
     )
 
