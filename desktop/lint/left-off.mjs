@@ -468,7 +468,6 @@ export const LEFT_OFF = {
   "typescript/no-confusing-void-expression":
     "pedantic: 3,970 findings, stricter than the desktop's style",
   "typescript/no-deprecated": "pedantic: 46 findings, stricter than the desktop's style",
-  "typescript/no-duplicate-type-constituents": "correctness: 1 findings to fix first",
   "typescript/no-empty-function":
     "232 findings, reported as eslint/no-empty-function, which is off for them",
   "typescript/no-floating-promises": "correctness: 41 findings to fix first",
@@ -484,7 +483,6 @@ export const LEFT_OFF = {
   "typescript/no-misused-spread": "correctness: 17 findings to fix first",
   "typescript/no-mixed-enums":
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
-  "typescript/no-redundant-type-constituents": "correctness: 2 findings to fix first",
   "typescript/no-shadow": "129 findings, reported as eslint/no-shadow, which is off for them",
   "typescript/no-unnecessary-boolean-literal-compare": "suspicious: 9 findings to fix first",
   "typescript/no-unnecessary-condition": "nursery: 220 findings, a rule still settling",
