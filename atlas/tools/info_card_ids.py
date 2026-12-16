@@ -63,6 +63,20 @@ def offered(context: ToolContext) -> bool:
     return SEND_TO_USER in context.catalog.offered and not context.run.subagent
 
 
+def register_card(context: ToolContext, card: Card) -> str | None:
+    """Register an info card for this chat and return its short id; None where cards aren't
+    offered."""
+    if not offered(context):
+        return None
+    return info_card_ids.register(
+        context.database,
+        session_id=context.session_id,
+        call_id=context.run_state.tool_call_id,
+        card=card,
+        now=context.clock().timestamp(),
+    )
+
+
 def headline(
     context: ToolContext, *, title: str, source: str, url: str, published_at: float | None
 ) -> str | None:
@@ -77,13 +91,7 @@ def headline(
     except ValidationError:
         return None
     shown: Card = {**card.model_dump(mode="json"), "published_at": published_at}
-    return info_card_ids.register(
-        context.database,
-        session_id=context.session_id,
-        call_id=context.run_state.tool_call_id,
-        card=shown,
-        now=context.clock().timestamp(),
-    )
+    return register_card(context, shown)
 
 
 # A result item's title, web page and publishing time (Unix seconds or None); None for no story.

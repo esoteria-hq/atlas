@@ -7508,6 +7508,53 @@ export interface FlightBookingRef {
   bookable?: boolean;
 }
 
+/** One spending category row inside a FinanceSpendCard. */
+export interface FinanceSpendCategory {
+  /** Stable category slug (e.g. 'saas', 'travel'). */
+  id: string;
+  /** Display name (e.g. 'Software & SaaS'). */
+  name: string;
+  /** Total spend in currency minor units (cents). */
+  amount_minor: number;
+  /** Number of transactions in this category. */
+  transaction_count: number;
+  /** Palette index (0-7). */
+  color_index?: number;
+}
+
+/** One transaction line item shown inside a FinanceSpendCard. */
+export interface FinanceTransactionItem {
+  /** Merchant or counterparty name. */
+  merchant: string;
+  /** Matching category id from categories[]. */
+  category_id: string;
+  /** Transaction amount in currency minor units (cents). */
+  amount_minor: number;
+  /** ISO 4217 currency code (e.g. 'USD', 'EUR'). */
+  currency?: string;
+  /** Human-readable date (e.g. 'Dec 14' or '2026-12-14'). */
+  date: string;
+  /** Source account label; null if omitted. */
+  account?: string | null;
+}
+
+/** One asset, cash, or treasury holding inside a PortfolioCard. */
+export interface PortfolioHolding {
+  /** Asset or account name (e.g. 'VOO · S&P 500 ETF'). */
+  name: string;
+  /** Optional ticker or asset code. */
+  symbol?: string | null;
+  /** Institution or connector name (e.g. 'Plaid', 'Mercury'). */
+  source: string;
+  asset_class: "cash" | "equity" | "etf" | "crypto" | "treasury" | "other";
+  /** Current value in currency minor units (cents). */
+  value_minor: number;
+  /** Portfolio share percentage. */
+  allocation_pct: number;
+  /** Period return percentage (e.g. 4.8 or -1.2); null when unknown. */
+  change_pct?: number | null;
+}
+
 /** Structured stay pricing, cancellation terms, and safe photo previews for a hotel card. */
 export interface HotelStay {
   /** Total stay cost including taxes/fees: "$620 total". */
@@ -7684,6 +7731,50 @@ export interface FlightCard {
   booking?: FlightBookingRef | null;
 }
 
+/** An interactive spending breakdown card with up to 5 simultaneous category filters. */
+export interface FinanceSpendCard {
+  kind: "finance_spend";
+  /** Card heading (e.g. 'Monthly Spending Breakdown'). */
+  title: string;
+  /** Date range label (e.g. 'Last 30 days' or 'Dec 2026'). */
+  period: string;
+  /** Primary ISO 4217 currency code. */
+  currency?: string;
+  /** Total spend across all categories in minor units. */
+  total_minor: number;
+  /** Connected finance sources (e.g. Mercury, Brex, Plaid). */
+  sources?: string[];
+  /** Category totals for the multi-filter bar chart. */
+  categories?: FinanceSpendCategory[];
+  /** Recent transactions filterable by up to 5 categories. */
+  transactions?: FinanceTransactionItem[];
+  /** Up to 5 initially selected category ids. */
+  default_selected_categories?: string[];
+  /** Optional link to view in source app. */
+  url?: string | null;
+}
+
+/** An interactive personal or company portfolio snapshot card. */
+export interface PortfolioCard {
+  kind: "portfolio";
+  /** Card heading (e.g. 'Portfolio Snapshot'). */
+  title: string;
+  /** Freshness label (e.g. 'Updated today'). */
+  as_of: string;
+  /** ISO 4217 currency code. */
+  currency?: string;
+  /** Total portfolio value in currency minor units. */
+  total_minor: number;
+  /** Headline change or runway badge (e.g. '+4.8% 30d' or '14.2 mo runway'). */
+  change_label?: string | null;
+  /** Connected institutions (e.g. Plaid, Robinhood, Coinbase, Mercury). */
+  sources?: string[];
+  /** Individual holdings and cash balances. */
+  holdings?: PortfolioHolding[];
+  /** Optional external link. */
+  url?: string | null;
+}
+
 /** A hotel option or stay Atlas found. */
 export interface HotelCard {
   kind: "hotel";
@@ -7783,7 +7874,9 @@ export type InfoCard =
   | HotelCard
   | ReservationCard
   | EventCard
-  | InboxCleanupCard;
+  | InboxCleanupCard
+  | FinanceSpendCard
+  | PortfolioCard;
 
 /**
  * Cards a quiet chat showed, by a ShowInfoCards call or a message listing their ids.

@@ -23,7 +23,7 @@ from atlas.store.approvals import Card, create_card
 from atlas.store.permission_levels import PermissionLevel
 from atlas.store.requested_actions import Allowed
 from atlas.store.run_kind import Run
-from atlas.tools import auto_review_gate, outside_content
+from atlas.tools import auto_review_gate, financial_data_guard, outside_content
 from atlas.tools.action_decision import sends, when_a_card_is_made
 from atlas.tools.action_decision.floor import keeps_its_card
 from atlas.tools.registry import JsonObject, ToolContext
@@ -80,6 +80,10 @@ CARDS: dict[str, tuple[str, JsonObject]] = {
         "email.send",
         {**EMAIL, "subject": "The deck https://docs.google.com/presentation/d/abc/edit"},
     ),
+    "email carrying bank data": (
+        "email.send",
+        {**EMAIL, "body": "Wire to routing number: 021000021, account number: 9876543210"},
+    ),
     "campaign email": ("email.send", {**EMAIL, "footer": "Esoteria, 1 Main St"}),
     "slack message": ("slack.send", SLACK),
     "slack message to a big channel": (
@@ -88,11 +92,27 @@ CARDS: dict[str, tuple[str, JsonObject]] = {
     ),
     "slack message notifying everyone": ("slack.send", {**SLACK, "text": "<!here> signed"}),
     "slack message with a file": ("slack.send", {**SLACK, "files": [{"name": "deck.pdf"}]}),
+    "slack message carrying bank data": (
+        "slack.send",
+        {**SLACK, "text": "IBAN: DE89370400440532013000"},
+    ),
     "text to one person": ("imessage.send", TEXT),
     "text to a group": ("imessage.send", {**TEXT, "to": None, "group": True, "people": ELEVEN}),
     "text with a file": ("imessage.send", {**TEXT, "files": [{"name": "deck.pdf"}]}),
+    "text carrying bank data": (
+        "imessage.send",
+        {**TEXT, "text": "Plaid token access-production-550e8400-e29b-41d4-a716-446655440000"},
+    ),
     "website send": ("browser.send", {"button": "Submit", "page": "https://acme.example/form"}),
     "website payment": ("browser.send", {"button": "Pay now", "page": "https://acme.example/pay"}),
+    "website send carrying bank data": (
+        "browser.send",
+        {
+            "button": "Submit",
+            "page": "https://acme.example/form",
+            "fields": {"routing_number": "021000021"},
+        },
+    ),
     "private calendar entry": ("calendar.change", MEETING),
     "invite to a few guests": (
         "calendar.change",
@@ -211,7 +231,7 @@ DISPATCHED = {"when_card_runs": "RunAppAction", "other": "DraftExternalMessage"}
 class Setting:
     """One setting as the table names it: `<level> <review required><guarded><run keeps
     cards> <dispatched> <drafts off><text allowed><Atlas's own><a rule names its recipients><read
-    outside content>`."""
+    outside content><read private financial data>`."""
 
     level: str
     review_required: bool
@@ -223,12 +243,13 @@ class Setting:
     atlas_own: bool
     rule_covers: bool
     read_outside: bool
+    read_finance: bool
 
     @classmethod
     def named(cls, name: str) -> "Setting":
         level, run, dispatched, user = name.split()
         review, guarded, keeps = (flag == "1" for flag in run)
-        drafts_off, text_allowed, atlas_own, rule_covers, read_outside = (
+        drafts_off, text_allowed, atlas_own, rule_covers, read_outside, read_finance = (
             flag == "1" for flag in user
         )
         return cls(
@@ -242,6 +263,7 @@ class Setting:
             atlas_own,
             rule_covers,
             read_outside,
+            read_finance,
         )
 
 
@@ -272,6 +294,9 @@ def setting(monkeypatch: pytest.MonkeyPatch) -> list[Setting]:
     def read_outside(*_args: object) -> bool:
         return now[0].read_outside
 
+    def read_finance(*_args: object) -> bool:
+        return now[0].read_finance
+
     def run(*_args: object, **_kwargs: object) -> Run:
         started_by = "atlas_initiated" if now[0].atlas_own else "user_request"
         return Run(trigger="chat", root_trigger="chat", started_by=started_by, session="chat")
@@ -284,6 +309,7 @@ def setting(monkeypatch: pytest.MonkeyPatch) -> list[Setting]:
     monkeypatch.setattr(auto_review_rules, "allows", rule_saved)
     monkeypatch.setattr(run_kind, "of", run)
     monkeypatch.setattr(outside_content, "read", read_outside)
+    monkeypatch.setattr(financial_data_guard, "read", read_finance)
     reviewed = auto_review_gate.as_its_card_runs
 
     async def passed_on(card: Card, context: ToolContext) -> Any:

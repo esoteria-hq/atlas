@@ -25,8 +25,16 @@ from atlas.tools.toolsets import SHOW_INFO_CARDS
 _MOST_CARDS = 10
 _MOST_SHOWTIMES = 96
 _MOST_HOTEL_PHOTOS = 12
+_MOST_SPEND_FILTERS = 5
 _MAX_PHOTO_DATA_URI = 200_000
 _MAX_PHOTO_LABEL = 300
+
+
+def _currency_code(value: str) -> str:
+    code = value.strip().upper()
+    if len(code) != 3 or not (code.isascii() and code.isalpha()):
+        raise ValueError("currency must be a 3-letter ISO 4217 code such as USD or EUR")
+    return code
 
 
 def _none(value: object) -> bool:
@@ -88,6 +96,13 @@ type _ImageDataUrl = Annotated[
     ),
 ]
 type _Words = Annotated[str, Field(min_length=1, max_length=300)]
+type _Currency = Annotated[
+    str,
+    AfterValidator(_currency_code),
+    Field(
+        min_length=3, max_length=3, description="3-letter ISO 4217 currency code (e.g. USD, EUR)."
+    ),
+]
 type _Synopsis = Annotated[str, Field(min_length=1, max_length=600)]
 type _HotelPhoto = Annotated[
     str,
@@ -429,7 +444,110 @@ class InboxCleanup(_Card):
     )
 
 
-type _LiveCard = Product | Shipment | Place | Flight | Hotel | Reservation | Event | InboxCleanup
+class FinanceSpendCategory(_Card):
+    """One spending category row inside a FinanceSpend info card."""
+
+    id: _Words = Field(description="Stable category slug (e.g. 'saas', 'travel').")
+    name: _Words = Field(description="Display name (e.g. 'Software & SaaS').")
+    amount_minor: int = Field(description="Total spend in currency minor units (cents).")
+    transaction_count: int = Field(ge=0, description="Number of transactions in this category.")
+    color_index: int = Field(default=0, ge=0, le=7, description="Palette index (0-7).")
+
+
+class FinanceTransactionItem(_Card):
+    """One transaction line item inside a FinanceSpend info card."""
+
+    merchant: _Words = Field(description="Merchant or counterparty name.")
+    category_id: _Words = Field(description="Matching category id from categories[].")
+    amount_minor: int = Field(description="Transaction amount in currency minor units (cents).")
+    currency: _Currency = "USD"
+    date: _Words = Field(description="Human-readable or ISO date (e.g. '2026-12-14').")
+    account: _Words | None = Field(default=None, description="Source account label.")
+
+
+class FinanceSpend(_Card):
+    """Interactive spending breakdown card with up to 5 simultaneous category filters."""
+
+    kind: Literal["finance_spend"] = "finance_spend"
+    title: _Words = Field(description="Card heading (e.g. 'Monthly Spending Breakdown').")
+    period: _Words = Field(description="Date range label (e.g. 'Last 30 days').")
+    currency: _Currency = "USD"
+    total_minor: int = Field(description="Total spend across all categories in minor units.")
+    sources: list[_Words] = Field(
+        default_factory=list[str],
+        max_length=20,
+        description="Connected finance sources (e.g. Mercury, Brex, Plaid).",
+    )
+    categories: list[FinanceSpendCategory] = Field(
+        default_factory=list[FinanceSpendCategory],
+        max_length=50,
+        description="Category totals for the multi-filter bar chart.",
+    )
+    transactions: list[FinanceTransactionItem] = Field(
+        default_factory=list[FinanceTransactionItem],
+        max_length=200,
+        description="Recent transactions filterable by up to 5 categories.",
+    )
+    default_selected_categories: list[_Words] = Field(
+        default_factory=list[str],
+        max_length=_MOST_SPEND_FILTERS,
+        description="Up to 5 initially selected category ids.",
+    )
+    url: _Url | None = Field(default=None, description="Optional link to view in source app.")
+
+
+class PortfolioHolding(_Card):
+    """One asset, cash, or treasury holding inside a Portfolio info card."""
+
+    name: _Words = Field(description="Asset or account name.")
+    symbol: _Words | None = Field(default=None, description="Optional ticker or asset code.")
+    source: _Words = Field(description="Institution or connector name (e.g. 'Plaid', 'Mercury').")
+    asset_class: Literal["cash", "equity", "etf", "crypto", "treasury", "other"] = "other"
+    value_minor: int = Field(description="Current value in currency minor units (cents).")
+    allocation_pct: float = Field(
+        ge=0.0, le=100.0, allow_inf_nan=False, description="Portfolio share percentage (0-100)."
+    )
+    change_pct: float | None = Field(
+        default=None, allow_inf_nan=False, description="Period return percentage."
+    )
+
+
+class Portfolio(_Card):
+    """Interactive personal and business portfolio snapshot card."""
+
+    kind: Literal["portfolio"] = "portfolio"
+    title: _Words = Field(description="Card heading (e.g. 'Portfolio Snapshot').")
+    as_of: _Words = Field(description="Freshness label (e.g. 'Updated today').")
+    currency: _Currency = "USD"
+    total_minor: int = Field(description="Total portfolio value in currency minor units.")
+    change_label: _Words | None = Field(
+        default=None, description="Headline change or runway badge (e.g. '+4.8% 30d')."
+    )
+    sources: list[_Words] = Field(
+        default_factory=list[str],
+        max_length=20,
+        description="Connected institutions (e.g. Plaid, Coinbase, Alpaca, Mercury).",
+    )
+    holdings: list[PortfolioHolding] = Field(
+        default_factory=list[PortfolioHolding],
+        max_length=100,
+        description="Individual holdings and cash balances.",
+    )
+    url: _Url | None = Field(default=None, description="Optional external link.")
+
+
+type _LiveCard = (
+    Product
+    | Shipment
+    | Place
+    | Flight
+    | Hotel
+    | Reservation
+    | Event
+    | InboxCleanup
+    | FinanceSpend
+    | Portfolio
+)
 
 
 class ShownCards(BaseModel):
@@ -505,12 +623,13 @@ _DESCRIPTION = (
     "(optionally with `fare` rules and `booking` offer metadata), a hotel (optionally with `stay` "
     "total, cancellation, rebook savings, and caption or data:image/ photo previews), a "
     "reservation (optionally with `availability` live dining slots), an event (movie, concert, or "
-    "live performance with cast and up to 96 showtimes), and a shipment when you read a tracking "
-    "page. Take every field and the url from what you actually read; never make one up. The cards "
-    "carry the detail, so keep your reply's words short: a sentence or two on what matters, "
-    "without repeating each card. Not for news: a story a tool found shows by the card id it gave, "
-    "in SendToUser cards. Not for actions the user needs to approve. Returns the number of cards "
-    "shown."
+    "live performance with cast and up to 96 showtimes), a shipment when you read a tracking "
+    "page, a `finance_spend` spending breakdown (up to 5 default category filters), or a "
+    "`portfolio` snapshot of holdings and cash balances. Take every field and any url from what "
+    "you actually read; never make one up. The cards carry the detail, so keep your reply's words "
+    "short: a sentence or two on what matters, without repeating each card. Not for news: a story "
+    "a tool found shows by the card id it gave, in SendToUser cards. Not for actions the user "
+    "needs to approve. Returns the number of cards shown."
 )
 
 register(

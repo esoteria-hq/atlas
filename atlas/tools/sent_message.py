@@ -121,6 +121,52 @@ def with_cards(message: SentMessage, cards: Sequence[dict[str, Any]]) -> SentMes
 
 _MAX_FALLBACK_SLOTS = 4
 _MAX_FALLBACK_SHOWTIMES = 3
+_MAX_FALLBACK_CATEGORIES = 5
+_MAX_FALLBACK_HOLDINGS = 5
+_ZERO_DECIMAL_CURRENCIES = frozenset(
+    {
+        "BIF",
+        "CLP",
+        "DJF",
+        "GNF",
+        "ISK",
+        "JPY",
+        "KMF",
+        "KRW",
+        "PYG",
+        "RWF",
+        "UGX",
+        "VND",
+        "VUV",
+        "XAF",
+        "XOF",
+        "XPF",
+    }
+)
+_THREE_DECIMAL_CURRENCIES = frozenset({"BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"})
+_FALLBACK_CURRENCY_SYMBOLS: dict[str, str] = {
+    "USD": "$",
+    "EUR": "€",
+    "GBP": "£",
+    "JPY": "¥",
+    "KRW": "₩",
+}
+
+
+def _format_minor(amount_minor: int, currency: str) -> str:
+    code = (currency or "USD").strip().upper()
+    decimals = (
+        0 if code in _ZERO_DECIMAL_CURRENCIES else (3 if code in _THREE_DECIMAL_CURRENCIES else 2)
+    )
+    abs_minor = abs(amount_minor)
+    if decimals == 0:
+        formatted = f"{abs_minor:,}"
+    else:
+        whole, frac = divmod(abs_minor, 10**decimals)
+        formatted = f"{whole:,}.{frac:0{decimals}d}"
+    sign = "-" if amount_minor < 0 else ""
+    symbol = _FALLBACK_CURRENCY_SYMBOLS.get(code)
+    return f"{sign}{symbol}{formatted}" if symbol else f"{sign}{formatted} {code}"
 
 
 def _mapping(value: object) -> Mapping[str, Any]:
@@ -240,6 +286,67 @@ def _shipment_fallback(card: dict[str, Any]) -> tuple[object, list[object]]:
     return card.get("item"), [card.get("carrier"), card.get("status")]
 
 
+def _finance_spend_fallback(card: dict[str, Any]) -> tuple[object, list[object]]:
+    currency = str(card.get("currency") or "USD").strip().upper()
+    total_minor = card.get("total_minor")
+    total_text = (
+        _format_minor(total_minor, currency)
+        if isinstance(total_minor, int) and not isinstance(total_minor, bool)
+        else None
+    )
+    cats_raw = card.get("categories")
+    formatted: list[str] = []
+    if isinstance(cats_raw, list):
+        for entry in cast(list[object], cats_raw):
+            row = _mapping(entry)
+            cat_name = row.get("name")
+            amt = row.get("amount_minor")
+            if cat_name and isinstance(amt, int) and not isinstance(amt, bool):
+                formatted.append(f"{cat_name} ({_format_minor(amt, currency)})")
+    cats_text: str | None = None
+    if formatted:
+        head = ", ".join(formatted[:_MAX_FALLBACK_CATEGORIES])
+        more = len(formatted) - _MAX_FALLBACK_CATEGORIES
+        cats_text = f"{head} (+{more} more)" if more > 0 else head
+    return card.get("title"), [card.get("period"), total_text, cats_text]
+
+
+def _portfolio_fallback(card: dict[str, Any]) -> tuple[object, list[object]]:
+    currency = str(card.get("currency") or "USD").strip().upper()
+    total_minor = card.get("total_minor")
+    total_text = (
+        _format_minor(total_minor, currency)
+        if isinstance(total_minor, int) and not isinstance(total_minor, bool)
+        else None
+    )
+    holdings_raw = card.get("holdings")
+    formatted: list[str] = []
+    if isinstance(holdings_raw, list):
+        for entry in cast(list[object], holdings_raw):
+            row = _mapping(entry)
+            holding_name = row.get("name") or row.get("symbol")
+            val = row.get("value_minor")
+            if not (holding_name and isinstance(val, int) and not isinstance(val, bool)):
+                continue
+            alloc = row.get("allocation_pct")
+            val_text = _format_minor(val, currency)
+            if isinstance(alloc, int | float) and not isinstance(alloc, bool):
+                formatted.append(f"{holding_name} ({val_text}, {alloc:.1f}%)")
+            else:
+                formatted.append(f"{holding_name} ({val_text})")
+    holdings_text: str | None = None
+    if formatted:
+        head = ", ".join(formatted[:_MAX_FALLBACK_HOLDINGS])
+        more = len(formatted) - _MAX_FALLBACK_HOLDINGS
+        holdings_text = f"{head} (+{more} more)" if more > 0 else head
+    return card.get("title"), [
+        card.get("as_of"),
+        total_text,
+        card.get("change_label"),
+        holdings_text,
+    ]
+
+
 def _headline_fallback(card: dict[str, Any]) -> tuple[object, list[object]]:
     return card.get("title"), [card.get("source")]
 
@@ -262,13 +369,15 @@ _FALLBACK_BY_KIND: dict[str, Callable[[dict[str, Any]], tuple[object, list[objec
     "reservation": _reservation_fallback,
     "event": _event_fallback,
     "inbox_cleanup": _inbox_cleanup_fallback,
+    "finance_spend": _finance_spend_fallback,
+    "portfolio": _portfolio_fallback,
 }
 
 
 def fallback_line(card: dict[str, Any]) -> str:
     """A card as one Markdown list line, a shopping line's shape
     (`- [Title](url) · $24.00 · Seller`):
-    its name linked to its page, then what the card shows beside it."""
+    its name linked to its page when a URL is present, then what the card shows beside it."""
     formatter = _FALLBACK_BY_KIND.get(str(card.get("kind") or ""), _headline_fallback)
     name, beside = formatter(card)
     shown = " · ".join(str(part) for part in beside if part)
