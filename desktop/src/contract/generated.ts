@@ -4499,7 +4499,13 @@ export type KeyProvider =
   | "datadog"
   | "pagerduty"
   | "aws"
-  | "intercom";
+  | "intercom"
+  | "bigquery"
+  | "snowflake"
+  | "shopify"
+  | "google_analytics"
+  | "google_ads"
+  | "meta_ads";
 
 export type SignInOrKeyProvider = "stripe" | "linear" | "github" | "figma" | "pipedrive" | "notion";
 
@@ -18071,6 +18077,7 @@ export const APP_SITES = {
   fireflies: ["app.fireflies.ai"],
   folk: ["app.folk.app"],
   aws: ["console.aws.amazon.com"],
+  bigquery: ["console.cloud.google.com"],
   datadog: [
     "app.datadoghq.com",
     "us3.datadoghq.com",
@@ -18086,6 +18093,8 @@ export const APP_SITES = {
     "docs.google.com",
     "meet.google.com",
   ],
+  google_ads: ["ads.google.com"],
+  google_analytics: ["analytics.google.com"],
   hubspot: [
     "app.hubspot.com",
     "app-eu1.hubspot.com",
@@ -18098,6 +18107,7 @@ export const APP_SITES = {
   linear: ["linear.app"],
   link: ["login.link.com"],
   mercury: ["app.mercury.com"],
+  meta_ads: ["adsmanager.facebook.com", "business.facebook.com"],
   microsoft: [
     "outlook.office.com",
     "outlook.office365.com",
@@ -18117,8 +18127,10 @@ export const APP_SITES = {
   quickbooks: ["app.qbo.intuit.com", "qbo.intuit.com"],
   ramp: ["app.ramp.com"],
   salesforce: ["salesforce.com", "force.com"],
+  shopify: ["admin.shopify.com"],
   slack: ["slack.com"],
   smartlead: ["app.smartlead.ai"],
+  snowflake: ["app.snowflake.com"],
   stripe: ["dashboard.stripe.com"],
   todoist: ["app.todoist.com"],
   xero: ["go.xero.com", "login.xero.com"],

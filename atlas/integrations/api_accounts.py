@@ -9,8 +9,14 @@ from atlas.apps import App
 from atlas.integrations import (
     api_apps,
     aws_api,
+    bigquery_api,
     datadog_api,
+    google_ads_api,
+    google_analytics_api,
     mail_knowledge_api,
+    meta_ads_api,
+    shopify_api,
+    snowflake_api,
     twilio_messaging,
     whatsapp_messaging,
 )
@@ -73,4 +79,10 @@ CUSTOM_CHECKS: dict[str, Check] = {
 CUSTOM_SECRET_CHECKS: dict[str, SecretCheck] = {
     "datadog": datadog_api.check_key,
     "aws": aws_api.check_key,
+    "bigquery": bigquery_api.check_key,
+    "snowflake": snowflake_api.check_key,
+    "shopify": shopify_api.check_key,
+    "google_analytics": google_analytics_api.check_key,
+    "google_ads": google_ads_api.check_key,
+    "meta_ads": meta_ads_api.check_key,
 }

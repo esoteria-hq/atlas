@@ -111,8 +111,10 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # hosted MCP reference; using-microsoft adds Teams Graph admin-consent and separate-grant guidance
 # and removes stray bridge wording; using-okta, using-gusto, using-docusign, using-x, and
 # using-linkedin-publish guide the five launch demo connectors; using-datadog, using-pagerduty,
-# using-aws, and updated using-intercom guide the Wave A1 Dev/Ops & Support connectors).
-GUIDE_VERSIONS = "0ffe39f405f3e73fd5bc7d8df82673fbce40cddb79e664371e78a37a1d257c5e"
+# using-aws, and updated using-intercom guide the Wave A1 Dev/Ops & Support connectors;
+# using-bigquery, using-snowflake, using-shopify, using-google-analytics, using-google-ads, and
+# using-meta-ads guide the Wave A2 & B Data Warehouse, Commerce, and Growth connectors).
+GUIDE_VERSIONS = "524c522b2cad55d72730d0445d2255e26204cd3b7f323b49436a5e588163d7bb"
 
 
 def test_no_connector_guide_package_changed() -> None:

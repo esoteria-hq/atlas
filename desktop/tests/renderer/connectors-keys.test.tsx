@@ -385,4 +385,61 @@ describe("Connecting Stripe, by Esoteria's app or a restricted key", () => {
 
     expect(tile.getAttribute("title")).toContain("Connected by finance@acme.com.");
   });
+
+  it("allows leaving optional key settings blank when their default is empty", async () => {
+    const engine = new FakeEngine();
+    const bigquery: (typeof engine.connectorEntries)[number] = {
+      id: "bigquery" as KeyProvider,
+      name: "BigQuery",
+      what: "Read-only BigQuery datasets, tables, jobs and SQL",
+      shelf: "code",
+      connects_by: "key",
+      key_help: INSTANTLY.key_help,
+      reads: "your BigQuery datasets, tables, jobs and read-only SQL queries",
+      may_draft: null,
+      settings: [
+        {
+          id: "project_id",
+          label: "GCP Project ID",
+          help: "Your Google Cloud project ID.",
+          kind: "text",
+          asked: "with_key",
+          default: null,
+          choices: [],
+        },
+        {
+          id: "location",
+          label: "Default location (optional)",
+          help: "Optional BigQuery location.",
+          kind: "text",
+          asked: "with_key",
+          default: "",
+          choices: [],
+        },
+      ],
+    };
+    engine.connectorEntries = [bigquery, ...engine.connectorEntries];
+    const page = await openConnectors(engine);
+    await pickKind(page.user, /^Data and analytics/);
+    const region = screen.getByRole("region", { name: "Add an app" });
+    await page.user.click(within(region).getByRole("button", { name: "Connect BigQuery" }));
+    const drawer = screen.getByRole("dialog", { name: "Connect BigQuery" });
+
+    const submit = within(drawer).getByRole("button", { name: /^Connect .* with key$/ });
+    expect(submit).toBeDisabled();
+    await page.user.type(within(drawer).getByLabelText("BigQuery key"), "ya29.bq-token");
+    await page.user.type(within(drawer).getByLabelText("GCP Project ID"), "acme-prod-analytics");
+    expect(submit).toBeEnabled();
+    await page.user.click(submit);
+
+    await waitFor(() =>
+      expect(engineRequests(engine, "connection.add_key")).toEqual([
+        {
+          connector: "bigquery",
+          key: "ya29.bq-token",
+          settings: { project_id: "acme-prod-analytics" },
+        },
+      ]),
+    );
+  });
 });

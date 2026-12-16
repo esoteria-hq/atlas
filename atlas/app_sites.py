@@ -23,6 +23,7 @@ APP_SITES: dict[str, tuple[str, ...]] = {
     "fireflies": ("app.fireflies.ai",),
     "folk": ("app.folk.app",),
     "aws": ("console.aws.amazon.com",),
+    "bigquery": ("console.cloud.google.com",),
     "datadog": (
         "app.datadoghq.com",
         "us3.datadoghq.com",
@@ -38,6 +39,8 @@ APP_SITES: dict[str, tuple[str, ...]] = {
         "docs.google.com",
         "meet.google.com",
     ),
+    "google_ads": ("ads.google.com",),
+    "google_analytics": ("analytics.google.com",),
     # HubSpot's app at each of its data-hosting locations: na1 (app.hubspot.com), eu1, na2, na3
     # and ap1.
     "hubspot": (
@@ -52,6 +55,7 @@ APP_SITES: dict[str, tuple[str, ...]] = {
     "linear": ("linear.app",),
     "link": ("login.link.com",),
     "mercury": ("app.mercury.com",),
+    "meta_ads": ("adsmanager.facebook.com", "business.facebook.com"),
     "microsoft": (
         "outlook.office.com",
         "outlook.office365.com",
@@ -71,8 +75,10 @@ APP_SITES: dict[str, tuple[str, ...]] = {
     "quickbooks": ("app.qbo.intuit.com", "qbo.intuit.com"),
     "ramp": ("app.ramp.com",),
     "salesforce": ("salesforce.com", "force.com"),
+    "shopify": ("admin.shopify.com",),
     "slack": ("slack.com",),
     "smartlead": ("app.smartlead.ai",),
+    "snowflake": ("app.snowflake.com",),
     "stripe": ("dashboard.stripe.com",),
     "todoist": ("app.todoist.com",),
     "xero": ("go.xero.com", "login.xero.com"),

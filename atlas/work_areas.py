@@ -252,6 +252,12 @@ APP_CATEGORIES: dict[str, AppCategory] = {
     "pagerduty": "engineering",
     "aws": "engineering",
     "intercom": "support",
+    "bigquery": "data",
+    "snowflake": "data",
+    "google_analytics": "data",
+    "shopify": "marketing",
+    "google_ads": "marketing",
+    "meta_ads": "marketing",
 }
 
 # A hosted app's category (`hosted_mcp_catalog.json`): its own, by its preset's or service's id,

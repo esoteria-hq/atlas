@@ -26,7 +26,7 @@ export function usePastedKeys(
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [landed, setLanded] = useState<LandedKey | null>(null);
-  const ready = how.fields.every((f) => (values[f.id] ?? "").trim());
+  const ready = how.fields.every((f) => f.value === "" || Boolean((values[f.id] ?? "").trim()));
   async function connect(event: FormEvent) {
     event.preventDefault();
     if (!ready || busy) return;
@@ -35,7 +35,12 @@ export function usePastedKeys(
     const checked = await attempt(
       connectorsApi.connectWithKey(
         c.id,
-        Object.fromEntries(how.fields.map((f) => [f.id, (values[f.id] ?? "").trim()])),
+        Object.fromEntries(
+          how.fields.flatMap((f) => {
+            const trimmed = (values[f.id] ?? "").trim();
+            return f.value === "" && !trimmed ? [] : [[f.id, trimmed]];
+          }),
+        ),
       ),
     );
     if (!checked.ok) {
