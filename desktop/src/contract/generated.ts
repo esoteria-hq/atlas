@@ -7684,6 +7684,50 @@ export interface FlightCard {
   booking?: FlightBookingRef | null;
 }
 
+/** An interactive spending breakdown card with up to 5 simultaneous category filters. */
+export interface FinanceSpendCard {
+  kind: "finance_spend";
+  /** Card title (e.g. 'Monthly Spending Breakdown'). */
+  title: string;
+  /** Date range label (e.g. 'Last 30 days' or 'Dec 2026'). */
+  period: string;
+  /** Primary ISO 4217 currency code. */
+  currency?: string;
+  /** Total spend across all categories in minor units. */
+  total_minor: number;
+  /** Connected finance sources (e.g. Mercury, Brex, Plaid). */
+  sources?: string[];
+  /** Category totals for the multi-filter bar chart. */
+  categories?: FinanceSpendCategory[];
+  /** Recent transactions filterable by up to 5 categories. */
+  transactions?: FinanceTransactionItem[];
+  /** Up to 5 initially selected category ids. */
+  default_selected_categories?: string[];
+  /** Optional link to view in source app. */
+  url?: string | null;
+}
+
+/** An interactive personal or company portfolio snapshot card. */
+export interface PortfolioCard {
+  kind: "portfolio";
+  /** Card title (e.g. 'Portfolio Snapshot'). */
+  title: string;
+  /** Freshness label (e.g. 'Updated today'). */
+  as_of: string;
+  /** ISO 4217 currency code. */
+  currency?: string;
+  /** Total portfolio value in currency minor units. */
+  total_minor: number;
+  /** Headline change or runway badge (e.g. '+4.8% 30d' or '14.2 mo runway'). */
+  change_label?: string | null;
+  /** Connected institutions (e.g. Plaid, Robinhood, Coinbase, Mercury). */
+  sources?: string[];
+  /** Individual holdings and cash balances. */
+  holdings?: PortfolioHolding[];
+  /** Optional external link. */
+  url?: string | null;
+}
+
 /** A hotel option or stay Atlas found. */
 export interface HotelCard {
   kind: "hotel";
@@ -7783,7 +7827,9 @@ export type InfoCard =
   | HotelCard
   | ReservationCard
   | EventCard
-  | InboxCleanupCard;
+  | InboxCleanupCard
+  | FinanceSpendCard
+  | PortfolioCard;
 
 /**
  * Cards a quiet chat showed, by a ShowInfoCards call or a message listing their ids.

@@ -213,6 +213,14 @@ class FlightCard(info_card_shapes.FlightCard):
     """A flight option or itinerary Atlas found."""
 
 
+class FinanceSpendCard(info_card_shapes.FinanceSpendCard):
+    """An interactive spending breakdown card with up to 5 simultaneous category filters."""
+
+
+class PortfolioCard(info_card_shapes.PortfolioCard):
+    """An interactive personal or company portfolio snapshot card."""
+
+
 class HotelCard(BaseModel):
     """A hotel option or stay Atlas found."""
 
@@ -329,6 +337,8 @@ type InfoCard = (
     | ReservationCard
     | EventCard
     | InboxCleanupCard
+    | FinanceSpendCard
+    | PortfolioCard
 )
 
 
