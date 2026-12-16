@@ -394,7 +394,42 @@ class Event(_Card):
     )
 
 
-type _LiveCard = Product | Shipment | Place | Flight | Hotel | Reservation | Event
+class InboxCleanupSender(_Card):
+    address: _Words = Field(description="Sender email address.")
+    email_count: int = Field(ge=1, description="How many emails from this sender would be cleaned.")
+    label: _Words | None = Field(
+        default=None, description="Optional sender display name shown beside the address."
+    )
+    category: _Words | None = Field(
+        default=None, description="Optional category such as Newsletter or Promotions."
+    )
+    selected: bool = Field(
+        default=True, description="Whether this sender starts checked in the checklist."
+    )
+
+
+class InboxCleanup(_Card):
+    kind: Literal["inbox_cleanup"] = "inbox_cleanup"
+    title: _Words = Field(default="Inbox cleanup", description="Card heading.")
+    account: _Words | None = Field(
+        default=None, description="Mailbox address being cleaned up, when known."
+    )
+    senders: list[InboxCleanupSender] = Field(
+        min_length=1,
+        max_length=50,
+        description="Suggested senders the user can check or uncheck before running cleanup.",
+    )
+    action_label: _Words | None = Field(
+        default=None,
+        description='Optional action verb prefix; defaults to "Archive & unsubscribe".',
+    )
+    monthly_prompt: _Synopsis | None = Field(
+        default=None,
+        description="Optional prompt sent when the user chooses to run this cleanup monthly.",
+    )
+
+
+type _LiveCard = Product | Shipment | Place | Flight | Hotel | Reservation | Event | InboxCleanup
 
 
 class ShownCards(BaseModel):

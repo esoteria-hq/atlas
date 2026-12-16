@@ -274,7 +274,7 @@ async def outgoing(card: Card, reach: Reach) -> Outgoing:
         in_reply_to=payload.get("in_reply_to"),
         references=payload.get("references"),
         attachments=[(file.name, file.mime_type, file.content) for file in files],
-        signature=payload.get("signature") or "",
+        signature="" if payload.get("signature_removed") else (payload.get("signature") or ""),
         footer=payload.get("footer") or "",
         stamp=card.id,
         forwarded_plain=fwd_plain,
@@ -407,6 +407,9 @@ def _email_edits(card: Card, payload: JsonObject, edits: Mapping[str, Any]) -> J
                 raise CardRefused(f"{written} isn't an email address.")
     if "from_address" in edits:
         payload = _email_from_edit(card, before, payload, str(edits["from_address"] or ""))
+    if "remove_signature" in edits:
+        payload.pop("remove_signature", None)
+        payload["signature_removed"] = bool(edits["remove_signature"])
     subject = str(payload.get("subject") or "").strip()
     if before.get("thread_id"):
         if "subject" in edits and subject != str(before.get("subject") or "").strip():

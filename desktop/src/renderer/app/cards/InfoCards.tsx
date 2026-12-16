@@ -20,6 +20,7 @@ import { agoOf } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
 import type { ShownInfoCard } from "../../store/reply";
 import { said } from "./card-chat-action";
+import { InboxCleanupCard } from "./InboxCleanupCard";
 import { InteractiveDiningCard } from "./InteractiveDiningCard";
 import { InteractiveEventCard } from "./InteractiveEventCard";
 import { InteractiveFlightCard } from "./InteractiveFlightCard";
@@ -134,6 +135,8 @@ function renderCard(card: InfoCard) {
       return <InteractiveEventCard card={card} />;
     case "shipment":
       return card.tracking ? <ShipmentCardView card={card} /> : <Shipment card={card} />;
+    case "inbox_cleanup":
+      return <InboxCleanupCard card={card} />;
   }
 }
 

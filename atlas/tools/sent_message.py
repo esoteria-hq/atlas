@@ -244,6 +244,15 @@ def _headline_fallback(card: dict[str, Any]) -> tuple[object, list[object]]:
     return card.get("title"), [card.get("source")]
 
 
+def _inbox_cleanup_fallback(card: dict[str, Any]) -> tuple[object, list[object]]:
+    senders: object = card.get("senders")
+    count = len(cast(list[object], senders)) if isinstance(senders, list) else 0
+    return card.get("title") or "Inbox cleanup", [
+        card.get("account"),
+        f"{count} sender{'' if count == 1 else 's'}" if count else None,
+    ]
+
+
 _FALLBACK_BY_KIND: dict[str, Callable[[dict[str, Any]], tuple[object, list[object]]]] = {
     "product": _product_fallback,
     "shipment": _shipment_fallback,
@@ -252,6 +261,7 @@ _FALLBACK_BY_KIND: dict[str, Callable[[dict[str, Any]], tuple[object, list[objec
     "hotel": _hotel_fallback,
     "reservation": _reservation_fallback,
     "event": _event_fallback,
+    "inbox_cleanup": _inbox_cleanup_fallback,
 }
 
 
@@ -262,7 +272,9 @@ def fallback_line(card: dict[str, Any]) -> str:
     formatter = _FALLBACK_BY_KIND.get(str(card.get("kind") or ""), _headline_fallback)
     name, beside = formatter(card)
     shown = " · ".join(str(part) for part in beside if part)
-    return f"- [{name}]({card.get('url')})" + (f" · {shown}" if shown else "")
+    url = card.get("url")
+    lead = f"- [{name}]({url})" if url else f"- {name}"
+    return lead + (f" · {shown}" if shown else "")
 
 
 def read_sent(args: dict[str, Any]) -> SentMessage | Question | str:

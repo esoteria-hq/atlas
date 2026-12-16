@@ -872,6 +872,10 @@ export interface EmailDraft {
   from_address?: string;
   /** Verified aliases and (for new emails) connected mailboxes the user can pick. */
   from_options?: EmailSenderOption[];
+  /** Web link opening the original email in Gmail or Outlook; null when none. */
+  reply_link?: string | null;
+  /** Whether the user removed their signature from this email draft. */
+  signature_removed?: boolean;
 }
 
 /** The user's changes to an email card; a field left out stays as Atlas wrote it. */
@@ -887,6 +891,8 @@ export interface EmailEdits {
    * Never a new file, a reorder or a file twice; a file is added by asking Atlas again.
    */
   files?: number[] | null;
+  /** True to omit the user's signature on this email; false to keep or restore it. */
+  remove_signature?: boolean | null;
 }
 
 export interface ApprovalThreadParams {
@@ -7739,6 +7745,35 @@ export interface EventCard {
   showtimes?: EventShowtime[];
 }
 
+/** One sender suggested for batch archive and unsubscribe in an inbox cleanup card. */
+export interface InboxCleanupSender {
+  /** Sender email address. */
+  address: string;
+  /** How many emails from this sender would be cleaned. */
+  email_count: number;
+  /** Optional sender display name shown beside the address. */
+  label?: string | null;
+  /** Optional kind such as "Newsletter" or "Promotions". */
+  category?: string | null;
+  /** Whether this sender starts checked in the checklist. */
+  selected?: boolean;
+}
+
+/** Multi-select checklist of noisy senders to archive and unsubscribe from in one batch. */
+export interface InboxCleanupCard {
+  kind: "inbox_cleanup";
+  /** Card heading. */
+  title?: string;
+  /** Mailbox address being cleaned up, when known. */
+  account?: string | null;
+  /** Suggested senders the user can check or uncheck before running cleanup. */
+  senders: InboxCleanupSender[];
+  /** Optional action verb prefix; defaults to "Archive & unsubscribe". */
+  action_label?: string | null;
+  /** Optional prompt sent when the user chooses to run this cleanup monthly. */
+  monthly_prompt?: string | null;
+}
+
 export type InfoCard =
   | HeadlineCard
   | ProductCard
@@ -7747,7 +7782,8 @@ export type InfoCard =
   | FlightCard
   | HotelCard
   | ReservationCard
-  | EventCard;
+  | EventCard
+  | InboxCleanupCard;
 
 /**
  * Cards a quiet chat showed, by a ShowInfoCards call or a message listing their ids.
