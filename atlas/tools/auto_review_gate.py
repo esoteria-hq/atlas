@@ -452,12 +452,25 @@ def _command(name: str, arguments: JsonObject, context: ToolContext) -> JsonObje
         }
     if name == "Shell":
         folder = task_folders.folder_of(context.database, context.session_id, now=context.clock())
-        return {
+        payload: JsonObject = {
             "command": arguments.get("command"),
             "folder": arguments.get("working_directory") or home_paths.shown(folder),
             "execution_surface": ISOLATED_BOX,
             "block_until_ms": arguments.get("block_until_ms"),
         }
+        if context.run_state.task is not None:
+            turn_ids = {
+                context.run_state.task.id,
+                tasks.root(context.database, context.run_state.task).id,
+            }
+            paired_writes: list[str] = []
+            for tid in turn_ids:
+                for p in auto_review_blocks.allowed_write_paths_this_turn(context.database, tid):
+                    if p not in paired_writes:
+                        paired_writes.append(p)
+            if paired_writes:
+                payload["paired_allowed_writes"] = paired_writes
+        return payload
     if name != "RunSkillHelper":
         return None
     skill, entrypoint = str(arguments.get("name") or ""), str(arguments.get("entrypoint") or "")
@@ -558,6 +571,19 @@ async def _checked(
     if (site is not None or not (works_a_screen(name) or name in _BY_ADDRESS)) and any(
         auto_review_blocks.allowed_this_turn(context.database, each, name, account, effect, site)
         for each in turn
+    ):
+        return "this_turn"
+    if (
+        name == "WriteFile"
+        and kept is None
+        and isinstance(arguments.get("path"), str)
+        and not file_write_review.runs_on_its_own(str(arguments["path"]))
+        and any(
+            auto_review_blocks.paired_shell_allowed_this_turn(
+                context.database, each, str(arguments["path"])
+            )
+            for each in turn
+        )
     ):
         return "this_turn"
     reviewer = context.decision.auto_review or no_reviewer

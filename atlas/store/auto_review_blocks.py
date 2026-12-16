@@ -263,6 +263,54 @@ def allowed_this_turn(
     return row is not None
 
 
+def paired_shell_allowed_this_turn(
+    database: sqlite3.Connection,
+    task_id: str,
+    path: str,
+) -> bool:
+    """Whether the user already allowed a Shell card in this turn whose command references `path`
+    (prevents double-escalating paired WriteFile + Shell actions on ordinary workspace files)."""
+    cleaned = path.strip()
+    if not cleaned:
+        return False
+    basename = cleaned.replace("\\", "/").rsplit("/", 1)[-1]
+    rows = database.execute(
+        f"SELECT b.arguments FROM auto_review_blocks b WHERE b.task_id = ? AND b.tool IN {_NAMED}"
+        f" AND {_ALLOWED_THIS_TURN}",
+        (task_id, _names("Shell")),
+    ).fetchall()
+    for (raw_args,) in rows:
+        try:
+            parsed = json.loads(raw_args)
+        except ValueError:
+            continue
+        command = parsed.get("command") if isinstance(parsed, dict) else None
+        if not isinstance(command, str):
+            continue
+        if cleaned in command or (len(basename) >= 4 and basename in command):
+            return True
+    return False
+
+
+def allowed_write_paths_this_turn(database: sqlite3.Connection, task_id: str) -> list[str]:
+    """Workspace file paths already approved via WriteFile Auto Review cards in this turn."""
+    rows = database.execute(
+        f"SELECT b.arguments FROM auto_review_blocks b WHERE b.task_id = ? AND b.tool IN {_NAMED}"
+        f" AND {_ALLOWED_THIS_TURN}",
+        (task_id, _names("WriteFile")),
+    ).fetchall()
+    paths: list[str] = []
+    for (raw_args,) in rows:
+        try:
+            parsed = json.loads(raw_args)
+        except ValueError:
+            continue
+        path = parsed.get("path") if isinstance(parsed, dict) else None
+        if isinstance(path, str) and path.strip() and path not in paths:
+            paths.append(path)
+    return paths
+
+
 def alike_waiting(database: sqlite3.Connection, card_id: str) -> list[str]:
     """Oldest first; none for a card that is no Auto Review card."""
     rows = database.execute(

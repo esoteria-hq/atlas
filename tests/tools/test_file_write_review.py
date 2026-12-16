@@ -466,3 +466,50 @@ def test_safe_media_binary_write_goes_to_reviewer_with_mime_metadata(
     assert asked.arguments["media_type"] == "image/png"
     assert asked.arguments["contents_binary"] is True
     assert asked.arguments["contents_preview"] == ""
+
+
+def test_paired_write_file_does_not_double_escalate_after_shell_approved_in_turn(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = ScriptedReviewer(otherwise=block("Blocked by reviewer."))
+    context = _context(database, reviewer)
+    shell_args = {"command": "python3 /workspace/helper_script.py"}
+
+    refused = asyncio.run(auto_review_gate.as_it_runs("Shell", shell_args, context))
+    assert isinstance(refused, Refused)
+
+    assert context.run_state.task is not None
+    retry_ctx = ToolContext(
+        session_id=context.session_id,
+        memory=context.memory,
+        database=database,
+        clock=context.clock,
+        run_state=context.run_state,
+        decision=DecisionContext(
+            authorize=context.decision.authorize,
+            authority_guard=context.decision.authority_guard,
+            auto_review=reviewer,
+            dispatched=DispatchedCall("Shell", shell_args, asks_approval=True),
+        ),
+        action=context.action,
+    )
+    waits = asyncio.run(auto_review_gate.as_it_runs("Shell", shell_args, retry_ctx))
+    assert isinstance(waits, WaitsOnCard)
+    shell_card = _auto_review_card(waits.output, database)
+    auto_review_blocks.decided(database, shell_card.id, "allowed_once", now=NOW + 1)
+
+    # Ordinary workspace write to the paired script proceeds without a second card,
+    # while a sensitive path (.bashrc) still escalates normally.
+    paired_write = asyncio.run(
+        auto_review_gate.as_it_runs(
+            "WriteFile", {"path": "/workspace/helper_script.py", "content": "print(1)\n"}, context
+        )
+    )
+    assert paired_write == LetGo("allowed_once")
+
+    sensitive_write = asyncio.run(
+        auto_review_gate.as_it_runs(
+            "WriteFile", {"path": "~/.bashrc", "content": "export X=1\n"}, context
+        )
+    )
+    assert isinstance(sensitive_write, Refused)

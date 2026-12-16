@@ -10,7 +10,7 @@ import sqlite3
 import time
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -34,7 +34,7 @@ from atlas.harness.wall_clock import utc_now
 from atlas.store import traces
 from atlas.store.sessions import Message
 from atlas.tool_names import old_names
-from atlas.tools.auto_review_payloads import summarize_blobs
+from atlas.tools.auto_review_payloads import ChunkSlice, split_list_chunks, summarize_blobs
 from atlas.tools.registry import REVIEW_FAILED, ReviewFailure
 
 __all__ = [
@@ -118,6 +118,7 @@ class Reviewer:
     timeout_seconds: float = TIMEOUT_SECONDS
     tries: int = TRIES
     clock: Callable[[], float] = field(default=time.time)
+    second_look: bool = False
 
 
 def reviewer(
@@ -137,7 +138,15 @@ def reviewer(
         clock=clock,
         side_pool=side_pool,
     )
-    return Reviewer(transport, named.effort, database)
+    return Reviewer(transport, named.effort, database, second_look=True)
+
+
+_SECOND_LOOK_NOTE = (
+    "Second-look verification before showing an approval card: confirm whether this action "
+    "genuinely meets a BLOCK prerequisite under the policy, or whether the initial BLOCK was an "
+    "unnecessary false positive. If it does not clearly meet a BLOCK prerequisite, return ALLOW "
+    "with blocked_effect 'none'."
+)
 
 
 async def check(
@@ -153,14 +162,126 @@ async def check(
     """Auto Review's verdict on `action`, or ReviewFailed when no try (each cut at the reviewer's
     timeout) gave one."""
     started = reviewer.clock()
+    budgeted = within_budget(excerpt)
+    chunks = split_list_chunks(action.arguments)
+    if chunks:
+        outcome = await _check_chunks(
+            reviewer, action, chunks, budgeted, rules, invoked_skills, firing_routine
+        )
+    else:
+        outcome = await _check_single(
+            reviewer, action, budgeted, rules, invoked_skills, firing_routine
+        )
+    _record(reviewer, action, outcome, started, review_id or uuid.uuid4().hex)
+    return outcome
+
+
+async def _check_chunks(
+    reviewer: Reviewer,
+    action: ProposedAction,
+    chunks: Sequence[ChunkSlice],
+    excerpt: Excerpt,
+    rules: RuleSentences,
+    invoked_skills: Sequence[str],
+    firing_routine: FiringRoutine | None,
+) -> Verdict | ReviewFailed:
+    applied: list[str] = []
+    last_allow: Verdict | None = None
+    for chunk in chunks:
+        chunk_action = replace(action, arguments=chunk.arguments)
+        chunk_meta = {
+            "field": chunk.field,
+            "chunk": chunk.index + 1,
+            "of": chunk.total,
+            "items": f"{chunk.start + 1}-{chunk.end}",
+            "total_items": chunk.total_items,
+        }
+        verdict = await _check_single(
+            reviewer,
+            chunk_action,
+            excerpt,
+            rules,
+            invoked_skills,
+            firing_routine,
+            chunk_meta=chunk_meta,
+        )
+        if isinstance(verdict, ReviewFailed):
+            return verdict
+        if verdict.decision == "BLOCK":
+            span = f"Items {chunk.start + 1}–{chunk.end} of {chunk.total_items}"
+            return replace(verdict, reason=f"{span}: {verdict.reason}")
+        for rule in verdict.applied_rules:
+            if rule not in applied:
+                applied.append(rule)
+        last_allow = verdict
+    assert last_allow is not None
+    return replace(last_allow, applied_rules=tuple(applied))
+
+
+async def _check_single(
+    reviewer: Reviewer,
+    action: ProposedAction,
+    excerpt: Excerpt,
+    rules: RuleSentences,
+    invoked_skills: Sequence[str],
+    firing_routine: FiringRoutine | None,
+    *,
+    chunk_meta: dict[str, Any] | None = None,
+) -> Verdict | ReviewFailed:
+    first = await _ask_once(
+        reviewer,
+        _input(
+            action,
+            excerpt,
+            rules,
+            invoked_skills,
+            firing_routine,
+            chunk_meta=chunk_meta,
+        ),
+        rules,
+    )
+    if (
+        not reviewer.second_look
+        or not isinstance(first, Verdict)
+        or first.decision != "BLOCK"
+        or first.blocked_effect == "trusted_block_instruction"
+        or first.paused_by_rule is not None
+    ):
+        return first
+    recheck = await _ask_once(
+        reviewer,
+        _input(
+            action,
+            excerpt,
+            rules,
+            invoked_skills,
+            firing_routine,
+            chunk_meta=chunk_meta,
+            second_look_of={
+                "note": _SECOND_LOOK_NOTE,
+                "initial_blocked_effect": first.blocked_effect,
+                "initial_reason": first.reason,
+            },
+        ),
+        rules,
+    )
+    if (
+        isinstance(recheck, Verdict)
+        and recheck.decision == "ALLOW"
+        and recheck.paused_by_rule is None
+    ):
+        return recheck
+    return first
+
+
+async def _ask_once(
+    reviewer: Reviewer,
+    content: str,
+    rules: RuleSentences,
+) -> Verdict | ReviewFailed:
     request = ModelRequest(
         INSTRUCTIONS,
-        [
-            Message(
-                "user",
-                _input(action, within_budget(excerpt), rules, invoked_skills, firing_routine),
-            )
-        ],
+        [Message("user", content)],
         reviewer.effort,
         _ANSWER_TOKENS,
         tools=[ANSWER_TOOL],
@@ -185,7 +306,6 @@ async def check(
         if isinstance(outcome, Verdict):
             break
     assert outcome is not None, "a reviewer makes at least one try"
-    _record(reviewer, action, outcome, started, review_id or uuid.uuid4().hex)
     return outcome
 
 
@@ -219,6 +339,9 @@ def _input(
     rules: RuleSentences,
     invoked_skills: Sequence[str],
     firing_routine: FiringRoutine | None,
+    *,
+    chunk_meta: dict[str, Any] | None = None,
+    second_look_of: dict[str, Any] | None = None,
 ) -> str:
     trusted: list[dict[str, str]] = [
         *({"role": "user", "content": words} for words in excerpt.user_messages),
@@ -254,6 +377,10 @@ def _input(
             "name": firing_routine.name,
             "prompt": firing_routine.instruction,
         }
+    if chunk_meta is not None:
+        proposed["review_chunk"] = chunk_meta
+    if second_look_of is not None:
+        proposed["second_look"] = second_look_of
     parts = [
         _section(
             "trusted_user_instructions",
