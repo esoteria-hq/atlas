@@ -56,12 +56,20 @@ export interface OfflineQueue {
 
 function browserStorage(): QueueStorage | null {
   try {
-    // eslint-disable-next-line no-restricted-globals -- offline queue persists prompts across reloads
     if (typeof localStorage === "undefined") return null;
-    // eslint-disable-next-line no-restricted-globals -- offline queue persists prompts across reloads
     return localStorage;
   } catch {
     return null;
+  }
+}
+
+export function forgetOfflineQueue(): void {
+  const storage = browserStorage();
+  if (!storage) return;
+  try {
+    storage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable or locked down.
   }
 }
 
