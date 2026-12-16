@@ -48,7 +48,7 @@
     "code": "sends.goes_now without `site_send_clear`: a button that pays goes once Auto Review lets it",
     "edits": [
       [
-        "    | .browserSend => !c.buttonKept\n",
+        "    | .browserSend => !c.buttonKept && !c.bankData\n",
         "    | .browserSend => true\n"
       ]
     ],
@@ -92,7 +92,7 @@
     "code": "sends.skips_review without `reaches_people(card) and outside_content.read(context)`: an email an injected message asked for goes on Always allow with no review",
     "edits": [
       [
-        "  (s.level == .alwaysAllow || s.level == .needsApproval) && !(reachesPeople c && s.readOutside)\n",
+        "  (s.level == .alwaysAllow || s.level == .needsApproval) &&\n    !(reachesPeople c && (s.readOutside || s.readFinance))\n",
         "  s.level == .alwaysAllow || s.level == .needsApproval\n"
       ]
     ],
@@ -108,5 +108,49 @@
       ]
     ],
     "fails": "keptIsNotClear"
+  },
+  {
+    "name": "a send carrying bank data skips the send floor",
+    "code": "floor.send_clear without financial_data_guard.carries_bank_data: an email, Slack message or text carrying bank routing/account data or Plaid tokens goes without a card",
+    "edits": [
+      [
+        "def sendClear (c : Card) : Bool :=\n  !c.bankData &&\n",
+        "def sendClear (c : Card) : Bool :=\n"
+      ]
+    ],
+    "fails": "keptIsNotASendClear"
+  },
+  {
+    "name": "a website send carrying bank data goes",
+    "code": "floor.site_send_clear without financial_data_guard.carries_bank_data: a website form submission carrying bank account data goes without a card",
+    "edits": [
+      [
+        "    | .browserSend => !c.buttonKept && !c.bankData\n",
+        "    | .browserSend => !c.buttonKept\n"
+      ]
+    ],
+    "fails": "floorHolds"
+  },
+  {
+    "name": "a send after reading private financial data goes at once",
+    "code": "sends.goes_now without financial_data_guard.read: an outbound send in a chat that read private financial data auto-sends under Always allow, Drafts off or an Allow automatically rule",
+    "edits": [
+      [
+        "  if s.readFinance || !s.guarded || s.runKeepsCards || s.level == .needsApproval then false\n",
+        "  if !s.guarded || s.runKeepsCards || s.level == .needsApproval then false\n"
+      ]
+    ],
+    "fails": "financialSendsWaitOnCard"
+  },
+  {
+    "name": "Always allow skips review after reading private financial data",
+    "code": "sends.skips_review without financial_data_guard.read: an outbound send in a chat that read private financial data skips review on Always allow",
+    "edits": [
+      [
+        "    !(reachesPeople c && (s.readOutside || s.readFinance))\n",
+        "    !(reachesPeople c && s.readOutside)\n"
+      ]
+    ],
+    "fails": "financialSendsNeverSkipReview"
   }
 ]
