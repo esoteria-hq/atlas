@@ -5,13 +5,21 @@ done, or as uncertain, which pauses the task to be reconciled."""
 import time
 from typing import TYPE_CHECKING
 
+from atlas.harness import rlm_context
 from atlas.harness.loop_guards import noted
 from atlas.source_evidence import tool_result
 from atlas.source_refs import capture_sources, read_sources, sources_json
 from atlas.store import task_sources, tasks, traces
 from atlas.store.db import transaction
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall, add_message
-from atlas.tools.registry import ToolOutcome, concrete_call, from_others, parse_arguments
+from atlas.tools.registry import (
+    RLM_EXECUTE,
+    SEND_TO_USER,
+    ToolOutcome,
+    concrete_call,
+    from_others,
+    parse_arguments,
+)
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -78,6 +86,15 @@ def save_result(
 def _bounded_result(
     run: "RunContext", call: ToolCall, outcome: ToolOutcome, name: str
 ) -> str | None:
+    if run.rlm is not None and name not in {RLM_EXECUTE, SEND_TO_USER}:
+        offloaded = rlm_context.offload_tool_output(
+            call.call_id, name, outcome.output, run.rlm.workspace, run.rlm.policy
+        )
+        if offloaded is not None:
+            pointer, raw_chars = offloaded
+            run.rlm.metrics.offloaded_tool_chars += raw_chars
+            run.turn_chars += len(pointer)
+            return pointer
     task = run.tool_context.run_state.task
     if task:
         label = "tool result " + call.call_id

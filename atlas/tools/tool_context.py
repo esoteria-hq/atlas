@@ -132,6 +132,8 @@ type Authorizer = Callable[[str, JsonObject, ToolContext], Awaitable[str | bool 
 type Delegator = Callable[[str, JsonObject, ToolContext], Awaitable[str]]
 type ActionInspector = Callable[[str, JsonObject, ToolContext], Awaitable[JsonObject]]
 type ActionReviewer = Callable[[str, JsonObject, ToolContext], Awaitable[str]]
+type RlmExecutor = Callable[[str, str, ToolContext], Awaitable[str]]
+type RlmVarReader = Callable[[str], str | None]
 
 
 class AutoReviewer(Protocol):
@@ -241,6 +243,8 @@ class DecisionContext:
     inspect_action: ActionInspector | None = None
     auto_review: AutoReviewer | None = None
     authority_guard: Callable[[], None] | None = None
+    rlm_execute: RlmExecutor | None = None
+    rlm_read_var: RlmVarReader | None = None
 
 
 @dataclass(frozen=True)

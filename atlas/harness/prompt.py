@@ -9,12 +9,14 @@ from zoneinfo import ZoneInfo
 
 from atlas.config import token_trials
 from atlas.config_coding_agents import coding_harnesses_fingerprint, users_coding_agents_on
+from atlas.config_rlm import RLM_TRIAL, rlm_policy
 from atlas.harness import (
     background_prompts,
     chat_instructions,
     chat_prompt,
     compose_instructions,
     coordinator_prompt,
+    rlm_context,
     session_context,
     slim_chat_prompt,
     subagent_prompt,
@@ -472,6 +474,8 @@ def _main(request: _Request) -> str:
         _task_note(),
         _surface(request),
     ]
+    rlm_on = RLM_TRIAL in token_trials()
+    rlm_offloads = rlm_on and rlm_policy().offload_memory_and_rolodex
     skills = (
         ""
         if request.size == "slim"
@@ -480,12 +484,18 @@ def _main(request: _Request) -> str:
     context = [
         request.started,
         _task_folder(request.task_folder) if request.cloud_computer else "",
-        *prompt_blocks(),
-        index_block(names),
+        *([] if rlm_offloads else prompt_blocks()),
+        (
+            "[Memory and Rolodex are externalized in RLM mode; call memory_read(), "
+            "rolodex_index(), or rolodex_search(query) inside RLMExecute when needed.]"
+            if rlm_offloads
+            else index_block(names)
+        ),
         request.instructions or "",
     ]
+    rlm_block = [rlm_context.RLM_SYSTEM_INSTRUCTIONS] if rlm_on else []
     return session_context.appended(
-        "\n\n".join(layer for layer in [*stable, skills] if layer), context
+        "\n\n".join(layer for layer in [*stable, *rlm_block, skills] if layer), context
     )
 
 

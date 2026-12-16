@@ -10,12 +10,13 @@ from typing import TYPE_CHECKING
 
 from atlas.harness.events import ToolComplete, ToolWaiting
 from atlas.harness.loop_guards import STALLED
+from atlas.harness.rlm_runtime import propagate_ptc_ending
 from atlas.harness.tool_call import run_call
 from atlas.harness.tool_results import save_result
 from atlas.source_refs import merged_sources
 from atlas.store import tasks
 from atlas.store.sessions import ToolCall, active_messages
-from atlas.tools.registry import ToolOutcome, concrete_call
+from atlas.tools.registry import RLM_EXECUTE, ToolOutcome, concrete_call
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -81,7 +82,7 @@ async def run_tool(
                 tasks.resource_wait(run.connection, run.session_id, False)
             said = run.guard.after(name, arguments, event.output, ok=event.ok, waited=waited)
             save_result(run, call, event, note=said, started_at=started)
-            yield ToolComplete(
+            done = ToolComplete(
                 call.call_id,
                 name,
                 event.ok,
@@ -90,3 +91,6 @@ async def run_tool(
                 at=run.now(),
                 parks=event.parks,
             )
+            if run.rlm is not None and name == RLM_EXECUTE:
+                done = propagate_ptc_ending(run.rlm, done)
+            yield done

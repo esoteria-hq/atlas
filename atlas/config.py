@@ -647,6 +647,7 @@ class ExecutionPolicy(BaseModel):
 TOKEN_TRIALS = (
     "task_note_definitions_in_prompt",
     "browser_history_compaction",
+    "rlm_engine",
 )
 
 

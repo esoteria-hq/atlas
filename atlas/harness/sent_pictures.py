@@ -6,6 +6,7 @@ See docs/adr/2026-11-05-the-session-context-is-the-first-message.md."""
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 
+from atlas.harness import rlm_repl, rlm_runtime
 from atlas.pictures import Picture
 
 BUDGET = 64 * 1024 * 1024
@@ -41,6 +42,8 @@ def of(session_id: str) -> Mapping[int, Sequence[Picture]]:
 
 def forget(session_id: str) -> None:
     _kept.pop(session_id, None)
+    rlm_repl.clear_workspace(session_id)
+    rlm_runtime.clear_metrics(session_id)
 
 
 def _size() -> int:

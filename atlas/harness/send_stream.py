@@ -53,6 +53,7 @@ class SendStreamParser:
         self._suppressed = False
         self._emitted = False
         self._retracted = False
+        self._content_seen: list[str] = []
 
     @property
     def emitted(self) -> bool:
@@ -73,6 +74,8 @@ class SendStreamParser:
                         retract = self._suppress() or retract
                     self._string_buf.clear()
                     self._phase = self._after_string
+                else:
+                    retract = self._suppress_rlm_var(out) or retract
                 continue
             if self._phase == "in_primitive":
                 if ch in " \t\r\n,}]":
@@ -192,6 +195,7 @@ class SendStreamParser:
 
     def _emit_string_char(self, ch: str, out: list[str]) -> None:
         if self._string_role == "content":
+            self._content_seen.append(ch)
             if not self._suppressed:
                 out.append(ch)
         elif self._string_role in ("key", "type"):
@@ -201,6 +205,16 @@ class SendStreamParser:
         token = "".join(self._primitive_buf)
         self._primitive_buf.clear()
         if self._depth == 1 and self._key == "voice_memo" and token == "true":
+            return self._suppress()
+        return False
+
+    def _suppress_rlm_var(self, out: list[str]) -> bool:
+        if (
+            self._string_role == "content"
+            and not self._suppressed
+            and "{{rlm_var:" in "".join(self._content_seen[-12:])
+        ):
+            out.clear()
             return self._suppress()
         return False
 

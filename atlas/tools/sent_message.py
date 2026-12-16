@@ -16,6 +16,7 @@ from atlas.tools.toolsets import SENT_UNFINISHED
 STORYBOARD_SENT = "storyboard"
 JOBS_SHOWN = "coding_jobs"
 MAC_PATHS = "mac_paths"
+EXPANDED_CONTENT = "expanded_content"
 
 
 def ends_turn(arguments: Mapping[str, Any], result: Mapping[str, Any]) -> bool:
@@ -91,6 +92,9 @@ def as_sent(message: SentMessage, result: Mapping[str, Any]) -> SentMessage:
     if isinstance(jobs, list):
         shown = tuple(str(job_id) for job_id in cast(list[object], jobs))
         message = replace(message, coding_jobs=shown)
+    expanded = result.get(EXPANDED_CONTENT)
+    if isinstance(expanded, str):
+        message = replace(message, content=expanded)
     spelled = result.get(MAC_PATHS)
     if not isinstance(spelled, dict):
         return message

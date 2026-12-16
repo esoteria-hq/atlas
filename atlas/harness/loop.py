@@ -26,6 +26,7 @@ from atlas.harness import (
     guide_reminders,
     plan_limit,
     proactive_research,
+    rlm_runtime,
     silence_reminders,
     stopped_calls,
     subscription_choice,
@@ -38,10 +39,7 @@ from atlas.harness.checkpoint_call import closing_kind
 from atlas.harness.checkpoint_call import stream as checkpoint_stream
 from atlas.harness.compose_instructions import ComposeStreamBuffer, declared_kind
 from atlas.harness.compression import CompressionPlan, Compressor
-from atlas.harness.control import (
-    CallCancelled,
-    RunControl,
-)
+from atlas.harness.control import CallCancelled, RunControl
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import (
     Compacted,
@@ -159,6 +157,7 @@ class RunContext:
     last_reply_id: int | None = None
     began_after: int | None = None
     to_type: bool | None = None
+    rlm: rlm_runtime.RlmRuntime | None = None
 
     def __post_init__(self) -> None:
         self.guard = LoopGuard(
@@ -177,6 +176,7 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
         run.disk_pressure_reminder = await disk_pressure.check(run)
     if run.speaks and (stored := active_history(run.connection, run.session_id)):
         run.began_after = stored[-1].id
+    rlm_runtime.attach_if_enabled(run)
     match on_subscription(run):
         case "claude":
             turns = claude_subscription.turns(run, offered, lambda: _request(run, False))
@@ -197,7 +197,7 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
     try:
         async with aclosing(turns) as events:
             async for event in events:
-                yield event
+                yield rlm_runtime.finish_complete(run, event)
     finally:
         run.control.end()
 
