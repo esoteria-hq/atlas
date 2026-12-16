@@ -153,7 +153,10 @@ async function listening(relay: SignInRelay): Promise<number> {
 /** The engine's `PAGE_STYLE` read straight from `atlas/sign_in_return.py` without Python, so CI's
  * node-only desktop jobs catch any style or CSP hash drift between engine and relay. */
 function enginePageStyle(): string {
-  const source = readFileSync(join(__dirname, "../../../atlas/sign_in_return.py"), "utf8");
+  const source = readFileSync(join(__dirname, "../../../atlas/sign_in_return.py"), "utf8").replace(
+    /\r\n/g,
+    "\n",
+  );
   const block = /^_STYLE = \(\n([\s\S]*?)\n\)/m.exec(source)?.[1];
   if (!block) throw new Error("could not find _STYLE in atlas/sign_in_return.py");
   return [...block.matchAll(/"((?:[^"\\]|\\.)*)"/g)]
