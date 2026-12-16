@@ -31,6 +31,9 @@ from atlas.tools.added_fields import without_quiet as without_quiet
 from atlas.tools.audio_parts import compact_if_large as compact_if_large
 from atlas.tools.audio_parts import transcribe_audio as transcribe_audio
 from atlas.tools.auto_review_calls import works_a_screen as works_a_screen
+from atlas.tools.auto_review_payloads import ChunkSlice as ChunkSlice
+from atlas.tools.auto_review_payloads import split_list_chunks as split_list_chunks
+from atlas.tools.auto_review_payloads import summarize_blobs as summarize_blobs
 from atlas.tools.call_refusals import COMMAND_TOOLS as _COMMAND_TOOLS
 from atlas.tools.call_refusals import call_refusal as call_refusal
 from atlas.tools.call_refusals import disclosure_refused as disclosure_refused

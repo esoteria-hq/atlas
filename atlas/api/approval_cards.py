@@ -277,9 +277,8 @@ class ApprovalDesk:
         card = approvals.waiting_card(self._using.database, params.approval_id)
         going = replace(card, payload=approvals.edited(card, edits))
         try:
-            return draft_mode.send_rule_to_carry(
-                self._using.database, going, now=self._using.clock().timestamp()
-            )
+            now = self._using.clock().timestamp()
+            return draft_mode.send_rule_to_carry(self._using.database, going, now=now)
         except ValueError as error:
             raise approvals.CardRefused(str(error)) from error
 

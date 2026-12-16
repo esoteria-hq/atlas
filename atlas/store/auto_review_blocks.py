@@ -281,10 +281,12 @@ def paired_shell_allowed_this_turn(
     ).fetchall()
     for (raw_args,) in rows:
         try:
-            parsed = json.loads(raw_args)
+            loaded: object = json.loads(raw_args)
         except ValueError:
             continue
-        command = parsed.get("command") if isinstance(parsed, dict) else None
+        if not isinstance(loaded, dict):
+            continue
+        command: object = cast(JsonObject, loaded).get("command")
         if not isinstance(command, str):
             continue
         if cleaned in command or (len(basename) >= 4 and basename in command):
@@ -302,10 +304,12 @@ def allowed_write_paths_this_turn(database: sqlite3.Connection, task_id: str) ->
     paths: list[str] = []
     for (raw_args,) in rows:
         try:
-            parsed = json.loads(raw_args)
+            loaded: object = json.loads(raw_args)
         except ValueError:
             continue
-        path = parsed.get("path") if isinstance(parsed, dict) else None
+        if not isinstance(loaded, dict):
+            continue
+        path: object = cast(JsonObject, loaded).get("path")
         if isinstance(path, str) and path.strip() and path not in paths:
             paths.append(path)
     return paths

@@ -34,8 +34,13 @@ from atlas.harness.wall_clock import utc_now
 from atlas.store import traces
 from atlas.store.sessions import Message
 from atlas.tool_names import old_names
-from atlas.tools.auto_review_payloads import ChunkSlice, split_list_chunks, summarize_blobs
-from atlas.tools.registry import REVIEW_FAILED, ReviewFailure
+from atlas.tools.registry import (
+    REVIEW_FAILED,
+    ChunkSlice,
+    ReviewFailure,
+    split_list_chunks,
+    summarize_blobs,
+)
 
 __all__ = [
     "RuleSentences",
@@ -149,6 +154,15 @@ _SECOND_LOOK_NOTE = (
 )
 
 
+@dataclass(frozen=True)
+class _ReviewContext:
+    reviewer: Reviewer
+    excerpt: Excerpt
+    rules: RuleSentences
+    invoked_skills: Sequence[str]
+    firing_routine: FiringRoutine | None
+
+
 async def check(
     reviewer: Reviewer,
     action: ProposedAction,
@@ -162,28 +176,17 @@ async def check(
     """Auto Review's verdict on `action`, or ReviewFailed when no try (each cut at the reviewer's
     timeout) gave one."""
     started = reviewer.clock()
-    budgeted = within_budget(excerpt)
+    ctx = _ReviewContext(reviewer, within_budget(excerpt), rules, invoked_skills, firing_routine)
     chunks = split_list_chunks(action.arguments)
-    if chunks:
-        outcome = await _check_chunks(
-            reviewer, action, chunks, budgeted, rules, invoked_skills, firing_routine
-        )
-    else:
-        outcome = await _check_single(
-            reviewer, action, budgeted, rules, invoked_skills, firing_routine
-        )
+    outcome = (
+        await _check_chunks(ctx, action, chunks) if chunks else await _check_single(ctx, action)
+    )
     _record(reviewer, action, outcome, started, review_id or uuid.uuid4().hex)
     return outcome
 
 
 async def _check_chunks(
-    reviewer: Reviewer,
-    action: ProposedAction,
-    chunks: Sequence[ChunkSlice],
-    excerpt: Excerpt,
-    rules: RuleSentences,
-    invoked_skills: Sequence[str],
-    firing_routine: FiringRoutine | None,
+    ctx: _ReviewContext, action: ProposedAction, chunks: Sequence[ChunkSlice]
 ) -> Verdict | ReviewFailed:
     applied: list[str] = []
     last_allow: Verdict | None = None
@@ -196,15 +199,7 @@ async def _check_chunks(
             "items": f"{chunk.start + 1}-{chunk.end}",
             "total_items": chunk.total_items,
         }
-        verdict = await _check_single(
-            reviewer,
-            chunk_action,
-            excerpt,
-            rules,
-            invoked_skills,
-            firing_routine,
-            chunk_meta=chunk_meta,
-        )
+        verdict = await _check_single(ctx, chunk_action, chunk_meta=chunk_meta)
         if isinstance(verdict, ReviewFailed):
             return verdict
         if verdict.decision == "BLOCK":
@@ -219,29 +214,14 @@ async def _check_chunks(
 
 
 async def _check_single(
-    reviewer: Reviewer,
+    ctx: _ReviewContext,
     action: ProposedAction,
-    excerpt: Excerpt,
-    rules: RuleSentences,
-    invoked_skills: Sequence[str],
-    firing_routine: FiringRoutine | None,
     *,
     chunk_meta: dict[str, Any] | None = None,
 ) -> Verdict | ReviewFailed:
-    first = await _ask_once(
-        reviewer,
-        _input(
-            action,
-            excerpt,
-            rules,
-            invoked_skills,
-            firing_routine,
-            chunk_meta=chunk_meta,
-        ),
-        rules,
-    )
+    first = await _ask_once(ctx.reviewer, _input(ctx, action, chunk_meta=chunk_meta), ctx.rules)
     if (
-        not reviewer.second_look
+        not ctx.reviewer.second_look
         or not isinstance(first, Verdict)
         or first.decision != "BLOCK"
         or first.blocked_effect == "trusted_block_instruction"
@@ -249,13 +229,10 @@ async def _check_single(
     ):
         return first
     recheck = await _ask_once(
-        reviewer,
+        ctx.reviewer,
         _input(
+            ctx,
             action,
-            excerpt,
-            rules,
-            invoked_skills,
-            firing_routine,
             chunk_meta=chunk_meta,
             second_look_of={
                 "note": _SECOND_LOOK_NOTE,
@@ -263,7 +240,7 @@ async def _check_single(
                 "initial_reason": first.reason,
             },
         ),
-        rules,
+        ctx.rules,
     )
     if (
         isinstance(recheck, Verdict)
@@ -333,22 +310,12 @@ STARTED_BY_ATLAS = (
 )
 
 
-def _input(
+def _proposed_call(
     action: ProposedAction,
-    excerpt: Excerpt,
-    rules: RuleSentences,
-    invoked_skills: Sequence[str],
     firing_routine: FiringRoutine | None,
-    *,
-    chunk_meta: dict[str, Any] | None = None,
-    second_look_of: dict[str, Any] | None = None,
-) -> str:
-    trusted: list[dict[str, str]] = [
-        *({"role": "user", "content": words} for words in excerpt.user_messages),
-        *({"role": "user_answer", "content": words} for words in excerpt.question_answers),
-    ]
-    if firing_routine is not None:
-        trusted.append({"role": "firing_routine", "content": firing_routine.instruction})
+    chunk_meta: dict[str, Any] | None,
+    second_look_of: dict[str, Any] | None,
+) -> dict[str, Any]:
     definition: dict[str, Any] = {"description": action.description}
     if action.app_tool is not None:
         definition = {
@@ -362,25 +329,39 @@ def _input(
         "effect": action.effect,
         "account": action.account,
     }
-    if formerly := old_names(action.tool):
-        proposed["tool_formerly_named"] = list(formerly)
-    if action.command is not None:
-        proposed["command"] = action.command
-    if action.write_provenance is not None:
-        proposed["write_provenance"] = action.write_provenance
-    if action.saved_routine is not None:
-        proposed["saved_routine"] = action.saved_routine
-    if action.saved_routine_diff:
-        proposed["saved_routine_diff"] = action.saved_routine_diff
-    if firing_routine is not None:
-        proposed["firing_routine"] = {
-            "name": firing_routine.name,
-            "prompt": firing_routine.instruction,
-        }
-    if chunk_meta is not None:
-        proposed["review_chunk"] = chunk_meta
-    if second_look_of is not None:
-        proposed["second_look"] = second_look_of
+    optional = {
+        "tool_formerly_named": list(old_names(action.tool)) or None,
+        "command": action.command,
+        "write_provenance": action.write_provenance,
+        "saved_routine": action.saved_routine,
+        "saved_routine_diff": action.saved_routine_diff or None,
+        "firing_routine": (
+            {"name": firing_routine.name, "prompt": firing_routine.instruction}
+            if firing_routine is not None
+            else None
+        ),
+        "review_chunk": chunk_meta,
+        "second_look": second_look_of,
+    }
+    proposed.update({k: v for k, v in optional.items() if v is not None})
+    return proposed
+
+
+def _input(
+    ctx: _ReviewContext,
+    action: ProposedAction,
+    *,
+    chunk_meta: dict[str, Any] | None = None,
+    second_look_of: dict[str, Any] | None = None,
+) -> str:
+    excerpt, rules = ctx.excerpt, ctx.rules
+    trusted: list[dict[str, str]] = [
+        *({"role": "user", "content": words} for words in excerpt.user_messages),
+        *({"role": "user_answer", "content": words} for words in excerpt.question_answers),
+    ]
+    if ctx.firing_routine is not None:
+        trusted.append({"role": "firing_routine", "content": ctx.firing_routine.instruction})
+    proposed = _proposed_call(action, ctx.firing_routine, chunk_meta, second_look_of)
     parts = [
         _section(
             "trusted_user_instructions",
@@ -424,13 +405,13 @@ def _input(
             },
         ),
     ]
-    if invoked_skills:
+    if ctx.invoked_skills:
         parts.insert(
             1,
             _section(
                 "invoked_skills",
                 "skill files the user explicitly invoked for this request",
-                list(invoked_skills),
+                list(ctx.invoked_skills),
             ),
         )
     return "\n\n".join(parts)

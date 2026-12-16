@@ -207,11 +207,9 @@ def edit_rule(
     text: str,
     kind: RuleKind,
     text_source: RuleTextSource,
-    *,
-    now: float | None = None,
 ) -> AutoReviewRule | None:
     """None when it is gone; edited into another rule's words, it is that rule. Raises RulesFull
-    when it would move into a full list with no evictable stale rule, ValueError for no words."""
+    when it would move into a full list, ValueError for no words."""
     words = _sentence(text)
     with transaction(database):
         others = database.execute(
@@ -227,14 +225,7 @@ def edit_rule(
             "SELECT 1 FROM auto_review_rules WHERE id = ? AND kind != ?", (rule_id, kind)
         ).fetchone()
         if moving is not None and _count(database, kind) >= MOST_RULES:
-            evicted = (
-                _evictable_lru_allow_rule(database, now=now)
-                if kind == "allow_automatically" and now is not None
-                else None
-            )
-            if evicted is None:
-                raise RulesFull(kind)
-            database.execute("DELETE FROM auto_review_rules WHERE id = ?", (evicted.id,))
+            raise RulesFull(kind)
         database.execute(
             "UPDATE auto_review_rules SET conversation = CASE WHEN text = ? THEN conversation"
             " END, text = ?, kind = ?, text_source = ? WHERE id = ?",

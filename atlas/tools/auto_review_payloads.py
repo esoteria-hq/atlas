@@ -11,7 +11,7 @@ import mimetypes
 import posixpath
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 _DATA_URI_RE = re.compile(
     r"^data:(?P<mime>[a-zA-Z0-9.+_-]+/[a-zA-Z0-9.+_-]+);base64,(?P<data>[A-Za-z0-9+/=\s]+)$"
@@ -53,6 +53,16 @@ _EXECUTABLE_MAGICS = (
     b"\xfe\xed\xfa\xcf",
     b"\xcf\xfa\xed\xfe",
 )
+_MAGIC_PREFIXES: tuple[tuple[bytes, str], ...] = (
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"GIF87a", "image/gif"),
+    (b"GIF89a", "image/gif"),
+    (b"%PDF-", "application/pdf"),
+    (b"ID3", "audio/mpeg"),
+    (b"\xff\xfb", "audio/mpeg"),
+)
+_RIFF_KINDS: dict[bytes, str] = {b"WEBP": "image/webp", b"WAVE": "audio/wav"}
 
 
 @dataclass(frozen=True)
@@ -77,33 +87,25 @@ def human_size(num_bytes: int) -> str:
     return f"{num_bytes / (1024 * 1024):.1f} MB"
 
 
+def _sniff_magic(raw: bytes, ext: str) -> str | None:
+    if raw.startswith(_EXECUTABLE_MAGICS):
+        return "application/x-executable"
+    if raw.startswith(b"PK\x03\x04"):
+        return _OFFICE_EXTENSIONS.get(ext, "application/zip")
+    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] in _RIFF_KINDS:
+        return _RIFF_KINDS[raw[8:12]]
+    if len(raw) >= 12 and raw[4:8] == b"ftyp":
+        return "video/mp4"
+    return next((mime for prefix, mime in _MAGIC_PREFIXES if raw.startswith(prefix)), None)
+
+
 def sniff_media_type(raw: bytes, path: str | None = None) -> str:
     """Detect a binary payload's MIME type from magic bytes first, then filename extension."""
     ext = posixpath.splitext(path.strip().lower())[1] if path else ""
-    if raw.startswith(_EXECUTABLE_MAGICS):
-        return "application/x-executable"
-    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if raw.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if raw.startswith((b"GIF87a", b"GIF89a")):
-        return "image/gif"
-    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
-        return "image/webp"
-    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WAVE":
-        return "audio/wav"
-    if raw.startswith(b"%PDF-"):
-        return "application/pdf"
-    if raw.startswith(b"PK\x03\x04"):
-        return _OFFICE_EXTENSIONS.get(ext, "application/zip")
-    if raw.startswith(b"ID3") or raw.startswith(b"\xff\xfb"):
-        return "audio/mpeg"
-    if len(raw) >= 12 and raw[4:8] == b"ftyp":
-        return "video/mp4"
-    if path:
-        guessed, _ = mimetypes.guess_type(path)
-        if guessed:
-            return guessed
+    if (magic := _sniff_magic(raw, ext)) is not None:
+        return magic
+    if path and (guessed := mimetypes.guess_type(path)[0]):
+        return guessed
     return "application/octet-stream"
 
 
@@ -128,9 +130,11 @@ def summarize_blobs(value: Any) -> Any:
     if isinstance(value, str):
         return _summarize_string(value)
     if isinstance(value, list):
-        return [summarize_blobs(item) for item in value]
+        items = cast(list[object], value)
+        return [summarize_blobs(item) for item in items]
     if isinstance(value, dict):
-        return {key: summarize_blobs(item) for key, item in value.items()}
+        mapping = cast(dict[object, object], value)
+        return {key: summarize_blobs(item) for key, item in mapping.items()}
     return value
 
 
@@ -187,15 +191,16 @@ def split_list_chunks(
 ) -> list[ChunkSlice]:
     """Split a tool call carrying one dominant long list of short items into bounded chunks.
     Returns an empty list when the call does not need chunked review."""
-    if chunk_size < 1 or not isinstance(arguments, dict):
+    if chunk_size < 1:
         return []
-    candidates = [
-        (key, value)
-        for key, value in arguments.items()
-        if isinstance(value, list)
-        and chunk_size < len(value) <= _MAX_CHUNKABLE_ITEMS
-        and _all_short_items(value)
-    ]
+    candidates: list[tuple[str, list[object]]] = []
+    for key, value in arguments.items():
+        if isinstance(value, list):
+            items_list = cast(list[object], value)
+            if chunk_size < len(items_list) <= _MAX_CHUNKABLE_ITEMS and _all_short_items(
+                items_list
+            ):
+                candidates.append((key, items_list))
     if len(candidates) != 1:
         return []
     field, items = candidates[0]
@@ -205,7 +210,7 @@ def split_list_chunks(
     for idx in range(total_chunks):
         start = idx * chunk_size
         end = min(start + chunk_size, total_items)
-        chunk_args = {**arguments, field: items[start:end]}
+        chunk_args: dict[str, Any] = {**arguments, field: items[start:end]}
         slices.append(
             ChunkSlice(
                 field=field,
@@ -220,7 +225,7 @@ def split_list_chunks(
     return slices
 
 
-def _all_short_items(items: list[Any]) -> bool:
+def _all_short_items(items: list[object]) -> bool:
     for item in items:
         try:
             rendered = json.dumps(item, ensure_ascii=False)
