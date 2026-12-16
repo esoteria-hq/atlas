@@ -402,6 +402,7 @@ def _run_task(args: JsonObject, context: ToolContext) -> dict[str, object]:
 
 
 def test_task_computer_use_blocks_app_url_once_and_does_not_block_executor() -> None:
+    name_cloud_computer()
     delegated: list[tuple[str, JsonObject]] = []
 
     async def fake_delegate(name: str, args: JsonObject, _context: ToolContext) -> str:
