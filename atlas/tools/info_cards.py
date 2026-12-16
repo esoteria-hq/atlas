@@ -1,6 +1,6 @@
-"""`ShowInfoCards`: a product, place, flight, hotel, reservation, or shipment tracking page, shown
-as cards under Atlas's reply in a chat. Nothing to approve; each card opens the web page it came
-from. The call records nothing of its own: a call that worked is its cards, read back from its
+"""`ShowInfoCards`: a product, place, flight, hotel, reservation, event, or shipment tracking page,
+shown as cards under Atlas's reply in a chat. Nothing to approve; each card opens the web page it
+came from. The call records nothing of its own: a call that worked is its cards, read back from its
 arguments for the step's `tool.complete` and the stored reply (`api/history.py`), as `ask_user`'s
 questions are. A headline is no longer one of them: the tool that found the story gives its card
 an id, which SendToUser lists (`info_card_ids`; docs/adr/2026-11-07-info-cards-show-by-id.md); an
@@ -23,6 +23,14 @@ from atlas.tools.registry import (
 from atlas.tools.toolsets import SHOW_INFO_CARDS
 
 _MOST_CARDS = 10
+_MOST_SHOWTIMES = 96
+_MOST_HOTEL_PHOTOS = 12
+_MAX_PHOTO_DATA_URI = 200_000
+_MAX_PHOTO_LABEL = 300
+
+
+def _none(value: object) -> bool:
+    return value is None
 
 
 def _web_page(url: str) -> str:
@@ -36,6 +44,27 @@ def _web_page(url: str) -> str:
 
 def _optional_web_page(url: str) -> str:
     return _web_page(url) if url else ""
+
+
+def _hotel_photo(value: str) -> str:
+    trimmed = value.strip()
+    if not trimmed:
+        raise ValueError("photo caption or data:image/ preview must not be empty")
+    lowered = trimmed.lower()
+    if lowered.startswith(("http://", "https://", "//")):
+        raise ValueError(
+            "hotel photos cannot be remote http/https URLs; use a text caption or data:image/ "
+            "preview"
+        )
+    if lowered.startswith("data:image/"):
+        if len(trimmed) > _MAX_PHOTO_DATA_URI:
+            raise ValueError("data:image/ preview exceeds size limit")
+        return trimmed
+    if lowered.startswith(("data:", "javascript:", "file:")):
+        raise ValueError("hotel photos must be text captions or data:image/ previews")
+    if len(trimmed) > _MAX_PHOTO_LABEL:
+        raise ValueError(f"photo caption must be at most {_MAX_PHOTO_LABEL} characters")
+    return trimmed
 
 
 type _Url = Annotated[
@@ -59,10 +88,76 @@ type _ImageDataUrl = Annotated[
     ),
 ]
 type _Words = Annotated[str, Field(min_length=1, max_length=300)]
+type _Synopsis = Annotated[str, Field(min_length=1, max_length=600)]
+type _HotelPhoto = Annotated[
+    str,
+    AfterValidator(_hotel_photo),
+    Field(description="Short text photo caption or inline data:image/ preview; never remote URLs."),
+]
 
 
 class _Card(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class GeoPoint(_Card):
+    lat: float = Field(ge=-90, le=90, allow_inf_nan=False, description="Latitude (-90 to 90).")
+    lng: float = Field(ge=-180, le=180, allow_inf_nan=False, description="Longitude (-180 to 180).")
+
+
+class PlaceDetail(_Card):
+    coordinates: GeoPoint | None = Field(default=None, description="Map pin coordinates.")
+    address: _Words | None = Field(default=None, description="Full street address.")
+    phone: _Words | None = Field(default=None, description="Contact phone number.")
+    open_now: bool | None = Field(default=None, description="Whether currently open.")
+    hours: list[_Words] = Field(
+        default_factory=list[str], max_length=14, description="Weekly opening hours lines."
+    )
+
+
+class FlightFare(_Card):
+    summary: _Words = Field(description="Fare class or cabin summary: Main Cabin.")
+    carry_on: _Words | None = Field(default=None, description="Carry-on baggage allowance.")
+    change_fee: _Words | None = Field(default=None, description="Change fee policy.")
+    refund_policy: _Words | None = Field(default=None, description="Refund policy.")
+    void_window: _Words | None = Field(default=None, description="Free void window.")
+
+
+class FlightBookingRef(_Card):
+    offer_id: _Words = Field(description="Provider offer identifier.")
+    booking_ref: _Words | None = Field(default=None, description="Airline booking reference.")
+    voidable: bool = Field(default=False, description="Whether this fare has a free void window.")
+    bookable: bool = Field(default=True, description="Whether this offer can currently be booked.")
+
+
+class HotelStay(_Card):
+    total_price: _Words = Field(description="Total stay cost including taxes/fees: $620 total.")
+    nights: int = Field(ge=1, le=365, description="Number of nights in the stay.")
+    cancellation: _Words | None = Field(default=None, description="Cancellation policy.")
+    rebook_savings: _Words | None = Field(
+        default=None, description="Savings available by rebooking at a lower rate."
+    )
+    photos: list[_HotelPhoto] = Field(
+        default_factory=list[str],
+        max_length=_MOST_HOTEL_PHOTOS,
+        description="Up to 12 text captions or inline data:image/ previews (no remote URLs).",
+    )
+
+
+class DiningSlots(_Card):
+    party_size: int = Field(ge=1, le=50, description="Number of guests in the party.")
+    platform: _Words | None = Field(default=None, description="Booking platform: Resy, OpenTable.")
+    slots: list[_Words] = Field(
+        default_factory=list[str], max_length=24, description="Available seating times."
+    )
+
+
+class EventShowtime(_Card):
+    time: _Words = Field(description="Showtime label: 7:15 PM.")
+    format: _Words | None = Field(default=None, description="Format or tier: IMAX, 3D, Floor.")
+    booking_url: _Url | None = Field(
+        default=None, description="Direct ticketing web page for this showtime."
+    )
 
 
 class Headline(_Card):
@@ -206,6 +301,11 @@ class Place(_Card):
         description="Short useful detail from what you read: Open until 10 PM, reservations "
         "recommended.",
     )
+    detail: PlaceDetail | None = Field(
+        default=None,
+        exclude_if=_none,
+        description="Optional structured map coordinates, address, phone, open_now, and hours.",
+    )
 
 
 class Flight(_Card):
@@ -219,6 +319,16 @@ class Flight(_Card):
     price: _Words | None = Field(default=None, description="Fare as shown: $389.")
     confirmation: _Words | None = Field(
         default=None, description="Booking confirmation code if booked: Conf #K8P4M2."
+    )
+    fare: FlightFare | None = Field(
+        default=None,
+        exclude_if=_none,
+        description="Optional fare class, carry-on, change fee, refund policy, and void window.",
+    )
+    booking: FlightBookingRef | None = Field(
+        default=None,
+        exclude_if=_none,
+        description="Optional offer_id, booking_ref, voidable, and bookable metadata.",
     )
 
 
@@ -234,6 +344,11 @@ class Hotel(_Card):
     rating: float | None = Field(default=None, ge=0, le=5, description="Out of 5 stars.")
     confirmation: _Words | None = Field(
         default=None, description="Booking confirmation code if booked: Conf #HTL-9921."
+    )
+    stay: HotelStay | None = Field(
+        default=None,
+        exclude_if=_none,
+        description="Optional stay total_price, nights, cancellation, rebook_savings, and photos.",
     )
 
 
@@ -252,9 +367,34 @@ class Reservation(_Card):
     confirmation: _Words | None = Field(
         default=None, description="Confirmation code if booked: Conf #RES-4410."
     )
+    availability: DiningSlots | None = Field(
+        default=None,
+        exclude_if=_none,
+        description="Optional live dining slots, party_size, and platform.",
+    )
 
 
-type _LiveCard = Product | Shipment | Place | Flight | Hotel | Reservation
+class Event(_Card):
+    kind: Literal["event"] = "event"
+    title: _Words = Field(description="Movie, concert, or event title.")
+    venue: _Words = Field(description="Theater, concert hall, or stadium: AMC Metreon 16.")
+    url: _Url
+    date: _Words | None = Field(default=None, description="Event date as shown: Fri Dec 18.")
+    rating: _Words | None = Field(default=None, description="Content or audience rating: PG-13.")
+    runtime: _Words | None = Field(default=None, description="Duration as shown: 2h 18m.")
+    director: _Words | None = Field(default=None, description="Director or headliner.")
+    synopsis: _Synopsis | None = Field(default=None, description="Short event summary.")
+    cast: list[_Words] = Field(
+        default_factory=list[str], max_length=20, description="Featured cast or performers."
+    )
+    showtimes: list[EventShowtime] = Field(
+        default_factory=list[EventShowtime],
+        max_length=_MOST_SHOWTIMES,
+        description="Up to 96 available showtimes or performance slots.",
+    )
+
+
+type _LiveCard = Product | Shipment | Place | Flight | Hotel | Reservation | Event
 
 
 class ShownCards(BaseModel):
@@ -268,7 +408,8 @@ class ShownCards(BaseModel):
 
 
 class _Shown(BaseModel):
-    """What a call shows now: products, places, flights, hotels, reservations, and shipments."""
+    """What a call shows now: products, places, flights, hotels, reservations, events, and
+    shipments."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -280,7 +421,7 @@ class _Shown(BaseModel):
 HEADLINES_BY_ID = (
     "A headline shows by its card id, not here: list the id the tool that found the story gave "
     '(its item\'s "card") in SendToUser cards. ShowInfoCards is for products, places, flights, '
-    "hotels, reservations, and shipments. Nothing was shown."
+    "hotels, reservations, events, and shipments. Nothing was shown."
 )
 
 
@@ -324,13 +465,17 @@ def _schema() -> JsonObject:
 
 _DESCRIPTION = (
     "In chat, show what you found as cards under your reply, each opening the web page it came "
-    "from: a product when recommending something to buy, a place such as a restaurant, cafe, "
-    "or venue, a flight, hotel, or reservation itinerary/option, and a shipment when you read a "
-    "tracking page. Take every field and the url from what you actually read; never make one up. "
-    "The cards carry the detail, so keep your reply's words short: a sentence or two on what "
-    "matters, without repeating each card. Not for news: a story a tool found shows by the card "
-    "id it gave, in SendToUser cards. Not for actions the user needs to approve. Returns the "
-    "number of cards shown."
+    "from: a product when recommending something to buy, a place (restaurant, cafe, or venue, "
+    "optionally with `detail` coordinates, address, phone, open_now, and hours for maps), a flight "
+    "(optionally with `fare` rules and `booking` offer metadata), a hotel (optionally with `stay` "
+    "total, cancellation, rebook savings, and caption or data:image/ photo previews), a "
+    "reservation (optionally with `availability` live dining slots), an event (movie, concert, or "
+    "live performance with cast and up to 96 showtimes), and a shipment when you read a tracking "
+    "page. Take every field and the url from what you actually read; never make one up. The cards "
+    "carry the detail, so keep your reply's words short: a sentence or two on what matters, "
+    "without repeating each card. Not for news: a story a tool found shows by the card id it gave, "
+    "in SendToUser cards. Not for actions the user needs to approve. Returns the number of cards "
+    "shown."
 )
 
 register(

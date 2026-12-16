@@ -167,7 +167,7 @@ def restates(lead: str, cards: Sequence[Card]) -> bool:
     if any(fallback_line(card) in lead for card in cards):
         return True
     linked = {_page(url) for url in _URL.findall(lead)}
-    if any(_page(str(card.get("url", ""))) in linked for card in cards):
+    if any(_page(url) in linked for card in cards for url in _card_urls(card)):
         return True
     names = list(dict.fromkeys(name for card in cards if (name := _name(card))))
     lowered = lead.lower()
@@ -177,8 +177,29 @@ def restates(lead: str, cards: Sequence[Card]) -> bool:
     return _named(lowered, names) >= _MOST_NAMES
 
 
+def _card_urls(card: Card) -> list[str]:
+    urls: list[str] = []
+    if primary := str(card.get("url") or ""):
+        urls.append(primary)
+    showtimes = card.get("showtimes")
+    if isinstance(showtimes, list):
+        for entry in cast(list[object], showtimes):
+            if isinstance(entry, dict):
+                booking_url = cast(dict[str, object], entry).get("booking_url")
+                if isinstance(booking_url, str) and booking_url:
+                    urls.append(booking_url)
+    return urls
+
+
 def _name(card: Card) -> str:
-    name = card.get("title") or card.get("name") or card.get("item") or ""
+    name = (
+        card.get("title")
+        or card.get("name")
+        or card.get("venue")
+        or card.get("route")
+        or card.get("item")
+        or ""
+    )
     return str(name).strip().lower()
 
 

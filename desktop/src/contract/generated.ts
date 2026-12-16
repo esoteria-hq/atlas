@@ -7424,8 +7424,92 @@ export interface ImessageActivityResult {
 
 // atlas.api.contracts.info_cards: Info cards on the wire: what Atlas found, shown under its reply
 // in a chat by a message that listed their ids or a `ShowInfoCards` step that worked: a headline it
-// read, a product, place, flight, hotel, or reservation it found, or a shipment whose tracking page
-// it read.
+// read, a product, place, flight, hotel, reservation, or event it found, or a shipment whose
+// tracking page it read.
+
+/** Geographic coordinates in decimal degrees. */
+export interface GeoPoint {
+  /** Latitude in decimal degrees (-90 to 90). */
+  lat: number;
+  /** Longitude in decimal degrees (-180 to 180). */
+  lng: number;
+}
+
+/** Structured map and contact metadata for a place card. */
+export interface PlaceDetail {
+  /** Map pin coordinates; null when unknown. */
+  coordinates?: GeoPoint | null;
+  /** Full street address; null when unknown. */
+  address?: string | null;
+  /** Contact phone number; null when unknown. */
+  phone?: string | null;
+  /** Whether the place is currently open; null when unknown. */
+  open_now?: boolean | null;
+  /** Weekly opening hours lines as shown. */
+  hours?: string[];
+}
+
+/** Fare rules and baggage summary for a flight offer. */
+export interface FlightFare {
+  /** Fare class or cabin summary: "Main Cabin". */
+  summary: string;
+  /** Carry-on baggage allowance ("1 carry-on included"); null if none. */
+  carry_on?: string | null;
+  /** Change fee policy ("Free changes"); null when unknown. */
+  change_fee?: string | null;
+  /** Refund policy ("Credit only"); null when unknown. */
+  refund_policy?: string | null;
+  /** Free void window ("24-hour free void"); null when unknown. */
+  void_window?: string | null;
+}
+
+/** Offer and booking reference metadata for a flight card. */
+export interface FlightBookingRef {
+  /** Provider offer identifier. */
+  offer_id: string;
+  /** Airline booking reference once ticketed; null before booking. */
+  booking_ref?: string | null;
+  /** Whether this fare supports a 24-hour free void. */
+  voidable?: boolean;
+  /** Whether this offer can currently be booked. */
+  bookable?: boolean;
+}
+
+/** Structured stay pricing, cancellation terms, and safe photo previews for a hotel card. */
+export interface HotelStay {
+  /** Total stay cost including taxes/fees: "$620 total". */
+  total_price: string;
+  /** Number of nights in the stay. */
+  nights: number;
+  /** Cancellation policy ("Free cancellation until Dec 15"). */
+  cancellation?: string | null;
+  /** Potential price-drop savings ("Save $45 vs booked rate"). */
+  rebook_savings?: string | null;
+  /**
+   * Photo captions or inline data:image/ previews; never raw remote URLs fetched by the renderer.
+   */
+  photos?: string[];
+}
+
+/** Live dining table availability slots for a reservation card. */
+export interface DiningSlots {
+  /** Number of guests in the party. */
+  party_size: number;
+  /** Booking platform ("Resy", "OpenTable"); null when unknown. */
+  platform?: string | null;
+  /** Available seating times: ["6:30 PM", "7:15 PM"]. */
+  slots?: string[];
+}
+
+/** One showtime or performance slot for an event card. */
+export interface EventShowtime {
+  /** Showtime label: "7:15 PM". */
+  time: string;
+  /** Format or seating tier ("IMAX", "3D", "Floor"); null if plain. */
+  format?: string | null;
+  /** Direct ticketing web page for this showtime; null if none. */
+  booking_url?: string | null;
+}
 
 /** News Atlas read: "Acme raises $40M Series C", from TechCrunch. */
 export interface HeadlineCard {
@@ -7539,6 +7623,8 @@ export interface PlaceCard {
   price_level: string | null;
   /** Short useful detail from what Atlas read; null when none. */
   note: string | null;
+  /** Structured coordinates, address, phone, and hours; omitted when absent. */
+  detail?: PlaceDetail | null;
 }
 
 /** A flight option or itinerary Atlas found. */
@@ -7559,6 +7645,10 @@ export interface FlightCard {
   price: string | null;
   /** Confirmation code if booked; null when none. */
   confirmation: string | null;
+  /** Structured fare rules and baggage summary; omitted when absent. */
+  fare?: FlightFare | null;
+  /** Offer and booking reference metadata; omitted when absent. */
+  booking?: FlightBookingRef | null;
 }
 
 /** A hotel option or stay Atlas found. */
@@ -7576,6 +7666,8 @@ export interface HotelCard {
   rating: number | null;
   /** Confirmation code if booked; null when none. */
   confirmation: string | null;
+  /** Structured stay total, cancellation terms, and previews; omitted when absent. */
+  stay?: HotelStay | null;
 }
 
 /** A dining, rental, or event reservation Atlas found. */
@@ -7593,10 +7685,42 @@ export interface ReservationCard {
   location: string | null;
   /** Confirmation code if booked; null when none. */
   confirmation: string | null;
+  /** Live dining table slots and platform; omitted when absent. */
+  availability?: DiningSlots | null;
+}
+
+/** A movie, concert, or live event Atlas found with optional showtimes. */
+export interface EventCard {
+  kind: "event";
+  title: string;
+  /** Theater, concert hall, or stadium: "AMC Metreon 16". */
+  venue: string;
+  url: string;
+  /** Event date as shown: "Fri Dec 18". */
+  date?: string | null;
+  /** Content or audience rating: "PG-13", "4.8/5". */
+  rating?: string | null;
+  /** Duration as shown: "2h 18m". */
+  runtime?: string | null;
+  /** Director or headliner; null if none. */
+  director?: string | null;
+  /** Short event summary; null if none. */
+  synopsis?: string | null;
+  /** Featured cast or performers; empty when none. */
+  cast?: string[];
+  /** Available showtimes or performance slots. */
+  showtimes?: EventShowtime[];
 }
 
 export type InfoCard =
-  HeadlineCard | ProductCard | ShipmentCard | PlaceCard | FlightCard | HotelCard | ReservationCard;
+  | HeadlineCard
+  | ProductCard
+  | ShipmentCard
+  | PlaceCard
+  | FlightCard
+  | HotelCard
+  | ReservationCard
+  | EventCard;
 
 /**
  * Cards a quiet chat showed, by a ShowInfoCards call or a message listing their ids.
