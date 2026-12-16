@@ -1,8 +1,49 @@
-// Exercise the production Windows chord parser and physical modifier/scan-code matching.
+// Exercise the production Windows chord parser, physical modifier/scan-code matching, and PE GUI subsystem check.
+using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 
 static Chord? Read(string text) => Chord.Parse(JsonNode.Parse(text), Chord.AltShiftSpace);
 static void Check(bool value, string reason) { if (!value) throw new Exception(reason); }
+
+static byte[] MakePe(
+    ushort magic,
+    ushort subsystem,
+    int peOffset = 0x80,
+    ushort? optionalHeaderSize = null,
+    bool validDos = true,
+    bool validPe = true,
+    int? totalLength = null)
+{
+    var optSize = optionalHeaderSize ?? (ushort)(magic == 0x020B ? 240 : 224);
+    var length = totalLength ?? (int)Math.Max((long)peOffset + 24 + optSize, 64);
+    var bytes = new byte[length];
+    if (validDos && length >= 2)
+    {
+        bytes[0] = (byte)'M';
+        bytes[1] = (byte)'Z';
+    }
+    if (length >= 64) BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(60), peOffset);
+    if (peOffset >= 0 && (long)peOffset + 24 <= length)
+    {
+        if (validPe)
+        {
+            bytes[peOffset] = (byte)'P';
+            bytes[peOffset + 1] = (byte)'E';
+        }
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(peOffset + 20), optSize);
+    }
+    if (peOffset >= 0 && (long)peOffset + 24 + 2 <= length)
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(peOffset + 24), magic);
+    if (peOffset >= 0 && (long)peOffset + 24 + 70 <= length)
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(peOffset + 24 + 68), subsystem);
+    return bytes;
+}
+
+static bool IsGuiBytes(byte[] bytes)
+{
+    using var stream = new MemoryStream(bytes);
+    return ExecutableSubsystem.IsGuiExecutable(stream);
+}
 
 var sided = Read("""{"kind":"modifiers","modifiers":["option_left","shift_right"]}""");
 Check(sided is not null && sided.ModifiersHeld(4 | 32), "left Alt + right Shift must match");
@@ -18,4 +59,49 @@ Check(Read("""{"kind":"mouse","button":2,"modifiers":[]}""")?.Kind == Trigger.Mo
 Check(Read("""{"kind":"mouse","button":5,"modifiers":[]}""") is null, "unsupported Windows mouse button must be refused");
 Check(Chord.ModifierBit(Win32.VK_SHIFT, 54, 0) == 32, "right Shift scan must resolve its side");
 Check(Chord.ModifierBit(Win32.VK_CONTROL, 29, 1) == 2, "extended Control scan must resolve right Ctrl");
-Console.WriteLine("PASS Windows shortcut model: parser, sides, physical scan codes and mouse limits; OS hooks not run");
+
+Check(IsGuiBytes(MakePe(0x010B, 2)), "PE32 GUI executable must match");
+Check(IsGuiBytes(MakePe(0x020B, 2)), "PE32+ GUI executable must match");
+Check(!IsGuiBytes(MakePe(0x010B, 3)), "PE32 CUI executable must be rejected");
+Check(!IsGuiBytes(MakePe(0x020B, 3)), "PE32+ CUI executable must be rejected");
+Check(!IsGuiBytes(MakePe(0x020B, 1)), "Native subsystem executable must be rejected");
+Check(!IsGuiBytes(MakePe(0x0107, 2)), "Unknown optional header magic must be rejected");
+Check(!IsGuiBytes(MakePe(0x020B, 2, validDos: false)), "Missing MZ signature must be rejected");
+Check(!IsGuiBytes(MakePe(0x020B, 2, validPe: false)), "Missing PE signature must be rejected");
+Check(!IsGuiBytes(MakePe(0x020B, 2, optionalHeaderSize: 68)), "Short optional header must be rejected");
+Check(!IsGuiBytes(MakePe(0x020B, 2, optionalHeaderSize: 240, totalLength: 0x80 + 24 + 70)), "Truncated optional header must be rejected");
+Check(!IsGuiBytes(MakePe(0x020B, 2, peOffset: -1, totalLength: 256)), "Negative PE offset must be rejected");
+Check(!IsGuiBytes(MakePe(0x020B, 2, peOffset: int.MaxValue, totalLength: 256)), "Overflowing PE offset must be rejected");
+Check(!IsGuiBytes([]), "Empty file must be rejected");
+Check(!IsGuiBytes(new byte[63]), "Truncated DOS header must be rejected");
+Check(!IsGuiBytes(MakePe(0x020B, 2)[..100]), "Truncated PE header must be rejected");
+using (var shifted = new MemoryStream(MakePe(0x020B, 2)))
+{
+    shifted.Position = 16;
+    Check(ExecutableSubsystem.IsGuiExecutable(shifted), "Stream check must seek back to start");
+}
+Check(
+    !ExecutableSubsystem.IsGuiExecutable(Path.Combine(Path.GetTempPath(), "atlas-missing-" + Guid.NewGuid() + ".exe")),
+    "Missing file path must return false");
+var tempPe = Path.Combine(Path.GetTempPath(), "atlas-pe-check-" + Guid.NewGuid() + ".exe");
+try
+{
+    File.WriteAllBytes(tempPe, MakePe(0x020B, 2));
+    Check(ExecutableSubsystem.IsGuiExecutable(tempPe), "GUI PE file on disk must match");
+    File.WriteAllBytes(tempPe, MakePe(0x020B, 3));
+    Check(!ExecutableSubsystem.IsGuiExecutable(tempPe), "CUI PE file on disk must be rejected");
+}
+finally
+{
+    if (File.Exists(tempPe)) File.Delete(tempPe);
+}
+if (OperatingSystem.IsWindows())
+{
+    var calc = Path.Combine(Environment.SystemDirectory, "calc.exe");
+    var powercfg = Path.Combine(Environment.SystemDirectory, "powercfg.exe");
+    var rundll32 = Path.Combine(Environment.SystemDirectory, "rundll32.exe");
+    if (File.Exists(calc)) Check(ExecutableSubsystem.IsGuiExecutable(calc), "calc.exe must be a GUI executable");
+    if (File.Exists(powercfg)) Check(!ExecutableSubsystem.IsGuiExecutable(powercfg), "powercfg.exe must be rejected as a console tool");
+    if (File.Exists(rundll32)) Check(ExecutableSubsystem.IsGuiExecutable(rundll32), "rundll32.exe must be a GUI executable");
+}
+Console.WriteLine("PASS Windows helper models: shortcuts, physical scan codes, mouse limits, and PE GUI subsystem; OS hooks not run");

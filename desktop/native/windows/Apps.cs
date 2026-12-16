@@ -113,15 +113,17 @@ internal static class Apps
     }
 
     /// An app that is still opening when the time runs out is `automation_failed`: it may yet open.
-    /// A launcher that hands the app to another process and exits (`calc.exe`, "Windows
+    /// A GUI launcher that hands the app to another process and exits (`calc.exe`, "Windows
     /// Calculator", opens `ms-calculator:`, and Windows starts `CalculatorApp.exe` from sihost)
     /// opened an app that started while it ran and that its description names: Calculator started
-    /// 44-57 ms into calc.exe's 200-250 ms (12 launches on Windows 11, 2026-12-06). An app that
-    /// started after, as Settings opened a second after `powercfg.exe` ("Power Settings
-    /// Command-Line Tool"), is not the launcher's; nothing else ties them.
+    /// 44-57 ms into calc.exe's 200-250 ms (12 launches on Windows 11, 2026-12-06). Console tools
+    /// (`powercfg.exe`, "Power Settings Command-Line Tool") never hand off to a Store app, so only
+    /// GUI-subsystem executables use the description fallback.
     private static Process? Started(Installed installed, string? name, string? bundleId, DateTime deadline)
     {
-        var description = installed.AppId is null ? Description(installed.Open) : null;
+        var description = installed.AppId is null && ExecutableSubsystem.IsGuiExecutable(installed.Open)
+            ? Description(installed.Open)
+            : null;
         var finished = OnSta(() =>
         {
             var info = new AppWin32.SHELLEXECUTEINFO
