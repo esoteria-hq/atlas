@@ -19,7 +19,7 @@ from atlas.api import sign_in_pages
 from atlas.api.contracts.connections import ConnectionStartResult, DeviceCodeView
 from atlas.apps import ApiRoute, App, address_asked, app_named, switched_off
 from atlas.config import capabilities, finance_switched_on
-from atlas.integrations import device_flow, google, oauth
+from atlas.integrations import device_flow, google, microsoft, oauth
 from atlas.integrations.keys import KeyRefused
 from atlas.integrations.mcp_apps import AddressRefused, own_address
 from atlas.integrations.mcp_sign_in import forget_registrations

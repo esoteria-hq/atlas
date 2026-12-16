@@ -173,7 +173,9 @@ def refused_page(
                 details = [Detail("Connector", name)]
                 if provider.app.client_id:
                     details.append(Detail("Entra App ID", provider.app.client_id))
-                details.append(Detail("Error code", _error_code(refused.error, refused.description)))
+                details.append(
+                    Detail("Error code", _error_code(refused.error, refused.description))
+                )
                 details.append(
                     Detail("Time (UTC)", now.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC"))
                 )
