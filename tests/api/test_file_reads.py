@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from atlas.api import file_reads
 from atlas.api.contracts.rpc import RpcErrorCode
 from tests.api.google_accounts import connect_google
 from tests.api.message_uploads import upload
@@ -181,3 +182,14 @@ def test_a_cards_tiff_reads_as_a_jpeg_and_a_changed_place_reads_nothing(
             {"approval_id": card["id"], "index": 1, "name": "scan.tif"},
         )
     assert refused.value.code == RpcErrorCode.INVALID_PARAMS
+
+
+def test_grid_keeps_up_to_ten_thousand_rows_before_truncating() -> None:
+    within_limit = file_reads.grid([("Within", [[str(n)] for n in range(5_000)])])
+    at_limit = file_reads.grid([("AtLimit", [[str(n)] for n in range(10_000)])])
+    over_limit = file_reads.grid([("OverLimit", [[str(n)] for n in range(10_050)])])
+
+    assert (len(within_limit.sheets[0].rows), within_limit.sheets[0].truncated) == (5_000, False)
+    assert (len(at_limit.sheets[0].rows), at_limit.sheets[0].truncated) == (10_000, False)
+    assert (len(over_limit.sheets[0].rows), over_limit.sheets[0].truncated) == (10_000, True)
+    assert over_limit.sheets[0].rows[-1] == ["9999"]

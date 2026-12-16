@@ -30,7 +30,7 @@ from atlas.store import message_files as stored
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
-_MOST_SHEET_ROWS = 2_000
+_MOST_SHEET_ROWS = 10_000
 _MOST_SHEET_COLUMNS = 100
 
 

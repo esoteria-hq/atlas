@@ -56,15 +56,18 @@ def test_a_sheet_past_the_grid_size_is_cut_short_and_says_so(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     wide: list[list[object]] = [list(range(120))]
-    long: list[list[object]] = [[n] for n in range(2_100)]
-    workbook = xlsx_with({"Wide": wide, "Long": long})
+    medium: list[list[object]] = [[n] for n in range(3_000)]
+    long: list[list[object]] = [[n] for n in range(10_100)]
+    workbook = xlsx_with({"Wide": wide, "Medium": medium, "Long": long})
     file_id = publish(fake_openai, rpc, fake_cloud_computer, "work/big.xlsx", workbook)
 
-    wide_sheet, long_sheet = rpc.call("artifact.sheets", {"id": file_id})["sheets"]
+    wide_sheet, medium_sheet, long_sheet = rpc.call("artifact.sheets", {"id": file_id})["sheets"]
 
     assert (len(wide_sheet["rows"][0]), wide_sheet["truncated"]) == (100, True)
-    assert (len(long_sheet["rows"]), long_sheet["truncated"]) == (2_000, True)
-    assert long_sheet["rows"][-1] == ["1999"]
+    assert (len(medium_sheet["rows"]), medium_sheet["truncated"]) == (3_000, False)
+    assert medium_sheet["rows"][-1] == ["2999"]
+    assert (len(long_sheet["rows"]), long_sheet["truncated"]) == (10_000, True)
+    assert long_sheet["rows"][-1] == ["9999"]
 
 
 def test_a_file_that_is_not_a_workbook_is_refused(
@@ -122,7 +125,7 @@ def test_blank_cells_past_the_last_value_are_not_shown_or_counted_as_cut(
     assert sheet is not None
     sheet.append(["Deal", "Amount"])
     # Formatting far past the values makes openpyxl read those rows and columns as blank cells.
-    sheet.cell(row=2_500, column=150).number_format = "0%"
+    sheet.cell(row=10_500, column=150).number_format = "0%"
     out = io.BytesIO()
     book.save(out)
     file_id = publish(fake_openai, rpc, fake_cloud_computer, "work/formatted.xlsx", out.getvalue())
