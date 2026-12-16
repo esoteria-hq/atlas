@@ -6,11 +6,11 @@
 // the browser that Atlas's page with its scripts off. An IT admin's return from Microsoft's admin
 // link it answers itself
 // (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
-import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { clientHeaders } from "../shared/client-version";
 import { onThisComputer } from "../shared/where-atlas-runs";
 import type { Connection } from "./connection";
+import { RELAY_PAGE_POLICY, renderRelayPage } from "./sign-in-relay-page";
 
 /** As long as the engine keeps a sign-in's link (`atlas.api.sign_ins`). */
 const LINK_MS = 60 * 60_000;
@@ -26,36 +26,34 @@ const PICKS = 5;
  * the app quits, and an Atlas this computer starts later listens there. */
 export const REGISTERED_PORTS: readonly number[] = [8701, 8702, 8703, 8704, 8705, 8700];
 
-/** The engine's page style (`atlas.sign_in_return`), so the page Atlas on the other computer
- * writes shows styled here too. */
-const STYLE =
-  "body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;" +
-  "padding:0 1rem;color:#1a1a1a;overflow-wrap:anywhere}";
-/** As the engine's own pages: no script, and no style but the page's own. */
-const POLICY = [
-  "default-src 'none'",
-  `style-src 'sha256-${createHash("sha256").update(STYLE).digest("base64")}'`,
-  "form-action 'none'",
-  "base-uri 'none'",
-  "frame-ancestors 'none'",
-].join("; ");
-
-const EXPIRED = page(
-  "Not connected",
-  "This link expired or was already used. Start again from Atlas.",
-);
-const UNREACHABLE = page(
-  "Not connected",
-  "Atlas on your other computer didn't answer, so it couldn't connect. Start again from Atlas.",
-);
-const APPROVED = page(
-  "Approved",
-  "Atlas is approved for your company. Your colleague can connect from Atlas now.",
-);
-const NOT_APPROVED = page(
-  "Not approved",
-  "Atlas isn't approved for your company, so your colleague can't connect it yet.",
-);
+const EXPIRED = renderRelayPage({
+  kind: "error",
+  eyebrow: "Not connected",
+  heading: "Sign-in link expired",
+  text: "This link expired or was already used. Start again from Atlas.",
+  hint: "You can close this tab.",
+});
+const UNREACHABLE = renderRelayPage({
+  kind: "error",
+  eyebrow: "Not connected",
+  heading: "Atlas didn't answer",
+  text: "Atlas on your other computer didn't answer, so it couldn't connect. Start again from Atlas.",
+  hint: "You can close this tab.",
+});
+const APPROVED = renderRelayPage({
+  kind: "connected",
+  eyebrow: "Company approval",
+  heading: "Approved",
+  text: "Atlas is approved for your company. Your colleague can connect from Atlas now.",
+  hint: "You can close this tab.",
+});
+const NOT_APPROVED = renderRelayPage({
+  kind: "warning",
+  eyebrow: "Company approval",
+  heading: "Not approved",
+  text: "Atlas isn't approved for your company, so your colleague can't connect it yet.",
+  hint: "You can close this tab.",
+});
 
 export interface SignInRelayPorts {
   /** The Atlas the app connects to now (client.json). */
@@ -236,7 +234,7 @@ function send(response: ServerResponse, status: number, body: string): void {
   response
     .writeHead(status, {
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": POLICY,
+      "Content-Security-Policy": RELAY_PAGE_POLICY,
       "X-Content-Type-Options": "nosniff",
     })
     .end(body);
@@ -248,15 +246,4 @@ function why(error: unknown): string {
   if (!(error instanceof Error)) return "unknown error";
   const cause = error.cause instanceof Error ? ` (${error.cause.message})` : "";
   return `${error.name}: ${error.message}${cause}`;
-}
-
-/** The browser's page when the relay answers itself, in the look of the engine's
- * (`atlas.sign_in_return.Page`). */
-function page(heading: string, text: string): string {
-  return (
-    "<!doctype html><html><head><meta charset='utf-8'><title>Atlas</title>" +
-    "<meta name='viewport' content='width=device-width, initial-scale=1'>" +
-    `<style>${STYLE}</style></head>` +
-    `<body><h1>${heading}</h1><p>${text}</p></body></html>`
-  );
 }

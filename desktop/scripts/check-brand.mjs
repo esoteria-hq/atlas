@@ -66,6 +66,8 @@ const COLOUR_AS_IS = new Map([
   ["renderer/components/orb/atlas-orb.js", 1],
   ["renderer/app/capsule/sheet.css", 1],
   ["renderer/app/files/pdf-preview.css", 1],
+  // Official Atlas dot-globe SVG mark verbatim from atlas/gateway/brand.py (#5A1F22 logo dots).
+  ["main/sign-in-relay-page.ts", 0],
 ]);
 
 // Retired hues are banned everywhere, including Canvas themes.
