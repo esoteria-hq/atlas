@@ -351,9 +351,8 @@ class LoopGuard:
         return Refusal(output, REFUSED_STEP)
 
     def _policy_before(self, name: str, arguments: str) -> Refusal | None:
-        verdict = self.policy_tracker.before_tool_call(
-            name, arguments, made_progress=makes_progress(name, _asked(arguments))
-        )
+        progress = name == "Skill" or makes_progress(name, _asked(arguments))
+        verdict = self.policy_tracker.before_tool_call(name, arguments, made_progress=progress)
         if verdict.action != "stop" or verdict.reminder is None:
             return None
         output = json.dumps({"error": verdict.reminder}, ensure_ascii=False)
@@ -376,7 +375,9 @@ class LoopGuard:
         policy_note = (
             ""
             if name == "WaitForPage" or exempt(name, waited=waited)
-            else self._policy_after(name, arguments, output, ok=ok, changes=changes)
+            else self._policy_after(
+                name, arguments, output, ok=ok, changes=name == "Skill" or changes
+            )
         )
         if self.task is None or (name != "ListDownloads" and exempt(name, waited=waited)):
             return policy_note
