@@ -32,6 +32,7 @@ from formal import (
     with_only_property,
     without_properties,
 )
+from tests.waits import HANG_GUARD
 
 DESK = """class Desk:
     def settle(self) -> int:
@@ -305,7 +306,7 @@ def test_parallel_install_fetches_and_unpacks_once_across_threads(
         with count_lock:
             unpack_count += 1
         unpack_entered.set()
-        release_unpack.wait(timeout=2.0)
+        release_unpack.wait(timeout=HANG_GUARD)
         real_extractall(self, path, *args, **kwargs)
 
     monkeypatch.setattr(formal.urllib.request, "urlopen", tracked_urlopen)
@@ -313,7 +314,7 @@ def test_parallel_install_fetches_and_unpacks_once_across_threads(
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         first = pool.submit(formal.install)
-        assert unpack_entered.wait(timeout=2.0), "first worker never entered unpack"
+        assert unpack_entered.wait(timeout=HANG_GUARD), "first worker never entered unpack"
         contenders = [pool.submit(formal.install) for _ in range(3)]
         time.sleep(0.05)
         release_unpack.set()
@@ -414,7 +415,7 @@ print(json.dumps({"java": str(java), "jar": str(jar), "fetches": fetches, "unpac
     outputs: list[dict[str, Any]] = []
     errors: list[str] = []
     for proc in procs:
-        stdout, stderr = proc.communicate(timeout=30)
+        stdout, stderr = proc.communicate(timeout=HANG_GUARD)
         if proc.returncode != 0:
             errors.append(f"rc={proc.returncode}: {stderr.strip()}")
         else:
