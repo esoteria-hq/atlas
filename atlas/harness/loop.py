@@ -38,10 +38,7 @@ from atlas.harness.checkpoint_call import closing_kind
 from atlas.harness.checkpoint_call import stream as checkpoint_stream
 from atlas.harness.compose_instructions import ComposeStreamBuffer, declared_kind
 from atlas.harness.compression import CompressionPlan, Compressor
-from atlas.harness.control import (
-    CallCancelled,
-    RunControl,
-)
+from atlas.harness.control import CallCancelled, RunControl
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import (
     Compacted,
@@ -106,6 +103,11 @@ logger = logging.getLogger(__name__)
 
 # Output is billed as produced, so the cap costs nothing.
 RUN_ANSWER_TOKENS = 16_000
+_CONTEXT_LIMIT_ERROR = (
+    "This conversation reached the model's context limit, so Atlas stopped cleanly. "
+    "Start a new chat, or ask about a smaller part of it."
+)
+_KNOWN_CONTEXT_PREFIXES = ("This conversation is too long", "This input is too large")
 
 type ToolAnswers = Callable[[str, str], ToolOutcome]
 
@@ -428,39 +430,37 @@ def _send_stream_events(
 
 
 def _reply_error_events(
-    run: RunContext,
-    error: ModelError,
-    grace: bool,
-    total: Usage,
-    call: SoFar,
-    said: str,
+    run: RunContext, error: ModelError, grace: bool, total: Usage, call: SoFar, said: str
 ) -> list[RunEvent]:
     task = run.tool_context.run_state.task
+    retract: list[RunEvent] = [MessageRetract(said)] if said else []
     if isinstance(error, OutputLimitReached) and not grace and not run.output_limited:
         run.output_limited = True
-        return [MessageRetract(said)] if said else []
+        return retract
     # A Compose press never waits
     # (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
     pressed = run.tool_context.run.in_compose
+    context_limit = isinstance(error, InputTooLarge | ContextOverflow)
+    retryable = not (grace or pressed or context_limit) and error.retryable
     if isinstance(error, UsedUpUntil):
         if waiting := _plan_limit_hit(run, error, total, grace=grace):
-            return [*([] if not said else [MessageRetract(said)]), waiting]
-    elif task and not grace and not pressed and error.retryable and _tried_later(run, task, error):
-        return [
-            *([] if not said else [MessageRetract(said)]),
-            MessageComplete("yielded", "", usage=total, retry_after=run.now()),
-        ]
+            return [*retract, waiting]
+    elif task and retryable and _tried_later(run, task, error):
+        return [*retract, MessageComplete("yielded", "", usage=total, retry_after=run.now())]
     model_held = False
     if task and isinstance(error, ModelNotSetUp):
         model_held = _model_off(run, task, error, pressed=pressed)
-    elif task and (grace or isinstance(error, InputTooLarge | ContextOverflow)):
+    elif task and (grace or context_limit):
         tasks.pause(run.connection, task, "checkpoint" if grace else "context")
     text, _ = deliver_reply(run, call.text)
+    raw = str(error).strip()
+    if context_limit and not raw.startswith(_KNOWN_CONTEXT_PREFIXES):
+        raw = _CONTEXT_LIMIT_ERROR
     return [
         MessageComplete(
             "error",
             "" if grace else text,
-            str(error),
+            raw,
             usage=total,
             reason=error.failure,
             model_held=model_held,
@@ -641,17 +641,20 @@ async def _model_call(
         async for part in _call(run, grace=grace):
             yield part
         return
-    except (ContextOverflow, InputTooLarge):
+    except (ContextOverflow, InputTooLarge) as overflow:
         plan = run.compressor.plan(run.session_id, overflowed=True, request=_request(run, grace))
         if plan is None:
             raise
-    try:
-        async for event in _compress(run, plan):
-            yield event
-    except ModelError as error:
-        raise ContextOverflow(
-            "Compression failed after provider overflow; original history retained."
-        ) from error
+        compacting = compacted = False
+        try:
+            async for event in _compress(run, plan):
+                compacting = compacting or isinstance(event, Compacting)
+                compacted = compacted or isinstance(event, Compacted)
+                yield event
+        except ModelError as error:
+            raise ContextOverflow(_CONTEXT_LIMIT_ERROR) from error
+        if compacting and not compacted:
+            raise overflow
     async for part in _call(run, grace=grace):
         yield part
 
