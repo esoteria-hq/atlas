@@ -238,14 +238,28 @@ def launch_beside(
     (before it when negative), and the apps that came up once those `showing` have; then closes
     them."""
     before = process_ids()
+    other_started: float | None = None
+    timer: threading.Timer | None = None
     if other_after < 0:
+        other_started = time.monotonic()
         open_other()
         time.sleep(-other_after)
+        began = time.monotonic()
     else:
-        threading.Timer(other_after, open_other).start()
-    began = time.monotonic()
+        began = time.monotonic()
+
+        def run_other() -> None:
+            nonlocal other_started
+            other_started = time.monotonic()
+            open_other()
+
+        timer = threading.Timer(other_after, run_other)
+        timer.start()
     opened = session.ask({"cmd": "app-resolve", "bundle_id": launcher, "launch": True})
     took = round(time.monotonic() - began, 1)
+    if timer is not None:
+        timer.join(timeout=max(other_after + 1.0, 2.0))
+    other_at = round(other_started - began, 2) if other_started is not None else None
     listed = eventually(
         lambda: session.ask({"cmd": "app-list"}).get("apps", []),
         lambda apps: showing <= {a.get("name") for a in apps if a.get("pid") not in before},
@@ -254,7 +268,12 @@ def launch_beside(
     for pid in fresh:
         os.kill(pid, signal.SIGTERM)
     eventually(lambda: running_pids(session), lambda pids: not pids & fresh.keys())
-    return opened, {"answer": opened, "seconds": took, "opened": list(fresh.values())}
+    return opened, {
+        "answer": opened,
+        "seconds": took,
+        "other_at": other_at,
+        "opened": list(fresh.values()),
+    }
 
 
 def to_front(window: int) -> bool:

@@ -658,11 +658,12 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   the frontmost first. An app is running while it has a taskbar button (an unowned, non-tool
   window, minimized or not). `app-resolve` with `launch` opens it with `ShellExecuteEx` and
   `SW_SHOWNOACTIVATE`, then waits for its taskbar window, holding `LockSetForegroundWindow`
-  meanwhile: the process it started, else once that exits (a launcher such as `calc.exe`, which
+  meanwhile: the process it started, else once that exits (a GUI launcher such as `calc.exe`, which
   starts the Store app `CalculatorApp.exe`), an app that started while the launcher ran and that
   its file description names ("Windows Calculator" names Calculator, which started 44-57 ms into
-  `calc.exe`'s 200-250 ms on Windows 11); any other is not taken, as nothing else ties them, so
-  Settings opened after `powercfg.exe` ("Power Settings Command-Line Tool") is not. Finding and opening it share 10 s, since a Store app's first launch after Windows
+  `calc.exe`'s 200-250 ms on Windows 11); console tools such as `powercfg.exe` ("Power Settings
+  Command-Line Tool") never use this fallback, and any other app is not taken, as nothing else ties
+  them, so Settings opened beside `powercfg.exe` is not. Finding and opening it share 10 s, since a Store app's first launch after Windows
   starts took up to 5.6 s on an ARM PC; an app still opening then is `automation_failed`, as it may
   yet open. Windows lets a process the front app started take the
   foreground, and whatever that process starts: Atlas starts the helper, so without the lock an app
