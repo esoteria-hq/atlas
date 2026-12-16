@@ -46,7 +46,12 @@ async def edit_rule(
 ) -> AutoReviewSettings:
     try:
         edited = rules.edit_rule(
-            connection.database, params.rule_id, params.text, params.kind, "USER_TYPED"
+            connection.database,
+            params.rule_id,
+            params.text,
+            params.kind,
+            "USER_TYPED",
+            now=connection.accounts.clock().timestamp(),
         )
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error

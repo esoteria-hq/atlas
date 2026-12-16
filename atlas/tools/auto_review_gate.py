@@ -26,7 +26,7 @@ from atlas.store import (
 )
 from atlas.store.approvals import Card, create_card, forget_unseen
 from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN_KEY
-from atlas.store.auto_review_rules import auto_review_rules
+from atlas.store.auto_review_rules import auto_review_rules, touch_rule
 from atlas.store.card_recipients import recipients
 from atlas.store.requested_actions import ASKED, Allowed
 from atlas.store.reviewed_calls import LetGo, on_the_cloud_computer
@@ -491,7 +491,10 @@ def _allowed(answer: ReviewAnswer, context: ToolContext) -> Allowed:
 
 def _rule_applied(answer: ReviewAnswer, context: ToolContext) -> str | None:
     allow = {rule.text for rule in auto_review_rules(context.database).allow_automatically}
-    return next((each for each in answer.applied_rules if each in allow), None)
+    matched = next((each for each in answer.applied_rules if each in allow), None)
+    if matched is not None:
+        touch_rule(context.database, matched, now=context.clock().timestamp())
+    return matched
 
 
 async def _checked(

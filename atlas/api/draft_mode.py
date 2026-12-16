@@ -79,7 +79,9 @@ def save_send_rule(database: sqlite3.Connection, card: Card, *, now: float) -> A
     )
 
 
-def send_rule_to_carry(database: sqlite3.Connection, card: Card) -> str:
+def send_rule_to_carry(
+    database: sqlite3.Connection, card: Card, *, now: float | None = None
+) -> str:
     """The rule Allow these recipients carries with the user's Send on `card` as it goes (its
     edits in its payload): the one for exactly who it goes to, kept until the send settles
     (`draft_rule_choices`, `settle_send_rule`). Raises ValueError for a card that offers none, or
@@ -87,7 +89,7 @@ def send_rule_to_carry(database: sqlite3.Connection, card: Card) -> str:
     rule = offered_send_rule(database, card)
     if rule is None:
         raise ValueError(NO_RULE_TO_ALLOW)
-    auto_review_rules.check_room(database, rule, conversation=conversation(card))
+    auto_review_rules.check_room(database, rule, conversation=conversation(card), now=now)
     return rule
 
 
