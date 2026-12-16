@@ -69,9 +69,8 @@ export function AskBox({ rest = true }: { rest?: boolean } = {}) {
               <FileChips
                 files={files}
                 onAppendText={(prompt) => {
-                  const nextText = appendMarkupPrompt(text, prompt);
-                  setText(nextText);
-                  setCaret(nextText.length);
+                  setText((current) => appendMarkupPrompt(current, prompt));
+                  setCaret(null);
                 }}
               />
             )}

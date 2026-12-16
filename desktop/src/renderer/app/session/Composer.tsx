@@ -251,7 +251,7 @@ export function Composer({
             <FileChips
               files={files}
               onAppendText={(prompt) => {
-                const nextText = appendMarkupPrompt(text, prompt);
+                const nextText = appendMarkupPrompt(unsent.get(sessionId), prompt);
                 setText(nextText);
                 setCaretState({ session: sessionId, pos: nextText.length });
               }}

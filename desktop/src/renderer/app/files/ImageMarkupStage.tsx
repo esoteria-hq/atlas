@@ -335,7 +335,7 @@ export function ImageMarkupStage({
                     <span
                       aria-hidden="true"
                       style={{ backgroundColor: pin.color, color: pinInkColor(pin.color) }}
-                      className="grid size-6 flex-none place-items-center rounded-full border border-hair-2 text-faint font-semibold tabular-nums"
+                      className="grid size-6 flex-none place-items-center rounded-full border border-hair-2 text-faint font-bold tabular-nums"
                     >
                       {pinNumber}
                     </span>

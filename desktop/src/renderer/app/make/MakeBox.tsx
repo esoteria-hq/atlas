@@ -180,7 +180,7 @@ export function MakeBox({
         {!changing && <AskSend ready={!disabled && words.trim().length > 0} label="Start" />}
         {changing && words.trim() && <AskSend ready label="Change" />}
       </AskFrame>
-      {picture && (
+      {picture && (references.files.length > 0 || references.refusal) && (
         <FileChips
           files={references}
           onAppendText={(prompt) => onWords(appendMarkupPrompt(words, prompt))}
