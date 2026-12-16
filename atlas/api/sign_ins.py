@@ -15,14 +15,15 @@ from fastapi import FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from atlas import client_description, sign_in_return
+from atlas.api import sign_in_pages
 from atlas.api.contracts.connections import ConnectionStartResult, DeviceCodeView
 from atlas.apps import ApiRoute, address_asked, app_named, switched_off
 from atlas.config import capabilities, finance_switched_on
-from atlas.integrations import device_flow, google, microsoft, navan, oauth
+from atlas.integrations import device_flow, google, oauth
 from atlas.integrations.keys import KeyRefused
 from atlas.integrations.mcp_apps import AddressRefused, own_address
 from atlas.integrations.mcp_sign_in import forget_registrations
-from atlas.integrations.oauth import Account, OAuthApp
+from atlas.integrations.oauth import Account
 from atlas.integrations.providers import (
     Provider,
     Providers,
@@ -64,57 +65,6 @@ logger = logging.getLogger(__name__)
 
 CALLBACK_PATH = sign_in_return.PATH
 _SIGN_IN_LINK_SECONDS = 3600.0
-# What Google answers when a Workspace admin hasn't allowed Atlas, and where they allow it.
-_WORKSPACE_BLOCKS = frozenset({"admin_policy_enforced", "org_internal", "disallowed_useragent"})
-_WORKSPACE_ADMIN = "https://admin.google.com/ac/owl/list?tab=configuredApps"
-
-
-@dataclass(frozen=True)
-class _AdminGate:
-    # Whether the refusal (error, error_description) is this one.
-    refuses: Callable[[str, str], bool]
-    text: str
-    # The admin's page, from the app, the sign-in's return address and a fresh state.
-    link: Callable[[OAuthApp, str, str], str]
-    # Whether the user is also shown the provider's own words.
-    quotes: bool = False
-    # What the user is told for a plain `access_denied`, where the provider sends the same for a
-    # request to the admin as for a no (Microsoft's AADSTS65004); else that they said no.
-    declined: str | None = None
-
-    def said(self, name: str, description: str) -> str:
-        if self.quotes and description:
-            return f"{self.text} {name} said: “{description}”"
-        return self.text
-
-
-_ADMIN_GATES = {
-    "google": _AdminGate(
-        lambda error, _: error in _WORKSPACE_BLOCKS,
-        "Not connected: your company's Google Workspace admin needs to allow Atlas first, under"
-        " Security, API controls, in their Admin console. Once they have, connect again from"
-        " Atlas.",
-        lambda app, redirect_uri, state: _WORKSPACE_ADMIN,
-    ),
-    "microsoft": _AdminGate(
-        microsoft.needs_admin,
-        "Not connected: your company's IT admin needs to approve Atlas first. Send them this"
-        " link; once they approve, connect again from Atlas.",
-        lambda app, redirect_uri, state: microsoft.admin_consent_url(
-            app.client_id, redirect_uri, state
-        ),
-        declined="Not connected: you said no on Microsoft's page or asked your IT admin to approve"
-        " Atlas. If you asked, press Connect again once they have.",
-    ),
-    "navan": _AdminGate(
-        navan.needs_admin,
-        "Not connected: your company signs in to Navan through single sign-on, so a Navan admin"
-        " must switch on MCP first, under Company, then Integrations, in Navan's admin. Send them"
-        " this link; once they have, connect again from Atlas.",
-        lambda app, redirect_uri, state: navan.ADMIN_PAGE,
-        quotes=True,
-    ),
-}
 
 
 class NotSetUp(Exception):
@@ -405,6 +355,7 @@ class SignIns:
             return self._refused(flow, provider, returned)
         if not returned.code:
             return sign_in_return.EXPIRED
+        name = PROVIDER_NAMES.get(flow.provider, flow.provider)
         try:
             tokens = await exchange_code(
                 provider,
@@ -422,16 +373,15 @@ class SignIns:
         except oauth.AccountRefused as refused:
             logger.info("a %s account can't connect: %s", flow.provider, refused.error)
             self.problem = SignInProblem(flow.provider, refused.words)
-            return Page(200, "Not connected", refused.words)
+            return sign_in_pages.error_page(flow.provider, 200, "Not connected", refused.words)
         except oauth.OAuthError as refused:
             logger.warning("connecting a %s account failed: %s", flow.provider, refused.error)
             return sign_in_return.EXPIRED
         except httpx.HTTPError as error:
             logger.warning("%s didn't answer a sign-in's return: %s", flow.provider, error)
-            name = PROVIDER_NAMES.get(flow.provider, flow.provider)
             words = f"{name} didn't answer, so Atlas couldn't connect it. Start again from Atlas."
             self.problem = SignInProblem(flow.provider, words)
-            return Page(502, "Not connected", words)
+            return sign_in_pages.error_page(flow.provider, 502, f"{name} didn't respond", words)
         try:
             with transaction(self._database):
                 if flow.admin_link is not None and not use_admin_link(
@@ -449,7 +399,9 @@ class SignIns:
                 )
         except CredentialsShut as shut:
             self.problem = SignInProblem(flow.provider, str(shut))
-            return Page(200, "Not connected", str(shut))
+            return sign_in_pages.error_page(
+                flow.provider, 200, "Couldn't save credentials", str(shut)
+            )
         kept_settings = dict(flow.settings)
         if flow.provider == "monid" and signed_in.workspace is not None:
             kept_settings["workspace_id"] = signed_in.workspace.id
@@ -459,18 +411,7 @@ class SignIns:
         self._connected(connection.id, flow.provider, signed_in)
         allowed = products(flow.provider, tokens.scopes)
         unticked = [p for p in products(flow.provider, provider.app.scopes) if p not in allowed]
-        text = f"{connection.described} is connected. You can go back to Atlas."
-        if flow.admin_link:
-            text = (
-                f"{connection.described} is connected to your colleague's Atlas. You can close"
-                " this page."
-            )
-        if unticked:
-            text += (
-                f" You didn't tick {', '.join(unticked)}, so Atlas can't use them; connect again"
-                " and tick them if you want it to."
-            )
-        return Page(200, "Connected", text)
+        return sign_in_pages.connected_page(flow, connection.described, allowed, unticked)
 
     async def connect_token(self, provider_name: str, token: str) -> Connection:
         """Connect the account whose token the user's own app with `provider_name` showed, where
@@ -539,22 +480,15 @@ class SignIns:
         self._on_connected(connection_id)
 
     def _refused(self, flow: SignInFlow, provider: Provider, returned: Returned) -> Page:
-        name = PROVIDER_NAMES.get(flow.provider, flow.provider)
-        gate = _ADMIN_GATES.get(flow.provider)
-        if gate is not None and gate.refuses(returned.error, returned.error_description):
-            state = sign_in_return.mint_state(self._profile)
-            link = gate.link(provider.app, flow.redirect_uri, state)
-            text = gate.said(name, returned.error_description)
-            self.problem = SignInProblem(flow.provider, text, link)
-            return Page(200, "Not connected", text, link)
-        if returned.error == "access_denied":
-            text = (gate.declined if gate is not None else None) or (
-                f"Not connected: you said no on {name}'s page. You can connect from Atlas any time."
-            )
-        else:
-            text = f"Not connected: {name} refused ({returned.error}). Try again from Atlas."
-        self.problem = SignInProblem(flow.provider, text)
-        return Page(200, "Not connected", text)
+        refusal = sign_in_pages.refused_page(
+            flow,
+            provider,
+            sign_in_pages.ProviderRefusal(returned.error, returned.error_description),
+            profile=self._profile,
+            now=self._clock(),
+        )
+        self.problem = SignInProblem(flow.provider, refusal.text, refusal.admin_link)
+        return refusal.page
 
     def _forget_expired(self) -> None:
         prune_expired_flows(self._database, now=self._now())
@@ -713,15 +647,18 @@ def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
         # Intuit's name for the company picked.
         company: str = Query("", alias="realmId"),
     ) -> Response:
-        if request.url.path == sign_in_return.LOOPBACK_PATH and not any(
-            (code, state, error, error_description, admin_consent, company)
-        ):
-            from atlas.api import self_hosted_web
+        from atlas.api import self_hosted_web
 
-            if self_hosted_web.web_dist_dir() is not None:
-                return RedirectResponse(url=self_hosted_web.APP_PATH, status_code=302)
-        page = await sign_ins.finish(
-            Returned(code, state, error, error_description, admin_consent, company)
+        if (
+            request.url.path == sign_in_return.LOOPBACK_PATH
+            and not any((code, state, error, error_description, admin_consent, company))
+            and self_hosted_web.web_dist_dir() is not None
+        ):
+            return RedirectResponse(url=self_hosted_web.APP_PATH, status_code=302)
+        page = sign_in_pages.with_web_return(
+            await sign_ins.finish(
+                Returned(code, state, error, error_description, admin_consent, company)
+            )
         )
         return HTMLResponse(
             page.html(), status_code=page.status, headers=sign_in_return.LOCKED_DOWN_PAGE_HEADERS

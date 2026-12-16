@@ -280,10 +280,14 @@ class HostedMcp:
             return sign_in_return.EXPIRED
         return sign_in_return.Page(
             200,
-            "Signed in",
+            f"{attempt.name} is ready" if attempt.name else "Signed in",
             "You can close this tab and return to Atlas."
             if attempt.preset_id
             else "Return to Atlas to choose tools and press Connect.",
+            kind="connected",
+            eyebrow="Signed in",
+            provider_name=attempt.name,
+            hint="You can close this tab.",
         )
 
     def status(self, attempt_id: str, now: float) -> McpStartResult:
