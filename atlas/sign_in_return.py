@@ -498,10 +498,10 @@ _STYLE = (
     "--btn-paper-sh-h:inset 0 1px 0 #ffffff,inset 0 -1px 0 rgba(18,17,23,.04),"
     "0 0 0 1px rgba(18,17,23,.2),0 2px 3px rgba(18,17,23,.08),0 8px 16px -8px rgba(18,17,23,.18)}"
     "@media (prefers-color-scheme:dark){"
-    ":root{--paper:#09090d;--paper-2:#121117;--paper-3:#1c1b24;--well:#16151d;"
-    "--ink:#edebf0;--ink-2:#c9c6d0;--ink-3:#9a97a6;"
+    ":root{--paper:#09090d;--paper-2:#121117;--paper-3:#272531;--well:#0e0e13;"
+    "--ink:#edebf0;--ink-2:#c9c6d0;--ink-3:#a4a1ad;"
     "--hair:rgba(237,235,240,.13);--hair-2:rgba(237,235,240,.08);"
-    "--warn:#ff6b57;--warn-soft:rgba(255,90,68,.12);--warn-line:rgba(255,90,68,.28);"
+    "--warn:#ff5a44;--warn-soft:rgba(255,90,68,.12);--warn-line:rgba(255,90,68,.28);"
     "--glow-1:rgba(45,60,230,.16);--glow-2:rgba(169,112,182,.13);--dot:rgba(237,235,240,.065);"
     "--sheet-sh:0 0 0 1px var(--hair),0 24px 60px -24px rgba(0,0,0,.65);"
     "--tile-sh:inset 0 1px 0 rgba(255,255,255,.07),0 0 0 1px var(--hair),"
@@ -520,15 +520,15 @@ _STYLE = (
     "font:15px/1.55 'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;"
     "-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}"
     ".stage{min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;"
-    "align-items:center;justify-content:center;gap:18px;padding:32px 16px;"
+    "align-items:center;justify-content:center;gap:14px;padding:24px 16px 20px;"
     "background-image:radial-gradient(640px 420px at 18% 12%,var(--glow-1),transparent 62%),"
     "radial-gradient(560px 420px at 84% 88%,var(--glow-2),transparent 64%),"
     "radial-gradient(var(--dot) 1px,transparent 1px);"
     "background-size:100% 100%,100% 100%,22px 22px}"
-    ".sheet{width:min(410px,calc(100vw - 32px));box-sizing:border-box;padding:28px 26px 24px;"
+    ".sheet{width:min(410px,calc(100vw - 32px));box-sizing:border-box;padding:24px 24px 20px;"
     "border-radius:20px;background:var(--paper-2);box-shadow:var(--sheet-sh);"
     "overflow-wrap:anywhere}"
-    ".bridge{display:flex;align-items:center;justify-content:center;margin:2px 0 22px}"
+    ".bridge{display:flex;align-items:center;justify-content:center;margin:0 0 18px}"
     ".tile{width:52px;height:52px;border-radius:14px;background:var(--paper);"
     "box-shadow:var(--tile-sh);display:grid;place-items:center;flex:none}"
     ".tile .mark{width:28px;height:28px}"
@@ -562,7 +562,7 @@ _STYLE = (
     "font-size:12px;font-weight:500;line-height:1.35;background:var(--paper-2);color:var(--ink);"
     "box-shadow:0 0 0 1px var(--hair)}"
     ".chip.off{background:var(--warn-soft);color:var(--warn);box-shadow:0 0 0 1px var(--warn-line)}"
-    ".callout{margin-top:16px;padding:14px 15px;border-radius:13px;background:var(--warn-soft);"
+    ".callout{margin-top:14px;padding:12px 14px;border-radius:13px;background:var(--warn-soft);"
     "box-shadow:inset 0 0 0 1px var(--warn-line);display:grid;gap:8px}"
     ".callout-t{font-size:13px;font-weight:600;color:var(--warn);letter-spacing:-.01em}"
     ".callout-p{margin:0;font-size:13px;line-height:1.5;color:var(--ink-2)}"
@@ -582,7 +582,7 @@ _STYLE = (
     "font-size:11.5px;line-height:1.45;color:var(--ink-2);text-decoration:none;"
     "overflow-wrap:anywhere;user-select:all}"
     ".url-link:hover{color:var(--ink);text-decoration:underline}"
-    ".actions{margin-top:20px;display:grid;gap:8px}"
+    ".actions{margin-top:16px;display:grid;gap:8px}"
     ".btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;"
     "padding:0 18px;border-radius:999px;font-size:14px;font-weight:500;letter-spacing:-.005em;"
     "text-decoration:none;box-sizing:border-box;width:100%;"
@@ -595,7 +595,7 @@ _STYLE = (
     ".btn-paper{background:var(--paper-2);color:var(--ink);box-shadow:var(--btn-paper-sh)}"
     ".btn-paper:hover{box-shadow:var(--btn-paper-sh-h)}"
     ".ext{font-size:13px;opacity:.75}"
-    ".foot-hint{margin:18px 0 0;text-align:center;font-size:12.5px;color:var(--ink-3)}"
+    ".foot-hint{margin:14px 0 0;text-align:center;font-size:12.5px;color:var(--ink-3)}"
     ".brand-foot{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500;"
     "letter-spacing:-.01em;color:var(--ink-3);opacity:.82}"
     ".brand-foot .mark{width:18px;height:18px}"
@@ -632,6 +632,7 @@ APPROVED = Page(
     "Atlas is approved for your company. Your colleague can connect from Atlas now.",
     kind="connected",
     eyebrow="Company approval",
+    return_href="",
     hint="You can close this tab.",
 )
 NOT_APPROVED = Page(
@@ -640,5 +641,6 @@ NOT_APPROVED = Page(
     "Atlas isn't approved for your company, so your colleague can't connect it yet.",
     kind="warning",
     eyebrow="Company approval",
+    return_href="",
     hint="You can close this tab.",
 )

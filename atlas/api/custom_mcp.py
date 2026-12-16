@@ -287,7 +287,7 @@ class HostedMcp:
             kind="connected",
             eyebrow="Signed in",
             provider_name=attempt.name,
-            hint="You can close this tab.",
+            hint="" if attempt.preset_id else "You can close this tab.",
         )
 
     def status(self, attempt_id: str, now: float) -> McpStartResult:

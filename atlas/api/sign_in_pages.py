@@ -88,7 +88,14 @@ class Refusal:
     page: Page
 
 
-def error_page(provider: str, status: int, heading: str, text: str) -> Page:
+def error_page(
+    provider: str,
+    status: int,
+    heading: str,
+    text: str,
+    *,
+    return_href: str | None = None,
+) -> Page:
     """An error return page for `provider`, keeping the error message verbatim."""
     name = PROVIDER_NAMES.get(provider, provider)
     return Page(
@@ -99,6 +106,7 @@ def error_page(provider: str, status: int, heading: str, text: str) -> Page:
         eyebrow="Not connected",
         provider=provider,
         provider_name=name,
+        return_href=return_href,
         hint="You can close this tab.",
     )
 
@@ -111,14 +119,17 @@ def connected_page(
 ) -> Page:
     """A connected or partially-connected browser return page for `flow`."""
     name = PROVIDER_NAMES.get(flow.provider, flow.provider)
-    text = f"{described} is connected. You can go back to Atlas."
-    if flow.admin_link:
-        text = f"{described} is connected to your colleague's Atlas. You can close this page."
-    if unticked:
-        text += (
-            f" You didn't tick {', '.join(unticked)}, so Atlas can't use them; connect again"
-            " and tick them if you want it to."
-        )
+    text = (
+        f"{described} is connected to your colleague's Atlas. You can close this page."
+        if flow.admin_link
+        else f"{described} is connected. You can go back to Atlas."
+    )
+    callout_text = (
+        f"You didn't tick {', '.join(unticked)}, so Atlas can't use them; connect again"
+        " and tick them if you want it to."
+        if unticked
+        else ""
+    )
     return Page(
         200,
         f"{name} is ready",
@@ -131,13 +142,9 @@ def connected_page(
         granted=tuple(allowed),
         missing=tuple(unticked),
         callout_title="Some permissions were not granted" if unticked else "",
-        callout_text=(
-            f"Connect {name} again from Atlas and tick {', '.join(unticked)} if you want"
-            " Atlas to use them."
-            if unticked
-            else ""
-        ),
-        hint="You can close this tab.",
+        callout_text=callout_text,
+        return_href="" if flow.admin_link else None,
+        hint="" if flow.admin_link else "You can close this tab.",
     )
 
 
@@ -151,6 +158,7 @@ def refused_page(
 ) -> Refusal:
     """Classify a provider refusal into an admin-approval warning page or an error page."""
     name = PROVIDER_NAMES.get(flow.provider, flow.provider)
+    return_href = "" if flow.admin_link else None
     gate = _ADMIN_GATES.get(flow.provider)
     if gate is not None and gate.refuses(refused.error, refused.description):
         state = sign_in_return.mint_state(profile)
@@ -173,6 +181,7 @@ def refused_page(
             callout_title="Details for your IT admin",
             details=tuple(details),
             action=ActionLink(gate.action_label, link),
+            return_href=return_href,
             hint="You can close this tab.",
         )
         return Refusal(text, link, page)
@@ -184,14 +193,17 @@ def refused_page(
     else:
         text = f"Not connected: {name} refused ({refused.error}). Try again from Atlas."
         heading = f"{name} couldn't connect"
-    return Refusal(text, None, error_page(flow.provider, 200, heading, text))
+    return Refusal(
+        text, None, error_page(flow.provider, 200, heading, text, return_href=return_href)
+    )
 
 
-def with_web_return(page: Page) -> Page:
-    """Attach a Return to Atlas button pointing at `/app` when the self-hosted web UI is built."""
+def with_web_return(page: Page, *, relayed: bool = False) -> Page:
+    """Attach a Return to Atlas button pointing at `/app` when the self-hosted web UI is built,
+    unless the request came through the desktop relay or the page suppressed it."""
     from atlas.api import self_hosted_web
 
-    if page.return_href is None and self_hosted_web.web_dist_dir() is not None:
+    if not relayed and page.return_href is None and self_hosted_web.web_dist_dir() is not None:
         return replace(page, return_href=self_hosted_web.APP_PATH)
     return page
 

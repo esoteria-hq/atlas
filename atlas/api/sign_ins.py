@@ -356,6 +356,7 @@ class SignIns:
         if not returned.code:
             return sign_in_return.EXPIRED
         name = PROVIDER_NAMES.get(flow.provider, flow.provider)
+        return_href = "" if flow.admin_link else None
         try:
             tokens = await exchange_code(
                 provider,
@@ -373,7 +374,9 @@ class SignIns:
         except oauth.AccountRefused as refused:
             logger.info("a %s account can't connect: %s", flow.provider, refused.error)
             self.problem = SignInProblem(flow.provider, refused.words)
-            return sign_in_pages.error_page(flow.provider, 200, "Not connected", refused.words)
+            return sign_in_pages.error_page(
+                flow.provider, 200, "Not connected", refused.words, return_href=return_href
+            )
         except oauth.OAuthError as refused:
             logger.warning("connecting a %s account failed: %s", flow.provider, refused.error)
             return sign_in_return.EXPIRED
@@ -381,7 +384,9 @@ class SignIns:
             logger.warning("%s didn't answer a sign-in's return: %s", flow.provider, error)
             words = f"{name} didn't answer, so Atlas couldn't connect it. Start again from Atlas."
             self.problem = SignInProblem(flow.provider, words)
-            return sign_in_pages.error_page(flow.provider, 502, f"{name} didn't respond", words)
+            return sign_in_pages.error_page(
+                flow.provider, 502, f"{name} didn't respond", words, return_href=return_href
+            )
         try:
             with transaction(self._database):
                 if flow.admin_link is not None and not use_admin_link(
@@ -400,7 +405,7 @@ class SignIns:
         except CredentialsShut as shut:
             self.problem = SignInProblem(flow.provider, str(shut))
             return sign_in_pages.error_page(
-                flow.provider, 200, "Couldn't save credentials", str(shut)
+                flow.provider, 200, "Couldn't save credentials", str(shut), return_href=return_href
             )
         kept_settings = dict(flow.settings)
         if flow.provider == "monid" and signed_in.workspace is not None:
@@ -655,10 +660,12 @@ def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
             and self_hosted_web.web_dist_dir() is not None
         ):
             return RedirectResponse(url=self_hosted_web.APP_PATH, status_code=302)
+        relayed = bool(request.headers.get("authorization"))
         page = sign_in_pages.with_web_return(
             await sign_ins.finish(
                 Returned(code, state, error, error_description, admin_consent, company)
-            )
+            ),
+            relayed=relayed,
         )
         return HTMLResponse(
             page.html(), status_code=page.status, headers=sign_in_return.LOCKED_DOWN_PAGE_HEADERS

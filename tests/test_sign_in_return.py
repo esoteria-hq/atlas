@@ -13,9 +13,10 @@ from fastapi.testclient import TestClient
 from starlette.datastructures import URL
 
 from atlas import sign_in_return
-from atlas.api import self_hosted_web, sign_ins, ws
+from atlas.api import custom_mcp, self_hosted_web, sign_in_pages, sign_ins, ws
 from atlas.integrations.providers import Providers
 from atlas.sign_in_return import ActionLink, Detail, Page
+from atlas.store.sign_in_flows import SignInFlow
 from tests.fakes.clock import MovableClock
 
 
@@ -82,8 +83,11 @@ def test_page_style_matches_csp_hash_and_brand_v66_tokens() -> None:
     assert "@media (prefers-color-scheme:dark)" in style
     assert "--paper:#f3f2f4" in style
     assert "--paper:#09090d" in style
+    assert "--paper-3:#272531" in style
+    assert "--well:#0e0e13" in style
+    assert "--ink-3:#a4a1ad" in style
     assert "--warn:#b4361f" in style
-    assert "--warn:#ff6b57" in style
+    assert "--warn:#ff5a44" in style
     assert ".mark circle[fill='#121117']{fill:#edebf0}" in style
     # Brand v6.6 forbids green checkmarks and green status tokens in CSS.
     for forbidden in ("#22c55e", "#16a34a", "#10b981", "#34a853", "#059669", "green"):
@@ -312,12 +316,16 @@ def test_standard_pages_preserve_contracts() -> None:
     assert "class='node warn'" in not_approved
 
 
-def test_callback_route_adds_return_to_atlas_when_web_ui_is_built(
+def test_callback_route_guards_return_to_atlas_for_relayed_and_admin_pages(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    from atlas.store import db
+
+    database = sqlite3.connect(":memory:", check_same_thread=False)
+    db.migrate(database)
     app = FastAPI()
     tracker = sign_ins.SignIns(
-        database=sqlite3.connect(":memory:", check_same_thread=False),
+        database=database,
         providers=Providers(),
         profile="rowan",
         clock=MovableClock(datetime(2026, 10, 15, 12, 0, tzinfo=UTC)),
@@ -326,12 +334,171 @@ def test_callback_route_adds_return_to_atlas_when_web_ui_is_built(
     client = TestClient(app)
 
     monkeypatch.setattr(self_hosted_web, "web_dist_dir", lambda: None)
-    without_web = client.get("/oauth/callback", params={"admin_consent": "True"})
-    assert without_web.status_code == 200
+    without_web = client.get("/oauth/callback")
+    assert without_web.status_code == 400
     assert "Return to Atlas" not in without_web.text
 
     monkeypatch.setattr(self_hosted_web, "web_dist_dir", lambda: tmp_path)
-    with_web = client.get("/oauth/callback", params={"admin_consent": "True"})
-    assert with_web.status_code == 200
-    assert "href='/app'" in with_web.text
-    assert "Return to Atlas" in with_web.text
+    normal = client.get("/oauth/callback")
+    assert normal.status_code == 400
+    assert "href='/app'" in normal.text
+    assert "Return to Atlas" in normal.text
+
+    relayed = client.get("/oauth/callback", headers={"Authorization": "Bearer relay-tok"})
+    assert relayed.status_code == 400
+    assert "href='/app'" not in relayed.text
+    assert "Return to Atlas" not in relayed.text
+
+    approved = client.get("/oauth/callback", params={"admin_consent": "True"})
+    assert approved.status_code == 200
+    assert "href='/app'" not in approved.text
+    assert "Return to Atlas" not in approved.text
+
+    not_approved = client.get(
+        "/oauth/callback", params={"admin_consent": "True", "error": "consent_required"}
+    )
+    assert not_approved.status_code == 200
+    assert "href='/app'" not in not_approved.text
+    assert "Return to Atlas" not in not_approved.text
+
+
+def test_with_web_return_attaches_only_for_non_relayed_user_pages(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(self_hosted_web, "web_dist_dir", lambda: tmp_path)
+    user_flow = SignInFlow("google", "v", "http://localhost:8700/oauth/callback", 0.0, 3600.0)
+    admin_flow = SignInFlow(
+        "stripe", "v", "https://atlas.example/oauth/callback", 0.0, 3600.0, admin_link="digest"
+    )
+
+    normal = sign_in_pages.with_web_return(
+        sign_in_pages.connected_page(user_flow, "priya@acme.com", ["Gmail"], [])
+    )
+    assert normal.return_href == "/app"
+    assert "href='/app'" in normal.html()
+
+    relayed = sign_in_pages.with_web_return(
+        sign_in_pages.connected_page(user_flow, "priya@acme.com", ["Gmail"], []),
+        relayed=True,
+    )
+    assert relayed.return_href is None
+    assert "Return to Atlas" not in relayed.html()
+
+    for external_page in (
+        sign_in_return.APPROVED,
+        sign_in_return.NOT_APPROVED,
+        sign_in_pages.connected_page(admin_flow, "finance@acme.com", [], []),
+    ):
+        wrapped = sign_in_pages.with_web_return(external_page)
+        assert wrapped.return_href == ""
+        assert "Return to Atlas" not in wrapped.html()
+        assert "href='/app'" not in wrapped.html()
+
+
+def test_connected_page_partial_scopes_and_admin_link_do_not_repeat_copy() -> None:
+    user_flow = SignInFlow("google", "v", "http://localhost:8700/oauth/callback", 0.0, 3600.0)
+    partial = sign_in_pages.connected_page(
+        user_flow, "priya@acme.com", ["Calendar"], ["Gmail", "Drive"]
+    )
+    partial_html = partial.html()
+
+    assert partial.text == "priya@acme.com is connected. You can go back to Atlas."
+    assert "You didn't tick" not in partial.text
+    assert (
+        partial.callout_text
+        == "You didn't tick Gmail, Drive, so Atlas can't use them; connect again and tick them if"
+        " you want it to."
+    )
+    assert partial_html.count("You didn't tick") == 1
+
+    admin_flow = SignInFlow(
+        "stripe", "v", "https://atlas.example/oauth/callback", 0.0, 3600.0, admin_link="digest"
+    )
+    admin_page = sign_in_pages.connected_page(admin_flow, "finance@acme.com", [], [])
+    admin_html = admin_page.html()
+
+    assert (
+        admin_page.text
+        == "finance@acme.com is connected to your colleague's Atlas. You can close this page."
+    )
+    assert admin_page.hint == ""
+    assert "class='foot-hint'" not in admin_html
+    assert admin_html.count("You can close this") == 1
+
+
+@pytest.mark.anyio
+async def test_preset_mcp_finish_does_not_repeat_close_tab_hint() -> None:
+    from urllib.parse import parse_qs, urlsplit
+
+    import httpx
+
+    from atlas.api.contracts.custom_mcp import McpStartParams
+    from atlas.store import db
+    from tests.fakes.fake_granola import granola
+    from tests.fakes.fake_mcp_vendor import FakeMcpVendor, VendorUser
+    from tests.fakes.mcp_own_address_vendors import n8n_at
+
+    clock = MovableClock(datetime(2026, 10, 15, 12, 0, tzinfo=UTC))
+    database = sqlite3.connect(":memory:", check_same_thread=False)
+    db.migrate(database)
+
+    preset_vendor = granola(clock, [])
+    async with httpx.AsyncClient(transport=preset_vendor) as preset_http:
+        preset_mcp = custom_mcp.HostedMcp(
+            database=database,
+            providers=Providers(custom_http=preset_http),
+            clock=clock,
+            profile="rowan",
+        )
+        started = await preset_mcp.start(
+            McpStartParams(
+                name="Granola",
+                url="https://mcp.granola.ai/mcp",
+                auth="oauth",
+                preset_id="granola",
+            ),
+            clock().timestamp(),
+            "http://127.0.0.1:8700",
+        )
+        assert started.authorization_url is not None
+        code = preset_vendor.sign_in(
+            started.authorization_url, VendorUser("priya@acme.com", name="Priya")
+        )
+        state = parse_qs(urlsplit(started.authorization_url).query)["state"][0]
+        preset_page = await preset_mcp.finish(sign_ins.Returned(code=code, state=state))
+
+    assert preset_page is not None
+    preset_html = preset_page.html()
+    assert preset_page.text == "You can close this tab and return to Atlas."
+    assert preset_page.hint == ""
+    assert "class='foot-hint'" not in preset_html
+    assert preset_html.count("You can close this") == 1
+
+    custom_vendor = FakeMcpVendor(clock, n8n_at("https://tools.example"))
+    custom_vendor.add_tool("find_contact", {"name": "Priya"}, description="Find a contact")
+    async with httpx.AsyncClient(transport=custom_vendor) as custom_http:
+        user_mcp = custom_mcp.HostedMcp(
+            database=database,
+            providers=Providers(custom_http=custom_http),
+            clock=clock,
+            profile="rowan",
+        )
+        started_custom = await user_mcp.start(
+            McpStartParams(
+                name="Company CRM",
+                url="https://tools.example/mcp-server/http",
+                auth="oauth",
+            ),
+            clock().timestamp(),
+            "http://127.0.0.1:8700",
+        )
+        assert started_custom.authorization_url is not None
+        custom_code = custom_vendor.sign_in(
+            started_custom.authorization_url, VendorUser("priya@acme.com", name="Priya")
+        )
+        custom_state = parse_qs(urlsplit(started_custom.authorization_url).query)["state"][0]
+        custom_page = await user_mcp.finish(sign_ins.Returned(code=custom_code, state=custom_state))
+
+    assert custom_page is not None
+    assert custom_page.text == "Return to Atlas to choose tools and press Connect."
+    assert custom_page.hint == "You can close this tab."
