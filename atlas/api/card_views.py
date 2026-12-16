@@ -35,7 +35,7 @@ from atlas.api.contracts.approvals import (
 from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.worth import ProductivityCategory
 from atlas.api.contracts.worth import Worth as WireWorth
-from atlas.api.draft_mode import draft_fields, paused_by_rule
+from atlas.api.draft_mode import draft_fields, pause_source, paused_by_rule
 from atlas.api.held_policies import computer_of
 from atlas.api.kind_views import CardContext, view_of, yes_key, yes_word
 from atlas.api.outcome_views import outcome_view
@@ -409,6 +409,7 @@ def _cards_viewed(
                     database, card, area=resolved_area, source=session_sources.get(card.session_id)
                 ),
                 **draft_fields(database, card),
+                "pause_source": pause_source(database, card),
                 **_routine_title(database, card),
             }
         )

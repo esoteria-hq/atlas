@@ -57,3 +57,12 @@ export function CommandBlock({ command, className = "" }: { command: string; cla
     </pre>
   );
 }
+
+/** Inline LTR-isolated text that surfaces hidden or bidi Unicode characters as U+XXXX pills. */
+export function InlineUnicodeText({ text }: { text: string }) {
+  return (
+    <span dir="ltr" className="[unicode-bidi:isolate]">
+      {renderSegments(text)}
+    </span>
+  );
+}

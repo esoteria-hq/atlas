@@ -398,3 +398,17 @@ def test_historical_web_lookup_cards_say_read_not_make_changes(
 
     assert auto_review_title(card) == title
     assert block is not None and block.app == "Web"
+
+
+def test_computer_card_names_the_target_website_in_title_and_block() -> None:
+    card = _card(
+        "Computer",
+        {"action": "click", "target": "Submit payment"},
+        context={"url": "https://dashboard.stripe.com/billing"},
+        account="the cloud computer",
+    )
+
+    block = auto_review_block(card)
+
+    assert block is not None and block.site == "stripe.com"
+    assert auto_review_title(card) == "Allow Atlas to act on stripe.com?"

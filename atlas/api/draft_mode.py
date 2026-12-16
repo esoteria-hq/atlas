@@ -3,8 +3,10 @@
 import sqlite3
 from typing import Literal
 
+from atlas.api.contracts.approvals import PauseSource
 from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.store import (
+    action_permissions,
     auto_review_blocks,
     auto_review_rules,
     draft_rule_choices,
@@ -12,6 +14,7 @@ from atlas.store import (
     text_allowances,
 )
 from atlas.store.approvals import Card
+from atlas.store.auto_review_blocks import FLOOR_HELD
 from atlas.store.auto_review_rules import AutoReviewRule
 from atlas.store.card_recipients import recipients
 from atlas.store.db import transaction
@@ -49,6 +52,24 @@ def paused_by_rule(database: sqlite3.Connection, card: Card) -> str | None:
     block = auto_review_blocks.of_card(database, card.id)
     rule: object = block.verdict.get("paused_by_rule") if block else None
     return rule if isinstance(rule, str) else None
+
+
+def pause_source(database: sqlite3.Connection, card: Card) -> PauseSource | None:
+    """Why `card` paused for user approval: an Ask first rule, a Needs approval setting, Atlas's
+    safety floor, or Auto Review; None when not applicable."""
+    if paused_by_rule(database, card) is not None:
+        return "ask_first_rule"
+    block = auto_review_blocks.of_card(database, card.id)
+    if block is not None:
+        return "safety_floor" if block.verdict.get("decision") == FLOOR_HELD else "auto_review"
+    if (
+        card.connection_id is not None
+        and (action := action_permissions.action_of(card))
+        and permission_levels.permission(database, card.connection_id, action).level
+        == "needs_approval"
+    ):
+        return "needs_approval"
+    return None
 
 
 def drafts_off(database: sqlite3.Connection, card: Card, *, now: float) -> None:

@@ -54,7 +54,7 @@ import { $needsClick } from "../../store/voice";
 import { AskingParts, useAsking } from "./card-asking";
 import { useStore } from "@nanostores/react";
 import { AddPasskeyBar, ChargeShown } from "./card-charge";
-import { AllowNextTime, AutoReviewKeys, PausedByRule } from "./AutoReviewCard";
+import { AllowNextTime, AutoReviewKeys, PausedByRule, PausedBySetting } from "./AutoReviewCard";
 import { ChangedInRevision, revisedLabels } from "./card-parts";
 import { OpenIn, settledOutcome, useCardState } from "./CardActionState";
 import { setAside } from "../../../shared/card-outcome";
@@ -195,6 +195,9 @@ export function ApprovalCardView({
         onSaveDraft={shown.saveDraft}
       />
       {card.paused_by_rule && <PausedByRule rule={card.paused_by_rule} waiting={waiting} />}
+      {!card.paused_by_rule && card.pause_source === "needs_approval" && (
+        <PausedBySetting waiting={waiting} />
+      )}
       {waiting && !spoken && recipients.carriesRule && recipients.rule && (
         <AddingRecipients rule={recipients.rule} />
       )}

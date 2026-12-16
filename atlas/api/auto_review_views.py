@@ -88,6 +88,7 @@ def auto_review_block(card: Card) -> AutoReviewBlock | None:
         if payload.get("failure") in _WHY_FAILED
         else None,
         app=_app(card),
+        site=_site(card),
         lines=_lines(card),
     )
 
@@ -157,11 +158,12 @@ def auto_review_title(card: Card, routine: str | None = None) -> str:
         does = _ROUTINE_STARTS[action].format(name=f"“{routine}”" if routine else "")
         return f"Allow Atlas to {' '.join(does.split())}?"
     if tool == "WebFetch":
-        arguments = cast(dict[str, Any], card.payload.get("arguments") or {})
-        site = site_of(arguments) or site_of(_evidence(card))
+        site = _site(card)
         does = f"read a page on {site}" if site else "read a web page"
+    elif tool == "Computer" and (site := _site(card)):
+        does = f"act on {site}"
     elif works_the_computer(tool) and tool not in _DOES:
-        site = site_of(_evidence(card))
+        site = _site(card)
         does = f"act on {site}" if site else "act on a website"
     elif tool in _AS_ITS_CARD_SAYS and (drawn := _drawn(card, tool)) is not None:
         does = drawn.heading[:1].lower() + drawn.heading[1:]
@@ -195,3 +197,8 @@ def _drawn(card: Card, tool: str) -> action_cards.Drawn | None:
 def _evidence(card: Card) -> dict[str, Any]:
     evidence = card.payload.get("context")
     return cast(dict[str, Any], evidence) if isinstance(evidence, dict) else {}
+
+
+def _site(card: Card) -> str | None:
+    arguments = cast(dict[str, Any], card.payload.get("arguments") or {})
+    return site_of(arguments) or site_of(_evidence(card))

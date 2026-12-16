@@ -479,6 +479,8 @@ export interface AutoReviewBlock {
    * the engine always names it.
    */
   app: string;
+  /** The website domain the blocked action targets (e.g. stripe.com) when known; null otherwise. */
+  site?: string | null;
   /** Each argument of the call, labelled in words. */
   lines: ActionLine[];
 }
@@ -1588,6 +1590,8 @@ export type DraftRuleOutcome = "on_send" | "added" | "not_sent" | "not_saved";
 
 export type AllowedRecipientOutcome = "on_send" | "added" | "not_sent";
 
+export type PauseSource = "ask_first_rule" | "needs_approval" | "safety_floor" | "auto_review";
+
 /** Something Atlas wants to do that waits for the user's yes, or what became of it. */
 export interface ApprovalCard {
   financial?: FinancialView | null;
@@ -1657,6 +1661,11 @@ export interface ApprovalCard {
    * first rule"), on an Auto Review card or a card a block kept waiting; null otherwise.
    */
   paused_by_rule?: string | null;
+  /**
+   * Why this action paused for approval: your Ask first rule, your Needs approval setting, Atlas's
+   * safety floor, or Auto Review; null when not applicable.
+   */
+  pause_source?: PauseSource | null;
   /**
    * The mode on an email or Slack draft card: "draft" while that account's sends wait on their
    * draft card, which offers Send without a draft from now on (`approval.drafts_off`); "send" once

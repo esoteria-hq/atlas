@@ -1,6 +1,7 @@
 // An Auto Review card (`auto_review.action`): an action Auto Review blocked or couldn't review.
-import { use, useState } from "react";
+import { use, useState, type ReactNode } from "react";
 import type { ApprovalCard, AutoReviewBlock } from "../../../contract/generated";
+import { hasHiddenUnicode } from "../../../shared/command-segments";
 import { CardFoot, CardMainKey, CardRuleBox } from "../../components/card-frame";
 import { CardMore } from "../../components/card-more";
 import { Icon } from "../../components/icon";
@@ -10,13 +11,14 @@ import { press } from "../../store/voice";
 import { NOT_NOW } from "../../components/not-now-key";
 import { notNowOf } from "./card-bars";
 import { Lines } from "./card-parts";
-import { CommandBlock } from "./command-text";
+import { CommandBlock, InlineUnicodeText } from "./command-text";
 
 const COMMAND_APPS = new Set(["Cloud computer", "Mac", "PC", "Windows", "Linux", "Computer"]);
 
 export const ALWAYS_ALLOW = "Always allow";
 export const DENY = "Deny";
 const PAUSED_BY = "Paused by your Ask first rule";
+const PAUSED_BY_SETTING = "Paused by your Needs approval setting";
 const ADDED_RULE = "Added to your Allow rules";
 export const ALLOW_NEXT_TIME = "Always allow next time";
 export const SAVED_TO_ALLOW_RULES = "Saved to your Allow rules";
@@ -37,6 +39,25 @@ export function PausedByRule({ rule, waiting }: { rule: string; waiting: boolean
   return (
     <CardRuleBox label={PAUSED_BY} action={edit}>
       {rule}
+    </CardRuleBox>
+  );
+}
+
+export function PausedBySetting({ waiting }: { waiting: boolean }) {
+  const navigator = use(NavigatorContext);
+  const edit =
+    waiting && navigator ? (
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => navigator.go("settings", { tab: "connectors" })}
+      >
+        Edit setting
+      </Button>
+    ) : undefined;
+  return (
+    <CardRuleBox label={PAUSED_BY_SETTING} action={edit}>
+      This action is set to Needs approval.
     </CardRuleBox>
   );
 }
@@ -101,15 +122,21 @@ export function AutoReviewShown({
   const command = COMMAND_APPS.has(block.app)
     ? block.lines.find((line) => line.label === "Command")
     : undefined;
+  const rawLines = block.lines
+    .filter((line) => line !== command)
+    .map(({ label, value }): [string, string] => plainLine(label, value));
+  const hasWebsiteLine = rawLines.some(([label]) => label.toLowerCase() === "website");
+  const withSite: [string, string][] =
+    block.site && !hasWebsiteLine ? [["Website", block.site], ...rawLines] : rawLines;
+  const shownLines: [string, ReactNode][] = withSite.map(([label, value]) => [
+    label,
+    hasHiddenUnicode(value) ? <InlineUnicodeText text={value} /> : value,
+  ]);
   return (
     <div className="flex flex-col gap-1.5">
       <section aria-label={`In ${block.app}`}>
         {command && <CommandBlock command={command.value} className="mb-1" />}
-        <Lines
-          lines={block.lines
-            .filter((line) => line !== command)
-            .map(({ label, value }): [string, string] => plainLine(label, value))}
-        />
+        <Lines lines={shownLines} />
       </section>
       {!pausedBy && block.review_failed && (
         <p className="m-0 text-meta text-ink-3">
