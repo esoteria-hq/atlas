@@ -143,7 +143,7 @@ def reviewer(
         clock=clock,
         side_pool=side_pool,
     )
-    return Reviewer(transport, named.effort, database, second_look=True)
+    return Reviewer(transport, named.effort, database, second_look=named.second_look)
 
 
 _SECOND_LOOK_NOTE = (

@@ -294,11 +294,19 @@ def subagent_models() -> dict[str, str]:
 
 
 def reviewer_model() -> ReviewerModel:
-    """Auto Review's own model and effort, models.yaml's `llm.reviewer`; a bad effort raises.
-    Without that line (or either half of it) Auto Review runs on `llm.model` at low effort."""
+    """Auto Review's own model and effort, models.yaml's `llm.reviewer`; a bad effort or
+    non-boolean `second_look` raises. Without that line (or either half of it) Auto Review runs on
+    `llm.model` at low effort."""
     llm = _section(_load(paths.models_file()), "llm")
     reviewer = {"model": llm["model"], "effort": "low", **_section(llm, "reviewer")}
-    return ReviewerModel(model=str(reviewer["model"]), effort=_effort(reviewer, "effort"))
+    second_look = reviewer.get("second_look", False)
+    if not isinstance(second_look, bool):
+        raise ValueError(f"models.yaml llm.reviewer.second_look is {second_look!r}, not a boolean")
+    return ReviewerModel(
+        model=str(reviewer["model"]),
+        effort=_effort(reviewer, "effort"),
+        second_look=second_look,
+    )
 
 
 def _compress_at(llm: dict[str, Any]) -> int:

@@ -6,7 +6,9 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+import yaml
 
+from atlas import config, paths
 from atlas.harness import auto_review
 from atlas.harness.auto_review import Excerpt, ProposedAction, RuleSentences, Verdict
 from atlas.store.db import connect
@@ -110,3 +112,21 @@ async def test_second_look_clears_false_positive_block_and_keeps_confirmed_or_fa
     paused = await auto_review.check(rechecking, SEND_TO_SAM, excerpt, ask_rules)
     assert isinstance(paused, Verdict) and paused.paused_by_rule == ask_rule
     assert len(fake_openai.side_requests) == before + 1
+
+
+def test_reviewer_reads_second_look_from_models_yaml(
+    fake_openai: FakeOpenAI, database: Any
+) -> None:
+    models = paths.models_file()
+    settings = yaml.safe_load(models.read_text())
+    assert auto_review.reviewer(fake_openai.client(), database).second_look is False
+
+    settings["llm"]["reviewer"] = {**settings["llm"].get("reviewer", {}), "second_look": True}
+    models.write_text(yaml.safe_dump(settings))
+    assert config.reviewer_model().second_look is True
+    assert auto_review.reviewer(fake_openai.client(), database).second_look is True
+
+    settings["llm"]["reviewer"]["second_look"] = "yes"
+    models.write_text(yaml.safe_dump(settings))
+    with pytest.raises(ValueError, match="second_look"):
+        config.reviewer_model()
