@@ -3,6 +3,7 @@ and the user's people."""
 
 import asyncio
 import json
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -132,6 +133,29 @@ class _Outlook:
         return await line.call(
             lambda token: outlook.attachment(http, token, message_id, attachment_id)
         )
+
+    async def bulk_modify_messages(
+        self,
+        line: Line,
+        message_ids: Sequence[str],
+        operation: outlook.BulkMailOp,
+        *,
+        destination_folder_id: str | None = None,
+    ) -> outlook.BulkMailResult:
+        http = line.http
+        return await line.call(
+            lambda token: outlook.bulk_modify_messages(
+                http,
+                token,
+                message_ids,
+                operation,
+                destination_folder_id=destination_folder_id,
+            )
+        )
+
+    async def export_eml(self, line: Line, message_id: str) -> bytes:
+        http = line.http
+        return await line.call(lambda token: outlook.export_eml(http, token, message_id))
 
     async def signature(self, line: Line) -> str:
         # Outlook keeps signatures in the user's mail app, where Microsoft Graph can't read them.
@@ -478,6 +502,24 @@ async def deleted_items(line: Line) -> str:
     return await line.call(lambda token: outlook.folder_id(http, token, "deleteditems"))
 
 
+async def bulk_modify_messages(
+    line: Line,
+    message_ids: Sequence[str],
+    operation: outlook.BulkMailOp,
+    *,
+    destination_folder_id: str | None = None,
+) -> outlook.BulkMailResult:
+    """Apply a bulk Outlook mail operation through Microsoft Graph `$batch`."""
+    return await _OUTLOOK.bulk_modify_messages(
+        line, message_ids, operation, destination_folder_id=destination_folder_id
+    )
+
+
+async def export_eml(line: Line, message_id: str) -> bytes:
+    """Download an Outlook message as raw RFC 822 `.eml` bytes."""
+    return await _OUTLOOK.export_eml(line, message_id)
+
+
 async def _draft(line: Line, email: Outgoing) -> str:
     http = line.http
     draft = await line.call(lambda token: outlook.create_draft(http, token, email))
@@ -506,6 +548,8 @@ async def _attach(line: Line, draft: str, file: tuple[str, str, bytes]) -> None:
     await line.call(lambda token: outlook.attach(http, token, draft, file))
 
 
+_OUTLOOK = _Outlook()
+
 CLIENTS = Clients(
     products={
         "mail": "Outlook",
@@ -513,7 +557,7 @@ CLIENTS = Clients(
         "files": "OneDrive",
         "contacts": "Contacts",
     },
-    mail=_Outlook(),
+    mail=_OUTLOOK,
     mail_reading=_OutlookReading(),
     calendar=_OutlookCalendar(),
     calendar_reading=_OutlookCalendarReading(),

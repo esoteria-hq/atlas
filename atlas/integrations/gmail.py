@@ -5,6 +5,7 @@ history id, their headers only, the send-as addresses and the history id. Each f
 request (or a few, in order) and what it costs of Gmail's per-user quota (`LIMITS`), which the
 caller keeps within before it."""
 
+import asyncio
 import base64
 import html
 import re
@@ -15,7 +16,28 @@ from typing import Any
 
 import httpx
 
-from atlas.integrations.errors import ProviderError, provider_error
+from atlas.integrations.errors import ProviderError
+from atlas.integrations.gmail_extras import (
+    GmailQuotaExceeded as GmailQuotaExceeded,
+)
+from atlas.integrations.gmail_extras import (
+    gmail_error,
+)
+from atlas.integrations.gmail_extras import (
+    is_gmail_quota_error as is_gmail_quota_error,
+)
+from atlas.integrations.gmail_extras import (
+    relaxed_search_query as relaxed_search_query,
+)
+from atlas.integrations.gmail_extras import (
+    search_spam as search_spam,
+)
+from atlas.integrations.gmail_extras import (
+    spam_query as spam_query,
+)
+from atlas.integrations.gmail_extras import (
+    unspam_message as unspam_message,
+)
 from atlas.integrations.limits import Limit
 from atlas.integrations.mail_text import html_to_text, shown_inside
 from atlas.integrations.mail_types import (
@@ -137,6 +159,17 @@ async def thread_ids(
         http, access_token, "/threads", {"q": query, "maxResults": limit, "fields": "threads(id)"}
     )
     return [str(thread["id"]) for thread in listed.get("threads", [])]
+
+
+async def search(
+    http: httpx.AsyncClient, access_token: str, fields: SearchFields, *, zone: tzinfo, limit: int
+) -> list[ThreadSummary]:
+    """Threads matching `fields`, newest first, with one relaxed fallback when a strict query
+    returns zero matches. Raises GmailQuotaExceeded or ProviderError."""
+    ids = await thread_ids(http, access_token, search_query(fields, zone), limit=limit)
+    if not ids and (fallback := relaxed_search_query(fields, zone)):
+        ids = await thread_ids(http, access_token, fallback, limit=limit)
+    return list(await asyncio.gather(*(thread_summary(http, access_token, tid) for tid in ids)))
 
 
 async def thread_summary(
@@ -580,7 +613,7 @@ async def _post(
         _BASE + path, params=params, json=body, headers={"Authorization": f"Bearer {access_token}"}
     )
     if response.is_error:
-        raise provider_error("Google", response)
+        raise gmail_error(response)
     return response.json() if response.content else {}
 
 
@@ -596,7 +629,7 @@ async def _put(
         _BASE + path, params=params, json=body, headers={"Authorization": f"Bearer {access_token}"}
     )
     if response.is_error:
-        raise provider_error("Google", response)
+        raise gmail_error(response)
     return response.json() if response.content else {}
 
 
@@ -609,7 +642,7 @@ async def _get(http: httpx.AsyncClient, access_token: str, path: str, params: Js
         _BASE + path, params=params, headers={"Authorization": f"Bearer {access_token}"}
     )
     if response.is_error:
-        raise provider_error("Google", response)
+        raise gmail_error(response)
     return response.json() if response.content else {}
 
 

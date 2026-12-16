@@ -31,6 +31,24 @@ from atlas.integrations.mail_types import (
 )
 from atlas.integrations.mail_unwrap import unwrap_hard_wrapped
 from atlas.integrations.microsoft import GRAPH
+from atlas.integrations.outlook_bulk import (
+    GRAPH_BATCH_LIMIT as GRAPH_BATCH_LIMIT,
+)
+from atlas.integrations.outlook_bulk import (
+    BulkMailOp as BulkMailOp,
+)
+from atlas.integrations.outlook_bulk import (
+    BulkMailResult as BulkMailResult,
+)
+from atlas.integrations.outlook_bulk import (
+    bulk_modify_messages as bulk_modify_messages,
+)
+from atlas.integrations.outlook_bulk import (
+    export_eml as export_eml,
+)
+from atlas.integrations.outlook_bulk import (
+    fallback_filter,
+)
 from atlas.integrations.outlook_reading import received_seconds
 from atlas.integrations.url_parts import segment
 
@@ -129,6 +147,14 @@ async def search(
             params["$filter"] = " and ".join(clauses)
     found = await _get(http, access_token, "/me/messages", params)
     messages: list[Json] = found.get("value", [])
+    if query and not messages and (odata_filter := fallback_filter(fields, zone)):
+        fallback_params: Json = {
+            "$select": _LIST,
+            "$top": min(limit * 5, 250),
+            "$filter": odata_filter,
+        }
+        fallback_found = await _get(http, access_token, "/me/messages", fallback_params)
+        messages = fallback_found.get("value", [])
     if fields.unread:
         messages = [message for message in messages if not message.get("isRead", True)]
     if query and (fields.after or fields.before):
