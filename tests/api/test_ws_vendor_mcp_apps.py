@@ -1,4 +1,4 @@
-"""The 13 apps reached through their own MCP servers."""
+"""The 12 apps reached through their own MCP servers."""
 
 import json
 from datetime import timedelta
@@ -348,10 +348,9 @@ def test_each_apps_deletes_admin_and_run_anything_tools_are_refused_by_name_with
     ("app", "name"),
     [
         ("fireflies", "Fireflies"),
-        ("intercom", "Intercom"),
     ],
 )
-def test_the_two_apps_whose_vendors_havent_let_atlas_in_are_off_the_page_and_cant_connect(
+def test_the_apps_whose_vendors_havent_let_atlas_in_are_off_the_page_and_cant_connect(
     rpc: Rpc, app: str, name: str
 ) -> None:
     listed = [c["id"] for c in rpc.call("connector.list")["connectors"]]

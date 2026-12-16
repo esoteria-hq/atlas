@@ -59,6 +59,7 @@ def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
         ("streak", "crm", "sign_in", True),
         ("copper", "crm", "sign_in", True),
         ("nutshell", "crm", "key", True),
+        ("intercom", "crm", "key", True),
         ("dataverse", "crm", "sign_in", True),
         ("zoho_crm", "crm", "sign_in", True),
         ("apollo", "find_people", "sign_in", True),
@@ -108,8 +109,7 @@ def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
         ("zoho_books", "finance", "sign_in", True),
         ("google", "mail_and_calendar", "sign_in", True),
         ("microsoft", "mail_and_calendar", "sign_in", True),
-        # Apps on their own MCP servers; Intercom and Fireflies stay off until their vendors let
-        # Atlas in.
+        # Apps on their own MCP servers; Fireflies stays off until its vendor lets Atlas in.
         ("calendly", "mail_and_calendar", "sign_in", True),
         ("slack", "chat", "sign_in", True),
         ("figma", "docs", "sign_in_or_key", True),
@@ -129,6 +129,9 @@ def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
         ("zoho_desk", "projects", "sign_in", True),
         ("linear", "code", "sign_in_or_key", True),
         ("github", "code", "sign_in_or_key", True),
+        ("datadog", "code", "key", True),
+        ("pagerduty", "code", "key", True),
+        ("aws", "code", "key", True),
     ]
 
 
@@ -328,6 +331,7 @@ def test_a_connector_whose_client_secret_is_missing_is_listed_as_not_offered_her
         # Copper signs in only through the app Esoteria registers with it.
         ("copper", False),
         ("nutshell", True),
+        ("intercom", True),
         ("dataverse", False),
         ("zoho_crm", False),
         ("apollo", True),
@@ -402,6 +406,9 @@ def test_a_connector_whose_client_secret_is_missing_is_listed_as_not_offered_her
         ("zoho_desk", False),
         ("linear", True),
         ("github", True),
+        ("datadog", True),
+        ("pagerduty", True),
+        ("aws", True),
     ]
 
 

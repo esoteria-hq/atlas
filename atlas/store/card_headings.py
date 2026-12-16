@@ -710,6 +710,7 @@ HOLDING: dict[str, str] = {
     "graph.transcripts": "A Teams meeting transcript",
     "linear.issue": "An issue changed in Linear",
     "mail.changed": "New mail in {app}",
+    "pagerduty.incident": "An incident changed in PagerDuty",
     "slack.thread": "A Slack conversation moved",
 }
 

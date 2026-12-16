@@ -34,7 +34,6 @@ type Provider = Literal[
     "affinity",
     "activecampaign",
     "copper",
-    "intercom",
     "hunter",
     "prospeo",
     "rocketreach",
@@ -110,6 +109,10 @@ type KeyProvider = Literal[
     "pipedrive",
     "notion",
     "okta",
+    "datadog",
+    "pagerduty",
+    "aws",
+    "intercom",
 ]
 # A provider the user signs in to or connects with a key: one both lists name.
 type SignInOrKeyProvider = Literal["stripe", "linear", "github", "figma", "pipedrive", "notion"]

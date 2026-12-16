@@ -1,0 +1,768 @@
+{
+  "source": "https://docs.datadoghq.com/api/latest/",
+  "operations": [
+    {
+      "id": "validate_keys",
+      "method": "GET",
+      "path": "/api/v1/validate",
+      "about": "Validate that the connected Datadog API key is active for the configured site.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_monitors",
+      "method": "GET",
+      "path": "/api/v1/monitor",
+      "about": "List Datadog monitors filtered by group state, name, scope tags, or monitor tags.",
+      "reads": true,
+      "parameters": {
+        "group_states": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated group states to filter by, such as alert,warn,no data."
+        },
+        "name": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Substring filter on monitor name."
+        },
+        "tags": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated scope tags, such as env:prod,service:api."
+        },
+        "monitor_tags": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated tags attached to the monitor itself."
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Zero-indexed page number."
+        },
+        "page_size": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum monitors to return per page (up to 100)."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_states": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "tags": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "monitor_tags": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_monitor",
+      "method": "GET",
+      "path": "/api/v1/monitor/{monitor_id}",
+      "about": "Read a single Datadog monitor's query, thresholds, mute status, and group states.",
+      "reads": true,
+      "parameters": {
+        "monitor_id": {
+          "in": "path",
+          "type": "integer",
+          "required": true,
+          "about": "Datadog monitor ID."
+        },
+        "group_states": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated group states to include, such as all, alert, warn, or no data."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "monitor_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "group_states": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["monitor_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_logs",
+      "method": "POST",
+      "path": "/api/v2/logs/events/search",
+      "about": "Search Datadog log events using a log query, time window, sort order, and page limit.",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "filter": "object: Search filter with query, from, to, and optional indexes.",
+        "sort": "string: Sort order, either timestamp or -timestamp.",
+        "page": "object: Pagination with optional cursor and limit (1-1000)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "maxLength": 2048
+              },
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "indexes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "maxItems": 50
+              }
+            },
+            "additionalProperties": false
+          },
+          "sort": {
+            "type": "string",
+            "enum": ["timestamp", "-timestamp"]
+          },
+          "page": {
+            "type": "object",
+            "properties": {
+              "cursor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "query_metrics",
+      "method": "GET",
+      "path": "/api/v1/query",
+      "about": "Query Datadog timeseries metric points over a Unix epoch timestamp range.",
+      "reads": true,
+      "parameters": {
+        "from": {
+          "in": "query",
+          "type": "integer",
+          "required": true,
+          "about": "Start of the queried time range in Unix epoch seconds."
+        },
+        "to": {
+          "in": "query",
+          "type": "integer",
+          "required": true,
+          "about": "End of the queried time range in Unix epoch seconds."
+        },
+        "query": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Datadog metric query string, such as avg:system.cpu.user{*}."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": ["from", "to", "query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_dashboards",
+      "method": "GET",
+      "path": "/api/v1/dashboard",
+      "about": "List Datadog dashboards with optional pagination and shared-only filtering.",
+      "reads": true,
+      "parameters": {
+        "filter_shared": {
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "about": "When true, return only shared dashboards."
+        },
+        "count": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum dashboards to return."
+        },
+        "start": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Zero-indexed starting offset."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "filter_shared": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_dashboard",
+      "method": "GET",
+      "path": "/api/v1/dashboard/{dashboard_id}",
+      "about": "Read a single Datadog dashboard definition including its widgets and metric queries.",
+      "reads": true,
+      "parameters": {
+        "dashboard_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Datadog dashboard ID, such as abc-123-def."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dashboard_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["dashboard_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_incidents",
+      "method": "GET",
+      "path": "/api/v2/incidents",
+      "about": "List Datadog incidents with optional related resources and pagination.",
+      "reads": true,
+      "parameters": {
+        "include": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated related objects to include, such as users."
+        },
+        "page": {
+          "in": "query",
+          "type": "object",
+          "required": false,
+          "about": "Pagination object with size (1-100) and offset (>= 0)."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "page": {
+            "type": "object",
+            "properties": {
+              "size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_incident",
+      "method": "GET",
+      "path": "/api/v2/incidents/{incident_id}",
+      "about": "Read full details, severity, state, and metadata for a single Datadog incident.",
+      "reads": true,
+      "parameters": {
+        "incident_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Datadog incident UUID."
+        },
+        "include": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated related objects to include, such as users."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "include": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": ["incident_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_slos",
+      "method": "GET",
+      "path": "/api/v1/slo",
+      "about": "List Datadog Service Level Objectives (SLOs) filtered by IDs, name query, or tags.",
+      "reads": true,
+      "parameters": {
+        "ids": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated SLO IDs."
+        },
+        "query": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Substring search against SLO name."
+        },
+        "tags_query": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Substring search against SLO tags."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum SLOs to return (up to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Number of SLOs to skip."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "tags_query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_services",
+      "method": "GET",
+      "path": "/api/v2/services/definitions",
+      "about": "List service definitions from the Datadog Service Catalog with owners and links.",
+      "reads": true,
+      "parameters": {
+        "page": {
+          "in": "query",
+          "type": "object",
+          "required": false,
+          "about": "Pagination object with size (1-100) and number (>= 0)."
+        },
+        "schema_version": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Service definition schema version, such as v2, v2.1, or v2.2."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "object",
+            "properties": {
+              "size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "number": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          },
+          "schema_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "mute_monitor",
+      "method": "POST",
+      "path": "/api/v1/monitor/{monitor_id}/mute",
+      "about": "Mute a Datadog monitor across all scopes or a specific tag scope until an optional end time.",
+      "reads": false,
+      "parameters": {
+        "monitor_id": {
+          "in": "path",
+          "type": "integer",
+          "required": true,
+          "about": "Datadog monitor ID to mute."
+        }
+      },
+      "body": {
+        "scope": "string: Optional tag scope to mute, such as host:web-1. Omit to mute all scopes.",
+        "end": "integer: Optional POSIX timestamp in seconds when the mute expires."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "monitor_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": ["monitor_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "unmute_monitor",
+      "method": "POST",
+      "path": "/api/v1/monitor/{monitor_id}/unmute",
+      "about": "Unmute a Datadog monitor for a specific tag scope or across all scopes.",
+      "reads": false,
+      "parameters": {
+        "monitor_id": {
+          "in": "path",
+          "type": "integer",
+          "required": true,
+          "about": "Datadog monitor ID to unmute."
+        }
+      },
+      "body": {
+        "scope": "string: Optional tag scope to unmute.",
+        "all_scopes": "boolean: When true, clear mutes across every scope on the monitor."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "monitor_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "all_scopes": {
+            "type": "boolean"
+          }
+        },
+        "required": ["monitor_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_incident",
+      "method": "POST",
+      "path": "/api/v2/incidents",
+      "about": "Create a new Datadog incident with a title, customer impact flag, and optional fields.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "object: JSON:API incident payload with type='incidents' and attributes."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "incidents"
+              },
+              "attributes": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "customer_impacted": {
+                    "type": "boolean"
+                  },
+                  "customer_impact_scope": {
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "fields": {
+                    "type": "object"
+                  },
+                  "notification_handles": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "display_name": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "handle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": ["handle"],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 50
+                  }
+                },
+                "required": ["title", "customer_impacted"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["type", "attributes"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_incident",
+      "method": "PATCH",
+      "path": "/api/v2/incidents/{incident_id}",
+      "about": "Update an existing Datadog incident's title, state, severity, impact, or fields.",
+      "reads": false,
+      "parameters": {
+        "incident_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Datadog incident UUID to update."
+        }
+      },
+      "body": {
+        "data": "object: JSON:API incident update payload with id, type='incidents', and attributes."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "type": {
+                "type": "string",
+                "const": "incidents"
+              },
+              "attributes": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "customer_impacted": {
+                    "type": "boolean"
+                  },
+                  "customer_impact_scope": {
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "detected": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "resolved": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "fields": {
+                    "type": "object"
+                  },
+                  "notification_handles": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "display_name": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "handle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": ["handle"],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 50
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": ["id", "type", "attributes"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["incident_id", "data"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

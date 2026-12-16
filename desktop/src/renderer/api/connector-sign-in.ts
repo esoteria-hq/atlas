@@ -152,7 +152,6 @@ export const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; tic
       "If Ramp says you can't connect, ask a Ramp admin to let you use Ramp MCP under Company, then Integrations.",
     ticks: false,
   },
-  intercom: { hint: "Sign in to Intercom if it asks, then allow Atlas.", ticks: false },
   calendly: { hint: "Log in to Calendly if it asks, then allow Atlas.", ticks: false },
   fireflies: { hint: "Sign in to Fireflies if it asks, then allow Atlas.", ticks: false },
   dropbox: { hint: "Sign in to Dropbox if it asks, then allow Atlas.", ticks: false },

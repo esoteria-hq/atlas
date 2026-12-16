@@ -4423,7 +4423,6 @@ export type Provider =
   | "affinity"
   | "activecampaign"
   | "copper"
-  | "intercom"
   | "hunter"
   | "prospeo"
   | "rocketreach"
@@ -4496,7 +4495,11 @@ export type KeyProvider =
   | "figma"
   | "pipedrive"
   | "notion"
-  | "okta";
+  | "okta"
+  | "datadog"
+  | "pagerduty"
+  | "aws"
+  | "intercom";
 
 export type SignInOrKeyProvider = "stripe" | "linear" | "github" | "figma" | "pipedrive" | "notion";
 
@@ -18067,6 +18070,14 @@ export const APP_SITES = {
   figma: ["figma.com"],
   fireflies: ["app.fireflies.ai"],
   folk: ["app.folk.app"],
+  aws: ["console.aws.amazon.com"],
+  datadog: [
+    "app.datadoghq.com",
+    "us3.datadoghq.com",
+    "us5.datadoghq.com",
+    "app.datadoghq.eu",
+    "ap1.datadoghq.com",
+  ],
   github: ["github.com"],
   google: [
     "mail.google.com",
@@ -18101,6 +18112,7 @@ export const APP_SITES = {
   navan: ["app.navan.com", "login.navan.com"],
   notion: ["notion.so"],
   nutshell: ["app.nutshell.com"],
+  pagerduty: ["app.pagerduty.com", "app.eu.pagerduty.com"],
   pipedrive: ["pipedrive.com"],
   quickbooks: ["app.qbo.intuit.com", "qbo.intuit.com"],
   ramp: ["app.ramp.com"],

@@ -6,7 +6,14 @@ from typing import Any, cast
 import httpx
 
 from atlas.apps import App
-from atlas.integrations import api_apps, mail_knowledge_api, twilio_messaging, whatsapp_messaging
+from atlas.integrations import (
+    api_apps,
+    aws_api,
+    datadog_api,
+    mail_knowledge_api,
+    twilio_messaging,
+    whatsapp_messaging,
+)
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.keys import KeyAccount, KeyRefused
 
@@ -54,9 +61,16 @@ async def bright_data(
 
 
 type Check = Callable[[App, httpx.AsyncClient, str, Mapping[str, str]], Awaitable[KeyAccount]]
+type SecretCheck = Callable[
+    [App, httpx.AsyncClient, str, Mapping[str, str], Mapping[str, str]], Awaitable[KeyAccount]
+]
 CUSTOM_CHECKS: dict[str, Check] = {
     "bright_data": bright_data,
     "twilio": twilio_messaging.check_key,
     "glean": mail_knowledge_api.check_glean,
     "whatsapp_business": whatsapp_messaging.check_key,
+}
+CUSTOM_SECRET_CHECKS: dict[str, SecretCheck] = {
+    "datadog": datadog_api.check_key,
+    "aws": aws_api.check_key,
 }

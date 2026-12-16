@@ -65,7 +65,7 @@ async def add_key(
     for value in secrets.values():
         remember(value)
     try:
-        account = await check_key(provider, key, settings)
+        account = await check_key(provider, key, settings, secrets)
         if params.connector == "twilio":
             from atlas.integrations import twilio_messaging
 

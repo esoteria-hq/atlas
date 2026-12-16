@@ -248,6 +248,10 @@ APP_CATEGORIES: dict[str, AppCategory] = {
     "docusign": "operations",
     "x": "marketing",
     "linkedin_publish": "marketing",
+    "datadog": "engineering",
+    "pagerduty": "engineering",
+    "aws": "engineering",
+    "intercom": "support",
 }
 
 # A hosted app's category (`hosted_mcp_catalog.json`): its own, by its preset's or service's id,

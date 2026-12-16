@@ -75,7 +75,7 @@ from atlas.integrations.sign_out_reasons import (
     repeat_google_revocation_note,
     stop_retrying,
 )
-from atlas.integrations.tokens import load_key
+from atlas.integrations.tokens import load_key, load_key_secrets
 from atlas.native_connectors import NATIVE_CONNECTORS, NativeConnector, native_connector
 from atlas.sales_apps import NATIVE_APPS
 from atlas.store.connections import (
@@ -209,6 +209,10 @@ class Reach:
     @property
     def settings(self) -> Mapping[str, str]:
         return self.connection.settings
+
+    @property
+    def secrets(self) -> Mapping[str, str]:
+        return load_key_secrets(self.connection.id)
 
     @property
     def scopes(self) -> tuple[str, ...]:

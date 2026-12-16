@@ -50,6 +50,7 @@ OUTSIDE_MESSAGES = frozenset(
         "device.imessage",
         "custom.webhook",
         "linear.issue",
+        "pagerduty.incident",
     }
 )
 
@@ -65,6 +66,7 @@ type ObservationSource = Literal[
     "connection.ready",
     "connection.discovery",
     "custom.webhook",
+    "pagerduty.incident",
     "declared.changed",
     "device.file",
     "device.imessage",
