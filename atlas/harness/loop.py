@@ -53,6 +53,7 @@ from atlas.harness.events import (
     Thinking,
     ToolComplete,
 )
+from atlas.harness.helper_clocks import HelperClocks
 from atlas.harness.loop_guards import LoopGuard
 from atlas.harness.loop_history import model_history
 from atlas.harness.model_errors import AllowanceUsedUp, UsedUpUntil, YourKeyNeeded
@@ -152,6 +153,7 @@ class RunContext:
     prefix_refreshed: bool = False
     owes_send: str = ""
     guard: LoopGuard = field(init=False)
+    clocks: HelperClocks = field(init=False)
     closing: Closing = "checkpoint"
     turn_chars: int = 0
     noted: bool = False
@@ -166,6 +168,7 @@ class RunContext:
         self.guard = LoopGuard(
             self.connection, self.tool_context.run_state.task, execution_policy()
         )
+        self.clocks = HelperClocks.for_run(self)
 
     def now(self) -> float:
         return self.clock().timestamp()
@@ -729,6 +732,7 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
         yield taken
     offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
     await refresh_turn_skills(run, offered=offered, grace=grace)
+    run.clocks.before_model_call(run, grace=grace)
     conversation_notes.write(run, grace)
     task = run.tool_context.run_state.task
     if grace and task:
@@ -769,6 +773,7 @@ def _request(run: RunContext, grace: bool) -> ModelRequest:
 
 def _save_reply(run: RunContext, reply: ModelReply) -> None:
     now = run.now()
+    run.clocks.after_reply(run, now=now, tool_calls=reply.tool_calls)
     task = run.tool_context.run_state.task
     with transaction(run.connection):
         if task and not tasks.same_execution(run.connection, task):
