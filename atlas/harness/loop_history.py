@@ -5,11 +5,15 @@ from typing import TYPE_CHECKING
 
 from atlas.harness import conversation_notes
 from atlas.harness.browser_history import enabled, for_request
+from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_disclosure import apply_disclosures
 from atlas.store.sessions import Message
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
+
+# Output is billed as produced, so the cap costs nothing.
+RUN_ANSWER_TOKENS = 16_000
 
 
 def model_history(run: "RunContext") -> list[Message]:
@@ -27,3 +31,21 @@ def model_history(run: "RunContext") -> list[Message]:
             eager_names={tool["name"] for tool in run.tools},
         )
     return history
+
+
+def model_request(run: "RunContext", *, grace: bool) -> ModelRequest:
+    """Each call is the one before plus what happened since
+    (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
+    return ModelRequest(
+        run.instructions,
+        model_history(run),
+        run.effort,
+        RUN_ANSWER_TOKENS,
+        run.tools,
+        cache_scope=run.cache_scope or run.session_id,
+        runs_own=True,
+        calls_allowed=not grace and not run.answering,
+        recorded_tool_outputs=run.recorded_tool_outputs,
+        reasoning_summary=run.reasoning_summary,
+        note=conversation_notes.private_request(run, grace),
+    )
