@@ -1,5 +1,6 @@
 // Exercise the production Windows chord parser, physical modifier/scan-code matching, and PE GUI subsystem check.
 using System.Buffers.Binary;
+using System.IO;
 using System.Text.Json.Nodes;
 
 static Chord? Read(string text) => Chord.Parse(JsonNode.Parse(text), Chord.AltShiftSpace);

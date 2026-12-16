@@ -1,5 +1,6 @@
 // Portable PE header check for whether an executable uses the Windows GUI subsystem.
 using System.Buffers.Binary;
+using System.IO;
 
 internal static class ExecutableSubsystem
 {
