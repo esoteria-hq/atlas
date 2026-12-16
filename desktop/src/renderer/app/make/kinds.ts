@@ -6,7 +6,23 @@ export type Ratio = "1:1" | "4:3" | "3:4" | "16:9" | "9:16";
 export const RATIOS: readonly Ratio[] = ["1:1", "4:3", "3:4", "16:9", "9:16"];
 export const DEFAULT_RATIO: Ratio = "1:1";
 
-export type PieceKind = "picture" | "deck" | "document" | "sheet" | "canvas" | "video" | "other";
+export type VideoRatio = "16:9" | "9:16" | "1:1";
+
+export const VIDEO_RATIOS: readonly VideoRatio[] = ["16:9", "9:16", "1:1"];
+export const DEFAULT_VIDEO_RATIO: VideoRatio = "16:9";
+
+export type VideoDuration = "5s" | "8s" | "10s";
+
+export const VIDEO_DURATIONS: readonly VideoDuration[] = ["5s", "8s", "10s"];
+export const DEFAULT_VIDEO_DURATION: VideoDuration = "5s";
+
+export type AudioVoice = "Narrator" | "Warm" | "Crisp" | "Conversational";
+
+export const AUDIO_VOICES: readonly AudioVoice[] = ["Narrator", "Warm", "Crisp", "Conversational"];
+export const DEFAULT_AUDIO_VOICE: AudioVoice = "Narrator";
+
+export type PieceKind =
+  "picture" | "deck" | "document" | "sheet" | "canvas" | "video" | "audio" | "other";
 
 export const KIND_MARK: Record<PieceKind, IconName> = {
   picture: "camera",
@@ -15,6 +31,7 @@ export const KIND_MARK: Record<PieceKind, IconName> = {
   sheet: "grid",
   canvas: "dashboard",
   video: "play",
+  audio: "wave",
   other: "file",
 };
 
@@ -100,15 +117,13 @@ export const KINDS: readonly MakeKind[] = [
     startsWith: "Make a video: ",
     frame: [16, 9],
     mark: KIND_MARK.video,
-    coming: true,
   },
   {
     id: "audio",
     word: "Audio",
     startsWith: "Make audio: ",
     frame: [4, 3],
-    mark: "wave",
-    coming: true,
+    mark: KIND_MARK.audio,
   },
 ];
 
@@ -142,6 +157,18 @@ export function kindsFor(
     else if (ours?.coming) coming.push({ ...ours, coming: true });
   }
   return [...ready, ...coming];
+}
+
+export function mediaKind(
+  kind: MakeKind,
+  videoRatio: VideoRatio,
+  videoDuration: VideoDuration,
+  audioVoice: AudioVoice,
+): MakeKind {
+  if (kind.id === "video")
+    return { ...kind, startsWith: `Make a video (${videoRatio}, ${videoDuration}): ` };
+  if (kind.id === "audio") return { ...kind, startsWith: `Make audio (${audioVoice} voice): ` };
+  return kind;
 }
 
 export function askOf(kind: MakeKind, words: string, ratio: Ratio = DEFAULT_RATIO): string {

@@ -11,11 +11,13 @@ import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
 
-export function MakeModelStrip({ image }: { image: ImageView }) {
+export function MakeModelStrip({ image, kind = "picture" }: { image: ImageView; kind?: string }) {
   const engine = useEngine();
   const queries = useQueryClient();
   const navigator = useNavigator();
   const [busy, setBusy] = useState(false);
+
+  if (kind !== "picture") return null;
 
   const reusable = image.models.find((model) => model.provider.key_from !== null) ?? null;
 
