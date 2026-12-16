@@ -1,7 +1,8 @@
 // Info cards under Atlas's reply in a chat: what its `show_info_cards` steps showed, in the
 // order Atlas gave them. Plain cards without interactive sub-models stay compact rows with only
-// an external Open link; cards with structured product, shipment, place, flight, hotel, dining, or
-// event metadata render interactive controls that dispatch follow-up prompts into chat.
+// an external Open link; cards with structured product, shipment, place, flight, hotel, dining,
+// event, finance spend, or portfolio metadata render interactive controls that dispatch follow-up
+// prompts into chat.
 import { Fragment } from "react";
 import type {
   FlightCard,
@@ -23,9 +24,11 @@ import { said } from "./card-chat-action";
 import { InboxCleanupCard } from "./InboxCleanupCard";
 import { InteractiveDiningCard } from "./InteractiveDiningCard";
 import { InteractiveEventCard } from "./InteractiveEventCard";
+import { InteractiveFinanceCard } from "./InteractiveFinanceCard";
 import { InteractiveFlightCard } from "./InteractiveFlightCard";
 import { HotelCompareBar, InteractiveHotelCard } from "./InteractiveHotelCard";
 import { InteractivePlaceCard, PlacesMapGroup } from "./InteractivePlaceCard";
+import { InteractivePortfolioCard } from "./InteractivePortfolioCard";
 import { ProductCarousel } from "./ProductCard";
 import { ShipmentCardView } from "./ShipmentCard";
 
@@ -137,6 +140,10 @@ function renderCard(card: InfoCard) {
       return card.tracking ? <ShipmentCardView card={card} /> : <Shipment card={card} />;
     case "inbox_cleanup":
       return <InboxCleanupCard card={card} />;
+    case "finance_spend":
+      return <InteractiveFinanceCard card={card} />;
+    case "portfolio":
+      return <InteractivePortfolioCard card={card} />;
   }
 }
 
