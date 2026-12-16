@@ -245,12 +245,17 @@ def test_typed_yes_on_clear_tool_action_card_approves_via_typed(
     asked_before = len(fake_openai.requests)
 
     events = rpc.submit(session, "yes")
-    assert events[-1]["payload"]["status"] == "complete"
+    complete = events[-1]["payload"]
+    assert complete["status"] == "complete"
+    assert complete["text"] == "Approved: Add a Linear comment."
 
     updated = _card(rpc, card_id)
     assert updated["status"] != "pending"
     assert updated["lifecycle"]["decided_by"] == "typed"
-    assert len(fake_openai.requests) == asked_before
+    assert all(
+        "your approval card" in json.dumps(conversation(req))
+        for req in fake_openai.requests[asked_before:]
+    )
 
 
 FINANCE_PAYLOAD: Json = {
