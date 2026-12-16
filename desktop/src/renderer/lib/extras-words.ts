@@ -21,8 +21,15 @@ export const WHAT_ATLAS_TAKES =
   ` ${mostOf("Audio") / MB} MB audio, ${mostOf("Video") / MB} MB video,` +
   ` ${MAX_FILE_BYTES / MB} MB anything else.`;
 
-/** Pictures the browser draws; HEIC, HEIF and TIFF show as files (the model gets a JPEG). */
+/** Pictures the browser draws natively; HEIC/HEIF also get staged photo previews. */
 const DRAWN = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"]);
+const HEIC_TYPES = new Set([
+  "image/heic",
+  "image/heif",
+  "image/heic-sequence",
+  "image/heif-sequence",
+]);
+const HEIC_ENDINGS = new Set([".heic", ".heif"]);
 
 export const drawsPicture = (mediaType: string): boolean => DRAWN.has(mediaType);
 
@@ -30,6 +37,12 @@ const endingOf = (name: string) => {
   const dot = name.lastIndexOf(".");
   return dot > 0 ? name.slice(dot).toLowerCase() : "";
 };
+
+export const isHeicFile = (file: Pick<File, "name" | "type">): boolean =>
+  HEIC_TYPES.has(file.type.toLowerCase()) || HEIC_ENDINGS.has(endingOf(file.name));
+
+export const isPictureAttachment = (file: Pick<File, "name" | "type">): boolean =>
+  drawsPicture(file.type) || isHeicFile(file);
 
 /** By ending first: a computer may name a file's type wrongly (TypeScript as video). */
 const kindOf = (f: Pick<File, "name" | "type">): Kind | undefined => {

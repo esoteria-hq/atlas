@@ -1,7 +1,7 @@
 // A picture seen on its own, large over the app; documents open in the side pane instead
 // (docs/adr/2026-10-12-file-previews-open-in-a-side-pane-beside-the-chat.md).
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useChatExtras } from "../../api/chat-extras";
 import { type DrawnPicture, PREVIEW_READ } from "../../api/files";
@@ -98,7 +98,7 @@ export function PictureViewer({
       role="dialog"
       aria-modal="true"
       aria-label={picture.name}
-      className="fixed inset-0 z-50 flex flex-col bg-[rgba(18,17,23,0.55)] backdrop-blur-md"
+      className="fixed inset-0 z-50 flex flex-col bg-paper/95 text-ink backdrop-blur-md"
       onClick={(event) => {
         if (event.target === event.currentTarget && !markupMode) onClose();
       }}
@@ -139,12 +139,11 @@ export function PictureViewer({
               onPointerMove={zoom.drag}
               onPointerUp={zoom.letGo}
               onPointerCancel={zoom.letGo}
-              onDoubleClick={zoom.toggle}
             >
               {failed ? (
                 <p
                   role="status"
-                  className="absolute inset-0 m-auto h-fit text-center text-meta text-paper-2"
+                  className="absolute inset-0 m-auto h-fit text-center text-meta text-ink-2"
                 >
                   Atlas couldn&apos;t open this picture.
                 </p>
@@ -154,6 +153,12 @@ export function PictureViewer({
                   ref={attach}
                   alt={picture.name}
                   draggable={false}
+                  data-zoomed={zoom.zoomed ? "true" : "false"}
+                  title={zoom.zoomed ? "Click to fit" : "Click to zoom in"}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    zoom.toggle(event);
+                  }}
                   onLoad={(event) =>
                     zoom.measure(
                       event.currentTarget.naturalWidth,
@@ -161,12 +166,20 @@ export function PictureViewer({
                     )
                   }
                   style={zoom.placed}
-                  className="absolute top-1/2 left-1/2 max-w-none rounded-[10px] bg-paper-2 shadow-(--shadow-pop) select-none"
+                  className={cn(
+                    "absolute top-1/2 left-1/2 max-w-none rounded-[10px] bg-paper-2 shadow-(--shadow-pop) select-none",
+                    !zoom.panning && "transition-[width,height] duration-150",
+                    zoom.panning
+                      ? "cursor-grabbing"
+                      : zoom.zoomed
+                        ? "cursor-zoom-out"
+                        : "cursor-zoom-in",
+                  )}
                 />
               ) : (
                 <p
                   role="status"
-                  className="absolute inset-0 m-auto h-fit text-center text-meta text-paper-2"
+                  className="absolute inset-0 m-auto h-fit text-center text-meta text-ink-2"
                 >
                   Opening the picture
                 </p>
@@ -175,7 +188,7 @@ export function PictureViewer({
             </div>
             <figcaption
               id={captionId}
-              className="flex-none truncate px-6 pt-3 text-center text-meta text-paper-2"
+              className="flex-none truncate px-6 pt-3 text-center text-meta text-ink-2"
             >
               {picture.name}
             </figcaption>
@@ -247,8 +260,8 @@ function ViewerHead({
     toast(done ? "Saved to Downloads." : "Atlas couldn't save it to Downloads.");
   };
   return (
-    <header className="flex flex-none items-center justify-between gap-3 py-3 pr-5 pl-[88px] text-paper-2">
-      <span className="text-meta tabular-nums opacity-70">{place}</span>
+    <header className="flex flex-none items-center justify-between gap-3 py-3 pr-5 pl-[88px] text-ink">
+      <span className="text-meta tabular-nums text-ink-3">{place}</span>
       <span className="flex flex-none items-center gap-1.5">
         {canMarkup && (
           <Button size="sm" variant="quiet" disabled={!bytes} onClick={onStartMarkup}>
@@ -301,6 +314,7 @@ function Steps({ onStep }: { onStep: (by: number) => void }) {
 
 const ZOOM_STEP = 1.25;
 const MOST_FIT = 2;
+const DRAG_THRESHOLD_PX = 5;
 
 type Zoom = Omit<ReturnType<typeof useZoom>, "stage">;
 
@@ -321,6 +335,8 @@ function useZoom() {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [grabbed, setGrabbed] = useState<{ x: number; y: number } | null>(null);
   const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const downAtRef = useRef<{ x: number; y: number } | null>(null);
+  const draggedRef = useRef(false);
   useEffect(() => {
     if (!node) return;
     const sized = () => setRoom({ width: node.clientWidth, height: node.clientHeight });
@@ -391,13 +407,30 @@ function useZoom() {
       setOver(1 / fit);
     },
     reset,
-    toggle: (event: React.MouseEvent) => (over > 1.001 ? reset() : zoomTo(2, fromMiddle(event))),
+    toggle: (event: React.MouseEvent) => {
+      if (draggedRef.current) {
+        draggedRef.current = false;
+        return;
+      }
+      if (over > 1.001) reset();
+      else zoomTo(2, fromMiddle(event));
+    },
     grab: (event: React.PointerEvent) => {
-      if (over <= 1.001 || event.button !== 0) return;
+      if (event.button !== 0) return;
+      downAtRef.current = { x: event.clientX, y: event.clientY };
+      draggedRef.current = false;
+      if (over <= 1.001) return;
       event.currentTarget.setPointerCapture?.(event.pointerId);
       setGrabbed({ x: event.clientX, y: event.clientY });
     },
     drag: (event: React.PointerEvent) => {
+      if (
+        downAtRef.current &&
+        Math.hypot(event.clientX - downAtRef.current.x, event.clientY - downAtRef.current.y) >
+          DRAG_THRESHOLD_PX
+      ) {
+        draggedRef.current = true;
+      }
       if (!grabbed) return;
       setPan((at) => ({
         x: at.x + event.clientX - grabbed.x,
@@ -405,7 +438,10 @@ function useZoom() {
       }));
       setGrabbed({ x: event.clientX, y: event.clientY });
     },
-    letGo: () => setGrabbed(null),
+    letGo: () => {
+      setGrabbed(null);
+      downAtRef.current = null;
+    },
   };
 }
 

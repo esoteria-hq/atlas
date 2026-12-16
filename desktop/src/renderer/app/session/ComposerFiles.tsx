@@ -10,6 +10,7 @@ import {
   dragHasFiles,
   drawsPicture,
   filesRefusal,
+  isPictureAttachment,
   pastedFiles,
   sizeOf,
   WHAT_ATLAS_TAKES,
@@ -143,6 +144,8 @@ export function FileChips({
                 picture={picture.picture}
                 onOpen={() => setViewing({ at: shown, mode: "view" })}
               />
+            ) : isPictureAttachment(f) ? (
+              <HeicChip file={f} at={i} />
             ) : (
               <Icon name="file" size="xs" className="flex-none text-ink-3" />
             )}
@@ -210,6 +213,34 @@ function PictureChip({ picture, onOpen }: { picture: ViewedPicture; onOpen: () =
     >
       {bytes && <img ref={attach} alt={picture.name} className="size-full object-cover" />}
     </button>
+  );
+}
+
+function HeicChip({ file, at }: { file: File; at: number }) {
+  const [unreadable, setUnreadable] = useState(false);
+  const { attach, bytes, failed } = usePicture(unreadable ? null : localPicture(file, at));
+  const showFallback = unreadable || failed || !bytes;
+  return (
+    <span
+      data-heic-preview=""
+      aria-label={`HEIC photo: ${file.name}`}
+      className="relative flex size-8 flex-none flex-col items-center justify-center overflow-hidden rounded-[6px] bg-paper-2 text-ink-2 shadow-(--shadow-line)"
+    >
+      {bytes && !unreadable && (
+        <img
+          ref={attach}
+          alt={file.name}
+          onError={() => setUnreadable(true)}
+          className="size-full object-cover"
+        />
+      )}
+      {showFallback && (
+        <span className="flex flex-col items-center justify-center leading-none">
+          <Icon name="camera" size="xs" className="size-3 text-ink-2" />
+          <span className="text-label font-medium text-ink-3">HEIC</span>
+        </span>
+      )}
+    </span>
   );
 }
 

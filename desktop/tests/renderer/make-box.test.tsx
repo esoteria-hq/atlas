@@ -57,14 +57,11 @@ it("keeps the kind key one width across kinds; Picture alone brings the ratio an
   }
 });
 
-it("lists Video and Audio last, coming, and they choose nothing", async () => {
+it("lists Video and Audio as selectable kinds in the menu", async () => {
   const { user } = await openMake();
   await user.click(kindKey());
   const menu = await screen.findByRole("menu");
-  const items = [
-    ...within(menu).getAllByRole("menuitemradio"),
-    ...within(menu).getAllByRole("menuitem"),
-  ];
+  const items = within(menu).getAllByRole("menuitemradio");
   expect(items.map((item) => item.getAttribute("aria-label") ?? item.textContent)).toEqual([
     "Anything",
     "Picture",
@@ -72,19 +69,14 @@ it("lists Video and Audio last, coming, and they choose nothing", async () => {
     "Document",
     "Sheet",
     "Canvas",
-    "Video, coming",
-    "Audio, coming",
+    "Video",
+    "Audio",
   ]);
-  const video = within(menu).getByRole("menuitem", { name: "Video, coming" });
-  expect(video).toHaveAttribute("aria-disabled", "true");
-  expect(video).toHaveTextContent("VideoComing");
-  await user.click(video);
-  expect(screen.getByRole("menu")).toBeVisible();
-  video.focus();
-  await user.keyboard("{Enter}");
-  expect(screen.getByRole("menu")).toBeVisible();
-  await user.keyboard("{Escape}");
-  expect(kindKey()).toHaveAccessibleName("What to make: Anything");
+  await user.click(within(menu).getByRole("menuitemradio", { name: "Video" }));
+  expect(kindKey()).toHaveAccessibleName("What to make: Video");
+  await user.click(kindKey());
+  await user.click(await screen.findByRole("menuitemradio", { name: "Audio" }));
+  expect(kindKey()).toHaveAccessibleName("What to make: Audio");
 });
 
 it("sends a deck's words in a chat of its own and clears the box, staying on Make", async () => {
@@ -325,10 +317,7 @@ it("marks every row of the kind menu with its kind's glyph", async () => {
   const { user } = await openMake(withTool());
   await user.click(kindKey());
   const menu = await screen.findByRole("menu");
-  const rows = [
-    ...within(menu).getAllByRole("menuitemradio"),
-    ...within(menu).getAllByRole("menuitem"),
-  ];
+  const rows = within(menu).getAllByRole("menuitemradio");
   expect(
     rows.map((row) => [
       row.getAttribute("aria-label") ?? row.textContent,
@@ -342,8 +331,8 @@ it("marks every row of the kind menu with its kind's glyph", async () => {
     ["Sheet", "grid"],
     ["Canvas", "dashboard"],
     ["Tool", "browser"],
-    ["Video, coming", "play"],
-    ["Audio, coming", "wave"],
+    ["Video", "play"],
+    ["Audio", "wave"],
   ]);
 });
 

@@ -441,7 +441,14 @@ _WORK = frozenset(
         *("EditCrmRecord", "EditFile", "EditLinearIssue", "EditLinearProject", "EditNotionPage"),
         *("EditSlackMessage", "FetchConnectedActivity", "FindContacts", "FindFreeTime"),
         *("FindMacContacts", "FindNotionRows", "FindRolodexRoutes"),
-        *("FindSlackPeopleAndChannels", "GenerateImage", "GetConnectorStatus", "GetDynamicTools"),
+        *(
+            "FindSlackPeopleAndChannels",
+            "GenerateAudio",
+            "GenerateImage",
+            "GenerateVideo",
+            "GetConnectorStatus",
+            "GetDynamicTools",
+        ),
         *("GetUserVoice", "LeaveLoginCard", "LeaveRolodexNote"),
         *("ListCalendarEvents", "ListFigmaFileItems", "ListFinanceActions"),
         *("ListGitHubRepositories", "ListHackerNewsStories", "ListInstantlyCampaigns"),
@@ -664,7 +671,7 @@ _LEAVES_SOMETHING = frozenset(
     {
         "PublishFile",
         *("WriteFile", "EditFile", "DeleteFile", "CopyToCloudComputer", "DownloadFile"),
-        *("DownloadFigmaNode", "GenerateImage"),
+        *("DownloadFigmaNode", "GenerateImage", "GenerateVideo", "GenerateAudio"),
     }
 )
 _READONLY = "A readonly Subagent changes nothing; the main agent makes any change itself."

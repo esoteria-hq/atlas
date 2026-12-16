@@ -130,12 +130,12 @@ export function PieceView({
               "relative flex min-h-[calc(100dvh-165px)] min-w-0 flex-1 flex-col overflow-hidden rounded-sheet shadow-(--shadow-line) outline-none",
               paged
                 ? "bg-paper"
-                : shown.kind === "image"
+                : shown.kind === "image" || piece.kind === "video" || piece.kind === "audio"
                   ? "items-center justify-center bg-paper p-6"
                   : "bg-paper-2 p-6",
             )}
           >
-            {piece.kind === "canvas" && canvas ? canvas : <Shown file={shown} />}
+            {piece.kind === "canvas" && canvas ? canvas : <Shown file={shown} kind={piece.kind} />}
           </div>
 
           {revising && (
@@ -362,9 +362,14 @@ function BarActions({
   );
 }
 
-function Shown({ file }: { file: ArtifactView }) {
+function Shown({ file, kind }: { file: ArtifactView; kind: Piece["kind"] }) {
   if (file.kind === "image") return <Picture file={file} />;
-  return <FileBody file={openFile(file)} />;
+  const opened = openFile(file);
+  if (kind === "audio" && opened.kind !== "audio")
+    return <FileBody file={{ ...opened, kind: "audio" }} />;
+  if (kind === "video" && opened.kind !== "video")
+    return <FileBody file={{ ...opened, kind: "video" }} />;
+  return <FileBody file={opened} />;
 }
 
 function Picture({ file }: { file: ArtifactView }) {

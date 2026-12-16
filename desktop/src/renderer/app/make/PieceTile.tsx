@@ -110,12 +110,23 @@ export function PieceTile({
               versionTag={versionTag}
             />
           ) : thumbnailOf(face) ? (
-            <img
-              alt=""
-              data-tile-visual=""
-              src={`data:image/png;base64,${thumbnailOf(face)}`}
-              className="size-full bg-paper-3 object-cover"
-            />
+            <span className="relative block size-full">
+              <img
+                alt=""
+                data-tile-visual=""
+                src={`data:image/png;base64,${thumbnailOf(face)}`}
+                className="size-full bg-paper-3 object-cover"
+              />
+              {(piece.kind === "video" || piece.kind === "audio") && (
+                <span
+                  aria-hidden="true"
+                  data-media-badge={piece.kind}
+                  className="absolute right-2.5 bottom-2.5 flex size-7 items-center justify-center rounded-full bg-paper-2 text-ink shadow-(--shadow-line)"
+                >
+                  <Icon name={KIND_MARK[piece.kind]} size="xs" />
+                </span>
+              )}
+            </span>
           ) : (
             <PaperCover kind={piece.kind} title={title} meta={meta} versionTag={versionTag} />
           )}
@@ -149,6 +160,7 @@ function PaperCover({
   meta: string;
   versionTag: string | null;
 }) {
+  const isMedia = kind === "video" || kind === "audio";
   return (
     <span data-cover="" data-tile-visual="" className="flex size-full flex-col bg-paper-2">
       <span
@@ -159,14 +171,22 @@ function PaperCover({
           <Icon name={KIND_MARK[kind]} size="xs" className="size-3.5 flex-none text-ink-2" />
           <span className="truncate">{PIECE_KIND_WORD[kind]}</span>
         </span>
-        {versionTag && (
+        {versionTag ? (
           <span
             data-version-badge=""
             className="flex-none rounded-full bg-paper-2 px-2 py-0.5 text-label font-medium text-ink-3 shadow-(--shadow-line) tabular-nums"
           >
             {versionTag}
           </span>
-        )}
+        ) : isMedia ? (
+          <span
+            aria-hidden="true"
+            data-media-badge={kind}
+            className="flex size-5 flex-none items-center justify-center rounded-full bg-paper-2 text-ink-2 shadow-(--shadow-line)"
+          >
+            <Icon name={KIND_MARK[kind]} size="xs" className="size-3" />
+          </span>
+        ) : null}
       </span>
       <span className="flex min-h-0 flex-1 flex-col justify-between gap-2 px-3.5 py-3">
         <span className="line-clamp-2 text-row font-medium text-ink [overflow-wrap:anywhere]">

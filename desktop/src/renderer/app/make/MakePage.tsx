@@ -31,15 +31,22 @@ import { Gallery, type GalleryRead } from "./Gallery";
 import {
   ANY,
   askOf,
+  type AudioVoice,
+  DEFAULT_AUDIO_VOICE,
   DEFAULT_RATIO,
+  DEFAULT_VIDEO_DURATION,
+  DEFAULT_VIDEO_RATIO,
   kindById,
   kindsFor,
   type MakeKind,
   makingWord,
+  mediaKind,
   type Ratio,
   RATIOS,
   sentenceKind,
   TOOL_SKILL,
+  type VideoDuration,
+  type VideoRatio,
 } from "./kinds";
 import { forgetMade, type MadeHere, useMadeHere } from "./made-here";
 import { MakeBox, referencesOf } from "./MakeBox";
@@ -69,6 +76,9 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const kinds = kindsFor(useServedKinds(reads.makeKinds), true, toolOffered);
   const [kind, setKind] = useState<MakeKind>(ANY);
   const [ratio, setRatio] = useState<Ratio>(DEFAULT_RATIO);
+  const [videoRatio, setVideoRatio] = useState<VideoRatio>(DEFAULT_VIDEO_RATIO);
+  const [videoDuration, setVideoDuration] = useState<VideoDuration>(DEFAULT_VIDEO_DURATION);
+  const [audioVoice, setAudioVoice] = useState<AudioVoice>(DEFAULT_AUDIO_VOICE);
   const [words, setWords] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -191,8 +201,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     const made = startPiece(
       { engine, queries, refreshChats: () => sessions.refresh() },
       {
-        kind,
-        ratio,
+        kind: mediaKind(kind, videoRatio, videoDuration, audioVoice),
+        ratio: kind.id === "video" ? videoRatio : ratio,
         words,
         files: kind.id === "picture" ? files : [],
         ...(again ? { after: again } : {}),
@@ -421,6 +431,12 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           onKind={setKind}
           ratio={ratio}
           onRatio={setRatio}
+          videoRatio={videoRatio}
+          onVideoRatio={setVideoRatio}
+          videoDuration={videoDuration}
+          onVideoDuration={setVideoDuration}
+          audioVoice={audioVoice}
+          onAudioVoice={setAudioVoice}
           words={words}
           onWords={setWords}
           references={references}
@@ -434,7 +450,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           {...(needsSetup ? { needsSetup } : {})}
         />
         {!siteId && !disabled && kind.id === "picture" && imageUnconfigured && imageRead.data && (
-          <MakeModelStrip image={imageRead.data} />
+          <MakeModelStrip image={imageRead.data} kind={kind.id} />
         )}
         {!siteId && !disabled && (
           <div className="flex flex-wrap items-center gap-1.5" data-make-prompts="">

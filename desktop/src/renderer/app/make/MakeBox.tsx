@@ -18,7 +18,22 @@ import { PromptField } from "../../components/ui/prompt-field";
 import { appendMarkupPrompt } from "../../lib/image-markup";
 import { type CanvasSelection, REFERENCE_PICTURES } from "../../../contract/generated";
 import { FileChips, type MessageFiles, PickedChip } from "../session";
-import { KIND_KEY_CH, type MakeKind, RATIOS, type Ratio, sentenceKind } from "./kinds";
+import {
+  AUDIO_VOICES,
+  type AudioVoice,
+  DEFAULT_AUDIO_VOICE,
+  DEFAULT_VIDEO_DURATION,
+  DEFAULT_VIDEO_RATIO,
+  KIND_KEY_CH,
+  type MakeKind,
+  RATIOS,
+  type Ratio,
+  sentenceKind,
+  VIDEO_DURATIONS,
+  VIDEO_RATIOS,
+  type VideoDuration,
+  type VideoRatio,
+} from "./kinds";
 import { comingName, MAKE_WORDS } from "./make-words";
 
 export const REFERENCES_REFUSED = `Up to ${REFERENCE_PICTURES.most} pictures, ${REFERENCE_PICTURES.mostBytes / 1024 / 1024} MB each.`;
@@ -74,6 +89,12 @@ export function MakeBox({
   onKind,
   ratio,
   onRatio,
+  videoRatio = DEFAULT_VIDEO_RATIO,
+  onVideoRatio,
+  videoDuration = DEFAULT_VIDEO_DURATION,
+  onVideoDuration,
+  audioVoice = DEFAULT_AUDIO_VOICE,
+  onAudioVoice,
   words,
   onWords,
   references,
@@ -91,6 +112,12 @@ export function MakeBox({
   onKind: (kind: MakeKind) => void;
   ratio: Ratio;
   onRatio: (ratio: Ratio) => void;
+  videoRatio?: VideoRatio;
+  onVideoRatio?: (ratio: VideoRatio) => void;
+  videoDuration?: VideoDuration;
+  onVideoDuration?: (duration: VideoDuration) => void;
+  audioVoice?: AudioVoice;
+  onAudioVoice?: (voice: AudioVoice) => void;
   words: string;
   onWords: (words: string) => void;
   references: MessageFiles;
@@ -130,6 +157,8 @@ export function MakeBox({
     row.focus();
   };
   const picture = kind.id === "picture" && !changing;
+  const video = kind.id === "video" && !changing;
+  const audio = kind.id === "audio" && !changing;
   return (
     <div className="flex flex-col">
       {changing && picked && (
@@ -155,6 +184,41 @@ export function MakeBox({
         )}
         {picture && <RatioKey ratio={ratio} onRatio={onRatio} disabled={disabled} />}
         {picture && <ReferencesKey references={references} disabled={disabled} />}
+        {video && onVideoRatio && (
+          <OptionKey
+            label={MAKE_WORDS.videoRatioLabel}
+            value={videoRatio}
+            options={VIDEO_RATIOS}
+            onPick={onVideoRatio}
+            disabled={disabled}
+            minWidth="calc(4ch + 30px)"
+            dataKey="video-ratio"
+            tabular
+          />
+        )}
+        {video && onVideoDuration && (
+          <OptionKey
+            label={MAKE_WORDS.videoDurationLabel}
+            value={videoDuration}
+            options={VIDEO_DURATIONS}
+            onPick={onVideoDuration}
+            disabled={disabled}
+            minWidth="calc(3ch + 30px)"
+            dataKey="video-duration"
+            tabular
+          />
+        )}
+        {audio && onAudioVoice && (
+          <OptionKey
+            label={MAKE_WORDS.audioVoiceLabel}
+            value={audioVoice}
+            options={AUDIO_VOICES}
+            onPick={onAudioVoice}
+            disabled={disabled}
+            minWidth="calc(8ch + 30px)"
+            dataKey="audio-voice"
+          />
+        )}
         <PromptField
           ref={fieldRef}
           aria-label={changing ? MAKE_WORDS.placeholderChange : MAKE_WORDS.placeholder}
@@ -310,6 +374,63 @@ function RatioKey({
           }}
         >
           {RATIOS.map((one) => (
+            <DropdownMenuRadioItem key={one} value={one}>
+              {one}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function OptionKey<T extends string>({
+  label,
+  value,
+  options,
+  onPick,
+  disabled,
+  minWidth,
+  dataKey,
+  tabular = false,
+}: {
+  label: string;
+  value: T;
+  options: readonly T[];
+  onPick: (value: T) => void;
+  disabled: boolean;
+  minWidth: string;
+  dataKey: string;
+  tabular?: boolean;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          aria-label={`${label}: ${value}`}
+          data-option-key={dataKey}
+          style={{ minWidth }}
+          className="mb-[7px] self-end"
+        >
+          <span className={tabular ? "flex-1 text-left tabular-nums" : "flex-1 text-left"}>
+            {value}
+          </span>
+          <Icon name="down" size="xs" className="size-2.5 text-ink-3" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" aria-label={label}>
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(picked) => {
+            const one = options.find((item) => item === picked);
+            if (one) onPick(one);
+          }}
+        >
+          {options.map((one) => (
             <DropdownMenuRadioItem key={one} value={one}>
               {one}
             </DropdownMenuRadioItem>

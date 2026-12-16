@@ -1,9 +1,11 @@
 // Which files open in the picture viewer rather than the side pane, and how the viewer reads one.
 import { shownOf } from "../../api/engine-reads";
 import type { FilesApi } from "../../api/files";
+import { isHeicFile } from "../../lib/extras-words";
 import type { ViewedPicture } from "./PictureViewer";
 
-export const isPictureNamed = (name: string): boolean => shownOf(name)?.kind === "image";
+export const isPictureNamed = (name: string): boolean =>
+  shownOf(name)?.kind === "image" || isHeicFile({ name, type: "" });
 
 export function viewedPicture(
   sources: Pick<FilesApi, "fileBytes" | "filePicture">,
@@ -17,7 +19,9 @@ export function viewedPicture(
     name: file.name,
     mediaType: file.mediaType ?? shown?.mediaType ?? "image/png",
   };
-  return shown?.preparedPicture && filePicture
+  const prepared =
+    Boolean(shown?.preparedPicture) || isHeicFile({ name: file.name, type: file.mediaType ?? "" });
+  return prepared && filePicture
     ? { ...picture, read: () => filePicture(file.id), original: ownBytes }
     : { ...picture, read: ownBytes };
 }
