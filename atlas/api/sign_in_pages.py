@@ -159,6 +159,53 @@ def refused_page(
     """Classify a provider refusal into an admin-approval warning page or an error page."""
     name = PROVIDER_NAMES.get(flow.provider, flow.provider)
     return_href = "" if flow.admin_link else None
+    if flow.provider == "microsoft":
+        diagnosis = microsoft.diagnose(refused.error, refused.description)
+        if diagnosis is not None:
+            if diagnosis.needs_admin_consent:
+                state = sign_in_return.mint_state(profile)
+                link = microsoft.admin_consent_url(
+                    provider.app.client_id,
+                    flow.redirect_uri,
+                    state,
+                    scope_set=flow.settings.get("scope_set"),
+                )
+                details = [Detail("Connector", name)]
+                if provider.app.client_id:
+                    details.append(Detail("Entra App ID", provider.app.client_id))
+                details.append(
+                    Detail("Error code", _error_code(refused.error, refused.description))
+                )
+                details.append(
+                    Detail("Time (UTC)", now.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC"))
+                )
+                page = Page(
+                    200,
+                    f"{name} needs admin approval",
+                    diagnosis.summary,
+                    link,
+                    kind="warning",
+                    eyebrow="Not connected",
+                    provider=flow.provider,
+                    provider_name=name,
+                    callout_title="Details for your IT admin",
+                    details=tuple(details),
+                    action=ActionLink("Open admin approval link", link),
+                    return_href=return_href,
+                    hint="You can close this tab.",
+                )
+                return Refusal(diagnosis.summary, link, page)
+            return Refusal(
+                diagnosis.summary,
+                None,
+                error_page(
+                    flow.provider,
+                    200,
+                    f"{name} couldn't connect",
+                    diagnosis.summary,
+                    return_href=return_href,
+                ),
+            )
     gate = _ADMIN_GATES.get(flow.provider)
     if gate is not None and gate.refuses(refused.error, refused.description):
         state = sign_in_return.mint_state(profile)

@@ -84,3 +84,12 @@ def test_a_site_of_an_app_atlas_can_connect_is_read_through_its_connection(name:
     assert "GitHub, HubSpot, Salesforce, Notion, Google, Microsoft" in words
     assert "AskToConnect" in words
     assert '"This browser or app may not be secure"' in words
+
+
+@pytest.mark.parametrize("name", SIGN_IN_TOOLS)
+def test_every_sign_in_tool_checks_for_existing_account_before_signing_up(name: str) -> None:
+    words = _descriptions()[name]
+
+    assert "existing account" in words
+    assert "duplicate account" in words
+    assert "Vault" in words

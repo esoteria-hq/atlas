@@ -419,3 +419,29 @@ def test_empty_query_surfaces_reconnectable_app_but_excludes_stop_retrying(
         "slack",
         "hubspot",
     ]
+
+
+@pytest.mark.parametrize(
+    ("alias", "expected"),
+    [
+        ("gcal", "google"),
+        ("gsuite", "google"),
+        ("o365", "microsoft"),
+        ("m365", "microsoft"),
+        ("jira", "atlassian"),
+        ("confluence", "atlassian"),
+        ("sfdc", "salesforce"),
+        ("qbo", "quickbooks"),
+        ("gh", "github"),
+        ("whatsapp", "whatsapp_business"),
+        ("waba", "whatsapp_business"),
+        ("zoho", "zoho_crm"),
+    ],
+)
+def test_common_aliases_find_their_connectors_first(
+    rpc: Rpc, fake_openai: FakeOpenAI, alias: str, expected: str
+) -> None:
+    searched = _search(fake_openai, rpc, alias)
+    matches = searched.result["matches"]
+    assert matches, alias
+    assert matches[0]["id"] == expected, (alias, matches[:3])

@@ -4305,6 +4305,13 @@ export interface ScreenControlResult {
 
 export type ConnectCardState = "waiting" | "connected" | "not_now";
 
+/** An available, unconnected app that pairs well with a newly connected one. */
+export interface CompanionOffer {
+  id: string;
+  name: string;
+  about: string;
+}
+
 export interface ConnectCard {
   id: string;
   session_id: string;
@@ -4356,6 +4363,11 @@ export interface ConnectCard {
    * a first-time connect.
    */
   reconnect?: boolean;
+  /**
+   * Once connected, up to three available, unconnected apps that pair with this one; empty while
+   * waiting or after Not now.
+   */
+  companions?: CompanionOffer[];
 }
 
 /**
@@ -11024,6 +11036,8 @@ export interface PasskeyRegisterResult {
 
 export type PermissionLevelChoice = "always_allow" | "auto_review" | "needs_approval";
 
+export type PermissionScope = "service" | "account";
+
 export type ActionEffect = "reads" | "drafts" | "changes" | "sends" | "spends";
 
 export interface ConnectorActionView {
@@ -11056,6 +11070,11 @@ export interface PermissionLevelsView {
    * for any other connection.
    */
   revision?: number | null;
+  /**
+   * Number of other connected accounts of the same app or MCP server that share service-wide policy
+   * changes.
+   */
+  sibling_accounts?: number;
 }
 
 export interface PermissionLevelsReadParams {
@@ -11075,6 +11094,11 @@ export interface PermissionLevelSetParams {
    * changed since is never switched on unseen.
    */
   expected_revision?: number | null;
+  /**
+   * Whether this change applies across every connected account of this service ("service") or only
+   * this connection ("account").
+   */
+  scope?: PermissionScope;
 }
 
 export interface ApprovalDraftsOffParams {
@@ -18260,9 +18284,36 @@ export const APP_SITES = {
   stripe: ["dashboard.stripe.com"],
   todoist: ["app.todoist.com"],
   xero: ["go.xero.com", "login.xero.com"],
-  zoho_books: ["books.zoho.com"],
-  zoho_crm: ["crm.zoho.com"],
-  zoho_desk: ["desk.zoho.com"],
+  zoho_books: [
+    "books.zoho.com",
+    "books.zoho.eu",
+    "books.zoho.in",
+    "books.zoho.com.au",
+    "books.zoho.jp",
+    "books.zohocloud.ca",
+    "books.zoho.com.cn",
+  ],
+  zoho_crm: [
+    "crm.zoho.com",
+    "crm.zoho.eu",
+    "crm.zoho.in",
+    "crm.zoho.com.au",
+    "crm.zoho.jp",
+    "crm.zohocloud.ca",
+    "crm.zoho.com.cn",
+  ],
+  zoho_desk: [
+    "desk.zoho.com",
+    "desk.zoho.eu",
+    "desk.zoho.in",
+    "desk.zoho.com.au",
+    "desk.zoho.jp",
+    "desk.zohocloud.ca",
+    "desk.zoho.com.cn",
+    "desk.zoho.sa",
+    "desk.zoho.sg",
+    "desk.zoho.ae",
+  ],
 } as const;
 
 /** How you sell's fields in the order the page asks them, each with the label its USER.md entry starts with (atlas.memory.sections). */

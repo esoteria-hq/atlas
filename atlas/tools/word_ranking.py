@@ -2,10 +2,18 @@
 in their simple forms, an exact name first, a word in the name above a word in the description."""
 
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 
 _COMMON = {"the", "my", "for", "and", "with", "from", "show", "on", "to", "in", "of", "is", "it"}
+_CJK_CLASS = (
+    r"\u1100-\u11ff\u3040-\u309f\u30a0-\u30ff"
+    r"\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af"
+)
+_CJK_RE = re.compile(f"[{_CJK_CLASS}]+")
+_NON_CJK_WORD_RE = re.compile(rf"[^\W_{_CJK_CLASS}]+")
+_DOUBLED_CONSONANTS = frozenset("bdgmnprt")
 
 
 @dataclass(frozen=True)
@@ -33,11 +41,13 @@ def ranked[T](
     """The `limit` best entries for `query`, best first, ties by `later` then name; an entry
     sharing no word with the query is never returned."""
     words = _words(query)
+    asked = unicodedata.normalize("NFKC", query).strip()
+    asked_lower = asked.casefold()
     scored: list[tuple[int, bool, str, T]] = []
     for entry in entries:
-        named, described = _name_words(entry.named), _words(entry.described)
-        asked = query.strip()
-        score = 1_000 if asked == entry.name or asked.lower() in entry.also else 0
+        named = _name_words(entry.named, include_cjk_unigrams=True)
+        described = _words(entry.described, include_cjk_unigrams=True)
+        score = 1_000 if asked == entry.name or asked_lower in entry.also else 0
         score += sum(
             5
             if word in named
@@ -57,27 +67,51 @@ def ranked[T](
     return [item for *_, item in sorted(scored, key=lambda scored: scored[:3])[:limit]]
 
 
-def _words(text: str) -> set[str]:
-    return {
-        _stem(word)
-        for word in re.findall(r"[a-z0-9]+", text.lower())
-        if len(word) > 1 and word not in _COMMON
-    }
+def _words(text: str, *, include_cjk_unigrams: bool = False) -> set[str]:
+    normalized = unicodedata.normalize("NFKC", text).casefold()
+    tokens: set[str] = set()
+    for word in _NON_CJK_WORD_RE.findall(normalized):
+        if len(word) <= 1 or word in _COMMON:
+            continue
+        tokens.add(_stem(word) if word.isascii() else word)
+    for run in _CJK_RE.findall(normalized):
+        if len(run) == 1:
+            tokens.add(run)
+        else:
+            tokens.update(run[i : i + 2] for i in range(len(run) - 1))
+            if include_cjk_unigrams:
+                tokens.update(run)
+    return tokens
 
 
-def _name_words(named: str) -> set[str]:
-    return _words(re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", named))
+def _name_words(named: str, *, include_cjk_unigrams: bool = False) -> set[str]:
+    return _words(
+        re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", named),
+        include_cjk_unigrams=include_cjk_unigrams,
+    )
 
 
 def _stem(word: str) -> str:
     for _ in range(2):
-        for suffix in ("ing", "ies", "es", "ed", "s", "e"):
+        for suffix in ("ing", "ies", "ied", "es", "ed", "s", "e"):
+            min_stem = 2 if suffix in {"ies", "ied"} else 3
             if (
                 word.endswith(suffix)
-                and len(word) - len(suffix) >= 3
+                and len(word) - len(suffix) >= min_stem
                 and not (suffix in {"s", "es"} and word.endswith("ss"))
             ):
-                word = word[: -len(suffix)] + ("y" if suffix == "ies" else "")
+                base = word[: -len(suffix)]
+                if suffix in {"ies", "ied"}:
+                    word = base + "y"
+                elif (
+                    suffix in {"ing", "ed"}
+                    and len(base) >= 4
+                    and base[-1] == base[-2]
+                    and base[-1] in _DOUBLED_CONSONANTS
+                ):
+                    word = base[:-1]
+                else:
+                    word = base
                 break
         else:
             break

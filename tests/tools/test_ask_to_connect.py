@@ -560,3 +560,43 @@ def test_empty_query_with_microsoft_connected_excludes_google_peer(
         ms_ids = [match["id"] for match in json.loads(ms_suggested.output)["matches"]]
         assert "google" not in ms_ids and "microsoft" not in ms_ids
         assert ms_ids == ["notion", "linear", "apollo"]
+
+
+def test_companions_for_excludes_connected_blocked_suite_peers_and_unavailable() -> None:
+    from atlas.store.connections import mark_needs_reconnect
+    from atlas.tools import connectable_apps
+
+    with closing(connect()) as database:
+        save_connection(
+            database,
+            provider="microsoft",
+            address="sasha@contoso.com",
+            name="Sasha",
+            scopes=(),
+            now=1,
+        )
+        blocked_slack = save_connection(
+            database, provider="slack", address="sasha@contoso.com", name="Sasha", scopes=(), now=2
+        )
+        mark_needs_reconnect(
+            database, blocked_slack, "Admin blocked", reason="admin_blocked", now=3
+        )
+        providers = Providers(
+            Provider(
+                OAuthApp("google", "Google", "id", "s", "https://a", "https://t", ()),
+                httpx.AsyncClient(),
+            ),
+            Provider(
+                OAuthApp("slack", "Slack", "id", "s", "https://a", "https://t", ()),
+                httpx.AsyncClient(),
+            ),
+            Provider(
+                OAuthApp("apollo", "Apollo", "id", "s", "https://a", "https://t", ()),
+                httpx.AsyncClient(),
+            ),
+        )
+
+        assert [
+            cid for cid, _, _ in connectable_apps.companions_for(database, "hubspot", providers)
+        ] == ["apollo"]
+        assert connectable_apps.companions_for(database, "custom_mcp", providers) == []

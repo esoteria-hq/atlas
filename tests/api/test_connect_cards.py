@@ -409,3 +409,39 @@ def test_mcp_connect_immediately_resumes_a_parked_hosted_preset_connect_card(
         assert _said(rpc, session)[-1] == "I connected Render: carry on."
 
         _assert_lost_render_reconnects(rpc, fake_openai, session, saved["id"])
+
+
+def test_settled_connected_card_includes_available_companions_and_waiting_or_not_now_do_not(
+    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
+) -> None:
+    session, asked = _asked(rpc, fake_openai)
+    assert asked["companions"] == []
+
+    fake_openai.reply("The Acme deal is in Proposal sent.")
+    connect_hubspot(rpc, browser, fake_hubspot, MAYA)
+    settled = _card_until(rpc, session, lambda card: card["state"] == "connected")
+    rpc.events_until_complete(session_id=session)
+    companion_ids = [c["id"] for c in settled["companions"]]
+    assert companion_ids
+    assert set(companion_ids) <= {"google", "slack", "apollo"}
+    assert all(c["name"] and c["about"] for c in settled["companions"])
+
+    fake_openai.reply(
+        ToolCall(
+            "AskToConnect",
+            {"connector": "slack", "why": "to read Acme channel messages"},
+            call_id="ask-slack",
+        )
+    )
+    fake_openai.reply("Connect Slack when you're ready.")
+    slack_session = rpc.call("session.create")["session_id"]
+    slack_events = rpc.submit(slack_session, "Check Slack for Acme updates")
+    [slack_card] = [
+        e["payload"]["card"]
+        for e in slack_events
+        if e["type"] == "connect.card" and e["session_id"] == slack_session
+    ]
+    assert slack_card["companions"] == []
+    fake_openai.reply("Okay, carrying on without Slack.")
+    not_now_card = rpc.call("connect_card.not_now", {"card_id": slack_card["id"]})["card"]
+    assert not_now_card["companions"] == []

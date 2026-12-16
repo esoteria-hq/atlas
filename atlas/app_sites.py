@@ -76,9 +76,36 @@ APP_SITES: dict[str, tuple[str, ...]] = {
     "stripe": ("dashboard.stripe.com",),
     "todoist": ("app.todoist.com",),
     "xero": ("go.xero.com", "login.xero.com"),
-    "zoho_books": ("books.zoho.com",),
-    "zoho_crm": ("crm.zoho.com",),
-    "zoho_desk": ("desk.zoho.com",),
+    "zoho_books": (
+        "books.zoho.com",
+        "books.zoho.eu",
+        "books.zoho.in",
+        "books.zoho.com.au",
+        "books.zoho.jp",
+        "books.zohocloud.ca",
+        "books.zoho.com.cn",
+    ),
+    "zoho_crm": (
+        "crm.zoho.com",
+        "crm.zoho.eu",
+        "crm.zoho.in",
+        "crm.zoho.com.au",
+        "crm.zoho.jp",
+        "crm.zohocloud.ca",
+        "crm.zoho.com.cn",
+    ),
+    "zoho_desk": (
+        "desk.zoho.com",
+        "desk.zoho.eu",
+        "desk.zoho.in",
+        "desk.zoho.com.au",
+        "desk.zoho.jp",
+        "desk.zohocloud.ca",
+        "desk.zoho.com.cn",
+        "desk.zoho.sa",
+        "desk.zoho.sg",
+        "desk.zoho.ae",
+    ),
 }
 
 
@@ -92,6 +119,12 @@ _DROPPED = str.maketrans("", "", "\t\n\r")
 _TRIMMED = "".join(chr(code) for code in range(0x21))
 # A host name as Atlas matches one: letters, digits, dots and hyphens, once a browser decoded it.
 _HOST = re.compile(r"[a-z0-9.-]+")
+# Web URLs or bare hostnames mentioned in prose or instructions (never email local@host).
+_URL_OR_HOST = re.compile(
+    r"(?:https?://[^\s<>\"'`)\]}]+|(?<![@\w./-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:/[^\s<>\"'`)\]}]*)?)",
+    re.IGNORECASE,
+)
+_TRAILING_PUNCTUATION = ".,;:!?)'\"]}`>"
 
 
 def as_browsed(url: str) -> SplitResult | None:
@@ -131,3 +164,19 @@ def app_of(url: str | None) -> str | None:
         if any(host == site or host.endswith(f".{site}") for site in hosts):
             return app
     return None
+
+
+def apps_in_text(text: str) -> tuple[str, ...]:
+    """Deduplicated provider ids for web URLs or hosts mentioned in `text`, in order of
+    appearance."""
+    if not text:
+        return ()
+    found: list[str] = []
+    for match in _URL_OR_HOST.finditer(text):
+        token = match.group(0).rstrip(_TRAILING_PUNCTUATION)
+        if not token:
+            continue
+        app = app_of(token)
+        if app is not None and app not in found:
+            found.append(app)
+    return tuple(found)

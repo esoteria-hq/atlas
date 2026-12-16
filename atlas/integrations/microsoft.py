@@ -11,12 +11,15 @@ from urllib.parse import urlencode
 
 import httpx
 
+from atlas.integrations.microsoft_errors import MicrosoftDiagnosis, classify
 from atlas.integrations.oauth import Account, OAuthApp, OAuthError
 from atlas.integrations.tokens import Tokens
 
 GRAPH = "https://graph.microsoft.com/v1.0"
 _AUTHORITY = "https://login.microsoftonline.com"
 _GRAPH_SCOPE = "https://graph.microsoft.com/"
+
+_BASE_SCOPES: tuple[str, ...] = ("openid", "profile", "email", "offline_access", "User.Read")
 
 # Each product the user sees, and the scope that gives Atlas full use of it.
 PRODUCTS: tuple[tuple[str, str], ...] = (
@@ -29,12 +32,16 @@ PRODUCTS: tuple[tuple[str, str], ...] = (
     ("Teams", "Chat.ReadWrite"),
 )
 
+# Minimal single-app scope sets for organizations where IT blocks the full M365 consent bundle.
+SINGLE_APP_SCOPES: dict[str, tuple[str, ...]] = {
+    "mail": (*_BASE_SCOPES, "Mail.ReadWrite", "Mail.Send"),
+    "calendar": (*_BASE_SCOPES, "Calendars.ReadWrite"),
+    "files": (*_BASE_SCOPES, "Files.ReadWrite.All"),
+    "teams": (*_BASE_SCOPES, "Chat.ReadWrite"),
+}
+
 MICROSOFT_SCOPES: tuple[str, ...] = (
-    "openid",
-    "profile",
-    "email",
-    "offline_access",
-    "User.Read",
+    *_BASE_SCOPES,
     *(scope for _, scope in PRODUCTS),
     "Mail.Send",
     "People.Read",
@@ -58,22 +65,33 @@ def microsoft_app(client_id: str, client_secret: str) -> OAuthApp:
     )
 
 
-def admin_consent_url(client_id: str, redirect_uri: str, state: str) -> str:
+def admin_consent_url(
+    client_id: str, redirect_uri: str, state: str, scope_set: str | None = None
+) -> str:
     """The page where a company's IT admin approves Atlas for everyone there."""
+    scope = (
+        " ".join(SINGLE_APP_SCOPES[scope_set])
+        if scope_set is not None and scope_set in SINGLE_APP_SCOPES
+        else f"{_GRAPH_SCOPE}.default"
+    )
     query = {
         "client_id": client_id,
-        "scope": f"{_GRAPH_SCOPE}.default",
+        "scope": scope,
         "redirect_uri": redirect_uri,
         "state": state,
     }
     return f"{_AUTHORITY}/organizations/v2.0/adminconsent?{urlencode(query)}"
 
 
+def diagnose(error: str, description: str) -> MicrosoftDiagnosis | None:
+    """Classify a Microsoft Entra OAuth refusal into a structured diagnosis, if recognized."""
+    return classify(error, description)
+
+
 def needs_admin(error: str, description: str) -> bool:
     """Whether Microsoft refused the sign-in because the company's admin must approve Atlas."""
-    return error == "consent_required" or any(
-        code in description for code in ("AADSTS90094", "AADSTS90095", "AADSTS65001")
-    )
+    diagnosis = diagnose(error, description)
+    return diagnosis is not None and diagnosis.needs_admin_consent
 
 
 async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:

@@ -72,6 +72,7 @@ async def set_level(
             level=params.level,
             drafts_off=params.drafts_off,
             now=connection.accounts.clock().timestamp(),
+            sync_siblings=params.scope == "service",
         )
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
@@ -152,7 +153,12 @@ def _view(
             )
         )
     return PermissionLevelsView(
-        connection_id=connection_id, actions=rows, revision=_revision(connection, connection_id)
+        connection_id=connection_id,
+        actions=rows,
+        revision=_revision(connection, connection_id),
+        sibling_accounts=len(
+            permission_levels.sibling_connection_ids(connection.database, connection_id)
+        ),
     )
 
 
