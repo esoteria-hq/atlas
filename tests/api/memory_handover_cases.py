@@ -16,8 +16,9 @@ from atlas import config
 from atlas.store import memory_upkeep
 from atlas.store.db import connect
 from tests.api.google_accounts import connect_google
+from tests.api.loop_passes import Passes, envelope_passes
 from tests.api.memory_calls import lines_on_disk
-from tests.api.rolodex_readings import ended, to_read
+from tests.api.rolodex_readings import ended, looked, to_read
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
@@ -47,6 +48,11 @@ def app_options() -> dict[str, Any]:
     }
 
 
+@pytest.fixture
+def envelopes(monkeypatch: pytest.MonkeyPatch) -> Passes:
+    return envelope_passes(monkeypatch)
+
+
 def at(hour: int, minute: int = 0) -> datetime:
     return datetime(2026, 10, 9, hour, minute, tzinfo=UTC)
 
@@ -60,8 +66,13 @@ def until(happened: Callable[[], bool], what: str) -> None:
 
 
 def checked_at() -> float | None:
+    """When the upkeep's last completed check started; None before one finished."""
     with closing(connect()) as database:
-        return memory_upkeep.checked_at(database)
+        (started,) = database.execute(
+            "SELECT MAX(started_at) FROM job_runs WHERE job_id = ? AND status = 'ok'",
+            (memory_upkeep.JOB,),
+        ).fetchone()
+    return None if started is None else float(started)
 
 
 def daily(home: Path) -> list[Json]:
@@ -79,11 +90,14 @@ def upkeeps(fake_openai: FakeOpenAI) -> list[Json]:
     return [body for body in fake_openai.side_requests if is_memory_upkeep_call(body)]
 
 
-def mail_connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> None:
+def mail_connected(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, envelopes: Passes
+) -> None:
     """The user's Google, connected and read back with nothing in it."""
     config.save_rep_timezone("UTC")
     connect_google(rpc, browser, fake_google, USER)
-    until(lambda: rpc.call("rolodex.pages")["first_fill"]["done"] is True, "the first fill")
+    looked(envelopes, lambda: rpc.call("rolodex.pages")["first_fill"]["done"] is True)
+    until(lambda: checked_at() == at(3).timestamp(), "the upkeep's first check")
 
 
 def priya_and_the_users_reply(fake_google: FakeGoogle, reply: str) -> None:
@@ -142,12 +156,13 @@ def answers(fake_openai: FakeOpenAI, tool: str) -> list[Json]:
 
 
 def read_by_the_hourly_reading(
-    fake_openai: FakeOpenAI, clock: MovableClock, *calls: ToolCall
+    fake_openai: FakeOpenAI, clock: MovableClock, envelopes: Passes, *calls: ToolCall
 ) -> list[Json]:
     """The 11:00 reading reads the pricing thread and makes `calls`; what SubmitUserFact
     answered."""
     clock.now = at(10, 16)
-    until(lambda: "priya@northwind.com" in [row[0] for row in to_read()], "Priya waiting")
+    until(lambda: checked_at() == at(10, 16).timestamp(), "the upkeep's check")
+    looked(envelopes, lambda: "priya@northwind.com" in [row[0] for row in to_read()])
     fake_openai.reply(ToolCall("ReadEmailThread", {"thread_id": "t-pricing", "account": USER}))
     fake_openai.reply(*calls)
     fake_openai.reply("Read Priya.")
@@ -181,7 +196,10 @@ def the_upkeep_moves_pricing_in(
         when=is_memory_upkeep_call,
     )
     clock.now = at(12, 15)
-    until(lambda: lines_on_disk(home, "MEMORY.md") != [], "the upkeep's move")
+    until(
+        lambda: lines_on_disk(home, "MEMORY.md") != [] and checked_at() == at(12, 15).timestamp(),
+        "the upkeep's move",
+    )
 
 
 SASHA_PAGE = (

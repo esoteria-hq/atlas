@@ -1,7 +1,6 @@
 """What never becomes a memory line from the user's own email."""
 
 import base64
-import time
 from pathlib import Path
 
 import pytest
@@ -11,6 +10,7 @@ from atlas import config
 from atlas.memory.daily import Said
 from atlas.memory.evidence import parse
 from atlas.memory.handover import hand_over
+from tests.api.loop_passes import Passes
 from tests.api.memory_calls import lines_on_disk
 from tests.api.memory_handover_cases import (
     QUOTED_REPLY,
@@ -27,6 +27,7 @@ from tests.api.memory_handover_cases import (
 )
 from tests.api.memory_handover_cases import app_options as app_options
 from tests.api.memory_handover_cases import clock as clock
+from tests.api.memory_handover_cases import envelopes as envelopes
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
@@ -42,12 +43,13 @@ def test_email_handovers_never_store_vault_details_in_the_summary_or_source(
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    envelopes: Passes,
     isolated_home: Path,
     monkeypatch: pytest.MonkeyPatch,
     secret_in_summary: bool,
 ) -> None:
     monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
-    mail_connected(rpc, browser, fake_google)
+    mail_connected(rpc, browser, fake_google, envelopes)
     rpc.call(
         "vault.save",
         {"kind": "contact", "details": {"label": "Mom", "phones": ["+91 98200 12345"]}},
@@ -58,7 +60,7 @@ def test_email_handovers_never_store_vault_details_in_the_summary_or_source(
         "Mom's number is +91 98200 12345" if secret_in_summary else "Mom's number is in the Vault"
     )
 
-    [answer] = read_by_the_hourly_reading(fake_openai, clock, you_said(words, line))
+    [answer] = read_by_the_hourly_reading(fake_openai, clock, envelopes, you_said(words, line))
 
     assert "error" in answer
     assert daily(isolated_home) == []
@@ -70,9 +72,10 @@ def test_quoted_or_forwarded_text_in_the_users_email_never_becomes_a_line(
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    envelopes: Passes,
     isolated_home: Path,
 ) -> None:
-    mail_connected(rpc, browser, fake_google)
+    mail_connected(rpc, browser, fake_google, envelopes)
     priya_and_the_users_reply(fake_google, QUOTED_REPLY)
     fake_google.mailbox(USER).add(
         Mail(
@@ -94,6 +97,7 @@ def test_quoted_or_forwarded_text_in_the_users_email_never_becomes_a_line(
     told = read_by_the_hourly_reading(
         fake_openai,
         clock,
+        envelopes,
         you_said("we always sign annual contracts", "Always signs annual contracts"),
         ToolCall(
             "SubmitUserFact",
@@ -113,7 +117,6 @@ def test_quoted_or_forwarded_text_in_the_users_email_never_becomes_a_line(
     assert daily(isolated_home) == []
     clock.now = at(12, 15)
     until(lambda: checked_at() == at(12, 15).timestamp(), "the next check")
-    time.sleep(0.5)
     assert upkeeps(fake_openai) == []
     assert lines_on_disk(isolated_home, "MEMORY.md") == []
 
