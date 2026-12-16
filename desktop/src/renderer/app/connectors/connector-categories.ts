@@ -62,6 +62,12 @@ const NATIVE_CATEGORY: Readonly<Record<string, Category>> = {
   pagerduty: "engineering",
   aws: "engineering",
   intercom: "support",
+  bigquery: "data",
+  snowflake: "data",
+  google_analytics: "data",
+  shopify: "marketing",
+  google_ads: "marketing",
+  meta_ads: "marketing",
 };
 export const connectorCategory = (c: Connector): Category =>
   NATIVE_CATEGORY[connectorId(c)] ?? categoryForShelf(c.shelf);

@@ -171,7 +171,11 @@ def _answers(
             if value is None:
                 raise SettingRefused(f"Fill in {setting.label}.")
         if value is not None:
-            answers[setting.id] = _answer(setting, value.strip())
+            cleaned = value.strip()
+            # A setting with `default == ""` is explicitly optional when left blank.
+            if not cleaned and setting.default == "":
+                continue
+            answers[setting.id] = _answer(setting, cleaned)
     return answers
 
 

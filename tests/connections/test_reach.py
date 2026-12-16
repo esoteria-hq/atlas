@@ -91,7 +91,10 @@ async def test_builtin_wire_providers_can_be_connected_and_reached_unless_switch
         " user@blitz.test (Blitz), user@signalhire.test (SignalHire),"
         " user@coresignal.test (Coresignal), user@okta.test (Okta),"
         " user@datadog.test (Datadog), user@pagerduty.test (PagerDuty),"
-        " user@aws.test (AWS), user@intercom.test (Intercom)"
+        " user@aws.test (AWS), user@intercom.test (Intercom),"
+        " user@bigquery.test (BigQuery), user@snowflake.test (Snowflake),"
+        " user@shopify.test (Shopify), user@google_analytics.test (Google Analytics),"
+        " user@google_ads.test (Google Ads), user@meta_ads.test (Meta Ads)"
     )
 
 

@@ -7,6 +7,7 @@ nothing of Atlas but its own parts; `tests/test_apps.py` checks it agrees with t
 from atlas.apps_automation import AUTOMATION_APPS
 from atlas.apps_books import BOOKS_APPS
 from atlas.apps_crm import CRM_APPS
+from atlas.apps_data_connectors import DATA_CONNECTOR_APPS
 from atlas.apps_dataverse import DATAVERSE_APPS
 from atlas.apps_devops_connectors import DEVOPS_CONNECTOR_APPS
 from atlas.apps_docs import DOCS_APPS
@@ -32,6 +33,7 @@ from atlas.apps_entry import SettingAsked as SettingAsked
 from atlas.apps_entry import SettingKind as SettingKind
 from atlas.apps_entry import WhoSignedIn as WhoSignedIn
 from atlas.apps_find_people import FIND_PEOPLE_APPS
+from atlas.apps_growth_connectors import GROWTH_CONNECTOR_APPS
 from atlas.apps_launch_connectors import LAUNCH_CONNECTOR_APPS
 from atlas.apps_mail_and_calendar import MAIL_AND_CALENDAR_APPS
 from atlas.apps_mail_knowledge_apis import MAIL_KNOWLEDGE_API_APPS
@@ -64,6 +66,8 @@ APPS: tuple[App, ...] = (
     *ZOHO_APPS,
     *LAUNCH_CONNECTOR_APPS,
     *DEVOPS_CONNECTOR_APPS,
+    *DATA_CONNECTOR_APPS,
+    *GROWTH_CONNECTOR_APPS,
 )
 
 

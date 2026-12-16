@@ -1,0 +1,336 @@
+{
+  "source": "https://cloud.google.com/bigquery/docs/reference/rest",
+  "operations": [
+    {
+      "id": "list_datasets",
+      "method": "GET",
+      "path": "/bigquery/v2/projects/{project_id}/datasets",
+      "about": "List BigQuery datasets in the connected GCP project with optional label filtering and pagination.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "boolean",
+            "description": "When true, include hidden datasets."
+          },
+          "filter": {
+            "type": "string",
+            "description": "Optional label filter expression, for example labels.env:prod.",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "max_results": {
+            "type": "integer",
+            "description": "Maximum datasets to return (1 to 100, default 50).",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination token returned by a previous list_datasets call.",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_dataset",
+      "method": "GET",
+      "path": "/bigquery/v2/projects/{project_id}/datasets/{dataset_id}",
+      "about": "Read metadata, location, labels, and default expiration settings for a single BigQuery dataset.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dataset_id": {
+            "type": "string",
+            "description": "BigQuery dataset ID within the connected project.",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z0-9_]+$"
+          }
+        },
+        "required": [
+          "dataset_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_tables",
+      "method": "GET",
+      "path": "/bigquery/v2/projects/{project_id}/datasets/{dataset_id}/tables",
+      "about": "List tables and views inside a BigQuery dataset with types, partitioning, and creation metadata.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dataset_id": {
+            "type": "string",
+            "description": "BigQuery dataset ID within the connected project.",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z0-9_]+$"
+          },
+          "max_results": {
+            "type": "integer",
+            "description": "Maximum tables to return (1 to 100, default 50).",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination token returned by a previous list_tables call.",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "required": [
+          "dataset_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_table",
+      "method": "GET",
+      "path": "/bigquery/v2/projects/{project_id}/datasets/{dataset_id}/tables/{table_id}",
+      "about": "Read a BigQuery table's schema, row count, storage size, partitioning, clustering, and description.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dataset_id": {
+            "type": "string",
+            "description": "BigQuery dataset ID within the connected project.",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z0-9_]+$"
+          },
+          "table_id": {
+            "type": "string",
+            "description": "BigQuery table or view ID.",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z0-9_$-]+$"
+          },
+          "view": {
+            "type": "string",
+            "description": "Metadata detail level to return.",
+            "enum": [
+              "BASIC",
+              "STORAGE_STATS",
+              "FULL"
+            ]
+          }
+        },
+        "required": [
+          "dataset_id",
+          "table_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_table_data",
+      "method": "GET",
+      "path": "/bigquery/v2/projects/{project_id}/datasets/{dataset_id}/tables/{table_id}/data",
+      "about": "Read paginated sample rows directly from a BigQuery table without running a billed query job.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dataset_id": {
+            "type": "string",
+            "description": "BigQuery dataset ID within the connected project.",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z0-9_]+$"
+          },
+          "table_id": {
+            "type": "string",
+            "description": "BigQuery table ID.",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z0-9_$-]+$"
+          },
+          "max_results": {
+            "type": "integer",
+            "description": "Maximum rows to return (1 to 1000, default 100).",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "start_index": {
+            "type": "integer",
+            "description": "Zero-based starting row index.",
+            "minimum": 0
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination token returned by a previous list_table_data call.",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "selected_fields": {
+            "type": "string",
+            "description": "Comma-separated list of column names to return.",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "required": [
+          "dataset_id",
+          "table_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "query_readonly",
+      "method": "POST",
+      "path": "/bigquery/v2/projects/{project_id}/queries",
+      "about": "Run a strictly read-only Standard SQL query (SELECT, WITH, SHOW, DESCRIBE, or EXPLAIN) with a maximumBytesBilled safety cap and optional dry_run.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Single-statement read-only Standard SQL query starting with SELECT, WITH, SHOW, DESCRIBE, or EXPLAIN.",
+            "minLength": 1,
+            "maxLength": 50000
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "When true, validate the query and estimate bytes processed without executing it or incurring charges."
+          },
+          "max_results": {
+            "type": "integer",
+            "description": "Maximum rows to return (1 to 1000, default 200).",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "max_bytes_billed": {
+            "type": "integer",
+            "description": "Optional per-query scan limit in bytes (up to 10737418240 = 10 GiB; defaults to connection setting or 1 GiB).",
+            "minimum": 1,
+            "maximum": 10737418240
+          },
+          "location": {
+            "type": "string",
+            "description": "Optional BigQuery processing location override, such as US or EU.",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "default_dataset": {
+            "type": "string",
+            "description": "Optional default dataset ID for unqualified table names.",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z0-9_]+$"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "description": "Maximum milliseconds to wait for synchronous results (1000 to 60000, default 30000).",
+            "minimum": 1000,
+            "maximum": 60000
+          },
+          "use_query_cache": {
+            "type": "boolean",
+            "description": "When true (default), reuse cached query results when available."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_jobs",
+      "method": "GET",
+      "path": "/bigquery/v2/projects/{project_id}/jobs",
+      "about": "List recent BigQuery jobs in the connected project with status, creation time, and query metadata.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "all_users": {
+            "type": "boolean",
+            "description": "When true, list jobs submitted by all users in the project."
+          },
+          "state_filter": {
+            "type": "string",
+            "description": "Filter jobs by execution state.",
+            "enum": [
+              "done",
+              "pending",
+              "running"
+            ]
+          },
+          "projection": {
+            "type": "string",
+            "description": "Amount of job metadata to return (default minimal).",
+            "enum": [
+              "minimal",
+              "full"
+            ]
+          },
+          "max_results": {
+            "type": "integer",
+            "description": "Maximum jobs to return (1 to 100, default 50).",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination token returned by a previous list_jobs call.",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_job",
+      "method": "GET",
+      "path": "/bigquery/v2/projects/{project_id}/jobs/{job_id}",
+      "about": "Read execution status, bytes billed, and error details for a single BigQuery job.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "BigQuery job ID.",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "location": {
+            "type": "string",
+            "description": "Optional BigQuery job location, such as US or EU.",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

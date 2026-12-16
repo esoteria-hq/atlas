@@ -1,0 +1,220 @@
+{
+  "source": "https://docs.snowflake.com/en/developer-guide/sql-api/reference",
+  "operations": [
+    {
+      "id": "check_connection",
+      "method": "POST",
+      "path": "/api/v2/statements",
+      "about": "Verify the connected Snowflake account, active user, role, warehouse, database, and schema.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_databases",
+      "method": "POST",
+      "path": "/api/v2/statements",
+      "about": "List Snowflake databases accessible to the connected role.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Maximum databases to return (1 to 1000, default 100).",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_schemas",
+      "method": "POST",
+      "path": "/api/v2/statements",
+      "about": "List schemas in a Snowflake database (defaults to the connection's configured database).",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "description": "Optional Snowflake database identifier override.",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$]*$"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum schemas to return (1 to 1000, default 100).",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_tables",
+      "method": "POST",
+      "path": "/api/v2/statements",
+      "about": "List tables in a Snowflake schema or database.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "description": "Optional Snowflake database identifier override.",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$]*$"
+          },
+          "schema": {
+            "type": "string",
+            "description": "Optional Snowflake schema identifier override.",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$]*$"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum tables to return (1 to 1000, default 100).",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "describe_table",
+      "method": "POST",
+      "path": "/api/v2/statements",
+      "about": "Describe column names, data types, nullability, and defaults for a Snowflake table.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "description": "Snowflake table identifier.",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$]*$"
+          },
+          "database": {
+            "type": "string",
+            "description": "Optional Snowflake database identifier override.",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$]*$"
+          },
+          "schema": {
+            "type": "string",
+            "description": "Optional Snowflake schema identifier override.",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$]*$"
+          }
+        },
+        "required": [
+          "table"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_warehouses",
+      "method": "POST",
+      "path": "/api/v2/statements",
+      "about": "List Snowflake virtual warehouses accessible to the connected role.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Maximum warehouses to return (1 to 1000, default 100).",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "query_readonly",
+      "method": "POST",
+      "path": "/api/v2/statements",
+      "about": "Run a strictly read-only Snowflake SQL statement (SELECT, WITH, SHOW, DESCRIBE, or EXPLAIN) over SQL API v2.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string",
+            "description": "Single-statement read-only SQL query starting with SELECT, WITH, SHOW, DESCRIBE, or EXPLAIN.",
+            "minLength": 1,
+            "maxLength": 50000
+          },
+          "warehouse": {
+            "type": "string",
+            "description": "Optional Snowflake warehouse override for this query.",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$]*$"
+          },
+          "database": {
+            "type": "string",
+            "description": "Optional Snowflake database override for this query.",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$]*$"
+          },
+          "schema": {
+            "type": "string",
+            "description": "Optional Snowflake schema override for this query.",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$]*$"
+          },
+          "role": {
+            "type": "string",
+            "description": "Optional Snowflake role override for this query.",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$]*$"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "description": "Statement execution timeout in seconds (1 to 120, default 30).",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "max_rows": {
+            "type": "integer",
+            "description": "Maximum rows to return in the response (1 to 1000, default 200).",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "sql"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

@@ -8,7 +8,7 @@ import functools
 import json
 import logging
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -276,14 +276,11 @@ async def send(
         error = next(validator.iter_errors(arguments), None)
         if error is not None:
             raise ProviderError("failed", f"{app.name}'s {action} wasn't sent: {error.message}")
-    if app.id == "dataverse":
-        from atlas.integrations import dataverse_api
-
-        return await dataverse_api.send(http, access_token, action, arguments, settings or {})
-    if app.id == "aws":
-        from atlas.integrations import aws_api
-
-        return await aws_api.send(access_token, action, arguments, settings or {}, secrets)
+    custom = await _send_custom_api(
+        _CustomCall(app.id, http, access_token, action, arguments, settings or {}, secrets)
+    )
+    if custom is not None:
+        return custom
     arguments = await _prepared(app, method, http, access_token, action, arguments, settings)
     fields = method.body or {}
     login = (settings or {}).get(route.login, "") if route.login else route.basic_user
@@ -401,6 +398,74 @@ async def _prepared(
         await whatsapp_messaging.before_call(http, access_token, action, arguments, settings or {})
     arguments = api_preparations.prepare(app.id, action, arguments, settings or {})
     return arguments
+
+
+@dataclass(frozen=True)
+class _CustomCall:
+    app_id: str
+    http: httpx.AsyncClient
+    access_token: str
+    method_name: str
+    arguments: Json
+    settings: Mapping[str, str]
+    secrets: Mapping[str, str] | None
+
+
+async def _send_custom_api(call: _CustomCall) -> httpx.Response | None:
+    if call.app_id == "dataverse":
+        from atlas.integrations import dataverse_api
+
+        return await dataverse_api.send(
+            call.http, call.access_token, call.method_name, call.arguments, call.settings
+        )
+    if call.app_id == "aws":
+        from atlas.integrations import aws_api
+
+        return await aws_api.send(
+            call.access_token, call.method_name, call.arguments, call.settings, call.secrets
+        )
+    if call.app_id == "google_ads":
+        from atlas.integrations import google_ads_api
+
+        dev_token = (call.secrets or {}).get("developer_token", "")
+        return await google_ads_api.send(
+            call.http,
+            (call.access_token, dev_token),
+            call.method_name,
+            call.arguments,
+            call.settings,
+        )
+    senders = _token_custom_senders()
+    sender = senders.get(call.app_id)
+    if sender is None:
+        return None
+    return await sender(
+        call.http, call.access_token, call.method_name, call.arguments, call.settings
+    )
+
+
+def _token_custom_senders() -> Mapping[
+    str,
+    Callable[
+        [httpx.AsyncClient, str, str, Json, Mapping[str, str]],
+        Awaitable[httpx.Response],
+    ],
+]:
+    from atlas.integrations import (
+        bigquery_api,
+        google_analytics_api,
+        meta_ads_api,
+        shopify_api,
+        snowflake_api,
+    )
+
+    return {
+        "bigquery": bigquery_api.send,
+        "snowflake": snowflake_api.send,
+        "shopify": shopify_api.send,
+        "google_analytics": google_analytics_api.send,
+        "meta_ads": meta_ads_api.send,
+    }
 
 
 def _apply_bound_headers(
