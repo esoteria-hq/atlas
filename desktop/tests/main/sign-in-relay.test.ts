@@ -4,7 +4,9 @@
 // nothing and leaves the sign-in waiting. It takes a free port Linear has registered, 8700 last,
 // so Linear signs in through it too, at both loopback addresses a browser may send `localhost` to.
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer, request as httpRequest, Server } from "node:http";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { REGISTERED_PORTS, signInRelay, type SignInRelay } from "../../src/main/sign-in-relay";
 import type { Connection } from "../../src/main/connection";
@@ -148,6 +150,25 @@ async function listening(relay: SignInRelay): Promise<number> {
   return port;
 }
 
+/** The engine's `PAGE_STYLE` read straight from `atlas/sign_in_return.py` without Python, so CI's
+ * node-only desktop jobs catch any style or CSP hash drift between engine and relay. */
+function enginePageStyle(): string {
+  const source = readFileSync(join(__dirname, "../../../atlas/sign_in_return.py"), "utf8");
+  const block = /^_STYLE = \(\n([\s\S]*?)\n\)/m.exec(source)?.[1];
+  if (!block) throw new Error("could not find _STYLE in atlas/sign_in_return.py");
+  return [...block.matchAll(/"((?:[^"\\]|\\.)*)"/g)]
+    .map(([, chunk]) => {
+      const parsed: unknown = JSON.parse(`"${chunk}"`);
+      if (typeof parsed !== "string") throw new Error("expected string literal in _STYLE");
+      return parsed;
+    })
+    .join("");
+}
+
+function sha256Source(style: string): string {
+  return `'sha256-${createHash("sha256").update(style).digest("base64")}'`;
+}
+
 describe("the sign-in relay", () => {
   it("hands the return of a page the app opened on to the other computer's Atlas, once", async () => {
     const { relay, handedOn, browser } = world();
@@ -254,6 +275,121 @@ describe("the sign-in relay", () => {
     expect(page.status).toBe(400);
     expect(page.csp).toContain(`style-src 'sha256-${hash}'`);
     expect(page.csp).not.toContain("'unsafe-inline'");
+  });
+
+  it("matches the engine's Brand v6.6 PAGE_STYLE byte-for-byte so relayed pages render styled", async () => {
+    const style = enginePageStyle();
+    const expectedHash = sha256Source(style);
+    const { relay, engine } = world();
+    engine.answer = () =>
+      Promise.resolve(
+        new Response(
+          "<!doctype html><html lang='en'><head><meta charset='utf-8'>" +
+            "<meta name='color-scheme' content='light dark'>" +
+            `<style>${style}</style></head>` +
+            "<body><div class='stage'><main class='sheet'><h1>Google is ready</h1></main></div></body></html>",
+          { status: 200 },
+        ),
+      );
+    const port = await listening(relay);
+
+    const fallback = await raw(port, `/?code=c-1&state=${STATE}`);
+    const [, relayStyle] = /<style>(.*?)<\/style>/s.exec(fallback.text) ?? [];
+    expect(relayStyle).toBe(style);
+    expect(fallback.csp).toContain(`style-src ${expectedHash}`);
+
+    relay.expect(CONSENT);
+    const relayed = await raw(port, `/?code=c-1&state=${STATE}`);
+    expect(relayed.status).toBe(200);
+    expect(relayed.text).toContain(`<style>${style}</style>`);
+    expect(relayed.csp).toContain(`style-src ${expectedHash}`);
+    expect(relayed.csp).not.toContain("'unsafe-inline'");
+  });
+
+  it("renders all fallback pages in Brand v6.6 with dark-mode support and no scripts or inline styles", async () => {
+    const expectedHash = sha256Source(enginePageStyle());
+    const { relay, engine } = world();
+    const port = await listening(relay);
+
+    const expired = await raw(port, `/?code=c-1&state=${STATE}`);
+
+    engine.answer = () => Promise.reject(new TypeError("fetch failed"));
+    relay.expect(CONSENT);
+    const unreachable = await raw(port, `/?code=c-1&state=${STATE}`);
+
+    engine.answer = () => Promise.resolve(new Response("<h1>Blocked</h1>", { status: 200 }));
+    relay.expect(MICROSOFT);
+    await raw(port, `/?error=access_denied&error_description=AADSTS90094&state=${STATE}`);
+    const approved = await raw(port, `/?admin_consent=True&tenant=contoso&state=${ADMIN}`);
+    const notApproved = await raw(
+      port,
+      `/?admin_consent=True&error=consent_required&error_description=AADSTS65004&state=${ADMIN}`,
+    );
+
+    const cases = [
+      {
+        name: "expired",
+        page: expired,
+        status: 400,
+        heading: "Sign-in link expired",
+        lead: "This link expired or was already used. Start again from Atlas.",
+        eyebrowClass: "eyebrow warn",
+        wireClass: "wire warn",
+        nodeClass: "node error",
+      },
+      {
+        name: "unreachable",
+        page: unreachable,
+        status: 502,
+        heading: "Atlas didn't answer",
+        lead: "Atlas on your other computer didn't answer, so it couldn't connect. Start again from Atlas.",
+        eyebrowClass: "eyebrow warn",
+        wireClass: "wire warn",
+        nodeClass: "node error",
+      },
+      {
+        name: "approved",
+        page: approved,
+        status: 200,
+        heading: "Approved",
+        lead: "Atlas is approved for your company. Your colleague can connect from Atlas now.",
+        eyebrowClass: "eyebrow",
+        wireClass: "wire",
+        nodeClass: "node",
+      },
+      {
+        name: "notApproved",
+        page: notApproved,
+        status: 200,
+        heading: "Not approved",
+        lead: "Atlas isn't approved for your company, so your colleague can't connect it yet.",
+        eyebrowClass: "eyebrow warn",
+        wireClass: "wire warn",
+        nodeClass: "node warn",
+      },
+    ];
+
+    for (const c of cases) {
+      expect(c.page.status, c.name).toBe(c.status);
+      expect(c.page.csp, c.name).toContain(`style-src ${expectedHash}`);
+      expect(c.page.text, c.name).toContain("<meta name='color-scheme' content='light dark'>");
+      expect(c.page.text, c.name).toContain("@media (prefers-color-scheme:dark)");
+      expect(c.page.text, c.name).toContain("<div class='stage'><main class='sheet'>");
+      expect(c.page.text, c.name).toContain(
+        "<div class='bridge'><div class='tile'><svg class='mark'",
+      );
+      expect(c.page.text, c.name).toContain(
+        `<span class='${c.wireClass}' aria-hidden='true'></span>`,
+      );
+      expect(c.page.text, c.name).toContain(`<div class='${c.nodeClass}' aria-hidden='true'>`);
+      expect(c.page.text, c.name).toContain(`<p class='${c.eyebrowClass}'>`);
+      expect(c.page.text, c.name).toContain(`<h1>${c.heading}</h1>`);
+      expect(c.page.text, c.name).toContain(`<p class='lead'>${c.lead}</p>`);
+      expect(c.page.text, c.name).toContain("<p class='foot-hint'>You can close this tab.</p>");
+      expect(c.page.text, c.name).toContain("<div class='brand-foot' aria-hidden='true'>");
+      expect(c.page.text.toLowerCase(), c.name).not.toContain("<script");
+      expect(c.page.text, c.name).not.toMatch(/\sstyle=/i);
+    }
   });
 
   it("says so, and logs a line without the code or state, when the other Atlas doesn't answer", async () => {
