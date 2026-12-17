@@ -49,7 +49,7 @@ describe("chat pieces that wait for the engine", () => {
     await openFromRail("Acme");
     await within(sessionLog()).findByText("Acme renews in March.");
     expect(within(rail()).getByRole("button", { name: "Acme" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Attach a file" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add attachment or skill" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Task progress" })).toBeNull();
     await user.dblClick(within(rail()).getByRole("button", { name: "Acme" }));
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
@@ -579,8 +579,9 @@ describe("chat pieces that wait for the engine", () => {
   });
 
   it("the + key's hint says what Atlas takes and how big, as the drop area does", async () => {
-    await openAcme();
-    const attach = screen.getByRole("button", { name: "Attach a file" });
+    const { user } = await openAcme();
+    await user.click(screen.getByRole("button", { name: "Add attachment or skill" }));
+    const attach = await screen.findByRole("menuitem", { name: "Attach file or image" });
     expect(attach).toHaveAccessibleDescription(
       "Attach a file. Any file. Up to 20 a message, 25 MB a picture, 200 MB audio, 500 MB video, 250 MB anything else.",
     );
@@ -659,7 +660,7 @@ describe("chat pieces that wait for the engine", () => {
     await user.type(box, "Draft the renewal{Enter}");
     const run = await engine.nextRun();
 
-    expect(screen.getByRole("button", { name: "Attach a file" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Add attachment or skill" })).toBeEnabled();
     await user.upload(screen.getByLabelText("Files to attach"), file("pricing.pdf"));
     await user.type(box, "Use this pricing{Enter}");
 

@@ -1,7 +1,13 @@
-// The Code workspace's one composer: `@` repository files, `/` skills, and (on the landing) the
-// repo, harness and Plan | Build | Auto controls, sending a new job or a follow-up to this one.
-import { type FormEvent, useRef, useState } from "react";
+// The Code workspace's one composer: `@` repository files, `/` skills, the `+` menu and (on the
+// landing) the approval shield, the model, usage and mic, and the quiet line beneath it.
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import type { SkillView } from "../../../contract/generated";
+import {
+  ComposerMicButton,
+  ComposerModelPicker,
+  ComposerPlusMenu,
+  ComposerUsageRing,
+} from "../../components/composer";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
@@ -11,8 +17,6 @@ import {
   activeMention,
   activeSlashSkill,
   applyMention,
-  CodingComposerBar,
-  type CodingComposerConfig,
   type MentionItem,
   MentionMenu,
   PinnedSkillChips,
@@ -21,6 +25,8 @@ import {
   useMentions,
   useSlashSkills,
 } from "../session";
+import { CodeApprovalMode } from "./CodeApprovalMode";
+import type { CodingComposerConfig } from "./coding-config";
 
 export interface CodeComposerSend {
   prompt: string;
@@ -34,7 +40,8 @@ export function CodeComposer({
   config,
   onConfigChange,
   jobId = null,
-  hint,
+  sessionId = null,
+  footer,
   spacious = false,
   disabled = false,
 }: {
@@ -43,13 +50,15 @@ export function CodeComposer({
   placeholder: string;
   /** Sends what was written; true clears the box, false keeps it for another try. */
   onSend: (send: CodeComposerSend) => Promise<boolean>;
-  /** The landing's repo, harness and mode: with them the composer shows their bar. */
+  /** The landing's repo, harness and mode: with them the composer shows the approval shield. */
   config?: CodingComposerConfig | undefined;
   onConfigChange?: ((next: CodingComposerConfig) => void) | undefined;
   /** The job a follow-up goes to, whose repository `@` mentions read. */
   jobId?: string | null | undefined;
-  /** A quiet word under the box in a session: "Steers the agent" or "Queues a follow-up". */
-  hint?: string | undefined;
+  /** The job's chat, whose model usage the ring reads. */
+  sessionId?: string | null | undefined;
+  /** The quiet line under the box: computer, repo and workspace, branch, harness. */
+  footer?: ReactNode;
   spacious?: boolean | undefined;
   disabled?: boolean | undefined;
 }) {
@@ -105,9 +114,20 @@ export function CodeComposer({
     putText(next.text, next.caret);
   };
 
-  const openSkills = () => {
-    const next = `${text}${text.length > 0 && !/\s$/.test(text) ? " " : ""}/`;
-    setSlashShutAt(null);
+  /** Types `mark` (`/` or `@`) at the end of the box, a space before it, to open its list. */
+  const typeMark = (mark: "/" | "@") => {
+    const next = `${text}${text.length > 0 && !/\s$/.test(text) ? " " : ""}${mark}`;
+    if (mark === "/") setSlashShutAt(null);
+    else setMentionShutAt(null);
+    putText(next, next.length);
+  };
+
+  const appendTranscript = (words: string) => {
+    const said = words.trim();
+    if (!said) return;
+    const box = field.current;
+    const now = box?.value ?? text;
+    const next = now.trim() ? `${now.trimEnd()} ${said}` : said;
     putText(next, next.length);
   };
 
@@ -165,7 +185,7 @@ export function CodeComposer({
           skills={pinned}
           onRemove={(id) => setPinned((was) => was.filter((skill) => skill.id !== id))}
         />
-        <div className="flex items-end gap-2 py-1.5 pr-1.5 pl-3.5">
+        <div className="flex px-3.5 pt-2">
           <PromptField
             ref={field}
             aria-label={label}
@@ -221,42 +241,38 @@ export function CodeComposer({
               spacious && "min-h-[72px]",
             )}
           />
-          <Button
-            type="submit"
-            variant={ready ? "primary" : "ghost"}
-            size="icon"
-            aria-label={sending ? "Sending" : "Send"}
-            title="Send"
-            disabled={busy}
-          >
-            <Icon name="up" size="s" />
-          </Button>
         </div>
-        {config && onConfigChange ? (
-          <CodingComposerBar
-            config={config}
+        <div className="flex items-center gap-1 px-1.5 pt-0.5 pb-1.5">
+          <ComposerPlusMenu
             disabled={busy}
-            onChange={onConfigChange}
-            onTriggerSkills={openSkills}
+            onInsertSkill={() => typeMark("/")}
+            onMentionFile={() => typeMark("@")}
           />
-        ) : (
-          <div className="flex items-center gap-1.5 border-t border-hair-2 px-3 py-1.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
+          {config && onConfigChange && (
+            <CodeApprovalMode
+              mode={config.mode}
               disabled={busy}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={openSkills}
+              onChange={(mode) => onConfigChange({ ...config, mode })}
+            />
+          )}
+          <div className="ml-auto flex items-center gap-1">
+            <ComposerModelPicker />
+            <ComposerUsageRing sessionId={sessionId} />
+            <ComposerMicButton disabled={busy} onTranscript={appendTranscript} />
+            <Button
+              type="submit"
+              variant={ready ? "primary" : "ghost"}
+              size="icon"
+              aria-label={sending ? "Sending" : "Send"}
+              title="Send"
+              disabled={busy}
             >
-              / Skills
+              <Icon name="up" size="s" />
             </Button>
-            <span className="min-w-0 flex-1 truncate text-faint text-ink-3">
-              {hint ?? "@ to mention a file"}
-            </span>
           </div>
-        )}
+        </div>
       </form>
+      {footer}
     </div>
   );
 }

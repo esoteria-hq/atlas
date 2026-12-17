@@ -6,16 +6,15 @@ import { HEALTHY, type KeysHealth } from "../../src/shared/key-health";
 import type { Chord } from "../../src/shared/keys";
 import { FakeEngine } from "./fake-engine";
 import { FakeKeys } from "./fake-keys";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, railTo } from "./open-main-window";
 
 async function composerOn(platform: string, health: KeysHealth): Promise<HTMLElement> {
   const keys = new FakeKeys();
   keys.health = health;
   const engine = new FakeEngine();
-  engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
   const { user } = await openMainWindow({ keys, platform, engine });
-  await user.click(await screen.findByRole("button", { name: "Acme" }));
-  await user.click(await screen.findByRole("textbox", { name: "Message Atlas" }));
+  await railTo(user, "Make");
+  await user.click(await screen.findByRole("textbox"));
   return document.querySelector("main") as HTMLElement;
 }
 
@@ -49,8 +48,8 @@ describe("the composer's Dictate tip", () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
     const { user } = await openMainWindow({ keys, platform: "linux", engine });
-    await user.click(await screen.findByRole("button", { name: "Acme" }));
-    await user.click(await screen.findByRole("textbox", { name: "Message Atlas" }));
+    await railTo(user, "Make");
+    await user.click(await screen.findByRole("textbox"));
     expect(await screen.findByTitle("Tap Alt+Shift+D to dictate")).toBeVisible();
   });
 

@@ -86,10 +86,7 @@ const HINT = "mb-[7px] flex-none items-center gap-1 self-end pr-1.5 text-faint t
 /** The voice keys in an empty box: the Compose key at rest, the Dictate key once the user is in the
  * field (the Compose key throughout on the web). Without `rest` the Compose key is left out;
  * without `said` its keys stand alone. */
-export function VoiceKeysHint({
-  rest = true,
-  said = true,
-}: { rest?: boolean; said?: boolean } = {}) {
+function VoiceKeysHint({ rest = true, said = true }: { rest?: boolean; said?: boolean } = {}) {
   const composeKey = useComposeKey();
   const trouble = useKeysHealth().trouble;
   const dictateKey = useDictateKey();

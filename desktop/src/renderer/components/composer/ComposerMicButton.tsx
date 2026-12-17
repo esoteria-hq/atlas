@@ -51,9 +51,11 @@ export function ComposerMicButton({
           {partial}
         </span>
       )}
-      <span role="status" className="sr-only">
-        {STATUS_WORDS[status]}
-      </span>
+      {status !== "idle" && (
+        <span role="status" className="sr-only">
+          {STATUS_WORDS[status]}
+        </span>
+      )}
     </span>
   );
 }

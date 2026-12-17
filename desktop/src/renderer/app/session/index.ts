@@ -30,12 +30,6 @@ export {
 export { PickedChip } from "./Composer";
 export { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 export { lasted } from "./StepLine";
-export {
-  CodingComposerBar,
-  type CodingComposerConfig,
-  type CodingTarget,
-  INITIAL_CODING_CONFIG,
-} from "./CodingComposerBar";
 export { MentionMenu } from "./MentionMenu";
 export { activeMention, applyMention, type MentionItem } from "./mention-query";
 export {

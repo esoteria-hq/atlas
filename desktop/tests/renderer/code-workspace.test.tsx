@@ -231,9 +231,27 @@ describe("the Code workspace landing", () => {
     expect(calc).toHaveAttribute("aria-pressed", "true");
 
     const box = screen.getByRole("textbox", { name: "Describe what to build" });
-    expect(box).toHaveAttribute("placeholder", "Describe what to build in atlas-calc…");
-    expect(screen.getByRole("radiogroup", { name: "Coding mode" })).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "Plan" }));
+    expect(box).toHaveAttribute("placeholder", "Ask anything, @ to mention files, / for skills");
+    expect(await screen.findByRole("button", { name: "Model and reasoning effort" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Model usage" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Dictate" })).toBeVisible();
+
+    const shield = screen.getByRole("button", { name: "Coding approval mode" });
+    await user.click(shield);
+    const modes = await screen.findByRole("radiogroup", { name: "Coding approval mode" });
+    expect(within(modes).getByRole("radio", { name: "Auto-approve" })).toBeVisible();
+    expect(within(modes).getByRole("radio", { name: "Ask before edits" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await user.click(within(modes).getByRole("radio", { name: "Plan only" }));
+    expect(shield).toHaveAttribute("data-mode", "plan");
+
+    const footer = screen.getByRole("group", { name: "Session details" });
+    expect(
+      within(footer).getByRole("button", { name: "Repository: atlas-calc · Worktree" }),
+    ).toBeVisible();
+
     await user.type(box, "Add a square root key{Enter}");
 
     await waitFor(() => expect(engine.codingJobs.directStarts).toHaveLength(1));
@@ -257,6 +275,57 @@ describe("the Code workspace landing", () => {
     expect(engine.codingJobs.directStarts).toHaveLength(0);
     expect(box).toHaveValue("Build something");
   });
+
+  it("picks repo, workspace mode, harness, + menu, and inline mic on the landing", async () => {
+    const engine = engineWithJob();
+    engine.codingJobs.projects = [
+      { name: "atlas-calc", path: "/Users/me/atlas-calc", branch: "main", repo: null },
+    ];
+    engine.codingJobs.repositories = ["esoteria/atlas"];
+    const { user } = openCode(engine);
+    const stop = vi.fn(async () => "and add tests");
+    const dictate = vi.fn(async () => ({ stop, cancel: vi.fn() }));
+    Reflect.set(window.atlas, "voice", { dictate, compose: vi.fn() });
+
+    const box = await screen.findByRole("textbox", { name: "Describe what to build" });
+    await user.click(screen.getByRole("button", { name: "Add attachment or skill" }));
+    expect(await screen.findByRole("menuitem", { name: /Insert skill/ })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: /Mention file/ })).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: "Attach file or image" })).toBeNull();
+    await user.keyboard("{Escape}");
+
+    const footer = screen.getByRole("group", { name: "Session details" });
+    await user.click(within(footer).getByRole("button", { name: "Pick a repo" }));
+    const popover = await screen.findByRole("dialog", { name: "Repository and workspace" });
+    await user.click(
+      within(within(popover).getByRole("radiogroup", { name: "Workspace" })).getByRole("radio", {
+        name: "Direct",
+      }),
+    );
+    await user.click(within(popover).getByRole("button", { name: /atlas-calc/ }));
+    expect(
+      within(footer).getByRole("button", { name: "Repository: atlas-calc · Direct" }),
+    ).toBeVisible();
+
+    await user.click(within(footer).getByRole("button", { name: /^Coding harness:/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Hermes" }));
+    expect(within(footer).getByRole("button", { name: "Coding harness: Hermes" })).toBeVisible();
+
+    await user.type(box, "Refactor parser");
+    await user.click(screen.getByRole("button", { name: "Dictate" }));
+    await user.click(await screen.findByRole("button", { name: "Stop dictating" }));
+    await waitFor(() => expect(box).toHaveValue("Refactor parser and add tests"));
+    await user.type(box, "{Enter}");
+
+    await waitFor(() => expect(engine.codingJobs.directStarts).toHaveLength(1));
+    expect(engine.codingJobs.directStarts[0]).toMatchObject({
+      prompt: "Refactor parser and add tests",
+      folder: "/Users/me/atlas-calc",
+      workspace_mode: "direct",
+      agent: "acp:hermes",
+      mode: "build",
+    });
+  });
 });
 
 describe("a coding session's thread", () => {
@@ -265,9 +334,20 @@ describe("a coding session's thread", () => {
     const { user } = openCode(engine, "job-1");
 
     expect(await screen.findByRole("heading", { name: TITLE })).toBeVisible();
-    expect(screen.getByText("esoteria/atlas")).toBeInTheDocument();
-    expect(screen.getByText("fix/oauth")).toBeInTheDocument();
+    const head = screen.getByRole("banner");
+    expect(within(head).getByText("esoteria/atlas")).toBeInTheDocument();
+    expect(within(head).getByText("fix/oauth")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Done");
+
+    const footer = screen.getByRole("group", { name: "Session details" });
+    expect(within(footer).getByText("This computer")).toBeVisible();
+    expect(within(footer).getByText("esoteria/atlas")).toBeVisible();
+    expect(within(footer).getByText("fix/oauth")).toBeVisible();
+    expect(within(footer).getByRole("button", { name: "Coding harness: Pi" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Coding approval mode" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Model and reasoning effort" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Model usage" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Dictate" })).toBeVisible();
 
     const list = thread();
     expect(within(list).getByText("Harden the OAuth callback's state check.")).toBeVisible();

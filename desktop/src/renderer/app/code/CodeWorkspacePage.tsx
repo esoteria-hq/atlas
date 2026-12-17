@@ -20,12 +20,18 @@ import { toast } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import { type CodingComposerConfig, type CodingTarget, INITIAL_CODING_CONFIG } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { CodeComposer, type CodeComposerSend } from "./CodeComposer";
+import { CodeLandingFooter, CodeSessionFooter } from "./CodeComposerFooter";
 import { CodeDiffDrawer, type DiffFocus } from "./CodeDiffDrawer";
 import { CodeHeader } from "./CodeHeader";
 import { CodeThread } from "./CodeThread";
+import {
+  type CodingComposerConfig,
+  type CodingTarget,
+  INITIAL_CODING_CONFIG,
+  targetKey,
+} from "./coding-config";
 
 export function CodeWorkspacePage() {
   const navigator = useNavigator();
@@ -34,12 +40,6 @@ export function CodeWorkspacePage() {
 }
 
 const MOST_CHIPS = 6;
-
-function targetKey(target: CodingTarget | null): string {
-  if (!target) return "";
-  if (target.kind === "folder") return `folder:${target.path}`;
-  return target.kind === "repo" ? `repo:${target.repo}` : "new";
-}
 
 function CodeLanding() {
   useScreenMeta({ crumbs: [["Code"]] });
@@ -149,13 +149,10 @@ function CodeLanding() {
         )}
         <CodeComposer
           label="Describe what to build"
-          placeholder={
-            config.target
-              ? `Describe what to build in ${config.target.name}…`
-              : "Pick a repo, then describe what to build…"
-          }
+          placeholder="Ask anything, @ to mention files, / for skills"
           config={config}
           onConfigChange={setConfig}
+          footer={<CodeLandingFooter config={config} onChange={setConfig} />}
           onSend={start}
           spacious
         />
@@ -277,13 +274,15 @@ function CodeSession({ jobId }: { jobId: string }) {
                   ? "Steer the agent…"
                   : card.state === "failed"
                     ? "Say how to retry…"
-                    : "Ask for a follow-up…"
+                    : "Send a follow-up…"
               }
               jobId={jobId}
-              hint={
-                going
-                  ? "Steers the agent while it works · @ to mention a file"
-                  : "Queues a follow-up · @ to mention a file"
+              sessionId={card.session_id}
+              footer={
+                <CodeSessionFooter
+                  card={card}
+                  onHandedOff={(next) => navigator.go("code", { id: next.id })}
+                />
               }
               onSend={reply}
             />

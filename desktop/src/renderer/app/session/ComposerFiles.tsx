@@ -1,6 +1,6 @@
 // The files on a message: picked with +, pasted into the box, or dropped anywhere in the window.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/AskFiles.tsx.
-import { type ClipboardEvent, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Unsent } from "../../store/unsent";
 import { Icon } from "../../components/icon";
@@ -80,6 +80,33 @@ export function useMessageFiles(unsent: Unsent, sessionId: string | null): Messa
   };
 }
 
+/** The hidden file input a `+` opens: the files the user picks go on the box. */
+export function FileInput({
+  ref,
+  onFiles,
+}: {
+  ref: RefObject<HTMLInputElement | null>;
+  onFiles: (files: File[]) => void;
+}) {
+  return (
+    <input
+      ref={ref}
+      type="file"
+      multiple
+      hidden
+      tabIndex={-1}
+      aria-label="Files to attach"
+      onChange={(event) => {
+        onFiles(Array.from(event.target.files ?? []));
+        event.target.value = "";
+      }}
+    />
+  );
+}
+
+/** What the `+`'s attach row says: what Atlas takes and how big, as the drop area does. */
+export const ATTACH_HINT = `Attach a file. ${WHAT_ATLAS_TAKES}`;
+
 export function AttachKey({
   onFiles,
   disabled,
@@ -90,24 +117,13 @@ export function AttachKey({
   const pick = useRef<HTMLInputElement>(null);
   return (
     <>
-      <input
-        ref={pick}
-        type="file"
-        multiple
-        hidden
-        tabIndex={-1}
-        aria-label="Files to attach"
-        onChange={(event) => {
-          onFiles(Array.from(event.target.files ?? []));
-          event.target.value = "";
-        }}
-      />
+      <FileInput ref={pick} onFiles={onFiles} />
       <Button
         type="button"
         variant="faint"
         size="icon"
         aria-label="Attach a file"
-        title={`Attach a file. ${WHAT_ATLAS_TAKES}`}
+        title={ATTACH_HINT}
         disabled={disabled}
         onClick={() => pick.current?.click()}
       >

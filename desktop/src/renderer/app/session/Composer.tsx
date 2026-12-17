@@ -17,10 +17,14 @@ import { ScreenContext } from "../../store/screen";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
-import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
+import { ATTACH_HINT, FileChips, FileDrop, FileInput, useMessageFiles } from "./ComposerFiles";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
-import { DictateKey } from "../../components/voice-keys";
-import { VoiceKeysHint } from "../../components/ask-frame";
+import {
+  ComposerMicButton,
+  ComposerModelPicker,
+  ComposerPlusMenu,
+  ComposerUsageRing,
+} from "../../components/composer";
 import type { BoxHandle, BoxHandles } from "./box-handle";
 import { MentionMenu } from "./MentionMenu";
 import { activeMention, applyMention, type MentionItem } from "./mention-query";
@@ -53,7 +57,6 @@ export function Composer({
   quoted = null,
   onClearQuote,
   onJumpToQuote,
-  quiet = false,
   placeholder,
   handles,
 }: {
@@ -73,7 +76,6 @@ export function Composer({
   quoted?: QuotedReply | null | undefined;
   onClearQuote?: (() => void) | undefined;
   onJumpToQuote?: ((messageId: string) => void) | undefined;
-  quiet?: boolean | undefined;
   placeholder?: string | undefined;
   handles?: BoxHandles | undefined;
 }) {
@@ -100,6 +102,7 @@ export function Composer({
   const [pinnedSkills, setPinnedSkills] = useState<SkillView[]>([]);
   const screen = use(ScreenContext);
   const field = useRef<HTMLTextAreaElement | null>(null);
+  const pickFiles = useRef<HTMLInputElement | null>(null);
   const box = useRef<HTMLFormElement>(null);
   useToastFloor(box);
   const takesFiles = useChatExtras().messageFiles;
@@ -222,6 +225,34 @@ export function Composer({
       target.focus();
       if (target.value === next.text) target.setSelectionRange(next.caret, next.caret);
     });
+  };
+
+  /** Puts `next` in the box with the caret at `at`, and the caret back in the field. */
+  const putText = (next: string, at: number) => {
+    setText(next);
+    setCaretState({ session: sessionId, pos: at });
+    nextFrame(() => {
+      const target = field.current;
+      if (!target) return;
+      target.focus();
+      if (target.value === next) target.setSelectionRange(at, at);
+    });
+  };
+
+  const insertSkill = () => {
+    const now = unsent.get(sessionId);
+    const next = `${now}${now.length > 0 && !/\s$/.test(now) ? " " : ""}/`;
+    setSlashDismissedAt(null);
+    setSlashPick({ query: "", index: 0 });
+    putText(next, next.length);
+  };
+
+  const appendTranscript = (words: string) => {
+    const said = words.trim();
+    if (!said) return;
+    const now = unsent.get(sessionId);
+    const next = now.trim() ? `${now.trimEnd()} ${said}` : said;
+    putText(next, next.length);
   };
 
   const submit = async (event: FormEvent) => {
@@ -348,10 +379,8 @@ export function Composer({
             />
           )}
           {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
-          <div
-            className={cn("flex items-end gap-2 py-1.5 pr-1.5", takesFiles ? "pl-1.5" : "pl-3.5")}
-          >
-            {takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} />}
+          {takesFiles && <FileInput ref={pickFiles} onFiles={files.add} />}
+          <div className="flex px-3.5 pt-2">
             <PromptField
               ref={field}
               aria-label="Message Atlas"
@@ -365,7 +394,7 @@ export function Composer({
                     ? "Add a note, or Esc to stop"
                     : started
                       ? "Follow up"
-                      : "Talk to Atlas, or type")
+                      : "Talk to Atlas, or type / for skills")
               }
               value={text}
               onChange={(event) => {
@@ -471,22 +500,26 @@ export function Composer({
               onPaste={takesFiles ? files.onPaste : undefined}
               className="flex-1 py-1.5 text-[0.875rem] leading-[22px]"
             />
-            <DictateKey
+          </div>
+          <div className="flex items-center gap-1 px-1.5 pt-0.5 pb-1.5">
+            <ComposerPlusMenu
               disabled={!canSend}
-              onWords={(words) => {
-                const nextText = text ? `${text.trimEnd()} ${words}` : words;
-                setText(nextText);
-                setCaretState({ session: sessionId, pos: nextText.length });
-              }}
+              onAttachFile={takesFiles ? () => pickFiles.current?.click() : undefined}
+              attachHint={ATTACH_HINT}
+              onInsertSkill={insertSkill}
             />
-            {!inTheBox && key === null && !quiet && <VoiceKeysHint said={started} />}
-            <SendKey
-              canStop={key !== null || waitsOnNewChat}
-              stopping={key === "stopping" && !waitsOnNewChat}
-              disabled={!canSend || busySubmitting}
-              ready={inTheBox}
-              onStop={onStop}
-            />
+            <div className="ml-auto flex items-center gap-1">
+              <ComposerModelPicker />
+              <ComposerUsageRing sessionId={sessionId} />
+              <ComposerMicButton disabled={!canSend} onTranscript={appendTranscript} />
+              <SendKey
+                canStop={key !== null || waitsOnNewChat}
+                stopping={key === "stopping" && !waitsOnNewChat}
+                disabled={!canSend || busySubmitting}
+                ready={inTheBox}
+                onStop={onStop}
+              />
+            </div>
           </div>
         </form>
       </div>
