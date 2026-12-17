@@ -3546,6 +3546,22 @@ export interface CodingJobEntry {
   steps?: CodingJobStep[];
 }
 
+/** One permission choice offered by an interactive coding harness. */
+export interface CodingPermissionOption {
+  id: string;
+  label: string;
+  kind?: string;
+}
+
+/** An active permission prompt waiting for the user in Build mode. */
+export interface CodingPendingPermission {
+  request_id: string;
+  tool: string;
+  title: string;
+  command?: string | null;
+  options?: CodingPermissionOption[];
+}
+
 /**
  * The job's own work as it stands, for its view (the card's Open): its card, its
  * conversation oldest first (`cut` when only the newest part was kept), and its summary and
@@ -3560,6 +3576,17 @@ export interface CodingJobWorkResult {
   commits?: string[];
   unavailable?: string | null;
   diff?: string | null;
+  pending_permission?: CodingPendingPermission | null;
+}
+
+/** Real-time streamed progress for a coding job (entries, change counts, pending approval). */
+export interface CodingJobProgressPayload {
+  job_id: string;
+  session_id: string;
+  entries?: CodingJobEntry[];
+  cut?: boolean;
+  changes?: CodingJobChanges | null;
+  pending_permission?: CodingPendingPermission | null;
 }
 
 /** One file changed by the coding job since it started. */
@@ -3604,6 +3631,103 @@ export interface CodingJobOpenFolderParams {
 
 export interface CodingJobOpenFolderResult {
   opened: boolean;
+}
+
+/** One local git project folder available to attach directly to a chat. */
+export interface CodingJobProjectItem {
+  name: string;
+  path: string;
+  branch?: string | null;
+  repo?: string | null;
+}
+
+/** List local project folders and picked GitHub repositories for the coding composer. */
+export type CodingJobProjectsParams = Record<string, never>;
+
+export interface CodingJobProjectsResult {
+  projects?: CodingJobProjectItem[];
+  repositories?: string[];
+  computer_connected?: boolean;
+  computer_name?: string | null;
+}
+
+/** List tracked files in a local project folder or active coding job for @file mentions. */
+export interface CodingJobFilesParams {
+  folder?: string | null;
+  job_id?: string | null;
+  query?: string;
+  limit?: number;
+}
+
+export interface CodingJobFilesResult {
+  files?: string[];
+}
+
+/** Start a direct coding session inside a chat without an intermediate LLM hop. */
+export interface CodingJobStartDirectParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  prompt: string;
+  folder?: string | null;
+  repo?: string | null;
+  new_repo?: boolean;
+  agent?: string | null;
+  model?: string | null;
+  place?: CodingJobPlace | null;
+  mode?: "plan" | "build" | "auto";
+  workspace_mode?: "worktree" | "direct";
+  skills?: string[];
+  title?: string | null;
+}
+
+export interface CodingJobStartDirectResult {
+  session_id: string;
+  card: CodingJobCard;
+}
+
+/** Hand off an existing coding job to another harness on the same repo/branch. */
+export interface CodingJobHandoffParams {
+  request_key?: string | null;
+  job_id: string;
+  target_agent: string;
+  model?: string | null;
+  note?: string | null;
+}
+
+export interface CodingJobHandoffResult {
+  card: CodingJobCard;
+}
+
+export type CodingJobPermissionDecision = "allow_once" | "allow_always" | "deny";
+
+/** Answer a coding harness's live permission prompt. */
+export interface CodingJobPermissionReplyParams {
+  request_key?: string | null;
+  job_id: string;
+  request_id: string;
+  decision: CodingJobPermissionDecision;
+  option_id?: string | null;
+}
+
+export interface CodingJobPermissionReplyResult {
+  accepted: boolean;
+}
+
+export type CodingJobGitActionKind = "commit" | "push_pr" | "open_editor";
+
+/** Run a direct git or editor action on a local coding job from the review side pane. */
+export interface CodingJobGitActionParams {
+  request_key?: string | null;
+  job_id: string;
+  action: CodingJobGitActionKind;
+  message?: string | null;
+  editor?: string | null;
+}
+
+export interface CodingJobGitActionResult {
+  ok: boolean;
+  detail: string;
+  pr_url?: string | null;
 }
 
 // atlas.api.contracts.coding_tool_setup: The user's Coding tool setup over the device line
@@ -5538,6 +5662,12 @@ export interface DeviceCodingJobEnded {
   job: CodingJobOnTheMac;
 }
 
+/** A running coding job on this computer pushed live steps, diff counts or a permission ask. */
+export interface DeviceCodingJobProgress {
+  type: "coding_job_progress";
+  progress: CodingProgressOnTheMac;
+}
+
 /** The user is using this Device now; Atlas asks the one used last first. */
 export interface DeviceActive {
   type: "active";
@@ -5794,6 +5924,9 @@ export type DeviceMethod =
   | "coding.check"
   | "coding.diff"
   | "coding.open_folder"
+  | "coding.files"
+  | "coding.permission_reply"
+  | "coding.git_action"
   | "apps.list"
   | "apps.resolve"
   | "apps.permissions"
@@ -5871,6 +6004,9 @@ export type DeviceParams =
   | CodingCheckParams
   | CodingDiffParams
   | CodingOpenFolderParams
+  | CodingFilesParams
+  | CodingPermissionReplyParams
+  | CodingGitActionParams
   | AppsListParams
   | AppsResolveParams
   | AppsPermissionsParams
@@ -5933,6 +6069,9 @@ export type DeviceResult =
   | CodingCheckResult
   | CodingDiffResult
   | CodingOpenFolderResult
+  | CodingFilesResult
+  | CodingPermissionReplyResult
+  | CodingGitActionResult
   | AppsListResult
   | AppsResolveResult
   | AppsPermissionsResult
@@ -5988,6 +6127,7 @@ export type DeviceFrame =
   | DeviceMacRoute
   | DeviceActive
   | DeviceCodingJobEnded
+  | DeviceCodingJobProgress
   | DeviceScreenAborted
   | DeviceAnswer
   | DeviceRefusal;
@@ -8365,6 +8505,12 @@ export interface CodingRelay {
   wire: CodingWire;
 }
 
+/** Scoped read-only Atlas Context MCP server endpoint and per-job bearer token. */
+export interface CodingMcpBridge {
+  url: string;
+  token: string;
+}
+
 /**
  * A file handed to the job with a launch or follow-up: put in its repository's `uploads/`,
  * which its git leaves out, under `name` made a
@@ -8415,6 +8561,10 @@ export interface CodingStartParams {
   secrets?: NamedSecrets;
   /** Required when agent is 'acp'; forbidden for built-in coding agents. */
   harness?: CodingHarnessSpec | null;
+  mode?: "plan" | "build" | "auto" | null;
+  workspace_mode?: "worktree" | "direct" | null;
+  skills?: string[];
+  mcp?: CodingMcpBridge | null;
 }
 
 /**
@@ -8683,6 +8833,55 @@ export interface CodingOpenFolderParams {
 export interface CodingOpenFolderResult {
   job_id: JobId;
   opened: boolean;
+}
+
+/** Real-time progress snapshot pushed by the desktop while a local coding job runs. */
+export interface CodingProgressOnTheMac {
+  job_id: JobId;
+  entries?: CodingTranscriptEntry[];
+  cut?: boolean;
+  changes?: CodingChangesOnTheMac | null;
+  pending_permission?: CodingPendingPermission | null;
+}
+
+/** List tracked repository files in a local project folder or coding job. */
+export interface CodingFilesParams {
+  folder?: ProjectFolderPath | null;
+  job_id?: JobId | null;
+  query?: string;
+  limit?: number;
+}
+
+export interface CodingFilesResult {
+  files?: string[];
+}
+
+/** Forward the user's permission decision to a running interactive coding harness. */
+export interface CodingPermissionReplyParams {
+  job_id: JobId;
+  request_id: string;
+  decision: CodingJobPermissionDecision;
+  option_id?: string | null;
+}
+
+export interface CodingPermissionReplyResult {
+  job_id: JobId;
+  accepted: boolean;
+}
+
+/** Run commit, push+PR, or open-in-editor on a local coding job. */
+export interface CodingGitActionParams {
+  job_id: JobId;
+  action: CodingJobGitActionKind;
+  message?: string | null;
+  editor?: string | null;
+}
+
+export interface CodingGitActionResult {
+  job_id: JobId;
+  ok: boolean;
+  detail: string;
+  pr_url?: string | null;
 }
 
 /**
@@ -16420,6 +16619,12 @@ export interface RpcMethods {
    * (-32602) for a job that doesn't exist or was deleted.
    */
   "coding_job.diff": { params: CodingJobDiffParams; result: CodingJobDiffResult };
+  /** List tracked files in a local project folder or active coding job for @file mentions. */
+  "coding_job.files": { params: CodingJobFilesParams; result: CodingJobFilesResult };
+  /** Run a direct commit, push+PR, or open-in-editor action on a local coding job. */
+  "coding_job.git_action": { params: CodingJobGitActionParams; result: CodingJobGitActionResult };
+  /** Hand off a coding job to another coding harness on the same repo or worktree. */
+  "coding_job.handoff": { params: CodingJobHandoffParams; result: CodingJobHandoffResult };
   /**
    * The coding jobs the chat launched or watches, oldest first, each as its card, which shows under
    * any message listing the job: the coding agent, where it runs, how it stands, the Repository,
@@ -16431,11 +16636,23 @@ export interface RpcMethods {
     params: CodingJobOpenFolderParams;
     result: CodingJobOpenFolderResult;
   };
+  /** Answer a live permission prompt from an interactive coding harness. */
+  "coding_job.permission_reply": {
+    params: CodingJobPermissionReplyParams;
+    result: CodingJobPermissionReplyResult;
+  };
+  /** List local project folders and picked GitHub repositories for the coding composer. */
+  "coding_job.projects": { params: CodingJobProjectsParams; result: CodingJobProjectsResult };
   /**
    * Send a direct user follow-up, steer, or retry to a coding job from its card or side pane.
    * Refused (-32602) for a job that doesn't exist or was deleted.
    */
   "coding_job.reply": { params: CodingJobReplyParams; result: CodingJobReplyResult };
+  /** Start a direct coding harness session inside a chat without an intermediate LLM hop. */
+  "coding_job.start_direct": {
+    params: CodingJobStartDirectParams;
+    result: CodingJobStartDirectResult;
+  };
   /**
    * The user's Stop on a coding job card: the job is cancelled, and the run that launched it is
    * told it ended. A job that already ended answers its card as it stands.
@@ -17705,6 +17922,11 @@ export interface EventPayloads {
    */
   "coding_job.card": CodingJobCardPayload;
   /**
+   * Live progress pushed while a coding job runs: streamed entries, change counts, and any pending
+   * interactive permission prompt.
+   */
+  "coding_job.progress": CodingJobProgressPayload;
+  /**
    * What the user's cloud computer is doing for this session: starting up, waiting for another
    * session to finish with its browser, or using it on the page named.
    */
@@ -17933,8 +18155,17 @@ export interface DeviceMethods {
   "coding.diff": { params: CodingDiffParams; result: CodingDiffResult };
   /** Write a coding job's full transcript to a file in its folder on the Mac. */
   "coding.dump": { params: CodingDumpParams; result: CodingDumpResult };
+  /** List tracked repository files in a local project folder or coding job for @file mentions. */
+  "coding.files": { params: CodingFilesParams; result: CodingFilesResult };
+  /** Run commit, push+PR, or open-in-editor on a local coding job. */
+  "coding.git_action": { params: CodingGitActionParams; result: CodingGitActionResult };
   /** Open a local coding job's repository folder in the user's file manager. */
   "coding.open_folder": { params: CodingOpenFolderParams; result: CodingOpenFolderResult };
+  /** Forward the user's permission decision to a running interactive coding harness. */
+  "coding.permission_reply": {
+    params: CodingPermissionReplyParams;
+    result: CodingPermissionReplyResult;
+  };
   /**
    * List the Project folders in the user's home folder on the Mac: each git project's name, path,
    * current branch and the GitHub repository its origin names, found by a bounded walk that reads
@@ -18931,7 +19162,7 @@ export const TEXT_FILE_MOST_BYTES = 104857600;
  */
 export const CODING_JOBS = {
   longestSeconds: 86400,
-  mostRunning: 2,
+  mostRunning: 6,
 } as const;
 
 /**

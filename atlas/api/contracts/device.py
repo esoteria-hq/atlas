@@ -65,9 +65,16 @@ from atlas.api.contracts.mac_coding_jobs import (
     CodingDiffResult,
     CodingDumpParams,
     CodingDumpResult,
+    CodingFilesParams,
+    CodingFilesResult,
+    CodingGitActionParams,
+    CodingGitActionResult,
     CodingJobOnTheMac,
     CodingOpenFolderParams,
     CodingOpenFolderResult,
+    CodingPermissionReplyParams,
+    CodingPermissionReplyResult,
+    CodingProgressOnTheMac,
     CodingPullRequestParams,
     CodingPullRequestResult,
     CodingRemoveParams,
@@ -221,6 +228,15 @@ class DeviceCodingJobEnded(BaseModel):
 
     type: Literal["coding_job_ended"]
     job: CodingJobOnTheMac
+
+
+class DeviceCodingJobProgress(BaseModel):
+    """A running coding job on this computer pushed live steps, diff counts or a permission ask."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["coding_job_progress"]
+    progress: CodingProgressOnTheMac
 
 
 class DeviceActive(BaseModel):
@@ -538,6 +554,9 @@ type DeviceMethod = Literal[
     "coding.check",
     "coding.diff",
     "coding.open_folder",
+    "coding.files",
+    "coding.permission_reply",
+    "coding.git_action",
     "apps.list",
     "apps.resolve",
     "apps.permissions",
@@ -615,6 +634,9 @@ type DeviceParams = (
     | CodingCheckParams
     | CodingDiffParams
     | CodingOpenFolderParams
+    | CodingFilesParams
+    | CodingPermissionReplyParams
+    | CodingGitActionParams
     | AppsListParams
     | AppsResolveParams
     | AppsPermissionsParams
@@ -677,6 +699,9 @@ type DeviceResult = (
     | CodingCheckResult
     | CodingDiffResult
     | CodingOpenFolderResult
+    | CodingFilesResult
+    | CodingPermissionReplyResult
+    | CodingGitActionResult
     | AppsListResult
     | AppsResolveResult
     | AppsPermissionsResult
@@ -747,6 +772,7 @@ type DeviceFrame = Annotated[
     | DeviceMacRoute
     | DeviceActive
     | DeviceCodingJobEnded
+    | DeviceCodingJobProgress
     | DeviceScreenAborted
     | DeviceAnswer
     | DeviceRefusal,

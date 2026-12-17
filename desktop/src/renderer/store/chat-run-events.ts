@@ -103,6 +103,7 @@ export function runEventListener(
       case "session.title":
       case "computer.update":
       case "coding_job.card":
+      case "coding_job.progress":
         break;
       default: {
         const _exhaustive: never = event;

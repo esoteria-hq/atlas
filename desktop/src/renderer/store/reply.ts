@@ -268,6 +268,7 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
     case "session.title":
     case "computer.update":
     case "coding_job.card":
+    case "coding_job.progress":
       return {};
   }
 }

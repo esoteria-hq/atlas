@@ -327,6 +327,7 @@ export function takeEvent(working: Working, event: SessionEvent): EventOutcome {
     case "mcp_app.card":
     case "model_setup.card":
     case "coding_job.card":
+    case "coding_job.progress":
     case "secure_form.card":
     case "saved_login.card":
     case "screen.requested":

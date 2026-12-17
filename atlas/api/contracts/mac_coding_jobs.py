@@ -13,7 +13,14 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from atlas.api.contracts.coding_jobs import CodingJobRole
+from atlas.api.contracts.coding_jobs import (
+    CodingExecutionMode,
+    CodingJobGitActionKind,
+    CodingJobPermissionDecision,
+    CodingJobRole,
+    CodingPendingPermission,
+    CodingWorkspaceMode,
+)
 from atlas.api.contracts.project_folders import LONGEST_BRANCH, LONGEST_PATH
 from atlas.coding_agent_kinds import (
     MAX_HARNESS_ARGS,
@@ -130,6 +137,15 @@ class CodingRelay(BaseModel):
     wire: CodingWire = "responses"
 
 
+class CodingMcpBridge(BaseModel):
+    """Scoped read-only Atlas Context MCP server endpoint and per-job bearer token."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    url: str
+    token: str = Field(repr=False)
+
+
 class CodingAttachment(BaseModel):
     """A file handed to the job with a launch or follow-up: put in its repository's `uploads/`,
     which its git leaves out, under `name` made a
@@ -190,6 +206,10 @@ class CodingStartParams(BaseModel):
         default=None,
         description="Required when agent is 'acp'; forbidden for built-in coding agents.",
     )
+    mode: CodingExecutionMode | None = None
+    workspace_mode: CodingWorkspaceMode | None = None
+    skills: list[str] = Field(default_factory=list[str], max_length=20)
+    mcp: CodingMcpBridge | None = None
 
     @model_validator(mode="after")
     def _one_place(self) -> "CodingStartParams":
@@ -544,6 +564,73 @@ class CodingOpenFolderResult(BaseModel):
 
     job_id: JobId
     opened: bool
+
+
+class CodingProgressOnTheMac(BaseModel):
+    """Real-time progress snapshot pushed by the desktop while a local coding job runs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    entries: list[CodingTranscriptEntry] = Field(default_factory=list[CodingTranscriptEntry])
+    cut: bool = False
+    changes: CodingChangesOnTheMac | None = None
+    pending_permission: CodingPendingPermission | None = None
+
+
+class CodingFilesParams(BaseModel):
+    """List tracked repository files in a local project folder or coding job."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    folder: ProjectFolderPath | None = None
+    job_id: JobId | None = None
+    query: str = ""
+    limit: int = Field(default=60, ge=1, le=200)
+
+
+class CodingFilesResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    files: list[str] = Field(default_factory=list[str])
+
+
+class CodingPermissionReplyParams(BaseModel):
+    """Forward the user's permission decision to a running interactive coding harness."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    request_id: Annotated[str, Field(min_length=1, max_length=200)]
+    decision: CodingJobPermissionDecision
+    option_id: str | None = None
+
+
+class CodingPermissionReplyResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    accepted: bool
+
+
+class CodingGitActionParams(BaseModel):
+    """Run commit, push+PR, or open-in-editor on a local coding job."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    action: CodingJobGitActionKind
+    message: str | None = Field(default=None, max_length=500)
+    editor: str | None = Field(default=None, max_length=64)
+
+
+class CodingGitActionResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    ok: bool
+    detail: str
+    pr_url: str | None = None
 
 
 class CodingPullRequestResult(BaseModel):

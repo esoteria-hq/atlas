@@ -149,6 +149,9 @@ export interface LocalCodingJobs {
     | "coding.check"
     | "coding.diff"
     | "coding.open_folder"
+    | "coding.files"
+    | "coding.permission_reply"
+    | "coding.git_action"
   >;
   /** The ends the engine hasn't said it heard, told again (after each hello). */
   tellAgain(): void;
@@ -761,6 +764,13 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
         if (!existsSync(repoFolder) || !ports.host?.openFolder) return { job_id, opened: false };
         return { job_id, opened: await ports.host.openFolder(repoFolder) };
       },
+      "coding.files": async () => ({ files: [] }),
+      "coding.permission_reply": async ({ job_id }) => ({ job_id, accepted: false }),
+      "coding.git_action": async ({ job_id }) => ({
+        job_id,
+        ok: false,
+        detail: "Git action handler not wired yet.",
+      }),
     },
     tellAgain: () => {
       if (!existsSync(root)) return;

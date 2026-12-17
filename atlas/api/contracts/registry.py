@@ -16,7 +16,7 @@ from atlas.api.contracts.apple_mail import (
 from atlas.api.contracts.approvals import ApprovalRequestPayload, ApprovalUpdatePayload
 from atlas.api.contracts.canvases import CANVAS_DEVICE_METHODS
 from atlas.api.contracts.cloud_secrets import SecretRequestPayload
-from atlas.api.contracts.coding_jobs import CodingJobCardPayload
+from atlas.api.contracts.coding_jobs import CodingJobCardPayload, CodingJobProgressPayload
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
 from atlas.api.contracts.commerce import CartChangedPayload, CommerceChangedPayload
 from atlas.api.contracts.compose import QuestionsAskedPayload
@@ -83,9 +83,15 @@ from atlas.api.contracts.mac_coding_jobs import (
     CodingDiffResult,
     CodingDumpParams,
     CodingDumpResult,
+    CodingFilesParams,
+    CodingFilesResult,
+    CodingGitActionParams,
+    CodingGitActionResult,
     CodingJobOnTheMac,
     CodingOpenFolderParams,
     CodingOpenFolderResult,
+    CodingPermissionReplyParams,
+    CodingPermissionReplyResult,
     CodingPullRequestParams,
     CodingPullRequestResult,
     CodingRemoveParams,
@@ -286,6 +292,11 @@ EVENTS: dict[str, EventContract] = {
         "A coding job started (during its CodingAgent launch step) or moved on: working, ended"
         " (done, failed, outcome unknown) or stopped. The card the chat shows under that reply,"
         " beside Atlas's message; it asks nothing.",
+    ),
+    "coding_job.progress": EventContract(
+        CodingJobProgressPayload,
+        "Live progress pushed while a coding job runs: streamed entries, change counts, and any"
+        " pending interactive permission prompt.",
     ),
     "secret_request.card": EventContract(
         SecretRequestPayload,
@@ -647,6 +658,24 @@ DEVICE_METHODS = by_name(
         CodingOpenFolderParams,
         CodingOpenFolderResult,
         "Open a local coding job's repository folder in the user's file manager.",
+    ),
+    MethodContract(
+        "coding.files",
+        CodingFilesParams,
+        CodingFilesResult,
+        "List tracked repository files in a local project folder or coding job for @file mentions.",
+    ),
+    MethodContract(
+        "coding.permission_reply",
+        CodingPermissionReplyParams,
+        CodingPermissionReplyResult,
+        "Forward the user's permission decision to a running interactive coding harness.",
+    ),
+    MethodContract(
+        "coding.git_action",
+        CodingGitActionParams,
+        CodingGitActionResult,
+        "Run commit, push+PR, or open-in-editor on a local coding job.",
     ),
     *APPS_DEVICE_METHODS,
     *SCREEN_DEVICE_METHODS,

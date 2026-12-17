@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
+from atlas.coding_agent_kinds import CodingExecutionMode, CodingWorkspaceMode
 
 # waiting, starting and working: under way (waiting: its turn, while the machine it runs on already
 # runs as many of its coding agent's jobs as it may; it starts on its own when one ends). done,
@@ -156,6 +157,26 @@ class CodingJobEntry(BaseModel):
     steps: list[CodingJobStep] = Field(default_factory=list[CodingJobStep])
 
 
+class CodingPermissionOption(BaseModel):
+    """One permission choice offered by an interactive coding harness."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    label: str
+    kind: str = "allow_once"
+
+
+class CodingPendingPermission(BaseModel):
+    """An active permission prompt waiting for the user in Build mode."""
+
+    model_config = ConfigDict(extra="forbid")
+    request_id: str
+    tool: str
+    title: str
+    command: str | None = None
+    options: list[CodingPermissionOption] = Field(default_factory=list[CodingPermissionOption])
+
+
 class CodingJobWorkResult(BaseModel):
     """The job's own work as it stands, for its view (the card's Open): its card, its
     conversation oldest first (`cut` when only the newest part was kept), and its summary and
@@ -170,6 +191,19 @@ class CodingJobWorkResult(BaseModel):
     commits: list[str] = Field(default_factory=list[str])
     unavailable: str | None = None
     diff: str | None = None
+    pending_permission: CodingPendingPermission | None = None
+
+
+class CodingJobProgressPayload(BaseModel):
+    """Real-time streamed progress for a coding job (entries, change counts, pending approval)."""
+
+    model_config = ConfigDict(extra="forbid")
+    job_id: str
+    session_id: str
+    entries: list[CodingJobEntry] = Field(default_factory=list[CodingJobEntry])
+    cut: bool = False
+    changes: CodingJobChanges | None = None
+    pending_permission: CodingPendingPermission | None = None
 
 
 class CodingJobFileChange(BaseModel):
@@ -225,3 +259,115 @@ class CodingJobOpenFolderParams(BaseModel):
 class CodingJobOpenFolderResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     opened: bool
+
+
+class CodingJobProjectItem(BaseModel):
+    """One local git project folder available to attach directly to a chat."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    path: str
+    branch: str | None = None
+    repo: str | None = None
+
+
+class CodingJobProjectsParams(BaseModel):
+    """List local project folders and picked GitHub repositories for the coding composer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class CodingJobProjectsResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    projects: list[CodingJobProjectItem] = Field(default_factory=list[CodingJobProjectItem])
+    repositories: list[str] = Field(default_factory=list[str])
+    computer_connected: bool = False
+    computer_name: str | None = None
+
+
+class CodingJobFilesParams(BaseModel):
+    """List tracked files in a local project folder or active coding job for @file mentions."""
+
+    model_config = ConfigDict(extra="forbid")
+    folder: str | None = None
+    job_id: str | None = None
+    query: str = ""
+    limit: int = Field(default=60, ge=1, le=200)
+
+
+class CodingJobFilesResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    files: list[str] = Field(default_factory=list[str])
+
+
+class CodingJobStartDirectParams(Keyed):
+    """Start a direct coding session inside a chat without an intermediate LLM hop."""
+
+    session_id: str | None = None
+    prompt: str = Field(min_length=1, max_length=20_000)
+    folder: str | None = None
+    repo: str | None = None
+    new_repo: bool = False
+    agent: str | None = None
+    model: str | None = None
+    place: CodingJobPlace | None = None
+    mode: CodingExecutionMode = "auto"
+    workspace_mode: CodingWorkspaceMode = "worktree"
+    skills: list[str] = Field(default_factory=list[str], max_length=20)
+    title: str | None = None
+
+
+class CodingJobStartDirectResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    session_id: str
+    card: CodingJobCard
+
+
+class CodingJobHandoffParams(Keyed):
+    """Hand off an existing coding job to another harness on the same repo/branch."""
+
+    job_id: str
+    target_agent: str = Field(min_length=1, max_length=64)
+    model: str | None = None
+    note: str | None = Field(default=None, max_length=4_000)
+
+
+class CodingJobHandoffResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    card: CodingJobCard
+
+
+type CodingJobPermissionDecision = Literal["allow_once", "allow_always", "deny"]
+
+
+class CodingJobPermissionReplyParams(Keyed):
+    """Answer a coding harness's live permission prompt."""
+
+    job_id: str
+    request_id: str = Field(min_length=1, max_length=200)
+    decision: CodingJobPermissionDecision
+    option_id: str | None = None
+
+
+class CodingJobPermissionReplyResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    accepted: bool
+
+
+type CodingJobGitActionKind = Literal["commit", "push_pr", "open_editor"]
+
+
+class CodingJobGitActionParams(Keyed):
+    """Run a direct git or editor action on a local coding job from the review side pane."""
+
+    job_id: str
+    action: CodingJobGitActionKind
+    message: str | None = Field(default=None, max_length=500)
+    editor: str | None = Field(default=None, max_length=64)
+
+
+class CodingJobGitActionResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    detail: str
+    pr_url: str | None = None

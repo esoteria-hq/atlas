@@ -16,6 +16,8 @@ type CodingAgentName = str
 # The user's own closed-source coding agents gated behind config.yaml until a legal OK.
 type UsersAgent = Literal["claude_code", "codex"]
 type Place = Literal["cloud_computer", "mac"]
+type CodingExecutionMode = Literal["plan", "build", "auto"]
+type CodingWorkspaceMode = Literal["worktree", "direct"]
 
 ATLAS: Literal["atlas"] = "atlas"
 PI: Literal["pi"] = "pi"
@@ -33,7 +35,8 @@ TAKES_CODING_JOBS = frozenset({"macos", "linux"})
 # stopped.
 LONGEST_JOB = 24 * 60 * 60
 # The jobs one coding agent runs at once on one machine; a run past them waits its turn.
-MOST_RUNNING = 2
+MOST_RUNNING = 6
+MAX_CONCURRENT_LIMIT = 12
 
 _HARNESS_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 _HARNESS_COMMAND = re.compile(r"^[A-Za-z0-9._/@+:-]{1,200}$")
@@ -157,6 +160,34 @@ OPEN_SOURCE_ACP_PRESETS: tuple[AcpHarness, ...] = (
         command="cline",
         args=("--acp",),
         state_dirs=(".cline",),
+    ),
+    AcpHarness(
+        id="gemini",
+        name="Gemini CLI",
+        command="gemini",
+        args=("--experimental-acp",),
+        state_dirs=(".gemini",),
+    ),
+    AcpHarness(
+        id="claude-acp",
+        name="Claude Code (ACP)",
+        command="npx",
+        args=("-y", "@agentclientprotocol/claude-agent-acp"),
+        state_dirs=(),
+    ),
+    AcpHarness(
+        id="codex-acp",
+        name="Codex (ACP)",
+        command="npx",
+        args=("-y", "@agentclientprotocol/codex-acp"),
+        state_dirs=(),
+    ),
+    AcpHarness(
+        id="amp",
+        name="Amp",
+        command="amp",
+        args=("acp",),
+        state_dirs=(".config/amp",),
     ),
 )
 
