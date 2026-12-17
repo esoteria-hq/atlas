@@ -142,9 +142,8 @@ async def codex_turns(
         sync_instruction_revision(run)
         spent = steps_left(run) <= 0
         if not spent:
-            turn = _Turn(
-                run, offered, total, codex, allow_failover=allow_failover, use_standby=use_standby
-            )
+            policy = _TurnPolicy(allow_failover=allow_failover, use_standby=use_standby)
+            turn = _Turn(run, offered, total, codex, policy)
             async with aclosing(turn.events(request)) as events:
                 async for event in events:
                     yield event
@@ -165,6 +164,15 @@ class _Ended:
     """Codex ended before its turn completed."""
 
 
+@dataclass(frozen=True)
+class _TurnPolicy:
+    allow_failover: bool = False
+    use_standby: bool = True
+
+
+_DEFAULT_POLICY = _TurnPolicy()
+
+
 class _Turn:
     """One Codex thread of a run, from its first message to its end."""
 
@@ -174,15 +182,13 @@ class _Turn:
         offered: frozenset[str],
         total: Usage,
         codex: Path,
-        *,
-        allow_failover: bool = False,
-        use_standby: bool = True,
+        policy: _TurnPolicy = _DEFAULT_POLICY,
     ) -> None:
         self._run = run
         self._codex = codex
         self._offered = offered
-        self._allow_failover = allow_failover
-        self._use_standby = use_standby
+        self._allow_failover = policy.allow_failover
+        self._use_standby = policy.use_standby
         self._cleared_cooldown = False
         self.total = total
         self.spent = False
