@@ -48,15 +48,15 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
           <div className="flex min-w-0 items-start gap-2.5">
             <span
               aria-hidden="true"
-              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
+              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
             >
               <Icon name="home" size="s" />
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-faint text-ink-3">Hotel</span>
+                <span className="text-faint text-ink-3 select-none">Hotel</span>
                 {stay?.cancellation && (
-                  <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint text-ink-2">
+                  <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint text-ink-2 select-none">
                     {stay.cancellation}
                   </span>
                 )}
@@ -69,18 +69,20 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
           </div>
           {stay && (
             <div className="flex flex-none flex-col items-end gap-0.5 text-right">
-              <span className="text-title font-medium text-ink tabular-nums">
+              <span className="text-title font-medium text-ink tabular-nums select-text">
                 {formatTotalPrice(stay.total_price)}
               </span>
               {nightsLabel && (
-                <span className="text-faint text-ink-3 tabular-nums">{nightsLabel}</span>
+                <span className="text-faint text-ink-3 tabular-nums select-text">
+                  {nightsLabel}
+                </span>
               )}
             </div>
           )}
         </div>
 
         {photos.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto pb-0.5">
+          <div className="flex gap-2 overflow-x-auto pb-0.5 select-none">
             {photos.map((photo, index) => {
               const isImage = isDataImageUrl(photo);
               const label = isImage ? `${card.name} view ${index + 1}` : photo;
@@ -115,7 +117,7 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
             aria-label={`${card.name} photos`}
             className="flex flex-col gap-2 rounded-[10px] border border-hair bg-paper p-3"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 select-none">
               <span className="text-faint font-medium text-ink-2 tabular-nums">
                 Photo {lightboxIndex + 1} of {photos.length}
               </span>
@@ -132,16 +134,18 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
               <img
                 src={currentPhoto}
                 alt={`${card.name} view ${lightboxIndex + 1}`}
-                className="max-h-56 w-full rounded-[6px] border border-hair-2 object-cover"
+                className="max-h-56 w-full rounded-[6px] border border-hair-2 object-cover select-none"
               />
             ) : (
               <div className="flex min-h-24 flex-col justify-between rounded-[6px] border border-hair-2 bg-paper-2 p-3">
-                <span className="font-mono text-label text-ink-3">Architectural preview</span>
-                <p className="m-0 text-body font-medium text-ink">{currentPhoto}</p>
+                <span className="font-mono text-label text-ink-3 select-none">
+                  Architectural preview
+                </span>
+                <p className="m-0 text-body font-medium text-ink select-text">{currentPhoto}</p>
               </div>
             )}
             {photos.length > 1 && (
-              <div className="flex items-center justify-end gap-1.5">
+              <div className="flex items-center justify-end gap-1.5 select-none">
                 <Button type="button" variant="quiet" size="sm" onClick={() => stepPhoto(-1)}>
                   Previous
                 </Button>
@@ -153,7 +157,7 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 select-none">
           {stay?.rebook_savings && (
             <Button type="button" variant="primary" size="sm" onClick={triggerAtomicRebook}>
               {formatRebookLabel(stay.rebook_savings)}
@@ -181,7 +185,7 @@ export function HotelCompareBar({ hotels }: { hotels: readonly HotelCard[] }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 select-none">
         <span className="text-faint text-ink-3">{compared.length} stays ready to compare</span>
         <Button
           type="button"
@@ -201,9 +205,12 @@ export function HotelCompareBar({ hotels }: { hotels: readonly HotelCard[] }) {
           <table className="w-full border-collapse text-left text-meta">
             <thead>
               <tr className="border-b border-hair-2">
-                <th className="py-1.5 pr-3 text-faint font-medium text-ink-3">Stay</th>
+                <th className="py-1.5 pr-3 text-faint font-medium text-ink-3 select-none">Stay</th>
                 {compared.map((hotel, index) => (
-                  <th key={`${hotel.name}-${index}`} className="py-1.5 pr-3 font-medium text-ink">
+                  <th
+                    key={`${hotel.name}-${index}`}
+                    className="py-1.5 pr-3 font-medium text-ink select-text"
+                  >
                     {hotel.name}
                   </th>
                 ))}
@@ -211,44 +218,47 @@ export function HotelCompareBar({ hotels }: { hotels: readonly HotelCard[] }) {
             </thead>
             <tbody className="divide-y divide-hair-2 text-ink-2">
               <tr>
-                <td className="py-1.5 pr-3 text-faint text-ink-3">Total price</td>
+                <td className="py-1.5 pr-3 text-faint text-ink-3 select-none">Total price</td>
                 {compared.map((hotel, index) => (
                   <td
                     key={`total-${hotel.name}-${index}`}
-                    className="py-1.5 pr-3 font-medium text-ink tabular-nums"
+                    className="py-1.5 pr-3 font-medium text-ink tabular-nums select-text"
                   >
                     {hotel.stay?.total_price ?? hotel.price ?? "Not listed"}
                   </td>
                 ))}
               </tr>
               <tr>
-                <td className="py-1.5 pr-3 text-faint text-ink-3">Nights</td>
+                <td className="py-1.5 pr-3 text-faint text-ink-3 select-none">Nights</td>
                 {compared.map((hotel, index) => (
-                  <td key={`nights-${hotel.name}-${index}`} className="py-1.5 pr-3 tabular-nums">
+                  <td
+                    key={`nights-${hotel.name}-${index}`}
+                    className="py-1.5 pr-3 tabular-nums select-text"
+                  >
                     {hotel.stay ? String(hotel.stay.nights) : "Not listed"}
                   </td>
                 ))}
               </tr>
               <tr>
-                <td className="py-1.5 pr-3 text-faint text-ink-3">Rating</td>
+                <td className="py-1.5 pr-3 text-faint text-ink-3 select-none">Rating</td>
                 {compared.map((hotel, index) => (
-                  <td key={`rating-${hotel.name}-${index}`} className="py-1.5 pr-3">
+                  <td key={`rating-${hotel.name}-${index}`} className="py-1.5 pr-3 select-text">
                     {hotel.rating === null ? "Not listed" : `Rated ${hotel.rating}`}
                   </td>
                 ))}
               </tr>
               <tr>
-                <td className="py-1.5 pr-3 text-faint text-ink-3">Cancellation</td>
+                <td className="py-1.5 pr-3 text-faint text-ink-3 select-none">Cancellation</td>
                 {compared.map((hotel, index) => (
-                  <td key={`cancel-${hotel.name}-${index}`} className="py-1.5 pr-3">
+                  <td key={`cancel-${hotel.name}-${index}`} className="py-1.5 pr-3 select-text">
                     {hotel.stay?.cancellation ?? "Check policy"}
                   </td>
                 ))}
               </tr>
               <tr>
-                <td className="py-1.5 pr-3 text-faint text-ink-3">Location</td>
+                <td className="py-1.5 pr-3 text-faint text-ink-3 select-none">Location</td>
                 {compared.map((hotel, index) => (
-                  <td key={`loc-${hotel.name}-${index}`} className="py-1.5 pr-3">
+                  <td key={`loc-${hotel.name}-${index}`} className="py-1.5 pr-3 select-text">
                     {hotel.location}
                   </td>
                 ))}

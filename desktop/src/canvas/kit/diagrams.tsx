@@ -1,5 +1,6 @@
 // Diagrams: a ranked flow of boxes and arrows, a two-by-two matrix, a Venn diagram, and the layout.
 import type { ReactNode } from "react";
+import { DiagramExportFrame } from "./diagram-export";
 import { placed } from "./place";
 import { seriesColour, useCanvasTheme } from "./theme";
 
@@ -210,6 +211,8 @@ export interface DiagramEdge {
 const NODE_WIDTH = 150;
 const NODE_HEIGHT = 48;
 
+// ---- Self-contained Canvas-iframe SVG-to-PNG export ----
+
 export function Diagram(props: {
   nodes: DiagramNode[];
   edges: DiagramEdge[];
@@ -225,40 +228,42 @@ export function Diagram(props: {
   });
   const where = new Map(layout.nodes.map((node) => [node.id, node]));
   return (
-    <svg
-      className="ac-chart"
-      viewBox={`0 0 ${layout.width} ${layout.height}`}
-      style={{ maxWidth: layout.width }}
-      role="img"
-      aria-label="Diagram"
-      {...placed(props)}
-    >
-      <defs>
-        <marker
-          id="ac-arrow"
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="7"
-          markerHeight="7"
-          orient="auto"
-        >
-          <path d="M0,0 L10,5 L0,10 z" fill={theme.border.strong} />
-        </marker>
-      </defs>
-      {layout.edges.map((edge, index) => (
-        <DiagramArrow
-          key={index}
-          edge={edge}
-          given={props.edges.find((each) => each.from === edge.from && each.to === edge.to)}
-          vertical={layout.direction === "vertical"}
-        />
-      ))}
-      {props.nodes.map((node) => {
-        const at = where.get(node.id);
-        return at ? <DiagramBox key={node.id} node={node} x={at.x} y={at.y} /> : null;
-      })}
-    </svg>
+    <DiagramExportFrame filename="diagram.png">
+      <svg
+        className="ac-chart"
+        viewBox={`0 0 ${layout.width} ${layout.height}`}
+        style={{ maxWidth: layout.width }}
+        role="img"
+        aria-label="Diagram"
+        {...placed(props)}
+      >
+        <defs>
+          <marker
+            id="ac-arrow"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto"
+          >
+            <path d="M0,0 L10,5 L0,10 z" fill={theme.border.strong} />
+          </marker>
+        </defs>
+        {layout.edges.map((edge, index) => (
+          <DiagramArrow
+            key={index}
+            edge={edge}
+            given={props.edges.find((each) => each.from === edge.from && each.to === edge.to)}
+            vertical={layout.direction === "vertical"}
+          />
+        ))}
+        {props.nodes.map((node) => {
+          const at = where.get(node.id);
+          return at ? <DiagramBox key={node.id} node={node} x={at.x} y={at.y} /> : null;
+        })}
+      </svg>
+    </DiagramExportFrame>
   );
 }
 
@@ -360,68 +365,70 @@ export function Matrix2x2(props: {
   const inner = size - pad * 2;
   const quadrants = props.quadrants ?? ["", "", "", ""];
   return (
-    <svg
-      className="ac-chart"
-      viewBox={`0 0 ${size} ${size}`}
-      style={{ maxWidth: size }}
-      role="img"
-      aria-label="Two by two matrix"
-      {...placed(props)}
-    >
-      <rect x={pad} y={pad} width={inner} height={inner} fill="none" className="ac-axis" />
-      <line
-        className="ac-axis"
-        x1={pad + inner / 2}
-        x2={pad + inner / 2}
-        y1={pad}
-        y2={pad + inner}
-      />
-      <line
-        className="ac-axis"
-        x1={pad}
-        x2={pad + inner}
-        y1={pad + inner / 2}
-        y2={pad + inner / 2}
-      />
-      {[
-        [pad + 8, pad + 16],
-        [pad + inner / 2 + 8, pad + 16],
-        [pad + 8, pad + inner / 2 + 16],
-        [pad + inner / 2 + 8, pad + inner / 2 + 16],
-      ].map(([x, y], index) => (
-        <text key={index} x={x} y={y}>
-          {quadrants[index]}
+    <DiagramExportFrame filename="matrix.png">
+      <svg
+        className="ac-chart"
+        viewBox={`0 0 ${size} ${size}`}
+        style={{ maxWidth: size }}
+        role="img"
+        aria-label="Two by two matrix"
+        {...placed(props)}
+      >
+        <rect x={pad} y={pad} width={inner} height={inner} fill="none" className="ac-axis" />
+        <line
+          className="ac-axis"
+          x1={pad + inner / 2}
+          x2={pad + inner / 2}
+          y1={pad}
+          y2={pad + inner}
+        />
+        <line
+          className="ac-axis"
+          x1={pad}
+          x2={pad + inner}
+          y1={pad + inner / 2}
+          y2={pad + inner / 2}
+        />
+        {[
+          [pad + 8, pad + 16],
+          [pad + inner / 2 + 8, pad + 16],
+          [pad + 8, pad + inner / 2 + 16],
+          [pad + inner / 2 + 8, pad + inner / 2 + 16],
+        ].map(([x, y], index) => (
+          <text key={index} x={x} y={y}>
+            {quadrants[index]}
+          </text>
+        ))}
+        <text x={pad} y={size - 8}>
+          {props.axes.x[0]}
         </text>
-      ))}
-      <text x={pad} y={size - 8}>
-        {props.axes.x[0]}
-      </text>
-      <text x={size - pad} y={size - 8} textAnchor="end">
-        {props.axes.x[1]}
-      </text>
-      {props.axes.y && (
-        <>
-          <text x={12} y={size - pad} transform={`rotate(-90 12 ${size - pad})`}>
-            {props.axes.y[0]}
-          </text>
-          <text x={12} y={pad} transform={`rotate(-90 12 ${pad})`} textAnchor="end">
-            {props.axes.y[1]}
-          </text>
-        </>
-      )}
-      {props.points.map((point, index) => {
-        const cx = pad + Math.min(1, Math.max(0, point.x)) * inner;
-        const cy = pad + inner - Math.min(1, Math.max(0, point.y)) * inner;
-        return (
-          <g key={index}>
-            <circle cx={cx} cy={cy} r={5} fill={theme.dataviz.categorical[0]} />
-            <text className="ac-value" x={cx + 8} y={cy + 4}>
-              {point.label}
+        <text x={size - pad} y={size - 8} textAnchor="end">
+          {props.axes.x[1]}
+        </text>
+        {props.axes.y && (
+          <>
+            <text x={12} y={size - pad} transform={`rotate(-90 12 ${size - pad})`}>
+              {props.axes.y[0]}
             </text>
-          </g>
-        );
-      })}
-    </svg>
+            <text x={12} y={pad} transform={`rotate(-90 12 ${pad})`} textAnchor="end">
+              {props.axes.y[1]}
+            </text>
+          </>
+        )}
+        {props.points.map((point, index) => {
+          const cx = pad + Math.min(1, Math.max(0, point.x)) * inner;
+          const cy = pad + inner - Math.min(1, Math.max(0, point.y)) * inner;
+          return (
+            <g key={index}>
+              <circle cx={cx} cy={cy} r={5} fill={theme.dataviz.categorical[0]} />
+              <text className="ac-value" x={cx + 8} y={cy + 4}>
+                {point.label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </DiagramExportFrame>
   );
 }
 
@@ -447,56 +454,58 @@ export function Venn(props: { sets: VennSet[]; overlap?: number | string }): Rea
           [250, 130],
         ];
   return (
-    <svg
-      className="ac-chart ac-venn"
-      viewBox="0 0 400 280"
-      style={{ maxWidth: 400 }}
-      role="img"
-      aria-label="Venn diagram"
-      {...placed(props)}
-    >
-      {sets.map((set, index) => {
-        const [cx = 0, cy = 0] = centres[index] ?? [];
-        return (
-          <g key={set.label}>
-            <circle
-              cx={cx}
-              cy={cy}
-              r={90}
-              fill={seriesColour(theme, index)}
-              fillOpacity={0.14}
-              stroke={seriesColour(theme, index)}
-            />
-            <text
-              x={cx + (cx < 200 ? -40 : cx > 200 ? 40 : 0)}
-              y={cy + (index === 2 ? 50 : -20)}
-              textAnchor="middle"
-            >
-              {set.label}
-            </text>
-            {set.count !== undefined && (
+    <DiagramExportFrame filename="venn.png">
+      <svg
+        className="ac-chart ac-venn"
+        viewBox="0 0 400 280"
+        style={{ maxWidth: 400 }}
+        role="img"
+        aria-label="Venn diagram"
+        {...placed(props)}
+      >
+        {sets.map((set, index) => {
+          const [cx = 0, cy = 0] = centres[index] ?? [];
+          return (
+            <g key={set.label}>
+              <circle
+                cx={cx}
+                cy={cy}
+                r={90}
+                fill={seriesColour(theme, index)}
+                fillOpacity={0.14}
+                stroke={seriesColour(theme, index)}
+              />
               <text
-                className="ac-value"
                 x={cx + (cx < 200 ? -40 : cx > 200 ? 40 : 0)}
-                y={cy + (index === 2 ? 66 : -4)}
+                y={cy + (index === 2 ? 50 : -20)}
                 textAnchor="middle"
               >
-                {set.count}
+                {set.label}
               </text>
-            )}
-          </g>
-        );
-      })}
-      {props.overlap !== undefined && (
-        <text
-          className="ac-value"
-          x={sets.length === 3 ? 190 : 200}
-          y={sets.length === 3 ? 140 : 134}
-          textAnchor="middle"
-        >
-          {props.overlap}
-        </text>
-      )}
-    </svg>
+              {set.count !== undefined && (
+                <text
+                  className="ac-value"
+                  x={cx + (cx < 200 ? -40 : cx > 200 ? 40 : 0)}
+                  y={cy + (index === 2 ? 66 : -4)}
+                  textAnchor="middle"
+                >
+                  {set.count}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        {props.overlap !== undefined && (
+          <text
+            className="ac-value"
+            x={sets.length === 3 ? 190 : 200}
+            y={sets.length === 3 ? 140 : 134}
+            textAnchor="middle"
+          >
+            {props.overlap}
+          </text>
+        )}
+      </svg>
+    </DiagramExportFrame>
   );
 }

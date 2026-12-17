@@ -1,0 +1,412 @@
+{
+  "source": "https://developer.mixpanel.com/reference/query-api",
+  "operations": [
+    {
+      "id": "list_top_events",
+      "method": "GET",
+      "path": "/events/top",
+      "about": "List the top Mixpanel events in the connected project over the last 31 days.",
+      "reads": true,
+      "parameters": {
+        "type": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Aggregation type: general, unique, or average."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum number of top events to return (1 to 100)."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["general", "unique", "average"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "query_segmentation",
+      "method": "GET",
+      "path": "/segmentation",
+      "about": "Query Mixpanel event counts segmented by a property expression over a date range.",
+      "reads": true,
+      "parameters": {
+        "event": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Exact Mixpanel event name to segment."
+        },
+        "from_date": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Inclusive start date in YYYY-MM-DD format."
+        },
+        "to_date": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Inclusive end date in YYYY-MM-DD format."
+        },
+        "on": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional Mixpanel property expression to segment by."
+        },
+        "where": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional Mixpanel boolean filter expression."
+        },
+        "unit": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Time bucket granularity: minute, hour, day, week, or month."
+        },
+        "type": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Aggregation type: general, unique, or average."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum segmented property values to return (1 to 100)."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "from_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "on": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "where": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["minute", "hour", "day", "week", "month"]
+          },
+          "type": {
+            "type": "string",
+            "enum": ["general", "unique", "average"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": ["event", "from_date", "to_date"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_funnels",
+      "method": "GET",
+      "path": "/funnels/list",
+      "about": "List saved Mixpanel funnels and their numeric funnel IDs in the project.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "query_funnel",
+      "method": "GET",
+      "path": "/funnels",
+      "about": "Query conversion counts and rates for a saved Mixpanel funnel over a date range.",
+      "reads": true,
+      "parameters": {
+        "funnel_id": {
+          "in": "query",
+          "type": "integer",
+          "required": true,
+          "about": "Numeric funnel ID from list_funnels."
+        },
+        "from_date": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Inclusive start date in YYYY-MM-DD format."
+        },
+        "to_date": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Inclusive end date in YYYY-MM-DD format."
+        },
+        "unit": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Date bucket granularity: day, week, or month."
+        },
+        "interval": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Number of days per bucket (1 to 366)."
+        },
+        "length": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Conversion window length (1 to 366)."
+        },
+        "length_unit": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Conversion window unit: second, minute, hour, or day."
+        },
+        "on": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional Mixpanel property expression to segment conversion rates by."
+        },
+        "where": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional Mixpanel boolean filter expression."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "funnel_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "from_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["day", "week", "month"]
+          },
+          "interval": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 366
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 366
+          },
+          "length_unit": {
+            "type": "string",
+            "enum": ["second", "minute", "hour", "day"]
+          },
+          "on": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "where": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "required": ["funnel_id", "from_date", "to_date"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "query_retention",
+      "method": "GET",
+      "path": "/retention",
+      "about": "Query cohort retention over a date range by birth or compounded retention events.",
+      "reads": true,
+      "parameters": {
+        "from_date": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Inclusive cohort start date in YYYY-MM-DD format."
+        },
+        "to_date": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Inclusive cohort end date in YYYY-MM-DD format."
+        },
+        "retention_type": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Retention mode: birth or compounded."
+        },
+        "born_event": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Initial cohort-forming event name (for birth retention)."
+        },
+        "event": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Returning event name to track for retention."
+        },
+        "born_where": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional filter expression on the born_event."
+        },
+        "where": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional filter expression on the returning event."
+        },
+        "unit": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Retention bucket unit: day, week, or month."
+        },
+        "interval_count": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Number of retention intervals to return (1 to 366)."
+        },
+        "on": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional property expression to group cohorts by."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "retention_type": {
+            "type": "string",
+            "enum": ["birth", "compounded"]
+          },
+          "born_event": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "event": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "born_where": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "where": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["day", "week", "month"]
+          },
+          "interval_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 366
+          },
+          "on": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["from_date", "to_date"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "query_insights",
+      "method": "GET",
+      "path": "/insights",
+      "about": "Query the computed results of a saved Mixpanel Insights report by bookmark ID.",
+      "reads": true,
+      "parameters": {
+        "bookmark_id": {
+          "in": "query",
+          "type": "integer",
+          "required": true,
+          "about": "Numeric Mixpanel Insights report bookmark ID."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "bookmark_id": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": ["bookmark_id"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

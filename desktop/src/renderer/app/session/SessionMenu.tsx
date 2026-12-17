@@ -65,6 +65,17 @@ export function SessionMenu({
     stores.sessions.setArea(session.id, next);
   };
 
+  const openInNewWindow = () => {
+    if (window.atlas.mainWindow.openChatWindow) {
+      window.atlas.mainWindow.openChatWindow(session.id);
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set("section", "session");
+    url.searchParams.set("id", session.id);
+    window.open(url.toString(), "_blank", "noopener,noreferrer");
+  };
+
   return (
     <>
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
@@ -91,6 +102,10 @@ export function SessionMenu({
           <DropdownMenuItem onSelect={onRename}>
             <Icon name="pen" size="s" />
             Rename
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={openInNewWindow}>
+            <Icon name="out" size="s" />
+            Open in new window
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <div className="px-2.5 pt-1 pb-0.5 text-faint text-ink-3 select-none">Work area</div>

@@ -107,14 +107,14 @@ def test_hints_skip_healthy_disabled_and_already_waiting_and_mark_reconnect_and_
             database,
             session_id="s1",
             text=(
-                "Use slack, fireflies, sentry, supabase, notion, linear, vercel, granola, "
+                "Use slack, dayai, sentry, supabase, notion, linear, vercel, granola, "
                 "posthog, and github."
             ),
         )
     lines = hint.splitlines()
     assert len(lines) == 3
     assert "Slack" not in hint
-    assert "Fireflies" not in hint
+    assert "Day.ai" not in hint
     assert "Sentry" not in hint
     assert "Supabase" not in hint
     assert "Notion" not in hint

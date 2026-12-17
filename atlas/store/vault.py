@@ -413,19 +413,23 @@ def delete(database: sqlite3.Connection, entry_id: str, *, kind: VaultKind | Non
 
 
 def saved_details(database: sqlite3.Connection) -> list[str] | None:
-    """Every detail and password the Vault holds; None when it holds entries it can't open now."""
+    """Every detail, password and card number the Vault holds; None when it can't open now."""
     try:
-        return [
-            detail
-            for entry in entries(database)
-            for detail in (
-                entry.details.details()
-                if isinstance(entry.details, ContactDetails)
-                else [entry.details.password.get_secret_value()]
-            )
-        ]
+        loaded = entries(database)
     except VaultUnavailable:
         return None if holds_sealed(database) else []
+    else:
+        out: list[str] = []
+        for entry in loaded:
+            details = entry.details
+            if isinstance(details, ContactDetails):
+                out.extend(details.details())
+            elif isinstance(details, PaymentCardDetails):
+                out.append(details.number.get_secret_value())
+                out.append(details.cvc.get_secret_value())
+            else:
+                out.append(details.password.get_secret_value())
+        return out
 
 
 def memory_refusal(database: sqlite3.Connection, written: list[str]) -> MemoryRefusal | None:

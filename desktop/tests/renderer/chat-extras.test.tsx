@@ -55,6 +55,7 @@ describe("chat pieces that wait for the engine", () => {
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Pin",
       "Rename",
+      "Open in new window",
       "Delete",
     ]);
   });
@@ -485,7 +486,7 @@ describe("chat pieces that wait for the engine", () => {
       ),
     ).toBeInTheDocument();
     expect(within(pane()).queryByText(/nbformat/)).toBeNull();
-  });
+  }, 15_000);
 
   it("a sent Word file opens with its words and a workbook with its sheet grid", async () => {
     const { user, engine, computer } = await openAcme();

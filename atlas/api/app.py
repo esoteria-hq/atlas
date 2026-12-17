@@ -23,8 +23,10 @@ from atlas.api import (
     onepassword_broker,
     routine_controls,
     saved_logins,
+    screen_control,
     secret_requests,
     secure_forms,
+    take_over_connect,
     turn_states,
 )
 from atlas.api.admin_links import AdminLinks, add_admin_link_routes
@@ -43,6 +45,7 @@ from atlas.api.event_buffers import EventBuffers
 from atlas.api.http_compression import HttpCompressionMiddleware
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.mac_route_ws import MacRouteTiming
+from atlas.api.mcp_app_web import mount_mcp_app_web_routes
 from atlas.api.model_relay import add_model_relay_routes
 from atlas.api.own_work import RESTART_YIELD, Engine, OwnWork, concerns
 from atlas.api.paid_tools import account_web
@@ -65,6 +68,7 @@ from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, LineSaid, OnTheLine
 from atlas.harness import openai_transport, run_record
 from atlas.harness.agent import Agent, Clock, utc_now
+from atlas.harness.turn_memory import TurnMemoryExtractor
 from atlas.integrations import webhook_config
 from atlas.integrations.cloud_computer import (
     CloudComputer,
@@ -139,13 +143,11 @@ def create_app(
     `systemd` the watchdog it pings. Stopping, it waits `restart_within` seconds for its steps."""
     connection = _profile_database(clock().timestamp())
     link_name, profile = profile or config.link_name(), profile or config.profile_name()
-    using = _using(connection, providers, cloud_computer, clock)
-    web = _web(web, connection, clock)
+    using, web = _using(connection, providers, cloud_computer, clock), _web(web, connection, clock)
     sessions, devices = _live_sessions(using, event_buffers), Devices(connection, clock)
-    loops, local = BackgroundLoops(), LocalModels()
-    meetings = meeting_transcriber or ChosenMeetings(local, connection)
-    recordings = RecordingProcessor(connection, meetings, one_offs := loops.one_offs)
-    followers = RolodexFollowers(loops, check_every=rolodex_check_every)
+    local, (loops, one_offs, recordings, followers) = _wire_loops(
+        connection, meeting_transcriber, rolodex_check_every
+    )
 
     async def routine_control(tool: str, args: JsonObject, context: ToolContext) -> str:
         return await routine_controls.invoke(agent, accounts, tool, args, context)
@@ -168,6 +170,7 @@ def create_app(
         transcriber or ChosenFiles(local, connection),
         routine_control,
         one_offs,
+        bg_memory=bg if "memory_upkeep" in own_work else None,
     )
     voice, teaching = _background(using, agent, sessions, desk, bg, lm, learn_your_voice)
     broker = route_broker or route_broker_from_config()
@@ -195,7 +198,7 @@ def create_app(
         restart_within,
         followers,
         HostedMcp(connection, using.providers, clock, link_name),
-        _sign_ins(using, link_name, voice, instant, sessions, agent, one_offs),
+        _sign_ins(using, link_name, voice, instant, sessions, agent, desk, one_offs),
         local,
         relay_broker=broker if isinstance(broker, RelayBroker) else None,
         wake=WakeQueue(connection, clock),
@@ -208,6 +211,18 @@ def create_app(
         (observe_sources, broker, one_offs),
     )
     return app
+
+
+def _wire_loops(
+    connection: sqlite3.Connection,
+    meeting_transcriber: MeetingTranscriber | None,
+    rolodex_check_every: float,
+) -> tuple[LocalModels, tuple[BackgroundLoops, OneOffTasks, RecordingProcessor, RolodexFollowers]]:
+    loops, local = BackgroundLoops(), LocalModels()
+    meetings = meeting_transcriber or ChosenMeetings(local, connection)
+    recordings = RecordingProcessor(connection, meetings, one_offs := loops.one_offs)
+    followers = RolodexFollowers(loops, check_every=rolodex_check_every)
+    return local, (loops, one_offs, recordings, followers)
 
 
 def _using(
@@ -357,13 +372,20 @@ def _sign_ins(
     instant: InstantSources | None,
     sessions: LiveSessions,
     agent: Agent,
+    desk: ApprovalDesk,
     one_offs: OneOffTasks,
 ) -> SignIns:
 
     def connected(connection_id: str) -> None:
+        now = using.clock().timestamp()
         voice.connected(connection_id)
         sessions.approvals.refresh()
-        connect_cards.carry_on_connected(agent, sessions, using.database, using.clock().timestamp())
+        connect_cards.carry_on_connected(agent, sessions, using.database, now)
+        take_over_connect.close_take_overs_for_connection(
+            screen_control.HandBackUsing(using.database, desk, agent),
+            connection_id,
+            now=now,
+        )
         if instant:
             instant.connected(connection_id)
 
@@ -395,6 +417,7 @@ def _accounts(
     add_admin_link_routes(app, admin_links)
     add_share_routes(app, using.database, clock)
     add_canvas_page_routes(app, using.database)
+    mount_mcp_app_web_routes(app, using.database, clock=using.clock)
     sign_ins.custom_finish = hosted.finish
     return Accounts(
         providers,
@@ -431,6 +454,24 @@ def _app(work: EngineWork) -> FastAPI:
     return app
 
 
+def _turn_ended_hook(
+    using: Using,
+    desk: ApprovalDesk,
+    bg: openai_transport.OpenAITransport | None,
+    lm: config.LanguageModelConfig,
+    one_offs: OneOffTasks,
+) -> Callable[[str], None]:
+    turn_memory = TurnMemoryExtractor(
+        using.database, bg, one_offs=one_offs, clock=using.clock, effort=lm.effort.rolodex
+    )
+
+    def on_turn_ended(session_id: str) -> None:
+        desk.turn_ended(session_id)
+        turn_memory.on_turn_ended(session_id)
+
+    return on_turn_ended
+
+
 def _agent(
     using: Using,
     clients: tuple[AsyncOpenAI | None, AsyncOpenAI | None],
@@ -444,6 +485,8 @@ def _agent(
     transcriber: Transcriber | None,
     routine_control: Delegator,
     one_offs: OneOffTasks,
+    *,
+    bg_memory: openai_transport.OpenAITransport | None = None,
 ) -> Agent:
     openai, reviewer = clients
     cloud_computer = using.cloud_computer
@@ -461,7 +504,7 @@ def _agent(
         web=web,
         transcriber=transcriber,
         after_run=cloud_computer.release if cloud_computer is not None else None,
-        turn_ended=desk.turn_ended,
+        turn_ended=_turn_ended_hook(using, desk, bg_memory, language_model, one_offs),
         card_desk=DeskCards(followers, desk),
         prepare_review=prepare_review,
         inspect_action=inspect_action,

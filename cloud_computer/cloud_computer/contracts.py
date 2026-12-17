@@ -603,9 +603,11 @@ class TaskSelection(_Contract):
 class HandBack(TaskSelection):
     """The user gives the task back. `declined`: they skipped the step Atlas asked for (a
     Skip), and control returns without checking the page: every read,
-    picture and input checks the page itself as it asks."""
+    picture and input checks the page itself as it asks. `active_tab_id`: the browser tab target
+    the user left open on the Screen so Atlas resumes on that exact tab."""
 
     declined: bool = False
+    active_tab_id: str | None = Field(default=None, min_length=1, max_length=256)
 
 
 class ScreenTicketRequest(TaskSelection):

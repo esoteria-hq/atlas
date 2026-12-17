@@ -40,7 +40,6 @@ import {
   isStripePortal,
 } from "../src/shared/stripe-portal";
 import { version } from "../package.json";
-import { APPS_ON_YOUR_COMPUTER } from "../src/shared/app-views";
 import { CLIPBOARD_TEXT_LIMIT } from "../src/shared/clipboard";
 import { browserAlerts, webAlerts } from "./alerts";
 import { webVoice } from "./voice";
@@ -200,11 +199,9 @@ const THE_BROWSERS_OWN: Pick<AtlasBridge, "links" | "files" | "pages" | "canvase
     // A blob address of the page, which the side pane's sandboxed frame loads without this
     // site's origin, as the desktop's sealed atlas-page: does.
     serve: async (html) => URL.createObjectURL(new Blob([html], { type: "text/html" })),
-    // A blob address carries no policy of its own, so an MCP App would reach anywhere: the
-    // website doesn't show one, and its card says to open Atlas on a computer.
-    serveApp: async () => {
-      throw new Error(APPS_ON_YOUR_COMPUTER);
-    },
+    // Served sealed by the engine at `/mcp-apps/<cardId>` behind a strict sandbox CSP
+    // (`atlas/api/mcp_app_web.py`), authenticated via the site's cookie or a signed view token.
+    serveApp: async (html, origins) => webMcpAppUrl(html, origins),
   },
   canvases: {
     // The engine draws it under a policy that sandboxes it to scripts alone, behind this site's
@@ -518,4 +515,33 @@ function isSelfHostedWeb(): boolean {
     typeof document !== "undefined" &&
     document.querySelector('meta[name="atlas-self-hosted"]')?.getAttribute("content") === "1"
   );
+}
+
+function webMcpAppUrl(
+  html: string,
+  origins: { connect: string[]; resource: string[]; cardId?: string; token?: string },
+): string {
+  const cardId = origins.cardId?.trim() || deterministicAppKey(html, origins);
+  const origin =
+    typeof location !== "undefined" && location.origin && location.origin !== "null"
+      ? location.origin
+      : "http://localhost";
+  const url = new URL(`/mcp-apps/${encodeURIComponent(cardId)}`, origin);
+  if (origins.token) url.searchParams.set("token", origins.token);
+  return `${url.pathname}${url.search}`;
+}
+
+function deterministicAppKey(
+  html: string,
+  origins: { connect: string[]; resource: string[] },
+): string {
+  const source = JSON.stringify([html, origins.connect, origins.resource]);
+  let a = 0x811c9dc5;
+  let b = 0x811c9dc5 ^ 0x9e3779b9;
+  for (let i = 0; i < source.length; i += 1) {
+    const code = source.charCodeAt(i);
+    a = Math.imul(a ^ code, 0x01000193);
+    b = Math.imul(b ^ ((code << 3) | i), 0x01000193);
+  }
+  return `app-${(a >>> 0).toString(16).padStart(8, "0")}${(b >>> 0).toString(16).padStart(8, "0")}`;
 }

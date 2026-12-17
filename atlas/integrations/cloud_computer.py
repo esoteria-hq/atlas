@@ -45,7 +45,11 @@ from atlas.integrations.cloud_computer_config import (
 from atlas.integrations.cloud_computer_config import (
     save_cloud_computer as save_cloud_computer,
 )
-from atlas.integrations.cloud_computer_file_transport import file_response
+from atlas.integrations.cloud_computer_file_transport import (
+    file_response,
+    parse_file_bytes,
+    parse_file_info,
+)
 from atlas.integrations.cloud_computer_http import (
     RUN_CODE_TIMEOUT,
     TIMEOUT,
@@ -608,11 +612,17 @@ class CloudComputer:
             return await self._control("/screen/take-over", task_id, session_id)
 
     async def hand_back(
-        self, session_id: str | None, task_id: str | None = None, *, declined: bool = False
+        self,
+        session_id: str | None,
+        task_id: str | None = None,
+        *,
+        declined: bool = False,
+        active_tab_id: str | None = None,
     ) -> None:
         """The user gives them back to Atlas; `declined`: they skipped the step, no page checked."""
         async with self._presses.pressing(session_id):
-            await self._control("/screen/hand-back", task_id, session_id, declined=declined)
+            body = screens.control_body(task_id, declined=declined, active_tab_id=active_tab_id)
+            await self._control("/screen/hand-back", task_id, session_id, body)
 
     async def closed_by_the_user(self, session_id: str, task_id: str | None) -> Holder | None:
         """Atlas, as Atlas's Chrome says it holds `task_id`'s handed-over browser again, read with
@@ -631,9 +641,13 @@ class CloudComputer:
         return await screens.user_holds(self._http, task_id, self._wait)
 
     async def _control(
-        self, path: str, task_id: str | None, session_id: str | None, **flags: bool
+        self,
+        path: str,
+        task_id: str | None,
+        session_id: str | None,
+        body: dict[str, Any] | None = None,
     ) -> Holder:
-        response = await self._send(path, screens.control_body(task_id, **flags))
+        response = await self._send(path, screens.control_body(task_id) if body is None else body)
         holder = screens.moved_holder(answered(response, response_object(response)))
         self.updates.control_moved(session_id, task_id, holder)
         return holder
@@ -656,13 +670,10 @@ class CloudComputer:
     ) -> FileInfo:
         """The name and size of the cloud computer's file at `path` (downloads or work folder,
         or, given the task's `folder`, the home folder)."""
-        answer = answered(
-            *await self._file(
-                "/files/info", path, task_id=task_id, epoch=epoch, asker=asker, folder=folder
+        return parse_file_info(
+            await file_response(
+                self._send, "/files/info", path, None, task_id, epoch, asker, folder
             )
-        )
-        return FileInfo(
-            name=str(answer["name"]), size=int(answer["size"]), digest=str(answer.get("digest", ""))
         )
 
     async def read_file(
@@ -679,13 +690,10 @@ class CloudComputer:
         the task's `folder`, the home folder)."""
         if asker is not None:
             await self.claim_task(asker)
-        response, answer = await self._file(
-            "/files/read", path, expected_digest, task_id, epoch, asker=asker, folder=folder
+        response = await file_response(
+            self._send, "/files/read", path, expected_digest, task_id, epoch, asker, folder
         )
-        if response.is_success:
-            return response.content
-        answered(response, answer)
-        raise AssertionError("unreachable: _answered raises for a failed response")
+        return parse_file_bytes(response)
 
     async def feed(
         self, url: str, etag: str | None, modified: str | None, asker: Asker
@@ -704,23 +712,6 @@ class CloudComputer:
         """Atlas's files in the downloads and work folders (`/files/<action>`: lines, search,
         write or patch): the service's answer, or CloudComputerError with its reason."""
         return await self._post(f"/files/{action}", asker, body)
-
-    async def _file(
-        self,
-        path: str,
-        file: str,
-        expected_digest: str | None = None,
-        task_id: str | None = None,
-        epoch: int | None = None,
-        *,
-        asker: Asker | None = None,
-        folder: str | None = None,
-    ) -> tuple[httpx.Response, dict[str, Any]]:
-        response = await file_response(
-            self._send, path, file, expected_digest, task_id, epoch, asker, folder
-        )
-        is_json = response.headers.get("content-type", "").startswith("application/json")
-        return response, response_object(response) if is_json else {}
 
     async def tabs(self, action: str, tab: int | None, asker: Asker) -> Tabs:
         """List the open tabs, or switch to or close tab number `tab`."""

@@ -4109,13 +4109,55 @@ export type HumanControlPurpose = "sign-in" | "verification" | "manual";
 
 export type ScreenContinuation = "not_requested" | "not_waiting" | "queued" | "refused";
 
+export type QrSignInKind = "qr_link" | "google_phone";
+
+export type WebAuthnSelectStatus = "selected" | "no_key_timeout" | "cancelled";
+
 export type HeldBy = "atlas" | "user";
+
+/** Direct connector option shown alongside browser takeover when the site has an Atlas app. */
+export interface ConnectorHandoff {
+  kind: "connector";
+  connector: string;
+  connector_name: string;
+  site_url?: string | null;
+}
+
+/** Extracted QR-only sign-in link or Google phone verification challenge. */
+export interface QrSignInPrompt {
+  kind: QrSignInKind;
+  url: string;
+  domain: string;
+  label: string;
+}
+
+/** One resident security-key / passkey account selectable during sign-in. */
+export interface WebAuthnAccountOption {
+  credential_id: string;
+  rp_id: string;
+  user_name: string;
+  display_name?: string | null;
+  authenticator_label?: string | null;
+}
+
+/** WebAuthn multi-account picker request with bounded wait timeout. */
+export interface WebAuthnChallenge {
+  kind: "webauthn";
+  challenge_id: string;
+  rp_id: string;
+  rp_name?: string | null;
+  accounts: WebAuthnAccountOption[];
+  timeout_ms?: number;
+}
+
+export type ScreenHandoffOffer = ConnectorHandoff | QrSignInPrompt | WebAuthnChallenge;
 
 /** The step a task asked the user for on the Screen, waited on until Hand back. */
 export interface HumanControlRequest {
   task_id: string;
   purpose: HumanControlPurpose;
   reason: string;
+  offers?: ScreenHandoffOffer[];
 }
 
 /** Atlas asked the user to Take over on the cloud computer. */
@@ -4124,6 +4166,7 @@ export interface ScreenRequestedPayload {
   purpose: HumanControlPurpose;
   reason: string;
   at?: number | null;
+  offers?: ScreenHandoffOffer[];
 }
 
 /**
@@ -4227,6 +4270,8 @@ export interface ScreenHandBackParams {
    * pages.
    */
   ask?: string | null;
+  /** The browser tab the user left open on the Screen so Atlas resumes on it. */
+  active_tab_id?: string | null;
 }
 
 export interface ScreenEndingsParams {
@@ -4296,6 +4341,22 @@ export interface ScreenControlResult {
   message_id?: number | null;
   task_id?: string | null;
   continuation: ScreenContinuation;
+  active_tab_id?: string | null;
+}
+
+/** User selection or timeout fallback for a hardware security-key multi-account prompt. */
+export interface WebAuthnSelectParams {
+  request_key?: string | null;
+  session_id: string;
+  challenge_id: string;
+  credential_id?: string | null;
+  status: WebAuthnSelectStatus;
+}
+
+export interface WebAuthnSelectResult {
+  status: WebAuthnSelectStatus;
+  credential_id?: string | null;
+  message: string;
 }
 
 // atlas.api.contracts.connect_cards: The Connect card on the wire: in a chat, Atlas asks the user
@@ -4532,7 +4593,14 @@ export type KeyProvider =
   | "shopify"
   | "google_analytics"
   | "google_ads"
-  | "meta_ads";
+  | "meta_ads"
+  | "square"
+  | "instagram"
+  | "plaid"
+  | "mixpanel"
+  | "box"
+  | "zoom"
+  | "workday";
 
 export type SignInOrKeyProvider = "stripe" | "linear" | "github" | "figma" | "pipedrive" | "notion";
 
@@ -9869,6 +9937,54 @@ export interface MemoryRemoveMarkerParams {
   id: number;
 }
 
+export type MemoryImportSource = "chatgpt" | "claude" | "grok" | "paste";
+
+export type MemoryImportTarget = "about" | "context" | "preferences" | "business" | "rolodex";
+
+export type MemoryImportStatus = "ready" | "scrubbed" | "forgotten" | "duplicate" | "threat";
+
+/** One parsed line from a ChatGPT, Claude, Grok, or pasted memory export. */
+export interface MemoryImportItem {
+  id: string;
+  target: MemoryImportTarget;
+  text: string;
+  status: MemoryImportStatus;
+  note?: string | null;
+  person_name?: string | null;
+  obfuscated_secret?: boolean;
+}
+
+export interface MemoryImportPreviewParams {
+  source: MemoryImportSource;
+  raw_text: string;
+}
+
+export interface MemoryImportPreviewResult {
+  items: MemoryImportItem[];
+  ready_count: number;
+  protected_count: number;
+}
+
+export interface MemoryImportCommitItem {
+  target: MemoryImportTarget;
+  text: string;
+  person_name?: string | null;
+}
+
+export interface MemoryImportCommitParams {
+  request_key?: string | null;
+  source: MemoryImportSource;
+  items: MemoryImportCommitItem[];
+}
+
+export interface MemoryImportCommitResult {
+  imported: number;
+  skipped_forgotten: number;
+  skipped_secret: number;
+  skipped_duplicate: number;
+  rolodex_added: number;
+}
+
 // atlas.api.contracts.message_files: Files the user sends with a chat message, sent over the socket
 // in chunks before it goes.
 // The side pane reads them back: their bytes, words and sheets.
@@ -10546,6 +10662,108 @@ export interface ModelSetupCardSaveKeyResult {
   card: ModelSetupCard;
   /** The provider's refusal when the key failed verification; null when saved. */
   refused?: string | null;
+}
+
+// atlas.api.contracts.network_security: Wire contracts for Tailscale enterprise private networks
+// and Trusted Private CAs over `/ws`.
+
+/** One peer device observed on a Tailscale account. */
+export interface TailnetDeviceView {
+  id: string;
+  hostname: string;
+  tailscale_ip: string;
+  tailscale_version?: string;
+  online?: boolean;
+  blocks_post_quantum?: boolean;
+}
+
+/** Configured Tailscale account with DNS rules, connection status, and PQ audit count. */
+export interface TailnetAccountView {
+  id: string;
+  label: string;
+  control_url: string;
+  magic_dns_suffix: string;
+  split_dns_domains: string[];
+  is_default: boolean;
+  status:
+    | "disconnected"
+    | "connecting"
+    | "connected"
+    | "pending_admin_approval"
+    | "auth_failed"
+    | "unreachable";
+  devices: TailnetDeviceView[];
+  pq_blocker_count: number;
+  updated_at: number;
+}
+
+/** Read all configured Tailscale accounts and the current default. */
+export type TailscaleStateParams = Record<string, never>;
+
+/** Current Tailscale accounts list and active default account ID. */
+export interface TailscaleStateResult {
+  accounts: TailnetAccountView[];
+  default_account_id: string | null;
+}
+
+/** Create or update a Tailscale account (official or custom Headscale control server). */
+export interface TailscaleSaveParams {
+  request_key?: string | null;
+  id?: string | null;
+  label: string;
+  control_url?: string;
+  magic_dns_suffix?: string;
+  split_dns_domains?: string[];
+  is_default?: boolean;
+  status?:
+    | "disconnected"
+    | "connecting"
+    | "connected"
+    | "pending_admin_approval"
+    | "auth_failed"
+    | "unreachable";
+  devices?: TailnetDeviceView[];
+}
+
+/** Identify one Tailscale account for default switching or removal. */
+export interface TailscaleIdParams {
+  request_key?: string | null;
+  id: string;
+}
+
+/** Public metadata for one installed Trusted Private CA certificate (no private keys). */
+export interface TrustedCaView {
+  id: string;
+  label: string;
+  subject_cn: string;
+  issuer_cn: string;
+  sha256_fingerprint: string;
+  not_before: string;
+  not_after: string;
+  created_at: number;
+}
+
+/** List installed Trusted Private CA certificates. */
+export type TrustedCaListParams = Record<string, never>;
+
+/** Installed Trusted Private CA certificates, max limit, and active bundle flag. */
+export interface TrustedCaListResult {
+  certs: TrustedCaView[];
+  max_certs: number;
+  bundle_active: boolean;
+}
+
+/** Install one validated public PEM CA certificate (max 2 per profile). */
+export interface TrustedCaAddParams {
+  request_key?: string | null;
+  label?: string;
+  pem: string;
+}
+
+/** Remove an installed Trusted Private CA certificate by ID. */
+export interface TrustedCaRemoveParams {
+  request_key?: string | null;
+  id: string;
 }
 
 // atlas.api.contracts.notifications: Lease and acknowledge notifications: each says what its card
@@ -12307,6 +12525,83 @@ export interface RolodexMergeResult {
   merged: string;
   rewritten: string[];
   change: RolodexChange;
+}
+
+// atlas.api.contracts.routine_resilience: Contracts for routine resilience pre-flight checks,
+// source health, and self-retirement.
+
+export type PreflightBlockerKind =
+  "missing_connector" | "reconnect_required" | "local_device_offline" | "warning";
+
+export type SourceHealthStatus =
+  "healthy" | "backoff" | "isolated" | "paused_recommended" | "needs_reconnect";
+
+/** Input to `routine.preflight` before saving or running a routine. */
+export interface PreflightRequest {
+  instruction: string;
+  declared_sources?: string[];
+  local_mac_connected?: boolean;
+}
+
+/** One missing connector, reconnect requirement, or offline local-device issue. */
+export interface PreflightBlocker {
+  kind: PreflightBlockerKind;
+  connector_id: string;
+  label: string;
+  message: string;
+}
+
+/** Connector readiness report returned by `routine.preflight`. */
+export interface PreflightResult {
+  ready: boolean;
+  missing_connectors: string[];
+  needs_local_device: boolean;
+  blockers: PreflightBlocker[];
+  warnings: string[];
+}
+
+/** Input to `routine.resilience_status` for one saved routine. */
+export interface RoutineResilienceStatusParams {
+  routine_id: string;
+}
+
+/** Per-source backoff, isolation, and reconnect state for a routine. */
+export interface SourceHealthView {
+  source_key: string;
+  status: SourceHealthStatus;
+  consecutive_blocks: number;
+  consecutive_transient: number;
+  backoff_until?: number | null;
+  isolated_reason?: string | null;
+  last_error?: string;
+  updated_at: number;
+}
+
+/** Aggregated source health and pause recommendations for one routine. */
+export interface RoutineResilienceResult {
+  routine_id: string;
+  auto_pause_recommended: boolean;
+  pause_notice?: string;
+  needs_reconnect: boolean;
+  active_sources: string[];
+  isolated_sources: string[];
+  sources: SourceHealthView[];
+}
+
+/** Input to `routine.self_delete` for cleanly retiring an ephemeral routine. */
+export interface RoutineSelfDeleteParams {
+  request_key?: string | null;
+  routine_id: string;
+  reason?: string;
+}
+
+/** Outcome of retiring an ephemeral routine via `routine.self_delete`. */
+export interface RoutineSelfDeleteResult {
+  routine_id: string;
+  deleted: boolean;
+  already_deleted: boolean;
+  reason: string;
+  deleted_at: number;
 }
 
 // atlas.api.contracts.routine_suggestions: The routines Atlas suggests from what it found in the
@@ -14309,6 +14604,7 @@ export interface HistoryScreenRequest {
   purpose: HumanControlPurpose;
   reason: string;
   at?: number | null;
+  offers?: ScreenHandoffOffer[];
   kind: "screen_request";
 }
 
@@ -14495,6 +14791,65 @@ export interface SessionDeleteParams {
 
 /** The session and its messages are gone. */
 export type SessionDeleteResult = Record<string, never>;
+
+// atlas.api.contracts.sync: Cross-device sync state, read cursors, pins, reconnect alert routing,
+// and notification dismissal broadcasts over /ws.
+
+export type PinKind = "session" | "library";
+
+export type ReconnectAlertChannel = "none" | "slack" | "teams";
+
+export type NotificationDismissalReason = "session_read" | "card_settled" | "claimed_elsewhere";
+
+export type SyncStateParams = Record<string, never>;
+
+export interface SyncStateResult {
+  seen_baseline?: number | null;
+  seen_cursors?: { [key: string]: number };
+  pinned_sessions?: string[];
+  pinned_library?: string[];
+  reconnect_alert_channel: ReconnectAlertChannel;
+  reconnect_alert_target?: string | null;
+}
+
+export interface SyncMarkReadParams {
+  request_key?: string | null;
+  session_id: string;
+  seen_at: number;
+  last_message_id?: string | null;
+  baseline?: number | null;
+  device_id?: string | null;
+}
+
+export interface SyncSetPinParams {
+  request_key?: string | null;
+  kind: PinKind;
+  item_id: string;
+  pinned: boolean;
+  device_id?: string | null;
+}
+
+export interface SyncSetReconnectAlertsParams {
+  request_key?: string | null;
+  channel: ReconnectAlertChannel;
+  target?: string | null;
+  device_id?: string | null;
+}
+
+/** Broadcast when read cursors, pins, or reconnect alert routing change on any device. */
+export interface SyncChangedPayload {
+  state: SyncStateResult;
+  source_device_id?: string | null;
+}
+
+/** Broadcast when notices settle on one device so other devices close matching banners. */
+export interface NotificationDismissedPayload {
+  notification_ids?: string[];
+  session_ids?: string[];
+  card_ids?: string[];
+  execution_ids?: string[];
+  reason: NotificationDismissalReason;
+}
 
 // atlas.api.contracts.tasks: Persistent task inspection and explicit continuation over the engine
 // socket.
@@ -16862,6 +17217,10 @@ export interface RpcMethods {
    * checked after.
    */
   "memory.forget": { params: MemoryForgetParams; result: MemoryForgetResult };
+  /** Commit user-approved imported memory items with forget and PCI guards. */
+  "memory.import_commit": { params: MemoryImportCommitParams; result: MemoryImportCommitResult };
+  /** Parse and scrub a ChatGPT, Claude, Grok, or pasted memory export for review. */
+  "memory.import_preview": { params: MemoryImportPreviewParams; result: MemoryImportPreviewResult };
   /** Keep a line Atlas heard from someone else: it enters its file, still theirs. */
   "memory.keep_heard": { params: MemoryHeardParams; result: MemoryChangedResult };
   /** The don't-relearn markers Forget kept. */
@@ -17041,6 +17400,20 @@ export interface RpcMethods {
     params: ModelSetupCardSaveKeyParams;
     result: ModelSetupCardSaveKeyResult;
   };
+  /** Validate and install a public Trusted Private CA PEM certificate (max 2). */
+  "network.ca_add": { params: TrustedCaAddParams; result: TrustedCaListResult };
+  /** List installed Trusted Private CA certificates. */
+  "network.ca_list": { params: TrustedCaListParams; result: TrustedCaListResult };
+  /** Remove an installed Trusted Private CA certificate and refresh the CA bundle. */
+  "network.ca_remove": { params: TrustedCaRemoveParams; result: TrustedCaListResult };
+  /** Remove a configured Tailscale account. */
+  "network.tailscale_remove": { params: TailscaleIdParams; result: TailscaleStateResult };
+  /** Create or update a Tailscale account (official or custom Headscale control plane). */
+  "network.tailscale_save": { params: TailscaleSaveParams; result: TailscaleStateResult };
+  /** Switch the active default Tailscale account for private-network routing. */
+  "network.tailscale_set_default": { params: TailscaleIdParams; result: TailscaleStateResult };
+  /** Read configured Tailscale accounts, DNS settings, and post-quantum audit status. */
+  "network.tailscale_state": { params: TailscaleStateParams; result: TailscaleStateResult };
   /** Acknowledge delivered notices without rerunning their tasks. */
   "notification.ack": { params: NotificationAckParams; result: NotificationAckResult };
   /** Claim useful task notifications once across Devices; suppress the actively viewed chat. */
@@ -17285,10 +17658,17 @@ export interface RpcMethods {
   "routine.list": { params: RoutineListParams; result: RoutineListResult };
   /** Mute or unmute a routine's normal delivery without pausing it. */
   "routine.mute": { params: RoutineActionParams; result: RoutineView };
+  /** Check connectors and local Mac readiness before saving or running a routine. */
+  "routine.preflight": { params: PreflightRequest; result: PreflightResult };
   /** Read a routine sentence without scheduling it. */
   "routine.read": { params: RoutineReadParams; result: RoutineReadResult };
   /** Clear a routine's remembered progress and baseline. */
   "routine.reset_memory": { params: RoutineActionParams; result: RoutineActionResult };
+  /** Read per-source health, backoff, isolation, and auto-pause status for a routine. */
+  "routine.resilience_status": {
+    params: RoutineResilienceStatusParams;
+    result: RoutineResilienceResult;
+  };
   /** Restore a routine. */
   "routine.restore": { params: RoutineActionParams; result: RoutineActionResult };
   /** Run now without overlapping work. */
@@ -17297,6 +17677,8 @@ export interface RpcMethods {
   "routine.run_words": { params: RoutineRunWordsParams; result: RoutineRunWordsResult };
   /** Create or edit a routine. */
   "routine.save": { params: RoutineSaveParams; result: RoutineSaveResult };
+  /** Cleanly retire and delete an ephemeral routine once its watch or goal finishes. */
+  "routine.self_delete": { params: RoutineSelfDeleteParams; result: RoutineSelfDeleteResult };
   /** Pause or enable a routine. */
   "routine.set": { params: RoutineActionParams; result: RoutineActionResult };
   /** Stop this goal and its derived future work. */
@@ -17352,8 +17734,9 @@ export interface RpcMethods {
   /**
    * The user gives the cloud computer back to Atlas; continue_session resumes the same waiting task
    * after a safe Hand back, without adding a synthetic user message. With ask, that step's ending
-   * is kept for screen.endings. It ends the chat's hand-over: each card the user chose to send
-   * themselves keeps the ending, and Atlas checks their pages.
+   * is kept for screen.endings, and active_tab_id focuses the tab the user left open. It ends the
+   * chat's hand-over: each card the user chose to send themselves keeps the ending, and Atlas
+   * checks their pages.
    */
   "screen.hand_back": { params: ScreenHandBackParams; result: ScreenControlResult };
   /**
@@ -17381,6 +17764,8 @@ export interface RpcMethods {
    * and Atlas's browser steps say the user has control until they hand back.
    */
   "screen.take_over": { params: ScreenTakeOverParams; result: ScreenControlResult };
+  /** Submit a chosen hardware security-key account or bounded no-key timeout fallback. */
+  "screen.webauthn_select": { params: WebAuthnSelectParams; result: WebAuthnSelectResult };
   /** Delete a secret: no later command gets it. */
   "secret.delete": { params: SecretDeleteParams; result: SecretDeleteResult };
   /** The names of the user's secrets for the cloud computer's commands, never their values. */
@@ -17573,6 +17958,14 @@ export interface RpcMethods {
    * different day within 14 and never picked there is not offered there for 14 days from then.
    */
   "suggestion.shown": { params: SuggestionShownParams; result: SuggestionRecordedResult };
+  /** Advance a session's read cursor monotonically and settle its pending notifications. */
+  "sync.mark_read": { params: SyncMarkReadParams; result: SyncStateResult };
+  /** Pin or unpin a session or library item across all connected devices. */
+  "sync.set_pin": { params: SyncSetPinParams; result: SyncStateResult };
+  /** Configure external Slack or Teams routing for stuck-routine reconnect alerts. */
+  "sync.set_reconnect_alerts": { params: SyncSetReconnectAlertsParams; result: SyncStateResult };
+  /** Read the server-authoritative cross-device sync snapshot. */
+  "sync.state": { params: SyncStateParams; result: SyncStateResult };
   /** Answer an owned task question and queue the same execution to continue. */
   "task.answer": { params: TaskAnswerParams; result: TaskContinueResult };
   /** Read a chat's answered questions: what each asked and the user's answer to each. */
@@ -17927,6 +18320,11 @@ export interface ProfileEventPayloads {
   /** Canonical financial cards and Home totals changed; reread after commit. */
   "financial.changed": FinancialChangedPayload;
   /**
+   * Pending notifications were read or settled on one device so other devices immediately close
+   * matching OS banners.
+   */
+  "notification.dismissed": NotificationDismissedPayload;
+  /**
    * The user's 1Password connection status, device detection, or active 10-minute memory-lease
    * count changed.
    */
@@ -17951,6 +18349,11 @@ export interface ProfileEventPayloads {
    * Routines page reads again.
    */
   "routines.changed": RoutinesChangedPayload;
+  /**
+   * Cross-device read cursors, pins, or reconnect alert routing changed; every client reconciles
+   * its local state live.
+   */
+  "sync.changed": SyncChangedPayload;
   /**
    * One chat's turn state: what its newest turn is doing now (idle and how it ended, working,
    * stopping, held, or waiting on the user and for what), built from its task, its run and its
@@ -18305,6 +18708,7 @@ export const APP_SITES = {
   asana: ["app.asana.com"],
   atlassian: ["atlassian.net"],
   attio: ["app.attio.com"],
+  box: ["app.box.com", "box.com"],
   brex: ["dashboard.brex.com"],
   canva: ["canva.com"],
   clickup: ["app.clickup.com"],
@@ -18342,6 +18746,7 @@ export const APP_SITES = {
     "app-ap1.hubspot.com",
   ],
   instantly: ["app.instantly.ai"],
+  instagram: ["instagram.com"],
   intercom: ["app.intercom.com"],
   linear: ["linear.app"],
   link: ["login.link.com"],
@@ -18357,12 +18762,14 @@ export const APP_SITES = {
     "sharepoint.com",
   ],
   miro: ["miro.com"],
+  mixpanel: ["mixpanel.com", "eu.mixpanel.com", "in.mixpanel.com"],
   monday: ["monday.com"],
   navan: ["app.navan.com", "login.navan.com"],
   notion: ["notion.so"],
   nutshell: ["app.nutshell.com"],
   pagerduty: ["app.pagerduty.com", "app.eu.pagerduty.com"],
   pipedrive: ["pipedrive.com"],
+  plaid: ["dashboard.plaid.com"],
   quickbooks: ["app.qbo.intuit.com", "qbo.intuit.com"],
   ramp: ["app.ramp.com"],
   salesforce: ["salesforce.com", "force.com"],
@@ -18370,9 +18777,12 @@ export const APP_SITES = {
   slack: ["slack.com"],
   smartlead: ["app.smartlead.ai"],
   snowflake: ["app.snowflake.com"],
+  square: ["squareup.com", "app.squareup.com"],
   stripe: ["dashboard.stripe.com"],
   todoist: ["app.todoist.com"],
+  workday: ["workday.com", "myworkday.com"],
   xero: ["go.xero.com", "login.xero.com"],
+  zoom: ["zoom.us", "app.zoom.us"],
   zoho_books: [
     "books.zoho.com",
     "books.zoho.eu",

@@ -1,0 +1,470 @@
+{
+  "source": "https://developers.zoom.us/docs/api/",
+  "operations": [
+    {
+      "id": "get_current_user",
+      "method": "GET",
+      "path": "/users/me",
+      "about": "Read the authenticated Zoom user's profile, email, timezone, and account settings.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_meetings",
+      "method": "GET",
+      "path": "/users/me/meetings",
+      "about": "List scheduled, live, upcoming, or previous Zoom meetings for the authenticated user.",
+      "reads": true,
+      "parameters": {
+        "type": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Meeting list filter: scheduled, live, upcoming, upcoming_meetings, or previous_meetings."
+        },
+        "page_size": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum meetings per page (1 to 100)."
+        },
+        "next_page_token": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination token returned from a previous call."
+        },
+        "from": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Start date in YYYY-MM-DD format."
+        },
+        "to": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "End date in YYYY-MM-DD format."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["scheduled", "live", "upcoming", "upcoming_meetings", "previous_meetings"]
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "next_page_token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "from": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 32
+          },
+          "to": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 32
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_meeting",
+      "method": "GET",
+      "path": "/meetings/{meeting_id}",
+      "about": "Read full schedule, topic, agenda, join URL, and settings for a single Zoom meeting.",
+      "reads": true,
+      "parameters": {
+        "meeting_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Zoom meeting ID."
+        },
+        "occurrence_id": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional occurrence ID for recurring meetings."
+        },
+        "show_previous_occurrences": {
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "about": "Whether to include previous occurrences of a recurring meeting."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "meeting_id": {
+            "type": ["integer", "string"]
+          },
+          "occurrence_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "show_previous_occurrences": {
+            "type": "boolean"
+          }
+        },
+        "required": ["meeting_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_recordings",
+      "method": "GET",
+      "path": "/users/me/recordings",
+      "about": "List Zoom cloud recordings for the authenticated user within an optional date window.",
+      "reads": true,
+      "parameters": {
+        "from": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Start date in YYYY-MM-DD format."
+        },
+        "to": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "End date in YYYY-MM-DD format."
+        },
+        "page_size": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum recording meetings per page (1 to 100)."
+        },
+        "next_page_token": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination token returned from a previous call."
+        },
+        "trash": {
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "about": "Whether to list recordings from the trash."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 32
+          },
+          "to": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 32
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "next_page_token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "trash": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_meeting_summary",
+      "method": "GET",
+      "path": "/meetings/{meeting_id}/meeting_summary",
+      "about": "Read the Zoom AI Companion meeting summary and next steps for a completed meeting.",
+      "reads": true,
+      "parameters": {
+        "meeting_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Zoom meeting ID or safe meeting UUID."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "meeting_id": {
+            "type": ["integer", "string"]
+          }
+        },
+        "required": ["meeting_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_past_participants",
+      "method": "GET",
+      "path": "/past_meetings/{meeting_id}/participants",
+      "about": "List participants and join/leave durations for a completed Zoom meeting.",
+      "reads": true,
+      "parameters": {
+        "meeting_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Zoom meeting ID or safe meeting UUID."
+        },
+        "page_size": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum participants per page (1 to 100)."
+        },
+        "next_page_token": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination token returned from a previous call."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "meeting_id": {
+            "type": ["integer", "string"]
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "next_page_token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["meeting_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_meeting",
+      "method": "POST",
+      "path": "/users/me/meetings",
+      "about": "Create a new Zoom meeting with topic, start time, duration, agenda, and meeting settings.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "topic": "string: Meeting topic.",
+        "type": "integer: Zoom meeting type (1=instant, 2=scheduled, 3=recurring no fixed time, 8=recurring fixed time).",
+        "start_time": "string: ISO-8601 start timestamp.",
+        "duration": "integer: Scheduled duration in minutes (1 to 1440).",
+        "timezone": "string: IANA timezone name.",
+        "agenda": "string: Optional meeting agenda.",
+        "settings": "object: Optional meeting settings (host_video, participant_video, join_before_host, mute_upon_entry, waiting_room, auto_recording)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "type": {
+            "type": "integer",
+            "enum": [1, 2, 3, 8]
+          },
+          "start_time": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "agenda": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "host_video": { "type": "boolean" },
+              "participant_video": { "type": "boolean" },
+              "join_before_host": { "type": "boolean" },
+              "mute_upon_entry": { "type": "boolean" },
+              "waiting_room": { "type": "boolean" },
+              "auto_recording": {
+                "type": "string",
+                "enum": ["local", "cloud", "none"]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["topic"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_meeting",
+      "method": "PATCH",
+      "path": "/meetings/{meeting_id}",
+      "about": "Update topic, schedule, duration, agenda, or settings on an existing Zoom meeting.",
+      "reads": false,
+      "parameters": {
+        "meeting_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Zoom meeting ID to update."
+        }
+      },
+      "body": {
+        "topic": "string: Updated meeting topic.",
+        "type": "integer: Zoom meeting type (1, 2, 3, or 8).",
+        "start_time": "string: Updated ISO-8601 start timestamp.",
+        "duration": "integer: Updated duration in minutes (1 to 1440).",
+        "timezone": "string: Updated IANA timezone name.",
+        "agenda": "string: Updated meeting agenda.",
+        "settings": "object: Updated meeting settings."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "meeting_id": {
+            "type": ["integer", "string"]
+          },
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "type": {
+            "type": "integer",
+            "enum": [1, 2, 3, 8]
+          },
+          "start_time": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "agenda": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "host_video": { "type": "boolean" },
+              "participant_video": { "type": "boolean" },
+              "join_before_host": { "type": "boolean" },
+              "mute_upon_entry": { "type": "boolean" },
+              "waiting_room": { "type": "boolean" },
+              "auto_recording": {
+                "type": "string",
+                "enum": ["local", "cloud", "none"]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["meeting_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "delete_meeting",
+      "method": "DELETE",
+      "path": "/meetings/{meeting_id}",
+      "about": "Delete a scheduled Zoom meeting (or a single occurrence of a recurring meeting).",
+      "reads": false,
+      "parameters": {
+        "meeting_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Zoom meeting ID to delete."
+        },
+        "occurrence_id": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional occurrence ID when deleting one instance of a recurring meeting."
+        },
+        "schedule_for_reminder": {
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "about": "Whether to notify the host and alternative hosts about deletion."
+        },
+        "cancel_meeting_reminder": {
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "about": "Whether to send cancellation emails to registrants."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "meeting_id": {
+            "type": ["integer", "string"]
+          },
+          "occurrence_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "schedule_for_reminder": {
+            "type": "boolean"
+          },
+          "cancel_meeting_reminder": {
+            "type": "boolean"
+          }
+        },
+        "required": ["meeting_id"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

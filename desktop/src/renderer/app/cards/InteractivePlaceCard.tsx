@@ -275,7 +275,7 @@ export function InteractivePlaceCard({
             <span
               aria-hidden="true"
               className={cn(
-                "grid size-8 flex-none place-items-center rounded-full border text-faint font-medium tabular-nums",
+                "grid size-8 flex-none place-items-center rounded-full border text-faint font-medium tabular-nums select-none",
                 selected ? "border-ink bg-ink text-paper" : "border-hair-2 bg-paper text-ink-2",
               )}
             >
@@ -284,13 +284,13 @@ export function InteractivePlaceCard({
           ) : (
             <span
               aria-hidden="true"
-              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
+              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
             >
               <Icon name="pin" size="s" />
             </span>
           )}
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 select-none">
               <span className="text-faint text-ink-3">{card.category}</span>
               {detail?.open_now === true && (
                 <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint font-medium text-ink">
@@ -311,7 +311,7 @@ export function InteractivePlaceCard({
         </div>
 
         {hoursOpen && hours.length > 0 && (
-          <div className="rounded-[10px] border border-hair-2 bg-paper px-3 py-2 text-faint text-ink-2">
+          <div className="rounded-[10px] border border-hair-2 bg-paper px-3 py-2 text-faint text-ink-2 select-text">
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {hours.map((line, index) => (
                 <li key={`${line}-${index}`}>{line}</li>
@@ -320,7 +320,7 @@ export function InteractivePlaceCard({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 select-none">
           {address && (
             <Button
               type="button"

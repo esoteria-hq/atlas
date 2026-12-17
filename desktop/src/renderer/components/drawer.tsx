@@ -1,6 +1,13 @@
 // A drawer: a paper panel from the right edge, its answer pinned to its foot (ported from old Atlas
 // apps/desktop/src/renderer/paper/layer.tsx `Drawer`).
-import { type ComponentProps, type ReactNode, useId, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "../lib/utils";
 import { Icon } from "./icon";
 import { useToastFloor } from "./toast";
@@ -13,6 +20,7 @@ export function Drawer({
   mark,
   sub,
   onClose,
+  initialFocusRef,
   foot,
   children,
 }: {
@@ -22,12 +30,21 @@ export function Drawer({
   /** A line under the title: a connector's status and account. */
   sub?: ReactNode;
   onClose: () => void;
+  /** Element to focus when the drawer opens (used by destructive confirms for Cancel-first
+   * focus). */
+  initialFocusRef?: RefObject<HTMLElement | null>;
   /** The drawer's answer: its last row of keys. */
   foot?: ReactNode;
   children: ReactNode;
 }) {
   // Radix gives focus back only to a Dialog.Trigger, so the drawer gives it back to what had it.
   const [opener] = useState(() => document.activeElement);
+  const focusInitial = (event: Event) => {
+    const target = initialFocusRef?.current;
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  };
   const giveFocusBack = (event: Event) => {
     event.preventDefault();
     const lost = !document.activeElement || document.activeElement === document.body;
@@ -36,6 +53,7 @@ export function Drawer({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        onOpenAutoFocus={focusInitial}
         onCloseAutoFocus={giveFocusBack}
         className="inset-y-0 right-0 flex w-[min(440px,100vw)] animate-drawer-in flex-col bg-paper-2 shadow-pop motion-reduce:animate-none"
       >

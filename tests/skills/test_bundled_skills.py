@@ -113,8 +113,11 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # using-linkedin-publish guide the five launch demo connectors; using-datadog, using-pagerduty,
 # using-aws, and updated using-intercom guide the Wave A1 Dev/Ops & Support connectors;
 # using-bigquery, using-snowflake, using-shopify, using-google-analytics, using-google-ads, and
-# using-meta-ads guide the Wave A2 & B Data Warehouse, Commerce, and Growth connectors).
-GUIDE_VERSIONS = "468584228f6f9b6b4059419c9524824e282daed8db2ac22ab1d06167c719ae19"
+# using-meta-ads guide the Wave A2 & B Data Warehouse, Commerce, and Growth connectors;
+# using-square, using-instagram, using-plaid, using-mixpanel, using-box, using-zoom,
+# using-workday, and enabled using-fireflies and using-activecampaign guide the remaining #11
+# connectors).
+GUIDE_VERSIONS = "14e0a82eb0bee414c0ccca0f6bf6d588e191af716711e4b82f4e9dde510702cd"
 
 
 def test_no_connector_guide_package_changed() -> None:

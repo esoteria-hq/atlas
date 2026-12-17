@@ -33,12 +33,12 @@ export function InteractiveDiningCard({ card }: { card: ReservationCard }) {
         <div className="flex min-w-0 items-start gap-2.5">
           <span
             aria-hidden="true"
-            className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
+            className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
           >
             <Icon name="cal" size="s" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 select-none">
               <span className="text-faint text-ink-3">{card.category ?? "Dining"}</span>
               {availability?.platform && (
                 <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint text-ink-2">
@@ -56,7 +56,7 @@ export function InteractiveDiningCard({ card }: { card: ReservationCard }) {
             <div
               role="group"
               aria-label="Available seating times"
-              className="flex flex-wrap gap-1.5"
+              className="flex flex-wrap gap-1.5 select-none"
             >
               {slots.map((slot, index) => {
                 const isSelected = selectedSlot === slot;
@@ -82,10 +82,10 @@ export function InteractiveDiningCard({ card }: { card: ReservationCard }) {
 
             {selectedSlot !== null && partySize !== undefined && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-hair bg-paper px-3 py-2">
-                <span className="text-faint text-ink-2">
+                <span className="text-faint text-ink-2 select-text">
                   {said(card.venue, selectedSlot, `Party of ${partySize}`)}
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 select-none">
                   <Button
                     type="button"
                     variant="ghost"
@@ -103,7 +103,7 @@ export function InteractiveDiningCard({ card }: { card: ReservationCard }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 select-none">
           <a
             href={card.url}
             target="_blank"

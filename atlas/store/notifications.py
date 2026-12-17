@@ -34,6 +34,7 @@ from atlas.store import (
     execution_cards,
     question_steps,
     sessions,
+    sync_state,
     waits,
 )
 from atlas.store.db import transaction
@@ -496,6 +497,36 @@ def card_posted(
         )
 
 
+def _claim_row(
+    database: sqlite3.Connection,
+    row: tuple[str, str, str | None, str, str, float, str | None],
+    now: float,
+) -> dict[str, object] | None:
+    fields = ("id", "task_id", "session_id", "kind", "heading", "created_at")
+    if row[2] and sync_state.is_session_read_after(database, str(row[2]), row[5]):
+        database.execute("UPDATE task_notifications SET delivered=1 WHERE id=?", (row[0],))
+        return None
+    notice: dict[str, object] = dict(zip(fields, row[:6], strict=True))
+    if row[3] == MESSAGE:
+        return notice | {"waiting": row[1]}
+    if row[6] is not None:
+        if _waits(database, str(row[6])):
+            return notice | {"waiting": row[1], "card_id": row[6]}
+        database.execute("UPDATE task_notifications SET delivered=1 WHERE id=?", (row[0],))
+        return None
+    if (needed := open_need(database, str(row[1]))) is None or (
+        execution_cards.withdraw_if_moved_on(database, str(row[1]), now)
+    ):
+        database.execute("UPDATE task_notifications SET delivered=1 WHERE id=?", (row[0],))
+        return None
+    need, waiting = needed
+    if need != row[3]:
+        notice |= {"kind": need, "heading": heading_of(database, waiting, need)}
+    elif need == "question":
+        notice["heading"] = heading_of(database, waiting, need)
+    return notice | {"waiting": waiting}
+
+
 def claim(
     database: sqlite3.Connection, device_id: str, viewing: str | None, now: float
 ) -> list[dict[str, object]]:
@@ -518,34 +549,12 @@ def claim(
             "ORDER BY created_at,id",
             (now, SETTLE, held),
         ).fetchall()
-        fields = ("id", "task_id", "session_id", "kind", "heading", "created_at")
         claimed: list[dict[str, object]] = []
         for row in rows:
             if len(claimed) == 16:
                 break
-            notice: dict[str, object] = dict(zip(fields, row[:6], strict=True))
-            if row[3] == MESSAGE:
-                claimed.append(notice | {"waiting": row[1]})
-                continue
-            if row[6] is not None:
-                if _waits(database, str(row[6])):
-                    claimed.append(notice | {"waiting": row[1], "card_id": row[6]})
-                else:
-                    database.execute(
-                        "UPDATE task_notifications SET delivered=1 WHERE id=?", (row[0],)
-                    )
-                continue
-            if (needed := open_need(database, str(row[1]))) is None or (
-                execution_cards.withdraw_if_moved_on(database, str(row[1]), now)
-            ):
-                database.execute("UPDATE task_notifications SET delivered=1 WHERE id=?", (row[0],))
-                continue
-            need, waiting = needed
-            if need != row[3]:
-                notice |= {"kind": need, "heading": heading_of(database, waiting, need)}
-            elif need == "question":
-                notice["heading"] = heading_of(database, waiting, need)
-            claimed.append(notice | {"waiting": waiting})
+            if (notice := _claim_row(database, row, now)) is not None:
+                claimed.append(notice)
         database.executemany(
             "UPDATE task_notifications SET device_id=?,lease_until=? WHERE id=?",
             [(device_id, now + 30, notice["id"]) for notice in claimed],

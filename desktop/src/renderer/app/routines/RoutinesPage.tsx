@@ -1,8 +1,9 @@
 // Routines: the user's routines, what Atlas suggests, ideas from the templates and Atlas's own
 // briefs.
-import { useState } from "react";
+import { use, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
+import { EngineContext } from "../../api/engine-context";
 import {
   type Routine,
   type RoutineSuggestion,
@@ -436,7 +437,7 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
         />
       )}
       {open?.what === "new" && (
-        <NewRoutine
+        <NewRoutineWithPreflight
           edit={open.composer.edit}
           start={open.composer.start}
           seed={open.composer.seed}
@@ -457,6 +458,27 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
         />
       )}
     </>
+  );
+}
+
+function NewRoutineWithPreflight(props: Parameters<typeof NewRoutine>[0]) {
+  const engine = use(EngineContext);
+  const navigator = useNavigator();
+  return (
+    <NewRoutine
+      {...props}
+      onOpenConnectors={() => navigator.go("connectors")}
+      onCheckPreflight={
+        engine
+          ? (instruction) =>
+              engine.request("routine.preflight", {
+                instruction,
+                declared_sources: [],
+                local_mac_connected: true,
+              })
+          : undefined
+      }
+    />
   );
 }
 

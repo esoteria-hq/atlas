@@ -133,7 +133,11 @@ function useScreenDrawing(
       screen.setChromeStatus(status.chrome);
     });
     view.onPage(setPage);
-    view.onTabs(setTabs);
+    view.onTabs((nextTabs) => {
+      setTabs(nextTabs);
+      const active = nextTabs.find((tab) => tab.active)?.id ?? null;
+      screen.setActiveTab(active);
+    });
     view.onDialog((shown) => setDialog(shown.open ? shown : null));
     view.onFileChooser((shown) => setFileChooser(shown.open ? shown : null));
     view.onDownloads(setDownloads);

@@ -6,6 +6,7 @@ nothing of Atlas but its own parts; `tests/test_apps.py` checks it agrees with t
 
 from atlas.apps_automation import AUTOMATION_APPS
 from atlas.apps_books import BOOKS_APPS
+from atlas.apps_commerce_social_connectors import COMMERCE_SOCIAL_CONNECTOR_APPS
 from atlas.apps_crm import CRM_APPS
 from atlas.apps_data_connectors import DATA_CONNECTOR_APPS
 from atlas.apps_dataverse import DATAVERSE_APPS
@@ -32,6 +33,7 @@ from atlas.apps_entry import RegistersItself as RegistersItself
 from atlas.apps_entry import SettingAsked as SettingAsked
 from atlas.apps_entry import SettingKind as SettingKind
 from atlas.apps_entry import WhoSignedIn as WhoSignedIn
+from atlas.apps_finance_analytics_connectors import FINANCE_ANALYTICS_CONNECTOR_APPS
 from atlas.apps_find_people import FIND_PEOPLE_APPS
 from atlas.apps_growth_connectors import GROWTH_CONNECTOR_APPS
 from atlas.apps_launch_connectors import LAUNCH_CONNECTOR_APPS
@@ -44,6 +46,7 @@ from atlas.apps_research_apis import RESEARCH_API_APPS
 from atlas.apps_twilio import TWILIO_APPS
 from atlas.apps_web_apis import WEB_API_APPS
 from atlas.apps_whatsapp import WHATSAPP_APPS
+from atlas.apps_workplace_connectors import WORKPLACE_CONNECTOR_APPS
 from atlas.apps_zoho import ZOHO_APPS
 
 # Every app, shelf by shelf, in the order the Connectors page lists them within a shelf.
@@ -68,6 +71,9 @@ APPS: tuple[App, ...] = (
     *DEVOPS_CONNECTOR_APPS,
     *DATA_CONNECTOR_APPS,
     *GROWTH_CONNECTOR_APPS,
+    *COMMERCE_SOCIAL_CONNECTOR_APPS,
+    *FINANCE_ANALYTICS_CONNECTOR_APPS,
+    *WORKPLACE_CONNECTOR_APPS,
 )
 
 

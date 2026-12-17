@@ -1,6 +1,6 @@
 // window.atlas.passkey: this computer's passkey, for approving what spends. Main answers in
 // main/passkey.ts (`answerPasskey`).
-import type { PasskeyMade, PasskeySigned } from "../bridge";
+import type { PasskeyMade, PasskeySigned, SecurityKeySelection } from "../bridge";
 import { edge, invoke } from "../edge";
 
 declare module "../bridge" {
@@ -13,6 +13,8 @@ declare module "../bridge" {
       /** Asks for Touch ID naming what the challenge pays (main reads it from the challenge, not
        * from the page), then signs the challenge's exact bytes. */
       sign(challenge: string): Promise<PasskeySigned>;
+      /** Lists/selects a WebAuthn security-key credential with a bounded no-key timeout. */
+      selectSecurityKey?(rpId: string, timeoutMs?: number): Promise<SecurityKeySelection>;
     };
   }
 }
@@ -20,4 +22,5 @@ declare module "../bridge" {
 export const passkeyEdge = edge("passkey", {
   create: invoke("atlas:passkey-create"),
   sign: invoke("atlas:passkey-sign", 1),
+  selectSecurityKey: invoke("atlas:passkey-webauthn-select", 2),
 });

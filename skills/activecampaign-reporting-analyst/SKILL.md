@@ -17,7 +17,6 @@ Activate when the user:
 - Asks "how did my campaign do?" or "what's working?"
 - Requests any form of report, dashboard, or analytics
 
-Atlas can't do this step yet: connectors switched off in this build
 ## Available tools
 
 You have access to these ActiveCampaign tools via the `activecampaign` MCP server:

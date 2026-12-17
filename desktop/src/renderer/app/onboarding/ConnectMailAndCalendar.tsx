@@ -4,6 +4,7 @@
 // Each row's Connect is the sign-in a chat's Connect card and Connectors start (`useSignInHere`); a
 // connected row says Connected and as whom, however it was connected. Not now and Next both go on,
 // keeping nothing.
+import { useState } from "react";
 import { ProviderMark } from "../../components/provider-mark";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
@@ -12,6 +13,7 @@ import { useEngineComputer, useSelfHosted } from "../../api/self-hosted";
 import { ChoiceRow } from "../first-launch";
 import { useSignInHere } from "../cards/use-sign-in-here";
 import { NoticeDrawer, SignInProblemNote } from "../connectors";
+import { MemoryImportDrawer } from "../memory";
 import { OnboardingProgress } from "./OnboardingProgress";
 import type { MailOffer, MailProvider, PageProgress } from "./steps";
 
@@ -33,6 +35,7 @@ export function ConnectMailAndCalendar({
   const computer = useEngineComputer();
   const destination = selfHosted ? computer : "Atlas Cloud";
   const anyConnected = offers.some((offer) => offer.connected);
+  const [importingMemory, setImportingMemory] = useState(false);
   return (
     <TakeoverFrame
       center
@@ -61,6 +64,10 @@ export function ConnectMailAndCalendar({
       <p className="m-0 text-faint text-ink-3">
         Signing in goes straight to Google or Microsoft and back to {destination}.
       </p>
+      <Button variant="ghost" size="sm" onClick={() => setImportingMemory(true)}>
+        Import memory from ChatGPT, Claude, or Grok
+      </Button>
+      {importingMemory && <MemoryImportDrawer onClose={() => setImportingMemory(false)} />}
     </TakeoverFrame>
   );
 }

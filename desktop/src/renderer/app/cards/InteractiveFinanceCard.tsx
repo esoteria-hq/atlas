@@ -192,21 +192,21 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
           <div className="flex min-w-0 items-start gap-2.5">
             <span
               aria-hidden="true"
-              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
+              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
             >
               <Icon name="finance" size="s" />
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-faint text-ink-3">Spending</span>
+              <span className="text-faint text-ink-3 select-none">Spending</span>
               <CardHeading>{card.title}</CardHeading>
               <CardSub>{said(card.period, sourcesText)}</CardSub>
             </div>
           </div>
           <div className="flex flex-none flex-col items-end gap-0.5">
-            <span className="text-title font-medium text-ink tabular-nums">
+            <span className="text-title font-medium text-ink tabular-nums select-text">
               {formatMinor(filteredTotalMinor, primaryCurrency)}
             </span>
-            <span className="text-faint text-ink-3 tabular-nums">
+            <span className="text-faint text-ink-3 tabular-nums select-text">
               {said(
                 `${filteredTxnCount} ${filteredTxnCount === 1 ? "transaction" : "transactions"}`,
                 topCategory ? `Top: ${topCategory.name}` : null,
@@ -218,7 +218,7 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
         {categories.length > 0 && (
           <div className="flex flex-col gap-2">
             {categories.length > 1 && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 select-none">
                 <span className="text-faint text-ink-3 tabular-nums">
                   {selectedIds.length} of {MAX_CATEGORY_FILTERS} filters active
                 </span>
@@ -230,7 +230,11 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
               </div>
             )}
 
-            <div role="group" aria-label="Spending categories" className="flex flex-wrap gap-1.5">
+            <div
+              role="group"
+              aria-label="Spending categories"
+              className="flex flex-wrap gap-1.5 select-none"
+            >
               {categories.map((cat, index) => {
                 const isSelected = activeSet.has(cat.id);
                 return (
@@ -263,7 +267,7 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
             {limitReached && (
               <p
                 role="status"
-                className="m-0 rounded-[10px] border border-hair bg-paper px-2.5 py-1.5 text-faint text-ink-2"
+                className="m-0 rounded-[10px] border border-hair bg-paper px-2.5 py-1.5 text-faint text-ink-2 select-none"
               >
                 Up to 5 categories can be compared at once.
               </p>
@@ -288,7 +292,7 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
                   : 0;
               return (
                 <div key={cat.id} role="listitem" className="flex flex-col gap-1">
-                  <div className="flex items-baseline justify-between gap-2 text-faint">
+                  <div className="flex items-baseline justify-between gap-2 text-faint select-text">
                     <span className="min-w-0 truncate font-medium text-ink">{cat.name}</span>
                     <span className="flex flex-none items-baseline gap-2 tabular-nums">
                       <span className="text-ink-3">{sharePct}%</span>
@@ -297,7 +301,7 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
                       </span>
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-3">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-3 select-none">
                     <div
                       className={cn(
                         "h-full rounded-full transition-all",
@@ -325,7 +329,7 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
                   <div
                     key={`${tx.merchant}-${tx.date}-${index}`}
                     role="listitem"
-                    className="flex min-w-0 items-center justify-between gap-3 px-3 py-2"
+                    className="flex min-w-0 items-center justify-between gap-3 px-3 py-2 select-text"
                   >
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <span className="truncate text-meta font-medium text-ink">{tx.merchant}</span>
@@ -342,7 +346,7 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
             </div>
 
             {filteredTransactions.length > INITIAL_TRANSACTIONS && (
-              <div>
+              <div className="select-none">
                 <Button
                   type="button"
                   variant="quiet"
@@ -359,7 +363,7 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 select-none">
           <Button type="button" variant="quiet" size="sm" onClick={askAboutSpend}>
             Ask about this spend
           </Button>

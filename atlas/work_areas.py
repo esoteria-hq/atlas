@@ -258,6 +258,13 @@ APP_CATEGORIES: dict[str, AppCategory] = {
     "shopify": "marketing",
     "google_ads": "marketing",
     "meta_ads": "marketing",
+    "square": "finance",
+    "instagram": "marketing",
+    "plaid": "finance",
+    "mixpanel": "data",
+    "box": "productivity",
+    "zoom": "communication",
+    "workday": "hr",
 }
 
 # A hosted app's category (`hosted_mcp_catalog.json`): its own, by its preset's or service's id,

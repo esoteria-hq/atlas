@@ -247,6 +247,7 @@ GOES_WITH_IT = frozenset(
         "screen_hand_overs.task_id",
         "sends_not_made_again.task_id",
         "sent_messages.session_id",
+        "session_seen_cursors.session_id",
         "shopping_cart_items.session_id",
         "commerce_deliveries.session_id",
         "commerce_watches.session_id",

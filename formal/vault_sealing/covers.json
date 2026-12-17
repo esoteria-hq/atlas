@@ -1,5 +1,5 @@
 {
-  "sync": "d60c61ffbf330dee1551768a885695ca8d0be974",
+  "sync": "8d6c0ca6dac13395cc70788e632540b95f98cc6a",
   "skill": "formal-vault-sealing",
   "covers": {
     "atlas/vault_key_needed.py": {
@@ -19,7 +19,7 @@
     "atlas/store/vault.py": {
       "opens_with": "61d41aeccf360c08",
       "memory_refusal": "3144ec72abe7c485",
-      "saved_details": "7060fec382f10d5c"
+      "saved_details": "a4562c94cde03ce0"
     }
   }
 }

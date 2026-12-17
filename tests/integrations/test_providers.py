@@ -75,7 +75,18 @@ def test_a_server_whose_key_file_holds_every_client_offers_every_builtin_provide
         "treg",
         "n8n",
         "gusto",
-        *("calendly", "dropbox", "gamma", "canva", "miro", "atlassian", "asana", "monday"),
+        "activecampaign",
+        *(
+            "calendly",
+            "fireflies",
+            "dropbox",
+            "gamma",
+            "canva",
+            "miro",
+            "atlassian",
+            "asana",
+            "monday",
+        ),
         *("clickup", "todoist", "airtable"),
         "dataverse",
         "zoho_books",
@@ -96,7 +107,7 @@ def test_a_server_whose_key_file_holds_every_client_offers_every_builtin_provide
     }
     wire = tuple(p for p in get_args(Provider.__value__) if p != "custom_mcp")
     assert providers == {provider for provider in wire if apps.switched_off(provider) is None}
-    switched_off = {"dayai", "affinity", "activecampaign", "lusha", "leadmagic", "dropcontact"}
+    switched_off = {"dayai", "affinity", "lusha", "leadmagic", "dropcontact"}
     assert switched_off | {"bouncer", "explorium"} <= set(wire)
 
 
@@ -127,7 +138,18 @@ def test_a_provider_whose_client_secret_is_missing_is_not_offered(
         "treg",
         "n8n",
         "gusto",
-        *("calendly", "gamma", "miro", "atlassian", "monday", "clickup", "todoist", "airtable"),
+        "activecampaign",
+        *(
+            "calendly",
+            "fireflies",
+            "gamma",
+            "miro",
+            "atlassian",
+            "monday",
+            "clickup",
+            "todoist",
+            "airtable",
+        ),
         "brex",
         "mercury",
         "expensify",

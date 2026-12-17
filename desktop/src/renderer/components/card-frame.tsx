@@ -353,7 +353,7 @@ function SettledCard({
       >
         <div
           onClick={toggleOnLine}
-          className="flex min-w-0 cursor-pointer items-center gap-2 px-3 py-2 text-meta"
+          className="flex min-w-0 cursor-pointer items-center gap-2 px-3 py-2 text-meta select-none"
         >
           <Icon name={line.icon} size="s" className="flex-none text-ink-2" />
           <span className="flex-none font-medium text-ink-2">{line.source}</span>
@@ -363,7 +363,7 @@ function SettledCard({
           <span role="status" className="flex min-w-0 flex-1 items-center gap-2">
             <CardStatePill state={{ tone: line.tone, word: line.outcome }} />
             {line.detail && (
-              <span title={line.detail} className="min-w-0 truncate text-ink-3">
+              <span title={line.detail} className="min-w-0 truncate text-ink-3 select-text">
                 {line.detail}
               </span>
             )}
@@ -442,7 +442,7 @@ export function CardHead<K extends string>({
   return (
     <div
       data-card-top=""
-      className="flex min-w-0 items-center gap-2 text-faint leading-4 text-ink-3"
+      className="flex min-w-0 items-center gap-2 text-faint leading-4 text-ink-3 select-none"
     >
       <Icon name={icon} size="xs" className="flex-none text-ink-2" />
       {named && <span className="flex-none font-medium text-ink-2">{named}</span>}
@@ -469,12 +469,18 @@ export function CardHead<K extends string>({
 }
 
 export function CardHeading({ children }: { children: ReactNode }) {
-  return <h3 className="m-0 text-row font-medium text-ink [overflow-wrap:anywhere]">{children}</h3>;
+  return (
+    <h3 className="m-0 text-row font-medium text-ink select-text [overflow-wrap:anywhere]">
+      {children}
+    </h3>
+  );
 }
 
 export function CardSub({ children }: { children: ReactNode }) {
   return (
-    <p className="m-0 text-meta leading-[18px] text-ink-3 [overflow-wrap:anywhere]">{children}</p>
+    <p className="m-0 text-meta leading-[18px] text-ink-3 select-text [overflow-wrap:anywhere]">
+      {children}
+    </p>
   );
 }
 
@@ -496,17 +502,17 @@ export function CardRuleBox({
       aria-labelledby={labelId}
       className="flex flex-col gap-0.5 rounded-inset bg-paper px-3 py-2 text-meta text-ink-2 [overflow-wrap:anywhere]"
     >
-      <span id={labelId} className="flex items-center gap-1.5 text-faint text-ink-3">
+      <span id={labelId} className="flex items-center gap-1.5 text-faint text-ink-3 select-none">
         <Icon name="shield" size="s" className="flex-none" />
         {label}
       </span>
       {action ? (
         <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <span className="min-w-0">{children}</span>
+          <span className="min-w-0 select-text">{children}</span>
           {action}
         </span>
       ) : (
-        children && <span>{children}</span>
+        children && <span className="select-text">{children}</span>
       )}
     </section>
   );
@@ -517,10 +523,12 @@ export function CardRuleBox({
 export function CardYourMove({ children }: { children: ReactNode }) {
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-2 text-body text-ink">
-      <span className="shrink-0 rounded-full bg-paper-3 px-2 py-px text-faint font-medium text-ink-2">
+      <span className="shrink-0 rounded-full bg-paper-3 px-2 py-px text-faint font-medium text-ink-2 select-none">
         Your move
       </span>
-      <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{children}</span>
+      <span className="min-w-0 whitespace-pre-wrap select-text [overflow-wrap:anywhere]">
+        {children}
+      </span>
     </p>
   );
 }
@@ -612,7 +620,7 @@ export function CardFoot({
         hidden={!(fold?.open && details)}
         className="flex flex-col"
       />
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hair-2 pt-2.5">
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hair-2 pt-2.5 select-none">
         {printing && <CardSayWords say={printed} />}
         {waiting.length > 0 ? (
           <SayingBars waiting={waiting} className="min-w-0" />
@@ -672,7 +680,7 @@ export function CardProblem({ children }: { children: ReactNode }) {
   useEffect(() => (lost ? after(PRESS_LINE_MS, () => setSpent(true)) : undefined), [lost]);
   if (lost && (spent || offline)) return null;
   return (
-    <p role="alert" className="m-0 text-meta font-medium text-ink">
+    <p role="alert" className="m-0 text-meta font-medium text-ink select-text">
       {children}
     </p>
   );

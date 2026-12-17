@@ -1,6 +1,6 @@
 // Chat in the orb: the open session, its runs, and what the user sends, edits, stops, decides and
 // rates.
-import { onMount, type ReadableAtom } from "nanostores";
+import { computed, onMount, type ReadableAtom } from "nanostores";
 import type {
   ApprovalCard,
   ApprovalDecision,
@@ -44,6 +44,8 @@ export { StoppedOpening } from "./chat-send";
 
 export interface Chat {
   readonly $chat: ReadableAtom<ChatState>;
+  /** The open chat's session id alone, so the rail doesn't redraw on every streamed delta. */
+  readonly $sessionId: ReadableAtom<string | null>;
   /** Each chat's turn as the engine says it, by session id (`turns.ts`: `turnOf` reads one). */
   readonly $turns: ReadableAtom<ReadonlyMap<string, ChatTurn>>;
   /**
@@ -171,8 +173,10 @@ export function createChat(
       stopTurns();
     };
   });
+  const $sessionId = computed(transcript.$chat, (chat) => chat.sessionId);
   return {
     $chat: transcript.$chat,
+    $sessionId,
     $turns: turns.$turns,
     send,
     resendMessage,

@@ -62,6 +62,7 @@ export function storedPart(part: HistoryPart): ReplyPart {
         purpose: part.purpose,
         reason: part.reason,
         at: part.at ?? null,
+        offers: part.offers ?? [],
       };
     case "info_cards":
       return {
@@ -221,13 +222,14 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
         waiting: stillWaiting(reply.waiting, event.payload),
       };
     case "screen.requested": {
-      const { tool_call_id, purpose, reason, at } = event.payload;
+      const { tool_call_id, purpose, reason, at, offers } = event.payload;
       return withPart(reply, {
         kind: "screen_request",
         callId: tool_call_id,
         purpose,
         reason,
         at: at ?? null,
+        offers: offers ?? [],
       });
     }
     case "info_cards.shown": {

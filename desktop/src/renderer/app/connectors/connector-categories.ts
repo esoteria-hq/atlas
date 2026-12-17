@@ -68,6 +68,13 @@ const NATIVE_CATEGORY: Readonly<Record<string, Category>> = {
   shopify: "marketing",
   google_ads: "marketing",
   meta_ads: "marketing",
+  square: "finance",
+  instagram: "marketing",
+  plaid: "finance",
+  mixpanel: "data",
+  box: "productivity",
+  zoom: "communication",
+  workday: "hr",
 };
 export const connectorCategory = (c: Connector): Category =>
   NATIVE_CATEGORY[connectorId(c)] ?? categoryForShelf(c.shelf);

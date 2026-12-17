@@ -61,6 +61,8 @@ type OneOffKind = Literal[
     # Fast continual-harness refinement triggered by user draft revisions
     # (`api.self_improvement_hooks`).
     "fast_refiner",
+    # Bounded post-turn memory extraction respecting forget markers (`harness.turn_memory`).
+    "turn_memory",
 ]
 
 # The kinds Forget everything leaves going: each carries on what the user decided or asked for, or

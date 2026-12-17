@@ -1,16 +1,14 @@
 """ActiveCampaign, an app at the user's own address on the CRM shelf."""
 
-from dataclasses import replace
 from typing import Any
 from urllib.parse import urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import apps
 from tests.api.apollo_chat import run_tool
 from tests.api.app_sign_ins import query
-from tests.api.rpc import Rpc, RpcError
+from tests.api.rpc import Rpc
 from tests.api.slack_cards import card_of
 from tests.fakes.fake_mcp_vendor import FakeMcpVendor, VendorUser
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
@@ -21,38 +19,15 @@ type Json = dict[str, Any]
 PRIYA = VendorUser("priya@acme.com", name="Priya Rao")
 
 
-@pytest.fixture
-def switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    switched_on = tuple(
-        replace(app, switched_off=None) if app.id == "activecampaign" else app for app in apps.APPS
-    )
-    monkeypatch.setattr(apps, "APPS", switched_on)
-
-
 def _start(rpc: Rpc, address: str) -> Json:
     return rpc.call(
         "connection.start", {"provider": "activecampaign", "settings": {"address": address}}
     )
 
 
-def test_activecampaign_is_switched_off_missing_from_the_page_and_refused_with_nothing_sent(
-    rpc: Rpc, fake_activecampaign: FakeMcpVendor
-) -> None:
-    connectors = rpc.call("connector.list")["connectors"]
-
-    with pytest.raises(RpcError) as refused:
-        _start(rpc, ACTIVECAMPAIGN_ACME)
-
-    assert "activecampaign" not in [c["id"] for c in connectors]
-    assert refused.value.message == (
-        "Atlas can't connect ActiveCampaign until ActiveCampaign allows apps like Atlas to use it."
-    )
-    assert fake_activecampaign.requests == []
-
-
 @pytest.fixture
 def activecampaign(
-    rpc: Rpc, browser: TestClient, fake_activecampaign: FakeMcpVendor, switched_on: None
+    rpc: Rpc, browser: TestClient, fake_activecampaign: FakeMcpVendor
 ) -> FakeMcpVendor:
     serve_activecampaign_tools(fake_activecampaign)
     started = _start(rpc, ACTIVECAMPAIGN_ACME)
@@ -62,8 +37,8 @@ def activecampaign(
     return fake_activecampaign
 
 
-def test_once_on_activecampaign_asks_its_mcp_server_address_and_signs_in_there(
-    rpc: Rpc, browser: TestClient, fake_activecampaign: FakeMcpVendor, switched_on: None
+def test_activecampaign_asks_its_mcp_server_address_and_signs_in_there(
+    rpc: Rpc, browser: TestClient, fake_activecampaign: FakeMcpVendor
 ) -> None:
     [tile] = [c for c in rpc.call("connector.list")["connectors"] if c["id"] == "activecampaign"]
 

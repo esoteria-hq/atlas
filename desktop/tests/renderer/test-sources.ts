@@ -142,6 +142,8 @@ const API_FOR_KEY: Record<Exclude<keyof TestSources, "backs">, AnyDomainApi> = {
   keepHeard: MEMORY,
   dismissHeard: MEMORY,
   refreshVoice: MEMORY,
+  importPreview: MEMORY,
+  importCommit: MEMORY,
   // referencesApi
   referencesList: REFERENCES,
   addReference: REFERENCES,

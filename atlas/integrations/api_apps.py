@@ -435,6 +435,17 @@ async def _send_custom_api(call: _CustomCall) -> httpx.Response | None:
             call.arguments,
             call.settings,
         )
+    if call.app_id == "plaid":
+        from atlas.integrations import plaid_api
+
+        plaid_secret = (call.secrets or {}).get("plaid_secret", "")
+        return await plaid_api.send(
+            call.http,
+            (call.access_token, plaid_secret),
+            call.method_name,
+            call.arguments,
+            call.settings,
+        )
     senders = _token_custom_senders()
     sender = senders.get(call.app_id)
     if sender is None:
@@ -453,10 +464,16 @@ def _token_custom_senders() -> Mapping[
 ]:
     from atlas.integrations import (
         bigquery_api,
+        box_api,
         google_analytics_api,
+        instagram_api,
         meta_ads_api,
+        mixpanel_api,
         shopify_api,
         snowflake_api,
+        square_api,
+        workday_api,
+        zoom_api,
     )
 
     return {
@@ -465,6 +482,12 @@ def _token_custom_senders() -> Mapping[
         "shopify": shopify_api.send,
         "google_analytics": google_analytics_api.send,
         "meta_ads": meta_ads_api.send,
+        "square": square_api.send,
+        "instagram": instagram_api.send,
+        "mixpanel": mixpanel_api.send,
+        "box": box_api.send,
+        "zoom": zoom_api.send,
+        "workday": workday_api.send,
     }
 
 

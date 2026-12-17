@@ -478,7 +478,7 @@ _WORK = frozenset(
         *("ReadReferences", "ReadRetainedSource"),
         *("ReadRolodexFile", "ReadRolodexIndex", "ReadSlackConversation", "ReadTeamsMessages"),
         *("ReadTikTokProfile", "ReadTikTokTranscript", "ReadTikTokVideo"),
-        *("ReadTrail", "ReadTranscript", "ReadUiMap"),
+        *("ReadTrail", "ReadTranscript", "ReadUiMap", "SearchAtlasDocs"),
         *("ReadXPost", "ReadXThread", "ReadXquikPost", "ReadXquikThread", "ReadYouTubeItem"),
         *("ReadYouTubeTranscript", "RecallMemory", "RecordCampaignInCrm", "ReportSignedIn"),
         *("RetryCampaignCrmNote", "RunAppAction", "RunCampaignStep", "RunFinanceRead"),

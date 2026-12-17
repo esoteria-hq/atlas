@@ -20,6 +20,7 @@ import { useHoverPeek } from "../../lib/use-hover-peek";
 import { cn } from "../../lib/utils";
 import { blockedConnections, needCounts, useNeeds } from "../../api/needs";
 import { useNavigator } from "../../store/nav";
+import { $unreadConversationCount } from "../../store/sync-state";
 import { lostIds } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
@@ -58,9 +59,11 @@ export function Rail({
   const blocked = blockedConnections(items);
   const lostOnNeeds = lost.filter((id) => blocked.has(id)).length;
   const { stops: now, all: waiting } = bothListsRead ? needCounts(items) : { stops: 0, all: 0 };
+  const unreadConversations = useStore($unreadConversationCount);
+  const dockCount = now + unreadConversations;
   useEffect(() => {
-    window.atlas.dock.setBadge(now);
-  }, [now]);
+    window.atlas.dock.setBadge(dockCount);
+  }, [dockCount]);
   // Cleared only on unmount: a 0 between two counts blinks the Dock.
   useEffect(() => () => window.atlas.dock.setBadge(0), []);
   const needs: Partial<Record<Destination["section"], number>> = {

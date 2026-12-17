@@ -13,6 +13,7 @@ import {
 } from "react";
 import { Banners, useReachChanges } from "./Banners";
 import { Palette } from "./Palette";
+import { ShortcutsModal } from "./ShortcutsModal";
 import { SendFeedbackDialog } from "../settings/SendFeedbackDialog";
 import { CrashBoundary } from "../../components/crash";
 import { ToastHost } from "../../components/toast";
@@ -57,6 +58,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const menuOpen = menuVisit === nav.visit;
   const closeMenu = () => setMenuVisit(null);
   const [searching, setSearching] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const meta = useShellMeta();
   useBackGestures(!takeover, meta?.crumbs);
@@ -65,7 +67,7 @@ export function Shell({ children }: { children: ReactNode }) {
   usePageAct(mainRef);
   useReadingArrows(mainRef);
   useKeepOpenedInView();
-  useSearchKey(!takeover, setSearching);
+  useShellKeys(!takeover, setSearching, setShortcutsOpen);
   useTrailKey(!takeover);
   useReachChanges();
   useHeard(takeover);
@@ -123,6 +125,7 @@ export function Shell({ children }: { children: ReactNode }) {
         onClose={() => setSearching(false)}
         railWidth={fold.menu ? 0 : railWidth}
       />
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <SendFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       {menuOpen && (
         <div
@@ -225,7 +228,7 @@ function toPage(from: HTMLElement | null): void {
 function inBrowserPage(event: KeyboardEvent): boolean {
   if (event.defaultPrevented) return true;
   const el = event.target instanceof Element ? event.target : null;
-  return el?.closest("[data-holder='user']") !== null;
+  return Boolean(el?.closest("[data-holder='user']"));
 }
 
 function useTrailKey(enabled: boolean) {
@@ -244,17 +247,25 @@ function useTrailKey(enabled: boolean) {
   }, [enabled, navigator]);
 }
 
-function useSearchKey(enabled: boolean, setOpen: (open: (was: boolean) => boolean) => void) {
+function useShellKeys(
+  enabled: boolean,
+  setSearchOpen: (open: (was: boolean) => boolean) => void,
+  setShortcutsOpen: (open: (was: boolean) => boolean) => void,
+) {
   useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
       if (inBrowserPage(event)) return;
-      if (event.isComposing || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k")
-        return;
-      event.preventDefault();
-      setOpen((was) => !was);
+      if (event.isComposing || !(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((was) => !was);
+      } else if (event.key === "/" || event.code === "Slash") {
+        event.preventDefault();
+        setShortcutsOpen((was) => !was);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [enabled, setOpen]);
+  }, [enabled, setSearchOpen, setShortcutsOpen]);
 }

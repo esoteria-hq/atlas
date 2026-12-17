@@ -130,3 +130,37 @@ export function useTimer(): OneTimer {
   useEffect(() => timer.cancel, [timer]);
   return timer;
 }
+
+/** Counts down whole seconds from `totalSeconds` while `active` is true, calling `onExpire` once
+ * when it reaches zero. Resets whenever `active` flips on or `resetKey` changes. */
+export function useCountdown(
+  active: boolean,
+  totalSeconds: number,
+  resetKey: number,
+  onExpire: () => void,
+): number {
+  const initial = Math.max(1, Math.ceil(totalSeconds));
+  const [remaining, setRemaining] = useState(initial);
+  const [prevKey, setPrevKey] = useState(`${active}:${resetKey}:${initial}`);
+  const nextKey = `${active}:${resetKey}:${initial}`;
+  if (nextKey !== prevKey) {
+    setPrevKey(nextKey);
+    if (active) setRemaining(initial);
+  }
+  useEffect(() => {
+    if (!active) return;
+    let left = initial;
+    let expired = false;
+    const stop = every(1000, () => {
+      left -= 1;
+      setRemaining(Math.max(0, left));
+      if (left <= 0 && !expired) {
+        expired = true;
+        stop();
+        onExpire();
+      }
+    });
+    return stop;
+  }, [active, initial, resetKey, onExpire]);
+  return remaining;
+}

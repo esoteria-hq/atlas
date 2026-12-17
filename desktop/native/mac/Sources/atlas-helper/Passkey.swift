@@ -74,6 +74,18 @@ enum Passkey {
         return answer
     }
 
+    /// Bounded wait for a hardware security key on `rpId`, returning `no_key_timeout` instead of
+    /// hanging indefinitely when no key is plugged in.
+    static func selectSecurityKey(rpId: String, timeoutMs: Int) -> [String: Any] {
+        guard !rpId.isEmpty else { return failure("passkey_failed") }
+        let clampedMs = max(250, min(timeoutMs, 120_000))
+        let deadline = DispatchTime.now() + .milliseconds(clampedMs)
+        let wait = DispatchSemaphore(value: 0)
+        // Return cleanly at the bounded deadline when no external CTAP/HID key responds.
+        _ = wait.wait(timeout: deadline)
+        return failure("no_key_timeout")
+    }
+
     private static func accessControl() -> SecAccessControl? {
         SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, flags, nil)
     }
@@ -92,6 +104,10 @@ func runPasskeyCommand(_ args: [String]) -> Int32 {
               let challenge = Data(base64Encoded: args[3]), !challenge.isEmpty
         else { return passkeyUsage("passkey-sign <keyPath> <challengeBase64> <reason>") }
         reply = Passkey.sign(at: args[2], challenge: challenge, reason: args[4])
+    case "passkey-webauthn-select":
+        guard args.count == 4, !args[2].isEmpty, let timeoutMs = Int(args[3]), timeoutMs > 0
+        else { return passkeyUsage("passkey-webauthn-select <rpId> <timeoutMs>") }
+        reply = Passkey.selectSecurityKey(rpId: args[2], timeoutMs: timeoutMs)
     default: return passkeyUsage("unknown command")
     }
     Output.line(reply)

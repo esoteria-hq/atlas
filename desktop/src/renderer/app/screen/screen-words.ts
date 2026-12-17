@@ -4,6 +4,7 @@ import {
   type ComputerLifecycle,
   type HumanControlPurpose,
   SCREEN_STEPS,
+  type ScreenHandoffOffer,
   type TaskView,
 } from "../../../contract/generated";
 import type { Reply, ReplyPart, TranscriptMessage } from "../../store/chat";
@@ -66,6 +67,7 @@ export interface Ask {
   reason: string;
   /** When Atlas asked, in Unix seconds; null when unknown. */
   at: number | null;
+  offers?: ScreenHandoffOffer[] | undefined;
 }
 
 export function askIn(reply: Reply | null): Ask | null {

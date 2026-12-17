@@ -45,7 +45,7 @@ description: "When the user asks how their posts are doing, which posts worked b
 
 ## Available connectors
 
-- Instagram (the `using-instagram` skill (missing)) for the user's posts with likes and comments, account insights and metric definitions.
+- Instagram (the `using-instagram` skill) for the user's posts with likes and comments, account insights and metric definitions.
 
 - Facebook (the `using-facebook` skill (missing)) for managed Page insights, Page post metrics and the reactions and comments on personal posts.
 

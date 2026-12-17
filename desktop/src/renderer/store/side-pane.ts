@@ -99,6 +99,7 @@ export interface SidePane {
   /** The pane's width in pixels, as the user dragged it; null for half the page. */
   $width: ReturnType<typeof atom<number | null>>;
   setWidth(width: number): void;
+  resetWidth(): void;
 }
 
 export function createSidePane(): SidePane {
@@ -163,6 +164,14 @@ export function createSidePane(): SidePane {
         localStorage.setItem(WIDTH_KEY, String(width));
       } catch {
         // A convenience only: without storage the width lasts until the window closes.
+      }
+    },
+    resetWidth() {
+      $width.set(null);
+      try {
+        localStorage.removeItem(WIDTH_KEY);
+      } catch {
+        // Storage refused: resetting in memory still restores the default split.
       }
     },
   };

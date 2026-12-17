@@ -1,6 +1,6 @@
 // Settings › What Atlas brings: compact cadence, hours, watching list, learned items, and advanced
 // routing tucked out of the way.
-import { type FormEvent, useState } from "react";
+import { type FormEvent, use, useState } from "react";
 import type {
   BringingLesson,
   BringingPage,
@@ -13,6 +13,8 @@ import {
   useBringingChange,
   type WritingHours,
 } from "../../api/bringing";
+import { EngineContext } from "../../api/engine-context";
+import type { ReconnectAlertChannel } from "../../api/sync";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
@@ -21,6 +23,7 @@ import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
+import { syncSetReconnectAlerts, useSyncState } from "../../store/sync-state";
 import { areaLabel } from "../work";
 import { EventFilterGroup } from "./BringingRouting";
 import { SettingsFrame } from "./SettingsFrame";
@@ -50,6 +53,12 @@ export const LEVELS: readonly (readonly [level: BringingLevel, name: string, lin
 const LEVEL_OPTIONS: readonly { value: BringingLevel; label: string }[] = LEVELS.map(
   ([value, label]) => ({ value, label }),
 );
+
+const RECONNECT_ALERT_OPTIONS: readonly { value: ReconnectAlertChannel; label: string }[] = [
+  { value: "none", label: "Off" },
+  { value: "slack", label: "Slack DM" },
+  { value: "teams", label: "Teams DM" },
+];
 
 export const NOTHING_NOTICED = "Nothing learned yet.";
 
@@ -87,6 +96,8 @@ export function BringingTab() {
 function BringingGroups({ page }: { page: BringingPage }) {
   const { run, locked } = useOneBringingChange();
   const navigator = useNavigator();
+  const engine = use(EngineContext);
+  const syncState = useSyncState();
   const tried = (made: Promise<void>) => void attempt(made);
   return (
     <>
@@ -135,6 +146,18 @@ function BringingGroups({ page }: { page: BringingPage }) {
                     enabled: !(page.automated_alerts ?? false),
                   }),
                 )
+              }
+            />
+          </Row>
+          <Row title="Stuck routine reconnect alerts">
+            <Segmented
+              label="Stuck routine reconnect alerts"
+              value={syncState.reconnect_alert_channel}
+              options={RECONNECT_ALERT_OPTIONS}
+              size="sm"
+              disabled={locked}
+              onChange={(channel) =>
+                void syncSetReconnectAlerts(engine, channel, syncState.reconnect_alert_target)
               }
             />
           </Row>
