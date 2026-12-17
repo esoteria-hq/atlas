@@ -15819,6 +15819,8 @@ export interface VoiceMemoAudioResult {
 
 export type WebProviderId = "free" | "tavily" | "perplexity" | "exa" | "brave" | "firecrawl";
 
+export type WebSearchChoice = WebProviderId | "subscription";
+
 export type WebProviderDoes = "search" | "pages";
 
 export type WebKeyFrom = "key_file" | "environment";
@@ -15837,17 +15839,26 @@ export interface WebProviderView {
   key_from: WebKeyFrom | null;
 }
 
+/** Connected Claude or ChatGPT subscription available for isolated web search. */
+export interface SubscriptionSearchView {
+  name: SubscriptionName;
+  label: string;
+  backup?: SubscriptionName | null;
+  limited?: boolean;
+}
+
 /**
  * Every provider, the one the user picked (None: none yet), and the one each search goes to
- * now: the pick when it has its key, else the free one (or, on a server with its own Tavily
- * key, Tavily). `browser` says whether Atlas's Chrome is there for the free search and for the
- * pages only a browser gets.
+ * now: the pick when it has its key, a connected subscription by default, else the free one (or,
+ * on a server with its own Tavily key, Tavily). `browser` says whether Atlas's Chrome is there
+ * for the free search and for the pages only a browser gets.
  */
 export interface WebSearchView {
   providers: WebProviderView[];
-  picked: WebProviderId | null;
-  in_use: WebProviderId | null;
+  picked: WebSearchChoice | null;
+  in_use: WebSearchChoice | null;
   browser: boolean;
+  subscription?: SubscriptionSearchView | null;
 }
 
 /** What a key's Test found, in a sentence for the user, and Settings › Search after it. */
@@ -15861,11 +15872,11 @@ export type WebSearchGetParams = Record<string, never>;
 
 /**
  * Search with `provider` from the next search on. Refused (invalid params) for a cloud
- * provider with no key.
+ * provider with no key, or for `"subscription"` when no subscription is connected.
  */
 export interface WebSearchChooseParams {
   request_key?: string | null;
-  provider: WebProviderId;
+  provider: WebSearchChoice;
 }
 
 /**

@@ -80,6 +80,33 @@ class OwnKey:
 
 
 type Route = Literal["server", "free"] | OwnKey
+type SearchRoute = Route | Literal["subscription"]
+
+
+def search_route(*, subscription_available: bool) -> SearchRoute | None:
+    """Where `WebSearch` goes now: user's paid key, explicit free or subscription choice, server
+    key, connected subscription by default, else free in Atlas's Chrome."""
+    picked = web_providers.picked_choice()
+    if (
+        picked is not None
+        and picked != web_providers.SUBSCRIPTION
+        and capabilities().own_web_search_keys
+        and (key := web_providers.key(web_providers.PROVIDERS[picked])) is not None
+    ):
+        return OwnKey(web_providers.PROVIDERS[picked], key)
+    if picked == web_providers.FREE.id and _has_atlas_chrome():
+        return "free"
+    if (
+        picked == web_providers.SUBSCRIPTION
+        and capabilities().own_web_search_keys
+        and subscription_available
+    ):
+        return "subscription"
+    if web_search_configured():
+        return "server"
+    if picked != web_providers.FREE.id and subscription_available:
+        return "subscription"
+    return "free" if _has_atlas_chrome() else None
 
 
 def route() -> Route | None:
@@ -133,12 +160,10 @@ class _SearchQuery:
 
 async def _search_on_subscription(
     asked: _SearchQuery, args: JsonObject, context: ToolContext
-) -> str | None:
-    if web_providers.chosen() == web_providers.FREE:
-        return None
+) -> str:
     subscription_web = context.services.subscription_web
-    if subscription_web is None or not subscription_web.available():
-        return None
+    if subscription_web is None:
+        return tool_error(_NOT_SET_UP)
     try:
         evidence = await subscription_web.search(
             asked.query, max_results=asked.limit, time_range=asked.time_range
@@ -203,14 +228,14 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
     asked = _SearchQuery(
         query, time_range, count(args, "max_results", _RESULTS, at_most=_MOST_RESULTS)
     )
-    via = route()
+    subscription_web = context.services.subscription_web
+    via = search_route(
+        subscription_available=subscription_web is not None and subscription_web.available()
+    )
     if isinstance(via, OwnKey):
         return await _search_with_own_key(via, asked, args, context)
-    if (
-        via != "server"
-        and (answered := await _search_on_subscription(asked, args, context)) is not None
-    ):
-        return answered
+    if via == "subscription":
+        return await _search_on_subscription(asked, args, context)
     if via == "free":
         return await _search_in_the_browser(asked.query, asked.time_range, args, context)
     web = context.services.web
