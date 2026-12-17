@@ -7,6 +7,7 @@ import type { MentionItem } from "./mention-query";
 
 const GROUP_LABELS: Record<MentionItem["group"], string> = {
   app: "Apps",
+  file: "Files",
   rolodex: "Rolodex",
   doc: "Documents",
 };

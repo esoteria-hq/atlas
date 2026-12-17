@@ -9,7 +9,7 @@ export interface MentionRange {
 
 export interface MentionItem {
   id: string;
-  group: "app" | "rolodex" | "doc";
+  group: "app" | "rolodex" | "doc" | "file";
   label: string;
   detail: string;
   status?: "connected" | "connect";
@@ -22,8 +22,9 @@ const DEFAULT_MAX_TOTAL = 12;
 const WORD_SPLIT = /[\s\-_./@]+/;
 const GROUP_ORDER: Record<MentionItem["group"], number> = {
   app: 0,
-  rolodex: 1,
-  doc: 2,
+  file: 1,
+  rolodex: 2,
+  doc: 3,
 };
 
 function validTriggerChar(ch: string | undefined): boolean {
@@ -103,7 +104,9 @@ export function rankMentions(
     const ordered = [...items].sort(
       (a, b) => GROUP_ORDER[a.group] - GROUP_ORDER[b.group] || statusRank(a) - statusRank(b),
     );
-    const groups: readonly MentionItem["group"][] = ["app", "rolodex", "doc"];
+    const groups: readonly MentionItem["group"][] = items.some((item) => item.group === "file")
+      ? ["app", "file", "rolodex", "doc"]
+      : ["app", "rolodex", "doc"];
     const perGroup = Math.max(1, Math.floor(limit / groups.length));
     const picked = new Set<number>();
     for (const group of groups) {

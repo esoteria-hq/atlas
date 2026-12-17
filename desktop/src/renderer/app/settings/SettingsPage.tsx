@@ -21,6 +21,7 @@ import { PrivacyTab } from "./PrivacyTab";
 import { ReachTab } from "./ReachTab";
 import { SafetyTab } from "./SafetyTab";
 import { SearchTab } from "./SearchTab";
+import { SkillsTab } from "./SkillsTab";
 import { type SettingsTab, shownTabs, TAB_GROUP, TABS } from "./settings-parts";
 import { TellUsTab } from "./TellUsTab";
 import { UpdatesTab } from "./UpdatesTab";
@@ -77,6 +78,8 @@ function renderSection(here: SettingsTab, rawTab: string | null | undefined): Re
       return <SearchTab />;
     case "coding":
       return <CodingTab />;
+    case "skills":
+      return <SkillsTab />;
     case "safety":
       return <SafetyTab />;
     case "vault":

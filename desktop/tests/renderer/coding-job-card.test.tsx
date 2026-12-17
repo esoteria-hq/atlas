@@ -413,7 +413,7 @@ describe("the coding job card", () => {
       text: "Fixed the redirect.",
       steps: [{ tool: "edit", status: "completed", title: "src/redirect.ts" }],
     });
-    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    await act(() => vi.advanceTimersByTimeAsync(10_500));
     await waitFor(() => expect(work).toHaveTextContent("src/redirect.ts"));
     expect(within(card).getByRole("button", { name: "Hide" })).toBeInTheDocument();
   });

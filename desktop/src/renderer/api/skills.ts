@@ -1,7 +1,7 @@
-// The skills this profile has: listed, read, and toggled via engine RPCs.
+// The skills this profile has: listed, read, toggled, and imported via engine RPCs.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { SkillReadResult, SkillView } from "../../contract/generated";
-import type { EngineClient } from "../../shared/engine-client";
+import type { SkillImportParams, SkillReadResult, SkillView } from "../../contract/generated";
+import { AlreadyDone, type EngineClient } from "../../shared/engine-client";
 import { useEngine } from "./engine-context";
 import { kept } from "./page-copy";
 
@@ -37,6 +37,26 @@ export function useSkillRead(id: string | null) {
   });
 }
 
+/** Formats a SKILL.md document with YAML frontmatter and markdown instructions. */
+export function buildSkillMarkdown(
+  name: string,
+  description: string,
+  instructions: string,
+): string {
+  const cleanName = name.trim().replace(/\r?\n/g, " ");
+  const cleanDesc = description.trim().replace(/\r?\n/g, " ");
+  const cleanBody = instructions.trim();
+  return `---\nname: ${cleanName}\ndescription: ${cleanDesc}\n---\n\n${cleanBody}\n`;
+}
+
+/** Encodes UTF-8 markdown text as base64 for `skill.import`. */
+export function encodeSkillBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
 export function useSkillActions() {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -48,6 +68,12 @@ export function useSkillActions() {
     async setEnabled(id: string, enabled: boolean): Promise<void> {
       await engine.once("skill.enable", { id, enabled });
       await refresh(id);
+    },
+    async importSkill(params: SkillImportParams): Promise<string | null> {
+      const res = await engine.once("skill.import", params);
+      const id = res instanceof AlreadyDone ? null : res.id;
+      await refresh(id ?? undefined);
+      return id;
     },
   };
 }

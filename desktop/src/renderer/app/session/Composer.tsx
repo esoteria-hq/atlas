@@ -1,6 +1,6 @@
 // Where the user writes to Atlas (old Atlas's steer box): a paper frame in the 760px column.
 import { type FormEvent, use, useEffect, useRef, useState } from "react";
-import type { AttachedCard, CanvasSelection, Turn } from "../../../contract/generated";
+import type { AttachedCard, CanvasSelection, SkillView, Turn } from "../../../contract/generated";
 import { reason } from "../../api";
 import { useChatExtras } from "../../api/chat-extras";
 import { Icon } from "../../components/icon";
@@ -17,6 +17,7 @@ import { ScreenContext } from "../../store/screen";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
+import { CodingComposerBar, type CodingComposerConfig } from "./CodingComposerBar";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey } from "../../components/voice-keys";
@@ -26,8 +27,20 @@ import { MentionMenu } from "./MentionMenu";
 import { activeMention, applyMention, type MentionItem } from "./mention-query";
 import { QuoteChip } from "./QuoteChip";
 import { formatQuotedSend, type QuotedReply } from "./quote-reply";
+import {
+  activeSlashSkill,
+  PinnedSkillChips,
+  removeSlashTrigger,
+  SlashSkillMenu,
+  useSlashSkills,
+} from "./SlashSkillMenu";
 import { useMentions } from "./use-mentions";
 import { focusFree } from "../shell/keep-place";
+
+export interface CodingSubmitRequest {
+  prompt: string;
+  skills: string[];
+}
 
 export function Composer({
   sessionId,
@@ -49,6 +62,10 @@ export function Composer({
   quiet = false,
   placeholder,
   handles,
+  coding,
+  onCodingChange,
+  onStartCoding,
+  activeCodingJobId = null,
 }: {
   sessionId: string | null;
   opened: number;
@@ -69,6 +86,10 @@ export function Composer({
   quiet?: boolean | undefined;
   placeholder?: string | undefined;
   handles?: BoxHandles | undefined;
+  coding?: CodingComposerConfig | undefined;
+  onCodingChange?: ((next: CodingComposerConfig) => void) | undefined;
+  onStartCoding?: ((request: CodingSubmitRequest) => Promise<boolean>) | undefined;
+  activeCodingJobId?: string | null | undefined;
 }) {
   const [text, setText] = useUnsent(unsent, sessionId);
   const [caretState, setCaretState] = useState<{ session: string | null; pos: number }>({
@@ -82,6 +103,16 @@ export function Composer({
     query: "",
     index: 0,
   });
+  const [slashDismissedAt, setSlashDismissedAt] = useState<{
+    session: string | null;
+    start: number;
+  } | null>(null);
+  const [slashPick, setSlashPick] = useState<{ query: string; index: number }>({
+    query: "",
+    index: 0,
+  });
+  const [pinnedSkills, setPinnedSkills] = useState<SkillView[]>([]);
+  const [startingCoding, setStartingCoding] = useState(false);
   const screen = use(ScreenContext);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const box = useRef<HTMLFormElement>(null);
@@ -97,13 +128,32 @@ export function Composer({
     dismissedAt.session === sessionId &&
     dismissedAt.start === mention?.start;
   const mentionOpen = mention !== null && !mentionDismissed;
-  const mentionItems = useMentions(mention?.query ?? "", mentionOpen);
+  const codingMentionContext =
+    coding?.target?.kind === "folder"
+      ? { folder: coding.target.path, jobId: activeCodingJobId }
+      : activeCodingJobId
+        ? { jobId: activeCodingJobId }
+        : null;
+  const mentionItems = useMentions(mention?.query ?? "", mentionOpen, codingMentionContext);
   const activeIndex =
     mention && mentionPick.query === mention.query
       ? Math.min(mentionPick.index, Math.max(0, mentionItems.length - 1))
       : 0;
-  useEscapeStops(key, inTheBox, onStop, mentionOpen);
+  const slash = mentionOpen ? null : activeSlashSkill(text, activeCaret);
+  const slashDismissed =
+    slashDismissedAt !== null &&
+    slashDismissedAt.session === sessionId &&
+    slashDismissedAt.start === slash?.start;
+  const slashOpen = slash !== null && !slashDismissed;
+  const slashItems = useSlashSkills(slash?.query ?? "", slashOpen);
+  const slashActiveIndex =
+    slash && slashPick.query === slash.query
+      ? Math.min(slashPick.index, Math.max(0, slashItems.length - 1))
+      : 0;
+  const pinnedSkillIds = new Set(pinnedSkills.map((skill) => skill.id));
+  useEscapeStops(key, inTheBox, onStop, mentionOpen || slashOpen);
   const handOver = useHandOver(sessionId, onSendFiles);
+  const busySubmitting = handOver.busy || startingCoding;
   const waitsOnNewChat = handOver.busy && sessionId === null;
   const [from, setFrom] = useState<string | null>(null);
   if (from !== null && !text.trim()) setFrom(null);
@@ -153,6 +203,13 @@ export function Composer({
     ) {
       setDismissedAt(null);
     }
+    const nextSlash = activeSlashSkill(element.value, pos);
+    if (
+      slashDismissedAt &&
+      (slashDismissedAt.session !== sessionId || nextSlash?.start !== slashDismissedAt.start)
+    ) {
+      setSlashDismissedAt(null);
+    }
   };
 
   const pickMention = (item: MentionItem) => {
@@ -170,15 +227,72 @@ export function Composer({
     });
   };
 
+  const pickSlashSkill = (skill: SkillView) => {
+    setPinnedSkills((prev) =>
+      prev.some((each) => each.id === skill.id) ? prev : [...prev, skill],
+    );
+    if (!slash) return;
+    const next = removeSlashTrigger(text, slash);
+    setText(next.text);
+    setCaretState({ session: sessionId, pos: next.caret });
+    setSlashDismissedAt(null);
+    setSlashPick({ query: "", index: 0 });
+    nextFrame(() => {
+      const target = field.current;
+      if (!target) return;
+      target.focus();
+      if (target.value === next.text) target.setSelectionRange(next.caret, next.caret);
+    });
+  };
+
+  const triggerSkillsMenu = () => {
+    const needsSpace = text.length > 0 && !/\s$/.test(text);
+    const nextText = `${text}${needsSpace ? " " : ""}/`;
+    setText(nextText);
+    setCaretState({ session: sessionId, pos: nextText.length });
+    setSlashDismissedAt(null);
+    setSlashPick({ query: "", index: 0 });
+    field.current?.focus();
+    nextFrame(() => {
+      const target = field.current;
+      if (!target) return;
+      target.focus();
+      target.setSelectionRange(nextText.length, nextText.length);
+    });
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (handOver.busy) return;
+    if (busySubmitting) return;
     if (!text.trim() && files.files.length === 0) {
       field.current?.focus();
       return;
     }
     const words = text;
     const payload = quoted && words.trim() ? formatQuotedSend(quoted, words) : words;
+    if (coding?.target && onStartCoding) {
+      setStartingCoding(true);
+      const startedDirect = await onStartCoding({
+        prompt: payload,
+        skills: pinnedSkills.map((skill) => skill.name),
+      });
+      setStartingCoding(false);
+      if (!startedDirect) return;
+      setPinnedSkills([]);
+      files.clear();
+      onUnpick?.();
+      if (words.trim()) onClearQuote?.();
+      const now = field.current?.value ?? "";
+      const remaining = now.startsWith(words) ? now.slice(words.length).trimStart() : now;
+      setText(remaining);
+      setCaretState({ session: sessionId, pos: remaining.length });
+      setDismissedAt(null);
+      setSlashDismissedAt(null);
+      setMentionPick({ query: "", index: 0 });
+      setSlashPick({ query: "", index: 0 });
+      unsent.saveText();
+      return;
+    }
     let sent: MessageFile[] = [];
     if (files.files.length > 0) {
       const went = await handOver.files(files.files);
@@ -193,8 +307,14 @@ export function Composer({
       }
       sent = went.sent;
     }
+    const skillPrefix = pinnedSkills.map((skill) => `[Use skill: /${skill.name}]`).join(" ");
+    const finalPayload = skillPrefix
+      ? payload.trim()
+        ? `${skillPrefix}\n${payload}`
+        : skillPrefix
+      : payload;
     if (
-      !onSend(payload, {
+      !onSend(finalPayload, {
         files: sent,
         ...(picked && { selection: picked }),
         ...(attachedCard && { card: attachedCard }),
@@ -203,6 +323,7 @@ export function Composer({
       if (sent.length > 0) files.keep("Atlas couldn't send that. Try again.");
       return;
     }
+    setPinnedSkills([]);
     files.clear();
     onUnpick?.();
     if (words.trim()) onClearQuote?.();
@@ -211,7 +332,9 @@ export function Composer({
     setText(remaining);
     setCaretState({ session: sessionId, pos: remaining.length });
     setDismissedAt(null);
+    setSlashDismissedAt(null);
     setMentionPick({ query: "", index: 0 });
+    setSlashPick({ query: "", index: 0 });
     unsent.saveText();
   };
 
@@ -235,6 +358,19 @@ export function Composer({
             />
           </div>
         )}
+        {!mentionOpen && slashOpen && slash && (
+          <div className="absolute right-0 bottom-full left-0 z-30 mb-2">
+            <SlashSkillMenu
+              open={slashOpen}
+              items={slashItems}
+              activeIndex={slashActiveIndex}
+              pinnedIds={pinnedSkillIds}
+              onHoverIndex={(index) => setSlashPick({ query: slash.query, index })}
+              onSelect={pickSlashSkill}
+              query={slash.query}
+            />
+          </div>
+        )}
         <form
           ref={box}
           onSubmit={(event) => void submit(event)}
@@ -247,6 +383,10 @@ export function Composer({
           {attachedCard && <AttachedCardChip card={attachedCard} onRemove={onDetachCard} />}
           {quoted && <QuoteChip quote={quoted} onRemove={onClearQuote} onJump={onJumpToQuote} />}
           {picked && <PickedChip picked={picked} onRemove={onUnpick} />}
+          <PinnedSkillChips
+            skills={pinnedSkills}
+            onRemove={(id) => setPinnedSkills((prev) => prev.filter((skill) => skill.id !== id))}
+          />
           {takesFiles && (
             <FileChips
               files={files}
@@ -275,17 +415,19 @@ export function Composer({
             <PromptField
               ref={field}
               aria-label="Message Atlas"
-              aria-expanded={mentionOpen || undefined}
-              aria-haspopup={mentionOpen ? "listbox" : undefined}
+              aria-expanded={mentionOpen || slashOpen || undefined}
+              aria-haspopup={mentionOpen || slashOpen ? "listbox" : undefined}
               placeholder={
                 placeholder ??
-                (attachedCard
-                  ? "Ask Atlas about this…"
-                  : key !== null
-                    ? "Add a note, or Esc to stop"
-                    : started
-                      ? "Follow up"
-                      : "Talk to Atlas, or type")
+                (coding?.target
+                  ? `Describe what to code in ${coding.target.name}…`
+                  : attachedCard
+                    ? "Ask Atlas about this…"
+                    : key !== null
+                      ? "Add a note, or Esc to stop"
+                      : started
+                        ? "Follow up"
+                        : "Talk to Atlas, or type")
               }
               value={text}
               onChange={(event) => {
@@ -300,6 +442,14 @@ export function Composer({
                 ) {
                   setDismissedAt(null);
                 }
+                const nextSlash = activeSlashSkill(value, pos);
+                if (
+                  slashDismissedAt &&
+                  (slashDismissedAt.session !== sessionId ||
+                    nextSlash?.start !== slashDismissedAt.start)
+                ) {
+                  setSlashDismissedAt(null);
+                }
                 if (value.trim()) screen?.present("typing");
               }}
               onClick={(event) => syncCaret(event.currentTarget)}
@@ -307,40 +457,77 @@ export function Composer({
               onSelect={(event) => syncCaret(event.currentTarget)}
               onBlur={() => {
                 if (mention) setDismissedAt({ session: sessionId, start: mention.start });
+                if (slash) setSlashDismissedAt({ session: sessionId, start: slash.start });
               }}
               onKeyDown={(event) => {
-                if (!mentionOpen || !mention) return;
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setDismissedAt({ session: sessionId, start: mention.start });
+                if (mentionOpen && mention) {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setDismissedAt({ session: sessionId, start: mention.start });
+                    return;
+                  }
+                  if (mentionItems.length === 0) return;
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    setMentionPick({
+                      query: mention.query,
+                      index: (activeIndex + 1) % mentionItems.length,
+                    });
+                    return;
+                  }
+                  if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    setMentionPick({
+                      query: mention.query,
+                      index: (activeIndex - 1 + mentionItems.length) % mentionItems.length,
+                    });
+                    return;
+                  }
+                  if (
+                    (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) ||
+                    event.key === "Tab"
+                  ) {
+                    const chosen = mentionItems[activeIndex];
+                    if (!chosen) return;
+                    event.preventDefault();
+                    pickMention(chosen);
+                  }
                   return;
                 }
-                if (mentionItems.length === 0) return;
-                if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  setMentionPick({
-                    query: mention.query,
-                    index: (activeIndex + 1) % mentionItems.length,
-                  });
-                  return;
-                }
-                if (event.key === "ArrowUp") {
-                  event.preventDefault();
-                  setMentionPick({
-                    query: mention.query,
-                    index: (activeIndex - 1 + mentionItems.length) % mentionItems.length,
-                  });
-                  return;
-                }
-                if (
-                  (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) ||
-                  event.key === "Tab"
-                ) {
-                  const chosen = mentionItems[activeIndex];
-                  if (!chosen) return;
-                  event.preventDefault();
-                  pickMention(chosen);
+                if (slashOpen && slash) {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setSlashDismissedAt({ session: sessionId, start: slash.start });
+                    return;
+                  }
+                  if (slashItems.length === 0) return;
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    setSlashPick({
+                      query: slash.query,
+                      index: (slashActiveIndex + 1) % slashItems.length,
+                    });
+                    return;
+                  }
+                  if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    setSlashPick({
+                      query: slash.query,
+                      index: (slashActiveIndex - 1 + slashItems.length) % slashItems.length,
+                    });
+                    return;
+                  }
+                  if (
+                    (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) ||
+                    event.key === "Tab"
+                  ) {
+                    const chosen = slashItems[slashActiveIndex];
+                    if (!chosen) return;
+                    event.preventDefault();
+                    pickSlashSkill(chosen);
+                  }
                 }
               }}
               onPaste={takesFiles ? files.onPaste : undefined}
@@ -358,11 +545,19 @@ export function Composer({
             <SendKey
               canStop={key !== null || waitsOnNewChat}
               stopping={key === "stopping" && !waitsOnNewChat}
-              disabled={!canSend || handOver.busy}
+              disabled={!canSend || busySubmitting}
               ready={inTheBox}
               onStop={onStop}
             />
           </div>
+          {coding && onCodingChange && (
+            <CodingComposerBar
+              config={coding}
+              disabled={!canSend || busySubmitting}
+              onChange={onCodingChange}
+              onTriggerSkills={triggerSkillsMenu}
+            />
+          )}
         </form>
       </div>
     </div>

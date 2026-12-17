@@ -175,6 +175,10 @@ export class FakeCodingJobs {
       this.directStarts.push(structuredClone(params));
       const sessionId = params.session_id ?? "session-direct-1";
       const id = `job-${String(this.jobs.cards.length + 1).padStart(8, "0")}`;
+      const title = params.title ?? params.prompt.slice(0, 60);
+      if (!params.session_id) {
+        this.engine.seed(sessionId, [["rep", params.prompt]], title);
+      }
       const project =
         params.repo ??
         (params.folder
@@ -183,7 +187,7 @@ export class FakeCodingJobs {
       const card = this.launch({
         id,
         session_id: sessionId,
-        title: params.title ?? params.prompt.slice(0, 60),
+        title,
         agent: params.agent ?? "Pi",
         where: params.place ?? "mac",
         computer: "Mac",

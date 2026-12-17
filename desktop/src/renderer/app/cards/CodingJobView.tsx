@@ -1,21 +1,62 @@
 // A coding job's own work as it goes, beside the chat in the side pane (the card's Open).
-import { type FormEvent, useState } from "react";
-import type { CodingJobEntry, CodingJobStep } from "../../../contract/generated";
+import { useQuery } from "@tanstack/react-query";
+import { type FormEvent, useId, useState } from "react";
+import type {
+  CodingJobEntry,
+  CodingJobPermissionDecision,
+  CodingJobStep,
+  CodingPendingPermission,
+} from "../../../contract/generated";
 import { AlreadyDone } from "../../api";
-import { UNDER_WAY, useCodingJobWork, useKeepCodingJob } from "../../api/coding-jobs";
+import { codingHarnessesQuery } from "../../api/coding-harnesses";
+import {
+  UNDER_WAY,
+  useCodingDirectActions,
+  useCodingJobWork,
+  useKeepCodingJob,
+} from "../../api/coding-jobs";
 import { useEngine } from "../../api/engine-context";
+import { buildSkillMarkdown, encodeSkillBase64, useSkillActions } from "../../api/skills";
 import { CardStatePill } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
+import { Textarea } from "../../components/ui/textarea";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
+import { codingJobItem, useSidePane } from "../../store/side-pane";
 import { PILL } from "./CodingJobCard";
 import { CodingJobDiff } from "./CodingJobDiff";
 
 type PaneTab = "steps" | "changes";
+
+function slugifySkillName(title: string): string {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return slug || "coding-workflow";
+}
+
+function defaultSkillInstructions(
+  entries: readonly CodingJobEntry[],
+  summary?: string | null,
+): string {
+  if (summary?.trim()) return summary.trim();
+  const lastAssistant = [...entries]
+    .reverse()
+    .find((entry) => entry.role === "assistant" && entry.text.trim());
+  return lastAssistant?.text.trim() ?? "";
+}
 
 /** With `plain`, the head line, tabs, composer and Its commits are left out (under a site's
  * change row). */
@@ -23,9 +64,27 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
   const work = useCodingJobWork(jobId);
   const engine = useEngine();
   const keep = useKeepCodingJob();
+  const sidePane = useSidePane();
+  const { handoff, replyPermission } = useCodingDirectActions();
+  const skillActions = useSkillActions();
+  const harnessesRead = useQuery({
+    ...codingHarnessesQuery(engine),
+    enabled: !plain,
+  });
+
   const [tab, setTab] = useState<PaneTab>("steps");
   const [replyText, setReplyText] = useState("");
   const [sending, setSending] = useState(false);
+  const [permissionBusy, setPermissionBusy] = useState(false);
+  const [handingOff, setHandingOff] = useState(false);
+  const [saveSkillOpen, setSaveSkillOpen] = useState(false);
+  const [skillName, setSkillName] = useState("");
+  const [skillDescription, setSkillDescription] = useState("");
+  const [skillBody, setSkillBody] = useState("");
+  const [savingSkill, setSavingSkill] = useState(false);
+  const skillNameId = useId();
+  const skillDescId = useId();
+  const skillBodyId = useId();
 
   if (work.isError)
     return (
@@ -41,8 +100,10 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
       </div>
     );
   const { card } = read;
+  const pendingPermission = read.pending_permission ?? null;
   const going = UNDER_WAY.has(card.state);
   const diffRevision = `${card.state}:${card.changes?.files ?? 0}:${card.changes?.added ?? 0}:${card.changes?.removed ?? 0}`;
+  const harnesses = harnessesRead.data?.harnesses ?? [];
 
   const openFolder = async () => {
     const res = await attempt(engine.request("coding_job.open_folder", { job_id: jobId }));
@@ -78,6 +139,81 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
     toast(going ? "Sent steer to coding job." : "Sent follow-up to coding job.");
   };
 
+  const answerPermission = async (
+    pending: CodingPendingPermission,
+    decision: CodingJobPermissionDecision,
+  ) => {
+    if (permissionBusy) return;
+    setPermissionBusy(true);
+    const res = await attempt(
+      replyPermission({
+        job_id: jobId,
+        request_id: pending.request_id,
+        decision,
+      }),
+    );
+    setPermissionBusy(false);
+    if (!res.ok) {
+      toast(
+        res.error instanceof Error
+          ? res.error.message
+          : "Atlas couldn't send that permission reply.",
+      );
+      return;
+    }
+    toast(decision === "deny" ? "Denied permission request." : "Approved permission request.");
+  };
+
+  const handOffTo = async (targetAgent: string, targetName: string) => {
+    if (handingOff) return;
+    setHandingOff(true);
+    const res = await attempt(
+      handoff({
+        job_id: jobId,
+        target_agent: targetAgent,
+      }),
+    );
+    setHandingOff(false);
+    if (!res.ok) {
+      toast(res.error instanceof Error ? res.error.message : "Atlas couldn't hand off that job.");
+      return;
+    }
+    if (!(res.value instanceof AlreadyDone)) {
+      const nextItem = codingJobItem(res.value.card);
+      sidePane.replace(card.session_id, `coding-job:${jobId}`, nextItem);
+      sidePane.open(card.session_id, nextItem);
+    }
+    toast(`Handed off to ${targetName}.`);
+  };
+
+  const openSaveSkillForm = () => {
+    setSkillName(slugifySkillName(card.title));
+    setSkillDescription(card.title);
+    setSkillBody(defaultSkillInstructions(read.entries, read.summary));
+    setSaveSkillOpen(true);
+  };
+
+  const submitSaveSkill = async (event: FormEvent) => {
+    event.preventDefault();
+    const cleanName = skillName.trim();
+    const cleanDesc = skillDescription.trim();
+    if (!cleanName || !cleanDesc || savingSkill) return;
+    setSavingSkill(true);
+    const markdown = buildSkillMarkdown(cleanName, cleanDesc, skillBody);
+    const res = await attempt(
+      skillActions.importSkill({
+        files: { "SKILL.md": encodeSkillBase64(markdown) },
+      }),
+    );
+    setSavingSkill(false);
+    if (!res.ok) {
+      toast(res.error instanceof Error ? res.error.message : "Atlas couldn't save that skill.");
+      return;
+    }
+    setSaveSkillOpen(false);
+    toast(`Saved /${cleanName} skill.`);
+  };
+
   return (
     <section
       aria-label={`${card.title}: its work`}
@@ -92,7 +228,7 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
               </span>
               <span className="min-w-0 truncate text-meta text-ink-3">{card.agent}</span>
             </div>
-            <div className="flex flex-none items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 size="sm"
                 variant={tab === "steps" ? "primary" : "quiet"}
@@ -111,6 +247,31 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
                   ? `Changes (${card.changes.files})`
                   : "Changes"}
               </Button>
+              {harnesses.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="quiet" disabled={handingOff}>
+                      {handingOff ? "Handing off…" : "Hand off"}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-[210px]">
+                    {harnesses.map((harness) => (
+                      <DropdownMenuItem
+                        key={harness.id}
+                        mark="term"
+                        onSelect={() => void handOffTo(harness.id, harness.name)}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{harness.name}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              {card.state === "done" && (
+                <Button size="sm" variant="quiet" onClick={openSaveSkillForm}>
+                  Save as skill
+                </Button>
+              )}
               {card.where === "mac" && (
                 <Button size="sm" variant="quiet" onClick={() => void openFolder()}>
                   Open folder
@@ -119,6 +280,95 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
             </div>
           </header>
         )}
+
+        {!plain && pendingPermission && (
+          <PermissionCard
+            permission={pendingPermission}
+            busy={permissionBusy}
+            onDecision={(decision) => void answerPermission(pendingPermission, decision)}
+          />
+        )}
+
+        {!plain && saveSkillOpen && (
+          <form
+            role="region"
+            aria-label="Save as skill"
+            onSubmit={(event) => void submitSaveSkill(event)}
+            className="flex flex-col gap-2.5 rounded-sheet border border-hair bg-paper p-3.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-meta font-medium text-ink">
+                <Icon name="book" size="xs" className="text-ink-3" />
+                Save workflow as skill
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Close save as skill"
+                onClick={() => setSaveSkillOpen(false)}
+              >
+                <Icon name="x" size="xs" />
+              </Button>
+            </div>
+            <div className="flex flex-col gap-1 text-faint text-ink-3">
+              <label htmlFor={skillNameId}>Skill name</label>
+              <input
+                id={skillNameId}
+                type="text"
+                aria-label="Skill name"
+                value={skillName}
+                disabled={savingSkill}
+                onChange={(event) => setSkillName(event.target.value)}
+                className="rounded-inset border border-hair bg-paper-2 px-2.5 py-1.5 font-mono text-meta text-ink outline-none focus:border-ink"
+              />
+            </div>
+            <div className="flex flex-col gap-1 text-faint text-ink-3">
+              <label htmlFor={skillDescId}>Description</label>
+              <input
+                id={skillDescId}
+                type="text"
+                aria-label="Skill description"
+                value={skillDescription}
+                disabled={savingSkill}
+                onChange={(event) => setSkillDescription(event.target.value)}
+                className="rounded-inset border border-hair bg-paper-2 px-2.5 py-1.5 text-meta text-ink outline-none focus:border-ink"
+              />
+            </div>
+            <div className="flex flex-col gap-1 text-faint text-ink-3">
+              <label htmlFor={skillBodyId}>Instructions</label>
+              <Textarea
+                id={skillBodyId}
+                aria-label="Skill instructions"
+                rows={4}
+                size="lines"
+                value={skillBody}
+                disabled={savingSkill}
+                onChange={(event) => setSkillBody(event.target.value)}
+              />
+            </div>
+            <div className="flex items-center justify-end gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={savingSkill}
+                onClick={() => setSaveSkillOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                variant="primary"
+                disabled={savingSkill || !skillName.trim() || !skillDescription.trim()}
+              >
+                {savingSkill ? "Saving…" : "Save skill"}
+              </Button>
+            </div>
+          </form>
+        )}
+
         {!plain && tab === "changes" ? (
           <CodingJobDiff jobId={jobId} revision={diffRevision} />
         ) : (
@@ -175,13 +425,76 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
                   ? "Give instructions to retry…"
                   : "Send a follow-up…"
             }
-            className="min-w-0 flex-1 rounded-m border border-hair bg-surface px-3 py-1.5 text-meta text-ink outline-none focus:border-ink-2"
+            className="min-w-0 flex-1 rounded-inset border border-hair bg-paper px-3 py-1.5 text-meta text-ink outline-none focus:border-ink-2"
           />
           <Button size="sm" variant="primary" type="submit" disabled={sending || !replyText.trim()}>
             {sending ? "Sending…" : card.state === "failed" ? "Retry" : "Send"}
           </Button>
         </form>
       )}
+    </section>
+  );
+}
+
+function PermissionCard({
+  permission,
+  busy,
+  onDecision,
+}: {
+  permission: CodingPendingPermission;
+  busy: boolean;
+  onDecision: (decision: CodingJobPermissionDecision) => void;
+}) {
+  return (
+    <section
+      role="region"
+      aria-label="Permission required"
+      className="flex flex-col gap-2.5 rounded-sheet border border-hair bg-paper p-3.5 shadow-(--shadow-card)"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-meta font-medium text-ink">
+          <Icon name="shield" size="s" className="text-ink-2" />
+          Permission required
+        </span>
+        <span className="rounded-full border border-hair bg-paper-2 px-2 py-0.5 font-mono text-faint text-ink-2">
+          {permission.tool}
+        </span>
+      </div>
+      <p className="m-0 text-meta text-ink">{permission.title}</p>
+      {permission.command && (
+        <pre className="m-0 overflow-x-auto rounded-inset border border-hair-2 bg-paper-2 px-2.5 py-2 font-mono text-faint whitespace-pre-wrap text-ink-2">
+          {permission.command}
+        </pre>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+        <Button
+          type="button"
+          size="sm"
+          variant="primary"
+          disabled={busy}
+          onClick={() => onDecision("allow_once")}
+        >
+          Allow once
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="quiet"
+          disabled={busy}
+          onClick={() => onDecision("allow_always")}
+        >
+          Always allow
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="deny"
+          disabled={busy}
+          onClick={() => onDecision("deny")}
+        >
+          Deny
+        </Button>
+      </div>
     </section>
   );
 }
@@ -289,7 +602,7 @@ function DiffSection({ diff }: { diff: string }) {
       </summary>
       <pre
         aria-label="Unified diff"
-        className="m-0 max-h-80 overflow-auto rounded-lg border border-hairline bg-paper-2 p-2.5 font-mono text-faint leading-5 text-ink"
+        className="m-0 max-h-80 overflow-auto rounded-inset border border-hair bg-paper-2 p-2.5 font-mono text-faint leading-5 text-ink"
       >
         {lines.map((line, at) => (
           <div key={at} className={diffLineClass(line)}>
@@ -337,7 +650,7 @@ function Step({ step }: { step: CodingJobStep }) {
       <div className="flex min-w-0 items-center gap-1.5 text-meta text-ink-2">{content}</div>
       <details className="ml-5 text-faint text-ink-3">
         <summary className="cursor-pointer select-none">Output</summary>
-        <pre className="mt-1 mb-0 max-h-48 overflow-auto rounded-md border border-hairline bg-paper-2 p-2 font-mono text-faint whitespace-pre-wrap text-ink-2">
+        <pre className="mt-1 mb-0 max-h-48 overflow-auto rounded-inset border border-hair bg-paper-2 p-2 font-mono text-faint whitespace-pre-wrap text-ink-2">
           {output}
         </pre>
       </details>

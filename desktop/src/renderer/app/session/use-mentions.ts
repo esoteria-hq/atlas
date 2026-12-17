@@ -1,4 +1,5 @@
-// Reads Apps, Rolodex people/companies, and Documents/Canvases for Composer @ mentions.
+// Reads Apps, Repository files (when a repo/folder is attached), Rolodex people/companies, and
+// Documents/Canvases for Composer @ mentions.
 import { useQuery } from "@tanstack/react-query";
 import type {
   BusinessCategory,
@@ -7,6 +8,7 @@ import type {
   RolodexPageEntry,
 } from "../../../contract/generated";
 import { useBacks } from "../../api/backs";
+import { codingFilesQuery } from "../../api/coding-jobs";
 import { connectorId, connectorsQuery } from "../../api/connectors";
 import { customMcpQuery, mcpCatalogQuery } from "../../api/custom-mcp";
 import { documentsQuery } from "../../api/documents";
@@ -20,6 +22,11 @@ import { dayLabelOf } from "../../lib/time";
 import { headingOf, kindName } from "../documents";
 import { nameOf } from "../rolodex";
 import { type MentionItem, rankMentions } from "./mention-query";
+
+interface MentionCodingContext {
+  folder?: string | null | undefined;
+  jobId?: string | null | undefined;
+}
 
 const BUSINESS_ICONS: Record<BusinessCategory, IconName> = {
   communication: "chat",
@@ -66,8 +73,12 @@ function useRolodexRowPreview(tab: ListTab, most: number, enabled: boolean) {
   });
 }
 
-/** Returns ranked @ mention items across Apps, Rolodex people/companies, and Documents. */
-export function useMentions(query: string, open: boolean): MentionItem[] {
+/** Returns ranked @ mention items across Apps, attached repo files, Rolodex, and Documents. */
+export function useMentions(
+  query: string,
+  open: boolean,
+  coding?: MentionCodingContext | null | undefined,
+): MentionItem[] {
   const engine = useEngine();
   const connectorsRead = useQuery({ ...connectorsQuery(useConnectorsApi()), enabled: open });
   const catalogRead = useQuery({ ...mcpCatalogQuery(engine), enabled: open });
@@ -75,6 +86,16 @@ export function useMentions(query: string, open: boolean): MentionItem[] {
   const docsRead = useQuery({ ...documentsQuery(useDocumentsApi(), useBacks()), enabled: open });
 
   const asked = query.trim();
+  const hasCodingSource = Boolean(coding?.folder || coding?.jobId);
+  const filesRead = useQuery({
+    ...codingFilesQuery(engine, {
+      folder: coding?.folder ?? null,
+      job_id: coding?.jobId ?? null,
+      query: asked,
+      limit: 20,
+    }),
+    enabled: open && hasCodingSource,
+  });
   const showDefaults = open && asked === "";
   const findRead = useRolodexFind(open ? asked : "", 8, { keep: true });
   const peopleRows = useRolodexRowPreview("all", 6, showDefaults);
@@ -180,8 +201,18 @@ export function useMentions(query: string, open: boolean): MentionItem[] {
       };
     });
 
+  const fileItems: MentionItem[] = hasCodingSource
+    ? (filesRead.data?.files ?? []).map((filePath) => ({
+        id: `file:${filePath}`,
+        group: "file",
+        label: filePath,
+        detail: "Repository file",
+        icon: "file",
+      }))
+    : [];
+
   return rankMentions(
-    [...nativeApps, ...customApps, ...offeredPresets, ...rolodexItems, ...docItems],
+    [...nativeApps, ...customApps, ...offeredPresets, ...fileItems, ...rolodexItems, ...docItems],
     query,
   );
 }
