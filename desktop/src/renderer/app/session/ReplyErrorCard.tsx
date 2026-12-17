@@ -1,12 +1,20 @@
 // Calm inline notice card when Atlas's reply is interrupted or waiting on model/plan availability.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { AlreadyDone, reason } from "../../../shared/engine-client";
+import { useEngine } from "../../api/engine-context";
+import { MODEL_KEY, modelKeyQuery } from "../../api/model-key";
 import { Icon } from "../../components/icon";
+import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { attempt } from "../../lib/attempt";
 import { ERRORS } from "../../store/chat-transcript";
 import { useNavigator } from "../../store/nav";
 import type { AskAgain } from "./AnswerKeys";
 
 const LEGACY_PREFIX = /^Atlas couldn't finish this reply\.\s*/i;
 const LANGUAGE_SETTINGS = /Settings\s*[›>]\s*Language/i;
+const PLAN_LIMIT_HINT = /(usage limit|rate.?limit|quota)/i;
 const TRAILING_ACTION_HINT =
   /\s*Send it again,\s*or switch back to a key in Settings\s*[›>]\s*Language\.?\s*$/i;
 const TECHNICAL_CAUSE =
@@ -19,6 +27,7 @@ interface DescribedError {
   summary: string;
   detail: string | null;
   languageSettings: boolean;
+  planLimit: boolean;
 }
 
 function describeReplyError(raw: string): DescribedError {
@@ -29,38 +38,70 @@ function describeReplyError(raw: string): DescribedError {
       summary: raw,
       detail: null,
       languageSettings: false,
+      planLimit: false,
     };
   }
   const trimmed = raw.replace(LEGACY_PREFIX, "").trim();
   const languageSettings = LANGUAGE_SETTINGS.test(trimmed);
+  const planLimit = PLAN_LIMIT_HINT.test(trimmed);
   const cause = trimmed.replace(TRAILING_ACTION_HINT, "").trim() || trimmed;
   const technical = cause.length > 120 || TECHNICAL_CAUSE.test(cause);
   if (technical) {
     return {
       held: false,
-      title: "Reply interrupted",
-      summary:
-        languageSettings || PROVIDER_CAUSE.test(cause)
+      title: planLimit ? "Subscription usage limit reached" : "Reply interrupted",
+      summary: planLimit
+        ? cause
+        : languageSettings || PROVIDER_CAUSE.test(cause)
           ? "Something went wrong with the selected AI provider before Atlas finished."
           : "Something went wrong before Atlas finished.",
-      detail: cause,
+      detail: planLimit ? null : cause,
       languageSettings,
+      planLimit,
     };
   }
   return {
     held: false,
-    title: "Reply interrupted",
+    title: planLimit ? "Subscription usage limit reached" : "Reply interrupted",
     summary: cause || "Something went wrong before Atlas finished.",
     detail: null,
     languageSettings,
+    planLimit,
   };
 }
 
 export function ReplyErrorCard({ error, askAgain }: { error: string; askAgain: AskAgain | null }) {
+  const engine = useEngine();
+  const queries = useQueryClient();
   const navigator = useNavigator();
+  const [approving, setApproving] = useState(false);
   const described = describeReplyError(error);
+  const modelKey = useQuery({ ...modelKeyQuery(engine), enabled: described.planLimit });
+  const shown = modelKey.data;
+  const savedProvider =
+    described.planLimit &&
+    shown?.subscription &&
+    shown.provider &&
+    !shown.refused &&
+    !shown.paid_fallback
+      ? (shown.providers.find((p) => p.name === shown.provider)?.shown ?? shown.provider)
+      : null;
+
+  const approvePaidFallback = async () => {
+    setApproving(true);
+    const done = await attempt(engine.once("model_key.approve_paid_fallback", {}));
+    setApproving(false);
+    if (!done.ok) {
+      toast(reason(done.error));
+      return;
+    }
+    if (done.value instanceof AlreadyDone) void queries.invalidateQueries({ queryKey: MODEL_KEY });
+    else queries.setQueryData(MODEL_KEY, done.value);
+    askAgain?.run();
+  };
+
   const showTryAgain = !described.held && askAgain !== null;
-  const showActions = showTryAgain || described.languageSettings;
+  const showActions = showTryAgain || described.languageSettings || savedProvider !== null;
 
   return (
     <div className="reply-error-card flex max-w-[560px] flex-col gap-2.5 rounded-sheet bg-paper px-[15px] py-[13px] shadow-[inset_0_0_0_1px_var(--color-hair)]">
@@ -80,6 +121,11 @@ export function ReplyErrorCard({ error, askAgain }: { error: string; askAgain: A
           <p role="alert" className="m-0 text-faint leading-[1.45] text-ink-3">
             {described.summary}
           </p>
+          {savedProvider && (
+            <p className="m-0 text-faint leading-[1.45] text-ink-2">
+              Atlas won't switch to your paid {savedProvider} API key without asking.
+            </p>
+          )}
           {described.detail && (
             <details className="group/err mt-0.5">
               <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-faint text-ink-3 select-none hover:text-ink [&::-webkit-details-marker]:hidden">
@@ -99,8 +145,23 @@ export function ReplyErrorCard({ error, askAgain }: { error: string; askAgain: A
       </div>
       {showActions && (
         <div className="flex flex-wrap items-center gap-2 pl-[38px]">
+          {savedProvider && (
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={approving || Boolean(askAgain?.disabled)}
+              onClick={() => void approvePaidFallback()}
+            >
+              {approving ? "Switching…" : `Use ${savedProvider} API key`}
+            </Button>
+          )}
           {showTryAgain && (
-            <Button size="sm" variant="primary" disabled={askAgain.disabled} onClick={askAgain.run}>
+            <Button
+              size="sm"
+              variant={savedProvider ? "quiet" : "primary"}
+              disabled={approving || askAgain.disabled}
+              onClick={askAgain.run}
+            >
               <Icon name="undo" size="xs" />
               Try again
             </Button>

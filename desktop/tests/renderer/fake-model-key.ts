@@ -45,6 +45,9 @@ type Method =
   | "model_key.remove_subagent"
   | "model_key.use_subscription"
   | "model_key.leave_subscription"
+  | "model_key.swap_subscriptions"
+  | "model_key.approve_paid_fallback"
+  | "model_key.revoke_paid_fallback"
   | "model_key.set_effort"
   | "model_key.programs"
   | "model_key.local_servers";
@@ -559,7 +562,10 @@ export class FakeModelKey {
       this.view = { ...this.atlasKey(), background, subagent, ...(on && this.onSubscription(on)) };
       answer(structuredClone(this.view));
     },
-    "model_key.use_subscription": ({ name, token, sign_in, model }, { answer, refuse }) => {
+    "model_key.use_subscription": (
+      { name, token, sign_in, model, role = "primary" },
+      { answer, refuse },
+    ) => {
       const kept = this.view.subscription?.name === name ? this.signIn : "program";
       const from: SignIn = token ? "token" : (sign_in ?? kept);
       const forAtlas = name === "claude" ? this.claudeForAtlas : this.codexForAtlas;
@@ -572,6 +578,26 @@ export class FakeModelKey {
             ? this.codexRefusal()
             : this.refusal(from === "token" ? (token ?? this.token) : null);
       if (words) return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: words });
+      if (role === "backup") {
+        if (!this.view.subscription || this.view.subscription.name === name) {
+          return refuse({
+            code: RPC_ERROR_CODES.INVALID_PARAMS,
+            message: "Choose the other subscription as your backup.",
+          });
+        }
+        this.view = {
+          ...this.view,
+          backup_subscription: {
+            name,
+            since: NOW,
+            sign_in: from,
+            in_config: false,
+            note: name === "chatgpt" ? this.codexNote : null,
+            model: model ?? null,
+          },
+        };
+        return answer(structuredClone(this.view));
+      }
       this.token = name === "claude" && from === "token" ? (token ?? this.token) : null;
       this.signIn = from;
       const keptSubagent =
@@ -581,8 +607,50 @@ export class FakeModelKey {
       this.view = {
         ...this.view,
         ...this.onSubscription(name, model ?? null),
+        backup_subscription:
+          this.view.backup_subscription?.name === name
+            ? null
+            : (this.view.backup_subscription ?? null),
         subagent: keptSubagent,
       };
+      answer(structuredClone(this.view));
+    },
+    "model_key.swap_subscriptions": (_params, { answer, refuse }) => {
+      const primary = this.view.subscription;
+      const backup = this.view.backup_subscription ?? null;
+      if (!primary || !backup) {
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: "Connect both Claude and ChatGPT subscriptions before swapping them.",
+        });
+      }
+      this.view = {
+        ...this.view,
+        use: backup.name === "claude" ? "claude-subscription" : "chatgpt-subscription",
+        subscription: { ...backup, since: NOW },
+        backup_subscription: primary,
+      };
+      answer(structuredClone(this.view));
+    },
+    "model_key.approve_paid_fallback": (_params, { answer, refuse }) => {
+      if (!this.view.provider || !this.view.model || this.view.refused) {
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: "Save a working API key in Settings › Models before using paid fallback.",
+        });
+      }
+      this.view = {
+        ...this.view,
+        paid_fallback: {
+          approved_until: NOW + 1800,
+          provider: this.view.provider,
+          model: this.view.model,
+        },
+      };
+      answer(structuredClone(this.view));
+    },
+    "model_key.revoke_paid_fallback": (_params, { answer }) => {
+      this.view = { ...this.view, paid_fallback: null };
       answer(structuredClone(this.view));
     },
     "model_key.programs": (params, { answer }) => {
@@ -646,7 +714,22 @@ export class FakeModelKey {
       this.view = { ...this.view, effort };
       answer(structuredClone(this.view));
     },
-    "model_key.leave_subscription": (_params, { answer }) => {
+    "model_key.leave_subscription": (params, { answer }) => {
+      const target = params?.name ?? null;
+      const backup = this.view.backup_subscription ?? null;
+      if (target && backup && backup.name === target) {
+        this.view = { ...this.view, backup_subscription: null };
+        return answer(structuredClone(this.view));
+      }
+      if (target && this.view.subscription?.name === target && backup) {
+        this.view = {
+          ...this.view,
+          use: backup.name === "claude" ? "claude-subscription" : "chatgpt-subscription",
+          subscription: backup,
+          backup_subscription: null,
+        };
+        return answer(structuredClone(this.view));
+      }
       this.token = null;
       this.signIn = "program";
       const background = this.view.background ?? null;
@@ -660,6 +743,8 @@ export class FakeModelKey {
               ...this.view,
               use: "own-key",
               subscription: null,
+              backup_subscription: null,
+              paid_fallback: null,
               background,
               subagent: keptSubagent,
               recipients: this.view.provider ? recipientsOf(this.view.provider) : [],
