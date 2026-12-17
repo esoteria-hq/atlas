@@ -41,21 +41,58 @@ def test_session_context_places_stable_profile_blocks_before_task_folder_and_ins
     memory = ("- **Name:** Dana\n- Never email the board.",)
     rolodex = f"{HEADER}\n- Priya Shah, VP Sales at Acme"
 
-    for builder in (chat_instructions.build, slim_chat_prompt.build):
-        common = dict(
-            started_at=NOW,
-            zone=ZONE,
-            memory=memory,
-            rolodex_index=rolodex,
-            cloud_computer=True,
-            facts=facts,
-        )
-        if builder is chat_instructions.build:
-            common["model"] = "gpt-6-luna"
-            common["connected"] = ()
-            common["kind"] = kind
-        first = builder(names, task_folder="routines/a", instructions="Run A", **common)  # type: ignore[arg-type]
-        second = builder(names, task_folder="routines/b", instructions="Run B", **common)  # type: ignore[arg-type]
+    full_a = chat_instructions.build(
+        names,
+        model="gpt-6-luna",
+        started_at=NOW,
+        zone=ZONE,
+        memory=memory,
+        rolodex_index=rolodex,
+        task_folder="routines/a",
+        cloud_computer=True,
+        connected=(),
+        facts=facts,
+        kind=kind,
+        instructions="Run A",
+    )
+    full_b = chat_instructions.build(
+        names,
+        model="gpt-6-luna",
+        started_at=NOW,
+        zone=ZONE,
+        memory=memory,
+        rolodex_index=rolodex,
+        task_folder="routines/b",
+        cloud_computer=True,
+        connected=(),
+        facts=facts,
+        kind=kind,
+        instructions="Run B",
+    )
+    slim_a = slim_chat_prompt.build(
+        names,
+        started_at=NOW,
+        zone=ZONE,
+        memory=memory,
+        rolodex_index=rolodex,
+        task_folder="routines/a",
+        cloud_computer=True,
+        facts=facts,
+        instructions="Run A",
+    )
+    slim_b = slim_chat_prompt.build(
+        names,
+        started_at=NOW,
+        zone=ZONE,
+        memory=memory,
+        rolodex_index=rolodex,
+        task_folder="routines/b",
+        cloud_computer=True,
+        facts=facts,
+        instructions="Run B",
+    )
+
+    for first, second in ((full_a, full_b), (slim_a, slim_b)):
         _, first_ctx = session_context.split(first)
         _, second_ctx = session_context.split(second)
         shared = os.path.commonprefix([first_ctx, second_ctx])

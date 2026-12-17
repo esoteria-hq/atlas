@@ -349,7 +349,9 @@ def test_card_discussion_reuses_warm_claude_session_across_turns(
         )
     )
 
-    discussions = [s for s in fake_claude.sessions if "Why these three?" in s.prompts[0]]
+    discussions = [
+        s for s in fake_claude.sessions if s.prompts and "Why these three?" in s.prompts[0]
+    ]
     assert len(discussions) == 1
     assert len(discussions[0].prompts) == 2
     assert "Which one is largest?" in discussions[0].prompts[1]
@@ -453,7 +455,16 @@ def test_routine_waiting_on_subagent_reuses_warm_claude_session_then_closes(
     )
 
     task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-    until(lambda: rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"] == "completed")
+    until(
+        lambda: (
+            next(
+                t
+                for t in rpc.call("task.list", {"task_id": task_id})["tasks"]
+                if t["id"] == task_id
+            )["status"]
+            == "completed"
+        )
+    )
 
     routine_sessions = [s for s in fake_claude.sessions if "UpdateRoutineProgress" in s.tools]
     assert len(routine_sessions) == 1
