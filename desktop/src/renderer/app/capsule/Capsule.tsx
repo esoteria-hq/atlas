@@ -146,6 +146,7 @@ export function Capsule() {
   useEffect(() => guardKeys(window), []);
   const { stage, opening, unfurling, hear } = useStage();
   const [wave] = useState(() => new WaveDriver());
+  const [bindWave] = useState(() => (el: HTMLElement | null) => wave.bind(el));
   const [micLive, setMicLive] = useState(false);
   // useState, not memo: React may drop a cached value, and a new microphone mid-take loses the
   // take.
@@ -169,7 +170,8 @@ export function Capsule() {
     const offView = window.atlas.capsule.onView((next) => {
       hear(next);
       if (next.kind === "hidden" && next.closing) wave.freeze();
-      else if (next.kind !== "listening") wave.reset();
+      else if (next.kind === "listening") wave.unfreeze();
+      else wave.reset();
     });
     const offMic = window.atlas.capsule.onMic((command) => {
       setMicLive(false);
@@ -321,12 +323,7 @@ export function Capsule() {
               </button>
             )}
             <span className="capsule-lane" aria-hidden="true" data-opening={unfurling || undefined}>
-              <span
-                className="capsule-wave"
-                ref={(el) => {
-                  wave.bind(el);
-                }}
-              >
+              <span className="capsule-wave" ref={bindWave}>
                 {BAR_INDICES.map((i) => (
                   <span key={i} className="capsule-bar" />
                 ))}
