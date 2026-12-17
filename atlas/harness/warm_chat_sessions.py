@@ -28,6 +28,7 @@ from atlas.harness.claude_history import ATLAS_TOOLS
 from atlas.harness.codex_app_server import AppServer, Connection
 from atlas.harness.wall_clock import utc_now
 from atlas.one_off_tasks import OneOffTasks
+from atlas.store import background_commands, coding_jobs, subagent_reports
 from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.tools.registry import concrete_call, parse_arguments, waits_on
@@ -72,13 +73,31 @@ def waits_for_user(call: ToolCall) -> bool:
     return waits_on(name, parse_arguments(arguments) or {}) is not None
 
 
-def eligible(run: RunContext) -> bool:
-    """True when `run` is an interactive user chat eligible to reuse a warm CLI session."""
+def can_take(run: RunContext) -> bool:
+    """True when `run` may check out a previously parked warm CLI session for `run.session_id`."""
     return (
         run.warm_chats is not None
         and run.tool_answers is None
-        and run.tool_context.run.kind.users_chat
-        and not run.tool_context.run.subagent
+        and not run.tool_context.run.kind.sealed
+    )
+
+
+def should_park(run: RunContext) -> bool:
+    """True when a cleanly completed turn should stay parked warm for a likely follow-up turn in
+    the same `session_id` (user conversations, resumable subagents, or runs awaiting a subagent,
+    background command, or coding job)."""
+    if not can_take(run):
+        return False
+    kind = run.tool_context.run.kind
+    if kind.own_conversation or (kind.subagent and kind.name != "proactiveResearcher"):
+        return True
+    task = run.tool_context.run_state.task
+    if task is None:
+        return False
+    return bool(
+        subagent_reports.unreported_subagents(run.connection, task.id)
+        or background_commands.awaited(run.connection, task.id)
+        or coding_jobs.awaited(run.connection, task.id)
     )
 
 

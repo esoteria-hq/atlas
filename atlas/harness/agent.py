@@ -255,13 +255,14 @@ class Agent:
             found = tasks.find(self._connection, current)
             if found is None or found.stop_requested or tasks.terminal(found):
                 self._first_pictures.pop(current, None)
+                if found is not None:
+                    self.warm_chats.evict(found.session_id)
             if (
                 found
                 and found.parent_id is None
                 and (found.stop_requested or tasks.terminal(found))
             ):
                 self.status_lines.clear(found.session_id)
-                self.warm_chats.evict(found.session_id)
             pending.extend(child.id for child in tasks.children(self._connection, current))
 
     def stop_all(self) -> int:

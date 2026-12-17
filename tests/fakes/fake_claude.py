@@ -353,7 +353,7 @@ class _Client:
         message_id = f"msg_{next(_ids)}"
         cap = self._session.options.max_turns
         steps = self._fake.taken(self._session)
-        for step in steps:
+        for turn_played, step in enumerate(steps):
             if self._session.closed:
                 return
             if self._interrupted.is_set():
@@ -368,7 +368,7 @@ class _Client:
                     result="",
                 )
                 return
-            if cap is not None and self._session.played >= cap:
+            if cap is not None and turn_played >= cap:
                 # As Claude Code ends a session at its max turns, before the next model call.
                 yield ResultMessage("error_max_turns", 10, 10, True, cap, "session-1", usage={})
                 return

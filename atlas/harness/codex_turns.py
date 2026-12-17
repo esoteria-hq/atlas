@@ -219,7 +219,7 @@ class _Turn:
         self._error: str | None = None
         self._sign_in: SignInFolder = "program"
         self._resets_at: float | None = None
-        self._warm_eligible = warm_chat_sessions.eligible(run)
+        self._can_take_warm = warm_chat_sessions.can_take(run)
         self._completed = False
         self._ended = False
         self._redirected = False
@@ -329,7 +329,7 @@ class _Turn:
         self, body: dict[str, object], items: list[JsonObject], sign_in: SignInFolder
     ) -> tuple[WarmCodexSession | None, MessageComplete | None, bool]:
         key = self._warm_key(body, sign_in)
-        if self._warm_eligible and self._run.warm_chats is not None:
+        if self._can_take_warm and self._run.warm_chats is not None:
             taken = self._run.warm_chats.take_codex(self._run.session_id, key, items)
             if taken is not None:
                 warm, delta = taken
@@ -400,9 +400,7 @@ class _Turn:
         return True
 
     def _can_park(self, ending: MessageComplete) -> bool:
-        state = ParkState(
-            self._warm_eligible, self.spent, self._error is not None, self._handed_over
-        )
+        state = ParkState(self.spent, self._error is not None, self._handed_over)
         return can_park_warm(self._run, ending, state)
 
     def _refused(
@@ -660,7 +658,7 @@ class _Turn:
                 run.control.hand_over()
             if waits_for_user(call):
                 self._handed_over = True
-            elif self._warm_eligible:
+            elif warm_chat_sessions.should_park(run):
                 self._settling_warm = True
             ended = MessageComplete(
                 "complete",

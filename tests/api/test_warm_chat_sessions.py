@@ -279,3 +279,248 @@ def test_routine_run_does_not_park_warm_session(rpc: Rpc, fake_claude: FakeClaud
 
     [run] = fake_claude.sessions
     assert run.closed
+
+
+def test_card_discussion_reuses_warm_claude_session_across_turns(
+    rpc: Rpc, fake_claude: FakeClaude, clock: MovableClock
+) -> None:
+    from tests.api.atlas_card_results import RESULT
+    from tests.waits import until
+
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Weekly prospects",
+            "instruction": "Find prospects",
+            "trigger": {"kind": "schedule", "cron": "0 9 * * *"},
+        },
+    )["routine"]
+    fake_claude.turn(
+        ClaudeStep(_claude_atlas("PublishResultCard", RESULT, "toolu_pub")),
+        ClaudeStep("Found three prospects."),
+    )
+    task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
+    until(lambda: rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"] == "completed")
+    assert fake_claude.sessions[0].closed
+
+    fake_claude.turn(
+        ClaudeStep("Noted."),
+        when=lambda s: "report from the user's background work" in s.prompt,
+    )
+    fake_claude.turn(
+        ClaudeStep("No financial risk."),
+        when=lambda s: "Assess the prepared card" in s.prompt,
+    )
+    fake_claude.turn(
+        ClaudeStep("They each hired a sales lead."),
+        when=lambda s: "Why these three?" in s.prompt,
+    )
+    fake_claude.turn(
+        ClaudeStep("Acme is the largest."),
+        when=lambda s: "Which one is largest?" in s.prompt,
+    )
+    asked = rpc.call("execution.ask", {"task_id": task_id, "text": "Why these three?"})
+    discussion_session = asked["session_id"]
+    until(
+        lambda: (
+            len(
+                [
+                    t
+                    for t in rpc.call("task.list")["tasks"]
+                    if t["session_id"] == discussion_session and t["status"] == "completed"
+                ]
+            )
+            == 1
+        )
+    )
+
+    clock.now += timedelta(seconds=60)
+    rpc.call("execution.ask", {"task_id": task_id, "text": "Which one is largest?"})
+    until(
+        lambda: (
+            len(
+                [
+                    t
+                    for t in rpc.call("task.list")["tasks"]
+                    if t["session_id"] == discussion_session and t["status"] == "completed"
+                ]
+            )
+            == 2
+        )
+    )
+
+    discussions = [s for s in fake_claude.sessions if "Why these three?" in s.prompts[0]]
+    assert len(discussions) == 1
+    assert len(discussions[0].prompts) == 2
+    assert "Which one is largest?" in discussions[0].prompts[1]
+    assert "The chat so far" not in discussions[0].prompts[1]
+
+
+def test_resumed_subagent_reuses_warm_claude_session(
+    rpc: Rpc, fake_claude: FakeClaude, clock: MovableClock
+) -> None:
+    from tests.waits import until
+
+    research: Json = {
+        "subagent_type": "executor",
+        "description": "Renewals",
+        "prompt": "Find Acme renewal.",
+    }
+    fake_claude.turn(
+        ClaudeStep(_claude_atlas("Task", research, "toolu_task_1")),
+        ClaudeStep(_claude_said("Checking Acme.", "toolu_on_it_1")),
+    )
+    fake_claude.turn(
+        ClaudeStep("Acme renews in March."),
+        when=lambda s: "Find Acme renewal." in s.prompt,
+    )
+    fake_claude.turn(
+        ClaudeStep(_claude_said("Acme renews in March.", "toolu_done_1")),
+        when=lambda s: "Acme renews in March." in s.prompt,
+    )
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Check Acme renewal")
+    rpc.events_until_complete(session_id=session)
+    [first_child] = until(
+        lambda: [
+            t
+            for t in rpc.call("task.list")["tasks"]
+            if t["parent_id"] and t["status"] == "completed"
+        ]
+    )
+
+    clock.now += timedelta(seconds=60)
+    resumed_args: Json = {
+        "subagent_type": "executor",
+        "description": "Renewals",
+        "prompt": "Now check Globex renewal.",
+        "resume": first_child["id"],
+    }
+    fake_claude.turn(
+        ClaudeStep(_claude_atlas("Task", resumed_args, "toolu_task_2")),
+        ClaudeStep(_claude_said("Checking Globex too.", "toolu_on_it_2")),
+        when=lambda s: "And Globex?" in s.prompt,
+    )
+    fake_claude.turn(
+        ClaudeStep("Globex renews in June."),
+        when=lambda s: "Now check Globex renewal." in s.prompt,
+    )
+    fake_claude.turn(
+        ClaudeStep(_claude_said("Globex renews in June.", "toolu_done_2")),
+        when=lambda s: "Globex renews in June." in s.prompt,
+    )
+    rpc.submit(session, "And Globex?")
+    rpc.events_until_complete(session_id=session)
+
+    children = [s for s in fake_claude.sessions if "Your assignment:" in s.prompts[0]]
+    assert len(children) == 1
+    assert len(children[0].prompts) == 2
+    assert "Now check Globex renewal." in children[0].prompts[1]
+    assert "The chat so far" not in children[0].prompts[1]
+
+
+def test_routine_waiting_on_subagent_reuses_warm_claude_session_then_closes(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    from tests.waits import until
+
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Deep check",
+            "instruction": "Delegate Acme lookup and summarize",
+            "trigger": {"kind": "schedule", "cron": "0 17 * * *"},
+        },
+    )["routine"]
+    research: Json = {
+        "subagent_type": "executor",
+        "description": "Acme lookup",
+        "prompt": "Check Acme status.",
+    }
+    fake_claude.turn(
+        ClaudeStep(_claude_atlas("Task", research, "toolu_bg_task")),
+        ClaudeStep("Waiting for Acme lookup."),
+        when=lambda s: "Delegate Acme lookup" in s.prompt,
+    )
+    fake_claude.turn(
+        ClaudeStep("Acme status is green."),
+        when=lambda s: "Check Acme status." in s.prompt,
+    )
+    fake_claude.turn(
+        ClaudeStep(_claude_atlas("UpdateRoutineProgress", {"action": "update", "quiet": True})),
+        ClaudeStep("Summary recorded."),
+        when=lambda s: "Acme status is green." in s.prompt,
+    )
+
+    task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
+    until(lambda: rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"] == "completed")
+
+    routine_sessions = [s for s in fake_claude.sessions if "UpdateRoutineProgress" in s.tools]
+    assert len(routine_sessions) == 1
+    assert len(routine_sessions[0].prompts) == 2
+    assert "Acme status is green." in routine_sessions[0].prompts[1]
+    assert "The chat so far" not in routine_sessions[0].prompts[1]
+    assert routine_sessions[0].closed
+
+
+def test_resumed_subagent_reuses_warm_codex_session(
+    rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
+) -> None:
+    from tests.waits import until
+
+    research: Json = {
+        "subagent_type": "executor",
+        "description": "Renewals",
+        "prompt": "Find Acme renewal.",
+    }
+    fake_codex.turn(
+        CodexStep(Call("Task", research, "call_task_1")),
+        CodexStep(_codex_said("Checking Acme.", "call_on_it_1")),
+    )
+    fake_codex.turn(
+        CodexStep("Acme renews in March."),
+        when=lambda s: "Find Acme renewal." in s.prompt,
+    )
+    fake_codex.turn(
+        CodexStep(_codex_said("Acme renews in March.", "call_done_1")),
+        when=lambda s: "Acme renews in March." in s.prompt,
+    )
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Check Acme renewal")
+    rpc.events_until_complete(session_id=session)
+    [first_child] = until(
+        lambda: [
+            t
+            for t in rpc.call("task.list")["tasks"]
+            if t["parent_id"] and t["status"] == "completed"
+        ]
+    )
+
+    clock.now += timedelta(seconds=60)
+    resumed_args: Json = {
+        "subagent_type": "executor",
+        "description": "Renewals",
+        "prompt": "Now check Globex renewal.",
+        "resume": first_child["id"],
+    }
+    fake_codex.turn(
+        CodexStep(Call("Task", resumed_args, "call_task_2")),
+        CodexStep(_codex_said("Checking Globex too.", "call_on_it_2")),
+        when=lambda s: "And Globex?" in s.prompt,
+    )
+    fake_codex.turn(
+        CodexStep("Globex renews in June."),
+        when=lambda s: "Now check Globex renewal." in s.prompt,
+    )
+    fake_codex.turn(
+        CodexStep(_codex_said("Globex renews in June.", "call_done_2")),
+        when=lambda s: "Globex renews in June." in s.prompt,
+    )
+    rpc.submit(session, "And Globex?")
+    rpc.events_until_complete(session_id=session)
+
+    children = [s for s in fake_codex.runs if "Your assignment:" in s.prompts[0]]
+    assert len(children) == 1
+    assert len(children[0].prompts) == 2
+    assert "Now check Globex renewal." in children[0].prompts[1]
+    assert "The chat so far" not in children[0].prompts[1]

@@ -7,7 +7,13 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
 from atlas.config import execution_policy
-from atlas.harness import claude_history, conversation_notes, stopped_calls, task_endings
+from atlas.harness import (
+    claude_history,
+    conversation_notes,
+    stopped_calls,
+    task_endings,
+    warm_chat_sessions,
+)
 from atlas.harness.call_so_far import SoFar, safe_call
 from atlas.harness.claude_history import PromptPart
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
@@ -80,7 +86,6 @@ def record_run_usage(run: RunContext, model: str, usage: Usage, message_id: int 
 
 @dataclass(frozen=True)
 class ParkState:
-    warm_eligible: bool
     spent: bool
     has_error: bool
     handed_over: bool
@@ -88,7 +93,7 @@ class ParkState:
 
 def can_park_warm(run: RunContext, ending: MessageComplete, state: ParkState) -> bool:
     return (
-        state.warm_eligible
+        warm_chat_sessions.should_park(run)
         and ending.status == "complete"
         and not ending.stalled
         and not state.spent

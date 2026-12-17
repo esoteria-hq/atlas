@@ -252,7 +252,8 @@ class _Turn:
         )
         self._chosen_model = chosen_subscription_model(run, "claude")
         self._resets_at: float | None = None
-        self._warm_eligible = warm_chat_sessions.eligible(run)
+        self._can_take_warm = warm_chat_sessions.can_take(run)
+        self._reused_warm = False
         self._ended = False
         self._redirected = False
         self._response_done = False
@@ -288,6 +289,7 @@ class _Turn:
         try:
             handle, prompt, reused = await self._acquire(body, items)
             handle, reused = await self._send_initial(handle, prompt, body, reused=reused)
+            self._reused_warm = reused
             while True:
                 reader = asyncio.ensure_future(self._read(handle.client))
                 try:
@@ -369,7 +371,7 @@ class _Turn:
     ) -> tuple[WarmClaudeSession, tuple[PromptPart, ...], bool]:
         key = self._warm_key(body)
         if (
-            self._warm_eligible
+            self._can_take_warm
             and self._run.warm_chats is not None
             and (taken := self._run.warm_chats.take_claude(self._run.session_id, key, items))
             is not None
@@ -423,9 +425,7 @@ class _Turn:
         ending: MessageComplete,
         request: Callable[[], ModelRequest],
     ) -> bool:
-        state = ParkState(
-            self._warm_eligible, self.spent, self._error is not None, self._handed_over
-        )
+        state = ParkState(self.spent, self._error is not None, self._handed_over)
         if not can_park_warm(self._run, ending, state):
             return False
         settled = (
@@ -646,7 +646,7 @@ class _Turn:
                 run.control.hand_over()
             if warm_chat_sessions.waits_for_user(asked.call):
                 self._handed_over = True
-            elif self._warm_eligible:
+            elif warm_chat_sessions.should_park(run):
                 self._settle_asked = asked
             ended = MessageComplete(
                 "complete",
@@ -675,7 +675,8 @@ class _Turn:
             return [self._end(MessageComplete("interrupted", "", usage=self.total))]
         self._record_left()
         if result is not None and result.subtype == "error_max_turns":
-            self.spent = self._ended = True
+            self._ended = True
+            self.spent = not (self._reused_warm and steps_left(self._run) > 0)
             return []
         failed = result is not None and result.is_error
         if self._error in ("rate_limit", "billing_error"):
@@ -768,7 +769,7 @@ class _Turn:
             setting_sources=[],
             can_use_tool=bridge.may_use,
             hooks={"PreToolUse": [HookMatcher(hooks=[bridge.pre_tool_use])]},
-            max_turns=None if self._warm_eligible else self._step_cap,
+            max_turns=None if self._run.tool_context.run.kind.own_conversation else self._step_cap,
             env=claude_subscription.environment(self._sign_in),
             extra_args={"no-session-persistence": None},
             cwd=paths.atlas_home(),
