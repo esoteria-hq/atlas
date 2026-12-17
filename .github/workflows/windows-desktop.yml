@@ -24,6 +24,7 @@ on:
       - "atlas/harness/plan_installs.py"
       - "atlas/api/mcp_app_cards.py"
       - "atlas/sign_in_return.py"
+      - "atlas/voice/ask-not.wav"
       - "tests/**.json"
       - "cloud_computer/tests/**.json"
       - "evals/skill_picking/cases.json"
