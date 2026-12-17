@@ -54,6 +54,7 @@ from atlas.harness.status_lines import (
     no_status_listener,
 )
 from atlas.harness.subagent_routing import TurnRouter
+from atlas.harness.subscription_web_search import SubscriptionSearcher
 from atlas.harness.titles import TitleListener, Titler
 from atlas.harness.vision import Looker
 from atlas.harness.wall_clock import utc_now
@@ -196,6 +197,7 @@ class Agent:
         self._looker = Looker(
             connection, self._transport, effort=language_model.effort.vision, clock=clock
         )
+        self._subscription_web = SubscriptionSearcher(connection, clock)
         self._compressor = Compressor(
             connection,
             self._transport,
@@ -554,6 +556,7 @@ class Agent:
                 providers=self._providers,
                 cloud_computer=self._cloud_computer,
                 web=self._web,
+                subscription_web=self._subscription_web,
                 transcriber=self._transcriber,
                 look_at=self._looker.for_session(task.session_id),
                 devices=self._devices,
@@ -760,11 +763,8 @@ class Agent:
             from_atlas=from_atlas,
             devices=self._devices,
         )
-        return (
-            prompt,
-            tools,
-            subagent[0] != "clone" and idle and before is not None and prompt != before,
-        )
+        rebuilt = subagent[0] != "clone" and idle and before is not None and prompt != before
+        return prompt, tools, rebuilt
 
     def _rebuilt_prompt(
         self,
