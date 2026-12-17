@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { toast } from "../../components/toast";
-import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
+import { ROVING_ROW, setRovingStop, useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { togglePinnedChat, usePinnedChats } from "../../store/pinned-chats";
@@ -312,7 +312,17 @@ function SessionRow({
 }) {
   const { sessions } = useChatStores();
   const navigator = useNavigator();
-  const [renaming, setRenaming] = useState(false);
+  const [renaming, setRenaming] = useState<"tab-stop" | "other-row" | null>(null);
+  const row = useRef<HTMLButtonElement>(null);
+  const restoreTabStop = useRef(false);
+  const rowRef = (button: HTMLButtonElement | null) => {
+    row.current = button;
+    if (!button || !restoreTabStop.current) return;
+    restoreTabStop.current = false;
+    queueMicrotask(() => {
+      if (row.current === button) setRovingStop(button);
+    });
+  };
   const [menu, setMenu] = useState(false);
   const freshId = useId();
   const name = sessionName(session);
@@ -325,12 +335,14 @@ function SessionRow({
         <RenameField
           name={name}
           onDone={(title) => {
-            setRenaming(false);
+            restoreTabStop.current = title === null && renaming === "tab-stop";
+            setRenaming(null);
             if (title && title !== name) sessions.rename(session.id, title);
           }}
         />
       ) : (
         <button
+          ref={rowRef}
           data-raw="tab"
           type="button"
           {...ROVING_ROW}
@@ -386,7 +398,7 @@ function SessionRow({
           current={current}
           pinned={pinned}
           onTogglePin={onTogglePin}
-          onRename={() => setRenaming(true)}
+          onRename={() => setRenaming(row.current?.tabIndex === 0 ? "tab-stop" : "other-row")}
           open={menu}
           onOpenChange={setMenu}
         />
