@@ -124,7 +124,6 @@ def build(
     sections = [
         text.SAFETY,
         who_you_are(facts),
-        *run,
         text.HOW_A_TURN_WORKS if live else "",
         text.USER_COMMUNICATION_STYLE,
         text.FILES_AND_VISUALS.replace(
@@ -159,6 +158,7 @@ def build(
         text.SKILLS if live else text.skills(names),
         *your_computer(cloud_computer),
         _subagent_types() if live or "Task" in names else "",
+        *run,
     ]
     blocks = [
         task_note_terms(),
@@ -168,11 +168,11 @@ def build(
     ]
     context = [
         f"{conversation_started(started_at, zone)}.",
-        text.shell_starts(task_folder) if cloud_computer else "",
         text.connector_instructions(list(facts.connector_notes)),
         references_block(facts.reference_topics),
         text.memory_context(memory),
         rolodex_index,
+        text.shell_starts(task_folder) if cloud_computer else "",
         instructions or "",
     ]
     return session_context.appended(
