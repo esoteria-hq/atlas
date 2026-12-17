@@ -1,4 +1,4 @@
-// Default fake-engine handlers for #22 Routine Resilience and #23 Network Security RPCs.
+// Default fake-engine handlers for #22 Routine Resilience, #23 Network Security, and #15 Sync RPCs.
 import type { RpcMethod } from "../../src/contract/generated";
 import type { Handler } from "./fake-approval-cards-engine";
 
@@ -14,7 +14,20 @@ export type NetworkResilienceMethod = Extract<
   | "routine.preflight"
   | "routine.resilience_status"
   | "routine.self_delete"
+  | "sync.state"
+  | "sync.mark_read"
+  | "sync.set_pin"
+  | "sync.set_reconnect_alerts"
 >;
+
+const EMPTY_SYNC = {
+  seen_baseline: null,
+  seen_cursors: {},
+  pinned_sessions: [],
+  pinned_library: [],
+  reconnect_alert_channel: "none" as const,
+  reconnect_alert_target: null,
+};
 
 export const networkResilienceHandlers: { [M in NetworkResilienceMethod]: Handler<M> } = {
   "network.tailscale_state": (_params, { answer }) =>
@@ -55,5 +68,24 @@ export const networkResilienceHandlers: { [M in NetworkResilienceMethod]: Handle
       already_deleted: false,
       reason: reason ?? "",
       deleted_at: 0,
+    }),
+  "sync.state": (_params, { answer }) => answer(EMPTY_SYNC),
+  "sync.mark_read": ({ session_id, seen_at, baseline }, { answer }) =>
+    answer({
+      ...EMPTY_SYNC,
+      seen_baseline: baseline ?? null,
+      seen_cursors: { [session_id]: seen_at },
+    }),
+  "sync.set_pin": ({ kind, item_id, pinned }, { answer }) =>
+    answer({
+      ...EMPTY_SYNC,
+      pinned_sessions: kind === "session" && pinned ? [item_id] : [],
+      pinned_library: kind === "library" && pinned ? [item_id] : [],
+    }),
+  "sync.set_reconnect_alerts": ({ channel, target }, { answer }) =>
+    answer({
+      ...EMPTY_SYNC,
+      reconnect_alert_channel: channel,
+      reconnect_alert_target: target ?? null,
     }),
 };

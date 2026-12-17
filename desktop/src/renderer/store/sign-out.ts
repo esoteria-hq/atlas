@@ -14,6 +14,7 @@ import { holdMacAppLine } from "./dismissed-lines";
 import { holdGreeted } from "./home-greeted";
 import { forgetOfflineQueue } from "./offline-queue";
 import { clearPinnedChats } from "./pinned-chats";
+import { resetSyncState } from "./sync-state";
 import { holdRailFold } from "./rail-fold";
 import { forgetSetupDrafts } from "./routine-setup-drafts";
 import { holdSidePaneWidth } from "./side-pane";
@@ -43,6 +44,7 @@ export async function forgetTyped(): Promise<void> {
   forgetFoundToday();
   forgetOfflineQueue();
   clearPinnedChats();
+  resetSyncState();
   await forgetPageCopy();
   await forgetUnsent();
 }

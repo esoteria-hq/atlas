@@ -48,12 +48,16 @@ export function PieceTile({
   showSize,
   onOpen,
   arrived = false,
+  pinned = false,
+  onTogglePin,
 }: {
   piece: Piece;
   now: number;
   showSize: boolean;
   onOpen: (piece: Piece) => void;
   arrived?: boolean;
+  pinned?: boolean;
+  onTogglePin?: () => void;
 }) {
   const filesApi = useFilesApi();
   const face = piece.versions[0];
@@ -132,18 +136,45 @@ export function PieceTile({
           )}
         </span>
       </button>
-      <span className="absolute right-2.5 bottom-2 z-10 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100">
-        <Button
-          type="button"
-          variant="quiet"
-          size="icon-xs"
-          disabled={saving}
-          aria-label={MAKE_WORDS.download}
-          title={MAKE_WORDS.download}
-          onClick={() => void download()}
-        >
-          <Icon name="download" size="xs" />
-        </Button>
+      <span className="absolute right-2.5 bottom-2 z-10 flex items-center gap-1">
+        {onTogglePin && (
+          <span
+            className={cn(
+              "transition-opacity duration-150",
+              pinned
+                ? "opacity-100"
+                : "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100",
+            )}
+          >
+            <Button
+              type="button"
+              variant={pinned ? "primary" : "quiet"}
+              size="icon-xs"
+              aria-label={pinned ? MAKE_WORDS.unpinItem : MAKE_WORDS.pinItem}
+              aria-pressed={pinned}
+              title={pinned ? MAKE_WORDS.unpinItem : MAKE_WORDS.pinItem}
+              onClick={(event) => {
+                event.stopPropagation();
+                onTogglePin();
+              }}
+            >
+              <Icon name="pin" size="xs" />
+            </Button>
+          </span>
+        )}
+        <span className="opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100">
+          <Button
+            type="button"
+            variant="quiet"
+            size="icon-xs"
+            disabled={saving}
+            aria-label={MAKE_WORDS.download}
+            title={MAKE_WORDS.download}
+            onClick={() => void download()}
+          >
+            <Icon name="download" size="xs" />
+          </Button>
+        </span>
       </span>
     </li>
   );

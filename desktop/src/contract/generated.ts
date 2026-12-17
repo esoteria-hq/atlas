@@ -12539,6 +12539,7 @@ export interface RoutineResilienceResult {
 
 /** Input to `routine.self_delete` for cleanly retiring an ephemeral routine. */
 export interface RoutineSelfDeleteParams {
+  request_key?: string | null;
   routine_id: string;
   reason?: string;
 }
@@ -14739,6 +14740,65 @@ export interface SessionDeleteParams {
 
 /** The session and its messages are gone. */
 export type SessionDeleteResult = Record<string, never>;
+
+// atlas.api.contracts.sync: Cross-device sync state, read cursors, pins, reconnect alert routing,
+// and notification dismissal broadcasts over /ws.
+
+export type PinKind = "session" | "library";
+
+export type ReconnectAlertChannel = "none" | "slack" | "teams";
+
+export type NotificationDismissalReason = "session_read" | "card_settled" | "claimed_elsewhere";
+
+export type SyncStateParams = Record<string, never>;
+
+export interface SyncStateResult {
+  seen_baseline?: number | null;
+  seen_cursors?: { [key: string]: number };
+  pinned_sessions?: string[];
+  pinned_library?: string[];
+  reconnect_alert_channel: ReconnectAlertChannel;
+  reconnect_alert_target?: string | null;
+}
+
+export interface SyncMarkReadParams {
+  request_key?: string | null;
+  session_id: string;
+  seen_at: number;
+  last_message_id?: string | null;
+  baseline?: number | null;
+  device_id?: string | null;
+}
+
+export interface SyncSetPinParams {
+  request_key?: string | null;
+  kind: PinKind;
+  item_id: string;
+  pinned: boolean;
+  device_id?: string | null;
+}
+
+export interface SyncSetReconnectAlertsParams {
+  request_key?: string | null;
+  channel: ReconnectAlertChannel;
+  target?: string | null;
+  device_id?: string | null;
+}
+
+/** Broadcast when read cursors, pins, or reconnect alert routing change on any device. */
+export interface SyncChangedPayload {
+  state: SyncStateResult;
+  source_device_id?: string | null;
+}
+
+/** Broadcast when notices settle on one device so other devices close matching banners. */
+export interface NotificationDismissedPayload {
+  notification_ids?: string[];
+  session_ids?: string[];
+  card_ids?: string[];
+  execution_ids?: string[];
+  reason: NotificationDismissalReason;
+}
 
 // atlas.api.contracts.tasks: Persistent task inspection and explicit continuation over the engine
 // socket.
@@ -17821,6 +17881,14 @@ export interface RpcMethods {
    * different day within 14 and never picked there is not offered there for 14 days from then.
    */
   "suggestion.shown": { params: SuggestionShownParams; result: SuggestionRecordedResult };
+  /** Advance a session's read cursor monotonically and settle its pending notifications. */
+  "sync.mark_read": { params: SyncMarkReadParams; result: SyncStateResult };
+  /** Pin or unpin a session or library item across all connected devices. */
+  "sync.set_pin": { params: SyncSetPinParams; result: SyncStateResult };
+  /** Configure external Slack or Teams routing for stuck-routine reconnect alerts. */
+  "sync.set_reconnect_alerts": { params: SyncSetReconnectAlertsParams; result: SyncStateResult };
+  /** Read the server-authoritative cross-device sync snapshot. */
+  "sync.state": { params: SyncStateParams; result: SyncStateResult };
   /** Answer an owned task question and queue the same execution to continue. */
   "task.answer": { params: TaskAnswerParams; result: TaskContinueResult };
   /** Read a chat's answered questions: what each asked and the user's answer to each. */
@@ -18175,6 +18243,11 @@ export interface ProfileEventPayloads {
   /** Canonical financial cards and Home totals changed; reread after commit. */
   "financial.changed": FinancialChangedPayload;
   /**
+   * Pending notifications were read or settled on one device so other devices immediately close
+   * matching OS banners.
+   */
+  "notification.dismissed": NotificationDismissedPayload;
+  /**
    * The user's 1Password connection status, device detection, or active 10-minute memory-lease
    * count changed.
    */
@@ -18199,6 +18272,11 @@ export interface ProfileEventPayloads {
    * Routines page reads again.
    */
   "routines.changed": RoutinesChangedPayload;
+  /**
+   * Cross-device read cursors, pins, or reconnect alert routing changed; every client reconciles
+   * its local state live.
+   */
+  "sync.changed": SyncChangedPayload;
   /**
    * One chat's turn state: what its newest turn is doing now (idle and how it ended, working,
    * stopping, held, or waiting on the user and for what), built from its task, its run and its

@@ -28,6 +28,7 @@ import { createSidePane, SidePaneContext } from "../store/side-pane";
 import { CanvasHostContext, defaultCanvasHost } from "./files/canvas-host";
 import { CanvasFrames, CanvasFramesContext, KeptCanvasFrames } from "./files/kept-canvas-frames";
 import { createSessionList } from "../store/sessions";
+import { useSyncConnection } from "../store/sync-state";
 import { createUnsent, useSaveTextOnLeave } from "../store/unsent";
 import { createUpdateStore, UpdateContext, useStartUpdates } from "../store/update";
 import { useRingsFollowTab } from "../lib/keyboard-focus";
@@ -148,6 +149,7 @@ export function MainWindow({
   useFollowPages(engine, queries);
   usePrefetchThisDevice(queries);
   useOnePasswordDeviceSync(engine, queries);
+  useSyncConnection(engine);
   useEffect(() => {
     setQuestionAnswerRefresh(engine, (session, task) => {
       void answeredNow(queries, session, task);

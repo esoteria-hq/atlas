@@ -150,6 +150,7 @@ from atlas.api.contracts.secure_forms import SecureFormPayload
 from atlas.api.contracts.stored_sessions import (
     SessionTitlePayload,
 )
+from atlas.api.contracts.sync import NotificationDismissedPayload, SyncChangedPayload
 from atlas.api.contracts.turns import TurnStatePayload
 
 EVENTS: dict[str, EventContract] = {
@@ -707,6 +708,16 @@ PROFILE_EVENTS: dict[str, EventContract] = {
         OnePasswordStatusPayload,
         "The user's 1Password connection status, device detection, or active 10-minute"
         " memory-lease count changed.",
+    ),
+    "sync.changed": EventContract(
+        SyncChangedPayload,
+        "Cross-device read cursors, pins, or reconnect alert routing changed; every client"
+        " reconciles its local state live.",
+    ),
+    "notification.dismissed": EventContract(
+        NotificationDismissedPayload,
+        "Pending notifications were read or settled on one device so other devices immediately"
+        " close matching OS banners.",
     ),
 }
 

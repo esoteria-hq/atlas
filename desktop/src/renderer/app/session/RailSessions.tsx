@@ -1,9 +1,10 @@
 // The user's sessions in the rail, newest first, at most fifteen, the one open keeping a row.
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `RailSessions`.
 import { useStore } from "@nanostores/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { use, useEffect, useId, useRef, useState } from "react";
 import type { SessionListEntry } from "../../../contract/generated";
 import { MARKS_EVERY_MS, useSessionMarks } from "../../api/chat-extras";
+import { EngineContext } from "../../api/engine-context";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
 import {
@@ -16,8 +17,15 @@ import { toast } from "../../components/toast";
 import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import { togglePinnedChat, usePinnedChats } from "../../store/pinned-chats";
-import { isFresh, loadSeen, saveSeen, seenNow } from "../../store/seen";
+import { usePinnedChats } from "../../store/pinned-chats";
+import { isFresh, loadSeen, saveSeen, type Seen, seenNow } from "../../store/seen";
+import {
+  mergeSeen,
+  syncTogglePinnedChat,
+  usePublishUnreadConversations,
+  useSyncActiveRead,
+  useSyncState,
+} from "../../store/sync-state";
 import { useChatStores } from "./chat-context";
 import { RenameField } from "./RenameField";
 import { SessionMenu } from "./SessionMenu";
@@ -38,17 +46,28 @@ export function RailSessions({ folded }: { folded: boolean }) {
     onFocus: onRowFocus,
   } = useRovingList<HTMLDivElement>();
   const navigator = useNavigator();
+  const engine = use(EngineContext);
   const nav = useStore(navigator.$nav);
   const list = useStore(stores.sessions.$sessions);
   const chat = useStore(stores.chat.$chat);
+  const syncState = useSyncState();
   const here = nav.section === "session" ? chat.sessionId : null;
   const [seen, setSeen] = useState(loadSeen);
   const [showAll, setShowAll] = useState(false);
   const pinned = usePinnedChats();
-  const next = seenNow(seen, list.sessions, here);
-  if (next !== seen) setSeen(next);
+  const merged = mergeSeen(seen, syncState);
+  const next = seenNow(merged, list.sessions, here);
+  if (!seenEqual(seen, next)) setSeen(next);
   useEffect(() => saveSeen(seen), [seen]);
-  const togglePin = togglePinnedChat;
+  const hereEntry = here ? list.sessions.find((session) => session.id === here) : null;
+  useSyncActiveRead(
+    engine,
+    here,
+    hereEntry ? hereEntry.last_activity_at : null,
+    next.since,
+    syncState.seen_cursors,
+  );
+  const togglePin = (sessionId: string) => void syncTogglePinnedChat(engine, sessionId);
   useEffect(() => {
     if (list.problem) toast(list.problem);
   }, [list.problem]);
@@ -76,7 +95,8 @@ export function RailSessions({ folded }: { folded: boolean }) {
     navigator.go("session");
   };
   const freshOf = (session: SessionListEntry) =>
-    isFresh(session, seen, here, marks?.[session.id] ?? null);
+    isFresh(session, next, here, marks?.[session.id] ?? null);
+  usePublishUnreadConversations(list.sessions.filter(freshOf).length);
   const waitsOf = (session: SessionListEntry) => marks?.[session.id] === "needsYou";
   if (folded)
     return (
@@ -293,6 +313,15 @@ function railRows(listed: readonly SessionListEntry[], here: string | null): Ses
   const rows = listed.slice(0, RAIL_SESSIONS);
   const open = here && !rows.some((s) => s.id === here) && listed.find((s) => s.id === here);
   return open ? [...rows.slice(0, RAIL_SESSIONS - 1), open] : rows;
+}
+
+function seenEqual(a: Seen, b: Seen): boolean {
+  if (a === b) return true;
+  if (a.since !== b.since) return false;
+  const aKeys = Object.keys(a.at);
+  const bKeys = Object.keys(b.at);
+  if (aKeys.length !== bKeys.length) return false;
+  return aKeys.every((key) => a.at[key] === b.at[key]);
 }
 
 function SessionRow({

@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas.api.contracts.request_keys import Keyed
+
 type PreflightBlockerKind = Literal[
     "missing_connector",
     "reconnect_required",
@@ -83,7 +85,7 @@ class RoutineResilienceResult(BaseModel):
     sources: list[SourceHealthView]
 
 
-class RoutineSelfDeleteParams(BaseModel):
+class RoutineSelfDeleteParams(Keyed):
     """Input to `routine.self_delete` for cleanly retiring an ephemeral routine."""
 
     model_config = ConfigDict(extra="forbid")

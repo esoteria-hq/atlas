@@ -23,6 +23,8 @@ account.startPlan(0 arguments): invoke atlas:account-start-plan [] -> "answer on
 account.startPlan(3 arguments): invoke atlas:account-start-plan [] -> "answer on atlas:account-start-plan"
 alerts.deviceId(0 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
 alerts.deviceId(3 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
+alerts.dismiss(0 arguments): send atlas:task-dismiss [null] -> undefined
+alerts.dismiss(3 arguments): send atlas:task-dismiss ["a"] -> undefined
 alerts.onNeedsAct(listener): on atlas:needs-act; main telling it: nothing, heard [["told on atlas:needs-act"]]; unsubscribing: off atlas:needs-act
 alerts.onOpen(listener): on atlas:task-open; main telling it: nothing, heard [["told on atlas:task-open"]]; unsubscribing: off atlas:task-open
 alerts.publishNeeds(0 arguments): send atlas:needs [null] -> undefined
@@ -215,6 +217,8 @@ pages.serveApp(0 arguments): invoke atlas:app-page-serve [null,null] -> "answer 
 pages.serveApp(3 arguments): invoke atlas:app-page-serve ["a","b"] -> "answer on atlas:app-page-serve"
 passkey.create(0 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
 passkey.create(3 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
+passkey.selectSecurityKey(0 arguments): invoke atlas:passkey-webauthn-select [null,null] -> "answer on atlas:passkey-webauthn-select"
+passkey.selectSecurityKey(3 arguments): invoke atlas:passkey-webauthn-select ["a","b"] -> "answer on atlas:passkey-webauthn-select"
 passkey.sign(0 arguments): invoke atlas:passkey-sign [null] -> "answer on atlas:passkey-sign"
 passkey.sign(3 arguments): invoke atlas:passkey-sign ["a"] -> "answer on atlas:passkey-sign"
 permissionCoach.act(0 arguments): send permission-coach:action [null] -> undefined
@@ -345,6 +349,8 @@ account.startPlan(0 arguments): invoke atlas:account-start-plan [] -> "answer on
 account.startPlan(3 arguments): invoke atlas:account-start-plan [] -> "answer on atlas:account-start-plan"
 alerts.deviceId(0 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
 alerts.deviceId(3 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
+alerts.dismiss(0 arguments): send atlas:task-dismiss [null] -> undefined
+alerts.dismiss(3 arguments): send atlas:task-dismiss ["a"] -> undefined
 alerts.onNeedsAct(listener): on atlas:needs-act; main telling it: nothing, heard [["told on atlas:needs-act"]]; unsubscribing: off atlas:needs-act
 alerts.onOpen(listener): on atlas:task-open; main telling it: nothing, heard [["told on atlas:task-open"]]; unsubscribing: off atlas:task-open
 alerts.publishNeeds(0 arguments): send atlas:needs [null] -> undefined
@@ -537,6 +543,8 @@ pages.serveApp(0 arguments): invoke atlas:app-page-serve [null,null] -> "answer 
 pages.serveApp(3 arguments): invoke atlas:app-page-serve ["a","b"] -> "answer on atlas:app-page-serve"
 passkey.create(0 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
 passkey.create(3 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
+passkey.selectSecurityKey(0 arguments): invoke atlas:passkey-webauthn-select [null,null] -> "answer on atlas:passkey-webauthn-select"
+passkey.selectSecurityKey(3 arguments): invoke atlas:passkey-webauthn-select ["a","b"] -> "answer on atlas:passkey-webauthn-select"
 passkey.sign(0 arguments): invoke atlas:passkey-sign [null] -> "answer on atlas:passkey-sign"
 passkey.sign(3 arguments): invoke atlas:passkey-sign ["a"] -> "answer on atlas:passkey-sign"
 permissionCoach.act(0 arguments): send permission-coach:action [null] -> undefined
