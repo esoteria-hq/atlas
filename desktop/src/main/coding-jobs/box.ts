@@ -51,6 +51,8 @@ export interface JobBoxPlaces {
   agent: MacCodingAgent;
   /** The Project folder whose side copy the job works in; none for a clone or a new project. */
   project?: ProjectGit | null;
+  /** Resolved real path of a local Project folder when running in `workspace_mode: "direct"`. */
+  direct?: string | null | undefined;
   /** Validated relative dotfolders under HOME for a custom ACP harness (`agent === "acp"`). */
   stateDirs?: readonly string[] | undefined;
   /** True when Pi runs through Atlas's Model Relay (isolated from `~/.pi` and user env keys). */
@@ -64,7 +66,7 @@ export function macJobBox(
   sandboxed: () => boolean = hasSandboxExec,
 ): JobBox {
   return {
-    around: ({ folder, agent, temp, project, stateDirs, relayed }) =>
+    around: ({ folder, agent, temp, project, direct, stateDirs, relayed }) =>
       sandboxed()
         ? {
             program: SANDBOX_EXEC,
@@ -77,6 +79,7 @@ export function macJobBox(
                 ownTemp: temp,
                 agent,
                 project,
+                direct,
                 stateDirs,
                 relayed,
               }),
@@ -155,10 +158,11 @@ const OUTSIDE_XPC = ["com.apple.WorkflowKit.BackgroundShortcutRunner"];
 
 export function jobBoxProfile(places: JobBoxPlaces): string {
   const { folder, home, temp, agent } = places;
+  const repoPlace = places.direct ?? join(folder, REPOSITORY);
   const agentState = places.relayed && agent === "pi" ? [] : AGENTS_STATE[agent];
   const acpStateDirs = agent === "acp" ? safeHarnessStateDirs(places.stateDirs) : [];
   const writable = [
-    join(folder, REPOSITORY),
+    repoPlace,
     join(folder, STATE),
     dirname(temp),
     "/private/tmp",
@@ -170,11 +174,12 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     agent === "claude_code" ? ` (regex #"^${escapeRegex(home)}/${OWN_FILES.source.slice(1)}")` : "";
   const readable = [
     folder,
+    ...(places.direct ? [places.direct] : []),
     places.ownTemp,
     ...places.programs,
-    ...(places.project ? [places.project.common] : []),
+    ...(places.project && !places.direct ? [places.project.common] : []),
   ].map((place) => `(subpath ${quotedPath(place)})`);
-  const own = [join(folder, REPOSITORY), join(folder, STATE), places.ownTemp];
+  const own = [repoPlace, join(folder, STATE), places.ownTemp];
   const inOwn = `(require-any ${own.map((place) => `(subpath ${quotedPath(place)})`).join(" ")})`;
   const sharedTemps = [...SHARED_TEMPS, dirname(temp)]
     .map((place) => `(subpath ${quotedPath(place)})`)
@@ -214,7 +219,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     // box
     // can't read is refused.
     `(allow file-read* ${readable.join(" ")})`,
-    ...(places.project ? projectGitRules(places.project) : []),
+    ...(places.project && !places.direct ? projectGitRules(places.project) : []),
     ...(agent === "atlas" ? [`(deny file-read* (regex #"${skillsAbove(folder)}"))`] : []),
     `(deny process-exec (regex #"${CREDENTIAL_HELPERS}")${agent === "claude_code" ? "" : ' (literal "/usr/bin/security")'})`,
     "(deny network-outbound (remote unix-socket))",

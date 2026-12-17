@@ -189,6 +189,7 @@ export async function startDeviceLine({
           },
           offLimits: offLimitsToJobs,
           ended: (job) => line.codingJobEnded(job),
+          progress: (p) => line.codingJobProgress(p),
         })
       : undefined;
   const clearAway = () => void codingJobs?.clearAway();

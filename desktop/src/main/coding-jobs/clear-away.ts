@@ -77,7 +77,8 @@ export async function clearDoneSideCopies(ports: ClearAwayPorts): Promise<void> 
   if (!existsSync(ports.jobs)) return;
   for (const name of readdirSync(ports.jobs)) {
     const kept = ports.read(name);
-    if (!kept?.project || !kept.end || ports.working(name)) continue;
+    if (!kept?.project || kept.workspace_mode === "direct" || !kept.end || ports.working(name))
+      continue;
     try {
       await clearIfDone(ports, kept, kept.project);
     } catch (error) {

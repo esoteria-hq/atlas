@@ -1,10 +1,13 @@
 // Shared types and shell-quoting helper for Mac coding-job agent drivers.
 import type {
   CodingHarnessSpec,
+  CodingMcpBridge,
   CodingRelay,
   CodingTranscriptEntry,
   MacCodingTrouble,
 } from "../../contract/generated";
+
+export type CodingJobMode = "plan" | "build" | "auto";
 
 export type Line = Record<string, unknown>;
 
@@ -24,10 +27,17 @@ export interface SessionSpec {
   skills: string | null;
   /** The model the user named; none leaves it the coding agent's own. */
   model: string | null;
+  /** The job's metadata folder (`~/Atlas/coding-jobs/<id>`), separate from `repository` when
+   * working in an in-place project folder. */
+  jobFolder?: string;
   /** The ACP harness specification when `agent === "acp"`. */
   harness?: CodingHarnessSpec | null;
   /** Loopback model relay forwarded for Pi/ACP jobs when the engine provides one. */
   relay?: CodingRelay | null;
+  /** Loopback Atlas Context MCP server forwarded for this job when the engine provides one. */
+  mcp?: CodingMcpBridge | null;
+  /** Interactive execution mode (`plan`, `build`, or `auto`). */
+  mode?: CodingJobMode;
 }
 
 /** The job's process as it is run: its shell command line, which anyone listing processes can
@@ -77,9 +87,8 @@ export interface Program {
   ): Line[] | null;
   /** The lines that stop its running turn, keeping its session; none when no turn runs. */
   interrupt(said: Line[], number: number): Line[];
-  /** Its own requests not yet `answered`, each with the line answering it: the job runs it
-   * without asking, so whatever it asks is refused and it carries on. */
-  answers(said: Line[], answered: ReadonlySet<string>): [string, Line][];
+  /** Its own requests not yet `answered`, each with the line answering it. */
+  answers(said: Line[], answered: ReadonlySet<string>, mode?: CodingJobMode): [string, Line][];
   /** Whether every one of the `told` tellings was taken and no turn runs. */
   idle(said: Line[], told: number): boolean;
   /** How its last turn went, from what the process said; `stopped` when Atlas ended it. */

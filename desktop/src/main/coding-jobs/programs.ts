@@ -1,6 +1,8 @@
 // How the user's own coding agents run a coding job on this Mac, one live session each, ported from
 // the cloud computer's drivers (cloud_computer/cloud_computer/claude_code.py and codex.py)
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type {
   CodingToolStep,
   CodingTranscriptEntry,
@@ -9,8 +11,10 @@ import type {
 import { isRecord, readJson } from "../../shared/narrow";
 import { boxShellOf } from "../mac-commands/shell";
 import { acpProgram } from "./acp-program";
+import { STATE } from "./box";
 import { piProgram } from "./pi-program";
 import {
+  type CodingJobMode,
   type Line,
   type Outcome,
   type Program,
@@ -23,7 +27,7 @@ import { asEntries, type Said, said as message, step, target } from "./transcrip
 import { COMPUTER } from "../computer-word";
 
 export { quoted };
-export type { Line, Outcome, Program, SessionSpec, Shown, Turn };
+export type { CodingJobMode, Line, Outcome, Program, SessionSpec, Shown, Turn };
 
 /** The line a process's command line writes before the coding agent's own when its program is
  * gone, as the cloud computer's drivers write it (cloud_computer/cloud_computer/own_agents.py). */
@@ -49,7 +53,7 @@ export function jsonLines(text: string): Line[] {
     .filter(isRecord);
 }
 
-export function claudeFlags(spec: SessionSpec): string[] {
+export function claudeFlags(spec: SessionSpec, mcpConfigPath?: string | null): string[] {
   return [
     "-p",
     "--input-format",
@@ -64,6 +68,7 @@ export function claudeFlags(spec: SessionSpec): string[] {
     ...(spec.brief ? ["--append-system-prompt", spec.brief] : []),
     ...(spec.model ? ["--model", spec.model] : []),
     ...(spec.skills ? ["--plugin-dir", spec.skills] : []),
+    ...(mcpConfigPath ? ["--mcp-config", mcpConfigPath] : []),
   ];
 }
 
@@ -79,12 +84,38 @@ const claudeCode: Program = {
   command: "claude",
   newSession: () => crypto.randomUUID(),
   process: (spec) => {
+    let mcpConfigPath: string | null = null;
+    if (spec.mcp) {
+      const stateDir = join(spec.jobFolder ?? dirname(spec.repository), STATE);
+      mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+      mcpConfigPath = join(stateDir, "mcp-config.json");
+      writeFileSync(
+        mcpConfigPath,
+        `${JSON.stringify(
+          {
+            mcpServers: {
+              atlas: {
+                type: "http",
+                url: spec.mcp.url,
+                headers: { Authorization: `Bearer ${spec.mcp.token}` },
+              },
+            },
+          },
+          null,
+          2,
+        )}\n`,
+        { mode: 0o600 },
+      );
+    }
     const command =
       installedOrMark(spec) +
       `cd ${quoted(spec.repository)} && DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` +
-      ` exec ${quoted(spec.binary)} ${claudeFlags(spec).map(quoted).join(" ")}` +
+      ` exec ${quoted(spec.binary)} ${claudeFlags(spec, mcpConfigPath).map(quoted).join(" ")}` +
       ` >>${quoted(spec.output)} 2>>${quoted(spec.log)}`;
-    return { command, env: {} };
+    const env: Record<string, string> = spec.mcp
+      ? { ATLAS_MCP_URL: spec.mcp.url, ATLAS_MCP_TOKEN: spec.mcp.token }
+      : {};
+    return { command, env };
   },
   opening: () => [],
   tell: (_said, _number, text, shown) => [

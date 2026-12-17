@@ -4,7 +4,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync 
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { CodingRelay, CodingStartParams } from "../../src/contract/generated";
+import {
+  CODING_JOBS,
+  type CodingRelay,
+  type CodingStartParams,
+} from "../../src/contract/generated";
 import { PROGRAMS } from "../../src/main/coding-jobs/programs";
 import { foundBy } from "../../src/main/coding-jobs/user-tools";
 import {
@@ -136,55 +140,58 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
     expect(runner.busy()).toBe(false);
   });
 
-  const THIRD = "job-0123456789abcdef0123456b";
+  const OVER_LIMIT = "job-0123456789abcdef012345ff";
   const startJob = (runner: ReturnType<typeof testComputer>["runner"], jobId: string) =>
     runner.handlers["coding.start"]({ ...START, job_id: jobId, work_branch: `atlas/${jobId}` });
-  const runningTwo = async (runner: ReturnType<typeof testComputer>["runner"]) => {
-    const second = "job-0123456789abcdef0123456a";
-    for (const jobId of [JOB, second])
-      expect((await startJob(runner, jobId)).state).toBe("working");
-    return [JOB, second] as const;
+  const runningAtLimit = async (runner: ReturnType<typeof testComputer>["runner"]) => {
+    const ids = Array.from({ length: CODING_JOBS.mostRunning }, (_, i) =>
+      i === 0 ? JOB : `job-0123456789abcdef012345a${i}`,
+    );
+    for (const jobId of ids) expect((await startJob(runner, jobId)).state).toBe("working");
+    return ids;
   };
   const stateOf = async (runner: ReturnType<typeof testComputer>["runner"], jobId: string) =>
     (await runner.handlers["coding.status"]({ job_id: jobId })).state;
 
   it("takes a start past the jobs it runs at once, which waits its turn and starts by itself when one ends", async () => {
     const { home, runner, ended } = testComputer("sleep");
-    const [first, second] = await runningTwo(runner);
+    const [first, second] = await runningAtLimit(runner);
+    if (!first || !second) throw new Error("expected at least two running jobs");
 
-    const waiting = await startJob(runner, THIRD);
+    const waiting = await startJob(runner, OVER_LIMIT);
 
-    expect(waiting).toMatchObject({ job_id: THIRD, state: "waiting" });
+    expect(waiting).toMatchObject({ job_id: OVER_LIMIT, state: "waiting" });
     await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(await stateOf(runner, THIRD)).toBe("waiting");
-    expect(existsSync(join(home, "Atlas", "coding-jobs", THIRD, "repo"))).toBe(false);
+    expect(await stateOf(runner, OVER_LIMIT)).toBe("waiting");
+    expect(existsSync(join(home, "Atlas", "coding-jobs", OVER_LIMIT, "repo"))).toBe(false);
     await runner.handlers["coding.stop"]({ job_id: first });
-    let state = await stateOf(runner, THIRD);
+    let state = await stateOf(runner, OVER_LIMIT);
     const deadline = Date.now() + 15_000;
     while (state !== "working" && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 50));
-      state = await stateOf(runner, THIRD);
+      state = await stateOf(runner, OVER_LIMIT);
     }
     expect(state).toBe("working");
-    await until(() => existsSync(join(home, "Atlas", "coding-jobs", THIRD, "repo", ".git")));
+    await until(() => existsSync(join(home, "Atlas", "coding-jobs", OVER_LIMIT, "repo", ".git")));
     expect(await stateOf(runner, second)).toBe("working");
     expect(ended.map((each) => each.job_id)).toEqual([first]);
   });
 
   it("never starts a job stopped while it waits", async () => {
     const { home, runner, ended } = testComputer("sleep");
-    const [first] = await runningTwo(runner);
-    expect((await startJob(runner, THIRD)).state).toBe("waiting");
+    const [first] = await runningAtLimit(runner);
+    if (!first) throw new Error("expected a running job");
+    expect((await startJob(runner, OVER_LIMIT)).state).toBe("waiting");
 
-    const stopped = await runner.handlers["coding.stop"]({ job_id: THIRD });
+    const stopped = await runner.handlers["coding.stop"]({ job_id: OVER_LIMIT });
 
     expect(stopped.state).toBe("stopped");
     await runner.handlers["coding.stop"]({ job_id: first });
     await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(await stateOf(runner, THIRD)).toBe("stopped");
-    expect(existsSync(join(home, "Atlas", "coding-jobs", THIRD, "repo"))).toBe(false);
+    expect(await stateOf(runner, OVER_LIMIT)).toBe("stopped");
+    expect(existsSync(join(home, "Atlas", "coding-jobs", OVER_LIMIT, "repo"))).toBe(false);
     expect(ended.map((each) => [each.job_id, each.state])).toEqual([
-      [THIRD, "stopped"],
+      [OVER_LIMIT, "stopped"],
       [first, "stopped"],
     ]);
   });

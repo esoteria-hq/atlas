@@ -1,9 +1,17 @@
 // Generic Agent Client Protocol (ACP) JSON-RPC 2.0 stdio driver for user-configured open-source
 // coding harnesses on macOS and Linux.
-import type { CodingTranscriptEntry, MacCodingTrouble } from "../../contract/generated";
+import type {
+  CodingJobPermissionDecision,
+  CodingPendingPermission,
+  CodingPermissionOption,
+  CodingPermissionOptionKind,
+  CodingTranscriptEntry,
+  MacCodingTrouble,
+} from "../../contract/generated";
 import { isRecord } from "../../shared/narrow";
 import { COMPUTER } from "../computer-word";
 import {
+  type CodingJobMode,
   type Line,
   type Outcome,
   type Program,
@@ -96,6 +104,144 @@ function troubleOf(code: number | null, messageText: string): MacCodingTrouble |
   if (NO_KEY_HINTS.some((hint) => lower.includes(hint))) return "not_signed_in";
   if (AUTH_HINTS.some((hint) => lower.includes(hint))) return "bad_key";
   return null;
+}
+
+const PLAN_READ_ONLY_KINDS = new Set(["read", "search", "think"]);
+
+export function acpRequestKey(id: unknown): string {
+  return typeof id === "string" ? id : JSON.stringify(id);
+}
+
+function isAnswered(id: unknown, answered: ReadonlySet<string>): boolean {
+  return answered.has(acpRequestKey(id)) || answered.has(JSON.stringify(id));
+}
+
+function isReadOnlyPermission(params: unknown): boolean {
+  if (!isRecord(params)) return false;
+  const toolCall = isRecord(params["toolCall"]) ? params["toolCall"] : null;
+  const kind =
+    typeof toolCall?.["kind"] === "string"
+      ? toolCall["kind"].toLowerCase()
+      : typeof params["kind"] === "string"
+        ? params["kind"].toLowerCase()
+        : "";
+  return PLAN_READ_ONLY_KINDS.has(kind);
+}
+
+function permissionOptionKind(raw: unknown): CodingPermissionOptionKind | undefined {
+  if (typeof raw !== "string") return undefined;
+  switch (raw) {
+    case "allow_once":
+    case "allow_always":
+    case "reject_once":
+    case "reject_always":
+    case "other":
+      return raw;
+    default:
+      return "other";
+  }
+}
+
+function parsePermissionOptions(params: Record<string, unknown>): CodingPermissionOption[] {
+  if (!Array.isArray(params["options"])) return [];
+  const options: CodingPermissionOption[] = [];
+  for (const raw of params["options"]) {
+    if (!isRecord(raw)) continue;
+    const rawId = raw["optionId"] ?? raw["id"];
+    if (typeof rawId !== "string" || !rawId) continue;
+    const rawLabel = raw["name"] ?? raw["label"] ?? raw["kind"] ?? rawId;
+    const kind = permissionOptionKind(raw["kind"]);
+    options.push({
+      id: rawId,
+      label: String(rawLabel),
+      ...(kind ? { kind } : {}),
+    });
+  }
+  return options;
+}
+
+/** Returns the first unanswered ACP `session/request_permission` prompt, or null when none
+ * waits. */
+export function pendingPermissionOf(
+  said: Line[],
+  answered: ReadonlySet<string>,
+): CodingPendingPermission | null {
+  for (const event of said) {
+    if (event["method"] !== "session/request_permission" || !("id" in event)) continue;
+    if (isAnswered(event["id"], answered)) continue;
+    const params = isRecord(event["params"]) ? event["params"] : {};
+    const toolCall = isRecord(params["toolCall"]) ? params["toolCall"] : null;
+    const rawInput = isRecord(toolCall?.["rawInput"])
+      ? toolCall["rawInput"]
+      : isRecord(params["rawInput"])
+        ? params["rawInput"]
+        : {};
+    const tool = String(
+      toolCall?.["kind"] ?? toolCall?.["name"] ?? params["tool"] ?? toolCall?.["title"] ?? "tool",
+    );
+    const title = String(toolCall?.["title"] ?? params["title"] ?? tool);
+    const command =
+      typeof rawInput["command"] === "string"
+        ? rawInput["command"]
+        : typeof params["command"] === "string"
+          ? params["command"]
+          : target(rawInput) || null;
+    const options = parsePermissionOptions(params);
+    return {
+      request_id: acpRequestKey(event["id"]),
+      tool,
+      title,
+      ...(command ? { command } : { command: null }),
+      options,
+    };
+  }
+  return null;
+}
+
+/** Finds an unanswered ACP permission request by `requestId` so its original JSON-RPC id and
+ * options can be answered cleanly. */
+export function findPendingPermissionEvent(
+  said: Line[],
+  answered: ReadonlySet<string>,
+  requestId: string,
+): { rawId: unknown; options: CodingPermissionOption[] } | null {
+  for (const event of said) {
+    if (event["method"] !== "session/request_permission" || !("id" in event)) continue;
+    if (isAnswered(event["id"], answered)) continue;
+    if (acpRequestKey(event["id"]) !== requestId && JSON.stringify(event["id"]) !== requestId) {
+      continue;
+    }
+    const params = isRecord(event["params"]) ? event["params"] : {};
+    return { rawId: event["id"], options: parsePermissionOptions(params) };
+  }
+  return null;
+}
+
+/** Builds the JSON-RPC 2.0 response line answering an ACP `session/request_permission` call. */
+export function permissionReplyLine(
+  requestId: string | number,
+  decision: CodingJobPermissionDecision,
+  optionId?: string | null,
+): Line {
+  if (decision === "deny") {
+    return {
+      jsonrpc: "2.0",
+      id: requestId,
+      result: { outcome: { outcome: "cancelled" } },
+    };
+  }
+  if (optionId) {
+    return {
+      jsonrpc: "2.0",
+      id: requestId,
+      result: { outcome: { outcome: "selected", optionId } },
+    };
+  }
+  return {
+    jsonrpc: "2.0",
+    id: requestId,
+    result: { outcome: { kind: decision } },
+  };
 }
 
 function permissionOutcome(params: unknown): Record<string, unknown> {
@@ -259,7 +405,10 @@ export const acpProgram: Program = {
     const command =
       check +
       `cd ${quoted(spec.repository)} && (printf '%s\\n' ${initLine}; exec cat) | exec ${argv}`;
-    return { command, env: {} };
+    const env: Record<string, string> = spec.mcp
+      ? { ATLAS_MCP_URL: spec.mcp.url, ATLAS_MCP_TOKEN: spec.mcp.token }
+      : {};
+    return { command, env };
   },
   opening: (spec: SessionSpec, said: Line[]) => {
     const initReply = answerOf(said, INIT);
@@ -269,13 +418,23 @@ export const acpProgram: Program = {
     const caps =
       result && isRecord(result["agentCapabilities"]) ? result["agentCapabilities"] : null;
     const canLoad = Boolean(caps?.["loadSession"]);
+    const mcpServers = spec.mcp
+      ? [
+          {
+            name: "atlas",
+            type: "http",
+            url: spec.mcp.url,
+            headers: [{ name: "Authorization", value: `Bearer ${spec.mcp.token}` }],
+          },
+        ]
+      : [];
     if (spec.resume && spec.session && canLoad) {
       return [
         {
           jsonrpc: "2.0",
           id: SESSION,
           method: "session/load",
-          params: { sessionId: spec.session, cwd: spec.repository, mcpServers: [] },
+          params: { sessionId: spec.session, cwd: spec.repository, mcpServers },
         },
       ];
     }
@@ -284,7 +443,7 @@ export const acpProgram: Program = {
         jsonrpc: "2.0",
         id: SESSION,
         method: "session/new",
-        params: { cwd: spec.repository, mcpServers: [] },
+        params: { cwd: spec.repository, mcpServers },
       },
     ];
   },
@@ -318,19 +477,24 @@ export const acpProgram: Program = {
     if (!sessionId) return [];
     return [{ jsonrpc: "2.0", method: "session/cancel", params: { sessionId } }];
   },
-  answers: (said: Line[], answered: ReadonlySet<string>) => {
+  answers: (said: Line[], answered: ReadonlySet<string>, mode: CodingJobMode = "auto") => {
     const replies: [string, Line][] = [];
     for (const event of said) {
       if (!("id" in event) || typeof event["method"] !== "string") continue;
-      const key = JSON.stringify(event["id"]);
-      if (answered.has(key)) continue;
+      if (isAnswered(event["id"], answered)) continue;
+      const key = acpRequestKey(event["id"]);
       if (event["method"] === "session/request_permission") {
+        if (mode === "build") continue;
+        const outcome =
+          mode === "plan" && !isReadOnlyPermission(event["params"])
+            ? { outcome: "cancelled" }
+            : permissionOutcome(event["params"]);
         replies.push([
           key,
           {
             jsonrpc: "2.0",
             id: event["id"],
-            result: { outcome: permissionOutcome(event["params"]) },
+            result: { outcome },
           },
         ]);
       } else {

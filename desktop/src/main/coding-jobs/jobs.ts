@@ -16,7 +16,6 @@ import {
   realpathSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { basename, extname, join, relative } from "node:path";
@@ -26,9 +25,10 @@ import {
   type CodingCommit,
   type CodingHarnessSpec,
   type CodingJobOnTheMac,
+  type CodingMcpBridge,
+  type CodingProgressOnTheMac,
   type CodingRelay,
   type CodingStartParams,
-  type CodingTranscriptEntry,
   type MacCodingAgent,
 } from "../../contract/generated";
 import type { DeviceHandlers } from "../device/asks";
@@ -47,24 +47,17 @@ import {
   STATE,
   TempRefused,
 } from "./box";
+import { directActionHandlers } from "./direct-actions";
 import { OpenCodeDown } from "./opencode";
+import { mcpAddress } from "./mcp-bridge";
 import { relayAddress } from "./relay";
 import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
-import { jsonLines, PROGRAMS, quoted } from "./programs";
-import {
-  commitsIn,
-  diffIn,
-  type GitRead,
-  namedIn,
-  progressIn,
-  savedArtifacts,
-  transcriptDiffIn,
-} from "./progress";
+import { PROGRAMS, quoted } from "./programs";
+import { commitsIn, type GitRead, namedIn, progressIn, savedArtifacts } from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
 import { leftLocks, SWEEP_TIMES, type SweepTimes } from "./left-locks";
-import { readPullRequest } from "./pull-request";
 import { makeRepository } from "./clone";
 import {
   chooseSideCopy,
@@ -74,10 +67,10 @@ import {
   projectGit,
   publishSideCopy,
 } from "./side-copy";
-import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
   type Ask,
   BROKE,
+  decorateFirstPrompt,
   HALTS,
   initialKept,
   type Kept,
@@ -93,13 +86,7 @@ import {
   pushedOf,
 } from "./turn";
 import { deliver, IMAGE_TYPES, NotHanded, told } from "./uploads";
-import {
-  agentNameOf,
-  checkCommands,
-  refuseWithoutGit,
-  resolveAgentBinary,
-  withoutGh,
-} from "./user-tools";
+import { agentNameOf, refuseWithoutGit, resolveAgentBinary, withoutGh } from "./user-tools";
 import { COMPUTER } from "../computer-word";
 
 export const CODING_JOBS_FOLDER = "Atlas/coding-jobs";
@@ -133,6 +120,7 @@ export interface CodingJobPorts {
   paths?: CodingJobPaths;
   host?: CodingJobHost;
   ended(job: CodingJobOnTheMac): void;
+  progress?(progress: CodingProgressOnTheMac): void;
 }
 
 export interface LocalCodingJobs {
@@ -195,6 +183,15 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     if (relay) tokens.set(jobId, relay.token);
     return relay?.base_url;
   };
+  const mcpTokens = new Map<string, string>();
+  const mcpOf = (kept: Kept): CodingMcpBridge | null => {
+    const token = mcpTokens.get(kept.job_id);
+    const url = kept.mcp_url && mcpAddress(kept.mcp_url, ports.host?.engine?.() ?? null);
+    return url && token ? { url, token } : null;
+  };
+  const rememberMcp = (jobId: string, mcp: CodingMcpBridge | null | undefined) => {
+    if (mcp) mcpTokens.set(jobId, mcp.token);
+  };
   const secrets = new Map<string, Record<string, string>>();
   const named = (jobId: string, given: Record<string, string> | undefined) => {
     if (given && Object.keys(given).length > 0) secrets.set(jobId, given);
@@ -205,6 +202,11 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   const env = { ...ports.env, GIT_TERMINAL_PROMPT: "0", GH_PROMPT_DISABLED: "1" };
 
   const folderOf = (jobId: string) => join(root, jobId);
+  const directFolderOf = (kept: Kept) =>
+    kept.workspace_mode === "direct" ? (kept.project?.folder ?? null) : null;
+  const isDirect = (kept: Kept) => directFolderOf(kept) !== null;
+  const repositoryOf = (kept: Kept) =>
+    directFolderOf(kept) ?? join(folderOf(kept.job_id), REPOSITORY);
   const tempOf = (jobId: string) => jobTemp(jobId, ports.paths?.temps);
   const realFolderOf = (jobId: string) => {
     try {
@@ -232,8 +234,10 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   ): BoxedJob => ({ folder: folderOf(id), agent, temp: tempOf(id), ...opts });
   const boxedCommand = async (kept: Kept, command: string) => {
     const path = (await boxEnvOf(kept)).PATH;
+    const direct = directFolderOf(kept);
     const job = boxedJob(kept.job_id, kept.agent, {
-      project: projectGit(kept.project),
+      project: direct !== null ? null : projectGit(kept.project),
+      direct,
       path,
       stateDirs: kept.harness?.state_dirs,
       relayed: isRelayedPi(kept),
@@ -262,11 +266,12 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     async (gitArgs) =>
       collected(
         await boxedCommand(kept, `git ${gitArgs}`),
-        join(folderOf(kept.job_id), REPOSITORY),
+        repositoryOf(kept),
         await boxEnvOf(kept),
       );
   const progressOf = (kept: Kept, named: readonly string[] | null) =>
-    progressIn(readerOf(kept), join(folderOf(kept.job_id), REPOSITORY), kept.start, named, shown);
+    progressIn(readerOf(kept), repositoryOf(kept), kept.start, named, shown);
+  const changesOf = async (kept: Kept) => (await progressOf(kept, null)).changes ?? null;
 
   const report = async (kept: Kept, restarted = false): Promise<CodingJobOnTheMac> => {
     if (kept.end && !live.has(kept.job_id)) return { ...kept.end, restarted };
@@ -291,7 +296,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     // An end that never reached its turn's close (Atlas quit, a fault) still shows the pictures
     // earlier turns named that are still saved.
     const remembered = kept.named.length
-      ? savedArtifacts(join(folder, REPOSITORY), kept.named, shown)
+      ? savedArtifacts(repositoryOf(kept), kept.named, shown)
       : [];
     kept.end = {
       job_id: kept.job_id,
@@ -305,6 +310,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     keep(kept);
     live.delete(kept.job_id);
     tokens.delete(kept.job_id);
+    mcpTokens.delete(kept.job_id);
     secrets.delete(kept.job_id);
     if (tell) ports.ended(kept.end);
     letIn();
@@ -324,18 +330,20 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   };
 
   const prepare = async (kept: Kept): Promise<string | null> => {
-    const repository = join(folderOf(kept.job_id), REPOSITORY);
+    const repository = repositoryOf(kept);
     mkdirSync(join(folderOf(kept.job_id), STATE), { recursive: true, mode: 0o700 });
-    const problem = kept.project
-      ? await makeSideCopy(
-          run,
-          kept.project,
-          { ...(kept.branch !== null && { ended: kept.branch }), work: kept.work_branch },
-          repository,
-        )
-      : existsSync(join(repository, ".git"))
-        ? null
-        : await makeRepository(run, folderOf(kept.job_id), kept, cloneUrl);
+    const problem = isDirect(kept)
+      ? null
+      : kept.project
+        ? await makeSideCopy(
+            run,
+            kept.project,
+            { ...(kept.branch !== null && { ended: kept.branch }), work: kept.work_branch },
+            repository,
+          )
+        : existsSync(join(repository, ".git"))
+          ? null
+          : await makeRepository(run, folderOf(kept.job_id), kept, cloneUrl);
     if (problem) return problem;
     if (kept.identity === undefined) {
       const [name, email] = await Promise.all(
@@ -372,7 +380,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   };
 
   const commitsOf = (kept: Kept, branch: string) => {
-    const from = kept.project ? `--git-dir=${quoted(kept.project.common)} ` : "";
+    const from = kept.project && !isDirect(kept) ? `--git-dir=${quoted(kept.project.common)} ` : "";
     const read: GitRead = (gitArgs) => readerOf(kept)(from + gitArgs);
     return commitsIn(read, workRange(kept.start, branch));
   };
@@ -401,7 +409,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       draft: kept.draft,
       prUrl: before?.prUrl ?? null,
     };
-    const repository = join(folderOf(kept.job_id), REPOSITORY);
+    const repository = repositoryOf(kept);
     const to = { url: cloneUrl(repo ?? ""), pr: repo ? { repo, into: kept.into ?? null } : null };
     const packed = !project ? join(folderOf(kept.job_id), STATE, "work.bundle") : undefined;
     try {
@@ -439,10 +447,14 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   };
 
   const take = (kept: Kept, ask: Ask): Said => {
-    const repository = join(folderOf(kept.job_id), REPOSITORY);
+    const repository = repositoryOf(kept);
     const attached = ask.attachments ?? [];
     const handed = deliver(repository, join(folderOf(kept.job_id), EXCLUDES), attached);
-    const text = told(ask.prompt, handed);
+    const prompt =
+      kept.turns === 1 && !kept.resumable
+        ? decorateFirstPrompt(ask.prompt, kept.mode, kept.skills)
+        : ask.prompt;
+    const text = told(prompt, handed);
     writeFileSync(join(folderOf(kept.job_id), `turn-${kept.turns}.txt`), text, { mode: 0o600 });
     keep(kept);
     const shown = handed.flatMap((each, at) => {
@@ -464,14 +476,19 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
 
   const turns: TurnPorts = {
     folderOf,
+    repositoryOf,
+    home: ports.home,
     keep,
     spawnBoxed,
     take,
     stop,
     skills: ports.paths?.skills,
     relayOf,
+    mcpOf,
     secretsOf: (jobId) => secrets.get(jobId),
     keepMessages,
+    onProgress: ports.progress,
+    changesOf,
   };
 
   const work = async (kept: Kept, state: Live, first: Ask) => {
@@ -498,7 +515,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     for (let ask = first; ;) {
       // Locks an earlier turn left that are still waiting keep that turn's start, so this turn's
       // end sweeps them too.
-      if (kept.project && !kept.turn_locks) {
+      if (kept.project && !isDirect(kept) && !kept.turn_locks) {
         kept.turn_locks = await gitLocksNow(kept.project.common);
         keep(kept);
       }
@@ -508,12 +525,12 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
           : await ownSession(turns, kept, kept.agent, state, binary, ask);
       // What its turn left working outside its process group ends with the turn.
       await strays?.stop(placesOf(kept.job_id));
-      if (kept.project) clearLinks(kept.project);
-      await turnLocks.clear(kept);
+      if (kept.project && !isDirect(kept)) clearLinks(kept.project);
+      if (!isDirect(kept)) await turnLocks.clear(kept);
       kept.branch = await endedOn(run, kept, folderOf(kept.job_id));
       const commits = await commitsOf(kept, kept.branch);
       const ended = state.halted === null ? outcome : { ...outcome, ...HALTS[state.halted] };
-      const repository = join(folderOf(kept.job_id), REPOSITORY);
+      const repository = repositoryOf(kept);
       kept.named = namedIn(repository, outcome.summary, kept.named);
       const progress = await progressOf(kept, kept.named);
       const published =
@@ -552,6 +569,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       interrupting: false,
       ending: false,
       telling: Promise.resolve(),
+      pendingPermission: null,
       done: Promise.resolve(),
     };
     live.set(kept.job_id, state);
@@ -599,10 +617,10 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       const kept = read(name);
       if (!kept) continue;
       if (!kept.end) {
-        if (kept.project) clearLinks(kept.project);
+        if (kept.project && !isDirect(kept)) clearLinks(kept.project);
         finish(kept, { state: "failed", error: QUIT }, false);
       }
-      void turnLocks.clear(kept);
+      if (!isDirect(kept)) void turnLocks.clear(kept);
     }
   }
 
@@ -642,6 +660,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
           const noGh = await withoutGh(run, ports.home, params.repo ?? null, side);
           mkdirSync(folderOf(params.job_id), { recursive: true, mode: 0o700 });
           const kept = initialKept(params, relayed(params.job_id, params.relay) ?? null, side);
+          rememberMcp(params.job_id, params.mcp);
           keep(kept);
           named(params.job_id, params.secrets);
           begin(kept, { prompt: params.prompt, attachments: params.attachments ?? [] });
@@ -712,64 +731,39 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
         return report(found(job_id));
       },
       "coding.status": async ({ job_id }) => report(found(job_id)),
-      "coding.dump": async ({ job_id }) => {
-        found(job_id);
-        const folder = folderOf(job_id);
-        const transcript = join(folder, "transcript.jsonl");
-        const events = join(folder, "events.jsonl");
-        const served = live.get(job_id)?.served;
-        if (served)
-          keepMessages(job_id, await served.server.messages(served.session).catch(() => []));
-        if (existsSync(events)) copyFileSync(events, transcript);
-        else writeFileSync(transcript, "");
-        return { path: shown(transcript), bytes: statSync(transcript).size };
-      },
-      "coding.transcript": async ({ job_id }) => {
-        const kept = found(job_id);
-        const repo = join(folderOf(job_id), REPOSITORY);
-        const events = jsonLines(readText(join(folderOf(job_id), "events.jsonl")));
-        const diff = await transcriptDiffIn(readerOf(kept), repo, kept.start).catch(() => null);
-        const read = (entries: CodingTranscriptEntry[]) => ({
-          job_id,
-          ...newest(fromRepository(entries, repo)),
-          ...(diff ? { diff } : {}),
-        });
-        if (kept.agent !== "atlas") return read(PROGRAMS[kept.agent].entries(events));
-        const served = live.get(job_id)?.served;
-        const messages = served
-          ? await served.server.messages(served.session).catch(() => events)
-          : events;
-        return read(openCodeEntries(messages));
-      },
       "coding.remove": async ({ job_id }) => {
         const state = live.get(job_id);
         if (state) await halt(state, "stopped");
-        const removed = await removeJob(run, root, job_id, read(job_id)?.project);
+        const existing = read(job_id);
+        const removed = await removeJob(
+          run,
+          root,
+          job_id,
+          existing?.workspace_mode === "direct" ? null : existing?.project,
+        );
         removeTemp(tempOf(job_id));
         return { job_id, removed };
       },
-      "coding.pull_request": async ({ job_id }) =>
-        readPullRequest(run, job_id, found(job_id).pr_url, pushes),
-      "coding.check": async ({ commands }) => ({
-        installed: await checkCommands(run, ports.home, commands ?? []),
-      }),
-      "coding.diff": async ({ job_id }) => {
-        const kept = found(job_id);
-        const diff = await diffIn(readerOf(kept), join(folderOf(job_id), REPOSITORY), kept.start);
-        return { job_id, ...diff };
-      },
-      "coding.open_folder": async ({ job_id }) => {
-        found(job_id);
-        const repoFolder = join(folderOf(job_id), REPOSITORY);
-        if (!existsSync(repoFolder) || !ports.host?.openFolder) return { job_id, opened: false };
-        return { job_id, opened: await ports.host.openFolder(repoFolder) };
-      },
-      "coding.files": async () => ({ files: [] }),
-      "coding.permission_reply": async ({ job_id }) => ({ job_id, accepted: false }),
-      "coding.git_action": async ({ job_id }) => ({
-        job_id,
-        ok: false,
-        detail: "Git action handler not wired yet.",
+      ...directActionHandlers({
+        home: ports.home,
+        pushes,
+        env,
+        run,
+        offLimits: ports.offLimits,
+        shown,
+        found,
+        liveOf: (jobId) => live.get(jobId),
+        folderOf,
+        repositoryOf,
+        keep,
+        keepMessages,
+        readerOf,
+        commitsOf,
+        publish,
+        changesOf,
+        turns,
+        progress: ports.progress,
+        openFolder: ports.host?.openFolder,
       }),
     },
     tellAgain: () => {

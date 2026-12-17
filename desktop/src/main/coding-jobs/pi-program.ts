@@ -279,10 +279,13 @@ export const piProgram: Program = {
   process: (spec: SessionSpec) => {
     const marker = quoted(JSON.stringify(NOT_INSTALLED));
     const check = `[ -x ${quoted(spec.binary)} ] || { echo ${marker} >>${quoted(spec.output)}; exit 3; }; `;
-    const jobFolder = dirname(spec.repository);
+    const jobFolder = spec.jobFolder ?? dirname(spec.repository);
     const sessionDir = join(jobFolder, STATE, `pi-${spec.session ?? "default"}`);
     const flags = ["--mode", "rpc", "--session-dir", sessionDir, "--offline"];
-    const env: Record<string, string> = { PI_TELEMETRY: "0" };
+    const env: Record<string, string> = {
+      PI_TELEMETRY: "0",
+      ...(spec.mcp ? { ATLAS_MCP_URL: spec.mcp.url, ATLAS_MCP_TOKEN: spec.mcp.token } : {}),
+    };
     if (spec.resume) flags.push("--continue");
     if (spec.relay && !spec.model) {
       const relayDir = join(jobFolder, STATE, "pi-relay");

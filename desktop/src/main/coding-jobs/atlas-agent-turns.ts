@@ -5,12 +5,14 @@ import { randomBytes } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import type { CodingRelay, MacReplyMode } from "../../contract/generated";
+import type { CodingMcpBridge, CodingRelay, MacReplyMode } from "../../contract/generated";
 import { failure, lastWords, type News, OpenCodeDown, OpenCodeServer, serve } from "./opencode";
 import type { Outcome } from "./programs";
+import { forwardMcp } from "./mcp-bridge";
 import { forwardRelay } from "./relay";
-import { REPOSITORY, STATE } from "./box";
+import { STATE } from "./box";
 import { giveSkills } from "./skills";
+import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
   type Ask,
   closed,
@@ -43,9 +45,20 @@ export async function served(
     return settledAs("failed", "Atlas's coding agent has no model relay token.", kept);
   }
   const forwarder = await forwardRelay(() => ports.relayOf(kept));
+  const mcpForwarder =
+    ports.mcpOf?.(kept) != null ? await forwardMcp(() => ports.mcpOf?.(kept) ?? null) : null;
   try {
-    return await servedThrough(ports, kept, state, binary, first, forwarder.relay);
+    return await servedThrough(
+      ports,
+      kept,
+      state,
+      binary,
+      first,
+      forwarder.relay,
+      mcpForwarder?.mcp ?? null,
+    );
   } finally {
+    await mcpForwarder?.close();
     await forwarder.close();
   }
 }
@@ -57,9 +70,10 @@ async function servedThrough(
   binary: string,
   first: Said,
   relay: CodingRelay,
+  mcp: CodingMcpBridge | null,
 ): Promise<Outcome> {
   const folder = ports.folderOf(kept.job_id);
-  const repository = join(folder, REPOSITORY);
+  const repository = ports.repositoryOf(kept);
   const log = join(folder, "agent.log");
   const logFrom = existsSync(log) ? statSync(log).size : 0;
   const port = await freePort();
@@ -73,7 +87,8 @@ async function servedThrough(
     relay,
     password,
     brief: kept.brief,
-    skills: giveSkills(ports.skills, folder, "atlas"),
+    skills: giveSkills(ports.skills, folder, "atlas", { home: ports.home, repository }),
+    mcp,
   });
   const child = await ports.spawnBoxed({
     kept,
@@ -107,6 +122,25 @@ async function servedThrough(
     state.served = { server, session };
     for (const waited of state.pending.splice(0))
       await tell(ports, kept, state, waited, waited.mode);
+    let lastProgressDigest = "";
+    const pushProgress = async () => {
+      if (!ports.onProgress) return;
+      const current = await server.messages(session).catch(() => null);
+      if (!current) return;
+      const { entries, cut } = newest(fromRepository(openCodeEntries(current), repository));
+      const changes = (await ports.changesOf?.(kept).catch(() => null)) ?? null;
+      const digest = JSON.stringify({ entries, cut, changes });
+      if (digest === lastProgressDigest) return;
+      lastProgressDigest = digest;
+      ports.onProgress({
+        job_id: kept.job_id,
+        entries,
+        cut,
+        changes,
+        pending_permission: null,
+      });
+    };
+    await pushProgress();
     for (;;) {
       let news: News;
       try {
@@ -117,7 +151,10 @@ async function servedThrough(
         await pause(AGAIN_MS);
         continue;
       }
-      if (news === null || news === "stepped") continue;
+      if (news === null || news === "stepped") {
+        await pushProgress();
+        continue;
+      }
       if (state.interrupting) {
         await pause(AGAIN_MS);
         continue;

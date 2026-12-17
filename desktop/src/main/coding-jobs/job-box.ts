@@ -12,6 +12,8 @@ export interface BoxedJob {
   agent: MacCodingAgent;
   temp: string;
   project: ProjectGit | null;
+  /** Resolved real path of a local Project folder when running in `workspace_mode: "direct"`. */
+  direct?: string | null | undefined;
   path: string | undefined;
   stateDirs?: readonly string[] | undefined;
   /** True when a Pi job runs on Atlas's model relay and needs neither `~/.pi` nor shell keys. */

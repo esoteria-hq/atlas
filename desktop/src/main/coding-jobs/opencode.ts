@@ -1,6 +1,6 @@
 // Atlas's coding agent on this Mac: OpenCode 2's server (`opencode serve`, as 2.2.7 serves it), one
 // per job on loopback (ported from cloud_computer/cloud_computer/opencode.py).
-import type { CodingRelay, CodingWire } from "../../contract/generated";
+import type { CodingMcpBridge, CodingRelay, CodingWire } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 import { quoted } from "./programs";
 
@@ -67,6 +67,7 @@ export function openCodeConfig(
   relay: CodingRelay,
   brief: string,
   skills: string | null,
+  mcp?: CodingMcpBridge | null,
 ): Record<string, unknown> {
   return {
     $schema: "https://opencode.ai/config.json",
@@ -82,6 +83,18 @@ export function openCodeConfig(
       resource: skill,
       effect: "deny",
     })),
+    ...(mcp
+      ? {
+          mcp: {
+            atlas: {
+              type: "remote",
+              url: mcp.url,
+              headers: { Authorization: "Bearer {env:ATLAS_MCP_TOKEN}" },
+              enabled: true,
+            },
+          },
+        }
+      : {}),
     providers: {
       [PROVIDER]: {
         package: PACKAGES[relay.wire ?? "responses"],
@@ -117,13 +130,14 @@ export interface ServeSpec {
   /** Atlas's coding skills in the job's folder (`skills/<name>/SKILL.md`); none when the app
    * carries none. */
   skills: string | null;
+  mcp?: CodingMcpBridge | null;
 }
 
 /** The shell command line that serves OpenCode for the job until it is stopped, and what is added
  * to its environment: the relay token and the server's password go only there, never on the
  * command line, which any process can list. */
 export function serve(spec: ServeSpec): { command: string; env: Record<string, string> } {
-  const config = JSON.stringify(openCodeConfig(spec.relay, spec.brief, spec.skills));
+  const config = JSON.stringify(openCodeConfig(spec.relay, spec.brief, spec.skills, spec.mcp));
   const state = ["DATA", "CONFIG", "CACHE", "STATE"]
     .map((kind) => `XDG_${kind}_HOME=${quoted(`${spec.state}/${kind.toLowerCase()}`)}`)
     .join(" ");
@@ -134,7 +148,11 @@ export function serve(spec: ServeSpec): { command: string; env: Record<string, s
     ` </dev/null >>${quoted(spec.log)} 2>&1`;
   return {
     command,
-    env: { [TOKEN_VARIABLE]: spec.relay.token, [PASSWORD_VARIABLE]: spec.password },
+    env: {
+      [TOKEN_VARIABLE]: spec.relay.token,
+      [PASSWORD_VARIABLE]: spec.password,
+      ...(spec.mcp ? { ATLAS_MCP_URL: spec.mcp.url, ATLAS_MCP_TOKEN: spec.mcp.token } : {}),
+    },
   };
 }
 

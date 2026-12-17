@@ -3,8 +3,12 @@ import type { ChildProcess } from "node:child_process";
 import { constants, openSync, readFileSync } from "node:fs";
 import type {
   CodingAttachment,
+  CodingChangesOnTheMac,
   CodingHarnessSpec,
   CodingJobOnTheMac,
+  CodingMcpBridge,
+  CodingPendingPermission,
+  CodingProgressOnTheMac,
   CodingRelay,
   CodingStartParams,
   CodingWire,
@@ -15,8 +19,10 @@ import { COMPUTER } from "../computer-word";
 import { isRecord, readJson } from "../../shared/narrow";
 import type { Identity } from "./box";
 import type { OpenCodeServer, PromptFile } from "./opencode";
-import type { Line, Outcome, Shown } from "./programs";
+import type { CodingJobMode, Line, Outcome, Shown } from "./programs";
 import type { SideCopy, TurnLocks } from "./side-copy";
+
+type CodingWorkspaceMode = "worktree" | "direct";
 
 /** What a job keeps in its folder (`job.json`). */
 export interface Kept {
@@ -40,6 +46,15 @@ export interface Kept {
   model: string | null;
   /** Custom ACP harness specification when `agent === "acp"`. */
   harness: CodingHarnessSpec | null;
+  /** Execution mode: `plan` (read-only), `build` (interactive approvals), or `auto`. */
+  mode: CodingJobMode;
+  /** Whether the job runs in an isolated git worktree (`worktree`) or in-place in the project
+   * folder (`direct`). */
+  workspace_mode: CodingWorkspaceMode;
+  /** Pinned skill names requested for this job. */
+  skills: string[];
+  /** Atlas Context MCP endpoint URL (token is kept only in memory). */
+  mcp_url: string | null;
   /** The commit it started from; none in a new repository. */
   start: string | null;
   /** The branch, tag or commit its start named to start from; none for where its repository or
@@ -98,6 +113,12 @@ export function initialKept(
     resumable: false,
     model: params.model ?? null,
     harness: params.harness ?? null,
+    mode: params.mode ?? "auto",
+    workspace_mode: params.workspace_mode ?? "worktree",
+    skills: Array.isArray(params.skills)
+      ? params.skills.filter((s) => typeof s === "string" && s.trim().length > 0)
+      : [],
+    mcp_url: params.mcp?.url ?? null,
     start: side?.base ?? null,
     starting_ref: params.starting_ref ?? null,
     into: null,
@@ -145,6 +166,15 @@ export function keptFrom(text: string): Kept | null {
     resumable: stored.resumable ?? stored.turns > 1,
     model: stored.model ?? null,
     harness: stored.harness ?? null,
+    mode:
+      stored.mode === "plan" || stored.mode === "build" || stored.mode === "auto"
+        ? stored.mode
+        : "auto",
+    workspace_mode: stored.workspace_mode === "direct" ? "direct" : "worktree",
+    skills: Array.isArray(stored.skills)
+      ? stored.skills.filter((s): s is string => typeof s === "string")
+      : [],
+    mcp_url: typeof stored.mcp_url === "string" ? stored.mcp_url : null,
     starting_ref: stored.starting_ref ?? null,
     into: stored.into ?? null,
     project: stored.project ?? null,
@@ -231,6 +261,8 @@ export interface Live {
   ending: boolean;
   /** The follow-ups being told Atlas's coding agent's server now, settled or not. */
   telling: Promise<void>;
+  /** Active permission prompt waiting for user input in Build mode; null otherwise. */
+  pendingPermission: CodingPendingPermission | null;
   done: Promise<void>;
 }
 
@@ -249,6 +281,8 @@ export interface Spawned {
 /** What a turn needs of the job's folder and box, which `jobs.ts` owns. */
 export interface TurnPorts {
   folderOf(jobId: string): string;
+  repositoryOf(kept: Kept): string;
+  home?: string;
   keep(kept: Kept): void;
   spawnBoxed(spawned: Spawned): Promise<ChildProcess>;
   /** The turn `kept.turns`'s prompt, written with its files put in the repository. */
@@ -258,11 +292,38 @@ export interface TurnPorts {
   skills: string | undefined;
   /** Atlas's coding agent's model relay, with the token only memory holds. */
   relayOf(kept: Kept): CodingRelay | null;
+  /** Atlas Context MCP bridge endpoint and bearer token, with the token only memory holds. */
+  mcpOf?(kept: Kept): CodingMcpBridge | null;
   /** The user's saved secrets the job's start or follow-up named, only in memory. */
   secretsOf(jobId: string): Record<string, string> | undefined;
   /** Keeps Atlas's coding agent's messages as the job's events, one a line; none keeps what was
    * kept. */
   keepMessages(jobId: string, messages: Record<string, unknown>[]): void;
+  /** Pushes live progress snapshots (entries, diff counts, pending permission) to the engine. */
+  onProgress?: ((progress: CodingProgressOnTheMac) => void) | undefined;
+  /** Computes current git change counts for a running job. */
+  changesOf?: ((kept: Kept) => Promise<CodingChangesOnTheMac | null>) | undefined;
+}
+
+/** Prepends mode and pinned-skill instructions to a job's first turn prompt when configured. */
+export function decorateFirstPrompt(
+  prompt: string,
+  mode: CodingJobMode,
+  skills: readonly string[],
+): string {
+  const prefixes: string[] = [];
+  if (mode === "plan") {
+    prefixes.push(
+      "Mode: Plan (read-only). Explore the repository and present a clear implementation plan before making any edits or running mutating commands. Do not modify files or commit changes.",
+    );
+  }
+  const pinned = skills.map((s) => s.trim()).filter(Boolean);
+  if (pinned.length > 0) {
+    prefixes.push(
+      `Pinned skills: explicitly load and follow each of these skills before acting: ${pinned.join(", ")}.`,
+    );
+  }
+  return prefixes.length > 0 ? `${prefixes.join("\n\n")}\n\n${prompt}` : prompt;
 }
 
 const LOG_TAIL = 600;

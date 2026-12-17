@@ -13,11 +13,17 @@ import type { Kept } from "./turn";
 /** The branch the job in `folder` ended its turn on, else its Work branch. */
 export async function endedOn(
   run: Run,
-  kept: Pick<Kept, "project" | "work_branch">,
+  kept: Pick<Kept, "project" | "work_branch"> & Partial<Pick<Kept, "workspace_mode">>,
   folder: string,
 ): Promise<string> {
-  const gitFolder = kept.project ? kept.project.admin : join(folder, REPOSITORY, ".git");
-  const head = gitFolder === null ? "" : headText(join(gitFolder, "HEAD"));
+  const head =
+    kept.workspace_mode === "direct" && kept.project
+      ? headText(join(kept.project.folder, ".git", "HEAD")) ||
+        headText(join(kept.project.common, "HEAD"))
+      : (() => {
+          const gitFolder = kept.project ? kept.project.admin : join(folder, REPOSITORY, ".git");
+          return gitFolder === null ? "" : headText(join(gitFolder, "HEAD"));
+        })();
   const named = /^ref: refs\/heads\/(\S+)\n?$/.exec(head)?.[1];
   if (!named || named === kept.work_branch) return kept.work_branch;
   const checked = await run(`${GIT} check-ref-format --branch ${quoted(named)}`, folder);

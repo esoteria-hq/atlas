@@ -1,7 +1,13 @@
 // The user's own coding agent (Claude Code or Codex) taking a coding job's turns on this Mac.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { CodingRelay } from "../../contract/generated";
+import type {
+  CodingChangesOnTheMac,
+  CodingMcpBridge,
+  CodingPendingPermission,
+  CodingRelay,
+} from "../../contract/generated";
+import { pendingPermissionOf } from "./acp-program";
 import {
   jsonLines,
   type Line,
@@ -10,9 +16,10 @@ import {
   PROGRAMS,
   type SessionSpec,
 } from "./programs";
-import { REPOSITORY } from "./box";
+import { forwardMcp } from "./mcp-bridge";
 import { forwardRelay } from "./relay";
 import { giveSkills } from "./skills";
+import { fromRepository, newest } from "./transcript";
 import {
   type Ask,
   closed,
@@ -24,7 +31,8 @@ import {
   type TurnPorts,
 } from "./turn";
 
-const WATCH_MS = 1_000;
+const WATCH_MS = 350;
+const CHANGES_THROTTLE_MS = 1_500;
 
 export function saidSince(ports: TurnPorts, kept: Kept, from: number): Line[] {
   return jsonLines(
@@ -66,22 +74,35 @@ async function ownProcess(
     (agent === "pi" || agent === "acp") && ports.relayOf(kept) !== null
       ? await forwardRelay(() => ports.relayOf(kept))
       : null;
+  const mcpForwarder =
+    ports.mcpOf?.(kept) != null ? await forwardMcp(() => ports.mcpOf?.(kept) ?? null) : null;
   try {
-    return await ownProcessWithRelay(ports, kept, agent, state, binary, forwarder?.relay ?? null);
+    return await ownProcessWithBridges(
+      ports,
+      kept,
+      agent,
+      state,
+      binary,
+      forwarder?.relay ?? null,
+      mcpForwarder?.mcp ?? null,
+    );
   } finally {
+    await mcpForwarder?.close();
     await forwarder?.close();
   }
 }
 
-async function ownProcessWithRelay(
+async function ownProcessWithBridges(
   ports: TurnPorts,
   kept: Kept,
   agent: OwnAgent,
   state: Live,
   binary: string,
   relay: CodingRelay | null,
+  mcp: CodingMcpBridge | null,
 ): Promise<{ outcome: Outcome; died: boolean; told: number }> {
   const folder = ports.folderOf(kept.job_id);
+  const repository = ports.repositoryOf(kept);
   const program = PROGRAMS[agent];
   const output = join(folder, "events.jsonl");
   const log = join(folder, "agent.log");
@@ -92,16 +113,19 @@ async function ownProcessWithRelay(
   ports.keep(kept);
   const spec: SessionSpec = {
     binary,
-    repository: join(folder, REPOSITORY),
+    repository,
+    jobFolder: folder,
     output: "/dev/stdout",
     log: "/dev/stderr",
     session: kept.session,
     resume,
     brief: kept.brief,
-    skills: giveSkills(ports.skills, folder, agent),
+    skills: giveSkills(ports.skills, folder, agent, { home: ports.home, repository }),
     model: kept.model,
     harness: kept.harness,
     relay,
+    mcp,
+    mode: kept.mode,
   };
   const { command, env: added } = program.process(spec);
   const jobSecrets = ports.secretsOf(kept.job_id);
@@ -130,6 +154,10 @@ async function ownProcessWithRelay(
   let opened = false;
   let went: Outcome;
   let died = false;
+  let lastSaidCount = -1;
+  let lastPermissionJson = "null";
+  let lastChangesAt = 0;
+  let cachedChanges: CodingChangesOnTheMac | null = null;
   try {
     for (;;) {
       const over = gone || state.halted !== null;
@@ -149,9 +177,38 @@ async function ownProcessWithRelay(
         session.write(opening);
         opened = true;
       }
-      for (const [asked, line] of program.answers(said, session.answered)) {
+      for (const [asked, line] of program.answers(said, session.answered, kept.mode)) {
         session.write([line]);
         session.answered.add(asked);
+      }
+      const pending: CodingPendingPermission | null =
+        agent === "acp" && kept.mode === "build"
+          ? pendingPermissionOf(said, session.answered)
+          : null;
+      state.pendingPermission = pending;
+      const permissionJson = JSON.stringify(pending);
+      if (
+        ports.onProgress &&
+        (said.length !== lastSaidCount || permissionJson !== lastPermissionJson)
+      ) {
+        lastSaidCount = said.length;
+        lastPermissionJson = permissionJson;
+        const now = Date.now();
+        if (
+          ports.changesOf &&
+          (lastChangesAt === 0 || now - lastChangesAt >= CHANGES_THROTTLE_MS)
+        ) {
+          lastChangesAt = now;
+          cachedChanges = await ports.changesOf(kept).catch(() => cachedChanges);
+        }
+        const { entries, cut } = newest(fromRepository(program.entries(said), repository));
+        ports.onProgress({
+          job_id: kept.job_id,
+          entries,
+          cut,
+          changes: cachedChanges,
+          pending_permission: pending,
+        });
       }
       if (program.idle(said, session.told)) {
         const next = state.pending[0];
@@ -165,6 +222,7 @@ async function ownProcessWithRelay(
       await pause(WATCH_MS);
     }
   } finally {
+    state.pendingPermission = null;
     state.session = null;
     if (!gone && child.pid !== undefined) await ports.stop(child.pid);
     await exited;
