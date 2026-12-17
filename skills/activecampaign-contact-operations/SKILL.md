@@ -18,7 +18,6 @@ Activate when the user:
 - Wants to perform bulk operations (mass tagging, list moves)
 - Asks "how do I segment my audience?" or "how should I organize my contacts?"
 
-Atlas can't do this step yet: connectors switched off in this build
 ## Available tools
 
 ### Core contact tools

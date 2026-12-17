@@ -111,15 +111,18 @@ def test_an_app_atlas_doesnt_know_names_those_it_does(fake_openai: FakeOpenAI, r
     result, _ = call(fake_openai, rpc, {"app": "Snov", "action": "List-Leads"})
 
     assert result == {
-        "error": "No app is called Snov. The apps: Attio, Close, folk, Streak, Copper, Nutshell,"
+        "error": "No app is called Snov. The apps: Attio, Close, folk, Streak, ActiveCampaign,"
+        " Copper, Nutshell,"
         " Intercom, Hunter, Prospeo, RocketReach, Anymail Finder, Findymail, SignalHire, Tomba,"
-        " Icypeas, Blitz, TheirStack, Store Leads, Coresignal, Monid, Treg, n8n, Calendly, Dropbox,"
+        " Icypeas, Blitz, TheirStack, Store Leads, Coresignal, Monid, Treg, n8n, Calendly,"
+        " Fireflies, Dropbox,"
         " Gamma, Canva, Miro, Atlassian, Asana, monday.com, ClickUp, Todoist, Airtable, Firecrawl,"
         " Mailgun, Exa,"
         " Apify, Bright Data, Microsoft Dataverse, AgentMail, Glean, Twilio,"
         " WhatsApp Business, Zoho CRM, Zoho Desk, Okta, Gusto, DocuSign, X,"
         " LinkedIn Publishing, Datadog, PagerDuty, AWS, BigQuery, Snowflake, Shopify,"
-        " Google Analytics, Google Ads, Meta Ads, Apollo, Clay, HubSpot,"
+        " Google Analytics, Google Ads, Meta Ads, Square, Instagram, Plaid, Mixpanel, Box, Zoom,"
+        " Workday, Apollo, Clay, HubSpot,"
         " Salesforce, Pipedrive, Instantly, GitHub."
     }
 

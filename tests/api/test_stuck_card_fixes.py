@@ -478,8 +478,8 @@ def test_with_no_fix_that_would_help_the_work_goes_out_as_a_result_not_a_try_aga
             "PublishResultCard",
             {
                 **_STUCK,
-                "stuck_reason": "Connect Fireflies so Atlas can read the call's notes.",
-                **_need("connect", connector="fireflies"),
+                "stuck_reason": "Connect Day.ai so Atlas can read the call's notes.",
+                **_need("connect", connector="dayai"),
             },
         )
     )

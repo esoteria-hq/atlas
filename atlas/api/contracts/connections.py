@@ -119,6 +119,13 @@ type KeyProvider = Literal[
     "google_analytics",
     "google_ads",
     "meta_ads",
+    "square",
+    "instagram",
+    "plaid",
+    "mixpanel",
+    "box",
+    "zoom",
+    "workday",
 ]
 # A provider the user signs in to or connects with a key: one both lists name.
 type SignInOrKeyProvider = Literal["stripe", "linear", "github", "figma", "pipedrive", "notion"]

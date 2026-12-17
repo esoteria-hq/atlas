@@ -277,12 +277,13 @@ layers = [
     # The rules and tables those read; these may import each other: the apps table's parts, the
     # native connector entries, the memory store, credential, instruction and text checks, sales
     # rules, source evidence.
-    """apps_automation : apps_books : apps_crm : apps_data_connectors : apps_dataverse : \
-    apps_devops_connectors : apps_docs : apps_find_people : \
+    """apps_automation : apps_books : apps_commerce_social_connectors : apps_crm : \
+    apps_data_connectors : apps_dataverse : \
+    apps_devops_connectors : apps_docs : apps_finance_analytics_connectors : apps_find_people : \
     apps_find_people_api : apps_growth_connectors : apps_launch_connectors : apps_mail_and_calendar : \
     apps_mail_knowledge_apis : apps_outreach : \
     apps_projects : apps_research : apps_research_apis : apps_twilio : apps_web_apis : \
-    apps_whatsapp : apps_zoho : campaign_types : client_description : config_coding_agents : \
+    apps_whatsapp : apps_workplace_connectors : apps_zoho : campaign_types : client_description : config_coding_agents : \
     config_decision : config_embeddings : config_supplies : config_voice : \
     connector_action_words : credential_logging : credential_privacy : github_sheet : \
     instruction_security : listened : memory : native_connectors : own_app_steps : release : \

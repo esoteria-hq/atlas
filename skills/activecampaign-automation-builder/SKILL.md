@@ -19,7 +19,6 @@ Activate when the user:
 - Mentions workflows, triggers, or "if/then" logic
 - Asks "how do I automate [something]?"
 
-Atlas can't do this step yet: connectors switched off in this build
 ## Available tools
 
 ### Automation management

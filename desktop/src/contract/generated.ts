@@ -4593,7 +4593,14 @@ export type KeyProvider =
   | "shopify"
   | "google_analytics"
   | "google_ads"
-  | "meta_ads";
+  | "meta_ads"
+  | "square"
+  | "instagram"
+  | "plaid"
+  | "mixpanel"
+  | "box"
+  | "zoom"
+  | "workday";
 
 export type SignInOrKeyProvider = "stripe" | "linear" | "github" | "figma" | "pipedrive" | "notion";
 
@@ -18345,6 +18352,7 @@ export const APP_SITES = {
   asana: ["app.asana.com"],
   atlassian: ["atlassian.net"],
   attio: ["app.attio.com"],
+  box: ["app.box.com", "box.com"],
   brex: ["dashboard.brex.com"],
   canva: ["canva.com"],
   clickup: ["app.clickup.com"],
@@ -18382,6 +18390,7 @@ export const APP_SITES = {
     "app-ap1.hubspot.com",
   ],
   instantly: ["app.instantly.ai"],
+  instagram: ["instagram.com"],
   intercom: ["app.intercom.com"],
   linear: ["linear.app"],
   link: ["login.link.com"],
@@ -18397,12 +18406,14 @@ export const APP_SITES = {
     "sharepoint.com",
   ],
   miro: ["miro.com"],
+  mixpanel: ["mixpanel.com", "eu.mixpanel.com", "in.mixpanel.com"],
   monday: ["monday.com"],
   navan: ["app.navan.com", "login.navan.com"],
   notion: ["notion.so"],
   nutshell: ["app.nutshell.com"],
   pagerduty: ["app.pagerduty.com", "app.eu.pagerduty.com"],
   pipedrive: ["pipedrive.com"],
+  plaid: ["dashboard.plaid.com"],
   quickbooks: ["app.qbo.intuit.com", "qbo.intuit.com"],
   ramp: ["app.ramp.com"],
   salesforce: ["salesforce.com", "force.com"],
@@ -18410,9 +18421,12 @@ export const APP_SITES = {
   slack: ["slack.com"],
   smartlead: ["app.smartlead.ai"],
   snowflake: ["app.snowflake.com"],
+  square: ["squareup.com", "app.squareup.com"],
   stripe: ["dashboard.stripe.com"],
   todoist: ["app.todoist.com"],
+  workday: ["workday.com", "myworkday.com"],
   xero: ["go.xero.com", "login.xero.com"],
+  zoom: ["zoom.us", "app.zoom.us"],
   zoho_books: [
     "books.zoho.com",
     "books.zoho.eu",

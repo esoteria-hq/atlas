@@ -1,0 +1,465 @@
+{
+  "source": "https://developer.box.com/reference/",
+  "operations": [
+    {
+      "id": "get_current_user",
+      "method": "GET",
+      "path": "/users/me",
+      "about": "Read the authenticated Box user's profile, login email, space usage, and status.",
+      "reads": true,
+      "parameters": {
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated Box user fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_folder_items",
+      "method": "GET",
+      "path": "/folders/{folder_id}/items",
+      "about": "List files, subfolders, and web links inside a Box folder (use '0' for the root folder).",
+      "reads": true,
+      "parameters": {
+        "folder_id": {
+          "in": "path",
+          "type": "string",
+          "required": false,
+          "about": "Numeric Box folder ID ('0' for the root folder)."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum items to return (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Offset for offset-based pagination."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated item fields to include."
+        },
+        "sort": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Sort key: id, name, date, or size."
+        },
+        "direction": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Sort direction: ASC or DESC."
+        },
+        "usemarker": {
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "about": "Whether to use marker-based pagination."
+        },
+        "marker": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination marker returned from a previous response."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "folder_id": {
+            "type": ["integer", "string"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "sort": {
+            "type": "string",
+            "enum": ["id", "name", "date", "size"]
+          },
+          "direction": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "usemarker": {
+            "type": "boolean"
+          },
+          "marker": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_file",
+      "method": "GET",
+      "path": "/files/{file_id}",
+      "about": "Read metadata, owner, size, version, and parent path for a single Box file.",
+      "reads": true,
+      "parameters": {
+        "file_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Box file ID."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated file metadata fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": ["integer", "string"]
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["file_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_folder",
+      "method": "GET",
+      "path": "/folders/{folder_id}",
+      "about": "Read metadata, owner, path collection, and description for a Box folder.",
+      "reads": true,
+      "parameters": {
+        "folder_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Box folder ID ('0' for the root folder)."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated folder metadata fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "folder_id": {
+            "type": ["integer", "string"]
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["folder_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_content",
+      "method": "GET",
+      "path": "/search",
+      "about": "Search Box files, folders, and web links by keyword, item type, extension, or ancestor folders.",
+      "reads": true,
+      "parameters": {
+        "query": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Search query string."
+        },
+        "type": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Restrict results to file, folder, or web_link."
+        },
+        "content_types": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated fields to search, such as name, description, file_content, comments, or tags."
+        },
+        "ancestor_folder_ids": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated numeric Box folder IDs to restrict search scope."
+        },
+        "file_extensions": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated file extensions without leading dots (for example pdf,docx)."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum search results to return (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated item fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "type": {
+            "type": "string",
+            "enum": ["file", "folder", "web_link"]
+          },
+          "content_types": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "ancestor_folder_ids": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "file_extensions": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_file_comments",
+      "method": "GET",
+      "path": "/files/{file_id}/comments",
+      "about": "List comments posted on a Box file.",
+      "reads": true,
+      "parameters": {
+        "file_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Box file ID."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum comments to return (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated comment fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": ["integer", "string"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["file_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_folder",
+      "method": "POST",
+      "path": "/folders",
+      "about": "Create a new Box folder inside a specified parent folder.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "name": "string: Name of the new folder.",
+        "parent_id": "string: Numeric parent folder ID ('0' for the root folder)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "parent_id": {
+            "type": ["integer", "string"]
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_comment",
+      "method": "POST",
+      "path": "/comments",
+      "about": "Post a new comment on a Box file.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "file_id": "string: Numeric Box file ID to comment on.",
+        "message": "string: Comment text to post."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": ["integer", "string"]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": ["file_id", "message"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_shared_link",
+      "method": "PUT",
+      "path": "/files/{item_id}",
+      "about": "Create or update a shared link on a Box file or folder with explicit access level and permissions.",
+      "reads": false,
+      "parameters": {
+        "item_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Box file or folder ID."
+        }
+      },
+      "body": {
+        "item_type": "string: Target item type: file (default) or folder.",
+        "access": "string: Shared link access level: open, company, or collaborators.",
+        "unshared_at": "string: Optional ISO-8601 expiration timestamp for the shared link.",
+        "permissions": "object: Optional permission flags (can_download, can_preview, can_edit)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": ["integer", "string"]
+          },
+          "item_type": {
+            "type": "string",
+            "enum": ["file", "folder"]
+          },
+          "access": {
+            "type": "string",
+            "enum": ["open", "company", "collaborators"]
+          },
+          "unshared_at": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "permissions": {
+            "type": "object",
+            "properties": {
+              "can_download": { "type": "boolean" },
+              "can_preview": { "type": "boolean" },
+              "can_edit": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["item_id"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

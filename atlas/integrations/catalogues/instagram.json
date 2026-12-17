@@ -1,0 +1,405 @@
+{
+  "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference",
+  "operations": [
+    {
+      "id": "get_account",
+      "method": "GET",
+      "path": "/{ig_account_id}",
+      "about": "Read Instagram Business account profile metadata including username, bio, follower count, and media count.",
+      "reads": true,
+      "parameters": {
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated Instagram account fields to return."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_media",
+      "method": "GET",
+      "path": "/{ig_account_id}/media",
+      "about": "List published Instagram media posts on the connected Business account.",
+      "reads": true,
+      "parameters": {
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated media fields to include."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum media items to return (1 to 100)."
+        },
+        "after": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Forward pagination cursor from a previous call."
+        },
+        "before": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Backward pagination cursor from a previous call."
+        },
+        "since": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Lower bound Unix timestamp or ISO-8601 date."
+        },
+        "until": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Upper bound Unix timestamp or ISO-8601 date."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "since": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "until": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_media",
+      "method": "GET",
+      "path": "/{media_id}",
+      "about": "Read full details for a single Instagram media object by numeric ID.",
+      "reads": true,
+      "parameters": {
+        "media_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Instagram media ID."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated media fields to return."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "media_id": {
+            "type": ["integer", "string"]
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["media_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_media_insights",
+      "method": "GET",
+      "path": "/{media_id}/insights",
+      "about": "Read engagement and reach insight metrics for a single Instagram media post.",
+      "reads": true,
+      "parameters": {
+        "media_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Instagram media ID."
+        },
+        "metric": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Comma-separated lowercase metric names such as impressions,reach,saved,likes,comments,shares."
+        },
+        "period": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional aggregation period: day, week, days_28, or lifetime."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "media_id": {
+            "type": ["integer", "string"]
+          },
+          "metric": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "period": {
+            "type": "string",
+            "enum": ["day", "week", "days_28", "lifetime"]
+          }
+        },
+        "required": ["media_id", "metric"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_comments",
+      "method": "GET",
+      "path": "/{media_id}/comments",
+      "about": "List comments on an Instagram media post.",
+      "reads": true,
+      "parameters": {
+        "media_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Instagram media ID."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated comment fields to return."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum comments to return (1 to 100)."
+        },
+        "after": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Forward pagination cursor from a previous call."
+        },
+        "before": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Backward pagination cursor from a previous call."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "media_id": {
+            "type": ["integer", "string"]
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["media_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_stories",
+      "method": "GET",
+      "path": "/{ig_account_id}/stories",
+      "about": "List currently active Instagram stories on the connected Business account.",
+      "reads": true,
+      "parameters": {
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated story media fields to return."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum stories to return (1 to 100)."
+        },
+        "after": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Forward pagination cursor from a previous call."
+        },
+        "before": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Backward pagination cursor from a previous call."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "publish_media",
+      "method": "POST",
+      "path": "/{ig_account_id}/media_publish",
+      "about": "Publish an Instagram post from an existing creation_id container or from a public HTTPS image_url/video_url and caption.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "creation_id": "string: Existing numeric media container ID to publish directly.",
+        "image_url": "string: Public HTTPS image URL to create a container and publish.",
+        "video_url": "string: Public HTTPS video URL to create a container and publish.",
+        "media_type": "string: Optional container media type (IMAGE, REELS, STORIES, or VIDEO).",
+        "caption": "string: Optional post caption up to 2200 characters.",
+        "share_to_feed": "boolean: Optional flag to share a Reel to the main feed.",
+        "location_id": "string: Optional numeric Facebook Page location ID."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "creation_id": {
+            "type": ["integer", "string"]
+          },
+          "image_url": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 2048
+          },
+          "video_url": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 2048
+          },
+          "media_type": {
+            "type": "string",
+            "enum": ["IMAGE", "REELS", "STORIES", "VIDEO"]
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 2200
+          },
+          "share_to_feed": {
+            "type": "boolean"
+          },
+          "location_id": {
+            "type": ["integer", "string"]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "reply_to_comment",
+      "method": "POST",
+      "path": "/{comment_id}/replies",
+      "about": "Post a public reply to an existing Instagram comment.",
+      "reads": false,
+      "parameters": {
+        "comment_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Instagram comment ID to reply to."
+        }
+      },
+      "body": {
+        "message": "string: Reply message text (1 to 2200 characters)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": ["integer", "string"]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2200
+          }
+        },
+        "required": ["comment_id", "message"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,277 @@
+{
+  "source": "https://community.workday.com/sites/default/files/file-hosting/restapi/index.html",
+  "operations": [
+    {
+      "id": "get_current_worker",
+      "method": "GET",
+      "path": "/ccx/api/common/v1/{tenant}/workers/me",
+      "about": "Read the authenticated Workday worker's profile, descriptor, job title, and primary work email.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_workers",
+      "method": "GET",
+      "path": "/ccx/api/common/v1/{tenant}/workers",
+      "about": "List workers in the connected Workday tenant with optional search and pagination.",
+      "reads": true,
+      "parameters": {
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum workers to return (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        },
+        "search": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional search string matching worker name or identifier."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "search": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_worker",
+      "method": "GET",
+      "path": "/ccx/api/common/v1/{tenant}/workers/{worker_id}",
+      "about": "Read directory details, supervisory organization, and business title for a single Workday worker.",
+      "reads": true,
+      "parameters": {
+        "worker_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Workday worker ID (WID or employee identifier)."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "worker_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["worker_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_time_off_entries",
+      "method": "GET",
+      "path": "/ccx/api/absenceManagement/v1/{tenant}/timeOffEntries",
+      "about": "List Workday time-off entries for the tenant or a specific worker within an optional date window.",
+      "reads": true,
+      "parameters": {
+        "worker_id": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional Workday worker ID to scope time-off entries to one worker."
+        },
+        "from": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Start date in YYYY-MM-DD format."
+        },
+        "to": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "End date in YYYY-MM-DD format."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum time-off entries to return (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "worker_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "from": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 32
+          },
+          "to": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 32
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_organizations",
+      "method": "GET",
+      "path": "/ccx/api/staffing/v6/{tenant}/organizations",
+      "about": "List supervisory, cost-center, or company organizations in the Workday tenant.",
+      "reads": true,
+      "parameters": {
+        "search": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional search string matching organization name."
+        },
+        "type": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional organization type filter."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum organizations to return (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_job_requisitions",
+      "method": "GET",
+      "path": "/ccx/api/recruiting/v3/{tenant}/jobRequisitions",
+      "about": "List open or historical job requisitions in the Workday tenant.",
+      "reads": true,
+      "parameters": {
+        "search": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional search string matching requisition title or ID."
+        },
+        "status": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional requisition status filter."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum job requisitions to return (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

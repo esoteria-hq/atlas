@@ -18,7 +18,6 @@ Activate when the user:
 - Wants to model new kinds of data with custom objects (orders, projects, tickets, subscriptions, etc.)
 - Asks "set up a sales pipeline", "create a deal for X", "move these deals", "reassign these to Y"
 
-Atlas can't do this step yet: connectors switched off in this build
 ## Available tools
 
 ### Read (pre-approved — explore freely)

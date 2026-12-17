@@ -393,10 +393,6 @@ CRM_APPS: tuple[App, ...] = (
                 asked="before_sign_in",
             ),
         ),
-        switched_off=(
-            "ActiveCampaign's Terms of Service, 5.1: a third-party app may reach an account only"
-            " with ActiveCampaign's prior written consent (old Atlas's terms review, 2026-09-29)."
-        ),
         # ActiveCampaign deletes nothing through its tools.
         free=(
             "list_contacts",
