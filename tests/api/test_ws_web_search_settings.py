@@ -129,3 +129,64 @@ def test_hosted_atlas_refuses_web_search_changes(rpc: Rpc, monkeypatch: pytest.M
         rpc.call("web_search.save_key", {"provider": "exa", "key": KEY})
     with pytest.raises(RpcError, match="self-hosted Atlas"):
         rpc.call("web_search.remove_key", {"provider": "exa"})
+
+
+def test_settings_shows_connected_subscription_in_use_and_switches_to_free_and_back(
+    rpc: Rpc, exa: Exa
+) -> None:
+    from atlas.store import model_keys
+    from atlas.store import subscription_waterfall as waterfall_store
+    from atlas.store.db import connect
+
+    with connect() as db:
+        model_keys.choose_subscription(db, "claude", now=1_700_000_000.0)
+        waterfall_store.save_backup(
+            db, waterfall_store.SubscriptionSpec("chatgpt"), now=1_700_000_000.0
+        )
+
+    initial = rpc.call("web_search.get", {})
+    assert initial["subscription"] == {
+        "name": "claude",
+        "label": "Claude subscription",
+        "backup": "chatgpt",
+        "limited": False,
+    }
+    assert (initial["picked"], initial["in_use"]) == (None, "subscription")
+
+    on_free = rpc.call("web_search.choose", {"provider": "free"})
+    assert (on_free["picked"], on_free["in_use"]) == ("free", "free")
+
+    back_to_sub = rpc.call("web_search.choose", {"provider": "subscription"})
+    assert (back_to_sub["picked"], back_to_sub["in_use"]) == ("subscription", "subscription")
+
+    saved = rpc.call("web_search.save_key", {"provider": "exa", "key": KEY})
+    assert saved["works"] and saved["search"]["in_use"] == "exa"
+
+    removed = rpc.call("web_search.remove_key", {"provider": "exa"})
+    assert removed["in_use"] == "subscription"
+
+
+def test_choosing_subscription_without_one_connected_is_refused(rpc: Rpc) -> None:
+    with pytest.raises(RpcError, match="Connect a Claude or ChatGPT subscription"):
+        rpc.call("web_search.choose", {"provider": "subscription"})
+
+
+def test_subscription_search_marks_limited_and_falls_back_during_cooldown(rpc: Rpc) -> None:
+    from atlas.store import model_keys
+    from atlas.store import subscription_waterfall as waterfall_store
+    from atlas.store.db import connect
+
+    with connect() as db:
+        model_keys.choose_subscription(db, "chatgpt", now=1_700_000_000.0)
+        waterfall_store.record_cooldown(
+            db, "chatgpt", now=1_700_000_000.0, resets_at=9_999_999_999.0, reason="rate_limit"
+        )
+
+    shown = rpc.call("web_search.get", {})
+    assert shown["subscription"] == {
+        "name": "chatgpt",
+        "label": "ChatGPT subscription",
+        "backup": None,
+        "limited": True,
+    }
+    assert shown["in_use"] == "free"

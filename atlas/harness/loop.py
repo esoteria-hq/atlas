@@ -16,9 +16,7 @@ from atlas.config import Effort, ReasoningSummary, execution_policy
 from atlas.harness import (
     after_step,
     card_answer,
-    claude_subscription,
     closing_words,
-    codex_subscription,
     conversation_notes,
     disk_pressure,
     early_wake,
@@ -29,6 +27,7 @@ from atlas.harness import (
     silence_reminders,
     stopped_calls,
     subscription_choice,
+    subscription_waterfall,
     task_endings,
     undelivered_reply,
 )
@@ -76,6 +75,7 @@ from atlas.harness.request_size import input_tokens
 from atlas.harness.send_stream import SendStreamParser
 from atlas.harness.speaking import spoken
 from atlas.harness.tool_round import run_tool_round as _tool_round
+from atlas.harness.warm_chat_sessions import WarmChatPool
 from atlas.pictures import Picture
 from atlas.store import (
     checkpoints,
@@ -133,6 +133,7 @@ class RunContext:
     answer_filter: Callable[[str], str] | None = None
     tool_answers: ToolAnswers | None = None
     cache_scope: str | None = None
+    warm_chats: WarmChatPool | None = None
     skill_note: str = ""
     relevant_skills: str = ""
     recorded_tool_outputs: dict[str, str] = field(default_factory=dict[str, str])
@@ -180,13 +181,20 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
         run.disk_pressure_reminder = await disk_pressure.check(run)
     if run.speaks and (stored := active_history(run.connection, run.session_id)):
         run.began_after = stored[-1].id
-    match on_subscription(run):
-        case "claude":
-            turns = claude_subscription.turns(run, offered, lambda: model_request(run, grace=False))
-        case "chatgpt":
-            turns = codex_subscription.turns(run, offered, lambda: model_request(run, grace=False))
-        case None:
-            turns = _turns(run, offered)
+    if (
+        on_subscription(run) is not None
+        and (
+            sub_turns := subscription_waterfall.turns(
+                run, offered, lambda: model_request(run, grace=False)
+            )
+        )
+        is not None
+    ):
+        turns = sub_turns
+    else:
+        if run.warm_chats is not None:
+            run.warm_chats.evict(run.session_id)
+        turns = _turns(run, offered)
     if run.speaks:
         turns = spoken(
             turns,

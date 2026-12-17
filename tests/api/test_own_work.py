@@ -43,6 +43,7 @@ EVERY_PASS = [
     "github_events",
     "task_progress",
     "model_holds",
+    "warm_chats",
     "resumes",
     "card_attention",
     "failed_yeses",

@@ -522,15 +522,32 @@ def test_stopping_ends_a_waiting_saved_login_ask(
     assert listed["state"] == "ended"
 
 
+def _asked_before_restart(
+    fake_openai: FakeOpenAI,
+    fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
+) -> tuple[Json, Json]:
+    app = create_app(
+        openai=fake_openai.client(),
+        clock=clock,
+        cloud_computer=fake_cloud_computer.client(),
+        run_briefs=False,
+        restart_within=0,
+    )
+    with rep_client(app) as engine, engine.websocket_connect("/ws") as socket:
+        rpc = Rpc(socket)
+        _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+        [waiting] = rpc.call("task.list", {"session_id": asked["session_id"]})["tasks"]
+    return asked, waiting
+
+
 def test_restart_mid_saved_login_allow_fails_row_and_resumes_waiting_task(
     fake_openai: FakeOpenAI,
-    rpc: Rpc,
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    asked, waiting = _asked_before_restart(fake_openai, fake_cloud_computer, clock)
     session = asked["session_id"]
-    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
     with closing(connect()) as database:
         assert saved_login_rows.claim(database, asked["id"])
         waiting_task = tasks.find(database, waiting["id"])
@@ -562,13 +579,11 @@ def test_restart_mid_saved_login_allow_fails_row_and_resumes_waiting_task(
 
 def test_restart_after_saved_login_allow_filled_keeps_filled_and_resumes_waiting_task(
     fake_openai: FakeOpenAI,
-    rpc: Rpc,
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    asked, waiting = _asked_before_restart(fake_openai, fake_cloud_computer, clock)
     session = asked["session_id"]
-    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
     with closing(connect()) as database:
         assert saved_login_rows.claim(database, asked["id"])
         assert saved_login_rows.settle(database, asked["id"], "filled", clock().timestamp())
@@ -600,13 +615,11 @@ def test_restart_after_saved_login_allow_filled_keeps_filled_and_resumes_waiting
 
 def test_restart_direct_fill_cut_off_leaves_unrelated_waiting_task_untouched(
     fake_openai: FakeOpenAI,
-    rpc: Rpc,
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    asked, waiting = _asked_before_restart(fake_openai, fake_cloud_computer, clock)
     session = asked["session_id"]
-    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
     with closing(connect()) as database:
         unbound = saved_login_rows.start(
             database,
@@ -647,15 +660,11 @@ def test_restart_direct_fill_cut_off_leaves_unrelated_waiting_task_untouched(
 
 def test_engine_restart_mid_saved_login_allow_recovers_and_completes_the_task(
     fake_openai: FakeOpenAI,
-    client: TestClient,
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    with client.websocket_connect("/ws") as socket:
-        rpc = Rpc(socket)
-        _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
-        session = asked["session_id"]
-        [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    asked, waiting = _asked_before_restart(fake_openai, fake_cloud_computer, clock)
+    session = asked["session_id"]
     with closing(connect()) as database:
         assert saved_login_rows.claim(database, asked["id"])
 
@@ -690,13 +699,10 @@ def test_restart_after_failed_saved_login_allow_resumes_waiting_task(
     reason: str,
     expected: str,
     fake_openai: FakeOpenAI,
-    rpc: Rpc,
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
-    session = asked["session_id"]
-    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    asked, waiting = _asked_before_restart(fake_openai, fake_cloud_computer, clock)
     with closing(connect()) as database:
         assert saved_login_rows.claim(database, asked["id"])
         assert saved_login_rows.settle(
@@ -711,14 +717,12 @@ def test_restart_after_failed_saved_login_allow_resumes_waiting_task(
 
 def test_recover_cut_off_writes_nothing_when_continue_task_refuses(
     fake_openai: FakeOpenAI,
-    rpc: Rpc,
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    asked, waiting = _asked_before_restart(fake_openai, fake_cloud_computer, clock)
     session = asked["session_id"]
-    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
     with closing(connect()) as database:
         assert saved_login_rows.claim(database, asked["id"])
         waiting_task = tasks.find(database, waiting["id"])

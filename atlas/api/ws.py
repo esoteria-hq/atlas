@@ -483,6 +483,7 @@ async def _session_delete(
         connection.accounts.clock().timestamp(),
         using=Using(connection.database, connection.accounts.providers, connection.accounts.clock),
     )
+    connection.agent.warm_chats.evict(session_id)
     return SessionDeleteResult()
 
 

@@ -29,12 +29,11 @@ from atlas.coding_agent_kinds import NoModel
 from atlas.config import Effort, ReasoningSummary
 from atlas.credential_values import remember
 from atlas.harness import (
-    claude_subscription,
-    codex_subscription,
     image_fallback,
     responses_errors,
     session_context,
     subscription_choice,
+    subscription_waterfall,
 )
 from atlas.harness.compressed_http import llm_http_client
 from atlas.harness.fast_side_calls import (
@@ -320,15 +319,13 @@ class OpenAITransport:
             or uses_background_for_side_call(request, self._database, self._side_pool)
         ):
             return None
-        if claude_subscription.serves(request, self._database):
-            return await claude_subscription.once(
-                request, self.responses_body(request), self._database, side_pool=self._side_pool
-            )
-        if codex_subscription.serves(request, self._database):
-            return await codex_subscription.once(
-                request, self.responses_body(request), self._database, side_pool=self._side_pool
-            )
-        return None
+        return await subscription_waterfall.side_reply(
+            request,
+            self.responses_body,
+            self._database,
+            now=self._clock().timestamp(),
+            side_pool=self._side_pool,
+        )
 
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None

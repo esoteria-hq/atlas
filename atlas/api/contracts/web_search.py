@@ -8,9 +8,11 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
+from atlas.api.contracts.model_key import SubscriptionName
 from atlas.api.contracts.request_keys import Keyed
 
 type WebProviderId = Literal["free", "tavily", "perplexity", "exa", "brave", "firecrawl"]
+type WebSearchChoice = WebProviderId | Literal["subscription"]
 type WebProviderDoes = Literal["search", "pages"]
 # Where the provider's key is read from: pasted in Settings (the key file), or given to the
 # engine's service (its environment), which only there can take it away. None: no key, or the
@@ -33,18 +35,30 @@ class WebProviderView(BaseModel):
     key_from: WebKeyFrom | None
 
 
+class SubscriptionSearchView(BaseModel):
+    """Connected Claude or ChatGPT subscription available for isolated web search."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: SubscriptionName
+    label: str
+    backup: SubscriptionName | None = None
+    limited: bool = False
+
+
 class WebSearchView(BaseModel):
     """Every provider, the one the user picked (None: none yet), and the one each search goes to
-    now: the pick when it has its key, else the free one (or, on a server with its own Tavily
-    key, Tavily). `browser` says whether Atlas's Chrome is there for the free search and for the
-    pages only a browser gets."""
+    now: the pick when it has its key, a connected subscription by default, else the free one (or,
+    on a server with its own Tavily key, Tavily). `browser` says whether Atlas's Chrome is there
+    for the free search and for the pages only a browser gets."""
 
     model_config = ConfigDict(extra="forbid")
 
     providers: list[WebProviderView]
-    picked: WebProviderId | None
-    in_use: WebProviderId | None
+    picked: WebSearchChoice | None
+    in_use: WebSearchChoice | None
     browser: bool
+    subscription: SubscriptionSearchView | None = None
 
 
 class WebKeyCheckView(BaseModel):
@@ -63,11 +77,11 @@ class WebSearchGetParams(BaseModel):
 
 class WebSearchChooseParams(Keyed):
     """Search with `provider` from the next search on. Refused (invalid params) for a cloud
-    provider with no key."""
+    provider with no key, or for `"subscription"` when no subscription is connected."""
 
     model_config = ConfigDict(extra="forbid")
 
-    provider: WebProviderId
+    provider: WebSearchChoice
 
 
 class WebSearchSaveKeyParams(Keyed):

@@ -324,11 +324,11 @@ def _coordinator(request: _Request) -> str:
         ],
         task_note=_task_note(),
         context=[
+            memory_context(prompt_blocks()),
+            index_block(names),
             shell_starts(request.task_folder)
             if request.cloud_computer and "Shell" in names
             else "",
-            memory_context(prompt_blocks()),
-            index_block(names),
         ],
     )
 
@@ -479,9 +479,9 @@ def _main(request: _Request) -> str:
     )
     context = [
         request.started,
-        _task_folder(request.task_folder) if request.cloud_computer else "",
         *prompt_blocks(),
         index_block(names),
+        _task_folder(request.task_folder) if request.cloud_computer else "",
         request.instructions or "",
     ]
     return session_context.appended(

@@ -222,7 +222,7 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         coordinator_reports day_starters demonstrations desktop_beats draft_revisions
         environment_problems failed_yeses financial_assessments financial_cards
         financial_evidence financial_ledger financial_outcomes financial_overrides
-        glances harness_entry_outcomes model_subscription observation_owners
+        glances harness_entry_outcomes model_subscription observation_owners subscription_backup
         open_item_attempts open_item_checks open_item_coverage open_item_history
         open_item_notes open_item_reconciliations open_item_routines open_item_steps
         open_item_touches open_item_watch_health open_items page_asks page_suggestions
@@ -261,6 +261,7 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         last_looked left_out_people linear_event_receipts mac_app_grants mac_execution
         mac_pull_request_reads made_campaigns made_files meeting_promises meetings
         memory_upkeep_glances messaging_events model_effort model_plan model_problem
+        subscription_cooldown subscription_paid_fallback
         notices_taken open_items_cleanup opportunity_declines owed_mac_coding_stops
         own_model_key passkeys permission_levels playbook_adoptions projects
         prospect_lists prospect_rows published_files recordings rejected_notices

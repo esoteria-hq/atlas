@@ -21,12 +21,13 @@ from atlas.harness.codex_turns import (
     error_kind,
     failure,
     refused_words,
+    resets_at,
     turn_inputs,
     usage_of,
 )
 from atlas.harness.fast_side_calls import uses_warm_codex
 from atlas.harness.model_call_limits import Limits
-from atlas.harness.model_errors import ModelError, ModelTooSlow, YourKeyNeeded
+from atlas.harness.model_errors import ModelError, ModelTooSlow, PlanLimitHit, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.pictures import Picture
 from atlas.store.model_keys import SignInFolder
@@ -37,8 +38,6 @@ if TYPE_CHECKING:
     from atlas.harness.side_workers import SideCallPool
 
 logger = logging.getLogger(__name__)
-
-_BUSY = 429
 
 
 @dataclass(frozen=True)
@@ -156,48 +155,79 @@ async def _turn(
     turn_id = str(cast(JsonObject, started.get("turn") or {}).get("id") or "")
     limits = Limits.of(config.execution_policy(), quiet_thinking=True)
     wait = limits.first_token
-    words, usage = "", Usage()
+    state = _TurnState()
     while True:
         async with asyncio.timeout(wait):
             message = await connection.next()
         if message is None:
             break
         wait = limits.longest
-        match message:
-            case {"method": str() as method, "id": asked}:
-                await _decline(connection, method, asked)
-            case {
-                "method": "item/completed",
-                "params": {"item": {"type": "agentMessage", **item}, **params},
-            } if _matches_turn(cast(JsonObject, params), thread, turn_id):
-                words = str(item.get("text") or "")
-            case {
-                "method": "item/started",
-                "params": {"item": {"type": str() as kind, **rest}, **params},
-            } if kind not in codex_program.CODEX_MAY and _matches_turn(
-                cast(JsonObject, params), thread, turn_id
-            ):
-                logger.warning(
-                    "Codex started a tool of its own in a call: %s",
-                    codex_program.own_tool_label({"type": kind, **rest}),
-                )
-                raise ModelError(NOT_FINISHED)
-            case {
-                "method": "thread/tokenUsage/updated",
-                "params": {"tokenUsage": {**reported}, **params},
-            } if _matches_turn(cast(JsonObject, params), thread, turn_id):
-                usage += usage_of(cast(JsonObject, reported.get("last") or {}))
-            case {
-                "method": "turn/completed",
-                "params": {"turn": {**ended}, **params},
-            } if _matches_turn(
-                cast(JsonObject, params), thread, turn_id, ended_turn=cast(JsonObject, ended)
-            ):
-                _finished(request, cast(JsonObject, ended), sign_in)
-                return model, words, usage
-            case _:
-                pass
+        done = await _take_message(connection, message, thread, turn_id, state)
+        if done is not None:
+            _finished(
+                request,
+                done,
+                sign_in,
+                resets_at_value=state.resets_at,
+                fallback_error=state.last_error,
+            )
+            return model, state.words, state.usage
     raise CodexBroke("Codex ended before its turn completed")
+
+
+@dataclass
+class _TurnState:
+    words: str = ""
+    usage: Usage = Usage()
+    resets_at: float | None = None
+    last_error: str | None = None
+
+
+async def _take_message(
+    connection: Connection,
+    message: JsonObject,
+    thread: str,
+    turn_id: str,
+    state: _TurnState,
+) -> JsonObject | None:
+    match message:
+        case {"method": str() as method, "id": asked}:
+            await _decline(connection, method, asked)
+        case {
+            "method": "item/completed",
+            "params": {"item": {"type": "agentMessage", **item}, **params},
+        } if _matches_turn(cast(JsonObject, params), thread, turn_id):
+            state.words = str(item.get("text") or "")
+        case {
+            "method": "item/started",
+            "params": {"item": {"type": str() as kind, **rest}, **params},
+        } if kind not in codex_program.CODEX_MAY and _matches_turn(
+            cast(JsonObject, params), thread, turn_id
+        ):
+            logger.warning(
+                "Codex started a tool of its own in a call: %s",
+                codex_program.own_tool_label({"type": kind, **rest}),
+            )
+            raise ModelError(NOT_FINISHED)
+        case {
+            "method": "thread/tokenUsage/updated",
+            "params": {"tokenUsage": {**reported}, **params},
+        } if _matches_turn(cast(JsonObject, params), thread, turn_id):
+            state.usage += usage_of(cast(JsonObject, reported.get("last") or {}))
+        case {"method": "account/rateLimits/updated", "params": {"rateLimits": {**rlimits}}}:
+            state.resets_at = resets_at(cast(JsonObject, rlimits)) or state.resets_at
+        case {"method": "error", "params": {"error": {**err}, "willRetry": False}}:
+            state.last_error = error_kind(cast(JsonObject, err))
+        case {
+            "method": "turn/completed",
+            "params": {"turn": {**ended}, **params},
+        } if _matches_turn(
+            cast(JsonObject, params), thread, turn_id, ended_turn=cast(JsonObject, ended)
+        ):
+            return cast(JsonObject, ended)
+        case _:
+            pass
+    return None
 
 
 def _matches_turn(
@@ -222,16 +252,27 @@ async def _decline(connection: Connection, method: str, asked: object) -> None:
         await connection.refuse(asked, codex_program.DECLINED)
 
 
-def _finished(request: ModelRequest, turn: JsonObject, sign_in: SignInFolder) -> None:
+def _finished(
+    request: ModelRequest,
+    turn: JsonObject,
+    sign_in: SignInFolder,
+    *,
+    resets_at_value: float | None = None,
+    fallback_error: str | None = None,
+) -> None:
     if turn.get("status") == "completed":
         return
     error = turn.get("error")
-    kind = error_kind(cast(JsonObject, error)) if isinstance(error, dict) else None
+    kind = (
+        error_kind(cast(JsonObject, error)) if isinstance(error, dict) else None
+    ) or fallback_error
     logger.warning("a call on Codex for %s failed: %s %s", request.cache_scope, turn, kind)
     said, why = failure(kind, sign_in)
     if why == "your_key":
         raise YourKeyNeeded(said, cause=f"Codex refused the call: {kind}")
-    raise ModelError(said, status=_BUSY if said == AT_ITS_LIMIT else None)
+    if said == AT_ITS_LIMIT:
+        raise PlanLimitHit(said, resets_at=resets_at_value)
+    raise ModelError(said, status=None)
 
 
 def _answer_tool(request: ModelRequest) -> str | None:

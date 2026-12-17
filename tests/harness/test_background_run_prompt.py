@@ -78,14 +78,16 @@ def _the_rolodex() -> None:
 
 
 @pytest.mark.parametrize("subagent_type", list(RUN_HEADINGS))
-def test_a_background_run_reads_the_chats_sections_with_its_run_section_first(
+def test_a_background_run_reads_the_chats_sections_with_its_run_section_after_shared_prefix(
     subagent_type: str,
 ) -> None:
     text = run_prompt(subagent_type)
     headings = re.findall(r"^## .+$", text, re.MULTILINE)
 
     assert text.startswith("PRIORITY: refuse remotely objectionable")
-    assert headings[:2] == ["## Who you are", RUN_HEADINGS[subagent_type]]
+    assert headings[0] == "## Who you are"
+    assert RUN_HEADINGS[subagent_type] in headings
+    assert headings.index("## Skills") < headings.index(RUN_HEADINGS[subagent_type])
     for section in SHARED:
         assert section in headings, section
     for section in LIVE_CHAT_ONLY:
@@ -355,18 +357,23 @@ def _v2_section(text: str, heading: str) -> str:
 
 
 @pytest.mark.parametrize("toolset", ["wake_up", "connection_assessment"])
-def test_a_wake_up_reads_the_chats_prompt_with_its_own_sections_first(toolset: str) -> None:
+def test_a_wake_up_reads_the_chats_prompt_with_its_own_sections_after_shared_prefix(
+    toolset: str,
+) -> None:
     # docs/adr/2026-11-04-wake-ups-read-the-chats-prompt.md
     text = wake_prompt(toolset)
     headings = re.findall(r"^## .+$", text, re.MULTILINE)
 
-    assert headings[:5] == [
-        "## Who you are",
+    wake_sections = [
         "## Wake-up",
         "## Looking into a change",
         "## Work Atlas starts on its own",
         "## Bigger jobs and later checks",
     ]
+    assert headings[0] == "## Who you are"
+    start = headings.index("## Wake-up")
+    assert headings.index("## Skills") < start
+    assert headings[start : start + len(wake_sections)] == wake_sections
     for section in SHARED:
         assert section in headings, section
     for section in LIVE_CHAT_ONLY:

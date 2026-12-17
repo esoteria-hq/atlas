@@ -74,6 +74,24 @@ class WebPage(Protocol):
     def metadata(self) -> dict[str, Any]: ...
 
 
+class SubscriptionSearchError(Exception):
+    """A subscription-backed web search failed or returned no usable results."""
+
+
+class SubscriptionWebSearch(Protocol):
+    """Isolated web search backed by the user's connected Claude or ChatGPT subscription."""
+
+    def available(self) -> bool: ...
+
+    async def search(
+        self,
+        query: str,
+        *,
+        max_results: int = 5,
+        time_range: Literal["day", "week", "month", "year"] | None = None,
+    ) -> SearchEvidence: ...
+
+
 class WebSearch(Protocol):
     """Web search and page reads with the server's key."""
 
