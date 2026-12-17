@@ -380,6 +380,27 @@ describe("WaveMeter", () => {
     expect(Math.abs(recoveredMean - softMean)).toBeLessThan(0.5);
   });
 
+  it("decays an elevated noise floor during digital silence so soft speech still expands", () => {
+    const meter = new WaveMeter();
+    for (let i = 0; i < 20; i++) {
+      meter.push(noiseBlock(0.04, 128, 0x2000 + i * 31));
+      meter.advance(8);
+    }
+    expect(Math.max(...meter.heights)).toBe(BAR_MIN_PX);
+
+    for (let i = 0; i < 50; i++) {
+      meter.push(new Float32Array(128));
+      meter.advance(8);
+    }
+
+    const soft = harmonicBlock([220, 440, 660, 1200], rmsFromDb(-32), 128 * 25);
+    for (let i = 0; i < 25; i++) {
+      meter.push(soft.subarray(i * 128, (i + 1) * 128));
+      meter.advance(8);
+    }
+    expect(Math.min(...meter.heights)).toBeGreaterThan(BAR_MIN_PX + 1);
+  });
+
   it("preserves an 8 ms burst across a 16 ms frame even when followed by silence", () => {
     const meter = new WaveMeter();
     const burst = harmonicBlock([220, 440, 660], 0.2, 256);
