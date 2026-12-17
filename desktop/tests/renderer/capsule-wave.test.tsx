@@ -104,19 +104,16 @@ function whiteNoise(rms: number, seed = 0x51a7_c0de): (index: number) => number 
   };
 }
 
-function cosineSimilarity(a: readonly number[], b: readonly number[]): number {
-  let dot = 0;
-  let normA = 0;
-  let normB = 0;
-  for (let i = 0; i < a.length; i++) {
-    const x = a[i] ?? 0;
-    const y = b[i] ?? 0;
-    dot += x * y;
-    normA += x * x;
-    normB += y * y;
-  }
-  if (normA === 0 || normB === 0) return 0;
-  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+function sibilant(rms: number): (index: number) => number {
+  const freqs: number[] = [];
+  for (let i = 0; i < 25; i++) freqs.push(3000 + i * 125);
+  return harmonics(freqs, rms);
+}
+
+function mean(values: readonly number[]): number {
+  let sum = 0;
+  for (const v of values) sum += v;
+  return values.length > 0 ? sum / values.length : 0;
 }
 
 async function openListeningCapsule() {
@@ -145,20 +142,40 @@ describe("capsule live voice waveform", () => {
     expect(maxSeen).toBeLessThanOrEqual(3.5);
   });
 
-  it("shapes the 14 bars differently for low-pitch vs high-frequency syllables", async () => {
+  it("expands all 14 bars across vowels and broadband sibilants while tilting center vs outer", async () => {
     const { worklet } = await openListeningCapsule();
 
     feed(worklet, "take-1", 180, harmonics([220, 440, 660], 0.18));
-    const lowHeights = barHeights();
+    const vowelHeights = barHeights();
 
     feed(worklet, "take-1", 320, () => 0);
 
-    feed(worklet, "take-1", 180, harmonics([2600, 3800, 5200], 0.18));
-    const highHeights = barHeights();
+    feed(worklet, "take-1", 180, sibilant(0.08));
+    const sibilantHeights = barHeights();
 
-    expect(Math.max(...lowHeights)).toBeGreaterThanOrEqual(7);
-    expect(Math.max(...highHeights)).toBeGreaterThanOrEqual(7);
-    expect(cosineSimilarity(lowHeights, highHeights)).toBeLessThan(0.85);
+    expect(Math.min(...vowelHeights)).toBeGreaterThan(4.5);
+    expect(mean(vowelHeights.slice(5, 9))).toBeGreaterThan(
+      mean([...vowelHeights.slice(0, 2), ...vowelHeights.slice(12)]),
+    );
+    expect(Math.min(...sibilantHeights)).toBeGreaterThan(4);
+    expect(mean([...sibilantHeights.slice(0, 2), ...sibilantHeights.slice(12)])).toBeGreaterThan(
+      mean(sibilantHeights.slice(5, 9)),
+    );
+  });
+
+  it("still animates speech when a closing view races between mic open and listening", async () => {
+    const worklet = stubMic();
+    const capsule = openCapsule();
+    capsule.view({ kind: "done", words: "Copied" });
+    await capsule.mic({ kind: "open", takeId: "take-2" });
+    capsule.view({ kind: "hidden", closing: true });
+    capsule.view({ kind: "listening" });
+    vi.useFakeTimers();
+
+    feed(worklet, "take-2", 180, harmonics([220, 440, 660], 0.18));
+    const heights = barHeights();
+    expect(Math.min(...heights)).toBeGreaterThan(4.5);
+    expect(Math.max(...heights)).toBeGreaterThanOrEqual(8);
   });
 
   it("drops all bars below 4.5 px across a 250 ms pause between words", async () => {
