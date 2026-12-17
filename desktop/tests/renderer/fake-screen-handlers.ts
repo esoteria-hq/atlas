@@ -5,6 +5,7 @@ import type { Handler } from "./fake-approval-cards-engine";
 import { asksToTakeOver } from "../../src/renderer/store/screen";
 import { told } from "./fake-cloud-engine";
 import type { FakeEngine } from "./fake-engine";
+import { type NetworkResilienceMethod, networkResilienceHandlers } from "./fake-network-resilience";
 
 export interface ScreenControl {
   asked: "show" | "take_over" | "hand_back";
@@ -24,8 +25,11 @@ type ScreenMethod = Extract<
   | "screen.webauthn_select"
 >;
 
-export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handler<M> } {
+export function screenHandlers(engine: FakeEngine): {
+  [M in ScreenMethod | NetworkResilienceMethod]: Handler<M>;
+} {
   return {
+    ...networkResilienceHandlers,
     "screen.take_over": (params, { answer }) => {
       engine.screenControl.push({ asked: "take_over", session: params.session_id ?? null });
       if (params.session_id) engine.screenHeld.set(params.session_id, params.task_id ?? null);

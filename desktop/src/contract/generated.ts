@@ -10613,6 +10613,108 @@ export interface ModelSetupCardSaveKeyResult {
   refused?: string | null;
 }
 
+// atlas.api.contracts.network_security: Wire contracts for Tailscale enterprise private networks
+// and Trusted Private CAs over `/ws`.
+
+/** One peer device observed on a Tailscale account. */
+export interface TailnetDeviceView {
+  id: string;
+  hostname: string;
+  tailscale_ip: string;
+  tailscale_version?: string;
+  online?: boolean;
+  blocks_post_quantum?: boolean;
+}
+
+/** Configured Tailscale account with DNS rules, connection status, and PQ audit count. */
+export interface TailnetAccountView {
+  id: string;
+  label: string;
+  control_url: string;
+  magic_dns_suffix: string;
+  split_dns_domains: string[];
+  is_default: boolean;
+  status:
+    | "disconnected"
+    | "connecting"
+    | "connected"
+    | "pending_admin_approval"
+    | "auth_failed"
+    | "unreachable";
+  devices: TailnetDeviceView[];
+  pq_blocker_count: number;
+  updated_at: number;
+}
+
+/** Read all configured Tailscale accounts and the current default. */
+export type TailscaleStateParams = Record<string, never>;
+
+/** Current Tailscale accounts list and active default account ID. */
+export interface TailscaleStateResult {
+  accounts: TailnetAccountView[];
+  default_account_id: string | null;
+}
+
+/** Create or update a Tailscale account (official or custom Headscale control server). */
+export interface TailscaleSaveParams {
+  request_key?: string | null;
+  id?: string | null;
+  label: string;
+  control_url?: string;
+  magic_dns_suffix?: string;
+  split_dns_domains?: string[];
+  is_default?: boolean;
+  status?:
+    | "disconnected"
+    | "connecting"
+    | "connected"
+    | "pending_admin_approval"
+    | "auth_failed"
+    | "unreachable";
+  devices?: TailnetDeviceView[];
+}
+
+/** Identify one Tailscale account for default switching or removal. */
+export interface TailscaleIdParams {
+  request_key?: string | null;
+  id: string;
+}
+
+/** Public metadata for one installed Trusted Private CA certificate (no private keys). */
+export interface TrustedCaView {
+  id: string;
+  label: string;
+  subject_cn: string;
+  issuer_cn: string;
+  sha256_fingerprint: string;
+  not_before: string;
+  not_after: string;
+  created_at: number;
+}
+
+/** List installed Trusted Private CA certificates. */
+export type TrustedCaListParams = Record<string, never>;
+
+/** Installed Trusted Private CA certificates, max limit, and active bundle flag. */
+export interface TrustedCaListResult {
+  certs: TrustedCaView[];
+  max_certs: number;
+  bundle_active: boolean;
+}
+
+/** Install one validated public PEM CA certificate (max 2 per profile). */
+export interface TrustedCaAddParams {
+  request_key?: string | null;
+  label?: string;
+  pem: string;
+}
+
+/** Remove an installed Trusted Private CA certificate by ID. */
+export interface TrustedCaRemoveParams {
+  request_key?: string | null;
+  id: string;
+}
+
 // atlas.api.contracts.notifications: Lease and acknowledge notifications: each says what its card
 // needs and the card's heading.
 
@@ -12372,6 +12474,82 @@ export interface RolodexMergeResult {
   merged: string;
   rewritten: string[];
   change: RolodexChange;
+}
+
+// atlas.api.contracts.routine_resilience: Contracts for routine resilience pre-flight checks,
+// source health, and self-retirement.
+
+export type PreflightBlockerKind =
+  "missing_connector" | "reconnect_required" | "local_device_offline" | "warning";
+
+export type SourceHealthStatus =
+  "healthy" | "backoff" | "isolated" | "paused_recommended" | "needs_reconnect";
+
+/** Input to `routine.preflight` before saving or running a routine. */
+export interface PreflightRequest {
+  instruction: string;
+  declared_sources?: string[];
+  local_mac_connected?: boolean;
+}
+
+/** One missing connector, reconnect requirement, or offline local-device issue. */
+export interface PreflightBlocker {
+  kind: PreflightBlockerKind;
+  connector_id: string;
+  label: string;
+  message: string;
+}
+
+/** Connector readiness report returned by `routine.preflight`. */
+export interface PreflightResult {
+  ready: boolean;
+  missing_connectors: string[];
+  needs_local_device: boolean;
+  blockers: PreflightBlocker[];
+  warnings: string[];
+}
+
+/** Input to `routine.resilience_status` for one saved routine. */
+export interface RoutineResilienceStatusParams {
+  routine_id: string;
+}
+
+/** Per-source backoff, isolation, and reconnect state for a routine. */
+export interface SourceHealthView {
+  source_key: string;
+  status: SourceHealthStatus;
+  consecutive_blocks: number;
+  consecutive_transient: number;
+  backoff_until?: number | null;
+  isolated_reason?: string | null;
+  last_error?: string;
+  updated_at: number;
+}
+
+/** Aggregated source health and pause recommendations for one routine. */
+export interface RoutineResilienceResult {
+  routine_id: string;
+  auto_pause_recommended: boolean;
+  pause_notice?: string;
+  needs_reconnect: boolean;
+  active_sources: string[];
+  isolated_sources: string[];
+  sources: SourceHealthView[];
+}
+
+/** Input to `routine.self_delete` for cleanly retiring an ephemeral routine. */
+export interface RoutineSelfDeleteParams {
+  routine_id: string;
+  reason?: string;
+}
+
+/** Outcome of retiring an ephemeral routine via `routine.self_delete`. */
+export interface RoutineSelfDeleteResult {
+  routine_id: string;
+  deleted: boolean;
+  already_deleted: boolean;
+  reason: string;
+  deleted_at: number;
 }
 
 // atlas.api.contracts.routine_suggestions: The routines Atlas suggests from what it found in the
@@ -17085,6 +17263,20 @@ export interface RpcMethods {
     params: ModelSetupCardSaveKeyParams;
     result: ModelSetupCardSaveKeyResult;
   };
+  /** Validate and install a public Trusted Private CA PEM certificate (max 2). */
+  "network.ca_add": { params: TrustedCaAddParams; result: TrustedCaListResult };
+  /** List installed Trusted Private CA certificates. */
+  "network.ca_list": { params: TrustedCaListParams; result: TrustedCaListResult };
+  /** Remove an installed Trusted Private CA certificate and refresh the CA bundle. */
+  "network.ca_remove": { params: TrustedCaRemoveParams; result: TrustedCaListResult };
+  /** Remove a configured Tailscale account. */
+  "network.tailscale_remove": { params: TailscaleIdParams; result: TailscaleStateResult };
+  /** Create or update a Tailscale account (official or custom Headscale control plane). */
+  "network.tailscale_save": { params: TailscaleSaveParams; result: TailscaleStateResult };
+  /** Switch the active default Tailscale account for private-network routing. */
+  "network.tailscale_set_default": { params: TailscaleIdParams; result: TailscaleStateResult };
+  /** Read configured Tailscale accounts, DNS settings, and post-quantum audit status. */
+  "network.tailscale_state": { params: TailscaleStateParams; result: TailscaleStateResult };
   /** Acknowledge delivered notices without rerunning their tasks. */
   "notification.ack": { params: NotificationAckParams; result: NotificationAckResult };
   /** Claim useful task notifications once across Devices; suppress the actively viewed chat. */
@@ -17329,10 +17521,17 @@ export interface RpcMethods {
   "routine.list": { params: RoutineListParams; result: RoutineListResult };
   /** Mute or unmute a routine's normal delivery without pausing it. */
   "routine.mute": { params: RoutineActionParams; result: RoutineView };
+  /** Check connectors and local Mac readiness before saving or running a routine. */
+  "routine.preflight": { params: PreflightRequest; result: PreflightResult };
   /** Read a routine sentence without scheduling it. */
   "routine.read": { params: RoutineReadParams; result: RoutineReadResult };
   /** Clear a routine's remembered progress and baseline. */
   "routine.reset_memory": { params: RoutineActionParams; result: RoutineActionResult };
+  /** Read per-source health, backoff, isolation, and auto-pause status for a routine. */
+  "routine.resilience_status": {
+    params: RoutineResilienceStatusParams;
+    result: RoutineResilienceResult;
+  };
   /** Restore a routine. */
   "routine.restore": { params: RoutineActionParams; result: RoutineActionResult };
   /** Run now without overlapping work. */
@@ -17341,6 +17540,8 @@ export interface RpcMethods {
   "routine.run_words": { params: RoutineRunWordsParams; result: RoutineRunWordsResult };
   /** Create or edit a routine. */
   "routine.save": { params: RoutineSaveParams; result: RoutineSaveResult };
+  /** Cleanly retire and delete an ephemeral routine once its watch or goal finishes. */
+  "routine.self_delete": { params: RoutineSelfDeleteParams; result: RoutineSelfDeleteResult };
   /** Pause or enable a routine. */
   "routine.set": { params: RoutineActionParams; result: RoutineActionResult };
   /** Stop this goal and its derived future work. */

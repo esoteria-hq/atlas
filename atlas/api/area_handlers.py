@@ -58,6 +58,7 @@ from atlas.api.model_health import MODEL_HEALTH_ANSWERS
 from atlas.api.model_key_handlers import MODEL_KEY_ANSWERS
 from atlas.api.model_setup_cards import MODEL_SETUP_CARD_ANSWERS
 from atlas.api.month_worth import WORTH_ANSWERS
+from atlas.api.network_security import NETWORK_SECURITY_ANSWERS
 from atlas.api.notifications import NOTIFICATION_ANSWERS
 from atlas.api.offer_handlers import OFFER_ANSWERS
 from atlas.api.onepassword_broker import ONEPASSWORD_ANSWERS
@@ -75,6 +76,7 @@ from atlas.api.request_keys import REQUEST_KEY_ANSWERS
 from atlas.api.research import RESEARCH_ANSWERS
 from atlas.api.rolodex_pages import ROLODEX_PAGE_ANSWERS
 from atlas.api.routine_handlers import ROUTINE_ANSWERS
+from atlas.api.routine_resilience import ROUTINE_RESILIENCE_ANSWERS
 from atlas.api.safety_handlers import SAFETY_ANSWERS
 from atlas.api.saved_logins import SAVED_LOGIN_ANSWERS
 from atlas.api.screen_control import SCREEN_ANSWERS
@@ -156,6 +158,7 @@ AREA_ANSWERS = (
     *MODEL_HEALTH_ANSWERS,
     *BROWSER_HEALTH_ANSWERS,
     *WORTH_ANSWERS,
+    *NETWORK_SECURITY_ANSWERS,
     *NOTIFICATION_ANSWERS,
     *OFFER_ANSWERS,
     *OPEN_ITEM_ANSWERS,
@@ -174,6 +177,7 @@ AREA_ANSWERS = (
     *RESEARCH_ANSWERS,
     *ROLODEX_PAGE_ANSWERS,
     *ROUTINE_ANSWERS,
+    *ROUTINE_RESILIENCE_ANSWERS,
     *SAFETY_ANSWERS,
     *SAVED_LOGIN_ANSWERS,
     *CODING_JOB_ANSWERS,

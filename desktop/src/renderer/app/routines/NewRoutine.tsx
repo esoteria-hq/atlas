@@ -24,6 +24,7 @@ import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { attempt } from "../../lib/attempt";
 import { LIST, Named, ROW } from "./RoutineRows";
+import { type PreflightReportView, RoutinePreflightBanner } from "./RoutineResilienceBanner";
 import { cadenceOf, suggestionReading, suggestionSentence } from "./routine-words";
 import { useRoutineReading } from "./use-routine-reading";
 import { Facts } from "../person";
@@ -35,6 +36,9 @@ type RoutineFormProps = {
   start?: Start | undefined;
   seed?: SetupSeed | undefined;
   suggestion?: RoutineSuggestion | undefined;
+  preflight?: PreflightReportView | null | undefined;
+  onCheckPreflight?: ((instruction: string) => Promise<PreflightReportView>) | undefined;
+  onOpenConnectors?: (() => void) | undefined;
   onSave: (routine: RoutineToSave) => Promise<string | null>;
   onClose: () => void;
 };
@@ -69,13 +73,25 @@ function RoutineForm({
   start = "say",
   seed,
   suggestion,
+  preflight,
+  onCheckPreflight,
+  onOpenConnectors,
   onSave,
   onClose,
   profile,
 }: RoutineFormProps & { profile: string }) {
   const out = useOutOfReach();
   const [tab, setTab] = useState<Start>(edit ? "say" : start);
-  const sheet = useRoutineSheet(edit, onSave, onClose, profile, seed, suggestion);
+  const sheet = useRoutineSheet(
+    edit,
+    onSave,
+    onClose,
+    profile,
+    seed,
+    suggestion,
+    preflight,
+    onCheckPreflight,
+  );
   return (
     <Drawer
       title={edit ? "Edit routine" : "New routine"}
@@ -126,7 +142,7 @@ function RoutineForm({
           }}
         />
       ) : (
-        <Describe sheet={sheet} editing={!!edit} />
+        <Describe sheet={sheet} editing={!!edit} onOpenConnectors={onOpenConnectors} />
       )}
     </Drawer>
   );
@@ -139,6 +155,8 @@ function useRoutineSheet(
   profile: string,
   seed?: SetupSeed,
   suggestion?: RoutineSuggestion,
+  initialPreflight?: PreflightReportView | null,
+  onCheckPreflight?: (instruction: string) => Promise<PreflightReportView>,
 ) {
   const out = useOutOfReach();
   const [known] = useState(() => {
@@ -153,10 +171,13 @@ function useRoutineSheet(
   const { text, setText, name, setName } = useSetupDraft(edit, profile, opened);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [checkedPreflight, setCheckedPreflight] = useState<PreflightReportView | null>(null);
+  const [checkingPreflight, setCheckingPreflight] = useState(false);
   const typed = text.trim();
   const read = useRoutineReading(typed, edit?.id, known);
   const reading = read.reading;
   const shownName = name ?? reading?.name ?? "";
+  const preflight = checkedPreflight ?? initialPreflight ?? null;
   const ready =
     !!reading &&
     !!reading.trigger &&
@@ -172,16 +193,29 @@ function useRoutineSheet(
     setName,
     busy,
     refusal,
+    preflight,
+    checkingPreflight,
     ready: ready && !out,
+    checkSources: onCheckPreflight
+      ? async () => {
+          if (!typed || checkingPreflight) return;
+          setCheckingPreflight(true);
+          const checked = await attempt(onCheckPreflight(typed));
+          if (checked.ok) setCheckedPreflight(checked.value);
+          setCheckingPreflight(false);
+        }
+      : undefined,
     say: (words: string) => {
       setText(words);
       if (!known) setName(null);
       setRefusal(null);
+      setCheckedPreflight(null);
     },
     pick: (template: RoutineTemplate) => {
       setText(template.sentence);
       setName(template.name);
       setRefusal(null);
+      setCheckedPreflight(null);
     },
     save: async () => {
       if (!ready || out || !reading || !reading.scheduleSaid) return;
@@ -207,9 +241,11 @@ function useRoutineSheet(
 function Describe({
   sheet,
   editing,
+  onOpenConnectors,
 }: {
   sheet: ReturnType<typeof useRoutineSheet>;
   editing: boolean;
+  onOpenConnectors?: (() => void) | undefined;
 }) {
   return (
     <>
@@ -235,7 +271,21 @@ function Describe({
           className="flex-1 self-center py-2 text-body"
         />
       </AskFrame>
+      {sheet.typed && sheet.checkSources && (
+        <div className="flex justify-end">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={sheet.checkingPreflight}
+            onClick={() => void sheet.checkSources?.()}
+          >
+            <Icon name="plug" size="s" />
+            {sheet.checkingPreflight ? "Checking sources..." : "Check sources"}
+          </Button>
+        </div>
+      )}
       {sheet.typed && <Reading read={sheet.read} name={sheet.name} onName={sheet.setName} />}
+      <RoutinePreflightBanner report={sheet.preflight} onOpenConnectors={onOpenConnectors} />
       {sheet.refusal && (
         <output role="alert" className="text-meta text-deny">
           {sheet.refusal}

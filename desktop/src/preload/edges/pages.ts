@@ -10,8 +10,12 @@ declare module "../bridge" {
       /** Keeps the page and gives the atlas-page: address its frame loads. */
       serve(html: string): Promise<string>;
       /** The same for an MCP App card's page, its policy opened to just the https origins the app
-       * declared it reaches (`connect`) and loads from (`resource`). */
-      serveApp(html: string, origins: { connect: string[]; resource: string[] }): Promise<string>;
+       * declared it reaches (`connect`) and loads from (`resource`). On Web, `cardId` and an
+       * optional signed view `token` address `/mcp-apps/<cardId>`. */
+      serveApp(
+        html: string,
+        origins: { connect: string[]; resource: string[]; cardId?: string; token?: string },
+      ): Promise<string>;
     };
     /** Canvases, drawn by the kit in a sealed frame like a web page (main/canvas-frames.ts). */
     canvases: {

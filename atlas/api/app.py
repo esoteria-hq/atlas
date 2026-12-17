@@ -45,6 +45,7 @@ from atlas.api.event_buffers import EventBuffers
 from atlas.api.http_compression import HttpCompressionMiddleware
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.mac_route_ws import MacRouteTiming
+from atlas.api.mcp_app_web import mount_mcp_app_web_routes
 from atlas.api.model_relay import add_model_relay_routes
 from atlas.api.own_work import RESTART_YIELD, Engine, OwnWork, concerns
 from atlas.api.paid_tools import account_web
@@ -416,6 +417,7 @@ def _accounts(
     add_admin_link_routes(app, admin_links)
     add_share_routes(app, using.database, clock)
     add_canvas_page_routes(app, using.database)
+    mount_mcp_app_web_routes(app, using.database, clock=using.clock)
     sign_ins.custom_finish = hosted.finish
     return Accounts(
         providers,
