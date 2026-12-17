@@ -100,6 +100,16 @@ export const MAKE_WORDS = {
   audioVoiceLabel: "Audio style",
   kindsLabel: "Which pieces to show",
   moreKinds: "More kinds",
+  viewLabel: "Make view",
+  createTab: "Create",
+  libraryTab: "Library",
+  librarySubtitle: "Every app, canvas, document, media item, file, and link in one place.",
+  libraryLabel: "Library",
+  libraryCategoriesLabel: "Library categories",
+  librarySearchPlaceholder: "Find in library",
+  libraryEmpty: "Nothing in the library yet.",
+  libraryEmptyTab: "Nothing in this category yet.",
+  libraryNoSearchMatch: "No library items match that search.",
 } as const;
 
 export const makingLine = (word: string | null): string =>
