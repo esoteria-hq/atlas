@@ -337,7 +337,8 @@ describe("Routines", () => {
     expect(routines.readings).toEqual(["Every Friday at 4, list the deals that went quiet"]);
 
     await user.click(within(sheet).getByRole("button", { name: "Create routine" }));
-    await waitFor(() => expect(statuses()).toContain("Added Deals gone quiet.Undo"));
+    await waitFor(() => expect(statuses()).toContain("Added Deals gone quiet."));
+    expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
     expect(routines.calls).toEqual(["save new Deals gone quiet: every Friday at 4 pm"]);
     expect(rowOf("Deals gone quiet")).toBeInTheDocument();
   });

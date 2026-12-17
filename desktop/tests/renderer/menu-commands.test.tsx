@@ -3,12 +3,21 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GoItem } from "../../src/preload/bridge";
 import type { MenuCommand } from "../../src/renderer/app/shell/use-menu-commands";
-import { toast, toastWithUndo } from "../../src/renderer/components/toast";
+import {
+  toast,
+  toastWithSilentUndo,
+  toastWithUndo,
+  UNDO_MS,
+  UNDO_TOAST_MS,
+} from "../../src/renderer/components/toast";
 import { clearUndo } from "../../src/renderer/store/undo";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, statuses } from "./open-main-window";
 
-afterEach(() => clearUndo());
+afterEach(() => {
+  vi.useRealTimers();
+  clearUndo();
+});
 
 function fakeMenu() {
   let listener: (cmd: MenuCommand) => void = () => undefined;
@@ -261,5 +270,97 @@ describe("Undo from the menu", () => {
       fireEvent.keyDown(document.body, { key: "z", metaKey: true });
     });
     expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("an Undo toast fades after 5 s while ⌘Z stays live until 30 s and then expires", async () => {
+    const { send, labels } = await openWithAcme();
+    vi.useFakeTimers();
+    const run = vi.fn();
+    act(() => toastWithUndo("Deleted Morning brief.", { label: "Delete Morning brief", run }));
+    expect(statuses()).toEqual(["Deleted Morning brief.Undo"]);
+
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_TOAST_MS));
+    expect(statuses()).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(labels.at(-1)).toEqual(["Undo Delete Morning brief", null]);
+
+    send("undo");
+    expect(run).toHaveBeenCalledOnce();
+    expect(labels.at(-1)).toEqual([null, null]);
+
+    const late = vi.fn();
+    act(() =>
+      toastWithUndo("Deleted Pipeline check.", { label: "Delete Pipeline check", run: late }),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_TOAST_MS));
+    expect(statuses()).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_MS - UNDO_TOAST_MS));
+    expect(labels.at(-1)).toEqual([null, null]);
+    send("undo");
+    expect(late).not.toHaveBeenCalled();
+  });
+
+  it("closing an Undo toast with Close notification hides it immediately while ⌘Z still undoes once", async () => {
+    const { user, send, labels } = await openWithAcme();
+    const run = vi.fn();
+    act(() => toastWithUndo("Deleted Morning brief.", { label: "Delete Morning brief", run }));
+
+    await user.click(screen.getByRole("button", { name: "Close notification" }));
+    expect(statuses()).toEqual([]);
+    expect(labels.at(-1)).toEqual(["Undo Delete Morning brief", null]);
+
+    send("undo");
+    expect(run).toHaveBeenCalledOnce();
+    send("undo");
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("toastWithSilentUndo omits Undo, fades at 3.2 s, keeps ⌘Z for 30 s, and supersedes by slot", async () => {
+    const { send, labels } = await openWithAcme();
+    vi.useFakeTimers();
+    const first = vi.fn();
+    act(() =>
+      toastWithSilentUndo(
+        "Reminder set for tomorrow.",
+        { label: "Set reminder", run: first },
+        { slot: "reminder-a" },
+      ),
+    );
+    expect(statuses()).toEqual(["Reminder set for tomorrow."]);
+    expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
+    expect(labels.at(-1)).toEqual(["Undo Set reminder", null]);
+
+    await act(() => vi.advanceTimersByTimeAsync(3300));
+    expect(statuses()).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    send("undo");
+    expect(first).toHaveBeenCalledOnce();
+
+    const superseded = vi.fn();
+    const latest = vi.fn();
+    act(() =>
+      toastWithSilentUndo(
+        "Reminder set for Monday.",
+        { label: "Set reminder", run: superseded },
+        { slot: "reminder-a" },
+      ),
+    );
+    act(() =>
+      toastWithSilentUndo(
+        "Reminder set for Tuesday.",
+        { label: "Set reminder again", run: latest },
+        { slot: "reminder-a" },
+      ),
+    );
+    send("undo");
+    expect(latest).toHaveBeenCalledOnce();
+    send("undo");
+    expect(superseded).not.toHaveBeenCalled();
+
+    const expired = vi.fn();
+    act(() => toastWithSilentUndo("Plan cancelled.", { label: "Keep my plan", run: expired }));
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_MS));
+    send("undo");
+    expect(expired).not.toHaveBeenCalled();
   });
 });

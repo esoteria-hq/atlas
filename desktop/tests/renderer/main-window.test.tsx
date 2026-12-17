@@ -374,6 +374,33 @@ describe("the main window", () => {
     await act(() => vi.advanceTimersByTimeAsync(3300));
     expect(statuses()).toEqual([]);
     expect(expired).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it("Close notification dismisses a plain toast immediately", async () => {
+    const { user } = await openMainWindow();
+    act(() => toast("Saved."));
+    expect(statuses()).toEqual(["Saved."]);
+
+    await user.click(screen.getByRole("button", { name: "Close notification" }));
+    expect(statuses()).toEqual([]);
+  });
+
+  it("Close notification hides a toast immediately while keeping its onExpire deadline", async () => {
+    vi.useFakeTimers();
+    await openMainWindow();
+    const expired = vi.fn();
+    act(() =>
+      toast("Routine deleted.", { action: { label: "Undo", onClick: vi.fn() }, onExpire: expired }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Close notification" }));
+    expect(statuses()).toEqual([]);
+    expect(expired).not.toHaveBeenCalled();
+
+    await act(() => vi.advanceTimersByTimeAsync(3300));
+    expect(expired).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 
   it("a page that breaks shows a calm card with Reload, and the rest of the window still works", async () => {

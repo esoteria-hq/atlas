@@ -8,7 +8,7 @@ import {
   useRemindersApi,
 } from "../../api/person";
 import { Drawer, DrawerField } from "../../components/drawer";
-import { toast, toastWithUndo } from "../../components/toast";
+import { toast, toastWithSilentUndo, toastWithUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { dayKeyOf } from "../../lib/time";
 import { useChatStores } from "../session";
@@ -39,7 +39,7 @@ export function useReminder(email: string | null, first: string, offline: boolea
           `You already have a reminder about ${first} for ${reminderWhen(set)}: ${lower(set.what)}.`,
         );
       } else {
-        toastWithUndo(
+        toastWithSilentUndo(
           `Reminder set for ${reminderWhen(set)}: ${lower(set.what)}. Nothing goes to ${first}.`,
           { label: "Set reminder", run: () => void cancel(set, true) },
           { slot },

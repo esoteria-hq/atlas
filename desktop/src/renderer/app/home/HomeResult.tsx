@@ -16,7 +16,7 @@ import {
   CardRuleBox,
   CardStatePill,
 } from "../../components/card-frame";
-import { toast, toastWithUndo, UNDO_MS } from "../../components/toast";
+import { toast, toastWithSilentUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
@@ -180,18 +180,14 @@ function AskFirst({ record }: { record: TrailEntry }) {
       setBusy(false);
       return;
     }
-    toastWithUndo(
-      "Atlas will ask you first next time.",
-      {
-        label: "Ask me first next time",
-        run: () =>
-          void change("auto_review.remove_rule", { rule_id: added.id }).then(
-            () => setSaved(false),
-            () => toast("Atlas couldn't take that rule back. Remove it in Settings."),
-          ),
-      },
-      { ms: UNDO_MS },
-    );
+    toastWithSilentUndo("Atlas will ask you first next time.", {
+      label: "Ask me first next time",
+      run: () =>
+        void change("auto_review.remove_rule", { rule_id: added.id }).then(
+          () => setSaved(false),
+          () => toast("Atlas couldn't take that rule back. Remove it in Settings."),
+        ),
+    });
     setBusy(false);
   };
   return (
