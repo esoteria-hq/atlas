@@ -3,7 +3,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsFrame.tsx and
 // SettingsTabs.tsx `Row`.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, type ReactNode, useId, useState } from "react";
+import { Fragment, type ReactNode, useId, useRef, useState } from "react";
 import { failureWords } from "../../../shared/engine-client";
 import { Drawer } from "../../components/drawer";
 import { Icon, type IconName } from "../../components/icon";
@@ -277,13 +277,17 @@ export function Confirm({
   onGo: () => void;
   children: ReactNode;
 }) {
+  const keepRef = useRef<HTMLButtonElement>(null);
   return (
     <Drawer
       title={title}
       onClose={onKeep}
+      initialFocusRef={keepRef}
       foot={
         <>
-          <Button onClick={onKeep}>{keep}</Button>
+          <Button ref={keepRef} onClick={onKeep}>
+            {keep}
+          </Button>
           <Button variant="deny" disabled={busy || offline} onClick={onGo}>
             {busy ? going : go}
           </Button>

@@ -9,6 +9,7 @@ import { atom } from "nanostores";
 import { NOT_FORGOTTEN, type NotForgotten } from "../../preload/bridge";
 import { forgetPageCopy } from "../api/page-copy";
 import { forgetCardDrafts } from "./card-drafts";
+import { holdComposerPrefs } from "./composer-prefs";
 import { forgetFoundToday } from "./found-today";
 import { holdMacAppLine } from "./dismissed-lines";
 import { holdGreeted } from "./home-greeted";
@@ -30,6 +31,7 @@ export const $signingOut = atom(false);
 const SETTINGS = [
   holdRailFold,
   holdSidePaneWidth,
+  holdComposerPrefs,
   holdUpdateCard,
   holdGreeted,
   holdTaught,

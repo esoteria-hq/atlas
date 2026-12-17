@@ -175,6 +175,8 @@ mainWindow.onNavigate(listener): on main-window:navigate; main telling it: nothi
 mainWindow.onShown(listener): on main-window:shown; main telling it: nothing, heard [["told on main-window:shown"]]; unsubscribing: off main-window:shown
 mainWindow.openChat(0 arguments): send main-window:open-chat [null] -> undefined
 mainWindow.openChat(3 arguments): send main-window:open-chat ["a"] -> undefined
+mainWindow.openChatWindow(0 arguments): send main-window:open-chat-window [null] -> undefined
+mainWindow.openChatWindow(3 arguments): send main-window:open-chat-window ["a"] -> undefined
 mainWindow.started(0 arguments): send main-window:started [] -> undefined
 mainWindow.started(3 arguments): send main-window:started [] -> undefined
 mainWindow.takeNavigation(0 arguments): invoke main-window:take-navigation [] -> "answer on main-window:take-navigation"
@@ -503,6 +505,8 @@ mainWindow.onNavigate(listener): on main-window:navigate; main telling it: nothi
 mainWindow.onShown(listener): on main-window:shown; main telling it: nothing, heard [["told on main-window:shown"]]; unsubscribing: off main-window:shown
 mainWindow.openChat(0 arguments): send main-window:open-chat [null] -> undefined
 mainWindow.openChat(3 arguments): send main-window:open-chat ["a"] -> undefined
+mainWindow.openChatWindow(0 arguments): send main-window:open-chat-window [null] -> undefined
+mainWindow.openChatWindow(3 arguments): send main-window:open-chat-window ["a"] -> undefined
 mainWindow.started(0 arguments): send main-window:started [] -> undefined
 mainWindow.started(3 arguments): send main-window:started [] -> undefined
 mainWindow.takeNavigation(0 arguments): invoke main-window:take-navigation [] -> "answer on main-window:take-navigation"

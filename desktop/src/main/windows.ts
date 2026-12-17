@@ -19,6 +19,7 @@ import { menuEdge } from "../preload/edges/menu";
 import { answer, tell, type Told } from "./answer";
 
 let mainWindow: BrowserWindow | null = null;
+const chatWindows = new Map<string, BrowserWindow>();
 let quitting = false;
 let pendingPage: MainWindowPage | null = null;
 let openChatSession: string | null = null;
@@ -197,6 +198,55 @@ export function fromMainWindow(sender: WebContents): boolean {
   return sender === mainWindow?.webContents;
 }
 
+function fromAtlasWindow(sender: WebContents): boolean {
+  if (fromMainWindow(sender)) return true;
+  for (const win of chatWindows.values()) {
+    if (!win.isDestroyed() && win.webContents === sender) return true;
+  }
+  return false;
+}
+
+/** Open `sessionId` in a secondary Atlas window, or bring its existing pop-out window forward. */
+export function openChatWindow(sessionId: string): BrowserWindow | null {
+  const id = sessionId.trim();
+  if (!id || id.length > 200) return null;
+  const existing = chatWindows.get(id);
+  if (existing && !existing.isDestroyed()) {
+    if (existing.isMinimized()) existing.restore();
+    existing.show();
+    existing.focus();
+    return existing;
+  }
+  const win = new BrowserWindow({
+    width: 960,
+    height: 740,
+    minWidth: LEAST.width,
+    minHeight: LEAST.height,
+    show: false,
+    title: "Atlas",
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+    trafficLightPosition: { x: 18, y: 21 },
+    backgroundColor: PAPER,
+    webPreferences: {
+      preload: join(__dirname, "../preload/index.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      devTools: mayOpenDevTools(),
+    },
+  });
+  win.once("ready-to-show", () => {
+    if (!win.isDestroyed()) win.show();
+  });
+  win.on("closed", () => {
+    if (chatWindows.get(id) === win) chatWindows.delete(id);
+  });
+  serveContextMenu(win);
+  chatWindows.set(id, win);
+  void loadAtlasPage(win, undefined, `section=session&id=${encodeURIComponent(id)}`);
+  return win;
+}
+
 /** Bring the main window forward on Let Atlas back in; a window still loading finds the lost
  * permissions when it asks for them (`atlas:grants-lost`). */
 export function showLostGrants(): void {
@@ -215,6 +265,10 @@ export function answerMainWindow(): void {
     openChat: (event, sessionId: unknown) => {
       if (!fromMainWindow(event.sender)) return;
       openChatSession = typeof sessionId === "string" && sessionId ? sessionId : null;
+    },
+    openChatWindow: (event, sessionId: unknown) => {
+      if (!fromAtlasWindow(event.sender) || typeof sessionId !== "string") return;
+      openChatWindow(sessionId);
     },
     longFrame: (event, detail: unknown) => {
       if (!fromMainWindow(event.sender) || typeof detail !== "string") return;

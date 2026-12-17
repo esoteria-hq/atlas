@@ -13,6 +13,7 @@ import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { READ_COLUMN } from "../../components/page";
 import { type MessageFile, type SentFiles, type SentWith, StoppedOpening } from "../../store/chat";
+import { useSendWithModEnter } from "../../store/composer-prefs";
 import { ScreenContext } from "../../store/screen";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
@@ -22,6 +23,14 @@ import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMentio
 import { DictateKey } from "../../components/voice-keys";
 import { VoiceKeysHint } from "../../components/ask-frame";
 import type { BoxHandle, BoxHandles } from "./box-handle";
+import {
+  activeEmojiQuery,
+  applyEmojiChoice,
+  applySmartTypography,
+  continueMarkdownLine,
+  type EmojiEntry,
+} from "./composer-craft";
+import { EmojiMenu } from "./EmojiMenu";
 import { MentionMenu } from "./MentionMenu";
 import { activeMention, applyMention, type MentionItem } from "./mention-query";
 import { QuoteChip } from "./QuoteChip";
@@ -82,6 +91,15 @@ export function Composer({
     query: "",
     index: 0,
   });
+  const [emojiDismissedAt, setEmojiDismissedAt] = useState<{
+    session: string | null;
+    start: number;
+  } | null>(null);
+  const [emojiPick, setEmojiPick] = useState<{ query: string; index: number }>({
+    query: "",
+    index: 0,
+  });
+  const sendWithModEnter = useSendWithModEnter();
   const screen = use(ScreenContext);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const box = useRef<HTMLFormElement>(null);
@@ -102,7 +120,17 @@ export function Composer({
     mention && mentionPick.query === mention.query
       ? Math.min(mentionPick.index, Math.max(0, mentionItems.length - 1))
       : 0;
-  useEscapeStops(key, inTheBox, onStop, mentionOpen);
+  const emojiMatch = mentionOpen ? null : activeEmojiQuery(text, activeCaret);
+  const emojiDismissed =
+    emojiDismissedAt !== null &&
+    emojiDismissedAt.session === sessionId &&
+    emojiDismissedAt.start === emojiMatch?.start;
+  const emojiOpen = emojiMatch !== null && !emojiDismissed;
+  const emojiIndex =
+    emojiMatch && emojiPick.query === emojiMatch.query
+      ? Math.min(emojiPick.index, Math.max(0, emojiMatch.items.length - 1))
+      : 0;
+  useEscapeStops(key, inTheBox, onStop, mentionOpen || emojiOpen);
   const handOver = useHandOver(sessionId, onSendFiles);
   const waitsOnNewChat = handOver.busy && sessionId === null;
   const [from, setFrom] = useState<string | null>(null);
@@ -153,6 +181,32 @@ export function Composer({
     ) {
       setDismissedAt(null);
     }
+    const nextEmoji = activeEmojiQuery(element.value, pos);
+    if (
+      emojiDismissedAt &&
+      (emojiDismissedAt.session !== sessionId || nextEmoji?.start !== emojiDismissedAt.start)
+    ) {
+      setEmojiDismissedAt(null);
+    }
+  };
+
+  const applyEditAndFocus = (nextText: string, nextCaret: number) => {
+    setText(nextText);
+    setCaretState({ session: sessionId, pos: nextCaret });
+    nextFrame(() => {
+      const target = field.current;
+      if (!target) return;
+      target.focus();
+      if (target.value === nextText) target.setSelectionRange(nextCaret, nextCaret);
+    });
+  };
+
+  const pickEmoji = (entry: EmojiEntry) => {
+    if (!emojiMatch) return;
+    const next = applyEmojiChoice(text, emojiMatch, entry.emoji);
+    setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
+    setEmojiPick({ query: "", index: 0 });
+    applyEditAndFocus(next.text, next.caret);
   };
 
   const pickMention = (item: MentionItem) => {
@@ -235,6 +289,16 @@ export function Composer({
             />
           </div>
         )}
+        {emojiOpen && emojiMatch && (
+          <div className="absolute right-0 bottom-full left-0 z-30 mb-2">
+            <EmojiMenu
+              items={emojiMatch.items}
+              activeIndex={emojiIndex}
+              onHoverIndex={(index) => setEmojiPick({ query: emojiMatch.query, index })}
+              onSelect={pickEmoji}
+            />
+          </div>
+        )}
         <form
           ref={box}
           onSubmit={(event) => void submit(event)}
@@ -274,9 +338,10 @@ export function Composer({
             {takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} />}
             <PromptField
               ref={field}
+              sendWithModEnter={sendWithModEnter}
               aria-label="Message Atlas"
-              aria-expanded={mentionOpen || undefined}
-              aria-haspopup={mentionOpen ? "listbox" : undefined}
+              aria-expanded={mentionOpen || emojiOpen || undefined}
+              aria-haspopup={mentionOpen || emojiOpen ? "listbox" : undefined}
               placeholder={
                 placeholder ??
                 (attachedCard
@@ -289,16 +354,33 @@ export function Composer({
               }
               value={text}
               onChange={(event) => {
-                const value = event.target.value;
-                const pos = event.target.selectionStart ?? value.length;
+                const rawValue = event.target.value;
+                const rawPos = event.target.selectionStart ?? rawValue.length;
+                const smart = applySmartTypography(rawValue, rawPos);
+                const value = smart ? smart.text : rawValue;
+                const pos = smart ? smart.caret : rawPos;
                 setText(value);
                 setCaretState({ session: sessionId, pos });
+                if (smart) {
+                  nextFrame(() => {
+                    const target = field.current;
+                    if (target && target.value === value) target.setSelectionRange(pos, pos);
+                  });
+                }
                 const nextMention = activeMention(value, pos);
                 if (
                   dismissedAt &&
                   (dismissedAt.session !== sessionId || nextMention?.start !== dismissedAt.start)
                 ) {
                   setDismissedAt(null);
+                }
+                const nextEmoji = activeEmojiQuery(value, pos);
+                if (
+                  emojiDismissedAt &&
+                  (emojiDismissedAt.session !== sessionId ||
+                    nextEmoji?.start !== emojiDismissedAt.start)
+                ) {
+                  setEmojiDismissedAt(null);
                 }
                 if (value.trim()) screen?.present("typing");
               }}
@@ -307,40 +389,97 @@ export function Composer({
               onSelect={(event) => syncCaret(event.currentTarget)}
               onBlur={() => {
                 if (mention) setDismissedAt({ session: sessionId, start: mention.start });
+                if (emojiMatch)
+                  setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
               }}
               onKeyDown={(event) => {
-                if (!mentionOpen || !mention) return;
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setDismissedAt({ session: sessionId, start: mention.start });
+                if (emojiOpen && emojiMatch) {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
+                    return;
+                  }
+                  if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+                    event.preventDefault();
+                    setEmojiPick({
+                      query: emojiMatch.query,
+                      index: (emojiIndex + 1) % emojiMatch.items.length,
+                    });
+                    return;
+                  }
+                  if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+                    event.preventDefault();
+                    setEmojiPick({
+                      query: emojiMatch.query,
+                      index: (emojiIndex - 1 + emojiMatch.items.length) % emojiMatch.items.length,
+                    });
+                    return;
+                  }
+                  if (
+                    (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) ||
+                    event.key === "Tab"
+                  ) {
+                    const chosen = emojiMatch.items[emojiIndex];
+                    if (chosen) {
+                      event.preventDefault();
+                      pickEmoji(chosen);
+                    }
+                    return;
+                  }
+                }
+                if (mentionOpen && mention) {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setDismissedAt({ session: sessionId, start: mention.start });
+                    return;
+                  }
+                  if (mentionItems.length === 0) return;
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    setMentionPick({
+                      query: mention.query,
+                      index: (activeIndex + 1) % mentionItems.length,
+                    });
+                    return;
+                  }
+                  if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    setMentionPick({
+                      query: mention.query,
+                      index: (activeIndex - 1 + mentionItems.length) % mentionItems.length,
+                    });
+                    return;
+                  }
+                  if (
+                    (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) ||
+                    event.key === "Tab"
+                  ) {
+                    const chosen = mentionItems[activeIndex];
+                    if (!chosen) return;
+                    event.preventDefault();
+                    pickMention(chosen);
+                  }
                   return;
                 }
-                if (mentionItems.length === 0) return;
-                if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  setMentionPick({
-                    query: mention.query,
-                    index: (activeIndex + 1) % mentionItems.length,
-                  });
-                  return;
-                }
-                if (event.key === "ArrowUp") {
-                  event.preventDefault();
-                  setMentionPick({
-                    query: mention.query,
-                    index: (activeIndex - 1 + mentionItems.length) % mentionItems.length,
-                  });
-                  return;
-                }
-                if (
-                  (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) ||
-                  event.key === "Tab"
-                ) {
-                  const chosen = mentionItems[activeIndex];
-                  if (!chosen) return;
-                  event.preventDefault();
-                  pickMention(chosen);
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  const mod = event.metaKey || event.ctrlKey;
+                  const insertsNewline = sendWithModEnter
+                    ? !mod
+                    : event.shiftKey && !mod && !event.altKey;
+                  if (insertsNewline) {
+                    const target = event.currentTarget;
+                    const start = target.selectionStart ?? text.length;
+                    const end = target.selectionEnd ?? start;
+                    if (start === end) {
+                      const continued = continueMarkdownLine(text, start);
+                      if (continued) {
+                        event.preventDefault();
+                        applyEditAndFocus(continued.text, continued.caret);
+                      }
+                    }
+                  }
                 }
               }}
               onPaste={takesFiles ? files.onPaste : undefined}
