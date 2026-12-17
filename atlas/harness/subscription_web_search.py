@@ -18,22 +18,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 from urllib.parse import urlsplit
-
-from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKError
-from claude_agent_sdk.types import (
-    PermissionResult,
-    PermissionResultAllow,
-    PermissionResultDeny,
-    RateLimitEvent,
-    ResultMessage,
-    ToolPermissionContext,
-)
 
 from atlas.harness import (
     claude_subscription,
-    claude_turns,
     codex_program,
     codex_subscription,
     codex_wire,
@@ -47,6 +36,10 @@ from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.model_keys import SubscriptionName
 from atlas.store.sessions import JsonObject
 from atlas.tools.registry import FoundPicture, SubscriptionSearchError
+
+if TYPE_CHECKING:
+    from claude_agent_sdk import ClaudeAgentOptions
+    from claude_agent_sdk.types import PermissionResult, ToolPermissionContext
 
 logger = logging.getLogger(__name__)
 
@@ -115,6 +108,8 @@ async def allow_only_web_search(
     name: str, _arguments: dict[str, Any], _context: ToolPermissionContext
 ) -> PermissionResult:
     """Permit only Claude Code's built-in WebSearch and JSON StructuredOutput."""
+    from claude_agent_sdk.types import PermissionResultAllow, PermissionResultDeny
+
     if name in _CLAUDE_ALLOWED_TOOLS:
         return PermissionResultAllow()
     logger.warning("refused Claude search worker tool: %s", name)
@@ -207,6 +202,10 @@ async def _search_claude(
     max_results: int,
     time_range: TimeRange | None,
 ) -> SubscriptionEvidence:
+    try:
+        from claude_agent_sdk import ClaudeAgentOptions
+    except ImportError as error:
+        raise SubscriptionSearchError("Claude Agent SDK is not installed.") from error
     claude = claude_subscription.users_claude()
     sign_in = claude_subscription.signed_in_with(database)
     if claude is None or subscription_choice.atlas_folder_gone("claude", sign_in):
@@ -245,6 +244,11 @@ async def _search_claude(
 
 
 async def _run_claude_search(options: ClaudeAgentOptions, prompt: str) -> object:
+    from claude_agent_sdk import ClaudeSDKError
+    from claude_agent_sdk.types import RateLimitEvent, ResultMessage
+
+    from atlas.harness import claude_turns
+
     resets_at: float | None = None
     result: ResultMessage | None = None
     try:
