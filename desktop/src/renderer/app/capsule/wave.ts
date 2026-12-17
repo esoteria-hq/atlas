@@ -312,6 +312,9 @@ export class WaveMeter {
         const alpha = 1 - Math.exp(-blockMs / tauUp);
         this.noiseFloorDb += (clampedDb - this.noiseFloorDb) * alpha;
       }
+    } else if (this.floorPrimed) {
+      const alpha = 1 - Math.exp(-blockMs / NOISE_FLOOR_DOWN_TAU_MS);
+      this.noiseFloorDb += (NOISE_FLOOR_MIN_DB - this.noiseFloorDb) * alpha;
     }
 
     const flatPenaltyDb = FLAT_PENALTY_MAX_DB * clampUnit((macroFlat - 0.55) / 0.3);
