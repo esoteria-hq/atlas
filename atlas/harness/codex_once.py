@@ -21,12 +21,13 @@ from atlas.harness.codex_turns import (
     error_kind,
     failure,
     refused_words,
+    resets_at,
     turn_inputs,
     usage_of,
 )
 from atlas.harness.fast_side_calls import uses_warm_codex
 from atlas.harness.model_call_limits import Limits
-from atlas.harness.model_errors import ModelError, ModelTooSlow, YourKeyNeeded
+from atlas.harness.model_errors import ModelError, ModelTooSlow, PlanLimitHit, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.pictures import Picture
 from atlas.store.model_keys import SignInFolder
@@ -37,8 +38,6 @@ if TYPE_CHECKING:
     from atlas.harness.side_workers import SideCallPool
 
 logger = logging.getLogger(__name__)
-
-_BUSY = 429
 
 
 @dataclass(frozen=True)
@@ -157,6 +156,8 @@ async def _turn(
     limits = Limits.of(config.execution_policy(), quiet_thinking=True)
     wait = limits.first_token
     words, usage = "", Usage()
+    limit_resets_at: float | None = None
+    last_error: str | None = None
     while True:
         async with asyncio.timeout(wait):
             message = await connection.next()
@@ -187,13 +188,23 @@ async def _turn(
                 "params": {"tokenUsage": {**reported}, **params},
             } if _matches_turn(cast(JsonObject, params), thread, turn_id):
                 usage += usage_of(cast(JsonObject, reported.get("last") or {}))
+            case {"method": "account/rateLimits/updated", "params": {"rateLimits": {**rlimits}}}:
+                limit_resets_at = resets_at(cast(JsonObject, rlimits)) or limit_resets_at
+            case {"method": "error", "params": {"error": {**err}, "willRetry": False}}:
+                last_error = error_kind(cast(JsonObject, err))
             case {
                 "method": "turn/completed",
                 "params": {"turn": {**ended}, **params},
             } if _matches_turn(
                 cast(JsonObject, params), thread, turn_id, ended_turn=cast(JsonObject, ended)
             ):
-                _finished(request, cast(JsonObject, ended), sign_in)
+                _finished(
+                    request,
+                    cast(JsonObject, ended),
+                    sign_in,
+                    resets_at_value=limit_resets_at,
+                    fallback_error=last_error,
+                )
                 return model, words, usage
             case _:
                 pass
@@ -222,16 +233,27 @@ async def _decline(connection: Connection, method: str, asked: object) -> None:
         await connection.refuse(asked, codex_program.DECLINED)
 
 
-def _finished(request: ModelRequest, turn: JsonObject, sign_in: SignInFolder) -> None:
+def _finished(
+    request: ModelRequest,
+    turn: JsonObject,
+    sign_in: SignInFolder,
+    *,
+    resets_at_value: float | None = None,
+    fallback_error: str | None = None,
+) -> None:
     if turn.get("status") == "completed":
         return
     error = turn.get("error")
-    kind = error_kind(cast(JsonObject, error)) if isinstance(error, dict) else None
+    kind = (
+        error_kind(cast(JsonObject, error)) if isinstance(error, dict) else None
+    ) or fallback_error
     logger.warning("a call on Codex for %s failed: %s %s", request.cache_scope, turn, kind)
     said, why = failure(kind, sign_in)
     if why == "your_key":
         raise YourKeyNeeded(said, cause=f"Codex refused the call: {kind}")
-    raise ModelError(said, status=_BUSY if said == AT_ITS_LIMIT else None)
+    if said == AT_ITS_LIMIT:
+        raise PlanLimitHit(said, resets_at=resets_at_value)
+    raise ModelError(said, status=None)
 
 
 def _answer_tool(request: ModelRequest) -> str | None:

@@ -18,6 +18,7 @@ from claude_agent_sdk import (
     ClaudeAgentOptions,
     ClaudeSDKError,
     CLINotFoundError,
+    RateLimitEvent,
     ResultMessage,
     SystemMessage,
 )
@@ -28,7 +29,7 @@ from atlas.harness.claude_history import PromptPart, claude_prompt, one_shot
 from atlas.harness.claude_subscription import ClaudeSignIn
 from atlas.harness.fast_side_calls import uses_warm_side_worker
 from atlas.harness.model_call_limits import Limits
-from atlas.harness.model_errors import ModelError, ModelTooSlow, YourKeyNeeded
+from atlas.harness.model_errors import ModelError, ModelTooSlow, PlanLimitHit, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.pictures import Picture
 from atlas.store.sessions import JsonObject, ToolCall
@@ -37,8 +38,6 @@ if TYPE_CHECKING:
     from atlas.harness.side_workers import SideCallPool
 
 logger = logging.getLogger(__name__)
-
-_BUSY = 429
 
 
 @dataclass(frozen=True)
@@ -116,7 +115,9 @@ async def reply_to(request: ModelRequest, body: dict[str, Any], target: ClaudeTa
                 chosen_model=target.chosen_model,
             )
         ) as client:
-            model, error, result = await _run_query(client, claude_prompt(prompt_parts), limits)
+            model, error, result, resets_at = await _run_query(
+                client, claude_prompt(prompt_parts), limits
+            )
     except TimeoutError as stalled:
         logger.warning("a call on Claude timed out waiting for output")
         raise ModelTooSlow() from stalled
@@ -128,7 +129,7 @@ async def reply_to(request: ModelRequest, body: dict[str, Any], target: ClaudeTa
         raise ModelError(claude_turns.NOT_FINISHED) from failed
     finally:
         folder.cleanup()
-    return _replied(request, result, error, model, answer, target.sign_in)
+    return _replied(request, result, error, model, answer, target.sign_in, resets_at=resets_at)
 
 
 async def _reply_pooled(side_pool: SideCallPool, call: _PooledCall) -> ModelReply:
@@ -165,8 +166,12 @@ async def _reply_pooled(side_pool: SideCallPool, call: _PooledCall) -> ModelRepl
 
     succeeded = False
     try:
-        model, error, result = await _run_query(client, claude_prompt(call.prompt), call.limits)
-        replied = _replied(call.request, result, error, model, call.answer, call.sign_in)
+        model, error, result, resets_at = await _run_query(
+            client, claude_prompt(call.prompt), call.limits
+        )
+        replied = _replied(
+            call.request, result, error, model, call.answer, call.sign_in, resets_at=resets_at
+        )
     except TimeoutError as stalled:
         logger.warning("a call on Claude timed out waiting for output")
         raise ModelTooSlow() from stalled
@@ -200,8 +205,8 @@ async def _run_query(
     client: claude_turns.ClaudeClient,
     prompt: str | AsyncIterable[dict[str, Any]],
     limits: Limits,
-) -> tuple[str, str | None, ResultMessage | None]:
-    model, error, result = "claude", None, None
+) -> tuple[str, str | None, ResultMessage | None, float | None]:
+    model, error, result, resets_at = "claude", None, None, None
     await client.query(prompt)
     stream = client.receive_response().__aiter__()
     wait = limits.first_token
@@ -218,11 +223,13 @@ async def _run_query(
             case AssistantMessage():
                 model = message.model or model
                 error = message.error or error
+            case RateLimitEvent(rate_limit_info=limit) if limit.status == "rejected":
+                resets_at = limit.resets_at
             case ResultMessage():
                 result = message
             case _:
                 pass
-    return model, error, result
+    return model, error, result, resets_at
 
 
 def _replied(
@@ -232,6 +239,8 @@ def _replied(
     model: str,
     answer: str | None,
     sign_in: ClaudeSignIn,
+    *,
+    resets_at: float | None = None,
 ) -> ModelReply:
     if result is None or result.is_error or error is not None:
         logger.warning(
@@ -240,7 +249,7 @@ def _replied(
             result.subtype if result else "no result",
             error,
         )
-        raise _failure(result, error, sign_in)
+        raise _failure(result, error, sign_in, resets_at=resets_at)
     usage = claude_turns.usage_of(result.usage or {})
     if request.output is None and answer is None:
         return ModelReply(model, result.result or "", usage=usage)
@@ -253,12 +262,18 @@ def _replied(
     return ModelReply(model, "", tool_calls=[call], usage=usage)
 
 
-def _failure(result: ResultMessage | None, error: str | None, sign_in: ClaudeSignIn) -> ModelError:
+def _failure(
+    result: ResultMessage | None,
+    error: str | None,
+    sign_in: ClaudeSignIn,
+    *,
+    resets_at: float | None = None,
+) -> ModelError:
     said, why = claude_turns.failure(error, sign_in)
     if why == "your_key":
         return YourKeyNeeded(said, cause="Claude Code is not signed in")
     if why == "model_busy":
-        return ModelError(said, status=_BUSY)
+        return PlanLimitHit(said, resets_at=resets_at)
     status = result.api_error_status if result else None
     return ModelError(said, status=status)
 

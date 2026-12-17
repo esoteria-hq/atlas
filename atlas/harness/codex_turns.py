@@ -31,12 +31,14 @@ from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComplete
 from atlas.harness.loop import compress_due, deliver_reply, refresh_turn_skills, wrap_up
+from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.source_evidence import tool_result
 from atlas.store import model_holds, model_keys, runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
+from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.db import transaction
 from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
@@ -103,7 +105,12 @@ def refused_words(account: codex_program.Account, sign_in: SignInFolder) -> str 
 
 
 async def codex_turns(
-    run: "RunContext", offered: frozenset[str], request: Callable[[], ModelRequest], codex: Path
+    run: "RunContext",
+    offered: frozenset[str],
+    request: Callable[[], ModelRequest],
+    codex: Path,
+    *,
+    allow_failover: bool = False,
 ) -> AsyncGenerator[RunEvent]:
     """The run's turn on Codex, the user's own `codex` program, ending with one MessageComplete: its
     answer, a call that ended or held the turn, a Stop, what kept Codex from finishing, or the
@@ -121,7 +128,7 @@ async def codex_turns(
         sync_instruction_revision(run)
         spent = _steps_left(run) <= 0
         if not spent:
-            turn = _Turn(run, offered, total, codex)
+            turn = _Turn(run, offered, total, codex, allow_failover=allow_failover)
             async with aclosing(turn.events(request)) as events:
                 async for event in events:
                     yield event
@@ -150,11 +157,19 @@ class _Turn:
     """One Codex thread of a run, from its first message to its end."""
 
     def __init__(
-        self, run: "RunContext", offered: frozenset[str], total: Usage, codex: Path
+        self,
+        run: "RunContext",
+        offered: frozenset[str],
+        total: Usage,
+        codex: Path,
+        *,
+        allow_failover: bool = False,
     ) -> None:
         self._run = run
         self._codex = codex
         self._offered = offered
+        self._allow_failover = allow_failover
+        self._cleared_cooldown = False
         self.total = total
         self.spent = False
         self._tools = _function_tools(run.tools)
@@ -167,10 +182,8 @@ class _Turn:
         if sub is not None and sub.mode == "subscription" and sub.subscription == "chatgpt":
             self._chosen_model: str | None = sub.model
         else:
-            chosen_sub = model_keys.subscription(run.connection)
-            self._chosen_model = (
-                chosen_sub.model if chosen_sub and chosen_sub.name == "chatgpt" else None
-            )
+            chosen_sub = waterfall_store.subscription_for(run.connection, "chatgpt")
+            self._chosen_model = chosen_sub.model if chosen_sub else None
         self._model = codex_program.model(self._chosen_model)
         self._usage: list[Usage] = []
         self._error: str | None = None
@@ -413,6 +426,9 @@ class _Turn:
         """The plan's model answered: held work goes on, as after a call on a key
         (`model_holds.works`)."""
         model_holds.works(self._run.connection, now=self._run.now())
+        if not self._cleared_cooldown:
+            waterfall_store.clear_cooldown(self._run.connection, "chatgpt")
+            self._cleared_cooldown = True
 
     async def _took(self, message: JsonObject | _Ended) -> AsyncGenerator[RunEvent]:
         match message:
@@ -567,6 +583,16 @@ class _Turn:
             kind = error_kind(cast(JsonObject, error)) if isinstance(error, dict) else None
             err = kind or self._error
             if err in AT_THE_PLANS_LIMIT:
+                waterfall_store.record_cooldown(
+                    self._run.connection,
+                    "chatgpt",
+                    now=self._run.now(),
+                    resets_at=self._resets_at,
+                    reason=err,
+                )
+                if self._allow_failover:
+                    self._ended = True
+                    raise PlanLimitFailover("chatgpt", self._resets_at, self.total)
                 model_holds.noted(
                     self._run.connection,
                     AT_ITS_LIMIT,

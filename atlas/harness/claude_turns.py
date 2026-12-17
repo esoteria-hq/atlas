@@ -20,7 +20,7 @@ from contextlib import aclosing, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Literal, Protocol, Self, cast
+from typing import TYPE_CHECKING, Any, Protocol, Self, cast
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -49,7 +49,7 @@ from claude_agent_sdk.types import (
 )
 
 from atlas import paths
-from atlas.config import Effort, execution_policy
+from atlas.config import execution_policy
 from atlas.harness import (
     after_step,
     claude_history,
@@ -63,17 +63,31 @@ from atlas.harness import (
 )
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar, safe_call
-from atlas.harness.claude_history import ATLAS_TOOLS, PromptPart
+from atlas.harness.claude_history import (
+    ATLAS_TOOLS,
+    PromptPart,
+    argument_key,
+    function_tools,
+    tool_schema,
+)
+from atlas.harness.claude_history import (
+    claude_effort as claude_effort,
+)
+from atlas.harness.claude_history import (
+    usage_of as usage_of,
+)
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComplete
 from atlas.harness.loop import compress_due, deliver_reply, refresh_turn_skills, wrap_up
+from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.source_evidence import tool_result
 from atlas.store import model_holds, model_keys, runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
+from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.db import transaction
 from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
 from atlas.store.usage import Usage, record_usage
@@ -152,7 +166,12 @@ def open_session(options: ClaudeAgentOptions) -> ClaudeClient:
 
 
 async def claude_turns(
-    run: "RunContext", offered: frozenset[str], request: Callable[[], ModelRequest], claude: Path
+    run: "RunContext",
+    offered: frozenset[str],
+    request: Callable[[], ModelRequest],
+    claude: Path,
+    *,
+    allow_failover: bool = False,
 ) -> AsyncGenerator[RunEvent]:
     """The chat run's turn on Claude, the user's own `claude` program, ending with one
     MessageComplete: its answer, a call that ended or held the turn, a Stop, or what kept Claude
@@ -170,7 +189,7 @@ async def claude_turns(
         sync_instruction_revision(run)
         spent = (left := _steps_left(run)) <= 0
         if not spent:
-            turn = _Turn(run, offered, total, claude, left)
+            turn = _Turn(run, offered, total, claude, left, allow_failover=allow_failover)
             async with aclosing(turn.events(request)) as events:
                 async for event in events:
                     yield event
@@ -210,15 +229,24 @@ class _Turn:
     """One Claude session of a chat run, from its first message to its end."""
 
     def __init__(
-        self, run: "RunContext", offered: frozenset[str], total: Usage, claude: Path, steps: int
+        self,
+        run: "RunContext",
+        offered: frozenset[str],
+        total: Usage,
+        claude: Path,
+        steps: int,
+        *,
+        allow_failover: bool = False,
     ) -> None:
         self._run = run
         self._claude = claude
         self._offered = offered
         self._step_cap = steps
+        self._allow_failover = allow_failover
+        self._cleared_cooldown = False
         self.total = total
         self.spent = False
-        self._names = {str(tool["name"]) for tool in _function_tools(run.tools)}
+        self._names = {str(tool["name"]) for tool in function_tools(run.tools)}
         self._queue: asyncio.Queue[Message | _Asked | _Over] = asyncio.Queue()
         self._ids: defaultdict[tuple[str, str], deque[str]] = defaultdict(deque)
         self._seen: set[str] = set()
@@ -239,10 +267,8 @@ class _Turn:
         if sub is not None and sub.mode == "subscription" and sub.subscription == "claude":
             self._chosen_model: str | None = sub.model
         else:
-            chosen_sub = model_keys.subscription(run.connection)
-            self._chosen_model = (
-                chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
-            )
+            chosen_sub = waterfall_store.subscription_for(run.connection, "claude")
+            self._chosen_model = chosen_sub.model if chosen_sub else None
         self._resets_at: float | None = None
         self._ended = False
         self._redirected = False
@@ -484,6 +510,9 @@ class _Turn:
             return
         # The plan answered: held work goes on, as after a call on a key (`model_holds.works`).
         model_holds.works(self._run.connection, now=self._run.now())
+        if not self._cleared_cooldown:
+            waterfall_store.clear_cooldown(self._run.connection, "claude")
+            self._cleared_cooldown = True
         self._model = message.model or self._model
         self._message_id = message.message_id
         if message.message_id and message.usage:
@@ -588,6 +617,16 @@ class _Turn:
             return []
         failed = result is not None and result.is_error
         if self._error in ("rate_limit", "billing_error"):
+            waterfall_store.record_cooldown(
+                self._run.connection,
+                "claude",
+                now=self._run.now(),
+                resets_at=self._resets_at,
+                reason=self._error,
+            )
+            if self._allow_failover:
+                self._ended = True
+                raise PlanLimitFailover("claude", self._resets_at, self.total)
             model_holds.noted(
                 self._run.connection,
                 AT_ITS_LIMIT,
@@ -697,10 +736,10 @@ class _Turn:
             SdkMcpTool(
                 name=str(tool["name"]),
                 description=str(tool.get("description") or ""),
-                input_schema=_schema(tool.get("parameters")),
+                input_schema=tool_schema(tool.get("parameters")),
                 handler=self._handler(str(tool["name"])),
             )
-            for tool in _function_tools(self._run.tools)
+            for tool in function_tools(self._run.tools)
         ]
         return ClaudeAgentOptions(
             model=self._chosen_model,
@@ -725,7 +764,7 @@ class _Turn:
                 return {
                     "content": [{"type": "text", "text": stopped_calls.CANCELLED_FOR_CORRECTION}]
                 }
-            ids = self._ids.get((ATLAS_TOOLS + name, _key(arguments)))
+            ids = self._ids.get((ATLAS_TOOLS + name, argument_key(arguments)))
             hooked = bool(ids)
             call_id = ids.popleft() if ids else f"claude_{uuid.uuid4().hex}"
             text = json.dumps(arguments, ensure_ascii=False)
@@ -742,7 +781,7 @@ class _Turn:
         self, data: HookInput, tool_use_id: str | None, _context: HookContext
     ) -> HookJSONOutput:
         if tool_use_id and data["hook_event_name"] == "PreToolUse":
-            self._ids[(data["tool_name"], _key(data["tool_input"]))].append(tool_use_id)
+            self._ids[(data["tool_name"], argument_key(data["tool_input"]))].append(tool_use_id)
         return {}
 
     async def _may_use(
@@ -752,47 +791,3 @@ class _Turn:
             return PermissionResultAllow()
         logger.warning("refused Claude a tool that isn't Atlas's: %s", name)
         return PermissionResultDeny(message=NOT_ATLAS)
-
-
-def claude_effort(effort: Effort) -> Literal["low", "medium", "high", "xhigh", "max"]:
-    if effort in ("none", "minimal", "low"):
-        return "low"
-    if effort == "medium":
-        return "medium"
-    if effort == "xhigh":
-        return "xhigh"
-    if effort in ("max", "ultra"):
-        return "max"
-    return "high"
-
-
-def _function_tools(tools: object) -> list[JsonObject]:
-    return [
-        tool
-        for tool in cast(list[JsonObject], tools)
-        if tool.get("type") == "function" and isinstance(tool.get("name"), str)
-    ]
-
-
-def _schema(parameters: object) -> dict[str, Any]:
-    schema = cast(dict[str, Any], parameters) if isinstance(parameters, dict) else {}
-    return {"type": "object", **schema, "properties": schema.get("properties", {})}
-
-
-def _key(arguments: object) -> str:
-    return json.dumps(arguments, sort_keys=True, ensure_ascii=False)
-
-
-def usage_of(reported: dict[str, Any]) -> Usage:
-    """Claude's usage report as Atlas counts it, at no cost: the user's plan pays for it."""
-
-    def tokens(name: str) -> int:
-        value = reported.get(name)
-        return value if isinstance(value, int) else 0
-
-    return Usage(
-        input_tokens=tokens("input_tokens"),
-        cached_tokens=tokens("cache_read_input_tokens"),
-        cache_write_tokens=tokens("cache_creation_input_tokens"),
-        output_tokens=tokens("output_tokens"),
-    )

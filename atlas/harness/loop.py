@@ -16,9 +16,7 @@ from atlas.config import Effort, ReasoningSummary, execution_policy
 from atlas.harness import (
     after_step,
     card_answer,
-    claude_subscription,
     closing_words,
-    codex_subscription,
     conversation_notes,
     disk_pressure,
     early_wake,
@@ -29,6 +27,7 @@ from atlas.harness import (
     silence_reminders,
     stopped_calls,
     subscription_choice,
+    subscription_waterfall,
     task_endings,
     undelivered_reply,
 )
@@ -180,13 +179,18 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
         run.disk_pressure_reminder = await disk_pressure.check(run)
     if run.speaks and (stored := active_history(run.connection, run.session_id)):
         run.began_after = stored[-1].id
-    match on_subscription(run):
-        case "claude":
-            turns = claude_subscription.turns(run, offered, lambda: model_request(run, grace=False))
-        case "chatgpt":
-            turns = codex_subscription.turns(run, offered, lambda: model_request(run, grace=False))
-        case None:
-            turns = _turns(run, offered)
+    if (
+        on_subscription(run) is not None
+        and (
+            sub_turns := subscription_waterfall.turns(
+                run, offered, lambda: model_request(run, grace=False)
+            )
+        )
+        is not None
+    ):
+        turns = sub_turns
+    else:
+        turns = _turns(run, offered)
     if run.speaks:
         turns = spoken(
             turns,
