@@ -150,6 +150,10 @@ class Connection:
             {"jsonrpc": "2.0", "id": request_id, "error": {"code": NOT_ANSWERED, "message": words}}
         )
 
+    def has_waiting(self) -> bool:
+        """True when unsolicited notifications or server requests remain buffered."""
+        return bool(self._waiting)
+
     async def next(self) -> JsonObject | None:
         """The next notification or request from Codex, in order; None once it has ended."""
         while True:

@@ -12,10 +12,11 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import sqlite3
 import tempfile
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
@@ -23,9 +24,16 @@ from typing import TYPE_CHECKING, Any, Protocol
 from pydantic import SecretStr
 
 from atlas.config import Effort
-from atlas.harness import codex_app_server, codex_program, codex_subscription
+from atlas.harness import codex_program
 from atlas.harness.claude_history import ATLAS_TOOLS
-from atlas.harness.codex_app_server import AppServer, Connection
+from atlas.harness.codex_app_server import AppServer
+from atlas.harness.codex_standby import (
+    CodexStandbyKey,
+    CodexStandbyPool,
+    StandbyCodex,
+    close_codex_parts,
+    start_codex_process,
+)
 from atlas.harness.wall_clock import utc_now
 from atlas.one_off_tasks import OneOffTasks
 from atlas.store import background_commands, coding_jobs, subagent_reports
@@ -71,6 +79,21 @@ def waits_for_user(call: ToolCall) -> bool:
     """True when `call` hands the turn to a user widget/sign-in card (never parked warm)."""
     name, arguments = concrete_call(call.name, call.arguments)
     return waits_on(name, parse_arguments(arguments) or {}) is not None
+
+
+def can_use_codex_standby(run: RunContext) -> bool:
+    """True when `run` may check out or recycle a standby `codex app-server` process."""
+    return run.warm_chats is not None and not run.tool_context.run.kind.sealed
+
+
+def standby_key_from_warm(key: CodexWarmKey) -> CodexStandbyKey:
+    return CodexStandbyKey(
+        codex=key.codex,
+        sign_in=key.sign_in,
+        model=key.model,
+        effort=key.effort,
+        codex_home=key.codex_home,
+    )
 
 
 def can_take(run: RunContext) -> bool:
@@ -227,6 +250,7 @@ class WarmCodexSession:
     model: str
     folder: tempfile.TemporaryDirectory[str]
     history: HistorySnapshot
+    disabled: JsonObject = field(default_factory=dict[str, object])
     parked_at: float = 0.0
 
 
@@ -245,18 +269,6 @@ async def close_warm_claude(entry: WarmClaudeSession) -> None:
 
 async def close_warm_codex(entry: WarmCodexSession) -> None:
     await close_codex_parts(entry.server, entry.folder)
-
-
-async def close_codex_parts(
-    server: AppServer | None, folder: tempfile.TemporaryDirectory[str]
-) -> None:
-    try:
-        if server is not None:
-            with suppress(OSError):
-                await server.close()
-    finally:
-        with suppress(OSError):
-            folder.cleanup()
 
 
 async def open_cold_claude(
@@ -304,31 +316,8 @@ async def open_codex_process(
 ) -> tuple[AppServer, codex_program.Opened, tempfile.TemporaryDirectory[str]]:
     """Start `codex app-server` and complete `initialize` + `account/read`, returning raw handles
     owned by the caller (so a warm chat session can keep them alive past a single turn)."""
-    folder = codex_subscription.work_folder()
-    work = Path(folder.name) / "work"
-    work.mkdir(exist_ok=True)
-    models = codex_program.write_models(Path(folder.name), chosen_model, effort, sign_in=sign_in)
-    argv = codex_program.arguments(codex, models, chosen_model, effort, sign_in=sign_in)
-    server: AppServer | None = None
-    try:
-        server = await codex_app_server.start(argv, codex_program.environment(sign_in), work)
-        connection = Connection(server)
-        hello = await connection.request(
-            "initialize",
-            {
-                "clientInfo": {"name": "atlas", "title": "Atlas", "version": "1"},
-                "capabilities": {"experimentalApi": True},
-            },
-        )
-        await connection.notify("initialized")
-        found = await connection.request("account/read", {})
-        account, plan, email = codex_program.parse_account(found.get("account"))
-        version = codex_program.parse_version(hello.get("userAgent"))
-        opened = codex_program.Opened(connection, work, account, plan, email, version)
-    except BaseException:
-        await close_codex_parts(server, folder)
-        raise
-    return server, opened, folder
+    started = await start_codex_process(codex, sign_in, chosen_model=chosen_model, effort=effort)
+    return started.server, started.opened, started.folder
 
 
 async def _close_entry(entry: WarmSession) -> None:
@@ -356,9 +345,24 @@ class WarmChatPool:
         self._closed = False
         self._sessions: dict[str, WarmSession] = {}
         self._closing: dict[int, WarmSession] = {}
+        self._codex_standby = CodexStandbyPool(
+            one_offs=one_offs, clock=clock, idle_ttl_seconds=idle_ttl_seconds
+        )
 
     def active_count(self) -> int:
         return len(self._sessions)
+
+    def standby_count(self) -> int:
+        return self._codex_standby.active_count()
+
+    def take_codex_standby(self, key: CodexStandbyKey) -> StandbyCodex | None:
+        return self._codex_standby.take(key)
+
+    def recycle_codex_standby(self, entry: StandbyCodex) -> bool:
+        return self._codex_standby.recycle(entry)
+
+    def warm_codex_standby(self, database: sqlite3.Connection) -> None:
+        self._codex_standby.warm_for(database)
 
     def take_claude(
         self, session_id: str, key: ClaudeWarmKey, items: Sequence[JsonObject]
@@ -419,12 +423,13 @@ class WarmChatPool:
         self._sessions.clear()
         for entry in entries:
             self._schedule_close(entry)
+        self._codex_standby.evict_all()
 
     def sweep_idle(self) -> int:
         expired = [sid for sid, entry in self._sessions.items() if not self._fresh(entry.parked_at)]
         for sid in expired:
             self._schedule_close(self._sessions.pop(sid))
-        return len(expired)
+        return len(expired) + self._codex_standby.sweep_idle()
 
     async def aclose(self) -> None:
         self._closed = True
@@ -433,6 +438,7 @@ class WarmChatPool:
         self._closing.clear()
         for entry in entries:
             await _close_entry(entry)
+        await self._codex_standby.aclose()
 
     def _fresh(self, parked_at: float) -> bool:
         return not self._closed and (self._clock().timestamp() - parked_at) <= self._idle_ttl
