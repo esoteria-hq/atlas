@@ -201,7 +201,12 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
     case "tool.start":
       return { parts: [...reply.parts, startedStep(event.payload)], note: null, ...movedOn() };
     case "status.update":
-      return { note: event.payload.kind === "compacting" ? event.payload.text : null };
+      return {
+        note:
+          event.payload.kind === "compacting" || event.payload.kind === "fallback"
+            ? event.payload.text
+            : null,
+      };
     case "status_line.set":
       return {
         statusLine: event.payload.text,

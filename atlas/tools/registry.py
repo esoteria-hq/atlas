@@ -115,7 +115,12 @@ from atlas.tools.sent_message import read_sent as read_sent
 from atlas.tools.sent_message import with_cards as with_cards
 from atlas.tools.services import CloudComputerAccess as CloudComputerAccess
 from atlas.tools.services import DeviceLine as DeviceLine
+from atlas.tools.services import Found as Found
+from atlas.tools.services import FoundPicture as FoundPicture
 from atlas.tools.services import ProviderAccess as ProviderAccess
+from atlas.tools.services import SearchEvidence as SearchEvidence
+from atlas.tools.services import SubscriptionSearchError as SubscriptionSearchError
+from atlas.tools.services import SubscriptionWebSearch as SubscriptionWebSearch
 from atlas.tools.services import Transcriber as Transcriber
 from atlas.tools.services import WebSearch as WebSearch
 from atlas.tools.skill_guides import connected_connectors as connected_connectors

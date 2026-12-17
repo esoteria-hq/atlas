@@ -33,6 +33,7 @@ from atlas.harness.events import (
     MessageSentRetract,
     Reacted,
     RunEvent,
+    SubscriptionFallback,
     Thinking,
     ToolComplete,
     ToolStart,
@@ -91,6 +92,14 @@ def payload(event: RunEvent) -> BaseModel:
             return StatusUpdatePayload(kind="compacting", text=COMPACTING, compacted_through=None)
         case Compacted(through=through):
             return StatusUpdatePayload(kind="compacted", text=COMPACTED, compacted_through=through)
+        case SubscriptionFallback(primary=primary, active=active):
+            first = "Claude" if primary == "claude" else "ChatGPT"
+            second = "Claude" if active == "claude" else "ChatGPT"
+            return StatusUpdatePayload(
+                kind="fallback",
+                text=f"{first} hit its usage limit. Continuing on your {second} subscription.",
+                compacted_through=None,
+            )
         case CorrectionTaken(message_id=message_id, text=text):
             return MessageCorrectionPayload(message_id=message_id, text=text)
         case MessageComplete(

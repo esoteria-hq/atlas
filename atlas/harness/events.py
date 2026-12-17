@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from atlas.store.model_keys import SubscriptionName
 from atlas.store.usage import Usage
 from atlas.tools.registry import SentMessage
 
@@ -134,6 +135,16 @@ class Compacted:
 
 
 @dataclass(frozen=True)
+class SubscriptionFallback:
+    """The primary subscription is at its usage limit, so Atlas switched to the backup $0
+    subscription automatically."""
+
+    primary: SubscriptionName
+    active: SubscriptionName
+    resets_at: float | None = None
+
+
+@dataclass(frozen=True)
 class CorrectionTaken:
     """The run took a message the user sent while it worked: it is stored under `message_id`
     and the model reads it from the next call on."""
@@ -177,6 +188,7 @@ type RunEvent = (
     | Thinking
     | Compacting
     | Compacted
+    | SubscriptionFallback
     | CorrectionTaken
     | MessageComplete
 )

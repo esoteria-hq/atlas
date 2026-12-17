@@ -6,7 +6,13 @@
 // Test asks again, Remove key forgets it. The key goes to the engine only through Save.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { WebKeyCheckView, WebProviderView, WebSearchView } from "../../../contract/generated";
+import type {
+  SubscriptionSearchView,
+  WebKeyCheckView,
+  WebProviderView,
+  WebSearchChoice,
+  WebSearchView,
+} from "../../../contract/generated";
 import { reason } from "../../../shared/engine-client";
 import { answerOf } from "../../../shared/engine-answers";
 import { useEngine } from "../../api/engine-context";
@@ -34,6 +40,24 @@ export function stateOf(provider: WebProviderView, shown: WebSearchView): Provid
   return { kind: "setup" };
 }
 
+function subscriptionDetail(sub: SubscriptionSearchView): string {
+  const backup = sub.backup
+    ? `, with ${sub.backup === "claude" ? "Claude" : "ChatGPT"} backup`
+    : "";
+  return `Search only. Free with your plan${backup}. Pages are read the free way.`;
+}
+
+function subscriptionState(sub: SubscriptionSearchView, shown: WebSearchView): ProviderState {
+  if (shown.in_use === "subscription") return { kind: "chosen" };
+  if (sub.limited) {
+    return {
+      kind: "unsupported",
+      said: "At its usage limit for now. Free search answers until it resets.",
+    };
+  }
+  return { kind: "ready" };
+}
+
 export function SearchTab() {
   const engine = useEngine();
   const read = useQuery(webSearchQuery(engine));
@@ -47,10 +71,10 @@ export function SearchTab() {
     settle(answer.search);
     return { works: answer.works, said: answer.said };
   };
-  const use = async (provider: WebProviderView) => {
+  const choose = async (provider: WebSearchChoice) => {
     if (busy !== null) return;
-    setBusy(provider.id);
-    const chosen = await attempt(engine.once("web_search.choose", { provider: provider.id }));
+    setBusy(provider);
+    const chosen = await attempt(engine.once("web_search.choose", { provider }));
     if (chosen.ok) settle(answerOf(chosen.value));
     else toast(reason(chosen.error));
     setBusy(null);
@@ -73,6 +97,22 @@ export function SearchTab() {
         <>
           <Group title="Web search">
             <ProviderList label="Web search providers">
+              {shown.subscription && (
+                <ProviderCard
+                  key="subscription"
+                  name={shown.subscription.label}
+                  detail={subscriptionDetail(shown.subscription)}
+                  cost="your-plan"
+                  where={{
+                    kind: "sent",
+                    to: shown.subscription.name === "claude" ? "Claude" : "ChatGPT",
+                  }}
+                  state={subscriptionState(shown.subscription, shown)}
+                  busy={busy !== null}
+                  onUse={() => void choose("subscription")}
+                  onSetup={() => undefined}
+                />
+              )}
               {shown.providers.map((provider) => (
                 <ProviderCard
                   key={provider.id}
@@ -85,7 +125,7 @@ export function SearchTab() {
                   }}
                   state={stateOf(provider, shown)}
                   busy={busy !== null}
-                  onUse={() => void use(provider)}
+                  onUse={() => void choose(provider.id)}
                   onSetup={() => setSheetId(provider.id)}
                   onChange={provider.id === "free" ? undefined : () => setSheetId(provider.id)}
                   onTest={provider.id === "free" ? undefined : () => test(provider)}

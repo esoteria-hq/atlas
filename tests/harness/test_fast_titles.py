@@ -284,7 +284,10 @@ def test_codex_pool_reuses_warm_server_and_recovers_after_disconnect(
             assert r1.text == '{"title": "Unread emails"}'
             assert r2.text == '{"title": "Bangalore weather"}'
             assert len(fake.started) == 1
-            assert fake.started[0].prompts == ["Check unread emails", "Rain in Bangalore?"]
+            assert [call.prompt for call in fake.calls] == [
+                "Check unread emails",
+                "Rain in Bangalore?",
+            ]
             assert fake.started[0].thread is not None
             assert fake.started[0].thread["config"] == {
                 "mcp_servers": {"node_repl": {"enabled": False}}

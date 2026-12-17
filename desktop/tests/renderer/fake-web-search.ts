@@ -4,8 +4,10 @@
 // searches its pick was for go the free way.
 import {
   RPC_ERROR_CODES,
+  type SubscriptionSearchView,
   type WebProviderId,
   type WebProviderView,
+  type WebSearchChoice,
   type WebSearchView,
 } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
@@ -69,22 +71,38 @@ export class FakeWebSearch {
   readonly takes = new Set<string>();
   /** Each provider's key, as the key file keeps it. */
   readonly saved = new Map<WebProviderId, string>();
-  picked: WebProviderId | null = null;
+  picked: WebSearchChoice | null = null;
   browser = true;
+  subscription: SubscriptionSearchView | null = null;
 
   get view(): WebSearchView {
-    const usable =
+    const subAvailable = this.subscription !== null && !this.subscription.limited;
+    let inUse: WebSearchChoice | null;
+    if (
       this.picked &&
-      ((this.picked === "free" && this.browser) ||
-        (this.picked !== "free" && this.saved.has(this.picked)));
+      this.picked !== "free" &&
+      this.picked !== "subscription" &&
+      this.saved.has(this.picked)
+    ) {
+      inUse = this.picked;
+    } else if (this.picked === "free" && this.browser) {
+      inUse = "free";
+    } else if (this.picked === "subscription" && subAvailable) {
+      inUse = "subscription";
+    } else if (this.picked !== "free" && subAvailable) {
+      inUse = "subscription";
+    } else {
+      inUse = this.browser ? "free" : null;
+    }
     return {
       providers: WEB_PROVIDERS.map((each) => ({
         ...each,
         key_from: this.saved.has(each.id) ? "key_file" : null,
       })),
       picked: this.picked,
-      in_use: usable ? this.picked : this.browser ? "free" : null,
+      in_use: inUse,
       browser: this.browser,
+      subscription: this.subscription,
     };
   }
 
@@ -98,6 +116,16 @@ export class FakeWebSearch {
   readonly handlers: Pick<Handlers, Method> = {
     "web_search.get": (_params, { answer }) => answer(this.view),
     "web_search.choose": ({ provider }, { answer, refuse }) => {
+      if (provider === "subscription") {
+        if (!this.subscription) {
+          return refuse({
+            code: RPC_ERROR_CODES.INVALID_PARAMS,
+            message: "Connect a Claude or ChatGPT subscription in Settings › Models first.",
+          });
+        }
+        this.picked = "subscription";
+        return answer(this.view);
+      }
       if (provider !== "free" && !this.saved.has(provider)) {
         const shown = WEB_PROVIDERS.find((each) => each.id === provider)?.name;
         return refuse({

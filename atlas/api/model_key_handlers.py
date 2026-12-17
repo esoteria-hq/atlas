@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import SecretStr
 
-from atlas.api import data_recipients, subscription_programs
+from atlas.api import data_recipients, model_key_fallback_handlers, subscription_programs
 from atlas.api.contracts.model_key import (
     BackgroundModelView,
     LocalModelServerView,
@@ -67,6 +67,7 @@ from atlas.model_providers import (
 )
 from atlas.store import model_holds, model_keys, tried_models
 from atlas.store.model_keys import KeyRefused
+from atlas.store.subscription_waterfall import SubscriptionSpec
 from atlas.store.vault import VaultUnavailable
 
 if TYPE_CHECKING:
@@ -304,6 +305,7 @@ async def set_effort(connection: RpcConnection, params: ModelKeySetEffortParams)
         )
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    connection.agent.warm_chats.evict_all()
     return view(connection)
 
 
@@ -434,17 +436,12 @@ async def _use_claude(
             raise RpcError(RpcErrorCode.UNAVAILABLE, claude_subscription.SIGN_IN_WORDS[found])
         case found:
             raise RpcError(RpcErrorCode.INVALID_PARAMS, claude_subscription.SIGN_IN_WORDS[found])
-    try:
-        model_keys.choose_subscription(
-            database,
-            "claude",
-            token,
-            sign_in=params.sign_in,
-            model=chosen_model,
-            now=connection.accounts.clock().timestamp(),
-        )
-    except VaultUnavailable as error:
-        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    model_key_fallback_handlers.save_subscription_for_role(
+        database,
+        params.role,
+        SubscriptionSpec("claude", token=token, sign_in=params.sign_in, model=chosen_model),
+        now=connection.accounts.clock().timestamp(),
+    )
     _works(connection)
     return view(connection)
 
@@ -469,12 +466,10 @@ async def _use_chatgpt(
             raise RpcError(RpcErrorCode.UNAVAILABLE, codex_subscription.SIGN_IN_WORDS[found])
         case found:
             raise RpcError(RpcErrorCode.INVALID_PARAMS, codex_subscription.SIGN_IN_WORDS[found])
-    model_keys.choose_subscription(
+    model_key_fallback_handlers.save_subscription_for_role(
         connection.database,
-        "chatgpt",
-        sign_in=sign_in,
-        version=checked.version,
-        model=chosen_model,
+        params.role,
+        SubscriptionSpec("chatgpt", sign_in=sign_in, version=checked.version, model=chosen_model),
         now=connection.accounts.clock().timestamp(),
     )
     _works(connection)
@@ -482,6 +477,7 @@ async def _use_chatgpt(
 
 
 def _works(connection: RpcConnection) -> None:
+    connection.agent.warm_chats.evict_all()
     model_holds.works(
         connection.database,
         now=connection.accounts.clock().timestamp(),
@@ -490,9 +486,9 @@ def _works(connection: RpcConnection) -> None:
 
 
 async def leave_subscription(
-    connection: RpcConnection, _: ModelKeyLeaveSubscriptionParams
+    connection: RpcConnection, params: ModelKeyLeaveSubscriptionParams
 ) -> ModelKeyView:
-    model_keys.leave_subscription(connection.database)
+    model_keys.leave_subscription(connection.database, name=params.name)
     _works(connection)
     return view(connection)
 
@@ -511,6 +507,7 @@ def view(connection: RpcConnection) -> ModelKeyView:
     chosen = provider(own.provider) if own else None
     on = subscription_choice.chosen(database)
     use = _ON[on] if on else model_keys.use(plan, own, atlas_key=connection.agent.atlas_key)
+    now = connection.accounts.clock().timestamp()
     return ModelKeyView(
         use=use,
         plan=plan,
@@ -532,6 +529,7 @@ def view(connection: RpcConnection) -> ModelKeyView:
             if model_keys.takes(each)
         ],
         subscription=_subscription(database),
+        waterfall=model_key_fallback_handlers.waterfall_view(database, now=now),
         background=_background(database),
         subagent=_subagent(database),
         effort=model_keys.effort(database) or model_keys.default_effort(),
@@ -750,4 +748,5 @@ MODEL_KEY_ANSWERS = (
             " hosted Atlas."
         ),
     ),
+    *model_key_fallback_handlers.make_answers(view),
 )

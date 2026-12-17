@@ -34,6 +34,7 @@ from atlas.model_providers import (
     ProviderName,
 )
 from atlas.store import model_keys
+from atlas.store import subscription_waterfall as waterfall_store
 from atlas.voice import speech_keys
 
 EVERYTHING = "Everything Atlas reads, to do the work"
@@ -192,6 +193,15 @@ def recipients(
         add(off_plan(main), PICTURES)
     else:
         add(off_plan(config.reviewer_model().model), REVIEW)
+    if (
+        on is not None
+        and (backup := waterfall_store.backup(database)) is not None
+        and backup.name != on
+    ):
+        add(
+            _SUBSCRIPTIONS[backup.name],
+            "Backup AI when your primary subscription hits its limit",
+        )
     models = config.subagent_models()
     for kind, model in models.items():
         if kind in config.VIDEO_MODELS or (on and model == main):

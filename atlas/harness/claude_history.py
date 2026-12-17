@@ -5,8 +5,10 @@ import json
 from collections.abc import AsyncIterable, AsyncIterator, Sequence
 from typing import Any, cast
 
+from atlas.config import Effort
 from atlas.pictures import Picture
 from atlas.store.sessions import JsonObject
+from atlas.store.usage import Usage
 
 # Atlas's tools as Claude is offered them: `SendToUser` is `mcp__atlas__SendToUser`.
 ATLAS_TOOLS = "mcp__atlas__"
@@ -153,3 +155,47 @@ def _merge_strings(parts: Sequence[PromptPart], separator: str) -> list[PromptPa
         else:
             merged.append(part)
     return merged
+
+
+def function_tools(tools: object) -> list[JsonObject]:
+    return [
+        tool
+        for tool in cast(list[JsonObject], tools)
+        if tool.get("type") == "function" and isinstance(tool.get("name"), str)
+    ]
+
+
+def tool_schema(parameters: object) -> dict[str, Any]:
+    schema = cast(dict[str, Any], parameters) if isinstance(parameters, dict) else {}
+    return {"type": "object", **schema, "properties": schema.get("properties", {})}
+
+
+def argument_key(arguments: object) -> str:
+    return json.dumps(arguments, sort_keys=True, ensure_ascii=False)
+
+
+def claude_effort(effort: Effort) -> Any:
+    if effort in ("none", "minimal", "low"):
+        return "low"
+    if effort == "medium":
+        return "medium"
+    if effort == "xhigh":
+        return "xhigh"
+    if effort in ("max", "ultra"):
+        return "max"
+    return "high"
+
+
+def usage_of(reported: dict[str, Any]) -> Usage:
+    """Claude's usage report as Atlas counts it, at no cost: the user's plan pays for it."""
+
+    def tokens(name: str) -> int:
+        value = reported.get(name)
+        return value if isinstance(value, int) else 0
+
+    return Usage(
+        input_tokens=tokens("input_tokens"),
+        cached_tokens=tokens("cache_read_input_tokens"),
+        cache_write_tokens=tokens("cache_creation_input_tokens"),
+        output_tokens=tokens("output_tokens"),
+    )

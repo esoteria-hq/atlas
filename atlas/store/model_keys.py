@@ -202,6 +202,9 @@ def save(
     with transaction(database):
         if not keep_subscription:
             database.execute("DELETE FROM model_subscription")
+            database.execute("DELETE FROM subscription_backup")
+            database.execute("DELETE FROM subscription_cooldown")
+            database.execute("DELETE FROM subscription_paid_fallback")
             database.execute("DELETE FROM subagent_model WHERE mode = 'subscription'")
         _upsert_key_row(database, "own_model_key", chosen.name, model, sealed, now, server)
     remember(plain)
@@ -495,6 +498,17 @@ def choose_subscription(
             "DELETE FROM subagent_model WHERE mode = 'subscription' AND subscription != ?",
             (name,),
         )
+        backup_row = database.execute(
+            "SELECT token, atlas_sign_in FROM subscription_backup WHERE name = ?", (name,)
+        ).fetchone()
+        if backup_row is not None:
+            if keep and sealed is None and backup_row[0] is not None:
+                sealed = bytes(backup_row[0])
+            if keep and not atlas and backup_row[1]:
+                atlas = int(backup_row[1])
+            database.execute("DELETE FROM subscription_backup WHERE name = ?", (name,))
+        database.execute("DELETE FROM subscription_cooldown WHERE name = ?", (name,))
+        database.execute("DELETE FROM subscription_paid_fallback")
         database.execute(
             "INSERT INTO model_subscription"
             " (id, name, chosen_at, token, version, atlas_sign_in, model)"
@@ -536,6 +550,9 @@ def forget_plan_for_atlas(forgetting: Forgetting) -> None:
     with transaction(forgetting.database):
         forgetting.database.execute(
             "DELETE FROM model_subscription WHERE atlas_sign_in = 1 AND name != ?", (in_config,)
+        )
+        forgetting.database.execute(
+            "DELETE FROM subscription_backup WHERE atlas_sign_in = 1 AND name != ?", (in_config,)
         )
 
 
@@ -586,10 +603,49 @@ def subscription_token(database: sqlite3.Connection) -> SecretStr | None:
     return SecretStr(plain)
 
 
-def leave_subscription(database: sqlite3.Connection) -> bool:
-    """Forgets any token; whether the user was on a subscription."""
+def seal_subscription_token(database: sqlite3.Connection, plain: str) -> bytes:
+    """Seal a Claude `setup-token` with the profile's Vault key."""
+    return _sealed_token(sealing_key(database), plain)
+
+
+def leave_subscription(
+    database: sqlite3.Connection, *, name: SubscriptionName | None = None
+) -> bool:
+    """Forgets any token; whether a matching subscription was removed. When `name` matches the
+    primary and a backup exists, promotes the backup to primary."""
     with transaction(database):
+        if name is None:
+            database.execute("DELETE FROM subagent_model WHERE mode = 'subscription'")
+            database.execute("DELETE FROM subscription_backup")
+            database.execute("DELETE FROM subscription_cooldown")
+            database.execute("DELETE FROM subscription_paid_fallback")
+            return database.execute("DELETE FROM model_subscription").rowcount > 0
+        back = database.execute(
+            "SELECT name, chosen_at, token, version, atlas_sign_in, model FROM subscription_backup"
+        ).fetchone()
+        if back is not None and back[0] == name:
+            database.execute("DELETE FROM subscription_backup")
+            database.execute("DELETE FROM subscription_cooldown WHERE name = ?", (name,))
+            return True
+        prim = database.execute("SELECT name FROM model_subscription").fetchone()
+        if prim is None or prim[0] != name:
+            return False
+        database.execute("DELETE FROM subscription_cooldown WHERE name = ?", (name,))
+        if back is not None:
+            database.execute(
+                "DELETE FROM subagent_model WHERE mode = 'subscription' AND subscription = ?",
+                (name,),
+            )
+            database.execute(
+                "UPDATE model_subscription"
+                " SET name = ?, chosen_at = ?, token = ?, version = ?, atlas_sign_in = ?, model = ?"
+                " WHERE id = 1",
+                (back[0], back[1], back[2], back[3], back[4], back[5]),
+            )
+            database.execute("DELETE FROM subscription_backup")
+            return True
         database.execute("DELETE FROM subagent_model WHERE mode = 'subscription'")
+        database.execute("DELETE FROM subscription_paid_fallback")
         return database.execute("DELETE FROM model_subscription").rowcount > 0
 
 

@@ -500,6 +500,7 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
             _unless_emergency_stopped(database, lambda now: task_progress.wake(database, now=now)),
         ),
         _each_pass("model_holds", lambda now: model_holds.try_again(database, now=now)),
+        _each_pass("warm_chats", lambda _now: agent.warm_chats.sweep_idle()),
         _each_pass(
             "resumes",
             _unless_emergency_stopped(database, lambda now: resumes.resume_due(database, now)),

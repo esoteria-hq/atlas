@@ -526,6 +526,7 @@ _SEALED_IN = (
     ("background_model_key", "1"),
     ("subagent_model", "sealed IS NOT NULL"),
     ("model_subscription", "token IS NOT NULL"),
+    ("subscription_backup", "token IS NOT NULL"),
 )
 
 
