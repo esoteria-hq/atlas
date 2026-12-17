@@ -5,8 +5,9 @@ import { act, screen, within } from "@testing-library/react";
 import { focusManager } from "@tanstack/react-query";
 import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, actOf } from "./open-main-window";
+import { openMainWindow, actOf, statuses } from "./open-main-window";
 import type { TrailEntry } from "../../src/renderer/api/trail";
+import { clearUndo, runUndo } from "../../src/renderer/store/undo";
 import { WAITING } from "../../preview/world-cards";
 import { resultTopLine } from "../../src/renderer/app/home/result-words";
 import {
@@ -30,7 +31,10 @@ describe("a Result opened on Home", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 4, 12));
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    clearUndo();
+  });
 
   it("shows what went under its row, saying nothing the row says, no time, and marks it seen", async () => {
     const engine = new FakeEngine();
@@ -256,7 +260,7 @@ describe("a Result opened on Home", () => {
     expect(within(card).getByRole("button", { name: "Ask me first next time" })).toBeVisible();
   });
 
-  it("Ask me first next time saves an Ask first rule naming the action and recipient, with Undo", async () => {
+  it("Ask me first next time saves an Ask first rule naming the action and recipient, with silent ⌘Z Undo", async () => {
     const engine = new FakeEngine();
     engine.trail.records = [{ ...priya(), by: { kind: "auto_review", name: null } }];
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
@@ -268,10 +272,11 @@ describe("a Result opened on Home", () => {
         { text: "Ask me before emailing Priya Shah <priya@acme.com>.", kind: "ask_first" },
       ]),
     );
-    await user.click(
-      await screen.findByRole("button", { name: "Undo: Atlas will ask you first next time" }),
-    );
+    await eventually(() => expect(statuses()).toContain("Atlas will ask you first next time."));
+    expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
+    await act(() => runUndo());
     await eventually(() => expect(engine.autoReview.rules).toEqual([]));
+    expect(within(card).getByRole("button", { name: "Ask me first next time" })).toBeEnabled();
   });
 
   it("is one open at a time with a Finding", async () => {

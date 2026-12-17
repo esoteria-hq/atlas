@@ -169,20 +169,16 @@ function Rewrite({
         () => {
           onDone();
           onChanged();
-          toastWithUndo(
-            "Atlas rewrote the write-up with the new names.",
-            {
-              label: "Rewrite write-up",
-              run: () =>
-                void putBackWriteUp(
-                  meetingsApi,
-                  recordId,
-                  onChanged,
-                  "Atlas couldn't put the earlier write-up back just now. Try it from the write-up.",
-                ),
-            },
-            { ms: 8000 },
-          );
+          toastWithUndo("Atlas rewrote the write-up with the new names.", {
+            label: "Rewrite write-up",
+            run: () =>
+              void putBackWriteUp(
+                meetingsApi,
+                recordId,
+                onChanged,
+                "Atlas couldn't put the earlier write-up back just now. Try it from the write-up.",
+              ),
+          });
         },
         (error: unknown) =>
           toast(
