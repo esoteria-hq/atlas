@@ -1491,6 +1491,7 @@
         "src/renderer/app/access/**/*.{ts,tsx}",
         "src/renderer/app/approvals/**/*.{ts,tsx}",
         "src/renderer/app/calendar/**/*.{ts,tsx}",
+        "src/renderer/app/code/**/*.{ts,tsx}",
         "src/renderer/app/connectors/**/*.{ts,tsx}",
         "src/renderer/app/documents/**/*.{ts,tsx}",
         "src/renderer/app/first-launch/**/*.{ts,tsx}",
@@ -1555,6 +1556,10 @@
               {
                 "regex": "^(?:(?:\\.\\./)+|@renderer/app/)calendar/(?!index$).+",
                 "message": "calendar/ is a page folder: import from src/renderer/app/calendar/index.ts (as \"../calendar\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)code/(?!index$).+",
+                "message": "code/ is a page folder: import from src/renderer/app/code/index.ts (as \"../code\"), exporting there what you need, never from the files inside it."
               },
               {
                 "regex": "^(?:(?:\\.\\./)+|@renderer/app/)connectors/(?!index$).+",

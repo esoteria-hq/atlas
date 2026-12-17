@@ -17,7 +17,6 @@ import { ScreenContext } from "../../store/screen";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
-import { CodingComposerBar, type CodingComposerConfig } from "./CodingComposerBar";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey } from "../../components/voice-keys";
@@ -36,11 +35,6 @@ import {
 } from "./SlashSkillMenu";
 import { useMentions } from "./use-mentions";
 import { focusFree } from "../shell/keep-place";
-
-export interface CodingSubmitRequest {
-  prompt: string;
-  skills: string[];
-}
 
 export function Composer({
   sessionId,
@@ -62,10 +56,6 @@ export function Composer({
   quiet = false,
   placeholder,
   handles,
-  coding,
-  onCodingChange,
-  onStartCoding,
-  activeCodingJobId = null,
 }: {
   sessionId: string | null;
   opened: number;
@@ -86,10 +76,6 @@ export function Composer({
   quiet?: boolean | undefined;
   placeholder?: string | undefined;
   handles?: BoxHandles | undefined;
-  coding?: CodingComposerConfig | undefined;
-  onCodingChange?: ((next: CodingComposerConfig) => void) | undefined;
-  onStartCoding?: ((request: CodingSubmitRequest) => Promise<boolean>) | undefined;
-  activeCodingJobId?: string | null | undefined;
 }) {
   const [text, setText] = useUnsent(unsent, sessionId);
   const [caretState, setCaretState] = useState<{ session: string | null; pos: number }>({
@@ -112,7 +98,6 @@ export function Composer({
     index: 0,
   });
   const [pinnedSkills, setPinnedSkills] = useState<SkillView[]>([]);
-  const [startingCoding, setStartingCoding] = useState(false);
   const screen = use(ScreenContext);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const box = useRef<HTMLFormElement>(null);
@@ -128,13 +113,7 @@ export function Composer({
     dismissedAt.session === sessionId &&
     dismissedAt.start === mention?.start;
   const mentionOpen = mention !== null && !mentionDismissed;
-  const codingMentionContext =
-    coding?.target?.kind === "folder"
-      ? { folder: coding.target.path, jobId: activeCodingJobId }
-      : activeCodingJobId
-        ? { jobId: activeCodingJobId }
-        : null;
-  const mentionItems = useMentions(mention?.query ?? "", mentionOpen, codingMentionContext);
+  const mentionItems = useMentions(mention?.query ?? "", mentionOpen);
   const activeIndex =
     mention && mentionPick.query === mention.query
       ? Math.min(mentionPick.index, Math.max(0, mentionItems.length - 1))
@@ -153,7 +132,7 @@ export function Composer({
   const pinnedSkillIds = new Set(pinnedSkills.map((skill) => skill.id));
   useEscapeStops(key, inTheBox, onStop, mentionOpen || slashOpen);
   const handOver = useHandOver(sessionId, onSendFiles);
-  const busySubmitting = handOver.busy || startingCoding;
+  const busySubmitting = handOver.busy;
   const waitsOnNewChat = handOver.busy && sessionId === null;
   const [from, setFrom] = useState<string | null>(null);
   if (from !== null && !text.trim()) setFrom(null);
@@ -245,22 +224,6 @@ export function Composer({
     });
   };
 
-  const triggerSkillsMenu = () => {
-    const needsSpace = text.length > 0 && !/\s$/.test(text);
-    const nextText = `${text}${needsSpace ? " " : ""}/`;
-    setText(nextText);
-    setCaretState({ session: sessionId, pos: nextText.length });
-    setSlashDismissedAt(null);
-    setSlashPick({ query: "", index: 0 });
-    field.current?.focus();
-    nextFrame(() => {
-      const target = field.current;
-      if (!target) return;
-      target.focus();
-      target.setSelectionRange(nextText.length, nextText.length);
-    });
-  };
-
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busySubmitting) return;
@@ -270,29 +233,6 @@ export function Composer({
     }
     const words = text;
     const payload = quoted && words.trim() ? formatQuotedSend(quoted, words) : words;
-    if (coding?.target && onStartCoding) {
-      setStartingCoding(true);
-      const startedDirect = await onStartCoding({
-        prompt: payload,
-        skills: pinnedSkills.map((skill) => skill.name),
-      });
-      setStartingCoding(false);
-      if (!startedDirect) return;
-      setPinnedSkills([]);
-      files.clear();
-      onUnpick?.();
-      if (words.trim()) onClearQuote?.();
-      const now = field.current?.value ?? "";
-      const remaining = now.startsWith(words) ? now.slice(words.length).trimStart() : now;
-      setText(remaining);
-      setCaretState({ session: sessionId, pos: remaining.length });
-      setDismissedAt(null);
-      setSlashDismissedAt(null);
-      setMentionPick({ query: "", index: 0 });
-      setSlashPick({ query: "", index: 0 });
-      unsent.saveText();
-      return;
-    }
     let sent: MessageFile[] = [];
     if (files.files.length > 0) {
       const went = await handOver.files(files.files);
@@ -419,15 +359,13 @@ export function Composer({
               aria-haspopup={mentionOpen || slashOpen ? "listbox" : undefined}
               placeholder={
                 placeholder ??
-                (coding?.target
-                  ? `Describe what to code in ${coding.target.name}…`
-                  : attachedCard
-                    ? "Ask Atlas about this…"
-                    : key !== null
-                      ? "Add a note, or Esc to stop"
-                      : started
-                        ? "Follow up"
-                        : "Talk to Atlas, or type")
+                (attachedCard
+                  ? "Ask Atlas about this…"
+                  : key !== null
+                    ? "Add a note, or Esc to stop"
+                    : started
+                      ? "Follow up"
+                      : "Talk to Atlas, or type")
               }
               value={text}
               onChange={(event) => {
@@ -550,14 +488,6 @@ export function Composer({
               onStop={onStop}
             />
           </div>
-          {coding && onCodingChange && (
-            <CodingComposerBar
-              config={coding}
-              disabled={!canSend || busySubmitting}
-              onChange={onCodingChange}
-              onTriggerSkills={triggerSkillsMenu}
-            />
-          )}
         </form>
       </div>
     </div>

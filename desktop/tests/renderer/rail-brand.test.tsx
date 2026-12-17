@@ -51,7 +51,8 @@ describe("the open rail's rows under 760 px of window height", () => {
   const groups = () =>
     [
       rail().querySelector<HTMLElement>("[data-rail-pages]"),
-      ...rail().querySelectorAll<HTMLElement>('[role="group"]'),
+      // The workspace switch is one pill of keys in the head, not rows.
+      ...rail().querySelectorAll<HTMLElement>('[role="group"]:not([data-rail-mode])'),
       rail().querySelector<HTMLElement>("[data-rail-foot]"),
     ].filter((group): group is HTMLElement => group !== null);
 

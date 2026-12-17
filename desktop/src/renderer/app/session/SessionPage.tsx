@@ -8,19 +8,11 @@ import { READ_COLUMN } from "../../components/page";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { useShownReach } from "../../store/reach";
 import { useEffect, useRef, useState } from "react";
-import type { CanvasSelection, CodingJobCard } from "../../../contract/generated";
-import { AlreadyDone, reason } from "../../api";
-import {
-  UNDER_WAY,
-  useCodingDirectActions,
-  useCodingJobCards,
-  useKeepCodingJob,
-} from "../../api/coding-jobs";
+import type { CanvasSelection } from "../../../contract/generated";
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
-import { attempt } from "../../lib/attempt";
 import { toast } from "../../components/toast";
 import { useScreenStore } from "../../store/screen";
-import { codingJobItem, useSidePane } from "../../store/side-pane";
+import { useSidePane } from "../../store/side-pane";
 import { SidePane } from "../side-pane/SidePane";
 import "../screen/screen.css";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -31,12 +23,7 @@ import { isStreaming } from "../../store/chat-transcript";
 import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { cloudComputerUse } from "../screen";
 import { CloudComputerEntry } from "./CloudComputerEntry";
-import {
-  type CodingComposerConfig,
-  type CodingTarget,
-  INITIAL_CODING_CONFIG,
-} from "./CodingComposerBar";
-import { type CodingSubmitRequest, Composer } from "./Composer";
+import { Composer } from "./Composer";
 import type { QuotedReply } from "./quote-reply";
 import { Announcer, SessionMessages } from "./SessionMessages";
 import { ChatTaskCards, ChatTaskPlan } from "./ChatTaskProgress";
@@ -125,93 +112,6 @@ export function SessionPage() {
     pane: sidePane,
     offer: (card, text) => boxHandles.put(text, fromView(card.server)),
   });
-  const codingJobs = useCodingJobCards(state.sessionId);
-  const codingDirect = useCodingDirectActions();
-  const keepCodingJob = useKeepCodingJob();
-  const [codingBySession, setCodingBySession] = useState<Record<string, CodingComposerConfig>>({});
-  const codingKey = state.sessionId ?? "__new__";
-  const codingConfig = codingBySession[codingKey] ?? INITIAL_CODING_CONFIG;
-  const setCodingConfig = (next: CodingComposerConfig) =>
-    setCodingBySession((prev) => ({ ...prev, [codingKey]: next }));
-  const activeCodingJob =
-    codingConfig.target !== null
-      ? ([...codingJobs.cards]
-          .reverse()
-          .find(
-            (card) =>
-              UNDER_WAY.has(card.state) &&
-              codingConfig.target !== null &&
-              matchesCodingTarget(card, codingConfig.target),
-          ) ?? null)
-      : null;
-
-  const startOrSteerCoding = async ({ prompt, skills }: CodingSubmitRequest): Promise<boolean> => {
-    const target = codingConfig.target;
-    if (!target) return false;
-    if (activeCodingJob) {
-      const skillPrefix = skills.map((name) => `[Use skill: /${name}]`).join(" ");
-      const text = skillPrefix
-        ? prompt.trim()
-          ? `${skillPrefix}\n${prompt}`
-          : skillPrefix
-        : prompt;
-      const res = await attempt(
-        engine.once("coding_job.reply", {
-          job_id: activeCodingJob.id,
-          text,
-          mode: "steer",
-        }),
-      );
-      if (!res.ok) {
-        toast(reason(res.error));
-        return false;
-      }
-      if (!(res.value instanceof AlreadyDone)) {
-        keepCodingJob(res.value.card);
-        sidePane.open(state.sessionId, codingJobItem(res.value.card));
-      }
-      toast("Sent steer to coding job.");
-      return true;
-    }
-
-    const res = await attempt(
-      codingDirect.startDirect({
-        session_id: state.sessionId,
-        prompt,
-        ...(target.kind === "folder"
-          ? {
-              folder: target.path,
-              ...(target.repo ? { repo: target.repo } : {}),
-              workspace_mode: codingConfig.workspaceMode,
-            }
-          : {}),
-        ...(target.kind === "repo" ? { repo: target.repo } : {}),
-        ...(target.kind === "new_repo" ? { new_repo: true } : {}),
-        ...(codingConfig.agent ? { agent: codingConfig.agent } : {}),
-        mode: codingConfig.mode,
-        ...(skills.length > 0 ? { skills } : {}),
-      }),
-    );
-    if (!res.ok) {
-      toast(reason(res.error));
-      return false;
-    }
-    if (res.value instanceof AlreadyDone) return true;
-    const { session_id: nextSessionId, card } = res.value;
-    if (state.sessionId !== nextSessionId) {
-      setCodingBySession((prev) => ({
-        ...prev,
-        [nextSessionId]: codingConfig,
-        __new__: INITIAL_CODING_CONFIG,
-      }));
-    }
-    sidePane.open(nextSessionId, codingJobItem(card));
-    if (!state.sessionId) {
-      navigator.settle(nextSessionId);
-      sessions.refresh();
-    }
-    return true;
-  };
   const working = atWork(turn);
   const { now: onComputerNow, used: usedComputer } = cloudComputerUse(
     state.messages,
@@ -316,10 +216,6 @@ export function SessionPage() {
       onJumpToQuote={jumpToQuote}
       quiet={chatHidden && waiting > 0}
       placeholder={holdsWork ? SAY_WHAT_TO_CHANGE : undefined}
-      coding={codingConfig}
-      onCodingChange={setCodingConfig}
-      onStartCoding={startOrSteerCoding}
-      activeCodingJobId={activeCodingJob?.id ?? null}
     />
   );
   return (
@@ -467,16 +363,6 @@ export function SessionPage() {
       </BoxHandlesContext>
     </ViewKeeperContext>
   );
-}
-
-function matchesCodingTarget(card: CodingJobCard, target: CodingTarget): boolean {
-  if (target.kind === "folder") {
-    return card.project === target.name || (target.repo != null && card.project === target.repo);
-  }
-  if (target.kind === "repo") {
-    return card.project === target.repo;
-  }
-  return card.project === "New project";
 }
 
 function paneLight({

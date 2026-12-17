@@ -51,36 +51,43 @@ export function useCodingJobWork(jobId: string) {
   const engine = useEngine();
   const queries = useQueryClient();
   useEffect(() => {
-    const stopEvent = engine.onEvent((event) => {
-      if (event.type === "coding_job.progress" && event.payload.job_id === jobId) {
-        const payload = event.payload;
-        queries.setQueryData<CodingJobWorkResult>(codingJobWorkKey(jobId), (prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            entries: payload.entries ?? prev.entries,
-            ...(payload.cut !== undefined ? { cut: payload.cut } : {}),
-            ...(payload.pending_permission !== undefined
-              ? { pending_permission: payload.pending_permission }
-              : {}),
-            card:
-              payload.changes !== undefined
-                ? { ...prev.card, changes: payload.changes }
-                : prev.card,
-          };
-        });
-        return;
-      }
-      if (event.type === "coding_job.card" && event.payload.card.id === jobId) {
-        const nextCard = event.payload.card;
-        queries.setQueryData<CodingJobWorkResult>(codingJobWorkKey(jobId), (prev) =>
-          prev ? { ...prev, card: nextCard } : prev,
-        );
-      }
-    });
-    const stopState = engine.onState((state) => {
-      if (state === "open") void queries.invalidateQueries({ queryKey: codingJobWorkKey(jobId) });
-    });
+    const stopEvent =
+      typeof engine.onEvent === "function"
+        ? engine.onEvent((event) => {
+            if (event.type === "coding_job.progress" && event.payload.job_id === jobId) {
+              const payload = event.payload;
+              queries.setQueryData<CodingJobWorkResult>(codingJobWorkKey(jobId), (prev) => {
+                if (!prev) return prev;
+                return {
+                  ...prev,
+                  entries: payload.entries ?? prev.entries,
+                  ...(payload.cut !== undefined ? { cut: payload.cut } : {}),
+                  ...(payload.pending_permission !== undefined
+                    ? { pending_permission: payload.pending_permission }
+                    : {}),
+                  card:
+                    payload.changes !== undefined
+                      ? { ...prev.card, changes: payload.changes }
+                      : prev.card,
+                };
+              });
+              return;
+            }
+            if (event.type === "coding_job.card" && event.payload.card.id === jobId) {
+              const nextCard = event.payload.card;
+              queries.setQueryData<CodingJobWorkResult>(codingJobWorkKey(jobId), (prev) =>
+                prev ? { ...prev, card: nextCard } : prev,
+              );
+            }
+          })
+        : () => undefined;
+    const stopState =
+      typeof engine.onState === "function"
+        ? engine.onState((state) => {
+            if (state === "open")
+              void queries.invalidateQueries({ queryKey: codingJobWorkKey(jobId) });
+          })
+        : () => undefined;
     return () => {
       stopEvent();
       stopState();
@@ -223,14 +230,13 @@ export function useAllCodingJobs(): CodingJobCard[] | null {
     refetchOnWindowFocus: false,
     staleTime: 60_000,
   });
-  useEffect(
-    () =>
-      engine.onEvent((event) => {
-        if (event.type === "coding_job.card") {
-          upsertCodingJobCard(queries, event.payload.card);
-        }
-      }),
-    [engine, queries],
-  );
+  useEffect(() => {
+    if (typeof engine.onEvent !== "function") return;
+    return engine.onEvent((event) => {
+      if (event.type === "coding_job.card") {
+        upsertCodingJobCard(queries, event.payload.card);
+      }
+    });
+  }, [engine, queries]);
   return read.data ?? null;
 }

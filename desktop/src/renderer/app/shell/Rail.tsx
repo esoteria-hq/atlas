@@ -7,7 +7,9 @@
 // chats have the rail's room. RAIL_WIDTH wide or folded to icons, a menu over the page on a narrow
 // window. On a Mac the brand sits on its own row under the window's traffic lights, and
 // their row drags the window. The Dock's badge counts what needs the user now (the set that rings,
-// so it clears as they act: Apple HIG, a badge counts what's unread).
+// so it clears as they act: Apple HIG, a badge counts what's unread). Beside the brand, the
+// workspace switch (Atlas | Code, as Claude Desktop's): in Code the pages and chats give way to the
+// Code rail (app/code/CodeRail.tsx), and Search and the foot stay.
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCustomMcp } from "../../api/custom-mcp";
@@ -19,7 +21,9 @@ import { onPcKeyboard } from "../../lib/platform";
 import { useHoverPeek } from "../../lib/use-hover-peek";
 import { cn } from "../../lib/utils";
 import { blockedConnections, needCounts, useNeeds } from "../../api/needs";
+import { type AppMode, setAppMode, useAppModeOf } from "../../store/app-mode";
 import { useNavigator } from "../../store/nav";
+import { CodeRail } from "../code";
 import { lostIds } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
@@ -38,6 +42,7 @@ const SHORT_FOLDED_ROWS_GAP = "[@media(max-height:674px)]:gap-0.5!";
 export const SHORT_OPEN_ROWS = "[@media(max-height:760px)]:gap-0";
 
 const LIT_ROW = '[aria-current="page"], [data-rail-here]';
+
 export function Rail({
   fold,
   lights,
@@ -52,7 +57,9 @@ export function Rail({
   onSearch: () => void;
 }) {
   const navigator = useNavigator();
-  const { lit, onAccount } = railPlace(useStore(navigator.$nav));
+  const nav = useStore(navigator.$nav);
+  const { lit, onAccount } = railPlace(nav);
+  const mode = useAppModeOf(nav.section);
   const { items, bothListsRead } = useNeeds();
   const lost = lostIds(useLostConnectors(), useCustomMcp().data?.connections ?? []);
   const blocked = blockedConnections(items);
@@ -168,6 +175,7 @@ export function Rail({
         lights={lights}
         onCloseMenu={onCloseMenu}
         foldKey={foldKey}
+        mode={mode}
       />
       <RailButton
         label="Search or ask"
@@ -194,8 +202,14 @@ export function Rail({
           className="-mx-2.5 flex min-h-0 flex-1 scroll-pt-1 flex-col overflow-y-auto px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <div ref={middleRef} className="flex flex-none flex-col py-1">
-            {pages}
-            <RailSessions folded />
+            {mode === "code" ? (
+              <CodeRail folded />
+            ) : (
+              <>
+                {pages}
+                <RailSessions folded />
+              </>
+            )}
           </div>
         </div>
       ) : (
@@ -204,10 +218,16 @@ export function Rail({
           className="-mx-2.5 flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <div ref={middleRef} className="flex flex-[1_0_auto] flex-col pt-1">
-            {pages}
-            <div data-rail-chats-room="" className="flex min-h-24 flex-[1_1_0px] flex-col">
-              <RailSessions folded={false} />
-            </div>
+            {mode === "code" ? (
+              <CodeRail folded={false} />
+            ) : (
+              <>
+                {pages}
+                <div data-rail-chats-room="" className="flex min-h-24 flex-[1_1_0px] flex-col">
+                  <RailSessions folded={false} />
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -271,6 +291,51 @@ export function Rail({
   );
 }
 
+const MODES: readonly { mode: AppMode; label: string; icon: "chat" | "eng" }[] = [
+  { mode: "work", label: "Atlas", icon: "chat" },
+  { mode: "code", label: "Code", icon: "eng" },
+];
+
+/** Atlas | Code: one pill of two icon keys (the rail's head never sets "Atlas" as text), beside
+ * the lockup open and stacked under the mark folded. Open, it takes the room up to the fold key,
+ * so the key's own `ml-auto` keeps it at the row's end. */
+function ModeSwitch({ mode, folded }: { mode: AppMode; folded: boolean }) {
+  const navigator = useNavigator();
+  const pill = (
+    <div
+      role="group"
+      aria-label="Workspace mode"
+      data-rail-mode=""
+      className={cn(
+        "no-drag flex flex-none gap-0.5 rounded-[10px] bg-paper-3 p-0.5",
+        folded && "mb-2.5 flex-col self-center",
+      )}
+    >
+      {MODES.map((each) => (
+        <button
+          key={each.mode}
+          data-raw="tab"
+          type="button"
+          aria-label={each.label}
+          aria-pressed={mode === each.mode}
+          title={each.label}
+          onClick={() => {
+            setAppMode(each.mode);
+            navigator.go(each.mode === "code" ? "code" : "home");
+          }}
+          className={cn(
+            "flex size-7 items-center justify-center rounded-[6px] text-ink-3 transition-colors duration-150 hover:text-ink",
+            "aria-pressed:bg-paper-2 aria-pressed:text-ink aria-pressed:shadow-(--shadow-sheet)",
+          )}
+        >
+          <Icon name={each.icon} size="xs" />
+        </button>
+      ))}
+    </div>
+  );
+  return folded ? pill : <div className="flex min-w-0 flex-1 justify-end">{pill}</div>;
+}
+
 function RailUpdate({ folded, offScreen }: { folded: boolean; offScreen: boolean }) {
   const { card } = useUpdateFoot(folded);
   return card && !offScreen && <UpdateCard card={card} />;
@@ -284,12 +349,14 @@ function RailHead({
   lights,
   onCloseMenu,
   foldKey,
+  mode,
 }: {
   folded: boolean;
   menu: boolean;
   lights: boolean;
   onCloseMenu: () => void;
   foldKey: ReactNode;
+  mode: AppMode;
 }) {
   const navigator = useNavigator();
   return (
@@ -325,6 +392,7 @@ function RailHead({
           >
             {folded ? <AtlasMark size={20} /> : <Lockup size={RAIL_LOCKUP} />}
           </button>
+          {!folded && <ModeSwitch mode={mode} folded={false} />}
           {menu ? (
             <Button
               variant="ghost"
@@ -340,6 +408,7 @@ function RailHead({
             !folded && foldKey
           )}
         </div>
+        {folded && <ModeSwitch mode={mode} folded />}
       </div>
     </>
   );

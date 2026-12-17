@@ -1,6 +1,6 @@
 // A coding job's own work as it goes, beside the chat in the side pane (the card's Open).
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, use, useId, useState } from "react";
 import type {
   CodingJobEntry,
   CodingJobPermissionDecision,
@@ -32,7 +32,7 @@ import {
 import { Textarea } from "../../components/ui/textarea";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
-import { codingJobItem, useSidePane } from "../../store/side-pane";
+import { codingJobItem, SidePaneContext } from "../../store/side-pane";
 import { PILL } from "./CodingJobCard";
 import { CodingJobDiff } from "./CodingJobDiff";
 
@@ -64,7 +64,7 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
   const work = useCodingJobWork(jobId);
   const engine = useEngine();
   const keep = useKeepCodingJob();
-  const sidePane = useSidePane();
+  const sidePane = use(SidePaneContext);
   const { handoff, replyPermission } = useCodingDirectActions();
   const skillActions = useSkillActions();
   const harnessesRead = useQuery({
@@ -180,8 +180,8 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
     }
     if (!(res.value instanceof AlreadyDone)) {
       const nextItem = codingJobItem(res.value.card);
-      sidePane.replace(card.session_id, `coding-job:${jobId}`, nextItem);
-      sidePane.open(card.session_id, nextItem);
+      sidePane?.replace(card.session_id, `coding-job:${jobId}`, nextItem);
+      sidePane?.open(card.session_id, nextItem);
     }
     toast(`Handed off to ${targetName}.`);
   };
