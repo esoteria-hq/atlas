@@ -33,6 +33,54 @@ async function findATime(engine: FakeEngine, ...guests: string[]) {
   return find;
 }
 
+it("names all selected times in the grid's time zone across weeks", async () => {
+  const find = await findATime(engineWithCalendar(), "a@example.test");
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const offer = () => find.getByRole("button", { name: "Offer these times" });
+  const list = () => find.getByRole("list", { name: "Selected times" });
+  const pick = (name: string) => find.getByRole("button", { name });
+  const first = "Mon, Oct 12, 9 am to 9:30 am";
+  const second = "Tue, Oct 13, 10 am to 10:30 am";
+  const third = "Mon, Oct 19, 11 am to 11:30 am";
+  const firstLine = `Mon, Oct 12, 9 am–9:30 am (${zone})`;
+  const secondLine = `Tue, Oct 13, 10 am–10:30 am (${zone})`;
+  const thirdLine = `Mon, Oct 19, 11 am–11:30 am (${zone})`;
+  const expectTimes = (lines: readonly string[]) => {
+    expect(find.getByText(`${lines.length} times to offer`, { exact: false })).toBeInTheDocument();
+    expect(offer()).toBeEnabled();
+    expect(
+      within(list())
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual(lines);
+    expect(offer()).toHaveAccessibleDescription(lines.join(" "));
+  };
+
+  expect(find.queryByRole("list", { name: "Selected times" })).toBeNull();
+  expect(find.queryByRole("button", { name: "Offer these times" })).toBeNull();
+  fireEvent.click(await find.findByRole("button", { name: first }));
+  fireEvent.click(pick(second));
+  fireEvent.click(find.getByRole("button", { name: "Later week" }));
+
+  await find.findByRole("button", { name: third });
+  expect(find.queryByRole("button", { name: first })).toBeNull();
+  expectTimes([firstLine, secondLine]);
+  fireEvent.click(pick(third));
+  expectTimes([firstLine, secondLine, thirdLine]);
+
+  fireEvent.click(find.getByRole("button", { name: "Earlier week" }));
+  expect(pick(first)).toHaveAttribute("aria-pressed", "true");
+  expect(pick(second)).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(pick(first));
+  expect(pick(first)).toHaveAttribute("aria-pressed", "false");
+  expectTimes([secondLine, thirdLine]);
+
+  fireEvent.click(pick(second));
+  expect(find.queryByRole("list", { name: "Selected times" })).toBeNull();
+  expect(find.getByText(`${third} (${zone})`, { exact: false })).toBeInTheDocument();
+  expect(find.getByRole("button", { name: "Send the invite" })).toBeEnabled();
+});
+
 it("keeps clear of a guest's busy time, and Atlas's pick says they're free", async () => {
   const engine = engineWithCalendar();
   engine.calendar.guestBusy.set("elena@contoso.com", [{ start: at(13, 10), end: at(13, 11) }]);
