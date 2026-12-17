@@ -83,7 +83,7 @@ export function ReplyErrorCard({ error, askAgain }: { error: string; askAgain: A
     shown?.subscription &&
     shown.provider &&
     !shown.refused &&
-    !shown.paid_fallback
+    !shown.waterfall?.paid_fallback
       ? (shown.providers.find((p) => p.name === shown.provider)?.shown ?? shown.provider)
       : null;
 

@@ -48,27 +48,27 @@ def test_connect_backup_swap_and_disconnect_individual_subscriptions(
         {"request_key": "k1", "name": "claude", "model": "claude-opus-5-5"},
     )
     assert view["subscription"]["name"] == "claude"
-    assert view["backup_subscription"] is None
+    assert view["waterfall"]["backup"] is None
 
     view = rpc.call(
         "model_key.use_subscription",
         {"request_key": "k2", "name": "chatgpt", "model": "gpt-6.2-sol", "role": "backup"},
     )
     assert view["subscription"]["name"] == "claude"
-    assert view["backup_subscription"]["name"] == "chatgpt"
-    assert view["backup_subscription"]["model"] == "gpt-6.2-sol"
+    assert view["waterfall"]["backup"]["name"] == "chatgpt"
+    assert view["waterfall"]["backup"]["model"] == "gpt-6.2-sol"
     recipient_names = {r["name"] for r in view["recipients"]}
     assert {"anthropic", "openai"}.issubset(recipient_names)
 
     swapped = rpc.call("model_key.swap_subscriptions", {"request_key": "k3"})
     assert swapped["subscription"]["name"] == "chatgpt"
-    assert swapped["backup_subscription"]["name"] == "claude"
+    assert swapped["waterfall"]["backup"]["name"] == "claude"
 
     after_leave_backup = rpc.call(
         "model_key.leave_subscription", {"request_key": "k4", "name": "claude"}
     )
     assert after_leave_backup["subscription"]["name"] == "chatgpt"
-    assert after_leave_backup["backup_subscription"] is None
+    assert after_leave_backup["waterfall"]["backup"] is None
 
 
 def test_approve_and_revoke_paid_fallback_requires_working_saved_key(
@@ -96,13 +96,13 @@ def test_approve_and_revoke_paid_fallback_requires_working_saved_key(
         )
 
     before = rpc.call("model_key.get", {})
-    assert before["paid_fallback"] is None
-    assert before["subscriptions_limited_until"] is not None
+    assert before["waterfall"]["paid_fallback"] is None
+    assert before["waterfall"]["limited_until"] is not None
 
     approved = rpc.call("model_key.approve_paid_fallback", {"request_key": "k2"})
-    assert approved["paid_fallback"] is not None
-    assert approved["paid_fallback"]["provider"] == "openai"
-    assert approved["paid_fallback"]["model"] == "gpt-6-luna"
+    assert approved["waterfall"]["paid_fallback"] is not None
+    assert approved["waterfall"]["paid_fallback"]["provider"] == "openai"
+    assert approved["waterfall"]["paid_fallback"]["model"] == "gpt-6-luna"
 
     revoked = rpc.call("model_key.revoke_paid_fallback", {"request_key": "k3"})
-    assert revoked["paid_fallback"] is None
+    assert revoked["waterfall"]["paid_fallback"] is None

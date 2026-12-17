@@ -41,12 +41,12 @@ export function SubscriptionRow({
   onClose: () => void;
 }) {
   const active = shown.subscription?.name === name;
-  const backup = shown.backup_subscription?.name === name;
+  const backup = shown.waterfall?.backup?.name === name;
   const connected = active || backup;
   const savedModel = active
     ? (shown.subscription?.model ?? "")
     : backup
-      ? (shown.backup_subscription?.model ?? "")
+      ? (shown.waterfall?.backup?.model ?? "")
       : "";
   const { plan, program } = PLAN_PROGRAM[name];
   const subtitle = active
@@ -68,7 +68,7 @@ export function SubscriptionRow({
           <span className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
             {plan}
             {active && <Chip tone="ok">Active</Chip>}
-            {backup && <Chip tone="neutral">Backup</Chip>}
+            {backup && <Chip tone="plain">Backup</Chip>}
             {name === "claude" && <ClaudeRiskBadge />}
           </span>
           <span className="truncate text-faint text-ink-3">{subtitle}</span>
@@ -115,7 +115,7 @@ function SubscriptionForm({
   const offline = useOffline();
   const forAtlasOffered = useForAtlas();
   const active = shown.subscription?.name === name;
-  const backup = shown.backup_subscription?.name === name;
+  const backup = shown.waterfall?.backup?.name === name;
   const canConnectAsBackup = Boolean(
     shown.subscription && shown.subscription.name !== name && !backup,
   );

@@ -5,8 +5,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from pydantic import SecretStr
-
 from atlas.api.contracts.model_key import (
     ModelKeyApprovePaidFallbackParams,
     ModelKeyRevokePaidFallbackParams,
@@ -16,6 +14,7 @@ from atlas.api.contracts.model_key import (
     SubscriptionFallbackView,
     SubscriptionRole,
     SubscriptionView,
+    SubscriptionWaterfallView,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import MethodAnswer, rpc
@@ -23,7 +22,8 @@ from atlas.api.rpc_errors import RpcError
 from atlas.harness import codex_program, subscription_waterfall
 from atlas.store import model_holds, model_keys
 from atlas.store import subscription_waterfall as waterfall_store
-from atlas.store.model_keys import KeyRefused, SignInFolder, SubscriptionName
+from atlas.store.model_keys import KeyRefused
+from atlas.store.subscription_waterfall import SubscriptionSpec
 from atlas.store.vault import VaultUnavailable
 
 if TYPE_CHECKING:
@@ -32,87 +32,68 @@ if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 
-def backup_subscription_view(database: sqlite3.Connection) -> SubscriptionView | None:
-    """View for the optional backup subscription, or None when absent."""
+def waterfall_view(database: sqlite3.Connection, *, now: float) -> SubscriptionWaterfallView:
+    """Build the composite waterfall status view for `model_key.get`."""
     saved = waterfall_store.backup(database)
-    if saved is None:
-        return None
-    note = codex_program.version_note(saved.version) if saved.name == "chatgpt" else None
-    return SubscriptionView(
-        name=saved.name,
-        since=saved.chosen_at,
-        sign_in=saved.sign_in,
-        in_config=False,
-        note=note,
-        model=saved.model,
+    backup = (
+        SubscriptionView(
+            name=saved.name,
+            since=saved.chosen_at,
+            sign_in=saved.sign_in,
+            in_config=False,
+            note=codex_program.version_note(saved.version) if saved.name == "chatgpt" else None,
+            model=saved.model,
+        )
+        if saved is not None
+        else None
     )
-
-
-def active_fallback_view(
-    database: sqlite3.Connection, *, now: float
-) -> SubscriptionFallbackView | None:
-    """Active $0 subscription failover banner info, or None when primary is serving."""
     active = subscription_waterfall.active_fallback(database, now=now)
-    if active is None:
-        return None
-    return SubscriptionFallbackView(
-        primary=active.primary,
-        active=active.active,
-        resets_at=active.resets_at,
+    active_view = (
+        SubscriptionFallbackView(
+            primary=active.primary, active=active.active, resets_at=active.resets_at
+        )
+        if active is not None
+        else None
     )
-
-
-def paid_fallback_view(database: sqlite3.Connection, *, now: float) -> PaidFallbackView | None:
-    """Explicitly approved paid API-key fallback state, or None when inactive or expired."""
     approved = waterfall_store.active_paid_fallback(database, now=now)
     own = model_keys.saved(database)
-    if approved is None or own is None or own.refused_at is not None:
-        return None
-    return PaidFallbackView(
-        approved_until=approved.until_at,
-        provider=own.provider,
-        model=own.model,
+    paid_view = (
+        PaidFallbackView(approved_until=approved.until_at, provider=own.provider, model=own.model)
+        if approved is not None and own is not None and own.refused_at is None
+        else None
     )
-
-
-def subscriptions_limited_until(database: sqlite3.Connection, *, now: float) -> float | None:
-    """Earliest reset timestamp when every connected $0 subscription is at its usage limit."""
-    if not subscription_waterfall.all_limited(database, now=now):
-        return None
-    return subscription_waterfall.earliest_reset(database, now=now)
+    limited_until = (
+        subscription_waterfall.earliest_reset(database, now=now)
+        if subscription_waterfall.all_limited(database, now=now)
+        else None
+    )
+    return SubscriptionWaterfallView(
+        backup=backup,
+        active_fallback=active_view,
+        paid_fallback=paid_view,
+        limited_until=limited_until,
+    )
 
 
 def save_subscription_for_role(
     database: sqlite3.Connection,
-    *,
     role: SubscriptionRole,
-    name: SubscriptionName,
-    token: SecretStr | None = None,
-    sign_in: SignInFolder | None = None,
-    version: str | None = None,
-    model: str | None = None,
+    spec: SubscriptionSpec,
+    *,
     now: float,
 ) -> None:
     """Persist a checked subscription as either primary or backup."""
     try:
         if role == "backup":
-            waterfall_store.save_backup(
-                database,
-                name,
-                token,
-                sign_in=sign_in,
-                version=version,
-                model=model,
-                now=now,
-            )
+            waterfall_store.save_backup(database, spec, now=now)
         else:
             model_keys.choose_subscription(
                 database,
-                name,
-                token,
-                sign_in=sign_in,
-                version=version,
-                model=model,
+                spec.name,
+                spec.token,
+                sign_in=spec.sign_in,
+                version=spec.version,
+                model=spec.model,
                 now=now,
             )
     except KeyRefused as error:

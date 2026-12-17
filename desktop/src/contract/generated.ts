@@ -10243,6 +10243,14 @@ export interface PaidFallbackView {
   model: string;
 }
 
+/** Backup subscription, active $0 failover notice, and explicit paid API-key fallback state. */
+export interface SubscriptionWaterfallView {
+  backup?: SubscriptionView | null;
+  active_fallback?: SubscriptionFallbackView | null;
+  paid_fallback?: PaidFallbackView | null;
+  limited_until?: number | null;
+}
+
 /**
  * Settings › Language: whose key calls go out on, the Plan the gateway named (None with no
  * gateway), the saved key's provider and model, when it was saved, and when the provider
@@ -10261,10 +10269,7 @@ export interface ModelKeyView {
   notes: string[];
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
-  backup_subscription?: SubscriptionView | null;
-  active_fallback?: SubscriptionFallbackView | null;
-  paid_fallback?: PaidFallbackView | null;
-  subscriptions_limited_until?: number | null;
+  waterfall?: SubscriptionWaterfallView;
   background?: BackgroundModelView | null;
   subagent?: SubagentModelView;
   effort: ReasoningEffort;

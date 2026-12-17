@@ -29,9 +29,10 @@ export function SubscriptionFallbackBar({
   onSwap: () => void;
   onRevokePaid: () => void;
 }) {
-  const backup = shown.backup_subscription ?? null;
-  const activeFallback = shown.active_fallback ?? null;
-  const paidFallback = shown.paid_fallback ?? null;
+  const waterfall = shown.waterfall;
+  const backup = waterfall?.backup ?? null;
+  const activeFallback = waterfall?.active_fallback ?? null;
+  const paidFallback = waterfall?.paid_fallback ?? null;
   if (!backup && !paidFallback) return null;
 
   const primaryLabel = shown.subscription ? PLAN_PROGRAM[shown.subscription.name].plan : "";

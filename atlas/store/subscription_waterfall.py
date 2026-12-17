@@ -47,6 +47,17 @@ class Cooldown:
 
 
 @dataclass(frozen=True)
+class SubscriptionSpec:
+    """Checked parameters for saving a primary or backup subscription."""
+
+    name: SubscriptionName
+    token: SecretStr | None = None
+    sign_in: SignInFolder | None = None
+    version: str | None = None
+    model: str | None = None
+
+
+@dataclass(frozen=True)
 class PaidFallback:
     """Explicit user approval to use a saved paid API key until `until_at`."""
 
@@ -55,9 +66,10 @@ class PaidFallback:
 
 
 def _row_to_subscription(row: tuple[object, ...]) -> Subscription | None:
-    if row[0] not in ("claude", "chatgpt"):
+    raw_name = row[0]
+    if raw_name not in ("claude", "chatgpt"):
         return None
-    name = cast(SubscriptionName, row[0])
+    name: SubscriptionName = raw_name
     sign_in: SignIn = "token" if row[2] is not None else "atlas" if row[4] else "program"
     return Subscription(
         name,
@@ -78,30 +90,27 @@ def backup(database: sqlite3.Connection) -> Subscription | None:
 
 def save_backup(
     database: sqlite3.Connection,
-    name: SubscriptionName,
-    token: SecretStr | None = None,
+    spec: SubscriptionSpec,
     *,
-    sign_in: SignInFolder | None = None,
-    version: str | None = None,
-    model: str | None = None,
     now: float,
 ) -> Subscription:
     """Save a backup subscription beside the primary. Refuses when no primary exists or when
-    `name` matches the primary."""
+    `spec.name` matches the primary."""
+    name = spec.name
     primary = model_keys.subscription(database)
     if primary is None:
         raise KeyRefused("Connect a primary subscription before adding a backup.")
     if primary.name == name:
         raise KeyRefused("Choose the other subscription as your backup.")
-    if token is not None and name != "claude":
+    if spec.token is not None and name != "claude":
         raise KeyRefused("Only a Claude subscription takes a sign-in token.")
-    token = checked_sign_in(token, sign_in)
-    clean_model = checked_model(model)
-    version = version if name == "chatgpt" else None
+    token = checked_sign_in(spec.token, spec.sign_in)
+    clean_model = checked_model(spec.model)
+    version = spec.version if name == "chatgpt" else None
     plain = token.get_secret_value() if token is not None else None
     sealed = model_keys.seal_subscription_token(database, plain) if plain is not None else None
-    keep = token is None and sign_in is None
-    atlas = 1 if sign_in == "atlas" else 0
+    keep = token is None and spec.sign_in is None
+    atlas = 1 if spec.sign_in == "atlas" else 0
     with transaction(database):
         database.execute("DELETE FROM subscription_cooldown WHERE name = ?", (name,))
         database.execute(

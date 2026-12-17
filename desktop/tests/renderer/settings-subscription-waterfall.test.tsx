@@ -35,17 +35,17 @@ describe("Subscription Fallback Waterfall", () => {
 
     expect(await section.findByText(/Backup subscription · ChatGPT/)).toBeVisible();
     expect(engine.modelKey.view.subscription?.name).toBe("claude");
-    expect(engine.modelKey.view.backup_subscription?.name).toBe("chatgpt");
+    expect(engine.modelKey.view.waterfall?.backup?.name).toBe("chatgpt");
 
     await user.click(section.getByRole("button", { name: "Swap" }));
     expect(await section.findByText("ChatGPT subscription")).toBeVisible();
     expect(engine.modelKey.view.subscription?.name).toBe("chatgpt");
-    expect(engine.modelKey.view.backup_subscription?.name).toBe("claude");
+    expect(engine.modelKey.view.waterfall?.backup?.name).toBe("claude");
 
     await user.click(within(subs).getByRole("button", { name: /Claude/ }));
     await user.click(within(subs).getByRole("button", { name: "Disconnect" }));
     expect(engine.modelKey.view.subscription?.name).toBe("chatgpt");
-    expect(engine.modelKey.view.backup_subscription).toBeNull();
+    expect(engine.modelKey.view.waterfall?.backup).toBeNull();
   });
 
   it("asks before falling back to a saved paid API key on plan limit and retries on consent", async () => {
@@ -66,7 +66,7 @@ describe("Subscription Fallback Waterfall", () => {
         note: null,
         model: "claude-opus-5-5",
       },
-      paid_fallback: null,
+      waterfall: { paid_fallback: null },
     };
 
     const { user, messageBox } = await openSessionPage(engine);
@@ -75,7 +75,7 @@ describe("Subscription Fallback Waterfall", () => {
     await engineDoes(() =>
       first.fail(
         "Your Claude plan has reached its usage limit for now. Send this again once it resets.",
-        "model_busy",
+        { reason: "model_busy" },
       ),
     );
 
@@ -83,12 +83,12 @@ describe("Subscription Fallback Waterfall", () => {
     expect(
       await log.findByText(/Atlas won't switch to your paid OpenAI API key without asking\./),
     ).toBeVisible();
-    expect(engine.modelKey.view.paid_fallback).toBeNull();
+    expect(engine.modelKey.view.waterfall?.paid_fallback).toBeNull();
 
     await user.click(log.getByRole("button", { name: "Use OpenAI API key" }));
     const retried = await engine.nextRun();
-    expect(engine.modelKey.view.paid_fallback).not.toBeNull();
-    expect(engine.modelKey.view.paid_fallback?.provider).toBe("openai");
+    expect(engine.modelKey.view.waterfall?.paid_fallback).not.toBeNull();
+    expect(engine.modelKey.view.waterfall?.paid_fallback?.provider).toBe("openai");
     await engineDoes(() => retried.send("Inbox summarized via OpenAI."));
     await engineDoes(() => retried.complete());
     expect(await log.findByText("Inbox summarized via OpenAI.")).toBeVisible();

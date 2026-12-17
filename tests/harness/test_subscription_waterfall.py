@@ -4,7 +4,7 @@ auto-return at `resets_at`, and explicit-consent gate before using a saved paid 
 import asyncio
 import base64
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,6 +28,7 @@ from atlas.store import model_holds, model_keys, sessions
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.db import connect
 from atlas.store.sessions import Message
+from atlas.store.subscription_waterfall import SubscriptionSpec
 from tests.fakes import fake_claude, fake_codex
 from tests.fakes.fake_claude import FakeClaude
 from tests.fakes.fake_codex import FakeCodex
@@ -49,7 +50,7 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[No
 
 
 @contextmanager
-def _fakes() -> Iterator[tuple[FakeClaude, FakeCodex]]:
+def _fakes() -> Generator[tuple[FakeClaude, FakeCodex]]:
     claude = FakeClaude()
     codex = FakeCodex()
     claude_turns.use_client(claude.connect)
@@ -124,7 +125,7 @@ def test_claude_limit_automatically_fails_over_to_chatgpt_and_returns_at_reset()
     reset = NOW + 600.0
     with closing(connect()) as db, _fakes() as (claude, codex):
         model_keys.choose_subscription(db, "claude", now=NOW)
-        waterfall_store.save_backup(db, "chatgpt", version="0.172.0", now=NOW + 1)
+        waterfall_store.save_backup(db, SubscriptionSpec("chatgpt", version="0.172.0"), now=NOW + 1)
 
         claude.at_its_limit(reset)
         codex.turn(
@@ -179,7 +180,7 @@ def test_chatgpt_limit_automatically_fails_over_to_claude_backup() -> None:
     reset = NOW + 600.0
     with closing(connect()) as db, _fakes() as (claude, codex):
         model_keys.choose_subscription(db, "chatgpt", version="0.172.0", now=NOW)
-        waterfall_store.save_backup(db, "claude", now=NOW + 1)
+        waterfall_store.save_backup(db, SubscriptionSpec("claude"), now=NOW + 1)
 
         codex.at_its_limit(reset)
         claude.turn(
@@ -211,7 +212,9 @@ def test_exhausted_subscriptions_never_silently_use_paid_api_key_until_approved(
     try:
         with closing(connect()) as db, _fakes() as (claude, codex):
             model_keys.choose_subscription(db, "claude", now=NOW)
-            waterfall_store.save_backup(db, "chatgpt", version="0.172.0", now=NOW + 1)
+            waterfall_store.save_backup(
+                db, SubscriptionSpec("chatgpt", version="0.172.0"), now=NOW + 1
+            )
             model_keys.save(
                 db,
                 "openai",
@@ -235,7 +238,7 @@ def test_exhausted_subscriptions_never_silently_use_paid_api_key_until_approved(
             assert len(fake_api.requests) == 0
 
             until = subscription_waterfall.earliest_reset(db, now=now[0])
-            assert until == reset
+            assert until == reset and until is not None
             waterfall_store.approve_paid_fallback(db, now=now[0], until_at=until)
 
             fake_api.reply("Paid key answer.")
@@ -256,7 +259,7 @@ def test_side_calls_fail_over_between_subscriptions_automatically() -> None:
     reset = NOW + 600.0
     with closing(connect()) as db, _fakes() as (claude, codex):
         model_keys.choose_subscription(db, "claude", now=NOW)
-        waterfall_store.save_backup(db, "chatgpt", version="0.172.0", now=NOW + 1)
+        waterfall_store.save_backup(db, SubscriptionSpec("chatgpt", version="0.172.0"), now=NOW + 1)
 
         claude.at_its_limit(reset)
         codex.answer("CodexTitle")

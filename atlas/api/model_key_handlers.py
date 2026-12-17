@@ -67,6 +67,7 @@ from atlas.model_providers import (
 )
 from atlas.store import model_holds, model_keys, tried_models
 from atlas.store.model_keys import KeyRefused
+from atlas.store.subscription_waterfall import SubscriptionSpec
 from atlas.store.vault import VaultUnavailable
 
 if TYPE_CHECKING:
@@ -436,11 +437,8 @@ async def _use_claude(
             raise RpcError(RpcErrorCode.INVALID_PARAMS, claude_subscription.SIGN_IN_WORDS[found])
     model_key_fallback_handlers.save_subscription_for_role(
         database,
-        role=params.role,
-        name="claude",
-        token=token,
-        sign_in=params.sign_in,
-        model=chosen_model,
+        params.role,
+        SubscriptionSpec("claude", token=token, sign_in=params.sign_in, model=chosen_model),
         now=connection.accounts.clock().timestamp(),
     )
     _works(connection)
@@ -469,11 +467,8 @@ async def _use_chatgpt(
             raise RpcError(RpcErrorCode.INVALID_PARAMS, codex_subscription.SIGN_IN_WORDS[found])
     model_key_fallback_handlers.save_subscription_for_role(
         connection.database,
-        role=params.role,
-        name="chatgpt",
-        sign_in=sign_in,
-        version=checked.version,
-        model=chosen_model,
+        params.role,
+        SubscriptionSpec("chatgpt", sign_in=sign_in, version=checked.version, model=chosen_model),
         now=connection.accounts.clock().timestamp(),
     )
     _works(connection)
@@ -532,12 +527,7 @@ def view(connection: RpcConnection) -> ModelKeyView:
             if model_keys.takes(each)
         ],
         subscription=_subscription(database),
-        backup_subscription=model_key_fallback_handlers.backup_subscription_view(database),
-        active_fallback=model_key_fallback_handlers.active_fallback_view(database, now=now),
-        paid_fallback=model_key_fallback_handlers.paid_fallback_view(database, now=now),
-        subscriptions_limited_until=model_key_fallback_handlers.subscriptions_limited_until(
-            database, now=now
-        ),
+        waterfall=model_key_fallback_handlers.waterfall_view(database, now=now),
         background=_background(database),
         subagent=_subagent(database),
         effort=model_keys.effort(database) or model_keys.default_effort(),

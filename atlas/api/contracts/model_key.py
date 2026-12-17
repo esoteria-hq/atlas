@@ -220,6 +220,17 @@ class PaidFallbackView(BaseModel):
     model: str
 
 
+class SubscriptionWaterfallView(BaseModel):
+    """Backup subscription, active $0 failover notice, and explicit paid API-key fallback state."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    backup: SubscriptionView | None = None
+    active_fallback: SubscriptionFallbackView | None = None
+    paid_fallback: PaidFallbackView | None = None
+    limited_until: float | None = None
+
+
 class ModelKeyView(BaseModel):
     """Settings › Language: whose key calls go out on, the Plan the gateway named (None with no
     gateway), the saved key's provider and model, when it was saved, and when the provider
@@ -239,10 +250,7 @@ class ModelKeyView(BaseModel):
     notes: list[str]
     providers: list[ModelProviderView]
     subscription: SubscriptionView | None
-    backup_subscription: SubscriptionView | None = None
-    active_fallback: SubscriptionFallbackView | None = None
-    paid_fallback: PaidFallbackView | None = None
-    subscriptions_limited_until: float | None = None
+    waterfall: SubscriptionWaterfallView = Field(default_factory=SubscriptionWaterfallView)
     background: BackgroundModelView | None = None
     subagent: SubagentModelView = Field(default_factory=SubagentInheritView)
     effort: ReasoningEffort = "high"

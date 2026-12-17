@@ -12,6 +12,7 @@ from pydantic import SecretStr
 from atlas.store import model_keys, subscription_waterfall, vault
 from atlas.store.db import connect
 from atlas.store.model_keys import KeyRefused
+from atlas.store.subscription_waterfall import SubscriptionSpec
 
 KEY = base64.urlsafe_b64encode(bytes(range(32))).decode()
 NOW = 1_800_000_000.0
@@ -34,17 +35,19 @@ def test_backup_subscription_requires_a_different_primary_and_seals_claude_token
     database: sqlite3.Connection,
 ) -> None:
     with pytest.raises(KeyRefused):
-        subscription_waterfall.save_backup(database, "chatgpt", now=NOW)
+        subscription_waterfall.save_backup(database, SubscriptionSpec("chatgpt"), now=NOW)
 
     model_keys.choose_subscription(
         database, "chatgpt", version="0.172.0", model="gpt-6.2-sol", now=NOW
     )
 
     with pytest.raises(KeyRefused):
-        subscription_waterfall.save_backup(database, "chatgpt", now=NOW)
+        subscription_waterfall.save_backup(database, SubscriptionSpec("chatgpt"), now=NOW)
 
     saved = subscription_waterfall.save_backup(
-        database, "claude", token=TOKEN, model="claude-opus-5-5", now=NOW + 1
+        database,
+        SubscriptionSpec("claude", token=TOKEN, model="claude-opus-5-5"),
+        now=NOW + 1,
     )
     assert saved.name == "claude"
     assert saved.sign_in == "token"
@@ -67,7 +70,9 @@ def test_swap_subscriptions_preserves_sealed_token_version_and_model(
         database, "claude", token=TOKEN, model="claude-opus-5-5", now=NOW
     )
     subscription_waterfall.save_backup(
-        database, "chatgpt", sign_in="atlas", version="0.172.0", model="gpt-6.2-sol", now=NOW + 1
+        database,
+        SubscriptionSpec("chatgpt", sign_in="atlas", version="0.172.0", model="gpt-6.2-sol"),
+        now=NOW + 1,
     )
 
     swapped = subscription_waterfall.swap(database, now=NOW + 10)
@@ -89,16 +94,20 @@ def test_leaving_primary_promotes_backup_and_leaving_backup_keeps_primary(
 ) -> None:
     model_keys.choose_subscription(database, "claude", model="claude-opus-5-5", now=NOW)
     subscription_waterfall.save_backup(
-        database, "chatgpt", version="0.172.0", model="gpt-6.2-sol", now=NOW + 1
+        database,
+        SubscriptionSpec("chatgpt", version="0.172.0", model="gpt-6.2-sol"),
+        now=NOW + 1,
     )
 
     assert model_keys.leave_subscription(database, name="chatgpt") is True
-    assert model_keys.subscription(database) is not None
-    assert model_keys.subscription(database).name == "claude"  # type: ignore[union-attr]
+    kept = model_keys.subscription(database)
+    assert kept is not None and kept.name == "claude"
     assert subscription_waterfall.backup(database) is None
 
     subscription_waterfall.save_backup(
-        database, "chatgpt", version="0.172.0", model="gpt-6.2-sol", now=NOW + 2
+        database,
+        SubscriptionSpec("chatgpt", version="0.172.0", model="gpt-6.2-sol"),
+        now=NOW + 2,
     )
     assert model_keys.leave_subscription(database, name="claude") is True
     promoted = model_keys.subscription(database)

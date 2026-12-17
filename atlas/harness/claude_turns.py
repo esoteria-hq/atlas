@@ -189,7 +189,8 @@ async def claude_turns(
         sync_instruction_revision(run)
         spent = (left := _steps_left(run)) <= 0
         if not spent:
-            turn = _Turn(run, offered, total, claude, left, allow_failover=allow_failover)
+            spec = _TurnSpec(offered, total, claude, left, allow_failover=allow_failover)
+            turn = _Turn(run, spec)
             async with aclosing(turn.events(request)) as events:
                 async for event in events:
                     yield event
@@ -225,26 +226,26 @@ class _Over:
     error: ClaudeSDKError | None = None
 
 
+@dataclass(frozen=True)
+class _TurnSpec:
+    offered: frozenset[str]
+    total: Usage
+    claude: Path
+    steps: int
+    allow_failover: bool = False
+
+
 class _Turn:
     """One Claude session of a chat run, from its first message to its end."""
 
-    def __init__(
-        self,
-        run: "RunContext",
-        offered: frozenset[str],
-        total: Usage,
-        claude: Path,
-        steps: int,
-        *,
-        allow_failover: bool = False,
-    ) -> None:
+    def __init__(self, run: "RunContext", spec: _TurnSpec) -> None:
         self._run = run
-        self._claude = claude
-        self._offered = offered
-        self._step_cap = steps
-        self._allow_failover = allow_failover
+        self._claude = spec.claude
+        self._offered = spec.offered
+        self._step_cap = spec.steps
+        self._allow_failover = spec.allow_failover
         self._cleared_cooldown = False
-        self.total = total
+        self.total = spec.total
         self.spent = False
         self._names = {str(tool["name"]) for tool in function_tools(run.tools)}
         self._queue: asyncio.Queue[Message | _Asked | _Over] = asyncio.Queue()

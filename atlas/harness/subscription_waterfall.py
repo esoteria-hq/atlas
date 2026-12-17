@@ -203,12 +203,13 @@ async def _waterfall_turns(
                         )
                     else:
                         yield event
-            return
         except PlanLimitFailover as limited:
             if isinstance(limited.usage, Usage):
                 total += limited.usage
             next_sub = candidates[index + 1]
             yield SubscriptionFallback(primary=name, active=next_sub, resets_at=limited.resets_at)
+        else:
+            return
 
 
 async def side_reply(
