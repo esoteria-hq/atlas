@@ -183,6 +183,11 @@ TABLES: dict[str, Fate] = {
         keeps="a plan chosen on its program's own sign-in or a token pasted for it, the user's to"
         " change in Settings, and one config.yaml names, Settings can't",
     ),
+    "subscription_backup": Thinned(
+        "a plan on an account for Atlas alone",
+        keeps="a backup plan chosen on its program's own sign-in or a token pasted for it, the"
+        " user's to change in Settings",
+    ),
     "routine_progress": Forgotten("routine memory"),
     "page_asks": Forgotten("page asks"),
     "write_up_verdicts": Forgotten("the user's words beside Atlas's work"),
@@ -470,6 +475,8 @@ TABLES: dict[str, Fate] = {
         "jobs",
         "last_looked",
         "model_problem",
+        "subscription_cooldown",
+        "subscription_paid_fallback",
         "notices_taken",
         "open_items_cleanup",
         "opportunity_declines",
