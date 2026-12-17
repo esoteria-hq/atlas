@@ -268,13 +268,15 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         recordings rejected_notices rep_aliases research_charges rolodex_glances_read
         round_slots rounds routine_automation routine_controls routine_fixed
         routine_folders routine_memory routine_origins routine_projects routine_rewrites
-        routine_runs routine_schedule_dispatches routine_stopped_by_its_run routine_stuck
-        routine_suggestions routines saved_drafts sent_files session_seen_cursors
+        routine_runs routine_schedule_dispatches routine_source_health
+        routine_stopped_by_its_run routine_stuck routine_suggestions routine_watch_cursors
+        routines saved_drafts sent_files session_seen_cursors
         sign_in_flows sign_in_name source_account_reviews source_bootstraps
         source_observation_clock source_observation_watermarks source_positions
         source_wakes spoken_approval_counts stopped_checks subagent_model
-        sync_preferences task_cleanup task_folders task_revocation_tries task_revocations
-        text_sends_without_asking trace_outbox tried_models usage user_pins
+        sync_preferences tailscale_accounts task_cleanup task_folders task_revocation_tries
+        task_revocations text_sends_without_asking trace_outbox tried_models trusted_ca_certs
+        usage user_pins
         vault_entries vault_key vault_new_passwords
         watched_stuck_cards web_monitors website_clocks write_up_crm write_up_parts
         youtube_key_projects youtube_quota_requests

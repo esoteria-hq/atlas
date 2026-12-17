@@ -15,6 +15,7 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
 import { Textarea } from "../../components/ui/textarea";
+import { attempt } from "../../lib/attempt";
 import { useTimer } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 
@@ -123,27 +124,29 @@ export function MemoryImportDrawer({ onClose }: { onClose: () => void }) {
     if (chosen.length === 0) return;
     setBusy(true);
     setError(null);
-    try {
-      const result = await api.importCommit(
+    const done = await attempt(
+      api.importCommit(
         source,
         chosen.map((item) => ({
           target: item.target,
           text: item.text,
           person_name: item.person_name ?? null,
         })),
-      );
-      await queryClient.invalidateQueries({ queryKey: [...MEMORY_KEY] });
-      toast(
-        result.imported === 1
-          ? "Imported 1 memory into What Atlas knows."
-          : `Imported ${result.imported} memories into What Atlas knows.`,
-      );
-      setBusy(false);
-      onClose();
-    } catch {
+      ),
+    );
+    if (!done.ok) {
       setError("Atlas couldn't save those imported memories. Try again.");
       setBusy(false);
+      return;
     }
+    await queryClient.invalidateQueries({ queryKey: [...MEMORY_KEY] });
+    toast(
+      done.value.imported === 1
+        ? "Imported 1 memory into What Atlas knows."
+        : `Imported ${done.value.imported} memories into What Atlas knows.`,
+    );
+    setBusy(false);
+    onClose();
   };
 
   const selectedCount = preview

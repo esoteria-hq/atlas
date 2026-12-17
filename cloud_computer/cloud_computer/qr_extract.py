@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from typing import cast
 from urllib.parse import parse_qs, unquote, urlparse
 
 # Read-only DOM inspection for explicit QR sign-in data attributes, QR generator image URLs,
@@ -84,5 +85,6 @@ async def probe_page_qr_url(
         return None
     if not isinstance(raw, list):
         return None
-    strings = [item for item in raw if isinstance(item, str)]
+    items: list[object] = cast(list[object], raw)
+    strings = [item for item in items if isinstance(item, str)]
     return extract_signin_url_from_candidates(strings)

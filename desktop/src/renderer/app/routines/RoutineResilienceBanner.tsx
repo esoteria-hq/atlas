@@ -79,7 +79,7 @@ export function RoutinePreflightBanner({
     <section
       aria-label="Routine pre-flight check"
       role="status"
-      className="flex flex-col gap-2.5 rounded-[14px] bg-paper-2 p-3.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+      className="flex flex-col gap-2.5 rounded-sheet bg-paper-2 p-3.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 text-meta font-medium text-ink">
@@ -142,7 +142,7 @@ export function RoutineResilienceBanner({
   return (
     <section
       aria-label="Routine resilience status"
-      className="flex flex-col gap-2.5 rounded-[14px] bg-paper-2 p-3.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+      className="flex flex-col gap-2.5 rounded-sheet bg-paper-2 p-3.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
     >
       {resilience.auto_pause_recommended && (
         <div

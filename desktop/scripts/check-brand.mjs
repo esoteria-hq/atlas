@@ -74,8 +74,7 @@ const COLOUR_AS_IS = new Map([
 const RETIRED_AS_IS = new Set();
 
 // No string holds an emoji or a typed star (a rating says "Rated 4.6"; Fable 2026-11-13).
-// The composer's :emoji: shortcode table holds user-insertable emoji glyphs for chat input.
-const WORDS_AS_IS = new Map([["renderer/app/session/composer-craft.ts", 31]]);
+const WORDS_AS_IS = new Map();
 
 // Meaning colours, by token, and the files allowed to use each, with how many uses.
 const MEANING = {

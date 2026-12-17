@@ -85,7 +85,7 @@ def _fold_char(ch: str) -> tuple[str, bool]:
     return ch, False
 
 
-def normalize_for_pci(text: str) -> tuple[str, list[int], list[bool]]:
+def _normalize_for_pci(text: str) -> tuple[str, list[int], list[bool]]:
     """Strip invisible chars and fold Unicode digits/dashes to ASCII while mapping offsets back."""
     out_chars: list[str] = []
     index_map: list[int] = []
@@ -103,7 +103,7 @@ def normalize_for_pci(text: str) -> tuple[str, list[int], list[bool]]:
     return "".join(out_chars), index_map, obf_flags
 
 
-def luhn_valid(digits: str) -> bool:
+def _luhn_valid(digits: str) -> bool:
     """True when `digits` is 13-19 ASCII digits and satisfies the Luhn checksum."""
     if not (13 <= len(digits) <= 19) or not digits.isdigit():
         return False
@@ -156,7 +156,7 @@ def _find_card_matches(
     found: list[PciMatch] = []
     for m in _CARD_CANDIDATE.finditer(norm):
         digits = "".join(ch for ch in m.group(0) if ch.isdigit())
-        if not luhn_valid(digits):
+        if not _luhn_valid(digits):
             continue
         window = norm[max(0, m.start() - 32) : min(len(norm), m.end() + 24)]
         has_ctx = bool(_CARD_CONTEXT.search(window))
@@ -188,7 +188,7 @@ def find_pci(text: str) -> list[PciMatch]:
     """Find payment cards, CVVs, card expiries, and labeled SSNs even across Unicode obfuscation."""
     if not text:
         return []
-    norm, index_map, obf_flags = normalize_for_pci(text)
+    norm, index_map, obf_flags = _normalize_for_pci(text)
     if not norm:
         return []
     matches = _find_card_matches(norm, index_map, obf_flags, len(text))
@@ -223,7 +223,7 @@ def redact_pattern_through_invisible(text: str, pattern: re.Pattern[str], mask: 
     """Apply `pattern` even when invisible Unicode characters are inserted inside the token."""
     if text.isascii():
         return pattern.sub(mask, text)
-    norm, index_map, _ = normalize_for_pci(text)
+    norm, index_map, _ = _normalize_for_pci(text)
     found = list(pattern.finditer(norm))
     if not found:
         return pattern.sub(mask, text)

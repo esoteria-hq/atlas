@@ -491,7 +491,7 @@ def _shown_task(connection: RpcConnection, params: ScreenStateParams) -> tasks.T
     return tasks.current(connection.database, params.session_id)
 
 
-async def hand_back_rpc(
+async def _hand_back_rpc(
     connection: RpcConnection, params: ScreenHandBackParams
 ) -> ScreenControlResult:
     """RPC entry point for `screen.hand_back`: forwards `active_tab_id` to the cloud computer
@@ -560,7 +560,7 @@ SCREEN_ANSWERS = (
     ),
     rpc(
         "screen.hand_back",
-        hand_back_rpc,
+        _hand_back_rpc,
         (
             "The user gives the cloud computer back to Atlas; continue_session resumes the same"
             " waiting task after a safe Hand back, without adding a synthetic user message."

@@ -206,7 +206,7 @@ def is_tailnet_host(
     )
 
 
-def parse_tailscale_version(raw: str) -> tuple[int, int, int] | None:
+def _parse_tailscale_version(raw: str) -> tuple[int, int, int] | None:
     """Parse the major.minor.patch prefix from a Tailscale client version string."""
     match = _SEMVER_RE.match(raw.strip())
     if not match:
@@ -218,7 +218,7 @@ def audit_post_quantum(devices: list[TailnetDevice]) -> list[TailnetDevice]:
     """Flag devices running Tailscale `< 1.82.0` (or unknown version) that block PQ encryption."""
     audited: list[TailnetDevice] = []
     for device in devices:
-        parsed = parse_tailscale_version(device.tailscale_version)
+        parsed = _parse_tailscale_version(device.tailscale_version)
         blocks_pq = parsed is None or parsed < POST_QUANTUM_MIN_VERSION
         audited.append(replace(device, blocks_post_quantum=blocks_pq))
     return audited

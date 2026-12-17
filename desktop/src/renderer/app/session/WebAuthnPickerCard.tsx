@@ -5,6 +5,7 @@ import { answerOf } from "../../api";
 import { useEngine } from "../../api/engine-context";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
+import { attempt as tryCall } from "../../lib/attempt";
 import { useCountdown } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 
@@ -33,31 +34,36 @@ export function WebAuthnPickerCard({
     credentialId?: string,
   ) => {
     setBusy(true);
-    try {
-      if (sessionId) {
-        const res = await engine
+    if (sessionId) {
+      const done = await tryCall(
+        engine
           .once("screen.webauthn_select", {
             session_id: sessionId,
             challenge_id: challenge.challenge_id,
             credential_id: credentialId ?? null,
             status,
           })
-          .then(answerOf);
-        setStatusMessage("message" in res ? res.message : "Security key selection updated.");
-      } else {
-        setStatusMessage(
-          status === "no_key_timeout"
-            ? "No security key detected. Try again or sign in another way."
-            : status === "selected"
-              ? "Security key account selected."
-              : "Security key sign-in cancelled.",
-        );
+          .then(answerOf),
+      );
+      if (!done.ok) {
+        setStatusMessage("Couldn't send security key status. Try again.");
+        setBusy(false);
+        return;
       }
-      setPhase(status === "no_key_timeout" ? "timed_out" : status);
-      onResolved?.(status);
-    } catch {
-      setStatusMessage("Couldn't send security key status. Try again.");
+      setStatusMessage(
+        "message" in done.value ? done.value.message : "Security key selection updated.",
+      );
+    } else {
+      setStatusMessage(
+        status === "no_key_timeout"
+          ? "No security key detected. Try again or sign in another way."
+          : status === "selected"
+            ? "Security key account selected."
+            : "Security key sign-in cancelled.",
+      );
     }
+    setPhase(status === "no_key_timeout" ? "timed_out" : status);
+    onResolved?.(status);
     setBusy(false);
   };
 

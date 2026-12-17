@@ -63,7 +63,7 @@ def _filtered_origins(origins: Sequence[str]) -> list[str]:
     return kept[:MOST_ORIGINS]
 
 
-def mcp_app_web_csp(
+def _mcp_app_web_csp(
     connect_domains: Sequence[str] = (),
     resource_domains: Sequence[str] = (),
 ) -> str:
@@ -115,7 +115,7 @@ def issue_mcp_app_view_token(
     return f"{expires_at}.{nonce}.{signature}"
 
 
-def verify_mcp_app_view_token(
+def _verify_mcp_app_view_token(
     token: str,
     card_id: str,
     *,
@@ -150,11 +150,11 @@ def _is_authenticated(
     now: float,
 ) -> bool:
     if token is not None:
-        return verify_mcp_app_view_token(token, card_id, secret=secret, now=now)
+        return _verify_mcp_app_view_token(token, card_id, secret=secret, now=now)
     return auth.is_profile_token(presented_token(request.scope))
 
 
-def mcp_app_web_router(
+def _mcp_app_web_router(
     database: sqlite3.Connection,
     *,
     clock: Clock | None = None,
@@ -202,7 +202,7 @@ def mcp_app_web_router(
         return HTMLResponse(
             content=page.html,
             headers={
-                "Content-Security-Policy": mcp_app_web_csp(
+                "Content-Security-Policy": _mcp_app_web_csp(
                     page.connect_domains, page.resource_domains
                 ),
                 "Cross-Origin-Opener-Policy": "same-origin",
@@ -232,7 +232,7 @@ def mount_mcp_app_web_routes(
         if resolved_clock is None:
             resolved_clock = getattr(using, "clock", None)
     app.include_router(
-        mcp_app_web_router(database, clock=resolved_clock, signing_secret=signing_secret)
+        _mcp_app_web_router(database, clock=resolved_clock, signing_secret=signing_secret)
     )
 
 

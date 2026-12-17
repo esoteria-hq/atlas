@@ -20,11 +20,11 @@ import { useNavigator } from "../../store/nav";
 import { usePinnedChats } from "../../store/pinned-chats";
 import { isFresh, loadSeen, saveSeen, type Seen, seenNow } from "../../store/seen";
 import {
-  mergeSeen,
-  syncTogglePinnedChat,
+  mergeRemoteSeen,
+  togglePinnedChatSynced,
   usePublishUnreadConversations,
+  useRemoteSeen,
   useSyncActiveRead,
-  useSyncState,
 } from "../../store/sync-state";
 import { useChatStores } from "./chat-context";
 import { RenameField } from "./RenameField";
@@ -49,25 +49,19 @@ export function RailSessions({ folded }: { folded: boolean }) {
   const engine = use(EngineContext);
   const nav = useStore(navigator.$nav);
   const list = useStore(stores.sessions.$sessions);
-  const chat = useStore(stores.chat.$chat);
-  const syncState = useSyncState();
-  const here = nav.section === "session" ? chat.sessionId : null;
+  const openSessionId = useStore(stores.chat.$sessionId);
+  const remoteSeen = useRemoteSeen();
+  const here = nav.section === "session" ? openSessionId : null;
   const [seen, setSeen] = useState(loadSeen);
   const [showAll, setShowAll] = useState(false);
   const pinned = usePinnedChats();
-  const merged = mergeSeen(seen, syncState);
+  const merged = mergeRemoteSeen(seen, remoteSeen);
   const next = seenNow(merged, list.sessions, here);
   if (!seenEqual(seen, next)) setSeen(next);
   useEffect(() => saveSeen(seen), [seen]);
   const hereEntry = here ? list.sessions.find((session) => session.id === here) : null;
-  useSyncActiveRead(
-    engine,
-    here,
-    hereEntry ? hereEntry.last_activity_at : null,
-    next.since,
-    syncState.seen_cursors,
-  );
-  const togglePin = (sessionId: string) => void syncTogglePinnedChat(engine, sessionId);
+  useSyncActiveRead(engine, here, hereEntry ? hereEntry.last_activity_at : null, next.since);
+  const togglePin = togglePinnedChatSynced;
   useEffect(() => {
     if (list.problem) toast(list.problem);
   }, [list.problem]);

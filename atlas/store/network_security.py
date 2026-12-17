@@ -168,7 +168,7 @@ def list_tailscale_accounts(database: sqlite3.Connection) -> list[TailscaleAccou
     return [_account_from_row(row) for row in rows]
 
 
-def get_tailscale_account(
+def _get_tailscale_account(
     database: sqlite3.Connection, account_id: str
 ) -> TailscaleAccountRecord | None:
     """Fetch one Tailscale account by ID, or None if missing."""
@@ -230,7 +230,7 @@ def save_tailscale_account(
                 now,
             ),
         )
-        saved = get_tailscale_account(database, account_id)
+        saved = _get_tailscale_account(database, account_id)
     assert saved is not None
     return saved
 
@@ -253,7 +253,7 @@ def set_default_tailscale_account(
             "UPDATE tailscale_accounts SET is_default = 1, updated_at = ? WHERE id = ?",
             (now, account_id),
         )
-        updated = get_tailscale_account(database, account_id)
+        updated = _get_tailscale_account(database, account_id)
     assert updated is not None
     return updated
 
@@ -309,7 +309,7 @@ def list_trusted_ca_certs(database: sqlite3.Connection) -> list[TrustedCaRecord]
     return [_ca_from_row(row) for row in rows]
 
 
-def sync_trusted_ca_bundle(
+def _sync_trusted_ca_bundle(
     database: sqlite3.Connection,
     *,
     bundle_path: Path | None = None,
@@ -365,7 +365,7 @@ def add_trusted_ca_cert(
                 now,
             ),
         )
-    sync_trusted_ca_bundle(database, bundle_path=bundle_path)
+    _sync_trusted_ca_bundle(database, bundle_path=bundle_path)
     return TrustedCaRecord(
         id=cert_id,
         label=cert_label,
@@ -390,5 +390,5 @@ def remove_trusted_ca_cert(
         cursor = database.execute("DELETE FROM trusted_ca_certs WHERE id = ?", (cert_id,))
         removed = cursor.rowcount > 0
     if removed:
-        sync_trusted_ca_bundle(database, bundle_path=bundle_path)
+        _sync_trusted_ca_bundle(database, bundle_path=bundle_path)
     return removed

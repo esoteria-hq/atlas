@@ -156,6 +156,8 @@ def test_the_list_says_which_providers_this_server_can_connect(rpc: Rpc) -> None
             "theirstack",
             "storeleads",
             "n8n",
+            "activecampaign",
+            "fireflies",
             *("calendly", "dropbox", "gamma", "canva", "miro", "atlassian", "asana"),
             *("monday", "clickup", "todoist", "airtable"),
             "stripe",

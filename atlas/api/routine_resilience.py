@@ -21,19 +21,19 @@ from atlas.proactive import routine_resilience
 from atlas.store import routines
 
 
-class ResilienceAccounts(Protocol):
+class _ResilienceAccounts(Protocol):
     @property
     def clock(self) -> Clock: ...
 
 
-class ResilienceConnection(Protocol):
+class _ResilienceConnection(Protocol):
     @property
     def database(self) -> sqlite3.Connection: ...
     @property
-    def accounts(self) -> ResilienceAccounts: ...
+    def accounts(self) -> _ResilienceAccounts: ...
 
 
-async def preflight(connection: ResilienceConnection, params: PreflightRequest) -> PreflightResult:
+async def preflight(connection: _ResilienceConnection, params: PreflightRequest) -> PreflightResult:
     """Check connectors and local Mac readiness before saving or running a routine."""
     report = routine_resilience.preflight_check(
         connection.database,
@@ -59,7 +59,7 @@ async def preflight(connection: ResilienceConnection, params: PreflightRequest) 
 
 
 async def resilience_status(
-    connection: ResilienceConnection, params: RoutineResilienceStatusParams
+    connection: _ResilienceConnection, params: RoutineResilienceStatusParams
 ) -> RoutineResilienceResult:
     """Return per-source health, isolation, reconnect, and auto-pause state for one routine."""
     found = routines.find(connection.database, params.routine_id)
@@ -97,7 +97,7 @@ async def resilience_status(
 
 
 async def self_delete(
-    connection: ResilienceConnection, params: RoutineSelfDeleteParams
+    connection: _ResilienceConnection, params: RoutineSelfDeleteParams
 ) -> RoutineSelfDeleteResult:
     """Cleanly stop and soft-delete an ephemeral routine."""
     found = routines.find(connection.database, params.routine_id)

@@ -280,7 +280,7 @@ function Describe({
             onClick={() => void sheet.checkSources?.()}
           >
             <Icon name="plug" size="s" />
-            {sheet.checkingPreflight ? "Checking sources..." : "Check sources"}
+            {sheet.checkingPreflight ? "Checking sources…" : "Check sources"}
           </Button>
         </div>
       )}

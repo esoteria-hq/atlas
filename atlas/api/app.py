@@ -170,7 +170,7 @@ def create_app(
         transcriber or ChosenFiles(local, connection),
         routine_control,
         one_offs,
-        bg_memory=bg if run_briefs else None,
+        bg_memory=bg if "memory_upkeep" in own_work else None,
     )
     voice, teaching = _background(using, agent, sessions, desk, bg, lm, learn_your_voice)
     broker = route_broker or route_broker_from_config()

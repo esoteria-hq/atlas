@@ -172,6 +172,7 @@ describe("a stored or snapshot part", () => {
         purpose: "sign-in",
         reason: "Sign in to Acme",
         at: null,
+        offers: [],
       },
     ],
   ];

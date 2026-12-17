@@ -486,6 +486,8 @@ TABLES: dict[str, Fate] = {
         "round_slots",
         "routine_fixed",
         "routine_schedule_dispatches",
+        "routine_source_health",
+        "routine_watch_cursors",
         "session_seen_cursors",
         "sign_in_flows",
         "source_account_reviews",
@@ -504,6 +506,8 @@ TABLES: dict[str, Fate] = {
         "youtube_quota_requests",
     ),
     "mcp_app_pages": NoWords("a vendor's app page, as its server serves it"),
+    "tailscale_accounts": _CONNECTIONS,
+    "trusted_ca_certs": _SETTINGS,
     "public_feeds": NoWords("public pages Atlas watches"),
     "web_monitors": Kept(
         "which Perplexity monitor each kept routine's web watch drives, by ids and a hash of the "

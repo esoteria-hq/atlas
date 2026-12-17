@@ -26,10 +26,12 @@ const EMPTY_SYNC_STATE: SyncState = {
 };
 
 export const $syncState = atom<SyncState>(EMPTY_SYNC_STATE);
+const $remoteSeen = atom<Seen>({ since: null, at: {} });
 export const $unreadConversationCount = atom<number>(0);
 export const $pinnedLibrary = atom<readonly string[]>([]);
 
 let cachedDeviceId: string | null = null;
+let connectedEngine: EngineClient | null = null;
 let mutationVersion = 0;
 let inFlightMutations = 0;
 
@@ -79,10 +81,37 @@ function mergeCursors(
   };
 }
 
+function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
+function cursorsEqual(
+  a: Readonly<Record<string, number>>,
+  b: Readonly<Record<string, number>>,
+): boolean {
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  return aKeys.length === bKeys.length && aKeys.every((key) => a[key] === b[key]);
+}
+
+function syncStateEqual(a: SyncState, b: SyncState): boolean {
+  return (
+    a.seen_baseline === b.seen_baseline &&
+    a.reconnect_alert_channel === b.reconnect_alert_channel &&
+    a.reconnect_alert_target === b.reconnect_alert_target &&
+    arraysEqual(a.pinned_sessions, b.pinned_sessions) &&
+    arraysEqual(a.pinned_library, b.pinned_library) &&
+    cursorsEqual(a.seen_cursors, b.seen_cursors)
+  );
+}
+
 function applyServerSyncState(server: SyncState): void {
   const local = loadSeen();
   const mergedLocal = mergeSeen(local, server);
-  if (mergedLocal !== local) saveSeen(mergedLocal);
+  if (mergedLocal !== local) {
+    saveSeen(mergedLocal);
+    $remoteSeen.set(mergedLocal);
+  }
 
   const current = $syncState.get();
   const cursors = mergeCursors(current, {
@@ -98,15 +127,17 @@ function applyServerSyncState(server: SyncState): void {
     reconnect_alert_channel: server.reconnect_alert_channel,
     reconnect_alert_target: server.reconnect_alert_target,
   };
-  $syncState.set(next);
-  setPinnedChats(next.pinned_sessions);
-  $pinnedLibrary.set(next.pinned_library);
+  if (!syncStateEqual(current, next)) $syncState.set(next);
+  if (!arraysEqual($pinnedChats.get(), next.pinned_sessions)) setPinnedChats(next.pinned_sessions);
+  if (!arraysEqual($pinnedLibrary.get(), next.pinned_library))
+    $pinnedLibrary.set(next.pinned_library);
 }
 
 /** Connect `$syncState` to the engine: pulls `sync.state` on open/reconnect and listens for
  * `sync.changed` profile events. Returns the cleanup function. */
 export function connectSync(engine: EngineClient): () => void {
   let stopped = false;
+  connectedEngine = engine;
   const pull = () => {
     if (stopped || engine.state !== "open") return;
     void fetchSyncState(engine)
@@ -132,6 +163,7 @@ export function connectSync(engine: EngineClient): () => void {
   if (engine.state === "open") pull();
   return () => {
     stopped = true;
+    if (connectedEngine === engine) connectedEngine = null;
     offChanged();
     offState();
   };
@@ -145,6 +177,11 @@ export function useSyncState(): SyncState {
   return useStore($syncState);
 }
 
+/** Reactive read-cursor state updated only when remote sync advances beyond local state. */
+export function useRemoteSeen(): Seen {
+  return useStore($remoteSeen);
+}
+
 export function usePinnedLibrary(): readonly string[] {
   return useStore($pinnedLibrary);
 }
@@ -155,7 +192,6 @@ export function useSyncActiveRead(
   sessionId: string | null,
   seenAt: number | null,
   baseline: number | null,
-  serverCursors: Readonly<Record<string, number>>,
 ): void {
   const lastSyncedRef = useRef<{
     sessionId: string;
@@ -164,7 +200,7 @@ export function useSyncActiveRead(
   } | null>(null);
   useEffect(() => {
     if (!sessionId || seenAt === null) return;
-    const serverAt = serverCursors[sessionId];
+    const serverAt = $syncState.get().seen_cursors[sessionId];
     const prev = lastSyncedRef.current;
     if (prev?.sessionId === sessionId && prev.seenAt >= seenAt && prev.baseline === baseline)
       return;
@@ -174,7 +210,7 @@ export function useSyncActiveRead(
     }
     lastSyncedRef.current = { sessionId, seenAt, baseline };
     void syncMarkSessionRead(engine, sessionId, seenAt, baseline);
-  }, [engine, sessionId, seenAt, baseline, serverCursors]);
+  }, [engine, sessionId, seenAt, baseline]);
 }
 
 /** Keeps `$unreadConversationCount` in sync with the Rail's unread conversation count. */
@@ -220,10 +256,25 @@ export async function syncMarkSessionRead(
   }
 }
 
-export async function syncTogglePinnedChat(
-  engine: EngineClient | null,
-  sessionId: string,
-): Promise<void> {
+/** Stable module-level handler for toggling a pinned chat via the active sync engine. */
+export function togglePinnedChatSynced(sessionId: string): void {
+  void syncTogglePinnedChat(connectedEngine, sessionId);
+}
+
+/** Monotonic merge of local `Seen` with remote `Seen` without allocating when unchanged. */
+export function mergeRemoteSeen(local: Seen, remote: Seen): Seen {
+  if (remote.since === null && Object.keys(remote.at).length === 0) return local;
+  return mergeSeen(local, {
+    seen_baseline: remote.since,
+    seen_cursors: remote.at,
+    pinned_sessions: [],
+    pinned_library: [],
+    reconnect_alert_channel: "none",
+    reconnect_alert_target: null,
+  });
+}
+
+async function syncTogglePinnedChat(engine: EngineClient | null, sessionId: string): Promise<void> {
   const wasPinned = $pinnedChats.get().includes(sessionId);
   const nextPinned = !wasPinned;
   togglePinnedChat(sessionId);
@@ -309,9 +360,11 @@ export async function syncSetReconnectAlerts(
 
 export function resetSyncState(): void {
   cachedDeviceId = null;
+  connectedEngine = null;
   mutationVersion = 0;
   inFlightMutations = 0;
   $syncState.set(EMPTY_SYNC_STATE);
+  $remoteSeen.set({ since: null, at: {} });
   $unreadConversationCount.set(0);
   $pinnedLibrary.set([]);
   clearPinnedChats();

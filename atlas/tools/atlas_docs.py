@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from atlas import paths
 from atlas.apps import APPS
 from atlas.native_connectors import NATIVE_CONNECTORS
 from atlas.store.connections import list_connections
@@ -454,7 +455,7 @@ def _search_surfaces(query_norm: str, tokens: tuple[str, ...]) -> list[dict[str,
 
 
 def _docs_guides_dir() -> Path:
-    return Path(__file__).resolve().parents[2] / "docs" / "guides"
+    return paths.checkout() / "docs" / "guides"
 
 
 def _read_bounded_utf8(path: Path) -> str:
