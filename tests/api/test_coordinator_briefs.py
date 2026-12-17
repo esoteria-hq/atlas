@@ -41,8 +41,8 @@ def test_the_morning_brief_is_a_brief_subagent_whose_card_waits_for_the_coordina
     instructions = prompt_sent(fake_openai.requests[0])
     assert instructions.startswith("PRIORITY: refuse remotely objectionable")
     run = instructions.index("## Brief run")
-    assert instructions.index("## Who you are") < run
-    assert run < instructions.index("## User communication style")
+    assert instructions.index("## Who you are") < instructions.index("## User communication style")
+    assert instructions.index("## User communication style") < run
     assert "Follow the skill in your assignment" in instructions
     assert "End with the complete brief as your final assistant message" in instructions
     assert outside_words(instructions) == []

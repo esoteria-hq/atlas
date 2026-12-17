@@ -32,7 +32,6 @@ from atlas.harness.codex_standby import (
     CodexStandbyPool,
     StandbyCodex,
     close_codex_parts,
-    start_codex_process,
 )
 from atlas.harness.wall_clock import utc_now
 from atlas.one_off_tasks import OneOffTasks
@@ -170,7 +169,7 @@ class CodexWarmKey:
     codex_home: str
 
 
-class ClaudeTurnDelegate(Protocol):
+class _ClaudeTurnDelegate(Protocol):
     async def handle_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]: ...
 
     async def pre_tool_use(
@@ -191,9 +190,9 @@ class ClaudeSessionBridge:
         self._allowed = allowed_names
         self._not_atlas = not_atlas
         self._not_answered = not_answered
-        self._active: ClaudeTurnDelegate | None = None
+        self._active: _ClaudeTurnDelegate | None = None
 
-    def bind(self, delegate: ClaudeTurnDelegate) -> None:
+    def bind(self, delegate: _ClaudeTurnDelegate) -> None:
         self._active = delegate
 
     def unbind(self) -> None:
@@ -305,19 +304,6 @@ def park_warm_session(
         handle.bridge.unbind()
     run.warm_chats.park(run.session_id, handle)
     return True
-
-
-async def open_codex_process(
-    codex: Path,
-    sign_in: SignInFolder,
-    *,
-    chosen_model: str | None,
-    effort: Effort,
-) -> tuple[AppServer, codex_program.Opened, tempfile.TemporaryDirectory[str]]:
-    """Start `codex app-server` and complete `initialize` + `account/read`, returning raw handles
-    owned by the caller (so a warm chat session can keep them alive past a single turn)."""
-    started = await start_codex_process(codex, sign_in, chosen_model=chosen_model, effort=effort)
-    return started.server, started.opened, started.folder
 
 
 async def _close_entry(entry: WarmSession) -> None:

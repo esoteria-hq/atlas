@@ -150,7 +150,7 @@ async def close_standby(entry: StandbyCodex) -> None:
     await close_codex_parts(entry.server, entry.folder)
 
 
-def can_recycle_work(
+def _can_recycle_work(
     opened: codex_program.Opened, folder: tempfile.TemporaryDirectory[str]
 ) -> bool:
     """True when the process has no buffered server requests and its temp/work dirs are clean."""
@@ -236,14 +236,14 @@ class CodexStandbyPool:
             if candidate.key != key:
                 continue
             self._idle.pop(index)
-            if not can_recycle_work(candidate.opened, candidate.folder):
+            if not _can_recycle_work(candidate.opened, candidate.folder):
                 self._schedule_close(candidate)
                 continue
             return candidate
         return None
 
     def recycle(self, entry: StandbyCodex) -> bool:
-        if self._closed or not can_recycle_work(entry.opened, entry.folder):
+        if self._closed or not _can_recycle_work(entry.opened, entry.folder):
             self._schedule_close(entry)
             return False
         entry.parked_at = self._clock().timestamp()

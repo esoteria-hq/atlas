@@ -375,7 +375,7 @@ def _parse_model_list(response: object) -> tuple[model_lists.ModelChoice, ...]:
     return tuple(choices)
 
 
-def search_arguments(
+def _search_arguments(
     codex: Path,
     models: Path,
     chosen_model: str | None = None,
@@ -546,7 +546,7 @@ async def opened_for_search(
 ) -> AsyncGenerator[Opened]:
     """Open an isolated read-only `codex app-server` with only Codex's live web search enabled."""
     models_path = write_models(folder, chosen_model, "low", sign_in=sign_in, allow_web_search=True)
-    argv = search_arguments(codex, models_path, chosen_model, sign_in=sign_in)
+    argv = _search_arguments(codex, models_path, chosen_model, sign_in=sign_in)
     async with _open_session(argv, folder, sign_in) as session:
         yield session
 

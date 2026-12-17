@@ -92,7 +92,7 @@ def all_limited(database: sqlite3.Connection | None, *, now: float) -> bool:
     return not ordered_subscriptions(database, now=now)
 
 
-def paid_fallback_active(database: sqlite3.Connection | None, *, now: float) -> bool:
+def _paid_fallback_active(database: sqlite3.Connection | None, *, now: float) -> bool:
     """Whether all connected $0 subscriptions are limited AND the user explicitly approved using
     their saved paid API key until reset."""
     if database is None or not all_limited(database, now=now):
@@ -103,7 +103,7 @@ def paid_fallback_active(database: sqlite3.Connection | None, *, now: float) -> 
     return own is not None and own.refused_at is None
 
 
-def all_limited_words(database: sqlite3.Connection | None) -> str:
+def _all_limited_words(database: sqlite3.Connection | None) -> str:
     """Plain words when every connected $0 subscription is at its usage limit."""
     connected = connected_subscriptions(database)
     if len(connected) >= 2:
@@ -131,7 +131,7 @@ def turns(
     connected = connected_subscriptions(run.connection)
     if not connected:
         return None
-    if paid_fallback_active(run.connection, now=now):
+    if _paid_fallback_active(run.connection, now=now):
         return None
     return _waterfall_turns(run, offered, request, connected)
 
@@ -146,7 +146,7 @@ async def _waterfall_turns(
     candidates = ordered_subscriptions(run.connection, now=now)
     if not candidates:
         resets_at = earliest_reset(run.connection, now=now)
-        words = all_limited_words(run.connection)
+        words = _all_limited_words(run.connection)
         model_holds.noted(
             run.connection,
             words,
@@ -225,11 +225,11 @@ async def side_reply(
     connected = connected_subscriptions(database)
     if not connected or not subscription_choice.plan_answers(request, allows_picture=True):
         return None
-    if paid_fallback_active(database, now=now):
+    if _paid_fallback_active(database, now=now):
         return None
     candidates = ordered_subscriptions(database, now=now)
     if not candidates:
-        raise ModelError(all_limited_words(database), status=429)
+        raise ModelError(_all_limited_words(database), status=429)
     body = body_for(request)
     last_error: ModelError | None = None
     for index, name in enumerate(candidates):

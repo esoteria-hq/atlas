@@ -134,7 +134,7 @@ async def prepare_redirect(
         return RedirectStep(compacted)
     if steps_left(run) <= 0:
         return RedirectStep([], spent=True)
-    taken, follow = await next_follow_up(run, offered, request)
+    taken, follow = await _next_follow_up(run, offered, request)
     return RedirectStep(list(taken), follow_up=follow)
 
 
@@ -144,7 +144,7 @@ def steps_left(run: RunContext) -> int:
     return execution_policy().iterations - (spent.iterations if spent else 0)
 
 
-async def next_follow_up(
+async def _next_follow_up(
     run: RunContext, offered: frozenset[str], request: Callable[[], ModelRequest]
 ) -> tuple[Sequence[RunEvent], tuple[PromptPart, ...] | None]:
     before = len(cast(list[JsonObject], run.transport.responses_body(request())["input"]))

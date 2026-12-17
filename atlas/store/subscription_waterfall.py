@@ -133,15 +133,6 @@ def save_backup(
     return saved
 
 
-def remove_backup(database: sqlite3.Connection) -> bool:
-    """Remove any backup subscription and its cooldown."""
-    with transaction(database):
-        existing = backup(database)
-        if existing is not None:
-            database.execute("DELETE FROM subscription_cooldown WHERE name = ?", (existing.name,))
-        return database.execute("DELETE FROM subscription_backup").rowcount > 0
-
-
 def swap(database: sqlite3.Connection, *, now: float) -> tuple[Subscription, Subscription] | None:
     """Atomically swap primary (`model_subscription`) and backup (`subscription_backup`). Returns
     `(new_primary, new_backup)` or None when no backup exists."""
