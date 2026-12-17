@@ -72,6 +72,9 @@ TABLES: dict[str, Fate] = {
         "ids of connections Atlas deleted what it read from, so a read under way keeps nothing"
     ),
     "tried_models": NoWords("which providers' models ran Save's try, by the provider's name"),
+    "subscription_limits": NoWords(
+        "how much of each window of the user's ChatGPT or Claude plan is used and when it resets"
+    ),
     "expired_routine_runs": Kept(
         "how an expired routine run of Atlas's own work ended, which What Atlas did reads, as "
         "routines and their history are kept"

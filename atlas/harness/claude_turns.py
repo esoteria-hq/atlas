@@ -463,8 +463,9 @@ class _Turn:
                     len(offered),
                     others,
                 )
-            case RateLimitEvent(rate_limit_info=limit) if limit.status == "rejected":
-                self._resets_at = limit.resets_at
+            case RateLimitEvent(rate_limit_info=limit):
+                self._resets_at = limit.resets_at if limit.status == "rejected" else self._resets_at
+                plan_limit.claude_reported(self._run, limit)
             case ResultMessage():
                 for event in self._finished(item):
                     yield event

@@ -438,6 +438,7 @@ class _Turn:
                 self._usage.append(usage_of(cast(JsonObject, usage.get("last") or {})))
             case {"method": "account/rateLimits/updated", "params": {"rateLimits": {**limits}}}:
                 self._resets_at = resets_at(cast(JsonObject, limits)) or self._resets_at
+                plan_limit.codex_reported(self._run, cast(JsonObject, limits))
             case {"method": "error", "params": {"error": {**error}, "willRetry": False}}:
                 self._error = error_kind(cast(JsonObject, error))
             case {"method": "turn/completed", "params": {"turn": {**turn}}}:

@@ -70,6 +70,18 @@ class ModelCall:
 
 
 @dataclass(frozen=True)
+class Totals:
+    """What the model calls of a scope used, summed: `cached_tokens` counts reads and writes of
+    the prompt cache, `output_tokens` includes reasoning."""
+
+    input_tokens: int = 0
+    cached_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    calls: int = 0
+
+
+@dataclass(frozen=True)
 class SessionCache:
     session_id: str
     input_tokens: int
@@ -173,6 +185,25 @@ def session_usage(connection: sqlite3.Connection, session_id: str) -> Usage:
         (session_id,),
     ).fetchone()
     return Usage(*row) if row else Usage()
+
+
+def usage_totals(
+    connection: sqlite3.Connection, *, since: float | None = None, session_id: str | None = None
+) -> Totals:
+    """Every model call recorded from `since` (Unix seconds) on, or ever, of one session or of
+    all, summed."""
+    where = ["created_at >= ?"]
+    args: list[float | str] = [since if since is not None else float("-inf")]
+    if session_id is not None:
+        where.append("session_id = ?")
+        args.append(session_id)
+    row = connection.execute(
+        "SELECT coalesce(sum(input_tokens), 0),"
+        " coalesce(sum(cached_tokens + cache_write_tokens), 0), coalesce(sum(output_tokens), 0),"
+        f" coalesce(sum(cost_usd), 0), count(*) FROM usage WHERE {' AND '.join(where)}",
+        args,
+    ).fetchone()
+    return Totals(int(row[0]), int(row[1]), int(row[2]), float(row[3]), int(row[4]))
 
 
 def model_calls(connection: sqlite3.Connection, session_id: str) -> list[ModelCall]:

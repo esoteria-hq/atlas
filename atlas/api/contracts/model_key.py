@@ -447,20 +447,35 @@ def _no_usage_windows() -> list[ModelUsageWindowView]:
     return []
 
 
+class ModelUsageSourceView(BaseModel):
+    """Active provider, model, reasoning effort, and subscription plan name."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: ModelProviderName | None = None
+    model: str | None = None
+    effort: ReasoningEffort | None = None
+    subscription_plan: str | None = None
+
+
+class ModelUsageLimitView(BaseModel):
+    """Active rate limit, allowance exhaustion, or spend limit holding work."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    resets_at: float | None = None
+    message: str
+
+
 class ModelKeyUsageView(BaseModel):
     """Live model usage and subscription quota summary for the composer usage ring and popover."""
 
     model_config = ConfigDict(extra="forbid")
 
     use: ModelUse
-    provider: ModelProviderName | None = None
-    model: str | None = None
-    effort: ReasoningEffort | None = None
-    subscription_plan: str | None = None
+    source: ModelUsageSourceView
     windows: list[ModelUsageWindowView] = Field(default_factory=_no_usage_windows)
     today: ModelUsageTotalsView
     week: ModelUsageTotalsView
     session: ModelUsageTotalsView | None = None
-    limit_reached: bool = False
-    limit_resets_at: float | None = None
-    limit_message: str | None = None
+    limit: ModelUsageLimitView | None = None

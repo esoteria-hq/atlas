@@ -10638,20 +10638,29 @@ export interface ModelKeyUsageParams {
   session_id?: string | null;
 }
 
-/** Live model usage and subscription quota summary for the composer usage ring and popover. */
-export interface ModelKeyUsageView {
-  use: ModelUse;
+/** Active provider, model, reasoning effort, and subscription plan name. */
+export interface ModelUsageSourceView {
   provider?: ModelProviderName | null;
   model?: string | null;
   effort?: ReasoningEffort | null;
   subscription_plan?: string | null;
+}
+
+/** Active rate limit, allowance exhaustion, or spend limit holding work. */
+export interface ModelUsageLimitView {
+  resets_at?: number | null;
+  message: string;
+}
+
+/** Live model usage and subscription quota summary for the composer usage ring and popover. */
+export interface ModelKeyUsageView {
+  use: ModelUse;
+  source: ModelUsageSourceView;
   windows?: ModelUsageWindowView[];
   today: ModelUsageTotalsView;
   week: ModelUsageTotalsView;
   session?: ModelUsageTotalsView | null;
-  limit_reached?: boolean;
-  limit_resets_at?: number | null;
-  limit_message?: string | null;
+  limit?: ModelUsageLimitView | null;
 }
 
 // atlas.api.contracts.model_setup_cards: Model setup cards on the wire: in a chat, Atlas offers to

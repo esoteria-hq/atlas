@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import SecretStr
 
-from atlas.api import data_recipients, subscription_programs
+from atlas.api import data_recipients, model_usage, subscription_programs
 from atlas.api.contracts.model_key import (
     BackgroundModelView,
     LocalModelServerView,
@@ -37,7 +37,6 @@ from atlas.api.contracts.model_key import (
     ModelListView,
     ModelProviderName,
     ModelProviderView,
-    ModelUsageTotalsView,
     ModelUse,
     SubagentInheritView,
     SubagentModelView,
@@ -622,17 +621,8 @@ async def local_servers(
     )
 
 
-async def usage(connection: RpcConnection, _: ModelKeyUsageParams) -> ModelKeyUsageView:
-    """Placeholder usage summary replaced by the usage-backend slice."""
-    current = await get(connection, ModelKeyGetParams())
-    return ModelKeyUsageView(
-        use=current.use,
-        provider=current.provider,
-        model=current.model,
-        effort=current.effort,
-        today=ModelUsageTotalsView(),
-        week=ModelUsageTotalsView(),
-    )
+async def usage(connection: RpcConnection, params: ModelKeyUsageParams) -> ModelKeyUsageView:
+    return model_usage.summary(connection, view(connection), params)
 
 
 MODEL_KEY_ANSWERS = (

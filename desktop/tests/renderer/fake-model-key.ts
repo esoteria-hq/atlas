@@ -645,17 +645,17 @@ export class FakeModelKey {
     "model_key.usage": (_, { answer }) =>
       answer({
         use: this.view.use,
-        provider: this.view.provider,
-        model: this.view.model,
-        effort: this.view.effort ?? "high",
-        subscription_plan: null,
+        source: {
+          provider: this.view.provider,
+          model: this.view.model,
+          effort: this.view.effort ?? "high",
+          subscription_plan: null,
+        },
         windows: [],
         today: { input_tokens: 0, cached_tokens: 0, output_tokens: 0, cost_usd: 0, calls: 0 },
         week: { input_tokens: 0, cached_tokens: 0, output_tokens: 0, cost_usd: 0, calls: 0 },
         session: null,
-        limit_reached: false,
-        limit_resets_at: null,
-        limit_message: null,
+        limit: null,
       }),
     "model_key.set_effort": ({ effort }, { answer }) => {
       this.effort = effort;
