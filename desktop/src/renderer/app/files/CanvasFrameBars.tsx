@@ -103,7 +103,7 @@ export function FeedbackBar({
     <div
       role="region"
       aria-label="Page feedback"
-      className="flex items-center justify-between gap-2 pt-1 text-faint text-ink-3"
+      className="flex items-center justify-between gap-2 pt-1 text-faint text-ink-3 select-none"
     >
       <span>How was this page?</span>
       <div className="flex items-center gap-1">
@@ -141,14 +141,14 @@ export function LinkGuard({
     <div
       role="alertdialog"
       aria-label="This page wants to open a link"
-      className="flex flex-col gap-2 rounded-paper bg-paper-2 p-3.5 shadow-line"
+      className="flex flex-col gap-2 rounded-paper bg-paper-2 p-3.5 shadow-line select-none"
     >
       <p className="m-0 text-body font-medium text-ink">This page wants to open a link</p>
       <p className="m-0 text-meta text-ink-2">
         A link can carry what the page shows. Open it only if you expected this page to send you
         there.
       </p>
-      <code className="break-all rounded-inset bg-paper px-2.5 py-1.5 font-mono text-faint text-ink">
+      <code className="break-all rounded-inset bg-paper px-2.5 py-1.5 font-mono text-faint text-ink select-text">
         {url}
       </code>
       <div className="flex items-center justify-end gap-2">
@@ -176,7 +176,7 @@ export function UpdateBanner({
     <div
       role="status"
       aria-label="New updates available"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-paper bg-paper-2 px-3.5 py-2.5 text-meta text-ink shadow-line"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-paper bg-paper-2 px-3.5 py-2.5 text-meta text-ink shadow-line select-none"
     >
       <span className="min-w-0 font-medium">
         New updates available
@@ -208,10 +208,10 @@ export function RoutineStrip({
   onView: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-paper bg-paper px-3 py-1.5 text-faint text-ink-2 shadow-line">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-paper bg-paper px-3 py-1.5 text-faint text-ink-2 shadow-line select-none">
       <span className="flex min-w-0 items-center gap-1.5 truncate">
         <Icon name="repeat" size="xs" className="flex-none text-ink-3" />
-        <span className="truncate">Updated by {routine.name}</span>
+        <span className="truncate select-text">Updated by {routine.name}</span>
       </span>
       <div className="flex items-center gap-1.5">
         <Button
@@ -249,11 +249,11 @@ export function RoutineGuard({
     <div
       role="alertdialog"
       aria-label="This page wants to run a routine"
-      className="flex flex-col gap-2 rounded-paper bg-paper-2 p-3.5 shadow-line"
+      className="flex flex-col gap-2 rounded-paper bg-paper-2 p-3.5 shadow-line select-none"
     >
       <p className="m-0 text-body font-medium text-ink">This page wants to run a routine</p>
-      <p className="m-0 text-meta text-ink-2">{routine.label}</p>
-      <code className="break-all rounded-inset bg-paper px-2.5 py-1.5 font-mono text-faint text-ink">
+      <p className="m-0 text-meta text-ink-2 select-text">{routine.label}</p>
+      <code className="break-all rounded-inset bg-paper px-2.5 py-1.5 font-mono text-faint text-ink select-text">
         {routine.routineId}
       </code>
       <div className="flex items-center justify-end gap-2">
@@ -281,14 +281,16 @@ export function ActionGuard({
     <div
       role="alertdialog"
       aria-label="This page wants to propose an action"
-      className="flex flex-col gap-2 rounded-paper bg-paper-2 p-3.5 shadow-line"
+      className="flex flex-col gap-2 rounded-paper bg-paper-2 p-3.5 shadow-line select-none"
     >
       <p className="m-0 text-body font-medium text-ink">This page wants to propose an action</p>
-      <p className="m-0 text-meta font-medium text-ink-2">
+      <p className="m-0 text-meta font-medium text-ink-2 select-text">
         {proposal.label} · {proposal.action}
       </p>
-      {proposal.summary && <p className="m-0 text-meta text-ink-2">{proposal.summary}</p>}
-      <p className="m-0 rounded-inset bg-paper px-2.5 py-1.5 text-faint text-ink">
+      {proposal.summary && (
+        <p className="m-0 text-meta text-ink-2 select-text">{proposal.summary}</p>
+      )}
+      <p className="m-0 rounded-inset bg-paper px-2.5 py-1.5 text-faint text-ink select-text">
         {proposal.prompt}
       </p>
       <div className="flex items-center justify-end gap-2">

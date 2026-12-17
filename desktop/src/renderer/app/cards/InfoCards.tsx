@@ -265,12 +265,12 @@ function InfoRow({
       <div className="flex min-w-0 items-center gap-3">
         <span
           aria-hidden="true"
-          className="grid size-10 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
+          className="grid size-10 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
         >
           <Icon name={icon} size="s" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-faint text-ink-3">{kind}</span>
+          <span className="text-faint text-ink-3 select-none">{kind}</span>
           <CardHeading>{title}</CardHeading>
           {sub && <CardSub>{sub}</CardSub>}
         </div>
@@ -278,7 +278,11 @@ function InfoRow({
           href={url}
           target="_blank"
           rel="noreferrer"
-          className={buttonVariants({ variant: "quiet", size: "sm", className: "flex-none" })}
+          className={buttonVariants({
+            variant: "quiet",
+            size: "sm",
+            className: "flex-none select-none",
+          })}
         >
           {action}
         </a>

@@ -207,19 +207,19 @@ export function ProductRichCard({
 
   return (
     <CardFrame label={card.name}>
-      <div className="flex min-w-0 items-start gap-3.5 select-text">
+      <div className="flex min-w-0 items-start gap-3.5">
         <ProductThumb imageUrl={imageUrl} name={card.name} seller={card.seller} />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-1.5 text-faint">
-            <span className="font-medium text-ink-2">{card.seller}</span>
+            <span className="font-medium text-ink-2 select-text">{card.seller}</span>
             {rich?.badge && (
-              <span className="rounded-full bg-paper-3 px-2 py-0.5 font-medium text-ink-2">
+              <span className="rounded-full bg-paper-3 px-2 py-0.5 font-medium text-ink-2 select-none">
                 {rich.badge}
               </span>
             )}
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 font-medium",
+                "rounded-full px-2 py-0.5 font-medium select-none",
                 inStock
                   ? "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
                   : "bg-paper-3 text-ink-2",
@@ -232,10 +232,14 @@ export function ProductRichCard({
           <CardHeading>{card.name}</CardHeading>
 
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-title font-bold text-ink tabular-nums">{activePrice}</span>
-            {originalPrice && <s className="text-meta text-ink-3 tabular-nums">{originalPrice}</s>}
+            <span className="text-title font-bold text-ink tabular-nums select-text">
+              {activePrice}
+            </span>
+            {originalPrice && (
+              <s className="text-meta text-ink-3 tabular-nums select-text">{originalPrice}</s>
+            )}
             {rich?.savings_label && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-save-soft px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)] tabular-nums">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-save-soft px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)] tabular-nums select-none">
                 <span aria-hidden="true" className="inline-block size-[7px] rounded-full bg-save" />
                 <span>{rich.savings_label}</span>
               </span>
@@ -243,7 +247,7 @@ export function ProductRichCard({
           </div>
 
           {(ratingLabel || rich?.review_summary) && (
-            <p className="m-0 text-meta text-ink-3">
+            <p className="m-0 text-meta text-ink-3 select-text">
               {[ratingLabel, rich?.review_summary].filter(Boolean).join(" · ")}
             </p>
           )}
@@ -254,7 +258,7 @@ export function ProductRichCard({
         <div
           role="group"
           aria-label="Product variants"
-          className="flex flex-wrap items-center gap-1.5 pt-0.5"
+          className="flex flex-wrap items-center gap-1.5 pt-0.5 select-none"
         >
           {variants.map((variant, idx) => {
             const selected = idx === selectedVariantIdx;
@@ -291,7 +295,7 @@ export function ProductRichCard({
       )}
 
       {(offers.length > 0 || hasSpecsOrAbout) && (
-        <div className="flex flex-col gap-1.5 border-t border-hair-2 pt-2 text-meta select-text">
+        <div className="flex flex-col gap-1.5 border-t border-hair-2 pt-2 text-meta">
           {offers.length > 0 && (
             <div>
               <button
@@ -299,7 +303,7 @@ export function ProductRichCard({
                 aria-expanded={offersOpen}
                 aria-controls={offersId}
                 onClick={() => setOffersOpen((was) => !was)}
-                className="flex w-fit items-center gap-1 font-medium text-ink-2 hover:text-ink"
+                className="flex w-fit items-center gap-1 font-medium text-ink-2 select-none hover:text-ink"
               >
                 <span>Where to buy ({offers.length})</span>
                 <Icon
@@ -321,16 +325,18 @@ export function ProductRichCard({
                     key={`${offer.seller}-${idx}`}
                     className="flex flex-wrap items-center justify-between gap-2 text-meta"
                   >
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5 select-text">
                       <span className="font-medium text-ink">{offer.seller}</span>
                       {offer.delivery && <span className="text-ink-3">· {offer.delivery}</span>}
                       {offer.note && <span className="text-ink-3">· {offer.note}</span>}
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-ink tabular-nums">{offer.price}</span>
+                      <span className="font-bold text-ink tabular-nums select-text">
+                        {offer.price}
+                      </span>
                       <span
                         className={cn(
-                          "rounded-full px-2 py-0.5 text-faint font-medium",
+                          "rounded-full px-2 py-0.5 text-faint font-medium select-none",
                           offer.in_stock === false
                             ? "bg-paper-3 text-ink-2"
                             : "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
@@ -343,7 +349,7 @@ export function ProductRichCard({
                           href={offer.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-faint text-ink underline underline-offset-[3px]"
+                          className="text-faint text-ink underline underline-offset-[3px] select-none"
                         >
                           Visit
                         </a>
@@ -362,7 +368,7 @@ export function ProductRichCard({
                 aria-expanded={specsOpen}
                 aria-controls={specsId}
                 onClick={() => setSpecsOpen((was) => !was)}
-                className="flex w-fit items-center gap-1 font-medium text-ink-2 hover:text-ink"
+                className="flex w-fit items-center gap-1 font-medium text-ink-2 select-none hover:text-ink"
               >
                 <span>Specs &amp; about</span>
                 <Icon
@@ -396,7 +402,7 @@ export function ProductRichCard({
         </div>
       )}
 
-      <div className="mt-0.5 flex flex-wrap items-center gap-2 border-t border-hair-2 pt-2.5">
+      <div className="mt-0.5 flex flex-wrap items-center gap-2 border-t border-hair-2 pt-2.5 select-none">
         <Button
           type="button"
           variant="primary"
@@ -455,14 +461,14 @@ function ProductThumb({
       <img
         src={imageUrl}
         alt={name}
-        className="size-20 flex-none rounded-[10px] border border-hair-2 bg-paper object-cover"
+        className="size-20 flex-none rounded-[10px] border border-hair-2 bg-paper object-cover select-none"
       />
     );
   }
   return (
     <span
       aria-hidden="true"
-      className="grid size-20 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-title font-medium text-ink-2"
+      className="grid size-20 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-title font-medium text-ink-2 select-none"
     >
       {monogramOf(seller || name)}
     </span>
@@ -508,7 +514,7 @@ export function ProductCarousel({
 
   return (
     <section aria-label="Product choices" className="flex min-w-0 flex-col gap-2">
-      <div className="flex items-center justify-between gap-2 px-0.5">
+      <div className="flex items-center justify-between gap-2 px-0.5 select-none">
         <span className="text-faint font-medium text-ink-3 tabular-nums">
           {clamped + 1} of {cards.length} products
         </span>

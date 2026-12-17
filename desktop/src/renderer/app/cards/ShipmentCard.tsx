@@ -97,17 +97,21 @@ function StagePill({ stage }: { stage: ShipmentStage }) {
   switch (look.pillKind) {
     case "working":
       return (
-        <span data-working="">
+        <span data-working="" className="select-none">
           <CardStatePill state={{ tone: "working", word: look.label }} />
         </span>
       );
     case "warn":
-      return <CardStatePill state={{ tone: "failure", word: look.label }} />;
+      return (
+        <span className="select-none">
+          <CardStatePill state={{ tone: "failure", word: look.label }} />
+        </span>
+      );
     case "delivered":
       return (
         <span
           data-shipment-stage="delivered"
-          className="inline-flex flex-none items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]"
+          className="inline-flex flex-none items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] select-none"
         >
           <Icon name="check" size="xs" />
           <span>{look.label}</span>
@@ -117,7 +121,7 @@ function StagePill({ stage }: { stage: ShipmentStage }) {
       return (
         <span
           data-shipment-stage={stage}
-          className="inline-flex flex-none items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]"
+          className="inline-flex flex-none items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] select-none"
         >
           <span>{look.label}</span>
         </span>
@@ -146,21 +150,27 @@ export function ShipmentCardView(props: ShipmentCardViewProps) {
 
   return (
     <CardFrame label={data.item} compact>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 select-none">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-faint text-ink-3">
           <Icon name="layers" size="xs" className="flex-none text-ink-2" />
-          <span className="font-medium text-ink-2">{data.merchant || "Shipment"}</span>
+          <span className={cn("font-medium text-ink-2", data.merchant && "select-text")}>
+            {data.merchant || "Shipment"}
+          </span>
           {orderText && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{orderText}</span>
+              <span className="tabular-nums select-text">{orderText}</span>
             </>
           )}
         </div>
         <StagePill stage={data.stage} />
       </div>
 
-      <div role="group" aria-label="Delivery progress" className="grid grid-cols-4 gap-1.5">
+      <div
+        role="group"
+        aria-label="Delivery progress"
+        className="grid grid-cols-4 gap-1.5 select-none"
+      >
         {TRACK_STAGES.map((step, index) => {
           const completed = index < look.completedCount;
           const active = look.activeIndex === index;
@@ -196,12 +206,14 @@ export function ShipmentCardView(props: ShipmentCardViewProps) {
         <CardHeading>{data.item}</CardHeading>
         {metaLine && <CardSub>{metaLine}</CardSub>}
         {data.latestScan && (
-          <p className="m-0 text-meta text-ink-2 [overflow-wrap:anywhere]">{data.latestScan}</p>
+          <p className="m-0 text-meta text-ink-2 select-text [overflow-wrap:anywhere]">
+            {data.latestScan}
+          </p>
         )}
       </div>
 
       {(earlierCount > 0 || safeUrl) && (
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+        <div className="flex flex-wrap items-center gap-2 pt-0.5 select-none">
           {earlierCount > 0 && (
             <button
               type="button"
@@ -245,7 +257,10 @@ export function ShipmentCardView(props: ShipmentCardViewProps) {
       {updatesOpen && earlierCount > 0 && (
         <div id={updatesId} className="rounded-inset bg-paper px-3 py-2 text-faint text-ink-2">
           {data.previousUpdates.length > 0 ? (
-            <ul aria-label="Earlier scans" className="m-0 flex list-none flex-col gap-1 p-0">
+            <ul
+              aria-label="Earlier scans"
+              className="m-0 flex list-none flex-col gap-1 p-0 select-text"
+            >
               {data.previousUpdates.map((entry, idx) => (
                 <li key={`${idx}-${entry}`} className="[overflow-wrap:anywhere]">
                   {entry}
@@ -253,7 +268,7 @@ export function ShipmentCardView(props: ShipmentCardViewProps) {
               ))}
             </ul>
           ) : (
-            <span>
+            <span className="select-none">
               {earlierCount === 1
                 ? "1 earlier scan folded"
                 : `${earlierCount} earlier scans folded`}

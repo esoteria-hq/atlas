@@ -45,23 +45,34 @@ export function InteractiveEventCard({ card }: { card: EventCard }) {
         <div className="flex min-w-0 items-start gap-2.5">
           <span
             aria-hidden="true"
-            className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
+            className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
           >
             <Icon name="cal" size="s" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-faint text-ink-3">{said("Event", card.date)}</span>
+            <span className="text-faint text-ink-3">
+              <span className="select-none">Event</span>
+              {card.date && (
+                <>
+                  <span aria-hidden="true" className="select-none">
+                    {" "}
+                    ·{" "}
+                  </span>
+                  <span className="select-text">{card.date}</span>
+                </>
+              )}
+            </span>
             <CardHeading>{card.title}</CardHeading>
             <CardSub>{said(card.venue, ratingText, card.runtime, directorText)}</CardSub>
             {cast.length > 0 && (
-              <p className="m-0 text-faint text-ink-3">Cast: {cast.join(", ")}</p>
+              <p className="m-0 text-faint text-ink-3 select-text">Cast: {cast.join(", ")}</p>
             )}
           </div>
         </div>
 
         {card.synopsis && (
           <div className="flex flex-col gap-1.5">
-            <div>
+            <div className="select-none">
               <Button
                 type="button"
                 variant="ghost"
@@ -73,7 +84,7 @@ export function InteractiveEventCard({ card }: { card: EventCard }) {
               </Button>
             </div>
             {synopsisOpen && (
-              <p className="m-0 rounded-[10px] border border-hair-2 bg-paper px-3 py-2 text-meta text-ink-2">
+              <p className="m-0 rounded-[10px] border border-hair-2 bg-paper px-3 py-2 text-meta text-ink-2 select-text">
                 {card.synopsis}
               </p>
             )}
@@ -82,7 +93,7 @@ export function InteractiveEventCard({ card }: { card: EventCard }) {
 
         {showtimes.length > 0 && (
           <div className="flex flex-col gap-2">
-            <div role="group" aria-label="Showtimes" className="flex flex-wrap gap-1.5">
+            <div role="group" aria-label="Showtimes" className="flex flex-wrap gap-1.5 select-none">
               {visible.map((entry, index) => {
                 const label = showtimeLabel(entry);
                 const isSelected = selectedIndex === index;
@@ -107,7 +118,7 @@ export function InteractiveEventCard({ card }: { card: EventCard }) {
             </div>
 
             {showtimes.length > INITIAL_SHOWTIMES && (
-              <div>
+              <div className="select-none">
                 <Button
                   type="button"
                   variant="quiet"
@@ -122,10 +133,10 @@ export function InteractiveEventCard({ card }: { card: EventCard }) {
 
             {selectedShowtime && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-hair bg-paper px-3 py-2">
-                <span className="text-faint text-ink-2">
+                <span className="text-faint text-ink-2 select-text">
                   {said(card.venue, showtimeLabel(selectedShowtime), card.date)}
                 </span>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 select-none">
                   <Button type="button" variant="primary" size="sm" onClick={selectShowtimeInChat}>
                     Select {showtimeLabel(selectedShowtime)}
                   </Button>
@@ -145,7 +156,7 @@ export function InteractiveEventCard({ card }: { card: EventCard }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 select-none">
           <a
             href={card.url}
             target="_blank"

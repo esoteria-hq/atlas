@@ -328,6 +328,7 @@ _CHAT = (
     "PublishFile",
     "GetUserVoice",
     "ReadUiMap",
+    "SearchAtlasDocs",
     "ListGitHubRepositories",
     "CloneGitHubRepository",
     "PublishGitHubBranch",

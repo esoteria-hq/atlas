@@ -63,15 +63,17 @@ export function InteractiveFlightCard({ card }: { card: FlightCard }) {
           <div className="flex min-w-0 items-start gap-2.5">
             <span
               aria-hidden="true"
-              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
+              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
             >
               <Icon name="sales" size="s" />
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-faint text-ink-3">{said("Flight", fare?.summary)}</span>
+                <span className="text-faint text-ink-3 select-none">
+                  {said("Flight", fare?.summary)}
+                </span>
                 {booking?.booking_ref && (
-                  <span className="rounded-full border border-hair bg-paper px-2 py-px font-mono text-faint text-ink">
+                  <span className="rounded-full border border-hair bg-paper px-2 py-px font-mono text-faint text-ink select-text">
                     Ref {booking.booking_ref}
                   </span>
                 )}
@@ -83,10 +85,12 @@ export function InteractiveFlightCard({ card }: { card: FlightCard }) {
           {(card.price || voidBadge) && (
             <div className="flex flex-none flex-col items-end gap-1">
               {card.price && (
-                <span className="text-title font-medium text-ink tabular-nums">{card.price}</span>
+                <span className="text-title font-medium text-ink tabular-nums select-text">
+                  {card.price}
+                </span>
               )}
               {voidBadge && (
-                <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint text-ink-2">
+                <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint text-ink-2 select-none">
                   {voidBadge}
                 </span>
               )}
@@ -96,7 +100,7 @@ export function InteractiveFlightCard({ card }: { card: FlightCard }) {
 
         {ruleEntries.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 select-none">
               <span className="text-faint text-ink-3">
                 {fare?.summary ? `Fare rules · ${fare.summary}` : "Fare rules"}
               </span>
@@ -117,8 +121,8 @@ export function InteractiveFlightCard({ card }: { card: FlightCard }) {
                     key={entry.label}
                     className="rounded-[10px] border border-hair-2 bg-paper px-2.5 py-1.5 text-faint"
                   >
-                    <span className="font-medium text-ink">{entry.label}: </span>
-                    <span className="text-ink-2">{entry.value}</span>
+                    <span className="font-medium text-ink select-none">{entry.label}: </span>
+                    <span className="text-ink-2 select-text">{entry.value}</span>
                   </div>
                 ))}
               </div>
@@ -126,7 +130,7 @@ export function InteractiveFlightCard({ card }: { card: FlightCard }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 select-none">
           {booking?.booking_ref ? (
             <>
               {booking.voidable && (

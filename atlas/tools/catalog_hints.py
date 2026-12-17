@@ -41,6 +41,10 @@ CATALOG_HINTS: dict[str, str] = {
         "into the page and you never see it."
     ),
     "SearchPastChats": "Search earlier chats, Compose drafts, jobs and events by words.",
+    "SearchAtlasDocs": (
+        "Check Atlas's built-in capabilities, connectors, live connection status, UI map, and "
+        "guides before telling the user Atlas cannot do something."
+    ),
     "ReadTranscript": "Read one earlier session in full, after SearchPastChats finds it.",
     "ReadTrail": (
         "Read What Atlas did over a period: what went out, to whom and on whose say-so, before "

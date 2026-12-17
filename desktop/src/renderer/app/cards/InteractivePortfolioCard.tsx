@@ -114,22 +114,22 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
           <div className="flex min-w-0 items-start gap-2.5">
             <span
               aria-hidden="true"
-              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
+              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
             >
               <Icon name="trend" size="s" />
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-faint text-ink-3">Portfolio</span>
+              <span className="text-faint text-ink-3 select-none">Portfolio</span>
               <CardHeading>{card.title}</CardHeading>
               <CardSub>{said(card.as_of, sourcesText)}</CardSub>
             </div>
           </div>
           <div className="flex flex-none flex-col items-end gap-1">
-            <span className="text-title font-medium text-ink tabular-nums">
+            <span className="text-title font-medium text-ink tabular-nums select-text">
               {formatMinor(card.total_minor, primaryCurrency)}
             </span>
             {card.change_label && (
-              <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint font-medium text-ink-2 tabular-nums">
+              <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint font-medium text-ink-2 tabular-nums select-text">
                 {card.change_label}
               </span>
             )}
@@ -138,7 +138,11 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
 
         {presentClasses.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <div role="group" aria-label="Asset classes" className="flex flex-wrap gap-1.5">
+            <div
+              role="group"
+              aria-label="Asset classes"
+              className="flex flex-wrap gap-1.5 select-none"
+            >
               <button
                 type="button"
                 data-raw="chip"
@@ -177,11 +181,11 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
 
             {selectedClass !== "all" && (
               <div className="flex items-baseline justify-between gap-2 rounded-[10px] border border-hair-2 bg-paper px-3 py-1.5 text-faint tabular-nums">
-                <span className="text-ink-3">
+                <span className="text-ink-3 select-none">
                   {ASSET_CLASS_LABELS[selectedClass]} subtotal (
                   {formatAllocationPct(filteredAllocationTotal)})
                 </span>
-                <span className="font-medium text-ink">
+                <span className="font-medium text-ink select-text">
                   {formatMinor(filteredSubtotalMinor, primaryCurrency)}
                 </span>
               </div>
@@ -193,7 +197,7 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
           <div
             role="group"
             aria-label="Portfolio allocation"
-            className="flex h-2.5 w-full gap-px overflow-hidden rounded-full bg-paper-3"
+            className="flex h-2.5 w-full gap-px overflow-hidden rounded-full bg-paper-3 select-none"
           >
             {filteredHoldings.map((holding, index) => {
               const widthPct =
@@ -227,7 +231,7 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
                 <div
                   key={`${holding.name}-${holding.source}-${index}`}
                   role="listitem"
-                  className="flex min-w-0 items-center justify-between gap-3 px-3 py-2"
+                  className="flex min-w-0 items-center justify-between gap-3 px-3 py-2 select-text"
                 >
                   <div className="flex min-w-0 items-start gap-2">
                     <span
@@ -274,7 +278,7 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 select-none">
           <Button type="button" variant="quiet" size="sm" onClick={analyzePortfolio}>
             Analyze portfolio
           </Button>

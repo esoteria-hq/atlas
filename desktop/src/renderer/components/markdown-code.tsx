@@ -16,6 +16,7 @@ import {
 } from "../lib/code-colours";
 import { useTimer } from "../lib/timers";
 import { useTheme } from "../store/theme";
+import { MermaidDiagramBlock } from "./mermaid-diagram";
 
 const COPY_FEEDBACK_MS = 1800;
 
@@ -118,13 +119,12 @@ function HighlightedCode({ lines }: { lines: Coloured[][] }) {
   ));
 }
 
-export function MarkdownCodeBlock({ children }: { children?: ReactNode }) {
+function FencedCodeBlock({ className, text }: { className: string | undefined; text: string }) {
   const preRef = useRef<HTMLPreElement | null>(null);
   const timer = useTimer();
   const [copied, setCopied] = useState(false);
   const { resolved } = useTheme();
 
-  const { className, text } = extractCodeInfo(children);
   const { shikiLang, displayLabel } = normalizeCodeLanguage(languageTokenFromClassName(className));
   const highlighted = useHighlightedLines(shikiLang, text, resolved);
 
@@ -161,4 +161,12 @@ export function MarkdownCodeBlock({ children }: { children?: ReactNode }) {
       </pre>
     </div>
   );
+}
+
+export function MarkdownCodeBlock({ children }: { children?: ReactNode }) {
+  const { className, text } = extractCodeInfo(children);
+  if (languageTokenFromClassName(className)?.toLowerCase() === "mermaid") {
+    return <MermaidDiagramBlock code={text} />;
+  }
+  return <FencedCodeBlock className={className} text={text} />;
 }
