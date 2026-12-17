@@ -128,14 +128,13 @@ def test_claude_subscription_routes_subagent_to_dedicated_model_and_effort(
     assert [e["payload"]["content"] for e in events if e["type"] == "message.sent"] == [
         "Acme renews in March."
     ]
-    parent, child, woken = fake_claude.sessions
+    parent, child = fake_claude.sessions
     assert parent.options.model == "claude-opus-5-5"
     assert parent.options.effort == "high"
+    assert len(parent.prompts) == 2
     assert _claude_child(child)
     assert child.options.model == "claude-haiku-5-5"
     assert child.options.effort == "low"
-    assert woken.options.model == "claude-opus-5-5"
-    assert woken.options.effort == "high"
     assert _runs(fake_openai) == []
 
 
@@ -165,18 +164,17 @@ def test_codex_subscription_routes_subagent_to_dedicated_model_and_effort(
     assert [e["payload"]["content"] for e in events if e["type"] == "message.sent"] == [
         "Acme renews in March."
     ]
-    parent, child, woken = fake_codex.runs
+    parent, child = fake_codex.runs
     assert parent.models is not None
     assert parent.models["models"][0]["slug"] == "gpt-6.2-sol"
     assert _codex_setting(parent.argv, "model") == '"gpt-6.2-sol"'
     assert parent.models["models"][0]["default_reasoning_level"] == "high"
+    assert len(parent.prompts) == 2
     assert _codex_child(child)
     assert child.models is not None
     assert child.models["models"][0]["slug"] == "gpt-5.6-luna"
     assert _codex_setting(child.argv, "model") == '"gpt-5.6-luna"'
     assert child.models["models"][0]["default_reasoning_level"] == "low"
-    assert woken.models is not None
-    assert woken.models["models"][0]["slug"] == "gpt-6.2-sol"
     assert _runs(fake_openai) == []
 
 
@@ -199,9 +197,10 @@ def test_uncustomized_subagent_and_routine_follow_top_level_reasoning_effort(
     hold.release()
     rpc.events_until_complete(session_id=session)
 
-    parent, child, woken = fake_codex.runs
+    parent, child = fake_codex.runs
     assert _codex_child(child)
-    assert parent.models is not None and child.models is not None and woken.models is not None
+    assert parent.models is not None and child.models is not None
+    assert len(parent.prompts) == 2
     assert parent.models["models"][0]["default_reasoning_level"] == "high"
     assert child.models["models"][0]["default_reasoning_level"] == "high"
     assert _codex_setting(child.argv, "model_reasoning_effort") == '"high"'
@@ -267,12 +266,10 @@ def test_claude_subscription_parent_with_provider_subagent_bypasses_subscription
         assert [e["payload"]["content"] for e in events if e["type"] == "message.sent"] == [
             "Acme renews in March."
         ]
-        assert len(fake_claude.sessions) == 2
-        assert all(not _claude_child(s) for s in fake_claude.sessions)
-        assert [s.options.model for s in fake_claude.sessions] == [
-            "claude-opus-5-5",
-            "claude-opus-5-5",
-        ]
+        [parent] = fake_claude.sessions
+        assert not _claude_child(parent)
+        assert parent.options.model == "claude-opus-5-5"
+        assert len(parent.prompts) == 2
         assert len(recorded.calls) == 1
         [sub_call] = recorded.calls
         assert sub_call["body"]["model"] == "gpt-5.6-luna"

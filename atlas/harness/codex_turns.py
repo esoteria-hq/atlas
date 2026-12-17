@@ -8,7 +8,7 @@ import os
 import uuid
 from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import aclosing
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -16,7 +16,9 @@ from atlas.config import execution_policy
 from atlas.harness import (
     after_step,
     codex_program,
+    codex_standby,
     codex_subscription,
+    codex_wire,
     conversation_notes,
     early_wake,
     plan_limit,
@@ -28,26 +30,27 @@ from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar
 from atlas.harness.claude_history import PromptPart, first_message, follow_up
 from atlas.harness.codex_app_server import CodexBroke, Connection
-from atlas.harness.codex_wire import (
-    dynamic_tool as _dynamic,
+from atlas.harness.codex_standby import (
+    RecycleState,
+    check_account,
+    close_codex_parts,
+    maybe_recycle,
+    start_codex_process,
 )
 from atlas.harness.codex_wire import (
-    error_kind as error_kind,
-)
-from atlas.harness.codex_wire import (
-    function_tools as _function_tools,
-)
-from atlas.harness.codex_wire import (
-    resets_at as resets_at,
-)
-from atlas.harness.codex_wire import (
-    tool_answer as _answer,
-)
-from atlas.harness.codex_wire import (
-    turn_inputs as turn_inputs,
-)
-from atlas.harness.codex_wire import (
-    usage_of as usage_of,
+    AT_ITS_LIMIT,
+    AT_THE_PLANS_LIMIT,
+    FAILURES,
+    NOT_FINISHED,
+    NOT_SIGNED_IN,
+    ON_AN_API_KEY,
+    OWN_TOOL,
+    error_kind,
+    failure,
+    refused_words,
+    resets_at,
+    turn_inputs,
+    usage_of,
 )
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
@@ -72,11 +75,11 @@ from atlas.harness.warm_chat_sessions import (
     CodexWarmKey,
     HistorySnapshot,
     WarmCodexSession,
-    close_codex_parts,
+    can_use_codex_standby,
     close_warm_codex,
     json_digest,
-    open_codex_process,
     snapshot_history,
+    standby_key_from_warm,
     text_digest,
     waits_for_user,
 )
@@ -95,54 +98,23 @@ logger = logging.getLogger(__name__)
 _OPENING = "The chat so far, from Atlas's record. Call one tool at a time."
 _DRAIN_SECONDS = 2.0
 NOT_ATLAS = "Only Atlas's tools work here: use the tools you were given."
-
-NOT_SIGNED_IN = (
-    "Atlas can't use your ChatGPT subscription: Codex isn't signed in. Run `codex login` once and"
-    " sign in with ChatGPT, or choose another in Settings › Language."
-)
-ON_AN_API_KEY = (
-    "Atlas can't use your ChatGPT subscription: Codex here is signed in with an API key. Run"
-    " `codex logout`, then `codex login` and sign in with ChatGPT, or choose another in"
-    " Settings › Language."
-)
-AT_ITS_LIMIT = (
-    "Your ChatGPT plan has reached its Codex usage limit for now. Send this again once it resets."
-)
-NOT_FINISHED = "Codex stopped before it finished this turn. Send it again."
-OWN_TOOL = (
-    "Codex started a tool of its own, which Atlas doesn't allow, so Atlas stopped this turn. Send"
-    " it again, or switch back to a key in Settings › Language."
-)
-FAILURES: dict[str, tuple[str, RunFailure]] = {
-    "unauthorized": (NOT_SIGNED_IN, "your_key"),
-    "usageLimitExceeded": (AT_ITS_LIMIT, "model_busy"),
-    "rateLimitExceeded": (AT_ITS_LIMIT, "model_busy"),
-    "serverOverloaded": (NOT_FINISHED, "model_busy"),
-}
-AT_THE_PLANS_LIMIT = frozenset({"usageLimitExceeded", "rateLimitExceeded"})
-
-
-def failure(kind: str | None, sign_in: SignInFolder) -> tuple[str, RunFailure]:
-    """What the user reads when Codex's turn failed as `kind` (`error_kind`) says, signed in from
-    the folder `sign_in` names, and whose it is to fix (`subscription_choice.failure`)."""
-    return subscription_choice.failure("chatgpt", FAILURES, kind, sign_in, NOT_FINISHED)
-
-
-def refused_words(account: codex_program.Account, sign_in: SignInFolder) -> str | None:
-    """What the user reads when Codex isn't signed in with ChatGPT from the folder `sign_in`
-    names, which nothing runs on: an API key would bill an account instead of the plan; None when
-    it is."""
-    match account:
-        case "chatgpt":
-            return None
-        case "signed-out" if sign_in == "atlas":
-            return codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]
-        case "signed-out":
-            return NOT_SIGNED_IN
-        case "api-key" if sign_in == "atlas":
-            return codex_subscription.SIGN_IN_WORDS["atlas-api-account"]
-        case "api-key":
-            return ON_AN_API_KEY
+__all__ = [
+    "AT_ITS_LIMIT",
+    "AT_THE_PLANS_LIMIT",
+    "FAILURES",
+    "NOT_ATLAS",
+    "NOT_FINISHED",
+    "NOT_SIGNED_IN",
+    "ON_AN_API_KEY",
+    "OWN_TOOL",
+    "codex_turns",
+    "error_kind",
+    "failure",
+    "refused_words",
+    "resets_at",
+    "turn_inputs",
+    "usage_of",
+]
 
 
 async def codex_turns(
@@ -158,6 +130,7 @@ async def codex_turns(
     loop's closing call once the quantum's steps are spent."""
     early_wake.begin(run.connection, run.tool_context, offered)
     total = Usage()
+    use_standby = True
     while True:
         async for compacted in compress_due(run):
             yield compacted
@@ -169,13 +142,17 @@ async def codex_turns(
         sync_instruction_revision(run)
         spent = steps_left(run) <= 0
         if not spent:
-            turn = _Turn(run, offered, total, codex, allow_failover=allow_failover)
+            turn = _Turn(
+                run, offered, total, codex, allow_failover=allow_failover, use_standby=use_standby
+            )
             async with aclosing(turn.events(request)) as events:
                 async for event in events:
                     yield event
                     if isinstance(event, MessageComplete):
                         return
             total, spent = turn.total, turn.spent
+            if turn.retried_warm:
+                use_standby = False
         if spent:
             async with aclosing(wrap_up(run, total)) as closing:
                 async for event in closing:
@@ -199,17 +176,21 @@ class _Turn:
         codex: Path,
         *,
         allow_failover: bool = False,
+        use_standby: bool = True,
     ) -> None:
         self._run = run
         self._codex = codex
         self._offered = offered
         self._allow_failover = allow_failover
+        self._use_standby = use_standby
         self._cleared_cooldown = False
         self.total = total
         self.spent = False
-        self._tools = _function_tools(run.tools)
+        self.retried_warm = False
+        self._tools = codex_wire.function_tools(run.tools)
         self._names = {str(tool["name"]) for tool in self._tools}
         self._connection: Connection | None = None
+        self._disabled: JsonObject | None = None
         self._thread = ""
         self._turn = ""
         self._words = ""
@@ -221,6 +202,7 @@ class _Turn:
         self._resets_at: float | None = None
         self._can_take_warm = warm_chat_sessions.can_take(run)
         self._completed = False
+        self._clean_completed = False
         self._ended = False
         self._redirected = False
         self._saw_activity = False
@@ -237,14 +219,7 @@ class _Turn:
         sign_in = self._sign_in = codex_subscription.signed_in_with(self._run.connection)
         if subscription_choice.atlas_folder_gone("chatgpt", sign_in):
             words = codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]
-            model_holds.noted(
-                self._run.connection,
-                words,
-                cause="chatgpt sign-in",
-                now=self._run.now(),
-                raises=True,
-                kind="subscription_auth",
-            )
+            self._note_auth_hold(words)
             yield self._failed(words, "your_key")
             return
         handle: WarmCodexSession | None = None
@@ -261,6 +236,8 @@ class _Turn:
                             yield event
                     if ending is not None:
                         parked = await self._maybe_park(handle, ending, request)
+                        if not parked:
+                            parked = maybe_recycle(self._run, handle, ending, self._recycle_state())
                         break
                     if not self._redirected:
                         break
@@ -290,29 +267,33 @@ class _Turn:
             ending = self._failed(NOT_FINISHED, "too_slow", retryable=True)
         except OSError:
             said = codex_subscription.not_installed(sign_in)
-            model_holds.noted(
-                self._run.connection,
-                said,
-                cause="chatgpt sign-in",
-                now=self._run.now(),
-                raises=True,
-                kind="subscription_auth",
-            )
+            self._note_auth_hold(said)
             ending = self._failed(said, "your_key")
         except CodexBroke as broke:
             logger.warning("the Codex thread failed: %s", broke)
-            ending = (
-                None
-                if reused and not self._saw_activity
-                else self._failed(NOT_FINISHED, "model_busy", retryable=True)
-            )
+            if reused and not self._saw_activity:
+                self.retried_warm = True
+                ending = None
+            else:
+                ending = self._failed(NOT_FINISHED, "model_busy", retryable=True)
         finally:
             if handle is not None and not parked:
                 await close_warm_codex(handle)
         if reused and not self._saw_activity and self._broke:
+            self.retried_warm = True
             return
         if ending is not None:
             yield ending
+
+    def _recycle_state(self) -> RecycleState:
+        return RecycleState(
+            clean_completed=self._clean_completed,
+            spent=self.spent,
+            has_error=self._error is not None,
+            broke=self._broke,
+            handed_over=self._handed_over,
+            redirected=self._redirected,
+        )
 
     def _warm_key(self, body: dict[str, object], sign_in: SignInFolder) -> CodexWarmKey:
         return CodexWarmKey(
@@ -321,7 +302,7 @@ class _Turn:
             model=self._chosen_model,
             effort=self._run.effort,
             instructions_sha256=text_digest(str(body["instructions"])),
-            tools_sha256=json_digest([_dynamic(tool) for tool in self._tools]),
+            tools_sha256=json_digest([codex_wire.dynamic_tool(tool) for tool in self._tools]),
             codex_home=os.environ.get("CODEX_HOME", ""),
         )
 
@@ -333,24 +314,29 @@ class _Turn:
             taken = self._run.warm_chats.take_codex(self._run.session_id, key, items)
             if taken is not None:
                 warm, delta = taken
-                reused = await self._try_reuse(warm, delta, sign_in)
-                if reused is not None:
+                if (reused := await self._try_reuse(warm, delta, sign_in)) is not None:
                     return reused
-        return await self._open_cold(body, items, key, sign_in)
+        if (
+            self._use_standby
+            and can_use_codex_standby(self._run)
+            and (standby := await self._try_standby(body, key, sign_in)) is not None
+        ):
+            return standby
+        return await self._open_cold(body, key, sign_in)
 
     async def _try_reuse(
         self, warm: WarmCodexSession, delta: list[JsonObject], sign_in: SignInFolder
     ) -> tuple[WarmCodexSession | None, MessageComplete | None, bool] | None:
         try:
-            found = await warm.opened.connection.request("account/read", {})
-            account, plan, email = codex_program.parse_account(found.get("account"))
-            checked = replace(warm.opened, account=account, plan=plan, email=email)
+            checked = await check_account(warm.opened)
             if (refused := self._refused(checked, sign_in)) is not None:
                 await close_warm_codex(warm)
                 return None, refused, False
-            self._connection = warm.opened.connection
-            self._thread = warm.thread_id
-            self._model = warm.model
+            self._connection, self._thread, self._model = (
+                warm.opened.connection,
+                warm.thread_id,
+                warm.model,
+            )
             runs.ran_on(self._model)
             await self._start_turn(follow_up(delta))
         except (CodexBroke, OSError):
@@ -359,27 +345,66 @@ class _Turn:
             return None
         return warm, None, True
 
+    async def _try_standby(
+        self, body: dict[str, object], key: CodexWarmKey, sign_in: SignInFolder
+    ) -> tuple[WarmCodexSession | None, MessageComplete | None, bool] | None:
+        assert self._run.warm_chats is not None
+        standby = self._run.warm_chats.take_codex_standby(standby_key_from_warm(key))
+        if standby is None:
+            return None
+        try:
+            checked = await check_account(standby.opened)
+            if (refused := self._refused(checked, sign_in)) is not None:
+                await codex_standby.close_standby(standby)
+                return None, refused, False
+            self._connection = checked.connection
+            self._disabled = standby.disabled
+            await self._start(checked, body)
+        except (CodexBroke, OSError):
+            await codex_standby.close_standby(standby)
+            self._connection = None
+            self._disabled = None
+            return None
+        warm = WarmCodexSession(
+            key,
+            standby.server,
+            checked,
+            self._thread,
+            self._model,
+            standby.folder,
+            HistorySnapshot(()),
+            disabled=standby.disabled,
+        )
+        return warm, None, True
+
     async def _open_cold(
         self,
         body: dict[str, object],
-        items: list[JsonObject],
         key: CodexWarmKey,
         sign_in: SignInFolder,
     ) -> tuple[WarmCodexSession | None, MessageComplete | None, bool]:
-        server, codex, folder = await open_codex_process(
+        started = await start_codex_process(
             self._codex, sign_in, chosen_model=self._chosen_model, effort=self._run.effort
         )
         try:
-            if (refused := self._refused(codex, sign_in)) is not None:
-                await close_codex_parts(server, folder)
+            if (refused := self._refused(started.opened, sign_in)) is not None:
+                await close_codex_parts(started.server, started.folder)
                 return None, refused, False
-            self._connection = codex.connection
-            await self._start(codex, body)
+            self._connection = started.opened.connection
+            self._disabled = started.disabled
+            await self._start(started.opened, body)
         except BaseException:
-            await close_codex_parts(server, folder)
+            await close_codex_parts(started.server, started.folder)
             raise
         warm = WarmCodexSession(
-            key, server, codex, self._thread, self._model, folder, HistorySnapshot(())
+            key,
+            started.server,
+            started.opened,
+            self._thread,
+            self._model,
+            started.folder,
+            HistorySnapshot(()),
+            disabled=started.disabled,
         )
         return warm, None, False
 
@@ -403,12 +428,7 @@ class _Turn:
         state = ParkState(self.spent, self._error is not None, self._handed_over)
         return can_park_warm(self._run, ending, state)
 
-    def _refused(
-        self, codex: codex_program.Opened, sign_in: SignInFolder
-    ) -> MessageComplete | None:
-        if (words := refused_words(codex.account, sign_in)) is None:
-            return None
-        logger.warning("Codex isn't signed in with ChatGPT: %s", codex.account)
+    def _note_auth_hold(self, words: str) -> None:
         model_holds.noted(
             self._run.connection,
             words,
@@ -417,12 +437,20 @@ class _Turn:
             raises=True,
             kind="subscription_auth",
         )
+
+    def _refused(
+        self, codex: codex_program.Opened, sign_in: SignInFolder
+    ) -> MessageComplete | None:
+        if (words := refused_words(codex.account, sign_in)) is None:
+            return None
+        logger.warning("Codex isn't signed in with ChatGPT: %s", codex.account)
+        self._note_auth_hold(words)
         return self._failed(words, "your_key")
 
     async def _start(self, codex: codex_program.Opened, body: dict[str, object]) -> None:
-        tools = [_dynamic(tool) for tool in self._tools]
+        tools = [codex_wire.dynamic_tool(tool) for tool in self._tools]
         self._thread, self._model = await codex_program.start_thread(
-            codex, tools, str(body["instructions"])
+            codex, tools, str(body["instructions"]), disabled=self._disabled
         )
         runs.ran_on(self._model)
         logger.info(
@@ -466,11 +494,13 @@ class _Turn:
                         case {"method": "item/tool/call", "id": asked}:
                             await self._connection.answer(
                                 asked,
-                                _answer(stopped_calls.CANCELLED_FOR_CORRECTION, success=False),
+                                codex_wire.tool_answer(
+                                    stopped_calls.CANCELLED_FOR_CORRECTION, success=False
+                                ),
                             )
                         case {"method": str() as method, "id": asked}:
                             await self._decline(method, asked)
-                        case {"method": "turn/completed"}:
+                        case {"method": "turn/completed"} if self._for_this_turn(message):
                             self._completed = True
                             return True
                         case _:
@@ -480,6 +510,7 @@ class _Turn:
 
     def _reset_for_follow_up(self) -> None:
         self._completed = False
+        self._clean_completed = False
         self._ended = False
         self._redirected = False
         self._words = ""
@@ -541,14 +572,7 @@ class _Turn:
             self._cleared_cooldown = True
 
     def _for_this_turn(self, message: JsonObject) -> bool:
-        raw_params = message.get("params")
-        if not isinstance(raw_params, dict):
-            return True
-        params = cast(JsonObject, raw_params)
-        turn_id: object = params.get("turnId")
-        if turn_id is None and isinstance(raw_turn := params.get("turn"), dict):
-            turn_id = cast(JsonObject, raw_turn).get("id")
-        return not (self._turn and isinstance(turn_id, str) and turn_id != self._turn)
+        return codex_wire.matches_turn(message, self._thread, self._turn)
 
     async def _took(self, message: JsonObject | _Ended) -> AsyncGenerator[RunEvent]:
         match message:
@@ -600,7 +624,7 @@ class _Turn:
         name = str(params.get("tool") or "")
         if name not in self._names or params.get("namespace"):
             logger.warning("refused Codex a tool that isn't Atlas's: %s", name)
-            await self._connection.answer(asked, _answer(NOT_ATLAS, success=False))
+            await self._connection.answer(asked, codex_wire.tool_answer(NOT_ATLAS, success=False))
             return
         call_id = str(params.get("callId") or f"codex_{uuid.uuid4().hex}")
         arguments = json.dumps(params.get("arguments") or {}, ensure_ascii=False)
@@ -608,7 +632,9 @@ class _Turn:
         async for event in self._step(call):
             yield event
         if not self._ended or self._redirected or self._settling_warm:
-            await self._connection.answer(asked, _answer(self._result(call), success=True))
+            await self._connection.answer(
+                asked, codex_wire.tool_answer(self._result(call), success=True)
+            )
 
     async def _step(self, call: ToolCall) -> AsyncGenerator[RunEvent]:
         run = self._run
@@ -713,20 +739,14 @@ class _Turn:
                     return [self._end(waiting)]
             said, why = failure(err, self._sign_in)
             if why == "your_key":
-                model_holds.noted(
-                    self._run.connection,
-                    said,
-                    cause="chatgpt sign-in",
-                    now=self._run.now(),
-                    raises=True,
-                    kind="subscription_auth",
-                )
+                self._note_auth_hold(said)
             logger.warning("Codex's turn failed: %s %s", status, err)
             return [self._failed(said, why, retryable=(why == "model_busy"))]
         if self._run.control.has_corrections and not self._run.control.stop_requested:
             self._redirected = True
             self._ended = True
             return []
+        self._clean_completed = True
         answered = MessageComplete("complete", words, usage=self.total, to_type=to_type)
         return [self._end(answered)]
 

@@ -17,9 +17,10 @@ import sqlite3
 import tempfile
 from collections.abc import Callable
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from atlas import config
 from atlas.config import Effort
@@ -30,12 +31,17 @@ from atlas.harness import (
     subscription_choice,
 )
 from atlas.harness.codex_app_server import AppServer, Connection
+from atlas.harness.events import MessageComplete
 from atlas.harness.wall_clock import utc_now
 from atlas.one_off_tasks import OneOffTasks
 from atlas.store import model_keys
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject
+
+if TYPE_CHECKING:
+    from atlas.harness.loop import RunContext
+    from atlas.harness.warm_chat_sessions import WarmCodexSession
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +80,58 @@ class StandbyCodex:
     disabled: JsonObject
     folder: tempfile.TemporaryDirectory[str]
     parked_at: float = 0.0
+
+
+@dataclass(frozen=True)
+class RecycleState:
+    """Turn-end flags required to decide whether a non-parked Codex server is clean to recycle."""
+
+    clean_completed: bool
+    spent: bool
+    has_error: bool
+    broke: bool
+    handed_over: bool
+    redirected: bool
+
+
+async def check_account(opened: codex_program.Opened) -> codex_program.Opened:
+    """Re-query `account/read` on an existing `codex app-server` to verify auth and liveness."""
+    found = await opened.connection.request("account/read", {})
+    account, plan, email = codex_program.parse_account(found.get("account"))
+    return replace(opened, account=account, plan=plan, email=email)
+
+
+def maybe_recycle(
+    run: RunContext,
+    handle: WarmCodexSession,
+    ending: MessageComplete,
+    state: RecycleState,
+) -> bool:
+    """Recycle a cleanly completed non-parked Codex process into the warm standby pool."""
+    if (
+        run.warm_chats is None
+        or run.tool_context.run.kind.sealed
+        or not state.clean_completed
+        or ending.status != "complete"
+        or ending.stalled
+        or state.spent
+        or state.has_error
+        or state.broke
+        or state.handed_over
+        or state.redirected
+        or run.control.stop_requested
+        or run.control.restart_requested
+    ):
+        return False
+    key = CodexStandbyKey(
+        codex=handle.key.codex,
+        sign_in=handle.key.sign_in,
+        model=handle.key.model,
+        effort=handle.key.effort,
+        codex_home=handle.key.codex_home,
+    )
+    entry = StandbyCodex(key, handle.server, handle.opened, handle.disabled, handle.folder)
+    return run.warm_chats.recycle_codex_standby(entry)
 
 
 async def close_codex_parts(

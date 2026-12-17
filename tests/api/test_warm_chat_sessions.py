@@ -535,3 +535,137 @@ def test_resumed_subagent_reuses_warm_codex_session(
     assert len(children[0].prompts) == 2
     assert "Now check Globex renewal." in children[0].prompts[1]
     assert "The chat so far" not in children[0].prompts[1]
+
+
+def _run_codex_routine(rpc: Rpc, fake_codex: FakeCodex, name: str, instruction: str) -> str:
+    from tests.waits import until
+
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": name,
+            "instruction": instruction,
+            "trigger": {"kind": "schedule", "cron": "0 9 * * *"},
+        },
+    )["routine"]
+    fake_codex.turn(
+        CodexStep(Call("UpdateRoutineProgress", {"action": "update", "quiet": True})),
+        CodexStep(f"Done: {name}."),
+        when=lambda s: instruction in s.prompt or instruction in s.instructions,
+    )
+    task_id = str(rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"])
+    until(
+        lambda: (
+            next(
+                t
+                for t in rpc.call("task.list", {"task_id": task_id})["tasks"]
+                if t["id"] == task_id
+            )["status"]
+            == "completed"
+        )
+    )
+    return task_id
+
+
+def test_codex_sequential_one_shot_routines_reuse_standby_process_with_isolated_threads(
+    rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
+) -> None:
+    _run_codex_routine(rpc, fake_codex, "Morning check", "Check morning inbox")
+    clock.now += timedelta(seconds=60)
+    _run_codex_routine(rpc, fake_codex, "Evening check", "Check evening inbox")
+
+    assert len(fake_codex.started) == 1
+    assert len(fake_codex.runs) == 2
+    first, second = fake_codex.runs
+    assert first.thread_id == "thread-1"
+    assert second.thread_id == "thread-2"
+    assert first.thread is not None and second.thread is not None
+    assert first.thread.get("ephemeral") is True and second.thread.get("ephemeral") is True
+    assert "Check morning inbox" in first.prompt
+    assert "Check evening inbox" in second.prompt
+    assert "Check morning inbox" not in second.prompt
+
+
+def test_codex_standby_falls_back_cold_when_idle_process_dies(
+    rpc: Rpc, fake_codex: FakeCodex, monkeypatch: Any
+) -> None:
+    _run_codex_routine(rpc, fake_codex, "First check", "Check alpha updates")
+    assert len(fake_codex.started) == 1
+    first_server = fake_codex.servers[0]
+
+    async def broken_send(_message: Json) -> None:
+        raise CodexBroke("standby process died while idle")
+
+    monkeypatch.setattr(first_server, "send", broken_send)
+
+    _run_codex_routine(rpc, fake_codex, "Second check", "Check beta updates")
+
+    assert len(fake_codex.started) == 2
+    assert fake_codex.started[0].closed
+    assert len(fake_codex.runs) == 2
+    assert "Check beta updates" in fake_codex.runs[1].prompt
+
+
+def test_codex_standby_refuses_when_account_switches_to_api_key_while_idle(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    _run_codex_routine(rpc, fake_codex, "Morning check", "Check morning inbox")
+    assert len(fake_codex.started) == 1
+    fake_codex.account = "apiKey"
+
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Run on API key?")
+
+    assert events[-1]["payload"]["status"] == "error"
+    assert events[-1]["payload"]["error"] == ON_AN_API_KEY
+    assert len([s for s in fake_codex.started if s.tools]) == 1
+    assert fake_codex.started[0].closed
+
+
+def test_codex_standby_evicts_on_effort_change_and_boots_fresh_with_new_effort(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    _run_codex_routine(rpc, fake_codex, "High check", "Check high effort")
+    assert len(fake_codex.started) == 1
+    assert not fake_codex.started[0].closed
+
+    rpc.call("model_key.set_effort", {"effort": "low"})
+    assert fake_codex.started[0].closed
+
+    _run_codex_routine(rpc, fake_codex, "Low check", "Check low effort")
+    assert len(fake_codex.started) == 2
+    assert fake_codex.runs[-1].models is not None
+    assert fake_codex.runs[-1].models["models"][0]["default_reasoning_level"] == "low"
+
+
+def test_codex_standby_from_routine_serves_fresh_chat_and_warm_follow_up_on_one_process(
+    rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
+) -> None:
+    _run_codex_routine(rpc, fake_codex, "Pre-chat check", "Check inbox before chat")
+    clock.now += timedelta(seconds=30)
+
+    fake_codex.turn(
+        CodexStep(_codex_said(ANSWER, "call_send_1")),
+        when=lambda s: "Who is Dana?" in s.prompt,
+    )
+    fake_codex.turn(
+        CodexStep(_codex_said("Still no Dana.", "call_send_2")),
+        when=lambda s: "Any luck?" in s.prompt,
+    )
+    session = rpc.call("session.create")["session_id"]
+    first = rpc.submit(session, "Who is Dana?")
+    clock.now += timedelta(seconds=30)
+    second = rpc.submit(session, "Any luck?")
+
+    assert _sent(first) == [ANSWER]
+    assert _sent(second) == ["Still no Dana."]
+    assert len([s for s in fake_codex.started if s.tools]) == 1
+    assert len(fake_codex.runs) == 2
+    routine_run, chat_run = fake_codex.runs
+    assert routine_run.thread_id == "thread-1"
+    assert chat_run.thread_id == "thread-2"
+    assert "UpdateRoutineProgress" in routine_run.tools
+    assert "SendToUser" in chat_run.tools
+    assert len(chat_run.prompts) == 2
+    assert "Any luck?" in chat_run.prompts[1]
+    assert "The chat so far" not in chat_run.prompts[1]

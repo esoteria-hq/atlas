@@ -312,8 +312,9 @@ class Agent:
         self._titler.name_waiting()
 
     def warm_side_calls(self) -> None:
-        """Pre-warm the active subscription's lightweight side-call worker on engine start."""
+        """Pre-warm the active subscription's side-call and standby workers on engine start."""
         self._side_pool.warm_for(self._connection)
+        self.warm_chats.warm_codex_standby(self._connection)
 
     async def aclose(self) -> None:
         """Stop background workers, warm sessions, and owned one-off tasks on engine close."""
