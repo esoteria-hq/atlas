@@ -192,6 +192,9 @@ export function CodingJobCardInChat({ card }: { card: CodingJobCard }) {
         <Button variant="quiet" size="sm" aria-pressed={open} onClick={toggle}>
           {open ? "Hide" : "Open"}
         </Button>
+        <Button variant="quiet" size="sm" onClick={() => navigator.go("code", { id: card.id })}>
+          Open in Code
+        </Button>
         {pr && (
           <a
             href={pr.url}
@@ -224,6 +227,7 @@ function CodingJobGroup({ cards }: { cards: CodingJobCard[] }) {
 
 function CodingJobRow({ card }: { card: CodingJobCard }) {
   const { toggle } = usePaneToggle(codingJobItem(card));
+  const navigator = useNavigator();
   const stop = useStop(card);
   const pr = card.pull_request;
   return (
@@ -273,6 +277,14 @@ function CodingJobRow({ card }: { card: CodingJobCard }) {
       <span role="status" className="flex flex-none">
         <CardStatePill state={PILL[card.state]} />
       </span>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={`Open ${card.title} in Code`}
+        onClick={() => navigator.go("code", { id: card.id })}
+      >
+        Code
+      </Button>
       {UNDER_WAY.has(card.state) && (
         <Button
           variant="ghost"

@@ -669,6 +669,7 @@ describe("ComposerModelPicker", () => {
     });
     const { engine, sent } = stubEngine({
       "model_key.get": view,
+      "model_key.models": { models: [], listed: false },
       "model_key.save": view,
     });
     const { user } = mount(<ComposerModelPicker />, engine);
@@ -682,6 +683,64 @@ describe("ComposerModelPicker", () => {
       }),
     );
     expect(sent.some((each) => each.method === "model_key.programs")).toBe(false);
+  });
+
+  it("loads the full live provider model catalog on open, filters it, and switches models", async () => {
+    stubBridge();
+    const view = modelKeyOf({
+      use: "own-key",
+      provider: "openai",
+      model: "gpt-5.4-mini",
+      providers: [
+        {
+          name: "openai",
+          shown: "OpenAI",
+          models: ["gpt-5.4", "gpt-5.4-mini"],
+          keys_page: null,
+          free_tier: null,
+        },
+      ],
+    });
+    const liveCatalog = [
+      "gpt-5.4",
+      "gpt-5.4-mini",
+      "gpt-5.4-nano",
+      "o3",
+      "o4-mini",
+      "gpt-4.1",
+      "gpt-4.1-mini",
+      "gpt-4.1-nano",
+    ].map((name, index) => ({ name, shown: name, recommended: index < 2, efforts: null }));
+    const { engine, sent } = stubEngine({
+      "model_key.get": view,
+      "model_key.models": { models: liveCatalog, listed: true },
+      "model_key.save": view,
+    });
+    const { user } = mount(<ComposerModelPicker />, engine);
+
+    // Live catalog is only queried once the user opens the picker.
+    const trigger = await screen.findByRole("button", { name: "Model and reasoning effort" });
+    expect(sent.some((each) => each.method === "model_key.models")).toBe(false);
+
+    await user.click(trigger);
+    const filter = await screen.findByRole("textbox", { name: "Filter models" });
+    const models = screen.getByRole("radiogroup", { name: "Model" });
+    expect(within(models).getByRole("radio", { name: "o4-mini" })).toBeInTheDocument();
+
+    await user.type(filter, "o4");
+    expect(
+      within(models)
+        .getAllByRole("radio")
+        .map((radio) => radio.textContent),
+    ).toEqual(["o4-mini"]);
+
+    await user.click(within(models).getByRole("radio", { name: "o4-mini" }));
+    await waitFor(() =>
+      expect(sent).toContainEqual({
+        method: "model_key.save",
+        params: { provider: "openai", model: "o4-mini", key: null },
+      }),
+    );
   });
 });
 

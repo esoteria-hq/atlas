@@ -719,4 +719,18 @@ describe("the coding job card", () => {
     expect(within(work).getByText("Output")).toBeInTheDocument();
     expect(within(work).getByText("2 passed in 0.42s")).toBeInTheDocument();
   });
+
+  it("jumps directly to the job in Code mode from Open in Code", async () => {
+    const { user } = await launched({ jobs: [{ id: "job-code-7", state: "working" }] });
+    const card = await theCard();
+    await user.click(within(card).getByRole("button", { name: "Open in Code" }));
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("button", { name: "Code" })
+          .some((button) => button.getAttribute("aria-pressed") === "true"),
+      ).toBe(true),
+    );
+    expect(await screen.findByRole("heading", { name: TITLE })).toBeInTheDocument();
+  });
 });
