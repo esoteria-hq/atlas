@@ -543,12 +543,13 @@ class _Turn:
             self._cleared_cooldown = True
 
     def _for_this_turn(self, message: JsonObject) -> bool:
-        params = message.get("params")
-        if not isinstance(params, dict):
+        raw_params = message.get("params")
+        if not isinstance(raw_params, dict):
             return True
-        turn_id = params.get("turnId")
-        if turn_id is None and isinstance(turn := params.get("turn"), dict):
-            turn_id = turn.get("id")
+        params = cast(JsonObject, raw_params)
+        turn_id: object = params.get("turnId")
+        if turn_id is None and isinstance(raw_turn := params.get("turn"), dict):
+            turn_id = cast(JsonObject, raw_turn).get("id")
         return not (self._turn and isinstance(turn_id, str) and turn_id != self._turn)
 
     async def _took(self, message: JsonObject | _Ended) -> AsyncGenerator[RunEvent]:

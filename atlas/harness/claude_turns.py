@@ -790,8 +790,9 @@ class _Turn:
         return {"content": [{"type": "text", "text": await asked.answer}]}
 
     async def pre_tool_use(
-        self, data: HookInput, tool_use_id: str | None, _context: HookContext
+        self, data: HookInput, tool_use_id: str | None, context: HookContext
     ) -> HookJSONOutput:
+        del context
         if tool_use_id and data["hook_event_name"] == "PreToolUse":
             self._ids[(data["tool_name"], argument_key(data["tool_input"]))].append(tool_use_id)
         return {}

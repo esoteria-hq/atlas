@@ -255,9 +255,7 @@ def test_session_delete_closes_parked_warm_session(rpc: Rpc, fake_claude: FakeCl
 
 
 def test_routine_run_does_not_park_warm_session(rpc: Rpc, fake_claude: FakeClaude) -> None:
-    import time
-
-    from tests.waits import HANG_GUARD
+    from tests.waits import until
 
     routine = rpc.call(
         "routine.save",
@@ -272,12 +270,12 @@ def test_routine_run_does_not_park_warm_session(rpc: Rpc, fake_claude: FakeClaud
         ClaudeStep("Nothing changed."),
     )
     task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-    deadline = time.monotonic() + HANG_GUARD
-    while time.monotonic() < deadline:
-        task = rpc.call("task.list", {"task_id": task_id})["tasks"][0]
-        if task["status"] in {"completed", "failed", "waiting", "stopped"}:
-            break
-        time.sleep(0.01)
+    until(
+        lambda: (
+            rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"]
+            in {"completed", "failed", "waiting", "stopped"}
+        )
+    )
 
     [run] = fake_claude.sessions
     assert run.closed

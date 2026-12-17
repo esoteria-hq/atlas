@@ -390,9 +390,7 @@ class Agent:
         model = session_fork.model_for_run(self._connection, session_id, kind, self._model_of(kind))
         with transaction(self._connection):
             if truncate_before is not None:
-                deactivate_from(self._connection, session_id, truncate_before)
-                tell_again_from(self._connection, session_id, truncate_before)
-                self.warm_chats.evict(session_id)
+                self._truncate(session_id, truncate_before)
             prompt, tools, refreshed = self._frozen(
                 *(session_id, trigger, toolset, instructions, now, zone, surface),
                 parent_id=parent_id,
@@ -778,6 +776,11 @@ class Agent:
         return frozen_prompt.rebuilt(
             self._connection, session_id, model=model, parent_id=parent_id, subagent=subagent
         )
+
+    def _truncate(self, session_id: str, truncate_before: int) -> None:
+        deactivate_from(self._connection, session_id, truncate_before)
+        tell_again_from(self._connection, session_id, truncate_before)
+        self.warm_chats.evict(session_id)
 
     def _model_of(self, subagent_type: str | None) -> str:
         return model_transports.model_of(self._language_model.model, subagent_type)

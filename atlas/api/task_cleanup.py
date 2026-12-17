@@ -89,7 +89,6 @@ async def forget_session(
     message_files.delete_session(database, session_id)
     comebacks.hand_back(database, held, now=now)
     agent.status_lines.clear(session_id)
-    agent.warm_chats.evict(session_id)
     sessions.forget(session_id)
     sent_pictures.forget(session_id)
 
