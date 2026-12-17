@@ -55,6 +55,9 @@ type OneOffKind = Literal[
     # Pre-warming and non-blocking teardown of subscription side-call workers
     # (`harness.side_workers`).
     "side_worker",
+    # Non-blocking teardown of parked warm subscription chat sessions
+    # (`harness.warm_chat_sessions`).
+    "warm_chat",
     # Fast continual-harness refinement triggered by user draft revisions
     # (`api.self_improvement_hooks`).
     "fast_refiner",

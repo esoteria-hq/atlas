@@ -75,6 +75,7 @@ from atlas.harness.request_size import input_tokens
 from atlas.harness.send_stream import SendStreamParser
 from atlas.harness.speaking import spoken
 from atlas.harness.tool_round import run_tool_round as _tool_round
+from atlas.harness.warm_chat_sessions import WarmChatPool
 from atlas.pictures import Picture
 from atlas.store import (
     checkpoints,
@@ -132,6 +133,7 @@ class RunContext:
     answer_filter: Callable[[str], str] | None = None
     tool_answers: ToolAnswers | None = None
     cache_scope: str | None = None
+    warm_chats: WarmChatPool | None = None
     skill_note: str = ""
     relevant_skills: str = ""
     recorded_tool_outputs: dict[str, str] = field(default_factory=dict[str, str])
@@ -190,6 +192,8 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
     ):
         turns = sub_turns
     else:
+        if run.warm_chats is not None:
+            run.warm_chats.evict(run.session_id)
         turns = _turns(run, offered)
     if run.speaks:
         turns = spoken(

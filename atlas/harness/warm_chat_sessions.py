@@ -1,0 +1,388 @@
+"""Warm per-chat subscription sessions (`claude` and `codex app-server`) across user turns.
+
+Consecutive messages in an interactive chat reuse the live CLI process and its in-memory transcript
+so follow-up turns skip subprocess boot and hit the provider's prompt cache via
+`claude_history.follow_up()`. Any divergence (idle TTL, settings/model/effort/sign-in/prompt/tools
+change, compaction, edit/truncate, backend switch, or dead subprocess) closes the parked session
+and falls back cleanly to a fresh cold session rebuilt from Atlas's database.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import tempfile
+from collections.abc import Awaitable, Callable, Sequence
+from contextlib import suppress
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Protocol
+
+from pydantic import SecretStr
+
+from atlas.config import Effort
+from atlas.harness import codex_app_server, codex_program, codex_subscription
+from atlas.harness.claude_history import ATLAS_TOOLS
+from atlas.harness.codex_app_server import AppServer, Connection
+from atlas.harness.wall_clock import utc_now
+from atlas.one_off_tasks import OneOffTasks
+from atlas.store.model_keys import SignInFolder
+from atlas.store.sessions import JsonObject
+
+if TYPE_CHECKING:
+    from claude_agent_sdk.types import (
+        HookContext,
+        HookInput,
+        HookJSONOutput,
+        PermissionResult,
+        ToolPermissionContext,
+    )
+
+    from atlas.harness.claude_subscription import ClaudeSignIn
+    from atlas.harness.claude_turns import ClaudeClient
+    from atlas.harness.loop import RunContext
+
+logger = logging.getLogger(__name__)
+
+IDLE_TTL_SECONDS = 300.0
+MAX_WARM_SESSIONS = 8
+
+
+def text_digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def json_digest(value: object) -> str:
+    encoded = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def sign_in_digest(sign_in: ClaudeSignIn) -> str:
+    if isinstance(sign_in, SecretStr):
+        return f"token:{text_digest(sign_in.get_secret_value())}"
+    return sign_in
+
+
+def eligible(run: RunContext) -> bool:
+    """True when `run` is an interactive user chat eligible to reuse a warm CLI session."""
+    return (
+        run.warm_chats is not None
+        and run.tool_answers is None
+        and run.tool_context.run.kind.users_chat
+        and not run.tool_context.run.subagent
+    )
+
+
+@dataclass(frozen=True)
+class HistorySnapshot:
+    """Cryptographic digest of each `body["input"]` item at the end of a clean turn."""
+
+    digests: tuple[str, ...]
+
+
+def snapshot_history(items: Sequence[JsonObject]) -> HistorySnapshot:
+    return HistorySnapshot(tuple(json_digest(item) for item in items))
+
+
+def follow_up_delta(
+    previous: HistorySnapshot, current: Sequence[JsonObject]
+) -> list[JsonObject] | None:
+    """Return strictly appended items after `previous`, or None if earlier history diverged."""
+    prefix_len = len(previous.digests)
+    if len(current) <= prefix_len:
+        return None
+    for index, expected in enumerate(previous.digests):
+        if json_digest(current[index]) != expected:
+            return None
+    return list(current[prefix_len:])
+
+
+@dataclass(frozen=True)
+class ClaudeWarmKey:
+    claude: Path
+    sign_in_key: str
+    model: str | None
+    effort: str | None
+    instructions_sha256: str
+    tools_sha256: str
+    cwd: Path
+
+
+@dataclass(frozen=True)
+class CodexWarmKey:
+    codex: Path
+    sign_in: SignInFolder
+    model: str | None
+    effort: Effort
+    instructions_sha256: str
+    tools_sha256: str
+    codex_home: str
+
+
+class ClaudeTurnDelegate(Protocol):
+    async def handle_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]: ...
+
+    async def pre_tool_use(
+        self, data: HookInput, tool_use_id: str | None, context: HookContext
+    ) -> HookJSONOutput: ...
+
+
+class ClaudeSessionBridge:
+    """Stable callback bridge bound once to `ClaudeAgentOptions` and rebound per turn."""
+
+    def __init__(
+        self,
+        allowed_names: frozenset[str],
+        *,
+        not_atlas: str,
+        not_answered: str,
+    ) -> None:
+        self._allowed = allowed_names
+        self._not_atlas = not_atlas
+        self._not_answered = not_answered
+        self._active: ClaudeTurnDelegate | None = None
+
+    def bind(self, delegate: ClaudeTurnDelegate) -> None:
+        self._active = delegate
+
+    def unbind(self) -> None:
+        self._active = None
+
+    def handler(self, name: str) -> Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]:
+        async def handle(arguments: dict[str, Any]) -> dict[str, Any]:
+            active = self._active
+            if active is None:
+                return {"content": [{"type": "text", "text": self._not_answered}]}
+            return await active.handle_tool(name, arguments)
+
+        return handle
+
+    async def pre_tool_use(
+        self, data: HookInput, tool_use_id: str | None, context: HookContext
+    ) -> HookJSONOutput:
+        active = self._active
+        if active is None:
+            return {}
+        return await active.pre_tool_use(data, tool_use_id, context)
+
+    async def may_use(
+        self, name: str, _arguments: dict[str, Any], _context: ToolPermissionContext
+    ) -> PermissionResult:
+        from claude_agent_sdk.types import PermissionResultAllow, PermissionResultDeny
+
+        if name.startswith(ATLAS_TOOLS) and name.removeprefix(ATLAS_TOOLS) in self._allowed:
+            return PermissionResultAllow()
+        logger.warning("refused Claude a tool that isn't Atlas's: %s", name)
+        return PermissionResultDeny(message=self._not_atlas)
+
+
+@dataclass
+class WarmClaudeSession:
+    key: ClaudeWarmKey
+    client: ClaudeClient
+    bridge: ClaudeSessionBridge
+    folder: tempfile.TemporaryDirectory[str]
+    model: str | None
+    history: HistorySnapshot
+    parked_at: float = 0.0
+
+    def instructions_intact(self) -> bool:
+        return (Path(self.folder.name) / "instructions.md").is_file()
+
+
+@dataclass
+class WarmCodexSession:
+    key: CodexWarmKey
+    server: AppServer
+    opened: codex_program.Opened
+    thread_id: str
+    model: str
+    folder: tempfile.TemporaryDirectory[str]
+    history: HistorySnapshot
+    parked_at: float = 0.0
+
+
+type WarmSession = WarmClaudeSession | WarmCodexSession
+
+
+async def close_warm_claude(entry: WarmClaudeSession) -> None:
+    entry.bridge.unbind()
+    try:
+        with suppress(Exception):
+            await entry.client.__aexit__(None, None, None)
+    finally:
+        with suppress(OSError):
+            entry.folder.cleanup()
+
+
+async def close_warm_codex(entry: WarmCodexSession) -> None:
+    await close_codex_parts(entry.server, entry.folder)
+
+
+async def close_codex_parts(
+    server: AppServer | None, folder: tempfile.TemporaryDirectory[str]
+) -> None:
+    try:
+        if server is not None:
+            with suppress(OSError):
+                await server.close()
+    finally:
+        with suppress(OSError):
+            folder.cleanup()
+
+
+async def open_codex_process(
+    codex: Path,
+    sign_in: SignInFolder,
+    *,
+    chosen_model: str | None,
+    effort: Effort,
+) -> tuple[AppServer, codex_program.Opened, tempfile.TemporaryDirectory[str]]:
+    """Start `codex app-server` and complete `initialize` + `account/read`, returning raw handles
+    owned by the caller (so a warm chat session can keep them alive past a single turn)."""
+    folder = codex_subscription.work_folder()
+    work = Path(folder.name) / "work"
+    work.mkdir(exist_ok=True)
+    models = codex_program.write_models(Path(folder.name), chosen_model, effort, sign_in=sign_in)
+    argv = codex_program.arguments(codex, models, chosen_model, effort, sign_in=sign_in)
+    server: AppServer | None = None
+    try:
+        server = await codex_app_server.start(argv, codex_program.environment(sign_in), work)
+        connection = Connection(server)
+        hello = await connection.request(
+            "initialize",
+            {
+                "clientInfo": {"name": "atlas", "title": "Atlas", "version": "1"},
+                "capabilities": {"experimentalApi": True},
+            },
+        )
+        await connection.notify("initialized")
+        found = await connection.request("account/read", {})
+        account, plan, email = codex_program.parse_account(found.get("account"))
+        version = codex_program.parse_version(hello.get("userAgent"))
+        opened = codex_program.Opened(connection, work, account, plan, email, version)
+    except BaseException:
+        await close_codex_parts(server, folder)
+        raise
+    return server, opened, folder
+
+
+async def _close_entry(entry: WarmSession) -> None:
+    if isinstance(entry, WarmClaudeSession):
+        await close_warm_claude(entry)
+    else:
+        await close_warm_codex(entry)
+
+
+class WarmChatPool:
+    """Engine-scoped warm session pool for interactive Claude and Codex subscription chats."""
+
+    def __init__(
+        self,
+        *,
+        one_offs: OneOffTasks,
+        clock: Callable[[], datetime] = utc_now,
+        idle_ttl_seconds: float = IDLE_TTL_SECONDS,
+        max_sessions: int = MAX_WARM_SESSIONS,
+    ) -> None:
+        self._one_offs = one_offs
+        self._clock = clock
+        self._idle_ttl = idle_ttl_seconds
+        self._max_sessions = max_sessions
+        self._closed = False
+        self._sessions: dict[str, WarmSession] = {}
+        self._closing: dict[int, WarmSession] = {}
+
+    def active_count(self) -> int:
+        return len(self._sessions)
+
+    def take_claude(
+        self, session_id: str, key: ClaudeWarmKey, items: Sequence[JsonObject]
+    ) -> tuple[WarmClaudeSession, list[JsonObject]] | None:
+        entry = self._sessions.pop(session_id, None)
+        if entry is None:
+            return None
+        if not isinstance(entry, WarmClaudeSession) or not self._fresh(entry.parked_at):
+            self._schedule_close(entry)
+            return None
+        if entry.key != key or not entry.instructions_intact():
+            self._schedule_close(entry)
+            return None
+        delta = follow_up_delta(entry.history, items)
+        if delta is None:
+            self._schedule_close(entry)
+            return None
+        return entry, delta
+
+    def take_codex(
+        self, session_id: str, key: CodexWarmKey, items: Sequence[JsonObject]
+    ) -> tuple[WarmCodexSession, list[JsonObject]] | None:
+        entry = self._sessions.pop(session_id, None)
+        if entry is None:
+            return None
+        if not isinstance(entry, WarmCodexSession) or not self._fresh(entry.parked_at):
+            self._schedule_close(entry)
+            return None
+        if entry.key != key:
+            self._schedule_close(entry)
+            return None
+        delta = follow_up_delta(entry.history, items)
+        if delta is None:
+            self._schedule_close(entry)
+            return None
+        return entry, delta
+
+    def park(self, session_id: str, entry: WarmSession) -> None:
+        if self._closed:
+            self._schedule_close(entry)
+            return
+        entry.parked_at = self._clock().timestamp()
+        previous = self._sessions.pop(session_id, None)
+        if previous is not None and previous is not entry:
+            self._schedule_close(previous)
+        self._sessions[session_id] = entry
+        while len(self._sessions) > self._max_sessions:
+            oldest_id = min(self._sessions, key=lambda sid: self._sessions[sid].parked_at)
+            self._schedule_close(self._sessions.pop(oldest_id))
+
+    def evict(self, session_id: str) -> None:
+        entry = self._sessions.pop(session_id, None)
+        if entry is not None:
+            self._schedule_close(entry)
+
+    def evict_all(self) -> None:
+        entries = list(self._sessions.values())
+        self._sessions.clear()
+        for entry in entries:
+            self._schedule_close(entry)
+
+    def sweep_idle(self) -> int:
+        expired = [sid for sid, entry in self._sessions.items() if not self._fresh(entry.parked_at)]
+        for sid in expired:
+            self._schedule_close(self._sessions.pop(sid))
+        return len(expired)
+
+    async def aclose(self) -> None:
+        self._closed = True
+        entries = [*self._sessions.values(), *self._closing.values()]
+        self._sessions.clear()
+        self._closing.clear()
+        for entry in entries:
+            await _close_entry(entry)
+
+    def _fresh(self, parked_at: float) -> bool:
+        return not self._closed and (self._clock().timestamp() - parked_at) <= self._idle_ttl
+
+    def _schedule_close(self, entry: WarmSession) -> None:
+        key = id(entry)
+        self._closing[key] = entry
+
+        async def _finish() -> None:
+            try:
+                await _close_entry(entry)
+            finally:
+                self._closing.pop(key, None)
+
+        self._one_offs.spawn("warm_chat", _finish())

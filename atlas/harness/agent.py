@@ -26,6 +26,7 @@ from atlas.harness import (
     session_fork,
     task_authority,
     task_endings,
+    warm_chat_sessions,
 )
 from atlas.harness.auto_review_runs import RunReviews
 from atlas.harness.compression import Compressor
@@ -153,6 +154,7 @@ class Agent:
         self._own_one_offs, self._restarting = one_offs is None, False
         self._messages = RunMessages(connection, self.owner)
         self._side_pool = SideCallPool(one_offs=self.one_offs, clock=clock)
+        self.warm_chats = warm_chat_sessions.WarmChatPool(one_offs=self.one_offs, clock=clock)
         reviewer = auto_review.reviewer(
             reviewer_openai, connection, clock=clock, side_pool=self._side_pool
         )
@@ -210,42 +212,33 @@ class Agent:
             return await self._inspect_action(name, args, context)
         raise ValueError("This action cannot be inspected here.")
 
-    async def inspect_mcp_effect(self, args: JsonObject) -> JsonObject:
-        """What a custom or hosted MCP call would do (`mcp_effects`: read, change, send or spend),
-        as the model's own calls are checked: for a call an MCP App card makes."""
-        return await mcp_effects.inspect(self._asking(), args)
+    def inspect_mcp_effect(self, args: JsonObject) -> Awaitable[JsonObject]:
+        return mcp_effects.inspect(self._asking(), args)
 
-    async def read_routine(
+    def read_routine(
         self, sentence: str, skill: str = "", *, editing: JsonObject | None = None
-    ) -> JsonObject:
-        """The sentence read as a draft routine, written by `skill` (the writing-routines skill's
-        text, which the caller loads) when given; with `editing`, as the change to that saved
-        routine (its name, instruction and description)."""
-        return await routine_reading.read(self._asking(), sentence, skill, editing=editing)
+    ) -> Awaitable[JsonObject]:
+        return routine_reading.read(self._asking(), sentence, skill, editing=editing)
 
     async def request_guard(
         self, task: tasks.Task, name: str, arguments: JsonObject
     ) -> Callable[[], None] | str:
-        """Check an exact preparatory read under current task authority; return its dispatch
-        guard or the refusal without reaching the requested source."""
         checked = await within_scope(name, arguments, self._tool_context(task, RunControl()))
         if isinstance(checked, str):
             return checked
         assert checked.decision.authority_guard is not None
         return checked.decision.authority_guard
 
-    async def read_app_act(
+    def read_app_act(
         self, words: str, shown: app_act_reading.Shown = app_act_reading.A_LIT_CARD
-    ) -> app_act_reading.AppAct:
-        return await app_act_reading.read(self._asking(), words, shown)
+    ) -> Awaitable[app_act_reading.AppAct]:
+        return app_act_reading.read(self._asking(), words, shown)
 
-    async def revise_draft(
+    def revise_draft(
         self, draft: str, fields: Mapping[str, draft_revising.FieldValue], words: str
-    ) -> draft_revising.Revision | None:
-        """What the user's `words` make of a waiting card's `fields`: rewritten, or unclear or not
-        possible with the reason; None when unusable."""
+    ) -> Awaitable[draft_revising.Revision | None]:
         today = self._clock().astimezone(rep_timezone() or UTC).strftime("%A %Y-%m-%d")
-        return await draft_revising.rewrite(
+        return draft_revising.rewrite(
             self._asking(), draft=draft, fields=fields, words=words, today=today
         )
 
@@ -268,6 +261,7 @@ class Agent:
                 and (found.stop_requested or tasks.terminal(found))
             ):
                 self.status_lines.clear(found.session_id)
+                self.warm_chats.evict(found.session_id)
             pending.extend(child.id for child in tasks.children(self._connection, current))
 
     def stop_all(self) -> int:
@@ -276,6 +270,7 @@ class Agent:
         for control in controls:
             control.stop()
         self._first_pictures.clear()
+        self.warm_chats.evict_all()
         return len(controls)
 
     def rebuild_prompts(self) -> None:
@@ -283,6 +278,7 @@ class Agent:
         frozen_prompt.rebuild_every(self._connection)
         drop_notes_holding(self._connection, MEMORY_CHANGED)
         drop_notes_holding(self._connection, RECALLED_MEMORY)
+        self.warm_chats.evict_all()
 
     def steer(self, task_id: str, text: str) -> Correction | None:
         """Hand the run of `task_id` going in this engine `text` before its next model call, as the
@@ -306,12 +302,12 @@ class Agent:
         """The engine is stopping: every run going, and any that starts after this, finishes the
         step it is on and gives its task back ready (`RunControl.yield_for_restart`)."""
         self._restarting = True
+        self.warm_chats.evict_all()
         for control in self._controls.values():
             control.yield_for_restart()
 
     def name_waiting_chats(self) -> None:
-        """Name the user's chats still waiting for a name, in the background
-        (`Titler.name_waiting`). Call it on the event loop as the engine starts."""
+        """Name the user's chats still waiting for a name (`Titler.name_waiting`)."""
         self._titler.name_waiting()
 
     def warm_side_calls(self) -> None:
@@ -319,9 +315,9 @@ class Agent:
         self._side_pool.warm_for(self._connection)
 
     async def aclose(self) -> None:
-        """Stop the title and status-line calls left going, when its one-off tasks are its own;
-        the engine's close before it (`api.own_work`)."""
+        """Stop background workers, warm sessions, and owned one-off tasks on engine close."""
         self.status_lines.close()
+        await self.warm_chats.aclose()
         await self._side_pool.aclose()
         if self._own_one_offs:
             await self.one_offs.aclose()
@@ -396,6 +392,7 @@ class Agent:
             if truncate_before is not None:
                 deactivate_from(self._connection, session_id, truncate_before)
                 tell_again_from(self._connection, session_id, truncate_before)
+                self.warm_chats.evict(session_id)
             prompt, tools, refreshed = self._frozen(
                 *(session_id, trigger, toolset, instructions, now, zone, surface),
                 parent_id=parent_id,
@@ -522,6 +519,7 @@ class Agent:
                 answer_filter=answer_filter,
                 tool_answers=self._tool_answers,
                 cache_scope=session_fork.cache_scope(self._connection, task),
+                warm_chats=self.warm_chats,
                 prefix_refreshed=prefix_refreshed,
             )
         )
@@ -776,12 +774,9 @@ class Agent:
         subagent: tuple[str | None, bool] = (None, False),
         model: str | None = None,
     ) -> str:
+        model = model or self._language_model.model
         return frozen_prompt.rebuilt(
-            self._connection,
-            session_id,
-            model=model or self._language_model.model,
-            parent_id=parent_id,
-            subagent=subagent,
+            self._connection, session_id, model=model, parent_id=parent_id, subagent=subagent
         )
 
     def _model_of(self, subagent_type: str | None) -> str:
