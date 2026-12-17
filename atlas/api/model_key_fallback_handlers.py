@@ -117,6 +117,7 @@ def make_answers(
                 "Connect both Claude and ChatGPT subscriptions before swapping them.",
             )
         model_holds.works(connection.database, now=now, release_plan_limit=True)
+        connection.agent.warm_chats.evict_all()
         return view_of(connection)
 
     async def approve_paid_fallback(
@@ -135,6 +136,7 @@ def make_answers(
         )
         waterfall_store.approve_paid_fallback(database, now=now, until_at=until)
         model_holds.works(database, now=now, release_plan_limit=True)
+        connection.agent.warm_chats.evict_all()
         return view_of(connection)
 
     async def revoke_paid_fallback(

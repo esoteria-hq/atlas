@@ -305,6 +305,7 @@ async def set_effort(connection: RpcConnection, params: ModelKeySetEffortParams)
         )
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    connection.agent.warm_chats.evict_all()
     return view(connection)
 
 
@@ -476,6 +477,7 @@ async def _use_chatgpt(
 
 
 def _works(connection: RpcConnection) -> None:
+    connection.agent.warm_chats.evict_all()
     model_holds.works(
         connection.database,
         now=connection.accounts.clock().timestamp(),
