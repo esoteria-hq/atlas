@@ -64,6 +64,8 @@ READ_BY_DESKTOP = (
     # The engine's sign-in return page stylesheet, which the desktop sign-in relay pins to its CSP
     # (desktop/tests/main/sign-in-relay.test.ts)
     "atlas/sign_in_return.py",
+    # Real speech sample read by the capsule waveform tests (desktop/tests/renderer/wave.test.ts)
+    "atlas/voice/ask-not.wav",
 )
 # In the desktop, but the engine's tests read them.
 READ_BY_ENGINE = (
