@@ -25,8 +25,16 @@ const NOT_PASSED = new Set([
   "upgrade",
   "te",
   "trailer",
-  "proxy-authorization",
+  "origin",
+  "cookie",
+  "cookie2",
+  "set-cookie",
 ]);
+
+function canForwardHeader(name: string): boolean {
+  const lower = name.toLowerCase();
+  return !NOT_PASSED.has(lower) && !lower.startsWith("sec-") && !lower.startsWith("proxy-");
+}
 // Not passed back: the connection's headers, and the encoding, which `fetch` has already undone.
 const NOT_RETURNED = new Set([
   "connection",
@@ -103,7 +111,7 @@ async function forward(
     const body = await bodyOf(request);
     const headers = new Headers();
     for (const [name, value] of Object.entries(request.headers)) {
-      if (!NOT_PASSED.has(name) && typeof value === "string") headers.set(name, value);
+      if (canForwardHeader(name) && typeof value === "string") headers.set(name, value);
     }
     headers.set("authorization", `Bearer ${relay.token}`);
     const method = request.method ?? "GET";

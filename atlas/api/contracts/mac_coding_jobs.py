@@ -246,6 +246,7 @@ class CodingReplyParams(BaseModel):
     )
     attachments: list[CodingAttachment] = Field(default_factory=list[CodingAttachment])
     secrets: NamedSecrets = Field(default_factory=dict[str, str], repr=False)
+    mcp: CodingMcpBridge | None = None
 
 
 class CodingStopParams(BaseModel):

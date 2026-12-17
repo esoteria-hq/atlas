@@ -194,6 +194,9 @@ def test_coding_job_diff_open_folder_and_direct_reply(client: TestClient, rpc: R
         assert replied["card"]["error"] is None
         assert [m for m, _ in seen] == ["coding.diff", "coding.open_folder", "coding.reply"]
         assert seen[2][1]["prompt"] == "Retry with increased test timeout"
+        mcp = cast(dict[str, str], seen[2][1]["mcp"])
+        assert mcp["url"].endswith("/mcp")
+        assert len(mcp["token"]) >= 20
 
     # Once the device disconnects, diff answers gracefully with unavailable.
     offline_diff = rpc.call("coding_job.diff", {"job_id": job_id})

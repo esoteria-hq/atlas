@@ -8562,6 +8562,7 @@ export interface CodingReplyParams {
   relay?: CodingRelay | null;
   attachments?: CodingAttachment[];
   secrets?: NamedSecrets;
+  mcp?: CodingMcpBridge | null;
 }
 
 /**

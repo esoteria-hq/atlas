@@ -674,10 +674,12 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
           starting.delete(params.job_id);
         }
       },
-      "coding.reply": async ({ job_id, prompt, mode, relay, attachments, secrets: given }) => {
+      "coding.reply": async ({ job_id, prompt, mode, relay, attachments, secrets: given, mcp }) => {
         const kept = found(job_id);
         kept.relay_url = relayed(job_id, relay) ?? kept.relay_url;
         if (relay?.wire) kept.relay_wire = relay.wire;
+        rememberMcp(job_id, mcp);
+        if (mcp?.url) kept.mcp_url = mcp.url;
         named(job_id, given);
         const ask: Ask = { prompt, attachments: attachments ?? [], mode };
         const state = live.get(job_id);

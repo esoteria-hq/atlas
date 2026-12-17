@@ -354,7 +354,7 @@ def _direct_brief(spec: DirectLaunchSpec, work_branch: str, skills: tuple[str, .
     return " ".join(parts)
 
 
-async def _mcp_bridge(
+async def mcp_bridge(
     connection: RpcConnection, job_id: str, task_id: str, now: float
 ) -> CodingMcpBridge:
     token = coding_job_tokens.mint(connection.database, job_id=job_id, task_id=task_id, now=now)
@@ -486,7 +486,7 @@ async def _start_on_mac(
     wire = wire_agent(run.agent)
     assert wire is not None
     relay = await _mac_relay(connection, run)
-    mcp = await _mcp_bridge(connection, run.job_id, run.task.id, run.now)
+    mcp = await mcp_bridge(connection, run.job_id, run.task.id, run.now)
     match spec.target:
         case FolderTarget(folder=folder, starting_ref=starting_ref):
             repo_arg, folder_arg, ref_arg = None, folder, starting_ref

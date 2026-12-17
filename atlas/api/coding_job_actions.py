@@ -8,7 +8,13 @@ import sqlite3
 from typing import TYPE_CHECKING, Any, cast
 
 from atlas import config, model_relay_route
-from atlas.api import coding_job_cards, coding_job_notices, coding_job_paths, mac_coding_jobs
+from atlas.api import (
+    coding_direct_launch,
+    coding_job_cards,
+    coding_job_notices,
+    coding_job_paths,
+    mac_coding_jobs,
+)
 from atlas.api.contracts.coding_jobs import (
     CodingJobDiffParams,
     CodingJobDiffResult,
@@ -158,6 +164,7 @@ async def _reply_on_mac(
                 connection.database, job_id=job.job_id, task_id=task.id, now=now
             )
             relay = {"base_url": address, "token": token, "wire": wire}
+    mcp = await coding_direct_launch.mcp_bridge(connection, job.job_id, task.id, now)
     payload: dict[str, Any] = {
         "job_id": job.job_id,
         "prompt": params.text.strip(),
@@ -165,6 +172,7 @@ async def _reply_on_mac(
         "relay": relay,
         "attachments": [],
         "secrets": _saved_secrets(connection.database, job.secret_names),
+        "mcp": mcp.model_dump(),
     }
     try:
         answered = await connection.devices.ask(
@@ -178,6 +186,7 @@ async def _reply_on_mac(
     except (Refused, NotAnswered) as error:
         if relay is not None:
             coding_job_tokens.revoke_one(connection.database, relay["token"], now=now)
+        coding_job_tokens.revoke_one(connection.database, mcp.token, now=now)
         raise RpcError(
             RpcErrorCode.UNAVAILABLE,
             "Atlas can't reach your computer to send that follow-up right now.",

@@ -21,6 +21,7 @@ import {
 } from "../../src/main/coding-jobs/acp-program";
 import { localCodingJobs, type LocalCodingJobs } from "../../src/main/coding-jobs/jobs";
 import { forwardMcp, mcpAddress } from "../../src/main/coding-jobs/mcp-bridge";
+import { forwardRelay } from "../../src/main/coding-jobs/relay";
 import { openCodeConfig, serve } from "../../src/main/coding-jobs/opencode";
 import { PROGRAMS, type SessionSpec } from "../../src/main/coding-jobs/programs";
 import { decorateFirstPrompt, keptFrom } from "../../src/main/coding-jobs/turn";
@@ -462,6 +463,72 @@ describe("Atlas Context MCP loopback bridge and harness injection", () => {
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
       },
     ]);
+  });
+
+  it("strips Electron net.fetch forbidden request headers in both model relay and MCP bridge", async () => {
+    const forwardedHeaders: Record<string, string | string[] | undefined>[] = [];
+    const upstream = createServer((req, res) => {
+      forwardedHeaders.push({ ...req.headers });
+      req.resume();
+      req.on("end", () => {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: true }));
+      });
+    });
+    await new Promise<void>((resolve) => upstream.listen(0, "127.0.0.1", resolve));
+    cleanups.push(() => upstream.close());
+    const addr = upstream.address();
+    const port = typeof addr === "object" && addr ? addr.port : 0;
+
+    const relay = await forwardRelay(() => ({
+      base_url: `http://127.0.0.1:${port}/model-relay/prof/v1`,
+      token: "real-relay-secret",
+      wire: "responses",
+    }));
+    cleanups.push(() => void relay.close());
+
+    const bridge = await forwardMcp(() => ({
+      url: `http://127.0.0.1:${port}/coding-mcp/prof/mcp`,
+      token: "real-mcp-secret",
+    }));
+    cleanups.push(() => void bridge.close());
+
+    const forbidden = {
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "cross-site",
+      "proxy-connection": "keep-alive",
+      origin: "http://127.0.0.1",
+      cookie2: "a=1",
+      "set-cookie": "a=1",
+      "content-type": "application/json",
+      "x-custom-trace": "keep-me",
+    };
+
+    const relayRes = await fetch(`${relay.relay.base_url}/responses`, {
+      method: "POST",
+      headers: { ...forbidden, authorization: `Bearer ${relay.relay.token}` },
+      body: "{}",
+    });
+    expect(relayRes.status).toBe(200);
+
+    const mcpRes = await fetch(bridge.mcp.url, {
+      method: "POST",
+      headers: { ...forbidden, authorization: `Bearer ${bridge.mcp.token}` },
+      body: "{}",
+    });
+    expect(mcpRes.status).toBe(200);
+
+    expect(forwardedHeaders).toHaveLength(2);
+    for (const hdrs of forwardedHeaders) {
+      expect(hdrs["sec-fetch-mode"]).toBeUndefined();
+      expect(hdrs["sec-fetch-site"]).toBeUndefined();
+      expect(hdrs["proxy-connection"]).toBeUndefined();
+      expect(hdrs["origin"]).toBeUndefined();
+      expect(hdrs["cookie2"]).toBeUndefined();
+      expect(hdrs["set-cookie"]).toBeUndefined();
+      expect(hdrs["x-custom-trace"]).toBe("keep-me");
+      expect(hdrs["content-type"]).toBe("application/json");
+    }
   });
 
   it("injects MCP config into ACP, Claude Code, Pi, and OpenCode without leaking tokens on OpenCode argv", () => {
