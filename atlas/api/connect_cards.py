@@ -9,6 +9,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from typing import TYPE_CHECKING
 
+from atlas.api import screen_control, take_over_connect
 from atlas.api.connection_keys import add_key
 from atlas.api.connectors import find_connector
 from atlas.api.contracts.connect_cards import (
@@ -168,6 +169,11 @@ async def save_key(
     )
     if added.connection is not None:
         carry_on_connected(connection.agent, connection.sessions, database, now)
+        take_over_connect.close_take_overs_for_provider(
+            screen_control.HandBackUsing(database, accounts.desk, connection.agent),
+            card.connector,
+            now=now,
+        )
     saved = connect_cards.find(database, card.id)
     assert saved is not None
     return ConnectCardSaveKeyResult(

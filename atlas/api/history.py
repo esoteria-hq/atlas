@@ -28,7 +28,7 @@ from atlas.api.contracts.stored_sessions import (
     HistoryToolStep,
     MessageRole,
 )
-from atlas.api.task_views import take_over_words
+from atlas.api.task_views import take_over_details
 from atlas.store import asked_calls, closing_word_jobs, info_card_ids
 from atlas.store.comebacks import ComebackFor, in_chat
 from atlas.store.question_steps import Question
@@ -248,10 +248,15 @@ def _add_private_card(
 ) -> None:
     name, arguments = call
     if name == BROWSER_ASK_USER:
-        purpose, reason = take_over_words(arguments)
+        details = take_over_details(arguments)
         reply.parts.append(
             HistoryScreenRequest(
-                kind="screen_request", tool_call_id=call_id, purpose=purpose, reason=reason, at=at
+                kind="screen_request",
+                tool_call_id=call_id,
+                purpose=details.purpose,
+                reason=details.reason,
+                at=at,
+                offers=list(details.offers),
             )
         )
     elif cards := info_cards(name, arguments):

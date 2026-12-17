@@ -21,6 +21,7 @@ type ScreenMethod = Extract<
   | "screen.open"
   | "computer.presence"
   | "screen.state"
+  | "screen.webauthn_select"
 >;
 
 export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handler<M> } {
@@ -112,5 +113,11 @@ export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handl
       answer({ ticket });
     },
     "computer.presence": (_params, { answer }) => answer({ action: "none", reason: "awake" }),
+    "screen.webauthn_select": ({ credential_id, status }, { answer }) =>
+      answer({
+        status,
+        credential_id: credential_id ?? null,
+        message: status === "selected" ? "Selected security key." : "Security key check ended.",
+      }),
   };
 }

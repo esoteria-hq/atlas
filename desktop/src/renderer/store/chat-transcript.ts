@@ -13,6 +13,7 @@ import type {
   ProviderWait,
   ReplyRating,
   RunStatus,
+  ScreenHandoffOffer,
   SentFileView,
   SentMessageType,
   SessionCreateParams,
@@ -137,6 +138,7 @@ export interface ReplyScreenRequest {
   purpose: HumanControlPurpose;
   reason: string;
   at: number | null;
+  offers?: ScreenHandoffOffer[] | undefined;
 }
 
 export type ReplyPart =

@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 from atlas import paths
 from atlas.folder_delete import delete_folder
+from atlas.pci_scrub import scrub_pci
 from atlas.store.db import transaction
 from atlas.store.forgetting import Forgetting, Phase, Step
 
@@ -107,9 +108,9 @@ def add_reference(
     """Validate and save one link, text, or uploaded file. Raises ValueError on bad input."""
     if entry.kind not in ("link", "file", "text"):
         raise ValueError("Reference kind must be 'link', 'file', or 'text'.")
-    clean_title = _clean_title(entry.title)
-    clean_note = _clean_note(entry.note)
-    clean_topics = _clean_topics(entry.topics)
+    clean_title = scrub_pci(_clean_title(entry.title))
+    clean_note = scrub_pci(_clean_note(entry.note))
+    clean_topics = tuple(scrub_pci(topic) for topic in _clean_topics(entry.topics))
     ref_id = f"ref_{uuid.uuid4().hex[:12]}"
 
     stored_url: str | None = None
@@ -122,7 +123,9 @@ def add_reference(
     if entry.kind == "link":
         stored_url = _validate_url(entry.url)
     elif entry.kind == "text":
-        stored_content, byte_count = _validate_text(entry.content)
+        raw_content, _ = _validate_text(entry.content)
+        stored_content = scrub_pci(raw_content)
+        byte_count = len(stored_content.encode("utf-8"))
     else:
         stored_name, stored_relpath, byte_count, written_path = _write_file(
             ref_id, entry.file_name, entry.file_bytes

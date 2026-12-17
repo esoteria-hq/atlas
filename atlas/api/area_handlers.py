@@ -52,6 +52,7 @@ from atlas.api.meeting_handlers import MEETING_ANSWERS
 from atlas.api.memory_edit_handlers import MEMORY_EDIT_ANSWERS
 from atlas.api.memory_forget import MEMORY_FORGET_ANSWERS
 from atlas.api.memory_handlers import MEMORY_ANSWERS
+from atlas.api.memory_import import MEMORY_IMPORT_ANSWERS
 from atlas.api.message_files import MESSAGE_FILE_ANSWERS
 from atlas.api.model_health import MODEL_HEALTH_ANSWERS
 from atlas.api.model_key_handlers import MODEL_KEY_ANSWERS
@@ -77,6 +78,7 @@ from atlas.api.routine_handlers import ROUTINE_ANSWERS
 from atlas.api.safety_handlers import SAFETY_ANSWERS
 from atlas.api.saved_logins import SAVED_LOGIN_ANSWERS
 from atlas.api.screen_control import SCREEN_ANSWERS
+from atlas.api.screen_webauthn import SCREEN_WEBAUTHN_ANSWERS
 from atlas.api.secret_requests import SECRET_REQUEST_ANSWERS
 from atlas.api.secure_forms import SECURE_FORM_ANSWERS
 from atlas.api.sent_once import SENT_ONCE_ANSWERS
@@ -148,6 +150,7 @@ AREA_ANSWERS = (
     *MEETING_ANSWERS,
     *MEMORY_EDIT_ANSWERS,
     *MEMORY_FORGET_ANSWERS,
+    *MEMORY_IMPORT_ANSWERS,
     *MEMORY_ANSWERS,
     *MESSAGE_FILE_ANSWERS,
     *MODEL_HEALTH_ANSWERS,
@@ -176,6 +179,7 @@ AREA_ANSWERS = (
     *CODING_JOB_ANSWERS,
     *CODING_JOB_ACTION_ANSWERS,
     *SCREEN_ANSWERS,
+    *SCREEN_WEBAUTHN_ANSWERS,
     *SECRET_REQUEST_ANSWERS,
     *ONEPASSWORD_ANSWERS,
     *SECURE_FORM_ANSWERS,

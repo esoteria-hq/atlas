@@ -20,7 +20,6 @@ from atlas.api.contracts.approvals import (
 )
 from atlas.api.contracts.cloud_secrets import SecretRequest, SecretRequestPayload
 from atlas.api.contracts.compose import QuestionsAskedPayload
-from atlas.api.contracts.computer import ScreenRequestedPayload
 from atlas.api.contracts.connect_cards import ConnectCard, ConnectCardPayload
 from atlas.api.contracts.events import (
     StatusLineClearedPayload,
@@ -50,7 +49,7 @@ from atlas.api.history import info_cards, message_cards
 from atlas.api.inflight_reply import InflightReply
 from atlas.api.request_keys import RequestsGoing
 from atlas.api.sent_once import Landing
-from atlas.api.task_views import take_over_words
+from atlas.api.task_views import screen_requested_payload
 from atlas.api.turn_states import FactsOf, LiveRun, TurnFacts, TurnTeller
 from atlas.approvals.onepassword_leases import revoke_session
 from atlas.harness import run_record
@@ -501,10 +500,7 @@ class LiveSession:
 
     def _publish_quiet_card(self, start: ToolStart, complete: ToolComplete) -> None:
         if start.name == BROWSER_ASK_USER:
-            purpose, reason = take_over_words(start.arguments)
-            requested = ScreenRequestedPayload(
-                tool_call_id=complete.call_id, purpose=purpose, reason=reason, at=complete.at
-            )
+            requested = screen_requested_payload(complete.call_id, start.arguments, complete.at)
             if self._inflight is not None:
                 self._inflight.parts.append(
                     HistoryScreenRequest(kind="screen_request", **dict(requested))

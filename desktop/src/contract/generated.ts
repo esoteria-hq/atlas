@@ -4109,13 +4109,55 @@ export type HumanControlPurpose = "sign-in" | "verification" | "manual";
 
 export type ScreenContinuation = "not_requested" | "not_waiting" | "queued" | "refused";
 
+export type QrSignInKind = "qr_link" | "google_phone";
+
+export type WebAuthnSelectStatus = "selected" | "no_key_timeout" | "cancelled";
+
 export type HeldBy = "atlas" | "user";
+
+/** Direct connector option shown alongside browser takeover when the site has an Atlas app. */
+export interface ConnectorHandoff {
+  kind: "connector";
+  connector: string;
+  connector_name: string;
+  site_url?: string | null;
+}
+
+/** Extracted QR-only sign-in link or Google phone verification challenge. */
+export interface QrSignInPrompt {
+  kind: QrSignInKind;
+  url: string;
+  domain: string;
+  label: string;
+}
+
+/** One resident security-key / passkey account selectable during sign-in. */
+export interface WebAuthnAccountOption {
+  credential_id: string;
+  rp_id: string;
+  user_name: string;
+  display_name?: string | null;
+  authenticator_label?: string | null;
+}
+
+/** WebAuthn multi-account picker request with bounded wait timeout. */
+export interface WebAuthnChallenge {
+  kind: "webauthn";
+  challenge_id: string;
+  rp_id: string;
+  rp_name?: string | null;
+  accounts: WebAuthnAccountOption[];
+  timeout_ms?: number;
+}
+
+export type ScreenHandoffOffer = ConnectorHandoff | QrSignInPrompt | WebAuthnChallenge;
 
 /** The step a task asked the user for on the Screen, waited on until Hand back. */
 export interface HumanControlRequest {
   task_id: string;
   purpose: HumanControlPurpose;
   reason: string;
+  offers?: ScreenHandoffOffer[];
 }
 
 /** Atlas asked the user to Take over on the cloud computer. */
@@ -4124,6 +4166,7 @@ export interface ScreenRequestedPayload {
   purpose: HumanControlPurpose;
   reason: string;
   at?: number | null;
+  offers?: ScreenHandoffOffer[];
 }
 
 /**
@@ -4227,6 +4270,8 @@ export interface ScreenHandBackParams {
    * pages.
    */
   ask?: string | null;
+  /** The browser tab the user left open on the Screen so Atlas resumes on it. */
+  active_tab_id?: string | null;
 }
 
 export interface ScreenEndingsParams {
@@ -4296,6 +4341,22 @@ export interface ScreenControlResult {
   message_id?: number | null;
   task_id?: string | null;
   continuation: ScreenContinuation;
+  active_tab_id?: string | null;
+}
+
+/** User selection or timeout fallback for a hardware security-key multi-account prompt. */
+export interface WebAuthnSelectParams {
+  request_key?: string | null;
+  session_id: string;
+  challenge_id: string;
+  credential_id?: string | null;
+  status: WebAuthnSelectStatus;
+}
+
+export interface WebAuthnSelectResult {
+  status: WebAuthnSelectStatus;
+  credential_id?: string | null;
+  message: string;
 }
 
 // atlas.api.contracts.connect_cards: The Connect card on the wire: in a chat, Atlas asks the user
@@ -9869,6 +9930,54 @@ export interface MemoryRemoveMarkerParams {
   id: number;
 }
 
+export type MemoryImportSource = "chatgpt" | "claude" | "grok" | "paste";
+
+export type MemoryImportTarget = "about" | "context" | "preferences" | "business" | "rolodex";
+
+export type MemoryImportStatus = "ready" | "scrubbed" | "forgotten" | "duplicate" | "threat";
+
+/** One parsed line from a ChatGPT, Claude, Grok, or pasted memory export. */
+export interface MemoryImportItem {
+  id: string;
+  target: MemoryImportTarget;
+  text: string;
+  status: MemoryImportStatus;
+  note?: string | null;
+  person_name?: string | null;
+  obfuscated_secret?: boolean;
+}
+
+export interface MemoryImportPreviewParams {
+  source: MemoryImportSource;
+  raw_text: string;
+}
+
+export interface MemoryImportPreviewResult {
+  items: MemoryImportItem[];
+  ready_count: number;
+  protected_count: number;
+}
+
+export interface MemoryImportCommitItem {
+  target: MemoryImportTarget;
+  text: string;
+  person_name?: string | null;
+}
+
+export interface MemoryImportCommitParams {
+  request_key?: string | null;
+  source: MemoryImportSource;
+  items: MemoryImportCommitItem[];
+}
+
+export interface MemoryImportCommitResult {
+  imported: number;
+  skipped_forgotten: number;
+  skipped_secret: number;
+  skipped_duplicate: number;
+  rolodex_added: number;
+}
+
 // atlas.api.contracts.message_files: Files the user sends with a chat message, sent over the socket
 // in chunks before it goes.
 // The side pane reads them back: their bytes, words and sheets.
@@ -14258,6 +14367,7 @@ export interface HistoryScreenRequest {
   purpose: HumanControlPurpose;
   reason: string;
   at?: number | null;
+  offers?: ScreenHandoffOffer[];
   kind: "screen_request";
 }
 
@@ -16800,6 +16910,10 @@ export interface RpcMethods {
    * checked after.
    */
   "memory.forget": { params: MemoryForgetParams; result: MemoryForgetResult };
+  /** Commit user-approved imported memory items with forget and PCI guards. */
+  "memory.import_commit": { params: MemoryImportCommitParams; result: MemoryImportCommitResult };
+  /** Parse and scrub a ChatGPT, Claude, Grok, or pasted memory export for review. */
+  "memory.import_preview": { params: MemoryImportPreviewParams; result: MemoryImportPreviewResult };
   /** Keep a line Atlas heard from someone else: it enters its file, still theirs. */
   "memory.keep_heard": { params: MemoryHeardParams; result: MemoryChangedResult };
   /** The don't-relearn markers Forget kept. */
@@ -17275,8 +17389,9 @@ export interface RpcMethods {
   /**
    * The user gives the cloud computer back to Atlas; continue_session resumes the same waiting task
    * after a safe Hand back, without adding a synthetic user message. With ask, that step's ending
-   * is kept for screen.endings. It ends the chat's hand-over: each card the user chose to send
-   * themselves keeps the ending, and Atlas checks their pages.
+   * is kept for screen.endings, and active_tab_id focuses the tab the user left open. It ends the
+   * chat's hand-over: each card the user chose to send themselves keeps the ending, and Atlas
+   * checks their pages.
    */
   "screen.hand_back": { params: ScreenHandBackParams; result: ScreenControlResult };
   /**
@@ -17304,6 +17419,8 @@ export interface RpcMethods {
    * and Atlas's browser steps say the user has control until they hand back.
    */
   "screen.take_over": { params: ScreenTakeOverParams; result: ScreenControlResult };
+  /** Submit a chosen hardware security-key account or bounded no-key timeout fallback. */
+  "screen.webauthn_select": { params: WebAuthnSelectParams; result: WebAuthnSelectResult };
   /** Delete a secret: no later command gets it. */
   "secret.delete": { params: SecretDeleteParams; result: SecretDeleteResult };
   /** The names of the user's secrets for the cloud computer's commands, never their values. */

@@ -337,6 +337,11 @@ class RequestTakeOverParams(BaseModel):
         " step, on the site of domain or on the idp_domain host. Omit when the step is"
         " not on a website.",
     )
+    qr_url: str | None = Field(
+        default=None,
+        description="When the sign-in page shows only a QR code, the decoded HTTPS sign-in"
+        " or Google phone verification URL so Atlas can show a tappable link and QR card.",
+    )
 
 
 class ManageBrowserTabsParams(BaseModel):
