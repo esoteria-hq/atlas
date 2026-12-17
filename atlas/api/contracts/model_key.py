@@ -406,3 +406,61 @@ class ModelKeyLocalServersView(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     servers: list[LocalModelServerView]
+
+
+type SubscriptionLimitStatus = Literal["ok", "warning", "reached"]
+
+
+class ModelUsageWindowView(BaseModel):
+    """One live quota/rate-limit window reported by a ChatGPT (Codex) or Claude subscription."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    key: str
+    label: str
+    used_percent: Annotated[float, Field(ge=0.0, le=100.0)]
+    resets_at: float | None = None
+    status: SubscriptionLimitStatus = "ok"
+    window_minutes: int | None = None
+    updated_at: float
+
+
+class ModelUsageTotalsView(BaseModel):
+    """Recorded token and cost totals for a scope (today, last 7 days, or current session)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    input_tokens: int = 0
+    cached_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    calls: int = 0
+
+
+class ModelKeyUsageParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = None
+
+
+def _no_usage_windows() -> list[ModelUsageWindowView]:
+    return []
+
+
+class ModelKeyUsageView(BaseModel):
+    """Live model usage and subscription quota summary for the composer usage ring and popover."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    use: ModelUse
+    provider: ModelProviderName | None = None
+    model: str | None = None
+    effort: ReasoningEffort | None = None
+    subscription_plan: str | None = None
+    windows: list[ModelUsageWindowView] = Field(default_factory=_no_usage_windows)
+    today: ModelUsageTotalsView
+    week: ModelUsageTotalsView
+    session: ModelUsageTotalsView | None = None
+    limit_reached: bool = False
+    limit_resets_at: float | None = None
+    limit_message: str | None = None

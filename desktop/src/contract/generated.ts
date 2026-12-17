@@ -10612,6 +10612,48 @@ export interface ModelKeyLocalServersView {
   servers: LocalModelServerView[];
 }
 
+export type SubscriptionLimitStatus = "ok" | "warning" | "reached";
+
+/** One live quota/rate-limit window reported by a ChatGPT (Codex) or Claude subscription. */
+export interface ModelUsageWindowView {
+  key: string;
+  label: string;
+  used_percent: number;
+  resets_at?: number | null;
+  status: SubscriptionLimitStatus;
+  window_minutes?: number | null;
+  updated_at: number;
+}
+
+/** Recorded token and cost totals for a scope (today, last 7 days, or current session). */
+export interface ModelUsageTotalsView {
+  input_tokens?: number;
+  cached_tokens?: number;
+  output_tokens?: number;
+  cost_usd?: number;
+  calls?: number;
+}
+
+export interface ModelKeyUsageParams {
+  session_id?: string | null;
+}
+
+/** Live model usage and subscription quota summary for the composer usage ring and popover. */
+export interface ModelKeyUsageView {
+  use: ModelUse;
+  provider?: ModelProviderName | null;
+  model?: string | null;
+  effort?: ReasoningEffort | null;
+  subscription_plan?: string | null;
+  windows?: ModelUsageWindowView[];
+  today: ModelUsageTotalsView;
+  week: ModelUsageTotalsView;
+  session?: ModelUsageTotalsView | null;
+  limit_reached?: boolean;
+  limit_resets_at?: number | null;
+  limit_message?: string | null;
+}
+
 // atlas.api.contracts.model_setup_cards: Model setup cards on the wire: in a chat, Atlas offers to
 // configure an image, video or audio model the request needs, with inline key entry, 1-click key
 // reuse when a compatible provider key is already saved, or a link to Settings › Models, and Not
@@ -17152,6 +17194,11 @@ export interface RpcMethods {
    * at its address with its model. Keeps and changes nothing.
    */
   "model_key.test": { params: ModelKeyTestParams; result: ModelKeyTestView };
+  /**
+   * Live usage and subscription quota summary for the active model source (Atlas AI, own API key,
+   * ChatGPT subscription, or Claude subscription).
+   */
+  "model_key.usage": { params: ModelKeyUsageParams; result: ModelKeyUsageView };
   /**
    * Check the subscription named, then run the user's chats on it in place of any other: for
    * Claude, that the user's own Claude Code is installed and signed in to a Claude plan, with one

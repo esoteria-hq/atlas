@@ -47,7 +47,8 @@ type Method =
   | "model_key.leave_subscription"
   | "model_key.set_effort"
   | "model_key.programs"
-  | "model_key.local_servers";
+  | "model_key.local_servers"
+  | "model_key.usage";
 
 type ClaudeCode = "signed-in" | "signed-out" | "missing";
 type Codex = "signed-in" | "signed-out" | "api-key" | "missing";
@@ -641,6 +642,21 @@ export class FakeModelKey {
     },
     "model_key.local_servers": (_, { answer }) =>
       answer({ servers: structuredClone(this.localServers) }),
+    "model_key.usage": (_, { answer }) =>
+      answer({
+        use: this.view.use,
+        provider: this.view.provider,
+        model: this.view.model,
+        effort: this.view.effort ?? "high",
+        subscription_plan: null,
+        windows: [],
+        today: { input_tokens: 0, cached_tokens: 0, output_tokens: 0, cost_usd: 0, calls: 0 },
+        week: { input_tokens: 0, cached_tokens: 0, output_tokens: 0, cost_usd: 0, calls: 0 },
+        session: null,
+        limit_reached: false,
+        limit_resets_at: null,
+        limit_message: null,
+      }),
     "model_key.set_effort": ({ effort }, { answer }) => {
       this.effort = effort;
       this.view = { ...this.view, effort };

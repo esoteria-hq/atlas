@@ -30,11 +30,14 @@ from atlas.api.contracts.model_key import (
     ModelKeySetEffortParams,
     ModelKeyTestParams,
     ModelKeyTestView,
+    ModelKeyUsageParams,
+    ModelKeyUsageView,
     ModelKeyUseSubscriptionParams,
     ModelKeyView,
     ModelListView,
     ModelProviderName,
     ModelProviderView,
+    ModelUsageTotalsView,
     ModelUse,
     SubagentInheritView,
     SubagentModelView,
@@ -619,6 +622,19 @@ async def local_servers(
     )
 
 
+async def usage(connection: RpcConnection, _: ModelKeyUsageParams) -> ModelKeyUsageView:
+    """Placeholder usage summary replaced by the usage-backend slice."""
+    current = await get(connection, ModelKeyGetParams())
+    return ModelKeyUsageView(
+        use=current.use,
+        provider=current.provider,
+        model=current.model,
+        effort=current.effort,
+        today=ModelUsageTotalsView(),
+        week=ModelUsageTotalsView(),
+    )
+
+
 MODEL_KEY_ANSWERS = (
     rpc(
         "model_key.get",
@@ -748,6 +764,14 @@ MODEL_KEY_ANSWERS = (
             "Local model servers detected on standard loopback ports (Ollama :11434 and LM"
             " Studio :1234) on self-hosted Atlas, with their tool-capable models. Empty on"
             " hosted Atlas."
+        ),
+    ),
+    rpc(
+        "model_key.usage",
+        usage,
+        (
+            "Live usage and subscription quota summary for the active model source (Atlas AI,"
+            " own API key, ChatGPT subscription, or Claude subscription)."
         ),
     ),
 )
